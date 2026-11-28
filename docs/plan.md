@@ -194,6 +194,11 @@ Tag*, *The First Hour Before the Tag*, *The Flake Before the Tag*).
    one node taking every compute where a reader who types at once sees the work spread
    (*L7*): which run the page shows. And the shell page's sentence that it runs in a
    container with no network, true of ernest-lang.org's server alone (*Z7*).
+
+   With *Z7*, the shell page's privacy note gains a sentence, decided with the user on
+   2026-11-28 (the log's *What a Shell's Start Says*): the server notes when a shell
+   starts or is turned away and how many are running, with no address. It is written
+   once ernest-httpd's session has said the lines' texts as it built them.
 9. **`/robots.txt` and `/sitemap.xml`**, closed 2026-11-28 (the log's *Robots and the
    Sitemap Built*), taken before the release since the site is built from 0.12.0's tag
    (*Robots and the Sitemap Before the Tag*). The generator writes both: the first lets
