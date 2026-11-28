@@ -144,7 +144,7 @@ Tag*, *The First Hour Before the Tag*, *The Flake Before the Tag*).
    that the switch at the launch swaps one archive for another on a path already walked;
    then, with its release of item 3 made, it switches once, the machine serving its one
    page meanwhile. Its
-   container, two nodes capped at 128 processes, 128 MiB and one core, was built 2026-11-04
+   container, two nodes capped at 128 processes and 128 MiB, was built 2026-11-04
    (the log's *A Node's Schedulers*).
 
    A node of 0.11's form started on the rehearsal on 2026-11-28, past the two refusals
