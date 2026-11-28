@@ -70,7 +70,7 @@ that names every line of the application's that the release answers. ernest-epx'
 log's *A Module That Does Not Load Is Named*).
 
 The items are taken in this order, not by their numbers, decided with the user on
-2026-11-28 (the log's *ernest-httpd's Lines Are All In*): items 7, 1, 9, 6 and 11, closed that day; items 8 and 10, item 10's verdicts first and then one build of item 8's helps and of what item 10 builds; item 2, the release, with the last read before its tag; item 3; item 4; and item 5
+2026-11-28 (the log's *ernest-httpd's Lines Are All In*): items 7, 1, 9, 6, 11 and 10, closed that day; item 8, one build of its helps and of item 10's; item 2, the release, with the last read before its tag; item 3; item 4; and item 5
 last. Items 9, 10 and 11 joined them on 2026-11-28 (*Robots and the Sitemap Before the
 Tag*, *The First Hour Before the Tag*, *The Flake Before the Tag*).
 
@@ -207,7 +207,7 @@ Tag*, *The First Hour Before the Tag*, *The Flake Before the Tag*).
    - `Process.run` in the help of a call that needs a mailbox type where the function
      around it receives nothing.
 
-   The build is made with item 10's verdicts, and `make test-full` closes it.
+   The build makes item 10's three helps with them, and `make test-full` closes it.
 
    With *Z7*, the shell page's privacy note says that the server notes each time a shell
    starts or is turned away, with a count of shells and no address, decided with the user
@@ -220,14 +220,21 @@ Tag*, *The First Hour Before the Tag*, *The Flake Before the Tag*).
    but the 404 page under ernest-lang.org alone, which the site's proposal decided and
    MVP 4.2 did not build (*The Site's Proposal Read*). `docs/design/site.md`'s *The
    root* lists them, and the site's test holds them.
-10. **What a first hour meets, decided**, the first family of MVP 4.5's item 176, taken
-    before the tag with items 6, 8 and 9, decided with the user on 2026-11-28 (the log's
-    *The First Hour Before the Tag*): entries 289, 294, 297, 305, 309 and 313 of
-    [`language_feedback.md`](language_feedback.md), each a question where the report is
-    true, which a reader of the announcement meets in a first hour. They are decided as
-    item 176 says: the session searches the log for each and runs its program, and the
-    user answers the family once. A verdict that is cheap to build is built for 0.12.0.
-    Any other is an item of MVP 4.5, a line of the known issues, or dropped in the log.
+10. **What a first hour meets, decided**, closed 2026-11-28 with the user's one answer
+    (the log's *The First Hour Decided*), the first family of MVP 4.5's item 176, taken
+    before the tag that day (*The First Hour Before the Tag*): entries 289, 294, 297, 305,
+    309 and 313 of [`language_feedback.md`](language_feedback.md), each run on the
+    checkout and searched for in the log.
+
+    Three helps are stated, in §11.5 and §4.8, and built by item 8's build, each with a
+    test that cites its section:
+    - an unknown qualified name's nearest name by the host's measure, and at the prompt
+      `:browse`'s line where none is near (289);
+    - the right operand read where an operator's left is read from no local (297);
+    - the block that discards a lambda's value where `Unit` is expected (294), the form
+      `let _ =` staying.
+
+    Entries 305 and 309 are dropped, and entry 313 is decided with MVP 4.5's item 1.
 11. **`reload_waits_on_no_stopped_peer`, diagnosed**, closed 2026-11-28 (the log's *The
     Stopped Peer's Test Ordered Two Hosts*), was MVP 4.5's item 166, taken before the tag
     that day (*The Flake Before the Tag*). The test held an order of the host's: the
@@ -259,6 +266,11 @@ rest after them, in the order they are taken.
    operator's prompt, the values by their descriptors (§11.2), with a bound a busy node needs, as
    Erlang's `recon_trace` has one; the runtime has no tracing hook today, so the design decides
    how a function of a unit is traced by its position and what the bound is. Built on the node.
+
+   Feedback 313 is decided with it, a debugging print in a generic function, which edits
+   every signature above it: the trace prints a call's values and touches no signature,
+   and its design says what is printed for a value at a type variable (the log's *The
+   First Hour Decided*).
 2. **A request to OTP for what a purge needs**, added with the user on 2026-11-16 (the log's *A
    Purge Needs Sight*): a way to learn that no function value of a module's code is alive on the
    node, so that a node may let go code no one uses (§11.2 *What a node holds*). The emulator
@@ -320,9 +332,9 @@ What the line left, in the order it is taken:
   write's milliseconds may also wait on the far end's taking of the write's own bytes,
   against E.18's sentence. This item starts from both and keeps the bound.
 - **176. The full review's feedback, decided**, from MVP 4.4's item 5, placed 2026-11-26
-  (the log's *The Feedback Held by an Item*): the 42 entries of
+  (the log's *The Feedback Held by an Item*): the 36 entries of
   [`language_feedback.md`](language_feedback.md) that the full review and the builds
-  around it left, the 21 the release review before 0.11.0 added, entries 321 to 341,
+  around it left once MVP 4.18's item 10 had decided six, the 21 the release review before 0.11.0 added, entries 321 to 341,
   and entries 342 and 343, which a build of 2026-11-28 added, each a question where the
   report is true. Nothing is built before its verdict.
 
@@ -333,8 +345,6 @@ What the line left, in the order it is taken:
   [`known_issues.md`](known_issues.md); or a line of the log that drops the entry.
 
   The families, in the order they are taken:
-  - what a first hour meets, 289, 294, 297, 305, 309 and 313, is MVP 4.18's item 10,
-    decided before the launch;
   - the language's rules: 278, 283, 286, 292, 295, 304, 308, 314 and 317;
   - processes and calls: 287, 296, 300, 303 and 318;
   - the library's functions: 275, 277, 279, 280, 288, 298, 306, 307, 310, 342 and 343;
@@ -610,4 +620,4 @@ What the line left, in the order it is taken:
 | The release review's findings before 0.11.0 | the 382 lines of the review run over `6c6b8ef1`: 198 `fix`, made by two writers and eleven builders; 123 decided with the user in eleven families, 47 made, 54 MVP 4.5's item 177, 3 MVP 4.18's item 8, 7 lines of the known issues, 10 dropped, one item 169's and one done; 39 filed; 22 matters of clarity dropped; and the round's cold reading of the review's own diff, 18 defects and 6 matters of clarity, four decided sentences among them read otherwise | 2026-11-26 | | `findings.md` as it stood at `3051fbf5`; the log's entries of 2026-11-26 from *The Release Review Before 0.11.0, Its Readers* |
 | Ernest 0.11.0 | the release of packages, and of the language, the library and the toolchain held against each other, with the release review before it | 2026-11-26 | tag `v0.11.0` | the log's *Ernest 0.11.0* |
 | MVP 4.18 | what ernest-httpd's review found of security, the release of 0.12.0, the three applications' releases on it, the site live at ernest-lang.org and the announcement: the launch; a decision on which libraries become packages; three faults that vanish, from the known issues; three lines of the release review before 0.11.0 that a first reader meets; the site's `/robots.txt` and `/sitemap.xml`; the six entries of the feedback that a first hour meets, decided; and a test of the nodes' that fails about one full run in four, diagnosed | | | above |
-| MVP 4.5 | the shell's second round, two requests to OTP, for what a purge needs and for the interrupt, a decision on a listener handed over, and what the line of 2026-11-19 left after the launch: six items of MVP 4.16, a test and a flake from the known issues' sort, the library bench's rows each in a process of its own from MVP 4.4's item 2, the map's square from its item 3, five decisions from its item 4, the 42 entries of the feedback file that the full review left and the 21 of the release review before 0.11.0, decided by family, that review's 54 questions where the report is true, and an abandoned line's end in the shell | | | above |
+| MVP 4.5 | the shell's second round, two requests to OTP, for what a purge needs and for the interrupt, a decision on a listener handed over, and what the line of 2026-11-19 left after the launch: six items of MVP 4.16, a test and a flake from the known issues' sort, the library bench's rows each in a process of its own from MVP 4.4's item 2, the map's square from its item 3, five decisions from its item 4, the 36 entries of the feedback file that the full review left and the 21 of the release review before 0.11.0, decided by family, that review's 54 questions where the report is true, and an abandoned line's end in the shell | | | above |
