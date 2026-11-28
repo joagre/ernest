@@ -256,11 +256,41 @@ later. On 2026-11-21 those that only a built corner, a test or the host alone sh
 lines of [`known_issues.md`](known_issues.md), each naming the item it was (the log's *The
 Plan Sorted Against the Known Issues*). A find of that kind gets its line there since.
 
-Items 118 and 122 are taken first, since no reading of their kind has come back empty. Item
-176 follows, since a need met in use is what drives a change, then items 1 to 4, then items
-68, 96, 113, 158, 174, 165, 168 to 173, 175, 177, 178 and 179, and item 167 last, so that
-OTP's answer to its report may come first. The numbered items stand first below and the
-rest after them, in the order they are taken.
+The order was decided with the user on 2026-11-28 (the log's *MVP 4.5's Order*), each
+pair of items read for whether one needs what the other shows, builds or decides, and
+whether both write one sentence:
+
+- **First, what asks little of the user:** item 165, which stops a test's false failure;
+  the drafts of items 2 and 3, which then join OTP's queue (`docs/otp_bugs.md`), since
+  OTP's answer takes OTP's time; and item 168, before any item reads a row of the bench.
+- **Then what a running program meets:** items 118, 122 and 158, the last two opening one
+  process, a socket's writer; items 96, 68 and 178; and item 4 when ernest-httpd's
+  proposal comes.
+- **Then the questions where the report is true,** items 176 and 177 as one round,
+  decided by area, each area with the numbered items that write its sentences:
+  - processes: item 176's *processes and calls*, item 177's *processes, monitors and
+    waits*, and items 174 and 113;
+  - the language's rules: item 176's *the language's rules*, item 177's *the type rules*,
+    and items 169, 170 and 171;
+  - the library: item 176's *the library's functions* and *the system's modules and the
+    terminal*, item 177's *the library's names* and *the library's promises*, item 175,
+    and then item 179;
+  - the toolchain, the shell and the documents: item 176's *the toolchain*, item 177's
+    other families and the parts 0.11.0 left open, and items 1, 172 and 173.
+
+  A line whose verdict writes another area's sentences moves there as its area opens.
+  The round waits for the launch's first weeks, since a name, a help's text or a second
+  way is decided better with a stranger's first hours as evidence (the log's *The First
+  Hour Before the Tag*).
+- **Last, item 167,** so that OTP's answer to its report may come first.
+
+**The milestone has one release,** decided with the user on 2026-11-28: a minor once
+the round is built, item 179 in it, by `docs/reviews/release.md`'s step, so that there is
+one release review and what breaks a program breaks it once. Item 179's "release that
+drops the library" is this one, and item 167, which waits for OTP, holds it back for
+nothing.
+
+Items 1 to 4 stand first below, and the rest after them in the order they are taken.
 
 1. **`:trace f`**, a proposal first: each call of `f` on the node and each return printed at the
    operator's prompt, the values by their descriptors (§11.2), with a bound a busy node needs, as
@@ -295,8 +325,24 @@ rest after them, in the order they are taken.
    line that drops the entry and says why. A certificate read again without a restart is
    weighed with it, the findings' *PL2 L17* (the log's *The Runtime at the Host's Limits*).
 
-What the line left, in the order it is taken:
+What the line left and what was found later, in the order it is taken:
 
+- **165. A test of the node's file that fails where `TMPDIR` is long**, from MVP 4.17's
+  item 163 (the log's *The Known Issues Sorted*). `ern_os_tests:unopened_node_file_test`
+  binds a Unix socket at the `ernest.pid` of a directory under `TMPDIR`, and fails with
+  `einval` where that path passes the 108 bytes the host holds, as a session's scratch
+  directory does. The failure is the test's, and says nothing of the code. The test's
+  directory is made where its path is short, and the test is run once under a long
+  `TMPDIR`.
+- **168. A row of the library's bench in a process of its own**, found 2026-11-22 by MVP
+  4.4's item 2 (the log's *The Cost's Rows Read*). `Bytes.toList` at 10,000 bytes reads 5.4
+  times the host's with nothing added: in the harness's process a compiled call of
+  `binary_to_list/1` takes 33 µs and the host's side, which applies its export, 12, and in
+  a fresh process the sign flips. `Os.closeInput` reads 2.4 times as the first row that
+  starts a program, 1.2 moved last, for a reason not found. `ern_measure` times each row
+  in a process of its own, so that no row rests on the rows before it, and
+  `Os.closeInput`'s first timing is read again after it. `docs/development.md` names the
+  two rows as the harness's until then.
 - **118. What a listed peer's dial meets while a node ends**, found 2026-11-18 by item
   116's reading (the log's *The Job Halts Without the Host's Flush*, its paragraph *Item
   118*), and not read. A node's host takes dials from `ern_carrier:depart/0` until its
@@ -331,6 +377,53 @@ What the line left, in the order it is taken:
   never sent, which E.18's "may" allows. Read from the host's driver and not shown: a
   write's milliseconds may also wait on the far end's taking of the write's own bytes,
   against E.18's sentence. This item starts from both and keeps the bound.
+- **158. A socket ended with what its host holds dropped**, feedback 270, found
+  2026-11-21 by ernest-httpd's session on 0.10.0 (the log's *A Close Answers Once Its
+  Bytes Are Sent*, its paragraph *Left at the close*). Nothing in `Tcp` ends a socket and
+  drops what its host holds: after a close or a kill the bytes go on, for up to E.18's
+  bound, to a far end the program has given up. That session's server gives a client up
+  at a write past its deadline, and three waves of 16 such clients took its node from 107
+  MiB to 225, outside its caps. E.18 is true and a kill does what 0.10.0's close did, so
+  it stands here. The shape: a function of `Tcp` that ends a socket at once, its far end
+  reading a reset, weighed on E.0's admission rules and decided with the user.
+
+  It is built after item 122, which mends what the same writer holds, and item 177's
+  *P2 34*, whether `Tcp.close` takes a time, is weighed with it.
+
+  Since 0.11.0 that server holds a client's place through its close's wait, so its caps
+  count what the host holds, and the place is held for up to E.18's bound. Read again on
+  2026-11-28 with MVP 4.18's item 1, it stays here (the log's *The Socket's Reset Stays
+  After the Launch*).
+- **96. A write that reaches the disk**, feedback 260, found 2026-11-17 (the log's *The
+  Outside Reviews Read*, its paragraph *A write that survives a crash*). `Fs` has no sync,
+  so a program that keeps data across a power loss cannot be written in Ernest. E.0 rule 1
+  admits the operation, since the host has `file:sync/1` and `file:datasync/1`.
+
+  Decided with the user, in a design discussion of its own: its shape. `Fs` has paths and
+  no open file, where the host's sync takes an open file, and a write that survives needs
+  the file synced and, after the rename, its directory. Recommended: one function over a
+  path, a file's or a directory's, with `Fs.write` left as it is, since a write that always
+  synced would make every write pay for a need few have. E.17 changes first.
+- **68. A job that ends at once, and its other stream**, found 2026-11-15 by item 40's
+  diagnosis (the log's *The Shell's Last Line*). A stream that can no longer be written ends
+  a job outside a run at once, and so does the host's termination or hangup (§11). Neither
+  end writes the other stream out, and the host writes a stream from a thread of its own, so
+  a line the job has said on standard error may be lost where its standard output's reader
+  has gone. That is read from the code, and the item first runs a program that shows it.
+
+  Decided with the user: whether an end at once writes out what the other stream took.
+  Recommended: it does where a stream has gone, as the job's own end does since item 40,
+  and §11 says so; a signal's end stays at once, since a stream whose reader is slow would
+  hold a termination.
+- **178. An abandoned line's end drawn in its order**, from the review's *E2 1*, a line of
+  [`known_issues.md`](known_issues.md) until then. Since the shell's build of 2026-11-26
+  the session draws the end of a line `C-c` abandons, and the reader goes on drawing the
+  keys typed after it, so during a `:load` or a `:reload` the transcript shows those keys
+  as the abandoned line and the prompt stands empty over an editor that holds them. No
+  input is lost. A diagnosis first, by one agent with `abandon.sh`: the reader draws the
+  end again and the session's prompt waits on it, or the reader holds its keys until the
+  end is drawn, with a test that types after `C-c` and `interrupts_in_one_read` still
+  passing.
 - **176. The full review's feedback, decided**, from MVP 4.4's item 5, placed 2026-11-26
   (the log's *The Feedback Held by an Item*): the 36 entries of
   [`language_feedback.md`](language_feedback.md) that the full review and the builds
@@ -344,136 +437,15 @@ What the line left, in the order it is taken:
   is a change to the report, built as an item of this milestone; a line of
   [`known_issues.md`](known_issues.md); or a line of the log that drops the entry.
 
-  The families, in the order they are taken:
+  The families, which the order above sorts into its areas:
   - the language's rules: 278, 283, 286, 292, 295, 304, 308, 314 and 317;
   - processes and calls: 287, 296, 300, 303 and 318;
   - the library's functions: 275, 277, 279, 280, 288, 298, 306, 307, 310, 342 and 343;
   - the system's modules and the terminal: 271, 285, 290, 291, 293, 299, 311 and 319;
   - the toolchain: 282, 284, 302, 315 and 316;
-  - the release review's, 321 to 341, each placed in one of the six as the item starts.
+  - the release review's, 321 to 341, each placed in one of the five as the round starts.
 
   A line that a later release review files as `felt` before this item starts joins them.
-- **68. A job that ends at once, and its other stream**, found 2026-11-15 by item 40's
-  diagnosis (the log's *The Shell's Last Line*). A stream that can no longer be written ends
-  a job outside a run at once, and so does the host's termination or hangup (§11). Neither
-  end writes the other stream out, and the host writes a stream from a thread of its own, so
-  a line the job has said on standard error may be lost where its standard output's reader
-  has gone. That is read from the code, and the item first runs a program that shows it.
-
-  Decided with the user: whether an end at once writes out what the other stream took.
-  Recommended: it does where a stream has gone, as the job's own end does since item 40,
-  and §11 says so; a signal's end stays at once, since a stream whose reader is slow would
-  hold a termination.
-- **96. A write that reaches the disk**, feedback 260, found 2026-11-17 (the log's *The
-  Outside Reviews Read*, its paragraph *A write that survives a crash*). `Fs` has no sync,
-  so a program that keeps data across a power loss cannot be written in Ernest. E.0 rule 1
-  admits the operation, since the host has `file:sync/1` and `file:datasync/1`.
-
-  Decided with the user, in a design discussion of its own: its shape. `Fs` has paths and
-  no open file, where the host's sync takes an open file, and a write that survives needs
-  the file synced and, after the rename, its directory. Recommended: one function over a
-  path, a file's or a directory's, with `Fs.write` left as it is, since a write that always
-  synced would make every write pay for a need few have. E.17 changes first.
-- **113. A process for each address that crossed**, feedback 265, found 2026-11-18 by the
-  cold reading of item 111's sentences (the log's *A Checker Acts for the Target*). §8.4
-  keeps one check for each distinct address that has crossed, until the process the address
-  names ends, and an adapted address is distinct by its function and by what it captured.
-  A server that gives foreign code a fresh adapted address for each request keeps a process
-  for each while it lives, which §10 states. To decide with the user: whether a check ends
-  sooner, and at what.
-
-  Weighed with it: since item 112 a check of a process on a node that never connects again
-  stands until the program ends (the log's *A Check Stands Through a Loss*).
-- **158. A socket ended with what its host holds dropped**, feedback 270, found
-  2026-11-21 by ernest-httpd's session on 0.10.0 (the log's *A Close Answers Once Its
-  Bytes Are Sent*, its paragraph *Left at the close*). Nothing in `Tcp` ends a socket and
-  drops what its host holds: after a close or a kill the bytes go on, for up to E.18's
-  bound, to a far end the program has given up. That session's server gives a client up
-  at a write past its deadline, and three waves of 16 such clients took its node from 107
-  MiB to 225, outside its caps. E.18 is true and a kill does what 0.10.0's close did, so
-  it stands here. The shape: a function of `Tcp` that ends a socket at once, its far end
-  reading a reset, weighed on E.0's admission rules and decided with the user.
-
-  Since 0.11.0 that server holds a client's place through its close's wait, so its caps
-  count what the host holds, and the place is held for up to E.18's bound. Read again on
-  2026-11-28 with MVP 4.18's item 1, it stays here (the log's *The Socket's Reset Stays
-  After the Launch*).
-- **174. A call's wait under a backlog**, a decision, from the findings' *H54*, decided
-  2026-11-26 (the log's *The Applications' Lines Decided*). Its first step is a design
-  session with the user, and nothing is built before it. A call's wait reads its caller's
-  whole mailbox, which §10 states: 1,000 calls to an echo process took 2, 66, 130, 254 and
-  501 ms with 0, 10,000, 20,000, 40,000 and 80,000 messages waiting, and `Os.resize` and
-  `Tcp.write` grow alike, where the host's own `gen:call` does not.
-
-  The host marks a wait only where every clause carries the fresh reference, and Ernest's
-  has two that do not, a restart asked for and a fault delivered (`ern_rt.erl`'s
-  `waited_answer/3` and `forever_answer/2`). *The Rows That Grew* of 2026-10-20 holds the
-  one design known, an identity on every ask and a loop in every `receive`, and called
-  none plain. ernest-httpd's session met the cost in a flood of resizes, past its
-  backpressure. To decide: whether a plainer design exists, and whether the wait is
-  marked.
-
-  Feedback 301 is decided with it. A system module's call with a limit is written two
-  ways, and they are the two waits this design reads: `Fs` through `Address.call`, and
-  `Tcp` and `Os` through `ern_rt:call_limited/2`.
-- **165. A test of the node's file that fails where `TMPDIR` is long**, from MVP 4.17's
-  item 163 (the log's *The Known Issues Sorted*). `ern_os_tests:unopened_node_file_test`
-  binds a Unix socket at the `ernest.pid` of a directory under `TMPDIR`, and fails with
-  `einval` where that path passes the 108 bytes the host holds, as a session's scratch
-  directory does. The failure is the test's, and says nothing of the code. The test's
-  directory is made where its path is short, and the test is run once under a long
-  `TMPDIR`.
-- **168. A row of the library's bench in a process of its own**, found 2026-11-22 by MVP
-  4.4's item 2 (the log's *The Cost's Rows Read*). `Bytes.toList` at 10,000 bytes reads 5.4
-  times the host's with nothing added: in the harness's process a compiled call of
-  `binary_to_list/1` takes 33 µs and the host's side, which applies its export, 12, and in
-  a fresh process the sign flips. `Os.closeInput` reads 2.4 times as the first row that
-  starts a program, 1.2 moved last, for a reason not found. `ern_measure` times each row
-  in a process of its own, so that no row rests on the rows before it, and
-  `Os.closeInput`'s first timing is read again after it. `docs/development.md` names the
-  two rows as the harness's until then.
-- **169. One list of generalized values**, from MVP 4.4's item 4, the findings' *W23* (the
-  log's *The Language's Rules*). A top-level `let` is generalized where its initializer is
-  a value (§4.6), and a `let` in a block only where it binds a lambda (§3.9), so `let one
-  = List.take` serves two types at top level and one in a block. To decide with the user:
-  §4.6's values for a block's `let` too, with what §4.8 calls a definition, a cold reading
-  and the argument's paragraph. With it, the release review's *P1 10*: the help `annotate
-  the value where it is bound` names no value, where what is annotated is the lambda's
-  parameter. And the round's cold reader's sixth: a negated number literal is a constant
-  and no value (§4.6), so `let t = #(fn(x) = x, -1)` is refused where `1` in its place is
-  generalized.
-- **170. A prelude type's members written with their prefix**, from the findings' *P1 18,
-  K 27*. `int.ern` declares `fn Int.+` and, unprefixed, `fn compare` and `fn negate`,
-  which costs an exception sentence in §4.2, in §4.8 and in Appendix F. The standard
-  library writes `fn Int.compare` and `fn Int.negate`, and the three sentences go. No
-  program meets the rule.
-
-  Feedback 312 is decided with it: the `compare` of `Bool`, `Char`, `Float`, `Int` and
-  `String` is one body written five times, in the lines this item rewrites.
-- **171. A member's heading in `ern doc`**, from the findings' *P1 17, PL1 L21*. §4.2
-  refuses a member of an exported type and an exported value of the module of its name
-  that share a name, since the page heads both `Main.Stack.compare`. `ern doc` heads a
-  member by its use form, and the rule goes with its error. The key a member's page is
-  looked up by is decided with it, and `ern_docs` takes a member's type from the checker
-  (the findings' *C3 Clarity 3*).
-- **172. Whether a definition is still "lacked"**, from the findings' *PL1 L16, PL1 L24*.
-  §12.7 has a unit export what its module exports, and a definition held in no exporting
-  unit lacked, on one bench row of 19.5% from 2026-10-11, before the emitter's calls
-  changed on 2026-10-27. The row is read again; where it is gone, a unit exports all and
-  "lacked" goes, decided with the user.
-- **173. Where a private format stands**, from the findings' *P3 11* (the log's *The
-  Report Recut*). A floor is one release of `ern` on one major release of OTP, so every
-  reader of a definition's form, and of §12.6's frames, is the toolchain that wrote it,
-  and Appendix H's 140 lines bind no second builder. To decide with the user: the layout
-  in the report, or in the design notes with the report keeping what a program sees, what
-  a form holds and what makes two definitions one. `docs/soundness.md` cites the layout
-  and follows.
-- **175. What `Markdown` gives a tool that reports a line**, feedback 320, a design first,
-  from the findings' *T8*, decided 2026-11-26 (the log's *The Applications' Lines
-  Decided*). No block of `Markdown.parse` carries its line, so each reader that reports a
-  line reads Markdown itself, and they differ over a fence. The design is read from what
-  the five readers need, a paragraph's first line in one and each line's kind in another,
-  before a type that every `match` over a block pays for.
 - **177. The release review's questions, decided**, from MVP 4.4's item 5, placed
   2026-11-26 (the log's *The Release Review Before 0.11.0, Decided*): the 54 `decide`
   lines of the review before 0.11.0 that are questions where the report is true, a recut,
@@ -481,7 +453,7 @@ What the line left, in the order it is taken:
   `findings.md`'s as it stood at `3051fbf5`, the last commit that holds it, with the
   user's verdict beneath it.
 
-  They are decided by family as item 176's entries are, after the launch, the names each
+  They are decided by family as item 176's entries are, in one round with them, the names each
   after its word is searched across the report, the code and the shell
   (`docs/reviews/release.md`):
   - a job's says and refusals, *P3 5*, *P3 8*, *P3 9*, *P3 15*, *P3 10*, *E2 3*, *P3 16*,
@@ -509,15 +481,64 @@ What the line left, in the order it is taken:
   `Fs.makeTempDir` removes a directory another wrote into (*S 4*) and the two checks
   become one (*S 5*); and whether an interface's values are checked as it is read (*C2
   D4*).
-- **178. An abandoned line's end drawn in its order**, from the review's *E2 1*, a line of
-  [`known_issues.md`](known_issues.md) until then. Since the shell's build of 2026-11-26
-  the session draws the end of a line `C-c` abandons, and the reader goes on drawing the
-  keys typed after it, so during a `:load` or a `:reload` the transcript shows those keys
-  as the abandoned line and the prompt stands empty over an editor that holds them. No
-  input is lost. A diagnosis first, by one agent with `abandon.sh`: the reader draws the
-  end again and the session's prompt waits on it, or the reader holds its keys until the
-  end is drawn, with a test that types after `C-c` and `interrupts_in_one_read` still
-  passing.
+- **174. A call's wait under a backlog**, a decision, from the findings' *H54*, decided
+  2026-11-26 (the log's *The Applications' Lines Decided*). Its first step is a design
+  session with the user, and nothing is built before it. A call's wait reads its caller's
+  whole mailbox, which §10 states: 1,000 calls to an echo process took 2, 66, 130, 254 and
+  501 ms with 0, 10,000, 20,000, 40,000 and 80,000 messages waiting, and `Os.resize` and
+  `Tcp.write` grow alike, where the host's own `gen:call` does not.
+
+  The host marks a wait only where every clause carries the fresh reference, and Ernest's
+  has two that do not, a restart asked for and a fault delivered (`ern_rt.erl`'s
+  `waited_answer/3` and `forever_answer/2`). *The Rows That Grew* of 2026-10-20 holds the
+  one design known, an identity on every ask and a loop in every `receive`, and called
+  none plain. ernest-httpd's session met the cost in a flood of resizes, past its
+  backpressure. To decide: whether a plainer design exists, and whether the wait is
+  marked.
+
+  Feedback 301 is decided with it. A system module's call with a limit is written two
+  ways, and they are the two waits this design reads: `Fs` through `Address.call`, and
+  `Tcp` and `Os` through `ern_rt:call_limited/2`.
+- **113. A process for each address that crossed**, feedback 265, found 2026-11-18 by the
+  cold reading of item 111's sentences (the log's *A Checker Acts for the Target*). §8.4
+  keeps one check for each distinct address that has crossed, until the process the address
+  names ends, and an adapted address is distinct by its function and by what it captured.
+  A server that gives foreign code a fresh adapted address for each request keeps a process
+  for each while it lives, which §10 states. To decide with the user: whether a check ends
+  sooner, and at what.
+
+  Weighed with it: since item 112 a check of a process on a node that never connects again
+  stands until the program ends (the log's *A Check Stands Through a Loss*).
+- **169. One list of generalized values**, from MVP 4.4's item 4, the findings' *W23* (the
+  log's *The Language's Rules*). A top-level `let` is generalized where its initializer is
+  a value (§4.6), and a `let` in a block only where it binds a lambda (§3.9), so `let one
+  = List.take` serves two types at top level and one in a block. To decide with the user:
+  §4.6's values for a block's `let` too, with what §4.8 calls a definition, a cold reading
+  and the argument's paragraph. With it, the release review's *P1 10*: the help `annotate
+  the value where it is bound` names no value, where what is annotated is the lambda's
+  parameter. And the round's cold reader's sixth: a negated number literal is a constant
+  and no value (§4.6), so `let t = #(fn(x) = x, -1)` is refused where `1` in its place is
+  generalized.
+- **170. A prelude type's members written with their prefix**, from the findings' *P1 18,
+  K 27*. `int.ern` declares `fn Int.+` and, unprefixed, `fn compare` and `fn negate`,
+  which costs an exception sentence in §4.2, in §4.8 and in Appendix F. The standard
+  library writes `fn Int.compare` and `fn Int.negate`, and the three sentences go. No
+  program meets the rule.
+
+  Feedback 312 is decided with it: the `compare` of `Bool`, `Char`, `Float`, `Int` and
+  `String` is one body written five times, in the lines this item rewrites.
+- **171. A member's heading in `ern doc`**, from the findings' *P1 17, PL1 L21*. §4.2
+  refuses a member of an exported type and an exported value of the module of its name
+  that share a name, since the page heads both `Main.Stack.compare`. `ern doc` heads a
+  member by its use form, and the rule goes with its error. The key a member's page is
+  looked up by is decided with it, and `ern_docs` takes a member's type from the checker
+  (the findings' *C3 Clarity 3*).
+- **175. What `Markdown` gives a tool that reports a line**, feedback 320, a design first,
+  from the findings' *T8*, decided 2026-11-26 (the log's *The Applications' Lines
+  Decided*). No block of `Markdown.parse` carries its line, so each reader that reports a
+  line reads Markdown itself, and they differ over a fence. The design is read from what
+  the five readers need, a paragraph's first line in one and each line's kind in another,
+  before a type that every `match` over a block pays for.
 - **179. `Http` becomes a package**, decided with the user on 2026-11-28 with MVP 4.18's
   item 6 (the log's *The Host Does the Work*, *Http Is a Package After the Launch*).
   Appendix G's rule does not admit it: the host reads a head's lines and the rest is
@@ -542,6 +563,21 @@ What the line left, in the order it is taken:
   - ernest-httpd's manifest names `http`, and its deployment copies one archive;
   - a node that runs a spawned function over `Http` holds the package, by its own
     manifest, since a package's shim is each node's to hold (§8.7).
+- **172. Whether a definition is still "lacked"**, from the findings' *PL1 L16, PL1 L24*.
+  §12.7 has a unit export what its module exports, and a definition held in no exporting
+  unit lacked, on one bench row of 19.5% from 2026-10-11, before the emitter's calls
+  changed on 2026-10-27. The row is read again; where it is gone, a unit exports all and
+  "lacked" goes, decided with the user.
+- **173. Where a private format stands**, from the findings' *P3 11* (the log's *The
+  Report Recut*). A floor is one release of `ern` on one major release of OTP, so every
+  reader of a definition's form, and of §12.6's frames, is the toolchain that wrote it,
+  and Appendix H's 140 lines bind no second builder. To decide with the user: the layout
+  in the report, or in the design notes with the report keeping what a program sees, what
+  a form holds and what makes two definitions one. `docs/soundness.md` cites the layout
+  and follows.
+
+  Item 177's *P3 12*, a binding's form holding its name, changes the same layout and is
+  decided with it.
 - **167. The map's square**, found 2026-11-22 by MVP 4.4's item 3 (the log's *The Raise's
   Walk Reported* and *The Sentence Alone for the Square*). A raise reads a recursion
   beneath it whole, OTP's defect (`docs/otp_bugs.md`, report 28), so `List.map` over 80,000
@@ -620,4 +656,4 @@ What the line left, in the order it is taken:
 | The release review's findings before 0.11.0 | the 382 lines of the review run over `6c6b8ef1`: 198 `fix`, made by two writers and eleven builders; 123 decided with the user in eleven families, 47 made, 54 MVP 4.5's item 177, 3 MVP 4.18's item 8, 7 lines of the known issues, 10 dropped, one item 169's and one done; 39 filed; 22 matters of clarity dropped; and the round's cold reading of the review's own diff, 18 defects and 6 matters of clarity, four decided sentences among them read otherwise | 2026-11-26 | | `findings.md` as it stood at `3051fbf5`; the log's entries of 2026-11-26 from *The Release Review Before 0.11.0, Its Readers* |
 | Ernest 0.11.0 | the release of packages, and of the language, the library and the toolchain held against each other, with the release review before it | 2026-11-26 | tag `v0.11.0` | the log's *Ernest 0.11.0* |
 | MVP 4.18 | what ernest-httpd's review found of security, the release of 0.12.0, the three applications' releases on it, the site live at ernest-lang.org and the announcement: the launch; a decision on which libraries become packages; three faults that vanish, from the known issues; three lines of the release review before 0.11.0 that a first reader meets; the site's `/robots.txt` and `/sitemap.xml`; the six entries of the feedback that a first hour meets, decided; and a test of the nodes' that fails about one full run in four, diagnosed | | | above |
-| MVP 4.5 | the shell's second round, two requests to OTP, for what a purge needs and for the interrupt, a decision on a listener handed over, and what the line of 2026-11-19 left after the launch: six items of MVP 4.16, a test and a flake from the known issues' sort, the library bench's rows each in a process of its own from MVP 4.4's item 2, the map's square from its item 3, five decisions from its item 4, the 36 entries of the feedback file that the full review left and the 21 of the release review before 0.11.0, decided by family, that review's 54 questions where the report is true, and an abandoned line's end in the shell | | | above |
+| MVP 4.5 | the shell's second round, two requests to OTP, for what a purge needs and for the interrupt, a decision on a listener handed over, and what the line of 2026-11-19 left after the launch: six items of MVP 4.16, a test from the known issues' sort, the library bench's rows each in a process of its own from MVP 4.4's item 2, the map's square from its item 3, five decisions from its item 4, a call's wait under a backlog, what `Markdown` gives a tool that reports a line, the 36 entries of the feedback file that the full review left, the 21 of the release review before 0.11.0 and two a build added, decided in one round with that review's 54 questions where the report is true, an abandoned line's end in the shell, and `Http` as a package | | | above |
