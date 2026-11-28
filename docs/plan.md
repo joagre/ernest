@@ -209,10 +209,10 @@ Tag*, *The First Hour Before the Tag*, *The Flake Before the Tag*).
 
    The build is made with item 10's verdicts, and `make test-full` closes it.
 
-   With *Z7*, the shell page's privacy note gains a sentence, decided with the user on
-   2026-11-28 (the log's *What a Shell's Start Says*): the server notes when a shell
-   starts or is turned away and how many are running, with no address. It is written
-   once ernest-httpd's session has said the lines' texts as it built them.
+   With *Z7*, the shell page's privacy note says that the server notes each time a shell
+   starts or is turned away, with a count of shells and no address, decided with the user
+   on 2026-11-28 and written once ernest-httpd's session had said the lines' texts as it
+   built them (the log's *What a Shell's Start Says*, *The Privacy Note's Sentence*).
 9. **`/robots.txt` and `/sitemap.xml`**, closed 2026-11-28 (the log's *Robots and the
    Sitemap Built*), taken before the release since the site is built from 0.12.0's tag
    (*Robots and the Sitemap Before the Tag*). The generator writes both: the first lets
