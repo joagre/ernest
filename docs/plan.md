@@ -152,7 +152,7 @@ Tag*, *The First Hour Before the Tag*, *The Flake Before the Tag*).
    (the log's *The Nodes' Build*, *The Rehearsal on 0.11.0*).
 
    Decided with the user on 2026-11-17: the site's server takes a new build while it
-   serves after the launch, if at all. A deploy ends at most six demo shells, the deploys
+   serves after the launch, if at all. A deploy ends the demo shells that run, the deploys
    around the launch come with a new floor, a restart either way, and nothing hands a
    listener over today (the log's *The Server's Answers*, its paragraph *New code under
    traffic*). What Ernest lacks for it is feedback 261, MVP 4.5's item 4.
