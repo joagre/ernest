@@ -112,7 +112,7 @@ The log's *The Pages Read Against the Principles* and *The Site's Proposal Read*
 - Library does not lead to Projects. The footer does, and one sentence of Why's *Reading on*.
 - The shell page is the heading, one line, and the panel in the page's frame, with no hide and no header buttons. The terminal takes most of the space, with the panel's controls above it and the warning banner when it comes (*The live shell*). There is no Examples control: the pages' blocks are the examples.
 - Beneath the frame stand two short columns, the session's limits as a list and the privacy line: no accounts, one cookie, the layout kept in the browser, what the server logs, nothing kept. Without the script the frame says to install Ernest and run `ern shell`.
-- The limits' numbers are the running server's, which the script writes from the server's client: a time in its largest whole unit, `5 minutes`, and a count in digits. Without the script each sentence of the list reads whole, a word in its number's place.
+- The limits' numbers are the running server's, which the script writes from the server's client: a time in its largest whole unit, `5 minutes`, and a count in digits. Without the script each sentence of the list reads whole, a word in its number's place. The list's other sentences and the privacy line are true of ernest-lang.org's server, which the page is written for.
 - On the shell page a dropped connection and an expired session are told apart, nothing is erased silently on a reconnect, and nothing runs but by the visitor's act. Nothing starts until the visitor presses Start or a Paste brings an input.
 
 The log's *Projects, a Page of Their Own*, *The Release's Note, Written Once* and *The Site's Proposal Read* argue them.

@@ -187,14 +187,27 @@ Tag*, *The First Hour Before the Tag*, *The Flake Before the Tag*).
    a listener, a socket or a started program ends it (§6.5, §8.4; *A Resource Ends at a
    Fault*).
 8. **Three lines of the release review before 0.11.0**, each met by a first reader, placed
-   2026-11-26 (the log's *The Release Review Before 0.11.0, Decided*). A help where a
-   token means one thing, the test of 2026-11-11's `++`: an assignment `total = total +
-   1`, `import` at a declaration's place, `after` outside its `receive`, a named argument,
-   `fn(x) -> e`, and the mailbox help naming `Process.run` (*U2 25, N 27, M26, L31*, *N
-   8*, *M22*), each text decided with the user. The tour's *Work anywhere*, which shows
-   one node taking every compute where a reader who types at once sees the work spread
-   (*L7*): which run the page shows. And the shell page's sentence that it runs in a
-   container with no network, true of ernest-lang.org's server alone (*Z7*).
+   2026-11-26 (the log's *The Release Review Before 0.11.0, Decided*) and each decided with
+   the user on 2026-11-28. Two are made. The tour's *Work anywhere* keeps its run, says what
+   a reader who types later sees, and names `Right(8)` (*L7*; the log's *The Tour's Run
+   Stays*). The shell page's sentence on its container stays, the page being written for
+   ernest-lang.org's server, which `docs/design/site.md` says (*Z7*; *The Shell Page Is
+   Written for ernest-lang.org*).
+
+   The helps are decided and not built (*U2 25, N 27, M26, L31*, *N 8*, *M22*; the log's
+   *Six Helps for a First Reader*, which holds each text and where it is given). §11.5
+   states them. An agent builds them in the parser and the checker, each with a test that
+   cites §11.5:
+   - an `=` where the parser expects a delimiter, and after an argument of a function's
+     call, a constructor's refusal unchanged;
+   - the name `import` at a declaration's place and before a type name;
+   - every `after` the parser refuses;
+   - a `->` after a function's parameters, read ahead for a type and then `=` or
+     `receiving`;
+   - `Process.run` in the help of a call that needs a mailbox type where the function
+     around it receives nothing.
+
+   The build is made with item 10's verdicts, and `make test-full` closes it.
 
    With *Z7*, the shell page's privacy note gains a sentence, decided with the user on
    2026-11-28 (the log's *What a Shell's Start Says*): the server notes when a shell
