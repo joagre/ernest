@@ -70,7 +70,7 @@ that names every line of the application's that the release answers. ernest-epx'
 log's *A Module That Does Not Load Is Named*).
 
 The items are taken in this order, not by their numbers, decided with the user on
-2026-11-28 (the log's *ernest-httpd's Lines Are All In*): items 7, 1, 9, 6 and 11, closed that day; items 8 and 10; item 2, the release, with the last read before its tag; item 3; item 4; and item 5
+2026-11-28 (the log's *ernest-httpd's Lines Are All In*): items 7, 1, 9, 6 and 11, closed that day; items 8 and 10, item 10's verdicts first and then one build of item 8's helps and of what item 10 builds; item 2, the release, with the last read before its tag; item 3; item 4; and item 5
 last. Items 9, 10 and 11 joined them on 2026-11-28 (*Robots and the Sitemap Before the
 Tag*, *The First Hour Before the Tag*, *The Flake Before the Tag*).
 
