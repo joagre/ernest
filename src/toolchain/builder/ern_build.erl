@@ -18,9 +18,9 @@
          compile_order/3, parse_all/3, order/1,
          module_cycle/1, resolved_module/3, namespace_test/3, compiled_dependencies/1,
          source_root/3, build_root/2, doc_root/2, is_stdlib_root/1, taken_namespaces/0, checked/4,
-         library_hidden/2, found_nowhere/2, at_root/3, stdlib_hash/0, dependency_interfaces/6,
-         changed_since/3, changed_cause/2, gone_since/2, load_path/1, load_path_of/1,
-         set_load_path/1, load_path/0, with_root/2,
+         library_hidden/2, found_nowhere/2, nearest_hinted/1, at_root/3, stdlib_hash/0,
+         dependency_interfaces/6, changed_since/3, changed_cause/2, gone_since/2, load_path/1,
+         load_path_of/1, set_load_path/1, load_path/0, with_root/2,
          directories/1, looked_in/3, compiled_on/1, is_compiled_against/4, compiler_modules/0,
          compiler_build/0, regular_bytes/1, reason/1, sweep_pages/5, compile_source/5,
          compile_source/6, absolute/1, relative/2, root_of/2, write_whole/2, write_output/2,
@@ -1799,10 +1799,11 @@ build(#build_module{namespace = Namespace, file = File, relative = Relative,
 %% namespace hid one at the root, under SourceRoot or a root of the load
 %% path, DependencyRoots, is helped so (ern_resolve:out_of_reach/4), and
 %% one whose first segment is found nowhere names the module
-%% (found_nowhere/2). The code a diagnostic writes names another module's
-%% name in its shortest form from the module, which the namespaces looked
-%% for as the parse's resolution looked for them say, asked only where a
-%% diagnostic is made.
+%% (found_nowhere/2); where no help stands, the nearest name its namespace
+%% exports is named (nearest_hinted/1). The code a diagnostic writes names
+%% another module's name in its shortest form from the module, which the
+%% namespaces looked for as the parse's resolution looked for them say,
+%% asked only where a diagnostic is made.
 -spec checked(#build_module{}, [#interface{}], file:filename() | none, load_path()) ->
           {ok, [tuple()], #interface{}, ern_typecheck:env()}
           | {error, [ern_diagnostic:diagnostic()]}.
@@ -1817,9 +1818,11 @@ checked(#build_module{namespace = Namespace, declarations = Declarations, shorte
         {error, Diagnostics} ->
             AtRoot = fun(Segment) -> at_root(Segment, SourceRoot, DependencyRoots) end,
             Took = fun(Root) -> module_taken(Root, SourceRoot, DependencyRoots) end,
-            {error, [found_nowhere(library_hidden(ern_resolve:out_of_reach(Diagnostic, Namespace,
-                                                                           Resolved, AtRoot),
-                                                  Took), AtRoot)
+            {error, [nearest_hinted(found_nowhere(
+                                      library_hidden(ern_resolve:out_of_reach(Diagnostic,
+                                                                              Namespace,
+                                                                              Resolved, AtRoot),
+                                                     Took), AtRoot))
                      || Diagnostic <- Diagnostics]};
         Checked ->
             Checked
@@ -1875,6 +1878,15 @@ found_nowhere(#diagnostic{unknown_namespace = [First | _]} = Diagnostic, IsFound
                                             ++ " under the source root or on the load path"}
     end;
 found_nowhere(Diagnostic, _IsFound) ->
+    Diagnostic.
+
+%% Report §11.5: Diagnostic with the help that names the nearest name its
+%% namespace exports, where the checker found one near and no other help
+%% stands; any other as it is.
+-spec nearest_hinted(ern_diagnostic:diagnostic()) -> ern_diagnostic:diagnostic().
+nearest_hinted(#diagnostic{help = undefined, nearest = Nearest} = Diagnostic) ->
+    Diagnostic#diagnostic{help = Nearest};
+nearest_hinted(Diagnostic) ->
     Diagnostic.
 
 %% The file a build takes for the module Root at the root: its source under

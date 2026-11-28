@@ -340,6 +340,22 @@ example.ern:3:1: expected a declaration (`export`, `type`, `abstract`, `fn`, `le
   | ^
 ```
 
+### `import` where a declaration stands (§4.2)
+
+```ernest-rejected
+import List
+
+export fn main() : Unit = Unit
+```
+
+```console
+$ ern build example.ern
+example.ern:1:1: expected a declaration (`export`, `type`, `abstract`, `fn`, `let`, `foreign`) instead of the name `import`
+1 | import List
+  | ^^^^^^
+  | = help: there is no `import`: a module is named where it is used, as `List.map`
+```
+
 ### A result annotated with `->` (§4.5)
 
 ```ernest-rejected
@@ -352,6 +368,20 @@ example.ern:1:20: a function's result is annotated with `:`, not `->`
 1 | fn double(n : Int) -> Int = n * 2
   |                    ^^
   | = help: write `: T` after the parameters, as a parameter's type is written
+```
+
+### A function's body after `->` (§5.3)
+
+```ernest-rejected
+fn f() : List(Int) = List.map([1, 2], fn(x) -> x + 1)
+```
+
+```console
+$ ern build example.ern
+example.ern:1:45: a function's body follows `=`, not `->`
+1 | fn f() : List(Int) = List.map([1, 2], fn(x) -> x + 1)
+  |                                             ^^
+  | = help: write `=` before the body, as `fn(x) = x + 1`
 ```
 
 ### `abstract` before something other than a type (§3.6, §4.4)
@@ -505,6 +535,7 @@ $ ern build example.ern
 example.ern:1:5: `after` is a reserved word, and names nothing
 1 | let after = 1
   |     ^^^^^
+  | = help: a `receive`'s `after` clause is its last, inside the braces: `| after 1000 -> ...`
 ```
 
 ### `<-` in a top-level `let` (§4.6)
@@ -842,6 +873,41 @@ example.ern:3:7: expected `;` or `}` instead of `)`
 2 |     let x = 1;
 3 |     x )
   |       ^
+```
+
+### An `=` after an expression (§5.4, §4.8)
+
+```ernest-rejected
+fn f(total : Int) : Int = {
+    total = total + 1;
+    total
+}
+```
+
+```console
+$ ern build example.ern
+example.ern:2:11: expected `;` or `}` instead of `=`
+1 | fn f(total : Int) : Int = {
+2 |     total = total + 1;
+  |           ^
+  | = help: there is no assignment: `let` binds a name, and equality is written `==`
+```
+
+### An `=` after a call's argument (§5.2)
+
+```ernest-rejected
+fn area(width : Int, height : Int) : Int = width * height
+
+fn f() : Int = area(width = 2, height = 3)
+```
+
+```console
+$ ern build example.ern
+example.ern:3:27: expected `,` or `)` instead of `=`
+2 |
+3 | fn f() : Int = area(width = 2, height = 3)
+  |                           ^
+  | = help: an argument is given by its position, and equality is written `==`
 ```
 
 ### A `let` without `=` or `<-` (§5.4)
@@ -1795,6 +1861,20 @@ $ ern build example.ern
 example.ern:1:16: unknown name List.count
 1 | fn f() : Int = List.count([1])
   |                ^^^^^^^^^^
+```
+
+### A qualified name near one its namespace exports (§4.2, §11.5)
+
+```ernest-rejected
+fn f(xs : List(Int)) : Unit = List.foreach(xs, fn(x) = Io.println(Int.toString(x)))
+```
+
+```console
+$ ern build example.ern
+example.ern:1:31: unknown name List.foreach
+1 | fn f(xs : List(Int)) : Unit = List.foreach(xs, fn(x) = Io.println(Int.toString(x)))
+  |                               ^^^^^^^^^^^^
+  | = help: the nearest name List exports is `List.forEach`
 ```
 
 ### A module found nowhere (§4.2, §11.5)
@@ -3394,6 +3474,21 @@ example.ern:1:57: the argument does not fit Fs.read: expected Path, found String
   | = help: write `Path(...)`
 ```
 
+### A lambda whose value is discarded where `Unit` is expected (§5.2, §5.4, §11.5)
+
+```ernest-rejected
+fn f() : Unit = List.forEach([1, 2, 3], fn(x) = x + 1)
+```
+
+```console
+$ ern build example.ern
+example.ern:1:41: the argument does not fit List.forEach: expected (Int) -> Unit, found (Int) -> Int
+1 | fn f() : Unit = List.forEach([1, 2, 3], fn(x) = x + 1)
+  |                 ------------ List.forEach : (List(a), (a) -> Unit receiving e) -> Unit receiving e
+  |                                         ^^^^^^^^^^^^^
+  | = help: `{ let _ = ...; Unit }` discards the value on purpose
+```
+
 ### A call of a value that is no function (§5.2)
 
 ```ernest-rejected
@@ -4387,7 +4482,7 @@ example.ern:6:17: g needs a mailbox, and f receives nothing
 6 | fn f() : Unit = g()
   |          ---- `: Unit` without `receiving` declares that f receives nothing
   |                 ^^^
-  | = help: give f its mailbox type, `receiving String`
+  | = help: give f its mailbox type, `receiving String`, or run g in a process of its own with `Process.run`
 ```
 
 ### A call of a function that receives, from one whose `receiving` is its result type's (§6.1, §11.5, Appendix A)
@@ -4414,7 +4509,7 @@ example.ern:9:17: take needs a mailbox, and maker receives nothing
   |              ----------------------- the `receiving` here is the result type's, and maker receives nothing
 9 |     let first = take();
   |                 ^^^^^^
-  | = help: write maker's mailbox type after its result type in parentheses, `: (() -> Int) receiving Msg`
+  | = help: write maker's mailbox type after its result type in parentheses, `: (() -> Int) receiving Msg`, or run take in a process of its own with `Process.run`
 ```
 
 ### A call of a parameter whose mailbox the caller chooses, from a function that receives nothing (§4.5, §6.1)

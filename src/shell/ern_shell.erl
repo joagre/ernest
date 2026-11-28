@@ -3034,7 +3034,9 @@ read_beam(File) ->
 %% segment's module, which the session loaded, hides a library's has the
 %% help that names the two (ern_build:library_hidden/2). Report §11.5: one
 %% whose first segment is found nowhere names the module, as the build
-%% names it (ern_build:found_nowhere/2).
+%% names it (ern_build:found_nowhere/2); where no help stands, the nearest
+%% name its namespace exports is named (ern_build:nearest_hinted/1), and
+%% otherwise the `:browse` that lists them (browse_hinted/2).
 load_hinted(Session, #diagnostic{unknown_namespace = [_ | _] = Namespace,
                                  help = undefined} = Diagnostic) ->
     case load_help(Session, [atom_to_list(Segment) || Segment <- Namespace]) of
@@ -3042,9 +3044,24 @@ load_hinted(Session, #diagnostic{unknown_namespace = [_ | _] = Namespace,
             Diagnostic#diagnostic{help = unicode:characters_to_list(Help)};
         none ->
             Hidden = ern_build:library_hidden(Diagnostic, fun(Root) -> took(Session, Root) end),
-            ern_build:found_nowhere(Hidden, fun(Segment) -> is_found(Session, Segment) end)
+            browse_hinted(Session, ern_build:nearest_hinted(
+                                     ern_build:found_nowhere(Hidden, fun(Segment) ->
+                                                                         is_found(Session, Segment)
+                                                                     end)))
     end;
 load_hinted(_Session, Diagnostic) ->
+    Diagnostic.
+
+%% Report §11.5, §11.2: an unknown qualified name with no help, no name
+%% being near, under a namespace `:browse` takes, has the `:browse` that
+%% lists the namespace's names as its help.
+browse_hinted(Session, #diagnostic{unknown_namespace = Namespace, help = undefined} = Diagnostic) ->
+    Text = ern_namespace:text(Namespace),
+    case lists:member(unicode:characters_to_binary(Text), browsable(Session)) of
+        true -> Diagnostic#diagnostic{help = ":browse " ++ Text ++ " lists " ++ Text ++ "'s names"};
+        false -> Diagnostic
+    end;
+browse_hinted(_Session, Diagnostic) ->
     Diagnostic.
 
 %% Report §4.2, §11.5: whether a first segment is found: a module the

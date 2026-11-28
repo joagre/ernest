@@ -1849,7 +1849,8 @@ names_in_diagnostics_test() ->
         {"unknown type Nope.Thing", undefined, []},
         {"unknown name App.Nope.frob", undefined, []},
         {"f needs a mailbox, and r1 receives nothing",
-         "give r1 its mailbox type, `receiving Util.Msg`",
+         "give r1 its mailbox type, `receiving Util.Msg`, or run f in a process of its own with"
+         " `Process.run`",
          ["`: Unit` without `receiving` declares that r1 receives nothing"]}],
        [{Message, Help, [Text || {_, Text} <- Labels]}
         || #diagnostic{message = Message, help = Help, labels = Labels}
@@ -5620,7 +5621,8 @@ effect_placement_test() ->
                  Open#diagnostic.help),
     Callee = diagnostic("type Msg = Go\nfn g() : Unit receiving Msg = receive { Go -> Unit }\n"
                         "fn f() : Unit = g()\n"),
-    ?assertEqual("give f its mailbox type, `receiving Msg`", Callee#diagnostic.help),
+    ?assertEqual("give f its mailbox type, `receiving Msg`, or run g in a process of its own"
+                 " with `Process.run`", Callee#diagnostic.help),
     Declared = diagnostic("type Msg = Go\n"
                           "fn root() : Unit receiving Never = Clock.sleep(1)\n"
                           "fn p() : Unit receiving Msg = root()\n"),
@@ -5655,7 +5657,8 @@ spawned_call_help_test() ->
                                   "export fn main() : Unit = {\n"
                                   "    let p = spawnMonitored(loop(0), Gone);\n    Unit\n}\n")),
     ?assertEqual({"loop needs a mailbox, and main receives nothing",
-                  "give main its mailbox type, `receiving Msg`"},
+                  "give main its mailbox type, `receiving Msg`, or run loop in a process of its"
+                  " own with `Process.run`"},
                  refusal_and_help(Loop ++ "export fn main() : Unit = loop(0)\n")).
 
 %% report §11.5, §3.4: a regression test. After a local fn or an annotated
@@ -5707,7 +5710,8 @@ result_type_receiving_labeled_test() ->
                  "4 |     let first = take();\n"
                  "  |                 ^^^^^^\n"
                  "  | = help: write maker's mailbox type after its result type in parentheses,"
-                 " `: (() -> Int) receiving Msg`\n",
+                 " `: (() -> Int) receiving Msg`, or run take in a process of its own with"
+                 " `Process.run`\n",
                  printed(maker("() -> Int receiving Msg",
                                "{\n    let first = take();\n    fn() = first\n}"))),
     Parenthesized = diagnostic(maker("(() -> Int receiving Msg)",
@@ -5732,7 +5736,8 @@ result_type_ending_in_receiving_test() ->
     Label = "the `receiving` here is the result type's, and maker receives nothing",
     Help = fun(Result) ->
                "write maker's mailbox type after its result type in parentheses, `: ("
-                   ++ Result ++ ") receiving Msg`"
+                   ++ Result ++ ") receiving Msg`, or run take in a process of its own with"
+                   " `Process.run`"
            end,
     Two = diagnostic(maker("() -> () -> Int receiving Msg",
                            "{ let first = take(); fn() = fn() = first }")),
@@ -5755,11 +5760,13 @@ result_type_ending_in_receiving_test() ->
 result_type_receiving_names_mailbox_test() ->
     ?assertEqual({"take needs a mailbox, and maker receives nothing",
                   "write maker's mailbox type after its result type in parentheses,"
-                  " `: ((Int) -> Int) receiving Msg`"},
+                  " `: ((Int) -> Int) receiving Msg`, or run take in a process of its own with"
+                  " `Process.run`"},
                  refusal_and_help(maker("(Int) -> Int receiving Msg",
                                         "{ let first = take(); fn(n : Int) = n + first }"))),
     ?assertEqual("write the lambda's mailbox type after its result type in parentheses,"
-                 " `: (() -> Int) receiving Msg`",
+                 " `: (() -> Int) receiving Msg`, or run take in a process of its own with"
+                 " `Process.run`",
                  (diagnostic(maker("Unit receiving Msg",
                                    "{ let g = fn() : (() -> Int receiving Msg) ="
                                    " { let first = take(); fn() = first }; Unit }")))
@@ -5806,30 +5813,32 @@ result_type_receiving_names_messages_test() ->
 %% ends in no `receiving`, so each keeps the label and the help of an
 %% annotation without `receiving`
 inner_receiving_keeps_label_and_help_test() ->
+    Help = "give maker its mailbox type, `receiving Msg`, or run take in a process of its own"
+           " with `Process.run`",
     Inner = diagnostic(maker("List(() -> Int receiving Msg)",
                              "{ let first = take(); [fn() = first] }")),
     ?assertEqual([{{3, 14, {3, 43}}, "`: List(() -> Int receiving Msg)` without `receiving`"
                                      " declares that maker receives nothing"}],
                  Inner#diagnostic.labels),
-    ?assertEqual("give maker its mailbox type, `receiving Msg`", Inner#diagnostic.help),
+    ?assertEqual(Help, Inner#diagnostic.help),
     Deeper = diagnostic(maker("() -> List(() -> Int receiving Msg)",
                               "{ let first = take(); fn() = [fn() = first] }")),
     ?assertEqual([{{3, 14, {3, 49}}, "`: () -> List(() -> Int receiving Msg)` without"
                                      " `receiving` declares that maker receives nothing"}],
                  Deeper#diagnostic.labels),
-    ?assertEqual("give maker its mailbox type, `receiving Msg`", Deeper#diagnostic.help),
+    ?assertEqual(Help, Deeper#diagnostic.help),
     Parameter = diagnostic(maker("(() -> Int receiving Msg) -> Int",
                                  "{ let first = take();"
                                  " fn(g : () -> Int receiving Msg) = first }")),
     ?assertEqual([{{3, 14, {3, 46}}, "`: (() -> Int receiving Msg) -> Int` without"
                                      " `receiving` declares that maker receives nothing"}],
                  Parameter#diagnostic.labels),
-    ?assertEqual("give maker its mailbox type, `receiving Msg`", Parameter#diagnostic.help),
+    ?assertEqual(Help, Parameter#diagnostic.help),
     Plain = diagnostic(maker("Unit", "{ let first = take(); Unit }")),
     ?assertEqual([{{3, 14, {3, 18}},
                    "`: Unit` without `receiving` declares that maker receives nothing"}],
                  Plain#diagnostic.labels),
-    ?assertEqual("give maker its mailbox type, `receiving Msg`", Plain#diagnostic.help).
+    ?assertEqual(Help, Plain#diagnostic.help).
 
 %% The first diagnostic as `ern build` prints it, the source named
 %% example.ern.
@@ -7139,3 +7148,165 @@ test_case_mailbox_test() ->
                         "let both = f(quiet) <> g(quiet)\n")),
     ?assertMatch("Test.Case" ++ _,
                  refusal("let t : Test.Case = Test.Case(name = \"t\", run = fn() = Test.Passed)")).
+
+%% report §11.5, Appendix E.21: where what needs the mailbox is a call of a
+%% function whose mailbox type is known, the help names `Process.run` as
+%% well; a `receive`, a `self`, a call that takes a wrap, a callee whose
+%% mailbox type is left open, the refusal of two mailbox types, a guard and
+%% a size expression keep their help
+process_run_named_test() ->
+    Inbox = "type Inbox = Item(Int) | Done\n"
+            "fn gatherHere(total : Int) : Int receiving Inbox = receive {\n"
+            "    Item(n) -> gatherHere(total + n)\n  | Done -> total\n}\n",
+    ?assertEqual({"gatherHere needs a mailbox, and main receives nothing",
+                  "give main its mailbox type, `receiving Inbox`, or run gatherHere in a process"
+                  " of its own with `Process.run`"},
+                 refusal_and_help(Inbox ++ "export fn main() : Unit = {\n"
+                                  "    let n = gatherHere(0);\n"
+                                  "    Io.println(Int.toString(n))\n}\n")),
+    ?assertEqual({"`receive` needs a mailbox, and main receives nothing",
+                  "give main its mailbox type with `receiving`, the type of the messages it takes"},
+                 refusal_and_help("export fn main() : Unit ="
+                                  " { let x = receive { y -> y }; Unit }\n")),
+    ?assertEqual({"self needs a mailbox, and tell receives nothing",
+                  "give tell its mailbox type, `receiving e`"},
+                 refusal_and_help("fn tell() : Address(a) = self()\n")),
+    ?assertEqual({"skip needs a mailbox, and f receives nothing",
+                  "give f its mailbox type, `receiving e`"},
+                 refusal_and_help("fn skip() = receive { _ -> Unit }\nfn f() : Unit = skip()\n")),
+    ?assertEqual({"monitor needs a mailbox, and watch receives nothing",
+                  "give watch its mailbox type, `receiving Msg`"},
+                 refusal_and_help("type Msg = Died(Down)\n"
+                                  "fn watch(p : Process) : Unit = monitor(p, Died)\n")),
+    ?assertEqual({"watchAll needs a mailbox, and watch receives nothing",
+                  "give watch its mailbox type, `receiving Msg`"},
+                 refusal_and_help("type Msg = Died(Down)\n"
+                                  "fn watchAll(p : Process, wrap : (Down) -> m) : Unit receiving m"
+                                  " = monitor(p, wrap)\n"
+                                  "fn watch(p : Process) : Unit = watchAll(p, Died)\n")),
+    ?assertEqual({"gatherHere needs mailbox Inbox, and the mailbox here is Other", undefined},
+                 refusal_and_help(Inbox ++ "type Other = Other\n"
+                                  "fn f() : Unit receiving Other ="
+                                  " { let n = gatherHere(0); Unit }\n")),
+    ?assertEqual({"gatherHere needs a mailbox, and a guard receives nothing",
+                  "compute the value before the match"},
+                 refusal_and_help(Inbox ++ "fn f(n : Int) : Int receiving Inbox =\n"
+                                  "    match n { k when gatherHere(k) > 0 -> k | _ -> 0 }\n")),
+    ?assertEqual({"gatherHere needs a mailbox, and a size expression receives nothing",
+                  "compute the size before the match"},
+                 refusal_and_help(Inbox ++ "fn f(b : Bytes) : Int receiving Inbox =\n"
+                                  "    match b { <<x:size(gatherHere(0))>> -> x | _ -> 0 }\n")).
+
+%% report §11.5: an unknown qualified name keeps the nearest name of its
+%% kind that its namespace exports, by `string:jaro_similarity/2` above
+%% 0.85 and of two as similar the later by code point, written in its
+%% shortest form where the error stands, a name, a type and a constructor
+%% alike; a private name, an abstract type's constructor and a member are
+%% none, in the module's own namespace too, and a name none is near to has
+%% none. The help is the build's (ern_build:nearest_hinted/1)
+nearest_name_test() ->
+    Util = "export type Shape = Circle(Float) | Square(Float)\n"
+           "export abstract type Handle = Handle(Int) | Handles(Int)\n"
+           "type Secret = Secret(Int)\n"
+           "export fn area(s : Shape) : Float = 1.0\n"
+           "fn areas(s : Shape) : Float = 2.0\n"
+           "export fn handle() : Handle = Handle(1)\n",
+    Main = "fn a() : Util.Shape = Util.Circel(1.0)\n"
+           "fn b() : Float = Util.areaa(Util.Circle(1.0))\n"
+           "fn c(x : Util.Shap) : Unit = Unit\n"
+           "fn d() : Util.Handle = Util.Handlex(1)\n"
+           "fn e() : Float = Util.aresa(Util.Circle(1.0))\n"
+           "fn f(x : Util.Secrte) : Unit = Unit\n"
+           "fn g() : Float = Util.zzz(Util.Circle(1.0))\n"
+           "export fn local() : Int = 1\n"
+           "fn h() : Int = App.Main.locla()\n"
+           "fn helper() : Int = 1\n"
+           "fn k() : Int = App.Main.helpr()\n",
+    Near = fun(Name) -> "the nearest name App.Util exports is `Util." ++ Name ++ "`" end,
+    ?assertEqual([{"unknown constructor App.Util.Circel", Near("Circle")},
+                  {"unknown name App.Util.areaa", Near("area")},
+                  {"unknown type App.Util.Shap", Near("Shape")},
+                  {"unknown constructor App.Util.Handlex", undefined},
+                  {"unknown name App.Util.aresa", Near("area")},
+                  {"unknown type App.Util.Secrte", undefined},
+                  {"unknown name App.Util.zzz", undefined},
+                  {"unknown name App.Main.locla", "the nearest name App.Main exports is `local`"},
+                  {"unknown name App.Main.helpr", undefined}],
+                 [{Message, Nearest}
+                  || #diagnostic{message = Message, nearest = Nearest, help = undefined}
+                         <- nested_diagnostics(Util, Main), lists:prefix("unknown", Message)]),
+    Nearest = fun(Text) ->
+                  {error, [#diagnostic{nearest = Found} | _]} = check(Text),
+                  Found
+              end,
+    %% above the bar: 0.884, 0.905, 0.944, 0.917 and 0.875
+    ?assertEqual("the nearest name List exports is `List.foldLeft`",
+                 Nearest("fn f() : Int = List.fold_left([1], 0, fn(s, x) = s + x)\n")),
+    ?assertEqual("the nearest name List exports is `List.forEach`",
+                 Nearest("fn f() : Unit = List.foreach([1], fn(x) = Unit)\n")),
+    ?assertEqual("the nearest name List exports is `List.filter`",
+                 Nearest("fn f() : List(Int) = List.fitler([1], fn(x) = x > 0)\n")),
+    ?assertEqual("the nearest name Address exports is `Address.call`",
+                 Nearest("fn f() : Unit = Address.cal()\n")),
+    ?assertEqual("the nearest name Int exports is `Int.toString`",
+                 Nearest("fn f() : String = Int.toStr(1)\n")),
+    %% at or below it: `toSt` is 0.833 like `toString`, just below, `foldl`
+    %% 0.767 like `foldLeft`, `length` 0.667 like `get`, `int` 0.651 like
+    %% `nextInt`, and `each` 0 like `forEach`
+    ?assertEqual(undefined, Nearest("fn f() : String = Int.toSt(1)\n")),
+    ?assertEqual(undefined, Nearest("fn f() : Int = List.foldl([1], 0, fn(s, x) = s + x)\n")),
+    ?assertEqual(undefined, Nearest("fn f() : Int = List.length([1])\n")),
+    ?assertEqual(undefined, Nearest("fn f() : Int = Random.int(3)\n")),
+    ?assertEqual(undefined, Nearest("fn f() : Unit = List.each([1], fn(x) = Unit)\n")),
+    %% two as similar, 0.889, the later by code point
+    {error, [#diagnostic{nearest = Tied} | _]} =
+        nested_check("export fn totala() : Int = 1\nexport fn totalb() : Int = 2\n",
+                     "fn f() : Int = Util.totalx()\n"),
+    ?assertEqual("the nearest name App.Util exports is `Util.totalb`", Tied).
+
+nested_check(Exporter, Importer) ->
+    {error, nested_diagnostics(Exporter, Importer)}.
+
+%% report §4.8: an operator's help reads its left operand, and its right
+%% where the left is read from neither a parameter nor a local
+right_operand_annotated_test() ->
+    First = "fn first(pair : #(a, b)) : a = { let #(x, _) = pair; x }\n",
+    ?assertEqual({"the operand type of `+` is not determined", "annotate the parameter, `n : ...`"},
+                 refusal_and_help(First ++ "fn scale(n) = fn(pair) = first(pair) + n\n")),
+    ?assertEqual({"the operand type of `+` is not determined", "annotate the parameter, `x : ...`"},
+                 refusal_and_help("fn adder(n) = fn(x) = x + n\n")),
+    ?assertEqual({"the operand type of `+` is not determined",
+                  "annotate the local, `let k : ... = ...`"},
+                 refusal_and_help(First ++ "fn f(p) = {"
+                                  " let k = first(p); fn(q) = first(q) + k }\n")),
+    ?assertEqual({"the operand type of `+` is not determined",
+                  "annotate the value where it is bound"},
+                 refusal_and_help(First ++ "fn g(p, q) = first(p) + first(q)\n")).
+
+%% report §11.5, §5.4: a lambda's mismatch where a function whose result
+%% is Unit is expected, at the result alone, has the help that writes the
+%% block that discards the value; a function passed by name keeps the
+%% types' help, and so does a lambda whose parameters or mailbox differ too
+discarded_lambda_value_test() ->
+    Ride = "fn ride(trip : Int) : Unit = Unit\n",
+    ?assertEqual({"the argument does not fit List.forEach: expected (Int) -> Unit,"
+                  " found (Int) -> Address(a)",
+                  "`{ let _ = ...; Unit }` discards the value on purpose"},
+                 refusal_and_help(Ride ++ "export fn main() : Unit ="
+                                  " List.forEach([1, 2, 3],"
+                                  " fn(trip) = spawn(fn() = ride(trip)))\n")),
+    ?assertEqual({"the argument does not fit List.forEach: expected (Int) -> Unit,"
+                  " found (Int) -> Int",
+                  "`{ let _ = ...; Unit }` discards the value on purpose"},
+                 refusal_and_help("fn f() : Unit = List.forEach([1], fn(x) = x + 1)\n")),
+    ?assertEqual("the types differ at Unit and Address(a)",
+                 element(2, refusal_and_help(
+                              "fn start(trip : Int) : Address(a) = spawn(fn() = Unit)\n"
+                              "export fn main() : Unit = List.forEach([1, 2, 3], start)\n"))),
+    ?assertNotEqual("`{ let _ = ...; Unit }` discards the value on purpose",
+                    element(2, refusal_and_help(
+                                 "fn f() : Unit = List.forEach([1], fn(x : String) = 1)\n"))),
+    ?assertNotEqual("`{ let _ = ...; Unit }` discards the value on purpose",
+                    element(2, refusal_and_help(
+                                 "fn g(h : (Int) -> Unit) : Unit = h(1)\n"
+                                 "fn f() : Unit = g(fn(x) = receive { 1 -> 2 })\n"))).

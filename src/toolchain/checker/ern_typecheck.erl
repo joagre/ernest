@@ -105,7 +105,12 @@
               generalizing = false, provided = [], inferring = [], requirement = [], failed = [],
               signature = [], definition, private_types = #{}, private_values = #{},
               back_end = #{}, foreign = #{}, declaring = #{}, uses = #{}, binder = none,
-              definition_type, shortest = [], parameters = #{}, function, spawned_call = none}).
+              definition_type, shortest = [], parameters = #{}, function, spawned_call = none,
+              exported = []}).
+%% exported: the qualified names of the types and values the module's own
+%% declarations export, among which the nearest name of its own namespace
+%% is chosen (nearest/4, report §11.5)
+%%
 %% parameters: the schemes the parameters in scope were bound at, by name, so
 %% that a local of a name is told a parameter where its binding is still
 %% the parameter's (local_kind/2, report §11.5)
@@ -302,7 +307,10 @@ check(Namespace, Parsed, Interfaces, SessionScope, Prelude) ->
 checked(Namespace, Parsed, Interfaces, SessionScope, Prelude, Shortest, Forms) ->
     Declarations = builtin_operators(Namespace, Parsed),
     Seeded = (seeded(Interfaces, Prelude))#env{namespace = Namespace, shortest = Shortest},
-    Env = Seeded#env{session_scope = SessionScope},
+    %% report §11.5: the code a diagnostic writes takes its forms from the
+    %% start, an unknown type's help in a declaration's among it
+    Env = Seeded#env{session_scope = SessionScope, exported = exported(Declarations, Seeded),
+                     type_state = ern_types:set_forms(Forms, Seeded#env.type_state)},
     try
         one_clause(Parsed),
         declared_twice(Declarations),
@@ -1010,7 +1018,7 @@ lookup_type_name(Span, Namespace, Name, #env{types = Types} = Env) ->
 %% private, which that module's interface carries since an exported
 %% declaration names it (§11.1), is refused as private.
 -spec unknown_type(ern_diagnostic:span(), [atom()], env()) -> no_return().
-unknown_type(Span, QualifiedName, #env{private_types = PrivateTypes}) ->
+unknown_type(Span, QualifiedName, #env{private_types = PrivateTypes} = Env) ->
     case is_map_key(QualifiedName, PrivateTypes) of
         true ->
             Module = lists:droplast(QualifiedName),
@@ -1018,7 +1026,7 @@ unknown_type(Span, QualifiedName, #env{private_types = PrivateTypes}) ->
                        ++ ern_namespace:text(Module) ++ " keeps private", [],
                  export_help("type", QualifiedName, Module));
         false ->
-            unknown(Span, "type", QualifiedName)
+            unknown(Span, "type", QualifiedName, Env)
     end.
 
 %% Report §11.5: the help of a refused private name writes its export in
@@ -3281,6 +3289,16 @@ annotatable(#e_var{namespace = [], name = Name, referent = var}, Env) -> local_k
 annotatable(#e_selection{expr = Expr}, Env) -> annotatable(Expr, Env);
 annotatable(_, _) -> undefined.
 
+%% Report §4.8: the local an operator's help names, its left operand's,
+%% and its right one's where the left is read from neither a parameter nor
+%% a local.
+operands_local(Operands, Env) ->
+    case [Local || Operand <- Operands, Local <- [annotatable(Operand, Env)],
+                   Local =/= undefined] of
+        [Local | _] -> Local;
+        [] -> undefined
+    end.
+
 %% A local is a parameter where its binding is the one a parameter made;
 %% a name no program spells, which a path's update binds (§5.6), is no
 %% local to annotate.
@@ -3631,10 +3649,10 @@ literal_type(bool) -> ?BOOL.
 %% result: the operand type for Int, Float, and `<>`; Bool for an
 %% ordering; a user type's own member, `T.+` or `T.compare`, instantiated
 %% and applied to two operands of the type, or `T.negate` to one, since
-%% prefix `-` is `negate` in the operand type's namespace (§5.1). Operand,
-%% the left one as typed, names the local an unresolved operator asks to
-%% annotate (annotatable/1).
-operator_result(Span, Operator, Operand, OperandType, Env) ->
+%% prefix `-` is `negate` in the operand type's namespace (§5.1). Operands,
+%% as typed and the left one first, name the local an unresolved operator
+%% asks to annotate (operands_local/2).
+operator_result(Span, Operator, Operands, OperandType, Env) ->
     case ern_types:resolve(OperandType, Env#env.type_state) of
         {tvar, _} = Variable ->
             case required_operator(Operator, Variable, Env) of
@@ -3644,7 +3662,7 @@ operator_result(Span, Operator, Operand, OperandType, Env) ->
                     {Result, TypeState} = ern_types:fresh(Env#env.type_state),
                     Deferred = #deferred_operator{span = Span, operator = Operator,
                                                   operand_type = OperandType, result = Result,
-                                                  local = annotatable(Operand, Env)},
+                                                  local = operands_local(Operands, Env)},
                     {Result, Env#env{type_state = TypeState,
                                      deferred = [Deferred | Env#env.deferred]}}
             end;
@@ -5201,7 +5219,7 @@ infer(#e_selection{span = Span, expr = Operand, field = Field, field_span = Fiel
     {Expr#e_selection{expr = TypedOperand, type = Type}, Type, Env2#env{type_state = TypeState}};
 infer(#e_negation{span = Span, expr = Operand} = Expr, Env) ->
     {TypedOperand, OperandType, Env1} = infer(Operand, Env),
-    {Closed, Env2} = operator_result(Span, negate, TypedOperand, OperandType, Env1),
+    {Closed, Env2} = operator_result(Span, negate, [TypedOperand], OperandType, Env1),
     {Type, TypeState} = open_effect(Closed, Env2#env.type_state),
     Member = operator_member(Span, negate, OperandType),
     {Expr#e_negation{expr = TypedOperand, member = Member, type = Type}, Type,
@@ -5476,7 +5494,8 @@ check_expr(#e_constructor{} = Expr, Expected, Rule, Origin, Env) ->
      unify_at(ern_ast:span(Expr), Expected, Type, expecting(Type, Origin, Env1), Rule, Origin)};
 check_expr(#e_lambda{} = Expr, Expected, Rule, Origin, Env) ->
     {Typed, Type, Use, Env1} = lambda(Expr, Env),
-    Env2 = unify_at(ern_ast:span(Expr), Expected, Type, expecting(Type, Origin, Env1), Rule,
+    Env2 = unify_at(ern_ast:span(Expr), Expected, Type, expecting(Type, Origin, Env1),
+                    discarded_rule(Rule, Expected, Type, Env1),
                     receiving_origin(Origin, Use, {Expected, Typed}, Env1#env.type_state)),
     New = length(Env1#env.receives) - length(Env#env.receives),
     never_given(lists:sublist(Env1#env.receives, New), Origin, Env2),
@@ -5486,6 +5505,34 @@ check_expr(Expr, Expected, Rule, Origin, Env) ->
     {Typed, Type, Env1} = infer(Expr, Env),
     {Typed, Type,
      unify_at(ern_ast:span(Expr), Expected, Type, expecting(Type, Origin, Env1), Rule, Origin)}.
+
+%% Report §11.5, §5.4: a lambda of type Actual where a function whose result
+%% is Unit is expected, the two differing at the result alone, has the help
+%% that writes the block that discards the lambda's value; a help of Rule's
+%% own stands.
+discarded_rule(Rule, Expected, Actual, #env{type_state = TypeState, rigid = Rigid}) ->
+    case {ern_types:resolve(Expected, TypeState), ern_types:resolve(Actual, TypeState)} of
+        {{tfn, _, _, Result} = Function, {tfn, Params, Effect, Found}} ->
+            Value = ern_types:resolve(Found, TypeState),
+            Discarded = ern_types:resolve(Result, TypeState) =:= ?UNIT
+                andalso Value =/= ?UNIT andalso element(1, Value) =/= tvar
+                andalso case ern_types:unify(Function, {tfn, Params, Effect, Result},
+                                             TypeState) of
+                            {ok, TypeState1} -> rigid_kept(Rigid, TypeState1);
+                            {error, _} -> false
+                        end,
+            case Discarded of
+                true -> discarding(Rule);
+                false -> Rule
+            end;
+        _ ->
+            Rule
+    end.
+
+discarding({named, Rule, Named}) -> {named, discarding(Rule), Named};
+discarding(Text) when is_list(Text) ->
+    {help, Text, "`{ let _ = ...; Unit }` discards the value on purpose"};
+discarding(Rule) -> Rule.
 
 %% Report §5.6, §11.5: a construction, Expected the type expected of it or
 %% undefined. A fill fills each field at the field's type, which the
@@ -5672,7 +5719,8 @@ receive_guard(#e_binop{span = Span, operator = Operator, left = Left, right = Ri
                {tvar, _} ->
                    Deferred = #deferred_guard_order{span = Span, operator = Operator,
                                                     operand_type = node_type(Left),
-                                                    local = annotatable(Left, Env)},
+                                                    local = operands_local([Left, Right],
+                                                                           Env)},
                    Env#env{deferred = [Deferred | Env#env.deferred]};
                Type ->
                    guard_order(Span, Type, Env),
@@ -5949,7 +5997,7 @@ use_effect(Span, Name, Effect,
                         {error, _Reason} ->
                             case spawn_help(Span, Env) of
                                 undefined ->
-                                    needs_mailbox(Span, Name, Effect, Origin, TypeState);
+                                    call_needs_mailbox(Span, Name, Effect, Origin, TypeState);
                                 Help ->
                                     fail(Span, Name ++ " needs a mailbox, and " ++ what(Origin)
                                                ++ " receives nothing", labels(Origin), Help)
@@ -6025,6 +6073,39 @@ needs_mailbox(Span, Name, Effect, Origin, TypeState) ->
 needs_mailbox(Span, Name, Need, Origin) ->
     fail(Span, Name ++ " needs a mailbox, and " ++ what(Origin) ++ " receives nothing",
          labels(Origin), help(Origin, Need)).
+
+%% Report §11.5, Appendix E.21: a call of a function whose mailbox type is
+%% known, Effect, in a function that receives nothing, has the help that
+%% names `Process.run` as well, which runs the callee in a process of its
+%% own; a `receive` and a `self` have needs_mailbox/5's alone, and so do a
+%% call that takes a wrap, whose callee's mailbox variable stands in a
+%% value position of its type, as `monitor`'s does, since the messages it
+%% makes reach the process that calls it, and a guard, a size expression
+%% and a top-level `let`, whose origin's help is its own text.
+-spec call_needs_mailbox(ern_diagnostic:span(), string(), term(), term(), term()) ->
+          no_return().
+call_needs_mailbox(Span, Name, {tvar, Id} = Effect, Origin, TypeState) ->
+    case ern_types:is_marked_in_value_position(Id, TypeState) of
+        true -> needs_mailbox(Span, Name, Effect, Origin, TypeState);
+        false -> run_needs_mailbox(Span, Name, Effect, Origin, TypeState)
+    end;
+call_needs_mailbox(Span, Name, Effect, Origin, TypeState) ->
+    run_needs_mailbox(Span, Name, Effect, Origin, TypeState).
+
+-spec run_needs_mailbox(ern_diagnostic:span(), string(), term(), term(), term()) ->
+          no_return().
+run_needs_mailbox(Span, Name, Effect, Origin, TypeState) ->
+    case {ern_types:resolve(Effect, TypeState), Origin} of
+        {{tvar, _}, _} ->
+            needs_mailbox(Span, Name, Effect, Origin, TypeState);
+        {_, #effect_origin{help = Help}} when not is_tuple(Help) ->
+            needs_mailbox(Span, Name, Effect, Origin, TypeState);
+        {Type, _} ->
+            Need = {mailbox, ern_types:format(Type, ern_types:as_code(TypeState))},
+            fail(Span, Name ++ " needs a mailbox, and " ++ what(Origin) ++ " receives nothing",
+                 labels(Origin), help(Origin, Need) ++ ", or run " ++ Name
+                                 ++ " in a process of its own with `Process.run`")
+    end.
 
 %% Report §3.9, §11.5: a call whose mailbox type Effect would bind an
 %% annotation's variable, which stands for every type a caller may choose,
@@ -6310,7 +6391,7 @@ binop_type(Span, Operator, Left, LeftType, Right, RightType, Env) ->
     %% report §4.8: an operator a type may declare and an ordering resolve
     %% by the operand type
     true = lists:member(Operator, ?USEROPS ++ ?ORDER),
-    operator_result(Span, Operator, Left, LeftType,
+    operator_result(Span, Operator, [Left, Right], LeftType,
                     same_operands(Operator, Left, LeftType, Right, RightType, Env)).
 
 same_operands(Operator, Left, LeftType, Right, RightType, Env) ->
@@ -7684,7 +7765,7 @@ lookup_global(Span, Namespace, Name, #env{globals = Globals} = Env) ->
 %% of another module, whose interface carries it (§11.1), is refused as
 %% private, as a private type is (unknown_type/3).
 -spec unknown_value(ern_diagnostic:span(), [atom()], env()) -> no_return().
-unknown_value(Span, QualifiedName, #env{private_values = PrivateValues}) ->
+unknown_value(Span, QualifiedName, #env{private_values = PrivateValues} = Env) ->
     case PrivateValues of
         #{QualifiedName := {Kind, Module}} ->
             Keyword = case Kind of
@@ -7695,7 +7776,7 @@ unknown_value(Span, QualifiedName, #env{private_values = PrivateValues}) ->
                         ern_namespace:text(Module), " keeps private"], [],
                  export_help(Keyword, QualifiedName, Module));
         _ ->
-            unknown(Span, "name", QualifiedName)
+            unknown(Span, "name", QualifiedName, Env)
     end.
 
 %% Report §4.2, §11.2: the declaration a qualified name of another module
@@ -7775,7 +7856,7 @@ lookup_constructor(Span, Namespace, Name,
 %% module keeps private, which that module's interface carries (§11.1), is
 %% refused as the private type's, as the type itself is (unknown_type/3).
 -spec unknown_constructor(ern_diagnostic:span(), [atom()], env()) -> no_return().
-unknown_constructor(Span, QualifiedName, #env{private_types = PrivateTypes}) ->
+unknown_constructor(Span, QualifiedName, #env{private_types = PrivateTypes} = Env) ->
     case [TypeQualifiedName
           || TypeQualifiedName := #type_info{constructors = Constructors} <- PrivateTypes,
              lists:keymember(QualifiedName, #constructor_info.qualified_name, Constructors)] of
@@ -7786,7 +7867,7 @@ unknown_constructor(Span, QualifiedName, #env{private_types = PrivateTypes}) ->
                        ++ ern_namespace:text(Module) ++ " keeps private", [],
                  export_help("type", TypeQualifiedName, Module));
         [] ->
-            unknown(Span, "constructor", QualifiedName)
+            unknown(Span, "constructor", QualifiedName, Env)
     end.
 
 %% Report §4.2, §11.5: a plain constructor nothing declares is unknown,
@@ -7979,6 +8060,12 @@ tcons({tfn, Params, Effect, Result}, among) ->
     lists:append([tcons(Type, among) || Type <- [Effect | Params] ++ [Result]]);
 tcons(_, _) ->
     [].
+
+%% The qualified names of the types and values the declarations export.
+exported(Declarations, Env) ->
+    [QualifiedName || Declaration <- Declarations,
+                      {true, QualifiedName} <- [exported_type(Declaration, Env),
+                                                exported_value(Declaration, Env)]].
 
 exported_type(#type_declaration{export = true, name = Name}, Env) ->
     {true, Env#env.namespace ++ [Name]};
@@ -8226,13 +8313,92 @@ unknown_name(Span, Name, Help) ->
 
 %% Report §11.2: a qualified name that names nothing in scope, its
 %% namespace kept for the shell, which names the `:load` that would put
-%% its module in scope.
--spec unknown(ern_diagnostic:position() | ern_diagnostic:span(), string(), [atom()]) -> no_return().
-unknown(Span, What, QualifiedName) ->
+%% its module in scope. Report §11.5: the nearest name of What's kind its
+%% namespace exports is kept beside, for the help where no other stands.
+-spec unknown(ern_diagnostic:position() | ern_diagnostic:span(), string(), [atom()], env()) ->
+          no_return().
+unknown(Span, What, QualifiedName, Env) ->
+    Namespace = lists:droplast(QualifiedName),
     throw({type_error, #diagnostic{span = ern_diagnostic:span(Span),
                                    message = "unknown " ++ What ++ " "
                                              ++ ern_namespace:text(QualifiedName),
-                                   unknown_namespace = lists:droplast(QualifiedName)}}).
+                                   unknown_namespace = Namespace,
+                                   nearest = nearest(What, Namespace, lists:last(QualifiedName),
+                                                     Env)}}).
+
+%% Report §11.5: the help that names the name of What's kind Namespace
+%% exports that is nearest to Name: the most similar by the host's
+%% `string:jaro_similarity/2`, of two as similar the later by code point,
+%% where its similarity is above 0.85; undefined where none is. The bar is
+%% Ernest's (the log's *The First Hour Decided*): at the host compiler's
+%% 0.66, over the library's exports, the nearest name was more often a
+%% wrong function than the one meant, `String.length` giving
+%% `String.endsWith`, and above 0.85 it is a name misspelled or spelled
+%% another way. The names
+%% are those another module writes: neither a private one, in the module's
+%% own namespace too, nor a member, nor an abstract type's constructor, and
+%% none under a namespace no source writes, which holds a `$` (§11.2). The
+%% namespace prints whole, and the name in its shortest resolving form
+%% where the error stands.
+nearest(What, Namespace, Name, Env) ->
+    Written = atom_to_list(Name),
+    case [{string:jaro_similarity(Written, Text), Text, Candidate}
+          || Candidate <- nearest_candidates(What, Namespace, Env),
+             Text <- [atom_to_list(Candidate)]] of
+        [] ->
+            undefined;
+        Similarities ->
+            case lists:last(lists:sort(Similarities)) of
+                {Similarity, _, Nearest} when Similarity > 0.85 ->
+                    "the nearest name " ++ ern_namespace:text(Namespace) ++ " exports is `"
+                        ++ ern_namespace:text(written_form(Namespace, Nearest, Env)) ++ "`";
+                _ ->
+                    undefined
+            end
+    end.
+
+nearest_candidates(What, Namespace, #env{namespace = Own, exported = Exported} = Env) ->
+    IsWritten = fun(QualifiedName) ->
+                    Namespace =/= Own orelse lists:member(QualifiedName, Exported)
+                end,
+    case lists:any(fun(Segment) -> lists:member($$, atom_to_list(Segment)) end, Namespace) of
+        true -> [];
+        false -> candidates(What, Namespace, IsWritten, Env)
+    end.
+
+candidates("name", Namespace, IsWritten, #env{globals = Globals} = Env) ->
+    [Name || QualifiedName := _ <- Globals, lists:droplast(QualifiedName) =:= Namespace,
+             Name <- [lists:last(QualifiedName)], is_value_name(Name),
+             IsWritten(QualifiedName), not is_member_name(Namespace, Name, Env)];
+candidates("type", Namespace, IsWritten, #env{types = Types}) ->
+    [lists:last(QualifiedName) || QualifiedName := _ <- Types,
+                                  lists:droplast(QualifiedName) =:= Namespace,
+                                  IsWritten(QualifiedName)];
+candidates("constructor", Namespace, IsWritten,
+           #env{constructors = Constructors, types = Types}) ->
+    [lists:last(QualifiedName)
+     || QualifiedName := #constructor_info{type_qualified_name = Type} <- Constructors,
+        lists:droplast(QualifiedName) =:= Namespace, IsWritten(Type),
+        #type_info{abstract = false} <- [maps:get(Type, Types, undefined)]].
+
+%% Namespace.Name in its shortest resolving form where the error stands:
+%% the module's own name plain, but where a local hides it, and another
+%% module's in its namespace's shortest form (report §4.2, §11.5).
+written_form(Own, Name, #env{namespace = Own, shortest = Shortest, locals = Locals}) ->
+    case is_map_key(Name, Locals) of
+        true -> Shortest ++ [Name];
+        false -> [Name]
+    end;
+written_form(Namespace, Name, #env{type_state = TypeState}) ->
+    ern_types:code_namespace(Namespace, TypeState) ++ [Name].
+
+%% Whether a name is one an expression writes, a function's or a
+%% binding's, and no operator's.
+is_value_name(Name) ->
+    case atom_to_list(Name) of
+        [First | _] -> First >= $a andalso First =< $z;
+        [] -> false
+    end.
 
 -spec fail(ern_diagnostic:position() | ern_diagnostic:span(), io_lib:chars(),
            [{ern_diagnostic:span(), string()}], string() | undefined) -> no_return().

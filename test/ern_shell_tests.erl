@@ -6011,6 +6011,35 @@ load_help() ->
                                                 " the load path\n1 | Zz.f()\n  | ^^^^\n">>)),
     ?assertEqual(4, length(binary:matches(Output, Help))).
 
+%% report §11.5, §11.2: at the prompt an unknown qualified name is helped
+%% with the nearest name its namespace exports, and where none is above the
+%% bar, `foldl` 0.767 like `foldLeft`, and `:browse` takes the namespace,
+%% with the `:browse` that lists its names; the `:load` that puts an
+%% unloaded module in scope stands in their place
+nearest_name_at_the_prompt_test_() ->
+    ern_harness:counted_test({waits, 1}, fun nearest_name_at_the_prompt/0).
+
+nearest_name_at_the_prompt() ->
+    Dir = ern_helpers:tmp("ern_nearest_name_"),
+    ok = file:write_file(filename:join(Dir, "greet.ern"), "export fn hello() : String = \"hi\"\n"),
+    {0, Output} =
+        source_root_session(Dir, "List.foreach\nList.foldl([1], 0, fn(s, x) = s + x)\n"
+                                 "Address.cal\nGreet.helo()\n:load Greet\nGreet.helo()\n"
+                                 "Greet.zz()\n"),
+    [?assertMatch({Said, {_, _}}, {Said, binary:match(Output, Said)})
+     || Said <- [<<"unknown name List.foreach\n1 | List.foreach\n  | ^^^^^^^^^^^^\n"
+                   "  | = help: the nearest name List exports is `List.forEach`\n">>,
+                 <<"unknown name List.foldl\n1 | List.foldl([1], 0, fn(s, x) = s + x)\n"
+                   "  | ^^^^^^^^^^\n  | = help: :browse List lists List's names\n">>,
+                 <<"unknown name Address.cal\n1 | Address.cal\n  | ^^^^^^^^^^^\n"
+                   "  | = help: the nearest name Address exports is `Address.call`\n">>,
+                 <<"unknown name Greet.helo\n1 | Greet.helo()\n  | ^^^^^^^^^^\n"
+                   "  | = help: :load Greet puts it in scope\n">>,
+                 <<"unknown name Greet.helo\n1 | Greet.helo()\n  | ^^^^^^^^^^\n"
+                   "  | = help: the nearest name Greet exports is `Greet.hello`\n">>,
+                 <<"unknown name Greet.zz\n1 | Greet.zz()\n  | ^^^^^^^^\n"
+                   "  | = help: :browse Greet lists Greet's names\n">>]].
+
 %% report §4.2, §11.1, §11.2: `:load` refuses a module one of whose
 %% namespace's segments is taken as the build refuses its file, and the
 %% session goes on; a name under that module is answered with the

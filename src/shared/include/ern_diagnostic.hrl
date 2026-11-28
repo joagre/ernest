@@ -4,7 +4,7 @@
 
 -record(diagnostic, {span, message, labels = [], help, incomplete = false,
                      expected = undefined, within = undefined, unknown_namespace = undefined,
-                     unknown_name = undefined}).
+                     unknown_name = undefined, nearest = undefined}).
 %% span: ern_diagnostic:span(), the primary span.
 %% message: string(), the first line.
 %% labels: [{ern_diagnostic:span(), string()}], the secondary spans the message
@@ -25,6 +25,10 @@
 %%   name in its initializer among them (§5), for a doc example's help to
 %%   write a name its module exports qualified (ern_examples:qualifying/2);
 %%   `undefined` for every other failure.
+%% nearest: string() | undefined, the help that names the nearest name of
+%%   its kind that the namespace of an unknown qualified name exports
+%%   (§11.5), which is the help where none of §4.2's or the shell's `:load`
+%%   stands (ern_build:nearest_hinted/1); `undefined` where none is near.
 
 %% Where a constructor's field's name stands, kind `field`; or where its
 %% first argument would stand and could be a field's name or a value,

@@ -2438,6 +2438,53 @@ hidden_name_help_test() ->
                {"top/shell.ern", Calls}],
               <<"shell.ern:1:51: unknown name Top.Shell.Util.g\n">>, none}]].
 
+%% report §11.5: `ern build` helps an unknown qualified name with the
+%% nearest name of its kind its namespace exports, a library's and a
+%% program's module's alike, written in its shortest form where the error
+%% stands, and with none where none is above the bar, `foldl` 0.767 like
+%% `foldLeft`, nor with `:browse`, the prompt's; a help §4.2 gives stands in
+%% its place, the one that names a nearer module hiding the root's and the
+%% one that names a module hiding a library's
+nearest_name_help_test() ->
+    Dir = tmp(),
+    write(Dir, "src/shapes.ern", "export type Shape = Circle(Float) | Square(Float)\n"
+                                 "export fn area(s : Shape) : Float = 1.0\n"),
+    write(Dir, "src/top/shell/codec.ern", "export fn encode(n : Int) : String = \"x\"\n"),
+    write(Dir, "src/top/shell.ern", "export fn coded() : String = Codec.encod(1)\n"),
+    write(Dir, "src/main.ern",
+          "fn a() : Float = Shapes.areaa(Shapes.Circle(1.0))\n"
+          "fn b() : Shapes.Shape = Shapes.Circel(1.0)\n"
+          "fn c() : Unit = List.foreach([1], fn(x) = Unit)\n"
+          "fn d() : Int = List.foldl([1], 0, fn(s, x) = s + x)\n"
+          "export fn main() : Unit = Unit\n"),
+    {1, Said} = said(["build", "--build-root", Dir ++ "/build", Dir ++ "/src"]),
+    [?assertMatch({Line, {_, _}}, {Line, binary:match(Said, Line)})
+     || Line <- [<<"main.ern:1:18: unknown name Shapes.areaa\n">>,
+                 <<"help: the nearest name Shapes exports is `Shapes.area`\n">>,
+                 <<"main.ern:2:25: unknown constructor Shapes.Circel\n">>,
+                 <<"help: the nearest name Shapes exports is `Shapes.Circle`\n">>,
+                 <<"help: the nearest name List exports is `List.forEach`\n">>,
+                 <<"main.ern:4:16: unknown name List.foldl\n">>,
+                 <<"shell.ern:1:30: unknown name Top.Shell.Codec.encod\n">>,
+                 <<"help: the nearest name Top.Shell.Codec exports is `Codec.encode`\n">>]],
+    ?assertEqual([nomatch], [binary:match(Error, <<"help:">>)
+                             || Error <- binary:split(Said, <<"\n\n">>, [global]),
+                                binary:match(Error, <<"List.foldl\n">>) =/= nomatch]),
+    Hidden = tmp(),
+    write(Hidden, "src/util.ern", "export fn g() : Int = 1\n"),
+    write(Hidden, "src/top/shell/util.ern", "export fn gg() : Int = 2\n"),
+    write(Hidden, "src/top/shell.ern",
+          "export fn main() : Unit = Io.println(Int.toString(Util.g()))\n"),
+    write(Hidden, "src/json.ern", "export fn encode(n : Int) : String = \"x\"\n"),
+    write(Hidden, "src/user.ern", "export fn coded() : String = Json.encod(1)\n"),
+    {1, HiddenSaid} = said(["build", "--build-root", Hidden ++ "/build", Hidden ++ "/src"]),
+    [?assertMatch({Line, {_, _}}, {Line, binary:match(HiddenSaid, Line)})
+     || Line <- [<<"help: Util here is Top.Shell.Util, which hides the root's Util from"
+                   " Top.Shell; give it another name to reach the root's\n">>,
+                 <<"json.ern, which hides the library Json; give it another name to reach the"
+                   " library's\n">>]],
+    ?assertEqual(nomatch, binary:match(HiddenSaid, <<"nearest">>)).
+
 %% report §11.5, §4.2: a qualified name whose first segment is found
 %% nowhere, neither under the source root nor on the load path, is refused
 %% by naming the module, for a type, a name and a constructor alike, and

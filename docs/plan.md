@@ -70,7 +70,7 @@ that names every line of the application's that the release answers. ernest-epx'
 log's *A Module That Does Not Load Is Named*).
 
 The items are taken in this order, not by their numbers, decided with the user on
-2026-11-28 (the log's *ernest-httpd's Lines Are All In*): items 7, 1, 9, 6, 11 and 10, closed that day; item 8, one build of its helps and of item 10's; item 2, the release, with the last read before its tag; item 3; item 4; and item 5
+2026-11-28 (the log's *ernest-httpd's Lines Are All In*): items 7, 1, 9, 6, 11 and 10, closed that day; item 8, closed 2026-11-29; item 2, the release, with the last read before its tag; item 3; item 4; and item 5
 last. Items 9, 10 and 11 joined them on 2026-11-28 (*Robots and the Sitemap Before the
 Tag*, *The First Hour Before the Tag*, *The Flake Before the Tag*).
 
@@ -186,28 +186,27 @@ Tag*, *The First Hour Before the Tag*, *The Flake Before the Tag*).
    Target's*, *A Wrap's Fault After the Function Is the Target's*). And a fault sent to
    a listener, a socket or a started program ends it (§6.5, §8.4; *A Resource Ends at a
    Fault*).
-8. **Three lines of the release review before 0.11.0**, each met by a first reader, placed
-   2026-11-26 (the log's *The Release Review Before 0.11.0, Decided*) and each decided with
-   the user on 2026-11-28. Two are made. The tour's *Work anywhere* keeps its run, says what
+8. **Three lines of the release review before 0.11.0**, closed 2026-11-29 (the log's *The
+   Nine Helps Built*), each met by a first reader, placed 2026-11-26 (*The Release Review
+   Before 0.11.0, Decided*) and each decided with the user on 2026-11-28. The tour's *Work anywhere* keeps its run, says what
    a reader who types later sees, and names `Right(8)` (*L7*; the log's *The Tour's Run
    Stays*). The shell page's sentence on its container stays, the page being written for
    ernest-lang.org's server, which `docs/design/site.md` says (*Z7*; *The Shell Page Is
    Written for ernest-lang.org*).
 
-   The helps are decided and not built (*U2 25, N 27, M26, L31*, *N 8*, *M22*; the log's
+   The helps are built for 0.12.0 (*U2 25, N 27, M26, L31*, *N 8*, *M22*; the log's
    *Six Helps for a First Reader*, which holds each text and where it is given). §11.5
-   states them. An agent builds them in the parser and the checker, each with a test that
-   cites §11.5:
+   states them, and each has a test that cites it:
    - an `=` where the parser expects a delimiter, and after an argument of a function's
      call, a constructor's refusal unchanged;
    - the name `import` at a declaration's place and before a type name;
    - every `after` the parser refuses;
    - a `->` after a function's parameters, read ahead for a type and then `=` or
      `receiving`;
-   - `Process.run` in the help of a call that needs a mailbox type where the function
-     around it receives nothing.
+   - `Process.run` in the help of a call of a function that receives, in the body of a
+     function that receives nothing.
 
-   The build makes item 10's three helps with them, and `make test-full` closes it.
+   The build made item 10's three helps with them.
 
    With *Z7*, the shell page's privacy note says that the server notes each time a shell
    starts or is turned away, with a count of shells and no address, decided with the user
@@ -228,8 +227,8 @@ Tag*, *The First Hour Before the Tag*, *The Flake Before the Tag*).
 
     Three helps are stated, in §11.5 and §4.8, and built by item 8's build, each with a
     test that cites its section:
-    - an unknown qualified name's nearest name by the host's measure, and at the prompt
-      `:browse`'s line where none is near (289);
+    - an unknown qualified name's nearest name by the host's measure, above a bar of
+      Ernest's own, 0.85, and at the prompt `:browse`'s line where none is near (289);
     - the right operand read where an operator's left is read from no local (297);
     - the block that discards a lambda's value where `Unit` is expected (294), the form
       `let _ =` staying.

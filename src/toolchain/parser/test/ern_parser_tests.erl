@@ -1662,3 +1662,94 @@ pun_is_a_name_alone_test() ->
                  stopped_within(<<"Snapshot(=">>)),
     ?assertMatch({_, #expected_field{kind = field, constructor_name = 'Snapshot'}},
                  stopped_within(<<"match s { Snapshot(=">>)).
+
+%% report §11.5: an `=` where the parser expects a delimiter after an
+%% expression, outside a call's arguments, is answered by the help that
+%% there is no assignment: a block's statement, the prompt's input, a
+%% clause's body, a condition, a parenthesis, a list and a guard; an `=`
+%% after a call's argument by the help that an argument is given by its
+%% position; a constructor's, which names a field, keeps its refusal
+an_equals_sign_after_an_expression_test() ->
+    Assignment = "there is no assignment: `let` binds a name, and equality is written `==`",
+    ?assertEqual({"expected `;` or `}` instead of `=`", Assignment},
+                 refusal_and_help("fn f(total : Int) : Int = { total = total + 1; total }")),
+    {error, #diagnostic{message = AtPrompt, help = PromptHelp}} =
+        ern_parser:parse_statement("total = total + 1"),
+    ?assertEqual({"expected end of input instead of `=`", Assignment}, {AtPrompt, PromptHelp}),
+    ?assertEqual({"expected end of input instead of `=`", Assignment},
+                 expression_refusal_and_help("x = 1")),
+    ?assertEqual({"expected `}` instead of `=`", Assignment},
+                 expression_refusal_and_help("match x { Some(y) -> y = 1 }")),
+    ?assertEqual({"expected `then` instead of `=`", Assignment},
+                 expression_refusal_and_help("if x = 1 then 2 else 3")),
+    ?assertEqual({"expected `)` instead of `=`", Assignment},
+                 expression_refusal_and_help("(x = 1)")),
+    ?assertEqual({"expected `,` or `]` instead of `=`", Assignment},
+                 expression_refusal_and_help("[x = 1]")),
+    ?assertEqual({"expected `->` instead of `=`", Assignment},
+                 expression_refusal_and_help("match x { y when y = 1 -> y }")),
+    ?assertEqual({"expected `,` or `)` instead of `=`",
+                  "an argument is given by its position, and equality is written `==`"},
+                 expression_refusal_and_help("area(width = 2, height = 3)")),
+    ?assertEqual({"expected `,` or `)` instead of `=`",
+                  "an argument is given by its position, and equality is written `==`"},
+                 expression_refusal_and_help("List.map(xs = 1)")),
+    ?assertEqual({"expected `,` or `)` instead of `=`", undefined},
+                 expression_refusal_and_help("Some(f(x) = 1)")),
+    ?assertEqual({"expected `->` instead of `=`", undefined},
+                 expression_refusal_and_help("match x { y = 1 -> y }")).
+
+%% report §11.5: the name `import` where a declaration stands, or before a
+%% type name in a block or at the prompt, is answered by the help that there
+%% is no `import`
+import_test() ->
+    Help = "there is no `import`: a module is named where it is used, as `List.map`",
+    ?assertEqual({"expected a declaration (`export`, `type`, `abstract`, `fn`, `let`, `foreign`)"
+                  " instead of the name `import`", Help},
+                 refusal_and_help("import List\nfn f() : Int = 1")),
+    ?assertEqual({"the type name `List` cannot follow an expression", Help},
+                 refusal_and_help("fn f() : Int = { import List; 1 }")),
+    {error, #diagnostic{message = AtPrompt, help = PromptHelp}} =
+        ern_parser:parse_statement("import List"),
+    ?assertEqual({"the type name `List` cannot follow an expression", Help},
+                 {AtPrompt, PromptHelp}),
+    ?assertEqual({"the name `import` cannot follow an expression", Help},
+                 expression_refusal_and_help("f() import List")),
+    ?assertEqual("a call is written `f(x)`, and statements are separated by `;`",
+                 expression_help("imports List")).
+
+%% report §11.5, §6.3: an `after` the parser refuses has the help that gives
+%% the clause's place, inside the braces and last; a refusal of an `after`
+%% clause that has a help of its own keeps it
+an_after_out_of_place_test() ->
+    Help = "a `receive`'s `after` clause is its last, inside the braces: `| after 1000 -> ...`",
+    ?assertEqual({"expected `;` or `}` instead of the reserved word `after`", Help},
+                 refusal_and_help("fn f() : Int = { receive { x -> x } after 1000 -> 0 }")),
+    ?assertEqual({"expected a declaration (`export`, `type`, `abstract`, `fn`, `let`, `foreign`)"
+                  " instead of the reserved word `after`", Help},
+                 refusal_and_help("fn f() : Int = receive { x -> x } after 1000 -> 0")),
+    ?assertEqual(Help, expression_help("receive { x -> x } after 1000 -> 0")),
+    {error, #diagnostic{help = PromptHelp}} =
+        ern_parser:parse_statement("receive { x -> x } after 1000 -> 0"),
+    ?assertEqual(Help, PromptHelp),
+    ?assertEqual(Help, help("fn f() : Int = { let after = 1; after }")),
+    ?assertEqual("move it after the pattern clauses",
+                 expression_help("receive { after 1000 -> 0 | x -> x }")).
+
+%% report §11.5, §5.3: a `->` after a function's parameters is refused as a
+%% result annotation where a type and then `=` or `receiving` follow it, and
+%% as a body written after `->` otherwise; the grammar is unchanged
+an_arrow_before_a_body_test() ->
+    Body = {"a function's body follows `=`, not `->`",
+            "write `=` before the body, as `fn(x) = x + 1`"},
+    Annotation = {"a function's result is annotated with `:`, not `->`",
+                  "write `: T` after the parameters, as a parameter's type is written"},
+    ?assertEqual(Body, expression_refusal_and_help("fn(x) -> x + 1")),
+    ?assertEqual(Body, refusal_and_help("fn inc(x) -> x + 1")),
+    ?assertEqual(Body, refusal_and_help("fn f() -> Io.println(\"hi\")")),
+    ?assertEqual(Body, expression_refusal_and_help("fn(x) -> { x }")),
+    ?assertEqual(Annotation, refusal_and_help("fn inc(x : Int) -> Int = x + 1")),
+    ?assertEqual(Annotation, refusal_and_help("fn f() -> Unit receiving Int = Unit")),
+    ?assertEqual(Annotation, expression_refusal_and_help("fn(x) -> Int = x")),
+    ?assertEqual(Annotation, refusal_and_help("foreign fn g() -> Int = \"m:g/0\"")),
+    ?assertEqual(Body, refusal_and_help("foreign fn g() -> \"m:g/0\"")).
