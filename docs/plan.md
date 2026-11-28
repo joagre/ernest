@@ -139,7 +139,8 @@ Tag*, *The First Hour Before the Tag*, *The Flake Before the Tag*).
    The generator writes `/robots.txt` and `/sitemap.xml` since item 9, before the tag.
 
    ernest-httpd rehearses the switch on the machine, under a second unit on scratch ports,
-   with Ernest 0.11.0's archive since 2026-11-28 and, since MVP 4.6, with the client, so
+   with an archive of 0.12.0's candidate since 2026-11-28 and, since MVP 4.6, with the
+   client, so
    that the switch at the launch swaps one archive for another on a path already walked;
    then, with its release of item 3 made, it switches once, the machine serving its one
    page meanwhile. Its
