@@ -10525,8 +10525,14 @@ reload_holds_no_termination(Base) ->
 %% frame it cannot read ends the asker's connection, the asker running the
 %% loss; the asker's find after it answers; and the asker's termination
 %% ends it, its end asking the maker's host as it tells each peer that it
-%% ends. The third's connection stands until the third runs again, and the
-%% maker and the third then run the loss.
+%% ends, and the maker says that end. The third's connection stands until
+%% the third runs again, and the maker and the third then run the loss.
+%%
+%% The maker says the asker's end when its own host finds the asker's
+%% connection closed, which comes after the asker's process has ended, in
+%% the host's time; so the third runs again only once the maker has said
+%% it, and the order of the maker's two lines shows that the third's
+%% connection stood while the third stood still.
 %%
 %% A regression test, written before the fix: the reload's disconnect held
 %% the host's process of the node's connections while the third stood
@@ -10535,7 +10541,7 @@ reload_holds_no_termination(Base) ->
 %% for the loss while the third stands still, which comes in the host's
 %% time.
 reload_waits_on_no_stopped_peer_test_() ->
-    ern_harness:nodes_test({waits, 17}, fun reload_waits_on_no_stopped_peer/1).
+    ern_harness:nodes_test({waits, 18}, fun reload_waits_on_no_stopped_peer/1).
 
 reload_waits_on_no_stopped_peer(Base) ->
     Program = disconnect_build(Base),
@@ -10557,7 +10563,8 @@ reload_waits_on_no_stopped_peer(Base) ->
         ern_harness:says(Asker, "the peer maker was lost: it closed"),
         true = port_command(AskerInput, "find\n"),
         ern_harness:prints(Asker, "found again: "),
-        ern_harness:stop(Asker, WaitAsker)
+        ern_harness:stop(Asker, WaitAsker),
+        ern_harness:says(Maker, "the peer asker ended")
     after
         os:cmd("kill -CONT " ++ ThirdNumber)
     end,

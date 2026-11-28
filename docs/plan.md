@@ -70,8 +70,7 @@ that names every line of the application's that the release answers. ernest-epx'
 log's *A Module That Does Not Load Is Named*).
 
 The items are taken in this order, not by their numbers, decided with the user on
-2026-11-28 (the log's *ernest-httpd's Lines Are All In*): items 7, 1 and 9, closed that day; items 6, 8 and 10, with item 11's diagnosis beside
-them; item 2, the release, with the last read before its tag; item 3; item 4; and item 5
+2026-11-28 (the log's *ernest-httpd's Lines Are All In*): items 7, 1, 9, 6 and 11, closed that day; items 8 and 10; item 2, the release, with the last read before its tag; item 3; item 4; and item 5
 last. Items 9, 10 and 11 joined them on 2026-11-28 (*Robots and the Sitemap Before the
 Tag*, *The First Hour Before the Tag*, *The Flake Before the Tag*).
 
@@ -161,30 +160,21 @@ Tag*, *The First Hour Before the Tag*, *The Flake Before the Tag*).
    a shell's start line. `make version` does not write it and no test holds it, so the user
    sets it to the release's version before sending it (the log's *The Front Page in the
    Announcement's Manner*).
-6. **Which libraries become packages**, a decision, built for 0.12 where it is taken (the log's *What Stands on Every Load Path*, *The Report
-   Read Whole Against the Verdicts*). Seven stand on every load path that no job of the
-   toolchain's calls: `Json`, `Http`, `Uri`, `Time`, `Base64`, `Proxy` and `Utilization`.
-   A proposal weighs the rule that a library stands there only where the toolchain's
-   jobs call it, and tries the other test, a package where a library is over a published
-   specification.
+6. **Which libraries become packages**, closed 2026-11-28, each answer decided with the
+   user (the log's *What Stands on Every Load Path*, *The Libraries' Proposal Written*,
+   *The Host Does the Work*). A library ships with Ernest or is a package, and none is
+   both. It ships where a job of the toolchain's calls it, where it stands on the
+   runtime's own, or where the host does its work and it gives the host's module its
+   types, and Appendix G's opening says so (*Appendix G States Its Rule*). By that rule
+   ten of the eleven ship.
 
-   It also asks whether the standard library keeps `OrderedSet`, `OrderedMap` and
-   `Random`, which E.0 holds by name since 2026-11-23, with what a move changes for each:
-   `:load` at the prompt, definitions hashed where the standard library's agree by the
-   floor, the start, the checking of foreign returns, and Appendix G's status.
-
-   It says how a package would ship, in the installation or on the releases page; what a
-   program names where a manifest is flat, `Http` with `Time` and `Uri`; whose version
-   each takes; and what the examples, the guide's §7 and §9.6, the site's pages, the man
-   pages and ernest-httpd's manifest become. It also asks whether the draw of
-   `Peer.computeAnywhere` follows them, as a policy a library holds. It is read against
-   each of those owners before the user decides.
-
-   The proposal is [`proposals/libraries/`](proposals/libraries/README.md), written
-   2026-11-28 and read against those owners (the log's *The Libraries' Proposal
-   Written*). It recommends that none moves for 0.12.0, that Appendix G states its rule
-   with six libraries listed by name, that E.0 keeps the three modules as it names them,
-   and that E.0's rule 3 names E.27's draw. The decision is the user's.
+   `Http` does not pass: it ships with 0.12.0 listed by name, and becomes a package
+   after the launch, in a repository of its own, MVP 4.5's item 179 (*Http Is a Package
+   After the Launch*). `OrderedSet`, `OrderedMap` and `Random` stay in the standard
+   library as E.0 names them. The draw of `Peer.computeAnywhere` stays in `Peer`, and
+   E.0's rule 3 names it (*The Draw Named in Rule 3*). No code changed. The proposal is
+   gone, what it decided being the report's and what `Http`'s move changes item 179's
+   (*The Libraries' Proposal Goes*).
 7. **Three faults that vanish**, taken up by the user on 2026-11-23 from three lines of
    the known issues (the log's *Four Verdicts Changed After the Round*), built for 0.12.0
    and closed 2026-11-28, each line of the known issues gone with its fix. An `Os.exit`
@@ -219,19 +209,12 @@ Tag*, *The First Hour Before the Tag*, *The Flake Before the Tag*).
     item 176 says: the session searches the log for each and runs its program, and the
     user answers the family once. A verdict that is cheap to build is built for 0.12.0.
     Any other is an item of MVP 4.5, a line of the known issues, or dropped in the log.
-11. **`reload_waits_on_no_stopped_peer`, diagnosed**, was MVP 4.5's item 166, taken
-    before the tag on 2026-11-28, which the user left to the session (the log's *The Flake
-    Before the Tag*). Found by MVP 4.16's item 100's `make test-full` on 2026-11-21 (*A
-    Close Answers Once Its Bytes Are Sent*; was items 159 and 163). In about one full run
-    of four the maker says the stopped third's loss before the asker's end. Whether that
-    order is the code's, which §12.5's reload would then break, or the test's own is not
-    known. `make cover` failed it in each of its three runs on 2026-11-23, a way to make
-    it show (*The Helper's Failure Under Recording*), and it failed one full run of three
-    on 2026-11-28 (*A Far End's Read Missed the Record*).
-
-    One agent diagnoses it to its cause. A cause in the test is mended there, and one in
-    the code that keeps every sentence of the report is mended with its test. One that
-    breaks a sentence of §12.5 comes to the user first.
+11. **`reload_waits_on_no_stopped_peer`, diagnosed**, closed 2026-11-28 (the log's *The
+    Stopped Peer's Test Ordered Two Hosts*), was MVP 4.5's item 166, taken before the tag
+    that day (*The Flake Before the Tag*). The test held an order of the host's: the
+    maker's line of the asker's end, which comes in the maker's host's time after the
+    asker's exit, before the stopped third's loss. It now waits for that line before the
+    third runs again. The code and the report are unchanged.
 
 ## MVP 4.5 (`:trace f`, two requests to OTP, a decision on a listener, and what the line left), after the launch
 
@@ -249,7 +232,7 @@ Plan Sorted Against the Known Issues*). A find of that kind gets its line there 
 
 Items 118 and 122 are taken first, since no reading of their kind has come back empty. Item
 176 follows, since a need met in use is what drives a change, then items 1 to 4, then items
-68, 96, 113, 158, 174, 165, 168 to 173, 175, 177 and 178, and item 167 last, so that
+68, 96, 113, 158, 174, 165, 168 to 173, 175, 177, 178 and 179, and item 167 last, so that
 OTP's answer to its report may come first. The numbered items stand first below and the
 rest after them, in the order they are taken.
 
@@ -506,6 +489,30 @@ What the line left, in the order it is taken:
   end again and the session's prompt waits on it, or the reader holds its keys until the
   end is drawn, with a test that types after `C-c` and `interrupts_in_one_read` still
   passing.
+- **179. `Http` becomes a package**, decided with the user on 2026-11-28 with MVP 4.18's
+  item 6 (the log's *The Host Does the Work*, *Http Is a Package After the Launch*).
+  Appendix G's rule does not admit it: the host reads a head's lines and the rest is
+  Ernest's own writing of two RFCs. It is listed by name until it moves. `Time` and `Uri`
+  ship, so a program over `Http` names one package. A package cannot be named `http`
+  while a library of the toolchain's provides `Http` (§11.9), so the release that drops
+  the library is the package's floor.
+
+  Its home is a repository of its own, ernest-http, made from ernest-template and
+  developed by its own session, as ernest-epx is, decided with the user that day. Its
+  version is its own.
+
+  What the move changes, each read against its owner before the build:
+  - G.11 becomes `Unused`, and Appendix G's opening loses the sentence that lists `Http`
+    by name;
+  - `web_server.ern` and `fetch.ern` each become a directory with a manifest, or go to
+    the package's repository as its examples;
+  - the guide's §7.1 names `Json` alone as a library of the toolchain's, where it names
+    `Json` or `Http`;
+  - `/man/libs/` and the installed pages lose `Http`'s, and the site's Projects page
+    lists the package;
+  - ernest-httpd's manifest names `http`, and its deployment copies one archive;
+  - a node that runs a spawned function over `Http` holds the package, by its own
+    manifest, since a package's shim is each node's to hold (§8.7).
 - **167. The map's square**, found 2026-11-22 by MVP 4.4's item 3 (the log's *The Raise's
   Walk Reported* and *The Sentence Alone for the Square*). A raise reads a recursion
   beneath it whole, OTP's defect (`docs/otp_bugs.md`, report 28), so `List.map` over 80,000
