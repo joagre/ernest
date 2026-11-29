@@ -3696,12 +3696,15 @@ left_foreign() ->
 %% Report §8.6: the host loads a module at the first call into it, and the
 %% caller waits on the code server meanwhile, which is the host's work and
 %% not a receive of the caller's: the host's function on top of its stack
-%% says so to the look (still/1). Every process the runtime starts has this
-%% module as its error handler (run/1), and so does the one each of ern's
-%% jobs runs in (ern_cli:start/0), which leaves the call itself to the
-%% host's handler. Report §11.2: a unit of the toolchain's own is loaded
-%% from its `.erc` at that first call, as the host loads a module of its
-%% own (load/1).
+%% says so to the look (still/1). A process the runtime starts for a
+%% program, one it keeps for an adapted address and a checker have this
+%% module as their error handler (run/1, reaper_held/2,
+%% started_checker/3), which leaves the call itself to the host's handler.
+%% A delivery's process (counted_link/3), a terminal's courier (ern_tty)
+%% and a job's own process have the host's; a job's own reaches a unit
+%% through ern_code:function/2. Report §11.2: a unit of the toolchain's own
+%% is loaded from its `.erc` at that first call, as the host loads a module
+%% of its own (load/1).
 -spec undefined_function(module(), atom(), [term()]) -> term().
 undefined_function(ErlangModule, Function, Arguments) ->
     load(ErlangModule),

@@ -82,34 +82,24 @@ outside the project.
 
 - **2. What a purge needs**, a proposal first, added with the user on 2026-11-16 (the
   log's *A Purge Needs Sight*) and widened on 2026-11-29 (*A Purged Unit Comes Back on Its
-  Call*): a way for a node to let go code no one uses (§11.2 *What a node holds*). Since ERTS 9.0
-  `erlang:check_process_code/3` sees only the processes that run a unit's code, and the
-  emulator keeps no count of the function values that point into it, as its source read on
-  2026-11-16 shows.
+  Call*): a way for a node to let go code no one uses (§11.2 *What a node holds*). A unit no
+  process runs is deleted and purged, and a call into it reaches the process's error
+  handler, which loads it again with the same md5, so that no request goes to OTP where that
+  holds. A let-go frees a unit's code and not the host's counts of module names, export
+  entries, function entries and atoms, which never fall (§11.2).
 
-  A probe on OTP 29 showed a way that asks nothing of OTP. A unit is a module of its own,
-  named by its hash, so a purge removes its module whole, where the reading of 2026-11-16
-  weighed old code beside a new version, whose function values raise `badfun`. A process
-  that calls a function value of a deleted and purged module reaches its error handler's
-  `undefined_lambda/3`. A handler that loads the unit again then runs the value, and the
-  purge killed nothing, since no process ran the code. The unit loaded again must have the
-  same md5 (`beam_lib:md5/1`): one with a function more answered `badfun`, and the same
-  code with `debug_info` ran. So a node may let go a unit no process runs and load it again
-  at its next call, from the canonical forms it keeps (§11.2) or from a binary it keeps.
+  The reading was made on 2026-11-29 (the log's *The Purge's Reading*), and its answers are
+  [`proposals/purge/proposal.md`](proposals/purge/proposal.md)'s, with the probes beside it.
+  The design is written there next and decided with the user. It decides what a reload
+  loads, a kept binary or the forms; how every process that runs a program's code carries
+  the handler; when a unit is let go; and the names, the checks and the rows that a unit let
+  go keeps. The proposal is written for a reader who knows the BEAM, short and in the host's
+  own terms.
 
-  The item reads first: whether a unit compiled again from its forms has the same md5, or
-  its binary is kept; that every process carries the runtime's error handler, which one that
-  foreign code starts does not; what the first call after a let-go pays; when a unit is let
-  go; and what a peer that names a definition by its hash meets meanwhile. A let-go frees a
-  unit's code and not the host's counts of module names, export entries, function entries
-  and atoms, which never fall (§11.2).
-
-  The item is a proposal first, in `docs/proposals/`, written from the reading's answers
-  (the log's *Item 2 First*). Where the reload holds, its design is decided with the user,
-  and no request goes to OTP. Where it fails, the proposal chooses between the two requests
-  of 2026-11-16, a count the emulator keeps and a scan when asked, and drafts the one chosen
-  for the user to file. Two decisions for the user stand in it either way: whether the contradiction in the
-  documentation of `erlang:check_process_code/3` is filed as a report of
+  Where the reload fails, the proposal chooses between the two requests of
+  2026-11-16, a count the emulator keeps and a scan when asked, and drafts the one chosen for
+  the user to file. Two decisions for the user stand in it either way: whether the
+  contradiction in the documentation of `erlang:check_process_code/3` is filed as a report of
   `docs/otp_bugs.md`, and, where both fail, whether a token of the runtime's own is weighed.
 
 ### Then what asks little of the user, and the site's deployment
