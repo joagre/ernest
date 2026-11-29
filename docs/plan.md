@@ -94,16 +94,19 @@ outside the project.
   peer's request or an arrival's link reads it, which returned 70 to 80% of such a unit's
   memory, and the proposal's numbers are written for it.
 
-  To decide with the user next: a let-go, a unit no process runs deleted and purged, and
+  A let-go waits, decided with the user that day (*A Let-Go Waits*), its proposal left in
+  place and the items after this one taken meanwhile in their order. To decide with the
+  user when it is taken up: a let-go, a unit no process runs deleted and purged, and
   loaded again at its next call. With the forms encoded it returns 23 to 29% of what a unit
   no file holds costs, 5 KB to 165 KB over the proposal's four units, against the machinery
   the proposal's *What a let-go gives back* names. Its questions are the proposal's *What a
   later let-go would answer*. A let-go frees about two thirds of a unit's code and not the
   host's counts of module names, export entries, function entries and atoms, which never
-  fall (§11.2). Two
-  decisions for the user stand with it: whether the contradiction in the documentation of
-  `erlang:check_process_code/3` is filed as a report of `docs/otp_bugs.md`, and whether a
-  token of the runtime's own is weighed.
+  fall (§11.2).
+
+  Two decisions for the user stand with it: whether the contradiction in the documentation
+  of `erlang:check_process_code/3` is filed as a report of `docs/otp_bugs.md`, and whether
+  a token of the runtime's own is weighed.
 
 ### Then what asks little of the user, and the site's deployment
 

@@ -4,7 +4,7 @@ What each file here is, and which is current. The plan's MVP 4.5, item 2.
 
 | File | What it is | Status |
 |---|---|---|
-| [`proposal.md`](proposal.md) | what the probes and the code show of letting go of a unit and loading it again at its next call, what it proposes and does not, the design of the forms kept encoded, and what a later let-go would answer | current; the forms kept encoded built, its numbers written for them, a let-go weighed next and waiting for comments |
+| [`proposal.md`](proposal.md) | what the probes and the code show of letting go of a unit and loading it again at its next call, what it proposes and does not, the design of the forms kept encoded, and what a later let-go would answer | current; the forms kept encoded built, its numbers written for them, a let-go waiting |
 | `probes/reload/` | a fun of a deleted and purged module reaching `undefined_lambda/3`, loaded again and run; another md5 gives `badfun` | OTP alone: from `probes/reload/`, `mkdir -p ebin && erlc -o ebin src/eh.erl src/probe.erl && erl -noshell -pa ebin -run probe run` |
 | `probes/twoversion/` | Erlang's two-version limit: the third load kills a process still in the first | OTP alone: its header says how |
 | `probes/old_code.erl` | a delete while a process runs the code, a reload beside the old code, and the second delete refused | OTP alone: `erlc old_code.erl reloader.erl && erl -noshell -run old_code main` |

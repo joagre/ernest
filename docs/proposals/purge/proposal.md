@@ -1,6 +1,6 @@
 # Letting go of code no one uses
 
-Status: the reading and what it proposes, 2026-11-29. Its first proposal, the forms kept encoded, each definition alone, was decided with the user and built that day, and the numbers here are written for it. A let-go is weighed next, and waits for comments. The plan's MVP 4.5, item 2.
+Status: the reading and what it proposes, 2026-11-29. Its first proposal, the forms kept encoded, each definition alone, was decided with the user and built that day, and the numbers here are written for it. A let-go waits, decided with the user that day, and nothing of it is built. The plan's MVP 4.5, item 2.
 
 ## The question
 
@@ -24,7 +24,7 @@ Measured by `freed.erl` and `residue.erl`, in bytes. A unit's code, what its loa
 - A purge returns 58 to 70% of a unit's code. The rest stays for each distinct module the host has loaded, as its atoms do. Two hundred loads and purges of one unit under its own name added 200 bytes in all, so letting go of the same unit again costs nothing more.
 - The units that pile up on a node are those no file holds: a reload's versions, a peer's definitions and a load made from forms. For each, the code table keeps the forms with each definition's encoded, 0.55 to 0.85 times the code. It kept them as a decoded term, 4 to 7.5 times the code, and the encoding returned 70 to 80% of such a unit's memory.
 - So such a unit now costs its code and its row, 22 KB for `word_frequency` and 638 KB for `http`. A let-go that keeps the stripped binary returns 23 to 29% of it: 5 KB, 22 KB, 108 KB and 165 KB for the four. It returned 5 to 7% while the forms were a term.
-- Against that, a let-go needs the runtime's error handler in every process that runs a program's code (9), names held for units let go (10), the 23 presence checks changed (11) and the rows kept (13), and a purge costs over a microsecond for each process alive (3). Whether 23 to 29% is worth that is what is weighed next.
+- Against that, a let-go needs the runtime's error handler in every process that runs a program's code (9), names held for units let go (10), the 23 presence checks changed (11) and the rows kept (13), and a purge costs over a microsecond for each process alive (3). Whether 23 to 29% is worth that is not decided.
 
 ## What the probes show
 
@@ -49,8 +49,8 @@ Measured by `freed.erl` and `residue.erl`, in bytes. A unit's code, what its loa
 7. **No unit's binary is kept.** A build's unit has its `.erc` on disk, which a later build may overwrite; the md5 in the unit's row tells. A unit no file holds, an arrival, a load made from forms or a version, keeps only its forms, encoded.
 8. **An arrival's code depends on the node.** It is linked against the code table as the table stands when it arrives, to the latest unit holding a binding's value and to what the node lacked. Remade later, it may link elsewhere and get another md5. This is read from the code, not run.
 9. **The handler.** `ern_rt` is the error handler of every process the runtime starts for a program, of each process kept for an adapted address, and of each checker. It already loads a toolchain unit from its `.erc` at the first call. Three kinds of process have the host's handler and still run a program's code: a delivery's process, which applies a monitor's wrap or an adapted address of an alarm (`counted_link/3`); a terminal's courier, which applies a subscriber's wrap; and any process that foreign code or OTP starts and hands a fun.
-10. **Names.** `ern_code:is_free/1` calls a name free once no current or old code holds it, so a name let go would go to the next version or load (`unit_beside/2`, `placement/4`). Arrivals take their names from a count that only grows.
-11. **Presence checks.** Twenty-three sites in the runtime, the nodes and the shell ask `erlang:function_exported/3` or `module_loaded/1` of a unit, and a unit let go answers as absent at each. At `linkable/1`, a peer's later spawn would be sent the definition again, and the node would make a second unit of it. At `forms/1`, a build's unit whose forms were not yet read gets `non_existing` from `code:which/1`, and the exchange tells the peer this node no longer holds it.
+10. **Names.** `ern_code:is_free/1` calls a name free once no current or old code holds it, so a name let go would go to the next version or load (`fresh_unit/1`, `made_beside/3`, `placement/4`). Arrivals take their names from a count that only grows.
+11. **Presence checks.** Twenty-three sites in the runtime, the nodes and the shell ask `erlang:function_exported/3` or `module_loaded/1` of a unit, and a unit let go answers as absent at each. At `linkable/1`, a peer's later spawn would be sent the definition again, and the node would make a second unit of it. At `recorded/2`, a build's unit whose forms were not yet read gets `non_existing` from `code:which/1`, and the exchange tells the peer this node no longer holds it.
 12. **A peer's spawn by hash.** `spawnable/1` reads the code table's rows alone, so it finds a unit that was let go and starts a process that calls `Unit:'$spawned'/2`. Today's handler finds no file for a program's unit, and the host's handler answers `undef`.
 13. **Rows.** `ern_code:unloaded/1` drops a unit's rows and the mark that its bindings have their values. A unit that is to come back keeps both.
 14. **No call time.** Short of tracing, the host keeps no time of a module's last call. A handler sees each reload and not each call.
@@ -58,17 +58,17 @@ Measured by `freed.erl` and `residue.erl`, in bytes. A unit's code, what its loa
 ## What this proposes
 
 1. **The forms kept encoded**, built. A unit no file holds keeps each definition's forms encoded, and a definition is decoded when a peer's request or an arrival's link reads it. That returned 70 to 80% of such a unit's memory, and touched only the code table's row and its readers. Its design is the next section.
-2. **Then a let-go weighed**, not decided. With the forms encoded it returns 23 to 29% of what a unit no file holds costs, against the machinery in *What a let-go gives back*.
+2. **A let-go**, which waits. With the forms encoded it returns 23 to 29% of what a unit no file holds costs, against the machinery in *What a let-go gives back*.
 
 ## The forms kept encoded
 
 Measured by `decode.erl`, the compile by `unit_costs.erl`, and a spawn that crosses by `make bench-code`.
 
-**The row.** For a unit no file holds, the code table's row of its forms keeps the unit's record with each definition's form and its form with the source's lines as one binary: `term_to_binary/2` of the pair, compressed. A definition's hash, group, kind and names stay terms beside it, and so do the unit's foreign declarations and its bindings' order. A build's unit is as today: its forms are read from its `.erc` at the first request and kept as a term, and the build bounds them.
+**The row.** For a unit no file holds, the code table's row of its forms keeps the unit's record with each definition's form and its form with the source's lines as one binary: `term_to_binary/2` of the pair, compressed. A definition's hash, group, kind and names stay terms beside it, and so do the unit's foreign declarations and its bindings' order. A build's unit is unchanged: its forms are read from its `.erc` at the first request and kept as a term, and the build bounds them.
 
 **Who reads the row.**
 
-| Reader | Today | Each definition encoded |
+| Reader | Before | Each definition encoded |
 |---|---|---|
 | A peer's request (`ern_exchange`). An exchange that carries code makes two, for the reach and for the code frames | the whole term copied out of the table | the definitions it names found by their hashes and decoded, and no other |
 | An arrival that links a type to its form (`ern_arrival:type_form/2`) | the same | that type's definition decoded |
@@ -79,7 +79,7 @@ Measured by `decode.erl`, the compile by `unit_costs.erl`, and a spawn that cros
 
 **What it costs.**
 
-| Unit | Row today, bytes | Row encoded, bytes | Encoding it, µs | Its largest definition decoded, µs | Compile, ms |
+| Unit | Row as a term, bytes | Row encoded, bytes | Encoding it, µs | Its largest definition decoded, µs | Compile, ms |
 |---|---|---|---|---|---|
 | `hello`, a shell input's size | 1,328 | 513 | 5 | 4 | |
 | `word_frequency` | 58,464 | 7,687 | 273 | 36 | 26 |
@@ -95,7 +95,7 @@ The times are medians of 31. The compile is the back end's of the whole unit fro
 - **Code sent from a build's unit** pays nothing new.
 - A load encodes its record once for the test, beside a read of its chunk that takes 24 ms for `http` today.
 
-**The whole chunk, not proposed.** The `.erc`'s chunk kept as it is takes 0.4 times these bytes, returns 76 to 84%, and is the simplest row. A request then decodes the whole unit, twice an exchange: 1.0 to 1.6 ms for `lease_broker`, 11 ms for `http`, 6 to 8 ms for the bench's module of 436 definitions, nine tenths of it the host building the term. A reload makes such a unit, and each peer's first spawn of the new code is served from it. That spawn, 3 to 8 ms today, would take up to twice as long from a program of `lease_broker`'s size and three times from the bench's large module.
+**The whole chunk, not built.** The `.erc`'s chunk kept as it is takes 0.4 times these bytes, returns 76 to 84%, and is the simplest row. A request then decodes the whole unit, twice an exchange: 1.0 to 1.6 ms for `lease_broker`, 11 ms for `http`, 6 to 8 ms for the bench's module of 436 definitions, nine tenths of it the host building the term. A reload makes such a unit, and each peer's first spawn of the new code is served from it. That spawn, 3 to 8 ms today, would take up to twice as long from a program of `lease_broker`'s size and three times from the bench's large module.
 
 ## What this does not propose
 
