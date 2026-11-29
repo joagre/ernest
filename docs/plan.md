@@ -16,8 +16,9 @@ stands between.
 
 ## Where we are
 
-**Ernest 0.11.0 is the last release**, of 2026-11-26, and the checkout works toward 0.12.0. The
-table's rows for MVP 4.4 and Ernest 0.11.0 say what it holds. No promise of stability is made,
+**Ernest 0.11.0 is the last release published**, of 2026-11-26. Ernest 0.12.0 is tagged,
+`v0.12.0` at `71d86e35` on 2026-11-29, and is not yet pushed; the checkout works toward 0.13.0.
+The table's rows for MVP 4.4 and Ernest 0.11.0 say what 0.11.0 holds. No promise of stability is made,
 and a change to the language, the standard library or the libraries is driven by a need met in
 use and recorded as `docs/language_feedback.md` records one. Ernest stays at 0.x until someone
 outside the project depends on it, so that a break would cost them something, and 1.0 has no
@@ -103,28 +104,15 @@ Tag*, *The First Hour Before the Tag*, *The Flake Before the Tag*).
    and so a new floor (report §8.7).
 
    The review's checks and its thirteen readers ran on 2026-11-29 over `35a12236`. Their 211
-   lines are made, decided with the user in 21 families or filed, and reader K has read the
+   lines are made, decided with the user in 21 families or filed, and reader K read the
    review's own diff cold (the log's entries of 2026-11-29 from *The Release Review Before
-   0.12.0, Its Readers* to *Each Error's First Line Red*). What is left is the last read, a
-   cold reading of the sentences it changes, the checks over the release's commit and the
-   release's own steps.
+   0.12.0, Its Readers*). The user's last read of the tour, the guide and the report left no
+   mark, and the checks ran again over the release's commit.
 
-   Before the tag, the last read, decided with the user 2026-11-16 (the log's *The Documents
-   Before the Launch*). The user reads the tour, the guide and the report on the site built
-   from the release's commit, once the release review's findings are made. Reader K's round
-   ran before it, so the sentences the read changes get a cold reading of their own. So what
-   ships has been read whole, as a visitor meets it.
-
-   The order is a visitor's: the front page and the tour, aloud and then doing what it says;
-   `guide/why.md`; `guide/language.md` in three sittings; `guide/faq.md`;
-   `guide/deployment.md`; and `report/language.md` whole. The library's and the toolchain's
-   files are read as reference, by ten lookups and the twenty sections the listing of commits
-   names first. The session calls each sitting, with its page, its start and its end, and
-   sorts its marks before it calls the next.
-
-   A mark is a place and three words: skimmed, tripped, wrong or not what was meant, or good
-   and to be kept. The read changes sentences alone. Anything larger is an item after the
-   launch, since a round of fixes would leave the text unread again.
+   The tag is `v0.12.0` at `71d86e35`, signed, made on 2026-11-29 with its archive and its
+   checksum (the log's *Ernest 0.12.0 Tagged*). What is left is the push, and the release on
+   GitHub with the archive, the checksum and `CHANGES.md`'s section as its notes, each on the
+   user's word.
 3. **ernest-template's release, then ernest-epx's, then ernest-httpd's**, each by its own
    session on the user's word, once 0.12.0 is out (the log's *The Floors and the
    Releases*, *The Template's Release Before ernest-httpd's*, *All Three Release on
