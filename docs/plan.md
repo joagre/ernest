@@ -76,7 +76,8 @@ on 2026-11-29 (*The Site's Deployment Comes to Ernest*).
 ### First, what asks little of the user
 
 Item 165 stops a test's false failure. The drafts of items 2 and 3 then join OTP's queue
-(`docs/otp_bugs.md`), since OTP's answer takes OTP's time. Item 168 comes before any item
+(`docs/otp_bugs.md`), since OTP's answer takes OTP's time; item 2 drafts one only where a
+unit loaded again at its call does not hold. Item 168 comes before any item
 reads a row of the bench.
 
 - **165. A test of the node's file that fails where `TMPDIR` is long**, from MVP 4.17's
@@ -86,14 +87,36 @@ reads a row of the bench.
   directory does. The failure is the test's, and says nothing of the code. The test's
   directory is made where its path is short, and the test is run once under a long
   `TMPDIR`.
-- **2. A request to OTP for what a purge needs**, added with the user on 2026-11-16 (the log's *A
-  Purge Needs Sight*): a way to learn that no function value of a module's code is alive on the
-  node, so that a node may let go code no one uses (§11.2 *What a node holds*). The emulator
-  keeps no count of them, as its source read that day shows. The item chooses between two
-  requests, a count the emulator keeps and a scan when asked, and drafts the one chosen for the
-  user to file; nothing is built. Two decisions for the user stand in it: whether the contradiction
-  in the documentation of `erlang:check_process_code/3` is filed as a report of
-  `docs/otp_bugs.md`, and, where OTP refuses, whether a token of the runtime's own is weighed.
+- **2. What a purge needs**, added with the user on 2026-11-16 (the log's *A Purge Needs
+  Sight*) and widened on 2026-11-29 (*A Purged Unit Comes Back on Its Call*): a way for a
+  node to let go code no one uses (§11.2 *What a node holds*). Since ERTS 9.0
+  `erlang:check_process_code/3` sees only the processes that run a unit's code, and the
+  emulator keeps no count of the function values that point into it, as its source read on
+  2026-11-16 shows.
+
+  A probe on OTP 29 showed a way that asks nothing of OTP. A unit is a module of its own,
+  named by its hash, so a purge removes its module whole, where the reading of 2026-11-16
+  weighed old code beside a new version, whose function values raise `badfun`. A process
+  that calls a function value of a deleted and purged module reaches its error handler's
+  `undefined_lambda/3`. A handler that loads the unit again then runs the value, and the
+  purge killed nothing, since no process ran the code. The unit loaded again must have the
+  same md5 (`beam_lib:md5/1`): one with a function more answered `badfun`, and the same
+  code with `debug_info` ran. So a node may let go a unit no process runs and load it again
+  at its next call, from the canonical forms it keeps (§11.2) or from a binary it keeps.
+
+  The item reads first: whether a unit compiled again from its forms has the same md5, or
+  its binary is kept; that every process carries the runtime's error handler, which one that
+  foreign code starts does not; what the first call after a let-go pays; when a unit is let
+  go; and what a peer that names a definition by its hash meets meanwhile. A let-go frees a
+  unit's code and not the host's counts of module names, export entries, function entries
+  and atoms, which never fall (§11.2).
+
+  Where the reload holds, the item is a design decided with the user, and no request goes to
+  OTP. Where it fails, the item chooses between the two requests of 2026-11-16, a count the
+  emulator keeps and a scan when asked, and drafts the one chosen for the user to file. Two
+  decisions for the user stand in it either way: whether the contradiction in the
+  documentation of `erlang:check_process_code/3` is filed as a report of
+  `docs/otp_bugs.md`, and, where both fail, whether a token of the runtime's own is weighed.
 - **3. A request to OTP that `os:set_signal/2` take `sigint`**, added with the user on 2026-11-17
   (the log's *Seven Entries of the Feedback*, feedback 256): the host hands the interrupt to
   no Erlang code, so §8.6 ends a program at once and tells no subscriber. An agent reads
