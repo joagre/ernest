@@ -215,13 +215,21 @@ The runtime's lines, the command line's, the libraries', the site generator's an
 #### The README's lines: which of its sentences change, move or go?
 
 - **N 4** `3` user — `README.md:51`: the first transcript prints `Some(5)` and the paragraph then says the `Get` may reach `foo` first and answer `Some(0)`; it put the reader off most. Fix: send and call in one input, or a call for the `Inc`, so the first result is one the language promises. Owner: readme. Decide: whether the README's session changes.
+  - Decided with the user on 2026-11-29, and made (the log's *Five Sentences of the README*): the sentence on the `Get` reaching `foo` first is cut. The session stays, being the homepage's too, and the tour's chapter 2 and the guide's §1.4 keep the caveat, as 2026-11-21 had it.
 - **N 7, M 12** `3` user — `README.md:67`: "The counter is not one that restarts at a fault ..." before anything has named a restart; both readers were lost. Fix: drop the sentence here, which `why.md:49` and tour chapters 6 and 8 carry. Owner: readme. Decide: the cut.
+  - Decided with the user on 2026-11-29, and made (the log's *Five Sentences of the README*): the sentence is cut.
 - **N 5** `3` user — `README.md:123`: "Two nodes on one machine take four more commands" counts four forms; the reader needed six lines, taken from guide §8.1, and the README does not say the counter is saved as `counter.ern`. Fix: print the six lines. Owner: readme. Decide: whether the README prints them.
+  - Decided with the user on 2026-11-29, and made (the log's *Five Sentences of the README*): "four more forms of `ern`". The six lines are the tour's chapter 2.
 - **L 5** `3` user — `README.md:16`: "The price is that every version is kept for the node's life", with no size and no pointer; the answer is the deployment guide's §4.2. Fix: end the bullet with "(the deployment guide's §4.2 says what that costs and when a node is restarted)". Owner: readme. Decide: the clause.
+  - Decided with the user on 2026-11-29, and made (the log's *Five Sentences of the README*): the clause, with its link.
 - **L 9** `3` user — the README's install path is the clone, which names itself `0.12.0-dev` and, by the deployment guide's §2.2, connects only to the same build, so two machines cloned a day apart refuse each other; `README.md:99-106` says nothing. Fix: a sentence under *Installing*: a clone is a development build, and nodes on several machines take a release archive. Owner: readme. Decide: the sentence.
+  - Decided with the user on 2026-11-29, and made (the log's *Five Sentences of the README*): the sentence, after the paragraph on a release.
 - **N 18 (the claims)** `3` — `guide/why.md:3` says seven claims and `README.md:69-76` lists six under "What Ernest adds"; the seventh is *Little else* (why.md:15). Fix: add *Little else* to the README's list, or leave it, being no addition. Owner: readme. Decide: whether the README lists the seventh.
+  - Dropped, decided with the user on 2026-11-29: *Little else* is no addition, and the list's heading is "What Ernest adds".
 - **N Kept (README and why.md), M Things kept, N 6 (the move)** `3` — `README.md:55-65` and `why.md:141-165` hold the same Gleam sentence, word for word, and the same `other.ern` block. Fix: move the Gleam paragraph wholly to why.md, or keep both. Owner: readme+guide-other. Decide: which page owns it.
+  - Filed, decided with the user on 2026-11-29: item 177, which page owns a fact.
 - **M 8** `3` — `guide/why.md:308` opens "No program declares a type class, an interface or a trait", and only at line 399 grants a requirement is a type class's constraint; `README.md:76` bills it as an addition; the abstract type and operations record are Gleam's opaque type and record of functions, which faq.md:17 says and why.md does not. Fix: move line 399's first sentence to the section's top and name what Gleam has. Owner: guide-other+readme. Decide: the recut, and whether the README lists the claim.
+  - Filed, decided with the user on 2026-11-29: item 177, the guides' recuts.
 
 #### Where an `=` gets the assignment help, and what the sentence on it says
 

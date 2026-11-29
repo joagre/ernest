@@ -13,7 +13,7 @@
 [Ernest](https://ernest-lang.org) is a small language on the BEAM, the Erlang runtime, built around code that travels. It exists for two things Erlang does not quite give:
 
 - A process started on another node brings its code along, even where that node has none of the program installed. Code is known by its hash, much as in [Unison](https://www.unison-lang.org/).
-- A module is not held to two versions: a new one loads without disturbing the processes that run older ones, where Erlang kills those still running the oldest. The price is that every version is kept for the node's life.
+- A module is not held to two versions: a new one loads without disturbing the processes that run older ones, where Erlang kills those still running the oldest. The price is that every version is kept for the node's life (the deployment guide's [§4.2](guide/deployment.md#42-what-a-node-keeps-and-when-to-restart) says what that costs and when a node is restarted).
 
 Mailboxes have types as well. A process's mailbox type is part of its function's type, so the compiler checks every send against the mailbox it reaches. A message that is not of the mailbox's type is a compile error, and not, as in Erlang, a message that sits in the mailbox forever. The types are Hindley-Milner, as in ML.
 
@@ -48,7 +48,7 @@ far : Address(Counter.CounterMsg)
 Some(5) : Optional(Int)
 ```
 
-`Peer.spawn` waits up to `5000` milliseconds for `foo` and answers the address in a `Right`, which `let far <-` binds. `foo` compiled `count` and its type before the process started. `Address.call` makes a `Reply`, gives it to `Counter.Get`, sends the request and waits up to `1000` milliseconds for the answer. Each input runs in a process of its own, so the `Get` may reach `foo` before the `Inc` and answer `Some(0)`. The two nodes are two configuration directories, `a`, the shell's, and `foo`. Each names the other's public key. They share one TLS connection: no shared secret, no epmd, no mesh. [The tour](tour/README.md#2-two-bare-nodes)'s chapter 2 makes the directories and starts `foo`.
+`Peer.spawn` waits up to `5000` milliseconds for `foo` and answers the address in a `Right`, which `let far <-` binds. `foo` compiled `count` and its type before the process started. `Address.call` makes a `Reply`, gives it to `Counter.Get`, sends the request and waits up to `1000` milliseconds for the answer. The two nodes are two configuration directories, `a`, the shell's, and `foo`. Each names the other's public key. They share one TLS connection: no shared secret, no epmd, no mesh. [The tour](tour/README.md#2-two-bare-nodes)'s chapter 2 makes the directories and starts `foo`.
 
 You can run this in your browser. The front page of [ernest-lang.org](https://ernest-lang.org) has the same counter with a Try it button, and each visitor gets a shell and a bare `foo` of their own. The site and its shell are served by [a web server written in Ernest](https://github.com/joagre/ernest-httpd).
 
@@ -64,7 +64,7 @@ other.ern:6:5: count needs mailbox CounterMsg, and the mailbox here is OtherMsg
   |     ^^^^^^^^
 ```
 
-[The tour](tour/README.md) ends by moving this running counter to new code on the remote node, its state intact. The counter is not one that restarts at a fault: a process that does is back on its old loop at its next fault, and [the deployment guide](guide/deployment.md) says how such a service is moved.
+[The tour](tour/README.md) ends by moving this running counter to new code on the remote node, its state intact.
 
 What Ernest adds, which [Why Ernest](guide/why.md) argues:
 
@@ -118,9 +118,9 @@ sudo make install           # into /usr/local
 
 Its `configure` wants the headers of ncurses and of OpenSSL, on Debian and Ubuntu the packages `libncurses-dev` and `libssl-dev`; without OpenSSL's it builds no `crypto` and no `ssl`, which Ernest needs. A version manager such as kerl is the other way. `erl -noshell -eval 'io:format("~s~n", [erlang:system_info(otp_release)]), halt().'` prints the release of the OTP on `PATH`. To try Ernest before installing anything, the front page of [ernest-lang.org](https://ernest-lang.org) runs a shell in the browser.
 
-Or from a release: download `ern-<version>.tar.gz` and its checksum, `ern-<version>.tar.gz.sha256`, from the [releases page](https://github.com/joagre/ernest/releases), check the archive with `sha256sum -c ern-<version>.tar.gz.sha256`, and in the directory it unpacks to run `make` and `sudo make install`, as its own README says; the archive holds the source, which `make` compiles, with OTP 29 as above.
+Or from a release: download `ern-<version>.tar.gz` and its checksum, `ern-<version>.tar.gz.sha256`, from the [releases page](https://github.com/joagre/ernest/releases), check the archive with `sha256sum -c ern-<version>.tar.gz.sha256`, and in the directory it unpacks to run `make` and `sudo make install`, as its own README says; the archive holds the source, which `make` compiles, with OTP 29 as above. A clone is a development build, which connects only to nodes of the same build; nodes on several machines take a release (the deployment guide's [§2.2](guide/deployment.md#22-the-connection)).
 
-Two nodes on one machine take four more commands: `ern config --config-dir` makes a node's directory with its key, with `--listen address:port` for a node that is dialed, as `foo` above is; `ern config --peer-dir` lists the other node in its file; `ern run --config-dir` starts a node that is no shell, `foo` above; and `ern stop --config-dir` ends it. [The deployment guide](guide/deployment.md) walks through them.
+Two nodes on one machine take four more forms of `ern`: `ern config --config-dir` makes a node's directory with its key, with `--listen address:port` for a node that is dialed, as `foo` above is; `ern config --peer-dir` lists the other node in its file; `ern run --config-dir` starts a node that is no shell, `foo` above; and `ern stop --config-dir` ends it. [The deployment guide](guide/deployment.md) walks through them.
 
 `make install PREFIX=$HOME/.local` installs Ernest for you alone, with no `sudo`, where `~/.local/bin` is on your `PATH`. `make uninstall`, with the same `PREFIX`, removes it. Without installing, the checkout's `bin/ern` runs in place. The Emacs mode is installed with the rest, as `share/emacs/site-lisp/ernest-mode.el`, and [`editors/emacs/README.md`](editors/emacs/README.md) says how to turn it on. There is no language server, so another editor has no mode of Ernest's.
 
