@@ -1216,7 +1216,7 @@ example.ern:1:16: Clock.year10000 is a binding Clock keeps private
   | = help: `export let year10000` in Clock exports it
 ```
 
-### `Prelude.` before a type the prelude lacks (§4.2)
+### `Prelude.` before a type the prelude lacks (§4.2, §11.5)
 
 ```ernest-rejected
 fn f(x : Prelude.Color) : Int = 0
@@ -1224,7 +1224,7 @@ fn f(x : Prelude.Color) : Int = 0
 
 ```console
 $ ern build example.ern
-example.ern:1:10: the prelude declares no type Color
+example.ern:1:10: unknown type Prelude.Color
 1 | fn f(x : Prelude.Color) : Int = 0
   |          ^^^^^^^^^^^^^
 ```
@@ -2025,7 +2025,7 @@ example.ern:1:26: Prelude.Some is written only where the module hides the prelud
   | = help: write `Some`
 ```
 
-### `Prelude.` before a constructor the prelude lacks (§4.2)
+### `Prelude.` before a constructor the prelude lacks (§4.2, §11.5)
 
 ```ernest-rejected
 fn f() : Int = {
@@ -2036,7 +2036,7 @@ fn f() : Int = {
 
 ```console
 $ ern build example.ern
-example.ern:2:13: the prelude declares no constructor Red
+example.ern:2:13: unknown constructor Prelude.Red
 1 | fn f() : Int = {
 2 |     let c = Prelude.Red;
   |             ^^^^^^^^^^^
@@ -4467,7 +4467,7 @@ example.ern:6:17: g needs a mailbox, and f receives nothing
 6 | fn f() : Unit = g()
   |          ---- `: Unit` without `receiving` declares that f receives nothing
   |                 ^^^
-  | = help: give f its mailbox type, `receiving String`, or run g in a process of its own with `Process.run`
+  | = help: give f its mailbox type, `receiving String`
 ```
 
 ### A call of a function that receives, from one whose `receiving` is its result type's (§6.1, §11.5, Appendix A)
@@ -4494,7 +4494,7 @@ example.ern:9:17: take needs a mailbox, and maker receives nothing
   |              ----------------------- the `receiving` here is the result type's, and maker receives nothing
 9 |     let first = take();
   |                 ^^^^^^
-  | = help: write maker's mailbox type after its result type in parentheses, `: (() -> Int) receiving Msg`, or run take in a process of its own with `Process.run`
+  | = help: write maker's mailbox type after its result type in parentheses, `: (() -> Int) receiving Msg`
 ```
 
 ### A call of a parameter whose mailbox the caller chooses, from a function that receives nothing (§4.5, §6.1)
@@ -4739,6 +4739,27 @@ example.ern:2:5: a top-level initializer runs with mailbox Never and cannot rece
 2 |     receive {
   |     ^^^^^^^^^
   | = help: receive in a process the initializer spawns
+```
+
+### A call of a function that receives, in a top-level initializer (§11.5, Appendix E.21)
+
+```ernest-rejected
+fn taken() : Int receiving Int =
+    receive {
+        n -> n
+    }
+
+let first : Int = taken()
+```
+
+```console
+$ ern build example.ern
+example.ern:6:19: taken needs mailbox Int, and the mailbox here is Never
+5 |
+6 | let first : Int = taken()
+  | ------------------------- the initializer of first runs as a body of mailbox type Never
+  |                   ^^^^^^^
+  | = help: run taken in a process of its own with `Process.run`
 ```
 
 ### An `after` time that is no Int (§6.3)

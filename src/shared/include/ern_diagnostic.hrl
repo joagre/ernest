@@ -4,7 +4,7 @@
 
 -record(diagnostic, {span, message, labels = [], help, incomplete = false,
                      expected = undefined, within = undefined, unknown_namespace = undefined,
-                     unknown_name = undefined, nearest = undefined}).
+                     unknown_name = undefined, nearest_help = undefined}).
 %% span: ern_diagnostic:span(), the primary span.
 %% message: string(), the first line.
 %% labels: [{ern_diagnostic:span(), string()}], the secondary spans the message
@@ -19,13 +19,18 @@
 %% within: the innermost call or constructor the input stops inside, an
 %%   #enclosing{}, for `Shift-Tab` (§11.2); `undefined` outside both.
 %% unknown_namespace: the namespace of a qualified name that names nothing
-%%   in scope, for the shell to name the `:load` that would put it there
-%%   (§11.2); `undefined` for every other failure.
+%%   in scope, for the helps that answer one: the module nearer than the
+%%   root that hides the root's (ern_resolve:out_of_reach/4), the module
+%%   that hides a library's (ern_build:library_hidden/2), the refusal of a
+%%   first segment found nowhere (ern_build:found_nowhere/2), and at the
+%%   shell the `:load` that would put it in scope (§11.2) and the `:browse`
+%%   that lists the namespace's names (ern_shell's load_hinted/2 and
+%%   browse_hinted/2); `undefined` for every other failure.
 %% unknown_name: an unqualified name that names nothing, a block `let`'s own
 %%   name in its initializer among them (§5), for a doc example's help to
 %%   write a name its module exports qualified (ern_examples:qualifying/2);
 %%   `undefined` for every other failure.
-%% nearest: string() | undefined, the help that names the nearest name of
+%% nearest_help: string() | undefined, the help that names the nearest name of
 %%   its kind that the namespace of an unknown qualified name exports
 %%   (§11.5), which is the help where none of §4.2's or the shell's `:load`
 %%   stands (ern_build:nearest_hinted/1); `undefined` where none is near.

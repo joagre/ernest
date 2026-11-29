@@ -2943,23 +2943,23 @@ foreign_unloadable_test() ->
         ok = file:write_file(filename:join(Dir, "ern_no_compiled_module.beam"),
                              <<"not a beam file">>),
         failing_on_load(Dir, "ern_failing_on_load", "error"),
-        Seven = fun(Module) ->
-                    {Result, _} = ern_program:run(
-                        ["foreign fn seven() : Int = \"", Module, ":seven/0\"\n"
-                         "export fn main() : Unit = Io.println(Int.toString(seven()))\n"]),
-                    Result
-                end,
+        Outcome = fun(Module) ->
+                      {Result, _} = ern_program:run(
+                          ["foreign fn seven() : Int = \"", Module, ":seven/0\"\n"
+                           "export fn main() : Unit = Io.println(Int.toString(seven()))\n"]),
+                      Result
+                  end,
         true = code:add_patha(Dir),
         ok = logger:add_primary_filter(?MODULE, {fun ern_cli:said_otherwise/2, []}),
         try
             ?assertEqual({fault, <<"foreign function ern_failing_on_load:seven/0:"
                                    " ern_failing_on_load's on_load function failed">>,
                           <<"ern_failing_on_load:seven/0\nM.seven:1\nM.main:2\n">>},
-                         Seven("ern_failing_on_load")),
+                         Outcome("ern_failing_on_load")),
             ?assertEqual({fault, <<"foreign function ern_no_compiled_module:seven/0:"
                                    " the host cannot load ern_no_compiled_module.beam">>,
                           <<"ern_no_compiled_module:seven/0\nM.seven:1\nM.main:2\n">>},
-                         Seven("ern_no_compiled_module"))
+                         Outcome("ern_no_compiled_module"))
         after
             ok = logger:remove_primary_filter(?MODULE),
             code:del_path(Dir)

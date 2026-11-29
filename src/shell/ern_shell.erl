@@ -2163,7 +2163,12 @@ value_lines(Values, Types, Parameters, TypeState) ->
 
 value_line(QualifiedName, #scheme{type = {tfn, _, _, _}} = Scheme, Params, TypeState)
   when is_list(Params) ->
-    {Head, Marked, Rest} = ern_types:format_call(Scheme, Params, length(Params), TypeState),
+    %% report §11.4: a parameter written as a pattern is `_ : Plan`
+    Written = [case Param of
+                   '_' -> {written, "_"};
+                   _ -> Param
+               end || Param <- Params],
+    {Head, Marked, Rest} = ern_types:format_call(Scheme, Written, length(Written), TypeState),
     [ern_namespace:text(QualifiedName), Head, Marked, Rest];
 value_line(QualifiedName, Scheme, _, TypeState) ->
     [ern_namespace:text(QualifiedName), " : ", ern_types:format_scheme(Scheme, TypeState)].
@@ -2377,7 +2382,8 @@ doc(Given, Text) ->
 
 %% Report §11.2: a name of a module the session has not loaded, but the
 %% source root or the load path holds, is answered with the `:load` that
-%% puts it in scope: the module the name is, or the longest that begins it;
+%% puts it in scope: the module the name is, or the longest that begins it,
+%% where no longer one is loaded, since a loaded module ends the search;
 %% where the session's last `:load` of that module was refused, with the
 %% refusal (refusal_kept/2); and where `:load` would refuse the module as
 %% §11.1 refuses one, with that refusal (hidden/2).
@@ -2390,7 +2396,8 @@ load_suffix(Session, Text) ->
 
 load_help(Session, Segments) ->
     Modules = [lists:sublist(Segments, Length) || Length <- lists:seq(length(Segments), 1, -1)],
-    case lists:search(fun(Module) -> is_unloaded_module(Session, Module) end, Modules) of
+    Unloaded = lists:takewhile(fun(Module) -> not is_loaded(Session, Module) end, Modules),
+    case lists:search(fun(Module) -> is_unloaded_module(Session, Module) end, Unloaded) of
         {value, Module} ->
             Name = lists:join(".", Module),
             case kept({refused, unicode:characters_to_binary(Name)}, none) of
@@ -2406,19 +2413,21 @@ load_help(Session, Segments) ->
             none
     end.
 
+%% Whether a module of these segments is in scope: one the session loaded,
+%% or the standard library's.
+is_loaded(#session{interfaces = Interfaces}, Segments) ->
+    Name = lists:flatten(lists:join(".", Segments)),
+    lists:any(fun(#interface{namespace = Namespace}) -> ern_namespace:text(Namespace) =:= Name end,
+              Interfaces ++ ern_prelude:stdlib_interfaces()).
+
 %% Whether a module of these segments is not loaded and could be: its
 %% source under the source root, or its compiled form on the load path,
 %% the first there, a compiled form of the module whose code the host will
 %% load (§11), which a load makes a unit of its own where the host holds
 %% another unit of its name (compiled_unit/5).
-is_unloaded_module(#session{source_root = SourceRoot, interfaces = Interfaces} = Session,
-                   Segments) ->
-    Name = lists:flatten(lists:join(".", Segments)),
-    Loaded = [ern_namespace:text(Namespace)
-              || #interface{namespace = Namespace} <- Interfaces
-                     ++ ern_prelude:stdlib_interfaces()],
+is_unloaded_module(#session{source_root = SourceRoot} = Session, Segments) ->
     lists:all(fun is_segment/1, Segments)
-        andalso not lists:member(Name, Loaded)
+        andalso not is_loaded(Session, Segments)
         andalso begin
                     Relative = ern_namespace:path(Segments),
                     is_source(Session, filename:join(SourceRoot, Relative ++ ".ern"))

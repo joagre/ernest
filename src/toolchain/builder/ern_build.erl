@@ -1891,8 +1891,8 @@ found_nowhere(Diagnostic, _IsFound) ->
 %% namespace exports, where the checker found one near and no other help
 %% stands; any other as it is.
 -spec nearest_hinted(ern_diagnostic:diagnostic()) -> ern_diagnostic:diagnostic().
-nearest_hinted(#diagnostic{help = undefined, nearest = Nearest} = Diagnostic) ->
-    Diagnostic#diagnostic{help = Nearest};
+nearest_hinted(#diagnostic{help = undefined, nearest_help = NearestHelp} = Diagnostic) ->
+    Diagnostic#diagnostic{help = NearestHelp};
 nearest_hinted(Diagnostic) ->
     Diagnostic.
 

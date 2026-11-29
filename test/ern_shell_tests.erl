@@ -203,6 +203,24 @@ browse_in_the_session_names() ->
                                                 " Either(Io.Error, List(Fs.Entry))\n">>)),
     ?assertEqual(nomatch, binary:match(Output, <<"\nlist(path">>)).
 
+%% report §11.2, §11.4: `:browse` writes a parameter written as a pattern as
+%% its page's code block does, `_ : Money`, beside one written by its name.
+%% A regression test: it wrote the type alone, `toCents(Bank.Money)`
+browse_pattern_parameter_test_() ->
+    ern_harness:counted_test({waits, 1}, fun browse_pattern_parameter/0).
+
+browse_pattern_parameter() ->
+    Dir = ern_helpers:tmp("ern_browse_pattern_"),
+    ok = file:write_file(filename:join(Dir, "bank.ern"),
+                         "export type Money = Money(Int)\n"
+                         "export fn toCents(Money(cents)) : Int = cents\n"
+                         "export fn scaled(Money(cents), factor : Int) : Money ="
+                         " Money(cents * factor)\n"),
+    {0, Output} = source_root_session(Dir, ":load Bank\n:browse Bank\n"),
+    [?assertMatch({Said, {_, _}}, {Said, binary:match(Output, Said)})
+     || Said <- [<<"\nBank.toCents(_ : Bank.Money) : Int\n">>,
+                 <<"\nBank.scaled(_ : Bank.Money, factor : Int) : Bank.Money\n">>]].
+
 %% report §11.2: a `let` of the name `it` or `declarations` binds that name
 %% as any `let` does. A regression test: the input's binding was the bare
 %% name, so `let it = 5` printed as an expression, `:type let it = 5` was
@@ -3189,6 +3207,30 @@ private_value_at_the_prompt() ->
                                               "Plain.absent\n"]),
     [?assertMatch({_, _}, binary:match(Compiled, Refusal)) || Refusal <- Refusals].
 
+%% report §11.5, §4.2: at the prompt, what resolves to a member that a
+%% loaded module declares without `export`, an operator, a compare and a
+%% prefix `-`, is refused as private, with the help that exports it. A
+%% regression test: the prompt said `` `+` is not defined on Bank.Money ``
+private_member_at_the_prompt_test_() ->
+    ern_harness:counted_test({waits, 1}, fun private_member_at_the_prompt/0).
+
+private_member_at_the_prompt() ->
+    Dir = ern_helpers:tmp("ern_private_member_"),
+    ok = file:write_file(filename:join(Dir, "bank.ern"),
+                         ["export type Money = Money(Int)\n",
+                          "fn Money.+(a : Money, b : Money) : Money = a\n",
+                          "fn Money.compare(a : Money, b : Money) : Ordering = Equal\n",
+                          "fn Money.negate(a : Money) : Money = a\n"]),
+    {0, Output} = source_root_session(Dir, [":load Bank\n", "Bank.Money(1) + Bank.Money(2)\n",
+                                            "Bank.Money(1) < Bank.Money(2)\n", "-Bank.Money(1)\n"]),
+    [?assertMatch({Said, {_, _}}, {Said, binary:match(Output, Said)})
+     || Said <- [<<":1:1: Bank.Money.+ is a member Bank keeps private\n">>,
+                 <<"  | = help: `export fn Money.+` in Bank exports it\n">>,
+                 <<":1:1: Bank.Money.compare is a member Bank keeps private\n">>,
+                 <<"  | = help: `export fn Money.compare` in Bank exports it\n">>,
+                 <<":1:1: Bank.Money.negate is a member Bank keeps private\n">>,
+                 <<"  | = help: `export fn Money.negate` in Bank exports it\n">>]].
+
 %% report §11.2: a binding and a function may take the names the host gives
 %% every module, and a later input reaches them. A regression test: a
 %% `let module_info` faulted inside the shell, and a later input calling
@@ -6012,33 +6054,48 @@ load_help() ->
     ?assertEqual(4, length(binary:matches(Output, Help))).
 
 %% report §11.5, §11.2: at the prompt an unknown qualified name is helped
-%% with the nearest name its namespace exports, and where no name is above
-%% the bar (`foldl`, 0.767 to `foldLeft`) and `:browse` takes the
-%% namespace, with the `:browse` that lists its names; the `:load` that
-%% puts an unloaded module in scope stands in their place
+%% with the nearest name its namespace exports, and where no name is near
+%% (`fold`, 0.833 to `foldLeft`) and `:browse` takes the namespace, with
+%% the `:browse` that lists its names, the prelude's under `Prelude` among
+%% them; the `:load` that puts an unloaded module in scope stands in their
+%% place, the longest the name names or begins, where no longer one is
+%% loaded. A regression test: with `Greet.Extra` loaded, `Greet.Extra.helo`
+%% was offered `:load Greet`, and a name under `Prelude` had no help
 nearest_name_at_the_prompt_test_() ->
     ern_harness:counted_test({waits, 1}, fun nearest_name_at_the_prompt/0).
 
 nearest_name_at_the_prompt() ->
     Dir = ern_helpers:tmp("ern_nearest_name_"),
     ok = file:write_file(filename:join(Dir, "greet.ern"), "export fn hello() : String = \"hi\"\n"),
+    ok = file:make_dir(filename:join(Dir, "greet")),
+    ok = file:write_file(filename:join([Dir, "greet", "extra.ern"]),
+                         "export fn hello() : String = \"hey\"\n"),
     {0, Output} =
-        source_root_session(Dir, "List.foreach\nList.foldl([1], 0, fn(s, x) = s + x)\n"
-                                 "Address.cal\nGreet.helo()\n:load Greet\nGreet.helo()\n"
-                                 "Greet.zz()\n"),
+        source_root_session(Dir, "List.foreach\nList.fold([1], 0, fn(s, x) = s + x)\n"
+                                 "Address.cal\n:load Greet.Extra\nGreet.Extra.helo()\n"
+                                 "Greet.helo()\n:load Greet\nGreet.helo()\nGreet.zz()\n"
+                                 "Prelude.zz\nPrelude.spwan\n"),
     [?assertMatch({Said, {_, _}}, {Said, binary:match(Output, Said)})
      || Said <- [<<"unknown name List.foreach\n1 | List.foreach\n  | ^^^^^^^^^^^^\n"
                    "  | = help: the nearest name List exports is `List.forEach`\n">>,
-                 <<"unknown name List.foldl\n1 | List.foldl([1], 0, fn(s, x) = s + x)\n"
-                   "  | ^^^^^^^^^^\n  | = help: :browse List lists List's names\n">>,
+                 <<"unknown name List.fold\n1 | List.fold([1], 0, fn(s, x) = s + x)\n"
+                   "  | ^^^^^^^^^\n  | = help: :browse List lists List's names\n">>,
                  <<"unknown name Address.cal\n1 | Address.cal\n  | ^^^^^^^^^^^\n"
                    "  | = help: the nearest name Address exports is `Address.call`\n">>,
+                 <<"unknown name Greet.Extra.helo\n1 | Greet.Extra.helo()\n"
+                   "  | ^^^^^^^^^^^^^^^^\n"
+                   "  | = help: the nearest name Greet.Extra exports is `Greet.Extra.hello`\n">>,
                  <<"unknown name Greet.helo\n1 | Greet.helo()\n  | ^^^^^^^^^^\n"
                    "  | = help: :load Greet puts it in scope\n">>,
                  <<"unknown name Greet.helo\n1 | Greet.helo()\n  | ^^^^^^^^^^\n"
                    "  | = help: the nearest name Greet exports is `Greet.hello`\n">>,
                  <<"unknown name Greet.zz\n1 | Greet.zz()\n  | ^^^^^^^^\n"
-                   "  | = help: :browse Greet lists Greet's names\n">>]].
+                   "  | = help: :browse Greet lists Greet's names\n">>,
+                 <<"unknown name Prelude.zz\n1 | Prelude.zz\n  | ^^^^^^^^^^\n"
+                   "  | = help: :browse Prelude lists Prelude's names\n">>,
+                 <<"unknown name Prelude.spwan\n1 | Prelude.spwan\n  | ^^^^^^^^^^^^^\n"
+                   "  | = help: the nearest name Prelude exports is `spawn`\n">>]],
+    ?assertEqual(nomatch, binary:match(Output, <<":load Greet.Extra puts">>)).
 
 %% report §11.5, §11.2: a declaring input that a reload compiles again and
 %% that no longer compiles is helped as at the prompt, with the nearest name
@@ -6096,7 +6153,7 @@ no_browse_in_a_loaded_source() ->
     Dir = ern_helpers:tmp("ern_no_browse_"),
     ok = file:write_file(filename:join(Dir, "bad.ern"),
                          "export fn a() : Unit = List.foreach([1], fn(x) = Unit)\n"
-                         "export fn b() : Int = List.foldl([1], 0, fn(s, x) = s + x)\n"),
+                         "export fn b() : Int = List.fold([1], 0, fn(s, x) = s + x)\n"),
     {0, Output} = source_root_session(Dir, ":load Bad\n"),
     Source = shown(Dir, "bad.ern"),
     [?assertMatch({Said, {_, _}}, {Said, binary:match(Output, Said)})
@@ -6105,10 +6162,10 @@ no_browse_in_a_loaded_source() ->
                    "  |                        ^^^^^^^^^^^^\n"
                    "  | = help: the nearest name List exports is `List.forEach`\n">>,
                  %% the next prompt follows the excerpt, which no help line ends
-                 <<Source/binary, ":2:23: unknown name List.foldl\n"
+                 <<Source/binary, ":2:23: unknown name List.fold\n"
                    "1 | export fn a() : Unit = List.foreach([1], fn(x) = Unit)\n"
-                   "2 | export fn b() : Int = List.foldl([1], 0, fn(s, x) = s + x)\n"
-                   "  |                       ^^^^^^^^^^\n> ">>]],
+                   "2 | export fn b() : Int = List.fold([1], 0, fn(s, x) = s + x)\n"
+                   "  |                       ^^^^^^^^^\n> ">>]],
     ?assertEqual(nomatch, binary:match(Output, <<":browse">>)).
 
 %% report §11.5, §11.2: a startup file's input is helped as a typed one is,
@@ -6120,14 +6177,14 @@ nearest_name_in_a_startup_file_test_() ->
 nearest_name_in_a_startup_file() ->
     Home = fresh_home(),
     Startup = filename:join([Home, ".ernest", "startup"]),
-    startup_file(Startup, "List.foreach\nList.foldl([1], 0, fn(s, x) = s + x)\n"),
+    startup_file(Startup, "List.foreach\nList.fold([1], 0, fn(s, x) = s + x)\n"),
     {0, Output} = line_session(Home, "", "1\n"),
     [?assertMatch({Said, {_, _}}, {Said, binary:match(Output, Said)})
      || Said <- [<<"startup:1:1: unknown name List.foreach\n1 | List.foreach\n"
                    "  | ^^^^^^^^^^^^\n"
                    "  | = help: the nearest name List exports is `List.forEach`\n">>,
-                 <<"startup:2:1: unknown name List.foldl\n1 | List.foreach\n"
-                   "2 | List.foldl([1], 0, fn(s, x) = s + x)\n  | ^^^^^^^^^^\n"
+                 <<"startup:2:1: unknown name List.fold\n1 | List.foreach\n"
+                   "2 | List.fold([1], 0, fn(s, x) = s + x)\n  | ^^^^^^^^^\n"
                    "  | = help: :browse List lists List's names\n">>]].
 
 %% report §4.2, §11.1, §11.2: `:load` refuses a module one of whose

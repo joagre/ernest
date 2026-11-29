@@ -1849,8 +1849,7 @@ names_in_diagnostics_test() ->
         {"unknown type Nope.Thing", undefined, []},
         {"unknown name App.Nope.frob", undefined, []},
         {"f needs a mailbox, and r1 receives nothing",
-         "give r1 its mailbox type, `receiving Util.Msg`, or run f in a process of its own with"
-         " `Process.run`",
+         "give r1 its mailbox type, `receiving Util.Msg`",
          ["`: Unit` without `receiving` declares that r1 receives nothing"]}],
        [{Message, Help, [Text || {_, Text} <- Labels]}
         || #diagnostic{message = Message, help = Help, labels = Labels}
@@ -2013,6 +2012,60 @@ private_value_named_by_a_dependent_test() ->
     {ok, _, More, _} = ern_typecheck:check_string(['Plain'],
                                                   Source ++ "fn more() : Int = 2\n"),
     ?assertEqual(ern_interface:hash(Interface), ern_interface:hash(More)).
+
+%% report §11.5, §4.2, §11.1: what resolves to a member that its module
+%% declares without `export`, an operator, a compare through `<` and its
+%% kin and through `compare(a, b)`, a prefix `-`, and a requirement that
+%% names the member, is refused in another module as private, with the
+%% help that exports it: the compiled form carries a private member as it
+%% carries a private function. A type without the member keeps its
+%% refusal; a derived member is exported with its type; the type's own
+%% module supplies its private member to another module's function; and an
+%% exported member is reached. A regression test: the type was said to
+%% have no member, `+` to be not defined on it
+private_member_named_by_a_dependent_test() ->
+    Members = "fn Money.+(a : Money, b : Money) : Money = a\n"
+              "fn Money.compare(a : Money, b : Money) : Ordering = Equal\n"
+              "fn Money.negate(a : Money) : Money = a\n",
+    Rest = "export type Money = Money(Int)\n"
+           "export type Plain = Plain(Int)\n"
+           "export type Dated = Dated(Int) derives compare\n"
+           "export fn sortedHere(list : List(Money)) : List(Money) = List.sort(list)\n",
+    {ok, _, Private, _} = ern_typecheck:check_string(['Bank'], Members ++ Rest),
+    Exported = lists:flatten(string:replace(Members, "fn ", "export fn ", all)),
+    {ok, _, Public, _} = ern_typecheck:check_string(['Bank'], Exported ++ Rest),
+    Checked = fun(Interface, Text) ->
+                  {ok, Named} = ern_parser:parse_string(Text),
+                  case ern_typecheck:check(['M'], Named, [Interface]) of
+                      {error, [#diagnostic{message = Message, help = Help} | _]} ->
+                          {Message, Help};
+                      {ok, _, _, _} ->
+                          ok
+                  end
+              end,
+    Kept = fun(Member) ->
+               {"Bank.Money." ++ Member ++ " is a member Bank keeps private",
+                "`export fn Money." ++ Member ++ "` in Bank exports it"}
+           end,
+    Money = "fn f(a : Bank.Money) : ",
+    [?assertEqual({Text, Expected}, {Text, Checked(Private, Money ++ Text)})
+     || {Text, Expected} <- [{"Bank.Money = a + a\n", Kept("+")},
+                             {"Bool = a < a\n", Kept("compare")},
+                             {"Bool = a >= a\n", Kept("compare")},
+                             {"Ordering = compare(a, a)\n", Kept("compare")},
+                             {"Bank.Money = -a\n", Kept("negate")},
+                             {"List(Bank.Money) = List.sort([a])\n", Kept("compare")}]],
+    [?assertEqual({Text, ok}, {Text, Checked(Public, Money ++ Text)})
+     || Text <- ["Bank.Money = a + a\n", "Bool = a < a\n", "Ordering = compare(a, a)\n",
+                 "Bank.Money = -a\n", "List(Bank.Money) = List.sort([a])\n"]],
+    ?assertEqual({"`+` is not defined on Bank.Plain", undefined},
+                 Checked(Private, "fn f(a : Bank.Plain) : Bank.Plain = a + a\n")),
+    ?assertEqual({"`<` needs Bank.Plain.compare, and Bank.Plain has no compare",
+                  "hold it in a type of your own that declares `compare`"},
+                 Checked(Private, "fn f(a : Bank.Plain) : Bool = a < a\n")),
+    ?assertEqual(ok, Checked(Private, "fn f(a : Bank.Dated) : Bool = a < a\n")),
+    ?assertEqual(ok, Checked(Private, "fn f(a : Bank.Money) : List(Bank.Money) ="
+                                      " Bank.sortedHere([a])\n")).
 
 %% report §11.5: a mismatch at a call names a variable of the callee's
 %% instance as the label's signature names it, by its declaration's name,
@@ -3945,6 +3998,26 @@ guard_order_fixed_later_test() ->
                          "    receive { #(x, y) when x < y -> Unit };\n"
                          "    send(me, #(Money(1), Money(2)))\n}\n")).
 
+%% report §6.3, §4.9: a `receive` guard that orders a type variable of the
+%% signature orders a type the runtime may not order, under a requirement
+%% that names its compare as without one, and is refused as §6.3 refuses
+%% another type. A regression test: it was told that the operand type of
+%% `<` is not determined, with a help to add a `receiving` already written
+%% or to annotate a parameter already annotated
+guard_order_of_a_signature_variable_test() ->
+    Refusal = {"a `receive` guard orders only Int, Float, String, Char, and Bool, not a",
+               "receive the message and `match` it"},
+    ?assertEqual(Refusal,
+                 refusal_and_help("fn smaller(x : a) : Bool receiving a needs a.compare =\n"
+                                  "    receive { y when y < x -> true | _ -> false }\n")),
+    ?assertEqual(Refusal,
+                 refusal_and_help("fn smaller(x : a) : Bool receiving a =\n"
+                                  "    receive { y when y < x -> true | _ -> false }\n")),
+    ?assertEqual(Refusal,
+                 refusal_and_help("type Box(a) = Box(item : a)\n"
+                                  "fn f(n : a) : Int receiving Box(a) needs a.compare =\n"
+                                  "    receive { b when b.item < n -> 1 }\n")).
+
 %% report §8.5, §11.5: a let whose initializer uses it at another type than
 %% its own is refused for the cycle alone, the mismatch following from it.
 %% A regression test; it does not cover a mismatch at a
@@ -5123,7 +5196,7 @@ prelude_namespace_test() ->
     ?assertEqual("Prelude.Stack.other: Prelude takes one name the prelude declares, as"
                  " `Prelude.Some`",
                  refusal("fn f() : Int = Prelude.Stack.other()")),
-    ?assertEqual("the prelude declares no constructor Nope", refusal("fn f() = Prelude.Nope")),
+    ?assertEqual("unknown constructor Prelude.Nope", refusal("fn f() = Prelude.Nope")),
     ?assertEqual("Prelude names the prelude, and a type may not take it",
                  refusal("type Prelude = P")).
 
@@ -5621,8 +5694,7 @@ effect_placement_test() ->
                  Open#diagnostic.help),
     Callee = diagnostic("type Msg = Go\nfn g() : Unit receiving Msg = receive { Go -> Unit }\n"
                         "fn f() : Unit = g()\n"),
-    ?assertEqual("give f its mailbox type, `receiving Msg`, or run g in a process of its own"
-                 " with `Process.run`", Callee#diagnostic.help),
+    ?assertEqual("give f its mailbox type, `receiving Msg`", Callee#diagnostic.help),
     Declared = diagnostic("type Msg = Go\n"
                           "fn root() : Unit receiving Never = Clock.sleep(1)\n"
                           "fn p() : Unit receiving Msg = root()\n"),
@@ -5656,9 +5728,11 @@ spawned_call_help_test() ->
                  refusal_and_help(Loop ++ "type Watch = Gone(Down)\n"
                                   "export fn main() : Unit = {\n"
                                   "    let p = spawnMonitored(loop(0), Gone);\n    Unit\n}\n")),
+    ?assertEqual({"loop needs mailbox Msg, and the mailbox here is Never",
+                  "to start loop in a process of its own, write `spawn(fn() = loop(0))`"},
+                 refusal_and_help(Loop ++ "let p : Address(Msg) = spawn(loop(0))\n")),
     ?assertEqual({"loop needs a mailbox, and main receives nothing",
-                  "give main its mailbox type, `receiving Msg`, or run loop in a process of its"
-                  " own with `Process.run`"},
+                  "give main its mailbox type, `receiving Msg`"},
                  refusal_and_help(Loop ++ "export fn main() : Unit = loop(0)\n")).
 
 %% report §11.5, §3.4: a regression test. After a local fn or an annotated
@@ -5710,8 +5784,7 @@ result_type_receiving_labeled_test() ->
                  "4 |     let first = take();\n"
                  "  |                 ^^^^^^\n"
                  "  | = help: write maker's mailbox type after its result type in parentheses,"
-                 " `: (() -> Int) receiving Msg`, or run take in a process of its own with"
-                 " `Process.run`\n",
+                 " `: (() -> Int) receiving Msg`\n",
                  printed(maker("() -> Int receiving Msg",
                                "{\n    let first = take();\n    fn() = first\n}"))),
     Parenthesized = diagnostic(maker("(() -> Int receiving Msg)",
@@ -5736,8 +5809,7 @@ result_type_ending_in_receiving_test() ->
     Label = "the `receiving` here is the result type's, and maker receives nothing",
     Help = fun(Result) ->
                "write maker's mailbox type after its result type in parentheses, `: ("
-                   ++ Result ++ ") receiving Msg`, or run take in a process of its own with"
-                   " `Process.run`"
+                   ++ Result ++ ") receiving Msg`"
            end,
     Two = diagnostic(maker("() -> () -> Int receiving Msg",
                            "{ let first = take(); fn() = fn() = first }")),
@@ -5760,13 +5832,11 @@ result_type_ending_in_receiving_test() ->
 result_type_receiving_names_mailbox_test() ->
     ?assertEqual({"take needs a mailbox, and maker receives nothing",
                   "write maker's mailbox type after its result type in parentheses,"
-                  " `: ((Int) -> Int) receiving Msg`, or run take in a process of its own with"
-                  " `Process.run`"},
+                  " `: ((Int) -> Int) receiving Msg`"},
                  refusal_and_help(maker("(Int) -> Int receiving Msg",
                                         "{ let first = take(); fn(n : Int) = n + first }"))),
     ?assertEqual("write the lambda's mailbox type after its result type in parentheses,"
-                 " `: (() -> Int) receiving Msg`, or run take in a process of its own with"
-                 " `Process.run`",
+                 " `: (() -> Int) receiving Msg`",
                  (diagnostic(maker("Unit receiving Msg",
                                    "{ let g = fn() : (() -> Int receiving Msg) ="
                                    " { let first = take(); fn() = first }; Unit }")))
@@ -5813,8 +5883,7 @@ result_type_receiving_names_messages_test() ->
 %% ends in no `receiving`, so each keeps the label and the help of an
 %% annotation without `receiving`
 inner_receiving_keeps_label_and_help_test() ->
-    Help = "give maker its mailbox type, `receiving Msg`, or run take in a process of its own"
-           " with `Process.run`",
+    Help = "give maker its mailbox type, `receiving Msg`",
     Inner = diagnostic(maker("List(() -> Int receiving Msg)",
                              "{ let first = take(); [fn() = first] }")),
     ?assertEqual([{{3, 14, {3, 43}}, "`: List(() -> Int receiving Msg)` without `receiving`"
@@ -7149,21 +7218,49 @@ test_case_mailbox_test() ->
     ?assertMatch("Test.Case" ++ _,
                  refusal("let t : Test.Case = Test.Case(name = \"t\", run = fn() = Test.Passed)")).
 
-%% report §11.5, Appendix E.21: where what needs the mailbox is a call of a
-%% function whose mailbox type is known, the help names `Process.run` as
-%% well; a `receive`, a `self`, a call that takes a wrap, a callee whose
-%% mailbox type is left open, the refusal of two mailbox types, a guard and
-%% a size expression keep their help
+%% report §11.5, Appendix E.21: where the call of a function that receives
+%% stands in a top-level `let`'s initializer, the help is the one that names
+%% `Process.run`, and no other effect error names it: in a function's body
+%% the caller's mailbox type alone, and a call that takes a wrap at a
+%% top-level `let`, a `receive`, a `self`, a callee whose mailbox type is
+%% left open, the refusal of two mailbox types in a body, a guard and a size
+%% expression keep their help. A regression test: a body's help named
+%% `Process.run`, which deadlocks for a callee that takes what others send
 process_run_named_test() ->
     Inbox = "type Inbox = Item(Int) | Done\n"
             "fn gatherHere(total : Int) : Int receiving Inbox = receive {\n"
             "    Item(n) -> gatherHere(total + n)\n  | Done -> total\n}\n",
     ?assertEqual({"gatherHere needs a mailbox, and main receives nothing",
-                  "give main its mailbox type, `receiving Inbox`, or run gatherHere in a process"
-                  " of its own with `Process.run`"},
+                  "give main its mailbox type, `receiving Inbox`"},
                  refusal_and_help(Inbox ++ "export fn main() : Unit = {\n"
                                   "    let n = gatherHere(0);\n"
                                   "    Io.println(Int.toString(n))\n}\n")),
+    Taken = "fn taken() : Int receiving Int = receive { n -> n }\n",
+    ?assertEqual({"taken needs a mailbox, and main receives nothing",
+                  "give main its mailbox type, `receiving Int`"},
+                 refusal_and_help(Taken ++ "export fn main() : Unit = {\n"
+                                  "    let n = taken();\n"
+                                  "    Io.println(Int.toString(n))\n}\n")),
+    ?assertEqual({"taken needs mailbox Int, and the mailbox here is Never",
+                  "run taken in a process of its own with `Process.run`"},
+                 refusal_and_help(Taken ++ "let first : Int = taken()\n")),
+    Gather = "type Part = Part(Int)\n"
+             "fn gather() : Int receiving Part = {\n"
+             "    let me = self();\n"
+             "    let _ = spawn(fn() = send(me, Part(20)));\n"
+             "    let _ = spawn(fn() = send(me, Part(22)));\n"
+             "    let Part(a) = receive { part -> part };\n"
+             "    let Part(b) = receive { part -> part };\n"
+             "    a + b\n}\n",
+    ?assertEqual({"gather needs mailbox Part, and the mailbox here is Never",
+                  "run gather in a process of its own with `Process.run`"},
+                 refusal_and_help(Gather ++ "let total : Int = gather()\n")),
+    %% the help followed builds
+    ?assertEqual(ok, ok(Gather ++ "let total : Either(Reason, Int) ="
+                        " Process.run(fn() = gather())\n")),
+    ?assertEqual({"monitor needs mailbox Msg, and the mailbox here is Never", undefined},
+                 refusal_and_help("type Msg = Died(Down)\n"
+                                  "let watched : Unit = monitor(Process.current(), Died)\n")),
     ?assertEqual({"`receive` needs a mailbox, and main receives nothing",
                   "give main its mailbox type with `receiving`, the type of the messages it takes"},
                  refusal_and_help("export fn main() : Unit ="
@@ -7197,20 +7294,27 @@ process_run_named_test() ->
                  refusal_and_help(Inbox ++ "fn f(b : Bytes) : Int receiving Inbox =\n"
                                   "    match b { <<x:size(gatherHere(0))>> -> x | _ -> 0 }\n")).
 
-%% report §11.5: an unknown qualified name keeps the nearest name of its
-%% kind that its namespace exports, by `string:jaro_similarity/2` above
-%% 0.85 and of two as similar the later by code point, written in its
-%% shortest form where the error stands, a name, a type and a constructor
-%% alike; a private name, an abstract type's constructor and a member are
-%% none, in the module's own namespace too, and a name none is near to has
-%% none. The help is the build's (ern_build:nearest_hinted/1)
+%% report §11.5: an unknown qualified name keeps the help that names the
+%% nearest name of its kind that its namespace exports, by
+%% `string:jaro_similarity/2` of the two in lower case with each `_` left
+%% out, at 0.85 or above, and of two as similar the later by code point,
+%% written as it is declared, in its shortest form where the error stands, a
+%% name, a type and a constructor alike, the module's own exported names
+%% declared after the use among them; a private name, an abstract type's
+%% constructor and a member are none, in the module's own namespace too, a
+%% namespace no source writes has none, and a name none is near to has
+%% none. The help is the build's (ern_build:nearest_hinted/1). A regression
+%% test: the measure took the names as written, above 0.85, and the module's
+%% own names were those checked before the use, of a lower-case letter first
 nearest_name_test() ->
     Util = "export type Shape = Circle(Float) | Square(Float)\n"
            "export abstract type Handle = Handle(Int) | Handles(Int)\n"
            "type Secret = Secret(Int)\n"
            "export fn area(s : Shape) : Float = 1.0\n"
            "fn areas(s : Shape) : Float = 2.0\n"
-           "export fn handle() : Handle = Handle(1)\n",
+           "export fn handle() : Handle = Handle(1)\n"
+           "export fn _scale() : Int = 1\n"
+           "export fn Shape.compare(a : Shape, b : Shape) : Ordering = Equal\n",
     Main = "fn a() : Util.Shape = Util.Circel(1.0)\n"
            "fn b() : Float = Util.areaa(Util.Circle(1.0))\n"
            "fn c(x : Util.Shap) : Unit = Unit\n"
@@ -7221,8 +7325,15 @@ nearest_name_test() ->
            "export fn local() : Int = 1\n"
            "fn h() : Int = App.Main.locla()\n"
            "fn helper() : Int = 1\n"
-           "fn k() : Int = App.Main.helpr()\n",
+           "fn k() : Int = App.Main.helpr()\n"
+           "fn m() : Int = Util._scael()\n"
+           "fn n() : Ordering = Util.Shape.compre(Util.Circle(1.0), Util.Circle(2.0))\n"
+           "fn p(local : Int) : Int = App.Main.locla()\n"
+           "fn q() : Int = App.Main.latre()\n"
+           "export type Pair = Pair(left : Util.Shap)\n"
+           "export fn later() : Int = 1\n",
     Near = fun(Name) -> "the nearest name App.Util exports is `Util." ++ Name ++ "`" end,
+    OwnNear = fun(Name) -> "the nearest name App.Main exports is `" ++ Name ++ "`" end,
     ?assertEqual([{"unknown constructor App.Util.Circel", Near("Circle")},
                   {"unknown name App.Util.areaa", Near("area")},
                   {"unknown type App.Util.Shap", Near("Shape")},
@@ -7230,45 +7341,136 @@ nearest_name_test() ->
                   {"unknown name App.Util.aresa", Near("area")},
                   {"unknown type App.Util.Secrte", undefined},
                   {"unknown name App.Util.zzz", undefined},
-                  {"unknown name App.Main.locla", "the nearest name App.Main exports is `local`"},
-                  {"unknown name App.Main.helpr", undefined}],
-                 [{Message, Nearest}
-                  || #diagnostic{message = Message, nearest = Nearest, help = undefined}
+                  {"unknown name App.Main.locla", OwnNear("local")},
+                  {"unknown name App.Main.helpr", undefined},
+                  {"unknown name App.Util._scael", Near("_scale")},
+                  {"unknown name App.Util.Shape.compre", undefined},
+                  {"unknown name App.Main.locla", OwnNear("Main.local")},
+                  {"unknown name App.Main.latre", OwnNear("later")},
+                  {"unknown type App.Util.Shap", Near("Shape")}],
+                 [{Message, NearestHelp}
+                  || #diagnostic{message = Message, nearest_help = NearestHelp, help = undefined}
                          <- nested_diagnostics(Util, Main), lists:prefix("unknown", Message)]),
-    Nearest = fun(Text) ->
-                  {error, [#diagnostic{nearest = Found} | _]} = check(Text),
-                  Found
-              end,
-    %% above the bar: 0.884, 0.905, 0.944, 0.917 and 0.875
+    NearestHelp = fun(Text) ->
+                      {error, [#diagnostic{nearest_help = Found} | _]} = check(Text),
+                      Found
+                  end,
+    %% at the bar or above, normalized: 1.0, 0.95, 0.944, 0.917, 0.905, 0.875,
+    %% 1.0, 1.0, 0.869 for a wrong name, 0.85 for a type, and 0.917 for a
+    %% member's namespace's module
     ?assertEqual("the nearest name List exports is `List.foldLeft`",
-                 Nearest("fn f() : Int = List.fold_left([1], 0, fn(s, x) = s + x)\n")),
+                 NearestHelp("fn f() : Int = List.fold_left([1], 0, fn(s, x) = s + x)\n")),
     ?assertEqual("the nearest name List exports is `List.forEach`",
-                 Nearest("fn f() : Unit = List.foreach([1], fn(x) = Unit)\n")),
+                 NearestHelp("fn f() : Unit = List.foreach([1], fn(x) = Unit)\n")),
     ?assertEqual("the nearest name List exports is `List.filter`",
-                 Nearest("fn f() : List(Int) = List.fitler([1], fn(x) = x > 0)\n")),
+                 NearestHelp("fn f() : List(Int) = List.fitler([1], fn(x) = x > 0)\n")),
     ?assertEqual("the nearest name Address exports is `Address.call`",
-                 Nearest("fn f() : Unit = Address.cal()\n")),
+                 NearestHelp("fn f() : Unit = Address.cal()\n")),
     ?assertEqual("the nearest name Int exports is `Int.toString`",
-                 Nearest("fn f() : String = Int.toStr(1)\n")),
-    %% at or below it: `toSt` is 0.833 like `toString`, just below, `foldl`
-    %% 0.767 like `foldLeft`, `length` 0.667 like `get`, `int` 0.651 like
-    %% `nextInt`, and `each` 0 like `forEach`
-    ?assertEqual(undefined, Nearest("fn f() : String = Int.toSt(1)\n")),
-    ?assertEqual(undefined, Nearest("fn f() : Int = List.foldl([1], 0, fn(s, x) = s + x)\n")),
-    ?assertEqual(undefined, Nearest("fn f() : Int = List.length([1])\n")),
-    ?assertEqual(undefined, Nearest("fn f() : Int = Random.int(3)\n")),
-    ?assertEqual(undefined, Nearest("fn f() : Unit = List.each([1], fn(x) = Unit)\n")),
+                 NearestHelp("fn f() : String = Int.toStr(1)\n")),
+    ?assertEqual("the nearest name List exports is `List.foldLeft`",
+                 NearestHelp("fn f() : Int = List.foldl([1], 0, fn(s, x) = s + x)\n")),
+    ?assertEqual("the nearest name List exports is `List.sortBy`",
+                 NearestHelp("fn f() : List(Int) = List.sort_by([1], fn(a, b) = Equal)\n")),
+    ?assertEqual("the nearest name String exports is `String.toInt`",
+                 NearestHelp("fn f() : Int = String.to_int(\"1\")\n")),
+    ?assertEqual("the nearest name String exports is `String.fromList`",
+                 NearestHelp("fn f() : String = String.from_int(1)\n")),
+    ?assertEqual("the nearest name Io exports is `Io.Error`",
+                 NearestHelp("fn f(e : Io.Eror) : Int = 1\n")),
+    %% below it: `fold` is 0.833 like `foldLeft`, `toSt` 0.833 like
+    %% `toString`, `length` 0.667 like `get`, `int` 0.651 like `nextInt`,
+    %% and `each` 0 like `forEach`; `Int.compare` is a member, at 0.952
+    ?assertEqual(undefined, NearestHelp("fn f() : Int = List.fold([1], 0, fn(s, x) = s + x)\n")),
+    ?assertEqual(undefined, NearestHelp("fn f() : String = Int.toSt(1)\n")),
+    ?assertEqual(undefined, NearestHelp("fn f() : Int = List.length([1])\n")),
+    ?assertEqual(undefined, NearestHelp("fn f() : Int = Random.int(3)\n")),
+    ?assertEqual(undefined, NearestHelp("fn f() : Unit = List.each([1], fn(x) = Unit)\n")),
+    ?assertEqual(undefined, NearestHelp("fn f() : Ordering = Int.compre(1, 2)\n")),
     %% two as similar, 0.889, the later by code point
-    {error, [#diagnostic{nearest = Tied} | _]} =
-        nested_check("export fn totala() : Int = 1\nexport fn totalb() : Int = 2\n",
-                     "fn f() : Int = Util.totalx()\n"),
-    ?assertEqual("the nearest name App.Util exports is `Util.totalb`", Tied).
+    ?assertMatch([#diagnostic{nearest_help = "the nearest name App.Util exports is `Util.totalb`"}],
+                 nested_diagnostics("export fn totala() : Int = 1\nexport fn totalb() : Int = 2\n",
+                                    "fn f() : Int = Util.totalx()\n")),
+    %% a namespace that holds a `$`, which the shell's own modules' names do
+    %% and no source writes, has none (§11.2)
+    {ok, _, Hidden, _} = ern_typecheck:check_string(['$Util'], "export fn area() : Int = 1\n"),
+    {ok, Parsed} = ern_parser:parse_string("fn f() : Int = Util.aera()\n"),
+    ?assertMatch({error, [#diagnostic{message = "unknown name $Util.aera",
+                                      nearest_help = undefined}]},
+                 ern_typecheck:check(['M'], renamed(['Util'], ['$Util'], Parsed), [Hidden])).
 
-nested_check(Exporter, Importer) ->
-    {error, nested_diagnostics(Exporter, Importer)}.
+%% Term with every From in it made To.
+renamed(From, To, From) -> To;
+renamed(From, To, Term) when is_tuple(Term) ->
+    list_to_tuple(renamed(From, To, tuple_to_list(Term)));
+renamed(From, To, Term) when is_list(Term) -> [renamed(From, To, Each) || Each <- Term];
+renamed(_From, _To, Term) -> Term.
+
+%% report §11.5, §4.2: a name under `Prelude` that names nothing is refused
+%% as any namespace's, `unknown name`, `unknown type` and `unknown
+%% constructor` by its kind, with the help that names the prelude's
+%% nearest name of that kind, plain where nothing hides it and `Prelude.`
+%% where the module does. A regression test: it was `the prelude declares
+%% no zz`, with no help, and the shell's helps did not reach it
+prelude_unknown_name_test() ->
+    Refused = fun(Text) ->
+                  {error, [#diagnostic{message = Message, nearest_help = NearestHelp,
+                                       unknown_namespace = Namespace} | _]} = check(Text),
+                  {Message, NearestHelp, Namespace}
+              end,
+    Near = fun(Name) -> "the nearest name Prelude exports is `" ++ Name ++ "`" end,
+    ?assertEqual({"unknown name Prelude.zz", undefined, ['Prelude']},
+                 Refused("fn f() : Int = Prelude.zz\n")),
+    ?assertEqual({"unknown name Prelude.spwan", Near("spawn"), ['Prelude']},
+                 Refused("fn f() : Unit = { let _ = Prelude.spwan(fn() = Unit); Unit }\n")),
+    ?assertEqual({"unknown name Prelude.sned", Near("Prelude.send"), ['Prelude']},
+                 Refused("fn send(n : Int) : Int = n\n"
+                         "fn f(a : Address(Int)) : Unit = Prelude.sned(a, 1)\n")),
+    ?assertEqual({"unknown type Prelude.Strng", Near("String"), ['Prelude']},
+                 Refused("fn f(x : Prelude.Strng) : Int = 1\n")),
+    ?assertEqual({"unknown type Prelude.Strng", Near("Prelude.String"), ['Prelude']},
+                 Refused("type String = Text(Int)\nfn f(x : Prelude.Strng) : Int = 1\n")),
+    ?assertEqual({"unknown constructor Prelude.Smoe", Near("Some"), ['Prelude']},
+                 Refused("fn f() : Optional(Int) = Prelude.Smoe(1)\n")),
+    ?assertEqual({"unknown constructor Prelude.Nope", undefined, ['Prelude']},
+                 Refused("fn f() = Prelude.Nope\n")).
+
+%% report §4.2, §11.5: a type or a constructor written qualified by the
+%% module's own namespace is refused as the module's own, with its plain
+%% name, where the module declares it of that kind, and as unknown, with
+%% the nearest name, where it does not. A regression test: a type nothing
+%% declared was the module's own, with a help to write a name that names
+%% nothing, and then unknown at the same span
+own_qualified_undeclared_test() ->
+    Refused = fun(Text) ->
+                  {error, Diagnostics} = ern_typecheck:check_string(['M'], Text),
+                  [{Message, Help, NearestHelp}
+                   || #diagnostic{message = Message, help = Help,
+                                  nearest_help = NearestHelp} <- Diagnostics]
+              end,
+    Shape = "export type Shape = Circle(Float)\n",
+    Own = fun(Name) ->
+              {"M." ++ Name ++ " is the module's own " ++ Name ++ ", which no binding hides",
+               "write `" ++ Name ++ "`", undefined}
+          end,
+    Near = fun(What, Written, Name) ->
+               {"unknown " ++ What ++ " M." ++ Written, undefined,
+                "the nearest name M exports is `" ++ Name ++ "`"}
+           end,
+    ?assertEqual([Near("type", "Shap", "Shape")],
+                 Refused(Shape ++ "type Pair = Pair(left : M.Shap)\n")),
+    ?assertEqual([Own("Shape")], Refused(Shape ++ "type Pair = Pair(left : M.Shape)\n")),
+    ?assertEqual([Near("constructor", "Circel", "Circle")],
+                 Refused(Shape ++ "fn f() : Shape = M.Circel(1.0)\n")),
+    ?assertEqual([Own("Circle")], Refused(Shape ++ "fn f() : Shape = M.Circle(1.0)\n")),
+    ?assertEqual([Own("Circle")],
+                 Refused(Shape ++ "fn f(s : Shape) : Float = match s { M.Circle(r) -> r }\n")),
+    ?assertMatch([{"unknown constructor M.Shape", undefined, _}],
+                 Refused(Shape ++ "fn f() : Shape = M.Shape(1.0)\n")).
 
 %% report §4.8: an operator's help reads its left operand, and its right
-%% where the left is read from neither a parameter nor a local
+%% where the left is read from neither a parameter nor a local a `let`
+%% binds
 right_operand_annotated_test() ->
     First = "fn first(pair : #(a, b)) : a = { let #(x, _) = pair; x }\n",
     ?assertEqual({"the operand type of `+` is not determined", "annotate the parameter, `n : ...`"},
@@ -7281,32 +7483,72 @@ right_operand_annotated_test() ->
                                   " let k = first(p); fn(q) = first(q) + k }\n")),
     ?assertEqual({"the operand type of `+` is not determined",
                   "annotate the value where it is bound"},
-                 refusal_and_help(First ++ "fn g(p, q) = first(p) + first(q)\n")).
+                 refusal_and_help(First ++ "fn g(p, q) = first(p) + first(q)\n")),
+    ?assertEqual({"the operand type of `+` is not determined", "annotate the parameter, `n : ...`"},
+                 refusal_and_help("fn h(n) = fn(pair) = match pair { #(a, _) -> a + n }\n")).
 
-%% report §11.5, §5.4: a lambda's mismatch where a function whose result
-%% is Unit is expected, at the result alone, has the help that writes the
-%% block that discards the value; a function passed by name keeps the
-%% types' help, and so does a lambda whose parameters or mailbox differ too
+%% report §4.8: the help names the `let`'s form for a local a `let` binds
+%% by its name, and asks a local a pattern binds, a clause's or a `let`'s
+%% of a pattern, to annotate the value where it is bound, since no
+%% annotation stands at its name. A regression test: a clause's variable
+%% was asked for a `let` that does not exist
+pattern_local_annotated_test() ->
+    Local = "annotate the local, `let x : ... = ...`",
+    Bound = "annotate the value where it is bound",
+    ?assertEqual({"the operand type of `+` is not determined", Local},
+                 refusal_and_help("fn a() : Int = { let x = fault(\"q\"); x + x }\n")),
+    ?assertEqual({"the operand type of `+` is not determined", Bound},
+                 refusal_and_help("fn a() : Int = match fault(\"q\") { #(a, b) -> a + b }\n")),
+    ?assertEqual({"the operand type of `+` is not determined", Bound},
+                 refusal_and_help("fn a() : Int = { let #(x, y) = fault(\"q\"); x + y }\n")),
+    ?assertEqual({"the operand type of `+` is not determined", Bound},
+                 refusal_and_help("fn a() : Int = match fault(\"q\") { x as y -> x + y }\n")),
+    %% the help followed builds
+    ?assertEqual(ok, ok("fn a() : Int = { let #(x, y) : #(Int, Int) = fault(\"q\"); x + y }\n")).
+
+%% report §11.5, §5.4: a lambda that writes no result type, where a
+%% function whose result is Unit is expected, mismatched at the result
+%% alone, has the help that writes the block that discards the value, a
+%% result that is the parameter's type variable among them; a function
+%% passed by name keeps the types' help, and so do a lambda that writes its
+%% result type, whose annotation would refuse the block, a lambda whose
+%% parameters or mailbox differ too, and one whose block would bind an
+%% annotation's variable. A regression test: `fn(x) = x` got no help, and
+%% `fn(x) : Int = x + 1` the discard help, whose block its `: Int` refuses
 discarded_lambda_value_test() ->
+    Discards = "`{ let _ = ...; Unit }` discards the value on purpose",
     Ride = "fn ride(trip : Int) : Unit = Unit\n",
     ?assertEqual({"the argument does not fit List.forEach: expected (Int) -> Unit,"
-                  " found (Int) -> Address(a)",
-                  "`{ let _ = ...; Unit }` discards the value on purpose"},
+                  " found (Int) -> Address(a)", Discards},
                  refusal_and_help(Ride ++ "export fn main() : Unit ="
                                   " List.forEach([1, 2, 3],"
                                   " fn(trip) = spawn(fn() = ride(trip)))\n")),
     ?assertEqual({"the argument does not fit List.forEach: expected (Int) -> Unit,"
-                  " found (Int) -> Int",
-                  "`{ let _ = ...; Unit }` discards the value on purpose"},
+                  " found (Int) -> Int", Discards},
                  refusal_and_help("fn f() : Unit = List.forEach([1], fn(x) = x + 1)\n")),
+    ?assertEqual({"the argument does not fit List.forEach: expected (Int) -> Unit,"
+                  " found (a) -> a", Discards},
+                 refusal_and_help("fn f() : Unit = List.forEach([1, 2], fn(x) = x)\n")),
+    ?assertEqual({"the argument does not fit List.forEach: expected (Int) -> Unit,"
+                  " found (a) -> a", Discards},
+                 refusal_and_help("fn f() : Unit = List.forEach([1, 2],"
+                                  " fn(x) = { Io.println(Io.show(x)); x })\n")),
+    %% the help followed builds
+    ?assertEqual(ok, ok("fn f() : Unit ="
+                        " List.forEach([1, 2], fn(x) = { let _ = x; Unit })\n")),
+    ?assertEqual("the types differ at Unit and Int",
+                 element(2, refusal_and_help(
+                              "fn f() : Unit = List.forEach([1, 2], fn(x) : Int = x + 1)\n"))),
     ?assertEqual("the types differ at Unit and Address(a)",
                  element(2, refusal_and_help(
                               "fn start(trip : Int) : Address(a) = spawn(fn() = Unit)\n"
                               "export fn main() : Unit = List.forEach([1, 2, 3], start)\n"))),
-    ?assertNotEqual("`{ let _ = ...; Unit }` discards the value on purpose",
-                    element(2, refusal_and_help(
-                                 "fn f() : Unit = List.forEach([1], fn(x : String) = 1)\n"))),
-    ?assertNotEqual("`{ let _ = ...; Unit }` discards the value on purpose",
-                    element(2, refusal_and_help(
-                                 "fn g(h : (Int) -> Unit) : Unit = h(1)\n"
-                                 "fn f() : Unit = g(fn(x) = receive { 1 -> 2 })\n"))).
+    ?assertEqual("the types differ at Int and String",
+                 element(2, refusal_and_help(
+                              "fn f() : Unit = List.forEach([1], fn(x : String) = 1)\n"))),
+    ?assertEqual(undefined,
+                 element(2, refusal_and_help("fn g(h : (Int) -> Unit) : Unit = h(1)\n"
+                                             "fn f() : Unit = g(fn(x) = receive { 1 -> 2 })\n"))),
+    ?assertEqual("the types differ at Unit and Int",
+                 element(2, refusal_and_help("fn g(x : a) : Unit ="
+                                             " List.forEach([x], fn(y : Int) = 1)\n"))).

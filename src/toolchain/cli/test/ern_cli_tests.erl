@@ -2440,9 +2440,9 @@ hidden_name_help_test() ->
 
 %% report §11.5: `ern build` helps an unknown qualified name, a type's
 %% among them, with the nearest name of its kind its namespace exports,
-%% the standard library's and a program's module's alike, written in its
-%% shortest form where the error stands, and with none where none is above
-%% the bar, `foldl` 0.767 like `foldLeft`, nor with `:browse`, the
+%% the standard library's, a program's module's and the prelude's alike,
+%% written in its shortest form where the error stands, and with none where
+%% none is near, `fold` 0.833 like `foldLeft`, nor with `:browse`, the
 %% prompt's; a help §4.2 gives stands in its place, the one that names a
 %% nearer module hiding the root's, though `totals` is near `total` at
 %% 0.944, and the one that names a module hiding a library's
@@ -2456,8 +2456,10 @@ nearest_name_help_test() ->
           "fn a() : Float = Shapes.areaa(Shapes.Circle(1.0))\n"
           "fn b() : Shapes.Shape = Shapes.Circel(1.0)\n"
           "fn c() : Unit = List.foreach([1], fn(x) = Unit)\n"
-          "fn d() : Int = List.foldl([1], 0, fn(s, x) = s + x)\n"
+          "fn d() : Int = List.fold([1], 0, fn(s, x) = s + x)\n"
           "fn e(s : Shapes.Shap) : Int = 0\n"
+          "fn f() : Int = Prelude.zz\n"
+          "fn g() : Unit = { let _ = Prelude.spwan(fn() = Unit); Unit }\n"
           "export fn main() : Unit = Unit\n"),
     {1, Said} = said(["build", "--build-root", Dir ++ "/build", Dir ++ "/src"]),
     [?assertMatch({Line, {_, _}}, {Line, binary:match(Said, Line)})
@@ -2466,14 +2468,19 @@ nearest_name_help_test() ->
                  <<"main.ern:2:25: unknown constructor Shapes.Circel\n">>,
                  <<"help: the nearest name Shapes exports is `Shapes.Circle`\n">>,
                  <<"help: the nearest name List exports is `List.forEach`\n">>,
-                 <<"main.ern:4:16: unknown name List.foldl\n">>,
+                 <<"main.ern:4:16: unknown name List.fold\n">>,
                  <<"main.ern:5:10: unknown type Shapes.Shap\n">>,
                  <<"help: the nearest name Shapes exports is `Shapes.Shape`\n">>,
+                 <<"main.ern:6:16: unknown name Prelude.zz\n">>,
+                 <<"main.ern:7:27: unknown name Prelude.spwan\n">>,
+                 <<"help: the nearest name Prelude exports is `spawn`\n">>,
                  <<"shell.ern:1:30: unknown name Top.Shell.Codec.encod\n">>,
                  <<"help: the nearest name Top.Shell.Codec exports is `Codec.encode`\n">>]],
-    ?assertEqual([nomatch], [binary:match(Error, <<"help:">>)
-                             || Error <- binary:split(Said, <<"\n\n">>, [global]),
-                                binary:match(Error, <<"List.foldl\n">>) =/= nomatch]),
+    ?assertEqual([nomatch, nomatch],
+                 [binary:match(Error, <<"help:">>)
+                  || Error <- binary:split(Said, <<"\n\n">>, [global]),
+                     binary:match(Error, [<<"unknown name List.fold\n">>,
+                                          <<"unknown name Prelude.zz\n">>]) =/= nomatch]),
     Hidden = tmp(),
     write(Hidden, "src/util.ern", "export fn total() : Int = 1\n"),
     write(Hidden, "src/top/shell/util.ern", "export fn totals() : Int = 2\n"),

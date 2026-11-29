@@ -13,10 +13,11 @@
 %% is asked of only for the help of a name unknown where a nearer namespace
 %% hid it (out_of_reach/4).
 %%
-%% A type or a constructor of the module's own namespace written qualified
-%% is refused here, since no binding hides one (§4.2). `Prelude.` and a
-%% value of the module's own namespace are left to the checker, whose rules
-%% for them read which binding hides a name.
+%% A type or a constructor the module declares, written qualified by the
+%% module's own namespace, is refused here, since no binding hides one
+%% (§4.2); one it does not declare is the checker's to refuse as unknown.
+%% `Prelude.` and a value of the module's own namespace are left to the
+%% checker, whose rules for them read which binding hides a name.
 -module(ern_resolve).
 
 -export([resolved/3, qualifiers/3, shortest/3, too_long/4, out_of_reach/4, name_span/2]).
@@ -40,10 +41,25 @@
 resolved(Declarations, OwnNamespace, IsNamespace) ->
     WithShortest = with_shortest(lists:usort(written(Declarations, [])), OwnNamespace,
                                  IsNamespace),
-    Resolved = {OwnNamespace, maps:from_list(WithShortest)},
+    Resolved = {OwnNamespace, maps:from_list(WithShortest), declared(Declarations)},
     {Rewritten, Errors} = rewritten(Declarations, Resolved, []),
     {Rewritten, [{Qualifier, Namespace} || {Qualifier, {Namespace, _}} <- WithShortest],
      lists:sort(Errors)}.
+
+%% Report §4.2: the module's own types and constructors, each by its kind
+%% and its name, which the module writes plain.
+declared(Declarations) ->
+    sets:from_list(lists:append([declared_names(Declaration) || Declaration <- Declarations])).
+
+declared_names(#abstract_declaration{declaration = Declaration}) ->
+    declared_names(Declaration);
+declared_names(#type_declaration{name = Name, constructors = Constructors}) ->
+    [{type, Name}
+     | [{constructor, Constructor} || #constructor{name = Constructor} <- Constructors]];
+declared_names(#foreign_type_declaration{name = Name}) ->
+    [{type, Name}];
+declared_names(_) ->
+    [].
 
 %% Report §11.1, §11.2: each qualifier of Written, as a `.erc` records them,
 %% with the namespace it resolves to from OwnNamespace in the tree as it now
@@ -196,12 +212,12 @@ rewritten(#e_constructor{written = Written, name = Name, span = Span, base = Bas
                          args = Args} = Constructor, Resolved, Acc) ->
     {Base1, Acc1} = rewritten_base(Base, Resolved, Acc),
     {Args1, Acc2} = rewritten(Args, Resolved, Acc1),
-    {Namespace, Acc3} = named(type, Span, Written, [Name], Resolved, Acc2),
+    {Namespace, Acc3} = named(constructor, Span, Written, [Name], Resolved, Acc2),
     {Constructor#e_constructor{namespace = Namespace, base = Base1, args = Args1}, Acc3};
 rewritten(#p_constructor{written = Written, name = Name, span = Span, args = Args} = Pattern,
           Resolved, Acc) ->
     {Args1, Acc1} = rewritten(Args, Resolved, Acc),
-    {Namespace, Acc2} = named(type, Span, Written, [Name], Resolved, Acc1),
+    {Namespace, Acc2} = named(constructor, Span, Written, [Name], Resolved, Acc1),
     {Pattern#p_constructor{namespace = Namespace, args = Args1}, Acc2};
 rewritten(#t_named{written = Written, name = Name, span = Span, args = Args} = Type, Resolved,
           Acc) ->
@@ -230,19 +246,25 @@ rewritten_base(Base, Resolved, Acc) ->
 
 %% The namespace Written resolves to, beside an error where Written is
 %% longer than its shortest form, Name the segment after it that the
-%% source writes, none for a fill's namespace. Kind is what the name
-%% names: a value, a type or a constructor, or a fill's namespace.
+%% source writes, none for a fill's namespace. Kind is what the name names:
+%% a value, a type or a constructor, or a fill's namespace. A type or a
+%% constructor of the module's own namespace that the module does not
+%% declare is left to the checker, which refuses it as unknown (§11.5).
 named(_Kind, _Span, [], _Name, _Resolved, Acc) ->
     {[], Acc};
 named(_Kind, _Span, ['Prelude' | _] = Written, _Name, _Resolved, Acc) ->
     {Written, Acc};
-named(type, Span, Written, Name, {OwnNamespace, Qualifiers}, Acc) ->
+named(Kind, Span, Written, [Plain] = Name, {OwnNamespace, Qualifiers, Declared}, Acc)
+  when Kind =:= type; Kind =:= constructor ->
     case maps:get(Written, Qualifiers) of
         {OwnNamespace, _} ->
-            {OwnNamespace, [written_plain(Span, Written, OwnNamespace, Name) | Acc]};
+            case sets:is_element({Kind, Plain}, Declared) of
+                true -> {OwnNamespace, [written_plain(Span, Written, OwnNamespace, Name) | Acc]};
+                false -> {OwnNamespace, Acc}
+            end;
         Found -> held_to_shortest(Span, Written, Name, Found, Acc)
     end;
-named(_Kind, Span, Written, Name, {_OwnNamespace, Qualifiers}, Acc) ->
+named(_Kind, Span, Written, Name, {_OwnNamespace, Qualifiers, _Declared}, Acc) ->
     held_to_shortest(Span, Written, Name, maps:get(Written, Qualifiers), Acc).
 
 %% The namespace Written resolves to, held to its shortest form where it
