@@ -3716,7 +3716,8 @@ undefined_lambda(ErlangModule, Function, Arguments) ->
 %% its `.erc`, in the code table as it loads, the host's work as the load
 %% is; any other module is left to the host's handler, which loads it as
 %% the host does, so that a module whose load fails is tried once at the
-%% call, and its on_load function runs once (§12.3, ern_code:own_loaded/1).
+%% call, and its on_load function runs once there, the run's load of the
+%% unit having run it once before (§12, §12.3, ern_code:own_loaded/1).
 %% The code table's own module the host loads, since its first call would
 %% come back here.
 load(ErlangModule) ->

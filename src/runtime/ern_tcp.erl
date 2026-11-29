@@ -18,7 +18,7 @@
 %% module that carries it out (docs/design/runtime.md).
 -module(ern_tcp).
 
--export([loop/0, strict_address/1]).
+-export([loop/0, strict_address/1, is_lax_address/1]).
 
 -include_lib("kernel/include/file.hrl").
 
@@ -328,7 +328,10 @@ in_range(Port) ->
     Port >= 0 andalso Port =< 65535.
 
 %% The IP address the host's name or address stands for, IPv4's first.
-%% Report Appendix E.18: a host that holds U+0000 names none.
+%% Report Appendix E.18: a host that holds U+0000 names none. A host here
+%% is an address `Tcp.ipAddress` reads, which the host's reader of
+%% addresses reads as it does, or a text that reader takes for no address,
+%% a name: tcp.ern answers any other `Invalid` before it asks.
 ip_address(Host) ->
     case binary:match(Host, <<0>>) of
         nomatch -> named(unicode:characters_to_list(Host));
@@ -579,7 +582,8 @@ names(OtpCert, Reference) ->
 %% Report Appendix E.18: the host connected to, as a certificate is
 %% checked for naming it and the far end is told it, the name as given,
 %% its trailing dots left out, as the host's ssl takes it from a name it
-%% connects to, or the address, which a certificate names as one.
+%% connects to, or the address, which a certificate names as one. It is
+%% read as ip_address/1 reads it, by the host's reader of addresses.
 reference(Host) ->
     Name = unicode:characters_to_list(Host),
     case inet:parse_address(Name) of
@@ -1336,9 +1340,11 @@ endpoint(_, Ask) ->
 %% Report Appendix E.18: the primitive beneath `Tcp.ipAddress`, the host's
 %% inet:parse_strict_address/1 exactly, which reads what endpoint/2 writes,
 %% the host's inet:ntoa/1: the bytes of the address Text writes, and `None`
-%% for a text the host refuses. The host takes a list of characters and
-%% answers a tuple of four numbers or of eight, which no Ernest type
-%% describes (E.0 rule 1).
+%% for a text the host refuses. `Tcp.ipAddress` refuses a sign, a zone and
+%% a leading zero by its own check before it asks, since the host takes
+%% the first two and its documentation leaves the third unstated. The host
+%% takes a list of characters and answers a tuple of four numbers or of
+%% eight, which no Ernest type describes (E.0 rule 1).
 -spec strict_address(binary()) -> {'Some', binary()} | 'None'.
 strict_address(Text) ->
     case inet:parse_strict_address(unicode:characters_to_list(Text)) of
@@ -1350,6 +1356,19 @@ strict_address(Text) ->
 %% IPv4's four numbers a byte each, and IPv6's eight two bytes each.
 address_bytes({_, _, _, _} = IpAddress) -> list_to_binary(tuple_to_list(IpAddress));
 address_bytes(IpAddress) -> << <<Part:16>> || Part <- tuple_to_list(IpAddress) >>.
+
+%% Report Appendix E.18: the primitive beneath the four openers' reading of
+%% a host, whether the host's own reader of addresses, inet:parse_address/1
+%% exactly, takes Text for one, an IPv4 address in fewer than four numbers
+%% or in octal or hexadecimal among them. The host answers the address's
+%% tuple, which no Ernest type describes, and an opener asks only whether
+%% there is one (E.0 rule 1).
+-spec is_lax_address(binary()) -> boolean().
+is_lax_address(Text) ->
+    case inet:parse_address(unicode:characters_to_list(Text)) of
+        {ok, _} -> true;
+        {error, einval} -> false
+    end.
 
 %% Report Appendix E.1, E.18: Io.Error for what the host's sockets answer, a
 %% code by its constructor or in the host's words, and for what the host's

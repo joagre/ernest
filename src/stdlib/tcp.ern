@@ -223,23 +223,56 @@ foreign fn callUntilEnded(address : Address(m), request : (Reply(Unit)) -> m) : 
 ///
 /// `host` is an address or a name: `"127.0.0.1"` is the loopback alone,
 /// `"0.0.0.0"` every interface of IPv4, and `"::"` every interface of IPv6. A
-/// name is looked up, its IPv4 address before its IPv6 one. A listener takes
-/// connections of its address's family alone, so a listener on `"0.0.0.0"`
-/// and one on `"::"` stand on one port together, and a program that serves
-/// both families opens both. Port 0 asks the host for a free port, which
-/// `port` tells. The listener belongs to the process that calls `listen`, and
-/// is killed when that process dies.
+/// listener takes connections of its address's family alone, so a listener on
+/// `"0.0.0.0"` and one on `"::"` stand on one port together, and a program
+/// that serves both families opens both. Port 0 asks the host for a free port,
+/// which `port` tells. The listener belongs to the process that calls
+/// `listen`, and is killed when that process dies.
+///
+/// `host` is read as `ipAddress` reads an address, and any other text is
+/// looked up as a name, its IPv4 address before its IPv6 one. A text that
+/// `ipAddress` does not read and that the host's own reader of addresses
+/// takes for one is not looked up and answers `Left(Invalid)`: an IPv4
+/// address written in fewer than four numbers, `"127.1"`, in octal or
+/// hexadecimal, `"0177.0.0.1"`, or with a leading zero, `"127.0.0.010"`, and
+/// an address with a sign or a zone among them.
 ///
 /// It answers `Left(Invalid)` for a port outside 0 to 65535, a host that holds
 /// U+0000 or an IPv4-mapped address, `"::ffff:a.b.c.d"`, and
 /// `Left(Other(text))` where the host refuses, in the host's words:
 /// `Left(Other("address already in use"))` for a port another listener holds,
 /// `Left(Other("non-existing domain"))` for a name not found.
+///
+/// ### Examples
+///
+/// An IPv4 address in two numbers, which is not looked up:
+///
+/// ```ernest
+/// Tcp.listen("127.1", 0)
+/// // => Left(Io.Invalid)
+/// ```
 export fn listen(host : String, port : Int) : Either(Io.Error, Address(ListenerMsg)) = {
     let owner = Process.current();
     let request = fn(reply) = Listen(=host, =port, =owner, =reply);
-    Address.callForever(reference, request)
+    if isRefusedHost(host) then Left(Io.Invalid) else Address.callForever(reference, request)
 }
+
+// Report Appendix E.18: whether an opener answers `host` `Left(Invalid)`
+// without a lookup, a text that the host's own reader of addresses takes
+// for one and `ipAddress` does not read, so that the two readings cannot
+// part; any other text `ipAddress` does not read is a name. The host's
+// reader is asked first, which spares a name the second reading. A connect
+// given no time answers `Left(Timeout)` before it asks (E.0 shape rule 8),
+// and each opener asks before its request reaches TCP's process, which
+// answers a port out of range and a host that holds U+0000 `Left(Invalid)`.
+fn isRefusedHost(host : String) : Bool =
+    isLaxAddress(host) && Optional.isNone(ipAddress(host))
+
+// Report Appendix E.18, E.0 rule 1: whether the host's own reader of
+// addresses takes the text for one, which takes an IPv4 address in fewer
+// than four numbers, in octal and in hexadecimal, a sign and a zone.
+foreign fn isLaxAddress(text : String) : Bool =
+    "ern_tcp:is_lax_address/1"
 
 /// The port the listener listens on: the one `listen` was given, or the one the
 /// host chose for port 0. While the listener lives it answers a `Right`, and
@@ -325,18 +358,35 @@ export fn acceptForever(listener : Address(ListenerMsg)) : Either(Io.Error, Addr
 }
 
 /// Connects to `port` on `host`, within `ms` milliseconds, and answers the
-/// socket, which belongs to the caller. `host` is an address or a name, as
-/// `listen` takes it.
+/// socket, which belongs to the caller.
+///
+/// `host` is read as `ipAddress` reads an address, and any other text is
+/// looked up as a name, as `listen` looks one up. A text that `ipAddress`
+/// does not read and that the host's own reader of addresses takes for one,
+/// `"127.1"`, `"0177.0.0.1"` or `"127.0.0.010"`, is not looked up and answers
+/// `Left(Invalid)`.
 ///
 /// It answers `Left(Timeout)` where the connection is not made in time, and
 /// closes one made later. It answers `Left(Refused)` where nothing listens
 /// there, `Left(Invalid)` for a port outside 0 to 65535 or a host that holds
 /// U+0000, and `Left(Other(text))` for the host's other reasons,
 /// `Left(Other("non-existing domain"))` for a name not found.
+///
+/// ### Examples
+///
+/// An IPv4 address with a leading zero, which is not looked up:
+///
+/// ```ernest
+/// Tcp.connect("127.0.0.010", 7000, 1000)
+/// // => Left(Io.Invalid)
+/// ```
 export fn connect(host : String, port : Int, ms : Int) : Either(Io.Error, Address(SocketMsg)) = {
     let owner = Process.current();
     let request = fn(reply) = Connect(=host, =port, =ms, =owner, =reply);
-    timed(callLimited(reference, request), ms)
+    if ms > 0 && isRefusedHost(host) then
+        Left(Io.Invalid)
+    else
+        timed(callLimited(reference, request), ms)
 }
 
 /// Listens for connections over TLS on `port` of the interface `host` names,
@@ -358,6 +408,11 @@ export fn connect(host : String, port : Int, ms : Int) : Either(Io.Error, Addres
 /// `cert.pem: NotAFile`, and for one it refuses, `cert.pem: no certificate` or
 /// `key.pem: not one key`. Otherwise it answers as `listen` does. A key that
 /// is not the certificate's is not refused here, and fails each handshake.
+///
+/// `host` is read as `ipAddress` reads an address, and any other text is
+/// looked up as a name. A text that `ipAddress` does not read and that the
+/// host's own reader of addresses takes for one, `"127.1"`, `"0177.0.0.1"`
+/// or `"127.0.0.010"`, is not looked up and answers `Left(Invalid)`.
 ///
 /// A renegotiation that a client asks for over TLS 1.2 is refused, so a
 /// connection's parameters are its handshake's over both versions.
@@ -385,7 +440,7 @@ export fn listenTls(host : String,
                     key : Path) : Either(Io.Error, Address(ListenerMsg)) = {
     let owner = Process.current();
     let request = fn(reply) = ListenTls(=host, =port, =certificate, =key, =owner, =reply);
-    Address.callForever(reference, request)
+    if isRefusedHost(host) then Left(Io.Invalid) else Address.callForever(reference, request)
 }
 
 /// Connects over TLS to `port` on `host`, within `ms` milliseconds, and
@@ -403,6 +458,11 @@ export fn listenTls(host : String,
 /// connection and its handshake are not done in time, and `Left(Refused)` where
 /// nothing listens there.
 ///
+/// `host` is read as `ipAddress` reads an address, and any other text is
+/// looked up as a name. A text that `ipAddress` does not read and that the
+/// host's own reader of addresses takes for one, `"127.1"`, `"0177.0.0.1"`
+/// or `"127.0.0.010"`, is not looked up and answers `Left(Invalid)`.
+///
 /// ### Examples
 ///
 /// A request over TLS, and the first bytes of its answer:
@@ -419,6 +479,13 @@ export fn listenTls(host : String,
 /// }
 /// ```
 ///
+/// An IPv4 address in hexadecimal, which is not looked up:
+///
+/// ```ernest
+/// Tcp.connectTls("0x7f.0.0.1", 443, Tcp.Unverified, 5000)
+/// // => Left(Io.Invalid)
+/// ```
+///
 /// since 0.9.0
 export fn connectTls(host : String,
                      port : Int,
@@ -426,7 +493,10 @@ export fn connectTls(host : String,
                      ms : Int) : Either(Io.Error, Address(SocketMsg)) = {
     let owner = Process.current();
     let request = fn(reply) = ConnectTls(=host, =port, =verification, =ms, =owner, =reply);
-    timed(callLimited(reference, request), ms)
+    if ms > 0 && isRefusedHost(host) then
+        Left(Io.Invalid)
+    else
+        timed(callLimited(reference, request), ms)
 }
 
 /// Waits at most `ms` milliseconds for bytes from the connection, and answers
@@ -617,25 +687,40 @@ export fn local(socket : Address(SocketMsg)) : Either(Io.Error, Endpoint) =
 /// // => #(Some(<<192, 0, 2, 1>>), Some(<<32, 1, 13, 184, 0, 0, 0, 0>>), None)
 /// ```
 ///
-/// A zone and a sign, which the host would read:
+/// A zone, a sign and a leading zero, each of which the host's own reader of
+/// addresses would read:
 ///
 /// ```ernest
-/// #(Tcp.ipAddress("fe80::1%eth0"), Tcp.ipAddress("+192.0.2.1"))
-/// // => #(None, None)
+/// #(Tcp.ipAddress("fe80::1%eth0"), Tcp.ipAddress("+192.0.2.1"), Tcp.ipAddress("192.0.2.07"))
+/// // => #(None, None, None)
 /// ```
 ///
 /// since 0.11.0
-export fn ipAddress(text : String) : Optional(Bytes) = {
-    let bytes = String.toUtf8(text);
-    if List.any(["%", "+", "-"], fn(mark) = Bytes.contains(bytes, String.toUtf8(mark))) then
+export fn ipAddress(text : String) : Optional(Bytes) =
+    if List.any(String.toList(text), fn(char) = List.contains(['%', '+', '-'], char))
+        || hasLeadingZero(text) then
         None
     else
         strictAddress(text)
+
+// Report Appendix E.18: whether a number of an IPv4 address, or of the
+// IPv4 address an IPv6 one ends with, begins with a 0 and goes on, a
+// decimal number with a leading zero among them. An IPv6 group's leading
+// zeros are hexadecimal's, and read. Without a zone, which `ipAddress`
+// refuses first, a text the host's reader takes holds ASCII alone, so a
+// search by graphemes finds each `:` and `.` it reads.
+fn hasLeadingZero(text : String) : Bool = {
+    let dotted = match String.lastIndexOf(text, ":") {
+        Some(index) -> String.drop(text, index + 1)
+      | None -> text
+    };
+    let numbers = String.split(dotted, ".");
+    List.size(numbers) > 1
+        && List.any(numbers, fn(number) = String.size(number) > 1 && String.startsWith(number, "0"))
 }
 
 // The host's reading of an address, which takes a zone after `%` and a sign
-// before an IPv4 address's number. `ipAddress` finds those marks in the
-// text's bytes, since a search of a string matches whole graphemes, and a
-// mark that a combining mark follows is none.
+// before an IPv4 address's number, and whose documentation leaves unstated
+// whether it takes a leading zero.
 foreign fn strictAddress(text : String) : Optional(Bytes) =
     "ern_tcp:strict_address/1"

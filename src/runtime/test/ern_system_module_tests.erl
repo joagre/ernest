@@ -933,6 +933,75 @@ tcp_tls_test() ->
                                    filename:join(Dir, "missing.key"), ": NotFound\nIo.Refused\n"]),
                  Output).
 
+%% report Appendix E.18: `listen`, `listenTls`, `connect` and `connectTls`
+%% read a host as `ipAddress` reads an address and look up any other text
+%% as a name. A text `ipAddress` does not read and the host's own reader of
+%% addresses takes for one answers `Left(Invalid)`, each form E.18 names:
+%% fewer than four numbers, octal, hexadecimal, a leading zero, a sign and
+%% a zone. No request reaches TCP's process, so neither TLS form reads a
+%% file, and a connect given no time answers `Left(Timeout)` first. An
+%% address `ipAddress` reads, IPv4's and IPv6's, still listens and
+%% connects, and `localhost` is looked up. A text neither reader takes goes
+%% on to TCP's process, which reads the check's file before any lookup, so
+%% no lookup is made. Written with the code
+tcp_host_read_as_ip_address_test() ->
+    Forms = ["127.1", "0177.0.0.1", "0x7f.0.0.1", "2130706433", "127.0.0.010", "0", "+127.0.0.1",
+             "127.0.0.+1", "fe80::1%eth0"],
+    Onward = ["127.0.0.1", "::1", "localhost", "999.1.1.1", "1.2.3.4.5"],
+    Texts = fun(Hosts) -> ["[\"", lists:join("\", \"", Hosts), "\"]"] end,
+    ern_helpers:tmp(
+      "ern_tcp_host_",
+      fun(Dir) ->
+          Missing = filename:join(Dir, "missing.pem"),
+          {ok, Output} = ern_program:run(
+              ["fn shown(answer : Either(Io.Error, a)) : String = match answer {\n"
+               "    Right(_) -> \"Right\"\n"
+               "  | Left(error) -> Io.show(error)\n"
+               "}\n"
+               "fn opened(host : String, port : Int, missing : Path) : String =\n"
+               "    String.join([host, shown(Tcp.listen(host, 0)),\n"
+               "                 shown(Tcp.listenTls(host, 0, missing, missing)),\n"
+               "                 shown(Tcp.connect(host, port, 1000)),\n"
+               "                 shown(Tcp.connectTls(host, port, Tcp.Verified(missing), 1000))],"
+               " \" \")\n"
+               "fn reached(host : String) : String = match Tcp.listen(host, 0) {\n"
+               "    Right(listener) -> {\n"
+               "        let connected = Either.andThen(Tcp.port(listener),\n"
+               "                                       fn(port) = Tcp.connect(host, port, 1000));\n"
+               "        let _ = Either.map(connected, Tcp.close);\n"
+               "        Tcp.closeListener(listener);\n"
+               "        host <> \" \" <> shown(connected)\n"
+               "    }\n"
+               "  | Left(error) -> host <> \" \" <> Io.show(error)\n"
+               "}\n"
+               "fn checked(host : String, port : Int, missing : Path) : String =\n"
+               "    host <> \" \"\n"
+               "        <> shown(Tcp.connectTls(host, port, Tcp.Verified(missing), 1000))\n"
+               "export fn main() : Unit = match Tcp.listen(\"127.0.0.1\", 0) {\n"
+               "    Right(listener) -> {\n"
+               "        let port = Either.withDefault(Tcp.port(listener), 0);\n"
+               "        let missing = Path(\"", Missing, "\");\n"
+               "        List.forEach(", Texts(Forms), ",\n"
+               "                     fn(host) = Io.println(opened(host, port, missing)));\n"
+               "        Io.println(shown(Tcp.connect(\"127.1\", port, 0)) <> \" \"\n"
+               "                   <> shown(Tcp.connectTls(\"127.1\", port, Tcp.Unverified, 0)));\n"
+               "        List.forEach([\"127.0.0.1\", \"::1\", \"localhost\"],"
+               " fn(host) = Io.println(reached(host)));\n"
+               "        List.forEach(", Texts(Onward), ",\n"
+               "                     fn(host) = Io.println(checked(host, port, missing)));\n"
+               "        Tcp.closeListener(listener)\n"
+               "    }\n"
+               "  | Left(error) -> Io.println(Io.show(error))\n"
+               "}\n"]),
+          Invalid = " Io.Invalid Io.Invalid Io.Invalid Io.Invalid\n",
+          ?assertEqual(iolist_to_binary([[[Form, Invalid] || Form <- Forms],
+                                         "Io.Timeout Io.Timeout\n",
+                                         "127.0.0.1 Right\n::1 Right\nlocalhost Right\n",
+                                         [[Host, " Io.Other(\"", Missing, ": NotFound\")\n"]
+                                          || Host <- Onward]]),
+                       Output)
+      end).
+
 %% Appendix E.18, E.21, E.23: a listener, a socket and a running program are
 %% processes of the program's: Process.live lists them, and Process.status
 %% gives the function that opened each as its site. A regression test: the

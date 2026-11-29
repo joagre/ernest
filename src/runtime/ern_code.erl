@@ -116,7 +116,8 @@ ensure_loaded(Module) ->
 %% runtime's error handler loads so (ern_rt:undefined_function/3), on
 %% every process the runtime starts, and leaves the rest to the host's
 %% handler, which tries a module whose load fails once at the call, so
-%% that its on_load function runs once (§12.3).
+%% that its on_load function runs once there, the run's load of the unit
+%% having run it once before (§12, §12.3).
 -spec own_loaded(module()) -> {module, module()} | {error, term()} | none.
 own_loaded(Module) ->
     case erlang:module_loaded(Module) of
