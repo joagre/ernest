@@ -445,7 +445,8 @@ Item 176's *the library's functions* and *the system's modules and the terminal*
 
 - **175. What `Markdown` gives a tool that reports a line**, feedback 320, a design first,
   from the findings' *T8*, decided 2026-11-26 (the log's *The Applications' Lines
-  Decided*). No block of `Markdown.parse` carries its line, so each reader that reports a
+  Decided*), and issue 20 of Ernest's tracker, ernest-template's, since 2026-11-29 (*Issue
+  20, the Template's Markdown Line*). No block of `Markdown.parse` carries its line, so each reader that reports a
   line reads Markdown itself, and they differ over a fence. The design is read from what
   the five readers need, a paragraph's first line in one and each line's kind in another,
   before a type that every `match` over a block pays for.
