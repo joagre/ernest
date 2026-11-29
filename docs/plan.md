@@ -431,8 +431,8 @@ What the line left and what was found later, in the order it is taken:
   (the log's *The Feedback Held by an Item*): the 36 entries of
   [`language_feedback.md`](language_feedback.md) that the full review and the builds
   around it left once MVP 4.18's item 10 had decided six, the 21 the release review before 0.11.0 added, entries 321 to 341,
-  and entries 342 and 343, which a build of 2026-11-28 added, each a question where the
-  report is true. Nothing is built before its verdict.
+  entries 342 and 343, which a build of 2026-11-28 added, and entries 344 to 346, which
+  the release review before 0.12.0 added, each a question where the report is true. Nothing is built before its verdict.
 
   They are decided by family, as the review's `decide` round was. The session searches the
   log for each entry and runs its program, and writes a verdict for each line against §0
@@ -446,7 +446,8 @@ What the line left and what was found later, in the order it is taken:
   - the library's functions: 275, 277, 279, 280, 288, 298, 306, 307, 310, 342 and 343;
   - the system's modules and the terminal: 271, 285, 290, 291, 293, 299, 311 and 319;
   - the toolchain: 282, 284, 302, 315 and 316;
-  - the release review's, 321 to 341, each placed in one of the five as the round starts.
+  - the release reviews', 321 to 341 and 344 to 346, each placed in one of the five as the
+    round starts.
 
   A line that a later release review files as `felt` before this item starts joins them.
 - **177. The release review's questions, decided**, from MVP 4.4's item 5, placed
