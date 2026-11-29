@@ -292,8 +292,11 @@ The runtime's lines, the command line's, the libraries', the site generator's an
 #### The `->` refusal: one message, or a lookahead that names `needs`, `{` and the end
 
 - **P 9, K 6, C1 1** `3` — `toolchain.md:588` (§11.5), `ern_parser.erl:687`: the `->` refusal picks its message by a type of any length and the token after it, a lookahead the prose does not name (principle 4); it reads only `=` or `receiving`, so `-> Bool needs a.compare = …` gets the body's help, a regression from v0.11.0. Fix: one message naming `: T` and `=`, or "`=`, `receiving` or `needs`". Owner: report+front. Decide: one message, or the lookahead with `needs`.
+  - Decided with the user on 2026-11-29: one message for every `->` after a function's parameters, with no reading ahead, ``a function's result type follows `:` and its body `=`, not `->` ``, and the help ``write `fn(x) : Int = x + 1` `` (the log's *One Refusal for an Arrow After the Parameters*). It is built for 0.12.0.
 - **C1 5** `3` — `ern_parser.erl:685-691`, §11.5 (`toolchain.md:588`): `fn answer() -> Int { 42 }` and a trailing `fn inc(x : Int) -> Int` are refused as a body, and following the help leads to a second refusal; a regression from v0.11.0. Fix: a type followed by `{` or the input's end is read as an annotation. Owner: report+front. Decide: does §11.5:588 widen its lookahead to `{` and the end of input?
+  - Answered by *P 9*'s verdict: the one message is true of `-> Int {` and of a `->` the input ends after.
 - **C1 9** `3` — `foreign_declaration`: `foreign fn g() -> "m:g/0"` is told "a function's body follows `=`" with a lambda for its example, as §11.5:588 has it; a foreign function always declares a result type. Fix: refuse every `->` there as an annotation. Owner: report+front. Decide: does §11.5:588 give a foreign declaration's `->` the annotation refusal always?
+  - Answered by *P 9*'s verdict: a foreign declaration's `->` gets the one message, whose example is no lambda's alone.
 
 #### §4.8's help for an operand whose type nothing fixes
 
