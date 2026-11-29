@@ -21,22 +21,24 @@ The tag is `v0.12.0` at `71d86e35`, published on GitHub with its archive (the lo
 0.12.0*). The table's rows for Ernest 0.12.0 and Ernest 0.11.0 say what each holds. No
 promise of stability is made, and a change to the language, the standard library or the
 libraries is driven by a need met in use and recorded as `docs/language_feedback.md` records
-one. Ernest stays at 0.x until someone
-outside the project depends on it, so that a break would cost them something, and 1.0 has no
-date (the log's *Ernest Stays at 0.x*, which keeps what 1.0 will promise).
+one. Ernest stays at 0.x until someone outside the project depends on it, so that a break
+would cost them something, and 1.0 has no date (the log's *Ernest Stays at 0.x*, which keeps
+what 1.0 will promise).
 
-**The milestones to come**, in order: MVP 4.18, whose release, 0.12.0, is the launch, with
-its item 13 left, the old site's repository archived, the site being live since 2026-11-29
-and the announcement the user's; and MVP 4.5 after it. Each section's opening says what the milestone is and names the
+**MVP 4.18 is done since 2026-11-29**: the launch. ernest-lang.org is live on ernest-httpd
+0.2.0 with the site of 0.12.0, the three applications have released on 0.12.0, the
+announcement is the user's, and the old site's repository is archived (the log's *MVP 4.18
+Is Done*, which holds its items as the plan last had them).
+
+**The milestone to come** is MVP 4.5. Its section's opening says what it is and names the
 log entry that placed it.
 
-**A line stands before the launch**, drawn on 2026-11-19 (the log's *The Line Before the
-Launch*). A sentence of the report that a program shows false is mended before the launch,
-MVP 4.18's release since 2026-11-23, by a narrower sentence first. A reading not yet made, a
-cost, a question where the report is true and a report against OTP stand in MVP 4.5. Each
-item is judged against that test when it is written and before it starts. Since 2026-11-21 a
-find that only a built corner shows gets its line in [`known_issues.md`](known_issues.md),
-and becomes an item when the user takes it up (the log's *The Short Rules Stay*).
+**A line stood before the launch**, drawn on 2026-11-19 (the log's *The Line Before the
+Launch*): a sentence of the report that a program showed false was mended before it, by a
+narrower sentence first, and a reading not yet made, a cost, a question where the report is
+true and a report against OTP went to MVP 4.5, where they stand. Since 2026-11-21 a find
+that only a built corner shows gets its line in [`known_issues.md`](known_issues.md), and
+becomes an item when the user takes it up (the log's *The Short Rules Stay*).
 
 **A finding an item names** is a line of a findings file that is gone, by its reader's letter
 and number. One named as the findings' is `findings.md`'s as it stood at `ab68ef61`, the full
@@ -45,148 +47,6 @@ at `3051fbf5`, with the user's verdict beneath a decided line. One named as the 
 before 0.12.0 is the file's as it stood at `75347fe9`, the same way.
 
 ---
-
-## MVP 4.18 (0.12.0, the site live and the announcement)
-
-Decided with the user on 2026-11-23 (the log's *The Launch Is 0.11.1's*). ernest-httpd's
-full review found holes in its security, and the site's going live is what puts that server
-before the public, so the site's going live, MVP 4.4's item 6 once, waits for them, and the
-announcement waits with the site, since it sends a reader there. Its release is the launch,
-and it is 0.12.0, decided with the user on 2026-11-28 (the log's *The Launch's Release Is
-0.12.0*).
-
-### Left
-
-The order was decided with the user on 2026-11-28 (the log's *ernest-httpd's Lines Are All
-In*), and item 13 joined it on 2026-11-29.
-
-- **13. The repository `ernest-lang.org` archived**, the milestone's last item, added on the
-  user's word of 2026-11-29 (the log's *The Old Site's Repository Goes Last*, *The Old
-  Site's Repository Is Archived*). It is `joagre/ernest-lang.org` on GitHub, public, a
-  `README.md` and a `site` directory last pushed on 2026-11-03, and it serves nothing: the
-  site is built from Ernest's own repository and served by ernest-httpd (item 4).
-  ernest-httpd's published archives of 0.1.0 and 0.2.0 link to it from their
-  `deploy/README.md`, which cannot change, so it is archived and not deleted. Ernest's
-  session, which ernest-httpd's handed it to, writes its README as the log's entry gives it,
-  saying where the site is built and served, and then archives it on GitHub, on the user's
-  word once the announcement is out.
-
-### Closed
-
-They were taken in this order: items 7, 1, 9, 6, 11 and 10, closed 2026-11-28; then items
-8, 2, 3, 12, 4 and 5, closed 2026-11-29.
-
-- **1. What ernest-httpd's review found of security**, closed 2026-11-28. ernest-httpd's
-  session mends its own. What was Ernest's, entries 35 to 37 and 61 of that server's
-  feedback file and one decision, was built for 0.12.0 or placed in MVP 4.5's item 158
-  (the log's entries from *The Socket's Reset Stays After the Launch* to *The Authority's
-  Fit Is the Server's*, *The Applications Told Again* for `Tcp.ipAddress`, and *Item 1
-  Built*). ernest-httpd's session knows of no line beyond them (*ernest-httpd's Lines Are
-  All In*), and agrees with all five verdicts (*ernest-httpd's Answer on Item 1*). Four
-  `decide` lines of the findings' were a server's security too: *H39* and *H53* were built
-  for 0.11.0, *H54* is MVP 4.5's item 174, and *H59* stays (*The Applications' Lines
-  Decided*).
-- **2. The release of 0.12.0**, closed 2026-11-29 (the log's *Ernest 0.12.0*): the release
-  review over `35a12236`, its 211 lines made, decided with the user or filed, the user's
-  last read, and the tag `v0.12.0` at `71d86e35`, signed, published on GitHub with its
-  archive and its checksum. It is a minor release, and so a new floor (report §8.7). It
-  answers ernest-epx's issue 1, a module that does not load named in a foreign call's
-  fault, which is closed (*A Module That Does Not Load Is Named*).
-- **3. ernest-template's release, then ernest-httpd's, then ernest-epx's**, closed
-  2026-11-29, each by its own session on the user's word once the one before it was out
-  (the log's *The Floors and the Releases*, *The Template's Release Before ernest-httpd's*,
-  *All Three Release on 0.12.0*, *Ernest 0.12.0*, *All Three Have Released*):
-  ernest-template `v0.12.0` at `3d38f0f` and `v0.12.1` at `2771ec0`, ernest-httpd `v0.2.0`
-  at `d1e613b`, and ernest-epx `v0.3.0` at `a828c30`, each on the published archive of
-  0.12.0, each checking every verdict against the release before its own as
-  `docs/clean_room.md`'s *The answer* says. Since the template's `v0.12.1` a copy takes the
-  template's newest tag as the first step of its own release (*The Template's Release, and
-  the Clean Room's Two Stale Sentences*). Before them, ernest-template's `v0.11.0`, at
-  `23e2bdc`, was out on 2026-11-27, and both copies took it (*The Template's Tag Is
-  Out*).
-- **4. The site live at ernest-lang.org**, closed 2026-11-29, so that each project it lists
-  builds on the release it names (the log's *The Site Goes Live With 1.0*, *Ernest Stays at
-  0.x*, *The Site Built From 0.12.0's Tag*, *The Site Is Live*). `make site TAG=v0.12.0`
-  wrote it, its largest file under the size ernest-httpd's caps allow. ernest-epx's
-  published archive was taken as `site/projects.md` says, since MVP 4.17's item 9 wrote the
-  sentence before that release: `epx-0.3.0.tar.gz`, of its `v0.3.0`, SHA-256
-  `16e3216c50c05f077c8c0a69eaf7c15f08765acf1a78ce9c68344282c895e294`, which a fresh program
-  on the published 0.12.0 named in its `package.conf`, unpacked, built and ran.
-
-  ernest-httpd's session switched once, at 14:36 UTC, to its release 0.2.0 on 0.12.0, on the
-  path it rehearsed under a second unit on scratch ports (*The Rehearsal on the Candidate*);
-  the rehearsal is gone. Its container, two nodes capped at 128 processes and 128 MiB, was
-  built 2026-11-04 (*A Node's Schedulers*), and a node of 0.11's form starts past the two
-  refusals 0.11.0 made that can stop a deployed node (*The Nodes' Build*, *The Rehearsal on
-  0.11.0*). Its smoke test passed 6 of 6, and read from outside every one of the 121 files
-  served equals the build.
-
-  Decided with the user on 2026-11-17: the site's server takes a new build while it serves
-  after the launch, if at all. A deploy ends the demo shells that run, the deploys around
-  the launch come with a new floor, a restart either way, and nothing hands a listener over
-  today (the log's *The Server's Answers*, its paragraph *New code under traffic*, and *A
-  Deploy Ends the Shells That Run*). What Ernest lacks for it is feedback 261, MVP 4.5's
-  item 4.
-- **5. The announcement**, closed 2026-11-29 on the user's word, the user sending it (the
-  log's *The Announcement Is the User's*). The user's `~/announcement.txt` outside the
-  repository shows a shell's start line. `make version` does not write it and no test holds
-  it, so the user sets it to the release's version before sending it (*The Front Page in
-  the Announcement's Manner*). Two more of the draft's sentences differ from 0.12.0, which
-  the log's *Ernest 0.12.0* names.
-- **6. Which libraries become packages**, closed 2026-11-28, each answer decided with the
-  user (the log's *What Stands on Every Load Path*, *The Libraries' Proposal Written*, *The
-  Host Does the Work*, *Appendix G States Its Rule*, *The Draw Named in Rule 3*, *The
-  Libraries' Proposal Goes*). Appendix G's opening states the rule, by which ten of the
-  eleven libraries ship. `Http` ships with 0.12.0 listed by name and becomes a package
-  after the launch, MVP 4.5's item 179 (*Http Is a Package After the Launch*). No code
-  changed.
-- **7. Three faults that vanish**, closed 2026-11-28, taken up by the user on 2026-11-23
-  from three lines of the known issues, built for 0.12.0, each line gone with its fix (the
-  log's *Four Verdicts Changed After the Round*). An `Os.exit` that a process kept for an adapted
-  address calls once the end's wait is over gives the node its status (§8.6; *An Os.exit
-  After the Wait Gives Its Status*). A wrap's fault that such a process meets is the
-  target's, in its function and once the function has returned (§6.5, §6.9; *A Wrap's
-  Fault Met in the Function Is the Target's*, *A Wrap's Fault After the Function Is the
-  Target's*). A fault sent to a listener, a socket or a started program ends it (§6.5,
-  §8.4; *A Resource Ends at a Fault*).
-- **8. Three lines of the release review before 0.11.0**, closed 2026-11-29, each met by a
-  first reader (the log's *The Release Review Before 0.11.0, Decided*, *The Nine Helps
-  Built*). The tour's *Work anywhere* keeps its run (*L7*; *The Tour's Run Stays*). The
-  shell page's sentence on its container stays (*Z7*; *The Shell Page Is Written for
-  ernest-lang.org*), and its privacy note says that the server notes each time a shell
-  starts or is turned away, with a count of shells and no address (*What a Shell's Start
-  Says*, *The Privacy Note's Sentence*). Six helps for a first reader are built for 0.12.0,
-  §11.5's, each with a test that cites it (*U2 25, N 27, M26, L31*, *N 8*, *M22*), and item
-  10's three with them. *Six Helps for a First Reader* holds each text, three of them changed
-  on 2026-11-29 by the entries its marks name.
-- **9. `/robots.txt` and `/sitemap.xml`**, closed 2026-11-28 (the log's *Robots and the
-  Sitemap Before the Tag*, *Robots and the Sitemap Built*). The generator writes both, as
-  the site's proposal decided and MVP 4.2 did not build (*The Site's Proposal Read*):
-  every crawler may read every path, and the sitemap names every page but the 404 page
-  under ernest-lang.org alone. `docs/design/site.md`'s *The root* lists them, and the
-  site's test holds them.
-- **10. What a first hour meets, decided**, closed 2026-11-28 with the user's one answer
-  (the log's *The First Hour Before the Tag*, *The First Hour Decided*): entries 289, 294,
-  297, 305, 309 and 313 of [`language_feedback.md`](language_feedback.md), the first family
-  of MVP 4.5's item 176. Three helps are stated in §11.5 and §4.8 and built by item 8's
-  build: an unknown qualified name's nearest name (289), the right operand read where an
-  operator's left is read from no local (297), and the block that discards a lambda's value
-  where `Unit` is expected (294). Entries 305 and 309 are dropped, and entry 313 is decided
-  with MVP 4.5's item 1.
-- **11. `reload_waits_on_no_stopped_peer`, diagnosed**, closed 2026-11-28, MVP 4.5's item
-  166 until then (the log's *The Flake Before the Tag*, *The Stopped Peer's Test Ordered Two
-  Hosts*). The test held an order of the host's, and now waits for the line it needs. The
-  code and the report are unchanged.
-- **12. The applications' eighteen issues, read**, closed 2026-11-29, their verdicts taken
-  with the user that day (the log's *ernest-httpd's Release, and Its Eleven Issues*,
-  *ernest-epx's Six Issues*, *All Three Have Released*, *The Applications' Eighteen Issues,
-  Read*): issues 2 to 19 of Ernest's tracker, 2 to 12 ernest-httpd's release review's and 13
-  to 19 ernest-epx's, each answered
-  by a comment as `docs/clean_room.md`'s *The reading here* says. None shows a sentence of
-  the report false. Built for 0.13.0: 5, 3 (§11.2, §11.3) and 15 (§5.10, §3.5; *Several
-  Patterns in a Constructor's Parentheses*). Placed in MVP 4.5: items 180 to 183 (2, 13, 17
-  and 18), item 177's *an error's help* (16 and 19) and item 176 (7 and 14). Dropped: 6, 8,
-  9, 10, 11 and 12, and 4, which is the template's, its issue 14.
 
 ## MVP 4.5 (`:trace f`, two requests to OTP, a decision on a listener, and what the line left), after the launch
 
@@ -712,5 +572,5 @@ Item 167, so that OTP's answer to its report may come first.
 | The release review's findings before 0.12.0 | the 211 lines of the review run over `35a12236`: 16 made by the session in the documents and the report, 60 built by seven builders, 88 decided with the user in 21 families, each made, filed for MVP 4.5's item 177 or dropped, 29 filed, 18 matters of clarity dropped; and the round's cold reading of the review's own diff, 11 defects and 12 matters of clarity, one defect a confounded program's | 2026-11-29 | | `findings.md` as it stood at `75347fe9`; the log's entries of 2026-11-29 from *The Release Review Before 0.12.0, Its Readers* |
 | Ernest 0.11.0 | the release of packages, and of the language, the library and the toolchain held against each other, with the release review before it | 2026-11-26 | tag `v0.11.0` | the log's *Ernest 0.11.0* |
 | Ernest 0.12.0 | the release of what a first program meets, and of a server's edges, with the release review before it | 2026-11-29 | tag `v0.12.0` | the log's *Ernest 0.12.0* |
-| MVP 4.18 | what ernest-httpd's review found of security, the release of 0.12.0, the three applications' releases on it, the site live at ernest-lang.org and the announcement: the launch; a decision on which libraries become packages; three faults that vanish, from the known issues; three lines of the release review before 0.11.0 that a first reader meets; the site's `/robots.txt` and `/sitemap.xml`; the six entries of the feedback that a first hour meets, decided; a test of the nodes' that fails about one full run in four, diagnosed; the applications' eighteen issues, read; and the old site's repository archived | | | above |
+| MVP 4.18 | what ernest-httpd's review found of security, the release of 0.12.0, the three applications' releases on it, the site live at ernest-lang.org and the announcement: the launch; a decision on which libraries become packages; three faults that vanish, from the known issues; three lines of the release review before 0.11.0 that a first reader meets; the site's `/robots.txt` and `/sitemap.xml`; the six entries of the feedback that a first hour meets, decided; a test of the nodes' that fails about one full run in four, diagnosed; the applications' eighteen issues, read; and the old site's repository archived | 2026-11-29 | Ernest 0.12.0, tag `v0.12.0` | the log's *MVP 4.18 Is Done* and its entries from 2026-11-23 to 2026-11-29 |
 | MVP 4.5 | the shell's second round, two requests to OTP, for what a purge needs and for the interrupt, a decision on a listener handed over, and what the line of 2026-11-19 left after the launch: six items of MVP 4.16, a test from the known issues' sort, the library bench's rows each in a process of its own from MVP 4.4's item 2, the map's square from its item 3, five decisions from its item 4, a call's wait under a backlog, what `Markdown` gives a tool that reports a line, the 36 entries of the feedback file that the full review left, the 21 of the release review before 0.11.0, two a build added and three of the release review before 0.12.0, decided in one round with the review before 0.11.0's 54 questions where the report is true and the lines the review before 0.12.0 filed, an abandoned line's end in the shell, `Http` as a package, and four of the applications' issues: a key that is not the certificate's refused by `listenTls`, a declaration that a package's modules alone see, `ern test`'s names for a type's example and its module's, and `ern doc --man`'s `man3/`; and ernest-httpd a server for anyone, with ernest-lang.org's deployment moved to Ernest | | | above |
