@@ -26,8 +26,8 @@ outside the project depends on it, so that a break would cost them something, an
 date (the log's *Ernest Stays at 0.x*, which keeps what 1.0 will promise).
 
 **The milestones to come**, in order: MVP 4.18, whose release, 0.12.0, is the launch, with
-its items 4, 5 and 13 left, the site live, the announcement and the old site's repository
-removed; and MVP 4.5 after it. Each section's opening says what the milestone is and names the
+its items 5 and 13 left, the announcement and the old site's repository removed, the site
+being live since 2026-11-29; and MVP 4.5 after it. Each section's opening says what the milestone is and names the
 log entry that placed it.
 
 **A line stands before the launch**, drawn on 2026-11-19 (the log's *The Line Before the
@@ -60,36 +60,6 @@ and it is 0.12.0, decided with the user on 2026-11-28 (the log's *The Launch's R
 The order was decided with the user on 2026-11-28 (the log's *ernest-httpd's Lines Are All
 In*), and item 13 joined it on 2026-11-29.
 
-- **4. The site live at ernest-lang.org**, so that each project it lists builds on the
-  release it names (the log's *The Site Goes Live With 1.0*, *Ernest Stays at 0.x*): `make
-  site` from 0.12.0's tag, the copy of `build/site/` to the host, and the smoke test against
-  the live site.
-
-  Done on 2026-11-29 (the log's *The Site Built From 0.12.0's Tag*): `make site
-  TAG=v0.12.0`, its largest file under the size ernest-httpd's caps allow; and ernest-epx's
-  published archive taken as `site/projects.md` says, by an entry in a `package.conf` and
-  `ern unpack`, since MVP 4.17's item 9 wrote the sentence before that release:
-  `epx-0.3.0.tar.gz`, of its `v0.3.0`, SHA-256
-  `16e3216c50c05f077c8c0a69eaf7c15f08765acf1a78ce9c68344282c895e294`, which a fresh program
-  on the published 0.12.0 unpacked, built and ran. What is left is the switch, on a day the
-  user sets, and the smoke test.
-
-  The switch is ernest-httpd's session's. It has rehearsed it on the machine, under a
-  second unit on scratch ports, with the client since MVP 4.6 and on an archive of 0.12.0's
-  candidate since 2026-11-28 (the log's *The Rehearsal on the Candidate*), so that the
-  switch swaps one archive for another on a path already walked; it switches once, the
-  machine serving its one page meanwhile. Its container, two nodes capped at 128 processes
-  and 128 MiB, was built 2026-11-04 (*A Node's Schedulers*). A node of 0.11's form started
-  there past the two refusals 0.11.0 made that can stop a deployed node: an `ernest.conf`
-  that holds `public-key` or `utilization`, and a directory or an `ernest.conf` that any but
-  its owner may write (*The Nodes' Build*, *The Rehearsal on 0.11.0*).
-
-  Decided with the user on 2026-11-17: the site's server takes a new build while it serves
-  after the launch, if at all. A deploy ends the demo shells that run, the deploys around
-  the launch come with a new floor, a restart either way, and nothing hands a listener over
-  today (the log's *The Server's Answers*, its paragraph *New code under traffic*, and *A
-  Deploy Ends the Shells That Run*). What Ernest lacks for it is feedback 261, MVP 4.5's
-  item 4.
 - **5. The announcement**. The user's `~/announcement.txt` outside the repository shows
   a shell's start line. `make version` does not write it and no test holds it, so the user
   sets it to the release's version before sending it (the log's *The Front Page in the
@@ -106,7 +76,7 @@ In*), and item 13 joined it on 2026-11-29.
 ### Closed
 
 They were taken in this order: items 7, 1, 9, 6, 11 and 10, closed 2026-11-28; then items
-8, 2, 3 and 12, closed 2026-11-29.
+8, 2, 3, 12 and 4, closed 2026-11-29.
 
 - **1. What ernest-httpd's review found of security**, closed 2026-11-28. ernest-httpd's
   session mends its own. What was Ernest's, entries 35 to 37 and 61 of that server's
@@ -136,6 +106,29 @@ They were taken in this order: items 7, 1, 9, 6, 11 and 10, closed 2026-11-28; t
   the Clean Room's Two Stale Sentences*). Before them, ernest-template's `v0.11.0`, at
   `23e2bdc`, was out on 2026-11-27, and both copies took it (*The Template's Tag Is
   Out*).
+- **4. The site live at ernest-lang.org**, closed 2026-11-29, so that each project it lists
+  builds on the release it names (the log's *The Site Goes Live With 1.0*, *Ernest Stays at
+  0.x*, *The Site Built From 0.12.0's Tag*, *The Site Is Live*). `make site TAG=v0.12.0`
+  wrote it, its largest file under the size ernest-httpd's caps allow. ernest-epx's
+  published archive was taken as `site/projects.md` says, since MVP 4.17's item 9 wrote the
+  sentence before that release: `epx-0.3.0.tar.gz`, of its `v0.3.0`, SHA-256
+  `16e3216c50c05f077c8c0a69eaf7c15f08765acf1a78ce9c68344282c895e294`, which a fresh program
+  on the published 0.12.0 named in its `package.conf`, unpacked, built and ran.
+
+  ernest-httpd's session switched once, at 14:36 UTC, to its release 0.2.0 on 0.12.0, on the
+  path it rehearsed under a second unit on scratch ports (*The Rehearsal on the Candidate*);
+  the rehearsal is gone. Its container, two nodes capped at 128 processes and 128 MiB, was
+  built 2026-11-04 (*A Node's Schedulers*), and a node of 0.11's form starts past the two
+  refusals 0.11.0 made that can stop a deployed node (*The Nodes' Build*, *The Rehearsal on
+  0.11.0*). Its smoke test passed 6 of 6, and read from outside every one of the 121 files
+  served equals the build.
+
+  Decided with the user on 2026-11-17: the site's server takes a new build while it serves
+  after the launch, if at all. A deploy ends the demo shells that run, the deploys around
+  the launch come with a new floor, a restart either way, and nothing hands a listener over
+  today (the log's *The Server's Answers*, its paragraph *New code under traffic*, and *A
+  Deploy Ends the Shells That Run*). What Ernest lacks for it is feedback 261, MVP 4.5's
+  item 4.
 - **6. Which libraries become packages**, closed 2026-11-28, each answer decided with the
   user (the log's *What Stands on Every Load Path*, *The Libraries' Proposal Written*, *The
   Host Does the Work*, *Appendix G States Its Rule*, *The Draw Named in Rule 3*, *The
@@ -213,7 +206,8 @@ nothing.
 
 **The items stand in the order they are taken**, decided with the user on 2026-11-28 (the
 log's *MVP 4.5's Order*), each pair of items read for whether one needs what the other
-shows, builds or decides, and whether both write one sentence.
+shows, builds or decides, and whether both write one sentence. Item 184's place was taken
+on 2026-11-29 (*The Site's Deployment Comes to Ernest*).
 
 ### First, what asks little of the user
 
@@ -252,6 +246,39 @@ reads a row of the bench.
   in a process of its own, so that no row rests on the rows before it, and
   `Os.closeInput`'s first timing is read again after it. `docs/development.md` names the
   two rows as the harness's until then.
+
+### Then the site's deployment
+
+Item 184 comes before the items that name the deployment, 180, 4 and 179, so that each is
+written once against its new owner.
+
+- **184. ernest-httpd a server for anyone, and ernest-lang.org's deployment Ernest's**, a
+  proposal first, decided with the user on 2026-11-29 (the log's *The Site's Deployment
+  Comes to Ernest*). ernest-lang.org has two owners: Ernest builds its pages, the shell
+  page and what the demo container holds, and ernest-httpd holds the machine, the image,
+  the caps, the unit and the switch, so every change to the site crosses two sessions.
+
+  ernest-httpd's code takes its root, hosts, listeners and shell from its configuration
+  already. What is the site's is its `deploy/` and its design's *The deployment*: the
+  operator's steps on the web machine, the demo image's container file, the wrappers, the
+  slice, the unit, the certificate's hook, the access log's rotation, and the shell's cap
+  with its reading around 2027-01-28. Those move to Ernest's repository, beside `site/`, and the site goes
+  from the server's README, design, plan and log, its next release the generic one. The
+  WebSocket terminal and its client stay the server's; the container a shell starts and
+  its limits are the site's. Ernest's session then deploys ernest-httpd from its release
+  archive by its README, as a stranger does, and files what it meets on that tracker.
+  `site/projects.md`'s line on ernest-httpd changes with it.
+
+  Ernest's session makes the split in both repositories, ernest-httpd's session ending
+  once the switch is committed, and a session of its own takes the server up again after
+  it. A part one repository hands to another is moved whole by the receiving session,
+  which `docs/clean_room.md` states when the item is built. It is the split alone: what
+  the server builds next is its own session's, as the clean room has it.
+
+  The proposal is read against `docs/clean_room.md`, `docs/design/site.md`, ernest-httpd's
+  design's *The deployment* and `deploy/README.md`, and items 4, 179 and 180, each of
+  which names that deployment. To decide with the user: that Ernest's session operates the
+  live machine, which it does not touch today.
 
 ### Then what a running program meets
 
@@ -679,4 +706,4 @@ Item 167, so that OTP's answer to its report may come first.
 | Ernest 0.11.0 | the release of packages, and of the language, the library and the toolchain held against each other, with the release review before it | 2026-11-26 | tag `v0.11.0` | the log's *Ernest 0.11.0* |
 | Ernest 0.12.0 | the release of what a first program meets, and of a server's edges, with the release review before it | 2026-11-29 | tag `v0.12.0` | the log's *Ernest 0.12.0* |
 | MVP 4.18 | what ernest-httpd's review found of security, the release of 0.12.0, the three applications' releases on it, the site live at ernest-lang.org and the announcement: the launch; a decision on which libraries become packages; three faults that vanish, from the known issues; three lines of the release review before 0.11.0 that a first reader meets; the site's `/robots.txt` and `/sitemap.xml`; the six entries of the feedback that a first hour meets, decided; a test of the nodes' that fails about one full run in four, diagnosed; the applications' eighteen issues, read; and the old site's repository removed | | | above |
-| MVP 4.5 | the shell's second round, two requests to OTP, for what a purge needs and for the interrupt, a decision on a listener handed over, and what the line of 2026-11-19 left after the launch: six items of MVP 4.16, a test from the known issues' sort, the library bench's rows each in a process of its own from MVP 4.4's item 2, the map's square from its item 3, five decisions from its item 4, a call's wait under a backlog, what `Markdown` gives a tool that reports a line, the 36 entries of the feedback file that the full review left, the 21 of the release review before 0.11.0, two a build added and three of the release review before 0.12.0, decided in one round with the review before 0.11.0's 54 questions where the report is true and the lines the review before 0.12.0 filed, an abandoned line's end in the shell, `Http` as a package, and four of the applications' issues: a key that is not the certificate's refused by `listenTls`, a declaration that a package's modules alone see, `ern test`'s names for a type's example and its module's, and `ern doc --man`'s `man3/` | | | above |
+| MVP 4.5 | the shell's second round, two requests to OTP, for what a purge needs and for the interrupt, a decision on a listener handed over, and what the line of 2026-11-19 left after the launch: six items of MVP 4.16, a test from the known issues' sort, the library bench's rows each in a process of its own from MVP 4.4's item 2, the map's square from its item 3, five decisions from its item 4, a call's wait under a backlog, what `Markdown` gives a tool that reports a line, the 36 entries of the feedback file that the full review left, the 21 of the release review before 0.11.0, two a build added and three of the release review before 0.12.0, decided in one round with the review before 0.11.0's 54 questions where the report is true and the lines the review before 0.12.0 filed, an abandoned line's end in the shell, `Http` as a package, and four of the applications' issues: a key that is not the certificate's refused by `listenTls`, a declaration that a package's modules alone see, `ern test`'s names for a type's example and its module's, and `ern doc --man`'s `man3/`; and ernest-httpd a server for anyone, with ernest-lang.org's deployment moved to Ernest | | | above |
