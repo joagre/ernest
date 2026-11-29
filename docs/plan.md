@@ -156,10 +156,17 @@ then joins OTP's queue (`docs/otp_bugs.md`), since OTP's answer takes OTP's time
   its journal. What writes under `/etc` or `/usr/local` stays the user's hands, the rule's
   own installation among it.
 
-  To decide with the user, in this order:
-  - that the split changes one line of the server beyond a path, its Makefile's `smoke`
-    taking `CONFIG=`, and renames `deploy/config.json` there as a test's input;
-  - that the proposal is ready.
+  Decided too (*The Split's One Line in the Server*): in the server the split changes one
+  line beyond a path, its Makefile's `smoke` taking `CONFIG=`, and renames
+  `deploy/config.json` there to `test/fixtures/config.json`, a test's input.
+
+  To decide with the user: that the proposal is ready. It is then built as its *What the
+  split writes in ernest-httpd* and *What is built here* say, this repository first, one
+  commit in each. The checks that close it: `make test-site` with the new test and `make
+  test-full` here; `make test` in ernest-httpd against its installed release; and each
+  file of `site/deploy/` compared with the one the machine holds, read as `httpd`, the
+  `Containerfile` alone differing. The user then installs the rule of `sudo`, by the line
+  the steps give.
 
   A decision the first deploy of a new site meets: the site's largest file is bound at
   335,544 bytes by the configuration's caps, and `report/language.html` is 325,177 at

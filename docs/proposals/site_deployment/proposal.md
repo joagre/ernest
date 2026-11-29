@@ -37,7 +37,7 @@ These stay the server's: the launcher, `make` given an `ERN`, *The archive*, *Th
 
 ## What the split writes in ernest-httpd
 
-One commit, by paths, while no session works there and its tree is clean, pushed on the user's word. It moves and removes, and changes one line beyond a path, named below.
+One commit, by paths, while no session works there and its tree is clean, pushed on the user's word. It moves and removes, and changes one line beyond a path, named below. The line and the rename were decided with the user on 2026-11-29 (the log's *The Split's One Line in the Server*).
 
 - `deploy/` goes, but for `config.json`.
 - `deploy/config.json` is renamed `test/fixtures/config.json`, its text unchanged. Two of `Smoke`'s tests read it as a configuration with a `tls` listener, a redirect listener and three redirect hosts, `takes the ports of the configuration` and `refuses a command line it cannot take`, and their paths follow. It is a test's input from then on, as the host names in the server's tests are, and the site's configuration is this repository's alone.
