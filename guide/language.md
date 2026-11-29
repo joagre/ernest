@@ -249,7 +249,7 @@ Everything in Ernest is immutable. Bindings introduce names; there is no assignm
 
 The scalar types, with `Bytes` and `Unit`, are these. An `Int` is an integer of arbitrary precision, written `42`, or in another base `0xFF`, `0o644` and `0b1010`, and an `_` between digits groups them, `1_000_000`. A `Float` is an IEEE 754 binary64 number, finite values only, written `3.14`. A `Char` is one Unicode scalar value, a code point other than a surrogate, written `'a'`.
 
-A `String` is Unicode text, written `"hello"`, with the escapes `\n`, `\t`, `\\`, `\"` and `\u{1F600}` among them (report §2.5). `<>` joins two strings, and a type's `toString` makes its text: `"n = " <> Int.toString(3)`. There is no interpolation, and `String.padStart` lays text out in columns.
+A `String` is Unicode text, written `"hello"`, with the escapes `\n`, `\t`, `\\`, `\"` and `\u{1F600}` among them (report §2.5). `<>` joins two strings, and a type's `toString` makes its text: `"n = " <> Int.toString(3)`. `Io.show` makes the text of any value, as its source would write it (§1.1). There is no interpolation, and `String.padStart` lays text out in columns.
 
 A `Bytes` is a sequence of octets, written between `<<` and `>>`, one octet per number: `<<0, 1, 2>>` (§8.7). A `Bool` is `true` or `false`; `&&` and `||` short-circuit, and `!` negates. `Unit` has one value, also called `Unit`.
 

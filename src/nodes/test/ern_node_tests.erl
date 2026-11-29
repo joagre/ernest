@@ -150,7 +150,7 @@ existing_directory_test() ->
     ?assertEqual(Public, ern_node:create(Dir, none)),
     ?assertEqual(Public, ern_node:create(Dir ++ "/", none)),
     ?assertEqual(Before, holdings(Dir)),
-    ?assertEqual("--listen is not given for a directory that exists: ern config changes nothing"
+    ?assertEqual("--listen is not taken for a directory that exists: ern config changes nothing"
                  " in " ++ Dir,
                  refusal(fun() -> ern_node:create(Dir, "127.0.0.1:0") end)),
     ?assertEqual(Before, holdings(Dir)),

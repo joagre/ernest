@@ -240,20 +240,20 @@ Last*).
     asker's exit, before the stopped third's loss. It now waits for that line before the
     third runs again. The code and the report are unchanged.
 
-12. **The applications' eighteen issues, read**, decided with the user on 2026-11-29 (the
-    log's *ernest-httpd's Release, and Its Eleven Issues*, *ernest-epx's Six Issues*):
-    issues 2 to 19 of Ernest's tracker, each with its program run on 0.12.0. Issues 2 to
-    12 are ernest-httpd's release review's, and 13 to 19 ernest-epx's. Each is read as
-    `docs/clean_room.md`'s *The reading here* says: its program run on the checkout, the
-    log searched for the decision it may sharpen, the verdict weighed on §0 and answered
-    by a comment on the issue.
+12. **The applications' eighteen issues, read**, their verdicts taken with the user on
+    2026-11-29 (the log's *The Applications' Eighteen Issues, Read*): issues 2 to 19 of
+    Ernest's tracker, 2 to 12 ernest-httpd's release review's and 13 to 19 ernest-epx's,
+    each run on the checkout, searched for in the log, weighed on §0 and answered by a
+    comment, as `docs/clean_room.md`'s *The reading here* says. None shows a sentence of
+    the report false, and no patch is made for them.
 
-    They are read before item 4, since some by their titles
-    are met by a first user: a key that is not the certificate's taken by `Tcp.listenTls`
-    (2), `ern config`'s directory and its refusal of `--listen` (3), `ern run`'s refusals
-    through a program's launcher (4), and a help for `Down(_, _)` that names fields `Down`
-    does not have (15). A verdict built now is in 0.13.0's road or a patch, as the user
-    decides with it; one for after the launch joins MVP 4.5.
+    Built for 0.13.0: the guide's passage on strings names `Io.show` (5); a refusal of
+    an option the job does not take there reads `is not taken` (3; §11.2, §11.3); and
+    more than one pattern between a constructor pattern's parentheses is reported by the
+    constructor's fields (15; §5.10), whose build closes the item. Placed in MVP 4.5:
+    items 180 to 183 (2, 13, 17 and 18), item 177's *an error's help* (16 and 19) and
+    item 176 (7 and 14). Dropped: 6, 8, 9, 10, 11 and 12, and 4, which is the template's,
+    its issue 14.
 
 13. **The repository `ernest-lang.org` removed**, the milestone's last item, added on the
     user's word of 2026-11-29 (the log's *The Old Site's Repository Goes Last*). It is
@@ -285,19 +285,19 @@ whether both write one sentence:
   the drafts of items 2 and 3, which then join OTP's queue (`docs/otp_bugs.md`), since
   OTP's answer takes OTP's time; and item 168, before any item reads a row of the bench.
 - **Then what a running program meets:** items 118, 122 and 158, the last two opening one
-  process, a socket's writer; items 96, 68 and 178; and item 4 when ernest-httpd's
+  process, a socket's writer; items 96, 68, 178 and 180; and item 4 when ernest-httpd's
   proposal comes.
 - **Then the questions where the report is true,** items 176 and 177 as one round,
   decided by area, each area with the numbered items that write its sentences:
   - processes: item 176's *processes and calls*, item 177's *processes, monitors and
     waits*, and items 174 and 113;
   - the language's rules: item 176's *the language's rules*, item 177's *the type rules*,
-    and items 169, 170 and 171;
+    and items 169, 170, 171 and 181;
   - the library: item 176's *the library's functions* and *the system's modules and the
     terminal*, item 177's *the library's names* and *the library's promises*, item 175,
     and then item 179;
   - the toolchain, the shell and the documents: item 176's *the toolchain*, item 177's
-    other families and the parts 0.11.0 left open, and items 1, 172 and 173.
+    other families and the parts 0.11.0 left open, and items 1, 172, 173, 182 and 183.
 
   A line whose verdict writes another area's sentences moves there as its area opens.
   The round waits for the launch's first weeks, since a name, a help's text or a second
@@ -415,6 +415,14 @@ What the line left and what was found later, in the order it is taken:
   count what the host holds, and the place is held for up to E.18's bound. Read again on
   2026-11-28 with MVP 4.18's item 1, it stays here (the log's *The Socket's Reset Stays
   After the Launch*).
+- **180. A key that is not the certificate's, refused by `listenTls`**, issue 2 of
+  Ernest's tracker, ernest-httpd's, taken with the user on 2026-11-29 (the log's *The
+  Applications' Eighteen Issues, Read*). Today the listener starts and each handshake
+  fails, which E.18 states, and a read answers the host's `Bad Record MAC`. `listenTls`
+  answers `Left(Other(text))`, `key.pem: not the certificate's key`, and E.18's clause
+  changes. The check signs with the key and verifies with the certificate's, refuses only
+  where that fails, and passes a key it cannot sign with, so that no good pair is refused.
+  Its test holds an EC, an RSA and an Ed25519 pair, each with another's key.
 - **96. A write that reaches the disk**, feedback 260, found 2026-11-17 (the log's *The
   Outside Reviews Read*, its paragraph *A write that survives a crash*). `Fs` has no sync,
   so a program that keeps data across a power loss cannot be written in Ernest. E.0 rule 1
@@ -468,6 +476,10 @@ What the line left and what was found later, in the order it is taken:
     round starts.
 
   A line that a later release review files as `felt` before this item starts joins them.
+
+  Two issues of Ernest's tracker stand with their entries since 2026-11-29 (the log's *The
+  Applications' Eighteen Issues, Read*): issue 7, ernest-httpd's, with entry 288, a test of
+  an ASCII letter; and issue 14, ernest-epx's, with entry 329, a foreign term's text.
 - **177. The release review's questions, decided**, from MVP 4.4's item 5, placed
   2026-11-26 (the log's *The Release Review Before 0.11.0, Decided*): the 54 `decide`
   lines of the review before 0.11.0 that are questions where the report is true, a recut,
@@ -480,7 +492,11 @@ What the line left and what was found later, in the order it is taken:
   (`docs/reviews/release.md`):
   - a job's says and refusals, *P3 5*, *P3 8*, *P3 9*, *P3 15*, *P3 10*, *E2 3*, *P3 16*,
     *C5 clarity 12*;
-  - an error's help, *C1 3*, *P1 21*, *P1 3*, *K 2*;
+  - an error's help, *C1 3*, *P1 21*, *P1 3*, *K 2*, and two issues of Ernest's tracker,
+    ernest-epx's: issue 16, `..` in a record or a list pattern, with `[x | _]`,
+    `Point(x = 1, _)` and `[x, ..rest]`, which get no help either; and issue 19, the names
+    a module exports that begin with the one written, which needs a bound (the log's *The
+    Applications' Eighteen Issues, Read*);
   - the report's recuts, *P1 20*, *P1 14*, *P1 18*, *P3 14*, *P2 21*, *P2 22*, *P2 23*,
     *P2 35*, *P3 Rules that buy little*, *P1 16, K 9, K Kept*;
   - which page owns a fact, *U1 12*, *N 18*, *U1 20, N Leftovers*, *N 23, M27, M28, M29,
@@ -573,6 +589,12 @@ What the line left and what was found later, in the order it is taken:
   member by its use form, and the rule goes with its error. The key a member's page is
   looked up by is decided with it, and `ern_docs` takes a member's type from the checker
   (the findings' *C3 Clarity 3*).
+- **181. A declaration that a package's modules see and its users do not**, a proposal
+  first, issue 13 of Ernest's tracker, ernest-epx's, placed 2026-11-29 (the log's *The
+  Applications' Eighteen Issues, Read*). A declaration is exported to every program or
+  private to its module (§4.2), so ernest-epx's three modules each hold a copy of five
+  checks. To decide with the user: a third visibility, which principle 5 counts as a
+  concept, or the rule as it is, with what a library of several modules then writes.
 - **175. What `Markdown` gives a tool that reports a line**, feedback 320, a design first,
   from the findings' *T8*, decided 2026-11-26 (the log's *The Applications' Lines
   Decided*). No block of `Markdown.parse` carries its line, so each reader that reports a
@@ -618,6 +640,19 @@ What the line left and what was found later, in the order it is taken:
 
   Item 177's *P3 12*, a binding's form holding its name, changes the same layout and is
   decided with it.
+- **182. A type's example and its module's told apart by `ern test`**, issue 17 of
+  Ernest's tracker, ernest-epx's, taken with the user on 2026-11-29 (the log's *The
+  Applications' Eighteen Issues, Read*). Where a module declares a type and a module of
+  the type's name stands beside it, each with an example, both cases are
+  `Shapes.Circle example 1` (§11.2), and a failure's line read alone names either. The
+  case's name is decided with the user, and §11.2's sentence follows.
+- **183. `ern doc --man` writes its pages under `man3/`**, issue 18 of Ernest's tracker,
+  ernest-epx's, taken with the user on 2026-11-29 (the log's *The Applications' Eighteen
+  Issues, Read*). A page stands in the directory its module's `.erc` has (§11.4), where
+  `man -M` finds none, and Ernest's installation, the template and ernest-epx each copy
+  the pages into one `man3/`. The pages are written under `doc-root`'s `man3/`, one
+  directory, §11.4's sentence and what it says of a page written again follow, and the
+  Makefile's copy goes. The template's session is told once it is built.
 - **167. The map's square**, found 2026-11-22 by MVP 4.4's item 3 (the log's *The Raise's
   Walk Reported* and *The Sentence Alone for the Square*). A raise reads a recursion
   beneath it whole, OTP's defect (`docs/otp_bugs.md`, report 28), so `List.map` over 80,000

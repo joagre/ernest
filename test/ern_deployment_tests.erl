@@ -174,7 +174,7 @@ one_node(Base) ->
     [begin
          {1, "", Exists} = job(Base, mapped(Config, [{"/etc/counter/b", Existing}])),
          ern_harness:has(Exists, "ern config: " ++ Line)
-     end || {Existing, Line} <- [{Dir, "--listen is not given for a directory that exists: ern"
+     end || {Existing, Line} <- [{Dir, "--listen is not taken for a directory that exists: ern"
                                        " config changes nothing in b\n"},
                                  {Empty, "empty exists and holds no private-key.pem\n"}]],
     %% its own key as a peer's, the one `ern config` prints

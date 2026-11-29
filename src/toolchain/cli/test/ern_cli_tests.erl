@@ -7480,14 +7480,14 @@ shell_attach_refused_test() ->
     Refused = [{["shell", "--attach", "b"],
                 "--attach needs --config-dir: the shell attaches from a node of its own"},
                {Attach ++ ["a.erc"],
-                "a file is not given with --attach: the node's program runs there, and :load"
+                "a file is not taken with --attach: the node's program runs there, and :load"
                 " loads a module"},
                {Attach ++ ["--main", "b"],
-                "--main is not given with --attach: the node's program runs there"},
+                "--main is not taken with --attach: the node's program runs there"},
                {Attach ++ ["--load-path", Dir],
-                "--load-path is not given with --attach: the load path is the node's"},
+                "--load-path is not taken with --attach: the load path is the node's"},
                {Attach ++ ["--libs-dir", Dir],
-                "--libs-dir is not given with --attach: the load path is the node's"}],
+                "--libs-dir is not taken with --attach: the load path is the node's"}],
     [?assertEqual({1, iolist_to_binary(["ern shell: ", Line, "; ern shell --help describes the"
                                         " job\n"])},
                   said(Args))
@@ -8287,7 +8287,7 @@ config_listen_test() ->
      end || {Listen, _} <- Refused],
     Said = captured(),
     [?assertMatch({_, _}, binary:match(Said, list_to_binary("ern config: " ++ Line ++ "\n")))
-     || Line <- ["--listen is not given for a directory that exists: ern config changes"
+     || Line <- ["--listen is not taken for a directory that exists: ern config changes"
                  " nothing in " ++ Six
                  | [Line || {_, Line} <- Refused]]],
     ?assertMatch(#{<<"listen">> := <<"[::]:0">>}, conf_of(Six)).
@@ -9904,7 +9904,7 @@ package_dir_test() ->
                      ?assertEqual({0, <<"hello, world\n">>},
                                   said(["run", "--package-dir", Good, "given.erc"])),
                      {1, Attached} = said(["shell", "--package-dir", Good, "--attach", "peer"]),
-                     ?assertMatch(<<"ern shell: --package-dir is not given with --attach: the load"
+                     ?assertMatch(<<"ern shell: --package-dir is not taken with --attach: the load"
                                     " path is the node's; ern shell --help describes the job\n",
                                     _/binary>>, Attached),
                      {1, Built} = said(["build", "--package-dir", "x", "given.ern"]),

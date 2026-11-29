@@ -71,7 +71,7 @@ existing(ConfigDir, Listen) ->
         _ -> ok
     end,
     Listen =:= none
-        orelse ern_build:fail("--listen is not given for a directory that exists: ern config"
+        orelse ern_build:fail("--listen is not taken for a directory that exists: ern config"
                               " changes nothing in " ++ Shown),
     public_pem(public_der(own_key(ConfigDir))).
 

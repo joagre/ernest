@@ -1645,12 +1645,12 @@ recorded_root(File) ->
 %% `--libs-dir` or `--package-dir`, each refused naming it, and needs
 %% `--config-dir`.
 attachable(Options, Rest) ->
-    Rest =:= [] orelse usage_fail("a file is not given with --attach: the node's program runs"
+    Rest =:= [] orelse usage_fail("a file is not taken with --attach: the node's program runs"
                                   " there, and :load loads a module"),
     lists:foreach(fun({Option, Why}) ->
                       not lists:keymember(Option, 1, Options)
                           orelse usage_fail([long_name(shell_options(), Option),
-                                             " is not given with --attach: ", Why])
+                                             " is not taken with --attach: ", Why])
                   end, [{main, "the node's program runs there"},
                         {load_path, "the load path is the node's"},
                         {libs_dir, "the load path is the node's"},
