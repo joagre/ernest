@@ -2173,7 +2173,7 @@ hidden.ern:1:1: Stack is an abstract type the module keeps private, which hides 
   | = help: export it, or declare it `type`
 ```
 
-A member is no value. It is reached by its operator or by `compare`, and its name stands in its declaration and in a requirement (§7.3): in an expression it is refused, `Rank.compare(a, b)` being written `compare(a, b)`, and where a function is wanted a lambda passes the operation (report §4.5).
+A member is no value. It is reached by its operator or by `compare`, and its name stands in its declaration and in a requirement (§7.3): in an expression it is refused, `Rank.compare(a, b)` being written `compare(a, b)`, and where a function is wanted a lambda passes the operation (report §4.5). A member that another module's operator reaches is exported as a function is, `export fn Rank.compare`; without `export` it is its own module's alone (report §4.2).
 
 ### 7.3 Code written once over several representations
 
