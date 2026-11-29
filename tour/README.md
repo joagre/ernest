@@ -73,7 +73,7 @@ A counter is a process that holds a number, and `count` is its loop: it takes on
 
 The last two inputs never run. The address carries the mailbox's type, and a `String` is not a `CounterMsg`. And `count` receives from its own process's mailbox, so a function whose mailbox takes a `String` cannot call it, though no address is in sight. A typed address alone refuses the first, as Gleam's `Subject` does; the second is *Why Ernest*'s claim *The mailbox in the function's type*, which says what a `Subject` lets through. Each refusal is placed, the first at `input 5:1:15`, the session's fifth input, line 1, column 15.
 
-`:load` puts a module in scope: it compiles `counter.ern` from the shell's directory, or takes a compiled form where one was compiled from that source, and its line says which; `:quit` ends the shell. The guide's §1.2 has the rest of it.
+`:load` puts a module in scope: it compiles `counter.ern` from the shell's directory, or takes a compiled form where one was compiled from that source, and its line says which; `:quit` ends the shell. An input that waits, `Counter.count(0)` typed at the prompt, prints nothing and holds the lines typed after it until `C-c` ends it. The guide's §1.2 has the rest of it.
 
 ## 2. Two bare nodes
 
@@ -141,7 +141,7 @@ Some(5) : Optional(Int)
 
 Chapter 1's counter ended with its shell; this shell runs to the end of the tour. `foo`'s terminal says `the peer a connected`.
 
-`Peer.spawn` starts `count` on `foo` and answers `Right(address)`, or `Left(error)` with the reason it could not, an `Either`; `let far <-` binds the address inside a `Right`, as `<-` does in a block, and on a `Left` binds no name and shows the reason, `Left(Io.NotListed)` where no peer is named `foo` (the guide's §2.7). The shell connected to `foo` as the spawn needed it, and `count` crossed with the spawn, since `foo` had no code of it. The counter there is then the counter of chapter 1: the same `send`, the same call, the same answer. That is *Why Ernest*'s claim *Code travels*: a process started on another node brings its code along, and nothing was installed first.
+`Peer.spawn` starts `count` on `foo` and answers `Right(address)`, or `Left(error)` with the reason it could not, an `Either`; `let far <-` binds the address inside a `Right`, as `<-` does in a block, and on a `Left` binds no name and shows the reason, `Left(Io.NotListed)` where no peer is named `foo`, as in a shell started without `--config-dir a`, which lists no peer (the guide's §2.7). The shell connected to `foo` as the spawn needed it, and `count` crossed with the spawn, since `foo` had no code of it. The counter there is then the counter of chapter 1: the same `send`, the same call, the same answer. That is *Why Ernest*'s claim *Code travels*: a process started on another node brings its code along, and nothing was installed first.
 
 One thing on the page is not promised, that the `Inc` reaches `foo`'s counter before the `Get`: each input runs in a process of its own, and messages are ordered for one sender alone (the guide's §5.1 and §9.3).
 

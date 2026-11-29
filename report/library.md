@@ -724,7 +724,7 @@ A listener holds the connections the program has not yet accepted, and as many s
 
 However a socket ends, by `close`, by `kill`, by a fault, by its owner's death or by the program's end, the bytes it has taken that the far end has not are sent while the far end takes them, until the runtime stops, by a process the socket makes as it ends, once the one that did its writes has ended. Those the far end has not taken 5 seconds after the end or after the last bytes it took, or 3 minutes after the end, are dropped and the connection is reset. The host's socket then closes. The bound is over what the host's driver holds; what the kernel's own buffer for the socket took is sent on the kernel's time, which the close does not touch.
 
-Over TCP a far end that takes those bytes reads the connection's close straight after the last of them. Over TLS it reads the close, with the record that ends the connection, when the socket next looks at what the host holds. The socket looks as it ends, and then each time after as long as has passed since its end, a millisecond at least and a second at most. A `close` answers at the look that finds its bytes with the kernel.
+Over TCP a far end that takes those bytes reads the connection's close straight after the last of them. Over TLS it reads the close, with the record that ends the connection, when the socket next looks at what the host holds. The socket looks as it ends, and after each look waits as long as has passed since its end, a millisecond at least and a second at most, before the next. A `close` answers at the look that finds its bytes with the kernel.
 
 Where the table of processes has no room for the process the socket makes as it ends (§12.5), the socket closes with a linger of no time: what the far end has not taken is dropped, and the connection reset.
 
@@ -1171,7 +1171,7 @@ Informative, but for its list of libraries, which is what §11.1 and §11.2 put 
 
 A library is listed here where a job of the toolchain's calls it, `Markdown`, `Ansi`, `Ets` and `Crypto`; where it stands on the runtime's own, `Ets` and `Proxy`; or where the host does its work and it gives the host's module its types, `Ets`, `Crypto`, `Json`, `Uri`, `Time`, `Base64` and `Utilization`. `Http` is listed by name. Any other library is a package (§11.9).
 
-No library listed here is part of the language or of the standard library. Each stands on the host as E.0 rule 1 has the standard library stand. A package follows Appendix D and is not listed here.
+No library listed here is part of the language or of the standard library. Each stands on the host as E.0 rule 1 has the standard library stand. A package follows Appendix D.
 
 ### Appendix G.1. `libs/ets` (namespace `Ets`)
 

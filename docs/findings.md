@@ -197,8 +197,11 @@ The runtime's lines, the command line's, the libraries', the site generator's an
 #### The sentences
 
 - **P 11, K 14, K Kept (E.0's by-name exceptions)** `3` — `library.md:175` (E.0 rule 3): "E.13's generator and E.27's draw, each of which stands with its module by name" leans on `Random` entering by name, where `Peer` does not, and E.0's by-name exceptions grow sentence by sentence. Fix: "E.27's draw is kept by name", as `Io.debug` is. Owner: report. Decide: the sentence's wording, and whether the exceptions are read as a rule that grows exceptions.
+  - Filed, decided with the user on 2026-11-29: item 177, the report's recuts. The sentence is 2026-11-28's (*The Draw Named in Rule 3*), and whether E.0's exceptions are recut is not a release's question.
 
 #### The library's names: does a name move to the one a reader expected?
+
+Filed whole, decided with the user on 2026-11-29: item 177, *the library's names*, each name after its word is searched in the log.
 
 - **N Names (`Io.show`, `Io.debug`)** `3` — `show` does no I/O; the reader expected `show(x)` in the prelude beside `compare`, as the requirement is `needs a.show`. Fix: none. Owner: report+stdlib. Decide: the name, with item 177's *the library's names*.
 - **N Names (`monitorService`)** `3` — it watches any process restarted in place, §6.5's own example a local `spawn`; "service" has four senses in the guide (line 3329 disclaims one). Fix: `monitorRestarts` expected. Owner: report+stdlib. Decide: the name.
@@ -289,6 +292,8 @@ The runtime's lines, the command line's, the libraries', the site generator's an
 
 #### The guide's recuts: what moves, and what is cut
 
+Filed whole, decided with the user on 2026-11-29: item 177, the guides' recuts.
+
 - **N 10** `3` user — guide §1.3 (lines 157 to 220) uses `match`, blocks, lambdas, `<>`, `Optional`, `Either`, field reads, `..` update and tuples, which §2 and §3 teach; the first place the reader was lost. Fix: keep `Os.arguments`, `Io.readLine`, `Os.exit` there and move `Os.run` and `Os.Command(..)` after §2. Owner: guide. Decide: the recut.
 - **N 12** `3` — the guide points into the report 228 times on 186 lines, some sentences only a pointer (line 586, 1413), though line 11 says the report need not be read. Fix: drop the pointers a first reading does not need, or gather them at each section's end. Owner: guide. Decide: the recut.
 - **N 15 (lines 860, 1737)** `3` — line 860's exception for `fn stop() = kill(Process.fromAddress(self()))` uses `kill` and `Process.fromAddress` before §5; line 1737 describes the report. Fix: move line 860's to §5.3; delete line 1737's sentence. Owner: guide. Decide: the move and the cut.
@@ -312,8 +317,11 @@ The runtime's lines, the command line's, the libraries', the site generator's an
 #### The tour's other chapters: which sentences and blocks it gains
 
 - **L 4, M 7** `3` user — tour chapter 1 (lines 65 to 76) does not say that an input that waits, `Counter.count(0)` at the prompt, says nothing and holds later lines, nor that `C-c` ends it (`Killed, waiting in Counter.count:4`); only `:keys` says so. Fix: one sentence in chapter 1. Owner: tour. Decide: the sentence.
+  - Made, decided with the user on 2026-11-29: one sentence in chapter 1 (the log's *The Last Batch of the Decide Lines*).
 - **M 16** `3` user — a shell started again without `--config-dir a` answers `Left(Io.NotListed)` to `Peer.spawn("foo", ...)`, and the reader finds `foo` listed in `a/ernest.conf`. Fix: a clause at tour line 144: a shell started without `--config-dir` lists no peer. Owner: tour. Decide: the clause.
+  - Made, decided with the user on 2026-11-29: the clause in chapter 2.
 - **M 10** `3` — the foreign return's check is quoted in prose at `guide/why.md:182` and tour:523, never shown; it runs as said (`erlang:system_info/1` answering `24` at `String`). Fix: those two inputs as a console block in tour chapter 7. Owner: tour. Decide: the block.
+  - Filed, decided with the user on 2026-11-29: item 177, what the guides show.
 
 #### The `->` refusal: one message, or a lookahead that names `needs`, `{` and the end
 
@@ -371,7 +379,9 @@ The runtime's lines, the command line's, the libraries', the site generator's an
 #### What `why.md` shows of its claims
 
 - **L 6** `3` — `guide/why.md:304` says `make bench` measures a counted spawn and a monitor against the host's, with no figure; the reader's shared machine showed no visible multiple. Fix: state the measured ratio with its machine and date, as the deployment guide's §4.1 does. Owner: guide-other. Decide: whether why.md states a figure.
+  - Filed, decided with the user on 2026-11-29: item 177, what the guides show.
 - **M 9** `3` — `guide/why.md:169` asserts selective receive, and none of the README, why.md, the tour or the questions shows it. Fix: a `receive` in the tour that leaves a message waiting, or a pointer to the guide's §4.4 listing. Owner: guide-other+tour. Decide: which.
+  - Dropped, 2026-11-29: *Why Ernest*'s sentence already cites the guide's §4.4, which shows a message left waiting.
 
 #### A module's `on_load`: when it loads, and when its failure is reported
 
@@ -381,18 +391,29 @@ The runtime's lines, the command line's, the libraries', the site generator's an
 #### Alone
 
 - **P 12** `3` — `library.md:1170`, `1172` (Appendix G): `Http` is listed by name while G.11 reads a head over the host's `erlang:decode_packet`, as `Uri` stands on one primitive by rule; G.7 names nothing of the runtime's that `Proxy` stands on; "Any other library is a package" and "A package ... is not listed here" say one thing twice. Fix: say what `Proxy` stands on, drop the second sentence. Owner: report. Decide: those two changes, and `Http`'s ground.
+  - Made, decided with the user on 2026-11-29: Appendix G's doubled half sentence is cut. `Proxy`'s and `Http`'s ground stay as *Appendix G States Its Rule* of 2026-11-28 decided them.
 - **P 13** `3` — `library.md:727` (E.18): the TLS close's cadence takes three readings and does not say that nothing signals, against §0's **Time**. Not run. Fix: "It looks as it ends, and again after 1 ms, 2 ms, 4 ms and so on, each wait twice the last and at most a second; the host signals nothing here." Owner: report. Decide: the proposed sentence, and its claim that the host signals nothing.
+  - Made, decided with the user on 2026-11-29: E.18's sentence says that after each look the socket waits as long as has passed since its end, the rule of *The Closer Looks Sooner*. That nothing signals is a reason, and stays the log's.
 - **C5 Seen in passing** `3` false — the shell's prompt and `:load`: a diagnostic is not followed by an empty line, so two errors of a loaded module print back to back, where §11.5 says "Each error is followed by an empty line"; the reader did not check whether it is meant. Fix: the shell writes the empty line, or §11.5 excepts the prompt. Owner: report+shell-erl. Decide: which moves?
+  - Decided with the user on 2026-11-29: the shell writes the empty line between two errors of one input, and §11.5 excepts an input's last error at the prompt. It is built for 0.12.0.
 - **U 3 (line 3269)** `3` user — `guide/language.md:3269`: `--load-path` is taught for "a library the program uses", beside §9.6's package and line 2065's "the program's own compiled modules". Fix: "such as a build of the program's own modules made elsewhere; a library is a package (§9.6)". Owner: guide. Decide: whether a compiled library on the load path is a way the guide teaches, or a second way it drops.
+  - Made, decided with the user on 2026-11-29: the guide's sentence on `--load-path`.
 - **N 1, N 17 (the operator member)** `3` false user — a member without `export`, `fn Money.+`, is answered from another module "`+` is not defined on Money.Money", help "hold it in a type of your own", where a private function gets "keeps private" and `export fn`. §4.2 (`language.md:430`), "an operator reaches a member of an exported type from every module", reads false by this program. The guide never shows `export fn T.+`. Fix: §11.5's private-name refusal for a member; a §7.2 sentence. Owner: checker+guide+report. Decide: whether a member needs `export`, and §4.2's sentence and the refusal's text.
   - Decided with the user on 2026-11-29: a member is exported as a function is. §4.2 says so, an operator on a type whose member its module keeps private is refused as `Money.Money.+ is a member Money keeps private` with the help that names `export fn Money.+` (§11.5), and the guide's §7.2 shows the exported form (the log's *A Member Is Exported as a Function Is*). The refusal is built for 0.12.0. Read cold the same day, the sentences name what resolves to a member and a requirement that names one, a derived member exported with its type, and `Bank.Money.+` as the example (the log's *The Member's Sentence Read Cold*).
 - **N Mistakes A** `3` — a module's `Left(customer, tally)` hides the prelude's, and at a use the help is ``write `Left(customer = ..., tally = ...)` ``; the label says the cause, and the reader wanted the prelude's. Fix: the help also names `Prelude.Left`. Owner: checker. Decide: whether the help of a hidden prelude constructor names the prelude's.
+  - Filed, decided with the user on 2026-11-29: item 177, an error's help and what a job says.
 - **L 12** `3` — a fault at the prompt, `Peer.compute("foo", fn() = 1 / 0, 5000)`, prints a host frame `erlang:'div'/2` and `$Session1.input 66:1` twice; the reader could not judge it and proposed nothing. Fix: none proposed. Owner: runtime+shell-ern. Decide: whether a trace shows host frames and a repeated frame, against §12.6.
+  - Filed, decided with the user on 2026-11-29: item 177, an error's help and what a job says.
 - **M 14** `3` user — a port taken in tour chapter 2: `the node's carrier did not start: its listen address 127.0.0.1:8655 is in use`, "carrier" defined nowhere a first reader reads; `ern config --listen` on an existing directory says `--listen is not given for a directory that exists`, which reads as "none given", and neither names the fix, editing `listen`. Fix: "--listen may not be given for a directory that exists; edit `listen` in foo/ernest.conf". Owner: cli+nodes. Decide: both messages' text, and whether `ern config` may change a listen address.
+  - Filed, decided with the user on 2026-11-29: item 177, an error's help and what a job says.
 - **N 17 (processes at one site)** `3` — `:processes` printed `Bank.Branch.open:26 receiving 4152 bytes` twice for two accounts, and every account's fault names the same site, as §11.2 (`toolchain.md:300`) has it. Fix: none proposed. Owner: shell-ern. Decide: whether processes spawned at one site can be told apart.
+  - Filed, decided with the user on 2026-11-29: item 177, an error's help and what a job says.
 - **M 20** `3` — `:browse Counter` lists `type Counter.CounterMsg` without `Inc`, `Get`, `Reset`, while the unknown-name help sends to `:browse`; §11.2 (`toolchain.md:292`) names functions and members, and no constructor. Fix: list an exported type's constructors. Owner: shell-ern+report. Decide: whether `:browse` lists constructors.
+  - Filed, decided with the user on 2026-11-29: item 177, an error's help and what a job says.
 - **N 17 (one test)** `3` — `ern test --help` has no way to run one case, and the guide says nothing of it. Fix: an option, or a guide sentence that there is none. Owner: cli. Decide: whether `ern test` runs a named case.
+  - Filed, decided with the user on 2026-11-29: item 177, an error's help and what a job says.
 - **N Mistakes C** `3` — `ern build --build-root X examples/hello.ern` writes `X/examples/hello.erc`, and `ern run X/hello.erc` answers `no such file or directory`, correct and with no hint. Fix: a hint naming the build root's layout. Owner: cli. Decide: whether the refusal names where the build put the file.
+  - Filed, decided with the user on 2026-11-29: item 177, an error's help and what a job says.
 
 ### `4`, filed
 
