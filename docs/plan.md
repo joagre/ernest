@@ -238,17 +238,20 @@ Last*).
     asker's exit, before the stopped third's loss. It now waits for that line before the
     third runs again. The code and the report are unchanged.
 
-12. **ernest-httpd's eleven issues, read**, decided with the user on 2026-11-29 (the log's
-    *ernest-httpd's Release, and Its Eleven Issues*): issues 2 to 12 of Ernest's tracker,
-    which ernest-httpd's release review filed against 0.12.0, each with its program. Each
-    is read as `docs/clean_room.md`'s *The reading here* says: its program run on the
-    checkout, the log searched for the decision it may sharpen, the verdict weighed on §0
-    and answered by a comment on the issue. They are read before item 4, since three by
-    their titles are met by a first user who deploys: a key that is not the certificate's
-    taken by `Tcp.listenTls` (2), `ern config`'s directory and its refusal of `--listen`
-    (3), and `ern run`'s refusals through a program's launcher (4). A verdict built now
-    is in 0.13.0's road or a patch, as the user decides with it; one for after the launch
-    joins MVP 4.5.
+12. **The applications' seventeen issues, read**, decided with the user on 2026-11-29 (the
+    log's *ernest-httpd's Release, and Its Eleven Issues*, *ernest-epx's Six Issues*):
+    issues 2 to 18 of Ernest's tracker, each with its program run on 0.12.0. Issues 2 to
+    12 are ernest-httpd's release review's, and 13 to 18 ernest-epx's. Each is read as
+    `docs/clean_room.md`'s *The reading here* says: its program run on the checkout, the
+    log searched for the decision it may sharpen, the verdict weighed on §0 and answered
+    by a comment on the issue.
+
+    They are read before item 4, since some by their titles
+    are met by a first user: a key that is not the certificate's taken by `Tcp.listenTls`
+    (2), `ern config`'s directory and its refusal of `--listen` (3), `ern run`'s refusals
+    through a program's launcher (4), and a help for `Down(_, _)` that names fields `Down`
+    does not have (15). A verdict built now is in 0.13.0's road or a patch, as the user
+    decides with it; one for after the launch joins MVP 4.5.
 
 13. **The repository `ernest-lang.org` removed**, the milestone's last item, added on the
     user's word of 2026-11-29 (the log's *The Old Site's Repository Goes Last*). It is
