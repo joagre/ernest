@@ -681,7 +681,7 @@ A nullary constructor is a value. A single-positional constructor is a function 
 `x |> e` applies `e`, a function value or a call, with `x` inserted as the first argument: `x |> f` is `f(x)`, `x |> f(a, b)` is `f(x, a, b)`.
 
 ```ernest-fragment
-let words = input |> String.trim |> String.toLower |> String.toList
+let chars = input |> String.trim |> String.toLower |> String.toList
 ```
 
 `|>` is left-associative and binds loosest, below `||`: `a + b |> f` is `f(a + b)`, `a |> b |> c` is `c(b(a))`.
@@ -822,7 +822,7 @@ Messages from one process to another are received in sending order, but for the 
 
 `adapted(addr, f)`, §9.5, is an *adapted address*, `addr` seen through `f : (a) -> b`: sending `v` to `adapted(addr, f)` sends `f(v)` to `addr`. `f` is applied on the node where `adapted(addr, f)` was made: by the `send`, in the sender, when the sender is on that node, and when it is not, on arrival there, in a process the node keeps for the address and the sending node, started as a message arrives and ended once none waits. A function that never finishes holds the messages to the address from that node and nothing else.
 
-What `f` opens, spawns or asks of the runtime is the sender's where the send applies `f`. On arrival it is the target's where the target is on that node, as a wrap's is its recipient's (§6.9); where the target is on another node, a resource `f` opens and a monitor `f` makes end with the process kept for the address, and a process it spawns heads a chain of its own. In each of the three cases `self()` in `f` is the address of the process that owns what `f` opens, the sender, the target or the process kept for the address, `Process.current()` in `f` is that process (Appendix E.21), and a `monitor` in `f` is that process's monitor, whose wrap is as a `monitor`'s in a `wrap` (§6.9).
+What `f` opens, spawns or asks of the runtime is the sender's where the send applies `f`. On arrival it is the target's where the target is on that node, as a wrap's is its recipient's (§6.9); where the target is on another node, a resource `f` opens and a monitor `f` makes end with the process kept for the address, and a process it spawns heads a chain of its own (Appendix E.24). In each of the three cases `self()` in `f` is the address of the process that owns what `f` opens, the sender, the target or the process kept for the address, `Process.current()` in `f` is that process (Appendix E.21), and a `monitor` in `f` is that process's monitor, whose wrap is as a `monitor`'s in a `wrap` (§6.9).
 
 A fault that §6.9 or §7.4 gives the process kept for the address, one in the wrap of a `monitor` that `f` made among them, is met at that process's next wait in `f`, or once `f` has returned where no wait in `f` comes first. The process goes on, and the fault is then the target's as a fault in `f` is (below); one met once `f` has returned takes no message's place.
 

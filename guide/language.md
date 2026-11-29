@@ -121,7 +121,7 @@ hello, world
 
 `Io.println` sends its text to standard output's process, which the runtime provides and `Io` alone reaches: a process of the runtime is used through its module, never by `send`. `Io.printlnError` sends to standard error's, so a program whose output another program reads can still report trouble. Sending to a process of the runtime is one of the two ways a program reaches the world; the other is `foreign fn` (§8).
 
-`Io.debug(x)` prints a value as its literal or construction is written, where it has one, to standard error, and returns it, so it wraps an expression where it stands: `let n = Io.debug(f(x))`. `Io.show(x)` is the text it prints, any value as its source would write it (report Appendix E.1). A number's or a `Bool`'s own text is its type's `toString`, `Int.toString(3)`, which `String.toInt` and its kin read back. The type of `Io.debug` and of `Io.show` says `needs a.show`, a requirement, which a call at a known type meets with nothing written and §7.3 teaches.
+`Io.debug(x)` prints a value as its literal or construction is written, where it has one, to standard error, and returns it, so it wraps an expression where it stands: `let n = Io.debug(f(x))`. `Io.show(x)` is the text it prints, a value as its source would write it, and `<abstract>` for a value of an abstract type outside its module (§7.2, report Appendix E.1). A number's or a `Bool`'s own text is its type's `toString`, `Int.toString(3)`, which `String.toInt` and its kin read back. The type of `Io.debug` and of `Io.show` says `needs a.show`, a requirement, which a call at a known type meets with nothing written and §7.3 teaches.
 
 ### 1.2 The shell
 
@@ -589,9 +589,9 @@ Ernest 0.12.0, session 1. :help for help.
 
 The standard library is a module per type, `List`, `Map`, `Set`, `String`, `Char`, `Bytes`, `Bool`, `Int`, `Float`, `Optional`, `Either`, `Path`, and the rest that report Appendix E lists, `Random` among them. Beside them stand the system modules `Io`, `Clock`, `Terminal`, `Fs`, `Tcp`, and `Os`, through which a program uses the runtime's *system processes*, the processes the runtime starts for a program, standard output's and the clock's among them (report §8.2). The library is always on the load path, where a program's compiled modules are found (§9.1).
 
-A data format, a protocol and a pattern language each belong to a library outside the standard library, since report Appendix E.0's admission rule 2 makes a published specification a library's and no module's vocabulary, and report Appendix G lists the libraries there are. Mathematics over collections of floats, statistics, matrices and numerical methods, is a library's too.
+A data format, a protocol and a pattern language each belong to a library outside the standard library, since report Appendix E.0's admission rule 2 makes a published specification a library's and no module's vocabulary, and report Appendix G lists the toolchain's own, any other being a package (§9.6). Mathematics over collections of floats, statistics, matrices and numerical methods, is a library's too.
 
-The names every module may use without a module's name before them, `Some`, `Left`, `spawn` and `send` among them, are the *prelude*'s (report §9). In the shell, `:browse Prelude` lists its types by name, its functions with their types and each type's members, and `:doc Optional` shows a type's declaration, its constructors among it. Two of its functions stand under its type `Address`, `Address.call` and `Address.callForever` (§4.5), and `:browse Address` lists them too. The library's rules let a reader guess a name before looking it up (report Appendix E.0):
+The names every module may use without a module's name before them, `Some`, `Left`, `spawn` and `send` among them, are the *prelude*'s (report §9). In the shell, `:browse Prelude` lists its types by name, its functions with their types and each type's members, and `:doc Optional` shows a type's declaration, its constructors among it. Two of its functions stand under its type `Address`, `Address.call` and `Address.callForever` (§4.5), and `:browse Address` lists them too; a third, `Io.show`, stands under `Io` (§1.1). The library's rules let a reader guess a name before looking it up (report Appendix E.0):
 
 - **One verb per operation, in every module that has it.** `Map.get(m, k)` and `List.get(xs, 0)`; `remove` takes the key, `Map.remove(m, k)`, and a list's removal by index is `List.removeAt(xs, 0)`; `size`, `isEmpty`, `contains`, `put`, `map`, `filter`, `fold`, `forEach`, `find`, `fromList`, `toList` wherever they apply, and `foldLeft` in place of `fold` where the container has an order, as a list has.
 - **Subject first, callbacks last**, so the pipe works: `xs |> List.foldLeft(0, fn(acc, x) = acc + x)`.
@@ -954,7 +954,7 @@ fn rest() : Unit receiving e =
     skip()
 ```
 
-`skip` prints as `skip : () -> Unit receiving e+`. Written `fn rest() : Unit = skip()`, the caller is refused, `skip needs a mailbox, and rest receives nothing`. A top-level `let` whose type leaves a process-only variable unsettled is refused until an annotation settles it (§3.3, report §4.6). A field read or an operator on a message whose type nothing fixes is refused with the request to give the function its mailbox type, `receiving M` (report §11.5).
+`skip` prints as `skip : () -> Unit receiving e+`. Written `fn rest() : Unit = skip()`, the caller is refused, `skip needs a mailbox, and rest receives nothing`. A top-level `let` whose type leaves a process-only variable unsettled is refused until an annotation settles it (§3.3, report §4.6). A field read or an operator on a message whose type nothing fixes is refused with the request to give the function its mailbox type, `receiving M` (report §4.8).
 
 ### 4.5 `Address.call`
 
@@ -1416,7 +1416,7 @@ A delivery that foreign code arranges for after its call has returned, from a ti
 
 The fault's trace is the entry process's. A frame of a process waiting in a `receive` names the `receive`'s line (report Appendix E.21).
 
-Beneath the trace the report lists the other processes left waiting, a line for each group with one spawn site, one frame they wait in and one callee, with their count. A process waiting in a call has the call's callee, which the line names by its spawn site after `on`. One waiting in a `receive` has none. [`examples/lease_broker.ern`](../examples/lease_broker.ern) run with the argument `deadlock` writes so of its three clients, which call the broker: `3 processes of LeaseBroker.started:351 wait in LeaseBroker.holding:369 on LeaseBroker.broker:161` (report §12.4).
+Beneath the trace the fault lists the other processes left waiting, a line for each group with one spawn site, one frame they wait in and one callee, with their count. A process waiting in a call has the call's callee, which the line names by its spawn site after `on`. One waiting in a `receive` has none. [`examples/lease_broker.ern`](../examples/lease_broker.ern) run with the argument `deadlock` writes so of its three clients, which call the broker: `3 processes of LeaseBroker.started:351 wait in LeaseBroker.holding:369 on LeaseBroker.broker:161` (report §12.4).
 
 A node detects no deadlock, so a program started with `--config-dir` goes on waiting where every process waits, and a wait on another node's process, which only a node can make, is never found to be one (report §8.6). Nor does a shell detect one while it holds the terminal. There `C-c` ends an input left waiting, and its line names where it waited, the input's frame and, where it waited in a call, the callee's spawn site after `on`, as the line of waiting processes above writes them: `Killed, waiting in Stuck.ask:12 on Stuck.start:9` (§9.3, report §11.2).
 
@@ -2132,7 +2132,7 @@ Given a directory, `ern test build` runs the tests of every module compiled unde
 
 ### 7.2 Abstract types
 
-An abstract type keeps its representation to its module: every definition in the module may name its constructor, and no other module can. A type's operations are functions of its module, so a stack is a module of its own, `stack.ern`, whose functions other modules call `Stack.push` and `Stack.pop`. Only a member is declared with the type's name before its own, one of the six operators, `+`, `-`, `*`, `/`, `%` and `<>`, `compare` or `negate`, as report §4.8's `fn Distance.+` is (report §3.6, §4.4).
+An abstract type keeps its representation to its module: every definition in the module may name its constructor, and no other module can. A type's operations are functions of its module, so a stack is a module of its own, `stack.ern`, whose functions other modules call `Stack.push` and `Stack.pop`. Only a member is declared with the type's name before its own, one of the six operators, `+`, `-`, `*`, `/`, `%` and `<>`, `compare` or `negate`, as report §4.8's `fn Distance.+` is (report §3.6, §4.4). Outside its module a value of the type shows as `<abstract>`, in `Io.show`, at the prompt and in a failed `Test.equal` alike, so a test there compares through the module's functions.
 
 ```ernest
 // stack.ern  (namespace Stack)
@@ -2902,7 +2902,7 @@ A program that needs such a thing on another node makes it there: the spawned fu
 
 ### 8.4 A service moved to new code
 
-A process changes its code by a message of its own type that carries the new loop (§4.6). Across a program, the processes running a function are listed by `Code.running(f)`, a *form*, a call the compiler reads by a rule of its own, where `f` names a top-level `fn`. It lists the addresses of the processes on this node whose stack holds a frame of `f`, or of another version of its name with the same message type, at that moment. Only the innermost 64 frames count, the ones the host keeps, consecutive frames that return to one call counted as one, so a process whose such frame lies deeper is not listed (report §3.11, Appendix E.28). `:type Code.running` prints `(a) -> List(Address(m))`, and beneath it the rule, ``a primitive: called where it is named; a is the name of a top-level `fn` and m its mailbox type``.
+A process changes its code by a message of its own type that carries the new loop (§4.6). Across a program, the processes running a function are listed by `Code.running(f)`, a *primitive*, a call the compiler reads by a rule of its own, where `f` names a top-level `fn`. It lists the addresses of the processes on this node whose stack holds a frame of `f`, or of another version of its name with the same message type, at that moment. Only the innermost 64 frames count, the ones the host keeps, consecutive frames that return to one call counted as one, so a process whose such frame lies deeper is not listed (report §3.11, Appendix E.28). `:type Code.running` prints `(a) -> List(Address(m))`, and beneath it the rule, ``a primitive: called where it is named; a is the name of a top-level `fn` and m its mailbox type``.
 
 The move's limits are three: the same message type, a frame of `f` among the 64 the host keeps, and no `restarting` around the process, whose restart runs the old loop (report §6.9; the deployment guide's §6.3). A tool moves every counter by sending each its `Upgrade`:
 
@@ -3444,7 +3444,7 @@ Ernest runs on the Erlang runtime, and a program in it is processes that send me
 - `monitor` delivers a message when a process dies, whatever the reason, and `monitorService` at each restart in place too (§6.5). `kill` ends a process from outside.
 - `Address.call` is `gen_server:call` with a timeout, which answers `None` for a timeout and for the callee's end alike, and `Address.callForever` is the call without one, whose fault carries the callee's cause, or how else the callee ended (§4.5).
 - The shell's `:load` is `c()` and `l()` as needed, compiling where the compiled form was not made from that source and loading the compiled form where it was; nothing loads by being named, since loading a module runs its top-level bindings, which Erlang's modules have none of.
-- Integers are exact, and bounded as Erlang's are. On `Int`, `/` is Erlang's `div` and `%` is `rem`.
+- Integers are exact and of arbitrary precision, to the limit Erlang's have. On `Int`, `/` is Erlang's `div` and `%` is `rem`.
 - A `foreign fn` calls an Erlang function directly, `"ets:lookup/2"`, and the values cross as report §12.2 lists: a constructor is a tagged tuple or an atom, and a `String` is a UTF-8 binary.
 
 **What differs.**

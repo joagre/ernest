@@ -193,8 +193,8 @@ A node is Ernest started from a configuration directory, with a program or with 
   "peers": [
     {
       "name": "foo",
-      "public-key": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAbcsDUdMBCWTaHU5iYs2EHT4fDQzaUBer/dL+n5DPJrk=\n-----END PUBLIC KEY-----\n",
-      "network-address": "foo.example.net:8654"
+      "network-address": "foo.example.net:8654",
+      "public-key": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAbcsDUdMBCWTaHU5iYs2EHT4fDQzaUBer/dL+n5DPJrk=\n-----END PUBLIC KEY-----\n"
     }
   ],
   "services": {}

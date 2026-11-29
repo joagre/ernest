@@ -48,7 +48,7 @@ far : Address(Counter.CounterMsg)
 Some(5) : Optional(Int)
 ```
 
-`Peer.spawn` waits up to `5000` milliseconds for `foo` and answers the address in a `Right`, which `let far <-` binds. `foo` compiled `count` and its type before the process started. `Address.call` makes a `Reply`, gives it to `Counter.Get`, sends the request and waits up to `1000` milliseconds for the answer. Each input runs in a process of its own, so the `Get` may reach `foo` before the `Inc` and answer `Some(0)`. The two nodes are two configuration directories, `a`, the shell's, and `foo`. Each names the other's public key. They share one TLS connection: no shared secret, no epmd, no mesh. [The tour](tour/README.md#2-two-bare-nodes)'s chapter 2 makes the two directories and starts `foo`.
+`Peer.spawn` waits up to `5000` milliseconds for `foo` and answers the address in a `Right`, which `let far <-` binds. `foo` compiled `count` and its type before the process started. `Address.call` makes a `Reply`, gives it to `Counter.Get`, sends the request and waits up to `1000` milliseconds for the answer. Each input runs in a process of its own, so the `Get` may reach `foo` before the `Inc` and answer `Some(0)`. The two nodes are two configuration directories, `a`, the shell's, and `foo`. Each names the other's public key. They share one TLS connection: no shared secret, no epmd, no mesh. [The tour](tour/README.md#2-two-bare-nodes)'s chapter 2 makes the directories and starts `foo`.
 
 You can run this in your browser. The front page of [ernest-lang.org](https://ernest-lang.org) has the same counter with a Try it button, and each visitor gets a shell and a bare `foo` of their own. The site and its shell are served by [a web server written in Ernest](https://github.com/joagre/ernest-httpd).
 

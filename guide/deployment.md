@@ -112,7 +112,7 @@ A process *faults* when it meets an error it did not expect, a division by zero 
 - the termination signal itself when termination ends it, which a shell shows as 143 and a service manager counts as a clean stop;
 - 141 when its output, a pipe or a file, can no longer be written; the hangup signal itself, which a shell shows as 129, when its output is a terminal that has gone.
 
-Standard output is the program's own, and the node never changes it. Standard error is the node's: every fault, as `the process of Counter.main:57 faulted: division by zero`, and every line of section 7. Where standard error is a file or a pipe, and not a terminal or a service manager's journal (section 1.5), each line begins with its time in UTC, `2026-10-13T14:22:11.836Z the peer a connected`, so that a file of them is a log (report §11.2). The two streams together are the node's record; keep both.
+Standard output is the program's own, and the node never changes it. Standard error is the node's: every fault, as `the process of Counter.main:57 faulted: division by zero`, every line of section 7, and the host's reports of a module's `on_load` function that failed, in the host's words (report §11). Where standard error is a file or a pipe, and not a terminal or a service manager's journal (section 1.5), each line begins with its time in UTC, `2026-10-13T14:22:11.836Z the peer a connected`, so that a file of them is a log (report §11.2). The two streams together are the node's record; keep both.
 
 ### 1.5 Under a service manager
 

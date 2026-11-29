@@ -101,6 +101,10 @@ Tag*, *The First Hour Before the Tag*, *The Flake Before the Tag*).
 2. **The release of 0.12.0**, by `docs/reviews/release.md`'s step. It is a minor release,
    and so a new floor (report §8.7).
 
+   The review's checks and its thirteen readers ran on 2026-11-29 over `35a12236`, and
+   [`findings.md`](findings.md) holds their 211 lines, 88 of them to decide in 21 families
+   (the log's *The Release Review Before 0.12.0, Its Readers*).
+
    Before the tag, the last read, decided with the user 2026-11-16 (the log's *The Documents
    Before the Launch*). The user reads the tour, the guide and the report on the site built
    from the release's commit, once the release review's findings are made and before reader
