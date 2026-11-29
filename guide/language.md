@@ -1416,7 +1416,7 @@ A delivery that foreign code arranges for after its call has returned, from a ti
 
 The fault's trace is the entry process's. A frame of a process waiting in a `receive` names the `receive`'s line (report Appendix E.21).
 
-Beneath the trace the fault lists the other processes left waiting, a line for each group with one spawn site, one frame they wait in and one callee, with their count. A process waiting in a call has the call's callee, which the line names by its spawn site after `on`. One waiting in a `receive` has none. [`examples/lease_broker.ern`](../examples/lease_broker.ern) run with the argument `deadlock` writes so of its three clients, which call the broker: `3 processes of LeaseBroker.started:351 wait in LeaseBroker.holding:369 on LeaseBroker.broker:161` (report §12.4).
+Beneath the trace the fault's report lists the other processes left waiting, a line for each group with one spawn site, one frame they wait in and one callee, with their count. A process waiting in a call has the call's callee, which the line names by its spawn site after `on`. One waiting in a `receive` has none. [`examples/lease_broker.ern`](../examples/lease_broker.ern) run with the argument `deadlock` writes so of its three clients, which call the broker: `3 processes of LeaseBroker.started:351 wait in LeaseBroker.holding:369 on LeaseBroker.broker:161` (report §12.4).
 
 A node detects no deadlock, so a program started with `--config-dir` goes on waiting where every process waits, and a wait on another node's process, which only a node can make, is never found to be one (report §8.6). Nor does a shell detect one while it holds the terminal. There `C-c` ends an input left waiting, and its line names where it waited, the input's frame and, where it waited in a call, the callee's spawn site after `on`, as the line of waiting processes above writes them: `Killed, waiting in Stuck.ask:12 on Stuck.start:9` (§9.3, report §11.2).
 
@@ -3451,7 +3451,7 @@ Ernest runs on the Erlang runtime, and a program in it is processes that send me
 
 | Erlang | Ernest |
 |---|---|
-| `X`, `Count` | `x`, `count`: a name is lowercase, and an uppercase name is a type or a constructor (§2.2) |
+| `X`, `Count` | `x`, `count`: a name is lowercase, and an uppercase name is a type, a constructor or a module (§2.2) |
 | `X = 1,` and the next expression | `let x = 1;` in a block, `{ let x = 1; x + 1 }` (§2.2) |
 | `% a comment` | `// a comment` |
 | `lists:map(F, L)` | `List.map(l, f)`: a module's name is uppercase and a `.` follows it |

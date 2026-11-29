@@ -497,6 +497,29 @@ Filed whole, decided with the user on 2026-11-29: item 177, the guides' recuts.
 
 - **E 10** `5` — `ern doc tools/site.ern` writes `Site.main` alone with no text, the `//` header not reaching the page, and `Site.Check`'s page has no description. Asked: that the tool modules' pages carry their description; the reader calls it minor. Owner: tests.
 
+## The round
+
+Reader K read the round's diff cold on 2026-11-29, `git diff 35a12236..c92834c0` of the report, the guide, the tour, `README.md` and `docs/soundness.md`, with the brief `round/K.md`; its list is `lists/Kround.md`, and its programs are under `scratch/Kround/`. The log's *The Round Read Cold* has the verdicts' reasons.
+
+- *1*, §8.6 against §11.8 on the interrupt's status: mended, §8.6 saying that the interrupt ends the program by its signal.
+- *2*, where a fault in a mailbox is met: §6.5 is true. The reader's program wrote a line before its first `receive`, and a call's wait meets a fault ahead of the messages before it (the log's *A Check Stands Through a Loss*, 2026-11-19). With no call between, `scratch/session/order/plain.ern` and `wrap.ern` take the earlier message first, three runs of three and two of two. §6.9, §7.4 and the argument said "next wait" and now say "the wait that reaches it", as §6.5 does.
+- *3*, an `after` alone: mended, §11.5 naming §6.3's help.
+- *4*, the tour's "form" beside the guide's "primitive": the tour says *primitive*. The report's two words for one thing, "forms" whose listing lines say `a primitive`, are filed for item 177.
+- *5*, a private member beside an exported value of its type's name: filed for item 177 already, as §4.2's clash.
+- *6*, E.18's list: mended. The list names octal as what a leading zero writes and `+` for the sign, and a sentence says that `192.0.2.08` is looked up as a name. Whether a text of digits and `.` alone is refused is filed for item 177.
+- *7*, a `let` with `<-`: mended, §4.8 saying "with `=`".
+- *8*, a top-level `let`'s other effect errors: mended, §11.5 stating the `receive`'s help and that a call that takes a wrap has none, each shown by `scratch/session/top/`.
+- *9*, E.21's frame of a fault taken at a wait: dropped. The sentence is of a fault that has no trace of where it was met (`ern_emitter:receive_clauses/3`'s comment), and the reader's fault had one.
+- *10*, the empty line and a `:load`: with the shell's builder's diff.
+- *11*, the host's report and its time: mended in the deployment guide.
+- *12*, what the nearest name measures: mended, "each without its namespace", and the example pairs `List.foldl` with `List.foldLeft`.
+- *13*, *14*, *15*, *16*, *18*, *20*, *21*, *22*: mended as the reader worded them or nearly.
+- *17*, a `derives` over a private member: with the shell's builder's diff, §4.2 and §11.5 gaining the clause.
+- *18*'s second half, `spawn(loop(0))` where no effect error stands, at the prompt among them, which has no help: filed for item 177 with the helps.
+- *19*, how a termination follows an `Os.exit` since the end began: dropped, a matter of clarity.
+- *23*: the guide's two sentences and the tour's citation are mended; the help for a foreign member is a known issue; §9.6's and the guide's `fn Int.+` stand, the form declared.
+- *Seen in passing*, the host's `erl_child_setup` line: a known issue, shown again by `scratch/session/child/`, 3 runs of 30.
+
 ## The lists
 
 ### Z

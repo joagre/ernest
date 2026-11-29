@@ -23,7 +23,7 @@ It does not argue the following.
 - **That a program ends, or that a reply is answered.** A reply is a value, held, copied, stored or dropped as any value is (§6.6): its holder may drop it, keep it, fault, be killed, wait for ever, or lie in a mailbox no `receive` matches. §6.6 covers the caller: a deadline, the end of the process the request was sent to, or, for `Address.callForever` on a callee that lives on, a wait for as long as it lives.
 - **That a program does not deadlock.** The runtime detects it (§8.6).
 - **Foreign code**, past the checks of §8.4, which section 2 lists.
-- **The shell's sessions** (§11.2), where a type is declared anew, but for what section 7 says of a reload. Section 7 extends the argument to a program on several nodes and across the shell's reload.
+- **The shell's sessions** (§11.2), where a type is declared anew, but for what section 7 says of a session, its reload and the units it lets go. Section 7 extends the argument to a program on several nodes and across the shell's reload.
 - **That the toolchain implements the rules.** That is the tests' to hold.
 
 ## 2. What is assumed
@@ -135,8 +135,9 @@ In a process of the program's of mailbox type `M`, and in a wrap or an adapted a
 (answer)   c: E[answer(r, w)]            c goes on with Unit; the process that waits for r goes on with
                                          Some(w), and r is answered; nothing where none waits
 (fault)    a: E[a faulting step]         a ends with Fault(cause), or runs its restarting function again;
-                                         a fault made for another process, in a function or a wrap the
-                                         runtime applies in a, is that process's, and a goes on (section 5)
+                                         a fault made for another process, in a function a's send
+                                         applies or one the runtime applies for a delivery, is that
+                                         process's, and a goes on (section 5)
 ```
 
 ## 4. The invariants
@@ -187,7 +188,7 @@ No coverage is asked: a message no clause matches stays, and the process waits.
 
 **Faults, kills and restarts.** A process that ends takes no further step. What it held is gone, a reply among it; a call whose request that process was sent to ends with the process (§6.6), and one whose reply the process held by another way ends by its deadline or by an answer from another holder, of the call's type by I3. A restart runs the same function again in the same process (§6.9), at the same mailbox type, with an empty mailbox, so I1 holds.
 
-**A fault or a restart met at a wait.** A fault another step makes for a process holds no value: a foreign message's that failed its check (§8.4), an adapted address's function's (§6.5), a wrap's (§6.9), and that of a delivery the runtime had no room to make (§7.4). A process of the program's meets it at its next wait, a `receive`, a sleep, a call's or a load's, as it meets a restart a supervisor asks for (§6.9), and it is then the running process's own.
+**A fault or a restart met at a wait.** A fault another step makes for a process holds no value: a foreign message's that failed its check (§8.4), an adapted address's function's (§6.5), a wrap's (§6.9), that of a delivery the runtime had no room to make (§7.4), and those the runtime gives the entry process (§8.6, §12.1). A process of the program's meets it at the wait that reaches it, a `receive`, a sleep, a call's or a load's, as it meets a restart a supervisor asks for (§6.9), and it is then the running process's own.
 
 The process a node keeps for an adapted address meets a wrap's fault or a delivery's at its next wait in the function, or once the function has returned, and the fault is then the target's, as a fault in the function is, while the kept process goes on (§6.5). A receiver with no wait of Ernest's, a resource's process or a foreign process the runtime did not start, ends at the fault or is sent it (§6.5, §8.4), and has no mailbox of the program's. None of these binds anything, so no value of another type enters a derivation, and the restart's empty mailbox keeps I1 as above.
 
@@ -241,7 +242,7 @@ A foreign function whose mailbox type is a callback's, `receiving e` with a para
 
 A top-level initializer is typed receiving `Never` and run in the entry process, whose mailbox type may be another (§4.6, §8.5). It is the one body that runs in a process of another mailbox type than its own, and `Never` is what makes it safe. `Never` has no value. So `self()` in an initializer is an `Address(Never)`, to which nothing can be sent; a wrap `(Down) -> Never` cannot return a message; and a `receive` there is a type error (§6.8). A function that receives, called there with its mailbox type at `Never`, a process-only one among them, waits for a message that cannot come; where nothing else can run, the runtime faults the entry process with `Fault("deadlock")`, and otherwise it waits (§6.8, §8.6). No value therefore reaches the entry process's mailbox before `main` runs, and `main` begins with I1 holding at its own mailbox type.
 
-A wrap into `Never` an initializer gave `monitor`, `spawnMonitored`, `Clock.alarm` or a subscription is applied when its process ends or its time comes, which may be once `main` has begun: it returns no message, since `Never` has no value, and a fault in it is the fault of the process it delivers to, `main` (§6.9), so it puts no value in `main`'s mailbox; the fault is met at `main`'s next wait and binds nothing (section 5).
+A wrap into `Never` an initializer gave `monitor`, `spawnMonitored`, `Clock.alarm` or a subscription is applied when its process ends or its time comes, which may be once `main` has begun: it returns no message, since `Never` has no value, and a fault in it is the fault of the process it delivers to, `main` (§6.9), so it puts no value in `main`'s mailbox; the fault is met at the wait of `main`'s that reaches it and binds nothing (section 5).
 
 `Code.load` evaluates a module's bindings at `Never` too, in an evaluator of its own and not in the calling process (Appendix E.28), so the one body that runs at another process's mailbox type is still the initializer in the entry process: a function that receives, called in a load's binding, waits in the evaluator for a message that cannot come, which the runtime faults as a deadlock once no progress is possible, and the load refuses (§8.6), and the caller's mailbox is read by nothing.
 

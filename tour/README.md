@@ -141,7 +141,7 @@ Some(5) : Optional(Int)
 
 Chapter 1's counter ended with its shell; this shell runs to the end of the tour. `foo`'s terminal says `the peer a connected`.
 
-`Peer.spawn` starts `count` on `foo` and answers `Right(address)`, or `Left(error)` with the reason it could not, an `Either`; `let far <-` binds the address inside a `Right`, as `<-` does in a block, and on a `Left` binds no name and shows the reason, `Left(Io.NotListed)` where no peer is named `foo`, as in a shell started without `--config-dir a`, which lists no peer (the guide's §2.7). The shell connected to `foo` as the spawn needed it, and `count` crossed with the spawn, since `foo` had no code of it. The counter there is then the counter of chapter 1: the same `send`, the same call, the same answer. That is *Why Ernest*'s claim *Code travels*: a process started on another node brings its code along, and nothing was installed first.
+`Peer.spawn` starts `count` on `foo` and answers `Right(address)`, or `Left(error)` with the reason it could not, an `Either`; `let far <-` binds the address inside a `Right`, as `<-` does in a block, and on a `Left` binds no name and shows the reason, `Left(Io.NotListed)` where no peer is named `foo` (the guide's §2.7), as in a shell started without `--config-dir a`, which lists no peer. The shell connected to `foo` as the spawn needed it, and `count` crossed with the spawn, since `foo` had no code of it. The counter there is then the counter of chapter 1: the same `send`, the same call, the same answer. That is *Why Ernest*'s claim *Code travels*: a process started on another node brings its code along, and nothing was installed first.
 
 One thing on the page is not promised, that the `Inc` reaches `foo`'s counter before the `Get`: each input runs in a process of its own, and messages are ordered for one sender alone (the guide's §5.1 and §9.3).
 
@@ -582,7 +582,7 @@ Counter, compiled again
 "apples: 2" : String
 ```
 
-`Code.running(f)` lists the processes on this node that are running `f`, or an earlier definition of its name whose message type is `f`'s, within the limits the guide states, so the two lists are the two versions side by side. It is a *form*, written as a call and read by the compiler by a rule of its own, `f` the name of a top-level `fn` (the guide's §8.4).
+`Code.running(f)` lists the processes on this node that are running `f`, or an earlier definition of its name whose message type is `f`'s, within the limits the guide states, so the two lists are the two versions side by side. It is a *primitive*, written as a call and read by the compiler by a rule of its own, `f` the name of a top-level `fn` (the guide's §8.4).
 
 `move` sends each counter on the old loop its `Upgrade`, `next` a function of this node's that never crosses, and the counter switches to `countGuarded` with its tally in hand. The `report` in between was answered after the `Upgrade`: a `send` puts its message in the mailbox before it returns, and the shell runs an input only once the one before it has ended (the guide's §1.2, §4.1). The lists then read the other way round, the same address in each, which is what shows where the process now runs.
 
@@ -655,7 +655,7 @@ the peer foo ended
 "no answer" : String
 ```
 
-`ern stop` ends a node in order, and each shell connected to it is told. `foo`'s own terminal says `Terminated`, the shell's word for a job the termination signal ended, status 143 (the deployment guide's §1.4). `far` now names a process that ended with its node: the send answers `"ok"` and is dropped, and the request has no one to answer it, at once; a process that monitored the counter would have heard a `Down` with the reason `ProgramEnd`, and a peer started again is reached by a new spawn or compute, since its processes are gone with it (the deployment guide's §2.3). `ern stop --config-dir bar` ends the rest, and the shell says `the peer bar ended`.
+`ern stop` ends a node in order, and each shell connected to it is told. `foo`'s own terminal says `Terminated`, your command shell's word for a job the termination signal ended, status 143 (the deployment guide's §1.4). `far` now names a process that ended with its node: the send answers `"ok"` and is dropped, and the request has no one to answer it, at once; a process that monitored the counter would have heard a `Down` with the reason `ProgramEnd`, and a peer started again is reached by a new spawn or compute, since its processes are gone with it (the deployment guide's §2.3). `ern stop --config-dir bar` ends the rest, and the shell says `the peer bar ended`.
 
 The tour ends here, where the operator's work begins. The deployment guide's §8 runs this move across three nodes with `examples/upgrade/`, its §6.3 is the operator's side of it and its §5 the attached shell; the guide's §9 names the tools, and the guide's §8.4 the rule the move rests on.
 
