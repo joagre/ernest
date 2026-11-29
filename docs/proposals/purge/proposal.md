@@ -24,6 +24,7 @@ Measured by `freed.erl` and `residue.erl`, in bytes. A unit's code, what its loa
 - A purge returns 58 to 70% of a unit's code. The rest stays for each distinct module the host has loaded, as its atoms do. Two hundred loads and purges of one unit under its own name added 200 bytes in all, so letting go of the same unit again costs nothing more.
 - The units that pile up on a node are those no file holds: a reload's versions, a peer's definitions and a load made from forms. For each, the code table keeps the forms as a decoded term, 4 to 7.5 times the code.
 - So a let-go that keeps the stripped binary returns 5 to 7% of what such a unit costs today. With the forms kept encoded, as the `.erc` holds them, it returns 29 to 38%. Keeping the forms encoded alone, with no let-go, returns 76 to 84%.
+- Against that, a let-go needs the runtime's error handler in every process that runs a program's code (9), names held for units let go (10), the 23 presence checks changed (11) and the rows kept (13), and a purge costs over a microsecond for each process alive (3). On these numbers it is not worth building alone. Keeping the forms encoded is the plain change that returns most of the memory, and whether a let-go is worth adding after it is the design's question.
 
 ## What the probes show
 
