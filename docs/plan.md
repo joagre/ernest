@@ -71,25 +71,18 @@ nothing.
 **The items stand in the order they are taken**, decided with the user on 2026-11-28 (the
 log's *MVP 4.5's Order*), each pair of items read for whether one needs what the other
 shows, builds or decides, and whether both write one sentence. Item 184's place was taken
-on 2026-11-29 (*The Site's Deployment Comes to Ernest*).
+on 2026-11-29 (*The Site's Deployment Comes to Ernest*), and items 2 and 184 moved to the
+top that day (*Item 2 First*).
 
-### First, what asks little of the user
+### First, what a purge needs
 
-Item 165 stops a test's false failure. The drafts of items 2 and 3 then join OTP's queue
-(`docs/otp_bugs.md`), since OTP's answer takes OTP's time; item 2 drafts one only where a
-unit loaded again at its call does not hold. Item 168 comes before any item
-reads a row of the bench.
+Item 2 comes first, decided with the user on 2026-11-29 (the log's *Item 2 First*): it
+matters most, and its reading's answers are worth having while the question is weighed
+outside the project.
 
-- **165. A test of the node's file that fails where `TMPDIR` is long**, from MVP 4.17's
-  item 163 (the log's *The Known Issues Sorted*). `ern_os_tests:unopened_node_file_test`
-  binds a Unix socket at the `ernest.pid` of a directory under `TMPDIR`, and fails with
-  `einval` where that path passes the 108 bytes the host holds, as a session's scratch
-  directory does. The failure is the test's, and says nothing of the code. The test's
-  directory is made where its path is short, and the test is run once under a long
-  `TMPDIR`.
-- **2. What a purge needs**, added with the user on 2026-11-16 (the log's *A Purge Needs
-  Sight*) and widened on 2026-11-29 (*A Purged Unit Comes Back on Its Call*): a way for a
-  node to let go code no one uses (§11.2 *What a node holds*). Since ERTS 9.0
+- **2. What a purge needs**, a proposal first, added with the user on 2026-11-16 (the
+  log's *A Purge Needs Sight*) and widened on 2026-11-29 (*A Purged Unit Comes Back on Its
+  Call*): a way for a node to let go code no one uses (§11.2 *What a node holds*). Since ERTS 9.0
   `erlang:check_process_code/3` sees only the processes that run a unit's code, and the
   emulator keeps no count of the function values that point into it, as its source read on
   2026-11-16 shows.
@@ -111,34 +104,29 @@ reads a row of the bench.
   unit's code and not the host's counts of module names, export entries, function entries
   and atoms, which never fall (§11.2).
 
-  Where the reload holds, the item is a design decided with the user, and no request goes to
-  OTP. Where it fails, the item chooses between the two requests of 2026-11-16, a count the
-  emulator keeps and a scan when asked, and drafts the one chosen for the user to file. Two
-  decisions for the user stand in it either way: whether the contradiction in the
+  The item is a proposal first, in `docs/proposals/`, written from the reading's answers
+  (the log's *Item 2 First*). Where the reload holds, its design is decided with the user,
+  and no request goes to OTP. Where it fails, the proposal chooses between the two requests
+  of 2026-11-16, a count the emulator keeps and a scan when asked, and drafts the one chosen
+  for the user to file. Two decisions for the user stand in it either way: whether the contradiction in the
   documentation of `erlang:check_process_code/3` is filed as a report of
   `docs/otp_bugs.md`, and, where both fail, whether a token of the runtime's own is weighed.
-- **3. A request to OTP that `os:set_signal/2` take `sigint`**, added with the user on 2026-11-17
-  (the log's *Seven Entries of the Feedback*, feedback 256): the host hands the interrupt to
-  no Erlang code, so §8.6 ends a program at once and tells no subscriber. An agent reads
-  OTP's source and its tracker for whether it was asked before, and drafts the request for
-  the user to file; nothing is built. Were it granted, a first interrupt would be a
-  termination and a second would end the program at once, decided then. `ern test` would
-  then name the case that runs at an interrupt, the findings' *B5*.
-- **168. A row of the library's bench in a process of its own**, found 2026-11-22 by MVP
-  4.4's item 2 (the log's *The Cost's Rows Read*). `Bytes.toList` at 10,000 bytes reads 5.4
-  times the host's with nothing added: in the harness's process a compiled call of
-  `binary_to_list/1` takes 33 µs and the host's side, which applies its export, 12, and in
-  a fresh process the sign flips. `Os.closeInput` reads 2.4 times as the first row that
-  starts a program, 1.2 moved last, for a reason not found. `ern_measure` times each row
-  in a process of its own, so that no row rests on the rows before it, and
-  `Os.closeInput`'s first timing is read again after it. `docs/development.md` names the
-  two rows as the harness's until then.
 
-### Then the site's deployment
+### Then what asks little of the user, and the site's deployment
 
-Item 184 comes before the items that name the deployment, 180, 4 and 179, so that each is
-written once against its new owner.
+Item 165 stops a test's false failure. Item 184 comes before the items that name the
+deployment, 180, 4 and 179, so that each is written once against its new owner, and it
+fills a wait of item 2's. The draft of item 3 then joins OTP's queue
+(`docs/otp_bugs.md`), since OTP's answer takes OTP's time, as item 2's does where it drafts
+one. Item 168 comes before any item reads a row of the bench.
 
+- **165. A test of the node's file that fails where `TMPDIR` is long**, from MVP 4.17's
+  item 163 (the log's *The Known Issues Sorted*). `ern_os_tests:unopened_node_file_test`
+  binds a Unix socket at the `ernest.pid` of a directory under `TMPDIR`, and fails with
+  `einval` where that path passes the 108 bytes the host holds, as a session's scratch
+  directory does. The failure is the test's, and says nothing of the code. The test's
+  directory is made where its path is short, and the test is run once under a long
+  `TMPDIR`.
 - **184. ernest-httpd a server for anyone, and ernest-lang.org's deployment Ernest's**, a
   proposal first, decided with the user on 2026-11-29 (the log's *The Site's Deployment
   Comes to Ernest*). ernest-lang.org has two owners: Ernest builds its pages, the shell
@@ -169,6 +157,22 @@ written once against its new owner.
   design's *The deployment* and `deploy/README.md`, and items 4, 179 and 180, each of
   which names that deployment. To decide with the user: that Ernest's session operates the
   live machine, which it does not touch today.
+- **3. A request to OTP that `os:set_signal/2` take `sigint`**, added with the user on 2026-11-17
+  (the log's *Seven Entries of the Feedback*, feedback 256): the host hands the interrupt to
+  no Erlang code, so §8.6 ends a program at once and tells no subscriber. An agent reads
+  OTP's source and its tracker for whether it was asked before, and drafts the request for
+  the user to file; nothing is built. Were it granted, a first interrupt would be a
+  termination and a second would end the program at once, decided then. `ern test` would
+  then name the case that runs at an interrupt, the findings' *B5*.
+- **168. A row of the library's bench in a process of its own**, found 2026-11-22 by MVP
+  4.4's item 2 (the log's *The Cost's Rows Read*). `Bytes.toList` at 10,000 bytes reads 5.4
+  times the host's with nothing added: in the harness's process a compiled call of
+  `binary_to_list/1` takes 33 µs and the host's side, which applies its export, 12, and in
+  a fresh process the sign flips. `Os.closeInput` reads 2.4 times as the first row that
+  starts a program, 1.2 moved last, for a reason not found. `ern_measure` times each row
+  in a process of its own, so that no row rests on the rows before it, and
+  `Os.closeInput`'s first timing is read again after it. `docs/development.md` names the
+  two rows as the harness's until then.
 
 ### Then what a running program meets
 
