@@ -2015,14 +2015,15 @@ private_value_named_by_a_dependent_test() ->
 
 %% report §11.5, §4.2, §11.1: what resolves to a member that its module
 %% declares without `export`, an operator, a compare through `<` and its
-%% kin and through `compare(a, b)`, a prefix `-`, and a requirement that
-%% names the member, is refused in another module as private, with the
-%% help that exports it: the compiled form carries a private member as it
-%% carries a private function. A type without the member keeps its
-%% refusal; a derived member is exported with its type; the type's own
-%% module supplies its private member to another module's function; and an
-%% exported member is reached. A regression test: the type was said to
-%% have no member, `+` to be not defined on it
+%% kin and through `compare(a, b)`, a prefix `-`, a requirement that names
+%% the member, and a derived compare that reaches it through a field, is
+%% refused in another module as private, with the help that exports it:
+%% the compiled form carries a private member as it carries a private
+%% function. A type without the member keeps its refusal; a derived member
+%% is exported with its type; the type's own module supplies its private
+%% member to another module's function; and an exported member is reached.
+%% A regression test: the type was said to have no member, `+` to be not
+%% defined on it, and a derived compare to be over a field without one
 private_member_named_by_a_dependent_test() ->
     Members = "fn Money.+(a : Money, b : Money) : Money = a\n"
               "fn Money.compare(a : Money, b : Money) : Ordering = Equal\n"
@@ -2065,7 +2066,14 @@ private_member_named_by_a_dependent_test() ->
                  Checked(Private, "fn f(a : Bank.Plain) : Bool = a < a\n")),
     ?assertEqual(ok, Checked(Private, "fn f(a : Bank.Dated) : Bool = a < a\n")),
     ?assertEqual(ok, Checked(Private, "fn f(a : Bank.Money) : List(Bank.Money) ="
-                                      " Bank.sortedHere([a])\n")).
+                                      " Bank.sortedHere([a])\n")),
+    [?assertEqual({Text, Kept("compare")}, {Text, Checked(Private, Text)})
+     || Text <- ["type W = W(Bank.Money) derives compare\n",
+                 "type W = W(List(Bank.Money)) derives compare\n"]],
+    ?assertEqual(ok, Checked(Public, "type W = W(Bank.Money) derives compare\n")),
+    ?assertEqual({"W.compare cannot be derived: Bank.Plain has no compare",
+                  "declare `fn W.compare` yourself, or hold a field whose type has a compare"},
+                 Checked(Private, "type W = W(Bank.Plain) derives compare\n")).
 
 %% report §11.5: a mismatch at a call names a variable of the callee's
 %% instance as the label's signature names it, by its declaration's name,

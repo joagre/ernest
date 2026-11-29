@@ -3112,18 +3112,33 @@ took(#session{interfaces = Interfaces, source_expected = Expected,
 %% half reads, as it read the inputs (§11.2 *The attached shell*); the
 %% input alone where the file can no longer be read.
 diagnostic(_Session, {typed, Name}, Input, Diagnostics) ->
-    unicode:characters_to_binary([ern_diagnostic:format(binary_to_list(Name), Input, Diagnostic)
-                                  || Diagnostic <- Diagnostics]);
+    errors_text([ern_diagnostic:format(binary_to_list(Name), Input, Diagnostic)
+                 || Diagnostic <- Diagnostics]);
 diagnostic(Session, #startup_input{file = File, line = Line, column = Column}, Input,
            Diagnostics) ->
     SourceText = case source_read(Session, unicode:characters_to_list(File)) of
                      {ok, Read} -> Read;
                      {error, _} -> Input
                  end,
-    unicode:characters_to_binary(
-      [ern_diagnostic:format(ern_build:path_text(unicode:characters_to_list(File)), SourceText,
-                             moved(Diagnostic, Line - 1, Column - 1))
-       || Diagnostic <- Diagnostics]).
+    errors_text([ern_diagnostic:format(ern_build:path_text(unicode:characters_to_list(File)),
+                                       SourceText, moved(Diagnostic, Line - 1, Column - 1))
+                 || Diagnostic <- Diagnostics]).
+
+%% Report §11.5: an input's errors, or a source's, as each ends in a line
+%% feed, with an empty line between two and none after the last.
+errors_text(Errors) ->
+    unicode:characters_to_binary(lists:join("\n", Errors)).
+
+%% Report §11.5: why a load or a reload failed, its texts in the order it
+%% met them: a source's errors, `{errors, Text}`, followed by an empty line
+%% where another source's come after them, as `ern build` follows each
+%% error by one, and every other text, a line each, as it is.
+failures_text(Texts) ->
+    {Laid, _} = lists:foldr(fun({errors, Text}, {Acc, true}) -> {[Text, "\n" | Acc], true};
+                               ({errors, Text}, {Acc, false}) -> {[Text | Acc], true};
+                               (Text, {Acc, ErrorsAfter}) -> {[Text | Acc], ErrorsAfter}
+                            end, {[], false}, Texts),
+    iolist_to_binary(Laid).
 
 %% A diagnostic's positions, a number of lines further down, and on the
 %% input's first line a number of columns further right.
@@ -3318,7 +3333,7 @@ found_loaded(Session, {Sources, _} = Found, Roots) ->
                         Compiled <- [lists:keyfind(Loaded, #compiled.namespace, All)]],
             installed(Session, All, unicode:characters_to_binary(lists:join("\n", Lines)));
         {error, Failed} ->
-            {'Left', iolist_to_binary(Failed)}
+            {'Left', failures_text(Failed)}
     end.
 
 %% Report §11.2: the modules a load takes, Sources, each with its source,
@@ -3902,7 +3917,8 @@ reload_changed(#session{source_hashes = SourceHashes, source_expected = Expected
         _ ->
             case compile_all(Session, ChangedSources) of
                 {ok, Needed, Compiled} -> reloaded(Session, Needed, Compiled, SourcelessLines);
-                {error, Text} -> {'Left', iolist_to_binary([Text, "nothing was reloaded\n"])}
+                {error, Texts} ->
+                    {'Left', iolist_to_binary([failures_text(Texts), "nothing was reloaded\n"])}
             end
     end.
 
@@ -4914,7 +4930,7 @@ compile_source(#session{source_root = SourceRoot} = Session, File, Interfaces, U
 
 %% Report §11.5: a source's diagnostics as the build renders them, the file
 %% named from the operator's working directory, its source read where the
-%% operator's files are.
+%% operator's files are; marked as errors, which failures_text/1 lays out.
 diagnosed(Session, File, Diagnostics) ->
     SourceText = case source_read(Session, File) of
                      {ok, Bytes} -> Bytes;
@@ -4922,8 +4938,8 @@ diagnosed(Session, File, Diagnostics) ->
                  end,
     Shown = ern_build:read_through(source_access(Session),
                                    fun() -> ern_build:path_text(File) end),
-    unicode:characters_to_binary([ern_diagnostic:format(Shown, SourceText, Diagnostic)
-                                  || Diagnostic <- Diagnostics]).
+    {errors, errors_text([ern_diagnostic:format(Shown, SourceText, Diagnostic)
+                          || Diagnostic <- Diagnostics])}.
 
 %% Report §11.2, §11.1, §4.2: where a compiled module is found by its
 %% namespace, one `:load` names or one a module uses: the source root, which

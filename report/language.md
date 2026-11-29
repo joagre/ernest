@@ -427,7 +427,7 @@ fn helper(x) =
     ...
 ```
 
-**Type members.** A type `T` declared in a module, concrete or abstract, is a nested namespace. Its members are its operators, its `compare` and its `negate` (§4.5), declared with the single prefix `T.`, as in §4.8's `fn Distance.+`, or derived (§3.5); `Module.T.member` names the declaration alone (§4.5). A member takes `export` as a function does, `export fn Distance.+`, and a derived member is exported with its type. What resolves to a member (§4.5), and a requirement that names one (§4.9), finds it in the module that declares it, and in another module only where the member and its type are exported.
+**Type members.** A type `T` declared in a module, concrete or abstract, is a nested namespace. Its members are its operators, its `compare` and its `negate` (§4.5), declared with the single prefix `T.`, as in §4.8's `fn Distance.+`, or derived (§3.5); `Module.T.member` names the declaration alone (§4.5). A member takes `export` as a function does, `export fn Distance.+`, and a derived member is exported with its type. What resolves to a member (§4.5), a requirement that names one (§4.9) and a `derives` over a field of its type (§3.5) find it in the module that declares it, and in another module only where the member and its type are exported.
 
 The module of a prelude type is the exception §4.8 states: `export fn Float.+` in `float.ern` declares `Float.+`, and its `compare` and `negate` are declared unprefixed; they are members all the same, and `compare` in a body there is the prelude's (§4.5).
 

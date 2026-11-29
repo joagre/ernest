@@ -1806,6 +1806,27 @@ there_is_no_import_test() ->
     ?assertEqual("a call is written `f(x)`, and statements are separated by `;`",
                  expression_help("imports List")).
 
+%% report §11.5, §4.2: an input at the prompt that begins with the name
+%% `import` has the help that there is no `import` whatever follows the
+%% name, read as an expression and as a statement; one that parses, a use
+%% of a name the session binds, is no refusal, and the name later in an
+%% input keeps the help it has there. A regression test: `import counter`
+%% had the help for a call
+import_at_the_prompt_test() ->
+    Help = "there is no `import`: a module is named where it is used, as `List.map`",
+    ?assertEqual({"the name `counter` cannot follow an expression", Help},
+                 expression_refusal_and_help("import counter")),
+    ?assertEqual({"the name `gleam` cannot follow an expression", Help},
+                 expression_refusal_and_help("import gleam/io")),
+    ?assertEqual({"expected end of input instead of `{`", Help},
+                 expression_refusal_and_help("import { a } from \"b\"")),
+    {error, #diagnostic{help = StatementHelp}} = ern_parser:parse_statement("import counter"),
+    ?assertEqual(Help, StatementHelp),
+    ?assertMatch({ok, #e_call{callee = #e_var{name = import}}}, ern_parser:parse_expr("import(1)")),
+    ?assertMatch({ok, #e_binop{left = #e_var{name = import}}}, ern_parser:parse_expr("import + 1")),
+    ?assertEqual("a call is written `f(x)`, and statements are separated by `;`",
+                 expression_help("f(import) counter")).
+
 %% report §11.5, §6.3: an `after` refused where an expression has ended has
 %% the help that gives the clause's place, inside the braces and last: at a
 %% block's `;` or `}`, at a declaration's place after a body, at a

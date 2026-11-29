@@ -3810,6 +3810,9 @@ reach(#t_named{span = Span, namespace = Namespace, name = Name, args = Args} = A
     {QualifiedName, _} = lookup_type_name(Span, Namespace, Name, Env),
     case member_requirement(QualifiedName, Member, Known, Env) of
         none ->
+            %% report §4.2, §11.5: a member another module keeps private is
+            %% refused as private, as an operator that resolves to it is
+            private_member(ern_ast:span(Annotation), QualifiedName, Member, Env),
             cannot_derive(MemberOf, Annotation, Member, Env);
         {ok, Routes} ->
             lists:append([reach(Argument, Needed, MemberOf, Known, Env)

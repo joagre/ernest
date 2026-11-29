@@ -55,7 +55,7 @@ parse_string(Text, Options) ->
         {error, _} = Error -> Error
     end.
 
-%% One expression, for tests and the shell.
+%% One expression, an input at the prompt, for tests and the shell.
 -spec parse_expr(unicode:chardata()) -> {ok, tuple()} | {error, ern_diagnostic:diagnostic()}.
 parse_expr(Text) ->
     parse_expr(Text, []).
@@ -100,11 +100,20 @@ parse_one(Text, Options, Parse, EndsIn) ->
                 end
             catch
                 throw:{parse_error, #diagnostic{} = Diagnostic} ->
-                    {error, incomplete_at_end(Tokens, Diagnostic)}
+                    {error, incomplete_at_end(Tokens, prompt_helped(EndsIn, Tokens, Diagnostic))}
             end;
         {error, _} = Error ->
             Error
     end.
+
+%% Report §11.5, §4.2: an input at the prompt, an expression or a statement,
+%% that begins with the name `import` and does not parse has the help that
+%% says there is no `import`, whatever follows the name. One that parses, a
+%% use of a name `import` the session binds, is not refused.
+prompt_helped(expression, [{ident, _, import} | _], Diagnostic) ->
+    Diagnostic#diagnostic{help = import_help()};
+prompt_helped(_, _, Diagnostic) ->
+    Diagnostic.
 
 %% Report §2.2: a doc block before the first declaration, with a blank line
 %% after it, is the module's documentation.

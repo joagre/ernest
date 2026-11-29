@@ -510,11 +510,11 @@ Reader K read the round's diff cold on 2026-11-29, `git diff 35a12236..c92834c0`
 - *7*, a `let` with `<-`: mended, §4.8 saying "with `=`".
 - *8*, a top-level `let`'s other effect errors: mended, §11.5 stating the `receive`'s help and that a call that takes a wrap has none, each shown by `scratch/session/top/`.
 - *9*, E.21's frame of a fault taken at a wait: dropped. The sentence is of a fault that has no trace of where it was met (`ern_emitter:receive_clauses/3`'s comment), and the reader's fault had one.
-- *10*, the empty line and a `:load`: with the shell's builder's diff.
+- *10*, the empty line and a `:load`: built, a command's errors parted as an input's are, and §11.5 saying "the last that an input or a command writes at the prompt".
 - *11*, the host's report and its time: mended in the deployment guide.
 - *12*, what the nearest name measures: mended, "each without its namespace", and the example pairs `List.foldl` with `List.foldLeft`.
 - *13*, *14*, *15*, *16*, *18*, *20*, *21*, *22*: mended as the reader worded them or nearly.
-- *17*, a `derives` over a private member: with the shell's builder's diff, §4.2 and §11.5 gaining the clause.
+- *17*, a `derives` over a private member: built, §4.2 and §11.5 gaining the clause.
 - *18*'s second half, `spawn(loop(0))` where no effect error stands, at the prompt among them, which has no help: filed for item 177 with the helps.
 - *19*, how a termination follows an `Os.exit` since the end began: dropped, a matter of clarity.
 - *23*: the guide's two sentences and the tour's citation are mended; the help for a foreign member is a known issue; §9.6's and the guide's `fn Int.+` stand, the form declared.

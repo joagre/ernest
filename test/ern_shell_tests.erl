@@ -3209,8 +3209,10 @@ private_value_at_the_prompt() ->
 
 %% report §11.5, §4.2: at the prompt, what resolves to a member that a
 %% loaded module declares without `export`, an operator, a compare and a
-%% prefix `-`, is refused as private, with the help that exports it. A
-%% regression test: the prompt said `` `+` is not defined on Bank.Money ``
+%% prefix `-`, and a derived compare whose field's type holds it, is
+%% refused as private, with the help that exports it. A regression test:
+%% the prompt said `` `+` is not defined on Bank.Money ``, and that the
+%% derived compare's field had no compare
 private_member_at_the_prompt_test_() ->
     ern_harness:counted_test({waits, 1}, fun private_member_at_the_prompt/0).
 
@@ -3222,14 +3224,19 @@ private_member_at_the_prompt() ->
                           "fn Money.compare(a : Money, b : Money) : Ordering = Equal\n",
                           "fn Money.negate(a : Money) : Money = a\n"]),
     {0, Output} = source_root_session(Dir, [":load Bank\n", "Bank.Money(1) + Bank.Money(2)\n",
-                                            "Bank.Money(1) < Bank.Money(2)\n", "-Bank.Money(1)\n"]),
+                                            "Bank.Money(1) < Bank.Money(2)\n", "-Bank.Money(1)\n",
+                                            "type W = W(Bank.Money) derives compare\n"]),
     [?assertMatch({Said, {_, _}}, {Said, binary:match(Output, Said)})
      || Said <- [<<":1:1: Bank.Money.+ is a member Bank keeps private\n">>,
                  <<"  | = help: `export fn Money.+` in Bank exports it\n">>,
                  <<":1:1: Bank.Money.compare is a member Bank keeps private\n">>,
                  <<"  | = help: `export fn Money.compare` in Bank exports it\n">>,
                  <<":1:1: Bank.Money.negate is a member Bank keeps private\n">>,
-                 <<"  | = help: `export fn Money.negate` in Bank exports it\n">>]].
+                 <<"  | = help: `export fn Money.negate` in Bank exports it\n">>,
+                 <<":1:12: Bank.Money.compare is a member Bank keeps private\n"
+                   "1 | type W = W(Bank.Money) derives compare\n"
+                   "  |            ^^^^^^^^^^\n"
+                   "  | = help: `export fn Money.compare` in Bank exports it\n">>]].
 
 %% report §11.2: a binding and a function may take the names the host gives
 %% every module, and a later input reaches them. A regression test: a
@@ -6186,6 +6193,68 @@ nearest_name_in_a_startup_file() ->
                  <<"startup:2:1: unknown name List.fold\n1 | List.foreach\n"
                    "2 | List.fold([1], 0, fn(s, x) = s + x)\n  | ^^^^^^^^^\n"
                    "  | = help: :browse List lists List's names\n">>]].
+
+%% report §11.5, §11.2: two errors of one input at the prompt have one
+%% empty line between them and none after the last, of an input a startup
+%% file holds and of one typed, of a `:load`, and of a `:reload` across two
+%% sources, whose line follows its last error. A regression test: the two
+%% printed back to back
+errors_of_one_input_test_() ->
+    ern_harness:counted_test({waits, 1}, fun errors_of_one_input/0).
+
+errors_of_one_input() ->
+    Dir = ern_helpers:tmp("ern_errors_of_one_"),
+    Home = fresh_home(),
+    Startup = filename:join([Home, ".ernest", "startup"]),
+    Declared = <<"fn a() : Int = List.zz1() fn b() : Int = List.zz2()">>,
+    Two = "export fn a() : Int = List.zz1()\n\nexport fn b() : Int = List.zz2()\n",
+    startup_file(Startup, [Declared, "\n"]),
+    ok = file:write_file(filename:join(Dir, "two.ern"), Two),
+    ok = file:write_file(filename:join(Dir, "one.ern"), answer(1)),
+    ok = file:write_file(filename:join(Dir, "uno.ern"), answer(1)),
+    {0, Output} = line_session(Home, " --source-root " ++ Dir,
+                               [Declared, "\n", ":load Two\n", ":load One\n", ":load Uno\n",
+                                write_source(Dir, "one.ern", Two),
+                                write_source(Dir, "uno.ern", "export fn c() : Int = List.zz3()\n"),
+                                ":reload\n"]),
+    Input = fun(Name) ->
+                <<Name/binary, ":1:16: unknown name List.zz1\n1 | ", Declared/binary, "\n"
+                  "  |                ^^^^^^^^\n"
+                  "  | = help: :browse List lists List's names\n\n",
+                  Name/binary, ":1:42: unknown name List.zz2\n1 | ", Declared/binary, "\n"
+                  "  |                                          ^^^^^^^^\n"
+                  "  | = help: :browse List lists List's names\n> ">>
+            end,
+    Module = fun(File, After) ->
+                 Source = shown(Dir, File),
+                 <<"> ", Source/binary, ":1:23: unknown name List.zz1\n"
+                   "1 | export fn a() : Int = List.zz1()\n"
+                   "  |                       ^^^^^^^^\n\n",
+                   Source/binary, ":3:23: unknown name List.zz2\n2 |\n"
+                   "3 | export fn b() : Int = List.zz2()\n"
+                   "  |                       ^^^^^^^^\n", After/binary>>
+             end,
+    Uno = <<"\n", (shown(Dir, "uno.ern"))/binary, ":1:23: unknown name List.zz3\n"
+            "1 | export fn c() : Int = List.zz3()\n"
+            "  |                       ^^^^^^^^\nnothing was reloaded\n> ">>,
+    [?assertMatch({Said, {_, _}}, {Said, binary:match(Output, Said)})
+     || Said <- [Input(list_to_binary(Startup)), Input(<<"input 1">>),
+                 Module("two.ern", <<"> ">>), Module("one.ern", Uno)]].
+
+%% report §11.5, §4.2, §11.2: an input at the prompt that begins with the
+%% name `import` has the help that there is no `import`, whatever follows
+%% the name, and one that uses a name `import` the session binds runs. A
+%% regression test: `import counter` and `import gleam/io` had the help for
+%% a call
+import_at_the_prompt_test_() ->
+    ern_harness:counted_test({waits, 1}, fun import_at_the_prompt/0).
+
+import_at_the_prompt() ->
+    {0, Output} = line_session(["import counter\n", "import gleam/io\n", "import Counter\n",
+                                "let import = fn(x : Int) = x + 1\n", "import(1)\n"]),
+    ?assertEqual(3, ern_pty:count(Output, <<"  | = help: there is no `import`: a module is named"
+                                            " where it is used, as `List.map`\n> ">>)),
+    ?assertMatch({_, _}, binary:match(Output, <<"> 2 : Int\n">>)).
 
 %% report §4.2, §11.1, §11.2: `:load` refuses a module one of whose
 %% namespace's segments is taken as the build refuses its file, and the
