@@ -263,10 +263,15 @@ Filed whole, decided with the user on 2026-11-29: item 177, *the library's names
 #### How a fault reaches its target, and which section lists where it waits
 
 - **K 4 (the report)** `3` — `language.md:898` (§6.9), with `:974` (§7.4) and `:825` (§6.5): a wrap's fault, or §7.4's, given to a resource's process is in no sentence; `n1/kept3.ern` shows the listener ends at once, not at `f`'s sleep. Fix: §6.9's sentence gains "a recipient with no wait of Ernest's takes it as §6.5 says". Owner: report. Decide: the sentence, where the report is silent on this case.
+  - Made by the session, 2026-11-29: §6.9 and §7.4 say that a recipient with no wait of Ernest's takes the fault as §6.5 says a target does (the log's *A Fault's Way in the Report and the Argument*).
 - **P Copies (what reaches a wait), K 19, K Kept (`library.md:615`, `language.md:998`, `:837`)** `3` — E.15's `sleep`, §8.4's first paragraph, §7.4 and §6.5 each enumerate the faults that wait in a mailbox, and differ: E.15 lacks §7.4's and the kept process's; §8.4's "with two exceptions" and §6.5's "with one exception (below)" are counts outgrown. Fix: one owner and three citations. Owner: report. Decide: the recut, and which section owns the list.
+  - Filed, decided with the user on 2026-11-29: item 177, the report's recuts.
 - **K 15, K Kept (`language.md:958`)** `3` — Appendix F's **fault** ("the end of a process ... or its restart") and §7.3's first sentence ("the process the message is for"): §6.5 has a fault the kept process meets and goes on, and a foreign target that takes a fault as a message; §7.3's sentence copies §6.5's cases and grew a third "or". Fix: the gloss "of the process it is for", §7.3 citing §6.5. Owner: report. Decide: the gloss and §7.3's sentence.
+  - Made by the session, 2026-11-29: Appendix F's gloss names the process the fault is for, and §7.3's first sentence cites §6.5 and §6.9 where it copied their cases.
 - **P 8, P Copies (how a resource ends)** `3` — `language.md:837`, `:958`, `:1018`; `library.md:715` to `733`, `925`, `929`: a resource's process as a fault's target is a third way to end a socket beside `close` and `kill`, in about twelve sentences, with E.18's four lists and E.23's two of how a resource ends each grown "a fault" by hand (principle 2). Fix: E.18 says "however it ends" once and drops its lists. Owner: report. Decide: whether the lists collapse to E.23's "however it ended" form.
+  - Filed, decided with the user on 2026-11-29: item 177, the report's recuts.
 - **P 16** `3` — `library.md:929` (E.23) against `:733` (E.18): E.23 has `readForever` fault "as `Address.callForever` does on an ended process", where a fault that ends the program while the call waits gives the fault's cause (`d7/prog.ern`: `boom 7`), as E.18 states for a socket. Fix: drop "on an ended process". Owner: report. Decide: whether E.23 states the waiting case as E.18 does.
+  - Made by the session, 2026-11-29: E.23 drops "on an ended process", so the waiting call's fault carries the cause as E.18's does.
 
 #### The unknown-name refusal: its texts, the nearest name's measure and bar, and Prelude's names
 
@@ -311,8 +316,11 @@ Filed whole, decided with the user on 2026-11-29: item 177, the guides' recuts.
 #### What `docs/soundness.md` argues, after §6.5, §7.3 and §8.4 changed
 
 - **K 2, K 3, K 4 (the argument), Z1** `3` — `docs/soundness.md:42` to `:318`: unchanged since v0.11.0 while §6.5, §7.3 and §8.4 changed; the fault-at-a-wait paragraph names two sources of five, `(fault)` lacks §7.3's other outcomes, `(send)` its faulting case, three steps put every fault in a mailbox against §6.5's and §8.4's receivers with no wait, and a wrap delivering to a resource's process has no case. Fix: rewrite the paragraph over the five sources and those receivers. Owner: docs. Decide: the paragraph's shape, with K 4's report sentence.
+  - Made by the session, 2026-11-29: the steps `(send)` and `(fault)`, section 2's sentence on a failed check, section 4's on a resource's process, and section 5's paragraph on a fault met at a wait, over the four sources and the receivers with no wait (the log's *A Fault's Way in the Report and the Argument*). A cold reader reads them with the round.
 - **K 20, K Kept (soundness.md:372)** `3` — `docs/soundness.md:26` against `:372`: section 1 says the shell's sessions are not argued, section 8's *Sessions* bullet says section 7 answers them by the hash. Fix: keep one, section 7's *Across a reload* owning it. Owner: docs. Decide: whether sessions are argued, and which sentence goes.
+  - Made by the session, 2026-11-29: section 1's line excepts what section 7 says of a reload, and section 8's bullet stays.
 - **K Kept (soundness.md:247)** `3` — `docs/soundness.md:247`: "What a discipline would have added, that a reply bound is answered on every path ..." argues against a rule the report no longer has. Fix: cut the sentence. Owner: docs. Decide: whether the cut stands.
+  - Made by the session, 2026-11-29: the sentence on a discipline the report no longer has is cut.
 
 #### The tour's other chapters: which sentences and blocks it gains
 
@@ -344,8 +352,11 @@ Filed whole, decided with the user on 2026-11-29: item 177, the guides' recuts.
 #### The process kept for an adapted address across nodes: what ends with it, and what a `monitor` in its function does
 
 - **P 7** `3` — `language.md:825`, `:827` (§6.5): a `monitor` in an adapted address's function, across nodes, can only fault someone when a process dies, whom depending on where sender, maker and target stand; two paragraphs exist for it (principle 3). Fix: such a `monitor` faults as `restarting` does there (§6.9), and the two sentences go. Owner: report+runtime. Decide: whether `monitor` in a function the runtime applies is refused with a fault.
+  - Dropped: set aside with the user on 2026-11-28 (the log's *A Wrap's Fault After the Function Is the Target's*, *Two ways set aside*).
 - **K 11** `3` — `language.md:827` (§6.5): "The process goes on" does not say that `f`'s application ends at the wait, which `n1/kept.ern` shows and only the last clause implies. Fix: "the application ends there, and the process goes on to the next message". Owner: report. Decide: whether §6.5 states the end of the application.
+  - Made by the session, 2026-11-29: §6.5 says that the application of `f` ends at the wait and the process goes on to its next message.
 - **K 13 (what ends with the kept process)** `3` — `language.md:825` (§6.5): what ends with the process kept for the address names a resource and a monitor `f` makes, and not an alarm's wrap or a subscription `f` makes. Fix: name each, or say what `f` asks of the runtime ends with it. Owner: report. Decide: what an alarm and a subscription made in `f` across nodes do, where the report is silent.
+  - Filed, 2026-11-29: known, the line on the process kept for an adapted address widened by an alarm and a subscription the function makes.
 
 #### Where an `after` gets its help
 

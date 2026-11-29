@@ -23,7 +23,7 @@ It does not argue the following.
 - **That a program ends, or that a reply is answered.** A reply is a value, held, copied, stored or dropped as any value is (§6.6): its holder may drop it, keep it, fault, be killed, wait for ever, or lie in a mailbox no `receive` matches. §6.6 covers the caller: a deadline, the end of the process the request was sent to, or, for `Address.callForever` on a callee that lives on, a wait for as long as it lives.
 - **That a program does not deadlock.** The runtime detects it (§8.6).
 - **Foreign code**, past the checks of §8.4, which section 2 lists.
-- **The shell's sessions** (§11.2), where a type is declared anew. Section 7 extends the argument to a program on several nodes and across the shell's reload.
+- **The shell's sessions** (§11.2), where a type is declared anew, but for what section 7 says of a reload. Section 7 extends the argument to a program on several nodes and across the shell's reload.
 - **That the toolchain implements the rules.** That is the tests' to hold.
 
 ## 2. What is assumed
@@ -39,7 +39,7 @@ It does not argue the following.
   The third carries claim 3 through a foreign function typed by its callback's mailbox type, 6.3, and the sixth through a function that receives which foreign code calls; the first and the fourth carry claim 2 for every mailbox foreign code can reach, and a broken one is outside the argument, as what a faulty peer sends is (section 7).
 
   A reply foreign code is given it may answer, and the answer is checked against the reply's type as a return value is (§8.4), and is of it at a type variable by the fifth promise, so claim 4 holds of it; a second answer is discarded (§6.6). A return declared `Unit`, a function value's result among them, that is the host's `ok` is made `Unit` by the check, and nothing else takes `ok` (§8.4), so a value Ernest code holds at `Unit` is the type's one value.
-- A message foreign code sends that fails the check does not enter the mailbox as a value: its fault stands in the mailbox in its stead, and the wait that reaches it faults the receiver before any clause is tried (§8.4), so I1's mailbox holds only values of its type.
+- A message foreign code sends that fails the check does not enter the mailbox as a value: for a process of the program's its fault stands in the mailbox in its stead, and the wait that reaches it faults the receiver before any clause is tried (§8.4), so I1's mailbox holds only values of its type. A receiver that is a resource's process ends at the fault, and one that is a foreign process is foreign code's (§6.5, §8.4): neither has a mailbox I1 speaks of.
 - A function value foreign code gave is a foreign function (§12.3): each argument the program calls it with crosses into foreign code as a foreign function's does, an address in it behind its check and a function in it wrapped, so a message foreign code sends to such an address is checked on delivery (§8.4).
 - What a function that crossed returns to foreign code crosses into foreign code as a foreign function's argument does, an address in it behind its check and a function in it wrapped, so a message foreign code sends to an address a function returned to it is checked on delivery (§8.4). At a type variable a parameter's type names it crosses as it is, under the first promise.
 - An address of the program's that foreign code gives back is the program's own at a type whose hash is that of the type it crossed at (§8.4, §8.7), and foreign at any other, where what is sent to it is checked as a message foreign code sends (§8.4). Where the type it crossed at holds no type variable, that type is its process's, or a type an adapted address's function takes, and the check is against it; where it holds one, the first promise has the address come back only at the type the program held it at, which is one of those.
@@ -116,13 +116,14 @@ A `receive` at another mailbox type, a spawned lambda's, may bind a variable at 
 
 An address `self` answers there is an address at `α`, and nothing is sent through it, since a `send` needs a value of `α`, which by the lemma the body has none of; the wrap the body gives `monitor` answers no value of `α`, by the lemma, and so faults or runs for ever. Whichever process runs the body, it reads no mailbox and puts no value in one.
 
-In a process of the program's of mailbox type `M`, and in a wrap or an adapted address's function the runtime runs for it, where `self` answers that process's address and a `monitor` is that process's (§6.5, §6.9), the call at none runs as the instance at `M` does, so I2 holds of that address. In the process a node keeps for an adapted address whose target is on another node, where `self` answers the kept process's address (§6.5), that address is at the variable too, nothing is sent through it, and I2 asks nothing of it.
+In a process of the program's of mailbox type `M`, and in a wrap or an adapted address's function the runtime runs for it, where `self` answers that process's address and a `monitor` is that process's (§6.5, §6.9), the call at none runs as the instance at `M` does, so I2 holds of that address. In the process a node keeps for an adapted address whose target is on another node, where `self` answers the kept process's address (§6.5), that address is at the variable too, nothing is sent through it, and I2 asks nothing of it. Where the process a wrap or such a function is applied for is a resource's (§6.9), `self` answers that process's address at the variable, nothing the program wrote receives there, and I2 asks nothing of it either.
 
 **Steps.** Within a process an expression steps as in any strict language, left to right (§5.1): a call of a closure puts the arguments for its parameters, a `match` takes the first clause whose pattern matches and whose guard holds, a block evaluates its statements in order. The steps that reach outside the expression are these.
 
 ```
 (send)     a: E[send(b, v)]              a goes on with Unit; v joins the mailbox of b, or of b′ as f(v)
-                                         where b is adapted(b′, f); nothing where the process has ended
+                                         where b is adapted(b′, f), a fault in f being b′'s while a goes
+                                         on (section 5); nothing where the process has ended
 (spawn)    a: E[spawn(v)]                a goes on with b, a new process of mailbox type N running v(),
                                          for v : () -> Unit receiving N
 (self)     a: E[self()]                  a goes on with a
@@ -133,7 +134,9 @@ In a process of the program's of mailbox type `M`, and in a wrap or an adapted a
 (call)     a: E[Address.call(b, v, t)]   a fresh r; v(r) is sent to b; a waits for r, for t at most
 (answer)   c: E[answer(r, w)]            c goes on with Unit; the process that waits for r goes on with
                                          Some(w), and r is answered; nothing where none waits
-(fault)    a: E[a faulting step]         a ends with Fault(cause), or runs its restarting function again
+(fault)    a: E[a faulting step]         a ends with Fault(cause), or runs its restarting function again;
+                                         a fault made for another process, in a function or a wrap the
+                                         runtime applies in a, is that process's, and a goes on (section 5)
 ```
 
 ## 4. The invariants
@@ -180,11 +183,13 @@ No coverage is asked: a message no clause matches stays, and the process waits.
 
 `answer(r, w)` is typed with `w : τ`, so the caller goes on with a value of the type its step expects; a second `answer` finds a call that has ended and does nothing (§6.6), as does one after the deadline. A reply every holder drops is never answered, and the call ends by its deadline or by the callee's end, which the runtime watches at the process the request was sent to (§6.6). An answer travels by `r` and not through the caller's mailbox (§6.6), so it cannot break I1.
 
-**Messages the runtime delivers.** A `monitor`, a `spawnMonitored`, an alarm and a subscription each take a function from what they deliver to the caller's mailbox type (Appendix E.0 shape rule 8). The function receives nothing, and its result has the mailbox type of the process it delivers to, which is the `receiving m` of the function that asked, so I1 holds. A message from foreign code is checked on delivery (§8.4), and the check's fault, as a fault in an adapted address's function (§6.5), is no value in the mailbox but the fault the receiver takes at its next wait, so I1 holds of what the mailbox holds. A message to an adapted address is checked against the type the address crossed at before its function is applied (§8.4), so the function meets a value of that type, at a type variable by section 2's first promise.
+**Messages the runtime delivers.** A `monitor`, a `spawnMonitored`, an alarm and a subscription each take a function from what they deliver to the caller's mailbox type (Appendix E.0 shape rule 8). The function receives nothing, and its result has the mailbox type of the process it delivers to, which is the `receiving m` of the function that asked, so I1 holds. A message from foreign code is checked on delivery (§8.4), and the check's fault, as a fault in an adapted address's function (§6.5), is no value in the mailbox but the fault the receiver takes (below), so I1 holds of what the mailbox holds. A message to an adapted address is checked against the type the address crossed at before its function is applied (§8.4), so the function meets a value of that type, at a type variable by section 2's first promise.
 
 **Faults, kills and restarts.** A process that ends takes no further step. What it held is gone, a reply among it; a call whose request that process was sent to ends with the process (§6.6), and one whose reply the process held by another way ends by its deadline or by an answer from another holder, of the call's type by I3. A restart runs the same function again in the same process (§6.9), at the same mailbox type, with an empty mailbox, so I1 holds.
 
-**A fault or a restart met at a wait.** A fault that stands in the mailbox, a foreign message's or an adapted address's function's (§6.5, §8.4), and a restart a supervisor asks for (§6.9), are met at the process's next wait, a `receive`, a sleep, a call's or a load's, and are the running process's own: they bind nothing, so no value of another type enters a derivation, and the restart's empty mailbox keeps I1 as above.
+**A fault or a restart met at a wait.** A fault another step makes for a process holds no value: a foreign message's that failed its check (§8.4), an adapted address's function's (§6.5), a wrap's (§6.9), and that of a delivery the runtime had no room to make (§7.4). A process of the program's meets it at its next wait, a `receive`, a sleep, a call's or a load's, as it meets a restart a supervisor asks for (§6.9), and it is then the running process's own.
+
+The process a node keeps for an adapted address meets a wrap's fault or a delivery's at its next wait in the function, or once the function has returned, and the fault is then the target's, as a fault in the function is, while the kept process goes on (§6.5). A receiver with no wait of Ernest's, a resource's process or a foreign process the runtime did not start, ends at the fault or is sent it (§6.5, §8.4), and has no mailbox of the program's. None of these binds anything, so no value of another type enters a derivation, and the restart's empty mailbox keeps I1 as above.
 
 ## 6. Where rules meet
 
@@ -244,7 +249,7 @@ A wrap into `Never` an initializer gave `monitor`, `spawnMonitored`, `Clock.alar
 
 §6.6 puts no rule on where a reply may stand or how often it is used: a `Reply(τ)` is a value as an `Int` is, held in a list or a map, sent on, captured or dropped, and compared by no `==`, as an address is not (§3.10), since it names a call and not a value. The argument needs no discipline, because what the type promises is what the runtime keeps. The type promises the answer's type, and `answer : (Reply(a), a) -> Unit` checks it.
 
-The runtime promises one answer: the reply is the host's alias for the call, which takes the first answer and deactivates (§6.6, §12.2, §12.6), so a second holder's answer, a late one or a foreign one is dropped, and I3 asks nothing of how many hold it. What a discipline would have added, that a reply bound is answered on every path, was a claim about the program's text and not about its values, and is not in the four claims; §6.6 gives the caller a deadline, the end of the callee, or, for `callForever`, the callee's life.
+The runtime promises one answer: the reply is the host's alias for the call, which takes the first answer and deactivates (§6.6, §12.2, §12.6), so a second holder's answer, a late one or a foreign one is dropped, and I3 asks nothing of how many hold it. §6.6 gives the caller a deadline, the end of the callee, or, for `callForever`, the callee's life.
 
 ### 6.6 An operator
 
@@ -315,7 +320,7 @@ Every remote address a program holds is therefore of an unbound type, so every m
 
 An adapted address crosses with its captured values as payload: its function receives nothing (6.3) and runs only on the node that made it, where those values are at home, and the message it makes is of its target's mailbox type (I2), sent on from there (§6.5).
 
-An adapted address held on another node keeps none of its captured values alive on the node that made it (§6.5). An address or a resource among them whose process has ended when the function runs is a value of its type, as it is on one node. A value of a foreign type is one whatever the host still holds for it, since no check looks into one (§8.4). What a foreign function does with it is foreign code's: its raise is a fault of §12.3, a defined step (section 1), and its return is checked (section 2, §8.4). A fault in the function is the target's, met at a wait (section 5), and puts no value in a mailbox.
+An adapted address held on another node keeps none of its captured values alive on the node that made it (§6.5). An address or a resource among them whose process has ended when the function runs is a value of its type, as it is on one node. A value of a foreign type is one whatever the host still holds for it, since no check looks into one (§8.4). What a foreign function does with it is foreign code's: its raise is a fault of §12.3, a defined step (section 1), and its return is checked (section 2, §8.4). A fault in the function is the target's (section 5), and puts no value in a mailbox.
 
 A reply crosses inside a message as any value, at the type the message's hash agreed, and is answered through the host's alias, which takes one answer (§6.6, §12.6). So I3 holds with the processes of every node as one configuration. What a callee's node holds of the call is part of the runtime's record of the call, which answers nothing (section 4).
 

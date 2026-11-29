@@ -826,7 +826,7 @@ Messages from one process to another are received in sending order, but for the 
 
 What `f` opens, spawns or asks of the runtime is the sender's where the send applies `f`. On arrival it is the target's where the target is on that node, as a wrap's is its recipient's (§6.9); where the target is on another node, a resource `f` opens and a monitor `f` makes end with the process kept for the address, and a process it spawns heads a chain of its own (Appendix E.24). In each of the three cases `self()` in `f` is the address of the process that owns what `f` opens, the sender, the target or the process kept for the address, `Process.current()` in `f` is that process (Appendix E.21), and a `monitor` in `f` is that process's monitor, whose wrap is as a `monitor`'s in a `wrap` (§6.9).
 
-A fault that §6.9 or §7.4 gives the process kept for the address, one in the wrap of a `monitor` that `f` made among them, is met at that process's next wait in `f`, or once `f` has returned where no wait in `f` comes first. The process goes on, and the fault is then the target's as a fault in `f` is (below); one met once `f` has returned takes no message's place.
+A fault that §6.9 or §7.4 gives the process kept for the address, one in the wrap of a `monitor` that `f` made among them, is met at that process's next wait in `f`, or once `f` has returned where no wait in `f` comes first. The application of `f` ends there, the process goes on to its next message, and the fault is then the target's as a fault in `f` is (below); one met once `f` has returned takes no message's place.
 
 A `send` that applies `f` returns once `f` has, and a sender's messages keep their order through it (§6.4), with one exception: a message to an adapted address made on another node than the sender's takes one step more, on the node that made it, and a message sent straight after it to another address can pass it.
 
@@ -897,7 +897,7 @@ A service monitor on a process of another node is told of its restarts too, by t
 
 A `Down` comes from the runtime and has no order with the messages the ended process sent (§6.4). The answer to a call (§6.6) is not overtaken by the callee's `Down`. Where two processes die, their `Down`s have no order with each other, whichever died first. The `Down` of a process of another node may wait on a third node (§8.7).
 
-The runtime applies a `wrap` as it delivers the message. A fault in it is the fault of the process it delivers to, which meets it at its next wait (§6.5). What a `wrap` opens, spawns or asks of the runtime is that process's too, as if it had done it itself (Appendix E.18, E.21): `Process.current()` in it is that process, `self()` in it is that process's address, and a `monitor` in it is that process's monitor. A `wrap` receives nothing (§3.9), and the wrap of a `monitor` in it answers no value: it faults or does not finish. A `wrap` that does not finish holds up no other delivery. A delivery to a process that has ended ends with it.
+The runtime applies a `wrap` as it delivers the message. A fault in it is the fault of the process it delivers to, which meets it at its next wait, or, with no wait of Ernest's, takes it as a target does (§6.5). What a `wrap` opens, spawns or asks of the runtime is that process's too, as if it had done it itself (Appendix E.18, E.21): `Process.current()` in it is that process, `self()` in it is that process's address, and a `monitor` in it is that process's monitor. A `wrap` receives nothing (§3.9), and the wrap of a `monitor` in it answers no value: it faults or does not finish. A `wrap` that does not finish holds up no other delivery. A delivery to a process that has ended ends with it.
 
 `site` in `Down` is where the dead process was spawned: the qualified name of the top-level declaration in which the `spawn` or `spawnMonitored` that started it is written, with the line where it is written: `Counter.main:19`. A `spawn` in a lambda or a local `fn` counts as written in the top-level declaration that contains it. Where `spawn` is passed as a value, it counts as written where its name is.
 
@@ -957,7 +957,7 @@ The error crosses a process boundary and is in the message: `Either`, or a const
 
 ### 7.3 Faults
 
-A fault ends the process that meets it, or, for a function applied on a message's way (§6.5, §6.9), the process the message is for, or, where the process kept for an adapted address meets it, that address's target (§6.5), with the reason `Fault(cause)` that `Down` carries (§6.9), unless the process restarts (§6.9). The code cannot see it, and nothing catches it. Each cause is stated with its text in the section §7.4 names for it, the supervisor's in Appendix E.22. A process that is killed, or that ends with the program, has not faulted. A function that receives nothing can fault.
+A fault ends the process it is for with the reason `Fault(cause)` that `Down` carries (§6.9), unless the process restarts (§6.9): the process that meets it, or, where a function is applied on a message's way or the process kept for an adapted address meets it, the process §6.5 and §6.9 name. The code cannot see it, and nothing catches it. Each cause is stated with its text in the section §7.4 names for it, the supervisor's in Appendix E.22. A process that is killed, or that ends with the program, has not faulted. A function that receives nothing can fault.
 
 A fault carries a trace, the host's stack where the fault was met, at the moment it was (Appendix E.21); the fault's report shows it (§11.2), and `Down` carries the cause alone.
 
@@ -973,7 +973,7 @@ A count or a duration below 0 is 0, but for a terminal's rows and columns (Appen
 
 A cause's text stands with its rule: an operator's in §3.1, a bitstring's in §5.11, a `callForever`'s in §6.6, a restart's in §6.9, the boundary's in §8.4 and §12.3, a deadlock's in §8.6, a load's and a shell's in §11.2, the terminal's and standard input's in §12.1, and a standard library function's in its section. `fault(c)`, which compiles at any type, faults with `Fault(c)`.
 
-A failure in the runtime faults the process that meets it with the host's class and reason, as a spawn beyond the host's limit of processes does with `Fault("error:system_limit")`. A message or a delivery the runtime has no room to make, through an adapted address, a wrap or the end's telling of a subscriber, faults the process it is for with `Fault("error:system_limit")` at its next wait, as a fault in a function adapting an address faults its target with its own cause (§6.5).
+A failure in the runtime faults the process that meets it with the host's class and reason, as a spawn beyond the host's limit of processes does with `Fault("error:system_limit")`. A message or a delivery the runtime has no room to make, through an adapted address, a wrap or the end's telling of a subscriber, faults the process it is for with `Fault("error:system_limit")`, at its next wait or as §6.5 says of one with no wait of Ernest's, as a fault in a function adapting an address faults its target with its own cause.
 
 ## 8. Programs
 
@@ -1496,7 +1496,7 @@ Every technical term this report introduces, with a gloss and the section that d
 - **evaluator** — the process of the runtime's own in which a load evaluates a module's bindings, which ends with them unless it owns what a binding opened. §11.2, Appendix E.28.
 - **exchange** — the frames by which a spawn or a compute carries to a peer the definitions of its function's reach that the peer lacks: the request for a reach, the reach, the lacks and the code frames. §8.7, §12.7.
 - **family** — of an address, IPv4 or IPv6; a listener takes connections of its own address's, and a node runs over its listener's. §12.5, Appendix E.18.
-- **fault** — the end of a process with the reason `Fault(cause)`, or its restart where it restarts (§6.9). §7.3, §7.4.
+- **fault** — the end, with the reason `Fault(cause)`, of the process it is for, or that process's restart where it restarts (§6.9). §7.3, §7.4.
 - **field selection** — `e.f`, the named field `f` of `e`, where every constructor of the type has it. §3.5.
 - **fill** — `C(..N)`, a construction whose fields not given are the declarations of their names in the namespace `N`. §5.6.
 - **find** — `Peer.find`: the peers listed under a service's name asked, in the order listed, for the address offered under it. §8.7, Appendix E.27.
