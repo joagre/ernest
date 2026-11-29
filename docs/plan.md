@@ -65,11 +65,14 @@ In*), and item 13 joined it on 2026-11-29.
   site` from 0.12.0's tag, the copy of `build/site/` to the host, and the smoke test against
   the live site.
 
-  Before the copy, ernest-epx's published archive is taken as `site/projects.md` says, by an
-  entry in a `package.conf` and `ern unpack`, since MVP 4.17's item 9 wrote the sentence
-  before that release: `epx-0.3.0.tar.gz`, of its `v0.3.0`, SHA-256
-  `16e3216c50c05f077c8c0a69eaf7c15f08765acf1a78ce9c68344282c895e294`. Where it fails, the
-  site waits for the archive.
+  Done on 2026-11-29 (the log's *The Site Built From 0.12.0's Tag*): `make site
+  TAG=v0.12.0`, its largest file under the size ernest-httpd's caps allow; and ernest-epx's
+  published archive taken as `site/projects.md` says, by an entry in a `package.conf` and
+  `ern unpack`, since MVP 4.17's item 9 wrote the sentence before that release:
+  `epx-0.3.0.tar.gz`, of its `v0.3.0`, SHA-256
+  `16e3216c50c05f077c8c0a69eaf7c15f08765acf1a78ce9c68344282c895e294`, which a fresh program
+  on the published 0.12.0 unpacked, built and ran. What is left is the switch, on a day the
+  user sets, and the smoke test.
 
   The switch is ernest-httpd's session's. It has rehearsed it on the machine, under a
   second unit on scratch ports, with the client since MVP 4.6 and on an archive of 0.12.0's
