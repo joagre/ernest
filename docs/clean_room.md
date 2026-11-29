@@ -18,7 +18,7 @@ What the program says is the application's own session's: its sources, tests and
 
 The program holds its proposal in its own repository, and what it asks of Ernest is Ernest's to hold, a proposal of `docs/proposals/` going once it is built as every built proposal goes; the two cite each other by address. A proposal begun in Ernest's repository before the application's exists is written whole, and split along that line in the commit that makes the repository.
 
-`ernest-template` holds no program, and Ernest's session writes it whole. What Ernest's session finds wrong in the template, or asks of it, is an issue on the template's tracker, by its form, filed with no word from the user. A message to the template's session carries news alone.
+`ernest-template` holds no program, and has a session of its own since 2026-11-27, which writes it. What Ernest's session finds wrong in the template, or asks of it, is an issue on the template's tracker, by its form, filed with no word from the user. A message to the template's session carries news alone.
 
 ## The messages
 
@@ -28,7 +28,7 @@ Nothing durable lives in a message. A line stands in its issue on Ernest's track
 
 ## The archive
 
-Ernest's session runs `make release` when its checkout is still: the last commit made, the tree clean. It packs the working tree as it stands into the archive, `ern-<version>.tar.gz` under the build directory. Ernest's session tells the application's the archive's path and the commit, and the application's session installs it under a prefix of its own, beside the published release under `~/opt/ernest`. A new archive is made after each round of verdicts, with no public release between.
+Ernest's session runs `make release` when its checkout is still: the last commit made, the tree clean. It packs the working tree as it stands into the archive, `ern-<version>.tar.gz` under the build directory. Ernest's session tells the application's the archive's path and the commit, and the application's session installs it under a prefix of its own, beside the published release's. A new archive is made after each round of verdicts, with no public release between.
 
 Such an archive says what it was made from: `ern --version` prints the version, `+` and the commit, `0.9.0+f3fcc49d`, and its pages link into the repository at that commit (§11.7). The application's session checks the installed `ern --version` against the commit it was told; a `.dirty` after the commit means the tree was not still, and the archive is made again.
 
