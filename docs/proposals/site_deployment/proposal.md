@@ -1,6 +1,6 @@
 # ernest-lang.org's deployment in Ernest's repository
 
-Status: proposed, 2026-11-29. Nothing is built, and nothing on the web machine changes when it is. The plan's MVP 4.5, item 184, and the log's *The Site's Deployment Comes to Ernest*, which decided the move and who makes it.
+Status: ready, decided with the user on 2026-11-29 (the log's *The Site's Deployment, Ready*), and built next. Nothing is built yet, and nothing on the web machine changes when it is. The plan's MVP 4.5, item 184, and the log's *The Site's Deployment Comes to Ernest*, which decided the move and who makes it.
 
 ## What it proposes
 
