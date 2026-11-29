@@ -125,8 +125,9 @@ then joins OTP's queue (`docs/otp_bugs.md`), since OTP's answer takes OTP's time
   already. What is the site's is its `deploy/` and its design's *The deployment*: the
   operator's steps on the web machine, the demo image's container file, the wrappers, the
   slice, the unit, the certificate's hook, the access log's rotation, and the shell's cap
-  with its reading around 2027-01-28. Those move to Ernest's repository, beside `site/`, and the site goes
-  from the server's README, design, plan and log, its next release the generic one. The
+  with its reading around 2027-01-28. Those move to Ernest's repository, under
+  `site/deploy/`, and the site goes from the server's README, design, plan and log, its
+  next release the generic one. The
   WebSocket terminal and its client stay the server's; the container a shell starts and
   its limits are the site's. Ernest's session then deploys ernest-httpd from its release
   archive by its README, as a stranger does, and files what it meets on that tracker.
@@ -137,8 +138,8 @@ then joins OTP's queue (`docs/otp_bugs.md`), since OTP's answer takes OTP's time
   it. A part one repository hands to another is moved whole by the receiving session,
   which `docs/clean_room.md` states when the item is built. It is the split alone: what
   the server builds next is its own session's, as the clean room has it. The split moves
-  and removes and writes none of the server's code beyond a moved file's paths, so that
-  `guide/why.md`'s sentence on the projects, built "as a stranger builds with it, and
+  and removes and writes none of the server's code beyond a moved file's paths and the
+  one line decided below, so that `guide/why.md`'s sentence on the projects, built "as a stranger builds with it, and
   never against its source", stays true.
 
   The proposal is written and read against its owners, 2026-11-29 (the log's *The Site's
@@ -147,8 +148,7 @@ then joins OTP's queue (`docs/otp_bugs.md`), since OTP's answer takes OTP's time
   puts the files under `site/deploy/`, the design in `docs/design/site.md`, and the `shell`
   member in the one `config.json`; it names what the split writes in the server's
   repository and what it leaves to that repository's own session; and it builds one test,
-  of what two files of this repository must agree on. Nothing is built until the user says
-  it is ready.
+  of what two files of this repository must agree on.
 
   Decided with the user that day (*Ernest's Session Operates the Web Machine*): Ernest's
   session operates the live machine as `httpd`, each deploy on the user's word, and a rule
@@ -163,11 +163,11 @@ then joins OTP's queue (`docs/otp_bugs.md`), since OTP's answer takes OTP's time
   The proposal is ready, decided with the user that day (*The Site's Deployment, Ready*),
   and is built next, as its *What the split writes in ernest-httpd* and *What is built
   here* say, this repository first, one commit in each, the server's while no session
-  works there and pushed on the user's word. The checks that close it: `make test-site` with the new test and `make
-  test-full` here; `make test` in ernest-httpd against its installed release; and each
-  file of `site/deploy/` compared with the one the machine holds, read as `httpd`, the
-  `Containerfile` alone differing. The user then installs the rule of `sudo`, by the line
-  the steps give.
+  works there and pushed on the user's word. The checks that close it: `make test-site`
+  with the new test and `make test-full` here; `make test` in ernest-httpd against its
+  installed release; and each file of `site/deploy/` compared with the one the machine
+  holds, read as `httpd`, the `Containerfile` alone differing. The user then installs the
+  rule of `sudo`, by the line the steps give.
 
   A decision the first deploy of a new site meets: the site's largest file is bound at
   335,544 bytes by the configuration's caps, and `report/language.html` is 325,177 at
