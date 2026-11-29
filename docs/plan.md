@@ -82,28 +82,27 @@ outside the project.
 
 - **2. What a purge needs**, a proposal first, added with the user on 2026-11-16 (the
   log's *A Purge Needs Sight*) and widened on 2026-11-29 (*A Purged Unit Comes Back on Its
-  Call*): a way for a node to let go code no one uses (§11.2 *What a node holds*). A unit no
-  process runs is deleted and purged, and a call into it reaches the process's error
-  handler, which loads it again with the same md5, so that no request goes to OTP where that
-  holds. A let-go frees a unit's code and not the host's counts of module names, export
-  entries, function entries and atoms, which never fall (§11.2).
-
-  The reading was made on 2026-11-29 (the log's *The Purge's Reading*), and its answers are
+  Call*): a way for a node to hold less of the code no one uses (§11.2 *What a node holds*).
+  The reading was made on 2026-11-29 (*The Purge's Reading*), and its answers are
   [`proposals/purge/proposal.md`](proposals/purge/proposal.md)'s, with the probes beside it,
-  and so is what a let-go gives back, its rationale (the log's *What a Let-Go Gives Back*).
-  The design waits until a reader who knows the BEAM has read the proposal, decided with the
-  user that day, and the items below are taken meanwhile in their order. It is then written
-  there and decided with the user. It decides what a reload
-  loads, a kept binary or the forms; how every process that runs a program's code carries
-  the handler; when a unit is let go; and the names, the checks and the rows that a unit let
-  go keeps. The proposal is written for a reader who knows the BEAM, short and in the host's
-  own terms.
+  and so is what a let-go gives back (*What a Let-Go Gives Back*). The proposal is written
+  for a reader who knows the BEAM, short and in the host's own terms.
 
-  Where the reload fails, the proposal chooses between the two requests of
-  2026-11-16, a count the emulator keeps and a scan when asked, and drafts the one chosen for
-  the user to file. Two decisions for the user stand in it either way: whether the
-  contradiction in the documentation of `erlang:check_process_code/3` is filed as a report of
-  `docs/otp_bugs.md`, and, where both fail, whether a token of the runtime's own is weighed.
+  First the forms kept compact, decided with the user that day (*The Forms Kept Compact*): a
+  unit no file holds keeps its forms as the encoded chunk its compiled form carries, decoded
+  when a peer or `Code.hashes` asks, which returns 76 to 84% of such a unit's memory. Its
+  design is written in the proposal first: each reader of the forms' row, and what a decode
+  costs per request, measured. No sentence of the report changes, and the design note's
+  paragraph on the forms follows.
+
+  Then what a node that piles up versions and arrivals still holds is measured, and a
+  let-go is weighed against it with the user: a unit no process runs deleted and purged, and
+  loaded again at its next call. Its questions are the proposal's *What a later let-go would
+  answer*. A let-go frees about two thirds of a unit's code and not the host's counts of
+  module names, export entries, function entries and atoms, which never fall (§11.2). Two
+  decisions for the user stand with it: whether the contradiction in the documentation of
+  `erlang:check_process_code/3` is filed as a report of `docs/otp_bugs.md`, and whether a
+  token of the runtime's own is weighed.
 
 ### Then what asks little of the user, and the site's deployment
 

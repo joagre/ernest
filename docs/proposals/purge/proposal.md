@@ -1,6 +1,6 @@
 # Letting go of code no one uses
 
-Status: the reading and what it proposes, 2026-11-29. Nothing here is decided: it waits for comments, and is then decided with the user. The plan's MVP 4.5, item 2.
+Status: the reading and what it proposes, 2026-11-29. Decided with the user that day: the forms kept compact, its first proposal. The rest waits for comments. The plan's MVP 4.5, item 2.
 
 ## The question
 
@@ -57,7 +57,7 @@ Measured by `freed.erl` and `residue.erl`, in bytes. A unit's code, what its loa
 
 ## What this proposes
 
-1. **The forms kept encoded.** A unit no file holds keeps its forms as the encoded chunk its compiled form carries, and they are decoded when a peer or `Code.hashes` asks for them. That returns 76 to 84% of such a unit's memory, and touches only the code table's row and its readers. What a decode costs per request is measured first.
+1. **The forms kept encoded**, decided. A unit no file holds keeps its forms as the encoded chunk its compiled form carries, and they are decoded when a peer or `Code.hashes` asks for them. That returns 76 to 84% of such a unit's memory, and touches only the code table's row and its readers. What a decode costs per request is measured first.
 2. **Then a measure.** What a node that piles up versions and arrivals still holds is measured again, and a let-go is weighed against it.
 
 ## What this does not propose
