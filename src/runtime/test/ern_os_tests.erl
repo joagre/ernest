@@ -2431,7 +2431,7 @@ unopened_node_file_test() ->
     "" = os:cmd("mkfifo " ++ PidFile),
     Pipe = Answers(),
     ok = file:delete(PidFile),
-    {ok, Socket} = gen_udp:open(0, [{ifaddr, {local, PidFile}}]),
+    Socket = ern_helpers:bound(PidFile),
     Bound = Answers(),
     ok = gen_udp:close(Socket),
     ok = file:delete(PidFile),

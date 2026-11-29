@@ -790,10 +790,7 @@ other_kind_test() ->
                 end
             end,
     Pipe = fun(Path) -> "" = os:cmd("mkfifo " ++ Path) end,
-    Socket = fun(Path) ->
-                 {ok, Socket} = gen_udp:open(0, [{ifaddr, {local, Path}}]),
-                 Socket
-             end,
+    Socket = fun ern_helpers:bound/1,
     Closed = fun(Path, Made) ->
                  is_port(Made) andalso gen_udp:close(Made),
                  ok = file:delete(Path)
@@ -821,7 +818,7 @@ pid_unopened_test() ->
     "" = os:cmd("mkfifo " ++ Pid),
     Refused(),
     ok = file:delete(Pid),
-    {ok, Socket} = gen_udp:open(0, [{ifaddr, {local, Pid}}]),
+    Socket = ern_helpers:bound(Pid),
     Refused(),
     ok = gen_udp:close(Socket),
     ok = file:delete(Pid),

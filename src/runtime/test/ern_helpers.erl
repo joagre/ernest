@@ -1,18 +1,19 @@
 %% The helpers the tests share beside their waits (ern_waits): the run's
-%% directory and a fresh one under it, a file written there; a module
-%% compiled from text, loaded, and unloaded again, a unit out of the code
-%% table among them; a compiled module's interface forged; the messages of
-%% one tag a process's mailbox holds; a run's fault reports, sent the test
-%% and taken; the side of an Either; the options of a run whose standard
-%% output is let go; what EUnit has captured; an I/O server that keeps what
-%% it is given; a process of another node; a node's certificate forged; and
-%% a document's fenced blocks, with the record of those a test checks.
+%% directory and a fresh one under it, a file written there and a socket
+%% bound there; a module compiled from text, loaded, and unloaded again, a
+%% unit out of the code table among them; a compiled module's interface
+%% forged; the messages of one tag a process's mailbox holds; a run's fault
+%% reports, sent the test and taken; the side of an Either; the options of
+%% a run whose standard output is let go; what EUnit has captured; an I/O
+%% server that keeps what it is given; a process of another node; a node's
+%% certificate forged; and a document's fenced blocks, with the record of
+%% those a test checks.
 -module(ern_helpers).
 
--export([run_dir/0, tmp/1, tmp/2, write/3, loaded/2, unloaded/1, forge/2, taken/1, reporter/0,
-         reported/0, side/1, quiet/0, quiet/1, silent/0, captured_output/0, device/0,
-         device_bytes/1, far_process/0, forged_certificate/2, record_checked/3, blocks/1,
-         record_of/1]).
+-export([run_dir/0, tmp/1, tmp/2, write/3, bound/1, loaded/2, unloaded/1, forge/2, taken/1,
+         reporter/0, reported/0, side/1, quiet/0, quiet/1, silent/0, captured_output/0,
+         device/0, device_bytes/1, far_process/0, forged_certificate/2, record_checked/3,
+         blocks/1, record_of/1]).
 
 -include_lib("public_key/include/public_key.hrl").
 
@@ -47,6 +48,21 @@ write(Dir, Relative, Text) ->
     ok = filelib:ensure_dir(Path),
     ok = file:write_file(Path, Text),
     Path.
+
+%% A Unix datagram socket bound at Path, which the test closes and deletes.
+%% The host holds a socket's bound name in 108 bytes, which a long run
+%% directory passes, so the name bound is Path's own, from its directory
+%% made the working directory for the bind alone and put back after.
+-spec bound(file:filename()) -> gen_udp:socket().
+bound(Path) ->
+    {ok, Cwd} = file:get_cwd(),
+    ok = file:set_cwd(filename:dirname(Path)),
+    try
+        {ok, Socket} = gen_udp:open(0, [{ifaddr, {local, filename:basename(Path)}}]),
+        Socket
+    after
+        file:set_cwd(Cwd)
+    end.
 
 %% Module compiled from Forms, each the text of one form, every function of
 %% no argument exported, and loaded from memory, so that no file is

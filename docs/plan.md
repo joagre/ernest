@@ -110,19 +110,11 @@ outside the project.
 
 ### Then what asks little of the user, and the site's deployment
 
-Item 165 stops a test's false failure. Item 184 comes before the items that name the
-deployment, 180, 4 and 179, so that each is written once against its new owner, and it
-fills a wait of item 2's. The draft of item 3 then joins OTP's queue
-(`docs/otp_bugs.md`), since OTP's answer takes OTP's time, as item 2's does where it drafts
-one. Item 168 comes before any item reads a row of the bench.
+Item 184 comes before the items that name the deployment, 180, 4 and 179, so that each is
+written once against its new owner, and it fills a wait of item 2's. The draft of item 3
+then joins OTP's queue (`docs/otp_bugs.md`), since OTP's answer takes OTP's time, as item
+2's does where it drafts one. Item 168 comes before any item reads a row of the bench.
 
-- **165. A test of the node's file that fails where `TMPDIR` is long**, from MVP 4.17's
-  item 163 (the log's *The Known Issues Sorted*). `ern_os_tests:unopened_node_file_test`
-  binds a Unix socket at the `ernest.pid` of a directory under `TMPDIR`, and fails with
-  `einval` where that path passes the 108 bytes the host holds, as a session's scratch
-  directory does. The failure is the test's, and says nothing of the code. The test's
-  directory is made where its path is short, and the test is run once under a long
-  `TMPDIR`.
 - **184. ernest-httpd a server for anyone, and ernest-lang.org's deployment Ernest's**, a
   proposal first, decided with the user on 2026-11-29 (the log's *The Site's Deployment
   Comes to Ernest*). ernest-lang.org has two owners: Ernest builds its pages, the shell
@@ -532,6 +524,13 @@ Item 167, so that OTP's answer to its report may come first.
   become loops, which covers every raise in a function `List` calls and leaves a program's
   own recursion. Neither closes the square, and each is weighed against E.0 rule 1 and
   against keeping no code only for speed.
+
+### Closed
+
+- **165. A test of the node's file that fails where `TMPDIR` is long**, closed 2026-11-29
+  (the log's *A Socket Bound by Its Name*). Three tests bound a Unix socket at a path under
+  the run's directory, which passed the 108 bytes the host holds where `TMPDIR` is long, as
+  a session's scratch directory is; each binds it by its name from its own directory now.
 
 ---
 
