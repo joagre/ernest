@@ -29,7 +29,8 @@ What a release runs to be ready, and nothing else. Between releases an item clos
    - the release's section of `CHANGES.md`, first in the file, committed before the tag, which is the release's note, in the form below, which a test holds. The release step copies it as the notes of the release on GitHub, so that the note is written once (the log's *A Release Carries No History* and *The Release Cleanup*);
    - the tag, signed, `git tag -s vVERSION`, with an SSH key GitHub holds as a signing key, so that GitHub marks it verified;
    - then the archive `make release` writes at the tag, `ern-VERSION.tar.gz`, and its checksum, `ern-VERSION.tar.gz.sha256`, both published beside the tag, since an archive made before the tag says its commit (§11.7);
-   - and once the tag is made, `make version V=<next minor>.0`, committed at once, so that `VERSION` names the release the checkout works toward and a development build says `0.8.0-dev` while 0.7.0 is the latest release.
+   - once the tag is made, `make version V=<next minor>.0`, committed at once, so that `VERSION` names the release the checkout works toward and a development build says `0.8.0-dev` while 0.7.0 is the latest release;
+   - and once ernest-httpd has released on the new release, the site built from the tag and deployed with the new Ernest, the server and the image, as [`site/deploy/README.md`](../../site/deploy/README.md) says, so that the shell a visitor starts is the release the pages describe, the deploy on the user's word.
 
    The section restates no change, and its date stands in its heading and nowhere else. It says:
    - what the release is, in words, naming no milestone, review or log entry, since a reader of the notes is a user;

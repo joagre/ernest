@@ -1,0 +1,12 @@
+# The server's user's rule of sudo, installed by the superuser as
+# /etc/sudoers.d/ernest-httpd, mode 0440, and checked by visudo -c
+# (docs/design/site.md *The deployment*): httpd stops, starts and restarts
+# ernest-httpd.service and reads its journal as root, with no password, and
+# nothing else. Each command is written whole with its arguments, so that
+# sudo takes no other command line, and journalctl runs with no pager,
+# since a pager run as root gives a shell.
+httpd ALL=(root) NOPASSWD: /usr/bin/systemctl stop ernest-httpd.service, \
+    /usr/bin/systemctl start ernest-httpd.service, \
+    /usr/bin/systemctl restart ernest-httpd.service, \
+    /usr/bin/journalctl -u ernest-httpd.service --no-pager, \
+    /usr/bin/journalctl -u ernest-httpd.service --no-pager -n 100

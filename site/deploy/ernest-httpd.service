@@ -1,0 +1,58 @@
+# ernest-httpd under systemd, installed as
+# /etc/systemd/system/ernest-httpd.service (docs/design/site.md *The deployment*): the server
+# run as its own user, httpd, from the launcher installed under that user's
+# prefix, /home/httpd/opt/local, as a node of its configuration directory,
+# /home/httpd/ernest-httpd/node.
+
+[Unit]
+Description=ernest-httpd, the server of ernest-lang.org
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=exec
+User=httpd
+WorkingDirectory=/home/httpd
+# The prefix's bin first: the launcher finds ern there, and ern finds erl in
+# /usr/local/bin; the shell's wrapper finds podman in /usr/bin.
+Environment=PATH=/home/httpd/opt/local/bin:/usr/local/bin:/usr/bin:/bin
+# Rootless podman keeps a pause process in the user's own scope, outside
+# this unit, holding the mount namespace of the instance that started it;
+# a container with a terminal needs that instance's private /tmp, which a
+# restart has deleted. The migrate ends it, and the first shell starts a
+# new one in this instance's namespace.
+ExecStartPre=/usr/bin/podman system migrate
+ExecStart=/home/httpd/opt/local/bin/ernest_httpd --config-dir /home/httpd/ernest-httpd/node /home/httpd/ernest-httpd/node/config.json
+# Every container of the user's removed once the server has stopped: a
+# container whose wrapper was killed before its removal ran runs on outside
+# this unit.
+ExecStopPost=/usr/bin/podman rm --all --force --time 0
+# A reload reads the node's peers again, and nothing of config.json, whose
+# change is a restart.
+ExecReload=/home/httpd/opt/local/bin/ern reload --config-dir /home/httpd/ernest-httpd/node
+Restart=on-failure
+# Above timeouts.write of config.json, 30 seconds, timeouts.file, 5, where
+# it has a shell, shell.hangup, 5, and the 85 seconds for which a peer that
+# has fallen silent, an attached shell's node, holds the node's end where
+# output waits for it, together: the sessions end before the listeners, and
+# the node tells its peers after them, so that the orderly stop ends before
+# systemd kills what is left.
+TimeoutStopSec=130
+# The stop's signal goes to the server alone, which ends each session's
+# program itself, by its terminal's hangup; what is left once the server
+# has ended is killed.
+KillMode=mixed
+# 80 and 443 bound as no root.
+AmbientCapabilities=CAP_NET_BIND_SERVICE
+ProtectSystem=strict
+PrivateTmp=yes
+# What the server writes under ProtectSystem=strict: the access log's
+# directory, the node's directory for ernest.pid, and podman's storage and
+# run directories, the run directory under /run/user named by the number of
+# the server's user, which the unit cannot name.
+ReadWritePaths=/home/httpd/ernest-httpd/log /home/httpd/ernest-httpd/node /home/httpd/.local/share/containers /run/user
+# No NoNewPrivileges=yes: it would break rootless podman's newuidmap, which
+# the shell's command runs and which takes privileges of its own.
+
+[Install]
+WantedBy=multi-user.target

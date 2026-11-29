@@ -68,11 +68,21 @@ one release review and what breaks a program breaks it once. Item 179's "release
 drops the library" is this one, and item 167, which waits for OTP, holds it back for
 nothing.
 
+**Its deploy is the first from `site/deploy/`**, by that step, the site, the new Ernest,
+the server and the image together once ernest-httpd has released on it (the log's *The
+Site's Deployment Built*). Ernest's session deploys the server from its release archive
+by its README, as a stranger does, and files what it meets on that tracker. Step 5's quote
+of `ern config`'s refusal of `--listen` follows issue 3's text, built after 0.12.0, and
+the smoke test is tried from the installation, with no unpacked archive, a gap there the
+first issue filed. A decision the deploy may meet: the site's largest file is bound at
+335,544 bytes by the configuration's caps, and `report/language.html` was 325,177 at
+0.12.0; where the site passes it, fewer connections a listener or a bound above 256 MiB,
+decided with the user.
+
 **The items stand in the order they are taken**, decided with the user on 2026-11-28 (the
 log's *MVP 4.5's Order*), each pair of items read for whether one needs what the other
-shows, builds or decides, and whether both write one sentence. Item 184's place was taken
-on 2026-11-29 (*The Site's Deployment Comes to Ernest*), and items 2 and 184 moved to the
-top that day (*Item 2 First*).
+shows, builds or decides, and whether both write one sentence. Item 2 moved to the top on
+2026-11-29 (*Item 2 First*).
 
 ### First, what a purge needs
 
@@ -108,71 +118,12 @@ outside the project.
   of `erlang:check_process_code/3` is filed as a report of `docs/otp_bugs.md`, and whether
   a token of the runtime's own is weighed.
 
-### Then what asks little of the user, and the site's deployment
+### Then what asks little of the user
 
-Item 184 comes before the items that name the deployment, 180, 4 and 179, so that each is
-written once against its new owner, and it fills a wait of item 2's. The draft of item 3
-then joins OTP's queue (`docs/otp_bugs.md`), since OTP's answer takes OTP's time, as item
-2's does where it drafts one. Item 168 comes before any item reads a row of the bench.
+The draft of item 3 joins OTP's queue first (`docs/otp_bugs.md`), since OTP's answer takes
+OTP's time, as item 2's does where it drafts one. Item 168 comes before any item reads a row
+of the bench. Item 185 is taken on its date, before whatever item is in hand then.
 
-- **184. ernest-httpd a server for anyone, and ernest-lang.org's deployment Ernest's**, a
-  proposal first, decided with the user on 2026-11-29 (the log's *The Site's Deployment
-  Comes to Ernest*). ernest-lang.org has two owners: Ernest builds its pages, the shell
-  page and what the demo container holds, and ernest-httpd holds the machine, the image,
-  the caps, the unit and the switch, so every change to the site crosses two sessions.
-
-  ernest-httpd's code takes its root, hosts, listeners and shell from its configuration
-  already. What is the site's is its `deploy/` and its design's *The deployment*: the
-  operator's steps on the web machine, the demo image's container file, the wrappers, the
-  slice, the unit, the certificate's hook, the access log's rotation, and the shell's cap
-  with its reading around 2027-01-28. Those move to Ernest's repository, under
-  `site/deploy/`, and the site goes from the server's README, design, plan and log, its
-  next release the generic one. The
-  WebSocket terminal and its client stay the server's; the container a shell starts and
-  its limits are the site's. Ernest's session then deploys ernest-httpd from its release
-  archive by its README, as a stranger does, and files what it meets on that tracker.
-  `site/projects.md`'s line on ernest-httpd changes with it.
-
-  Ernest's session makes the split in both repositories, ernest-httpd's session ending
-  once the switch is committed, and a session of its own takes the server up again after
-  it. A part one repository hands to another is moved whole by the receiving session,
-  which `docs/clean_room.md` states when the item is built. It is the split alone: what
-  the server builds next is its own session's, as the clean room has it. The split moves
-  and removes and writes none of the server's code beyond a moved file's paths and the
-  one line decided below, so that `guide/why.md`'s sentence on the projects, built "as a stranger builds with it, and
-  never against its source", stays true.
-
-  The proposal is written and read against its owners, 2026-11-29 (the log's *The Site's
-  Deployment, Proposed*):
-  [`proposals/site_deployment/proposal.md`](proposals/site_deployment/proposal.md). It
-  puts the files under `site/deploy/`, the design in `docs/design/site.md`, and the `shell`
-  member in the one `config.json`; it names what the split writes in the server's
-  repository and what it leaves to that repository's own session; and it builds one test,
-  of what two files of this repository must agree on.
-
-  Decided with the user that day (*Ernest's Session Operates the Web Machine*): Ernest's
-  session operates the live machine as `httpd`, each deploy on the user's word, and a rule
-  of `sudo`, `site/deploy/sudoers`, gives `httpd` the unit's stop, start and restart and
-  its journal. What writes under `/etc` or `/usr/local` stays the user's hands, the rule's
-  own installation among it.
-
-  Decided too (*The Split's One Line in the Server*): in the server the split changes one
-  line beyond a path, its Makefile's `smoke` taking `CONFIG=`, and renames
-  `deploy/config.json` there to `test/fixtures/config.json`, a test's input.
-
-  The proposal is ready, decided with the user that day (*The Site's Deployment, Ready*),
-  and is built next, as its *What the split writes in ernest-httpd* and *What is built
-  here* say, this repository first, one commit in each, the server's while no session
-  works there and pushed on the user's word. The checks that close it: `make test-site`
-  with the new test and `make test-full` here; `make test` in ernest-httpd against its
-  installed release; and each file of `site/deploy/` compared with the one the machine
-  holds, read as `httpd`, the `Containerfile` alone differing. The user then installs the
-  rule of `sudo`, by the line the steps give.
-
-  A decision the first deploy of a new site meets: the site's largest file is bound at
-  335,544 bytes by the configuration's caps, and `report/language.html` is 325,177 at
-  0.12.0. Where a site passes the bound, fewer connections a listener or a bound above 256
-  MiB.
 - **3. A request to OTP that `os:set_signal/2` take `sigint`**, added with the user on 2026-11-17
   (the log's *Seven Entries of the Feedback*, feedback 256): the host hands the interrupt to
   no Erlang code, so §8.6 ends a program at once and tells no subscriber. An agent reads
@@ -189,6 +140,14 @@ then joins OTP's queue (`docs/otp_bugs.md`), since OTP's answer takes OTP's time
   in a process of its own, so that no row rests on the rows before it, and
   `Os.closeInput`'s first timing is read again after it. `docs/development.md` names the
   two rows as the harness's until then.
+- **185. The shell's cap read**, moved from ernest-httpd's plan by item 184 (the log's
+  *The Site's Deployment Built*, and that repository's log's *The shell's cap at 40*),
+  taken around 2027-01-28. The server's journal is read as `httpd` through the rule of
+  `sudo`, for the lines of the server's design's *The sessions* that a shell's start or
+  refusal writes: the shells turned away at 40, whether 20 would have held, by the starts
+  made while 20 or more ran, and the most at once. `shell.most-at-once` in
+  `site/deploy/config.json` and the slice's `CPUQuota` are sized again from them, with the
+  machine's size, which the user decides that day, 8 GB or 4.
 
 ### Then what a running program meets
 
@@ -281,7 +240,8 @@ proposal comes.
   Applications' Eighteen Issues, Read*). Today the listener starts and each handshake
   fails, which E.18 states, and a read answers the host's `Bad Record MAC`. `listenTls`
   answers `Left(Other(text))`, `key.pem: not the certificate's key`, and E.18's clause
-  changes. The check signs with the key and verifies with the certificate's, refuses only
+  changes, and so does `site/deploy/README.md`'s step 6, which says the pair is not
+  refused. The check signs with the key and verifies with the certificate's, refuses only
   where that fails, and passes a key it cannot sign with, so that no good pair is refused.
   Its test holds an EC, an RSA and an Ed25519 pair, each with another's key.
 - **4. Whether `Tcp` hands a listener over**, feedback 261, added with the user on 2026-11-17
@@ -290,7 +250,8 @@ proposal comes.
   with no connection refused between. A decision, and nothing is built: it is read against
   E.0's admission rules first, and then against ernest-httpd's proposal for new code while
   it serves, where that session writes one. Where neither comes, the item closes on a log
-  line that drops the entry and says why. A certificate read again without a restart is
+  line that drops the entry and says why. A certificate read again without a restart, where
+  the site's hook, `site/deploy/certbot-deploy.sh`, restarts the server at each renewal, is
   weighed with it, the findings' *PL2 L17* (the log's *The Runtime at the Host's Limits*).
 
 ### Then the questions where the report is true, in one round
@@ -487,7 +448,8 @@ Item 176's *the library's functions* and *the system's modules and the terminal*
     `Json` or `Http`;
   - `/man/libs/` and the installed pages lose `Http`'s, and the site's Projects page
     lists the package;
-  - ernest-httpd's manifest names `http`, and its deployment copies one archive;
+  - ernest-httpd's manifest names `http`, and the site's deployment,
+    `site/deploy/README.md`, still fetches one archive of the server's;
   - a node that runs a spawned function over `Http` holds the package, by its own
     manifest, since a package's shim is each node's to hold (§8.7).
 
@@ -559,6 +521,14 @@ Item 167, so that OTP's answer to its report may come first.
   (the log's *A Socket Bound by Its Name*). Three tests bound a Unix socket at a path under
   the run's directory, which passed the 108 bytes the host holds where `TMPDIR` is long, as
   a session's scratch directory is; each binds it by its name from its own directory now.
+- **184. ernest-httpd a server for anyone, and ernest-lang.org's deployment Ernest's**,
+  closed 2026-11-30 (the log's *The Site's Deployment Built*). ernest-httpd's `deploy/`
+  and its design's paragraphs on the site's machine moved to `site/deploy/` and
+  `docs/design/site.md`'s *The deployment*, one commit in each repository, the server's
+  configuration with its `shell` and a rule of `sudo` among them, and `make test-site`
+  holds what the configuration, the unit, the image and the steps must agree on with the
+  site. The user installs the rule by step 8 of `site/deploy/README.md`, and the
+  release's deploy is the first from here (MVP 4.5's opening).
 
 ---
 

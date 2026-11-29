@@ -43,8 +43,10 @@ site/              the website's own files, which tools/site.ern reads, with REA
                    the homepage's example, which ern_tour_tests runs on two nodes;
                    projects.md, the Projects page's list, a project a line, each
                    with its icon under root/assets/img/projects/, which a test holds
-                   to its form; and unrunnable.md, the blocks a bare shell cannot
-                   run, which a test holds equal to what it finds
+                   to its form; unrunnable.md, the blocks a bare shell cannot
+                   run, which a test holds equal to what it finds; and deploy/,
+                   ernest-lang.org's deployment, its files as they are installed,
+                   with README.md, the operator's steps, of which the generator reads nothing
 assets/            the logos, which assets/README.md lists with where each is used
 docs/              every other document, which docs/README.md lists, this one and the
                    catalog of diagnostics among them
@@ -255,9 +257,10 @@ make test-site  # the site's generator, tools/site.ern, run over its fixture, th
                 # writes held to test/fixtures/site/expected/, every template held to the
                 # tokens site/templates/README.md lists, its check of the site's links
                 # refusing one that leads nowhere, each line of site/projects.md held to
-                # its form, and the generator run over an export of HEAD, the
-                # repository's own documents with the site's files as they stand and
-                # the pages make doc writes
+                # its form, what the files of site/deploy/ agree on with the site's, and
+                # the generator run over an export of HEAD, the repository's own
+                # documents with the site's files as they stand and the pages make doc
+                # writes
 make test-site-shell # every block the site's pages offer the shell, and every one
                 # site/unrunnable.md lists, pasted into a bare ern shell under the
                 # pseudo-terminal, and the file held to those that do not run; part of

@@ -1,0 +1,12 @@
+# The shell's slice of ernest-httpd, installed as
+# /home/httpd/.config/systemd/user/ernest-shell.slice (docs/design/site.md *The deployment*):
+# a slice of the systemd instance of the server's user, httpd, which the
+# shell's command names as each container's cgroup parent, so that every
+# visitor's container together takes at most three of the machine's four
+# cores and leaves the server the fourth.
+
+[Unit]
+Description=ernest-httpd's shell, every visitor's container
+
+[Slice]
+CPUQuota=300%

@@ -18,6 +18,9 @@
 %% generator into ../build/tools. Every test here but robots/0 and
 %% sitemap/0 was written after the generator, a regression test.
 %%
+%% Beside the generator, deployment_test/0 holds what the files of the
+%% site's deployment, ../site/deploy/, must agree on with the site's own.
+%%
 %% The tests need the repository's history: the pages' dates are read at
 %% ?TAG, and head/0 exports HEAD, so they run in a clone that holds both,
 %% and not in a shallow clone or an export.
@@ -43,6 +46,9 @@
 -define(DIGESTED, ["assets/css/site.css", "assets/js/site.js"]).
 -define(ICONS, "../site/root/assets/img/icons").
 -define(LOGOS, ["ernest-mark.svg", "ernest-avatar-64.png", "ernest-social-light.png"]).
+%% The site's deployment, its files as they are installed (docs/design/site.md
+%% *The deployment*).
+-define(DEPLOY, "../site/deploy").
 
 %% docs/design/site.md *The generation*, *Anchors* and *Links*: the generator
 %% run once over the fixture's tree, and each part of what it wrote held by
@@ -516,6 +522,93 @@ is_icon(Name) ->
         _ ->
             false
     end.
+
+%% docs/design/site.md *The deployment*: what two files of this repository
+%% must agree on, which no step of a deploy would catch before a visitor
+%% did. The configuration's canonical host, its shell's origin and the
+%% wss:// host of its policy are the origin the generator writes into the
+%% sitemap; its shell's client is the path the site's script imports the
+%% client from; the unit's TimeoutStopSec is above the configuration's
+%% write and file deadlines, its shell's hangup and the 85 seconds of
+%% report §8.7 together; and the OTP release the Containerfile's image is
+%% tagged with is the one the steps' step 3 fetches and builds. Each
+%% disagreement names its two files and their two values.
+deployment_test() ->
+    Config = json:decode(read(?DEPLOY, "config.json")),
+    #{<<"canonical-host">> := Host, <<"headers">> := Headers, <<"shell">> := Shell,
+      <<"timeouts">> := #{<<"write">> := Write, <<"file">> := File}} = Config,
+    #{<<"origins">> := Origins, <<"client">> := Client, <<"hangup">> := Hangup} = Shell,
+    Origin = site_origin(),
+    #{host := OriginHost} = uri_string:parse(Origin),
+    Policy = maps:get(<<"Content-Security-Policy">>, Headers),
+    Sockets = [Socket || [Socket] <- matches(Policy, "wss://([^ ;]+)")],
+    [ClientPath] = [Path || [Path] <- matches(read("../site/root/assets/js", "site.js"),
+                                              "\\nconst clientPath = \"([^\"]*)\";")],
+    Stop = stop_seconds(),
+    Deadlines = Write + File + Hangup + 85000,
+    Image = image_release(),
+    Built = built_releases(),
+    Run = "tools/site/run.ern's siteOrigin",
+    Disagreements =
+        [said("site/deploy/config.json's canonical-host", Host, Run, Origin)
+         || <<"https://", Host/binary>> =/= Origin]
+        ++ [said("site/deploy/config.json's shell.origins", Origins, Run, Origin)
+            || Origins =/= [Origin]]
+        ++ [said("site/deploy/config.json's Content-Security-Policy's wss:// hosts", Sockets,
+                 Run, Origin)
+            || Sockets =/= [OriginHost]]
+        ++ [said("site/deploy/config.json's shell.client", Client,
+                 "site/root/assets/js/site.js's clientPath", ClientPath)
+            || Client =/= ClientPath]
+        ++ [lists:flatten(io_lib:format("site/deploy/ernest-httpd.service's TimeoutStopSec is"
+                                        " ~b s, and site/deploy/config.json's timeouts.write,"
+                                        " timeouts.file and shell.hangup and report §8.7's 85 s"
+                                        " together are ~b ms, which it must be above",
+                                        [Stop, Deadlines]))
+            || Stop * 1000 =< Deadlines]
+        ++ [said("site/deploy/Containerfile's FROM, as an OTP release", Image,
+                 "site/deploy/README.md's step 3's OTP releases", Built)
+            || Built =/= [Image]],
+    ?assertEqual([], Disagreements).
+
+%% The origin the generator writes into the sitemap, as tools/site/run.ern
+%% states it.
+site_origin() ->
+    [[Origin]] = matches(read("../tools/site", "run.ern"),
+                         "\\nexport let siteOrigin : String = \"([^\"]*)\""),
+    Origin.
+
+%% The seconds of the unit's TimeoutStopSec.
+stop_seconds() ->
+    [[Seconds]] = matches(read(?DEPLOY, "ernest-httpd.service"), "\\nTimeoutStopSec=([0-9]+)\\n"),
+    binary_to_integer(Seconds).
+
+%% The OTP release the Containerfile's FROM names: the Erlang image's tag
+%% before `-slim`, its trailing zero parts dropped down to its major and
+%% minor, as OTP's own version drops them, so that the image's 29.1.2.0 is
+%% OTP's 29.1.2.
+image_release() ->
+    [[Tag]] = matches(read(?DEPLOY, "Containerfile"),
+                      "\\nFROM docker\\.io/library/erlang:([0-9.]+)-slim\\n"),
+    Parts = lists:reverse(without_zeros(lists:reverse(binary:split(Tag, <<".">>, [global])))),
+    iolist_to_binary(lists:join(".", Parts)).
+
+%% A version's parts, last first, without the zeros that end it, two parts
+%% kept.
+without_zeros([<<"0">> | Rest]) when length(Rest) >= 2 -> without_zeros(Rest);
+without_zeros(Parts) -> Parts.
+
+%% The OTP releases step 3 of the steps names, each once: the release whose
+%% source it fetches, and the source it unpacks and enters.
+built_releases() ->
+    [_, Rest] = binary:split(read(?DEPLOY, "README.md"), <<"\n## 3. ">>),
+    [Step, _] = binary:split(Rest, <<"\n## 4. ">>),
+    lists:usort([Release || [Release] <- matches(Step, "(?:OTP-|otp_src_)([0-9]+(?:\\.[0-9]+)*)")]).
+
+%% A disagreement between two files, each value as Erlang writes it.
+said(One, OneValue, Other, OtherValue) ->
+    lists:flatten(io_lib:format("~ts is ~tp, and ~ts is ~tp",
+                                [One, OneValue, Other, OtherValue])).
 
 appended(File, Text) ->
     {ok, Device} = file:open(File, [append]),
