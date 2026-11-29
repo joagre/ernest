@@ -929,6 +929,42 @@ beside_test() ->
     ?assert(erlang:module_loaded('ern@plug@word$2')),
     ?assertNot(erlang:module_loaded('ern@plug@word$3')).
 
+%% Appendix E.28, report §11.2: a module loaded beside another of its name
+%% whose forms differ from a version's by their source's lines alone, its
+%% definition moved down a line, makes a unit of its own, as its code,
+%% whose lines differ, is other code; loaded again, each makes no unit, the
+%% version made from the same forms found by its record, which it keeps
+%% encoded, against the load's encoded so. Written with the change (the
+%% log's *Each Definition Encoded Alone*)
+beside_moved_test() ->
+    Dir = tmp(),
+    [Lib, Moved] = [filename:join(Dir, Leaf) || Leaf <- ["lib", "moved"]],
+    write(Dir, "plug/line.ern", "export fn word() : String = \"first\"\n"),
+    write(Lib, "plug/line.ern", "export fn word() : String = \"second\"\n"),
+    write(Moved, "plug/line.ern", "\nexport fn word() : String = \"second\"\n"),
+    built(Lib, "plug/line.ern"),
+    built(Moved, "plug/line.ern"),
+    [{'Right', LibHashes}, {'Right', MovedHashes}] =
+        [ern_code:hashes({'Path', unicode:characters_to_binary(filename:join(Root,
+                                                                            "plug/line.erc"))})
+         || Root <- [Lib, Moved]],
+    Loads = [Lib, Moved, Lib, Moved],
+    Main = write(Dir, "main.ern",
+                 ["fn shown(path : String) : Unit =\n"
+                  "    Io.println(Io.show(Code.load(Path(path))))\n\n"
+                  "export fn main() : Unit = {\n",
+                  ["    shown(\"" ++ Root ++ "/plug/line.erc\");\n" || Root <- Loads],
+                  "    Io.println(Plug.Line.word())\n"
+                  "}\n"]),
+    built(Dir, "plug/line.ern"),
+    built(Dir, "main.ern"),
+    ?assertEqual(LibHashes, MovedHashes),
+    ?assertEqual([<<"Right(Unit)">> || _ <- Loads] ++ [<<"first">>],
+                 ran(filename:rootname(Main) ++ ".erc")),
+    ?assert(erlang:module_loaded('ern@plug@line$2')),
+    ?assert(erlang:module_loaded('ern@plug@line$3')),
+    ?assertNot(erlang:module_loaded('ern@plug@line$4')).
+
 %% Appendix E.28, report §11.1, §11.2: a module whose binding's initializer
 %% is a ground term, loaded beside another of its name as a unit made from
 %% its forms, reads its binding's value, and so does a module of the load

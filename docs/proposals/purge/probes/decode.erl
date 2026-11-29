@@ -15,7 +15,8 @@
 %%            are the same: the term copied out and compared;
 %%   bytes    that test over the encoded chunks.
 %% And the record kept with each definition's form and sourced form as one
-%% compressed binary, its other fields terms: `apart`, what its row takes in
+%% compressed binary, its other fields terms, as the code table keeps it
+%% (ern_code:loaded/3): `apart`, what its row takes in
 %% the table, the binaries with it, against `as_term`, today's, and
 %% `encoded`, the chunk's; `compact`, the making of it, which a load pays;
 %% and `largest`, the decode of the largest definition's, in microseconds.

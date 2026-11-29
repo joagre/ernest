@@ -493,7 +493,9 @@ inner(Constructors) ->
                   end].
 
 %% The form of the type Hash names, from the forms the unit that holds it
-%% keeps.
+%% keeps: that type's definition found by its hash and decoded alone, a
+%% unit no file holds keeping each definition's forms encoded (report
+%% §11.2, ern_code:decoded/1).
 type_form(Hash, Read) ->
     Unit = case ern_code:linkable(Hash) of
                {type, Holder} -> Holder;
@@ -501,8 +503,11 @@ type_form(Hash, Read) ->
                                       binary:encode_hex(Hash, lowercase)]})
            end,
     {Definitions, Read1} = ern_code:definitions(Unit, Read),
-    case [Form || #definition{hash = Defined, form = Form} <- Definitions, Defined =:= Hash] of
-        [Form | _] -> {Form, Read1};
+    case [Definition || #definition{hash = Defined} = Definition <- Definitions,
+                        Defined =:= Hash] of
+        [Definition | _] ->
+            #definition{form = Form} = ern_code:decoded(Definition),
+            {Form, Read1};
         [] -> throw({unlinked, ["it names a type whose form this node does not keep, ",
                                 binary:encode_hex(Hash, lowercase)]})
     end.

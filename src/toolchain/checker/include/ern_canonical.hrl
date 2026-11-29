@@ -19,11 +19,17 @@
 %% sites and a fault's trace, as a list of its segments as text, where it
 %% is not its qualified name: a declaration of a shell's session, `f`, an
 %% input's expression, `input 3`, a reload's version's, `Counter$2.worker`
-%% (§6.9, §11.2), or none
+%% (§6.9, §11.2), or none.
+%%
+%% For a unit no file holds, the code table keeps each definition's form
+%% and sourced as one binary, term_to_binary({Form, Sourced}, [compressed]),
+%% in its form, a form being a tuple and never a binary, and its sourced
+%% none, its other fields as they are (report §11.2, ern_code:decoded/1).
 
 -record(recorded, {definitions = [], foreign = [], binding_order = []}).
 %% What a unit's compiled form records beside its code (report §11.1, §12.7,
-%% §11.2), which the code table keeps for a unit no file holds and an
+%% §11.2), which the code table keeps for a unit no file holds, each
+%% definition's forms encoded as the record above says, and an
 %% exchange and the shell's load of a compiled form read: its definitions,
 %% each with its source's lines and its name; its foreign declarations, in
 %% the order declared, each a #foreign_function{} (ern_unit.hrl), as an

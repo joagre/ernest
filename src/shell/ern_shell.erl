@@ -1675,10 +1675,10 @@ kind_of_namespace([Segment]) ->
 %% holder of values holds no definition. A unit the session compiled or
 %% read, which it loads from no file, has what its compiled form records of
 %% its definitions kept beside its code in the table, their canonical
-%% forms with their names and their source's lines, so that a spawn on a
-%% peer that lacks one of them ships it, as the build's ship theirs from
-%% its `.erc` (§12.7, §11.2); they go with the unit's rows when it is
-%% deleted (unload/1).
+%% forms with their source's lines encoded beside their names, so that a
+%% spawn on a peer that lacks one of them ships it, as the build's ship
+%% theirs from its `.erc` (§12.7, §11.2, ern_code:loaded/3); they go with
+%% the unit's rows when it is deleted (unload/1).
 unit_loaded(Unit, Beam) ->
     {ok, Recorded} = ern_canonical:read(Beam),
     ern_code:loaded(Unit, Beam, Recorded),
@@ -3799,7 +3799,10 @@ compile_unit(#session{source_hashes = Loaded} = Session, Namespace, File, Interf
 %% bindings have no value, so that a module loaded again, unchanged, makes
 %% no unit. A unit beside it that holds the module's forms is compiled
 %% again as that unit, and taken where the host holds this very code there,
-%% as the unit of its Erlang name is (compile_unit/5).
+%% as the unit of its Erlang name is (compile_unit/5). Whether it holds
+%% them is asked of its row, which keeps each definition's forms encoded,
+%% against the fresh unit's record encoded so, and decodes none
+%% (ern_code:made_beside/3).
 fresh_compiled(Session, Namespace, File, Against, SiteNamespace) ->
     case fresh_unit(Namespace) of
         {ok, Unit} ->
@@ -3814,10 +3817,8 @@ fresh_compiled(Session, Namespace, File, Against, SiteNamespace) ->
 kept_or_fresh(Session, #compiled{namespace = Namespace, beam = Beam} = Fresh, File, Against,
               SiteNamespace) ->
     {ok, Recorded} = ern_canonical:read(Beam),
-    IsKept = fun(Unit) ->
-                     not ern_rt:is_initialized(Unit) andalso ern_code:forms(Unit) =:= {ok, Recorded}
-             end,
-    case ern_code:unit_beside(Namespace, IsKept) of
+    IsKept = fun(Unit) -> not ern_rt:is_initialized(Unit) end,
+    case ern_code:made_beside(Namespace, Recorded, IsKept) of
         {held, Unit} ->
             case compiled_as(Session, Namespace, Unit, File, Against, SiteNamespace) of
                 {ok, #compiled{beam = KeptBeam} = Kept} ->

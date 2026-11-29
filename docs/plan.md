@@ -88,21 +88,19 @@ outside the project.
   and so is what a let-go gives back (*What a Let-Go Gives Back*). The proposal is written
   for a reader who knows the BEAM, short and in the host's own terms.
 
-  First the forms kept compact, decided with the user that day (*The Forms Kept Compact*,
-  *Each Definition Encoded Alone*): a unit no file holds keeps each definition's forms
-  encoded, a definition decoded when a peer's request or an arrival's link reads it, which
-  returns 70 to 80% of such a unit's memory. Its design is the proposal's *The forms kept
-  encoded*, decided ready that day: each reader of the forms' row, and what each pays,
-  measured. It is built next, with a row of the bench for a spawn that crosses from a unit
-  no file holds; no sentence of the report changes, and the design note's paragraph on the
-  forms follows.
+  The forms kept compact are built, decided with the user that day (*The Forms Kept
+  Compact*, *Each Definition Encoded Alone*, *Each Definition Encoded Alone, Built*): a
+  unit no file holds keeps each definition's forms encoded, a definition decoded when a
+  peer's request or an arrival's link reads it, which returned 70 to 80% of such a unit's
+  memory, and the proposal's numbers are written for it.
 
-  Then the proposal's numbers are written again for the encoded forms, what a node that
-  piles up versions and arrivals still holds is measured, and a
-  let-go is weighed against it with the user: a unit no process runs deleted and purged, and
-  loaded again at its next call. Its questions are the proposal's *What a later let-go would
-  answer*. A let-go frees about two thirds of a unit's code and not the host's counts of
-  module names, export entries, function entries and atoms, which never fall (§11.2). Two
+  To decide with the user next: a let-go, a unit no process runs deleted and purged, and
+  loaded again at its next call. With the forms encoded it returns 23 to 29% of what a unit
+  no file holds costs, 5 KB to 165 KB over the proposal's four units, against the machinery
+  the proposal's *What a let-go gives back* names. Its questions are the proposal's *What a
+  later let-go would answer*. A let-go frees about two thirds of a unit's code and not the
+  host's counts of module names, export entries, function entries and atoms, which never
+  fall (§11.2). Two
   decisions for the user stand with it: whether the contradiction in the documentation of
   `erlang:check_process_code/3` is filed as a report of `docs/otp_bugs.md`, and whether a
   token of the runtime's own is weighed.

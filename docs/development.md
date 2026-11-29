@@ -321,7 +321,8 @@ make bench      # what each of a few operations costs in Ernest beside the same 
                 # the host's ping over TLS and over TCP, a call to the other node's
                 # process, and a round trip to it straight and through an adapted address
                 # made there, in nodes.txt; then, on nodes it starts, what a spawn and a
-                # compute cost whose code crosses, each step of the exchange, a fix's
+                # compute cost whose code crosses, each step of the exchange, from a
+                # build's unit and from a version a Code.load made from its forms, a fix's
                 # callers, what an arrival, a Code.load and a day's spawns add to the
                 # host's counts, a utilization, a compute on a peer picked and on one
                 # named, the pick alone, what connected nodes exchange idle with their

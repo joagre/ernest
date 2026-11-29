@@ -31,12 +31,14 @@
 %% Report §11.2: the canonical forms of a unit's definitions are kept
 %% beside its code, with their names, the lines of their source and the
 %% unit's foreign declarations (#recorded{}), which the exchange ships
-%% onward (§12.7, forms/1), in a row of the unit's own here, taken with its
-%% other rows, so that the forms live as long as the code they describe:
-%% a unit no file holds, a load's or an input's of the shell, or an
-%% exchange's, has them written as it loads (loaded/3); a unit the build
-%% compiled has them in the `.erc` it was loaded from, which is read once,
-%% at the first request that needs them, and kept from then on.
+%% onward (§12.7, recorded/2), in a row of the unit's own here, taken with
+%% its other rows, so that the forms live as long as the code they
+%% describe. A unit no file holds, a load's or an input's of the shell, or
+%% an exchange's, has them written as it loads (loaded/3), each
+%% definition's two forms one compressed binary beside its hash, group,
+%% kind and names, so that a reader decodes what it reads alone
+%% (decoded/1). A build's unit has them in the `.erc` it was loaded from,
+%% read once, at the first request that needs them, and kept as a term.
 %%
 %% Report §11.2: the host's counts of what a runtime loads, which the
 %% runtime says it nears, are kept as sums of what each unit it loads
@@ -57,10 +59,10 @@
 -export([ensure_loaded/1, own_loaded/1, own_file/1, own_builds/0, load_runtime/0, own_modules/0,
          load/4, documented/1, chunk/1,
          chunks/0, loaded/2, loaded/3, unloaded/1, spawnable/1, holders/1, linkable/1, valued/1,
-         holder/1, ground/1, grounded/1, forms/1, recorded/2, definitions/2,
+         holder/1, ground/1, grounded/1, forms/1, recorded/2, definitions/2, decoded/1,
          called/1, absent_binding/1, absent_binding/2, foreign/2, declared/1, declared/2,
          present/1, function/2,
-         function_text/2, value_text/1, is_free/1, is_held/2, fresh_unit/1, unit_beside/2,
+         function_text/2, value_text/1, is_free/1, is_held/2, fresh_unit/1, made_beside/3,
          placement/4, running/1, hashes/1, is_unopened/1, binding_keys/1, nearing/0, nearing/1,
          nearing/2, counts/0]).
 
@@ -371,7 +373,8 @@ loaded(Unit, Beam) ->
 
 %% Report §11.2: the same, for a unit no file holds, with what its
 %% compiled form records of its definitions, their canonical forms among
-%% it, which is kept in a row of its own.
+%% it, which is kept in a row of its own, each definition's forms encoded
+%% (encoded/1).
 -spec loaded(module(), binary(), #recorded{} | none) -> ok.
 loaded(Unit, Beam, Recorded) ->
     ok = calls_loaded(Beam),
@@ -391,7 +394,7 @@ fill(Unit, Md5, Beam, Recorded) ->
             Rows = lists:append([rows(Unit, QualifiedName, Held)
                                  || {QualifiedName, Held} <- Code])
                 ++ [{{namespace, Namespace}, Unit, namespace} || Namespace <- namespaces(Code)]
-                ++ [{{forms, Unit}, Unit, Recorded} || Recorded =/= none]
+                ++ [{{forms, Unit}, Unit, encoded(Recorded)} || Recorded =/= none]
                 ++ declared_rows(Unit, Recorded),
             Keys = lists:usort([Key || {Key, _, _} <- Rows]),
             Calls = lists:append([Units || {_, {calls, Units}} <- Code]),
@@ -579,18 +582,32 @@ grounded(Hash) ->
     end.
 
 %% Report §11.2, §8.7: what the unit Unit's compiled form records of its
-%% definitions (#recorded{}): what is kept beside its code, or what the
-%% `.erc` the host loaded it from holds, read as it is asked for, where the
-%% file holds the unit's code still; none where neither is there, a file
-%% changed or gone among the ways, as a build written under a running node
-%% changes it, so that a unit is never described by forms its code was not
-%% compiled from. A file whose name reaches no regular file is none, and
-%% is not opened (§11).
+%% definitions (#recorded{}), whole, each definition's forms decoded where
+%% they are kept encoded: for the tests that read a unit's record, since a
+%% peer's request and an arrival read the record as it is kept
+%% (recorded/2) and decode the definitions they read alone; none where
+%% kept_forms/1 answers none.
 -spec forms(module()) -> {ok, #recorded{}} | none.
 forms(Unit) ->
+    case kept_forms(Unit) of
+        {ok, #recorded{definitions = Definitions} = Kept} ->
+            {ok, Kept#recorded{definitions = [decoded(Definition) || Definition <- Definitions]}};
+        none ->
+            none
+    end.
+
+%% Report §11.2, §8.7: the record as it is kept beside the unit's code, a
+%% unit no file holds with each definition's forms encoded (loaded/3), or
+%% what the `.erc` the host loaded it from holds, read as it is asked for,
+%% where the file holds the unit's code still, and kept as a term; none
+%% where neither is there, a file changed or gone among the ways, as a
+%% build written under a running node changes it, so that a unit is never
+%% described by forms its code was not compiled from. A file whose name
+%% reaches no regular file is none, and is not opened (§11).
+kept_forms(Unit) ->
     case lookup({forms, Unit}) of
-        [{_, _, Recorded}] ->
-            {ok, Recorded};
+        [{_, _, Kept}] ->
+            {ok, Kept};
         [] ->
             File = code:which(Unit),
             case is_list(File) andalso is_regular(File) andalso file:read_file(File) of
@@ -604,10 +621,12 @@ forms(Unit) ->
             end
     end.
 
-%% Report §12.7: what the unit Unit's compiled form records, as forms/1
-%% answers it, read once in one request of the exchange's or one arrival:
-%% from Read, the units read so far, or by forms/1, Read growing by it;
-%% none where forms/1 answers none.
+%% Report §12.7: what the unit Unit's compiled form records, as it is kept
+%% (kept_forms/1), each definition's forms encoded for a unit no file
+%% holds, which decoded/1 opens, its foreign declarations and its bindings'
+%% order terms; read once in one request of the exchange's or one arrival:
+%% from Read, the units read so far, or from the table, Read growing by
+%% it; none where kept_forms/1 answers none.
 -spec recorded(module(), #{module() => #recorded{} | none}) ->
           {#recorded{} | none, #{module() => #recorded{} | none}}.
 recorded(Unit, Read) ->
@@ -615,16 +634,17 @@ recorded(Unit, Read) ->
         #{Unit := Recorded} ->
             {Recorded, Read};
         #{} ->
-            Recorded = case forms(Unit) of
-                           {ok, Held} -> Held;
+            Recorded = case kept_forms(Unit) of
+                           {ok, Kept} -> Kept;
                            none -> none
                        end,
             {Recorded, Read#{Unit => Recorded}}
     end.
 
 %% Report §12.7: the definitions the unit Unit's compiled form records, as
-%% recorded/2 reads them, with Read grown by it; no definition where
-%% recorded/2 answers none.
+%% recorded/2 reads them, their hashes, groups, kinds and names terms and
+%% their forms encoded where the unit's are, with Read grown by it; no
+%% definition where recorded/2 answers none.
 -spec definitions(module(), #{module() => #recorded{} | none}) ->
           {[#definition{}], #{module() => #recorded{} | none}}.
 definitions(Unit, Read) ->
@@ -632,6 +652,35 @@ definitions(Unit, Read) ->
         {#recorded{definitions = Definitions}, Read1} -> {Definitions, Read1};
         {none, Read1} -> {[], Read1}
     end.
+
+%% Report §11.2, §12.7: a definition as definitions/2 gives it, with its
+%% form and its form with its source's lines as terms: the binary a unit no
+%% file holds keeps of the two decoded (encoded/1), and a build's unit's,
+%% terms already, as they are.
+-spec decoded(#definition{}) -> #definition{}.
+decoded(#definition{form = Encoded} = Definition) when is_binary(Encoded) ->
+    {Form, Sourced} = binary_to_term(Encoded),
+    Definition#definition{form = Form, sourced = Sourced};
+decoded(#definition{} = Definition) ->
+    Definition.
+
+%% Report §11.2: a unit's record as the table keeps it for a unit no file
+%% holds: each definition's form and its form with its source's lines as
+%% one compressed binary in its form, which a form, a tuple, never is, and
+%% its sourced none; the rest of it as it is. A record encodes to the same
+%% bytes each time in one host, which the test for the same forms rests on
+%% (made_from/3).
+encoded(#recorded{definitions = Definitions} = Recorded) ->
+    Recorded#recorded{
+      definitions = [Definition#definition{form = term_to_binary({Form, Sourced}, [compressed]),
+                                           sourced = none}
+                     || #definition{form = Form, sourced = Sourced} = Definition
+                            <- Definitions]}.
+
+%% Whether a record kept is encoded/1's; one of no definition is the same
+%% either way.
+is_encoded(#recorded{definitions = [#definition{form = Form} | _]}) -> is_binary(Form);
+is_encoded(#recorded{}) -> false.
 
 %% Whether Bytes, a file's, are the code of the loaded Unit, as the host
 %% digests it.
@@ -642,12 +691,13 @@ holds_code(Unit, Bytes) ->
     end.
 
 %% Report §11.2: a build's unit's forms, read from its `.erc` at the first
-%% request that needs them, kept in a row of the unit's own from then on,
-%% as every other unit's are, the row among the keys its other rows go
-%% with (forget/2), so that a request never reads the file again; the
-%% forms of all the units a build's requests reach are held so for the
-%% node's life, as their units are (docs/memory_checks.md). A module the table
-%% holds no unit of keeps nothing.
+%% request that needs them, kept as a term in a row of the unit's own from
+%% then on, as a unit no file holds keeps its record encoded, the row among
+%% the keys its other rows go with (forget/2), so that a request never
+%% reads the file again; the forms of all the units a build's requests
+%% reach are held so for the node's life, as their units are, and the
+%% build bounds them (docs/memory_checks.md). A module the table holds no
+%% unit of keeps nothing.
 kept(Unit, Recorded) ->
     case lookup({unit, Unit}) of
         [{_, _, {Md5, Keys, Calls}} = UnitRow] ->
@@ -842,8 +892,9 @@ held_function(_) -> [].
 %% a member's `Geo.Vec.+`, a reload's version's `Counter$2.worker`, and in
 %% a shell's session under the session's as it prints, `$Session2.start`.
 %% An input's expression, whose name no unit's code holds, is named as its
-%% load recorded it, `$Session2.input 3`, read from the unit's forms in the
-%% table (input_name/1), at a cost of what the one input holds.
+%% load recorded it, `$Session2.input 3`, read beside the unit's forms in
+%% the table (input_name/1), at a cost of what the one input holds, and no
+%% form decoded.
 %%
 %% A top-level binding's initializer, '$3.init', is named as the binding
 %% is. A lambda or a local function is named as the top-level declaration
@@ -940,8 +991,10 @@ existing_atom(Name) ->
 %% Report §11.2: the name the sites of an input's expression write, which
 %% the shell gives as the input runs, so that no unit's code holds it
 %% (ern_emitter:site/2): its name as the input's load recorded it beside
-%% the expression's form (ern_compile), in the forms the table keeps of
-%% every unit no file holds; none where it keeps none.
+%% the expression's form (ern_compile), in the record the table keeps of
+%% every unit no file holds, read among the fields kept as terms beside
+%% the forms encoded (encoded/1), so that no fault decodes one; none where
+%% it keeps none.
 input_name(Unit) ->
     case lookup({forms, Unit}) of
         [{_, _, #recorded{definitions = Definitions}}] ->
@@ -978,39 +1031,86 @@ is_held(Unit, Beam) ->
 %% measured against the host's limit before it is made an atom (§11.1).
 -spec fresh_unit([atom()]) -> {ok, module()} | {error, binary()}.
 fresh_unit(Namespace) ->
-    case unit_beside(Namespace, fun(_) -> false end) of
-        {free, Unit} -> {ok, Unit};
-        {error, _} = Error -> Error
+    case beside(Namespace, fun(_, Encoded) -> {false, Encoded} end, none, 2) of
+        {{free, Unit}, _} -> {ok, Unit};
+        {{error, _} = Error, _} -> Error
     end.
 
 %% Report §11.2, Appendix E.28: the same, where a unit the node holds under
-%% one of those names may be the one wanted, as Wanted says of it, a unit an
-%% earlier load made from the same forms: the first name, in their order,
-%% of a unit Wanted takes, held, or the host holds no code of, free. The
-%% names are a module's versions, walked as a fresh name is.
--spec unit_beside([atom()], fun((module()) -> boolean())) ->
+%% one of those names may be the one wanted, a unit an earlier load made
+%% from the forms Recorded records that Takes takes: the first name, in
+%% their order, of such a unit, held, or the host holds no code of, free.
+%% The names are a module's versions, walked as a fresh name is; the load's
+%% record is encoded once at most, at the first version whose row needs it
+%% (made_from/3). The shell asks it of the versions a refused load left.
+-spec made_beside([atom()], #recorded{}, fun((module()) -> boolean())) ->
           {free, module()} | {held, module()} | {error, binary()}.
-unit_beside(Namespace, Wanted) ->
-    unit_beside(Namespace, Wanted, 2).
+made_beside(Namespace, Recorded, Takes) ->
+    {Beside, _} = beside(Namespace, made(Recorded, Takes), none, 2),
+    Beside.
 
-unit_beside(Namespace, Wanted, Number) ->
+%% The walk of a module's names from the version Number: Wanted asked of
+%% each unit the host holds, with the load's record encoded, Encoded, or
+%% none before any test needed it, answering whether it takes the unit and
+%% Encoded as the test left it; the walk's answer with Encoded so.
+beside(Namespace, Wanted, Encoded, Number) ->
     Text = ern_namespace:erlang_module_text(Namespace) ++ "$" ++ integer_to_list(Number),
     case length(Text) =< ern_namespace:host_name_limit() of
         true ->
             Unit = list_to_atom(Text),
             case is_free(Unit) of
                 true ->
-                    {free, Unit};
+                    {{free, Unit}, Encoded};
                 false ->
-                    case erlang:module_loaded(Unit) andalso Wanted(Unit) of
-                        true -> {held, Unit};
-                        false -> unit_beside(Namespace, Wanted, Number + 1)
+                    {IsWanted, Encoded1} = case erlang:module_loaded(Unit) of
+                                               true -> Wanted(Unit, Encoded);
+                                               false -> {false, Encoded}
+                                           end,
+                    case IsWanted of
+                        true -> {{held, Unit}, Encoded1};
+                        false -> beside(Namespace, Wanted, Encoded1, Number + 1)
                     end
             end;
         false ->
             What = ["the name of ", ern_namespace:text(Namespace), "'s new unit, `", Text, "`,"],
-            {error, unicode:characters_to_binary(
-                      ern_namespace:host_name_text(lists:flatten(What), Text))}
+            {{error, unicode:characters_to_binary(
+                       ern_namespace:host_name_text(lists:flatten(What), Text))},
+             Encoded}
+    end.
+
+%% Report §11.2, Appendix E.28: the test of a unit for a load whose compiled
+%% form records Recorded, given the load's record encoded or none: whether
+%% Takes takes the unit and it was made from the same forms, with the
+%% record encoded as far as the test needed it.
+made(Recorded, Takes) ->
+    fun(Unit, Encoded) ->
+            case Takes(Unit) of
+                true -> made_from(Unit, Recorded, Encoded);
+                false -> {false, Encoded}
+            end
+    end.
+
+%% Report §11.2: whether Unit was made from the forms Recorded records, a
+%% load's, given its record encoded, Encoded, or none: a row a unit no file
+%% holds keeps encoded compared with the load's record encoded so, which is
+%% encoded here where Encoded is none and answered for the next test, so
+%% that no form is decoded; a build's unit's, kept as a term or read from
+%% its file as kept_forms/1 reads it, compared with Recorded as it is.
+made_from(Unit, Recorded, Encoded) ->
+    case kept_forms(Unit) of
+        {ok, Kept} ->
+            case is_encoded(Kept) of
+                true ->
+                    Load = case Encoded of
+                               none -> encoded(Recorded);
+                               _ -> Encoded
+                           end,
+                    {Kept =:= Load, Load};
+                false ->
+                    {Kept =:= Recorded, Encoded}
+            end;
+        none ->
+            {false, Encoded}
     end.
 
 %% Report §8.7, §11.2, Appendix E.28: the unit a module whose compiled form
@@ -1029,8 +1129,12 @@ unit_beside(Namespace, Wanted, Number) ->
 %% each module it uses is under its own Erlang name. forms: a unit made
 %% from its forms by the back end, linked to the units of the modules it
 %% uses, under its Erlang name where the host holds no code of it, and else
-%% under a name of its own, `ern@counter$2` (unit_beside/2). Or the refusal
+%% under a name of its own, `ern@counter$2` (fresh_unit/1). Or the refusal
 %% of a name the host does not hold.
+%%
+%% The units asked whether a load made them from these forms are the name's
+%% the host holds other code of, in order, the load's record encoded once
+%% at most among them (made_from/3).
 -spec placement([atom()], binary(), #recorded{}, [{[atom()], module() | unknown}]) ->
           {held | file | forms, module()} | {error, binary()}.
 placement(Namespace, Beam, Recorded, Dependencies) ->
@@ -1038,9 +1142,6 @@ placement(Namespace, Beam, Recorded, Dependencies) ->
     Linked = lists:all(fun({Dependency, Unit}) -> Unit =:= ern_namespace:erlang_module(Dependency)
                        end, Dependencies),
     DependencyUnits = [Unit || {_, Unit} <- Dependencies],
-    Made = fun(Unit) ->
-                   forms(Unit) =:= {ok, Recorded} andalso dependencies(Unit) =:= DependencyUnits
-           end,
     case {Linked andalso is_held(Plain, Beam), is_free(Plain)} of
         {true, _} ->
             {held, Plain};
@@ -1049,14 +1150,19 @@ placement(Namespace, Beam, Recorded, Dependencies) ->
         {false, true} ->
             {forms, Plain};
         {false, false} ->
-            case erlang:module_loaded(Plain) andalso Made(Plain) of
+            Made = made(Recorded, fun(Unit) -> dependencies(Unit) =:= DependencyUnits end),
+            {IsMade, Encoded} = case erlang:module_loaded(Plain) of
+                                    true -> Made(Plain, none);
+                                    false -> {false, none}
+                                end,
+            case IsMade of
                 true ->
                     {held, Plain};
                 false ->
-                    case unit_beside(Namespace, Made) of
-                        {held, Unit} -> {held, Unit};
-                        {free, Unit} -> {forms, Unit};
-                        {error, _} = Error -> Error
+                    case beside(Namespace, Made, Encoded, 2) of
+                        {{held, Unit}, _} -> {held, Unit};
+                        {{free, Unit}, _} -> {forms, Unit};
+                        {{error, _} = Error, _} -> Error
                     end
             end
     end.

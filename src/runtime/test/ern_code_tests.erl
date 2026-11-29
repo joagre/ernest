@@ -9,6 +9,7 @@
 -module(ern_code_tests).
 
 -include_lib("eunit/include/eunit.hrl").
+-include_lib("parser/include/ern_ast.hrl").
 -include_lib("checker/include/ern_canonical.hrl").
 -include_lib("runtime/include/ern_rt.hrl").
 
@@ -97,6 +98,91 @@ file_forms_unopened_test() ->
     ern_helpers:unloaded(Unit),
     ok = file:delete(File),
     ?assertEqual(none, Forms).
+
+%% report §11.2, §12.7: a unit no file holds keeps its record beside its
+%% code with each definition's form and its form with its source's lines
+%% as one compressed binary, its row holding no form decoded, and the
+%% definition's hash, kind, group and names, the foreign declarations and
+%% the bindings' order as they are; read back whole the record is the one
+%% loaded, and each definition decoded alone is the one recorded. A build's
+%% unit's forms, read from its file at the first request, are kept as the
+%% record the file holds. Written with the change (the log's *Each
+%% Definition Encoded Alone*)
+forms_kept_encoded_test() ->
+    Compiled = fun(Namespace) ->
+                       {ok, Typed, Interface, Env} = ern_typecheck:check_string(Namespace, ?SOURCE),
+                       {ok, Unit, Beam} = ern_compile:compile(Namespace, Typed, Interface, Env,
+                                                              #{source_hash => <<>>, deps => []}),
+                       {ok, Recorded} = ern_canonical:read(Beam),
+                       {Unit, Beam, Recorded}
+               end,
+    Row = fun(Unit) -> [{_, Unit, Kept}] = ets:lookup(ern_code, {forms, Unit}), Kept end,
+    Opened = fun(#definition{} = Definition) -> Definition#definition{form = none, sourced = none}
+             end,
+    {Unit, Beam, Recorded} = Compiled(['Tableencoded']),
+    {module, Unit} = code:load_binary(Unit, "test", Beam),
+    ok = ern_code:loaded(Unit, Beam, Recorded),
+    #recorded{definitions = Kept} = Encoded = Row(Unit),
+    Whole = ern_code:forms(Unit),
+    {Definitions, Read} = ern_code:definitions(Unit, #{}),
+    ern_helpers:unloaded(Unit),
+    #recorded{definitions = Original, foreign = Foreign, binding_order = Order} = Recorded,
+    ?assertEqual([{true, none}], lists:usort([{is_binary(Form), Sourced}
+                                              || #definition{form = Form, sourced = Sourced}
+                                                     <- Kept])),
+    ?assertEqual([Opened(Definition) || Definition <- Original],
+                 [Opened(Definition) || Definition <- Kept]),
+    ?assertMatch(#recorded{foreign = Foreign, binding_order = Order}, Encoded),
+    ?assertEqual({ok, Recorded}, Whole),
+    ?assertEqual({Kept, #{Unit => Encoded}}, {Definitions, Read}),
+    ?assertEqual(Original, [ern_code:decoded(Definition) || Definition <- Definitions]),
+    %% a build's unit, its file read at the first request
+    {Built, BuiltBeam, BuiltRecorded} = Compiled(['Tablebuilt']),
+    File = filename:join(ern_helpers:tmp("ern_code_"), "tablebuilt.erc"),
+    ok = file:write_file(File, BuiltBeam),
+    {module, Built} = code:load_binary(Built, File, BuiltBeam),
+    ok = ern_code:loaded(Built, BuiltBeam),
+    Unread = ets:lookup(ern_code, {forms, Built}),
+    Asked = ern_code:forms(Built),
+    BuiltRow = Row(Built),
+    ern_helpers:unloaded(Built),
+    ?assertEqual([], Unread),
+    ?assertEqual({ok, BuiltRecorded}, Asked),
+    ?assertEqual(BuiltRecorded, BuiltRow),
+    ?assert(lists:all(fun(#definition{form = Form}) -> is_tuple(Form) end,
+                      BuiltRow#recorded.definitions)).
+
+%% report §11.2, Appendix E.21: a frame of a shell's input's expression is
+%% named in a fault's trace by the name its load recorded, `$Session9.input
+%% 7`, which no unit's code holds, read beside the forms its unit keeps
+%% encoded, as the shell compiles and loads an input. Written with the
+%% change; the shell's own sessions show the name at the prompt
+%% (test/ern_shell_tests.erl's guard_fallthrough_at_the_prompt)
+input_frame_named_test() ->
+    {ok, [#fn_declaration{} = Written]} =
+        ern_parser:parse_string("export fn placeholder() : Int = 10 / List.size([])\n"),
+    Namespace = ['$Input9_7'],
+    {ok, Typed, Interface, Env} =
+        ern_typecheck:check(Namespace, [Written#fn_declaration{name = '$input'}], []),
+    {ok, Unit, Beam} = ern_compile:compile(Namespace, Typed, Interface, Env,
+                                           #{source_hash => <<>>, deps => [], session_offset => 0,
+                                             form_namespace => ['$Session9'],
+                                             site_namespace => ['$Session9'],
+                                             input_name => <<"$Session9.input 7">>}),
+    {ok, Recorded} = ern_canonical:read(Beam),
+    {module, Unit} = code:load_binary(Unit, "test", Beam),
+    ok = ern_code:loaded(Unit, Beam, Recorded),
+    try
+        {Entry, 0} = ern_code:function(Unit, ['$Session9', '$input']),
+        [{_, Unit, #recorded{definitions = [#definition{form = Form}]}}] =
+            ets:lookup(ern_code, {forms, Unit}),
+        ?assert(is_binary(Form)),
+        ?assertEqual("$Session9.input 7", ern_code:function_text(Unit, Entry)),
+        ?assertEqual(<<"$Session9.input 7:1\n">>,
+                     ern_rt:trace([{Unit, Entry, 0, [{line, 1}]}]))
+    after
+        ern_helpers:unloaded(Unit)
+    end.
 
 %% report §11.1, §11.2: a unit of the toolchain's own is no `.beam` of the
 %% code path but its `.erc`, found by the namespace its Erlang name gives

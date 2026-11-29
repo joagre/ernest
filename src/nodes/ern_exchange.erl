@@ -6,8 +6,11 @@
 %%
 %% As the spawner's node the exchange answers a peer's request for a
 %% function's reach from the code table and the forms kept beside the code
-%% (ern_code:forms/1, report §11.2), and the peer's lacks with a code frame
-%% for each definition it lacks (§11.5, §8.4). It keeps nothing of a peer's
+%% (ern_code:recorded/2, report §11.2), and the peer's lacks with a code
+%% frame for each definition it lacks (§11.5, §8.4), each request finding a
+%% definition by its hash and decoding the definitions it reads alone,
+%% where a unit no file holds keeps each one's forms encoded
+%% (ern_code:decoded/1). It keeps nothing of a peer's
 %% asking between two frames. Where it no longer holds a function it is
 %% asked the reach of, or a definition a peer lacks, the shell having let go
 %% of the input that held it once its spawn had given up, it answers a reach
@@ -536,12 +539,13 @@ foreign_reach(Unit, Foreigns) ->
         {none, _} -> none
     end.
 
-%% A request reads each unit's forms once, the reach's definitions and its
-%% foreign declarations from the same reading (recorded/2). Report §4.6,
-%% §8.7: a constant has its value wherever its form is, so one that a
-%% crossing definition references is an identity whose form crosses where
-%% the peer lacks it (reached_definitions/3), and no binding the peer is
-%% asked the value of.
+%% A request reads each unit's record once, the reach's definitions and its
+%% foreign declarations from the same reading (ern_code:recorded/2), and
+%% decodes each definition it reaches once, as it finds it (members/2).
+%% Report §4.6, §8.7: a constant has its value wherever its form is, so one
+%% that a crossing definition references is an identity whose form crosses
+%% where the peer lacks it (reached_definitions/3), and no binding the peer
+%% is asked the value of.
 reach(Key, Hash) ->
     case ern_code:spawnable(Key) of
         none ->
@@ -669,7 +673,7 @@ declared(Holder, Name, Read) ->
 %% a group's members in one, dependencies first; none where this node holds
 %% one of them nowhere.
 code_frames(Hashes) ->
-    case grouped(Hashes, [], #{}, #{}) of
+    case grouped(Hashes, [], #{}, #{}, #{}) of
         none ->
             none;
         {Keys, Groups, Read} ->
@@ -688,10 +692,13 @@ code_frames(Hashes) ->
 
 %% Each definition's group, by its group's hash or its own, in the order of
 %% Hashes, with the unit whose forms hold it; and Read, the forms of each
-%% unit read.
-grouped([], Keys, Groups, Read) ->
+%% unit read. A member of a group gathered already is passed over, Gathered
+%% holding the hash of each, so that a group lacked whole is decoded once.
+grouped([], Keys, Groups, _Gathered, Read) ->
     {lists:reverse(Keys), Groups, Read};
-grouped([Hash | Hashes], Keys, Groups, Read) ->
+grouped([Hash | Hashes], Keys, Groups, Gathered, Read) when is_map_key(Hash, Gathered) ->
+    grouped(Hashes, Keys, Groups, Gathered, Read);
+grouped([Hash | Hashes], Keys, Groups, Gathered, Read) ->
     case members(Hash, Read) of
         none ->
             none;
@@ -700,9 +707,14 @@ grouped([Hash | Hashes], Keys, Groups, Read) ->
                       none -> Hash;
                       {GroupHash, _} -> GroupHash
                   end,
+            Gathered1 = maps:merge(Gathered, maps:from_keys([Member || #definition{hash = Member}
+                                                                         <- Members], true)),
             case Groups of
-                #{Key := _} -> grouped(Hashes, Keys, Groups, Read1);
-                _ -> grouped(Hashes, [Key | Keys], Groups#{Key => {Members, Unit}}, Read1)
+                #{Key := _} ->
+                    grouped(Hashes, Keys, Groups, Gathered1, Read1);
+                _ ->
+                    grouped(Hashes, [Key | Keys], Groups#{Key => {Members, Unit}}, Gathered1,
+                            Read1)
             end
     end.
 
@@ -784,7 +796,10 @@ calls(Unit, Form, Read) ->
 
 %% The definition of Hash this node holds, alone or with the other members
 %% of its group in their order, read from the forms of the latest unit that
-%% holds it, with that unit; none where no unit's forms hold it.
+%% holds it, with that unit; none where no unit's forms hold it. Report
+%% §11.2: the definition and its group's members are found by the hashes
+%% kept as terms, and they alone have their forms decoded, a unit no file
+%% holds keeping each definition's encoded (ern_code:decoded/1).
 members(Hash, Read) ->
     member_of(lists:reverse(ern_code:holders({hash, Hash})), Hash, Read).
 
@@ -795,10 +810,10 @@ member_of([Unit | Units], Hash, Read) ->
     case [Definition || #definition{hash = Defined} = Definition <- Definitions,
                         Defined =:= Hash] of
         [#definition{group = none} = Definition | _] ->
-            {[Definition], Unit, Read1};
+            {[ern_code:decoded(Definition)], Unit, Read1};
         [#definition{group = {GroupHash, _}} | _] ->
-            Members = [Member || #definition{group = {Of, _}} = Member <- Definitions,
-                                 Of =:= GroupHash],
+            Members = [ern_code:decoded(Member)
+                       || #definition{group = {Of, _}} = Member <- Definitions, Of =:= GroupHash],
             {lists:sort(fun(#definition{group = {_, A}}, #definition{group = {_, B}}) -> A =< B end,
                         Members),
              Unit, Read1};

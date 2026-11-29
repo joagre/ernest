@@ -3,7 +3,9 @@
 %% what a spawn and a compute cost whose code crosses to a peer that lacks
 %% it, a bare node's first among them, with what that first does in a fresh
 %% host, and the share of each of the exchange's steps on both nodes (report
-%% §12.7, §10). It measures what a fix's callers cost, crossed with it to a
+%% §12.7, §10), from a build's unit and from a version a load made from its
+%% forms, which keeps them encoded (§11.2). It measures what a fix's
+%% callers cost, crossed with it to a
 %% node of the old build, and what an arrival, a `Code.load` and a
 %% development day's spawns add to the host's four counts, against their
 %% limits (§11.2).
@@ -17,7 +19,8 @@
 %% number is a median of seven runs or more, with their range.
 %%
 %% The measuring program, the reaches it spawns, the builds of the fixed
-%% module and the modules `Code.load` loads are written here, built, and
+%% module, the modules `Code.load` loads and the version the measuring
+%% node loads are written here, built, and
 %% run as a person runs them: seven bare nodes listening on ports the host
 %% picks, a node of the fixed module's old build, and the measuring node,
 %% which lists them all. `make bench` starts them all on this machine;
@@ -86,10 +89,10 @@ costs(Dir, Local, Placing) ->
      || Machine <- Machines],
     ok = filelib:ensure_path(Dir),
     Base = filename:absname(Dir),
-    {New, Old, LoadsDir, Probe} = built(Base),
+    {New, Old, LoadsDir, Version, Probe} = built(Base),
     {A, Ported, _} = Nodes = started(Dir, #{old => Old, loads => LoadsDir, probe => Probe},
                                      Local, Placing),
-    Lines = measured(Base, New, Probe, Nodes),
+    Lines = measured(Base, {New, Version}, Probe, Nodes),
     %% each run's own lines kept beside the nodes, so that a wide range
     %% can be read node by node
     ok = file:write_file(filename:join(Base, "lines.txt"),
@@ -102,7 +105,7 @@ costs(Dir, Local, Placing) ->
     io:format("each a median of ~B runs, with their range~n", [?RUNS]),
     crossing_table(Lines),
     cold_table(hd(Placing)),
-    steps_table(Lines, New),
+    steps_table(Lines, New, Version),
     lists:foreach(fun(Table) -> Table(Lines) end,
                   [fun fix_table/1, fun counts_table/1, fun pick_table/1]),
     idle_table(Lines, OnCarrier),
@@ -132,20 +135,24 @@ header(Local, Placing, LoadAverages, Ported) ->
 %%
 
 %% The measuring program and the modules it spawns from, the old build of
-%% the fixed modules and the modules `Code.load` loads, each built, and the
-%% probe's directory, which `make` compiles it into. A reach is spawned
-%% from a module of about thirty definitions, as a program's are, but for
-%% one module of four hundred, which shows what the module's size costs
-%% the spawner's node.
+%% the fixed modules, the modules `Code.load` loads and the version of the
+%% module of four hundred definitions, each built, and the probe's
+%% directory, which `make` compiles it into. A reach is spawned from a
+%% module of about thirty definitions, as a program's are, but for one
+%% module of four hundred, which shows what the module's size costs the
+%% spawner's node, from the build's unit and from a version a load made
+%% from its forms, which keeps them encoded (report §11.2).
 built(Base) ->
     Probe = filename:absname("build/bench/probe"),
-    [New, Old, Loads] = Dirs = [filename:join(Base, Name) || Name <- ["new", "old", "loads"]],
+    [New, Old, Loads, Version] = Dirs = [filename:join(Base, Name)
+                                         || Name <- ["new", "old", "loads", "version"]],
     [ok = filelib:ensure_path(Path) || Path <- Dirs],
     Variants = lists:seq(1, ?RUNS),
     Days = lists:seq(1, ?DAY div 20),
     Files = [{New, "costs", costs()}, {New, "reaches", reaches()},
              {New, "r0", reach_module(0, [{5, 0}])},
-             {New, "big", big()}, {New, "days", days()},
+             {New, "big", big()}, {New, "keeper", keeper()}, {Version, "big", version()},
+             {New, "days", days()},
              {New, "aside", aside()}, {Old, "aside", aside()},
              {New, "fixes", fixes()}, {Old, "serve", server()}]
         ++ [{New, "r" ++ integer_to_list(Variant),
@@ -161,7 +168,8 @@ built(Base) ->
     0 = ern_cli:ern(["build", New], group_leader()),
     0 = ern_cli:ern(["build", Old], group_leader()),
     0 = ern_cli:ern(["build", Loads], group_leader()),
-    {New, Old, Loads, Probe}.
+    0 = ern_cli:ern(["build", "--load-path", New, Version], group_leader()),
+    {New, Old, Loads, Version, Probe}.
 
 %% The measuring program: each scenario in turn, each line it prints a
 %% scenario, a label and what it read.
@@ -184,7 +192,7 @@ costs() ->
      "\n"
      "export fn main() : Unit =\n"
      "    match Os.arguments {\n"
-     "        [t, c, p, d, l, q1, q2, f, loads] -> {\n"
+     "        [t, c, p, d, l, q1, q2, f, loads, version] -> {\n"
      "            firsts([t, c, p, d, l, q1, q2]);\n"
      "            crossing(\"spawn\", fn(size, variant) = Reaches.spawned(t, size, variant));\n"
      "            crossing(\"compute\", fn(size, variant) = Reaches.computed(c, size, variant));\n"
@@ -192,6 +200,7 @@ costs() ->
      "            probed(\"traced\", p, [1, 5, 20], fn(size, variant) =\n"
      "                Reaches.spawned(p, size, variant));\n"
      "            probed(\"big\", p, [5], fn(_, variant) = Big.spawned(p, variant));\n"
+     "            fromVersion(p, version);\n"
      "            probed(\"fix\", f, [1, 5, 20], fn(size, chain) =\n"
      "                Fixes.spawnTop(f, size, chain));\n"
      "            loading(l, loads);\n"
@@ -268,6 +277,19 @@ costs() ->
      "            stepsSaid(scenario <> \"_sender\", label, Right(steps()))\n"
      "        }))\n"
      "}\n"
+     "\n"
+     "// Report §12.7, §11.2: the same from the module of four hundred definitions\n"
+     "// held as a version a load made from its forms, which keeps them encoded:\n"
+     "// Big built again with other reaches, loaded beside the program's, whose\n"
+     "// binding hands the keeper its spawner as the load evaluates it.\n"
+     "fn fromVersion(node : String, path : String) : Unit =\n"
+     "    match Code.load(Path(path)) {\n"
+     "        Right(_) -> {\n"
+     "            let spawner = Keeper.taken();\n"
+     "            probed(\"version\", node, [5], fn(_, variant) = spawner(node, variant))\n"
+     "        }\n"
+     "      | Left(failure) -> fault(Io.show(failure))\n"
+     "    }\n"
      "\n"
      "fn countsSaid(scenario : String, label : String, node : String) : Unit =\n"
      "    match Peer.compute(node, counts, 30000) {\n"
@@ -445,13 +467,71 @@ big() ->
     ["// make bench's fourth part (test/bench/ern_code_costs.erl): reaches of five in\n"
      "// a module of four hundred definitions more.\n"
      "\n",
-     [io_lib:format("export fn filler~B(x : Int) : Int =~n"
-                    "    List.foldLeft([x, ~B], 0, fn(acc, y) = acc + y)~n~n", [Place, Place])
-      || Place <- lists:seq(1, 400)],
+     fillers(),
      [chain(5, 10 + Variant) || Variant <- lists:seq(1, ?RUNS)],
      dispatch("spawned", "variant", "Address(Never)", "Peer.spawn",
               [{integer_to_list(Variant), reach_name(5, 10 + Variant, 1)}
                || Variant <- lists:seq(1, ?RUNS)])].
+
+%% The four hundred definitions the module holds beside its reaches.
+fillers() ->
+    [io_lib:format("export fn filler~B(x : Int) : Int =~n"
+                   "    List.foldLeft([x, ~B], 0, fn(acc, y) = acc + y)~n~n", [Place, Place])
+     || Place <- lists:seq(1, 400)].
+
+%% The module of four hundred definitions built again with other reaches of
+%% five, its spawner a lambda its binding hands the keeper, so that it holds
+%% as many definitions as the first; a load places it beside the program's,
+%% made from its forms (report §11.2).
+version() ->
+    ["// make bench's fourth part (test/bench/ern_code_costs.erl): Big built again\n"
+     "// with other reaches of five, which the measuring program loads beside its\n"
+     "// own as a version made from its forms.\n"
+     "\n",
+     fillers(),
+     [chain(5, 20 + Variant) || Variant <- lists:seq(1, ?RUNS)],
+     "let handed : Unit =\n"
+     "    Keeper.keep(fn(peer : String, variant : Int) : Either(Io.Error, Address(Never)) =\n"
+     "        match variant {\n            ",
+     lists:join("          | ", [io_lib:format("~B -> Peer.spawn(peer, ~s, 30000)~n",
+                                               [Variant, reach_name(5, 20 + Variant, 1)])
+                               || Variant <- lists:seq(1, ?RUNS)]),
+     "          | _ -> Left(Io.Invalid)\n"
+     "        })\n"].
+
+%% The process the version's binding hands its spawner to as its load
+%% evaluates it, which the measuring program then takes.
+keeper() ->
+    "// make bench's fourth part (test/bench/ern_code_costs.erl): the keeper of the\n"
+    "// spawner a version of Big hands it.\n"
+    "\n"
+    "type Msg =\n"
+    "    Keep((String, Int) -> Either(Io.Error, Address(Never)))\n"
+    "  | Take(Reply((String, Int) -> Either(Io.Error, Address(Never))))\n"
+    "\n"
+    "let keeper : Address(Msg) = spawn(fn() : Unit receiving Msg = waiting())\n"
+    "\n"
+    "fn waiting() : Unit receiving Msg =\n"
+    "    receive {\n"
+    "        Keep(spawner) -> keeping(spawner)\n"
+    "    }\n"
+    "\n"
+    "fn keeping(spawner : (String, Int) -> Either(Io.Error, Address(Never)))"
+    " : Unit receiving Msg =\n"
+    "    receive {\n"
+    "        Take(reply) -> {\n"
+    "            answer(reply, spawner);\n"
+    "            keeping(spawner)\n"
+    "        }\n"
+    "      | Keep(other) -> keeping(other)\n"
+    "    }\n"
+    "\n"
+    "export fn keep(spawner : (String, Int) -> Either(Io.Error, Address(Never))) : Unit =\n"
+    "    send(keeper, Keep(spawner))\n"
+    "\n"
+    "// The spawner the version handed, once it has.\n"
+    "export fn taken() : (String, Int) -> Either(Io.Error, Address(Never)) =\n"
+    "    Address.callForever(keeper, Take)\n".
 
 %% The development day's small definitions, twenty to a module, each with a
 %% lambda, and the module that spawns one by its index.
@@ -617,14 +697,15 @@ stopped({_, Ported, _}) ->
     ok.
 
 %% The measuring program run on its node, `a`, which lists them all, given
-%% the nodes' names and the directory of the modules `Code.load` loads on
-%% l's machine: its lines, each split into its words.
-measured(Base, New, Probe, {A, Ported, Copied}) ->
+%% the nodes' names, the directory of the modules `Code.load` loads on l's
+%% machine and the version's compiled form on a's: its lines, each split
+%% into its words.
+measured(Base, {New, Version}, Probe, {A, Ported, Copied}) ->
     Machine = ern_machine_node:machine(A),
     [L] = [Node || {"l", Node, _, _} <- Ported],
     #{loads := Loads} = on(L, Copied),
     Words = ["--load-path", Probe, filename:join(New, "costs.erc")]
-        ++ [Name || {Name, _, _, _} <- Ported] ++ [Loads],
+        ++ [Name || {Name, _, _, _} <- Ported] ++ [Loads, filename:join(Version, "big.erc")],
     Errors = filename:join(Base, "a.err"),
     Command = lists:flatten([ern_machine:quoted(ern_machine:ern(Machine)), " run --config-dir ",
                              ern_machine:quoted(ern_machine_node:config_dir(A)),
@@ -729,8 +810,10 @@ cold_table(Machine) ->
     row("  its second", [Warm || [_, _, Warm] <- Runs]).
 
 %% Report §12.7: the share of each of the exchange's steps in a spawn whose
-%% reach crosses, from the steps the probe saw on both nodes.
-steps_table(Lines, New) ->
+%% reach crosses, from the steps the probe saw on both nodes; and, report
+%% §11.2, the same from the large module held as a version made from its
+%% forms, which the spawner's node keeps encoded.
+steps_table(Lines, New, Version) ->
     heading("the exchange's steps in a spawn that crosses", "µs"),
     lists:foreach(fun(Size) ->
                       steps_rows("traced", Size, Lines,
@@ -738,7 +821,10 @@ steps_table(Lines, New) ->
                                                [Size, definitions(New, "r1.erc")]))
                   end, ?SIZES),
     steps_rows("big", 5, Lines, io_lib:format("a reach of 5, from a module of ~B definitions",
-                                              [definitions(New, "big.erc")])).
+                                              [definitions(New, "big.erc")])),
+    steps_rows("version", 5, Lines,
+               io_lib:format("a reach of 5, from a module of ~B definitions held as a version"
+                             " made from its forms", [definitions(Version, "big.erc")])).
 
 %% The definitions a module's `.erc` records.
 definitions(Root, File) ->

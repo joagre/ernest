@@ -143,6 +143,61 @@ reach_test() ->
         unloaded(Unit)
     end.
 
+%% report §12.7, §11.2: the spawner's node answers a request for a reach
+%% and the lacks from a unit no file holds, which keeps each definition's
+%% forms encoded, as it answers them from the same module's `.erc`, whose
+%% forms it keeps decoded: the reaches of a function and of a lambda, and
+%% the code frames, a group's among them, byte for byte. Written with the
+%% change (the log's *Each Definition Encoded Alone*)
+encoded_forms_answered_test() ->
+    {Unit, Beam, Defined} = compiled(['Exencoded'], ?REACHED),
+    Hash = fun(Name) -> (maps:get(['Exencoded', Name], Defined))#definition.hash end,
+    Answered = fun() ->
+                   [{LambdaHash, Position}] = [{Of, At} || {_, {lambda, Of, At, _, _, _}}
+                                                               <- Unit:'$code'()],
+                   Self = self(),
+                   Main = fun() ->
+                              true = register(ern_gateway, self()),
+                              ok = ern_exchange:start(),
+                              Asked = fun(Body) ->
+                                          Ref = make_ref(),
+                                          ern_exchange ! {ern_frame, self(),
+                                                          setelement(2, Body, Ref)},
+                                          [setelement(2, Frame, ref) || Frame <- frames(Ref)]
+                                      end,
+                              Reaches = [Asked({reach_request, ref, Identity})
+                                         || Identity <- [{function, Hash(work)},
+                                                         {function, Hash(timed)},
+                                                         {lambda, LambdaHash, Position}]],
+                              Lacks = Asked({lacks, ref, [Hash(Name)
+                                                          || Name <- [work, area, isEven, isOdd,
+                                                                      'Shape', side, timed]]}),
+                              Self ! {answered, Reaches, Lacks}
+                          end,
+                   ?assertEqual(ok, run(Main, ern_helpers:silent())),
+                   receive {answered, _, _} = Got -> Got end
+               end,
+    File = filename:join(scratch_dir(), "exencoded.erc"),
+    ok = file:write_file(File, Beam),
+    code:purge(Unit),
+    {module, Unit} = code:load_binary(Unit, File, Beam),
+    ok = ern_code:loaded(Unit, Beam),
+    FromFile = try Answered() after unloaded(Unit) end,
+    loaded(Unit, Beam),
+    try
+        [{_, Unit, #recorded{definitions = [#definition{form = Form} | _]}}] =
+            ets:lookup(ern_code, {forms, Unit}),
+        ?assert(is_binary(Form)),
+        {answered, Reaches, Lacks} = FromRow = Answered(),
+        ?assertEqual(FromFile, FromRow),
+        ?assertMatch([[{reach, ref, [_, _, _, _, _, _], [_], []}], [{reach, ref, [_], [], [_]}],
+                      [{reach, ref, [_, _, _], [], []}]],
+                     Reaches),
+        ?assertEqual(6, length(Lacks))
+    after
+        unloaded(Unit)
+    end.
+
 -define(WHOLE,
         "export type Shape = Square(Int) | Circle(Int)\n"
         "fn area(shape : Shape) : Int = match shape { Square(s) -> s * s * 2 | Circle(r) -> r }\n"

@@ -4,12 +4,12 @@ What each file here is, and which is current. The plan's MVP 4.5, item 2.
 
 | File | What it is | Status |
 |---|---|---|
-| [`proposal.md`](proposal.md) | what the probes and the code show of letting go of a unit and loading it again at its next call, what it proposes and does not, the design of the forms kept encoded, and what a later let-go would answer | current; the forms kept compact decided, its design decided ready and built next, the rest waiting for comments |
+| [`proposal.md`](proposal.md) | what the probes and the code show of letting go of a unit and loading it again at its next call, what it proposes and does not, the design of the forms kept encoded, and what a later let-go would answer | current; the forms kept encoded built, its numbers written for them, a let-go weighed next and waiting for comments |
 | `probes/reload/` | a fun of a deleted and purged module reaching `undefined_lambda/3`, loaded again and run; another md5 gives `badfun` | OTP alone: from `probes/reload/`, `mkdir -p ebin && erlc -o ebin src/eh.erl src/probe.erl && erl -noshell -pa ebin -run probe run` |
 | `probes/twoversion/` | Erlang's two-version limit: the third load kills a process still in the first | OTP alone: its header says how |
 | `probes/old_code.erl` | a delete while a process runs the code, a reload beside the old code, and the second delete refused | OTP alone: `erlc old_code.erl reloader.erl && erl -noshell -run old_code main` |
 | `probes/purge_cost.erl` | a delete and a purge timed against the processes alive | OTP alone: `erlc purge_cost.erl && erl -noshell -run purge_cost main literal 0 10000 100000` |
-| `probes/freed.erl` | a unit's code before a load, after it and after a purge, and its forms as a term and encoded | the toolchain built: its header says how |
+| `probes/freed.erl` | a unit's code before a load, after it and after a purge, and its forms as a term, as the chunk, and as the code table's row keeps them | the toolchain built: its header says how |
 | `probes/residue.erl` | what a purge never gives back, per distinct unit, and that one unit loaded again under its name adds nothing | the toolchain built: its header says how |
 | `probes/decode.erl` | what a reader of a unit's forms pays where they are kept encoded, against today's read: the whole chunk's decode and encode, the test for the same forms, and the record with each definition encoded alone, its bytes, its making and a definition's decode | the toolchain built: its header says how |
 | `probes/reloader.erl` | the error handler `old_code` and `unit_costs` run under | |
