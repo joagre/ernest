@@ -88,13 +88,14 @@ outside the project.
   and so is what a let-go gives back (*What a Let-Go Gives Back*). The proposal is written
   for a reader who knows the BEAM, short and in the host's own terms.
 
-  First the forms kept compact, decided with the user that day (*The Forms Kept Compact*): a
-  unit no file holds keeps its forms as the encoded chunk of its compiled form, decoded
-  when a peer's request or an arrival's link reads them, which returns 76 to 84% of such a
-  unit's memory. Its design is the proposal's *The forms kept encoded* (*The Forms Kept
-  Compact, Designed*): each reader of the forms' row, and what each pays, measured. To
-  decide with the user: that the design is ready. It is built then; no sentence of the
-  report changes, and the design note's paragraph on the forms follows.
+  First the forms kept compact, decided with the user that day (*The Forms Kept Compact*,
+  *Each Definition Encoded Alone*): a unit no file holds keeps each definition's forms
+  encoded, a definition decoded when a peer's request or an arrival's link reads it, which
+  returns 70 to 80% of such a unit's memory. Its design is the proposal's *The forms kept
+  encoded*, decided ready that day: each reader of the forms' row, and what each pays,
+  measured. It is built next, with a row of the bench for a spawn that crosses from a unit
+  no file holds; no sentence of the report changes, and the design note's paragraph on the
+  forms follows.
 
   Then the proposal's numbers are written again for the encoded forms, what a node that
   piles up versions and arrivals still holds is measured, and a

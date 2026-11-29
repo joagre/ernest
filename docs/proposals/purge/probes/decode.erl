@@ -14,11 +14,14 @@
 %%   same     today's test of a load's forms against a unit's, where they
 %%            are the same: the term copied out and compared;
 %%   bytes    that test over the encoded chunks.
-%% And what each definition encoded alone would take: `apart`, the bytes of
-%% them all, against `encoded`, the chunk's; and `largest`, the decode of
-%% the largest, in microseconds. Run from the repository's root:
+%% And the record kept with each definition's form and sourced form as one
+%% compressed binary, its other fields terms: `apart`, what its row takes in
+%% the table, the binaries with it, against `as_term`, today's, and
+%% `encoded`, the chunk's; `compact`, the making of it, which a load pays;
+%% and `largest`, the decode of the largest definition's, in microseconds.
+%% Run from the repository's root:
 %%
-%%   erlc -o $D decode.erl
+%%   erlc -I src/toolchain -o $D decode.erl
 %%   erl -noshell -pa build/*/ebin build/toolchain/*/ebin -pa $D \
 %%       -eval 'decode:main(["build/libs/http/http.erc", ...])' -s init stop
 %%
@@ -29,12 +32,14 @@
 -module(decode).
 -export([main/1, again/1]).
 
+-include_lib("checker/include/ern_canonical.hrl").
+
 -define(RUNS, 31).
 
 main(Files) ->
-    io:format("~-16s ~9s ~8s ~7s ~7s ~7s ~7s ~7s ~7s ~7s ~8s ~7s~n",
+    io:format("~-16s ~9s ~8s ~7s ~7s ~7s ~7s ~7s ~7s ~7s ~8s ~7s ~7s~n",
               ["unit", "as_term", "encoded", "term", "decode", "plain", "checked", "encode",
-               "same", "bytes", "apart", "largest"]),
+               "same", "bytes", "apart", "compact", "largest"]),
     [one(File) || File <- Files],
     ok.
 
@@ -56,8 +61,8 @@ one(File) ->
     {ok, Chunk} = ern_chunk:read(Beam, ern_canonical:chunk_name()),
     Other = binary:copy(Chunk),
     Plain = term_to_binary(Recorded),
-    %% a #recorded{}'s first field is its definitions
-    Apart = [term_to_binary(Definition, [compressed]) || Definition <- element(2, Recorded)],
+    Compact = compact(Recorded),
+    Apart = [Forms || #definition{form = Forms} <- Compact#recorded.definitions],
     Largest = lists:last(lists:sort(fun(A, B) -> byte_size(A) =< byte_size(B) end, Apart)),
     Table = ets:new(t, [public, bag, {read_concurrency, true}]),
     true = ets:insert(Table, [{{forms, term}, Unit, Recorded}, {{forms, bytes}, Unit, Chunk}]),
@@ -70,13 +75,34 @@ one(File) ->
            median(fun() -> ern_canonical:encode(Recorded) end),
            median(fun() -> true = Term() =:= Recorded end),
            median(fun() -> true = Bytes() =:= Other end),
-           lists:sum([byte_size(Encoded) || Encoded <- Apart]),
+           in_table(Compact) + lists:sum([byte_size(Forms) || Forms <- Apart,
+                                                           byte_size(Forms) > 64]),
+           median(fun() -> compact(Recorded) end),
            median(fun() -> binary_to_term(Largest) end)],
-    io:format("~-16s ~9w ~8w ~7w ~7w ~7w ~7w ~7w ~7w ~7w ~8w ~7w~n",
+    io:format("~-16s ~9w ~8w ~7w ~7w ~7w ~7w ~7w ~7w ~7w ~8w ~7w ~7w~n",
               [lists:last(string:split(atom_to_list(Unit), "@", trailing)),
                erts_debug:flat_size(Recorded) * erlang:system_info(wordsize), byte_size(Chunk)
                | Row]),
     ets:delete(Table).
+
+%% A unit's record with each definition's form and sourced form as one
+%% compressed binary.
+compact(#recorded{definitions = Definitions} = Recorded) ->
+    Recorded#recorded{definitions = [Definition#definition{
+                                       form = term_to_binary({Form, Sourced}, [compressed]),
+                                       sourced = none}
+                                     || #definition{form = Form, sourced = Sourced} = Definition
+                                            <- Definitions]}.
+
+%% What a row holding Term takes in a table, in bytes; a binary past 64
+%% bytes is off the table, and counted by the caller.
+in_table(Term) ->
+    Table = ets:new(t, [set]),
+    Empty = ets:info(Table, memory),
+    true = ets:insert(Table, {key, Term}),
+    Bytes = (ets:info(Table, memory) - Empty) * erlang:system_info(wordsize),
+    ets:delete(Table),
+    Bytes.
 
 %% The median time of ?RUNS runs of Work, after one that is not counted, in
 %% a process of its own, so that no measure rests on the heap another left.

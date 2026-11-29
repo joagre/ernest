@@ -1,6 +1,6 @@
 # Letting go of code no one uses
 
-Status: the reading and what it proposes, 2026-11-29. Decided with the user that day: the forms kept compact, its first proposal. Its design is *The forms kept encoded*, which is built once the user says it is ready. The rest waits for comments. The plan's MVP 4.5, item 2.
+Status: the reading and what it proposes, 2026-11-29. Decided with the user that day: the forms kept compact, its first proposal. Its design is *The forms kept encoded*, each definition encoded alone, decided ready that day and built next. The rest waits for comments. The plan's MVP 4.5, item 2.
 
 ## The question
 
@@ -23,7 +23,7 @@ Measured by `freed.erl` and `residue.erl`, in bytes. A unit's code, what its loa
 
 - A purge returns 58 to 70% of a unit's code. The rest stays for each distinct module the host has loaded, as its atoms do. Two hundred loads and purges of one unit under its own name added 200 bytes in all, so letting go of the same unit again costs nothing more.
 - The units that pile up on a node are those no file holds: a reload's versions, a peer's definitions and a load made from forms. For each, the code table keeps the forms as a decoded term, 4 to 7.5 times the code.
-- So a let-go that keeps the stripped binary returns 5 to 7% of what such a unit costs today. With the forms kept encoded, as the `.erc` holds them, it returns 29 to 38%. Keeping the forms encoded alone, with no let-go, returns 76 to 84%.
+- So a let-go that keeps the stripped binary returns 5 to 7% of what such a unit costs today. With the forms kept encoded, as the `.erc` holds them, it returns 29 to 38%. Keeping the forms encoded so, with no let-go, returns 76 to 84%, and 70 to 80% with each definition encoded alone, as *The forms kept encoded* has it.
 - Against that, a let-go needs the runtime's error handler in every process that runs a program's code (9), names held for units let go (10), the 23 presence checks changed (11) and the rows kept (13), and a purge costs over a microsecond for each process alive (3). On these numbers it is not worth building alone. Keeping the forms encoded is the plain change that returns most of the memory, and whether a let-go is worth adding after it is the design's question.
 
 ## What the probes show
@@ -57,44 +57,45 @@ Measured by `freed.erl` and `residue.erl`, in bytes. A unit's code, what its loa
 
 ## What this proposes
 
-1. **The forms kept encoded**, decided. A unit no file holds keeps its forms as the encoded chunk of its compiled form, and they are decoded when a peer's request or an arrival's link reads them. That returns 76 to 84% of such a unit's memory, and touches only the code table's row and its readers. Its design is the next section.
+1. **The forms kept encoded**, decided. A unit no file holds keeps each definition's forms encoded, and a definition is decoded when a peer's request or an arrival's link reads it. That returns 70 to 80% of such a unit's memory, and touches only the code table's row and its readers. Its design is the next section.
 2. **Then a measure.** What a node that piles up versions and arrivals still holds is measured again, and a let-go is weighed against it. This document's numbers are then written again for the encoded forms.
 
 ## The forms kept encoded
 
-Measured by `decode.erl`, and the compile by `unit_costs.erl`.
+Measured by `decode.erl`, the compile by `unit_costs.erl`, and a spawn that crosses by `make bench-code`.
 
-**The row.** The code table's row of a unit's forms holds a binary in place of a term: `term_to_binary/2` of the unit's record, compressed, which is the `.erc`'s chunk. A unit made from a compiled module carries that module's chunk unchanged, and a unit the shell compiles carries its own, so the row takes the chunk's bytes. An arrival's compiled form carries no chunk, so its record is encoded as it loads. A build's unit is as today: its forms are read from its `.erc` at the first request and kept as a term, and the build bounds them.
+**The row.** For a unit no file holds, the code table's row of its forms keeps the unit's record with each definition's form and its form with the source's lines as one binary: `term_to_binary/2` of the pair, compressed. A definition's hash, group, kind and names stay terms beside it, and so do the unit's foreign declarations and its bindings' order. A build's unit is as today: its forms are read from its `.erc` at the first request and kept as a term, and the build bounds them.
 
 **Who reads the row.**
 
-| Reader | Today | Encoded |
+| Reader | Today | Each definition encoded |
 |---|---|---|
-| A peer's request (`ern_exchange`). An exchange that carries code makes two, for the reach and for the code frames, and each reads every unit of the reach once | the term copied out of the table | one decode a unit a request |
-| An arrival that links a type to its form (`ern_arrival:type_form/2`) | the same | one decode a unit an arrival |
-| A load that asks of each version of its module whether it was made from the same forms (`ern_code:placement/4`, the shell's `kept_or_fresh/5`) | the term copied out and compared | the bytes compared with the load's own chunk, and no decode |
-| A fault's trace that names a frame of a shell's input (`ern_code:input_name/1`) | the term copied out and searched | the name in a row of its own, written at the load, and no decode |
+| A peer's request (`ern_exchange`). An exchange that carries code makes two, for the reach and for the code frames | the whole term copied out of the table | the definitions it names found by their hashes and decoded, and no other |
+| An arrival that links a type to its form (`ern_arrival:type_form/2`) | the same | that type's definition decoded |
+| A load that asks of each version of its module whether it was made from the same forms (`ern_code:placement/4`, the shell's `kept_or_fresh/5`) | the term copied out and compared | the load's record encoded so once and compared with each row, and no decode |
+| A fault's trace that names a frame of a shell's input (`ern_code:input_name/1`) | the term copied out and searched | the name read beside the binaries, and no decode |
 
-`Code.hashes` reads the file at its path and never the row. A unit's foreign declarations have rows of their own today. Equal records encode to equal bytes: each of the build's 69 units, encoded again in another host, gave its file's chunk.
+`Code.hashes` reads the file at its path and never the row. A record encodes to the same bytes each time: each of the build's 69, encoded again in another host, gave its file's chunk.
 
-**What it costs.** The first five columns are microseconds, the median of 31. The last is the back end's compile of the whole unit from its forms, with its load, which is what a node pays for code that arrives.
+**What it costs.**
 
-| Unit | Read today | Decode | Encode | Same forms today | Same forms by bytes | Compile, ms |
-|---|---|---|---|---|---|---|
-| `hello`, a shell input's size | under 1 | 5 | 7 | under 1 | under 1 | |
-| `word_frequency` | 4 | 176 | 154 | 8 | under 1 | 26 |
-| `lease_broker` | 101 | 1,013 | 1,260 | 183 | under 1 | 127 |
-| `markdown` | 414 | 7,132 | 7,286 | 685 | 1 | 1,439 |
-| `http` | 646 | 11,193 | 11,309 | 1,182 | 1 | 2,270 |
+| Unit | Row today, bytes | Row encoded, bytes | Encoding it, µs | Its largest definition decoded, µs | Compile, ms |
+|---|---|---|---|---|---|
+| `hello`, a shell input's size | 1,328 | 513 | 5 | 4 | |
+| `word_frequency` | 58,464 | 7,687 | 273 | 36 | 26 |
+| `lease_broker` | 295,184 | 32,662 | 1,989 | 85 | 127 |
+| `markdown` | 1,738,656 | 194,142 | 8,972 | 150 | 1,439 |
+| `http` | 2,748,520 | 270,245 | 13,155 | 188 | 2,270 |
 
-- **Code that arrives** pays one encode beside its compile, 0.5 to 1% of it.
+The times are medians of 31. The compile is the back end's of the whole unit from its forms, with its load.
+
+- The row falls to between an eighth and a tenth, which returns 70 to 80% of such a unit's memory.
+- **Code sent from a unit no file holds** pays a decode for each definition it reads, under 0.2 ms each. A spawn that crosses with a reach of 5 takes 4 to 8 ms in all.
+- **Code that arrives** is encoded as it loads, 0.6 to 2% of its compile.
 - **Code sent from a build's unit** pays nothing new.
-- **Code sent from a unit no file holds** pays two decodes a unit, 0.35 ms to 22 ms. Where the whole unit travels that is 1 to 2.5% of the compile at the far end. Where one small definition of a large unit travels it is the unit's decode against the definition's compile, and the two may be alike. Each peer asks once for a reach.
-- A decode takes 10 to 45 times today's read. Nine tenths of it is the host building the term: `http`'s record decodes from its bytes uncompressed in 10.7 ms. The exchange is one process a node, so a request waits behind another's decode.
-- A build's unit pays more today, once: its first request reads its `.erc` and decodes the chunk as data alone, 24 ms for `http`.
-- A load's test for the same forms falls from a millisecond to a microsecond a version, and a trace decodes nothing.
+- A load encodes its record once for the test, beside a read of its chunk that takes 24 ms for `http` today.
 
-**Each definition encoded alone, not proposed.** A request would then decode what it reads and not the unit, 0.17 ms for `http`'s largest definition. The bytes are 1.7 to 2 times the chunk's, 223 KB against 117 for `http`, so it returns 73 to 81% of such a unit's memory in place of 76 to 84%. It needs an index by hash and by group, and a second layout beside the `.erc`'s. The chunk is the plain form and is proposed. This one answers the small definition of a large unit, if a program shows that case to cost.
+**The whole chunk, not proposed.** The `.erc`'s chunk kept as it is takes 0.4 times these bytes, returns 76 to 84%, and is the simplest row. A request then decodes the whole unit, twice an exchange: 1.0 to 1.6 ms for `lease_broker`, 11 ms for `http`, 6 to 8 ms for the bench's module of 436 definitions, nine tenths of it the host building the term. A reload makes such a unit, and each peer's first spawn of the new code is served from it. That spawn, 3 to 8 ms today, would take up to twice as long from a program of `lease_broker`'s size and three times from the bench's large module.
 
 ## What this does not propose
 
