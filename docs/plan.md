@@ -72,7 +72,7 @@ that names every line of the application's that the release answers. ernest-epx'
 closed (the log's *A Module That Does Not Load Is Named*).
 
 The items are taken in this order, not by their numbers, decided with the user on
-2026-11-28 (the log's *ernest-httpd's Lines Are All In*): items 7, 1, 9, 6, 11 and 10, closed that day; item 8, closed 2026-11-29; item 2, the release, closed 2026-11-29; item 3; item 12; item 4; item 5; and item 13
+2026-11-28 (the log's *ernest-httpd's Lines Are All In*): items 7, 1, 9, 6, 11 and 10, closed that day; item 8, closed 2026-11-29; item 2, the release, closed 2026-11-29; item 3, closed 2026-11-29; item 12; item 4; item 5; and item 13
 last. Items 9, 10 and 11 joined them on 2026-11-28 (*Robots and the Sitemap Before the
 Tag*, *The First Hour Before the Tag*, *The Flake Before the Tag*), and items 12 and 13 on
 2026-11-29 (*ernest-httpd's Release, and Its Eleven Issues*, *The Old Site's Repository Goes
@@ -106,8 +106,9 @@ Last*).
    review over `35a12236`, its 211 lines made, decided with the user or filed, the user's
    last read, and the tag `v0.12.0` at `71d86e35`, signed, published on GitHub with its
    archive and its checksum. It is a minor release, and so a new floor (report §8.7).
-3. **ernest-template's release, then ernest-httpd's, then ernest-epx's**, each by its own
-   session on the user's word, now that 0.12.0 is out (the log's *The Floors and the
+3. **ernest-template's release, then ernest-httpd's, then ernest-epx's**, closed 2026-11-29
+   (the log's *All Three Have Released*), each by its own session on the user's word, once
+   0.12.0 was out (the log's *The Floors and the
    Releases*, *The Template's Release Before ernest-httpd's*, *All Three Release on
    0.12.0*). The template's comes first, since ernest-epx and ernest-httpd copy from it
    and may have to follow its tag. ernest-httpd's comes second and ernest-epx's last, on
@@ -123,8 +124,9 @@ Last*).
    `2771ec0`, and ernest-httpd the same day as `v0.2.0` at `d1e613b`, each on the published
    archive of 0.12.0. Since the template's `v0.12.1` a copy takes the template's newest tag
    as the first step of its own release (the log's *The Template's Release, and the Clean
-   Room's Two Stale Sentences*). ernest-epx was told that day, and its word is awaited, with
-   its archive's name and checksum, which item 4 takes.
+   Room's Two Stale Sentences*). ernest-epx released that day too, as `v0.3.0` at `a828c30`:
+   its archive is `epx-0.3.0.tar.gz`, SHA-256
+   `16e3216c50c05f077c8c0a69eaf7c15f08765acf1a78ce9c68344282c895e294`, which item 4 takes.
 4. **The site live at ernest-lang.org**, so that each project it lists builds on the release
    it names (the log's *The Site Goes Live With 1.0*, *Ernest Stays at 0.x*): `make site` from
    0.12.0's tag, the copy of `build/site/` to the host, and the smoke test against the live site.
@@ -238,10 +240,10 @@ Last*).
     asker's exit, before the stopped third's loss. It now waits for that line before the
     third runs again. The code and the report are unchanged.
 
-12. **The applications' seventeen issues, read**, decided with the user on 2026-11-29 (the
+12. **The applications' eighteen issues, read**, decided with the user on 2026-11-29 (the
     log's *ernest-httpd's Release, and Its Eleven Issues*, *ernest-epx's Six Issues*):
-    issues 2 to 18 of Ernest's tracker, each with its program run on 0.12.0. Issues 2 to
-    12 are ernest-httpd's release review's, and 13 to 18 ernest-epx's. Each is read as
+    issues 2 to 19 of Ernest's tracker, each with its program run on 0.12.0. Issues 2 to
+    12 are ernest-httpd's release review's, and 13 to 19 ernest-epx's. Each is read as
     `docs/clean_room.md`'s *The reading here* says: its program run on the checkout, the
     log searched for the decision it may sharpen, the verdict weighed on §0 and answered
     by a comment on the issue.
