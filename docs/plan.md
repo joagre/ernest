@@ -44,7 +44,8 @@ and becomes an item when the user takes it up (the log's *The Short Rules Stay*)
 **A finding an item names** is a line of a findings file that is gone, by its reader's letter
 and number. One named as the findings' is `findings.md`'s as it stood at `ab68ef61`, the full
 review's and the applications'. One named as the release review's is the file's as it stood
-at `3051fbf5`, with the user's verdict beneath a decided line.
+at `3051fbf5`, with the user's verdict beneath a decided line. One named as the review's
+before 0.12.0 is the file's as it stood at `75347fe9`, the same way.
 
 ---
 
@@ -101,15 +102,18 @@ Tag*, *The First Hour Before the Tag*, *The Flake Before the Tag*).
 2. **The release of 0.12.0**, by `docs/reviews/release.md`'s step. It is a minor release,
    and so a new floor (report §8.7).
 
-   The review's checks and its thirteen readers ran on 2026-11-29 over `35a12236`, and
-   [`findings.md`](findings.md) holds their 211 lines, 88 of them to decide in 21 families
-   (the log's *The Release Review Before 0.12.0, Its Readers*).
+   The review's checks and its thirteen readers ran on 2026-11-29 over `35a12236`. Their 211
+   lines are made, decided with the user in 21 families or filed, and reader K has read the
+   review's own diff cold (the log's entries of 2026-11-29 from *The Release Review Before
+   0.12.0, Its Readers* to *Each Error's First Line Red*). What is left is the last read, a
+   cold reading of the sentences it changes, the checks over the release's commit and the
+   release's own steps.
 
    Before the tag, the last read, decided with the user 2026-11-16 (the log's *The Documents
    Before the Launch*). The user reads the tour, the guide and the report on the site built
-   from the release's commit, once the release review's findings are made and before reader
-   K's round, which then reads its sentences with the rest. So what ships has been read
-   whole, as a visitor meets it.
+   from the release's commit, once the release review's findings are made. Reader K's round
+   ran before it, so the sentences the read changes get a cold reading of their own. So what
+   ships has been read whole, as a visitor meets it.
 
    The order is a visitor's: the front page and the tour, aloud and then doing what it says;
    `guide/why.md`; `guide/language.md` in three sittings; `guide/faq.md`;
@@ -478,13 +482,31 @@ What the line left and what was found later, in the order it is taken:
   - alone, *E3 C7*, *N 7*.
 
   With them, the parts that ten lines made for 0.11.0 left open: the text of `ern test`'s
-  refusal of a copy (*P3 1*) and of the advice to compile a module first (*N 6*); whether
-  the guide's §10 grows (*L3*); the rule for a field named as a member (*K 5*) and for a
-  member declared at one instance (*K 3*); the message that names `Foreign.Term` for an
-  alarm (*K 6*); whether `Markdown.render` escapes a control character (*S 2*); whether
-  `Fs.makeTempDir` removes a directory another wrote into (*S 4*) and the two checks
-  become one (*S 5*); and whether an interface's values are checked as it is read (*C2
-  D4*).
+  refusal of a copy (*P3 1*) and of the advice to compile a module first (*N 6*); the rule for a
+  field named as a member (*K 5*) and for a member declared at one instance (*K 3*); the message
+  that names `Foreign.Term` for an alarm (*K 6*); whether `Markdown.render` escapes a control
+  character (*S 2*); whether `Fs.makeTempDir` removes a directory another wrote into (*S 4*) and
+  the two checks become one (*S 5*); and whether an interface's values are checked as it is read
+  (*C2 D4*).
+
+  And the lines the review before 0.12.0 filed, decided with the user on 2026-11-29 (the log's
+  entries of that day, from *The Release Review Before 0.12.0, Its Readers* to *The Round Read
+  Cold*), each named as that review's:
+  - an error's help, *U 9*, *M 15*'s refusal on the dialing side, *N 9, M 13, L 3*, about thirty
+    first slips with the readers' three tables as their evidence, *P 10* with `open`, *C1 6*,
+    and the round's *18*, `spawn(loop(0))` where no effect error stands;
+  - an error's help and what a job says, *N Mistakes A*, *L 12*, *M 14*, *N 17* twice, *M 20*,
+    *N Mistakes C*;
+  - the report's recuts, *P 11, K 14, K Kept*, *P Copies, K 19, K Kept*, *P 8, P Copies*, *P
+    Copies* on §4.8's help, §4.2's member of an exported type beside an exported value of its
+    name's module, "operator" in two senses, and the round's *4*, "form" and "primitive" for one
+    thing;
+  - the library's names, the ten *N Names* and *N 19*;
+  - which page owns a fact, *N Kept, M Things kept, N 6*;
+  - the guides' recuts, *M 8*, *N 10*, *N 12*, *N 15*, *N Kept*;
+  - what the guides show, *M 10*, *L 6*;
+  - alone, the round's *6*, whether a host's text of digits and `.` alone is looked up as a
+    name.
 - **174. A call's wait under a backlog**, a decision, from the findings' *H54*, decided
   2026-11-26 (the log's *The Applications' Lines Decided*). Its first step is a design
   session with the user, and nothing is built before it. A call's wait reads its caller's

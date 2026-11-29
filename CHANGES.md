@@ -2,6 +2,71 @@
 
 Each release's note, newest first, from 0.7.0 on: what the release is, what a program written for the release before changes, and each change in one line naming the section where it is read.
 
+## 0.12.0, 2026-11-29
+
+Ernest 0.12.0 is the release of what a first program meets, and of a server's edges. A mistake a first program makes is answered with what to write: an unknown qualified name with the nearest name its namespace exports, and an `=` after an expression, a `->` after a function's parameters, an `after` outside its clause and the name `import` each with a help line. `Tcp` reads a host one way, as `Tcp.ipAddress` reads an address. A fault sent to a listener, a socket or a started program ends it, a close answers once its bytes are with the kernel, and a foreign module that does not load is named in the fault.
+
+A program written for 0.11.0 changes these things. Its modules are built again, since `ern run`, `ern test` and `Code.load` refuse a compiled form another build of `ern` wrote. A node of 0.12.0 and one of 0.11.0 do not connect, as two minor releases never do. Ernest 0.12.0 runs on Erlang/OTP 29, and on Linux a node needs a kernel of 5.3 or later. It is tested on Linux; on macOS the same steps are expected to work, and nothing there is verified.
+
+No name and no type of the library changed, and the language refuses nothing it accepted.
+
+These answers changed. `Tcp.listen`, `Tcp.listenTls`, `Tcp.connect` and `Tcp.connectTls` answer `Left(Invalid)`, with no lookup, for a host that `Tcp.ipAddress` does not read and that the host's own reader of addresses takes for one, `127.1`, `0177.0.0.1`, `0x7f.0.0.1`, `127.0.0.010` or `0`, or that holds `:` or `%`, `::1%1`: such a text was read as an address, or looked up.
+
+A fault sent to a listener, a socket or a started program, by a fault in an adapted address's function or by a message foreign code sent it that fails its check, ends it as a `kill` does, with the reason `Fault(cause)`, where the fault stood unread and the resource lived on; a process waiting in `Tcp.acceptForever`, `Tcp.readForever` or `Os.readForever` on it faults with the fault's cause.
+
+`Tcp.close` over TCP answers once its bytes are with the kernel, where it answered up to a second later, and a close or a kill of a socket whose TLS handshake failed answers at once, where it took 5 seconds. A foreign call into a module that the load path holds and the host cannot load faults with `foreign function m:f/n: m's on_load function failed` or `foreign function m:f/n: the host cannot load m.beam`, where it faulted with `raised error:undef`.
+
+On a node, an `Os.exit` that an adapted address's function calls once the end's wait is over gives the node its status, where the node ended with 0. A fault in the wrap of a `monitor` that such a function made, its target on another node, is the target's, where it ended the process kept for the address or was lost.
+
+These texts of a job changed. An operator, a `compare`, a prefix `-` or a requirement that resolves to another module's member declared without `export` is refused as `Bank.Money.+ is a member Bank keeps private`, with the help that names `export fn Money.+`, where it was told that the type has no such member; so is a `derives compare` over one. A name under `Prelude` that names nothing is `unknown name Prelude.sned`, `unknown type` or `unknown constructor`, where it was `the prelude declares no sned`.
+
+A `->` after a function's parameters is ``a function's result type follows `:` and its body `=`, not `->` ``, where it was ``a function's result is annotated with `:`, not `->` ``. `#(x = 1, y = 2)` and `if c then x = 1 else x` are refused at the `=`, with ``expected `,` or `)` instead of `=` `` and ``expected `else` instead of `=` ``, where the first was a tuple of one component and the second an `if` without an `else`.
+
+A `receive` guard that orders a type variable of the function's signature is refused as §6.3 has it, where it was told that the operand type is not determined. A qualified name of the module's own that it does not declare is `unknown type` alone, where a second error told it to write the name bare. The help of an operand bound by a pattern is `annotate the value where it is bound`, and the first of two `after` clauses has no help.
+
+At the prompt, `:browse` writes a parameter given as a pattern as `_ : T`, as `ern doc` does; an unknown name under a loaded module is no longer answered with the `:load` of the module above it; `#(1` and Enter takes another line; and two errors of one input or command are parted by an empty line.
+
+Until 1.0 a release may refuse a program the previous release accepted. The report of this release is what holds. What changed since 0.11.0 is the report's diff, `git diff v0.11.0 v0.12.0 -- report/`.
+
+What changed:
+
+### The language and the report
+
+- A member taking `export` as a function does, a derived member exported with its type, and where an operator and a requirement find a member: §4.2, §4.8.
+- The help of an operator whose operand type nothing fixes reading its right operand, and the `let` form for a local a `let` binds by its name: §4.8.
+- What an adapted address's function opens, spawns or asks of the runtime, the process a node keeps for the address, and a fault that process meets: §6.5.
+- A fault in an adapted address's function ending a resource's process, and reaching a foreign process as an exit signal or a message: §6.5, §8.4.
+- A wrap's fault and a delivery's reaching a recipient with no wait of Ernest's, and a wait in a function the runtime applies: §6.9, §7.4.
+- The process a fault is for: §7.3, Appendix F.
+- A termination that cuts short an end taking the status of an `Os.exit` since the end began, and the host's interrupt ending the program by its signal: §8.6, §11.8.
+
+### The toolchain and the shell
+
+- The nearest name a namespace exports as the help of an unknown qualified name, type or constructor, a name under `Prelude` among them, and `:browse`'s line at the prompt where none is near: §11.5.
+- The help of an `=` after an expression and after a call's argument, of a `->` after a function's parameters, of a refused `after`, and of the name `import`: §11.5.
+- The help that names `Process.run` at a top-level `let`, a `receive`'s help there, the help that writes the lambda for a call given whole to `spawn`, and the block that discards a lambda's value where `Unit` is expected: §11.5.
+- The refusal of a member its module does not export, a `derives` over one among its uses: §11.5, §4.2.
+- An empty line after each error but an input's last at the prompt: §11.5.
+- The `:load` that answers an unknown name, for the longest module the session has not loaded: §11.2.
+- The host's reports of a failed `on_load` function written: §11.
+- When a foreign module's `on_load` function runs, and the causes of a module the host cannot load: §12.3.
+
+### The library
+
+- A host read as `Tcp.ipAddress` reads an address, and the texts the four that open a socket refuse: Appendix E.18.
+- `Tcp.ipAddress` answering `None` for a decimal number with a leading zero: Appendix E.18.
+- A fault ending a listener, a socket and a started program, and what a call waiting on one answers: Appendix E.18, Appendix E.23.
+- When a close answers, the closer's looks, and the host's wait after its own alert: Appendix E.18.
+- A fault met at a `Clock.sleep`: Appendix E.15.
+- `Http.target` reading an absolute form's and a `CONNECT` request's authority as written: Appendix G.11.
+- Which libraries the toolchain holds, any other being a package: Appendix G.
+- The draw of `Peer.computeAnywhere` named beside the generator among the choices a section states whole: Appendix E.0.
+
+### The guides
+
+- Erlang's forms beside Ernest's, a table: `guide/language.md`, §10.
+- An exported member, and an abstract value shown outside its module: `guide/language.md`, §7.2.
+
 ## 0.11.0, 2026-11-26
 
 Ernest 0.11.0 is the release of packages, and of the language, the library and the toolchain held against each other. A package is a directory with a manifest, `package.conf`, which names the packages its modules use, and `ern unpack` puts each under `lib` from its archive. In the library a function that subscribes says so in its name, one that waits without a limit is named `Forever`, and a socket, a listener or a started program that has ended answers `Left(Closed)`. `Bool` has an order. Foreign code's messages are checked at the type their address crossed at. A fault's line names its process, and a deadlock's report and `:processes` say who waits on whom. The shell edits an input of several lines, and every job says a refusal in one form. With it come the sentences of the report that were silent.
