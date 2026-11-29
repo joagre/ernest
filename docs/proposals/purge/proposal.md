@@ -1,6 +1,6 @@
 # Letting go of code no one uses
 
-Status: the reading and what it proposes, 2026-11-29. Decided with the user that day: the forms kept compact, its first proposal. The rest waits for comments. The plan's MVP 4.5, item 2.
+Status: the reading and what it proposes, 2026-11-29. Decided with the user that day: the forms kept compact, its first proposal. Its design is *The forms kept encoded*, which is built once the user says it is ready. The rest waits for comments. The plan's MVP 4.5, item 2.
 
 ## The question
 
@@ -57,8 +57,44 @@ Measured by `freed.erl` and `residue.erl`, in bytes. A unit's code, what its loa
 
 ## What this proposes
 
-1. **The forms kept encoded**, decided. A unit no file holds keeps its forms as the encoded chunk its compiled form carries, and they are decoded when a peer or `Code.hashes` asks for them. That returns 76 to 84% of such a unit's memory, and touches only the code table's row and its readers. What a decode costs per request is measured first.
-2. **Then a measure.** What a node that piles up versions and arrivals still holds is measured again, and a let-go is weighed against it.
+1. **The forms kept encoded**, decided. A unit no file holds keeps its forms as the encoded chunk of its compiled form, and they are decoded when a peer's request or an arrival's link reads them. That returns 76 to 84% of such a unit's memory, and touches only the code table's row and its readers. Its design is the next section.
+2. **Then a measure.** What a node that piles up versions and arrivals still holds is measured again, and a let-go is weighed against it. This document's numbers are then written again for the encoded forms.
+
+## The forms kept encoded
+
+Measured by `decode.erl`, and the compile by `unit_costs.erl`.
+
+**The row.** The code table's row of a unit's forms holds a binary in place of a term: `term_to_binary/2` of the unit's record, compressed, which is the `.erc`'s chunk. A unit made from a compiled module carries that module's chunk unchanged, and a unit the shell compiles carries its own, so the row takes the chunk's bytes. An arrival's compiled form carries no chunk, so its record is encoded as it loads. A build's unit is as today: its forms are read from its `.erc` at the first request and kept as a term, and the build bounds them.
+
+**Who reads the row.**
+
+| Reader | Today | Encoded |
+|---|---|---|
+| A peer's request (`ern_exchange`). An exchange that carries code makes two, for the reach and for the code frames, and each reads every unit of the reach once | the term copied out of the table | one decode a unit a request |
+| An arrival that links a type to its form (`ern_arrival:type_form/2`) | the same | one decode a unit an arrival |
+| A load that asks of each version of its module whether it was made from the same forms (`ern_code:placement/4`, the shell's `kept_or_fresh/5`) | the term copied out and compared | the bytes compared with the load's own chunk, and no decode |
+| A fault's trace that names a frame of a shell's input (`ern_code:input_name/1`) | the term copied out and searched | the name in a row of its own, written at the load, and no decode |
+
+`Code.hashes` reads the file at its path and never the row. A unit's foreign declarations have rows of their own today. Equal records encode to equal bytes: each of the build's 69 units, encoded again in another host, gave its file's chunk.
+
+**What it costs.** The first five columns are microseconds, the median of 31. The last is the back end's compile of the whole unit from its forms, with its load, which is what a node pays for code that arrives.
+
+| Unit | Read today | Decode | Encode | Same forms today | Same forms by bytes | Compile, ms |
+|---|---|---|---|---|---|---|
+| `hello`, a shell input's size | under 1 | 5 | 7 | under 1 | under 1 | |
+| `word_frequency` | 4 | 176 | 154 | 8 | under 1 | 26 |
+| `lease_broker` | 101 | 1,013 | 1,260 | 183 | under 1 | 127 |
+| `markdown` | 414 | 7,132 | 7,286 | 685 | 1 | 1,439 |
+| `http` | 646 | 11,193 | 11,309 | 1,182 | 1 | 2,270 |
+
+- **Code that arrives** pays one encode beside its compile, 0.5 to 1% of it.
+- **Code sent from a build's unit** pays nothing new.
+- **Code sent from a unit no file holds** pays two decodes a unit, 0.35 ms to 22 ms. Where the whole unit travels that is 1 to 2.5% of the compile at the far end. Where one small definition of a large unit travels it is the unit's decode against the definition's compile, and the two may be alike. Each peer asks once for a reach.
+- A decode takes 10 to 45 times today's read. Nine tenths of it is the host building the term: `http`'s record decodes from its bytes uncompressed in 10.7 ms. The exchange is one process a node, so a request waits behind another's decode.
+- A build's unit pays more today, once: its first request reads its `.erc` and decodes the chunk as data alone, 24 ms for `http`.
+- A load's test for the same forms falls from a millisecond to a microsecond a version, and a trace decodes nothing.
+
+**Each definition encoded alone, not proposed.** A request would then decode what it reads and not the unit, 0.17 ms for `http`'s largest definition. The bytes are 1.7 to 2 times the chunk's, 223 KB against 117 for `http`, so it returns 73 to 81% of such a unit's memory in place of 76 to 84%. It needs an index by hash and by group, and a second layout beside the `.erc`'s. The chunk is the plain form and is proposed. This one answers the small definition of a large unit, if a program shows that case to cost.
 
 ## What this does not propose
 

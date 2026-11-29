@@ -89,13 +89,15 @@ outside the project.
   for a reader who knows the BEAM, short and in the host's own terms.
 
   First the forms kept compact, decided with the user that day (*The Forms Kept Compact*): a
-  unit no file holds keeps its forms as the encoded chunk its compiled form carries, decoded
-  when a peer or `Code.hashes` asks, which returns 76 to 84% of such a unit's memory. Its
-  design is written in the proposal first: each reader of the forms' row, and what a decode
-  costs per request, measured. No sentence of the report changes, and the design note's
-  paragraph on the forms follows.
+  unit no file holds keeps its forms as the encoded chunk of its compiled form, decoded
+  when a peer's request or an arrival's link reads them, which returns 76 to 84% of such a
+  unit's memory. Its design is the proposal's *The forms kept encoded* (*The Forms Kept
+  Compact, Designed*): each reader of the forms' row, and what each pays, measured. To
+  decide with the user: that the design is ready. It is built then; no sentence of the
+  report changes, and the design note's paragraph on the forms follows.
 
-  Then what a node that piles up versions and arrivals still holds is measured, and a
+  Then the proposal's numbers are written again for the encoded forms, what a node that
+  piles up versions and arrivals still holds is measured, and a
   let-go is weighed against it with the user: a unit no process runs deleted and purged, and
   loaded again at its next call. Its questions are the proposal's *What a later let-go would
   answer*. A let-go frees about two thirds of a unit's code and not the host's counts of
