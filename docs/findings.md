@@ -310,8 +310,11 @@ The runtime's lines, the command line's, the libraries', the site generator's an
 #### §4.8's help for an operand whose type nothing fixes
 
 - **K 10** `3` — `language.md:541` (§4.8): a local bound by a pattern, `match fault("q") { #(a, b) -> a + b }`, gets ``help: annotate the local, `let a : ... = ...` ``, a `let` that does not exist; a pattern takes no annotation. Fix: a local bound by a pattern gets the plain request to annotate the value matched. Owner: report+checker. Decide: the help for a pattern's variable.
+  - Decided with the user on 2026-11-29: §4.8 gives the `let` form to a local that a `let` binds, and a local a pattern binds gets the plain request, `annotate the value where it is bound`. It is built for 0.12.0.
 - **C2 4, C2 Kept (`deferred_guard_order`)** `3` — `ern_typecheck.erl:3361-3368`, `solve_one(#deferred_guard_order)`, and `receive_guard`'s new right operand (5722): a guard's `<` at a signature variable under `needs a.compare` is told "the operand type of `<` is not determined" with a help to annotate an annotated parameter or to add a `receiving` already declared; §6.3 makes it a type error. Fix: `solve_one` refuses it through `guard_order/3`, and the guard deferral's `local` goes. Owner: checker. Decide: the error's text for a guard ordering a type variable.
+  - Made, 2026-11-29: §6.3 makes a guard's ordering of another type a type error, and the checker has its refusal, `` a `receive` guard orders only Int, Float, String, Char, and Bool, not a ``. A guard that orders a signature's variable gets it, and the guard deferral's `local` goes. It is built for 0.12.0.
 - **P Copies (§4.8's help wording)** `3` — `language.md:541` (§4.8): a diagnostic's help texts stand in a language section, where every other help of the diff is §11.5's. Fix: move the texts to §11.5, §4.8 keeping the rule. Owner: report. Decide: whether the recut is made.
+  - Filed, 2026-11-29: item 177, the report's recuts.
 
 #### The process kept for an adapted address across nodes: what ends with it, and what a `monitor` in its function does
 
@@ -329,7 +332,9 @@ The runtime's lines, the command line's, the libraries', the site generator's an
 #### The discard help for a lambda: where its result is a variable, and where it writes a result type
 
 - **K 16, C2 3** `3` false — `toolchain.md:576` (§11.5), `ern_typecheck.erl:5518`: `List.forEach([1, 2], fn(x) = x)` and `fn(x) = { Io.println(Io.show(x)); x }` get no discard help, though the types differ at the result alone; the `tvar` test skips a result that is the parameter's variable. Fix: drop the `tvar` test, the unify after it deciding (all 315 tests pass), or the sentence names the case. Owner: report+checker. Decide: what the help says for a lambda whose result is its parameter's variable.
+  - Made, 2026-11-29: the code follows §11.5, whose condition is that the types differ at the result alone. A lambda whose result is its parameter's variable gets the help. It is built for 0.12.0.
 - **C2 6** `3` — `discarded_rule/4`, §11.5: `fn(x) : Int = x + 1` gets the discard help, and following it is refused ("expected Int, found Unit"); the report is silent. Fix: §11.5 gives the help only to a lambda that writes no result type, and the code follows. Owner: report+checker. Decide: is the discard help withheld from a lambda with a written result type?
+  - Decided with the user on 2026-11-29: §11.5 gives the discard help to a lambda that writes no result type, and none to one that does (the log's *Two Helps of the Checker Narrowed*). It is built for 0.12.0.
 
 #### The end of a run (§8.6): a late `Os.exit`, and a node's work after the wait
 
