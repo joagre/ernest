@@ -561,7 +561,7 @@ A diagnostic's first line, `file:line:column: message`, is the one a tool reads,
 
 A type a module keeps private and its compiled form carries (§11.1), named by a dependent or at the shell's prompt, is refused as `Plain.Msg is a type Plain keeps private`, and a private function or binding, which the form always carries, as `Plain.start is a function Plain keeps private`, `a binding` for a binding; a type the form does not carry is unknown there (§4.2, §11.2). A constructor of a private type the compiled form carries is refused as `Plain.Add is a constructor of Plain.Msg, a type Plain keeps private`, and one of a type it does not carry is unknown. The refusal of a private name, in a dependent and at the prompt, has the help ``help: `export fn parseAndAdd` in Parse exports it``, `export let` and `export type` alike.
 
-An operator, a `compare` or a prefix `-` whose member the type's module keeps private (§4.2) is refused in another module as `Money.Money.+ is a member Money keeps private`, with the help ``help: `export fn Money.+` in Money exports it``.
+What resolves to a member that its module does not export, an operator, a `compare`, a prefix `-` or a requirement that names it (§4.2), is refused in another module and at the prompt as `Bank.Money.+ is a member Bank keeps private`, `Bank.Money.compare` and `Bank.Money.negate` alike, with the help ``help: `export fn Money.+` in Bank exports it``.
 
 A qualified name whose first segment is found nowhere (§4.2) is refused by naming the module, `no module Geo under the source root or on the load path`, for a type as for a name. Any other qualified name that names nothing, one under `Prelude` among them, is `unknown name List.foo`, a type `unknown type`, and a constructor `unknown constructor`.
 
