@@ -16,9 +16,9 @@ stands between.
 
 ## Where we are
 
-**Ernest 0.11.0 is the last release published**, of 2026-11-26. Ernest 0.12.0 is tagged,
-`v0.12.0` at `71d86e35` on 2026-11-29, and is not yet pushed; the checkout works toward 0.13.0.
-The table's rows for MVP 4.4 and Ernest 0.11.0 say what 0.11.0 holds. No promise of stability is made,
+**Ernest 0.12.0 is the last release**, of 2026-11-29, and the checkout works toward 0.13.0.
+The tag is `v0.12.0` at `71d86e35`, published on GitHub with its archive (the log's *Ernest
+0.12.0*). The table's rows for Ernest 0.12.0 and Ernest 0.11.0 say what each holds. No promise of stability is made,
 and a change to the language, the standard library or the libraries is driven by a need met in
 use and recorded as `docs/language_feedback.md` records one. Ernest stays at 0.x until someone
 outside the project depends on it, so that a break would cost them something, and 1.0 has no
@@ -68,11 +68,11 @@ since 2026-11-27, its tag `v0.11.0` at `23e2bdc` on GitHub, and both copies have
 
 Ernest's session told all three applications the tag of 0.11.0 by a message on 2026-11-26
 that names every line of the application's that the release answers. ernest-epx's issue
-1, a module that does not load named in a foreign call's fault, is built for 0.12.0 (the
-log's *A Module That Does Not Load Is Named*).
+1, a module that does not load named in a foreign call's fault, is answered by 0.12.0 and
+closed (the log's *A Module That Does Not Load Is Named*).
 
 The items are taken in this order, not by their numbers, decided with the user on
-2026-11-28 (the log's *ernest-httpd's Lines Are All In*): items 7, 1, 9, 6, 11 and 10, closed that day; item 8, closed 2026-11-29; item 2, the release, with the last read before its tag; item 3; item 4; and item 5
+2026-11-28 (the log's *ernest-httpd's Lines Are All In*): items 7, 1, 9, 6, 11 and 10, closed that day; item 8, closed 2026-11-29; item 2, the release, closed 2026-11-29; item 3; item 4; and item 5
 last. Items 9, 10 and 11 joined them on 2026-11-28 (*Robots and the Sitemap Before the
 Tag*, *The First Hour Before the Tag*, *The Flake Before the Tag*).
 
@@ -100,25 +100,17 @@ Tag*, *The First Hour Before the Tag*, *The Flake Before the Tag*).
    client's renegotiation, *H53*, were built for 0.11.0; a call's wait under a backlog,
    *H54*, is MVP 4.5's item 174; and `Http.filePath`, *H59*, stays, with its page's two
    sentences.
-2. **The release of 0.12.0**, by `docs/reviews/release.md`'s step. It is a minor release,
-   and so a new floor (report §8.7).
-
-   The review's checks and its thirteen readers ran on 2026-11-29 over `35a12236`. Their 211
-   lines are made, decided with the user in 21 families or filed, and reader K read the
-   review's own diff cold (the log's entries of 2026-11-29 from *The Release Review Before
-   0.12.0, Its Readers*). The user's last read of the tour, the guide and the report left no
-   mark, and the checks ran again over the release's commit.
-
-   The tag is `v0.12.0` at `71d86e35`, signed, made on 2026-11-29 with its archive and its
-   checksum (the log's *Ernest 0.12.0 Tagged*). What is left is the push, and the release on
-   GitHub with the archive, the checksum and `CHANGES.md`'s section as its notes, each on the
-   user's word.
-3. **ernest-template's release, then ernest-epx's, then ernest-httpd's**, each by its own
-   session on the user's word, once 0.12.0 is out (the log's *The Floors and the
+2. **The release of 0.12.0**, closed 2026-11-29 (the log's *Ernest 0.12.0*): the release
+   review over `35a12236`, its 211 lines made, decided with the user or filed, the user's
+   last read, and the tag `v0.12.0` at `71d86e35`, signed, published on GitHub with its
+   archive and its checksum. It is a minor release, and so a new floor (report §8.7).
+3. **ernest-template's release, then ernest-httpd's, then ernest-epx's**, each by its own
+   session on the user's word, now that 0.12.0 is out (the log's *The Floors and the
    Releases*, *The Template's Release Before ernest-httpd's*, *All Three Release on
    0.12.0*). The template's comes first, since ernest-epx and ernest-httpd copy from it
-   and may have to follow its tag. ernest-epx's does not wait for its milestone 9.
-   ernest-httpd's comes last, made with its readers.
+   and may have to follow its tag. ernest-httpd's comes second and ernest-epx's last, on
+   the user's word of 2026-11-29, where ernest-httpd's had been last (the log's *Ernest
+   0.12.0*). ernest-epx's does not wait for its milestone 9.
 
    Ernest's session tells each the tag by a message that names every line of the
    application's own that the release answers, and asks each in turn when the one before
@@ -668,6 +660,8 @@ What the line left and what was found later, in the order it is taken:
 | The full review's findings before 0.11.0 | the 929 lines of the review run over `93a13b13`, the principles review inside it: 446 made as plain fixes or as defects a report sentence states, 431 decided with the user, 52 filed; and the 51 lines the three applications' reviews found of Ernest's, 9 fixed, 20 decided, 4 felt, 6 an item's and 12 dropped | 2026-11-26 | | `findings.md` as it stood at `ab68ef61`; the log's entries from 2026-11-23 to 2026-11-26 |
 | MVP 4.4 | the road's last milestone before a program: the promise of stability dropped, Ernest staying at 0.x; what each row of the bench may pay, read and decided, with §10 stating it; what a raise reads, the depth staying 64; the full review, the principles review inside it, with the three applications' lines; the mechanisms read against what they force, every row staying; a result that is never empty, the type staying `List`; and the release review and the release of 0.11.0, on Linux; its item 6, the site live, moved to MVP 4.18, and the two releases that follow 0.11.0 with it | 2026-11-26 | Ernest 0.11.0, tag `v0.11.0` | the log's *MVP 4.4, the Road's End*, *The Cost Read*, *What a Raise Reads*, *The Full Review Closed*, *A Result Never Empty, Built* and its entries of 2026-11-26 |
 | The release review's findings before 0.11.0 | the 382 lines of the review run over `6c6b8ef1`: 198 `fix`, made by two writers and eleven builders; 123 decided with the user in eleven families, 47 made, 54 MVP 4.5's item 177, 3 MVP 4.18's item 8, 7 lines of the known issues, 10 dropped, one item 169's and one done; 39 filed; 22 matters of clarity dropped; and the round's cold reading of the review's own diff, 18 defects and 6 matters of clarity, four decided sentences among them read otherwise | 2026-11-26 | | `findings.md` as it stood at `3051fbf5`; the log's entries of 2026-11-26 from *The Release Review Before 0.11.0, Its Readers* |
+| The release review's findings before 0.12.0 | the 211 lines of the review run over `35a12236`: 16 made by the session in the documents and the report, 60 built by seven builders, 88 decided with the user in 21 families, each made, filed for MVP 4.5's item 177 or dropped, 29 filed, 18 matters of clarity dropped; and the round's cold reading of the review's own diff, 11 defects and 12 matters of clarity, one defect a confounded program's | 2026-11-29 | | `findings.md` as it stood at `75347fe9`; the log's entries of 2026-11-29 from *The Release Review Before 0.12.0, Its Readers* |
 | Ernest 0.11.0 | the release of packages, and of the language, the library and the toolchain held against each other, with the release review before it | 2026-11-26 | tag `v0.11.0` | the log's *Ernest 0.11.0* |
+| Ernest 0.12.0 | the release of what a first program meets, and of a server's edges, with the release review before it | 2026-11-29 | tag `v0.12.0` | the log's *Ernest 0.12.0* |
 | MVP 4.18 | what ernest-httpd's review found of security, the release of 0.12.0, the three applications' releases on it, the site live at ernest-lang.org and the announcement: the launch; a decision on which libraries become packages; three faults that vanish, from the known issues; three lines of the release review before 0.11.0 that a first reader meets; the site's `/robots.txt` and `/sitemap.xml`; the six entries of the feedback that a first hour meets, decided; and a test of the nodes' that fails about one full run in four, diagnosed | | | above |
 | MVP 4.5 | the shell's second round, two requests to OTP, for what a purge needs and for the interrupt, a decision on a listener handed over, and what the line of 2026-11-19 left after the launch: six items of MVP 4.16, a test from the known issues' sort, the library bench's rows each in a process of its own from MVP 4.4's item 2, the map's square from its item 3, five decisions from its item 4, a call's wait under a backlog, what `Markdown` gives a tool that reports a line, the 36 entries of the feedback file that the full review left, the 21 of the release review before 0.11.0 and two a build added, decided in one round with that review's 54 questions where the report is true, an abandoned line's end in the shell, and `Http` as a package | | | above |
