@@ -141,10 +141,27 @@ then joins OTP's queue (`docs/otp_bugs.md`), since OTP's answer takes OTP's time
   `guide/why.md`'s sentence on the projects, built "as a stranger builds with it, and
   never against its source", stays true.
 
-  The proposal is read against `docs/clean_room.md`, `docs/design/site.md`, ernest-httpd's
-  design's *The deployment* and `deploy/README.md`, and items 4, 179 and 180, each of
-  which names that deployment. To decide with the user: that Ernest's session operates the
-  live machine, which it does not touch today.
+  The proposal is written and read against its owners, 2026-11-29 (the log's *The Site's
+  Deployment, Proposed*):
+  [`proposals/site_deployment/proposal.md`](proposals/site_deployment/proposal.md). It
+  puts the files under `site/deploy/`, the design in `docs/design/site.md`, and the `shell`
+  member in the one `config.json`; it names what the split writes in the server's
+  repository and what it leaves to that repository's own session; and it builds one test,
+  of what two files of this repository must agree on. Nothing is built until the user says
+  it is ready.
+
+  To decide with the user, in this order:
+  - that Ernest's session operates the live machine, which it does not touch today. The
+    proposal's *Who runs what on the machine*: as `httpd`, each deploy on the user's word,
+    the superuser's steps typed by the user;
+  - that the split changes one line of the server beyond a path, its Makefile's `smoke`
+    taking `CONFIG=`, and renames `deploy/config.json` there as a test's input;
+  - that the proposal is ready.
+
+  A decision the first deploy of a new site meets: the site's largest file is bound at
+  335,544 bytes by the configuration's caps, and `report/language.html` is 325,177 at
+  0.12.0. Where a site passes the bound, fewer connections a listener or a bound above 256
+  MiB.
 - **3. A request to OTP that `os:set_signal/2` take `sigint`**, added with the user on 2026-11-17
   (the log's *Seven Entries of the Feedback*, feedback 256): the host hands the interrupt to
   no Erlang code, so §8.6 ends a program at once and tells no subscriber. An agent reads
