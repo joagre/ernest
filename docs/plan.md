@@ -72,10 +72,11 @@ that names every line of the application's that the release answers. ernest-epx'
 closed (the log's *A Module That Does Not Load Is Named*).
 
 The items are taken in this order, not by their numbers, decided with the user on
-2026-11-28 (the log's *ernest-httpd's Lines Are All In*): items 7, 1, 9, 6, 11 and 10, closed that day; item 8, closed 2026-11-29; item 2, the release, closed 2026-11-29; item 3; item 12; item 4; and item 5
+2026-11-28 (the log's *ernest-httpd's Lines Are All In*): items 7, 1, 9, 6, 11 and 10, closed that day; item 8, closed 2026-11-29; item 2, the release, closed 2026-11-29; item 3; item 12; item 4; item 5; and item 13
 last. Items 9, 10 and 11 joined them on 2026-11-28 (*Robots and the Sitemap Before the
-Tag*, *The First Hour Before the Tag*, *The Flake Before the Tag*), and item 12 on 2026-11-29
-(*ernest-httpd's Release, and Its Eleven Issues*).
+Tag*, *The First Hour Before the Tag*, *The Flake Before the Tag*), and items 12 and 13 on
+2026-11-29 (*ernest-httpd's Release, and Its Eleven Issues*, *The Old Site's Repository Goes
+Last*).
 
 1. **What ernest-httpd's review found of security**, closed 2026-11-28 (the log's *Item 1
    Built*). ernest-httpd's session mends its own, and said that day that it knows of no
@@ -248,6 +249,14 @@ Tag*, *The First Hour Before the Tag*, *The Flake Before the Tag*), and item 12 
     (3), and `ern run`'s refusals through a program's launcher (4). A verdict built now
     is in 0.13.0's road or a patch, as the user decides with it; one for after the launch
     joins MVP 4.5.
+
+13. **The repository `ernest-lang.org` removed**, the milestone's last item, added on the
+    user's word of 2026-11-29 (the log's *The Old Site's Repository Goes Last*). It is
+    `joagre/ernest-lang.org` on GitHub, public, a `README.md` and a `site` directory last
+    pushed on 2026-11-03, and it serves nothing: the site is built from Ernest's own
+    repository and served by ernest-httpd (item 4). It is removed once the site is live
+    and the announcement is out, on the user's word that day, after a search of the four
+    repositories and the live pages for a link to it.
 
 ## MVP 4.5 (`:trace f`, two requests to OTP, a decision on a listener, and what the line left), after the launch
 
