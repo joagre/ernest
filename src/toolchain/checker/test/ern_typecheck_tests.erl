@@ -4526,6 +4526,73 @@ named_fields_named_test() ->
     ?assertEqual({"Point has named fields", Help},
                  refusal_and_help(Point ++ "fn f(q : Point) : Int = match q { Point(a) -> a }")).
 
+%% report §5.10: a constructor pattern that holds more than one pattern
+%% naming no field is refused at the pattern, by the constructor's fields:
+%% one of named fields as `Down(p)` is, its fields in declared order, in a
+%% `receive` clause; a single-positional one with the tuple where its
+%% field's declared type is a type variable, an `...` for each pattern
+%% written, or a tuple, one for each element, and elsewhere with the
+%% pattern of any value; a nullary one as `None()` is; in a `match`, a
+%% `let` and a parameter alike. A regression test: the parser refused it
+%% with a help naming the fields `x` and `y`, which `Down` has not
+several_positional_patterns_test() ->
+    ?assertMatch({error, [#diagnostic{span = {1, 42, {1, 52}},
+                                      message = "Down has named fields",
+                                      help = "write `Down(process = ..., reason = ...,"
+                                             " site = ...)`"}]},
+                 check("fn f() : Unit receiving Down = receive { Down(p, q) -> Unit }")),
+    Optional = "fn f(o : Optional(#(Int, Int, Int))) : Int = match o { ",
+    ?assertEqual({"Some has one positional field", "match a tuple, `Some(#(..., ...))`"},
+                 refusal_and_help(Optional ++ "Some(a, b) -> a | None -> 0 }")),
+    ?assertEqual({"Some has one positional field", "match a tuple, `Some(#(..., ..., ...))`"},
+                 refusal_and_help(Optional ++ "Some(a, b, c) -> a | None -> 0 }")),
+    ?assertEqual("None takes no fields", refusal(Optional ++ "None(a, b) -> a | _ -> 0 }")),
+    Pair = "type Pair = Pair(#(Int, Int))\n",
+    PairRefusal = {"Pair has one positional field", "match a tuple, `Pair(#(..., ...))`"},
+    ?assertEqual(PairRefusal,
+                 refusal_and_help(Pair ++ "fn f(p : Pair) : Int = match p { Pair(a, b, c) -> a }")),
+    ?assertEqual(PairRefusal,
+                 refusal_and_help(Pair ++ "fn f(p : Pair) : Int = { let Pair(a, b) = p; a }")),
+    Meters = "type Meters = Meters(Int)\n",
+    MetersRefusal = {"Meters has one positional field", "write `Meters(_)` to match any Meters"},
+    ?assertEqual(MetersRefusal,
+                 refusal_and_help(Meters ++ "fn f(m : Meters) : Int ="
+                                  " match m { Meters(a, b) -> a }")),
+    ?assertEqual(MetersRefusal, refusal_and_help(Meters ++ "fn f(Meters(a, b)) : Int = a")).
+
+%% report §5.10, §4.2, §4.4: a constructor pattern of more than one pattern
+%% naming no field, of another module's constructor, is named in its text
+%% and its help as the same constructor is with one pattern; one the
+%% pattern may not name, an unknown one, a private one and an abstract
+%% type's outside its module, is refused as it is with one. A regression
+%% test, as several_positional_patterns_test is
+several_positional_patterns_of_another_module_test() ->
+    {ok, _, Geo, _} =
+        ern_typecheck:check_string(['Geo'],
+                                   "export type Shape = Circle(radius : Int, center : Int) | Dot\n"
+                                   "export abstract type Stack = Stack(List(Int))\n"
+                                   "type Msg = Add(Int)\n"
+                                   "export fn count(total : Int) : Unit receiving Msg =\n"
+                                   "    receive { Add(amount) -> count(total + amount) }\n"),
+    Refused = fun(Pattern) ->
+                  {ok, Module} = ern_parser:parse_string("fn f(s) : Int = match s { " ++ Pattern
+                                                         ++ " -> 1 | _ -> 0 }\n"),
+                  {error, [#diagnostic{message = Message, help = Help} | _]} =
+                      ern_typecheck:check(['M'], Module, [Geo]),
+                  {Message, Help}
+              end,
+    Circle = {"Geo.Circle has named fields", "write `Geo.Circle(radius = ..., center = ...)`"},
+    ?assertEqual(Circle, Refused("Geo.Circle(a)")),
+    ?assertEqual(Circle, Refused("Geo.Circle(a, b)")),
+    [?assertEqual(Refused(Pattern ++ "(a)"), Refused(Pattern ++ "(a, b)"))
+     || Pattern <- ["Nope", "Geo.Nope", "Geo.Stack", "Geo.Add"]],
+    ?assertEqual({"unknown constructor Nope", undefined}, Refused("Nope(a, b)")),
+    ?assertEqual({"Geo.Stack is the constructor of an abstract type and is not visible outside"
+                  " its module", undefined},
+                 Refused("Geo.Stack(a, b)")),
+    ?assertMatch({"Geo.Add is a constructor of Geo.Msg, a type Geo keeps private", _},
+                 Refused("Geo.Add(a, b)")).
+
 %% report §5.6, §11.5: a constructor with named fields where a function that
 %% takes its fields is wanted, as Os.subscribeTermination's wrap, is told
 %% the lambda that constructs it; where any other value is wanted, the

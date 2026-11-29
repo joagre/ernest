@@ -149,7 +149,9 @@
 -record(p_var, {span, name, type}).
 -record(p_literal, {span, kind, value, type}).
 -record(p_constructor, {span, namespace = [], name, args = none, written = [], type}).
-%% args: none | {positional, Pattern} | {named, [#field_pattern{}]}
+%% args: none | {positional, Pattern} | {named, [#field_pattern{}]}, or
+%% {positionals, [Pattern]}, several patterns naming no field, which the
+%% checker refuses (report §5.10)
 -record(field_pattern, {span, name, pattern}).
 -record(p_tuple, {span, elements, type}).
 -record(p_list, {span, elements, type}).

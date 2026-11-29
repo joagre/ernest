@@ -72,7 +72,7 @@ that names every line of the application's that the release answers. ernest-epx'
 closed (the log's *A Module That Does Not Load Is Named*).
 
 The items are taken in this order, not by their numbers, decided with the user on
-2026-11-28 (the log's *ernest-httpd's Lines Are All In*): items 7, 1, 9, 6, 11 and 10, closed that day; item 8, closed 2026-11-29; item 2, the release, closed 2026-11-29; item 3, closed 2026-11-29; item 12; item 4; item 5; and item 13
+2026-11-28 (the log's *ernest-httpd's Lines Are All In*): items 7, 1, 9, 6, 11 and 10, closed that day; item 8, closed 2026-11-29; item 2, the release, closed 2026-11-29; item 3, closed 2026-11-29; item 12, closed 2026-11-29; item 4; item 5; and item 13
 last. Items 9, 10 and 11 joined them on 2026-11-28 (*Robots and the Sitemap Before the
 Tag*, *The First Hour Before the Tag*, *The Flake Before the Tag*), and items 12 and 13 on
 2026-11-29 (*ernest-httpd's Release, and Its Eleven Issues*, *The Old Site's Repository Goes
@@ -240,8 +240,8 @@ Last*).
     asker's exit, before the stopped third's loss. It now waits for that line before the
     third runs again. The code and the report are unchanged.
 
-12. **The applications' eighteen issues, read**, their verdicts taken with the user on
-    2026-11-29 (the log's *The Applications' Eighteen Issues, Read*): issues 2 to 19 of
+12. **The applications' eighteen issues, read**, closed 2026-11-29, their verdicts taken
+    with the user that day (the log's *The Applications' Eighteen Issues, Read*): issues 2 to 19 of
     Ernest's tracker, 2 to 12 ernest-httpd's release review's and 13 to 19 ernest-epx's,
     each run on the checkout, searched for in the log, weighed on §0 and answered by a
     comment, as `docs/clean_room.md`'s *The reading here* says. None shows a sentence of
@@ -249,8 +249,10 @@ Last*).
 
     Built for 0.13.0: the guide's passage on strings names `Io.show` (5); a refusal of
     an option the job does not take there reads `is not taken` (3; §11.2, §11.3); and
-    more than one pattern between a constructor pattern's parentheses is reported by the
-    constructor's fields (15; §5.10), whose build closes the item. Placed in MVP 4.5:
+    more than one pattern naming no field in a constructor pattern is refused by the
+    constructor's fields, with a help that names them (15; §5.10, with §3.5's sentence
+    on a declaration's second positional field; the log's *Several Patterns in a
+    Constructor's Parentheses*). Placed in MVP 4.5:
     items 180 to 183 (2, 13, 17 and 18), item 177's *an error's help* (16 and 19) and
     item 176 (7 and 14). Dropped: 6, 8, 9, 10, 11 and 12, and 4, which is the template's,
     its issue 14.

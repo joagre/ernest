@@ -699,6 +699,11 @@ pattern(#p_constructor{namespace = Namespace, args = {named, FieldPatterns}}, Co
              ')')];
 pattern(#p_constructor{namespace = Namespace, args = {positional, Pattern}}, Code) ->
     [namespace(Namespace), token(), bracket(token('('), [pattern(Pattern, Code)], ')')];
+%% report §5.10: several patterns naming no field, which the checker
+%% refuses, are laid out as written
+pattern(#p_constructor{namespace = Namespace, args = {positionals, Patterns}}, Code) ->
+    [namespace(Namespace), token(),
+     bracket(token('('), [pattern(Pattern, Code) || Pattern <- Patterns], ')')];
 pattern(#p_tuple{elements = Elements}, Code) ->
     bracket(token('#('), [pattern(Element, Code) || Element <- Elements], ')');
 pattern(#p_list{elements = Elements}, Code) ->

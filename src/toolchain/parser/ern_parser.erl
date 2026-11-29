@@ -1544,6 +1544,7 @@ parts(#p_list{elements = Elements}) -> Elements;
 parts(#p_cons{head = Head, tail = Tail}) -> [Head, Tail];
 parts(#p_as{pattern = Pattern}) -> [Pattern];
 parts(#p_constructor{args = {positional, Pattern}}) -> [Pattern];
+parts(#p_constructor{args = {positionals, Patterns}}) -> Patterns;
 parts(#p_constructor{args = {named, Fields}}) ->
     [Pattern || #field_pattern{pattern = Pattern} <- Fields];
 parts(#p_bitstring{segments = Segments}) -> [Value || #bit_segment{value = Value} <- Segments];
@@ -1571,6 +1572,8 @@ spread(#p_as{pattern = Pattern} = As) ->
     [As#p_as{pattern = Spread} || Spread <- spread(Pattern)];
 spread(#p_constructor{args = {positional, Pattern}} = Constructor) ->
     [Constructor#p_constructor{args = {positional, Spread}} || Spread <- spread(Pattern)];
+spread(#p_constructor{args = {positionals, Patterns}} = Constructor) ->
+    [Constructor#p_constructor{args = {positionals, Spread}} || Spread <- spread_each(Patterns)];
 spread(#p_constructor{args = {named, Fields}} = Constructor) ->
     [Constructor#p_constructor{args = {named, Spread}} || Spread <- spread_each(Fields)];
 spread(#field_pattern{pattern = Pattern} = Field) ->
@@ -1609,6 +1612,8 @@ pattern_text(#p_constructor{namespace = Namespace, name = Name, args = none}) ->
     ern_namespace:text(Namespace ++ [Name]);
 pattern_text(#p_constructor{namespace = Namespace, name = Name, args = {positional, Pattern}}) ->
     ern_namespace:text(Namespace ++ [Name]) ++ "(" ++ pattern_text(Pattern) ++ ")";
+pattern_text(#p_constructor{namespace = Namespace, name = Name, args = {positionals, Patterns}}) ->
+    ern_namespace:text(Namespace ++ [Name]) ++ "(" ++ texts(fun pattern_text/1, Patterns) ++ ")";
 pattern_text(#p_constructor{namespace = Namespace, name = Name, args = {named, Fields}}) ->
     ern_namespace:text(Namespace ++ [Name]) ++ "(" ++ texts(fun field_text/1, Fields) ++ ")";
 pattern_text(#p_tuple{elements = Elements}) ->
@@ -1698,10 +1703,20 @@ constructor_pattern(Position, Namespace, Name, [{'(', _} | Rest]) ->
         _ ->
             {Pattern, Rest1} = nested_pattern(Rest),
             no_path_pattern(Pattern, Rest1),
-            no_second_positional(Name, Rest1),
-            spanned({namespaced(#p_constructor{span = Position, name = Name,
-                                               args = {positional, Pattern}}, Namespace),
-                     expect(Rest1, ')')})
+            case Rest1 of
+                [{',', _} | Rest2] ->
+                    %% report §5.10: several patterns naming no field, which
+                    %% the checker refuses by the constructor's fields
+                    {More, Rest3} = separated(Rest2, ',', fun nested_pattern/1),
+                    spanned({namespaced(#p_constructor{span = Position, name = Name,
+                                                       args = {positionals, [Pattern | More]}},
+                                        Namespace),
+                             expect_after_items(Rest3)});
+                _ ->
+                    spanned({namespaced(#p_constructor{span = Position, name = Name,
+                                                       args = {positional, Pattern}}, Namespace),
+                             expect(Rest1, ')')})
+            end
     end;
 constructor_pattern(Position, Namespace, Name, Tokens) ->
     spanned({namespaced(#p_constructor{span = Position, name = Name}, Namespace), Tokens}).
@@ -1711,17 +1726,6 @@ named_pattern(Position, Namespace, Name, Tokens) ->
     spanned({namespaced(#p_constructor{span = Position, name = Name, args = {named, Fields}},
                         Namespace),
              expect_after_items(Rest)}).
-
-%% Report §3.5, §11.5: a `,` after a constructor pattern's positional field
-%% is refused as a second positional field in a declaration is, with a help
-%% in a pattern's terms.
-no_second_positional(Name, [{',', Position} | _]) ->
-    Text = atom_to_list(Name),
-    fail(Position, "a constructor has exactly one positional field",
-         "name the fields, `" ++ Text ++ "(x = ..., y = ...)`, or match a tuple, `" ++ Text
-         ++ "(#(..., ...))`");
-no_second_positional(_, _) ->
-    ok.
 
 %% Report §5.6: a path written where a constructor pattern's one
 %% positional field stands, `C(a.b = p)`, is refused as a path.

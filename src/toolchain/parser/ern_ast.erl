@@ -49,6 +49,8 @@ pattern_binders(#p_as{pattern = Pattern} = As) ->
     pattern_binders(Pattern) ++ [binder(As)];
 pattern_binders(#p_constructor{args = {positional, Pattern}}) ->
     pattern_binders(Pattern);
+pattern_binders(#p_constructor{args = {positionals, Patterns}}) ->
+    lists:append([pattern_binders(Pattern) || Pattern <- Patterns]);
 pattern_binders(#p_constructor{args = {named, FieldPatterns}}) ->
     lists:append([pattern_binders(Pattern) || #field_pattern{pattern = Pattern} <- FieldPatterns]);
 pattern_binders(#p_tuple{elements = Elements}) ->

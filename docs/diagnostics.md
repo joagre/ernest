@@ -1373,26 +1373,6 @@ example.ern:1:21: a constructor has exactly one positional field
   | = help: name the fields, `Vec(x : ..., y : ...)`, or hold a tuple, `Vec(#(..., ...))`
 ```
 
-### A constructor pattern with two positional fields (§3.5, §5.10)
-
-```ernest-rejected
-type Point = Point(x : Int, y : Int)
-
-fn first(p : Point) : Int =
-    match p {
-        Point(a, b) -> a
-    }
-```
-
-```console
-$ ern build example.ern
-example.ern:5:16: a constructor has exactly one positional field
-4 |     match p {
-5 |         Point(a, b) -> a
-  |                ^
-  | = help: name the fields, `Point(x = ..., y = ...)`, or match a tuple, `Point(#(..., ...))`
-```
-
 ### A type parameter written twice (§4.3)
 
 ```ernest-rejected
@@ -4046,6 +4026,43 @@ example.ern:5:9: Point has named fields
 5 |         Point(a) -> a
   |         ^^^^^^^^
   | = help: write `Point(x = ...)`
+```
+
+### A constructor pattern with two positional fields (§5.10)
+
+```ernest-rejected
+fn watch() : Unit receiving Down =
+    receive {
+        Down(_, _) -> Unit
+    }
+```
+
+```console
+$ ern build example.ern
+example.ern:3:9: Down has named fields
+2 |     receive {
+3 |         Down(_, _) -> Unit
+  |         ^^^^^^^^^^
+  | = help: write `Down(process = ..., reason = ..., site = ...)`
+```
+
+### A single-positional constructor matched with two positional fields (§5.10)
+
+```ernest-rejected
+fn first(o : Optional(#(Int, Int))) : Int =
+    match o {
+        Some(a, b) -> a
+      | None -> 0
+    }
+```
+
+```console
+$ ern build example.ern
+example.ern:3:9: Some has one positional field
+2 |     match o {
+3 |         Some(a, b) -> a
+  |         ^^^^^^^^^^
+  | = help: match a tuple, `Some(#(..., ...))`
 ```
 
 ### A constructor of named fields matched bare (§5.10)

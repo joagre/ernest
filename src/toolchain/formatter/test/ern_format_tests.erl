@@ -73,6 +73,19 @@ several_positional_fields_test() ->
            "         Int,",
            "         Int)"]).
 
+%% report §11.6, §5.10: a constructor pattern's several patterns naming no
+%% field, which the checker refuses, are laid out as written. A regression
+%% test: the parser refused them, so `ern format` refused the file
+several_positional_patterns_test() ->
+    Laid = ["fn f(o) =",
+            "    match o {",
+            "        Some(a, b) -> a",
+            "      | Geo.Circle(_, Some(c), d) -> c",
+            "    }"],
+    ?assertEqual([list_to_binary(Line) || Line <- Laid],
+                 laid(["fn f(o) = match o { Some(a,b) -> a | Geo.Circle(_,Some(c),  d) -> c }"])),
+    fixed(Laid).
+
 %% report §11.6: only the spaces between tokens change, and a bitstring's
 %% segment is written with its specifiers together. A regression test,
 %% written after the code; it does not cover a segment with a size

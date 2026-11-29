@@ -7160,6 +7160,11 @@ infer_pattern(#p_constructor{span = Span, namespace = Namespace, name = Name,
              Constructed, Bindings, Env3};
         {positional, {named, [#field_pattern{name = Field, pattern = #p_var{name = Field}}]}} ->
             positional_pun(Span, ConstructorInfo, Field, Env);
+        {positional, {positionals, SubPatterns}} ->
+            {tfn, [FieldType], none, _} = ConstructorType,
+            fail(Span, Text ++ " has one positional field", [],
+                 positionals_help(ern_types:resolve(FieldType, TypeState), length(SubPatterns),
+                                  Code, Text));
         {positional, _} ->
             fail(Span, Text ++ " has one positional field", [],
                  "write `" ++ Code ++ "(_)` to match any " ++ Text);
@@ -7241,6 +7246,21 @@ infer_pattern(#p_bitstring{span = Span, segments = Segments} = Pattern, Env) ->
     alignment(Span, TypedSegments, "the pattern"),
     last_sizeless(TypedSegments),
     {Pattern#p_bitstring{segments = TypedSegments, type = ?BYTES}, ?BYTES, Bindings, Env1}.
+
+%% Report §5.10: the help of a single-positional constructor's pattern that
+%% holds Count patterns naming no field: the tuple where the field's
+%% declared type is a type variable, an `...` for each pattern, or a tuple,
+%% one for each of its elements, and elsewhere the pattern of any value.
+positionals_help({tvar, _}, Count, Code, _Text) ->
+    tuple_help(Code, Count);
+positionals_help({ttuple, Elements}, _Count, Code, _Text) ->
+    tuple_help(Code, length(Elements));
+positionals_help(_, _Count, Code, Text) ->
+    "write `" ++ Code ++ "(_)` to match any " ++ Text.
+
+tuple_help(Code, Count) ->
+    Parts = lists:append(lists:join(", ", lists:duplicate(Count, "..."))),
+    "match a tuple, `" ++ Code ++ "(#(" ++ Parts ++ "))`".
 
 %% A field matched in a pattern, at the type its constructor declares.
 check_field_pattern(#field_pattern{span = FieldSpan, name = FieldName,

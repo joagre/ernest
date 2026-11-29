@@ -561,23 +561,37 @@ several_positional_fields_test() ->
                                            #constructor{fields = {positionals, [_, _, _], _}}]}]},
                  ern_parser:parse_string("type Shape = Dot | Box(Int, Int, Int)")).
 
-%% report §3.5, §5.10, §11.5: a `,` after a constructor pattern's
-%% positional field is refused at the `,` as a declaration's second
-%% positional field is, with a help in a pattern's terms; one positional
-%% field, named fields and two constructors side by side parse. A
-%% regression test, written after the code: the parser said only that it
-%% expected `)`, and then gave no help
-second_positional_field_in_pattern_test() ->
-    ?assertMatch({error, #diagnostic{span = {2, 11, _},
-                                     message = "a constructor has exactly one positional field",
-                                     help = "name the fields, `Down(x = ..., y = ...)`, or match"
-                                            " a tuple, `Down(#(..., ...))`"}},
-                 ern_parser:parse_string("fn f(m : Down) : Int = match m {\n"
-                                         "    Down(_, _) -> 1\n}")),
-    ?assertEqual("a constructor has exactly one positional field",
-                 expression_refusal("match t { A(x, y) -> x }")),
-    ?assertEqual("a constructor has exactly one positional field",
-                 expression_refusal("match t { #(A(1, 2), b) -> b }")),
+%% report §5.10: a constructor pattern that holds more than one pattern
+%% naming no field, `V(p, q)`, which Appendix A does not derive, is read,
+%% each an Appendix A pattern, and handed on whole for the checker, which
+%% refuses it by the constructor's fields (ern_typecheck_tests); an `or`
+%% among them is refused as one inside any pattern is. A field pattern
+%% after a positional one and a trailing `,` are refused as what stands
+%% where the patterns are read. One positional field, named fields and two
+%% constructors side by side parse. A regression test: the parser refused
+%% the `,` with a help naming the fields `x` and `y`, which `Down` has not
+several_positional_patterns_test() ->
+    ?assertMatch(#p_constructor{name = 'Down',
+                                args = {positionals, [#p_wildcard{}, #p_wildcard{}]}},
+                 pattern_of("Down(_, _)")),
+    ?assertMatch(#p_tuple{elements = [#p_constructor{namespace = ['Geo'], name = 'Circle',
+                                                     args = {positionals,
+                                                             [#p_var{name = a},
+                                                              #p_constructor{name = 'Some'},
+                                                              #p_tuple{}]}},
+                                      #p_var{name = d}]},
+                 pattern_of("#(Geo.Circle(a, Some(b), #(c, _)), d)")),
+    ?assertEqual({"an `or` stands between a clause's whole patterns",
+                  "write the clause's alternatives out: `Down(p, A) or Down(p, B)`"},
+                 expression_refusal_and_help("match m { Down(p, A or B) -> 0 }")),
+    ?assertMatch({error, #diagnostic{span = {1, 26, _},
+                                     message = "expected `,` or `)` instead of `=`",
+                                     help = undefined}},
+                 ern_parser:parse_expr("match m { Down(p, reason = r) -> 0 }")),
+    ?assertMatch({error, #diagnostic{span = {1, 18, _},
+                                     message = "expected a pattern instead of `)`",
+                                     help = undefined}},
+                 ern_parser:parse_expr("match m { Some(p,) -> 0 }")),
     ?assertMatch(#p_constructor{args = {positional, #p_var{name = x}}}, pattern_of("A(x)")),
     ?assertMatch(#p_constructor{args = {named, [_, _]}}, pattern_of("A(x = a, y = b)")),
     ?assertMatch(#p_tuple{elements = [#p_constructor{name = 'A'}, #p_constructor{name = 'B'}]},
