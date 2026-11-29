@@ -1,6 +1,6 @@
 # Letting go of code no one uses
 
-Status: the reading, 2026-11-29. The design is not written: it waits for comments on this reading, and is then decided with the user. The plan's MVP 4.5, item 2.
+Status: the reading and what it proposes, 2026-11-29. Nothing here is decided: it waits for comments, and is then decided with the user. The plan's MVP 4.5, item 2.
 
 ## The question
 
@@ -55,14 +55,22 @@ Measured by `freed.erl` and `residue.erl`, in bytes. A unit's code, what its loa
 13. **Rows.** `ern_code:unloaded/1` drops a unit's rows and the mark that its bindings have their values. A unit that is to come back keeps both.
 14. **No call time.** Short of tracing, the host keeps no time of a module's last call. A handler sees each reload and not each call.
 
-## What the design answers
+## What this proposes
+
+1. **The forms kept encoded.** A unit no file holds keeps its forms as the encoded chunk its compiled form carries, and they are decoded when a peer or `Code.hashes` asks for them. That returns 76 to 84% of such a unit's memory, and touches only the code table's row and its readers. What a decode costs per request is measured first.
+2. **Then a measure.** What a node that piles up versions and arrivals still holds is measured again, and a let-go is weighed against it.
+
+## What this does not propose
+
+- **A let-go now.** It needs the machinery in *What a let-go gives back* for 5 to 7%.
+- **A reload from the forms.** It takes up to 2.2 s at the call, and gives an arrival no md5 (5, 8).
+- **A request to OTP.** The log's *A Purge Needs Sight* drafted two: a count of funs per module kept by the emulator, and `check_process_code/3` counting funs again when asked. The reload works without either, and the gain asks for neither.
+- **A token of the runtime's own in each fun.**
+- **Freeing the host's own tables.** Module names, export and fun entries and atoms stay counted for the host's life whatever is purged, and bound a node's life as §11.2 states.
+
+## What a later let-go would answer
 
 - What a reload loads: the stripped binary, a fifth of the code and the same md5 by construction, or the forms, which cost nothing more but give no md5 for an arrival and take up to seconds.
 - How every process that runs a program's code carries the handler: the three kinds in 9 among them, and foreign code's processes.
 - When a unit is let go, given 3 and 14.
 - The names in 10, the checks in 11 and the rows in 13.
-- Whether the forms are kept encoded first, which returns more than a let-go does (*What a let-go gives back*).
-
-## If the reload fails
-
-The log's *A Purge Needs Sight* holds two requests to OTP: a count of funs per module that the emulator keeps, or `check_process_code/3` counting funs again when asked. Only where the reload fails does the proposal choose one of them, and the user files it.
