@@ -89,8 +89,11 @@ outside the project.
   entries, function entries and atoms, which never fall (§11.2).
 
   The reading was made on 2026-11-29 (the log's *The Purge's Reading*), and its answers are
-  [`proposals/purge/proposal.md`](proposals/purge/proposal.md)'s, with the probes beside it.
-  The design is written there next and decided with the user. It decides what a reload
+  [`proposals/purge/proposal.md`](proposals/purge/proposal.md)'s, with the probes beside it,
+  and so is what a let-go gives back, its rationale (the log's *What a Let-Go Gives Back*).
+  The design waits until a reader who knows the BEAM has read the proposal, decided with the
+  user that day, and the items below are taken meanwhile in their order. It is then written
+  there and decided with the user. It decides what a reload
   loads, a kept binary or the forms; how every process that runs a program's code carries
   the handler; when a unit is let go; and the names, the checks and the rows that a unit let
   go keeps. The proposal is written for a reader who knows the BEAM, short and in the host's

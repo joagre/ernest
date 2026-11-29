@@ -1,6 +1,6 @@
 # Letting go of code no one uses
 
-Status: the reading, 2026-11-29. The design is not written; it is decided with the user. The plan's MVP 4.5, item 2.
+Status: the reading, 2026-11-29. The design is not written: it waits for comments on this reading, and is then decided with the user. The plan's MVP 4.5, item 2.
 
 ## The question
 
@@ -9,6 +9,21 @@ A node holds every unit it loads for its life (report §11.2). A unit is an Erla
 Since ERTS 9.0, `erlang:check_process_code/3` ignores funs, so nothing tells whether a fun of a module is alive. Here that is not asked. A module that no process runs is deleted and purged. A fun of it, called later, reaches the process's `undefined_lambda/3`, and an external call reaches `undefined_function/3`. A handler there loads the module again, and the call goes on.
 
 All runs are on OTP 29, ERTS 17.1.2. The probes are in [`probes/`](probes/).
+
+## What a let-go gives back
+
+Measured by `freed.erl` and `residue.erl`, in bytes. A unit's code, what its load takes, is the first two columns' sum.
+
+| Unit | A purge returns | Stays for the host's life | Forms, as the code table keeps them | Forms, encoded | Stripped binary |
+|---|---|---|---|---|---|
+| `word_frequency` | 8,008 | 5,854 | 59,080 | 3,367 | 3,022 |
+| `lease_broker` | 31,648 | 13,476 | 297,400 | 13,702 | 9,196 |
+| `markdown` | 152,456 | 78,824 | 1,738,712 | 76,754 | 44,569 |
+| `http` | 233,288 | 134,439 | 2,748,576 | 117,359 | 68,668 |
+
+- A purge returns 58 to 70% of a unit's code. The rest stays for each distinct module the host has loaded, as its atoms do. Two hundred loads and purges of one unit under its own name added 200 bytes in all, so letting go of the same unit again costs nothing more.
+- The units that pile up on a node are those no file holds: a reload's versions, a peer's definitions and a load made from forms. For each, the code table keeps the forms as a decoded term, 4 to 7.5 times the code.
+- So a let-go that keeps the stripped binary returns 5 to 7% of what such a unit costs today. With the forms kept encoded, as the `.erc` holds them, it returns 29 to 38%. Keeping the forms encoded alone, with no let-go, returns 76 to 84%.
 
 ## What the probes show
 
@@ -45,7 +60,7 @@ All runs are on OTP 29, ERTS 17.1.2. The probes are in [`probes/`](probes/).
 - How every process that runs a program's code carries the handler: the three kinds in 9 among them, and foreign code's processes.
 - When a unit is let go, given 3 and 14.
 - The names in 10, the checks in 11 and the rows in 13.
-- The forms. As a term they cost 6.6 times the code they describe, so for a unit no file holds, letting go of its code alone frees about 13% of what it costs.
+- Whether the forms are kept encoded first, which returns more than a let-go does (*What a let-go gives back*).
 
 ## If the reload fails
 
