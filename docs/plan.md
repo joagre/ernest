@@ -26,8 +26,8 @@ outside the project depends on it, so that a break would cost them something, an
 date (the log's *Ernest Stays at 0.x*, which keeps what 1.0 will promise).
 
 **The milestones to come**, in order: MVP 4.18, whose release, 0.12.0, is the launch, with
-its items 5 and 13 left, the announcement and the old site's repository removed, the site
-being live since 2026-11-29; and MVP 4.5 after it. Each section's opening says what the milestone is and names the
+its item 13 left, the old site's repository removed, the site being live since 2026-11-29
+and the announcement the user's; and MVP 4.5 after it. Each section's opening says what the milestone is and names the
 log entry that placed it.
 
 **A line stands before the launch**, drawn on 2026-11-19 (the log's *The Line Before the
@@ -55,16 +55,11 @@ announcement waits with the site, since it sends a reader there. Its release is 
 and it is 0.12.0, decided with the user on 2026-11-28 (the log's *The Launch's Release Is
 0.12.0*).
 
-### Left, in order
+### Left
 
 The order was decided with the user on 2026-11-28 (the log's *ernest-httpd's Lines Are All
 In*), and item 13 joined it on 2026-11-29.
 
-- **5. The announcement**. The user's `~/announcement.txt` outside the repository shows
-  a shell's start line. `make version` does not write it and no test holds it, so the user
-  sets it to the release's version before sending it (the log's *The Front Page in the
-  Announcement's Manner*). Two more of the draft's sentences differ from 0.12.0, which the
-  log's *Ernest 0.12.0* names.
 - **13. The repository `ernest-lang.org` removed**, the milestone's last item, added on the
   user's word of 2026-11-29 (the log's *The Old Site's Repository Goes Last*). It is
   `joagre/ernest-lang.org` on GitHub, public, a `README.md` and a `site` directory last
@@ -76,7 +71,7 @@ In*), and item 13 joined it on 2026-11-29.
 ### Closed
 
 They were taken in this order: items 7, 1, 9, 6, 11 and 10, closed 2026-11-28; then items
-8, 2, 3, 12 and 4, closed 2026-11-29.
+8, 2, 3, 12, 4 and 5, closed 2026-11-29.
 
 - **1. What ernest-httpd's review found of security**, closed 2026-11-28. ernest-httpd's
   session mends its own. What was Ernest's, entries 35 to 37 and 61 of that server's
@@ -129,6 +124,12 @@ They were taken in this order: items 7, 1, 9, 6, 11 and 10, closed 2026-11-28; t
   today (the log's *The Server's Answers*, its paragraph *New code under traffic*, and *A
   Deploy Ends the Shells That Run*). What Ernest lacks for it is feedback 261, MVP 4.5's
   item 4.
+- **5. The announcement**, closed 2026-11-29 on the user's word, the user sending it (the
+  log's *The Announcement Is the User's*). The user's `~/announcement.txt` outside the
+  repository shows a shell's start line. `make version` does not write it and no test holds
+  it, so the user sets it to the release's version before sending it (*The Front Page in
+  the Announcement's Manner*). Two more of the draft's sentences differ from 0.12.0, which
+  the log's *Ernest 0.12.0* names.
 - **6. Which libraries become packages**, closed 2026-11-28, each answer decided with the
   user (the log's *What Stands on Every Load Path*, *The Libraries' Proposal Written*, *The
   Host Does the Work*, *Appendix G States Its Rule*, *The Draw Named in Rule 3*, *The
