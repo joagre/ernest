@@ -240,6 +240,8 @@ httpd$ sudo systemctl restart ernest-httpd.service
 httpd$ sudo journalctl -u ernest-httpd.service --no-pager -n 100
 ```
 
+A command line the rule does not hold, `sudo systemctl restart ernest-httpd` or `sudo systemctl status ernest-httpd.service`, asks for `httpd`'s password, and with `-n` says `sudo: a password is required`; it runs nothing.
+
 ## 9. The certificate
 
 One certificate names the four hosts, issued by certbot in webroot mode against the challenge's directory, which the server's redirect listener serves on 80. The deploy hook, installed first, copies it into the node's directory and restarts the server:
