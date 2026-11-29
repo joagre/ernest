@@ -271,9 +271,13 @@ The runtime's lines, the command line's, the libraries', the site generator's an
 #### Helps for the habits of other languages, and whom the parser's helps serve
 
 - **N 9, M 13, L 3 (the helps), L Where the language (braces, `Io.println`)** `3` user — about 30 first slips, Gleam's and Erlang's habits among them (`made : 0`, `(1, "a")`, `reply(n)`, `return`, `Ok`, `case`, `!`, `{a, b}`, `quit`, a two-statement clause without braces, `Io.println` of an `Int`), get no help, or "a call is written `f(x)`", given misleadingly for `case`, `not`, `andalso`, `div`, `rem`, `catch`, `try`. Fix: a help for each, as the three tables list. Owner: front+checker+report. Decide: which are built before the tag, and which wait for item 177's *an error's help*.
+  - Decided with the user on 2026-11-29: item 177, an error's help, each help decided there with the readers' three tables as its evidence. The guide's §10 gains Erlang's spellings now, a table of seventeen rows, made (the log's *Erlang's Spellings in the Guide, and Import at the Prompt*).
 - **M 2** `3` user — at the prompt, `import counter` and `import gleam/io` get "a call is written `f(x)`"; only `import Counter` gets the `import` help, which a file gives at a declaration's place. §11.5 (`toolchain.md:587`) gives it "where the parser expects a declaration, or before a type name", and the prompt's input start reads either way. Fix: the help after the name `import` at the prompt, whatever follows. Owner: front+report. Decide: whether a prompt input's start is a declaration's place for this help.
+  - Decided with the user on 2026-11-29: the name `import` at the start of an input at the prompt gets the help, whatever follows it, and §11.5 says so. It is built for 0.12.0.
 - **P 10** `3` — `toolchain.md:587` (§11.5): the `import` help serves a reader of other languages, where principle 1's reader knows SML, OCaml and Erlang; `open List` and `-import(lists, [map/2]).` get nothing, and the parser knows one word outside Appendix A. Fix: give `open` the same help, or say the list's helps are for readers of other languages. Owner: report+front. Decide: whom §11.5's parser helps serve.
+  - Filed, decided with the user on 2026-11-29: item 177, an error's help, with `open`.
 - **C1 6 (default parameter)** `3` — `fn f(x = 1)` and `fn f(x : Int = 1)` print "expected `,` or `)` instead of `=`"; a default parameter, which Python and Kotlin users write, is a place the report is silent on. Fix: a help and its sentence in §11.5. Owner: report+front. Decide: does a default parameter get a help of its own, and what text?
+  - Filed, decided with the user on 2026-11-29: item 177, an error's help.
 
 #### The guide's recuts: what moves, and what is cut
 
@@ -386,6 +390,7 @@ The runtime's lines, the command line's, the libraries', the site generator's an
 
 - **P 19** `4` — `ern build m2.ern` builds no module it uses, `compile Geo first` with `geo.ern` beside it. Filed: item 177 (*N 6*, the advice to compile a module first, in MVP 4.5).
 - **L 3 (guide §10)** `4` user — guide §10 maps Erlang's meanings and gives no spelling (`!`, `M:f`, `{a, b}`, `case`, `%`, `/=`). Filed: item 177 (its *L3*, whether the guide's §10 grows).
+  - Made on 2026-11-29, decided with the user: the guide's §10 has the table, *How it is written*. Item 177's *L3* is answered by it.
 - **N 29** `4` — no type alias: `Address(Ledger.Msg)` 8 times, `Either(Ledger.Refusal, ...)` 6. Filed: felt 286.
 - **N 27** `4` — an answer that is an `Optional` arrives as `Optional(Optional(a))`, with no flatten and no identity. Filed: felt 287.
 - **M 21** `4` — `export let empty = Tally(Map.empty)` is no constant and answers `Left(Io.NotLoaded(...))` from a peer, found at run time, while why.md's `Stack([])` crosses; nothing at the build tells them apart. Filed: felt 295.

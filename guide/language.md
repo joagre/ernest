@@ -3447,6 +3447,28 @@ Ernest runs on the Erlang runtime, and a program in it is processes that send me
 - Integers are exact and of arbitrary precision, to the limit Erlang's have. On `Int`, `/` is Erlang's `div` and `%` is `rem`.
 - A `foreign fn` calls an Erlang function directly, `"ets:lookup/2"`, and the values cross as report §12.2 lists: a constructor is a tagged tuple or an atom, and a `String` is a UTF-8 binary.
 
+**How it is written.** Each row is Erlang's form and Ernest's for the same thing:
+
+| Erlang | Ernest |
+|---|---|
+| `X`, `Count` | `x`, `count`: a name is lowercase, and an uppercase name is a type or a constructor (§2.2) |
+| `X = 1,` and the next expression | `let x = 1;` in a block, `{ let x = 1; x + 1 }` (§2.2) |
+| `% a comment` | `// a comment` |
+| `lists:map(F, L)` | `List.map(l, f)`: a module's name is uppercase and a `.` follows it |
+| `{A, B}` | `#(a, b)` |
+| `[H \| T]`, `L1 ++ L2` | `h :: t`, `l1 <> l2` |
+| `<<"abc">>`, `<<1, 2>>` | `"abc"`, a `String`, and `<<1, 2>>`, a `Bytes` |
+| `case X of P -> E end` | `match x { p -> e }`, its clauses parted by `\|` |
+| `f(0) -> a; f(N) -> b.` | one clause, `fn f(n) = match n { 0 -> a \| _ -> b }` |
+| `fun(X) -> X + 1 end` | `fn(x) = x + 1` |
+| `Pid ! Msg` | `send(address, message)` |
+| `receive P -> E after 1000 -> T end` | `receive { p -> e \| after 1000 -> t }` |
+| `=:=`, `=/=`, `=<` | `==`, `!=`, `<=` |
+| `andalso`, `orelse`, `not` | `&&`, `\|\|`, `!` |
+| `R#person.age`, `R#person{age = 2}` | `r.age`, `Person(..r, age = 2)` (§2.4) |
+| `io:format("~p~n", [X])` | `Io.println(Io.show(x))` |
+| `-module(m).`, `-export([f/1]).` | the file's path names the module, and `export fn f` exports (§7.1) |
+
 **What differs.**
 
 - A mailbox has a type, so a message not of the mailbox's type is a compile error, not a message that sits in the mailbox forever; one of its type that no clause takes still sits there (§4.4).
