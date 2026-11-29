@@ -150,10 +150,13 @@ then joins OTP's queue (`docs/otp_bugs.md`), since OTP's answer takes OTP's time
   of what two files of this repository must agree on. Nothing is built until the user says
   it is ready.
 
+  Decided with the user that day (*Ernest's Session Operates the Web Machine*): Ernest's
+  session operates the live machine as `httpd`, each deploy on the user's word, and a rule
+  of `sudo`, `site/deploy/sudoers`, gives `httpd` the unit's stop, start and restart and
+  its journal. What writes under `/etc` or `/usr/local` stays the user's hands, the rule's
+  own installation among it.
+
   To decide with the user, in this order:
-  - that Ernest's session operates the live machine, which it does not touch today. The
-    proposal's *Who runs what on the machine*: as `httpd`, each deploy on the user's word,
-    the superuser's steps typed by the user;
   - that the split changes one line of the server beyond a path, its Makefile's `smoke`
     taking `CONFIG=`, and renames `deploy/config.json` there as a test's input;
   - that the proposal is ready.

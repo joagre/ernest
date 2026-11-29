@@ -57,7 +57,7 @@ One commit, by paths, while no session works there and its tree is clean, pushed
 
 ## What is built here
 
-- `site/deploy/`, the files above, from the server's last commit. Its `Containerfile` is newer than the image the machine runs, since it writes each `ernest.conf` whole, so the image is built again at the first deploy.
+- `site/deploy/`, the files above, from the server's last commit, and `sudoers`, new, which *Who runs what on the machine* gives. The steps gain its installation, the user's to run once. Its `Containerfile` is newer than the image the machine runs, since it writes each `ernest.conf` whole, so the image is built again at the first deploy.
 - `site/deploy/README.md`, the steps rewritten for where the files come from: the deployment's files from a checkout of this repository, the site from `make site TAG=`, Ernest and the server each from its release archive. The step that writes the `shell` member goes. Four short sections say which steps run again and as which user: *A new site*, *A new Ernest*, *A new server* and *A changed configuration*.
 - `docs/design/site.md`'s *The deployment*, and its six sentences re-pointed.
 - `docs/clean_room.md`'s sentence: a part one repository hands to another is moved whole by the receiving session.
@@ -79,17 +79,27 @@ The server's test compared each file with its design line by line. That is not b
 
 ## Who runs what on the machine
 
-The steps divide by user. The server's user, `httpd`, installs Ernest and the server under its prefix, builds the image, writes the configuration, copies the site and runs the smoke test. The superuser installs the unit, the certificate's hook and the rotation, builds OTP, restarts the unit and reads its journal. `httpd` is in no group that may use `sudo`.
+Decided with the user on 2026-11-29 (the log's *Ernest's Session Operates the Web Machine*).
 
-Proposed:
+The steps divide by user. The server's user, `httpd`, installs Ernest and the server under its prefix, builds the image, writes the configuration, copies the site and runs the smoke test. The superuser installs the unit, the certificate's hook and the rotation, builds OTP, stops and starts the unit and reads its journal. `httpd` is in no group that may use `sudo`.
 
-- **This session operates the machine as `httpd`**, over `ssh` from the development machine, and never as the superuser.
-- **A deploy waits for the user's word**, as a push does. A read needs none: the unit's state, a file's digest, the site fetched from outside.
-- **The superuser's steps stay the user's hands.** The session stages everything as `httpd`, gives the exact lines, and waits. A deploy that needs a restart is one line typed by the user, and the session runs the smoke test after it.
+- **This session operates the machine as `httpd`**, over `ssh` from the development machine.
+- **A deploy waits for the user's word**, as a push does. A read needs none: the unit's state, its journal, a file's digest, the site fetched from outside.
+- **A rule of `sudo` gives `httpd` the unit and its journal**, and nothing else. `site/deploy/sudoers`, installed by the superuser as `/etc/sudoers.d/ernest-httpd`, mode 0440, and checked by `visudo -c`:
 
-A rule that let `httpd` restart its own unit was weighed and is not proposed. It would make a deploy one unattended run. It would also be a file of privileges to own on a public machine, for a restart that comes a few times a month, and the user's hand on the one step that takes the site down costs a minute. If deploys come more often than that, it is weighed again.
+  ```
+  httpd ALL=(root) NOPASSWD: /usr/bin/systemctl stop ernest-httpd.service, \
+      /usr/bin/systemctl start ernest-httpd.service, \
+      /usr/bin/systemctl restart ernest-httpd.service, \
+      /usr/bin/journalctl -u ernest-httpd.service --no-pager, \
+      /usr/bin/journalctl -u ernest-httpd.service --no-pager -n 100
+  ```
 
-A new site alone needs no restart and no superuser: the server serves a file at the next request.
+  Each command is written whole, with its arguments, so `sudo` takes no other. `journalctl` runs with no pager, since a pager run as the superuser gives a shell. So a deploy is one run: staged as `httpd`, the unit stopped and started, the smoke test, and the way back where a check fails.
+- **`httpd` is not made a member of the group `sudo`.** The account runs the public server and every visitor's container, so whoever broke out of either would be the superuser. The rule above grants that account nothing it lacks: it may kill its own server today, and reads what the server wrote.
+- **What writes under `/etc` or `/usr/local` stays the user's hands**: the unit, the hook, the rotation, this rule and OTP. A rule for any of them would let `httpd` install a file of its own choosing as the superuser. They change seldom; the session gives the exact lines and waits.
+
+A new site alone needs no restart and no `sudo`: the server serves a file at the next request.
 
 ## What the first deploy meets
 
