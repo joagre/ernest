@@ -339,7 +339,9 @@ The runtime's lines, the command line's, the libraries', the site generator's an
 #### The end of a run (§8.6): a late `Os.exit`, and a node's work after the wait
 
 - **C7 1** `3` false — §11.8 (`toolchain.md:682`), §8.6 (`language.md:1054`), `ern_rt:exit_read/2`: after main's return begins the end, a later `Os.exit(7)` then a termination ends with 7, where both sentences give the return's 0; `termination_after_a_late_exit` asserts 7 citing §11.8. Fix: §8.6 gains "An `Os.exit` once the end has begun gives its status in place of what began the end, and a termination after it keeps it", and §11.8 follows. Owner: report+runtime. Decide: the reader's sentence for §8.6?
+  - Made, 2026-11-29: the behavior was decided with the user on 2026-11-28 (the log's *An Os.exit After the Wait Gives Its Status*), and its entry left §8.6 as it was. §8.6 and §11.8 now give a termination the status of an `Os.exit` since the end began (the log's *The End's Status in Its Sentences*).
 - **C7 2** `3` — §8.6, §8.7 *Its start and its end*: after the wait, a node still starts a process kept for an adapted address and runs its function for a peer's message, which may give the node its status; no sentence says so, and `exit_after_the_wait` relies on it. The known issue "On a node, a `Tcp.connect` in an adapted address's function" is a neighbor. Fix: one sentence in §8.6. Owner: report. Decide: the sentence, and whether the known issue's line joins it.
+  - Filed, 2026-11-29: known, the line on a `Tcp.connect` in an adapted address's function widened. A peer's message applied during the end's flush is a corner built on purpose.
 
 #### How `Tcp` reads a host text beside `Tcp.ipAddress`
 
