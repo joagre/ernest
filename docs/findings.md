@@ -358,6 +358,7 @@ The runtime's lines, the command line's, the libraries', the site generator's an
 #### A module's `on_load`: when it loads, and when its failure is reported
 
 - **P 2, K 9, P 14, P Copies (a further load), C4 clarity 1** `3` — §11 (`toolchain.md:90`), §12.3 (`:893`), §12 (`:807`); `ern_code.erl:114-119`, `ern_rt.erl:3714-3718`: a failed `on_load` is reported at the run's start with no call (status 0), and at each call, which loads again, where the comments say it runs once; `the host cannot load m.beam` drops the host's reason. Fix: §12.3 says when the module loads, and the refused file's reason is written or said not to be; the comments follow. Owner: report+runtime. Decide: when reports come, whether a call loads again, §12.3's two sentences.
+  - Made, 2026-11-29: the behavior was decided with the user on 2026-11-28, the unit's load staying on purpose and a failing `on_load` function running at the unit's load and at the call (the log's entry on the tracker's issue 1, *No further load*). §12.3 says so, and that wording a cause loads nothing (the log's *When an on_load Function Runs, in §12.3*). The refused file's reason is a new line of the known issues. *C4 clarity 1*'s comments follow with the runtime's next diff.
 
 #### Alone
 
