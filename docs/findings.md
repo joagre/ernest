@@ -271,8 +271,11 @@ The runtime's lines, the command line's, the libraries', the site generator's an
 #### The `Process.run` help: where it is given, and what stands in its place
 
 - **P 3, K 17, C2 1** `3` false — `toolchain.md:582` (§11.5), `ern_typecheck.erl:6095-6108`: the help names a fix that deadlocks (`faulted: deadlock`) for a callee that receives what others send to the caller, and for `fn me() … = self()` gives an ended process's address; at a top-level `let`, where it is the one fix, no help comes. Fix: give it at a top-level `let`; in a body, name it only for a callee that makes its own senders, or drop it. Owner: report+checker. Decide: whether the help stays, narrowed, or goes.
+  - Decided with the user on 2026-11-29: the help leaves a function's body, where giving the caller its mailbox type is always a fix, and stands at a top-level `let`, where it is the one fix. §11.5 says so (the log's *The Process.run Help Stands at a Top-Level Let*). It is built for 0.12.0.
 - **U 6** `3` user — `toolchain.md:582` (§11.5), met at `tour/README.md:65-69` and `guide/why.md:157-165`: a caller with another mailbox, `fn other() : Unit receiving String = Counter.count(0)`, gets no `Process.run` help, where a caller that receives nothing does, though `why.md:171` names the same remedy. Fix: the mismatch names `Process.run` too. Owner: report+checker. Decide: whether a mailbox mismatch at a call gets the `Process.run` help.
+  - Dropped, decided with the user on 2026-11-29: the help was taken back from the refusal of two mailbox types on 2026-11-28, since the refusal means a loop to start as well as a wait to run (the log's *Six Helps for a First Reader*), and that stands.
 - **C2 7** `3` — `use_effect` 5998-6003, `spawn_help`: `spawn(loop(0))` in a function's body gets "write `spawn(fn() = loop(0))`" in place of the `Process.run` help; no report sentence states the spawn help. Fix: §11.5 gains its sentence, stating that it stands in the `Process.run` help's place. Owner: report+checker. Decide: the sentence, and its text.
+  - Made on 2026-11-29: §11.5 states the help that writes the lambda, for any effect error of a call written as a `spawn`'s whole argument. It no longer stands in another help's place.
 
 #### What `docs/soundness.md` argues, after §6.5, §7.3 and §8.4 changed
 
