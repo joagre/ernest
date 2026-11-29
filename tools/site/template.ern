@@ -169,7 +169,12 @@ export fn escaped(text : String) : String =
 
 /// The page's text: its lines, each ended by a line feed.
 export fn text(lines : List(Line)) : String =
-    String.join(List.map(lines, fn(line) = lineText(line) <> "\n"), "")
+    linesText(List.map(lines, lineText))
+
+/// The lines' text, each line ended by a line feed, as a page's is and
+/// every file of lines the generator writes.
+export fn linesText(lines : List(String)) : String =
+    String.join(List.map(lines, fn(line) = line <> "\n"), "")
 
 fn lineText(line : Line) : String =
     match line {

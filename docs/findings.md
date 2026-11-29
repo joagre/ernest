@@ -84,6 +84,7 @@ The `1` and `1r` lines are made, on 2026-11-29 by the session, but *E 5*, whose 
 #### stdlib+libs
 
 - **E 5** `1` — `tcp.ern` `ipAddress`, `http.ern` `target` and `filePath` pages: no example line shows an edge the new sentences state (a leading zero, userinfo or an empty host, an absolute form), and `target`'s `Host` paragraph names no `Uri.parseAuthority`. Fix: one example line each, `Tcp.ipAddress("192.0.2.07")` waiting on E 1's verdict, and a *See also* naming `Uri.parseAuthority`. Owner: stdlib+libs.
+  - `Http.target` and `Http.filePath` have their examples. A *See also* may name another library's module and none of its declarations (`ern_doc_tests:see_also/2`), so `target`'s paragraph on the `Host` header names `Uri.parseAuthority` in its prose. `Tcp.ipAddress`'s example waits on *E 1*.
 
 ### `1r`, fix: the report
 
@@ -93,6 +94,8 @@ The `1` and `1r` lines are made, on 2026-11-29 by the session, but *E 5*, whose 
 - **K 13 (chain)** `1r` — `language.md:825` (§6.5): "a process it spawns heads a chain of its own" uses "chain", explained only in E.24 (`library.md:983`). Fix: cite Appendix E.24 there. Owner: report.
 
 ### `2a`, fix: code where nothing seen changes
+
+The runtime's lines, the command line's, the libraries', the site generator's and the tests' are built, on 2026-11-29, by five builders, each in a clone of its own, and applied and read by the session (the log's *The Review's First Round Built*). A part that is not built is noted beneath its line. The parser's, the checker's and the standard library's lines wait for the `decide` lines of their files.
 
 #### front
 
@@ -131,6 +134,7 @@ The `1` and `1r` lines are made, on 2026-11-29 by the session, but *E 5*, whose 
 - **C4 clarity 10** `2a` — `ern_tcp.erl:147`: the comment's subject is unclear. Fix: "Unset, it has the host's process of the connection read 5,000 ms in its `terminate`". Owner: runtime.
 - **C4 clarity 4** `2a` — `ern_tcp.erl:784-793`, `accept_closed/2`'s comment: omits a fault from the ways the socket closed. Fix: add "a fault sent it (ern_rt:fault_ended/1)". Owner: runtime.
 - **C4 clarity 5** `2a` — `ern_tcp.erl:937-940`, `971-974` and `977-981`: one form three times (stop the writer, close, exit), whose copies must agree. Fix: one helper, `ended(Connection, ExitReason)`. Owner: runtime.
+  - Built as `die_with/2`, the name `ern_os`'s own takes by *C4 clarity 8*: the function gives no value, and `ended/2` would be a participle (`docs/code_style.md`).
 - **C4 clarity 6** `2a` — `ern_tcp.erl:978`: `Ended` names an exit reason, where elsewhere in the module it is the socket's end's moment. Fix: `ExitReason`. Owner: runtime.
 - **C4 Changed behaviors no test** `2a` — runtime tests: no test holds `ern_os:over/2`'s fault clause on an exited program, `listener_closed/1`'s fault clause, a fault on a TLS socket, `fault_ended/1`'s `program_end` branch, a bad message to a socket or a program, or a `readForever` a fault ends. Fix: one test each, citing §6.5, §8.4, E.18, E.23. Owner: runtime.
 
@@ -142,6 +146,7 @@ The `1` and `1r` lines are made, on 2026-11-29 by the session, but *E 5*, whose 
 - **C5 4** `2a` — `ern_cli_tests.erl:2484-2489`, `nearest_name_help_test`: the `gg` fixture scores 0.833, below the 0.85 bar, so it cannot test the out-of-reach help's precedence over the nearest name. Fix: use `total` and `totals`. Owner: cli.
 - **C5 8** `2a` — `ern_shell.erl:3046-3050` and `ern_build.erl:1821-1826`: one chain of helps (`library_hidden`, `found_nowhere`, `nearest_hinted`), written twice and deeply nested, whose copies must agree. Fix: bind `IsFound` first, and give both callers one `ern_build` helper. Owner: cli+shell-erl.
 - **C5 The new tests** `2a` — the build's and the shell's tests: no test holds the help in `:reload`'s path (`compiled_again/2`, 4512-4516), a type's nearest name in `ern build` or a type's help at the prompt, the absence of `:browse` in a `:load`ed module's source, or a startup file's input. Fix: one case each, citing §11.5. Owner: cli+tests.
+  - Built but the `:browse Prelude` case, which waits on *C5 3*.
 
 #### stdlib
 
@@ -156,18 +161,22 @@ The `1` and `1r` lines are made, on 2026-11-29 by the session, but *E 5*, whose 
 - **C7 7** `2a` — `ern_docs_tests:790-791`: "left out five" has no noun. Fix: "A regression: a list written out by hand left out five of the top directories". Owner: tests.
 - **C7 13** `2a` — `ern_docs_tests:793`: `Tops` runs `git ls-files` once per document for one answer. Fix: compute it once in `document_paths_test`. Owner: tests.
 - **C7 10** `2a` — `ern_nodes_tests:3866`, `:8679`: `writeMegabyte`, `ern_kept_held:held/0` and `Firer` do not say their work. Fix: `started`/`spawnedAndWritten`, `until_delivered/0`, `FireSocket`. Owner: tests.
+  - `Firer` and `held/0` are renamed. `writeMegabyte` stays, dropped: `started` names another function of the program, `spawnedAndWritten` is no verb, and an older test's program has the same name for the same work.
 - **C7 5** `2a` — `ern_nodes_tests:8504-8517`, `:8602-8616`, `:8728-8742` and four older tests: one six-line two-node setup repeated; `kept_wrap_fault` and `kept_wrap_fault_after_return` share their ending. Fix: one helper that starts the program on a beside a bare b, and one test over a table of {program, printed, said}. Owner: tests.
 - **C7 8** `2a` — `ern_site_tests:8-14`: the header's list of what each test holds omits robots and the sitemap. Fix: add both. Owner: tests.
 - **C7 9** `2a` — `ern_site_tests:257`, `:259`: `Written` holds the expected text, and `26` restates `pages/0`'s count. Fix: `Expected`, and `length(files(?EXPECTED)) - 1`. Owner: tests.
 - **C5 5** `2a` — `test/ern_shell_tests.erl:6014-6041`: the prompt test cannot fail if the `:load` moved after the other two helps in `load_hinted/2`. Fix: add C5 1's `Greet.Extra` case, expecting the nearest name, once C5 1 is decided. Owner: tests.
 - **C7 12** `2a` — `test/ern_shell_tests.erl:6014-6018`: comment hard to parse. Fix: "where no name is above the bar (`foldl`, 0.767 to `foldLeft`) and `:browse` takes the namespace, with the `:browse` that lists its names". Owner: tests.
 - **C7 Changed behaviors no test** `2a` — site and nodes tests: no test holds the sitemap's percent-encoding of a segment, or two `Os.exit`s after the wait (the first gives the status); the `:browse Prelude` help waits on C5 3. Fix: one case each. Owner: tests.
+  - The sitemap's encoding of a segment has its test. The two `Os.exit`s after the wait have none: each caller blocks once its exit is sent, so no test orders the two, and what one would assert is *C7 1*'s to decide.
 - **E 3 (`siteAddress`, `urls`, `located`)** `2a` — `tools/site.ern:47`, `:258`, `:274`: `siteAddress` is an origin where an address is a page's path, `urls` holds lines, `located` answers a URL. Fix: `siteOrigin`, a name for the lines, `urlOf`. Owner: tests.
 - **E 9** `2a` — `tools/site.ern:271-278`, `located`: percent-encodes characters a path segment may hold raw, so a page named with `@` would be listed under another URL; no page today has one. Fix: say in the comment that every name is unreserved (or encode only what a segment cannot hold). Owner: tests.
+  - The comment's fix is taken. A page's name that held `@`, `:` or a sub-delimiter would be listed encoded where its links name it raw; no page of the repository has one.
 - **E 8** `2a` — `tools/site.ern:282-283`: robots.txt is written through `Template.Line`, a line a template's indentation reaches. Fix: join the lines with a line feed after each (see E 11). Owner: tests.
 - **E 4** `2a` — `tools/site/check.ern:9`, `:53-56`: `pages` gives the link check a second job, answers in `Fs.list`'s unspecified order, and walks the site a second time. Fix: `checked` answers the sorted addresses it walked, and the sitemap is written from them after the check. Owner: tests.
 - **C7 6, E 3 (`Check.pages`)** `2a` — `tools/site/check.ern:55` beside `:30`: the export `pages` answers addresses, while the local `pages` holds `Read` records. Fix: rename the export `addresses`. Owner: tests.
 - **C7 11, C7 Kept (10000 ms)** `2a` — `ern_integration_tests:1861-1902` and `ern_tcp_tests:3856`: fixed 10 s bounds where the harness's rule gives `wait_ms`, and a `DOWN` receive with no bound. Fix: `ern_harness:wait_ms()`, the `waitMs()` declaration, and an `after` on the `DOWN`. Owner: tests+runtime.
+  - Built in `ern_integration_tests`, whose test counts eight steps. `ern_tcp_tests:tls_taken/2` keeps its 10 s, dropped: the runtime's unit tests do not load the harness, and bound each wait by a figure of their own at 83 sites.
 - **E 2** `2a` — `tools/site.ern:47` and `site/templates/base.html:10`: the site's origin written twice; robots.txt builds its URL by hand, and `sitemap.xml` stands twice (:248, :264). Fix: a token in base.html filled from `siteAddress`, and `"Sitemap: " <> located("/sitemap.xml")`. Owner: tests+site.
 - **C7 3, C7 Kept (`build/`)** `2a` — `ern_docs_tests.erl:784-795`, `exists/1` at :813: the paths test claims to check `build/`, but `exists/1` passes every path git ignores, so a `build/` path never fails, at one `git check-ignore` each. Fix: drop `"build/"` from `Tops` and from the comment. Owner: tests.
 

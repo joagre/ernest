@@ -2438,13 +2438,14 @@ hidden_name_help_test() ->
                {"top/shell.ern", Calls}],
               <<"shell.ern:1:51: unknown name Top.Shell.Util.g\n">>, none}]].
 
-%% report §11.5: `ern build` helps an unknown qualified name with the
-%% nearest name of its kind its namespace exports, a library's and a
-%% program's module's alike, written in its shortest form where the error
-%% stands, and with none where none is above the bar, `foldl` 0.767 like
-%% `foldLeft`, nor with `:browse`, the prompt's; a help §4.2 gives stands in
-%% its place, the one that names a nearer module hiding the root's and the
-%% one that names a module hiding a library's
+%% report §11.5: `ern build` helps an unknown qualified name, a type's
+%% among them, with the nearest name of its kind its namespace exports,
+%% the standard library's and a program's module's alike, written in its
+%% shortest form where the error stands, and with none where none is above
+%% the bar, `foldl` 0.767 like `foldLeft`, nor with `:browse`, the
+%% prompt's; a help §4.2 gives stands in its place, the one that names a
+%% nearer module hiding the root's, though `totals` is near `total` at
+%% 0.944, and the one that names a module hiding a library's
 nearest_name_help_test() ->
     Dir = tmp(),
     write(Dir, "src/shapes.ern", "export type Shape = Circle(Float) | Square(Float)\n"
@@ -2456,6 +2457,7 @@ nearest_name_help_test() ->
           "fn b() : Shapes.Shape = Shapes.Circel(1.0)\n"
           "fn c() : Unit = List.foreach([1], fn(x) = Unit)\n"
           "fn d() : Int = List.foldl([1], 0, fn(s, x) = s + x)\n"
+          "fn e(s : Shapes.Shap) : Int = 0\n"
           "export fn main() : Unit = Unit\n"),
     {1, Said} = said(["build", "--build-root", Dir ++ "/build", Dir ++ "/src"]),
     [?assertMatch({Line, {_, _}}, {Line, binary:match(Said, Line)})
@@ -2465,16 +2467,18 @@ nearest_name_help_test() ->
                  <<"help: the nearest name Shapes exports is `Shapes.Circle`\n">>,
                  <<"help: the nearest name List exports is `List.forEach`\n">>,
                  <<"main.ern:4:16: unknown name List.foldl\n">>,
+                 <<"main.ern:5:10: unknown type Shapes.Shap\n">>,
+                 <<"help: the nearest name Shapes exports is `Shapes.Shape`\n">>,
                  <<"shell.ern:1:30: unknown name Top.Shell.Codec.encod\n">>,
                  <<"help: the nearest name Top.Shell.Codec exports is `Codec.encode`\n">>]],
     ?assertEqual([nomatch], [binary:match(Error, <<"help:">>)
                              || Error <- binary:split(Said, <<"\n\n">>, [global]),
                                 binary:match(Error, <<"List.foldl\n">>) =/= nomatch]),
     Hidden = tmp(),
-    write(Hidden, "src/util.ern", "export fn g() : Int = 1\n"),
-    write(Hidden, "src/top/shell/util.ern", "export fn gg() : Int = 2\n"),
+    write(Hidden, "src/util.ern", "export fn total() : Int = 1\n"),
+    write(Hidden, "src/top/shell/util.ern", "export fn totals() : Int = 2\n"),
     write(Hidden, "src/top/shell.ern",
-          "export fn main() : Unit = Io.println(Int.toString(Util.g()))\n"),
+          "export fn main() : Unit = Io.println(Int.toString(Util.total()))\n"),
     write(Hidden, "src/json.ern", "export fn encode(n : Int) : String = \"x\"\n"),
     write(Hidden, "src/user.ern", "export fn coded() : String = Json.encod(1)\n"),
     {1, HiddenSaid} = said(["build", "--build-root", Hidden ++ "/build", Hidden ++ "/src"]),

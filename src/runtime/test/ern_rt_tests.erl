@@ -1153,7 +1153,6 @@ end_takes_late_spawns() ->
 %% frame of a program's
 fault_reports_test() ->
     Self = self(),
-    Reporter = fun(Report, _Peer) -> Self ! {reported, Report} end,
     ok = ern_rt:run_main(
            fun() ->
                ern_rt:faults(ern_rt:adapted(ern_rt:self(), fun(Report) -> {first, Report} end)),
@@ -1180,12 +1179,11 @@ fault_reports_test() ->
                ern_rt:wait_for_deliveries(),
                ern_rt:untimed(),
                Self ! {first, receive {first, _} -> true after 0 -> false end}
-           end, <<"M.main">>, ern_helpers:quiet(#{faults => Reporter})),
+           end, <<"M.main">>, ern_helpers:quiet(#{faults => ern_helpers:reporter()})),
     ?assertEqual([{<<"M.twice:4">>, <<"division by zero">>, false},
                   {<<"M.twice:4">>, <<"division by zero">>, true}], ern_waits:wait(reports)),
     ?assertEqual(false, ern_waits:wait(first)),
-    Reported = [Report || {reported, Report} <- flush()],
-    ?assertEqual(2, length(Reported)).
+    ?assertEqual(2, length(ern_helpers:reported())).
 
 flush() ->
     receive Message -> [Message | flush()] after 0 -> [] end.
@@ -1202,7 +1200,6 @@ flush() ->
 %% the request
 expected_fault_told_to_no_one_test() ->
     Self = self(),
-    Reporter = fun(Report, _Peer) -> Self ! {reported, Report} end,
     Given = ets:new(given, [public, bag]),
     Unasked = fun(Pid, Trace) -> ets:insert(Given, {Pid, Trace}) end,
     ok = ern_rt:run_main(
@@ -1232,7 +1229,8 @@ expected_fault_told_to_no_one_test() ->
                Self ! {heard, lists:sort([{Site, Restarted}
                                           || {report, {'FaultReport', _, Site, _, Restarted, _,
                                                        _, _, _, _}} <- flush()])}
-           end, <<"M.main">>, ern_helpers:quiet(#{faults => Reporter, unasked => Unasked})),
+           end, <<"M.main">>,
+           ern_helpers:quiet(#{faults => ern_helpers:reporter(), unasked => Unasked})),
     ?assertMatch([#process_row{site = <<"M.main:4">>, peer = none,
                                expected = {asked, <<"division by zero">>}}],
                  ern_waits:wait(row)),
@@ -1242,7 +1240,7 @@ expected_fault_told_to_no_one_test() ->
     ets:delete(Given),
     ?assertEqual([{<<"M.main:5">>, false}, {<<"M.main:5">>, true}], ern_waits:wait(heard)),
     ?assertEqual([<<"M.main:5">>, <<"M.main:5">>],
-                 [Site || {reported, {'FaultReport', _, Site, _, _, _, _, _, _, _}} <- flush()]).
+                 [Site || {'FaultReport', _, Site, _, _, _, _, _, _, _} <- ern_helpers:reported()]).
 
 %% report Appendix E.24, §6.9: a restart of a capture's caller ends the
 %% capture as its end does: its collector has written back what it took and
@@ -2866,7 +2864,6 @@ retyped_address_bad_message_test() ->
 %% it afterwards reaches the process's next run
 retyped_address_fault_in_function_test() ->
     Self = self(),
-    Reporter = fun(Report, _Peer) -> Self ! {reported, Report} end,
     ok = ern_rt:run_main(
            fun() ->
                EntryProcess = ern_rt:self(),
@@ -2899,7 +2896,7 @@ retyped_address_fault_in_function_test() ->
                    _ ->
                        Self ! {met, Met}
                end
-           end, <<"main">>, ern_helpers:quiet(#{faults => Reporter})),
+           end, <<"main">>, ern_helpers:quiet(#{faults => ern_helpers:reporter()})),
     ?assertEqual({restarted, 7}, ern_waits:wait(met)),
     ?assertMatch({'FaultReport', _, <<"Main.worker:2">>, <<"division by zero">>, true, _, _,
                   'None', 'None', _},
@@ -3044,7 +3041,6 @@ adapted_fault_test() ->
 %% worker with the message still in its mailbox
 adapted_fault_restarts_test() ->
     Self = self(),
-    Reporter = fun(Report, _Peer) -> Self ! {reported, Report} end,
     ok = ern_rt:run_main(
            fun() ->
                Sender = ern_rt:self(),
@@ -3065,7 +3061,7 @@ adapted_fault_restarts_test() ->
                ern_rt:send(Adapted, 5),
                receive {took, Taken} -> Self ! {took, Taken} end,
                Self ! {sender, alive}
-           end, <<"main">>, ern_helpers:quiet(#{faults => Reporter})),
+           end, <<"main">>, ern_helpers:quiet(#{faults => ern_helpers:reporter()})),
     ?assertMatch({'FaultReport', _, <<"Main.worker:2">>, <<"division by zero">>, true, _, _,
                   'None', 'None', _},
                  ern_waits:wait(reported)),

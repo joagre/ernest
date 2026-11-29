@@ -445,14 +445,15 @@ sent({Pid, Message}) ->
 %% Report §6.5, §8.4: a fault sent to Pid, a fault in an adapted address's
 %% function or a bad message's. A process of this node the runtime started
 %% takes Thrown at its next wait, which raises it there as at a fault of its
-%% own: one with a row, and one kept for an adapted address, which has none
-%% (is_kept/1). A resource's process, which has a row and no wait of
-%% Ernest's, ends at Thrown in its own loop as at a kill (fault_ended/1).
-%% One it did not start, which has no row and no wait of
-%% Ernest's, is sent ExitReason, the host's term of a fault's end (§12.2), as
-%% an exit signal from the process that sends the fault. A process of
-%% another node takes Thrown as a message, which one the runtime started
-%% there raises at its next wait, or, a resource's process, ends at.
+%% own: one the program spawned, with a row, and one kept for an adapted
+%% address, which has none (is_kept/1). A resource's process, with a row
+%% but no wait of Ernest's, ends at Thrown in its own loop as at a kill
+%% (fault_ended/1). One the runtime did not start, with no row and no wait
+%% of Ernest's, is sent ExitReason, the host's term of a fault's end
+%% (§12.2), as an exit signal from the process that sends the fault. A
+%% process of another node takes Thrown as a message, which one the
+%% runtime started there raises at its next wait, or, a resource's
+%% process, ends at.
 -spec faulted(pid(), {ern, #fault{}} | {ern, fault, binary()},
               {ern, fault, binary(), binary()}) -> ok.
 faulted(Pid, Thrown, ExitReason) when node(Pid) =:= node() ->
@@ -4764,9 +4765,9 @@ run_main(EntryPoint, Site, Options) ->
     %% report §11.2: how many processes the end ended, which `ern run
     %% --verbose` says
     (maps:get(ended, Options, fun(_) -> ok end))(Living),
-    Exited = exit_read(Ended, Launch),
+    Ended1 = exit_read(Ended, Launch),
     flush_launch(Launch),
-    outcome_flushed(Exited, Gone).
+    outcome_flushed(Ended1, Gone).
 
 %% Report §8.6: before the program ends, each subscriber of
 %% Os.subscribeTermination is told (Appendix E.23), and the end waits until

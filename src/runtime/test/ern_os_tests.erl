@@ -1648,8 +1648,6 @@ read_forever_on_an_ended_program_faults_test() ->
 %% the fix, on which it failed (the log's *A Resource Ends at a Fault*): the
 %% process's loop did not read the fault, and the program ran on
 fault_ends_a_program_test() ->
-    Self = self(),
-    Reporter = fun(Report, _Peer) -> Self ! {reported, Report} end,
     {ok, Output} = ern_program:run(['M'],
         "type Msg = Ended(Down)\n"
         "fn boom(n : Int) : Os.ProgramMsg = fault(\"boom \" <> Int.toString(n))\n"
@@ -1670,15 +1668,110 @@ fault_ends_a_program_test() ->
         "            };\n"
         "            Io.println(said(Os.read(program, 1000)))\n"
         "        }\n"
-        "    }\n", #{faults => Reporter}),
+        "    }\n", #{faults => ern_helpers:reporter()}),
     ?assertEqual(<<"Fault(\"boom 1\") Os.start\nLeft(Io.Closed)\n">>, Output),
     ?assertMatch([{'FaultReport', _, <<"Os.start">>, <<"boom 1">>, false,
                    <<"M.boom:2\nM.main:13\n", _/binary>>, _, 'None', 'None', _}],
-                 reported([])).
+                 ern_helpers:reported()).
 
-%% The fault reports a run gave, in order.
-reported(Acc) ->
-    receive {reported, Report} -> reported([Report | Acc]) after 0 -> lists:reverse(Acc) end.
+%% report §6.5, Appendix E.23: the process of a program that has exited,
+%% which lives on after the exit, ends at a fault in an adapted address's
+%% function as at a kill, with the reason `Fault(cause)`: its monitor is
+%% told so with its site, the fault is reported, and a later read answers
+%% `Left(Closed)` where it answered the exit status. Written after the
+%% code, before which the process's loop past its last answer dropped the
+%% fault and lived on
+fault_ends_an_exited_program_test() ->
+    {ok, Output} = ern_program:run(['M'],
+        "type Msg = Ended(Down)\n"
+        "fn boom(n : Int) : Os.ProgramMsg = fault(\"boom \" <> Int.toString(n))\n"
+        "fn said(answer : Either(Io.Error, a)) : String =\n"
+        "    match answer {\n"
+        "        Left(error) -> \"Left(\" <> Io.show(error) <> \")\"\n"
+        "      | Right(_) -> \"Right\"\n"
+        "    }\n"
+        "fn drained(program : Address(Os.ProgramMsg)) : Unit =\n"
+        "    match Os.read(program, 5000) {\n"
+        "        Right(Os.Exited(status)) -> Io.println(\"exited \" <> Int.toString(status))\n"
+        "      | Right(_) -> drained(program)\n"
+        "      | Left(error) -> Io.println(\"Left(\" <> Io.show(error) <> \")\")\n"
+        "    }\n"
+        "export fn main() : Unit receiving Msg =\n"
+        "    match Os.start(Os.command(\"true\", [])) {\n"
+        "        Left(error) -> Io.println(Io.show(error))\n"
+        "      | Right(program) -> {\n"
+        "            drained(program);\n"
+        "            monitor(Process.fromAddress(program), Ended);\n"
+        "            send(adapted(program, boom), 1);\n"
+        "            receive {\n"
+        "                Ended(Down(=reason, =site)) ->\n"
+        "                    Io.println(Io.show(reason) <> \" \" <> site)\n"
+        "            };\n"
+        "            Io.println(said(Os.read(program, 1000)))\n"
+        "        }\n"
+        "    }\n", #{faults => ern_helpers:reporter()}),
+    ?assertEqual(<<"exited 0\nFault(\"boom 1\") Os.start\nLeft(Io.Closed)\n">>, Output),
+    ?assertMatch([{'FaultReport', _, <<"Os.start">>, <<"boom 1">>, false,
+                   <<"M.boom:2\nM.main:20\n", _/binary>>, _, 'None', 'None', _}],
+                 ern_helpers:reported()).
+
+%% report §8.4, §6.5, Appendix E.23: a bad message foreign code sends
+%% through the check in front of a running program ends the program's
+%% process as a fault in an adapted address's function does, with the
+%% reason `Fault("message does not match Os.ProgramMsg")`: its monitor is
+%% told so with its site, the fault is reported with an empty trace, since
+%% it was met in no code of the program's, and a later read answers
+%% `Left(Closed)`. Written after the code
+bad_message_ends_a_program_test() ->
+    {ok, Output} = ern_program:run(['M'],
+        "foreign fn sent(program : Address(Os.ProgramMsg), message : Foreign.Term) :"
+        " Foreign.Term = \"erlang:send/2\"\n"
+        "type Msg = Ended(Down)\n"
+        "fn said(answer : Either(Io.Error, a)) : String =\n"
+        "    match answer {\n"
+        "        Left(error) -> \"Left(\" <> Io.show(error) <> \")\"\n"
+        "      | Right(_) -> \"Right\"\n"
+        "    }\n"
+        "export fn main() : Unit receiving Msg =\n"
+        "    match Os.start(Os.command(\"cat\", [])) {\n"
+        "        Left(error) -> Io.println(Io.show(error))\n"
+        "      | Right(program) -> {\n"
+        "            monitor(Process.fromAddress(program), Ended);\n"
+        "            let _ = sent(program, Foreign.term(1));\n"
+        "            receive {\n"
+        "                Ended(Down(=reason, =site)) ->\n"
+        "                    Io.println(Io.show(reason) <> \" \" <> site)\n"
+        "            };\n"
+        "            Io.println(said(Os.read(program, 1000)))\n"
+        "        }\n"
+        "    }\n", #{faults => ern_helpers:reporter()}),
+    ?assertEqual(<<"Fault(\"message does not match Os.ProgramMsg\") Os.start\n"
+                   "Left(Io.Closed)\n">>, Output),
+    ?assertMatch([{'FaultReport', _, <<"Os.start">>, <<"message does not match Os.ProgramMsg">>,
+                   false, <<>>, _, 'None', 'None', _}],
+                 ern_helpers:reported()).
+
+%% report Appendix E.23, §6.5, §6.6: a `readForever` that waits on a program
+%% a fault ends faults as `Address.callForever` does on a callee a fault
+%% ends, with the fault's cause, and its report names the callee's fault.
+%% The fault comes once the program's process watches the reader. Written
+%% after the code
+fault_faults_a_waiting_read_forever_test() ->
+    Self = self(),
+    ok = ern_rt:run_main(
+           fun() ->
+               {'Right', Cat} = start(<<"cat">>, []),
+               Reader = ern_rt:spawn_monitored(fun() -> read_forever(Cat) end,
+                                               fun(Down) -> {reader, Down} end, <<"reader">>),
+               ok = ern_waits:watching(Cat, ern_rt:process_of(Reader)),
+               ern_rt:send(ern_rt:adapted(Cat, fun(_) -> ern_rt:fault(<<"boom">>) end), 1),
+               receive {reader, Down} -> Self ! {waiting, Down} end
+           end, <<"main">>, ern_helpers:quiet(#{faults => ern_helpers:reporter()})),
+    ?assertMatch({'Down', _, {'Fault', <<"boom">>}, <<"reader">>}, ern_waits:wait(waiting)),
+    ?assertMatch([{'FaultReport', _, <<"reader">>, <<"boom">>, false, _, _,
+                   {'Some', {'Faulted', <<"Os.start">>}}, 'None', _}],
+                 [Report || {'FaultReport', _, <<"reader">>, _, _, _, _, _, _, _} = Report
+                                <- ern_helpers:reported()]).
 
 %% report Appendix E.23: a `readForever` whose caller has ended before it is
 %% answered is dropped as a `read` is, and what it would have taken is the

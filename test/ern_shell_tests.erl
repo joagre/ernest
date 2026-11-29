@@ -6012,10 +6012,10 @@ load_help() ->
     ?assertEqual(4, length(binary:matches(Output, Help))).
 
 %% report §11.5, §11.2: at the prompt an unknown qualified name is helped
-%% with the nearest name its namespace exports, and where none is above the
-%% bar, `foldl` 0.767 like `foldLeft`, and `:browse` takes the namespace,
-%% with the `:browse` that lists its names; the `:load` that puts an
-%% unloaded module in scope stands in their place
+%% with the nearest name its namespace exports, and where no name is above
+%% the bar (`foldl`, 0.767 to `foldLeft`) and `:browse` takes the
+%% namespace, with the `:browse` that lists its names; the `:load` that
+%% puts an unloaded module in scope stands in their place
 nearest_name_at_the_prompt_test_() ->
     ern_harness:counted_test({waits, 1}, fun nearest_name_at_the_prompt/0).
 
@@ -6039,6 +6039,96 @@ nearest_name_at_the_prompt() ->
                    "  | = help: the nearest name Greet exports is `Greet.hello`\n">>,
                  <<"unknown name Greet.zz\n1 | Greet.zz()\n  | ^^^^^^^^\n"
                    "  | = help: :browse Greet lists Greet's names\n">>]].
+
+%% report §11.5, §11.2: a declaring input that a reload compiles again and
+%% that no longer compiles is helped as at the prompt, with the nearest name
+%% the namespace exports, and where none is near with the `:browse` that
+%% lists its names
+nearest_name_in_a_reload_test_() ->
+    ern_harness:counted_test({waits, 1}, fun nearest_name_in_a_reload/0).
+
+nearest_name_in_a_reload() ->
+    Dir = ern_helpers:tmp("ern_nearest_reload_"),
+    ok = file:write_file(filename:join(Dir, "greet.ern"),
+                         "export fn hello() : String = \"hello\"\n"
+                         "export fn bye() : String = \"bye\"\n"),
+    {0, Output} =
+        source_root_session(Dir, [":load Greet\nfn f() : String = Greet.hello()\n"
+                                  "fn g() : String = Greet.bye()\n",
+                                  write_source(Dir, "greet.ern",
+                                               "export fn helloo() : String = \"hello\"\n"),
+                                  ":reload\n"]),
+    [?assertMatch({Said, {_, _}}, {Said, binary:match(Output, Said)})
+     || Said <- [<<"input 2:1:19: unknown name Greet.hello\n1 | fn f() : String = Greet.hello()\n"
+                   "  |                   ^^^^^^^^^^^\n"
+                   "  | = help: the nearest name Greet exports is `Greet.helloo`\n"
+                   "f went: input 2 no longer compiles\n">>,
+                 <<"input 3:1:19: unknown name Greet.bye\n1 | fn g() : String = Greet.bye()\n"
+                   "  |                   ^^^^^^^^^\n"
+                   "  | = help: :browse Greet lists Greet's names\n"
+                   "g went: input 3 no longer compiles\n">>]].
+
+%% report §11.5, §11.2: at the prompt an unknown type under a namespace is
+%% helped as a name is, with the nearest type the namespace exports, and
+%% where none is near with the `:browse` that lists its names
+nearest_type_at_the_prompt_test_() ->
+    ern_harness:counted_test({waits, 1}, fun nearest_type_at_the_prompt/0).
+
+nearest_type_at_the_prompt() ->
+    {0, Output} = line_session("fn f(socket : Address(Tcp.SocketMs)) : Int = 1\n"
+                               "fn g(map : Map.Zz(Int, Int)) : Int = 1\n"),
+    [?assertMatch({Said, {_, _}}, {Said, binary:match(Output, Said)})
+     || Said <- [<<"unknown type Tcp.SocketMs\n1 | fn f(socket : Address(Tcp.SocketMs)) : Int = 1\n"
+                   "  |                       ^^^^^^^^^^^^\n"
+                   "  | = help: the nearest name Tcp exports is `Tcp.SocketMsg`\n">>,
+                 <<"unknown type Map.Zz\n1 | fn g(map : Map.Zz(Int, Int)) : Int = 1\n"
+                   "  |            ^^^^^^^^^^^^^^^^\n"
+                   "  | = help: :browse Map lists Map's names\n">>]].
+
+%% report §11.5, §11.2: a module's source that `:load` compiles is refused
+%% as the build refuses it, an unknown name with the nearest name its
+%% namespace exports, and where none is near with no help: the `:browse`
+%% is the prompt's alone
+no_browse_in_a_loaded_source_test_() ->
+    ern_harness:counted_test({waits, 1}, fun no_browse_in_a_loaded_source/0).
+
+no_browse_in_a_loaded_source() ->
+    Dir = ern_helpers:tmp("ern_no_browse_"),
+    ok = file:write_file(filename:join(Dir, "bad.ern"),
+                         "export fn a() : Unit = List.foreach([1], fn(x) = Unit)\n"
+                         "export fn b() : Int = List.foldl([1], 0, fn(s, x) = s + x)\n"),
+    {0, Output} = source_root_session(Dir, ":load Bad\n"),
+    Source = shown(Dir, "bad.ern"),
+    [?assertMatch({Said, {_, _}}, {Said, binary:match(Output, Said)})
+     || Said <- [<<Source/binary, ":1:24: unknown name List.foreach\n"
+                   "1 | export fn a() : Unit = List.foreach([1], fn(x) = Unit)\n"
+                   "  |                        ^^^^^^^^^^^^\n"
+                   "  | = help: the nearest name List exports is `List.forEach`\n">>,
+                 %% the next prompt follows the excerpt, which no help line ends
+                 <<Source/binary, ":2:23: unknown name List.foldl\n"
+                   "1 | export fn a() : Unit = List.foreach([1], fn(x) = Unit)\n"
+                   "2 | export fn b() : Int = List.foldl([1], 0, fn(s, x) = s + x)\n"
+                   "  |                       ^^^^^^^^^^\n> ">>]],
+    ?assertEqual(nomatch, binary:match(Output, <<":browse">>)).
+
+%% report §11.5, §11.2: a startup file's input is helped as a typed one is,
+%% with the nearest name the namespace exports, and where none is near with
+%% the `:browse` that lists its names
+nearest_name_in_a_startup_file_test_() ->
+    ern_harness:counted_test({waits, 1}, fun nearest_name_in_a_startup_file/0).
+
+nearest_name_in_a_startup_file() ->
+    Home = fresh_home(),
+    Startup = filename:join([Home, ".ernest", "startup"]),
+    startup_file(Startup, "List.foreach\nList.foldl([1], 0, fn(s, x) = s + x)\n"),
+    {0, Output} = line_session(Home, "", "1\n"),
+    [?assertMatch({Said, {_, _}}, {Said, binary:match(Output, Said)})
+     || Said <- [<<"startup:1:1: unknown name List.foreach\n1 | List.foreach\n"
+                   "  | ^^^^^^^^^^^^\n"
+                   "  | = help: the nearest name List exports is `List.forEach`\n">>,
+                 <<"startup:2:1: unknown name List.foldl\n1 | List.foreach\n"
+                   "2 | List.foldl([1], 0, fn(s, x) = s + x)\n  | ^^^^^^^^^^\n"
+                   "  | = help: :browse List lists List's names\n">>]].
 
 %% report §4.2, §11.1, §11.2: `:load` refuses a module one of whose
 %% namespace's segments is taken as the build refuses its file, and the

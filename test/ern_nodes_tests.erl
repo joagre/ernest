@@ -3815,11 +3815,11 @@ kept_exits(Base, Check) ->
 %% the run's port and the holder of the stalled stream's reading end, both
 %% closed after, however Check ended. Four steps beside Check's.
 kept_exit(A, Program, Stream, Check) ->
-    {Run, [Held, Firer], Holder} = held_run(A, [" --config-dir ", A], Program, Stream, "b", 2),
+    {Run, [Held, FireSocket], Holder} = held_run(A, [" --config-dir ", A], Program, Stream, "b", 2),
     try
         ?assertEqual({error, closed}, ern_harness:received(Held, 0)),
-        ok = gen_tcp:send(Firer, <<"fire\n">>),
-        ?assertEqual({ok, <<"exiting\n">>}, ern_harness:received(Firer, 8)),
+        ok = gen_tcp:send(FireSocket, <<"fire\n">>),
+        ?assertEqual({ok, <<"exiting\n">>}, ern_harness:received(FireSocket, 8)),
         ?assert(ern_harness:run_signaled(Run, "0")),
         Check(Run, Holder)
     after
@@ -5109,11 +5109,7 @@ constant_crosses(Base) ->
             "}\n",
             ern_harness:wait_ms_declaration()]),
     0 = ern_harness:built([ProgramDir]),
-    A = ern_harness:made(Base, "a", none),
-    B = ern_harness:made(Base, "b", 0),
-    ern_harness:lists(B, [{"a", A, none}]),
-    WaitB = ern_harness:bare_started(B, []),
-    ern_harness:lists(A, [{"b", B, ern_harness:bound_port(B)}]),
+    {A, B, WaitB} = beside_bare(Base, []),
     {_, WaitA} = ern_harness:launched(A, [?ERN, " run --config-dir ", A, " ",
                                           filename:join(ProgramDir, "main.erc")]),
     ?assertEqual(0, WaitA()),
@@ -5125,6 +5121,18 @@ constant_crosses(Base) ->
      || Line <- ["limit: Right(11)", "origin: Right(3)",
                  "tags: Right([#(\"a\", 1), #(\"b\", -2)])",
                  "computed: Left(Io.NotLoaded(\"the binding Main.computed has no value here\"))"]].
+
+%% Two nodes made under Base: b, which lists a, listens on a port of its
+%% choosing and is started bare with the load path LoadPath, and a, which
+%% lists b at the port b bound and is the caller's to start a program on.
+%% Both nodes' directories and the bare node's wait.
+beside_bare(Base, LoadPath) ->
+    A = ern_harness:made(Base, "a", none),
+    B = ern_harness:made(Base, "b", 0),
+    ern_harness:lists(B, [{"a", A, none}]),
+    WaitB = ern_harness:bare_started(B, LoadPath),
+    ern_harness:lists(A, [{"b", B, ern_harness:bound_port(B)}]),
+    {A, B, WaitB}.
 
 %% A program of its own, File its name and Text its text, the declaration
 %% of waitMs() after it, built in Base's program/ and run to its end on a
@@ -5138,11 +5146,7 @@ ran_beside_bare(Base, File, Text) ->
                          unicode:characters_to_binary([Text,
                                                        ern_harness:wait_ms_declaration()])),
     0 = ern_harness:built([ProgramDir]),
-    A = ern_harness:made(Base, "a", none),
-    B = ern_harness:made(Base, "b", 0),
-    ern_harness:lists(B, [{"a", A, none}]),
-    WaitB = ern_harness:bare_started(B, []),
-    ern_harness:lists(A, [{"b", B, ern_harness:bound_port(B)}]),
+    {A, B, WaitB} = beside_bare(Base, []),
     {_, WaitA} = ern_harness:launched(A, [?ERN, " run --config-dir ", A, " ",
                                           filename:join(ProgramDir, File ++ ".erc"), " b"]),
     ?assertEqual(0, WaitA()),
@@ -5274,11 +5278,7 @@ binding_linked_to_its_holder(Base) ->
                          unicode:characters_to_binary([Source, ern_harness:wait_ms_declaration()])),
     0 = ern_harness:built([SharedDir]),
     0 = ern_harness:built(["--load-path", SharedDir, ProgramDir]),
-    A = ern_harness:made(Base, "a", none),
-    B = ern_harness:made(Base, "b", 0),
-    ern_harness:lists(B, [{"a", A, none}]),
-    WaitB = ern_harness:bare_started(B, [SharedDir]),
-    ern_harness:lists(A, [{"b", B, ern_harness:bound_port(B)}]),
+    {A, B, WaitB} = beside_bare(Base, [SharedDir]),
     {_, WaitA} = ern_harness:launched(A,
                                       [?ERN, " run --config-dir ", A, " --load-path ", SharedDir,
                                        " ",
@@ -7309,11 +7309,7 @@ beyond_reach(Base) ->
                                  "only() -> 'Unit'.\n">>),
     {ok, _} = compile:file(Host, [{outdir, Root}]),
     0 = ern_harness:built([Root]),
-    A = ern_harness:made(Base, "a", none),
-    B = ern_harness:made(Base, "b", 0),
-    ern_harness:lists(B, [{"a", A, none}]),
-    WaitB = ern_harness:bare_started(B, []),
-    ern_harness:lists(A, [{"b", B, ern_harness:bound_port(B)}]),
+    {A, B, WaitB} = beside_bare(Base, []),
     ?assertEqual(0, (ern_harness:start(A, filename:join(Root, "probe.erc"), []))()),
     [ern_harness:prints(B, Line) || Line <- ["the lambda ran", "the other lambda ran"]],
     Site = fun(Part) -> "Probe.main:" ++ integer_to_list(line_of(Source, Part)) end,
@@ -8502,17 +8498,20 @@ kept_wrap_fault_test_() ->
     ern_harness:nodes_test({waits, 7}, fun kept_wrap_fault/1).
 
 kept_wrap_fault(Base) ->
-    Program = kept_wrap(filename:join(Base, "build")),
-    A = ern_harness:made(Base, "a", none),
-    B = ern_harness:made(Base, "b", 0),
-    ern_harness:lists(B, [{"a", A, none}]),
-    WaitB = ern_harness:bare_started(B, []),
-    ern_harness:lists(A, [{"b", B, ern_harness:bound_port(B)}]),
+    target_faulted(Base, kept_wrap(filename:join(Base, "build")),
+                   "the target ended: Fault(\"the wrap faulted\")\n",
+                   "the process of KeptWrap.main:12 faulted: the wrap faulted, spawned by"
+                   " the peer a\n    KeptWrap.watching:30\n").
+
+%% Program run to its end on a beside a bare b (beside_bare/2): a prints
+%% Printed and ends with status 0, b says Said, the line of the fault of
+%% the target it holds, and is stopped, and a says no fault.
+target_faulted(Base, Program, Printed, Said) ->
+    {A, B, WaitB} = beside_bare(Base, []),
     WaitA = ern_harness:start(A, Program, []),
-    ern_harness:prints(A, "the target ended: Fault(\"the wrap faulted\")\n"),
+    ern_harness:prints(A, Printed),
     ?assertEqual(0, WaitA()),
-    ern_harness:says(B, "the process of KeptWrap.main:12 faulted: the wrap faulted, spawned by"
-                        " the peer a\n    KeptWrap.watching:30\n"),
+    ern_harness:says(B, Said),
     ern_harness:stop(B, WaitB),
     {_, ErrA} = ern_harness:said(A),
     ?assertEqual(nomatch, string:find(ErrA, "faulted")).
@@ -8599,20 +8598,10 @@ kept_wrap_fault_after_return_test_() ->
     ern_harness:nodes_test({waits, 7}, fun kept_wrap_fault_after_return/1).
 
 kept_wrap_fault_after_return(Base) ->
-    Program = kept_returned(filename:join(Base, "build")),
-    A = ern_harness:made(Base, "a", none),
-    B = ern_harness:made(Base, "b", 0),
-    ern_harness:lists(B, [{"a", A, none}]),
-    WaitB = ern_harness:bare_started(B, []),
-    ern_harness:lists(A, [{"b", B, ern_harness:bound_port(B)}]),
-    WaitA = ern_harness:start(A, Program, []),
-    ern_harness:prints(A, "the target took 1\nthe target ended: Fault(\"the wrap faulted\")\n"),
-    ?assertEqual(0, WaitA()),
-    ern_harness:says(B, "the process of KeptReturned.main:18 faulted: the wrap faulted, spawned"
-                        " by the peer a\n    KeptReturned.watching:41\n"),
-    ern_harness:stop(B, WaitB),
-    {_, ErrA} = ern_harness:said(A),
-    ?assertEqual(nomatch, string:find(ErrA, "faulted")).
+    target_faulted(Base, kept_returned(filename:join(Base, "build")),
+                   "the target took 1\nthe target ended: Fault(\"the wrap faulted\")\n",
+                   "the process of KeptReturned.main:18 faulted: the wrap faulted, spawned"
+                   " by the peer a\n    KeptReturned.watching:41\n").
 
 %% Report §6.9, §6.5: a program that spawns a target on the peer b, which
 %% tells the program each number it takes, and a sender there that sends 1
@@ -8626,7 +8615,7 @@ kept_returned(Root) ->
     Host = filename:join(Root, "ern_kept_held.erl"),
     ok = file:write_file(Host, <<"
 -module(ern_kept_held).
--export([holder/0, told/1, held/0]).
+-export([holder/0, told/1, until_delivered/0]).
 
 %% The calling process, the one kept for the address.
 holder() -> self().
@@ -8639,7 +8628,7 @@ told(Holder) ->
 
 %% In the function: until the wrap's delivery has ended, after the fault it
 %% sent this process.
-held() ->
+until_delivered() ->
     receive {wrapped, Delivery} -> ok end,
     MonitorRef = erlang:monitor(process, Delivery),
     receive {'DOWN', MonitorRef, process, Delivery, _} -> 'Unit' end.
@@ -8650,7 +8639,7 @@ foreign fn holder() : Foreign.Term = \"ern_kept_held:holder/0\"
 
 foreign fn told(holder : Foreign.Term) : Unit = \"ern_kept_held:told/1\"
 
-foreign fn held() : Unit = \"ern_kept_held:held/0\"
+foreign fn untilDelivered() : Unit = \"ern_kept_held:until_delivered/0\"
 
 type TargetMsg = Got(Int)
 
@@ -8687,7 +8676,7 @@ fn watching(victim : Process) : (Int) -> TargetMsg =
             told(holder);
             fault(\"the wrap faulted\")
         });
-        held();
+        untilDelivered();
         Got(n)
     }
 
@@ -8726,11 +8715,7 @@ listener_fault_across_nodes_test_() ->
 
 listener_fault_across_nodes(Base) ->
     Program = far_fault(filename:join(Base, "build")),
-    A = ern_harness:made(Base, "a", none),
-    B = ern_harness:made(Base, "b", 0),
-    ern_harness:lists(B, [{"a", A, none}]),
-    WaitB = ern_harness:bare_started(B, []),
-    ern_harness:lists(A, [{"b", B, ern_harness:bound_port(B)}]),
+    {A, B, WaitB} = beside_bare(Base, []),
     WaitA = ern_harness:start(A, Program, []),
     ern_harness:prints(A, "the listener ended: Fault(\"boom 1\") at Tcp.listen\n"),
     ?assertEqual(0, WaitA()),

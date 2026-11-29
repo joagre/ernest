@@ -18,7 +18,7 @@
          compile_order/3, parse_all/3, order/1,
          module_cycle/1, resolved_module/3, namespace_test/3, compiled_dependencies/1,
          source_root/3, build_root/2, doc_root/2, is_stdlib_root/1, taken_namespaces/0, checked/4,
-         library_hidden/2, found_nowhere/2, nearest_hinted/1, at_root/3, stdlib_hash/0,
+         unknown_hinted/3, at_root/3, stdlib_hash/0,
          dependency_interfaces/6, changed_since/3, changed_cause/2, gone_since/2, load_path/1,
          load_path_of/1, set_load_path/1, load_path/0, with_root/2,
          directories/1, looked_in/3, compiled_on/1, is_compiled_against/4, compiler_modules/0,
@@ -1796,11 +1796,9 @@ build(#build_module{namespace = Namespace, file = File, relative = Relative,
 %% Given, its names resolved as its parse resolved them, and each name
 %% written longer than its shortest form an error beside the checker's,
 %% which checks it as resolved all the same. A name unknown where a nearer
-%% namespace hid one at the root, under SourceRoot or a root of the load
-%% path, DependencyRoots, is helped so (ern_resolve:out_of_reach/4), and
-%% one whose first segment is found nowhere names the module
-%% (found_nowhere/2); where no help stands, the nearest name its namespace
-%% exports is named (nearest_hinted/1). The code a diagnostic writes names
+%% namespace hid one at the root, under SourceRoot or a root of LoadPath,
+%% is helped so (ern_resolve:out_of_reach/4), and then as any job helps
+%% an unknown name (unknown_hinted/3). The code a diagnostic writes names
 %% another module's name in its shortest form from the module, which the
 %% namespaces looked for as the parse's resolution looked for them say,
 %% asked only where a diagnostic is made.
@@ -1808,25 +1806,34 @@ build(#build_module{namespace = Namespace, file = File, relative = Relative,
           {ok, [tuple()], #interface{}, ern_typecheck:env()}
           | {error, [ern_diagnostic:diagnostic()]}.
 checked(#build_module{namespace = Namespace, declarations = Declarations, shortest = Shortest,
-                      too_long = TooLong, resolved = Resolved}, Given, SourceRoot,
-        DependencyRoots) ->
+                      too_long = TooLong, resolved = Resolved}, Given, SourceRoot, LoadPath) ->
     IsNamespace = fun(Candidate) ->
-                      (namespace_test(hd(Namespace), SourceRoot, DependencyRoots))(Candidate)
+                      (namespace_test(hd(Namespace), SourceRoot, LoadPath))(Candidate)
                   end,
     case ern_typecheck:check_resolved(Namespace, Declarations, Given, Shortest, TooLong,
                                       IsNamespace) of
         {error, Diagnostics} ->
-            AtRoot = fun(Segment) -> at_root(Segment, SourceRoot, DependencyRoots) end,
-            Took = fun(Root) -> module_taken(Root, SourceRoot, DependencyRoots) end,
-            {error, [nearest_hinted(found_nowhere(
-                                      library_hidden(ern_resolve:out_of_reach(Diagnostic,
-                                                                              Namespace,
-                                                                              Resolved, AtRoot),
-                                                     Took), AtRoot))
+            AtRoot = fun(Segment) -> at_root(Segment, SourceRoot, LoadPath) end,
+            Took = fun(Root) -> module_taken(Root, SourceRoot, LoadPath) end,
+            {error, [unknown_hinted(ern_resolve:out_of_reach(Diagnostic, Namespace, Resolved,
+                                                             AtRoot), Took, AtRoot)
                      || Diagnostic <- Diagnostics]};
         Checked ->
             Checked
     end.
+
+%% Report §4.2, §11.5: Diagnostic, an unknown qualified name that no help
+%% of the job's own stands for, with the helps the build and the prompt
+%% give alike, in their order: the module that hides a library's, which
+%% Took names (library_hidden/2), the module found nowhere, which IsFound
+%% answers (found_nowhere/2), and else the nearest name its namespace
+%% exports (nearest_hinted/1); any other diagnostic as it is.
+-spec unknown_hinted(ern_diagnostic:diagnostic(),
+                     fun(([atom()]) -> {ok, file:filename()} | none),
+                     fun((atom()) -> boolean())) ->
+          ern_diagnostic:diagnostic().
+unknown_hinted(Diagnostic, Took, IsFound) ->
+    nearest_hinted(found_nowhere(library_hidden(Diagnostic, Took), IsFound)).
 
 %% Report §4.2, §11.5: Diagnostic, a qualified name unknown under a
 %% namespace whose first segment's module at the root hides a library's

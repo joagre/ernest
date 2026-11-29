@@ -1836,8 +1836,10 @@ close_sends_before_the_run_ends() ->
 %% Written first, a regression test of the close that waits for the record
 %% alone: on the code before it, whose close waited for the host's close,
 %% it passed too, in its first form, which read the close at once. Its
-%% steps: the build, the program's line, the far end's taking of the bytes
-%% and the run's end.
+%% steps: the build, the connection's accept and its handshake, the
+%% program's line, the far end's taking of the bytes, the run's end, the
+%% far end's read of the close and the end of its process of the
+%% connection.
 %%
 %% The far end reads the close only once the run has ended, so that the
 %% record has come before it reads. Written first again, a regression test
@@ -1845,7 +1847,7 @@ close_sends_before_the_run_ends() ->
 %% transport's close in every run, the record having come
 %% (ern_tcp_tests:tls_taken/2).
 close_sends_its_record_before_the_run_ends_test_() ->
-    ern_harness:counted_test({waits, 4}, fun close_sends_its_record_before_the_run_ends/0).
+    ern_harness:counted_test({waits, 8}, fun close_sends_its_record_before_the_run_ends/0).
 
 close_sends_its_record_before_the_run_ends() ->
     Dir = close_sends_built("build/close_sends_tls"),
@@ -1858,8 +1860,10 @@ close_sends_its_record_before_the_run_ends() ->
     Size = Megabytes * 1048576,
     Program = close_sends_run(Dir, [Port, Megabytes, tls]),
     try
-        {ok, Handshaking} = ssl:transport_accept(Listen, 10000),
-        {ok, FarEnd} = ssl:handshake(Handshaking, 10000),
+        ok = ern_harness:step({accepted, Listen}),
+        {ok, Handshaking} = ssl:transport_accept(Listen, ern_harness:wait_ms()),
+        ok = ern_harness:step({handshake, Handshaking}),
+        {ok, FarEnd} = ssl:handshake(Handshaking, ern_harness:wait_ms()),
         Connection = ern_tcp_tests:tls_connection_of(self()),
         ConnectionRef = erlang:monitor(process, Connection),
         ?assertEqual(ok, said_line(Program, <<"closing\n">>)),
@@ -1869,9 +1873,15 @@ close_sends_its_record_before_the_run_ends() ->
                                Failed -> Failed
                            end),
         ?assertEqual({0, <<>>}, ern_harness:collected(Program, 1)),
+        ok = ern_harness:step({closed, FarEnd}),
         ?assertEqual({0, {error, closed}}, ern_tcp_tests:tls_taken(FarEnd, 0)),
+        ok = ern_harness:step({ended, Connection}),
         ?assertEqual({shutdown, peer_close},
-                     receive {'DOWN', ConnectionRef, process, Connection, Why} -> Why end)
+                     receive
+                         {'DOWN', ConnectionRef, process, Connection, Why} -> Why
+                     after ern_harness:wait_ms() ->
+                         still_running
+                     end)
     after
         ssl:close(Listen),
         killed(Program)
@@ -1882,7 +1892,7 @@ close_sends_its_record_before_the_run_ends() ->
 close_sends_built(Dir) ->
     ok = del(Dir),
     ok = filelib:ensure_path(Dir),
-    ok = file:write_file(Dir ++ "/close_sends.ern", <<"
+    ok = file:write_file(Dir ++ "/close_sends.ern", [<<"
 // Report Appendix E.18: a program that connects to the port it is given,
 // over TLS where a third argument is given, writes the megabytes it is
 // given in one write, says that it closes, and closes the socket as its
@@ -1890,16 +1900,16 @@ close_sends_built(Dir) ->
 
 export fn main() : Unit =
     match List.map(Os.arguments, String.toInt) {
-        [Some(port), Some(megabytes)] -> sent(Tcp.connect(\"127.0.0.1\", port, 10000), megabytes)
+        [Some(port), Some(megabytes)] -> sent(Tcp.connect(\"127.0.0.1\", port, waitMs()), megabytes)
       | [Some(port), Some(megabytes), _] ->
-            sent(Tcp.connectTls(\"127.0.0.1\", port, Tcp.Unverified, 10000), megabytes)
+            sent(Tcp.connectTls(\"127.0.0.1\", port, Tcp.Unverified, waitMs()), megabytes)
       | _ -> Unit
     }
 
 fn sent(connected : Either(Io.Error, Address(Tcp.SocketMsg)), megabytes : Int) : Unit =
     match connected {
         Right(socket) ->
-            match Tcp.write(socket, Bytes.repeat(<<120>>, megabytes * 1048576), 10000) {
+            match Tcp.write(socket, Bytes.repeat(<<120>>, megabytes * 1048576), waitMs()) {
                 Right(_) -> {
                     Io.println(\"closing\");
                     Tcp.close(socket)
@@ -1910,7 +1920,7 @@ fn sent(connected : Either(Io.Error, Address(Tcp.SocketMsg)), megabytes : Int) :
       | Left(error) ->
             Io.println(Io.show(error))
     }
-">>),
+">>, ern_harness:wait_ms_declaration()]),
     0 = build("--source-root " ++ Dir ++ " " ++ Dir ++ "/close_sends.ern"),
     Dir.
 

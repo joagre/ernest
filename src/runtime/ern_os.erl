@@ -11,11 +11,12 @@
 %% and a write each wait their own milliseconds (E.0 shape rule 8), and a
 %% read without a time, a ReadForever, waits with no deadline and no timer.
 %%
-%% The program runs until it exits, until its process is killed, since the
-%% port closing ends the helper, or until its owner dies (E.23). Its
-%% process lives on after the exit, as a socket's does after its close,
-%% until it is killed or its owner dies. A running program is a source
-%% (report §8.6) from its start until it has exited or been killed.
+%% The program runs until it exits, until its process is killed or a fault
+%% ends it (§6.5), since the port closing ends the helper, or until its
+%% owner dies (E.23). Its process lives on after the exit, as a socket's
+%% does after its close, until it is killed, a fault ends it (§6.5) or its
+%% owner dies. A running program is a source (report §8.6) from its start
+%% until it has exited or been killed.
 -module(ern_os).
 
 -export([loop/0, input/5, signal/2, locked/2, node_signaled/3, job_locked/1,
@@ -89,6 +90,7 @@ serve(Os) ->
 %% end of a process it is linked to end it with their reason, the program
 %% with it, as they would have. The host never holds it at the port, which
 %% its writer writes to (writing/1), so it takes each of them at once.
+%%
 %% Report §6.5, §8.4: a fault sent it, a fault in an adapted address's
 %% function or a bad message's, which it has no wait of Ernest's to meet,
 %% ends it as a kill does, with the fault's end (ern_rt:fault_ended/1).
@@ -414,9 +416,7 @@ starting(#program{helper = Helper} = Running, Directory, Reply) ->
         {'EXIT', _, normal} ->
             starting(Running, Directory, Reply);
         {'EXIT', _, ExitReason} ->
-            ended_with(Running, ExitReason);
-        {'$ern_fault', Thrown} ->
-            ended_with(Running, ern_rt:fault_ended(Thrown));
+            die_with(Running, ExitReason);
         {'DOWN', _, process, _, _} ->
             die_with_owner(Running)
     end.
@@ -550,9 +550,9 @@ running(#program{helper = Helper, writer = Writer, writes = Writes, timers = Tim
         {'EXIT', _, normal} ->
             running(Running, Waiting, Owed, Kept);
         {'EXIT', _, ExitReason} ->
-            ended_with(Running, ExitReason);
+            die_with(Running, ExitReason);
         {'$ern_fault', Thrown} ->
-            ended_with(Running, ern_rt:fault_ended(Thrown));
+            die_with(Running, ern_rt:fault_ended(Thrown));
         {'DOWN', MonitorRef, process, _, _} ->
             die_with_owner(Running);
         {{read, Place}, _, process, _, _} ->
@@ -778,10 +778,11 @@ resize(Size, Reply, Running, Answer) ->
     end.
 
 %% Report Appendix E.23: a program past its last answer, whose process
-%% lives on until it is killed or its owner dies, as a socket's does after
-%% its close: Last is `{exited, Kept}` where the program has exited, and
-%% `{failed, Answer}` where its helper failed. A read or a write given no
-%% time answers `Left(Timeout)` either way (E.0 shape rule 8).
+%% lives on until it is killed, a fault ends it or its owner dies, as a
+%% socket's does after its close: Last is `{exited, Kept}` where the
+%% program has exited, and `{failed, Answer}` where its helper failed. A
+%% read or a write given no time answers `Left(Timeout)` either way (E.0
+%% shape rule 8).
 %%
 %% Of a program that has exited, the reads take what is kept, in order, and
 %% the exit status last, which stays for every read after it, a read
@@ -878,8 +879,8 @@ die_with_owner(Running) ->
 %% traps exits: the program is killed with it, and it ends with that
 %% reason, as it would have without the trap. Report §6.5, Appendix E.23:
 %% so too where a fault ends it, with the fault's end.
--spec ended_with(#program{}, term()) -> no_return().
-ended_with(Running, ExitReason) ->
+-spec die_with(#program{}, term()) -> no_return().
+die_with(Running, ExitReason) ->
     stop(Running),
     exit(ExitReason).
 

@@ -2,16 +2,17 @@
 %% directory and a fresh one under it, a file written there; a module
 %% compiled from text, loaded, and unloaded again, a unit out of the code
 %% table among them; a compiled module's interface forged; the messages of
-%% one tag a process's mailbox holds; the side of an Either; the options of
-%% a run whose standard output is let go; what EUnit has captured; an I/O
-%% server that keeps what it is given; a process of another node; a node's
-%% certificate forged; and a document's fenced blocks, with the record of
-%% those a test checks.
+%% one tag a process's mailbox holds; a run's fault reports, sent the test
+%% and taken; the side of an Either; the options of a run whose standard
+%% output is let go; what EUnit has captured; an I/O server that keeps what
+%% it is given; a process of another node; a node's certificate forged; and
+%% a document's fenced blocks, with the record of those a test checks.
 -module(ern_helpers).
 
--export([run_dir/0, tmp/1, tmp/2, write/3, loaded/2, unloaded/1, forge/2, taken/1, side/1,
-         quiet/0, quiet/1, silent/0, captured_output/0, device/0, device_bytes/1, far_process/0,
-         forged_certificate/2, record_checked/3, blocks/1, record_of/1]).
+-export([run_dir/0, tmp/1, tmp/2, write/3, loaded/2, unloaded/1, forge/2, taken/1, reporter/0,
+         reported/0, side/1, quiet/0, quiet/1, silent/0, captured_output/0, device/0,
+         device_bytes/1, far_process/0, forged_certificate/2, record_checked/3, blocks/1,
+         record_of/1]).
 
 -include_lib("public_key/include/public_key.hrl").
 
@@ -91,6 +92,19 @@ forge(Beam, Change) ->
 -spec taken(term()) -> [term()].
 taken(Tag) ->
     receive {Tag, Value} -> [Value | taken(Tag)] after 0 -> [] end.
+
+%% Report §11.2: a run's `faults` option (ern_rt:run_main/3), which sends
+%% the calling process each fault report as `{reported, Report}`.
+-spec reporter() -> fun((term(), term()) -> term()).
+reporter() ->
+    Self = self(),
+    fun(Report, _Peer) -> Self ! {reported, Report} end.
+
+%% The fault reports reporter/0 has sent the calling process so far, taken,
+%% in the order they came.
+-spec reported() -> [term()].
+reported() ->
+    taken(reported).
 
 %% Which side of an Either a result is, Left or Right.
 -spec side({'Left' | 'Right', term()}) -> 'Left' | 'Right'.

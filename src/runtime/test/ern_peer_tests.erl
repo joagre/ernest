@@ -563,12 +563,11 @@ computed_here_test() ->
                                   Answer(Killed)],
                        NotLoaded, LateEnd, Told}
            end,
-    Reporter = fun(Report, _Peer) -> Self ! {reported, Report} end,
     try
         %% report §8.6: a node detects no deadlock, and a compute comes to
         %% none other
         ?assertEqual(ok, ern_rt:run_main(Main, <<"main">>,
-                                         ern_helpers:quiet(#{faults => Reporter,
+                                         ern_helpers:quiet(#{faults => ern_helpers:reporter(),
                                                              node => fun() -> ok end}))),
         {computed, Answers, NotLoaded, LateEnd, Told} =
             receive {computed, _, _, _, _} = Got -> Got end,
@@ -584,7 +583,7 @@ computed_here_test() ->
                      lists:flatten(io_lib:format("~ts", [Lacked]))),
         ?assertEqual({ern, killed}, LateEnd),
         ?assertEqual(none, Told),
-        ?assertEqual(none, receive {reported, Report} -> Report after 0 -> none end)
+        ?assertEqual([], ern_helpers:reported())
     after
         ern_helpers:unloaded(Unit)
     end.
@@ -631,10 +630,9 @@ computed_restarting_test() ->
                PastLimit = Compute({restarting, {'RestartLimit', 0, 60000}, Identity(divided)}),
                Self ! {computed, Restarted, PastLimit}
            end,
-    Reporter = fun(Report, _Peer) -> Self ! {reported, Report} end,
     try
         ?assertEqual(ok, ern_rt:run_main(Main, <<"main">>,
-                                         ern_helpers:quiet(#{faults => Reporter,
+                                         ern_helpers:quiet(#{faults => ern_helpers:reporter(),
                                                              node => fun() -> ok end}))),
         ?assertMatch({computed, {_, computed, 42},
                       {_, faulted, #fault{cause = <<"division by zero">>,
@@ -644,7 +642,7 @@ computed_restarting_test() ->
         ?assertMatch({reported, {'FaultReport', _, <<"M.f:1">>, <<"first">>, true, _, _, _, _,
                                  _}},
                      receive {reported, _} = Reported -> Reported end),
-        ?assertEqual(none, receive {reported, Report} -> Report after 0 -> none end)
+        ?assertEqual([], ern_helpers:reported())
     after
         ern_helpers:unloaded(Unit)
     end.
@@ -741,9 +739,8 @@ compute_caller_test() ->
                                    {noted, Faulting}, {noted, Me}, {over, Me}],
                        WaitingOver =:= Waiting, WaitingStatus, {Lost, get('$ern_call')}}
            end,
-    Reporter = fun(Report, _Peer) -> Self ! {reported, Report} end,
     ?assertEqual(ok, ern_rt:run_main(Main, <<"main">>,
-                                     ern_helpers:quiet(#{faults => Reporter,
+                                     ern_helpers:quiet(#{faults => ern_helpers:reporter(),
                                                          node => fun() -> ok end}))),
     ?assertEqual({caller, [{'Right', 7},
                            {'Left', {'NotLoaded', <<"the binding M.limit has no value here">>}},

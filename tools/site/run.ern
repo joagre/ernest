@@ -49,6 +49,12 @@ export type Entry = Entry(anchor : String, level : Int, text : List(Markdown.Inl
 /// name: its address and its heading's text.
 export type Neighbor = Neighbor(address : String, text : List(Markdown.Inline))
 
+/// The site's origin, which a page's head names its image under, the
+/// sitemap each page and the robots' file the sitemap: ernest-lang.org
+/// alone, to which every path on ernest-lang.se redirects (site.md *The
+/// root*).
+export let siteOrigin : String = "https://ernest-lang.org"
+
 //
 // A page
 //
@@ -83,7 +89,8 @@ export fn pageWritten(run : Run, output : Output) : Either(String, Unit) = {
                 #("main_html", Template.Markup(output.main)),
                 #("source_html", Template.Markup(source)),
                 #("version", Template.Plain(run.version)),
-                #("tag", Template.Plain(run.tag))]);
+                #("tag", Template.Plain(run.tag)),
+                #("origin", Template.Plain(siteOrigin))]);
     let file = if String.endsWith(output.address, "/") then
         output.address <> "index.html"
     else

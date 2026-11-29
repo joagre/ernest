@@ -1326,7 +1326,8 @@ export fn cookie(headers : List(Header), name : String) : Optional(String) =
 /// a 400 or a redirect, and `target` reads it instead.
 ///
 /// Whether the scheme, the authority and the `Host` header fit the server is
-/// the server's to decide. An absolute form is read with userinfo in its
+/// the server's to decide, and `Uri.parseAuthority` reads a `Host` header's
+/// value. An absolute form is read with userinfo in its
 /// authority, with an empty host or with no authority, where RFC 9110,
 /// sections 4.2.1 and 4.2.4 have a recipient reject an `http` URI with an
 /// empty host and treat one with userinfo as an error. A `CONNECT`
@@ -1369,6 +1370,20 @@ export fn cookie(headers : List(Header), name : String) : Optional(String) =
 ///     Optional.andThen(Http.target(request), fn(reference) = reference.query)
 /// }
 /// // => Some("a%5B%5D=1")
+/// ```
+///
+/// An absolute form's authority read as written, with userinfo and an empty host:
+///
+/// ```ernest
+/// {
+///     let request =
+///         Http.Request(method = "GET",
+///                      target = "http://user@/a.txt",
+///                      version = Http.http11,
+///                      headers = []);
+///     Optional.andThen(Http.target(request), fn(reference) = reference.authority)
+/// }
+/// // => Some(Uri.Authority(userinfo = Some("user"), host = "", port = None))
 /// ```
 ///
 /// since 0.10.0
@@ -1504,6 +1519,20 @@ fn encoding(char : Char) : Optional(#(Char, Char)) =
 ///     List.map(["/docs/index.html", "/caf%C3%A9", "/", "/%2e%2e/etc/passwd", "/a%2Fb"], placed)
 /// }
 /// // => [Some("/srv/docs/index.html"), Some("/srv/café"), Some("/srv"), None, None]
+/// ```
+///
+/// An absolute form's path, placed whatever its scheme and authority:
+///
+/// ```ernest
+/// {
+///     let request =
+///         Http.Request(method = "GET",
+///                      target = "http://example.org/docs/index.html",
+///                      version = Http.http11,
+///                      headers = []);
+///     Optional.map(Http.filePath(request, Path("/srv")), Path.toString)
+/// }
+/// // => Some("/srv/docs/index.html")
 /// ```
 ///
 /// since 0.11.0
@@ -2246,6 +2275,12 @@ let targetForms =
 // The target `target` reads in a request of the method.
 fn targetOf(method : String, text : String) : Optional(Uri.Reference) =
     target(Request(=method, target = text, version = http11, headers = []))
+
+// The path `filePath` places a request of the method under `/srv`, as text.
+fn placedOf(method : String, text : String) : Optional(String) = {
+    let request = Request(=method, target = text, version = http11, headers = []);
+    Optional.map(filePath(request, Path("/srv")), Path.toString)
+}
 
 // A reference with none of its components but the path and the query.
 fn pathAndQuery(path : String, query : Optional(String)) : Uri.Reference =
@@ -4081,10 +4116,7 @@ let chunksWritten =
 let filePaths =
     Test.Case(name = "a request's path is placed under a root, its segments decoded first",
               run = fn() = {
-                  let placed = fn(#(method, text)) = {
-                      let request = Request(=method, target = text, version = http11, headers = []);
-                      Optional.map(filePath(request, Path("/srv")), Path.toString)
-                  };
+                  let placed = fn(#(method, text)) = placedOf(method, text);
                   let targets =
                       [#("GET", "/"),
                        #("GET", "/index.html"),
@@ -4146,14 +4178,10 @@ let filePaths =
 let filePathLeft =
     Test.Case(name = "a control character is placed, and a directory asked ends the target's path",
               run = fn() = {
-                  let get =
-                      fn(text) =
-                          Request(method = "GET", target = text, version = http11, headers = []);
-                  let placed =
-                      fn(text) = Optional.map(filePath(get(text), Path("/srv")), Path.toString);
+                  let placed = fn(text) = placedOf("GET", text);
                   let isDirectory =
                       fn(text) =
-                          Optional.map(target(get(text)),
+                          Optional.map(targetOf("GET", text),
                                        fn(reference) = String.endsWith(reference.path, "/"));
                   Test.equal(#(List.map(["/a%01b", "/a%1F", "/a%7F", "/a%C2%85"], placed),
                                List.map(["/docs/", "/docs", "/"],
@@ -4174,11 +4202,6 @@ let filePathLeft =
 let absoluteAuthority =
     Test.Case(name = "an absolute form's authority is read as written, and its path placed alike",
               run = fn() = {
-                  let get =
-                      fn(text) =
-                          Request(method = "GET", target = text, version = http11, headers = []);
-                  let placed =
-                      fn(text) = Optional.map(filePath(get(text), Path("/srv")), Path.toString);
                   let absolute =
                       fn(scheme, authority, path) =
                           Some(Uri.Reference(scheme = Some(scheme),
@@ -4206,8 +4229,8 @@ let absoluteAuthority =
                        Some("/srv/a.txt"),
                        Some("/srv/host/a.txt"),
                        Some("/srv/a.txt")];
-                  Test.equal(#(List.map(texts, fn(text) = target(get(text))),
-                               List.map(texts, placed)),
+                  Test.equal(#(List.map(texts, fn(text) = targetOf("GET", text)),
+                               List.map(texts, fn(text) = placedOf("GET", text))),
                              #(references, paths))
               })
 

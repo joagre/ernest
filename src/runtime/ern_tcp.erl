@@ -31,9 +31,9 @@
 %% low 16 bits, so that 65536 listens with none (docs/otp_bugs.md, 20).
 -define(BACKLOG, 65535).
 
-%% Report Appendix E.18: a listener's and a socket's loops end only in the
-%% exit that tells a waiting call the socket was closed or its owner died,
-%% so the fun `opened` spawns never returns, which Dialyzer would report.
+%% Report Appendix E.18: a listener's and a socket's loops end only in an
+%% exit, however they end, so the fun `opened` spawns never returns, which
+%% Dialyzer would report.
 -dialyzer({nowarn_function, opened/7}).
 
 %% Report §8.6: each receive that can wait, by its kind (docs/code_style.md).
@@ -144,10 +144,11 @@ serve(Tcp, Ssl) ->
 %%
 %% Report Appendix E.18: after a fatal alert of its own the host closes a
 %% connection over TLS at once, its ssl's `alert_timeout` set to 0, the
-%% same way. Its own reads for 5,000 ms in its process of the connection's
-%% `terminate`, and whatever the socket asks of that process meanwhile
-%% waits, which held a close and a kill of a socket whose handshake had
-%% failed for 5 seconds (the log's *The Host's Wait After Its Alert Goes*).
+%% same way. Unset, it has the host's process of the connection read for
+%% 5,000 ms in its `terminate`, and whatever the socket asks of that process
+%% meanwhile waits, which held a close and a kill of a socket whose
+%% handshake had failed for 5 seconds (the log's *The Host's Wait After Its
+%% Alert Goes*).
 with_ssl(started, _, Request) ->
     Request(),
     started;
@@ -784,8 +785,9 @@ answer_accept(_, Reply, Answer) ->
 %% - a close: the listener closes the socket and lives until each worker
 %%   has ended (listener_closed/1), so it lives;
 %% - a trapped end, a kill, its owner's death, the program's end or the TCP
-%%   process's: the listener ends with the socket open, and the host closes
-%%   it as the listener dies, the listener's end begun;
+%%   process's, or a fault sent it (ern_rt:fault_ended/1): the listener ends
+%%   with the socket open, and the host closes it as the listener dies, the
+%%   listener's end begun;
 %% - an end no process traps, the host's kill by foreign code, or a fault
 %%   in the listener's own code: the same;
 %% - foreign code that closes the socket while the listener lives: it
@@ -929,15 +931,9 @@ socket_loop(#connection{transport = Transport, socket = Socket, writer = Writer,
             erlang:demonitor(MonitorRef, [flush]),
             socket_loop(Connection#connection{owner = Owner,
                                               monitor_ref = erlang:monitor(process, Owner)});
-        %% report Appendix E.18: its owner has died, and it is killed. Here
-        %% and at each end below, the writer is ended before the host's
-        %% socket closes, so that it gives the host no more bytes; a write
-        %% the host was holding back, the connection being behind, has
-        %% given none.
+        %% report Appendix E.18: its owner has died, and it is killed
         {'DOWN', MonitorRef, process, _, _} ->
-            ern_rt:stop(Writer),
-            close_socket(Transport, Socket, ending(Transport, State)),
-            exit({ern, killed});
+            die_with(Connection, {ern, killed});
         %% report Appendix E.18: a read whose caller has ended before it
         %% was answered
         {'DOWN', ReadRef, process, _, _} ->
@@ -969,16 +965,11 @@ socket_loop(#connection{transport = Transport, socket = Socket, writer = Writer,
             socket_loop(Connection);
         %% report Appendix E.18: killed, or ended with the program
         {'EXIT', _, ExitReason} ->
-            ern_rt:stop(Writer),
-            close_socket(Transport, Socket, ending(Transport, State)),
-            exit(ExitReason);
+            die_with(Connection, ExitReason);
         %% report §6.5, §8.4, Appendix E.18: a fault in an adapted address's
         %% function, or a bad message's, which ends the socket as a kill does
         {'$ern_fault', Thrown} ->
-            Ended = ern_rt:fault_ended(Thrown),
-            ern_rt:stop(Writer),
-            close_socket(Transport, Socket, ending(Transport, State)),
-            exit(Ended);
+            die_with(Connection, ern_rt:fault_ended(Thrown));
         {'Remote', Reply} ->
             Inet = inet_module(Transport),
             ern_rt:answer(Reply, endpoint(State, fun() -> Inet:peername(Socket) end)),
@@ -1002,6 +993,18 @@ socket_loop(#connection{transport = Transport, socket = Socket, writer = Writer,
         {ssl_error, Socket, _} ->
             socket_loop(closed('Closed', Connection))
     end.
+
+%% Report Appendix E.18: the socket's end with ExitReason, where it is
+%% killed, its owner dies, the program ends or a fault ends it (§6.5). Here
+%% and at a close, the writer is ended before the host's socket closes, so
+%% that it gives the host no more bytes; a write the host was holding back,
+%% the connection being behind, has given none.
+-spec die_with(#connection{}, term()) -> no_return().
+die_with(#connection{transport = Transport, socket = Socket, writer = Writer, state = State},
+         ExitReason) ->
+    ern_rt:stop(Writer),
+    close_socket(Transport, Socket, ending(Transport, State)),
+    exit(ExitReason).
 
 %% The module of a host socket's options, statistics and ends: inet for
 %% gen_tcp's, and ssl for its own, whose functions of these mirror inet's.

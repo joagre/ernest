@@ -8,11 +8,11 @@
 %% The pages it writes are held to the expected ones under fixtures/site/expected/,
 %% their assets' digests aside, so that the look and the generation never
 %% drift; the assets, the gathered icons, the qualified names' and the log's
-%% links, the descriptions of the site's own pages, the refusals, the
-%% build's check of its links, the templates' tokens and their limits'
-%% spans are held each by a test of its own, and the generator is run over
-%% the repository's own
-%% documents, an export of HEAD. `make site-expected` writes the expected
+%% links, the descriptions of the site's own pages, the robots' file, the
+%% sitemap and its percent-encoding of a segment, the refusals, the build's
+%% check of its links, the templates' tokens and their limits' spans are
+%% held each by a test of its own, and the generator is run over the
+%% repository's own documents, an export of HEAD. `make site-expected` writes the expected
 %% pages again after a change to the look that is meant (write_expected/0).
 %% Run from this directory by its Makefile, after `make`, which builds the
 %% generator into ../build/tools. Every test here but robots/0 and
@@ -52,6 +52,7 @@ generated_test_() ->
      [{"pages", fun pages/0}, {"assets", fun assets/0}, {"icons", fun icons/0},
       {"qualified", fun qualified/0}, {"logged", fun logged/0}, {"parts", fun parts/0},
       {"described", fun described/0}, {"robots", fun robots/0}, {"sitemap", fun sitemap/0},
+      {"encoded", {timeout, 30, fun encoded/0}},
       {"refused", {timeout, 30, fun refused/0}},
       {"collided", {timeout, 30, fun collided/0}},
       {"unlogged", {timeout, 30, fun unlogged/0}},
@@ -254,14 +255,14 @@ robots() ->
 sitemap() ->
     Pages = [File || File <- files(?OUT), filename:extension(File) =:= ".html",
                      File =/= "404.html"],
-    ?assertEqual(26, length(Pages)),
+    ?assertEqual(length(files(?EXPECTED)) - 1, length(Pages)),
     Located = lists:sort(["https://ernest-lang.org" ++ address(File) || File <- Pages]),
-    Written = iolist_to_binary(["<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n",
-                                "<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\">\n",
-                                [["    <url>\n        <loc>", Loc, "</loc>\n    </url>\n"]
-                                 || Loc <- Located],
-                                "</urlset>\n"]),
-    ?assertEqual(Written, read(?OUT, "sitemap.xml")).
+    Expected = iolist_to_binary(["<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n",
+                                 "<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\">\n",
+                                 [["    <url>\n        <loc>", Loc, "</loc>\n    </url>\n"]
+                                  || Loc <- Located],
+                                 "</urlset>\n"]),
+    ?assertEqual(Expected, read(?OUT, "sitemap.xml")).
 
 %% A page's address as a link names it, `/guide/` for guide/index.html and
 %% `/` for the homepage.
@@ -272,6 +273,26 @@ address(File) ->
         true -> "/" ++ lists:sublist(File, length(File) - length("index.html"));
         false -> "/" ++ File
     end.
+
+%% docs/design/site.md *The root*: a `<loc>` is the page's address with
+%% each segment percent-encoded by `Uri.encode`, here a library's page and
+%% its contents page under a name beyond ASCII, while the pages' links
+%% name the address as it stands, which the build's check finds.
+encoded() ->
+    Library = <<"build/libs/ångström/ångström.md"/utf8>>,
+    Page = <<"# Ernest module Angstrom\n\nThe fixture's library of a name beyond ASCII.\n">>,
+    Listed = <<"- [Angstrom](../../libs/ångström/ångström.md), `libs/ångström`\n"/utf8>>,
+    {Status, Output} =
+        varied("build/site/encoded", [{"build/man/libs/README.md", appending(Listed)}],
+               [{Library, Page}]),
+    ?assertEqual({0, <<>>}, {Status, Output}),
+    Sitemap = read("build/site/encoded-out", "sitemap.xml"),
+    [?assertMatch({_, _}, binary:match(Sitemap, Loc))
+     || Loc <- [<<"<loc>https://ernest-lang.org/man/libs/%C3%A5ngstr%C3%B6m/</loc>">>,
+                <<"<loc>https://ernest-lang.org/man/libs/%C3%A5ngstr%C3%B6m/"
+                  "%C3%A5ngstr%C3%B6m.html</loc>">>]],
+    ?assertMatch({_, _}, binary:match(read("build/site/encoded-out", "man/libs/index.html"),
+                                      <<"href=\"/man/libs/ångström/ångström.html\""/utf8>>)).
 
 %% The generator writes the site into a directory of its own, so that no
 %% page whose source is gone stays, and refuses one that is there already.
@@ -502,14 +523,20 @@ appended(File, Text) ->
     ok = file:close(Device).
 
 %% The fixture's tree copied to Source, each file of Changes changed by
-%% its function of the file's bytes, and the generator run over it into
-%% Source ++ "-out": its status and its output.
+%% its function of the file's bytes and each of Added written with its
+%% bytes, and the generator run over it into Source ++ "-out": its status
+%% and its output.
 varied(Source, Changes) ->
+    varied(Source, Changes, []).
+
+varied(Source, Changes, Added) ->
     _ = file:del_dir_r(Source),
     _ = file:del_dir_r(Source ++ "-out"),
     [copied(filename:join(?SOURCE, File), filename:join(Source, File)) || File <- files(?SOURCE)],
     [ok = file:write_file(filename:join(Source, File), Change(read(Source, File)))
      || {File, Change} <- Changes],
+    [ok = filelib:ensure_dir(filename:join(Source, File)) || {File, _} <- Added],
+    [ok = file:write_file(filename:join(Source, File), Bytes) || {File, Bytes} <- Added],
     ern_integration_tests:sh(generate(Source, Source ++ "-out")).
 
 %% A change that appends Text to a file's bytes.

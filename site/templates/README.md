@@ -6,7 +6,7 @@ The token files the generator, [`tools/site.ern`](../../tools/site.ern), fills. 
 
 | File | What it is | Its tokens |
 |---|---|---|
-| `base.html` | every page's head, header and footer, the page's own part in `main` | `title`, `description`, `stylesheet`, `script`, `icons`, `navigation_html`, `main_html`, `source_html`, `version`, `tag` |
+| `base.html` | every page's head, header and footer, the page's own part in `main` | `title`, `description`, `stylesheet`, `script`, `icons`, `navigation_html`, `main_html`, `source_html`, `version`, `tag`, `origin` |
 | `page.html` | a chapter of the tour or the guide, a file of the report, a module's page, Why, the questions, the deployment guide, Install, Releases, Projects and the 404 page | `layout`, `contents_html`, `book_html`, `heading_html`, `body_html`, `page_nav_html` |
 | `toc.html` | a contents page: the tour's, the guide's, the report's and the library's | `heading_html`, `opening_html`, `entries_html` |
 | `home.html` | the homepage, its text the site's own | `claims_html`, `counter_html`, `session_html`, `icons` |
@@ -51,6 +51,7 @@ A test, `test/ern_site_tests.erl`, holds each file here to the tokens its row li
 - `heading_html` is the page's `h1` whole, its anchor its number where it has one.
 - A value of several lines stands alone on its token's line, and is indented as that line is, so that the page reads as its template does; a fragment's last line feed is dropped. A `<pre>`'s body is written as it is, from the line's start.
 - A link names a directory by its own form, `/guide/`. `stylesheet`, `script` and `icons` are the files' names with their digests, `/assets/js/site.3f9a2c1e.js`, and the script finds the icons' name on its own element, `data-icons`.
+- `origin` is the site's, `https://ernest-lang.org`, under which the head names the image a shared link shows.
 - An icon is a `<use>` of its symbol in the icons' file, `{{icons}}#copy`. The generator gathers the file from `site/root/assets/img/icons/`, a symbol for each icon by its file's name, with the icon's `viewBox` and `fill` and its children as they are; the stylesheet's `.icon` gives its line and its size.
 - A project's icon is its image under `site/root/assets/img/projects/`, named by the project, `ernest-epx.png`, which the root copies as it stands; `project.html` shows it at 2.5rem square, 40 pixels at the browser's default font size.
 - Every internal link of a page, a template's among them, leads to a page, an anchor, an asset or an icon the site holds, or the generator refuses the site, naming the link and its page.

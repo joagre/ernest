@@ -3030,24 +3030,20 @@ read_beam(File) ->
 
 %% Report §11.2: a qualified name that names nothing in scope, of a module
 %% the session could load, has the `:load` that puts it there as its help.
-%% Report §4.2: where it has none, one under a namespace whose first
-%% segment's module, which the session loaded, hides a library's has the
-%% help that names the two (ern_build:library_hidden/2). Report §11.5: one
-%% whose first segment is found nowhere names the module, as the build
-%% names it (ern_build:found_nowhere/2); where no help stands, the nearest
-%% name its namespace exports is named (ern_build:nearest_hinted/1), and
-%% otherwise the `:browse` that lists them (browse_hinted/2).
+%% Report §4.2, §11.5: where it has none, it has the helps the build gives
+%% (ern_build:unknown_hinted/3), the module that hides a library's being
+%% one the session loaded (took/2), and the module found nowhere one
+%% neither loaded nor found at the root (is_found/2); where none of them
+%% stands, the `:browse` that lists its namespace's names (browse_hinted/2).
 load_hinted(Session, #diagnostic{unknown_namespace = [_ | _] = Namespace,
                                  help = undefined} = Diagnostic) ->
     case load_help(Session, [atom_to_list(Segment) || Segment <- Namespace]) of
         {ok, Help} ->
             Diagnostic#diagnostic{help = unicode:characters_to_list(Help)};
         none ->
-            Hidden = ern_build:library_hidden(Diagnostic, fun(Root) -> took(Session, Root) end),
-            browse_hinted(Session, ern_build:nearest_hinted(
-                                     ern_build:found_nowhere(Hidden, fun(Segment) ->
-                                                                         is_found(Session, Segment)
-                                                                     end)))
+            Took = fun(Root) -> took(Session, Root) end,
+            IsFound = fun(Segment) -> is_found(Session, Segment) end,
+            browse_hinted(Session, ern_build:unknown_hinted(Diagnostic, Took, IsFound))
     end;
 load_hinted(_Session, Diagnostic) ->
     Diagnostic.

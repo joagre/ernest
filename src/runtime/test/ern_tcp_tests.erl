@@ -579,15 +579,18 @@ held_rounds(How, Keys, Left, Counts) ->
     held_rounds(How, Keys, Left - 1,
                 maps:update_with(Key, fun(Count) -> Count + 1 end, 1, Counts)).
 
-%% A listener and what ends it: a kill, or its owner's end, the owner a
-%% process of its own that listens and waits for its end; over TCP, or
-%% over TLS with Keys.
+%% A listener and what ends it: a kill, a fault sent it, or its owner's
+%% end, the owner a process of its own that listens and waits for its end;
+%% over TCP, or over TLS with Keys.
 owned_listener(How) ->
     owned_listener(How, none).
 
 owned_listener(kill, Keys) ->
     {'Right', Listener} = listening(Keys, 0),
     {Listener, fun() -> ern_rt:kill(ern_rt:process_of(Listener)) end};
+owned_listener(fault, Keys) ->
+    {'Right', Listener} = listening(Keys, 0),
+    {Listener, fun() -> faulted(Listener) end};
 owned_listener(owner, Keys) ->
     EntryProcess = self(),
     Owner = erlang:spawn(fun() ->
@@ -629,6 +632,14 @@ ended_while_closing(How) ->
                Self ! {ended, {Closed, accepted()}}
            end, <<"main">>, ern_helpers:quiet()),
     ern_waits:wait(ended).
+
+%% Report §6.5, §6.6, Appendix E.18: a fault in an adapted address's
+%% function over a listener whose close waits for an accept it holds ends
+%% it at once, as a kill does then: the close answers, the accept's worker
+%% still held, and the accept's caller faults with the fault's cause.
+%% Written after the code
+fault_while_closing_test() ->
+    ?assertEqual({{'Unit', true}, {fault, <<"boom">>}}, ended_while_closing(fault)).
 
 %% Report Appendix E.18, §8.6: a program whose last act is `closeListener`
 %% ends, and the runtime, which looks for a deadlock twice while the close
@@ -990,6 +1001,28 @@ killed_socket_faults_a_waiting_read_forever_test() ->
     gen_tcp:close(Listen),
     ?assertEqual({'Fault', <<"callee was killed">>}, ern_waits:wait(ended)).
 
+%% Appendix E.18, report §6.5, §6.6: a `readForever` waiting on a socket a
+%% fault ends faults with the fault's cause, as a call does whose callee a
+%% fault ends. The fault comes once the socket watches the read's caller.
+%% Written after the code
+fault_faults_a_waiting_read_forever_test() ->
+    {ok, Listen} = gen_tcp:listen(0, [binary, {active, false}, {ip, loopback}]),
+    {ok, FarPort} = inet:port(Listen),
+    FarEnd = spawn(fun() -> {ok, _} = gen_tcp:accept(Listen), receive done -> ok end end),
+    Self = self(),
+    ok = ern_rt:run_main(
+           fun() ->
+               {'Right', Socket} = connect(FarPort, 2000),
+               Reader = ern_rt:spawn_monitored(fun() -> read_forever(Socket) end,
+                                               fun(Down) -> {ended, Down} end, <<"reader">>),
+               ok = ern_waits:watching(ern_rt:process_of(Socket), ern_rt:process_of(Reader)),
+               faulted(Socket),
+               Self ! {ended, receive {ended, {'Down', _, Reason, _}} -> Reason end}
+           end, <<"main">>, ern_helpers:quiet()),
+    FarEnd ! done,
+    gen_tcp:close(Listen),
+    ?assertEqual({'Fault', <<"boom">>}, ern_waits:wait(ended)).
+
 %% report §6.5, §6.6, §7.3, Appendix E.18: a fault in an adapted address's
 %% function over a listener ends the listener, which has no wait of
 %% Ernest's, as a kill ends it, with the reason `Fault(cause)`: its monitor
@@ -1003,8 +1036,6 @@ killed_socket_faults_a_waiting_read_forever_test() ->
 %% Resource Ends at a Fault*): the listener's loop did not read the fault,
 %% and the listener lived on
 fault_ends_a_listener_test() ->
-    Self = self(),
-    Reporter = fun(Report, _Peer) -> Self ! {reported, Report} end,
     {ok, Output} = ern_program:run(['M'],
         "type Msg = Ended(Down) | Waiter(Down)\n"
         "fn boom(n : Int) : Tcp.ListenerMsg = fault(\"boom \" <> Int.toString(n))\n"
@@ -1039,10 +1070,10 @@ fault_ends_a_listener_test() ->
         "            Io.println(said(Tcp.port(listener)));\n"
         "            Io.println(said(Tcp.accept(listener, 1000)))\n"
         "        }\n"
-        "    }\n", #{faults => Reporter}),
+        "    }\n", #{faults => ern_helpers:reporter()}),
     ?assertEqual(<<"Fault(\"boom 1\") Tcp.listen\nFault(\"boom 1\")\n"
                    "Left(Io.Closed)\nLeft(Io.Closed)\n">>, Output),
-    Reports = reported([]),
+    Reports = ern_helpers:reported(),
     [{'FaultReport', _, <<"Tcp.listen">>, <<"boom 1">>, false, Trace, _, 'None', 'None', _}] =
         [Report || {'FaultReport', _, <<"Tcp.listen">>, _, _, _, _, _, _, _} = Report <- Reports],
     ?assertEqual(<<"M.boom:2\nM.faultFirst:5\nM.main:20\n">>, Trace),
@@ -1059,8 +1090,6 @@ fault_ends_a_listener_test() ->
 %% before the fix, on which it failed (the log's *A Resource Ends at a
 %% Fault*): the socket's loop did not read the fault, and the socket lived on
 fault_ends_a_socket_test() ->
-    Self = self(),
-    Reporter = fun(Report, _Peer) -> Self ! {reported, Report} end,
     {ok, Output} = ern_program:run(['M'],
         "type Msg = Ended(Down)\n"
         "fn boom(n : Int) : Tcp.SocketMsg = fault(\"boom \" <> Int.toString(n))\n"
@@ -1088,11 +1117,44 @@ fault_ends_a_socket_test() ->
         "    match faulted() {\n"
         "        Left(error) -> Io.println(Io.show(error))\n"
         "      | Right(_) -> Unit\n"
-        "    }\n", #{faults => Reporter}),
+        "    }\n", #{faults => ern_helpers:reporter()}),
     ?assertEqual(<<"Fault(\"boom 1\") Tcp.accept\nLeft(Io.Closed)\nLeft(Io.Closed)\n">>, Output),
     ?assertMatch([{'FaultReport', _, <<"Tcp.accept">>, <<"boom 1">>, false,
                    <<"M.boom:2\nM.faulted:14\n", _/binary>>, _, 'None', 'None', _}],
-                 reported([])).
+                 ern_helpers:reported()).
+
+%% report §6.5, Appendix E.18: a fault in an adapted address's function
+%% over a socket over TLS ends the socket as over TCP: its monitor is told
+%% so with its site, a later read answers `Left(Closed)`, and the far end,
+%% a socket over TLS of the run's, reads the connection's close. The fault
+%% comes once the socket has read the far end's first bytes, its handshake
+%% over. Written after the code
+tls_fault_ends_a_socket_test() ->
+    #{server := Server} = pki(),
+    Self = self(),
+    ok = quietly(
+           fun() ->
+               {'Right', Listener} = listen_tls(0, Server),
+               {'Right', Port} = port(Listener),
+               EntryProcess = self(),
+               _ = spawn(fun() ->
+                             {'Right', Socket} = connect_tls(<<"127.0.0.1">>, Port,
+                                                             'Unverified', 5000),
+                             {'Right', 'Unit'} = write(Socket, <<"x">>),
+                             Self ! {far_read, read(Socket, 5000)},
+                             EntryProcess ! done
+                         end),
+               {'Right', Accepted} = accept(Listener, 5000),
+               {'Right', <<"x">>} = read(Accepted, 5000),
+               ern_rt:monitor(Accepted, fun(Down) -> {ended, Down} end),
+               faulted(Accepted),
+               Self ! {ended, receive {ended, Down} -> Down end},
+               Self ! {read, read(Accepted, 5000)},
+               receive done -> ok end
+           end),
+    ?assertMatch({'Down', _, {'Fault', <<"boom">>}, <<"Tcp.accept">>}, ern_waits:wait(ended)),
+    ?assertEqual({'Left', 'Closed'}, ern_waits:wait(read)),
+    ?assertEqual({'Left', 'Closed'}, ern_waits:wait(far_read)).
 
 %% report §8.4, §6.5, Appendix E.18: a bad message foreign code sends
 %% through the check in front of a listener ends the listener, which has no
@@ -1104,8 +1166,6 @@ fault_ends_a_socket_test() ->
 %% a Fault*): the listener's loop did not read the fault, and the listener
 %% lived on
 bad_message_ends_a_listener_test() ->
-    Self = self(),
-    Reporter = fun(Report, _Peer) -> Self ! {reported, Report} end,
     {ok, Output} = ern_program:run(['M'],
         "foreign fn sent(listener : Address(Tcp.ListenerMsg), message : Foreign.Term) :"
         " Foreign.Term = \"erlang:send/2\"\n"
@@ -1127,12 +1187,55 @@ bad_message_ends_a_listener_test() ->
         "            };\n"
         "            Io.println(said(Tcp.port(listener)))\n"
         "        }\n"
-        "    }\n", #{faults => Reporter}),
+        "    }\n", #{faults => ern_helpers:reporter()}),
     ?assertEqual(<<"Fault(\"message does not match Tcp.ListenerMsg\") Tcp.listen\n"
                    "Left(Io.Closed)\n">>, Output),
     ?assertMatch([{'FaultReport', _, <<"Tcp.listen">>, <<"message does not match Tcp.ListenerMsg">>,
                    false, <<>>, _, 'None', 'None', _}],
-                 reported([])).
+                 ern_helpers:reported()).
+
+%% report §8.4, §6.5, Appendix E.18: a bad message foreign code sends
+%% through the check in front of a socket ends the socket as a fault in an
+%% adapted address's function does, with the reason `Fault("message does
+%% not match Tcp.SocketMsg")`: its monitor is told so with its site, the
+%% fault is reported with an empty trace, a later read answers
+%% `Left(Closed)`, and the far end reads the connection's close. Written
+%% after the code
+bad_message_ends_a_socket_test() ->
+    {ok, Output} = ern_program:run(['M'],
+        "foreign fn sent(socket : Address(Tcp.SocketMsg), message : Foreign.Term) :"
+        " Foreign.Term = \"erlang:send/2\"\n"
+        "type Msg = Ended(Down)\n"
+        "fn said(answer : Either(Io.Error, a)) : String =\n"
+        "    match answer {\n"
+        "        Left(error) -> \"Left(\" <> Io.show(error) <> \")\"\n"
+        "      | Right(_) -> \"Right\"\n"
+        "    }\n"
+        "fn faulted() : Either(Io.Error, Unit) receiving Msg = {\n"
+        "    let listener <- Tcp.listen(\"127.0.0.1\", 0);\n"
+        "    let port <- Tcp.port(listener);\n"
+        "    let client <- Tcp.connect(\"127.0.0.1\", port, 1000);\n"
+        "    let server <- Tcp.accept(listener, 1000);\n"
+        "    monitor(Process.fromAddress(server), Ended);\n"
+        "    let _ = sent(server, Foreign.term(1));\n"
+        "    receive {\n"
+        "        Ended(Down(=reason, =site)) -> Io.println(Io.show(reason) <> \" \" <> site)\n"
+        "    };\n"
+        "    Io.println(said(Tcp.read(server, 1000)));\n"
+        "    Io.println(said(Tcp.read(client, 1000)));\n"
+        "    Tcp.close(client);\n"
+        "    Right(Tcp.closeListener(listener))\n"
+        "}\n"
+        "export fn main() : Unit receiving Msg =\n"
+        "    match faulted() {\n"
+        "        Left(error) -> Io.println(Io.show(error))\n"
+        "      | Right(_) -> Unit\n"
+        "    }\n", #{faults => ern_helpers:reporter()}),
+    ?assertEqual(<<"Fault(\"message does not match Tcp.SocketMsg\") Tcp.accept\n"
+                   "Left(Io.Closed)\nLeft(Io.Closed)\n">>, Output),
+    ?assertMatch([{'FaultReport', _, <<"Tcp.accept">>, <<"message does not match Tcp.SocketMsg">>,
+                   false, <<>>, _, 'None', 'None', _}],
+                 ern_helpers:reported()).
 
 %% report §6.6, Appendix E.18: an `acceptForever` and a `readForever` fault
 %% as `accept` and `read` do on a listener or a socket that has ended: with
@@ -2494,13 +2597,11 @@ fault_at_the_programs_end_not_reported_test_() ->
 
 fault_at_the_programs_end_not_reported() ->
     [program_ended_under_accepts() || _ <- lists:seq(1, 5)],
-    ?assertEqual([], reported([])).
+    ?assertEqual([], ern_helpers:reported()).
 
 %% A program whose entry process returns while a hundred processes wait in
 %% an accept on its listeners.
 program_ended_under_accepts() ->
-    Self = self(),
-    Reporter = fun(Report, _Peer) -> Self ! {reported, Report} end,
     ok = ern_rt:run_main(
            fun() ->
                Acceptors = [begin
@@ -2510,7 +2611,7 @@ program_ended_under_accepts() ->
                             end || _ <- lists:seq(1, 100)],
                %% each acceptor waits in its accept before main returns
                [ok = ern_waits:waiting(ern_rt:process_of(Acceptor)) || Acceptor <- Acceptors]
-           end, <<"main">>, #{faults => Reporter}).
+           end, <<"main">>, #{faults => ern_helpers:reporter()}).
 
 %% report §8.6, §6.9: a restarting process that faults once the entry
 %% process has died, where no subscriber waits, does not restart: it dies
@@ -2527,7 +2628,7 @@ restarting_at_the_programs_end_not_restarted_test_() ->
 
 restarting_at_the_programs_end_not_restarted() ->
     [program_ended_under_restarting_accepts() || _ <- lists:seq(1, 5)],
-    ?assertEqual([], reported([])),
+    ?assertEqual([], ern_helpers:reported()),
     ?assertEqual(5 * 100, runs(0)).
 
 %% A program whose entry process returns while a hundred processes, each
@@ -2535,7 +2636,6 @@ restarting_at_the_programs_end_not_restarted() ->
 %% each run of an acceptor's function sends `ran`.
 program_ended_under_restarting_accepts() ->
     Self = self(),
-    Reporter = fun(Report, _Peer) -> Self ! {reported, Report} end,
     ok = ern_rt:run_main(
            fun() ->
                Acceptors = [begin
@@ -2549,15 +2649,44 @@ program_ended_under_restarting_accepts() ->
                             end || _ <- lists:seq(1, 100)],
                %% each acceptor waits in its accept before main returns
                [ok = ern_waits:waiting(ern_rt:process_of(Acceptor)) || Acceptor <- Acceptors]
-           end, <<"main">>, #{faults => Reporter}).
+           end, <<"main">>, #{faults => ern_helpers:reporter()}).
 
 %% The runs the acceptors' functions began, counted from Count.
 runs(Count) ->
     receive ran -> runs(Count + 1) after 0 -> Count end.
 
-%% The fault reports a run gave, in order.
-reported(Acc) ->
-    receive {reported, Report} -> reported([Report | Acc]) after 0 -> lists:reverse(Acc) end.
+%% report §8.6, §6.5, §11.2: a fault sent a listener once the end's wait is
+%% over ends it with the reason ProgramEnd, as a process that faults then
+%% dies, and is not reported. The listener is owned by a process that
+%% outlives the entry process, and the fault is sent as the end flushes the
+%% streams, before it ends the program's processes. Written after the code
+fault_after_the_ends_wait_not_reported_test() ->
+    Self = self(),
+    Flush = fun() ->
+                Listener = receive {listener, Held} -> Held end,
+                Pid = ern_rt:process_of(Listener),
+                MonitorRef = erlang:monitor(process, Pid),
+                faulted(Listener),
+                Self ! {ended, receive {'DOWN', MonitorRef, process, Pid, Why} -> Why end}
+            end,
+    ok = ern_rt:run_main(
+           fun() ->
+               EntryProcess = self(),
+               _ = ern_rt:spawn(fun() ->
+                                    {'Right', Listener} = listen(0),
+                                    EntryProcess ! listened,
+                                    Self ! {listener, Listener},
+                                    receive never -> ok end
+                                end, <<"holder">>),
+               receive listened -> ok end
+           end, <<"main">>, ern_helpers:quiet(#{faults => ern_helpers:reporter(), flush => Flush})),
+    ?assertEqual({ern, program_end}, ern_waits:wait(ended)),
+    ?assertEqual([], ern_helpers:reported()).
+
+%% A fault, `boom`, in the function of an address adapted over Address,
+%% which is Address's process's (report §6.5).
+faulted(Address) ->
+    ern_rt:send(ern_rt:adapted(Address, fun(_) -> ern_rt:fault(<<"boom">>) end), 1).
 
 %% report Appendix E.18: a listener and a socket over TLS take what a
 %% listener and a socket over TCP take, `accept`, `port`, `read`, `write`,

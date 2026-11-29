@@ -123,7 +123,9 @@ integration: $(BEAMS) prepare measured named
 	@$(call AREA_RUN,measure,$(call EUNIT_ALONE,$(MEASURE) $(LAST_RUN_TESTS)))
 
 # Nodes on one machine, with the machines' tools ern_machine_tests tests.
-nodes: $(BEAMS) prepare machines pty
+# A test of a full table takes its certificate from the runtime's tests
+# (ern_tcp_tests:pki/0), so the target builds them.
+nodes: $(BEAMS) prepare machines pty named
 	@$(call NODES_RUN,nodes,$(NODES))
 
 # The deployment guide run on nodes, through the harness, ern_harness.

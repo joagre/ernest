@@ -6,7 +6,8 @@
 // `id` of a page or a symbol of the icons' file, as docs/design/site.md's
 // *Links* says. A link with a scheme leads off the site and is not read. A
 // site with a link that leads nowhere is refused, each such link named with
-// its page. It gives the sitemap the pages too (`pages`).
+// its page. Its answer is the address of each page it read, from which the
+// generator writes the sitemap, so that the site is walked once.
 //
 
 // A page of the site as the check reads it: its path under the site's
@@ -14,9 +15,10 @@
 // it.
 type Read = Read(file : String, links : List(String))
 
-/// Every internal link of the site under `out` resolved, or each that is
-/// not, with its page.
-export fn checked(out : Path) : Either(String, Unit) = {
+/// The address of every page under `out`, as a link names it, `/guide/`
+/// for guide/index.html, in order, where every internal link of the site
+/// resolves; or each link that does not, with its page.
+export fn checked(out : Path) : Either(String, List(String)) = {
     let found <- filesUnder(out, "");
     let files = List.sort(found);
     let anchored = List.filter(files, fn(file) = isPage(file) || String.endsWith(file, ".svg"));
@@ -43,17 +45,12 @@ export fn checked(out : Path) : Either(String, Unit) = {
                          List.filterMap(page.links,
                                         fn(link) = unresolvedOf(page.file, link, held, anchors)));
     if unresolved == [] then
-        Right(Unit)
+        Right(List.sort(List.map(pages, fn(page) = addressOf(page.file))))
     else
         Left(Path.toString(out)
                  <> " holds links that lead nowhere:\n"
                  <> String.join(unresolved, "\n"))
 }
-
-/// The address of every page under `out`, as a link names it, `/guide/`
-/// for guide/index.html, which the sitemap names.
-export fn pages(out : Path) : Either(String, List(String)) =
-    Either.map(filesUnder(out, ""), fn(files) = List.map(List.filter(files, isPage), addressOf))
 
 fn isPage(file : String) : Bool =
     String.endsWith(file, ".html")
