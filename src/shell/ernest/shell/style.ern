@@ -11,12 +11,41 @@
 export fn fault(text : String, color : Markdown.Output) : String =
     paint(text, Ansi.Foreground(Ansi.Red), color)
 
-/// A diagnostic, its first line colored as a fault, the source under it
-/// plain.
+/// A diagnostic, its first line and each error's first line colored as a
+/// fault, the rest plain: a text of several errors, an input's or a
+/// load's, has each error's first line above the error's source (report
+/// §11.5), which no other line of the text is.
 export fn diagnostic(text : String, color : Markdown.Output) : String =
     match String.splitOnce(text, "\n") {
-        None -> fault(text, color)
-      | Some(#(first, rest)) -> fault(first, color) <> "\n" <> rest
+        None ->
+            fault(text, color)
+      | Some(#(first, rest)) ->
+            String.join(fault(first, color) :: errorsPainted(String.split(rest, "\n"), color), "\n")
+    }
+
+// The lines of a diagnostic after its first, each that a line of source
+// follows, and that is none itself, colored as a fault.
+fn errorsPainted(lines : List(String), color : Markdown.Output) : List(String) =
+    match lines {
+        line :: next :: rest when !isSource(line) && isSource(next) ->
+            fault(line, color) :: next :: errorsPainted(rest, color)
+      | line :: rest ->
+            line :: errorsPainted(rest, color)
+      | [] ->
+            []
+    }
+
+// Report §11.5: a line of an error's source, behind the gutter of line
+// numbers, `3 | ...` and `  | ^^^`, or the `...` that stands for the lines
+// passed over.
+fn isSource(line : String) : Bool =
+    match String.splitOnce(line, "|") {
+        Some(#(gutter, _)) ->
+            !String.isEmpty(gutter)
+                && List.all(String.toList(gutter),
+                            fn(char) = char == ' ' || Char.isAsciiDigit(char))
+      | None ->
+            line == "..."
     }
 
 /// The type after a printed value, dimmed so that the value stands out.
@@ -82,6 +111,22 @@ let diagnostics =
               run = fn() =
                   Test.equal(diagnostic("a:1:1: bad\n1 | a", Markdown.Styled),
                              "\u{1b}[31ma:1:1: bad\u{1b}[39m\n1 | a"))
+
+// Report §11.2: each error's first line is red, after an empty line or
+// after a line of its own, and a line of a load's that is no error's is
+// plain.
+let severalDiagnostics = {
+    let text =
+        "a:1:1: bad\n1 | a\n  | ^\n\nC is not loaded\nb:1:1: worse\n1 | b\n  | ^\n...\n"
+            <> "3 | c\n  | - c\nMain is not loaded";
+    Test.Case(name = "each error's first line is red, and no other line but the first",
+              run = fn() =
+                  Test.equal(#(diagnostic(text, Markdown.Styled), diagnostic(text, Markdown.Plain)),
+                             #("\u{1b}[31ma:1:1: bad\u{1b}[39m\n1 | a\n  | ^\n\nC is not loaded\n"
+                                   <> "\u{1b}[31mb:1:1: worse\u{1b}[39m\n1 | b\n  | ^\n...\n"
+                                   <> "3 | c\n  | - c\nMain is not loaded",
+                               text)))
+}
 
 let names =
     Test.Case(name = "a name before its type is bold",

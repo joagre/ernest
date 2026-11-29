@@ -3576,6 +3576,45 @@ refusal_color() ->
     ?assert(Red(<<"List is the standard library's">>)),
     ?assertNot(Red(<<"the session declares nothing yet">>)).
 
+%% report §11.2: each error's first line is red, a `:load`'s of a source
+%% with two errors and a `:reload`'s across two sources, and no other line
+%% of theirs. A regression test, found by the release review: the first
+%% line of the whole text was red, and every error after the first plain
+diagnostic_color_test_() ->
+    ern_harness:counted_test({waits, 6}, fun diagnostic_color/0).
+
+diagnostic_color() ->
+    Dir = ern_helpers:tmp("ern_diagnostic_color_"),
+    Two = "export fn a() : Int = List.zz1()\n\nexport fn b() : Int = List.zz2()\n",
+    ok = file:write_file(filename:join(Dir, "two.ern"), Two),
+    ok = file:write_file(filename:join(Dir, "one.ern"), answer(1)),
+    ok = file:write_file(filename:join(Dir, "uno.ern"), answer(1)),
+    Typed = fun(Input) -> {send, hex(lists:flatten(string:replace(Input, "\n", "\r")))} end,
+    Raw = raw(alone("../bin/ern shell --source-root " ++ Dir),
+              [{expect, "> "},
+               Typed(":load Two\n"),
+               {expect, "zz2()"},
+               Typed(":load One\n"),
+               {expect, "One, compiled from"},
+               Typed(":load Uno\n"),
+               {expect, "Uno, compiled from"},
+               Typed(write_source(Dir, "one.ern", Two)),
+               Typed(write_source(Dir, "uno.ern", "export fn c() : Int = List.zz3()\n")),
+               Typed(":reload\n"),
+               {expect, "nothing was reloaded"},
+               {send, "04"}]),
+    {match, Red} = re:run(Raw, "\e\\[31m(.*?)\e\\[39m",
+                          [global, {capture, all_but_first, binary}]),
+    First = fun(File, At, Name) ->
+                [<<(shown(Dir, File))/binary, At/binary, ": unknown name List.", Name/binary>>]
+            end,
+    ?assertEqual([First("two.ern", <<":1:23">>, <<"zz1">>),
+                  First("two.ern", <<":3:23">>, <<"zz2">>),
+                  First("one.ern", <<":1:23">>, <<"zz1">>),
+                  First("one.ern", <<":3:23">>, <<"zz2">>),
+                  First("uno.ern", <<":1:23">>, <<"zz3">>)],
+                 Red).
+
 %% report §11.2: what may stand at the cursor decides what completes,
 %% and the parser is what knows: after `:` a type, inside a named
 %% constructor its fields, and everywhere else the values,

@@ -233,11 +233,13 @@ foreign fn callUntilEnded(address : Address(m), request : (Reply(Unit)) -> m) : 
 /// looked up as a name, its IPv4 address before its IPv6 one. A text that
 /// `ipAddress` does not read and that the host's own reader of addresses
 /// takes for one is not looked up and answers `Left(Invalid)`: an IPv4
-/// address written in fewer than four numbers, `"127.1"`, in octal or
-/// hexadecimal, `"0177.0.0.1"`, or with a leading zero, `"127.0.0.010"`, and
-/// an address with a sign or a zone among them. So does any other text that
-/// `ipAddress` does not read and that holds `:` or `%`, which no name holds,
-/// `"::1%1"` among them.
+/// address written in fewer than four numbers, `"127.1"`, in octal, which a
+/// leading zero writes, `"0177.0.0.1"` and `"127.0.0.010"`, or in
+/// hexadecimal, `"0x7f.0.0.1"`, and an address with a `+` or a zone among
+/// them. So does any other text that `ipAddress` does not read and that holds
+/// `:` or `%`, which no name holds, `"::1%1"` among them. A number with a
+/// leading zero that is no octal number, `"192.0.2.08"`, is looked up as a
+/// name.
 ///
 /// It answers `Left(Invalid)` for a port outside 0 to 65535, a host that holds
 /// U+0000 or an IPv4-mapped address, `"::ffff:a.b.c.d"`, and
