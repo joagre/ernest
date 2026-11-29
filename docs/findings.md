@@ -318,7 +318,9 @@ The runtime's lines, the command line's, the libraries', the site generator's an
 #### Where an `after` gets its help
 
 - **P 5, K 8, U 1** `3` false — `toolchain.md:587` (§11.5) against `language.md:813` (§6.3): every refused `after` is said to get the clause's place, but a lone `after` gets §6.3's `Clock.sleep` help, one before a pattern clause gets `move it after the pattern clauses`, stated nowhere, and a second `after` is told the same where it stands last. Fix: "Any other `after` ...", that help stated, a second `after` told a `receive` has one. Owner: report+front. Decide: the sentence and the two unstated helps.
+  - Decided with the user on 2026-11-29: §11.5 gives the clause's place to an `after` refused where an expression has ended, states `move it after the pattern clauses` for an `after` clause that a pattern clause follows, and gives a second `after` clause no help, its message staying §6.3's (the log's *An After's Help Where a Clause Was Meant*). §6.3's lone `after` is its own. It is built for 0.12.0.
 - **C1 8** `3` — `ern_parser.erl:37-48`, §11.5:587: `let after = 1`, `fn after() : Int = 1` and `timer.after` get the help naming a `receive`'s `after` clause, where the user meant a name; deliberate, tested, and the catalog's example. Feedback 292 asks whether `after` may name a field. Fix: no `after` help where a name, a field or a pattern is expected. Owner: report+front. Decide: does §11.5:587 narrow the `after` help to where a clause could stand?
+  - Decided with the user on 2026-11-29: an `after` refused where a name or a pattern is expected has no help, its first line saying that the word is reserved. It is built for 0.12.0.
 
 #### The discard help for a lambda: where its result is a variable, and where it writes a result type
 
