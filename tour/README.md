@@ -543,9 +543,12 @@ The number is written into each lambda, since a `let` typed at the prompt binds 
 
 ## 8. The fix
 
-A client's bad amount ends the counter and its tally, and a restart would start it from nothing. The new loop, written beside the old one, passes a bad amount over; `move` moves every counter of its node:
+A client's bad amount ends the counter and its tally, and a restart would start it from nothing. The new loop, written beside the old one, passes a bad amount over, `start` spawns it, and `move` moves every counter of its node:
 
 ```ernest
+export fn start() : Address(ClientMsg) =
+    adapted(spawn(fn() = countGuarded(Tally.empty())), Client)
+
 export fn countGuarded(tally : Tally.Tally(String)) : Unit receiving CounterMsg =
     receive {
         Client(Inc(=amount)) when amount < 0 -> countGuarded(tally)
@@ -597,7 +600,7 @@ $ ern config --config-dir foo --peer-dir ops
 $ ern reload --config-dir foo
 ```
 
-`foo`'s terminal says `ernest.conf was read again` and `the peer ops was added`. Then, in a fifth terminal, in your directory:
+`foo`'s terminal says `ernest.conf was read again` and `the peer ops was added`. Without the reload `foo` does not know `ops`, and the attach below is told `the peer foo is unreachable`. Then, in a fifth terminal, in your directory:
 
 ```console
 $ ern shell --config-dir ops --attach foo
@@ -631,9 +634,9 @@ At the attached shell the lists now read the other way round, as on this node:
 [<address.131>] : List(Address(Counter.CounterMsg))
 ```
 
-The counter on the node started with none of this program's code runs its new code, with the tally it has counted since chapter 6. That is *Why Ernest*'s claim *Code travels* at its peak: the same process, new code, its state kept, told by a message of its own type; the counter runs under no `restarting`, and one that did would be back on `count` at its next fault, as chapter 6 said. The move lasts as long as the node: a node started again runs the build on its disk, and holds nothing a shell or a peer gave it (the deployment guide's §6.2).
+The counter on the node started with none of this program's code runs its new code, with the tally it has counted since chapter 6. It is the same process on new code, its state kept, told by a message of its own type; the counter runs under no `restarting`, and one that did would be back on `count` at its next fault, as chapter 6 said. The move lasts as long as the node: a node started again runs the build on its disk, and holds nothing a shell or a peer gave it (the deployment guide's §6.2).
 
-`count` stays in the source, since its name and its message type are how the counters still on it are found, until `Code.running(count)` is empty on every node and it may go; nothing a node has loaded is unloaded while it runs, so a node reloaded without end grows with its versions. A fix inside `count`'s reach would leave the counters found, and a change to `CounterMsg` would hide them (the guide's §8.4, the deployment guide's §4.2).
+`start` spawns `countGuarded` from here on, so a counter started after the fix runs it. `count` stays in the source, since its name and its message type are how the counters still on it are found, until `Code.running(count)` is empty on every node and it may go; nothing a node has loaded is unloaded while it runs, so a node reloaded without end grows with its versions. A fix inside `count`'s reach would leave the counters found, and a change to `CounterMsg` would hide them (the guide's §8.4, the deployment guide's §4.2).
 
 In your own terminal, `ern stop --config-dir foo`. The attached shell ends with `foo`, where its session ran, and exits with status 0 (the deployment guide's §5), its last prompt left as it stood and the shell's line under it:
 
@@ -652,7 +655,7 @@ the peer foo ended
 "no answer" : String
 ```
 
-`ern stop` ends a node in order, and each shell connected to it is told. `far` now names a process that ended with its node: the send answers `"ok"` and is dropped, and the request has no one to answer it, at once; a process that monitored the counter would have heard a `Down` with the reason `ProgramEnd`, and a peer started again is reached by a new spawn or compute, since its processes are gone with it (the deployment guide's §2.3). `ern stop --config-dir bar` ends the rest, and the shell says `the peer bar ended`.
+`ern stop` ends a node in order, and each shell connected to it is told. `foo`'s own terminal says `Terminated`, the shell's word for a job the termination signal ended, status 143 (the deployment guide's §1.4). `far` now names a process that ended with its node: the send answers `"ok"` and is dropped, and the request has no one to answer it, at once; a process that monitored the counter would have heard a `Down` with the reason `ProgramEnd`, and a peer started again is reached by a new spawn or compute, since its processes are gone with it (the deployment guide's §2.3). `ern stop --config-dir bar` ends the rest, and the shell says `the peer bar ended`.
 
 The tour ends here, where the operator's work begins. The deployment guide's §8 runs this move across three nodes with `examples/upgrade/`, its §6.3 is the operator's side of it and its §5 the attached shell; the guide's §9 names the tools, and the guide's §8.4 the rule the move rests on.
 

@@ -239,10 +239,15 @@ The runtime's lines, the command line's, the libraries', the site generator's an
 #### The tour's chapter 8: what its program and its page say
 
 - **L 1** `3` user — `tour/8/counter.ern:13`: after `move`, `start` still spawns `count`, the unfixed loop, so a counter started after the fix runs the bug (`inc apples -1` faults it), and the page (lines 546, 634) does not say so; an Erlang reader checks this first. Fix: `start` spawns `countGuarded`, with a sentence in chapter 8. Owner: tour. Decide: the program's change, which may move the chapter's printed names and hashes.
+  - Decided with the user on 2026-11-29, and made: `start` spawns `countGuarded` in `tour/8/counter.ern`, the page's block shows it, and the paragraph on why `count` stays says so (the log's *The Tour's Last Chapter Starts the Fixed Loop*). No session's printed line moved, and `make test-tour` passes.
 - **M 4** `3` user — `tour/README.md:634` calls chapter 8 "*Code travels* at its peak", where line 616 says the fix went to `foo` as text and nothing compiled crossed. Fix: say the chapter shows a process moved to new code with its state kept, and leave the claim's name to chapters 2, 6 and 7. Owner: tour. Decide: the sentence.
+  - Decided with the user on 2026-11-29, and made: the sentence no longer names the claim *Code travels*, the chapter's fix having crossed as text.
 - **M 15** `3` user — attaching before `ern reload --config-dir foo`, tour:597's easily skipped fourth command, answers `the peer foo is unreachable`, status 1, while `foo` writes `a node with the key ... was refused: no peer has its key`. Fix: the refusal said on the dialing side, or a sentence in chapter 8. Owner: nodes+tour. Decide: which.
+  - Decided with the user on 2026-11-29: a sentence in chapter 8, made. The refusal's text on the dialing side is filed for item 177, an error's help.
 - **L 7** `3` user — `tour/README.md:638`: "`ern stop` ends a node in order", and `foo`'s terminal says `Terminated`, status 143, which reads as a kill; the deployment guide's §1.4 explains, and the tour does not point there. Fix: "`foo`'s own terminal says `Terminated`, ... (the deployment guide's §1.4)". Owner: tour. Decide: the clause.
+  - Decided with the user on 2026-11-29, and made: the sentence on `Terminated`, with the deployment guide's §1.4.
 - **L Kept for a reason (tour)** `3` — `watch` and `WatchMsg` in `tour/5` to `tour/8` are used by chapter 4 alone, and `schedulers`, `primes` and their helpers stay in `tour/8/counter.ern` after chapter 7. Fix: none proposed; candidates for a cut. Owner: tour. Decide: whether the later chapters keep them.
+  - Dropped, decided with the user on 2026-11-29: each chapter's directory is the program whole, so a reader starts at any chapter.
 
 #### How a fault reaches its target, and which section lists where it waits
 

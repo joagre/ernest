@@ -10,7 +10,7 @@ type CounterMsg =
 type WatchMsg = Ended(Down)
 
 export fn start() : Address(ClientMsg) =
-    adapted(spawn(fn() = count(Tally.empty())), Client)
+    adapted(spawn(fn() = countGuarded(Tally.empty())), Client)
 
 export fn count(tally : Tally.Tally(String)) : Unit receiving CounterMsg =
     receive {
