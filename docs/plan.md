@@ -273,7 +273,10 @@ written once against its new owner.
   once the switch is committed, and a session of its own takes the server up again after
   it. A part one repository hands to another is moved whole by the receiving session,
   which `docs/clean_room.md` states when the item is built. It is the split alone: what
-  the server builds next is its own session's, as the clean room has it.
+  the server builds next is its own session's, as the clean room has it. The split moves
+  and removes and writes none of the server's code beyond a moved file's paths, so that
+  `guide/why.md`'s sentence on the projects, built "as a stranger builds with it, and
+  never against its source", stays true.
 
   The proposal is read against `docs/clean_room.md`, `docs/design/site.md`, ernest-httpd's
   design's *The deployment* and `deploy/README.md`, and items 4, 179 and 180, each of
