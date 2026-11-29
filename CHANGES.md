@@ -50,6 +50,7 @@ What changed:
 - The `:load` that answers an unknown name, for the longest module the session has not loaded: §11.2.
 - The host's reports of a failed `on_load` function written: §11.
 - When a foreign module's `on_load` function runs, and the causes of a module the host cannot load: §12.3.
+- The form's version moving with the release in which what a definition hashes to changed: Appendix H.
 
 ### The library
 

@@ -1071,7 +1071,7 @@ A definition's canonical form (§8.7, §11.1) is a term of the host's, and its h
 
 Two definitions whose forms are one term have one hash, and §11.2 and §12.7 say which unit a reference by hash reaches. A top-level function's qualified name is in its form. A binding's name is not: two bindings of one form are two bindings, each referenced by its name with the hash (**References**). A form crosses in a code frame (§12.7), the lines of its source and a binding's name beside it, and the node it arrives at hashes it so and compiles it from the form.
 
-**The version.** The form's version is 3, and is part of the floor (§8.7). It moves with the release in which anything that runs before hashing changed: this appendix, the checker, and the elaboration the form records, the supplies of §4.9 among it.
+**The version.** The form's version is 3, and is part of the floor (§8.7). It moves with the release in which what a definition hashes to changed, by this appendix, by the checker or by the elaboration the form records, the supplies of §4.9 among it.
 
 **What is hashed.** A definition is a function, a top-level binding or a type of a module; a `foreign fn` and a `foreign type` are no definitions and have no hash. A module's definitions fall into the strongly connected components of the graph whose edges are their references to one another by hash (**References**). A definition in a component of its own is hashed as `{ernest_form, 3, Form}`. A component of two or more definitions, a mutually recursive group, is hashed as `{ernest_form, 3, {group, Forms}}`, its members' forms in source order; the hash of the member at position `p`, counted from 1, is the SHA-256 of `{ernest_member, 3, GroupHash, p}`, written as above.
 
