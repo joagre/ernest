@@ -235,7 +235,9 @@ foreign fn callUntilEnded(address : Address(m), request : (Reply(Unit)) -> m) : 
 /// takes for one is not looked up and answers `Left(Invalid)`: an IPv4
 /// address written in fewer than four numbers, `"127.1"`, in octal or
 /// hexadecimal, `"0177.0.0.1"`, or with a leading zero, `"127.0.0.010"`, and
-/// an address with a sign or a zone among them.
+/// an address with a sign or a zone among them. So does any other text that
+/// `ipAddress` does not read and that holds `:` or `%`, which no name holds,
+/// `"::1%1"` among them.
 ///
 /// It answers `Left(Invalid)` for a port outside 0 to 65535, a host that holds
 /// U+0000 or an IPv4-mapped address, `"::ffff:a.b.c.d"`, and
@@ -258,15 +260,19 @@ export fn listen(host : String, port : Int) : Either(Io.Error, Address(ListenerM
 }
 
 // Report Appendix E.18: whether an opener answers `host` `Left(Invalid)`
-// without a lookup, a text that the host's own reader of addresses takes
-// for one and `ipAddress` does not read, so that the two readings cannot
-// part; any other text `ipAddress` does not read is a name. The host's
-// reader is asked first, which spares a name the second reading. A connect
+// without a lookup, a text that `ipAddress` does not read and that the
+// host's own reader of addresses takes for one or that holds `:` or `%`,
+// which no name holds and a resolver may read as an address, so that the
+// two readings cannot part; any other text `ipAddress` does not read is a
+// name. The cheaper two are asked first, which spares a name the reading
+// by `ipAddress`. A connect
 // given no time answers `Left(Timeout)` before it asks (E.0 shape rule 8),
 // and each opener asks before its request reaches TCP's process, which
 // answers a port out of range and a host that holds U+0000 `Left(Invalid)`.
 fn isRefusedHost(host : String) : Bool =
-    isLaxAddress(host) && Optional.isNone(ipAddress(host))
+    (isLaxAddress(host)
+         || List.any(String.toList(host), fn(char) = List.contains([':', '%'], char)))
+        && Optional.isNone(ipAddress(host))
 
 // Report Appendix E.18, E.0 rule 1: whether the host's own reader of
 // addresses takes the text for one, which takes an IPv4 address in fewer
@@ -363,8 +369,8 @@ export fn acceptForever(listener : Address(ListenerMsg)) : Either(Io.Error, Addr
 /// `host` is read as `ipAddress` reads an address, and any other text is
 /// looked up as a name, as `listen` looks one up. A text that `ipAddress`
 /// does not read and that the host's own reader of addresses takes for one,
-/// `"127.1"`, `"0177.0.0.1"` or `"127.0.0.010"`, is not looked up and answers
-/// `Left(Invalid)`.
+/// `"127.1"`, `"0177.0.0.1"` or `"127.0.0.010"`, or that holds `:` or `%`,
+/// `"::1%1"`, is not looked up and answers `Left(Invalid)`.
 ///
 /// It answers `Left(Timeout)` where the connection is not made in time, and
 /// closes one made later. It answers `Left(Refused)` where nothing listens
@@ -412,7 +418,8 @@ export fn connect(host : String, port : Int, ms : Int) : Either(Io.Error, Addres
 /// `host` is read as `ipAddress` reads an address, and any other text is
 /// looked up as a name. A text that `ipAddress` does not read and that the
 /// host's own reader of addresses takes for one, `"127.1"`, `"0177.0.0.1"`
-/// or `"127.0.0.010"`, is not looked up and answers `Left(Invalid)`.
+/// or `"127.0.0.010"`, or that holds `:` or `%`, `"::1%1"`, is not looked up
+/// and answers `Left(Invalid)`.
 ///
 /// A renegotiation that a client asks for over TLS 1.2 is refused, so a
 /// connection's parameters are its handshake's over both versions.
@@ -461,7 +468,8 @@ export fn listenTls(host : String,
 /// `host` is read as `ipAddress` reads an address, and any other text is
 /// looked up as a name. A text that `ipAddress` does not read and that the
 /// host's own reader of addresses takes for one, `"127.1"`, `"0177.0.0.1"`
-/// or `"127.0.0.010"`, is not looked up and answers `Left(Invalid)`.
+/// or `"127.0.0.010"`, or that holds `:` or `%`, `"::1%1"`, is not looked up
+/// and answers `Left(Invalid)`.
 ///
 /// ### Examples
 ///
