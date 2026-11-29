@@ -95,7 +95,7 @@ The `1` and `1r` lines are made, on 2026-11-29 by the session, but *E 5*, whose 
 
 ### `2a`, fix: code where nothing seen changes
 
-The runtime's lines, the command line's, the libraries', the site generator's and the tests' are built, on 2026-11-29, by five builders, each in a clone of its own, and applied and read by the session (the log's *The Review's First Round Built*). A part that is not built is noted beneath its line. The parser's, the checker's and the standard library's lines wait for the `decide` lines of their files.
+The runtime's lines, the command line's, the libraries', the site generator's and the tests' are built, on 2026-11-29, by five builders, each in a clone of its own, and applied and read by the session (the log's *The Review's First Round Built*). A part that is not built is noted beneath its line. The parser's lines are built on 2026-11-29 with its three decided families (the log's *The Parser's Three Families Built*), *C1 Kept (`expect_after_items/2`)* differently: the families gave `/2` callers again, so it stays. The checker's lines wait for its builder.
 
 #### front
 

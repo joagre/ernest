@@ -248,11 +248,18 @@ constructors_test() ->
 %% report §3.2, §3.3
 tuples_lists_test() ->
     ?assertMatch(#e_tuple{elements = [#e_literal{}, #e_literal{}]}, expression("#(1, 2)")),
-    %% a tuple has two components or more, as a value, a type and a pattern
+    %% a tuple has two components or more, as a value, a type and a pattern,
+    %% which a `)` after one says; report §11.5: any other token there is
+    %% refused as what stands in the `)`'s place. A regression test: `#(a; 1)`
+    %% was told it had one component
     ?assertEqual("a tuple has two components or more", expression_refusal("#(1)")),
     ?assertEqual("a tuple has two components or more", refusal("fn f(x : #(Int)) : Int = 1")),
     ?assertEqual("a tuple has two components or more",
                  refusal("fn f(x : Int) : Int = match x { #(y) -> y }")),
+    ?assertEqual("expected `,` or `)` instead of `;`", expression_refusal("#(a; 1)")),
+    ?assertEqual("expected `,` or `)` instead of `;`", refusal("fn f(x : #(Int; Int)) : Int = 1")),
+    ?assertEqual("expected `,` or `)` instead of `=`",
+                 refusal("fn f(x : Int) : Int = match x { #(y = 1) -> y }")),
     ?assertMatch(#e_list{elements = []}, expression("[]")),
     ?assertMatch(#e_list{elements = [#e_literal{}, #e_literal{}, #e_literal{}]},
                  expression("[1, 2, 3]")).
@@ -280,19 +287,15 @@ block_test() ->
                  expression("{ fn(x) = x; y }")).
 
 %% report §4.5, Appendix A's Return: a result annotation is written `: T`
-%% in a declaration, a foreign one and a lambda, and `->` after the
-%% parameters is refused with the spelling that replaces it (§11); a
-%% function type keeps its arrow, and a `receiving` after one is the type's
+%% in a declaration, a foreign one and a lambda, and a `->` after the
+%% parameters is refused (an_arrow_after_the_parameters_test); a function
+%% type keeps its arrow, and a `receiving` after one is the type's
 result_annotation_test() ->
     ?assertMatch([#fn_declaration{result_type = #t_named{name = 'Int'}}],
                  declarations("fn f(x : Int) : Int = x")),
     ?assertMatch([#foreign_fn_declaration{result_type = #t_named{name = 'Int'}}],
                  declarations("foreign fn g() : Int = \"m:g/0\"")),
     ?assertMatch(#e_lambda{result_type = #t_named{name = 'Int'}}, expression("fn(x) : Int = x")),
-    Said = "a function's result is annotated with `:`, not `->`",
-    ?assertEqual(Said, refusal("fn f(x : Int) -> Int = x")),
-    ?assertEqual(Said, refusal("foreign fn g() -> Int = \"m:g/0\"")),
-    ?assertEqual(Said, expression_refusal("fn(x) -> Int = x")),
     ?assertMatch([#fn_declaration{result_type = #t_fn{effect = #t_named{name = 'M'}},
                                   effect = undefined}],
                  declarations("fn f() : (Int) -> Int receiving M = g")),
@@ -500,6 +503,8 @@ receive_takes_a_message_test() ->
                        "to wait a time, write `Clock.sleep(" ++ Time ++ ")`"}
               end,
     ?assertEqual(Refusal("0"), expression_refusal_and_help("receive { after 0 -> world }")),
+    ?assertEqual(Refusal("1000"),
+                 refusal_and_help("fn a() : Int receiving Int = receive { after 1000 -> 0 }")),
     ?assertMatch({error, #diagnostic{message = "a `receive` takes a message",
                                      help = "to wait a time, write `Clock.sleep(100)`",
                                      span = {3, 9, _}}},
@@ -515,7 +520,10 @@ receive_takes_a_message_test() ->
 
 %% report §6.3, Appendix A: the `after` clause of a `receive` comes last, so
 %% one a clause follows is refused at the `after` for its place, first or
-%% between two clauses
+%% between two clauses; report §11.5: one a pattern clause follows has the
+%% help that moves it after them, and one a second `after` clause follows,
+%% already after them, has none. A regression test: the first of two `after`
+%% clauses was told to move after the pattern clauses, where it stood
 after_clause_comes_last_test() ->
     Refusal = {"the `after` clause of a `receive` comes last",
                "move it after the pattern clauses"},
@@ -523,9 +531,16 @@ after_clause_comes_last_test() ->
                  expression_refusal_and_help("receive { after 5 -> Unit | x -> Unit }")),
     ?assertEqual(Refusal,
                  expression_refusal_and_help("receive { x -> 1 | after 5 -> 2 | y -> 3 }")),
+    ?assertEqual(Refusal,
+                 refusal_and_help("fn a() : Int receiving Int ="
+                                  " receive { after 1000 -> 0 | n -> n }")),
     ?assertMatch({error, #diagnostic{span = {2, 5, _}}},
                  ern_parser:parse_string("fn f() : Unit = receive {\n    after 5 -> Unit\n"
-                                         "  | x -> Unit\n}\n")).
+                                         "  | x -> Unit\n}\n")),
+    ?assertMatch({error, #diagnostic{message = "the `after` clause of a `receive` comes last",
+                                     help = undefined, span = {1, 49, _}}},
+                 ern_parser:parse_string("fn a() : Int receiving Int = receive { n -> n"
+                                         " | after 1000 -> 0 | after 2000 -> 1 }")).
 
 %% report §3.1, §3.5: a constructor's several positional fields parse,
 %% with where the first `,` stands, for the checker, which tells an alias
@@ -1448,7 +1463,13 @@ incomplete_test() ->
     %% bracket, and the input was refused
     ?assert(is_incomplete_expression("if c then a")),
     ?assertNot(is_incomplete_expression("if c then a )")),
-    ?assert(is_incomplete_program("fn f(g : ()")).
+    ?assert(is_incomplete_program("fn f(g : ()")),
+    %% a tuple whose second component is still to come, as a value, a type
+    %% and a pattern; a regression test: the input was refused as a tuple
+    %% of one component
+    ?assert(is_incomplete_expression("#(1")),
+    ?assert(is_incomplete_program("let x : #(Int")),
+    ?assert(is_incomplete_expression("match x { #(y")).
 
 %% report §11.2: an input that stops inside a call says which call and
 %% which argument, the innermost call first, for `Shift-Tab`; `expected`
@@ -1663,16 +1684,27 @@ pun_is_a_name_alone_test() ->
     ?assertMatch({_, #expected_field{kind = field, constructor_name = 'Snapshot'}},
                  stopped_within(<<"match s { Snapshot(=">>)).
 
-%% report §11.5: an `=` where the parser expects a delimiter after an
-%% expression, outside a call's arguments, is answered by the help that
-%% there is no assignment: a block's statement, the prompt's input, a
-%% clause's body, a condition, a parenthesis, a list and a guard; an `=`
-%% after a call's argument by the help that an argument is given by its
-%% position; a constructor's, which names a field, keeps its refusal
+%% report §11.5, §5.4, §4.8: an `=` after an expression is answered by the
+%% help that there is no assignment, on a first line that names what was
+%% expected there: a block's statement, the prompt's input, a clause's
+%% body, a condition, a match's scrutinee, a `receive`'s last clause, an
+%% `if`'s branch, a parenthesis, a tuple's component, a list's element, a
+%% bitstring's segment and a size in it, and a declaration's body where the
+%% next declaration would begin. A regression test: a tuple's first
+%% component was told the tuple had one, an `if`'s branch that the `if`
+%% had no `else`, and a declaration's body got no help
 an_equals_sign_after_an_expression_test() ->
     Assignment = "there is no assignment: `let` binds a name, and equality is written `==`",
+    Declaration = "expected a declaration (`export`, `type`, `abstract`, `fn`, `let`, `foreign`)"
+                  " instead of `=`",
     ?assertEqual({"expected `;` or `}` instead of `=`", Assignment},
                  refusal_and_help("fn f(total : Int) : Int = { total = total + 1; total }")),
+    ?assertEqual({"expected `;` or `}` instead of `=`", Assignment},
+                 refusal_and_help("fn a(x : Int) : Int = { x = 1; x }")),
+    ?assertEqual({"expected `;` or `}` instead of `=`", Assignment},
+                 refusal_and_help("fn a(p : Point) : Point = { p.x = 2; p }")),
+    ?assertEqual({"expected `;` or `}` instead of `=`", Assignment},
+                 refusal_and_help("fn a(x : Int) : Int = { let y = x = 1; y }")),
     {error, #diagnostic{message = AtPrompt, help = PromptHelp}} =
         ern_parser:parse_statement("total = total + 1"),
     ?assertEqual({"expected end of input instead of `=`", Assignment}, {AtPrompt, PromptHelp}),
@@ -1680,29 +1712,85 @@ an_equals_sign_after_an_expression_test() ->
                  expression_refusal_and_help("x = 1")),
     ?assertEqual({"expected `}` instead of `=`", Assignment},
                  expression_refusal_and_help("match x { Some(y) -> y = 1 }")),
+    ?assertEqual({"expected `}` instead of `=`", Assignment},
+                 refusal_and_help("fn a(x : Int) : Int = match x { 1 -> 2 | _ -> x = 3 }")),
+    ?assertEqual({"expected `{` instead of `=`", Assignment},
+                 expression_refusal_and_help("match x = 1 { y -> y }")),
+    ?assertEqual({"expected `}` instead of `=`", Assignment},
+                 expression_refusal_and_help("receive { x -> x = 1 }")),
     ?assertEqual({"expected `then` instead of `=`", Assignment},
                  expression_refusal_and_help("if x = 1 then 2 else 3")),
+    ?assertMatch({error, #diagnostic{message = "expected `else` instead of `=`",
+                                     help = Assignment, span = {1, 61, _}}},
+                 ern_parser:parse_string("fn a(ready : Bool, count : Int) : Int ="
+                                         " if ready then count = count + 1 else count")),
     ?assertEqual({"expected `)` instead of `=`", Assignment},
                  expression_refusal_and_help("(x = 1)")),
+    ?assertEqual({"expected `)` instead of `=`", Assignment},
+                 refusal_and_help("fn a(x : Int) : Int = (x = 1)")),
+    ?assertMatch({error, #diagnostic{message = "expected `,` or `)` instead of `=`",
+                                     help = Assignment, span = {1, 35, _}}},
+                 ern_parser:parse_string("fn a(x : Int) : #(Int, Int) = #(x = 1, y = 2)")),
+    ?assertEqual({"expected `,` or `)` instead of `=`", Assignment},
+                 refusal_and_help("fn a(x : Int) : #(Int, Int) = #(x = 1)")),
+    ?assertEqual({"expected `,` or `)` instead of `=`", Assignment},
+                 expression_refusal_and_help("#(a, x = 1)")),
     ?assertEqual({"expected `,` or `]` instead of `=`", Assignment},
                  expression_refusal_and_help("[x = 1]")),
-    ?assertEqual({"expected `->` instead of `=`", Assignment},
-                 expression_refusal_and_help("match x { y when y = 1 -> y }")),
-    ?assertEqual({"expected `,` or `)` instead of `=`",
-                  "an argument is given by its position, and equality is written `==`"},
-                 expression_refusal_and_help("area(width = 2, height = 3)")),
-    ?assertEqual({"expected `,` or `)` instead of `=`",
-                  "an argument is given by its position, and equality is written `==`"},
-                 expression_refusal_and_help("List.map(xs = 1)")),
-    ?assertEqual({"expected `,` or `)` instead of `=`", undefined},
-                 expression_refusal_and_help("Some(f(x) = 1)")),
-    ?assertEqual({"expected `->` instead of `=`", undefined},
-                 expression_refusal_and_help("match x { y = 1 -> y }")).
+    ?assertEqual({"expected `,` or `]` instead of `=`", Assignment},
+                 refusal_and_help("fn a(x : Int) : List(Int) = [x = 1]")),
+    ?assertEqual({"expected `,` or `>>` instead of `=`", Assignment},
+                 expression_refusal_and_help("<<x = 1>>")),
+    ?assertEqual({"expected `)` instead of `=`", Assignment},
+                 expression_refusal_and_help("<<x:size(8 = 1)>>")),
+    ?assertEqual({"expected `)` instead of `=`", Assignment},
+                 expression_refusal_and_help("<<x:size(8)-unit(8 = 1)>>")),
+    ?assertEqual({Declaration, Assignment},
+                 refusal_and_help("fn isZero(x : Int) : Bool = x = 0")),
+    ?assertEqual({Declaration, Assignment}, refusal_and_help("let flag : Bool = 1 = 1")),
+    ?assertEqual({Declaration, Assignment},
+                 refusal_and_help("fn a(x : Int) : Bool = x > 0 && x = 1")),
+    %% a declaration's place after no body, at the module's start or after
+    %% a type, follows no expression
+    ?assertEqual({Declaration, undefined}, refusal_and_help("= 1")),
+    ?assertEqual({Declaration, undefined}, refusal_and_help("type T = A\n= 1")).
+
+%% report §11.5, §5.2: an `=` after a function call's argument is answered
+%% by the help that an argument is given by its position
+an_equals_sign_after_an_argument_test() ->
+    Refusal = {"expected `,` or `)` instead of `=`",
+               "an argument is given by its position, and equality is written `==`"},
+    ?assertEqual(Refusal, expression_refusal_and_help("area(width = 2, height = 3)")),
+    ?assertEqual(Refusal, expression_refusal_and_help("List.map(xs = 1)")),
+    ?assertEqual(Refusal, refusal_and_help("fn a(x : Int) : Int = f(x = 1)")).
+
+%% report §11.5, §5.6, §5.9, §6.3: an `=` after a constructor's argument,
+%% where it may name a field, and where a clause's `->` is expected, after a
+%% pattern, a guard or an `after`'s time, where it may stand for `->`, has no
+%% help. A regression test: an `after`'s time and a guard were told that
+%% there is no assignment
+an_equals_sign_without_a_help_test() ->
+    Item = {"expected `,` or `)` instead of `=`", undefined},
+    Arrow = {"expected `->` instead of `=`", undefined},
+    ?assertEqual(Item, expression_refusal_and_help("Some(f(x) = 1)")),
+    ?assertEqual(Item, refusal_and_help("fn a(x : Int) : Optional(Int) = Some(f(x) = 1)")),
+    ?assertEqual(Item, refusal_and_help("fn a(x : Int) : P = P(x + 1 = 2)")),
+    ?assertEqual(Item, refusal_and_help("fn a(a : Int) : Point = Point(x = a = 1, y = 2)")),
+    ?assertEqual(Item, expression_refusal_and_help("P(..p = 1)")),
+    ?assertEqual(Item, expression_refusal_and_help("P(a, b = 1)")),
+    ?assertEqual(Arrow, expression_refusal_and_help("match x { y = 1 -> y }")),
+    ?assertEqual(Arrow, refusal_and_help("fn a(x : Int) : Int = match x { y = 1 -> y }")),
+    ?assertEqual(Arrow,
+                 refusal_and_help("fn a(x : Optional(Int)) : Int = match x { Some(y) = y }")),
+    ?assertEqual(Arrow, expression_refusal_and_help("match x { y when y = 1 -> y }")),
+    ?assertEqual(Arrow, expression_refusal_and_help("match x { y when y > 0 = y }")),
+    ?assertEqual(Arrow, refusal_and_help("fn a() : Int receiving Int ="
+                                         " receive { n -> n | after 1000 = 0 }")).
 
 %% report §11.5: the name `import` where a declaration stands, or before a
 %% type name in a block or at the prompt, is answered by the help that there
 %% is no `import`
-import_test() ->
+there_is_no_import_test() ->
     Help = "there is no `import`: a module is named where it is used, as `List.map`",
     ?assertEqual({"expected a declaration (`export`, `type`, `abstract`, `fn`, `let`, `foreign`)"
                   " instead of the name `import`", Help},
@@ -1718,38 +1806,88 @@ import_test() ->
     ?assertEqual("a call is written `f(x)`, and statements are separated by `;`",
                  expression_help("imports List")).
 
-%% report §11.5, §6.3: an `after` the parser refuses has the help that gives
-%% the clause's place, inside the braces and last; a refusal of an `after`
-%% clause that has a help of its own keeps it
-an_after_out_of_place_test() ->
+%% report §11.5, §6.3: an `after` refused where an expression has ended has
+%% the help that gives the clause's place, inside the braces and last: at a
+%% block's `;` or `}`, at a declaration's place after a body, at a
+%% `receive`'s `}`, at the prompt's end, after a call's or a constructor's
+%% argument and after a guard
+an_after_where_an_expression_has_ended_test() ->
     Help = "a `receive`'s `after` clause is its last, inside the braces: `| after 1000 -> ...`",
+    Declaration = "expected a declaration (`export`, `type`, `abstract`, `fn`, `let`, `foreign`)"
+                  " instead of the reserved word `after`",
     ?assertEqual({"expected `;` or `}` instead of the reserved word `after`", Help},
                  refusal_and_help("fn f() : Int = { receive { x -> x } after 1000 -> 0 }")),
-    ?assertEqual({"expected a declaration (`export`, `type`, `abstract`, `fn`, `let`, `foreign`)"
-                  " instead of the reserved word `after`", Help},
+    ?assertEqual({Declaration, Help},
                  refusal_and_help("fn f() : Int = receive { x -> x } after 1000 -> 0")),
+    ?assertEqual({Declaration, Help},
+                 refusal_and_help("fn a() : Int receiving Int ="
+                                  " receive { n -> n } after 1000 -> 0")),
+    ?assertEqual({Declaration, Help}, refusal_and_help("let x = 1 after")),
+    ?assertEqual({"expected `}` instead of the reserved word `after`", Help},
+                 refusal_and_help("fn a() : Int receiving Int ="
+                                  " receive { n -> n after 1000 -> 0 }")),
+    ?assertEqual({"expected `}` instead of the reserved word `after`", Help},
+                 refusal_and_help("fn a() : Int receiving Int ="
+                                  " receive { n -> n after 1000 = 0 }")),
     ?assertEqual(Help, expression_help("receive { x -> x } after 1000 -> 0")),
     {error, #diagnostic{help = PromptHelp}} =
         ern_parser:parse_statement("receive { x -> x } after 1000 -> 0"),
     ?assertEqual(Help, PromptHelp),
-    ?assertEqual(Help, help("fn f() : Int = { let after = 1; after }")),
-    ?assertEqual("move it after the pattern clauses",
-                 expression_help("receive { after 1000 -> 0 | x -> x }")).
+    ?assertEqual(Help, expression_help("f(x after 1000)")),
+    ?assertEqual(Help, expression_help("P(x after 1000)")),
+    ?assertEqual(Help, expression_help("match x { y when y > 0 after 1000 -> 0 }")).
 
-%% report §11.5, §5.3: a `->` after a function's parameters is refused as a
-%% result annotation where a type and then `=` or `receiving` follow it, and
-%% as a body written after `->` otherwise; the grammar is unchanged
-an_arrow_before_a_body_test() ->
-    Body = {"a function's body follows `=`, not `->`",
-            "write `=` before the body, as `fn(x) = x + 1`"},
-    Annotation = {"a function's result is annotated with `:`, not `->`",
-                  "write `: T` after the parameters, as a parameter's type is written"},
-    ?assertEqual(Body, expression_refusal_and_help("fn(x) -> x + 1")),
-    ?assertEqual(Body, refusal_and_help("fn inc(x) -> x + 1")),
-    ?assertEqual(Body, refusal_and_help("fn f() -> Io.println(\"hi\")")),
-    ?assertEqual(Body, expression_refusal_and_help("fn(x) -> { x }")),
-    ?assertEqual(Annotation, refusal_and_help("fn inc(x : Int) -> Int = x + 1")),
-    ?assertEqual(Annotation, refusal_and_help("fn f() -> Unit receiving Int = Unit")),
-    ?assertEqual(Annotation, expression_refusal_and_help("fn(x) -> Int = x")),
-    ?assertEqual(Annotation, refusal_and_help("foreign fn g() -> Int = \"m:g/0\"")),
-    ?assertEqual(Body, refusal_and_help("foreign fn g() -> \"m:g/0\"")).
+%% report §11.5, §6.3, §2.4: an `after` refused where a name or a pattern is
+%% expected has no help under the line that says it is reserved: a `let`'s
+%% name, a parameter, a field, a function's name, a pattern, a selected
+%% field and a match's clause; nor has one where an expression or a type is
+%% expected, or after a parameter, where no expression has ended. A
+%% regression test: each was pointed at a `receive`'s `after` clause
+an_after_where_a_name_stands_test() ->
+    Reserved = {"`after` is a reserved word, and names nothing", undefined},
+    ?assertEqual(Reserved, refusal_and_help("fn a() : Int = { let after = 1; after }")),
+    ?assertEqual(Reserved, refusal_and_help("let after = 1")),
+    ?assertEqual(Reserved, refusal_and_help("fn a(after : Int) : Int = after")),
+    ?assertEqual(Reserved, refusal_and_help("fn a(p : Int) : Int = match p { after -> after }")),
+    ?assertEqual(Reserved, refusal_and_help("type Point = Point(after : Int)")),
+    ?assertEqual(Reserved, refusal_and_help("fn after() : Int = 1")),
+    ?assertEqual(Reserved,
+                 refusal_and_help("fn a(p : Int) : Int = match p { 1 -> 2 | after 1000 -> 0 }")),
+    ?assertEqual(Reserved, expression_refusal_and_help("timer.after")),
+    ?assertEqual({"expected an expression instead of the reserved word `after`", undefined},
+                 refusal_and_help("fn f() : Int = after")),
+    ?assertEqual(Reserved, refusal_and_help("fn f(x : after) : Int = 1")),
+    ?assertEqual({"expected `,` or `)` instead of the reserved word `after`", undefined},
+                 refusal_and_help("fn f(x after) = x")),
+    ?assertEqual({"expected a declaration (`export`, `type`, `abstract`, `fn`, `let`, `foreign`)"
+                  " instead of the reserved word `after`", undefined},
+                 refusal_and_help("after 1000 -> 0")).
+
+%% report §11.5, §4.5, §5.3: a `->` after a function's parameters, a
+%% declaration's, a lambda's or a foreign one's, is refused at the arrow with
+%% one message whatever follows it, a type, a requirement, a brace, a body or
+%% the input's end, and the help writes the result type and the body both;
+%% the grammar is unchanged. A regression test: the refusal read a type
+%% ahead and then `=` or `receiving`, and called the rest a body, so that
+%% `-> Bool needs`, `-> Int {` and a foreign function's result type were
+%% told a body follows `=`
+an_arrow_after_the_parameters_test() ->
+    Refusal = {"a function's result type follows `:` and its body `=`, not `->`",
+               "write `fn(x) : Int = x + 1`"},
+    ?assertMatch({error, #diagnostic{span = {1, 17, _}}},
+                 ern_parser:parse_string("fn inc(x : Int) -> Int = x + 1")),
+    ?assertEqual(Refusal, refusal_and_help("fn inc(x : Int) -> Int = x + 1")),
+    ?assertEqual(Refusal, refusal_and_help("fn inc(x : Int) -> x + 1")),
+    ?assertEqual(Refusal,
+                 refusal_and_help("fn smaller(x : a, y : a) -> Bool needs a.compare = x < y")),
+    ?assertEqual(Refusal, refusal_and_help("fn answer() -> Int { 42 }")),
+    ?assertEqual(Refusal,
+                 refusal_and_help("fn loop() -> Unit receiving Int = receive { _ -> Unit }")),
+    ?assertEqual(Refusal, refusal_and_help("foreign fn g() -> \"m:g/0\"")),
+    ?assertEqual(Refusal, refusal_and_help("fn pair(x : Int) -> #(Int, Int) = #(x, x)")),
+    ?assertEqual(Refusal, refusal_and_help("fn inc(x : Int) -> Int")),
+    ?assertEqual(Refusal, refusal_and_help("fn f() -> Io.println(\"hi\")")),
+    ?assertEqual(Refusal, refusal_and_help("foreign fn g() -> Int = \"m:g/0\"")),
+    ?assertEqual(Refusal, expression_refusal_and_help("fn(x) -> x + 1")),
+    ?assertEqual(Refusal, expression_refusal_and_help("fn(x) -> { x }")),
+    ?assertEqual(Refusal, expression_refusal_and_help("fn(x) -> Int = x")).

@@ -356,7 +356,7 @@ example.ern:1:1: expected a declaration (`export`, `type`, `abstract`, `fn`, `le
   | = help: there is no `import`: a module is named where it is used, as `List.map`
 ```
 
-### A result annotated with `->` (§4.5)
+### A `->` after a function's parameters (§4.5, §5.3)
 
 ```ernest-rejected
 fn double(n : Int) -> Int = n * 2
@@ -364,24 +364,10 @@ fn double(n : Int) -> Int = n * 2
 
 ```console
 $ ern build example.ern
-example.ern:1:20: a function's result is annotated with `:`, not `->`
+example.ern:1:20: a function's result type follows `:` and its body `=`, not `->`
 1 | fn double(n : Int) -> Int = n * 2
   |                    ^^
-  | = help: write `: T` after the parameters, as a parameter's type is written
-```
-
-### A function's body after `->` (§5.3)
-
-```ernest-rejected
-fn f() : List(Int) = List.map([1, 2], fn(x) -> x + 1)
-```
-
-```console
-$ ern build example.ern
-example.ern:1:45: a function's body follows `=`, not `->`
-1 | fn f() : List(Int) = List.map([1, 2], fn(x) -> x + 1)
-  |                                             ^^
-  | = help: write `=` before the body, as `fn(x) = x + 1`
+  | = help: write `fn(x) : Int = x + 1`
 ```
 
 ### `abstract` before something other than a type (§3.6, §4.4)
@@ -535,7 +521,6 @@ $ ern build example.ern
 example.ern:1:5: `after` is a reserved word, and names nothing
 1 | let after = 1
   |     ^^^^^
-  | = help: a `receive`'s `after` clause is its last, inside the braces: `| after 1000 -> ...`
 ```
 
 ### `<-` in a top-level `let` (§4.6)
