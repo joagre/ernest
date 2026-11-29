@@ -120,17 +120,30 @@ outside the project.
 
 ### Then what asks little of the user
 
-The draft of item 3 joins OTP's queue first (`docs/otp_bugs.md`), since OTP's answer takes
-OTP's time, as item 2's does where it drafts one. Item 168 comes before any item reads a row
-of the bench. Item 185 is taken on its date, before whatever item is in hand then.
+Item 3 comes first, since OTP's answer takes OTP's time. Item 168 comes before any item
+reads a row of the bench. Item 185 is taken on its date, before whatever item is in hand
+then.
+
+To decide with the user, found by item 3's reading (the log's *OTP Takes an Issue From a
+Person*): OTP's `CONTRIBUTING.md` takes an issue only from a person who has reviewed its
+contents, since 2026-10-30, and holds an account it lists to 10 open issues, where the
+user's has 27. Whether `docs/otp_bugs.md` states the rule, and what it then asks of a
+filing, is decided before report 28 is filed, on or after 2026-12-05.
 
 - **3. A request to OTP that `os:set_signal/2` take `sigint`**, added with the user on 2026-11-17
   (the log's *Seven Entries of the Feedback*, feedback 256): the host hands the interrupt to
-  no Erlang code, so §8.6 ends a program at once and tells no subscriber. An agent reads
-  OTP's source and its tracker for whether it was asked before, and drafts the request for
-  the user to file; nothing is built. Were it granted, a first interrupt would be a
-  termination and a second would end the program at once, decided then. `ern test` would
-  then name the case that runs at an interrupt, the findings' *B5*.
+  no Erlang code, so §8.6 ends a program at once and tells no subscriber. The reading was
+  made on 2026-11-30 (*The Interrupt Was Asked of OTP in 2021*): the request stands as
+  [erlang/otp#4583](https://github.com/erlang/otp/issues/4583), open since 2021-03-05, and
+  OTP's answer there is that a pull request is the fastest way, under `+B d` and `+B i` or
+  by a new option, neither chosen. No issue is drafted, and nothing is built.
+
+  To decide with the user: a comment there that gives the use and the form under `+B d`
+  and `+B i` and asks whether a pull request of it would be taken; the pull request at
+  once; or neither, the item closing with the request standing as OTP's issue. Were it
+  granted, a first interrupt would be a termination and a second would end the program at
+  once, decided then. `ern test` would then name the case that runs at an interrupt, the
+  findings' *B5*.
 - **168. A row of the library's bench in a process of its own**, found 2026-11-22 by MVP
   4.4's item 2 (the log's *The Cost's Rows Read*). `Bytes.toList` at 10,000 bytes reads 5.4
   times the host's with nothing added: in the harness's process a compiled call of
