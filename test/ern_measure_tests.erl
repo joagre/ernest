@@ -9,16 +9,26 @@
 -include_lib("eunit/include/eunit.hrl").
 
 %% report Appendix E.0 rule 1: each function is measured beside the host's,
-%% or named with why it is not
+%% or named with why it is not; at 100, past the 10 at which a function's
+%% other arguments are drawn at most, so that a row whose other argument
+%% must follow its subject's size fails here as it fails in the bench
 every_function_measured_test_() ->
     {timeout, 120, fun every_function_measured/0}.
 
 every_function_measured() ->
-    Rows = ern_measure:measured([10], once),
+    Rows = ern_measure:measured([100], once),
     ?assertEqual(length(ern_measure:entries()), length(Rows)),
     ?assertEqual([], [{iolist_to_binary(Display), Outcome}
                       || #{display := Display, outcome := Outcome} <- Rows,
                          not accounted(Outcome)]).
+
+%% report Appendix E.0 rule 1: the host's side of a pure function is a call
+%% compiled in a fun's body, as Ernest's side is compiled code that calls
+%% the host, and no export applied, which meets the collector differently
+%% where a BIF builds a large result
+every_host_compiled_test() ->
+    ?assertEqual([], [Display || Display := Host <- ern_measure:hosts(),
+                                 erlang:fun_info(Host, type) =/= {type, local}]).
 
 %% A function the machine timed, in a scenario or with another's, or one
 %% that is no function or that no measurement can reach.

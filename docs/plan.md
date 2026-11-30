@@ -120,18 +120,8 @@ outside the project.
 
 ### Then what asks little of the user
 
-Item 168 comes before any item reads a row of the bench. Item 185 is taken on its date,
-before whatever item is in hand then.
+Item 185 is taken on its date, before whatever item is in hand then.
 
-- **168. A row of the library's bench in a process of its own**, found 2026-11-22 by MVP
-  4.4's item 2 (the log's *The Cost's Rows Read*). `Bytes.toList` at 10,000 bytes reads 5.4
-  times the host's with nothing added: in the harness's process a compiled call of
-  `binary_to_list/1` takes 33 µs and the host's side, which applies its export, 12, and in
-  a fresh process the sign flips. `Os.closeInput` reads 2.4 times as the first row that
-  starts a program, 1.2 moved last, for a reason not found. `ern_measure` times each row
-  in a process of its own, so that no row rests on the rows before it, and
-  `Os.closeInput`'s first timing is read again after it. `docs/development.md` names the
-  two rows as the harness's until then.
 - **185. The shell's cap read**, moved from ernest-httpd's plan by item 184 (the log's
   *The Site's Deployment Built*, and that repository's log's *The shell's cap at 40*),
   taken around 2027-01-28. The server's journal is read as `httpd` through the rule of
@@ -530,6 +520,13 @@ Item 167, so that OTP's answer to its report may come first.
   case that runs at one, the findings' *B5*. `docs/otp_bugs.md`'s opening names the issue,
   so that the release review reads its state. Were it granted, a first interrupt would be
   a termination and a second would end the program at once, decided then.
+- **168. A row of the library's bench in a process of its own**, closed 2026-11-30 (the
+  log's *A Timing in a Process of Its Own*). `ern_measure` makes each time and each count
+  in a process of its own, a side's count before its time, and every host function is a
+  compiled call, which `ern_measure_tests` holds. `Bytes.toList` at 10,000 bytes read 2.4 to
+  3.7 times for its host's side, an export applied, and reads the host's own within a third.
+  `Os.closeInput` read 2.3 to 2.6 times for its scenario, `cat` beside the host's `true`,
+  and reads as `Os.start` does.
 
 ---
 

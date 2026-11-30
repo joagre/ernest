@@ -10,8 +10,16 @@
 %% of it runs in one launch, so the system processes and the modules'
 %% bindings are those a program has.
 %%
+%% Each measurement, a side's time or its allocation at a size, runs in an
+%% Ernest process made for it alone, which answers and ends before the next
+%% starts (measurement/1), so that no measurement meets a heap another
+%% left. The launch's entry process holds the entries and measures
+%% nothing. A pure row's process is given the function and the arguments
+%% drawn, and nothing else, and a scenario's makes what its one call needs,
+%% which ends with it.
+%%
 %% Beside the time, what each call allocates, against the host's, with no
-%% line of its own yet (allocated/1). Time is the wall clock's, which holds
+%% line of its own yet (counter/0). Time is the wall clock's, which holds
 %% what a call waits for as well as what it computes; the load average
 %% before the run says whether the machine was idle. The part prints what
 %% is past the line, and the whole table into the file given, and asserts
@@ -20,7 +28,7 @@
 %% the reason it is not, and that each call made here runs.
 -module(ern_measure).
 
--export([main/1, entries/0, measured/2]).
+-export([main/1, entries/0, measured/2, hosts/0]).
 
 -include_lib("kernel/include/file.hrl").
 -include_lib("checker/include/ern_types.hrl").
@@ -126,8 +134,9 @@ library(Erc) ->
 
 %% Each function's row at Sizes, in one launch: a pure function's by its
 %% generated arguments, a process's by its scenario, each with the host's
-%% where there is one. Mode `timed` times them; `once` makes each call once
-%% at the first size, for ern_measure_tests.
+%% where there is one, each measurement in a process of its own
+%% (measurement/1). Mode `timed` times them; `once` makes each call once at
+%% the first size, for ern_measure_tests.
 -spec measured([pos_integer()], timed | once) -> [map()].
 measured(Sizes, Mode) ->
     Self = self(),
@@ -143,6 +152,9 @@ measured(Sizes, Mode) ->
         file:del_dir_r(Dir)
     end.
 
+%% The harness's process, the launch's entry process: it holds the
+%% entries, the types and the scenarios' rows, and starts one measurement
+%% at a time, measuring nothing itself.
 rows(Entries, Sizes, Mode, Dir) ->
     ern_rt:init_modules([Module || Module <- library_modules()]),
     Types = types(),
@@ -196,22 +208,69 @@ sizes(_, Sizes, once) ->
 extra_sizes() ->
     #{<<"List.<>">> => [1000]}.
 
+%% The arguments are drawn here, in the harness's process, and each
+%% measurement's process is given the function and its arguments alone,
+%% since a large live term on the measured heap changes what a collection
+%% costs.
 sized(Module, Name, Scheme, Size, Mode, Types, Host, Counter) ->
     Arguments = arguments(Module, Name, Scheme, Size, Types),
     Function = ern_named:function(Module, Name),
-    Ernest = fun() -> erlang:apply(Function, Arguments) end,
-    HostCall = case Host of
-                   none -> none;
-                   _ -> fun() -> erlang:apply(Host, Arguments) end
-               end,
     %% the largest size once where one call takes SLOW_NS, which a function
     %% that grows fast makes long
     Timing = case {Mode, Size} of
                  {timed, 10000} -> large;
                  _ -> Mode
              end,
-    {Size, time(Ernest, Timing), time(HostCall, Timing), allocated(Ernest, Counter),
-     allocated(HostCall, Counter)}.
+    Timed = fun(Call) -> time(Call, Timing) end,
+    %% Each side's count comes before its time, so that both times follow a
+    %% process that held the counter's large heap and ended: a process of
+    %% its own does not part two measurements in the host's allocator, and
+    %% the first timing after such a process reads about a tenth more at
+    %% 10,000 elements.
+    Allocated = applied(Function, Arguments, Counter),
+    Ernest = applied(Function, Arguments, Timed),
+    Of = applied(Host, Arguments, Counter),
+    {Size, Ernest, applied(Host, Arguments, Timed), Allocated, Of}.
+
+%% What Measure gives of Function applied to Arguments, in a process of its
+%% own.
+applied(none, _, _) ->
+    none;
+applied(Function, Arguments, Measure) ->
+    measurement(fun() -> Measure(fun() -> erlang:apply(Function, Arguments) end) end).
+
+%% One measurement, in an Ernest process made for it alone, which answers
+%% this process and ends; this process waits for its end too, so that the
+%% next measurement starts only once it has ended, which ends what it owned
+%% (report Appendix E.18, E.23). A raise in it is raised here again, so
+%% that it is the row's, and an end with no answer is the row's failure.
+%%
+%% The answer is sent before the end, and a local send is in the
+%% receiver's queue as it returns, so where the end comes first, for a
+%% process that ended before the monitor was made, its answer is already
+%% here.
+measurement(Measure) ->
+    Harness = erlang:self(),
+    Ref = erlang:make_ref(),
+    Pid = ern_rt:spawn(fun() -> Harness ! {Ref, answered(Measure)} end,
+                       <<"ern_measure:measurement">>),
+    MonitorRef = erlang:monitor(process, Pid),
+    receive
+        {Ref, Answer} ->
+            receive {'DOWN', MonitorRef, process, Pid, _} -> raised(Answer) end;
+        {'DOWN', MonitorRef, process, Pid, ExitReason} ->
+            receive {Ref, Answer} -> raised(Answer)
+            after 0 -> erlang:error({ended, ExitReason})
+            end
+    end.
+
+answered(Measure) ->
+    try {value, Measure()}
+    catch Class:Reason:Stack -> {raised, Class, Reason, Stack}
+    end.
+
+raised({value, Value}) -> Value;
+raised({raised, Class, Reason, Stack}) -> erlang:raise(Class, Reason, Stack).
 
 time(none, _) -> none;
 time(Call, once) -> _ = Call(), 0;
@@ -243,10 +302,6 @@ run(Call, Count, Start) ->
             run(Call, Count + 1, Start)
     end.
 
-%% What the host's side of a scenario gives, measured, where it has one.
-host_side(none, _) -> none;
-host_side(Host, Measure) -> Measure(Host).
-
 %% The bytes a call allocates, counted in the process that makes it, since
 %% a port's or a socket's answers come to the process that opened it. The
 %% process is traced by the collector's events, its heap made too large for
@@ -257,14 +312,13 @@ host_side(Host, Measure) -> Measure(Host).
 %% allocates. A collection that runs during the call all the same counts
 %% the call again in a heap eight times larger, and past the last the
 %% allocation is `{more_than, Bytes}`.
-allocated(none, _) -> none;
-allocated(Call, Counter) -> Counter(Call).
-
-%% A counter of allocations, with its tracer and its baseline, and the
+%%
+%% A counter of allocations, with its tracer and its baseline, the empty
+%% call's, counted in a process of its own as each call is, and the
 %% function that stops the tracer.
 counter() ->
     Tracer = erlang:spawn(fun() -> tracer([]) end),
-    Baseline = counted(fun() -> ok end, Tracer, ?FIRST_HEAP),
+    Baseline = measurement(fun() -> counted(fun() -> ok end, Tracer, ?FIRST_HEAP) end),
     Count = fun(Call) ->
                     case counted(Call, Tracer, ?FIRST_HEAP) of
                         {more_than, _} = Bound -> Bound;
@@ -312,20 +366,35 @@ tracer(Events) ->
     end.
 
 %% A scenario at its one size: the Ernest operation and the host's, each
-%% given its setup and cleanup, the host's run as foreign code, since it
-%% may wait in a receive the runtime does not watch (report §8.6).
+%% side's time and allocation in a process of its own. A process that
+%% waits in a receive of this module's waits in the host's code to the
+%% look, which reads no deadlock in it (report §8.6).
 scenario({within, Other}, _, _) ->
     {within, Other};
 scenario({not_measured, Reason}, _, _) ->
     {not_measured, Reason};
 scenario({Ernest, Host}, Mode, Counter) ->
+    Timed = fun(Call) -> time(Call, Mode) end,
     try
-        {system, time(Ernest, Mode), host_side(Host, fun(Call) -> time(Call, Mode) end),
-         allocated(Ernest, Counter), allocated(Host, Counter)}
+        %% each side's count before its time, as sized/8 has it
+        Allocated = side(Ernest, Counter),
+        Time = side(Ernest, Timed),
+        Of = side(Host, Counter),
+        {system, Time, side(Host, Timed), Allocated, Of}
     catch
         Class:Reason ->
             {failed, iolist_to_binary(io_lib:format("~p:~p", [Class, Reason]))}
     end.
+
+%% What Measure gives of a scenario's side, in a process of its own: a
+%% side that needs something made, `{made, Make}`, is made there and given
+%% Measure to apply to its call, and any other is its call.
+side(none, _) ->
+    none;
+side({made, Make}, Measure) ->
+    measurement(fun() -> Make(Measure) end);
+side(Call, Measure) ->
+    measurement(fun() -> Measure(Call) end).
 
 %%
 %% Arguments drawn from a type
@@ -338,7 +407,8 @@ types() ->
 %% The arguments the function's type asks for, then a member for each its
 %% requirement names (report §4.9). The first, the function's subject, is
 %% drawn at Size, and the rest at 10 at most, as a separator, a part or a
-%% second set is. Every type variable is an `Int`, so `compare` is
+%% second set is, or at Size where they must match it (matched/2). Every
+%% type variable is an `Int`, so `compare` is
 %% `Int.compare`, and `show` the descriptor that shows any value.
 arguments(Module, Name, #scheme{type = {tfn, Params, _, _}, requirement = Requirement},
           Size0, Types) ->
@@ -346,20 +416,29 @@ arguments(Module, Name, #scheme{type = {tfn, Params, _, _}, requirement = Requir
                true -> min(Size0, 10);
                false -> Size0
            end,
+    OtherSize = case matched(Module, Name) of
+                    true -> Size;
+                    false -> min(Size, 10)
+                end,
     Drawn = case {scaled(Module, Name), Params} of
                 {_, []} -> [];
-                {true, [_ | Rest]} -> [digits(Size) | others(Rest, Size, Types)];
+                {true, [_ | Rest]} -> [digits(Size) | others(Rest, OtherSize, Types)];
                 {false, [Subject | Rest]} ->
-                    [value(Subject, Size, Types) | others(Rest, Size, Types)]
+                    [value(Subject, Size, Types) | others(Rest, OtherSize, Types)]
             end,
     Drawn ++ [member(Member) || {_, Member} <- Requirement].
 
 others(Params, Size, Types) ->
-    [value(Param, min(Size, 10), Types) || Param <- Params].
+    [value(Param, Size, Types) || Param <- Params].
 
 %% A function whose subject cannot grow: an atom holds 255 characters.
 small('ern@foreign', atom) -> true;
 small(_, _) -> false.
+
+%% A function whose other arguments are drawn at its subject's size: two
+%% byte strings of one size, which Appendix G.9's bitXor faults without.
+matched('ern@crypto', bitXor) -> true;
+matched(_, _) -> false.
 
 member(compare) -> ern_named:function('ern@int', compare);
 member(show) -> any.
@@ -471,9 +550,15 @@ path(Size) ->
 %% alone.
 %%
 
+%% Each is a fun whose body calls the host's function, and none an export
+%% applied, `fun erlang:binary_to_list/1`: a BIF that builds a large result
+%% meets the collector differently when its export is applied than when
+%% compiled code calls it, as Ernest's compiled code does, so only a
+%% compiled call is the host's side of one (Appendix E.0 rule 1).
+-spec hosts() -> #{binary() => function()}.
 hosts() ->
-    #{<<"List.size">> => fun erlang:length/1,
-      <<"List.<>">> => fun erlang:'++'/2,
+    #{<<"List.size">> => fun(List) -> length(List) end,
+      <<"List.<>">> => fun(List, Other) -> List ++ Other end,
       <<"List.isEmpty">> => fun(List) -> List =:= [] end,
       <<"List.contains">> => fun(List, X) -> lists:member(X, List) end,
       <<"List.get">> => fun(List, Index) -> lists:nth(min(Index + 1, length(List)), List) end,
@@ -501,21 +586,21 @@ hosts() ->
                                      Before ++ After;
                                 (List, _) -> List
                              end,
-      <<"List.reverse">> => fun lists:reverse/1,
+      <<"List.reverse">> => fun(List) -> lists:reverse(List) end,
       <<"List.sort">> => fun(List, Compare) ->
                                  lists:sort(fun(A, B) -> Compare(A, B) =/= 'Greater' end, List)
                          end,
       <<"List.zip">> => fun(List, Other) -> lists:zip(List, Other, trim) end,
-      <<"List.unzip">> => fun lists:unzip/1,
+      <<"List.unzip">> => fun(List) -> lists:unzip(List) end,
       <<"List.flatMap">> => fun(List, F) -> lists:flatmap(F, List) end,
-      <<"List.range">> => fun lists:seq/2,
+      <<"List.range">> => fun(From, To) -> lists:seq(From, To) end,
       <<"List.repeat">> => fun(X, Count) -> lists:duplicate(Count, X) end,
       <<"List.indexed">> => fun(List) -> lists:enumerate(0, List) end,
-      <<"String.size">> => fun string:length/1,
+      <<"String.size">> => fun(Text) -> string:length(Text) end,
       <<"String.isEmpty">> => fun(Text) -> Text =:= <<>> end,
-      <<"String.toUpper">> => fun string:uppercase/1,
-      <<"String.toLower">> => fun string:lowercase/1,
-      <<"String.reverse">> => fun string:reverse/1,
+      <<"String.toUpper">> => fun(Text) -> string:uppercase(Text) end,
+      <<"String.toLower">> => fun(Text) -> string:lowercase(Text) end,
+      <<"String.reverse">> => fun(Text) -> string:reverse(Text) end,
       <<"String.trim">> => fun(Text) -> string:trim(Text) end,
       <<"String.trimStart">> => fun(Text) -> string:trim(Text, leading) end,
       <<"String.trimEnd">> => fun(Text) -> string:trim(Text, trailing) end,
@@ -525,7 +610,7 @@ hosts() ->
                            end,
       <<"String.contains">> => fun(Text, Part) -> string:find(Text, Part) =/= nomatch end,
       <<"String.startsWith">> => fun(Text, Prefix) -> string:prefix(Text, Prefix) =/= nomatch end,
-      <<"String.stripPrefix">> => fun string:prefix/2,
+      <<"String.stripPrefix">> => fun(Text, Prefix) -> string:prefix(Text, Prefix) end,
       <<"String.replace">> => fun(Text, Old, New) -> string:replace(Text, Old, New, all) end,
       <<"String.toList">> => fun(Text) -> unicode:characters_to_list(Text) end,
       <<"String.graphemes">> => fun(Text) -> string:to_graphemes(Text) end,
@@ -536,25 +621,25 @@ hosts() ->
       <<"String.fromUtf8Lossy">> => fun(Bytes) -> unicode:characters_to_binary(Bytes) end,
       <<"String.fromUtf8Piece">> => fun(Bytes) -> unicode:characters_to_binary(Bytes) end,
       <<"String.toUtf8">> => fun(Text) -> Text end,
-      <<"Map.size">> => fun maps:size/1,
+      <<"Map.size">> => fun(Map) -> maps:size(Map) end,
       <<"Map.isEmpty">> => fun(Map) -> map_size(Map) =:= 0 end,
       <<"Map.contains">> => fun(Map, Key) -> maps:is_key(Key, Map) end,
       <<"Map.get">> => fun(Map, Key) -> maps:find(Key, Map) end,
       <<"Map.put">> => fun(Map, Key, Value) -> maps:put(Key, Value, Map) end,
       <<"Map.remove">> => fun(Map, Key) -> maps:remove(Key, Map) end,
-      <<"Map.keys">> => fun maps:keys/1,
-      <<"Map.values">> => fun maps:values/1,
-      <<"Map.toList">> => fun maps:to_list/1,
-      <<"Map.fromList">> => fun maps:from_list/1,
+      <<"Map.keys">> => fun(Map) -> maps:keys(Map) end,
+      <<"Map.values">> => fun(Map) -> maps:values(Map) end,
+      <<"Map.toList">> => fun(Map) -> maps:to_list(Map) end,
+      <<"Map.fromList">> => fun(Pairs) -> maps:from_list(Pairs) end,
       <<"Map.map">> => fun(Map, F) -> maps:map(F, Map) end,
       <<"Map.filter">> => fun(Map, Keep) -> maps:filter(Keep, Map) end,
       <<"Map.fold">> => fun(Map, Acc, Step) -> maps:fold(fun(K, V, A) -> Step(A, K, V) end,
                                                           Acc, Map) end,
-      <<"Map.merge">> => fun maps:merge/2,
+      <<"Map.merge">> => fun(Map, Other) -> maps:merge(Map, Other) end,
       <<"Set.size">> => fun(Set) -> map_size(set_map(Set)) end,
-      <<"Bytes.size">> => fun erlang:byte_size/1,
+      <<"Bytes.size">> => fun(Bytes) -> byte_size(Bytes) end,
       <<"Bytes.isEmpty">> => fun(Bytes) -> Bytes =:= <<>> end,
-      <<"Bytes.toList">> => fun erlang:binary_to_list/1,
+      <<"Bytes.toList">> => fun(Bytes) -> binary_to_list(Bytes) end,
       <<"Bytes.slice">> => fun(Bytes, Index, End) ->
                                    From = min(Index, byte_size(Bytes)),
                                    To = min(End, byte_size(Bytes)),
@@ -570,18 +655,18 @@ hosts() ->
       <<"Bytes.join">> => fun(Parts, Separator) -> iolist_to_binary(lists:join(Separator, Parts))
                           end,
       <<"Bytes.repeat">> => fun(Bytes, Count) -> binary:copy(Bytes, max(Count, 0)) end,
-      <<"Int.toString">> => fun erlang:integer_to_binary/1,
+      <<"Int.toString">> => fun(Int) -> integer_to_binary(Int) end,
       <<"Int.toStringBase">> => fun(Int, Base) -> integer_to_binary(Int, Base) end,
-      <<"Int.abs">> => fun erlang:abs/1,
-      <<"Int.max">> => fun erlang:max/2,
-      <<"Int.min">> => fun erlang:min/2,
-      <<"Int.toFloat">> => fun erlang:float/1,
-      <<"Float.abs">> => fun erlang:abs/1,
-      <<"Float.sqrt">> => fun math:sqrt/1,
-      <<"Float.floor">> => fun erlang:floor/1,
-      <<"Float.ceil">> => fun erlang:ceil/1,
-      <<"Float.round">> => fun erlang:round/1,
-      <<"Float.toString">> => fun erlang:float_to_binary/1,
+      <<"Int.abs">> => fun(Int) -> abs(Int) end,
+      <<"Int.max">> => fun(Int, Other) -> max(Int, Other) end,
+      <<"Int.min">> => fun(Int, Other) -> min(Int, Other) end,
+      <<"Int.toFloat">> => fun(Int) -> float(Int) end,
+      <<"Float.abs">> => fun(Float) -> abs(Float) end,
+      <<"Float.sqrt">> => fun(Float) -> math:sqrt(Float) end,
+      <<"Float.floor">> => fun(Float) -> floor(Float) end,
+      <<"Float.ceil">> => fun(Float) -> ceil(Float) end,
+      <<"Float.round">> => fun(Float) -> round(Float) end,
+      <<"Float.toString">> => fun(Float) -> float_to_binary(Float) end,
       <<"Char.toUpper">> => fun(Char) -> hd(string:uppercase([Char])) end,
       <<"Char.toLower">> => fun(Char) -> hd(string:lowercase([Char])) end,
       <<"Char.toCodePoint">> => fun(Char) -> Char end,
@@ -600,29 +685,38 @@ set_map(Set) when is_map(Set) -> Set;
 set_map({_, Map}) when is_map(Map) -> Map.
 
 %%
-%% Scenarios: a function that needs a process, as {Ernest, Host} closures
-%% over what Dir holds, Host `none` where no one operation of the host's
-%% does the same work; {within, Other} where another's scenario measures
-%% it; and {not_measured, Reason}.
+%% Scenarios: a function that needs a process, as {Ernest, Host}, each side
+%% its call, or made/2's `{made, Make}` where the call needs something made
+%% first, Host `none` where no one operation of the host's does the same
+%% work; {within, Other} where another's scenario measures it; and
+%% {not_measured, Reason}. Nothing is made as the rows are listed: a side's
+%% program, listener, socket, table, file or open /dev/null is made in its
+%% measurement's process, which owns it, so that it ends with it (report
+%% Appendix E.18, E.23, the Ets library's section), and what it makes is
+%% what its one call needs.
 %%
 
 -define(SIZE, 100).
+-define(LOOPBACK, <<"127.0.0.1">>).
 
 scenarios(Dir) ->
-    Self = erlang:self(),
     Bytes = binary:copy(<<"x">>, ?SIZE),
-    DevNull = dev_null(),
-    lists:append([clock_scenarios(Self), fs_scenarios(Dir, Bytes), io_scenarios(Bytes, DevNull),
+    lists:append([clock_scenarios(), fs_scenarios(Dir, Bytes), io_scenarios(Bytes),
                   os_scenarios(Bytes), process_scenarios(), supervisor_scenarios(),
                   tcp_scenarios(Bytes), terminal_scenarios(), ets_scenarios(),
                   peer_scenarios(), code_scenarios(), utilization_scenarios(), proxy_scenarios(),
                   http_scenarios(), uri_scenarios()]).
 
+%% A side whose call needs what Make makes, made in the measurement's
+%% process, Side giving the call from it.
+made(Make, Side) ->
+    {made, fun(Measure) -> Measure(Side(Make())) end}.
+
 dev_null() ->
     {ok, Fd} = file:open("/dev/null", [write, raw, binary]),
     Fd.
 
-clock_scenarios(_Self) ->
+clock_scenarios() ->
     Wrap = fun(Time) -> Time end,
     Clock = ern_named:functions('ern@clock'),
     ClockAlarm = Clock(alarm),
@@ -646,14 +740,10 @@ clock_scenarios(_Self) ->
      %% a sleep that ends at once, beside the host's receive that does
      {<<"Clock.sleep">>, {fun() -> ClockSleep(0) end, fun() -> receive after 0 -> ok end end}}].
 
+%% Each measurement works in a directory of its own under Dir, which holds
+%% what its row needs (fs_made/3), so that the next one's is made again.
 fs_scenarios(Dir, Bytes) ->
-    In = fun(Name) -> filename:join(Dir, Name) end,
-    P = fun(Name) -> {'Path', list_to_binary(In(Name))} end,
-    ok = file:write_file(In("file"), Bytes),
-    ok = filelib:ensure_path(In("dir")),
-    [ok = file:write_file(filename:join(In("dir"), integer_to_list(I)), <<>>)
-     || I <- lists:seq(1, ?SIZE)],
-    ok = file:make_symlink(In("file"), In("link")),
+    Holding = fun(Needs) -> fun() -> fs_made(Dir, Needs, Bytes) end end,
     Fs = ern_named:functions('ern@fs'),
     FsRead = Fs(read),
     FsReadRange = Fs(readRange),
@@ -672,59 +762,117 @@ fs_scenarios(Dir, Bytes) ->
     FsMakeTempDir = Fs(makeTempDir),
     FsSetModified = Fs(setModified),
     FsSetMode = Fs(setMode),
-    [{<<"Fs.read">>, {fun() -> FsRead(P("file"), 5000) end,
-                      fun() -> file:read_file(In("file"), [raw]) end}},
+    [{<<"Fs.read">>,
+      {made(Holding([file]), fun({_, P}) -> fun() -> FsRead(P("file"), 5000) end end),
+       made(Holding([file]), fun({In, _}) -> fun() -> file:read_file(In("file"), [raw]) end end)}},
      {<<"Fs.readRange">>,
-      {fun() -> FsReadRange(P("file"), 0, ?SIZE, 5000) end,
-       fun() ->
-               {ok, Fd} = file:open(In("file"), [read, raw, binary]),
-               {ok, _} = file:pread(Fd, 0, ?SIZE),
-               file:close(Fd)
-       end}},
-     {<<"Fs.write">>, {fun() -> FsWrite(P("written"), Bytes, 5000) end,
-                       fun() -> file:write_file(In("written"), Bytes, [raw]) end}},
-     {<<"Fs.append">>, {fun() -> FsAppend(P("appended"), Bytes, 5000) end,
-                        fun() -> file:write_file(In("appended"), Bytes, [append, raw]) end}},
-     {<<"Fs.list">>, {fun() -> FsList(P("dir"), 5000) end,
-                      fun() ->
-                              {ok, Names} = file:list_dir(In("dir")),
-                              [file:read_link_info(filename:join(In("dir"), Name), [raw])
-                               || Name <- Names]
-                      end}},
-     {<<"Fs.stat">>, {fun() -> FsStat(P("file"), 5000) end,
-                      fun() -> file:read_link_info(In("file"), [raw]) end}},
-     {<<"Fs.makeDir">>, {fun() -> FsMakeDir(P("made"), 5000), file:del_dir(In("made")) end,
-                         fun() -> file:make_dir(In("made")), file:del_dir(In("made")) end}},
+      {made(Holding([file]),
+            fun({_, P}) -> fun() -> FsReadRange(P("file"), 0, ?SIZE, 5000) end end),
+       made(Holding([file]),
+            fun({In, _}) ->
+                    fun() ->
+                            {ok, Fd} = file:open(In("file"), [read, raw, binary]),
+                            {ok, _} = file:pread(Fd, 0, ?SIZE),
+                            file:close(Fd)
+                    end
+            end)}},
+     {<<"Fs.write">>,
+      {made(Holding([]), fun({_, P}) -> fun() -> FsWrite(P("written"), Bytes, 5000) end end),
+       made(Holding([]),
+            fun({In, _}) -> fun() -> file:write_file(In("written"), Bytes, [raw]) end end)}},
+     {<<"Fs.append">>,
+      {made(Holding([]), fun({_, P}) -> fun() -> FsAppend(P("appended"), Bytes, 5000) end end),
+       made(Holding([]),
+            fun({In, _}) -> fun() -> file:write_file(In("appended"), Bytes, [append, raw]) end
+            end)}},
+     {<<"Fs.list">>,
+      {made(Holding([dir]), fun({_, P}) -> fun() -> FsList(P("dir"), 5000) end end),
+       made(Holding([dir]),
+            fun({In, _}) ->
+                    fun() ->
+                            {ok, Names} = file:list_dir(In("dir")),
+                            [file:read_link_info(filename:join(In("dir"), Name), [raw])
+                             || Name <- Names]
+                    end
+            end)}},
+     {<<"Fs.stat">>,
+      {made(Holding([file]), fun({_, P}) -> fun() -> FsStat(P("file"), 5000) end end),
+       made(Holding([file]),
+            fun({In, _}) -> fun() -> file:read_link_info(In("file"), [raw]) end end)}},
+     {<<"Fs.makeDir">>,
+      {made(Holding([]),
+            fun({In, P}) -> fun() -> FsMakeDir(P("made"), 5000), file:del_dir(In("made")) end end),
+       made(Holding([]),
+            fun({In, _}) -> fun() -> file:make_dir(In("made")), file:del_dir(In("made")) end
+            end)}},
      {<<"Fs.remove">>,
-      {fun() -> file:write_file(In("removed"), <<>>), FsRemove(P("removed"), 5000) end,
-       fun() -> file:write_file(In("removed"), <<>>), file:delete(In("removed"), [raw]) end}},
+      {made(Holding([]),
+            fun({In, P}) ->
+                    fun() -> file:write_file(In("removed"), <<>>), FsRemove(P("removed"), 5000) end
+            end),
+       made(Holding([]),
+            fun({In, _}) ->
+                    fun() ->
+                            file:write_file(In("removed"), <<>>),
+                            file:delete(In("removed"), [raw])
+                    end
+            end)}},
      {<<"Fs.rename">>,
-      {fun() ->
-               FsRename(P("file"), P("renamed"), 5000),
-               FsRename(P("renamed"), P("file"), 5000)
-       end,
-       fun() ->
-               file:rename(In("file"), In("renamed")),
-               file:rename(In("renamed"), In("file"))
-       end}},
-     {<<"Fs.copy">>, {fun() -> FsCopy(P("file"), P("copied"), 5000) end,
-                      fun() -> file:copy(In("file"), In("copied")) end}},
+      {made(Holding([file]),
+            fun({_, P}) ->
+                    fun() ->
+                            FsRename(P("file"), P("renamed"), 5000),
+                            FsRename(P("renamed"), P("file"), 5000)
+                    end
+            end),
+       made(Holding([file]),
+            fun({In, _}) ->
+                    fun() ->
+                            file:rename(In("file"), In("renamed")),
+                            file:rename(In("renamed"), In("file"))
+                    end
+            end)}},
+     {<<"Fs.copy">>,
+      {made(Holding([file]), fun({_, P}) -> fun() -> FsCopy(P("file"), P("copied"), 5000) end end),
+       made(Holding([file]),
+            fun({In, _}) -> fun() -> file:copy(In("file"), In("copied")) end end)}},
      {<<"Fs.makeSymlink">>,
-      {fun() -> FsMakeSymlink(P("linked"), P("file"), 5000), file:delete(In("linked")) end,
-       fun() -> file:make_symlink(In("file"), In("linked")), file:delete(In("linked")) end}},
+      {made(Holding([file]),
+            fun({In, P}) ->
+                    fun() -> FsMakeSymlink(P("linked"), P("file"), 5000), file:delete(In("linked"))
+                    end
+            end),
+       made(Holding([file]),
+            fun({In, _}) ->
+                    fun() -> file:make_symlink(In("file"), In("linked")), file:delete(In("linked"))
+                    end
+            end)}},
      {<<"Fs.makeHardLink">>,
-      {fun() -> FsMakeHardLink(P("hard"), P("file"), 5000), file:delete(In("hard")) end,
-       fun() -> file:make_link(In("file"), In("hard")), file:delete(In("hard")) end}},
-     {<<"Fs.readLink">>, {fun() -> FsReadLink(P("link"), 5000) end,
-                          fun() -> file:read_link_all(In("link")) end}},
+      {made(Holding([file]),
+            fun({In, P}) ->
+                    fun() -> FsMakeHardLink(P("hard"), P("file"), 5000), file:delete(In("hard")) end
+            end),
+       made(Holding([file]),
+            fun({In, _}) ->
+                    fun() -> file:make_link(In("file"), In("hard")), file:delete(In("hard")) end
+            end)}},
+     {<<"Fs.readLink">>,
+      {made(Holding([file, link]), fun({_, P}) -> fun() -> FsReadLink(P("link"), 5000) end end),
+       made(Holding([file, link]),
+            fun({In, _}) -> fun() -> file:read_link_all(In("link")) end end)}},
      {<<"Fs.makeFile">>,
-      {fun() -> FsMakeFile(P("new"), Bytes, 5000), file:delete(In("new")) end,
-       fun() ->
-               {ok, Fd} = file:open(In("new"), [write, exclusive, raw, binary]),
-               ok = file:write(Fd, Bytes),
-               ok = file:close(Fd),
-               file:delete(In("new"))
-       end}},
+      {made(Holding([]),
+            fun({In, P}) -> fun() -> FsMakeFile(P("new"), Bytes, 5000), file:delete(In("new")) end
+            end),
+       made(Holding([]),
+            fun({In, _}) ->
+                    fun() ->
+                            {ok, Fd} = file:open(In("new"), [write, exclusive, raw, binary]),
+                            ok = file:write(Fd, Bytes),
+                            ok = file:close(Fd),
+                            file:delete(In("new"))
+                    end
+            end)}},
      %% a directory of a random name made in TMPDIR's or /tmp, its mode set
      %% and then removed, beside the host's three steps
      {<<"Fs.makeTempDir">>,
@@ -744,13 +892,43 @@ fs_scenarios(Dir, Bytes) ->
                file:del_dir(Made)
        end}},
      {<<"Fs.setModified">>,
-      {fun() -> FsSetModified(P("file"), 86400000, 5000) end,
-       fun() -> file:write_file_info(In("file"), #file_info{mtime = 86400}, [{time, posix}, raw])
-       end}},
-     {<<"Fs.setMode">>, {fun() -> FsSetMode(P("file"), 8#644, 5000) end,
-                         fun() -> file:change_mode(In("file"), 8#644) end}}].
+      {made(Holding([file]),
+            fun({_, P}) -> fun() -> FsSetModified(P("file"), 86400000, 5000) end end),
+       made(Holding([file]),
+            fun({In, _}) ->
+                    fun() ->
+                            file:write_file_info(In("file"), #file_info{mtime = 86400},
+                                                 [{time, posix}, raw])
+                    end
+            end)}},
+     {<<"Fs.setMode">>,
+      {made(Holding([file]), fun({_, P}) -> fun() -> FsSetMode(P("file"), 8#644, 5000) end end),
+       made(Holding([file]),
+            fun({In, _}) -> fun() -> file:change_mode(In("file"), 8#644) end end)}}].
 
-io_scenarios(Bytes, DevNull) ->
+%% A directory of its own under Dir, holding each of Needs: `file`, Bytes;
+%% `dir`, a directory of SIZE empty files; `link`, a link to the file. The
+%% functions that name a file in it, the host's path and the Path.
+fs_made(Dir, Needs, Bytes) ->
+    Own = filename:join(Dir, "fs_" ++ integer_to_list(erlang:unique_integer([positive]))),
+    ok = filelib:ensure_path(Own),
+    In = fun(Name) -> filename:join(Own, Name) end,
+    [ok = fs_need(Need, In, Bytes) || Need <- Needs],
+    {In, fun(Name) -> {'Path', list_to_binary(In(Name))} end}.
+
+fs_need(file, In, Bytes) ->
+    file:write_file(In("file"), Bytes);
+fs_need(dir, In, _) ->
+    ok = filelib:ensure_path(In("dir")),
+    [ok = file:write_file(filename:join(In("dir"), integer_to_list(I)), <<>>)
+     || I <- lists:seq(1, ?SIZE)],
+    ok;
+fs_need(link, In, _) ->
+    file:make_symlink(In("file"), In("link")).
+
+%% The host's side writes to /dev/null, opened in the measurement's
+%% process, whose file it is.
+io_scenarios(Bytes) ->
     Text = text(?SIZE),
     Io = ern_named:functions('ern@io'),
     IoPrint = Io(print),
@@ -760,7 +938,10 @@ io_scenarios(Bytes, DevNull) ->
     IoWrite = Io(write),
     IoWriteError = Io(writeError),
     IoDebug = Io(debug),
-    Written = fun(Data) -> fun() -> file:write(DevNull, Data) end end,
+    Written = fun(Data) ->
+                      made(fun dev_null/0,
+                           fun(DevNull) -> fun() -> file:write(DevNull, Data) end end)
+              end,
     [{<<"Io.print">>, {fun() -> IoPrint(Text) end, Written(Text)}},
      {<<"Io.println">>, {fun() -> IoPrintln(Text) end, Written(Text)}},
      {<<"Io.printError">>, {fun() -> IoPrintError(Text) end, Written(Text)}},
@@ -768,9 +949,12 @@ io_scenarios(Bytes, DevNull) ->
      {<<"Io.write">>, {fun() -> IoWrite(Bytes) end, Written(Bytes)}},
      {<<"Io.writeError">>, {fun() -> IoWriteError(Bytes) end, Written(Bytes)}},
      %% the descriptor the compiler passes for the value's type (Appendix E.1)
-     {<<"Io.debug">>, {fun() -> IoDebug(lists:seq(1, ?SIZE), any) end,
-                       fun() -> file:write(DevNull, io_lib:format("~p~n", [lists:seq(1, ?SIZE)]))
-                       end}},
+     {<<"Io.debug">>,
+      {fun() -> IoDebug(lists:seq(1, ?SIZE), any) end,
+       made(fun dev_null/0,
+            fun(DevNull) ->
+                    fun() -> file:write(DevNull, io_lib:format("~p~n", [lists:seq(1, ?SIZE)])) end
+            end)}},
      {<<"Io.readLine">>, {not_measured, <<"reads standard input">>}},
      {<<"Io.read">>, {not_measured, <<"reads standard input">>}}].
 
@@ -805,49 +989,81 @@ os_scenarios(Bytes) ->
                          {'Right', _} -> Exited(Program)
                      end
              end,
-    HostRun = fun(Name) ->
+    %% the host's program Name started on Arguments, and its exit status
+    %% waited for
+    HostRun = fun(Name, Arguments) ->
                       fun() ->
                               Port = erlang:open_port({spawn_executable, os:find_executable(Name)},
-                                                      [exit_status, binary]),
+                                                      [{args, Arguments}, exit_status, binary]),
                               receive {Port, {exit_status, _}} -> ok end
                       end
               end,
-    {'Right', Echo} = OsStart(Cat),
-    %% a program that ignores the hangup, once it says so
-    {'Right', Ignoring} = OsStart(Deaf),
-    {'Right', {'Stdout', <<"ready\n">>}} = OsRead(Ignoring, 5000),
+    %% the programs a row's side starts, in the measurement's process, which
+    %% owns them: cat to echo what it is written, a program that ignores the
+    %% hangup once it says so, and cat under a terminal; and the host's cat
+    Echo = fun() -> {'Right', Program} = OsStart(Cat), Program end,
+    Ignoring = fun() ->
+                       {'Right', Program} = OsStart(Deaf),
+                       {'Right', {'Stdout', <<"ready\n">>}} = OsRead(Program, 5000),
+                       Program
+               end,
     TerminalSize = {'Size', 24, 80},
-    {'Right', Sized} = OsStartTerminal(Cat, TerminalSize),
-    HostEcho = erlang:open_port({spawn_executable, os:find_executable("cat")}, [binary, stream]),
+    Sized = fun() -> {'Right', Program} = OsStartTerminal(Cat, TerminalSize), Program end,
+    HostEcho = fun() ->
+                       erlang:open_port({spawn_executable, os:find_executable("cat")},
+                                        [binary, stream])
+               end,
     Size = byte_size(Bytes),
-    [{<<"Os.run">>, {fun() -> {'Right', _} = OsRun(True, 5000) end, HostRun("true")}},
+    HostWritten = fun(Port) ->
+                          fun() -> erlang:port_command(Port, Bytes), port_echoed(Port, Size) end
+                  end,
+    [{<<"Os.run">>, {fun() -> {'Right', _} = OsRun(True, 5000) end, HostRun("true", [])}},
      {<<"Os.start">>, {fun() -> {'Right', Program} = OsStart(True), Exited(Program) end,
-                       HostRun("true")}},
+                       HostRun("true", [])}},
      %% the host has no terminal to start a program under, so its side
      %% starts the program as Os.start's does
      {<<"Os.startTerminal">>,
       {fun() -> {'Right', Program} = OsStartTerminal(True, TerminalSize), Exited(Program) end,
-       HostRun("true")}},
+       HostRun("true", [])}},
      %% the host has no terminal to resize, and the program's process
      %% answers without waiting on its helper
-     {<<"Os.resize">>, {fun() -> {'Right', 'Unit'} = OsResize(Sized, TerminalSize) end, none}},
+     {<<"Os.resize">>,
+      {made(Sized, fun(Program) -> fun() -> {'Right', 'Unit'} = OsResize(Program, TerminalSize) end
+                   end),
+       none}},
      {<<"Os.write">>,
-      {fun() -> OsWrite(Echo, Bytes, 5000), echoed(fun() -> OsRead(Echo, 5000) end, Size) end,
-       fun() -> erlang:port_command(HostEcho, Bytes), port_echoed(HostEcho, Size) end}},
+      {made(Echo,
+            fun(Program) ->
+                    fun() ->
+                            OsWrite(Program, Bytes, 5000),
+                            echoed(fun() -> OsRead(Program, 5000) end, Size)
+                    end
+            end),
+       made(HostEcho, HostWritten)}},
      {<<"Os.read">>, {within, <<"Os.write">>}},
      {<<"Os.readForever">>,
-      {fun() -> OsWrite(Echo, Bytes, 5000), echoed(fun() -> OsReadForever(Echo) end, Size) end,
-       fun() -> erlang:port_command(HostEcho, Bytes), port_echoed(HostEcho, Size) end}},
-     %% the host cannot close a program's input alone, so its side starts a
-     %% program and waits for its end, as Ernest's does once the input ends
+      {made(Echo,
+            fun(Program) ->
+                    fun() ->
+                            OsWrite(Program, Bytes, 5000),
+                            echoed(fun() -> OsReadForever(Program) end, Size)
+                    end
+            end),
+       made(HostEcho, HostWritten)}},
+     %% the host cannot close a program's input alone, so its side starts the
+     %% same program on an input that has ended and waits for its end
      {<<"Os.closeInput">>,
       {fun() -> {'Right', Program} = OsStart(Cat), OsCloseInput(Program), Exited(Program) end,
-       HostRun("true")}},
+       HostRun("cat", ["/dev/null"])}},
      %% the host has no way to send a program a signal, which the helper
      %% sends for Ernest
-     {<<"Os.signal">>, {fun() -> {'Right', 'Unit'} = OsSignal(Ignoring, 'Hangup') end, none}},
-     {<<"Os.give">>, {fun() -> OsGive(Echo, FromAddress(ern_rt:self())) end,
-                      fun() -> erlang:port_connect(HostEcho, erlang:self()) end}},
+     {<<"Os.signal">>,
+      {made(Ignoring, fun(Program) -> fun() -> {'Right', 'Unit'} = OsSignal(Program, 'Hangup') end
+                      end),
+       none}},
+     {<<"Os.give">>,
+      {made(Echo, fun(Program) -> fun() -> OsGive(Program, FromAddress(ern_rt:self())) end end),
+       made(HostEcho, fun(Port) -> fun() -> erlang:port_connect(Port, erlang:self()) end end)}},
      {<<"Os.exit">>, {not_measured, <<"ends the program, or faults the caller">>}},
      %% a row of the runtime's, as Process.subscribeFaults's is, which the
      %% host has no counterpart of
@@ -873,6 +1089,7 @@ port_echoed(_, Size, Count) when Count >= Size -> ok;
 port_echoed(Port, Size, Count) ->
     receive {Port, {data, Bytes}} -> port_echoed(Port, Size, Count + byte_size(Bytes)) end.
 
+%% A row that reads a process reads the measurement's own.
 process_scenarios() ->
     Process = ern_named:functions('ern@process'),
     ProcessFromAddress = Process(fromAddress),
@@ -883,17 +1100,18 @@ process_scenarios() ->
     ProcessOwned = Process(owned),
     ProcessPeer = Process(peer),
     ProcessRun = Process(run),
-    Me = ProcessFromAddress(ern_rt:self()),
+    Me = fun() -> ProcessFromAddress(ern_rt:self()) end,
     %% a call's reply as the runtime makes it, a reference and the caller
     %% (report §12.2)
-    Reply = {erlang:make_ref(), erlang:self()},
+    Reply = fun() -> {erlang:make_ref(), erlang:self()} end,
     Waiting = fun() -> receive _ -> ok end end,
     [{<<"Process.fromAddress">>,
       {fun() -> ProcessFromAddress(ern_rt:self()) end, fun() -> erlang:self() end}},
      %% the host's own part of the read, the caller beside the reference
      {<<"Process.fromReply">>,
-      {fun() -> ProcessFromReply(Reply) end, fun() -> element(2, Reply) end}},
-     {<<"Process.status">>, {fun() -> ProcessStatus(Me) end,
+      {made(Reply, fun(Made) -> fun() -> ProcessFromReply(Made) end end),
+       made(Reply, fun(Made) -> fun() -> element(2, Made) end end)}},
+     {<<"Process.status">>, {made(Me, fun(Mine) -> fun() -> ProcessStatus(Mine) end end),
                              fun() -> erlang:process_info(erlang:self(),
                                                           [message_queue_len, status, memory,
                                                            garbage_collection_info])
@@ -904,10 +1122,10 @@ process_scenarios() ->
      {<<"kill">>, {fun() -> ern_rt:kill(spawn(Waiting)) end,
                    fun() -> exit(spawn(Waiting), kill) end}},
      %% what watches the process, the host's own part of the read
-     {<<"Process.owned">>, {fun() -> ProcessOwned(Me) end,
+     {<<"Process.owned">>, {made(Me, fun(Mine) -> fun() -> ProcessOwned(Mine) end end),
                             fun() -> erlang:process_info(erlang:self(), monitored_by) end}},
      %% the host's own part of the read, the node the process is on
-     {<<"Process.peer">>, {fun() -> ProcessPeer(Me) end,
+     {<<"Process.peer">>, {made(Me, fun(Mine) -> fun() -> ProcessPeer(Mine) end end),
                            fun() -> node(erlang:self()) =:= node() end}},
      {<<"Process.subscribeFaults">>,
       {fun() -> ProcessSubscribeFaults(fun(Report) -> Report end) end, none}},
@@ -921,11 +1139,12 @@ process_scenarios() ->
                receive {'DOWN', Ref, _, _, {value, Value}} -> Value end
        end}}].
 
+%% Supervisor.child's group, which nothing owns, is killed before its
+%% measurement answers.
 supervisor_scenarios() ->
     Supervisor = ern_named:functions('ern@supervisor'),
     SupervisorGroup = Supervisor(group),
     SupervisorChild = Supervisor(child),
-    Group = ern_rt:spawn(SupervisorGroup('OneForOne', 'Unlimited'), <<"ern_measure:group">>),
     Waits = fun() -> receive stop -> 'Unit' end end,
     HostSpawned = fun() -> exit(erlang:spawn(Waits), kill) end,
     [{<<"Supervisor.group">>,
@@ -935,8 +1154,18 @@ supervisor_scenarios() ->
        end,
        HostSpawned}},
      {<<"Supervisor.child">>,
-      {fun() -> ern_rt:kill(ern_rt:spawn(SupervisorChild(Group, Waits), <<"ern_measure:child">>))
-       end,
+      {{made, fun(Measure) ->
+                      Group = ern_rt:spawn(SupervisorGroup('OneForOne', 'Unlimited'),
+                                           <<"ern_measure:group">>),
+                      try
+                          Measure(fun() ->
+                                          ern_rt:kill(ern_rt:spawn(SupervisorChild(Group, Waits),
+                                                                   <<"ern_measure:child">>))
+                                  end)
+                      after
+                          ern_rt:kill(Group)
+                      end
+              end},
        HostSpawned}}].
 
 tcp_scenarios(Bytes) ->
@@ -955,79 +1184,134 @@ tcp_scenarios(Bytes) ->
     FromAddress = ern_named:function('ern@process', fromAddress),
     TcpRemote = Tcp(remote),
     TcpLocal = Tcp(local),
-    Loopback = <<"127.0.0.1">>,
-    {'Right', Listener} = TcpListen(Loopback, 0),
-    {'Right', Port} = TcpPort(Listener),
-    {'Right', Client} = TcpConnect(Loopback, Port, 1000),
-    {'Right', Server} = TcpAccept(Listener, 1000),
-    Options = [binary, {active, false}, {ip, {127, 0, 0, 1}}],
-    {ok, HostListener} = gen_tcp:listen(0, Options),
-    {ok, HostPort} = inet:port(HostListener),
-    {ok, HostClient} = gen_tcp:connect({127, 0, 0, 1}, HostPort, [binary, {active, false}]),
-    {ok, HostServer} = gen_tcp:accept(HostListener),
+    Options = host_listening(),
     Size = byte_size(Bytes),
     [{<<"Tcp.listen">>,
-      {fun() -> {'Right', Other} = TcpListen(Loopback, 0), TcpCloseListener(Other) end,
+      {fun() -> {'Right', Other} = TcpListen(?LOOPBACK, 0), TcpCloseListener(Other) end,
        fun() -> {ok, Other} = gen_tcp:listen(0, Options), gen_tcp:close(Other) end}},
      {<<"Tcp.closeListener">>, {within, <<"Tcp.listen">>}},
-     {<<"Tcp.port">>, {fun() -> TcpPort(Listener) end, fun() -> inet:port(HostListener) end}},
+     {<<"Tcp.port">>,
+      {made(fun tcp_listened/0, fun({Listener, _}) -> fun() -> TcpPort(Listener) end end),
+       made(fun host_listened/0, fun({Listener, _}) -> fun() -> inet:port(Listener) end end)}},
      {<<"Tcp.connect">>,
-      {fun() ->
-               {'Right', Near} = TcpConnect(Loopback, Port, 1000),
-               {'Right', Far} = TcpAccept(Listener, 1000),
-               TcpClose(Near),
-               TcpClose(Far)
-       end,
-       fun() ->
-               {ok, Near} = gen_tcp:connect({127, 0, 0, 1}, HostPort, [binary, {active, false}]),
-               {ok, Far} = gen_tcp:accept(HostListener),
-               gen_tcp:close(Near),
-               gen_tcp:close(Far)
-       end}},
+      {made(fun tcp_listened/0,
+            fun({Listener, Port}) ->
+                    fun() ->
+                            {'Right', Near} = TcpConnect(?LOOPBACK, Port, 1000),
+                            {'Right', Far} = TcpAccept(Listener, 1000),
+                            TcpClose(Near),
+                            TcpClose(Far)
+                    end
+            end),
+       made(fun host_listened/0, fun({Listener, Port}) -> host_connect(Listener, Port) end)}},
      {<<"Tcp.accept">>, {within, <<"Tcp.connect">>}},
      {<<"Tcp.acceptForever">>,
-      {fun() ->
-               {'Right', Near} = TcpConnect(Loopback, Port, 1000),
-               {'Right', Far} = TcpAcceptForever(Listener),
-               TcpClose(Near),
-               TcpClose(Far)
-       end,
-       fun() ->
-               {ok, Near} = gen_tcp:connect({127, 0, 0, 1}, HostPort, [binary, {active, false}]),
-               {ok, Far} = gen_tcp:accept(HostListener),
-               gen_tcp:close(Near),
-               gen_tcp:close(Far)
-       end}},
+      {made(fun tcp_listened/0,
+            fun({Listener, Port}) ->
+                    fun() ->
+                            {'Right', Near} = TcpConnect(?LOOPBACK, Port, 1000),
+                            {'Right', Far} = TcpAcceptForever(Listener),
+                            TcpClose(Near),
+                            TcpClose(Far)
+                    end
+            end),
+       made(fun host_listened/0, fun({Listener, Port}) -> host_connect(Listener, Port) end)}},
      {<<"Tcp.close">>, {within, <<"Tcp.connect">>}},
      {<<"Tcp.write">>,
-      {fun() -> TcpWrite(Client, Bytes, 1000), echoed(fun() -> TcpRead(Server, 1000) end, Size)
-       end,
-       fun() ->
-               ok = gen_tcp:send(HostClient, Bytes),
-               {ok, _} = gen_tcp:recv(HostServer, Size)
-       end}},
+      {made(fun tcp_paired/0,
+            fun({Client, Server}) ->
+                    fun() ->
+                            TcpWrite(Client, Bytes, 1000),
+                            echoed(fun() -> TcpRead(Server, 1000) end, Size)
+                    end
+            end),
+       made(fun host_paired/0, fun({Client, Server}) -> host_sent(Client, Server, Bytes) end)}},
      {<<"Tcp.read">>, {within, <<"Tcp.write">>}},
      {<<"Tcp.readForever">>,
-      {fun() -> TcpWrite(Client, Bytes, 1000), echoed(fun() -> TcpReadForever(Server) end, Size)
-       end,
-       fun() ->
-               ok = gen_tcp:send(HostClient, Bytes),
-               {ok, _} = gen_tcp:recv(HostServer, Size)
-       end}},
+      {made(fun tcp_paired/0,
+            fun({Client, Server}) ->
+                    fun() ->
+                            TcpWrite(Client, Bytes, 1000),
+                            echoed(fun() -> TcpReadForever(Server) end, Size)
+                    end
+            end),
+       made(fun host_paired/0, fun({Client, Server}) -> host_sent(Client, Server, Bytes) end)}},
      {<<"Tcp.give">>,
-      {fun() -> TcpGive(Client, FromAddress(ern_rt:self())) end,
-       fun() -> gen_tcp:controlling_process(HostClient, erlang:self()) end}},
-     {<<"Tcp.remote">>, {fun() -> TcpRemote(Client) end, fun() -> inet:peername(HostClient) end}},
-     {<<"Tcp.local">>, {fun() -> TcpLocal(Client) end, fun() -> inet:sockname(HostClient) end}}].
+      {made(fun tcp_connected/0,
+            fun({_, Client}) -> fun() -> TcpGive(Client, FromAddress(ern_rt:self())) end end),
+       made(fun host_connected/0,
+            fun({_, Client}) -> fun() -> gen_tcp:controlling_process(Client, erlang:self()) end
+            end)}},
+     {<<"Tcp.remote">>,
+      {made(fun tcp_connected/0, fun({_, Client}) -> fun() -> TcpRemote(Client) end end),
+       made(fun host_connected/0, fun({_, Client}) -> fun() -> inet:peername(Client) end end)}},
+     {<<"Tcp.local">>,
+      {made(fun tcp_connected/0, fun({_, Client}) -> fun() -> TcpLocal(Client) end end),
+       made(fun host_connected/0, fun({_, Client}) -> fun() -> inet:sockname(Client) end end)}}].
 
-%% Appendix G.11: the four readers over one loopback pair, which they
-%% share since each reads all the client wrote for it, the client writing a
-%% head or a body of 5 bytes and the server reading it, beside the host's
-%% send and receive of the same bytes over a pair of the host's own and,
-%% for a head, the host's decode_packet reading it a line at a time, which
-%% the primitive stands on. The three writers write a head with its body, or
-%% a chunk, from the client, which the server reads whole, beside the
-%% host's send and receive of the same bytes.
+%% The host's connect, its accept and both sockets closed, as Tcp.connect's
+%% and Tcp.acceptForever's are.
+host_connect(Listener, Port) ->
+    fun() ->
+            {ok, Near} = gen_tcp:connect({127, 0, 0, 1}, Port, [binary, {active, false}]),
+            {ok, Far} = gen_tcp:accept(Listener),
+            gen_tcp:close(Near),
+            gen_tcp:close(Far)
+    end.
+
+%% The host's send of Bytes from the client, which the server receives.
+host_sent(Client, Server, Bytes) ->
+    fun() ->
+            ok = gen_tcp:send(Client, Bytes),
+            {ok, _} = gen_tcp:recv(Server, byte_size(Bytes))
+    end.
+
+%% Report Appendix E.18: a listener on the loopback and its port, a client
+%% connected to it beside the listener, and a client with the socket the
+%% listener accepted for it, each made in the measurement's process, which
+%% owns them; and the same of the host's.
+tcp_listened() ->
+    Tcp = ern_named:functions('ern@tcp'),
+    {'Right', Listener} = (Tcp(listen))(?LOOPBACK, 0),
+    {'Right', Port} = (Tcp(port))(Listener),
+    {Listener, Port}.
+
+tcp_connected() ->
+    {Listener, Port} = tcp_listened(),
+    {'Right', Client} = (ern_named:function('ern@tcp', connect))(?LOOPBACK, Port, 1000),
+    {Listener, Client}.
+
+tcp_paired() ->
+    {Listener, Client} = tcp_connected(),
+    {'Right', Server} = (ern_named:function('ern@tcp', accept))(Listener, 1000),
+    {Client, Server}.
+
+host_listening() ->
+    [binary, {active, false}, {ip, {127, 0, 0, 1}}].
+
+host_listened() ->
+    {ok, Listener} = gen_tcp:listen(0, host_listening()),
+    {ok, Port} = inet:port(Listener),
+    {Listener, Port}.
+
+host_connected() ->
+    {Listener, Port} = host_listened(),
+    {ok, Client} = gen_tcp:connect({127, 0, 0, 1}, Port, [binary, {active, false}]),
+    {Listener, Client}.
+
+host_paired() ->
+    {Listener, Client} = host_connected(),
+    {ok, Server} = gen_tcp:accept(Listener),
+    {Client, Server}.
+
+%% Appendix G.11: the four readers over a loopback pair of the measurement's
+%% own, the client writing a head or a body of 5 bytes and the server
+%% reading it, beside the host's send and receive of the same bytes over a
+%% pair of the host's own and, for a head, the host's decode_packet reading
+%% it a line at a time, which the primitive stands on. The three writers
+%% write a head with its body, or a chunk, from the client, which the
+%% server reads whole, beside the host's send and receive of the same
+%% bytes.
 http_scenarios() ->
     Http = ern_named:functions('ern@http'),
     HttpReadRequest = Http(readRequest),
@@ -1042,15 +1326,6 @@ http_scenarios() ->
     Tcp = ern_named:functions('ern@tcp'),
     TcpWrite = Tcp(write),
     TcpRead = Tcp(read),
-    Loopback = <<"127.0.0.1">>,
-    {'Right', Listener} = (Tcp(listen))(Loopback, 0),
-    {'Right', Port} = (Tcp(port))(Listener),
-    {'Right', Client} = (Tcp(connect))(Loopback, Port, 1000),
-    {'Right', Server} = (Tcp(accept))(Listener, 1000),
-    {ok, HostListener} = gen_tcp:listen(0, [binary, {active, false}, {ip, {127, 0, 0, 1}}]),
-    {ok, HostPort} = inet:port(HostListener),
-    {ok, HostClient} = gen_tcp:connect({127, 0, 0, 1}, HostPort, [binary, {active, false}]),
-    {ok, HostServer} = gen_tcp:accept(HostListener),
     Limits = {'Limits', 8192, 65536},
     Sized = [{'Header', <<"Content-Length">>, <<"5">>}],
     RequestText = <<"GET /hello.txt HTTP/1.1\r\nHost: www.example.com\r\n"
@@ -1060,44 +1335,52 @@ http_scenarios() ->
     Response = {'Response', {'Version', 1, 1}, 200, Sized},
     Body = <<"hello">>,
     Read = fun(Text, Reader) ->
-                   fun() ->
-                           {'Right', 'Unit'} = TcpWrite(Client, Text, 1000),
-                           {'Right', _} = Reader()
-                   end
+                   made(fun tcp_paired/0,
+                        fun({Client, Server}) ->
+                                fun() ->
+                                        {'Right', 'Unit'} = TcpWrite(Client, Text, 1000),
+                                        {'Right', _} = Reader(Server)
+                                end
+                        end)
            end,
     Written = fun(Write, Text) ->
-                      fun() ->
-                              {'Right', 'Unit'} = Write(),
-                              echoed(fun() -> TcpRead(Server, 1000) end, byte_size(Text))
-                      end
+                      made(fun tcp_paired/0,
+                           fun({Client, Server}) ->
+                                   fun() ->
+                                           {'Right', 'Unit'} = Write(Client),
+                                           echoed(fun() -> TcpRead(Server, 1000) end,
+                                                  byte_size(Text))
+                                   end
+                           end)
               end,
     HostWritten = fun(Text) ->
-                          fun() ->
-                                  ok = gen_tcp:send(HostClient, Text),
-                                  {ok, _} = gen_tcp:recv(HostServer, byte_size(Text))
-                          end
+                          made(fun host_paired/0,
+                               fun({Client, Server}) -> host_sent(Client, Server, Text) end)
                   end,
     RequestWritten = iolist_to_binary(HttpRenderRequest(Request, Body)),
     ResponseWritten = iolist_to_binary(HttpRenderResponse(Response, Body)),
     Chunk = <<"5\r\nhello\r\n">>,
     HostRead = fun(Text, Parse) ->
-                       fun() ->
-                               ok = gen_tcp:send(HostClient, Text),
-                               {ok, Received} = gen_tcp:recv(HostServer, byte_size(Text)),
-                               Parse(Received)
-                       end
+                       made(fun host_paired/0,
+                            fun({Client, Server}) ->
+                                    fun() ->
+                                            ok = gen_tcp:send(Client, Text),
+                                            {ok, Received} = gen_tcp:recv(Server, byte_size(Text)),
+                                            Parse(Received)
+                                    end
+                            end)
                end,
     [{<<"Http.readRequest">>,
-      {Read(RequestText, fun() -> HttpReadRequest(Server, <<>>, Limits, 1000) end),
+      {Read(RequestText, fun(Server) -> HttpReadRequest(Server, <<>>, Limits, 1000) end),
        HostRead(RequestText, fun host_head/1)}},
      {<<"Http.readResponse">>,
-      {Read(ResponseText, fun() -> HttpReadResponse(Server, <<>>, Limits, 1000) end),
+      {Read(ResponseText, fun(Server) -> HttpReadResponse(Server, <<>>, Limits, 1000) end),
        HostRead(ResponseText, fun host_head/1)}},
      {<<"Http.readRequestBody">>,
-      {Read(Body, fun() -> HttpReadRequestBody(Server, <<>>, Request, 1000, 1000) end),
+      {Read(Body, fun(Server) -> HttpReadRequestBody(Server, <<>>, Request, 1000, 1000) end),
        HostRead(Body, fun(Received) -> Received end)}},
      {<<"Http.readResponseBody">>,
-      {Read(Body, fun() -> HttpReadResponseBody(Server, <<>>, Response, 1000, 1000) end),
+      {Read(Body, fun(Server) -> HttpReadResponseBody(Server, <<>>, Response, 1000, 1000) end),
        HostRead(Body, fun(Received) -> Received end)}},
      %% a head rendered from a request or a response that is whole, since a
      %% drawn method or target is empty, which the renderer faults on (G.11)
@@ -1108,13 +1391,15 @@ http_scenarios() ->
       {fun() -> HttpRenderResponse(Response, Body) end,
        fun() -> iolist_to_binary([ResponseText, Body]) end}},
      {<<"Http.writeRequest">>,
-      {Written(fun() -> HttpWriteRequest(Client, Request, Body, 1000) end, RequestWritten),
+      {Written(fun(Client) -> HttpWriteRequest(Client, Request, Body, 1000) end, RequestWritten),
        HostWritten(RequestWritten)}},
      {<<"Http.writeResponse">>,
-      {Written(fun() -> HttpWriteResponse(Client, Response, Body, 1000) end, ResponseWritten),
+      {Written(fun(Client) -> HttpWriteResponse(Client, Response, Body, 1000) end,
+               ResponseWritten),
        HostWritten(ResponseWritten)}},
      {<<"Http.writeChunk">>,
-      {Written(fun() -> HttpWriteChunk(Client, Body, 1000) end, Chunk), HostWritten(Chunk)}}].
+      {Written(fun(Client) -> HttpWriteChunk(Client, Body, 1000) end, Chunk),
+       HostWritten(Chunk)}}].
 
 %% A head read by the host's decode_packet, its first line and then its
 %% header lines to the empty one.
@@ -1136,36 +1421,42 @@ terminal_scenarios() ->
 %% hash; an offer and its withdrawal beside the host's two tables written
 %% and emptied; the peers' names, and the utilizations held of them, none
 %% in a run of one node, beside the host's read of the names; a
-%% utilization set beside the host's row written. A find, a spawn, a compute on a peer named or
-%% picked and a utilization act on a peer, which a run of one node cannot
-%% reach; `make bench`'s node parts measure them, the pick among them, on
-%% real nodes.
+%% utilization set beside the host's row written. A find, a spawn, a
+%% compute on a peer named or picked and a utilization act on a peer,
+%% which a run of one node cannot reach; `make bench`'s node parts measure
+%% them, the pick among them, on real nodes.
 peer_scenarios() ->
     Peer = ern_named:functions('ern@peer'),
     PeerOffer = Peer(offer),
     PeerPeers = Peer(peers),
     PeerUtilizations = Peer(utilizations),
     PeerSetUtilization = Peer(setUtilization),
-    Launch = ets:new(ern_measure_launch, [set, public]),
-    Me = ern_rt:self(),
     {Name, Hash} = {<<"measured">>, <<0:256>>},
-    Withdrawn = fun() ->
+    Withdrawn = fun(Me) ->
                     ets:delete(ern_offers, {Name, Hash}),
                     ets:delete_object(ern_offered, {Me, {Name, Hash}})
                 end,
-    Offers = ets:new(ern_measure_offers, [ordered_set, public]),
-    Offered = ets:new(ern_measure_offered, [bag, public]),
+    %% the host's two tables, made in the measurement's process, which owns
+    %% them, with the address offered
+    HostTables = fun() ->
+                         {ets:new(ern_measure_offers, [ordered_set, public]),
+                          ets:new(ern_measure_offered, [bag, public]), ern_rt:self()}
+                 end,
     AcrossNodes = {not_measured, <<"acts on a peer, which a run of one node cannot reach">>},
     [{<<"Peer.service">>, {fun() -> ern_peer:service(Name, Hash) end,
                            fun() -> {'Service', Name, Hash} end}},
      {<<"Peer.offer">>,
-      {fun() -> PeerOffer(ern_peer:service(Name, Hash), Me), Withdrawn() end,
-       fun() ->
-           ets:insert_new(Offers, {{Name, Hash}, Me, Me}),
-           ets:insert(Offered, {Me, {Name, Hash}}),
-           ets:delete(Offers, {Name, Hash}),
-           ets:delete_object(Offered, {Me, {Name, Hash}})
-       end}},
+      {made(fun() -> ern_rt:self() end,
+            fun(Me) -> fun() -> PeerOffer(ern_peer:service(Name, Hash), Me), Withdrawn(Me) end end),
+       made(HostTables,
+            fun({Offers, Offered, Me}) ->
+                    fun() ->
+                            ets:insert_new(Offers, {{Name, Hash}, Me, Me}),
+                            ets:insert(Offered, {Me, {Name, Hash}}),
+                            ets:delete(Offers, {Name, Hash}),
+                            ets:delete_object(Offered, {Me, {Name, Hash}})
+                    end
+            end)}},
      {<<"Peer.find">>, AcrossNodes},
      {<<"Peer.spawn">>, AcrossNodes},
      {<<"Peer.spawnMonitored">>, AcrossNodes},
@@ -1176,14 +1467,17 @@ peer_scenarios() ->
                          fun() -> persistent_term:get({ern_peer, names}, []) end}},
      {<<"Peer.utilizations">>, {fun() -> PeerUtilizations() end,
                                 fun() -> persistent_term:get({ern_peer, names}, []) end}},
-     {<<"Peer.setUtilization">>, {fun() -> PeerSetUtilization(0.5) end,
-                                  fun() -> ets:insert(Launch, {utilization, 0.5}) end}}].
+     {<<"Peer.setUtilization">>,
+      {fun() -> PeerSetUtilization(0.5) end,
+       made(fun() -> ets:new(ern_measure_launch, [set, public]) end,
+            fun(Launch) -> fun() -> ets:insert(Launch, {utilization, 0.5}) end end)}}].
 
 %% Appendix E.28: a compiled module's hashes beside the host's read of its
 %% forms' chunk; a load of a module the node holds already, its file read,
 %% its forms verified and nothing loaded or evaluated, beside the host's
 %% read of the file and its code's digest; and the processes that run a
-%% function beside the host's read of each process's stack.
+%% function, its hash read from the module's file, beside the host's read
+%% of each process's stack.
 code_scenarios() ->
     Code = ern_named:functions('ern@code'),
     CodeHashes = Code(hashes),
@@ -1191,8 +1485,12 @@ code_scenarios() ->
     CodeRunning = Code(running),
     File = filename:join(ern_prelude:stdlib_directory(), "bool.erc"),
     Path = {'Path', list_to_binary(File)},
-    {ok, Bytes} = file:read_file(File),
-    {ok, #recorded{definitions = [#definition{hash = Hash} | _]}} = ern_canonical:read(Bytes),
+    Hashed = fun() ->
+                     {ok, Bytes} = file:read_file(File),
+                     {ok, #recorded{definitions = [#definition{hash = Hash} | _]}} =
+                         ern_canonical:read(Bytes),
+                     Hash
+             end,
     [{<<"Code.hashes">>, {fun() -> CodeHashes(Path) end,
                           fun() ->
                               {ok, Read} = file:read_file(File),
@@ -1204,7 +1502,7 @@ code_scenarios() ->
                             beam_lib:md5(Read)
                         end}},
      {<<"Code.running">>,
-      {fun() -> CodeRunning(Hash) end,
+      {made(Hashed, fun(Hash) -> fun() -> CodeRunning(Hash) end end),
        fun() -> [erlang:process_info(Pid, current_stacktrace) || Pid <- ern_rt:processes()] end}}].
 
 %% Appendix G.4: the runtime's two measures beside the host's statistics,
@@ -1256,6 +1554,8 @@ uri_scenarios() ->
     [{<<"Uri.toString">>,
       {fun() -> UriToString(Reference) end, fun() -> uri_string:recompose(Components) end}}].
 
+%% A table of SIZE rows, Ernest's and the host's, made in the
+%% measurement's process, which owns it (the Ets library's section).
 ets_scenarios() ->
     Ets = ern_named:functions('ern@ets'),
     EtsNew = Ets(new),
@@ -1268,22 +1568,37 @@ ets_scenarios() ->
     EtsClear = Ets(clear),
     EtsToList = Ets(toList),
     EtsOwnedCount = Ets(ownedCount),
-    Table = EtsNew(),
-    [EtsPut(Table, Key, Key) || Key <- lists:seq(1, ?SIZE)],
-    Host = ets:new(ern_measure, [set, public]),
-    [ets:insert(Host, {Key, Key}) || Key <- lists:seq(1, ?SIZE)],
+    Filled = fun() ->
+                     Table = EtsNew(),
+                     [EtsPut(Table, Key, Key) || Key <- lists:seq(1, ?SIZE)],
+                     Table
+             end,
+    HostFilled = fun() ->
+                         Table = ets:new(ern_measure, [set, public]),
+                         [ets:insert(Table, {Key, Key}) || Key <- lists:seq(1, ?SIZE)],
+                         Table
+                 end,
+    Sides = fun(Ernest, Host) -> {made(Filled, Ernest), made(HostFilled, Host)} end,
     [{<<"Ets.new">>, {fun() -> EtsClose(EtsNew()) end,
                       fun() -> ets:delete(ets:new(ern_measure, [set, public])) end}},
      {<<"Ets.close">>, {within, <<"Ets.new">>}},
-     {<<"Ets.put">>, {fun() -> EtsPut(Table, 7, 7) end, fun() -> ets:insert(Host, {7, 7}) end}},
-     {<<"Ets.get">>, {fun() -> EtsGet(Table, 7) end, fun() -> ets:lookup(Host, 7) end}},
-     {<<"Ets.contains">>, {fun() -> EtsContains(Table, 7) end, fun() -> ets:member(Host, 7) end}},
-     {<<"Ets.remove">>, {fun() -> EtsRemove(Table, 0) end, fun() -> ets:delete(Host, 0) end}},
-     {<<"Ets.size">>, {fun() -> EtsSize(Table) end, fun() -> ets:info(Host, size) end}},
+     {<<"Ets.put">>, Sides(fun(Table) -> fun() -> EtsPut(Table, 7, 7) end end,
+                           fun(Table) -> fun() -> ets:insert(Table, {7, 7}) end end)},
+     {<<"Ets.get">>, Sides(fun(Table) -> fun() -> EtsGet(Table, 7) end end,
+                           fun(Table) -> fun() -> ets:lookup(Table, 7) end end)},
+     {<<"Ets.contains">>, Sides(fun(Table) -> fun() -> EtsContains(Table, 7) end end,
+                                fun(Table) -> fun() -> ets:member(Table, 7) end end)},
+     {<<"Ets.remove">>, Sides(fun(Table) -> fun() -> EtsRemove(Table, 0) end end,
+                              fun(Table) -> fun() -> ets:delete(Table, 0) end end)},
+     {<<"Ets.size">>, Sides(fun(Table) -> fun() -> EtsSize(Table) end end,
+                            fun(Table) -> fun() -> ets:info(Table, size) end end)},
      {<<"Ets.clear">>,
-      {fun() -> EtsClear(Table), EtsPut(Table, 7, 7) end,
-       fun() -> ets:delete_all_objects(Host), ets:insert(Host, {7, 7}) end}},
-     {<<"Ets.toList">>, {fun() -> EtsToList(Table) end, fun() -> ets:tab2list(Host) end}},
+      Sides(fun(Table) -> fun() -> EtsClear(Table), EtsPut(Table, 7, 7) end end,
+            fun(Table) ->
+                    fun() -> ets:delete_all_objects(Table), ets:insert(Table, {7, 7}) end
+            end)},
+     {<<"Ets.toList">>, Sides(fun(Table) -> fun() -> EtsToList(Table) end end,
+                              fun(Table) -> fun() -> ets:tab2list(Table) end end)},
      %% the host knows a process's tables only by every table's owner
      {<<"Ets.ownedCount">>, {fun() -> EtsOwnedCount(erlang:self()) end,
                              fun() -> length([Owned || Owned <- ets:all(),
