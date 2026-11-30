@@ -145,8 +145,8 @@ Item 185 is taken on its date, before whatever item is in hand then.
 Item 122 and the two open halves of issue 23 are one design, what a socket's end holds,
 drops and tells: [`proposals/socket_end/proposal.md`](proposals/socket_end/proposal.md),
 decided with the user on 2026-11-30 (the log's *The Socket's End, Decided*). E.18 and
-E.21 state it, read cold once, and item 122 is its build. Item 186's proposal follows
-it. Item 4 is taken when ernest-httpd's proposal comes.
+E.21 state it, read cold once, and item 122 is its build. Items 188 and 189 follow
+it, and then item 186's proposal. Item 4 is taken when ernest-httpd's proposal comes.
 
 - **122. A socket's end, built**, the proposal's five decisions and the sentences a run
   showed false (the log's *The Socket's End, Decided*). As a socket ends, what arrived
@@ -174,6 +174,20 @@ it. Item 4 is taken when ernest-httpd's proposal comes.
   quoted from `ernest.conf` or a manifest, `\u202E`, where it now holds `\xHH` inside
   JSON's quotes. `Io.show` is as it was. §11's sentence first, then the build, with a
   test for each of the three. Issue 31 of the tracker is told then.
+
+- **189. The repository's tools take `Regex`**, added with the user on 2026-12-01 (the
+  log's *The Tools Take `Regex` First*), built after item 188. Nothing in the tree calls
+  the library but its own tests. `tools/citations.ern` is first: 247 lines that find
+  `§4.2`, `Appendix E.17` and `E.18` in a text character by character. Then, each where
+  a pattern reads shorter than what it replaces and nowhere else: `tools/documents.ern`,
+  a heading's level, a title's number and a text's tokens; `tools/site/links.ern`, a
+  numbered heading's key and an anchor's slug; `tools/words.ern`, a list item's start;
+  and the one-line tests of `tools/site/code_block.ern` and `tools/site/template.ern`.
+
+  What closes it: each tool's own tests and `make test-site` pass unchanged, and what the
+  writing shows of the library is said at once and entered in `language_feedback.md`,
+  where a match stands in its text above all, which G.13 leaves out until a program asks.
+  `libs/markdown`, `libs/http`, the standard library and the shell are not part of it.
 
 - **186. A file read through one open**, issue 30 of Ernest's tracker, found 2026-11-30
   by ernest-httpd's session (the log's *A File Read in Ranges Is Read by Its Path*). Each
