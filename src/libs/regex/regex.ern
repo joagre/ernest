@@ -1,0 +1,604 @@
+/// Regular expressions over the host's `re`: a pattern compiled once, and
+/// its matches found in a text, replaced or split at.
+///
+/// Use it where a text is searched for a shape rather than for a fixed
+/// string: a date, a number, a word. A fixed string is found, replaced and
+/// split at by `String.contains`, `String.replace` and `String.split`,
+/// which need no pattern.
+///
+/// The library stands on every job's load path, so a program names it with
+/// no option (report Appendix G).
+///
+/// **Once.** A pattern a program writes is compiled once, at a top-level
+/// `let` (report §8.5), as the first example does: a mistyped pattern then
+/// ends the program before `main`, under the binding's name and line.
+///
+/// **The pattern language** is PCRE2's, as the host has it, compiled to
+/// match characters and not bytes. `\d` and `\w` match ASCII's digits and
+/// word characters alone, and `(*UCP)` at the pattern's start widens them
+/// to Unicode's. A setting is written in the pattern: `(?i)` ignores case,
+/// `(?m)` lets `^` and `$` match at each line, `(?s)` lets `.` match a line
+/// feed, and `(?x)` ignores white space and comments.
+///
+/// **Matches.** Every function takes the text first. A match is the text it
+/// matched and one entry for each group of the pattern, `None` for a group
+/// that took no part. An empty match is a match, and the next is looked for
+/// a character on.
+///
+/// **The host's limit.** The host bounds the positions a match may record
+/// to go back to, 10,000,000, counted anew from each place a match is tried
+/// from, and a match that passes the bound faults. A group or an
+/// alternation under a repeat records one each round: `(a|b)*c` passes the
+/// bound on a text of 5,000,000 characters, having held up to 2.5 GB. A
+/// class or a dot under a repeat records none, so `[ab]*c` does not. The
+/// bound limits no match's time, and `(*LIMIT_MATCH=n)` at the pattern's
+/// start sets a lower one.
+///
+/// **A pattern stays on its node.** No message carries one to a peer
+/// (report §3.11), and a peer compiles its own.
+///
+/// ## Examples
+///
+/// A pattern compiled once, at a top-level `let`, and the first date of a
+/// text found, with its two groups:
+///
+/// ```ernest
+/// let date = match Regex.compile(`(\d+)-(\d+)`) {
+///     Right(pattern) -> pattern
+///   | Left(error) -> fault(error.message)
+/// }
+///
+/// Regex.find("due 2026-11, paid 2026-12", date)
+/// // => Some(Regex.Match(text = "2026-11", groups = [Some("2026"), Some("11")]))
+/// ```
+///
+/// A text split at commas and semicolons, with the spaces around them:
+///
+/// ```ernest
+/// let separator = match Regex.compile(`\s*[,;]\s*`) {
+///     Right(pattern) -> pattern
+///   | Left(error) -> fault(error.message)
+/// }
+///
+/// Regex.split("a, b ;c", separator)
+/// // => ["a", "b", "c"]
+/// ```
+///
+/// ## See also
+///
+/// `String` for a fixed string found, replaced and split at.
+///
+/// since 0.13.0
+
+/// A compiled pattern, which `compile` answers. It stays on the node that
+/// compiled it (report §3.11), two compiled from one text are not equal,
+/// and `Io.show` writes it `<foreign>`.
+///
+/// ### Examples
+///
+/// ```ernest
+/// Either.isRight(Regex.compile("a+"))
+/// // => true
+/// ```
+///
+/// since 0.13.0
+export foreign type Pattern
+
+/// A text that is no pattern: the host's message, and the grapheme it
+/// points at.
+///
+/// ### Examples
+///
+/// ```ernest
+/// Either.mapLeft(Regex.compile("\u{e4}\u{f6}(c"), fn(error) = error.at)
+/// // => Left(4)
+/// ```
+///
+/// since 0.13.0
+export type Error = Error(
+    /// The host's message, `missing closing parenthesis`.
+    message : String,
+    /// The index of the grapheme the host points at, counted as
+    /// `String.slice` counts (report Appendix E.5); the pattern's size where
+    /// the host points past its end.
+    at : Int)
+
+/// A match: the text the pattern matched, and one entry for each group of
+/// the pattern, in the pattern's order.
+///
+/// ### Examples
+///
+/// ```ernest
+/// let setting = match Regex.compile(`(\w+)(?:=(\w+))?`) {
+///     Right(pattern) -> pattern
+///   | Left(error) -> fault(error.message)
+/// }
+///
+/// List.map(Regex.findAll("verbose level=2", setting), fn(found) = found.groups)
+/// // => [[Some("verbose"), None], [Some("level"), Some("2")]]
+/// ```
+///
+/// since 0.13.0
+export type Match = Match(
+    /// The text the pattern matched, `""` for an empty match.
+    text : String,
+    /// One entry for each group, `None` for a group that took no part in
+    /// the match; `[]` for a pattern with no group.
+    groups : List(Optional(String)))
+
+/// The pattern `text` writes, or `Left` with the host's message and the
+/// grapheme it points at, for a text that is no pattern.
+///
+/// The pattern language is PCRE2's, compiled to match characters, its
+/// settings written in it, as the module's page says.
+///
+/// ### Examples
+///
+/// ```ernest
+/// Regex.compile("ab(c")
+/// // => Left(Regex.Error(message = "missing closing parenthesis", at = 4))
+/// ```
+///
+/// since 0.13.0
+export fn compile(text : String) : Either(Error, Pattern) =
+    Either.mapLeft(compiled(text),
+                   fn(#(message, offset)) =
+                       Error(=message, at = graphemeAt(String.graphemes(text), offset)))
+
+// Report Appendix G.13: the host's `re:compile` with `unicode`; for a text
+// that is no pattern, the host's message and the offset of the byte it
+// points at.
+foreign fn compiled(text : String) : Either(#(String, Int), Pattern) =
+    "ern_regex:compile/1"
+
+// Report Appendix G.13: the index of the grapheme the byte at `offset`
+// falls in, which is the count of the graphemes that end at or before it,
+// and the graphemes' count where the offset is past their end.
+fn graphemeAt(graphemes : List(String), offset : Int) : Int =
+    match graphemes {
+        grapheme :: rest -> {
+            let size = Bytes.size(String.toUtf8(grapheme));
+            if size <= offset then 1 + graphemeAt(rest, offset - size) else 0
+        }
+      | [] ->
+            0
+    }
+
+/// Whether `pattern` matches anywhere in `text`. A match of the whole text
+/// is the pattern's own `^` and `$`.
+///
+/// It answers `true` where the match begins or ends inside a character,
+/// which `find` faults on.
+///
+/// ### Errors
+///
+/// Faults where the match passes the host's limit, with the cause `the
+/// match passed the host's limit` (report §7.4).
+///
+/// ### Examples
+///
+/// ```ernest
+/// let number = match Regex.compile(`\d+`) {
+///     Right(pattern) -> pattern
+///   | Left(error) -> fault(error.message)
+/// }
+///
+/// #(Regex.contains("room 101", number), Regex.contains("room", number))
+/// // => #(true, false)
+/// ```
+///
+/// since 0.13.0
+export fn contains(text : String, pattern : Pattern) : Bool =
+    answered(hasMatch(text, pattern))
+
+// What a primitive over the host's `re:run` answers: what it found, or
+// the host's limit passed, or a match or a group that begins or ends
+// inside a character.
+type Answer(a) = Answer(a) | PassedLimit | CutCharacter
+
+// Report Appendix G.13, §7.4: what the primitive found, and a fault where
+// the host's limit was passed or a match cut a character.
+fn answered(answer : Answer(a)) : a =
+    match answer {
+        Answer(found) -> found
+      | PassedLimit -> fault("the match passed the host's limit")
+      | CutCharacter -> fault("the pattern matched part of a character")
+    }
+
+// Report Appendix G.13: whether the text has a match, the host's `re:run`
+// with `report_errors` and nothing captured; it cuts no text.
+foreign fn hasMatch(text : String, pattern : Pattern) : Answer(Bool) =
+    "ern_regex:has_match/2"
+
+/// The first match of `pattern` in `text`, `None` where it matches nowhere.
+///
+/// ### Errors
+///
+/// Faults where the match passes the host's limit, with the cause `the
+/// match passed the host's limit`, and where the match or one of its groups
+/// begins or ends inside a character, as `\C`, which matches one byte,
+/// does, with the cause `the pattern matched part of a character` (report
+/// §7.4).
+///
+/// ### Examples
+///
+/// ```ernest
+/// let word = match Regex.compile(`\w+`) {
+///     Right(pattern) -> pattern
+///   | Left(error) -> fault(error.message)
+/// }
+///
+/// Regex.find("  hello world", word)
+/// // => Some(Regex.Match(text = "hello", groups = []))
+/// ```
+///
+/// since 0.13.0
+export fn find(text : String, pattern : Pattern) : Optional(Match) =
+    answered(first(text, pattern))
+
+// Report Appendix G.13: the first match, the host's `re:run` with
+// `report_errors`, whose byte offsets the primitive cuts the text at, its
+// groups as many as the pattern counts.
+foreign fn first(text : String, pattern : Pattern) : Answer(Optional(Match)) =
+    "ern_regex:first/2"
+
+// Report Appendix G.13: every match with the text between it and the match
+// before it, and the text after the last, the host's `re:run` with
+// `report_errors` and `global`, cut as `first` cuts.
+foreign fn every(text : String, pattern : Pattern) : Answer(#(List(#(String, Match)), String)) =
+    "ern_regex:every/2"
+
+/// Every match of `pattern` in `text`, in the text's order, empty ones
+/// among them; `[]` where it matches nowhere.
+///
+/// The next match is looked for where a match ends, and a character on
+/// after an empty match: `x*` finds three matches in `"aé"`, each empty.
+///
+/// ### Errors
+///
+/// Faults where the match passes the host's limit, and where a match or a
+/// group cuts a character, as `find` does.
+///
+/// ### Examples
+///
+/// ```ernest
+/// let word = match Regex.compile(`\w+`) {
+///     Right(pattern) -> pattern
+///   | Left(error) -> fault(error.message)
+/// }
+///
+/// List.map(Regex.findAll("one, two, three", word), fn(found) = found.text)
+/// // => ["one", "two", "three"]
+/// ```
+///
+/// since 0.13.0
+export fn findAll(text : String, pattern : Pattern) : List(Match) = {
+    let #(matches, _) = answered(every(text, pattern));
+    List.map(matches, fn(#(_, each)) = each)
+}
+
+/// `text` with every match of `pattern`, an empty one among them, replaced
+/// by what `f` answers for it.
+///
+/// `f` is called once for each match, in the text's order, and its answer
+/// is written as it stands: a `&` or a `\1` in it is that text.
+///
+/// ### Errors
+///
+/// Faults where the match passes the host's limit, and where a match or a
+/// group cuts a character, as `find` does, before `f` is called.
+///
+/// ### Examples
+///
+/// ```ernest
+/// let date = match Regex.compile(`(\d+)-(\d+)`) {
+///     Right(pattern) -> pattern
+///   | Left(error) -> fault(error.message)
+/// }
+///
+/// Regex.replace("due 2026-11",
+///               date,
+///               fn(found) =
+///                   match found.groups {
+///                       [Some(year), Some(month)] -> month <> "/" <> year
+///                     | _ -> found.text
+///                   })
+/// // => "due 11/2026"
+/// ```
+///
+/// since 0.13.0
+export fn replace(text : String,
+                  pattern : Pattern,
+                  f : (Match) -> String receiving e) : String receiving e = {
+    let #(matches, rest) = answered(every(text, pattern));
+    List.foldLeft(matches, "", fn(acc, #(before, each)) = acc <> before <> f(each)) <> rest
+}
+
+/// The parts of `text` between the matches of `pattern`, in order, and no
+/// group's capture among them.
+///
+/// An empty part is kept, at the end too, and a text the pattern matches
+/// nowhere is one part, `""` among them. An empty match splits only where
+/// the part before it is not empty: `x*` splits `"ab"` into `"a"`, `"b"`
+/// and `""`.
+///
+/// ### Errors
+///
+/// Faults where the match passes the host's limit, and where a match or a
+/// group cuts a character, as `find` does.
+///
+/// ### Examples
+///
+/// ```ernest
+/// let comma = match Regex.compile(",") {
+///     Right(pattern) -> pattern
+///   | Left(error) -> fault(error.message)
+/// }
+///
+/// Regex.split("a,b,,", comma)
+/// // => ["a", "b", "", ""]
+/// ```
+///
+/// since 0.13.0
+export fn split(text : String, pattern : Pattern) : List(String) = {
+    let #(matches, rest) = answered(every(text, pattern));
+    // Report Appendix G.13: an empty match with nothing before it splits
+    // nothing.
+    List.filterMap(matches,
+                   fn(#(before, each)) =
+                       if before == "" && each.text == "" then None else Some(before))
+        <> [rest]
+}
+
+//
+// The tests (report §9.3), run by `ern test` as every library's are. They
+// are written before the code, from report Appendix G.13 and from what
+// the host's `re` answers. Each case compiles its patterns in its own run:
+// a top-level `let` of the library's would be evaluated in every program
+// that uses the library (report §8.5).
+//
+
+// The pattern `text` writes, which the case's text writes right.
+fn written(text : String) : Pattern =
+    match compile(text) {
+        Right(pattern) -> pattern
+      | Left(error) -> fault(error.message)
+    }
+
+// The error `compile` answers for `text`, `None` for a text that is a
+// pattern.
+fn refused(text : String) : Optional(Error) =
+    match compile(text) {
+        Left(error) -> Some(error)
+      | Right(_) -> None
+    }
+
+// report Appendix G.13: the host's message, and the index of the grapheme
+// its byte offset falls in, after characters of two bytes and after a
+// grapheme of two characters too; the pattern's size where the host points
+// past its end.
+let compileErrors =
+    Test.Case(name = "compile answers the host's message and the grapheme it points at",
+              run = fn() = {
+                  let missing = Error(message = "missing closing parenthesis", at = 4);
+                  let outOfOrder = Error(message = "numbers out of order in {} quantifier", at = 5);
+                  Test.equal(List.map(["ab(c",
+                                       "\u{e4}\u{f6}(c",
+                                       "a{2,1}x",
+                                       "\u{e9}{2,1}x",
+                                       "e\u{301}{2,1}x",
+                                       "a+"],
+                                      refused),
+                             [Some(missing),
+                              Some(missing),
+                              Some(outOfOrder),
+                              Some(outOfOrder),
+                              Some(outOfOrder),
+                              None])
+              })
+
+// report Appendix G.13, §3.10, Appendix E.1
+let foreignPattern =
+    Test.Case(name = "two patterns compiled from one text are not equal, and show as <foreign>",
+              run = fn() = {
+                  let first = written("a+");
+                  let second = written("a+");
+                  Test.equal(#(first == second, first == first, Io.show(first)),
+                             #(false, true, "<foreign>"))
+              })
+
+// report Appendix G.13: the host's `unicode`, so that a dot matches the
+// two bytes of `é` as one character
+let characters =
+    Test.Case(name = "a pattern matches characters, not bytes",
+              run = fn() =
+                  Test.equal(findAll("\u{e9}b", written(".")),
+                             [Match(text = "\u{e9}", groups = []), Match(text = "b", groups = [])]))
+
+// report Appendix G.13: `\d` and `\w` are ASCII's, and `(*UCP)` widens
+// them, to the Arabic-Indic digit three and to `é`
+let asciiClasses =
+    Test.Case(name = "\\d and \\w are ASCII's, and (*UCP) widens them",
+              run = fn() =
+                  Test.equal([contains("\u{663}", written(`\d`)),
+                              contains("\u{663}", written(`(*UCP)\d`)),
+                              contains("\u{e9}", written(`\w`)),
+                              contains("\u{e9}", written(`(*UCP)\w`))],
+                             [false, true, false, true]))
+
+// report Appendix G.13
+let settings =
+    Test.Case(name = "a setting is set in the pattern",
+              run = fn() =
+                  Test.equal([contains("ABC", written("abc")),
+                              contains("ABC", written("(?i)abc")),
+                              contains("x\nab", written("^ab")),
+                              contains("x\nab", written("(?m)^ab")),
+                              contains("a\nb", written("a.b")),
+                              contains("a\nb", written("(?s)a.b")),
+                              contains("ab", written("(?x) a b"))],
+                             [false, true, false, true, false, true, true]))
+
+// report Appendix G.13: anywhere in the text, the empty text among them
+let anywhere =
+    Test.Case(name = "contains is whether the pattern matches anywhere in the text",
+              run = fn() =
+                  Test.equal([contains("say hello", written("hel+o")),
+                              contains("say hi", written("hel+o")),
+                              contains("", written("x*")),
+                              contains("", written("x"))],
+                             [true, false, true, false]))
+
+// report Appendix G.13
+let firstAndEvery =
+    Test.Case(name = "find answers the first match and findAll every match, in order",
+              run = fn() = {
+                  let number = written(`\d+`);
+                  Test.equal(#(find("a1b22c333", number),
+                               findAll("a1b22c333", number),
+                               find("abc", number),
+                               findAll("abc", number)),
+                             #(Some(Match(text = "1", groups = [])),
+                               [Match(text = "1", groups = []),
+                                Match(text = "22", groups = []),
+                                Match(text = "333", groups = [])],
+                               None,
+                               []))
+              })
+
+// report Appendix G.13: one entry for each group, in the pattern's order,
+// `None` for a group that took no part, which the host gives as empty and
+// drops at the end, `Some("")` for one that took an empty part, and `[]`
+// where the pattern has no group
+let groupShape =
+    Test.Case(name = "a match has one entry for each group, None for a group that took no part",
+              run = fn() = {
+                  let groups = written("(a)(x)?(b)?(y)?");
+                  Test.equal(#(find("za", groups),
+                               find("zab", groups),
+                               find("a", written("a(x*)")),
+                               find("ab", written("(?:a)b"))),
+                             #(Some(Match(text = "a", groups = [Some("a"), None, None, None])),
+                               Some(Match(text = "ab",
+                                          groups = [Some("a"), None, Some("b"), None])),
+                               Some(Match(text = "a", groups = [Some("")])),
+                               Some(Match(text = "ab", groups = []))))
+              })
+
+// report Appendix G.13: the next match looked for a character on, a
+// character being a code point: `é` written as `e` and a combining mark is
+// one grapheme and two characters
+let emptyMatches =
+    Test.Case(name = "an empty match is a match, and the next is looked for a character on",
+              run = fn() = {
+                  let none = written("x*");
+                  Test.equal(#(findAll("a\u{e9}", none), List.size(findAll("e\u{301}", none))),
+                             #(List.repeat(Match(text = "", groups = []), 3), 3))
+              })
+
+// report Appendix G.13: every match replaced, an empty one among them, the
+// answer written as it stands, where the host's template would read `&`
+// and `\1`
+let replaced =
+    Test.Case(name = "replace writes what the function answers for every match",
+              run = fn() =
+                  Test.equal([replace("a1b22",
+                                      written(`\d+`),
+                                      fn(found) = "<" <> found.text <> ">"),
+                              replace("ab", written("x*"), fn(_) = "-"),
+                              replace("ab", written("a"), fn(_) = `&\1$1`),
+                              replace("abc", written("x"), fn(_) = "-"),
+                              replace("2026-11",
+                                      written(`(\d+)-(\d+)`),
+                                      fn(found) = match found.groups {
+                                          [Some(year), Some(month)] -> month <> "/" <> year
+                                        | _ -> "?"
+                                      })],
+                             ["a<1>b<22>", "-a-b-", `&\1$1b`, "abc", "11/2026"]))
+
+// report Appendix G.13: the function called once for each match, in the
+// text's order, empty ones among them, which what it writes shows
+let replaceCalls =
+    Test.Case(name = "replace calls the function once for each match, in the text's order",
+              run = fn() = {
+                  let #(text, captured) =
+                      Test.capture(fn() = replace("ab1", written(`\d|x*`), fn(found) = {
+                          Io.print("[" <> found.text <> "]");
+                          "#"
+                      }));
+                  Test.equal(#(text, captured.stdout), #("#a#b##", String.toUtf8("[][][1][]")))
+              })
+
+// report Appendix G.13: the parts between the matches, no group's capture
+// among them, an empty part kept at the end too, a text with no match one
+// part, `""` among them, and an empty match splitting only where the part
+// before it is not empty
+let splitParts =
+    Test.Case(name = "split answers the parts between the matches",
+              run = fn() =
+                  Test.equal([split("ab", written("x*")),
+                              split("a,b,,", written(",")),
+                              split(",a", written(",")),
+                              split("abc", written(",")),
+                              split("", written(",")),
+                              split("", written("x*")),
+                              split("a,b;c", written("(,|;)")),
+                              split("baaac", written("a*"))],
+                             [["a", "b", ""],
+                              ["a", "b", "", ""],
+                              ["", "a"],
+                              ["abc"],
+                              [""],
+                              [""],
+                              ["a", "b", "c"],
+                              ["b", "c", ""]]))
+
+// report Appendix G.13, §7.4: the host's own limit, which `(a+)+$` meets
+// on thirty `a`s and a `b`, and the lower ones a pattern sets, the
+// positions and the depth, each faulting every function that matches,
+// where the host answers no match
+let limitFaults =
+    Test.Case(name = "a match that passes the host's limit faults its caller", run = fn() = {
+        let nested = written("(a+)+$");
+        let text = String.repeat("a", 30) <> "b";
+        let cause = "the match passed the host's limit";
+        Test.equal(#(Test.faults(fn() = contains(text, nested), cause),
+                     Test.faults(fn() = find(text, nested), cause),
+                     Test.faults(fn() = findAll(text, nested), cause),
+                     Test.faults(fn() = replace(text, nested, fn(_) = ""), cause),
+                     Test.faults(fn() = split(text, nested), cause),
+                     Test.faults(fn() = find("ababababc", written("(*LIMIT_MATCH=10)(a|b)*c")),
+                                 cause),
+                     Test.faults(fn() = find("ababc", written("(*LIMIT_DEPTH=10)(a|b)*c")), cause)),
+                   #(Test.Passed,
+                     Test.Passed,
+                     Test.Passed,
+                     Test.Passed,
+                     Test.Passed,
+                     Test.Passed,
+                     Test.Passed))
+    })
+
+// report Appendix G.13: `\C` matches one byte of `é`, and a group of one
+// byte inside a match of two; `contains` cuts no text and answers `true`,
+// and `\C` on an ASCII letter cuts nothing
+let cutCharacter =
+    Test.Case(name = "a match or a group that cuts a character faults, and contains answers true",
+              run = fn() = {
+                  let byte = written(`\C`);
+                  let cause = "the pattern matched part of a character";
+                  Test.equal(#(Test.faults(fn() = find("\u{e9}", byte), cause),
+                               Test.faults(fn() = findAll("\u{e9}", byte), cause),
+                               Test.faults(fn() = replace("\u{e9}", byte, fn(_) = ""), cause),
+                               Test.faults(fn() = split("\u{e9}", byte), cause),
+                               Test.faults(fn() = find("\u{e9}", written(`(\C)\C`)), cause),
+                               contains("\u{e9}", byte),
+                               find("a", byte)),
+                             #(Test.Passed,
+                               Test.Passed,
+                               Test.Passed,
+                               Test.Passed,
+                               Test.Passed,
+                               true,
+                               Some(Match(text = "a", groups = []))))
+              })
