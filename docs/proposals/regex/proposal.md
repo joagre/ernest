@@ -1,6 +1,6 @@
 # Regular expressions
 
-Status: opened 2026-11-30 with the user, who wants the library, and read against its owners that day. Not yet ready: the reading opened seven decisions, of which five are taken and two are listed under *Open*, and the user calls it ready after them. Then the plan gains its item, the report changes and agents build it. Nothing built, and nothing in the plan or the report yet.
+Status: opened 2026-11-30 with the user, who wants the library, and read against its owners that day. Not yet ready: the reading opened seven decisions, of which six are taken and one is listed under *Open*, and the user calls it ready after them. Then the plan gains its item, the report changes and agents build it. Nothing built, and nothing in the plan or the report yet.
 
 ## Decided
 
@@ -20,6 +20,8 @@ Status: opened 2026-11-30 with the user, who wants the library, and read against
 
 **`replace` takes a function of the match, and no template.** Its last argument is `(Match) -> String receiving e`, called once for each match in the text's order, and its answer is written as it stands. Which matches are replaced is the host's: every match, an empty one among them. `String.replace` takes its `to` as written, and a reader who knows it predicts the same here, where the host's template has `&lt;` write the match and `lt;`, `\0` write `0` and a group the pattern has not write nothing (principle 1). A replacement that is a value needs no quoting, the function computes where a template cannot, G.13 states no second small language, and a group that took no part is a `None` the program answers. It costs a fixed replacement `fn(_) = " "` and a use of groups a `match` on `found.groups`. Set aside: the template; a text taken as written, which reaches no group, so that a second function follows; and two functions, two ways (principle 2). Decided 2026-11-30.
 
+**The text comes first.** `Regex.find(text, pattern)`, by shape rule 1, whose subject is the container, as the log of 2026-09-14 has it: the text is what is searched, as a list is in `List.contains(list, x)`. It gives `text |> Regex.split(comma)`, stands beside `String.split(text, separator)`, `String.replace` and `String.contains`, whose order a reader predicts here (principle 1), and is the host's order, whose page calls the text the subject. Set aside: the module's type first, as `Ets.put(table, key, value)`. Decided 2026-11-30.
+
 **A match that cuts a character faults.** `\C` matches one byte under `unicode`, so a match on `"é"` would be a `String` that is not UTF-8, which no `String` is. The library checks that each match and each group begins and ends between characters, where the byte is no continuation byte, two bytes read for each, and a match that does not faults the caller with `Fault("the pattern matched part of a character")`. It holds whatever construct cuts. Set aside: refusing `\C` at `compile`, which has the library read PCRE2's escapes, quoting and comments to find it and holds only for the constructs it knows; the host's `re` gives no option that refuses it, PCRE2's `NEVER_BACKSLASH_C` being none of its options. Decided 2026-11-30.
 
 **The limit is the host's.** The library passes no limit of its own with a run. At the host's limit a match has held up to 2.5 GB for a quarter of a second, and G.13 states the limit, what meets it and what a match holds. A number of the library's own is a policy, which E.0's admission rule 3 keeps out, and a program that wants less writes `(*LIMIT_MATCH=n)` in its pattern, the one way a setting is set here. Set aside: a lower limit of the library's, which no pattern could raise again, since a pattern only lowers what the run was given; and a limit as an argument, an options type by another name. Decided 2026-11-30.
@@ -28,18 +30,18 @@ Status: opened 2026-11-30 with the user, who wants the library, and read against
 
 ## The shape proposed
 
-As the reading left it. The lines an open decision would change carry its number.
+As the decisions leave it. The line the open decision would change carries its number.
 
 ```
 foreign type Pattern
 type Error = Error(message : String, at : Int)
 type Match = Match(text : String, groups : List(Optional(String)))
 Regex.compile : (String) -> Either(Error, Pattern)
-Regex.matches : (Pattern, String) -> Bool // 5, 6
-Regex.find : (Pattern, String) -> Optional(Match) // 5
-Regex.findAll : (Pattern, String) -> List(Match) // 5
-Regex.replace : (Pattern, String, (Match) -> String receiving e) -> String receiving e // every match; 5
-Regex.split : (Pattern, String) -> List(String) // 5
+Regex.matches : (String, Pattern) -> Bool // 6
+Regex.find : (String, Pattern) -> Optional(Match)
+Regex.findAll : (String, Pattern) -> List(Match)
+Regex.replace : (String, Pattern, (Match) -> String receiving e) -> String receiving e // every match
+Regex.split : (String, Pattern) -> List(String)
 ```
 
 - **The type is `Pattern`.** E.0's shape rule 7 names a type for what it is within its module and never for the module, which refuses `Regex.Regex` as it refused `OrderedSet.OrderedSet` (the log, 2026-10-01).
@@ -93,14 +95,12 @@ What the item touches when it is built, by `libs/uri`'s: `src/libs/regex/` with 
 
 ## Open
 
-Two decisions, each with the recommendation, numbered as the reading opened them; the others are under *Decided*. They are the user's, taken one at a time.
+One decision, with the recommendation, numbered as the reading opened it; the others are under *Decided*. They are the user's, taken one at a time.
 
-**5. Which argument is first.** Shape rule 1 has the subject first, `x |> f(a)` being `f(x, a)`. The module's type first, as `Ets.put(table, key, value)`, gives `Regex.find(pattern, text)`. The text first gives `text |> Regex.split(comma)`, stands beside `String.split(text, separator)`, `String.replace` and `String.contains`, and is the host's order, whose page calls the text the subject. *Recommended:* the text first.
-
-**6. `matches`.** It answers whether the pattern matches anywhere in the text, as the host's `re:run` does. The word means the whole text in some languages and its start in OCaml's `Str.string_match`. Shape rule 2 has one verb for an operation: found anywhere in a text is `contains`. *Recommended:* `Regex.contains(text, pattern)`. A match of the whole text is the pattern's own `^` and `$`.
+**6. `matches`.** It answers whether the pattern matches anywhere in the text, as the host's `re:run` does. The word splits what a reader predicts: it is the whole text in Java and Kotlin, a place in the text in OCaml's `Str.string_match`, and the host has no such word. Shape rule 2 has one verb for an operation and gives a new verb only to an operation none of its verbs does: found anywhere in a text is `contains`, as `String.contains(text, part)`. *Recommended:* `Regex.contains(text, pattern)`. A match of the whole text is the pattern's own `^` and `$`. Set aside: `matches`; and `isMatch`, a predicate's form for what is no property of the text alone.
 
 Left out until a program asks: a group by its name, where a match is in the text, and a function that quotes a text for use in a pattern.
 
 ## Next
 
-The user decides 5 and 6. The proposal is then written as decided and read once more against G's opening, E.0's shape rules and §7.4. Then the user calls it ready, and MVP 4.5 gains its item.
+The user decides 6. The proposal is then written as decided and read once more against G's opening, E.0's shape rules and §7.4. Then the user calls it ready, and MVP 4.5 gains its item.
