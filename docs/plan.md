@@ -142,9 +142,10 @@ Items 122 and 158 and the two open halves of issue 23 are one design, what a soc
 end holds, drops and tells, taken as one proposal whose probes run first, the user's word
 of 2026-11-30 (the log's *The Socket's End as One Proposal*). The probes are run and
 [`proposals/socket_end/proposal.md`](proposals/socket_end/proposal.md) is written from
-them, for the user to read: nothing of it is decided. Item 187 is built after it, the
-user's word of 2026-11-30, and item 186's proposal follows. Item 4 is taken when
-ernest-httpd's proposal comes.
+them, for the user to read: nothing of it is decided. Item 187 is built after it, or
+meanwhile where it waits for the user's reading, decided with the user on 2026-11-30 (the
+log's *The Regex Library Waits Behind No Reading*), and item 186's proposal follows the
+socket's end. Item 4 is taken when ernest-httpd's proposal comes.
 
 - **122. Whether a socket's writes that time out are bounded**, found 2026-11-18 by item
   106's reading (the log's *What a Program's Helper Holds*). E.18 says of `Tcp.write` what
