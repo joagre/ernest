@@ -1,6 +1,6 @@
 # Regular expressions
 
-Status: opened 2026-11-30 with the user, who wants the library, and read against its owners that day. Not yet ready: the reading opened seven decisions, of which the first is taken and six are listed under *Open*, and the user calls it ready after them. Then the plan gains its item, the report changes and agents build it. Nothing built, and nothing in the plan or the report yet.
+Status: opened 2026-11-30 with the user, who wants the library, and read against its owners that day. Not yet ready: the reading opened seven decisions, of which two are taken and five are listed under *Open*, and the user calls it ready after them. Then the plan gains its item, the report changes and agents build it. Nothing built, and nothing in the plan or the report yet.
 
 ## Decided
 
@@ -15,6 +15,8 @@ Status: opened 2026-11-30 with the user, who wants the library, and read against
 **A compile error points at a grapheme.** `Error`'s `at` is the index of the grapheme the host's byte offset falls in, as E.5 counts, and the pattern's size where the host points past its end: `ab(c` and `äö(c` both answer `missing closing parenthesis` at 4. `message` is the host's text. It is the position `String.slice` takes, as a match answers strings (principle 1). Decided 2026-11-30.
 
 **A match that meets the host's limit faults.** The host answers such a match as no match, a false answer nothing shows, which §0 has met by a check, and §7.4 makes a limit of the host met by the process's own work a fault. Every function runs with `report_errors`, and `{error, match_limit}` and `{error, match_limit_recursion}` fault the caller with `Fault("the match passed the host's limit")`. `re:replace` and `re:split` refuse `report_errors`, so `replace` and `split` are the library's own, over one primitive that answers every match of a text, at the host's cost, whose two are Erlang over the same `re:run`. *Split follows the host* stands, by the host's rule written out in G.13: the parts between the matches, each match's groups after its part, and an empty match that has nothing before it and every group empty splits nothing. G.13 states the limit as *What the host answers* has it. Decided 2026-11-30, after the limit was measured.
+
+**The limit is the host's.** The library passes no limit of its own with a run. At the host's limit a match has held up to 2.5 GB for a quarter of a second, and G.13 states the limit, what meets it and what a match holds. A number of the library's own is a policy, which E.0's admission rule 3 keeps out, and a program that wants less writes `(*LIMIT_MATCH=n)` in its pattern, the one way a setting is set here. Set aside: a lower limit of the library's, which no pattern could raise again, since a pattern only lowers what the run was given; and a limit as an argument, an options type by another name. Decided 2026-11-30.
 
 **MVP 4.5 takes it**, after the item in hand when the item is written, so that it ships in the milestone's one release. It needs nothing of the milestone, and nothing there needs it. Decided 2026-11-30.
 
@@ -84,9 +86,9 @@ What the item touches when it is built, by `libs/uri`'s: `src/libs/regex/` with 
 
 ## Open
 
-Six decisions, each with the recommendation, numbered as the reading opened them; the first is under *Decided*. They are the user's, taken one at a time.
+Five decisions, each with the recommendation, numbered as the reading opened them; the first and the seventh are under *Decided*. They are the user's, taken one at a time.
 
-**2. A pattern that cuts a character.** `\C` matches one byte, so a match on `"é"` is a `String` that is not UTF-8, which no `String` is: a hole in soundness, and `\C` is the construct that makes it. *Recommended:* the library checks that each match and each group begins and ends between characters, two bytes read for each, and a match that does not faults the caller, `Fault("the pattern matched part of a character")`. It holds whatever construct cuts. Set aside: refusing `\C` at `compile`, which has the library read PCRE2's escapes, quoting and comments to find it and holds only for the constructs it knows.
+**2. A pattern that cuts a character.** `\C` matches one byte, so a match on `"é"` is a `String` that is not UTF-8, which no `String` is: a hole in soundness, and `\C` is the construct that makes it. *Recommended:* the library checks that each match and each group begins and ends between characters, two bytes read for each, and a match that does not faults the caller, `Fault("the pattern matched part of a character")`. It holds whatever construct cuts. Set aside: refusing `\C` at `compile`, which has the library read PCRE2's escapes, quoting and comments to find it and holds only for the constructs it knows; the host's `re` gives no option that refuses it, PCRE2's `NEVER_BACKSLASH_C` being none of its options.
 
 **3. What `replace` takes.** `replace` is the library's own, so the host's template is the library's to read and to state, `&`, `\&`, `\N`, `\g{N}` and the rest, and `&lt;` as a replacement writes the match. *Recommended:* a function of the match, `fn(found) = ...`, and no template: one way, nothing of a second small language in the report, and no character of a replacement means anything. A fixed replacement is `fn(_) = " "`. Set aside: the template alone, which is shorter for a fixed text and for `\2/\1`, and carries the trap; and both, two ways.
 
@@ -96,10 +98,8 @@ Six decisions, each with the recommendation, numbered as the reading opened them
 
 **6. `matches`.** It answers whether the pattern matches anywhere in the text, as the host's `re:run` does. The word means the whole text in some languages and its start in OCaml's `Str.string_match`. Shape rule 2 has one verb for an operation: found anywhere in a text is `contains`. *Recommended:* `Regex.contains(text, pattern)`. A match of the whole text is the pattern's own `^` and `$`.
 
-**7. Whether the library sets a limit of its own.** At the host's limit a match has held up to 2.5 GB for a quarter of a second, and a server's pattern meets it on a text a far end sends. A lower limit passed with each run, 1,000,000, would hold a tenth and fault on a tenth of the text. *Recommended:* the host's limit, stated in G.13 with what meets it and what a match holds. A number of the library's own is a policy, which E.0's admission rule 3 keeps out, and a program that wants less writes `(*LIMIT_MATCH=n)` in its pattern, the one way a setting is set here. Set aside: a lower limit of the library's, which no pattern could raise again, since a pattern only lowers what the run was given; and a limit as an argument, an options type by another name.
-
 Left out until a program asks: a group by its name, where a match is in the text, and a function that quotes a text for use in a pattern.
 
 ## Next
 
-The user decides 7 and 2 to 6. The proposal is then written as decided and read once more against G's opening, E.0's shape rules and §7.4. Then the user calls it ready, and MVP 4.5 gains its item.
+The user decides 2 to 6. The proposal is then written as decided and read once more against G's opening, E.0's shape rules and §7.4. Then the user calls it ready, and MVP 4.5 gains its item.
