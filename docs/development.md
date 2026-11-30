@@ -536,6 +536,8 @@ Which programs the tests compile and run is [`architecture.md`](architecture.md)
 
 One root's test module runs alone as the suite runs it, each test in a process of its own, begun in the run's directory (`ern_eunit`): its test beam and that module's by `make -s build/shared/test/ern_chunk_tests.beam build/runtime/test/ern_eunit.beam`, then, from the repository's root, `ERN_TEST_DIR=$(mktemp -d) erl -noshell -pa build/*/ebin build/toolchain/*/ebin build/runtime/test build/shared/test -eval 'eunit:test(ern_eunit:alone([ern_chunk_tests]), [])' -s init stop`. A whole `make test-full` takes about ten minutes: run it with its output in a file, and read the file for "timed out" and for EUnit's word for a canceled test, which it spells the British way, beside "failed", since EUnit prints `Failed: 0` beside a canceled test.
 
+A test module under `test/` runs alone from `test/`, once `make -s -C test beams` has built it, on the code path `tools/code_path.sh` writes, which quotes the tree and so goes through `eval`: `ERN_TEST_DIR=$(mktemp -d) eval "erl -noshell $(sh ../tools/code_path.sh ..) -pa ../build/runtime/test -pa ebin -eval 'eunit:test(ern_eunit:alone([ern_measure_tests]), [])' -s init stop"`. A module of the integration area wants `make -s -C test measured named` first, for the programs its tests run.
+
 ## Using
 
 `bin/ern` is the toolchain, its first word the job, with long options only (report §11). Where the guide writes `ern`, this repository's `bin/` is on the `PATH`.
