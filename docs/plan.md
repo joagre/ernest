@@ -142,8 +142,9 @@ Items 122 and 158 and the two open halves of issue 23 are one design, what a soc
 end holds, drops and tells, taken as one proposal whose probes run first, the user's word
 of 2026-11-30 (the log's *The Socket's End as One Proposal*). The probes are run and
 [`proposals/socket_end/proposal.md`](proposals/socket_end/proposal.md) is written from
-them, for the user to read: nothing of it is decided. Item 186's proposal follows it. Item
-4 is taken when ernest-httpd's proposal comes.
+them, for the user to read: nothing of it is decided. Item 187 is built after it, the
+user's word of 2026-11-30, and item 186's proposal follows. Item 4 is taken when
+ernest-httpd's proposal comes.
 
 - **122. Whether a socket's writes that time out are bounded**, found 2026-11-18 by item
   106's reading (the log's *What a Program's Helper Holds*). E.18 says of `Tcp.write` what
@@ -191,6 +192,23 @@ them, for the user to read: nothing of it is decided. Item 186's proposal follow
   a process, as a socket and a started program are, read-only at first, owned and ended
   with its owner. Weighed in it: a fold over a file's pieces, a read that only refuses a
   file that changed, and whether an open file writes and syncs.
+- **187. `libs/regex`, a library over the host's `re`**, wanted by the user and decided
+  with them on 2026-11-30 (the log's *A Library for Regular Expressions*). Every decision,
+  the shape and what the host answers are
+  [`proposals/regex/proposal.md`](proposals/regex/proposal.md)'s, ready since that day:
+  `Regex.compile`, `contains`, `find`, `findAll`, `replace` and `split`, over a `Pattern`,
+  a `Match` and an `Error`.
+
+  The report first: G.13, from the proposal's *Decided*, *The shape* and *Read once more,
+  as decided*, and Appendix G's opening, which lists it. Then agents build what the
+  proposal's *Read against its owners* lists as touched. What closes it: a test that cites
+  G.13; `replace`, and `split` by a pattern without a group, held to the host's on
+  generated texts; the group count held to the host; a scenario for each function in the
+  measuring machine; what a run reports of a process the host ends with `internal_error`
+  shown, with its line in `known_issues.md`; and `make test-full`.
+
+  A decision for the user stands with it: whether the heap limit's two finds are reports of
+  `docs/otp_bugs.md`.
 - **4. Whether `Tcp` hands a listener over**, feedback 261, added with the user on 2026-11-17
   (the log's *The Server's Answers*, its paragraph *A listener handed over*): a listener
   given to another process, or a listen beside a live one, so that a program takes new code

@@ -1,6 +1,6 @@
 # Regular expressions
 
-Status: opened 2026-11-30 with the user, who wants the library. Read against its owners that day, the seven decisions the reading opened taken by the user, and read against them once more as decided. No decision is open. It waits for the user to call it ready; then the plan gains its item, the report changes and agents build it. Nothing built, and nothing in the plan or the report yet.
+Status: opened 2026-11-30 with the user, who wants the library. Read against its owners that day, the decisions the reading opened taken by the user, and read against them once more as decided. **Ready**, the user's word of 2026-11-30. It is MVP 4.5's item 187 (the log's *A Library for Regular Expressions*). Nothing built, and nothing in the report yet.
 
 ## Decided
 
@@ -10,11 +10,11 @@ Status: opened 2026-11-30 with the user, who wants the library. Read against its
 
 **A match has one entry per group.** A match's `groups` hold each group in order, `None` for a group that took no part, so a pattern's matches all have one shape (principle 1). It is a promise beyond the host's, whose list cannot tell an unset group from an empty one and drops unset groups at the end. Ernest reads the offsets and cuts the strings itself, by the group count the compiled pattern carries. Decided 2026-11-30.
 
-**Split follows the host, but on `""`.** Each group's capture is put between the parts, and empty parts at the end are kept, as Python's and JavaScript's splits do and as `String.split` keeps its trailing parts. `""` splits into one part, `""`, as `String.split` gives one part at least, where the host gives none: one meaning of split in a program (principle 1). Decided 2026-11-30.
+**`split` answers the parts between the matches, and nothing else.** No group's capture is put among the parts, where the host's `re:split` puts each. `String.split` gives parts alone, and a reader who knows it predicts the same here, where `(,|;)`, grouped only for its alternation, would put each separator among the parts with nothing to say so (principle 1). A program that wants the separators uses `findAll`. Empty parts at the end are kept, as `String.split` keeps them; `""` splits into one part, `""`, where the host gives none; and an empty match with nothing before it splits nothing, as the host has it. It departs from the host, Python and JavaScript, which put the groups among the parts; Go, Rust and Java do not, nor Elixir unless asked. Decided 2026-11-30, in place of the groups among the parts, which was decided earlier that day while `split` was a shim of the host's.
 
 **A compile error points at a grapheme.** `Error`'s `at` is the index of the grapheme the host's byte offset falls in, as E.5 counts, and the pattern's size where the host points past its end: `ab(c` and `äö(c` both answer `missing closing parenthesis` at 4. `message` is the host's text. It is the position `String.slice` takes, as a match answers strings (principle 1). Decided 2026-11-30.
 
-**A match that meets the host's limit faults.** The host answers such a match as no match, a false answer nothing shows, which §0 has met by a check, and §7.4 makes a limit of the host met by the process's own work a fault. Every function runs with `report_errors`, and `{error, match_limit}` and `{error, match_limit_recursion}` fault the caller with `Fault("the match passed the host's limit")`. `re:replace` and `re:split` refuse `report_errors`, so `replace` and `split` are the library's own, over one primitive that answers every match of a text, at the host's cost, whose two are Erlang over the same `re:run`. *Split follows the host* stands, by the host's rule written out in G.13: the parts between the matches, each match's groups after its part, and an empty match that has nothing before it and every group empty splits nothing. G.13 states the limit as *What the host answers* has it. Decided 2026-11-30, after the limit was measured.
+**A match that meets the host's limit faults.** The host answers such a match as no match, a false answer nothing shows, which §0 has met by a check, and §7.4 makes a limit of the host met by the process's own work a fault. Every function runs with `report_errors`, and `{error, match_limit}` and `{error, match_limit_recursion}` fault the caller with `Fault("the match passed the host's limit")`. `re:replace` and `re:split` refuse `report_errors`, so `replace` and `split` are the library's own, over one primitive that answers every match of a text, at the host's cost, whose two are Erlang over the same `re:run`. G.13 writes `split`'s rule out. G.13 states the limit as *What the host answers* has it. Decided 2026-11-30, after the limit was measured.
 
 **A match is a `Match`.** `type Match = Match(text : String, groups : List(Optional(String)))`, `find` answering `Optional(Match)` and `findAll` `List(Match)`; a pattern with no group answers `groups = []`. In a list the first entry is the match and is never `None`, which the type does not say, and the commonest use, every word of a text, has a function take a list apart for it where it is now `fn(found) = found.text`. Set aside: a tuple, which says the same and names neither part. Decided 2026-11-30.
 
@@ -43,7 +43,7 @@ Regex.contains : (String, Pattern) -> Bool // whether the pattern matches anywhe
 Regex.find : (String, Pattern) -> Optional(Match) // the first match
 Regex.findAll : (String, Pattern) -> List(Match) // every match, in the text's order
 Regex.replace : (String, Pattern, (Match) -> String receiving e) -> String receiving e // every match
-Regex.split : (String, Pattern) -> List(String) // the parts between the matches, each match's groups after its part
+Regex.split : (String, Pattern) -> List(String) // the parts between the matches
 ```
 
 - **The type is `Pattern`.** E.0's shape rule 7 names a type for what it is within its module and never for the module, which refuses `Regex.Regex` as it refused `OrderedSet.OrderedSet` (the log, 2026-10-01).
@@ -93,15 +93,14 @@ Read 2026-11-30. What holds as written:
 - **§7.4** makes `compile`'s failure a value with its cause, as proposed.
 - **The group count** is read from the compiled pattern as the host's own `re:split` reads it, and a test holds it to the host, since the host's page does not promise it.
 
-What the item touches when it is built, by `libs/uri`'s: `src/libs/regex/` with `regex.ern` and its shim `ern_regex.erl`; the `Makefile`'s `lib-` target; G.13 and Appendix G's opening; a test that cites G.13; a scenario for each function in `test/bench/ern_measure.erl`, which `ern_measure_tests` holds to the library; `docs/architecture.md`'s *The libraries' primitives*; `docs/development.md`'s line on `src/libs/`; the manual's `libs/` index and the site's, which the build writes; the guide's sentence on a pattern language, which names `Regex` then; `CHANGES.md`. The form at a top-level `let` gets its entry in `docs/language_feedback.md` where the library's examples and tests repeat it. The build shows what a run reports of a process that the host ends with `internal_error` inside `re:run`, and the corner gets its line in `docs/known_issues.md`.
+What the item touches when it is built, by `libs/uri`'s: `src/libs/regex/` with `regex.ern` and its shim `ern_regex.erl`; the `Makefile`'s `lib-` target; G.13 and Appendix G's opening; a test that cites G.13; a test that holds `replace`, and `split` by a pattern without a group, to the host's `re:replace` and `re:split` on generated texts, the two being the library's own; a scenario for each function in `test/bench/ern_measure.erl`, which `ern_measure_tests` holds to the library; `docs/architecture.md`'s *The libraries' primitives*; `docs/development.md`'s line on `src/libs/`; the manual's `libs/` index and the site's, which the build writes; the guide's sentence on a pattern language, which names `Regex` then; `CHANGES.md`. The form at a top-level `let` gets its entry in `docs/language_feedback.md` where the library's examples and tests repeat it. The build shows what a run reports of a process that the host ends with `internal_error` inside `re:run`, and the corner gets its line in `docs/known_issues.md`.
 
 ## Read once more, as decided
 
-Read 2026-11-30 against Appendix G's opening, E.0's eleven shape rules, §7.1 and §7.4. Nothing decided is contradicted. What the reading adds, each a sentence of G.13:
+Read 2026-11-30 against Appendix G's opening, E.0's eleven shape rules, §7.1 and §7.4. Nothing decided is contradicted. What the reading adds, each a sentence of G.13 or of the build:
 
 - **`compile` stays.** `Json`, `Uri` and `Markdown` call a text read into a value `parse`, and what they answer is a structure the program takes apart. A `Pattern` is taken apart by nothing, a type alone of its kind names its own verb (shape rule 2), and the word a reader of the operation predicts is the host's, `compile` (shape rule 10).
 - **`contains` cuts no string**, so it makes no check for a match that cuts a character, and answers `true` where `find` would fault. Nothing unsound comes of it.
-- **A group that took no part is `""` in `split`'s parts**, as the host has it, where it is `None` in a `Match`: a list of strings has no other place for it.
 - **The two faults are Ernest's.** A shim that raises faults with the host's class and reason (§12.3), so the primitive answers the limit and the cut as values and the library's Ernest faults with the two texts, as `Ets.size` does for a table that has ended.
 - **The examples.** A `Pattern` shows as `<foreign>`, so the page's examples end in what a pattern finds, and `compile`'s in a `Left`.
 
@@ -111,4 +110,4 @@ Until a program asks: a group by its name, where a match is in the text, a funct
 
 ## Next
 
-The user calls it ready. MVP 4.5 then gains its item, G.13 and Appendix G's opening are written, and agents build it.
+MVP 4.5's item 187: G.13 and Appendix G's opening are written first, and agents build it.
