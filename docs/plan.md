@@ -70,7 +70,11 @@ nothing.
 
 **Its deploy is the first from `site/deploy/`**, by that step, the site, the new Ernest,
 the server and the image together once ernest-httpd has released on it (the log's *The
-Site's Deployment Built*). Ernest's session deploys the server from its release archive
+Site's Deployment Built*). Until then the site stays as it runs, Ernest 0.12.0
+under ernest-httpd 0.2.0, the user's word of 2026-12-01: ernest-httpd 0.3.0 is not
+deployed on its own.
+
+Ernest's session deploys the server from its release archive
 by its README, as a stranger does, and files what it meets on that tracker. Step 5's quote
 of `ern config`'s refusal of `--listen` follows issue 3's text, built after 0.12.0, and
 the smoke test is tried from the installation, with no unpacked archive, a gap there the
@@ -162,6 +166,15 @@ it. Item 4 is taken when ernest-httpd's proposal comes.
   write of no bytes does, over TCP and TLS; whether the host's watermarks count a TLS
   write's own bytes or its records'; and what a far end over TLS reads where its own
   closing record arrives after the host's socket has closed.
+- **188. The fourteen characters in every escape**, decided with the user on 2026-11-30
+  (the log's *The Fourteen in Every Escape*), built after item 122. Issue 31's build
+  wrote a bidirectional control and a line or a paragraph separator as its bytes in a
+  refusal (§11). The three other places a job writes a value in an escape follow, each
+  in its own: a fault's cause and what is typed at the prompt, `\u{202E}`, and a value
+  quoted from `ernest.conf` or a manifest, `\u202E`, where it now holds `\xHH` inside
+  JSON's quotes. `Io.show` is as it was. §11's sentence first, then the build, with a
+  test for each of the three. Issue 31 of the tracker is told then.
+
 - **186. A file read through one open**, issue 30 of Ernest's tracker, found 2026-11-30
   by ernest-httpd's session (the log's *A File Read in Ranges Is Read by Its Path*). Each
   call of `Fs` opens its path anew, which E.17 states, so a file read in ranges while
