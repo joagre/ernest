@@ -935,18 +935,28 @@ bytes_text(Name) ->
                   end || <<Byte>> <= Name]).
 
 %% Report §11, §2.1: a text as a job writes it on standard output or
-%% standard error, each control character as its bytes in UTF-8, each
-%% `\xHH`, and every other character, a backslash among them, as itself;
-%% a text that holds none is as it was. A refusal's text is made so where
-%% the refusal is made, and a path where a line that is no refusal names
-%% it (path_text/1), since the path a job opens is the one shown/1 gives.
+%% standard error, each control character, each bidirectional control and
+%% each line or paragraph separator as its bytes in UTF-8, each `\xHH`, and
+%% every other character, a backslash among them, as itself; a text that
+%% holds none is as it was. A refusal's text is made so where the refusal
+%% is made, and a path where a line that is no refusal names it
+%% (path_text/1), since the path a job opens is the one shown/1 gives.
 -spec control_free(unicode:chardata()) -> string().
 control_free(Text) ->
-    lists:append([case is_control(Char) of
+    lists:append([case is_control(Char) orelse is_bidirectional_or_separator(Char) of
                       true -> lists:append([hex_byte(Byte)
                                             || <<Byte>> <= unicode:characters_to_binary([Char])]);
                       false -> [Char]
                   end || Char <- unicode:characters_to_list(Text)]).
+
+%% Report §11: a bidirectional control, U+061C, U+200E, U+200F, U+202A to
+%% U+202E and U+2066 to U+2069, or a line or a paragraph separator, U+2028
+%% and U+2029, which a refusal writes as it writes a control character: a
+%% rule of the refusal's, not a class of the character's (§2.1).
+is_bidirectional_or_separator(Char) ->
+    lists:member(Char, [16#061C, 16#200E, 16#200F, 16#2028, 16#2029])
+        orelse (Char >= 16#202A andalso Char =< 16#202E)
+        orelse (Char >= 16#2066 andalso Char =< 16#2069).
 
 %% Report §2.1: a control character, U+0000 to U+001F or U+007F to U+009F,
 %% which control_free/1 writes and a peer's name holds none of (§12.5).

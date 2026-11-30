@@ -38,9 +38,10 @@ export fn trouble(error : Io.Error) : String =
     }
 
 /// Report §11, §2.1: a path, a word of the command line or a text read from
-/// a file as a job names it, each control character written as its bytes in
-/// UTF-8, each `\xHH`, as every job writes one, and every other character, a
-/// backslash among them, as itself.
+/// a file as a job names it, each control character, bidirectional control
+/// and line or paragraph separator written as its bytes in UTF-8, each
+/// `\xHH`, as every job writes one, and every other character, a backslash
+/// among them, as itself.
 export fn controlFree(text : String) : String =
     String.join(List.map(String.toList(text), controlFreeChar), "")
 
@@ -49,10 +50,23 @@ export fn pathText(path : Path) : String =
     controlFree(Path.toString(path))
 
 fn controlFreeChar(char : Char) : String =
-    if Char.isControl(char) then
+    if Char.isControl(char) || isBidirectionalOrSeparator(char) then
         String.join(List.map(Bytes.toList(String.toUtf8(Char.toString(char))), hexByte), "")
     else
         Char.toString(char)
+
+// Report §11: a bidirectional control, U+061C, U+200E, U+200F, U+202A to
+// U+202E and U+2066 to U+2069, or a line or a paragraph separator, U+2028 and
+// U+2029, which a refusal writes as it writes a control character: a rule of
+// the refusal's, not a class of the character's (§2.1).
+fn isBidirectionalOrSeparator(char : Char) : Bool =
+    char == '\u{61C}'
+        || char == '\u{200E}'
+        || char == '\u{200F}'
+        || char == '\u{2028}'
+        || char == '\u{2029}'
+        || char >= '\u{202A}' && char <= '\u{202E}'
+        || char >= '\u{2066}' && char <= '\u{2069}'
 
 // One byte as `\xHH`, its digits in upper case, as §11 writes them.
 fn hexByte(byte : Int) : String =
@@ -74,6 +88,49 @@ let controls =
                                controlFree("\u{9B}"),
                                controlFree("\n\u{7F}")),
                              #("a\\x1Bb.ern", "\\xC2\\x9B", "\\x0A\\x7F")))
+
+// Report §11: a bidirectional control, U+061C, U+200E, U+200F, U+202A to U+202E
+// and U+2066 to U+2069, and a line or a paragraph separator, U+2028 and U+2029,
+// are written as a control character is: U+202E is written `\xE2\x80\xAE`.
+let bidirectional =
+    Test.Case(name = "a bidirectional control or a separator is written as its bytes, each \\xHH",
+              run = fn() =
+                  Test.equal(List.map(["\u{61C}",
+                                       "\u{200E}",
+                                       "\u{200F}",
+                                       "\u{202A}",
+                                       "\u{202B}",
+                                       "\u{202C}",
+                                       "\u{202D}",
+                                       "a\u{202E}b",
+                                       "\u{2066}",
+                                       "\u{2067}",
+                                       "\u{2068}",
+                                       "\u{2069}",
+                                       "\u{2028}",
+                                       "\u{2029}"],
+                                      controlFree),
+                             ["\\xD8\\x9C",
+                              "\\xE2\\x80\\x8E",
+                              "\\xE2\\x80\\x8F",
+                              "\\xE2\\x80\\xAA",
+                              "\\xE2\\x80\\xAB",
+                              "\\xE2\\x80\\xAC",
+                              "\\xE2\\x80\\xAD",
+                              "a\\xE2\\x80\\xAEb",
+                              "\\xE2\\x81\\xA6",
+                              "\\xE2\\x81\\xA7",
+                              "\\xE2\\x81\\xA8",
+                              "\\xE2\\x81\\xA9",
+                              "\\xE2\\x80\\xA8",
+                              "\\xE2\\x80\\xA9"]))
+
+// Report §11: a character beside them, U+200D among them, is written as itself.
+let besideThem =
+    Test.Case(name = "a character beside the bidirectional controls is written as itself",
+              run = fn() =
+                  Test.equal(#(controlFree("a\u{200D}b"), controlFree("\u{E9}")),
+                             #("a\u{200D}b", "\u{E9}")))
 
 let kept =
     Test.Case(name = "a backslash and every other character are written as themselves",

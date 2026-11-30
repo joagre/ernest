@@ -76,7 +76,7 @@ of `ern config`'s refusal of `--listen` follows issue 3's text, built after 0.12
 the smoke test is tried from the installation, with no unpacked archive, a gap there the
 first issue filed. Step 8's quote of the server's `listening on` lines follows the form
 of the ernest-httpd release installed, which says the listener's kind after the port from
-the release after 0.2.0. Step 6's sentence on a key that is not the certificate's follows
+the release after 0.2.0, 0.3.0, out since 2026-11-30. Step 6's sentence on a key that is not the certificate's follows
 item 180, with the server's words for the refusal.
 
 **A decision the deploy may meet**: the site's largest file is bound at
@@ -138,9 +138,12 @@ Item 185 is taken on its date, before whatever item is in hand then.
 
 ### Then what a running program meets
 
-Items 122 and 158 open one process, a socket's writer, and wait, the user's word of
-2026-11-30 (the log's *Items 122 and 158 Wait*): the items after them are taken meanwhile,
-in their order. Item 4 is taken when ernest-httpd's proposal comes.
+Items 122 and 158 and the two open halves of issue 23 are one design, what a socket's
+end holds, drops and tells, taken as one proposal whose probes run first, the user's word
+of 2026-11-30 (the log's *The Socket's End as One Proposal*). The probes are run and
+[`proposals/socket_end/proposal.md`](proposals/socket_end/proposal.md) is written from
+them, for the user to read: nothing of it is decided. Item 186's proposal follows it. Item
+4 is taken when ernest-httpd's proposal comes.
 
 - **122. Whether a socket's writes that time out are bounded**, found 2026-11-18 by item
   106's reading (the log's *What a Program's Helper Holds*). E.18 says of `Tcp.write` what
@@ -178,6 +181,16 @@ in their order. Item 4 is taken when ernest-httpd's proposal comes.
   count what the host holds, and the place is held for up to E.18's bound. Read again on
   2026-11-28 with MVP 4.18's item 1, it stays here (the log's *The Socket's Reset Stays
   After the Launch*).
+- **186. A file read through one open**, issue 30 of Ernest's tracker, found 2026-11-30
+  by ernest-httpd's session (the log's *A File Read in Ranges Is Read by Its Path*). Each
+  call of `Fs` opens its path anew, which E.17 states, so a file read in ranges while
+  another is renamed over it is the old file's first ranges and the new one's later: a
+  server that sends a large file a piece at a time sends a body of mixed bytes at a deploy.
+
+  A design of its own, in a proposal, after items 122 and 158's. The lean: an open file is
+  a process, as a socket and a started program are, read-only at first, owned and ended
+  with its owner. Weighed in it: a fold over a file's pieces, a read that only refuses a
+  file that changed, and whether an open file writes and syncs.
 - **4. Whether `Tcp` hands a listener over**, feedback 261, added with the user on 2026-11-17
   (the log's *The Server's Answers*, its paragraph *A listener handed over*): a listener
   given to another process, or a listen beside a live one, so that a program takes new code

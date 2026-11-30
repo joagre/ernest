@@ -8,10 +8,11 @@
  * file, which waits for another's (report §11.9). It is C99 over
  * POSIX.1-2008 alone, its XSI option among it for the pseudo-terminal, so
  * that any POSIX host builds it, but for two ioctls that Linux and macOS
- * both have beyond it, TIOCSCTTY and TIOCSWINSZ, and the watch of a node's
+ * both have beyond it, TIOCSCTTY and TIOCSWINSZ, the watch of a node's
  * process for its end: a pidfd on Linux and kqueue on the BSDs and macOS,
- * which a host with neither builds without (below); Ernest runs on Linux
- * and macOS.
+ * which a host with neither builds without (below), and Linux's signal at
+ * a parent's death, which ends a program with its helper
+ * (ends_with_helper); Ernest runs on Linux and macOS.
  *
  * Run with the argument `run`, the helper runs the program the runtime's
  * first frame names. The runtime and this helper talk over fd 0 and fd 1 in
@@ -193,6 +194,7 @@
 #include <unistd.h>
 #if defined(__linux__)
 #include <poll.h>
+#include <sys/prctl.h>
 #include <sys/syscall.h>
 #elif defined(__APPLE__) || defined(__FreeBSD__) || defined(__NetBSD__) || defined(__OpenBSD__) \
     || defined(__DragonFly__)
@@ -402,6 +404,27 @@ static int wait_for_let_go(int status)
         if (got == 0 || (got < 0 && errno != EINTR))
             return status;
     }
+}
+
+/* Report Appendix E.23: the program's child is killed as the helper dies,
+   however the helper dies, by the kernel's signal at a parent's death,
+   which Linux alone has. Its exec keeps the signal, but for a program that
+   gains privileges as it starts, and a process the program starts does not
+   inherit it. The kernel sends it as the thread that forked ends, not the
+   process: the helper has no thread but its own, and must stay so for this
+   to hold. A helper that died before the signal was set is missed by it,
+   so the child compares its parent with the helper that forked it, Helper,
+   and ends where they differ. On another system the program runs on after
+   its helper's death, another process's child. */
+static void ends_with_helper(pid_t helper)
+{
+#if defined(__linux__)
+    prctl(PR_SET_PDEATHSIG, SIGKILL);
+    if (getppid() != helper)
+        _exit(127);
+#else
+    (void)helper;
+#endif
 }
 
 /* The program's child could not become the program: the tag of the frame
@@ -1107,6 +1130,7 @@ int main(int argc, char **argv)
     int terminal = 0, master = -1, input = -1, slave = -1;
     int program_in, program_out, program_err;
     unsigned rows = 0, columns = 0;
+    pid_t helper = getpid();
 
     given_environment();
     signal(SIGPIPE, SIG_IGN);
@@ -1169,6 +1193,7 @@ int main(int argc, char **argv)
            would survive the exec */
         sigset_t none;
         int number;
+        ends_with_helper(helper);
         sigemptyset(&none);
         sigprocmask(SIG_SETMASK, &none, NULL);
         for (number = 1; number <= SIGNALS; number++)

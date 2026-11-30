@@ -490,6 +490,28 @@ refusal_control_written_test() ->
                                  " --config-dir names"),
                  said(["stop", "--config-dir", Dir ++ "/c\eg"])).
 
+%% report §11: a refusal writes a bidirectional control, U+061C, U+200E,
+%% U+200F, U+202A to U+202E and U+2066 to U+2069, and a line or a paragraph
+%% separator, U+2028 and U+2029, as its bytes in UTF-8, each `\xHH`, as it
+%% writes a control character, here in the name of a file that is not
+%% there; U+200D and U+00E9, beside them, are written as themselves
+refusal_bidirectional_written_test() ->
+    Dir = tmp(),
+    lists:foreach(fun({Char, Written}) ->
+                      ?assertEqual({Char, {1, unicode:characters_to_binary(
+                                                ["ern build: ", Dir, "/a", Written,
+                                                 "b.ern: no such file or directory\n"])}},
+                                   {Char, said(["build", Dir ++ [$/, $a, Char, $b | ".ern"]])})
+                  end,
+                  [{16#061C, "\\xD8\\x9C"}, {16#200E, "\\xE2\\x80\\x8E"},
+                   {16#200F, "\\xE2\\x80\\x8F"}, {16#202A, "\\xE2\\x80\\xAA"},
+                   {16#202B, "\\xE2\\x80\\xAB"}, {16#202C, "\\xE2\\x80\\xAC"},
+                   {16#202D, "\\xE2\\x80\\xAD"}, {16#202E, "\\xE2\\x80\\xAE"},
+                   {16#2066, "\\xE2\\x81\\xA6"}, {16#2067, "\\xE2\\x81\\xA7"},
+                   {16#2068, "\\xE2\\x81\\xA8"}, {16#2069, "\\xE2\\x81\\xA9"},
+                   {16#2028, "\\xE2\\x80\\xA8"}, {16#2029, "\\xE2\\x80\\xA9"},
+                   {16#001B, "\\x1B"}, {16#200D, [16#200D]}, {16#00E9, [16#00E9]}]).
+
 %% report §11, §2.1: a word of the command line is written so in a
 %% refusal of a command line's form and in the refusal before a job, each
 %% naming the help, with nothing after it

@@ -421,8 +421,11 @@ export fn command(program : String, arguments : List(String)) : Command =
 /// ### Errors
 ///
 /// Faults with the cause `the runtime's helper ern_exec failed` where
-/// `ern_exec`, the small program the runtime starts others through, fails. That
-/// is a fault of the installation, not of the command.
+/// `ern_exec`, the small program the runtime starts others through, fails, or
+/// is killed from outside the Ernest program. The program is then killed with
+/// it, by the kernel's signal at a parent's death: the program itself, and not
+/// the programs it started. A program that gains privileges as it starts, a
+/// set-user-ID one among them, is not killed so, and runs on.
 ///
 /// ### Examples
 ///
@@ -470,7 +473,8 @@ export fn start(command : Command) : Either(Io.Error, Address(ProgramMsg)) = {
 /// ### Errors
 ///
 /// Faults with the cause `the runtime's helper ern_exec failed` where
-/// `ern_exec` fails, as `start` does.
+/// `ern_exec` fails or is killed from outside the Ernest program, the program
+/// then killed with it, as `start` says.
 ///
 /// ### Examples
 ///

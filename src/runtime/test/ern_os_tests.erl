@@ -30,8 +30,6 @@ helper_ends_under_a_write_and_a_read_test() ->
                {'Right', Program} = start_terminal(<<"sleep">>, [<<"3">>], ?SIZE),
                Helper = helper_of(Program),
                {os_pid, HelperNumber} = erlang:port_info(Helper, os_pid),
-               %% the program, which a helper killed so leaves running
-               Sleep = child_number(HelperNumber),
                erlang:suspend_process(Program),
                WriteReply = alias(),
                Program ! {'Write', <<"x">>, 5000, {WriteReply, self()}},
@@ -51,7 +49,6 @@ helper_ends_under_a_write_and_a_read_test() ->
                _ = os:cmd("kill -9 " ++ integer_to_list(HelperNumber)),
                %% the port closes once the host has seen the helper end
                receive {'DOWN', PortRef, port, Helper, _} -> ok end,
-               _ = os:cmd("kill -KILL " ++ Sleep),
                erlang:resume_process(Program),
                Self ! {write, answer(WriteReply)},
                Self ! {read, answer(ReadReply)},
@@ -753,8 +750,6 @@ helper_ended_under_a_write_test() ->
            fun() ->
                {'Right', Program} = start(<<"sleep">>, [<<"1000">>]),
                Helper = helper_number(Program),
-               %% the program, which a helper killed so leaves running
-               Sleep = child_number(Helper),
                Shell = open_port({spawn_executable, os:find_executable("sh")}, [binary]),
                Forker = parent_number(Helper),
                MonitorRef = erlang:monitor(process, Program),
@@ -772,7 +767,6 @@ helper_ended_under_a_write_test() ->
                          end
                      after
                          commanded(Shell, ["kill -CONT ", Forker]),
-                         commanded(Shell, ["kill -KILL ", Sleep]),
                          port_close(Shell)
                      end,
                Self ! {met, {Met, erlang:is_process_alive(Program)}},
@@ -1495,6 +1489,77 @@ kill_reaches_a_program_out_of_its_group() ->
     ok = file:delete(Fifo),
     ?assertEqual({0, normal}, {Ended, RunEnded}).
 
+%% report Appendix E.23: a helper killed from outside the run fails, and its
+%% program is killed with it, by the kernel's signal at a parent's death:
+%% under pipes and under a terminal, the helper killed with the termination
+%% signal and with the kill, a read faults with E.23's cause and the program
+%% has ended. Written before the code, under which the program ran on,
+%% another process's child.
+%%
+%% The program holds a named pipe the test reads, whose end shows that it
+%% has ended, and ignores the hangup, which the end of its terminal sends
+%% it, so that the kernel's signal alone ends it. The program and the
+%% reader are killed by their numbers once the 5 seconds that bound a
+%% failure have passed
+program_ends_with_its_helper_test_() ->
+    [{lists:concat([Kind, ", ", Signal]),
+      {timeout, 30,
+       fun() ->
+           ?assertEqual({{fault, <<"the runtime's helper ern_exec failed">>}, 0, ended},
+                        ended_with_its_helper(Kind, Signal))
+       end}}
+     || Kind <- [pipes, terminal], Signal <- ["TERM", "KILL"]].
+
+%% What a read of a program started under Kind answers once its helper has
+%% ended by the signal Signal, how the reader of the named pipe the program
+%% holds ends, and whether the program's number still names a process that
+%% runs.
+ended_with_its_helper(Kind, Signal) ->
+    Fifo = filename:join(ern_helpers:run_dir(),
+                         lists:concat(["ern_os_helper_", Kind, "_", Signal, "_", os:getpid()])),
+    "" = os:cmd("mkfifo " ++ Fifo),
+    Reader = open_port({spawn_executable, os:find_executable("cat")},
+                       [{args, [Fifo]}, exit_status, binary]),
+    {os_pid, ReaderNumber} = erlang:port_info(Reader, os_pid),
+    Self = self(),
+    %% the program opens the pipe before it says it is ready, so that it
+    %% holds the pipe before its helper ends
+    Script = [<<"-c">>, <<"trap '' HUP; exec 3> ", (list_to_binary(Fifo))/binary,
+                          "; echo ready; exec sleep 1000">>],
+    ok = ern_rt:run_main(
+           fun() ->
+               {{'Right', Sh}, Ready} =
+                   case Kind of
+                       pipes -> {start(<<"sh">>, Script), <<"ready\n">>};
+                       terminal -> {start_terminal(<<"sh">>, Script, ?SIZE), <<"ready\r\n">>}
+                   end,
+               Ready = read_until(Sh, Ready, <<>>),
+               Helper = helper_of(Sh),
+               {os_pid, HelperNumber} = erlang:port_info(Helper, os_pid),
+               Program = child_number(HelperNumber),
+               PortRef = erlang:monitor(port, Helper),
+               signaled(HelperNumber, Signal),
+               receive {'DOWN', PortRef, port, Helper, _} -> ok end,
+               ReadReply = alias(),
+               Sh ! {'Read', 5000, {ReadReply, self()}},
+               Self ! {read, {Program, answer(ReadReply)}},
+               ern_rt:kill(Sh)
+           end, <<"main">>, ern_helpers:quiet()),
+    {Program, Read} = ern_waits:wait(read),
+    Ended = receive
+                {Reader, {exit_status, Status}} -> Status
+            after 5000 ->
+                _ = os:cmd("kill -KILL " ++ Program ++ " " ++ integer_to_list(ReaderNumber)),
+                running
+            end,
+    ok = file:delete(Fifo),
+    Gone = case stat_fields(Program) of
+               none -> ended;
+               ["Z" | _] -> ended;
+               _ -> running
+           end,
+    {Read, Ended, Gone}.
+
 %% report Appendix E.23, E.17: a `workingDirectory` that is empty answers
 %% `Left(NotFound)`, as an empty path does, before the helper is opened,
 %% under pipes, under a terminal and to `run`; one that holds U+0000 answers
@@ -2107,11 +2172,7 @@ ended_so(close_input, Program, _) ->
     'Unit' = close_input(Program),
     {_, _} = read_to_end(Program, <<>>);
 ended_so(helper_failed, Program, _) ->
-    Helper = helper_number(Program),
-    %% the program, which a helper killed so leaves running
-    Sleep = child_number(Helper),
-    signaled(Helper, "KILL"),
-    _ = os:cmd("kill -KILL " ++ Sleep),
+    signaled(helper_number(Program), "KILL"),
     ReadReply = alias(),
     Program ! {'Read', 5000, {ReadReply, self()}},
     {fault, _} = answer(ReadReply).
