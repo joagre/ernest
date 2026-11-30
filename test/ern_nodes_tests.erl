@@ -10361,10 +10361,11 @@ faulted_end_waits_for_no_send(Base) ->
 %% and an idle process, which the third's watcher monitors, and a late node
 %% fetches them there. The desk's program returns.
 %%
-%% The third, connected all along, asks the desk to find its echo, and is
-%% told Unreachable, an answer that comes once the desk's run has ended, so
-%% once the desk stops. Only then does the late node dial the desk, which
-%% opens a connection, over which the desk tells it nothing, so it holds no
+%% The third, connected all along, asks the desk to find its echo once the
+%% desk's processes have died, and is told Unreachable. Once the desk's end
+%% has ended its processes and flushed its output, which `--verbose` says,
+%% so once the desk stops, the late node dials the desk, which opens a
+%% connection, over which the desk tells it nothing, so it holds no
 %% utilization of the desk's: how busy the desk is, a find, a spawn and a
 %% compute answer Unreachable, a call of the echo None, and a monitor of the
 %% idle process gives Unknown. Once the late node has asked, the third asks
@@ -10375,11 +10376,11 @@ faulted_end_waits_for_no_send(Base) ->
 %% ended, and a monitor the late node makes then gives Unreachable.
 %%
 %% A regression test, written after the report said it. It does not cover
-%% a call of the late node's waiting from before the end, nor a peer that
-%% dials, or a utilization asked, between the processes' deaths and the
-%% flush's end.
+%% a call of the late node's waiting from before the end; a peer that dials,
+%% and a utilization asked, between the processes' deaths and the flush's
+%% end are asked_during_the_flush_test_'s.
 connected_while_stopping_test_() ->
-    ern_harness:nodes_test({waits, 24}, fun connected_while_stopping/1).
+    ern_harness:nodes_test({waits, 25}, fun connected_while_stopping/1).
 
 connected_while_stopping(Base) ->
     Program = ending_build(Base),
@@ -10390,7 +10391,8 @@ connected_while_stopping(Base) ->
     ern_harness:prints(Third, "offered"),
     {LateInput, WaitLate} = ern_harness:started(Late, Program, ["late"]),
     ern_harness:prints(Late, "ready"),
-    {DeskInput, WaitDesk} = ern_harness:started(Desk, Program, ["desk", "window", Pipe]),
+    {DeskInput, WaitDesk} = ern_harness:launched(Desk, [?ERN, " run --verbose --config-dir ", Desk,
+                                                        " ", Program, " desk window ", Pipe]),
     ern_harness:prints(Desk, "held"),
     true = port_command(LateInput, "fetch\n"),
     ern_harness:prints(Late, "fetched"),
@@ -10398,6 +10400,7 @@ connected_while_stopping(Base) ->
     ern_harness:prints(Third, "the third saw the idle process: "),
     true = port_command(ThirdInput, "find\n"),
     ern_harness:prints(Third, "found: "),
+    ern_harness:says(Desk, "the end ended "),
     true = port_command(LateInput, "ask\n"),
     ern_harness:prints(Late, "asked in the window"),
     ern_harness:says(Late, "the peer desk connected"),
@@ -10424,6 +10427,125 @@ connected_while_stopping(Base) ->
                              {"spawned: ", Unreachable}, {"computed: ", Unreachable},
                              {"the late node saw the idle process, after the end: ",
                               "Unreachable"}]].
+
+%% report §8.7, §11.2, §12.6: a termination that comes while the node
+%% stops ends the node at once, a loss to each peer not yet told. In
+%% connected_while_stopping/1's setting, the desk's end held at its
+%% connection to the store, the late node dials the desk once it stops, and
+%% asks it; the desk is then terminated, and ends by the signal, with status
+%% 143, while the connection to the store is still held back, and the late
+%% node, which the desk never told that it ends, says it lost the desk as
+%% the connection closed. A regression test, written before the fix, which
+%% passed then: the fix changes nothing of the stop.
+terminated_while_stopping_test_() ->
+    ern_harness:nodes_test({waits, 13}, fun terminated_while_stopping/1).
+
+terminated_while_stopping(Base) ->
+    Program = ending_build(Base),
+    Pipe = held_pipe(Base),
+    {Store, Desk, Third, Late} = window_nodes(Base),
+    WaitStore = offering(Store, Program, "store"),
+    {_, WaitThird} = ern_harness:started(Third, Program, ["third"]),
+    ern_harness:prints(Third, "offered"),
+    {LateInput, WaitLate} = ern_harness:started(Late, Program, ["late"]),
+    ern_harness:prints(Late, "ready"),
+    {DeskInput, WaitDesk} = ern_harness:launched(Desk, [?ERN, " run --verbose --config-dir ", Desk,
+                                                        " ", Program, " desk window ", Pipe]),
+    ern_harness:prints(Desk, "held"),
+    true = port_command(LateInput, "fetch\n"),
+    ern_harness:prints(Late, "fetched"),
+    true = port_command(DeskInput, "end\n"),
+    ern_harness:says(Desk, "the end ended "),
+    true = port_command(LateInput, "ask\n"),
+    ern_harness:prints(Late, "asked in the window"),
+    ern_harness:terminated(Desk),
+    ?assertEqual(143, WaitDesk()),
+    ern_harness:says(Late, "the peer desk was lost: it closed"),
+    %% the reader of the holder's pipe, which the desk's end left waiting
+    %% for the pipe to be opened, let go: an opening for reading and writing
+    %% waits for nothing
+    [] = os:cmd(": <> " ++ Pipe),
+    [ern_harness:stop(Dir, Wait) || {Dir, Wait} <- [{Late, WaitLate}, {Third, WaitThird},
+                                                   {Store, WaitStore}]].
+
+%% report §8.6, §8.7, §6.9, Appendix E.27: once a node's processes have
+%% died, and through the flush that follows, the node tells no peer how busy
+%% it is, and a find, a spawn, a compute or a utilization that reaches it
+%% answers Unreachable at once. The desk's standard output is held unread,
+%% so that its flush waits. The desk hands the third node, connected before
+%% the end, an idle process, which the third monitors, and its program
+%% returns; its processes' deaths show as the connection its process held
+%% closed.
+%%
+%% Then the third asks how busy the desk is, a find of its echo, a
+%% spawn, a compute on it and one anywhere, and is told Unreachable to each;
+%% a call of the echo answers None, and a monitor of the idle process made
+%% then gives Unknown, where the one made before gave ProgramEnd. A late
+%% node, which lists the desk alone and has not dialed it, dials it with its
+%% question of how busy it is, is told the same, and holds no utilization of
+%% the desk's, so that its compute anywhere has none to use. Once both have
+%% asked, the reader of the desk's standard output goes on, the desk ends
+%% with status 0, and both peers say that the desk ended.
+%%
+%% A regression test, written before the fix: the find, the spawn and the
+%% compute waited for the flush's end, the utilization answered how busy the
+%% desk was, and the late node was told so as it connected. It does not
+%% cover a question the desk's reaper took before the deaths, which is
+%% answered as at any other moment.
+asked_during_the_flush_test_() ->
+    ern_harness:nodes_test({waits, 15}, fun asked_during_the_flush/1).
+
+asked_during_the_flush(Base) ->
+    asked_in_the_flush(Base, let_go).
+
+%% report §8.6, §8.7, §11.2: the same, the flush ended by a termination,
+%% which leaves the stop to follow: the desk ends with status 0, and both
+%% peers say that the desk ended. A regression test, written before the
+%% fix, which failed then at the third's questions, as the one before did.
+terminated_during_the_flush_test_() ->
+    ern_harness:nodes_test({waits, 15}, fun terminated_during_the_flush/1).
+
+terminated_during_the_flush(Base) ->
+    asked_in_the_flush(Base, terminated).
+
+%% The flush's test, its end as Ending says: the reader of the desk's
+%% standard output let go, or the desk terminated.
+asked_in_the_flush(Base, Ending) ->
+    Program = flushing_build(Base),
+    {Desk, Third, Late} = flushing_nodes(Base),
+    {ThirdInput, WaitThird} = ern_harness:started(Third, Program, ["third"]),
+    ern_harness:prints(Third, "ready"),
+    {LateInput, WaitLate} = ern_harness:started(Late, Program, ["late"]),
+    ern_harness:prints(Late, "ready"),
+    {Run, Socket, Holder} = held_run(Desk, [" --config-dir ", Desk], Program, out, "desk"),
+    try
+        true = port_command(ThirdInput, "fetch\n"),
+        ern_harness:prints(Third, "fetched"),
+        ?assertEqual({error, closed}, ern_harness:received(Socket, 0)),
+        [begin
+             true = port_command(Input, "ask\n"),
+             ern_harness:prints(Dir, "asked")
+         end || {Dir, Input} <- [{Third, ThirdInput}, {Late, LateInput}]],
+        case Ending of
+            let_go -> true = port_command(Holder, "go\n");
+            terminated -> ern_harness:terminated(Desk)
+        end,
+        ?assertMatch({0, _}, ern_harness:collected(Run, 1))
+    after
+        ern_harness:closed(Holder)
+    end,
+    [ern_harness:says(Dir, "the peer desk ended") || Dir <- [Third, Late]],
+    [ern_harness:stop(Dir, Wait) || {Dir, Wait} <- [{Third, WaitThird}, {Late, WaitLate}]],
+    [{ThirdOut, _}, {LateOut, _}] = [ern_harness:said(Dir) || Dir <- [Third, Late]],
+    Unreachable = "Left(Io.Unreachable)",
+    Asked = [{Prefix, Unreachable} || Prefix <- ["utilization: ", "found: ", "spawned: ",
+                                                 "computed: ", "computed anywhere: "]],
+    [?assertEqual([Answer], said_after(ThirdOut, Prefix))
+     || {Prefix, Answer} <- [{"the idle process: ", "ProgramEnd"}, {"called: ", "None"},
+                             {"the idle process, monitored in the window: ", "Unknown"}
+                             | Asked]],
+    [?assertEqual([Answer], said_after(LateOut, Prefix))
+     || {Prefix, Answer} <- [{"told by the desk: ", "false"} | Asked]].
 
 %% report §12.5, §12.6, §8.7: a reload waits on no connection. The maker's
 %% connection to the third held back, as killer_waits_on_no_peer/1 holds
@@ -12450,6 +12572,167 @@ taken_where_told(StoreOut, Name, Reason) ->
             ?assertEqual([], Took),
             ern_harness:has(StoreOut, "the sink has taken: Some(0)")
     end.
+
+%% The flush's tests' program, built in Base: answers its `.erc`. The desk
+%% takes held_run/5's arguments, the port of the test's listener, `out` and
+%% `desk`, and the third node and the late node their names.
+flushing_build(Base) ->
+    Root = filename:join(Base, "build"),
+    ok = filelib:ensure_path(Root),
+    ok = file:write_file(filename:join(Root, "flushing.ern"), [<<"
+// Report §8.6, §8.7, Appendix E.27: what peers meet once a node's processes
+// have died and while its flush waits. The desk offers an echo, which hands
+// the third node an idle process, and holds a connection to the port its
+// first argument names by a process of its own until the program's end;
+// once the third has monitored the idle process and called the echo, and a
+// line has come, the desk writes a megabyte to its standard output, which
+// the test holds unread, and returns. Once a line comes, the third node and
+// a late node ask the desk, each answer said.
+
+type EchoMsg = Echo(Reply(String)) | Idle(Reply(Process))
+
+type MainMsg = Echoed | Seen(Down)
+
+let deskEcho : Peer.Service(EchoMsg) = Peer.service(\"desk-echo\")
+
+export fn main() : Unit receiving MainMsg =
+    match Os.arguments {
+        [port, \"out\", \"desk\"] ->
+            match String.toInt(port) {
+                Some(number) -> desk(number)
+              | None -> Io.printlnError(\"not a port: \" <> port)
+            }
+      | [\"third\"] ->
+            third()
+      | [\"late\"] ->
+            late()
+      | _ ->
+            Unit
+    }
+
+// Until the node is stopped: a node waiting for ever is no deadlock.
+fn held() : Unit receiving MainMsg =
+    receive {
+        _ -> held()
+    }
+
+fn found(service : Peer.Service(m)) : Address(m) =
+    match Peer.find(service, waitMs()) {
+        Right(address) -> address
+      | Left(failure) -> fault(Io.show(failure))
+    }
+
+// Report §8.6: the desk's program returns once the echo has been called
+// and a line has come, its last write held in the flush. The connection is
+// opened once the echo is offered.
+fn desk(port : Int) : Unit receiving MainMsg = {
+    let idle = Process.fromAddress(spawn(fn() = held()));
+    let me = self();
+    let _ = Peer.offer(deskEcho, spawn(fn() = echoing(me, idle)));
+    let _ = spawn(fn() = holding(port));
+    receive {
+        Echoed -> Unit
+    };
+    let _ = Io.readLine();
+    Io.write(Bytes.repeat(<<120>>, 1048576))
+}
+
+fn echoing(desk : Address(MainMsg), idle : Process) : Unit receiving EchoMsg =
+    receive {
+        Idle(reply) -> {
+            answer(reply, idle);
+            echoing(desk, idle)
+        }
+      | Echo(reply) -> {
+            answer(reply, \"echo\");
+            send(desk, Echoed);
+            echoing(desk, idle)
+        }
+    }
+
+// The connection held until the program's end.
+fn holding(port : Int) : Unit receiving MainMsg =
+    match Tcp.connect(\"127.0.0.1\", port, waitMs()) {
+        Right(_) -> held()
+      | Left(error) -> Io.printlnError(\"not connected: \" <> Io.show(error))
+    }
+
+// Report §8.7, §6.9: once a line comes, the third node fetches the idle
+// process from the desk's echo and monitors it, and then calls the echo,
+// which has the desk's program return; once a line comes again, it says
+// the Down its monitor gave, asks the desk, calls the echo and monitors the
+// idle process anew.
+fn third() : Unit receiving MainMsg = {
+    Io.println(\"ready\");
+    let _ = Io.readLine();
+    let echo = found(deskEcho);
+    match Address.call(echo, Idle, waitMs()) {
+        Some(idle) -> {
+            monitor(idle, fn(down) = Seen(down));
+            let _ = Address.call(echo, Echo, waitMs());
+            Io.println(\"fetched\");
+            let _ = Io.readLine();
+            seen(\"the idle process: \");
+            asked();
+            Io.println(\"called: \" <> Io.show(Address.call(echo, Echo, waitMs())));
+            monitor(idle, fn(down) = Seen(down));
+            seen(\"the idle process, monitored in the window: \");
+            Io.println(\"asked\")
+        }
+      | None ->
+            Io.println(\"fetched nothing\")
+    };
+    held()
+}
+
+// The reason of the next Down a monitor gives, said after the name.
+fn seen(name : String) : Unit receiving MainMsg =
+    receive {
+        Seen(down) -> Io.println(name <> Io.show(down.reason))
+    }
+
+// Report §8.7, Appendix E.27: the late node, which lists the desk alone,
+// asks it once a line comes.
+fn late() : Unit receiving MainMsg = {
+    Io.println(\"ready\");
+    let _ = Io.readLine();
+    asked();
+    Io.println(\"asked\");
+    held()
+}
+
+// Report §8.7, Appendix E.27: how busy the desk is, which dials it where no
+// connection stands; whether this node holds how busy the desk said it is;
+// a find of the desk's echo, a spawn and a compute on the desk and a
+// compute anywhere: each answer said.
+fn asked() : Unit = {
+    Io.println(\"utilization: \" <> Io.show(Peer.utilization(\"desk\", waitMs())));
+    let told = List.any(Peer.utilizations(), fn(#(peer, _, _)) = peer == \"desk\");
+    Io.println(\"told by the desk: \" <> Io.show(told));
+    Io.println(\"found: \" <> Io.show(Peer.find(deskEcho, waitMs())));
+    Io.println(\"spawned: \" <> Io.show(Peer.spawn(\"desk\", fn() = Unit, waitMs())));
+    Io.println(\"computed: \" <> Io.show(Peer.compute(\"desk\", fn() = 42, waitMs())));
+    Io.println(\"computed anywhere: \" <> Io.show(Peer.computeAnywhere(fn() = 42, waitMs())))
+}
+"/utf8>>, ern_harness:wait_ms_declaration()]),
+    0 = ern_harness:built([Root]),
+    filename:join(Root, "flushing.erc").
+
+%% The flush's nodes: the desk, listening, which lists the third node and
+%% the late node with no address, and the two, which list the desk alone and
+%% find its echo there.
+flushing_nodes(Base) ->
+    PortDesk = ern_harness:free_port(),
+    Desk = ern_harness:made(Base, "desk", PortDesk),
+    [Third, Late] = [ern_harness:made(Base, Name, none) || Name <- ["third", "late"]],
+    ern_harness:lists(Desk, [{"third", Third, none}, {"late", Late, none}]),
+    [begin
+         ern_harness:lists(Dir, [{"desk", Desk, PortDesk}]),
+         ern_harness:edit(Dir, fun(Conf) ->
+                                   Conf#{<<"services">> => #{<<"desk-echo">> => [<<"desk">>]}}
+                               end)
+     end || Dir <- [Third, Late]],
+    {Desk, Third, Late}.
 
 %% Words run under a terminal of their own through the pseudo-terminal's
 %% harness, with its Steps (ern_pty:tried/3), in a process of its own, so

@@ -74,7 +74,11 @@ Site's Deployment Built*). Ernest's session deploys the server from its release 
 by its README, as a stranger does, and files what it meets on that tracker. Step 5's quote
 of `ern config`'s refusal of `--listen` follows issue 3's text, built after 0.12.0, and
 the smoke test is tried from the installation, with no unpacked archive, a gap there the
-first issue filed. A decision the deploy may meet: the site's largest file is bound at
+first issue filed. Step 8's quote of the server's `listening on` lines follows the form
+of the ernest-httpd release installed, which says the listener's kind after the port from
+the release after 0.2.0.
+
+**A decision the deploy may meet**: the site's largest file is bound at
 335,544 bytes by the configuration's caps, and `report/language.html` was 325,177 at
 0.12.0; where the site passes it, fewer connections a listener or a bound above 256 MiB,
 decided with the user.
@@ -136,26 +140,6 @@ Item 185 is taken on its date, before whatever item is in hand then.
 Items 122 and 158 open one process, a socket's writer. Item 4 is taken when ernest-httpd's
 proposal comes.
 
-- **118. What a listed peer's dial meets while a node ends**, found 2026-11-18 by item
-  116's reading (the log's *The Job Halts Without the Host's Flush*, its paragraph *Item
-  118*), and not read. A node's host takes dials from `ern_carrier:depart/0` until its
-  process exits, and that time is long while the end waits on a stalled stream. An agent
-  first shows, on two nodes, what a listed peer that dials then is told, what its sends and
-  its monitors meet, and which reason the node's exit gives it, against §8.7 and §12.6's
-  *A node's end*. What it shows is brought to the user.
-
-  The showing with a peer that stands still was made by MVP 4.16's item 124 (the log's *A
-  Node's End Waits for No Send*). A peer that connects while the node stops is told
-  nothing and says `lost`, which §8.7 now states. The mechanism is this item's, shaped
-  on 2026-11-20: the node takes no connection once it stops, so that a late dial is
-  refused and answers `Unreachable`. It touches the handshake's rule, and an agent first
-  probes a dial already under way when the node begins to stop.
-
-  This item keeps the window of an end that waits on a stalled stream too, which stays
-  unread until then. Two things were read of it and not shown: between the processes'
-  deaths and the flush's end a peer that connects is still told of the end, and a
-  utilization is answered with the number. Whether a termination that ends a stalled
-  flush (§12.4) tells the peers was not read.
 - **122. Whether a socket's writes that time out are bounded**, found 2026-11-18 by item
   106's reading (the log's *What a Program's Helper Holds*). E.18 says of `Tcp.write` what
   E.23 says of `Os.write`: a `Left(Timeout)` does not undo the write. A socket's writer
@@ -520,6 +504,13 @@ Item 167, so that OTP's answer to its report may come first.
   case that runs at one, the findings' *B5*. `docs/otp_bugs.md`'s opening names the issue,
   so that the release review reads its state. Were it granted, a first interrupt would be
   a termination and a second would end the program at once, decided then.
+- **118. What a listed peer's dial meets while a node ends**, closed 2026-11-30 (the log's
+  *A Node Whose Program Has Ended Answers at Once*). A node whose end waited on a stalled
+  standard output answered a peer's find, spawn and compute only at the flush's end, and
+  told and answered how busy it was meanwhile. From its processes' deaths it now answers
+  `Unreachable` at once and tells no peer, which §8.7 states, and a node tells none between
+  two runs of `ern test`. The mechanism the item named, a dial refused once the node stops,
+  is dropped, decided with the user: §8.7's sentence on a peer that connects then stands.
 - **168. A row of the library's bench in a process of its own**, closed 2026-11-30 (the
   log's *A Timing in a Process of Its Own*). `ern_measure` makes each time and each count
   in a process of its own, a side's count before its time, and every host function is a

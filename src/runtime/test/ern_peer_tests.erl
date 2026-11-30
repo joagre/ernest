@@ -227,7 +227,8 @@ set_utilization_test() ->
     after
         ets:delete(ern_launch)
     end,
-    %% no launch in progress: none set, the node telling its measure
+    %% no launch in progress: none set, and the node tells nothing
+    %% (ern_gateway's told/1)
     ?assertEqual(none, ern_rt:program_utilization()).
 
 %% report §12.6: a frame whose fields are not those of its kind is one the
@@ -317,6 +318,24 @@ no_run_test() ->
         unregister(ern_gateway),
         ern_helpers:unloaded(Unit)
     end.
+
+%% report §11.2, §8.7, Appendix E.27: between two runs of `ern test` over a
+%% directory, in one host, as before the first and after the last, no
+%% program lives, which the gateway reads before it tells a peer how busy
+%% the node is and before it answers a peer's utilization, so that it tells
+%% none and answers Unreachable; in the next run one lives again, so that
+%% its tellings come back (ern_gateway's told/1). A regression test,
+%% written after the fix. That no telling goes out between two runs, whose
+%% time a test cannot hold, is not covered.
+program_lives_in_each_run_test() ->
+    ?assertNot(ern_rt:is_program_live()),
+    Self = self(),
+    Main = fun() -> Self ! {live, ern_rt:is_program_live()} end,
+    [begin
+         ?assertEqual(ok, ern_rt:run_main(Main, <<"main">>, ern_helpers:quiet())),
+         ?assertEqual({live, true}, receive {live, _} = Live -> Live end),
+         ?assertNot(ern_rt:is_program_live())
+     end || _ <- [first, next]].
 
 -define(REACHING,
         "let greeting : String = if true then \"hello\" else \"bye\"\n"

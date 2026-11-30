@@ -120,6 +120,8 @@ A node tells each connected peer how busy it is every `utilization-interval`, an
 
 An attached shell's own node tells no peer, so that no compute that names no node runs on the operator's machine, and answers an ask as every node does (§11.2, Appendix E.27; `ern_carrier:tells/0`; the log's *The Attached Shell's Own Node, Quiet*).
 
+A node whose program's processes have died, and one between two runs of `ern test`, tells no peer and answers an ask `Unreachable`, its timer going on so that the next run tells; the gateway reads a row of the launch's that the end writes before it ends the first process, and the reaper, once the processes have died, answers a peer's find, spawn or compute that the program has ended, so that none waits for the flush (§8.7, §11.2, Appendix E.27; `ern_rt:is_program_live/0`, `ern_rt:asked_of_run/1`).
+
 The node's own measure is the processes running or ready to run, the one measuring left out, over its schedulers, read from the host's counters with no scan; the number a program set with `Peer.setUtilization` is a row of the launch's, told and answered in the measure's place until it is set again, and gone with the run (`ern_rt:set_utilization/1`). A pick is a read of the held rows and a draw, a few microseconds and no frame.
 
 ## Costs

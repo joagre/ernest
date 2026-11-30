@@ -535,8 +535,9 @@ drop_utilization(Node) ->
 %%
 %% A find, a spawn or a compute is asked of the run in progress, and one
 %% that comes while none is answers `Unreachable`: between two runs of
-%% `ern test` over a directory, in one host, and as a run ends
-%% (ern_rt:asked_of_run/1). Any other frame is one the gateway cannot read;
+%% `ern test` over a directory, in one host, and from the moment a run's end
+%% ends its program's processes, through the flush that follows (§8.7,
+%% ern_rt:asked_of_run/1). Any other frame is one the gateway cannot read;
 %% the gateway answers a utilization itself, and hands the exchange's four
 %% to the exchange.
 -spec frame(pid(), term()) ->

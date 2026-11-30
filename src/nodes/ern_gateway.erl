@@ -22,8 +22,11 @@
 %% peer the same number every `utilization-interval` while the node lists
 %% peers, but on an attached shell's own node, which tells none
 %% (ern_carrier:tells/0), holding a peer's telling as it comes
-%% (ern_peer:hold_utilization/3). It says each change of a connection
-%% (ern_carrier:said/1).
+%% (ern_peer:hold_utilization/3). It answers a number and tells only while
+%% the program lives (ern_rt:is_program_live/0): once the program's
+%% processes have died, and between two runs of `ern test`, it answers
+%% `Unreachable` and tells none (§8.7, §11.2). It says each change of a
+%% connection (ern_carrier:said/1).
 %%
 %% The shape is docs/design/nodes.md's.
 -module(ern_gateway).
@@ -129,13 +132,14 @@ gateway(Workers, Ends, Deadline, Departed) ->
                node(Alias) =:= node(From) ->
             noted(fun() -> ern_rt:note_compute(From, Alias) end),
             gateway(hand(node(From), Frame, Workers), Ends, Deadline, Departed);
-        %% report §12.6, §11.2: how busy the node is, answered through the
-        %% asker's alias as a find is answered, `Unreachable` between two
-        %% launches of `ern test` over a directory, in one host
+        %% report §12.6, §8.7, §11.2: how busy the node is, answered through
+        %% the asker's alias as a find is answered, `Unreachable` once the
+        %% program's processes have died, and between two launches of `ern
+        %% test` over a directory, in one host
         {ern_frame, From, {utilization, Alias}}
           when is_pid(From), node(From) =/= node(), is_reference(Alias),
                node(Alias) =:= node(From) ->
-            Answer = case ern_rt:is_launched() of
+            Answer = case ern_rt:is_program_live() of
                          true -> utilization();
                          false -> 'Unreachable'
                      end,
@@ -168,7 +172,9 @@ gateway(Workers, Ends, Deadline, Departed) ->
             From ! {MonitorRef, reloaded},
             gateway(Workers, Ends, armed(Deadline, Departed), Departed);
         %% report §8.7, Appendix E.27: every interval, each connected peer
-        %% told how busy the node is, until the node ends; the host's timer
+        %% told how busy the node is while the program lives (told/1), until
+        %% the node ends; the timer is set again whether or not it told, so
+        %% that the next launch of `ern test` tells (§11.2). The host's timer
         %% takes a slice of a long interval at a time, and is set again
         %% until the moment comes. Only the timer of the current deadline is
         %% taken here: one of an earlier deadline, or one set before the
@@ -226,11 +232,12 @@ gateway(Workers, Ends, Deadline, Departed) ->
         %% refused, its connection ended and its loss said no more. Report
         %% §8.7, Appendix E.27: a peer that connects is told at once, so
         %% that it holds this node's utilization before an interval has
-        %% passed, but where the node ends or tells no peer (§11.2). The
-        %% refused connection is ended by the host's cast, since its
-        %% erlang:disconnect_node/1 waits for the connection's process to
-        %% take its exit, which a held connection's never does, and would
-        %% hold the gateway and every peer's frames (docs/otp_bugs.md, 26)
+        %% passed, but where the node ends or tells no peer (§11.2), or the
+        %% program does not live (told/1). The refused connection is ended
+        %% by the host's cast, since its erlang:disconnect_node/1 waits for
+        %% the connection's process to take its exit, which a held
+        %% connection's never does, and would hold the gateway and every
+        %% peer's frames (docs/otp_bugs.md, 26)
         {nodeup, Node, _} = Event when Node =/= node() ->
             case connected(Node, Workers) of
                 {ok, Workers1} ->
@@ -296,15 +303,23 @@ is_peer(Node) ->
 %% an ask answers (utilization/0), with the interval of its tellings, by
 %% which the peer ages it, over its connection and without opening one;
 %% nothing read where there is no one to tell. A telling that would wait as
-%% a send waits is not sent, so that the gateway waits on no peer.
+%% a send waits is not sent, so that the gateway waits on no peer. Report
+%% §8.7, §11.2: none is told where the program does not live, once its
+%% processes have died and between two runs of `ern test`
+%% (ern_rt:is_program_live/0).
 told([]) ->
     ok;
 told(Nodes) ->
-    #configuration{utilization_interval = Interval} = ern_carrier:configuration(),
-    Telling = {ern_frame, self(), {telling, utilization(), Interval}},
-    lists:foreach(fun(Node) ->
-                      _ = erlang:send({?NAME, Node}, Telling, [noconnect, nosuspend])
-                  end, Nodes).
+    case ern_rt:is_program_live() of
+        true ->
+            #configuration{utilization_interval = Interval} = ern_carrier:configuration(),
+            Telling = {ern_frame, self(), {telling, utilization(), Interval}},
+            lists:foreach(fun(Node) ->
+                              _ = erlang:send({?NAME, Node}, Telling, [noconnect, nosuspend])
+                          end, Nodes);
+        false ->
+            ok
+    end.
 
 %% Report Appendix E.27: how busy the node is, as it tells and answers its
 %% peers: the utilization its program set with `Peer.setUtilization`, and

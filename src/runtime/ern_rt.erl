@@ -74,7 +74,8 @@
          start_cause/0, is_restarting/0, on_this_node/1, spawn_order/1, gateways/0,
          stdlib_modules/0, init_modules/1, initialized/1, uninitialized/1, offer/2, offered/2,
          set_utilization/1, program_utilization/0, asked_of_run/1, note_call/3, drop_note/1,
-         note_compute/2, computed/2, is_launched/0, drop_notes/1, ordered/1, stop/1, let_go/1]).
+         note_compute/2, computed/2, is_program_live/0, drop_notes/1, ordered/1, stop/1,
+         let_go/1]).
 
 -export_type([address/0, outcome/0, optional/1]).
 
@@ -211,9 +212,10 @@
 %% deadlock faults, {deadlock_victim, Pid}, while the end looks for its
 %% subscribers and waits for them, the runner that tells them, {ending,
 %% Runner, Launch}, once the wait is over, {wait_over}, each termination's
-%% word the runner took before then, {{taken, Word}}, and the utilization
-%% the program set with `Peer.setUtilization`, {utilization, Utilization}
-%% (Appendix E.27)
+%% word the runner took before then, {{taken, Word}}, the utilization the
+%% program set with `Peer.setUtilization`, {utilization, Utilization}
+%% (Appendix E.27), and, report §8.7, from the moment the end ends the
+%% program's processes, {program_ended} (ended_program/2)
 -define(LAUNCH, ern_launch).
 %% Report §12.1, §11.2: each root of a session's on a node a shell is
 %% attached to, {Root, Sink}, Sink the function its processes' writes to
@@ -1637,10 +1639,11 @@ reaper_loop(Reaper, Wait) ->
     receive
         {spawn, From, Ref, Function, Site, SpawnMonitors, Chain} ->
             reaper_loop(spawned(From, Ref, Function, Site, SpawnMonitors, Chain, Reaper));
-        %% report §8.7: a peer's question, answered while the run's tables
-        %% are there (asked_of_run/1): a spawn starts where every binding
-        %% its function's reach names has its value, as the code of the
-        %% unit that runs it reads it (ern_code:absent_binding/2)
+        %% report §8.7: a peer's question, answered until the end ends the
+        %% program's processes (asked_of_run/1, ended_program/0): a spawn
+        %% starts where every binding its function's reach names has its
+        %% value, as the code of the unit that runs it reads it
+        %% (ern_code:absent_binding/2)
         {asked, From, Ref, {spawn, Function, Unit, Bindings, Site, Peer}} ->
             reaper_loop(peer_spawned(From, Ref, Unit, Bindings, Function, Site, {peer, Peer},
                                      Reaper));
@@ -2277,9 +2280,15 @@ next_spawn_order() ->
 %% The reaper spawns each, so it ends them: every one it has spawned, and
 %% none after, since a spawn it is asked for then was asked by a process
 %% that is itself ending. It answers with how many lived to be ended, which
-%% `--verbose` says (§11.2), and nothing more until it is stopped, or its
-%% runner ends (reaper/1).
+%% `--verbose` says (§11.2), and then only a peer's question, that the
+%% program has ended (ended_program/0), until it is stopped, or its runner
+%% ends (reaper/1).
+%%
+%% Report §8.7: the launch's row that the program has ended is written
+%% before the first process is ended, so that whoever sees a death finds it
+%% (is_program_live/0).
 ended_program(From, Ref) ->
+    true = ets:insert(?LAUNCH, {program_ended}),
     Ended = [Pid || #process_row{pid = Pid} <- live_rows()],
     Living = length([Pid || Pid <- Ended, erlang:is_process_alive(Pid)]),
     lists:foreach(fun(Pid) -> exit(Pid, {ern, program_end}) end, Ended),
@@ -2311,9 +2320,14 @@ wait_for_ends(Waiting) ->
             wait_for_ends(maps:remove(Pid, Waiting))
     end.
 
+%% Report §8.7: a peer's question that comes once the program's processes
+%% have been ended, or that waited for their deaths, is answered that the
+%% program has ended, so that its asker waits for no flush (asked_of_run/1);
+%% anything else is dropped.
 ended_program() ->
     receive
         {'RUNNER_DOWN', _MonitorRef, process, _Runner, _ExitReason} -> exit({ern, runner_ended});
+        {asked, From, Ref, _Question} -> From ! {program_ended, Ref}, ended_program();
         _ -> ended_program()
     end.
 
@@ -6533,8 +6547,8 @@ offered(Name, Hash) ->
 %% Report Appendix E.27: the utilization a program set with
 %% `Peer.setUtilization`, which its node tells its peers and answers them
 %% until the program sets it again or its run ends: a row of the launch's,
-%% so that each launch begins with none, and its node tells the measure its
-%% configuration names before the first and between two runs (§11.2).
+%% so that each launch begins with none, and its node tells the run queue's
+%% measure (§12.8) until the program sets one.
 -spec set_utilization(float()) -> ok.
 set_utilization(Utilization) ->
     true = ets:insert(?LAUNCH, {utilization, Utilization}),
@@ -6563,10 +6577,14 @@ program_utilization() ->
 %% tell this node's service monitors of a process of another node of its
 %% restart (peer_restarted/1).
 %%
-%% None is answered where no run is in progress, its reaper ended or not
-%% yet begun: as a run ends, and between two runs of `ern test` over a
-%% directory, in one host. The gateway's worker that asks waits on the
-%% reaper's end as well as on its answer, since a frame comes at any time.
+%% None is answered where no run is in progress: from the moment its end
+%% ends the program's processes, which the reaper answers once they have
+%% died (ended_program/0), so that no asker waits for the flush after them,
+%% and where its reaper has ended or not yet begun, between two runs of `ern
+%% test` over a directory, in one host. A question the reaper took before
+%% the end is answered as at any other moment. The gateway's worker that
+%% asks waits on the reaper's end as well as on its answer, since a frame
+%% comes at any time.
 -spec asked_of_run({offered, binary(), binary()}
                    | {spawn, fun(() -> term()), module(), [{[atom()], binary()}], binary(),
                       node()}
@@ -6586,6 +6604,9 @@ asked_of_run(Question) ->
                 {Ref, Answer} ->
                     erlang:demonitor(MonitorRef, [flush]),
                     {answered, Answer};
+                {program_ended, Ref} ->
+                    erlang:demonitor(MonitorRef, [flush]),
+                    none;
                 {'DOWN', MonitorRef, process, _, _} ->
                     none
             end
@@ -6641,8 +6662,8 @@ note_compute(Caller, Alias) ->
 %% answered, its note let go as an answer given here lets it go:
 %% `NotLoaded(text)` with what this node lacked, `Other(text)` with this
 %% node's reason where the exchange brought its function and it did not run
-%% it, or `Unreachable` where no launch is in progress to start it. Between
-%% two launches there is no table, and no note.
+%% it, or `Unreachable` where no run is in progress to start it
+%% (asked_of_run/1). Between two launches there is no table, and no note.
 -spec computed(reference(), {'NotLoaded', binary()} | 'Unreachable' | {'Other', binary()}) ->
           ok.
 computed(Alias, Error) ->
@@ -6650,14 +6671,19 @@ computed(Alias, Error) ->
     Alias ! {Alias, failed, Error},
     ok.
 
-%% Report §8.7, §11.2: whether a launch is in progress, its reaper living,
-%% which a peer's question asks of: between two launches of `ern test` over
-%% a directory, in one host, none is.
--spec is_launched() -> boolean().
-is_launched() ->
+%% Report §8.7, §11.2, Appendix E.27: whether the program lives, which the
+%% gateway reads before it tells a peer how busy the node is and before it
+%% answers a peer's utilization: from the moment the launch's reaper is
+%% written, while it lives, until the end ends the program's processes
+%% (ended_program/2). Between two launches of `ern test` over a directory,
+%% in one host, none does.
+-spec is_program_live() -> boolean().
+is_program_live() ->
     case launch_reaper() of
-        none -> false;
-        Reaper -> erlang:is_process_alive(Reaper)
+        none ->
+            false;
+        Reaper ->
+            ets_lookup(?LAUNCH, program_ended) =:= [] andalso erlang:is_process_alive(Reaper)
     end.
 
 %% Report §8.7: a loss drops every note of the peer.
