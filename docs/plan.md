@@ -194,15 +194,6 @@ in their order. Item 4 is taken when ernest-httpd's proposal comes.
   Recommended: it does where a stream has gone, as the job's own end does since item 40,
   and §11 says so; a signal's end stays at once, since a stream whose reader is slow would
   hold a termination.
-- **178. An abandoned line's end drawn in its order**, from the review's *E2 1*, a line of
-  [`known_issues.md`](known_issues.md) until then. Since the shell's build of 2026-11-26
-  the session draws the end of a line `C-c` abandons, and the reader goes on drawing the
-  keys typed after it, so during a `:load` or a `:reload` the transcript shows those keys
-  as the abandoned line and the prompt stands empty over an editor that holds them. No
-  input is lost. A diagnosis first, by one agent with `abandon.sh`: the reader draws the
-  end again and the session's prompt waits on it, or the reader holds its keys until the
-  end is drawn, with a test that types after `C-c` and `interrupts_in_one_read` still
-  passing.
 - **4. Whether `Tcp` hands a listener over**, feedback 261, added with the user on 2026-11-17
   (the log's *The Server's Answers*, its paragraph *A listener handed over*): a listener
   given to another process, or a listen beside a live one, so that a program takes new code
@@ -510,6 +501,12 @@ Item 167, so that OTP's answer to its report may come first.
   key does not verify under the certificate's, before a port is opened, and E.18 states the
   check and its cost. `site/deploy/README.md`'s step 6 follows at the release's deploy
   (MVP 4.5's opening).
+- **178. An abandoned line's end drawn in its order**, closed 2026-11-30 (the log's *An
+  Abandoned Line's End Drawn by the Reader*), the release review's *E2 1*. The reader has
+  the screen end a line `C-c` abandons, by a call, before it tells the session, and the
+  screen keeps the line's prompt for the next, so the keys typed after `C-c` stand on the
+  new prompt, at the prompt as during a `:load` or a `:reload`. §11.2 says what an
+  abandoned line shows, and the known issues' line went.
 - **168. A row of the library's bench in a process of its own**, closed 2026-11-30 (the
   log's *A Timing in a Process of Its Own*). `ern_measure` makes each time and each count
   in a process of its own, a side's count before its time, and every host function is a

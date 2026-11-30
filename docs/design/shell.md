@@ -36,7 +36,7 @@ It catches its own fault and answers the session with its outcome and the serial
 
 ### The screen's messages
 
-The shell's own text is `Said` once an input has finished and `Noted` while one is being typed, two messages since only the sender knows which a line is (the log's *An Input That Spans Lines*). A program's bytes are `Wrote`. `ShowInput` carries the line, the cursor and the rows shown under it, so that every key paints all that stands there in one write. `Resized` carries the terminal's new size, which the reader takes from the local half's event. `Flush` is a call, answered once the local half has written everything sent before it, which the screen asks of it by `Drain`. What each message commits is the region's, *What is committed*.
+The shell's own text is `Said` once an input has finished and `Noted` while one is being typed, two messages since only the sender knows which a line is (the log's *An Input That Spans Lines*). A program's bytes are `Wrote`. `ShowInput` carries the line, the cursor and the rows shown under it, so that every key paints all that stands there in one write. `Resized` carries the terminal's new size, which the reader takes from the local half's event. `Flush` is a call, answered once the local half has written everything sent before it, which the screen asks of it by `Drain`. `Abandoned` is the reader's call for a line `C-c` abandoned (*Cancel*). What each message commits is the region's, *What is committed*.
 
 ### Ordering
 
@@ -164,7 +164,7 @@ Each module's top-level bindings are evaluated (§8.5), dependencies first, in a
 
 The interrupt kills the evaluator that runs, as `kill` kills a process, so that its end reads killed, and no evaluator starts after it (§11.2). The evaluator says once that it begins its first binding, its site written first (`ern_rt:initializing/1`), and only then does the wait take the interrupt, which kills it wherever it runs. One that came before the evaluator was spawned, while the load compiled among the ways, has the evaluator kill itself as it begins that binding, so that the answer names it every time. An evaluator whose bindings are all constants (§4.6) begins none, so a load that evaluates no binding is not ended.
 
-The wait puts the interrupt back. Once `load` or `reload` has returned, the session takes every interrupt that came and sends the screen `Entered` for each, since each abandoned a line, and then answers (`dropInterrupts`), so that none reaches the prompt or an input typed meanwhile.
+The wait puts the interrupt back. Once `load` or `reload` has returned, the session takes every interrupt that came, the reader having drawn the end of each line one abandoned (*Cancel*), and then answers (`dropInterrupts`), so that none reaches the prompt or an input typed meanwhile.
 
 A load reads its sources through the session's local half, which holds the operator's files: the build's reads of the source root go through an access the load gives for its extent, and a file is named from the local half's working directory. A compiled form beside its source is taken in a plain shell alone, and an attached session's load path is the node's (§11.2 *The attached shell*). A load finds each module where a build finds it, a named package's namespace under that package's build alone, and gathers no source of the root package as a dependency at such a namespace (§11.9; `ern_build:looked_in/3`; the log's *The Root Package Read*).
 
@@ -238,6 +238,7 @@ Only `C-l` clears the screen, and paints the region at the top. After it, and un
 - `Noted` commits the tail and the line, and keeps the prompt.
 - `Wrote` commits a line the tail has no room for, as it leaves.
 - `Entered` commits the input, a row a line with the prompt each was typed after, and takes away what was under it; with no prompt and nothing typed, it commits no row.
+- `Abandoned` commits the input as `Entered` does, and keeps the prompt for the line typed next.
 - `Taken`, which the session sends as it takes an input, drops a prompt no input was typed after, as when the input was typed ahead.
 - A change of the size or of the tail's height commits what no longer fits.
 
@@ -287,7 +288,7 @@ The screen then holds where output goes, and has the local half append each `Wro
 
 **Matching.** The bracket a `)`, `]` or `}` closes is found by the compiler's lexer, so that a string, a character or a comment hides what it holds. The reader stands the cursor on it and waits for the next key with an `after` of 500 ms. A key that comes first puts the cursor back and is read, so typing is never held (the log's *The Shell Shows a Bracket's Match*).
 
-**Cancel.** On `C-c` the reader appends what was typed to the history, sends the session `Interrupted`, and starts a fresh line. The session sends the screen `Entered`, which ends the abandoned line, and then the prompt, the line of the input it kills, or the answer of the `:load` or `:reload` whose evaluator it kills, so that one sender draws both, whose order §6.4 promises.
+**Cancel.** On `C-c` the reader appends what was typed to the history and calls the screen with `Abandoned`, which ends the abandoned line, keeps its prompt and is answered as the screen takes it; it then sends the session `Interrupted` and starts a fresh line. The keys typed after `C-c` are the reader's too, so one sender's order (§6.4) draws them on the fresh line wherever the session is, inside a `:load` or a `:reload` among the ways. What the session says once it has the interrupt, the line of the input it kills or the answer of the command whose evaluator it kills, comes after the line's end, which the screen took before it answered. The session draws no prompt for it: at the prompt the kept one stands, and elsewhere one follows the answer.
 
 **The hint.** The first time an input takes a second line, the reader sends §11.2 *Editing*'s hint as `Noted`. It stands above the region, so the column the input is typed in does not move, and its wording is true where `Enter` has just added the line.
 

@@ -99,9 +99,10 @@ type Next = Continue(State) | Leave
 // `Flush`, so that a drain finds what a sink was given before it.
 // `ShowInput` shows the line being typed with the rows under it, from the
 // reader, and from the session as it ends; `Entered` finishes the line,
-// from the reader for an input entered and from the session for a line
-// `C-c` abandoned, and the session's `Taken` says it has taken an input,
-// which may have been typed ahead.
+// from the reader for an input entered, and `Abandoned`, the reader's call
+// for a line `C-c` abandoned, finishes it and keeps its prompt; the
+// session's `Taken` says it has taken an input, which may have been typed
+// ahead.
 //
 // The reader sends `Resized` with the terminal's new size and `Clear`,
 // `C-l`'s clean screen; the session sends `SetRows`, `:set rows n` and `0`
@@ -116,6 +117,7 @@ type ScreenMsg =
   | Wrote(Bytes)
   | ShowInput(text : String, cursor : Int, offered : List(String))
   | Entered
+  | Abandoned(Reply(Unit))
   | Taken
   | Resized(Terminal.Size)
   | Clear
@@ -394,7 +396,7 @@ fn session(desk : Desk) : Unit receiving ShellMsg = {
                     // is not kept; once the reader has answered, every one
                     // it passed on is in the mailbox, ahead of its answer
                     let _ = Address.call(given, Prompted, screenMs);
-                    dropUnkeptInterrupts();
+                    dropInterrupts();
                     keyLoop(state, screen)
                 }
               | Leave ->
@@ -446,11 +448,16 @@ fn firstPrompt(shell : Address(ShellMsg),
         }
     }
 
-// Report §11.2: takes from the session's mailbox the interrupts the
-// reader passed on before the first prompt that ended no startup input.
-fn dropUnkeptInterrupts() : Unit receiving ShellMsg =
+// Report §11.2: takes from the session's mailbox the interrupts that end
+// nothing more: those the reader passed on before the first prompt that
+// ended no startup input, and those that came while a `:load` or a
+// `:reload` ran, the one that killed its evaluator among them, so that none
+// reaches the prompt or the input typed meanwhile, which waits in the
+// mailbox and runs after the answer. The reader has drawn the end of each
+// line one abandoned.
+fn dropInterrupts() : Unit receiving ShellMsg =
     receive {
-        Interrupted -> dropUnkeptInterrupts()
+        Interrupted -> dropInterrupts()
       | after 0 -> Unit
     }
 
@@ -759,13 +766,12 @@ fn await(state : State,
       | Done(_) ->
             await(state, screen, checked, inputProcess, started, origin)
       // report §11.2: the interrupt abandons the line typed meanwhile,
-      // whose end the session draws, and ends the input, a startup input
+      // whose end the reader has drawn, and ends the input, a startup input
       // among them, named as a startup input's fault is. The input is
       // answered with no collection, and its unit is let go at the next
       // answer's: the kill is a signal the session does not wait on, and a
       // unit is let go only once no process runs its code
       | Interrupted -> {
-            send(screen, Entered);
             let input = Process.fromAddress(inputProcess);
             let line = killedLine(input);
             kill(input);
@@ -915,14 +921,11 @@ fn keyLoop(state : State, screen : Address(ScreenMsg)) : Unit receiving ShellMsg
         }
       | InputEnded ->
             leave(state, screen, "\n")
-      // report §11.2: `C-c` at the prompt abandons the line, and the session
-      // draws its end and the next prompt, so that both come from one
-      // sender, whose order §6.4 promises
-      | Interrupted -> {
-            send(screen, Entered);
-            prompt(screen);
+      // report §11.2: `C-c` at the prompt abandons the line, whose end the
+      // reader has drawn, its prompt staying for the line typed next, and
+      // ends nothing
+      | Interrupted ->
             keyLoop(state, screen)
-        }
       // report §11.2: a prompt is pending, and a fault said there stands
       // above the region, leaving the line being typed where it is, as a
       // reload by another session does
@@ -1258,7 +1261,7 @@ fn obey(state : State,
             }
       | Command.Load -> {
             let loaded = load(session, argument, Interrupted);
-            dropInterrupts(screen);
+            dropInterrupts();
             match loaded {
                 Left(text) -> diagnoseCommand(state, screen, placed(state, text))
               | Right(#(session, line)) -> answerCommand(State(..state, =session), screen, [line])
@@ -1266,7 +1269,7 @@ fn obey(state : State,
         }
       | Command.Reload -> {
             let reloaded = reload(session, Interrupted);
-            dropInterrupts(screen);
+            dropInterrupts();
             match reloaded {
                 Left(text) -> diagnoseCommand(state, screen, placed(state, text))
               | Right(#(session, lines)) -> answerCommand(State(..state, =session), screen, lines)
@@ -1274,22 +1277,6 @@ fn obey(state : State,
         }
     }
 }
-
-// Report §11.2: the interrupts that came while a `:load` or a `:reload`
-// ran, the one that killed its evaluator among them, taken before it
-// answers, so that none reaches the prompt or the input typed meanwhile,
-// which waits in the mailbox and runs after the answer. Each abandoned the
-// line being typed, whose end the session draws as at an input's
-// interrupt.
-fn dropInterrupts(screen : Address(ScreenMsg)) : Unit receiving ShellMsg =
-    receive {
-        Interrupted -> {
-            send(screen, Entered);
-            dropInterrupts(screen)
-        }
-      | after 0 ->
-            Unit
-    }
 
 // Report §11.2: `:type` of an expression that is not one name, checked
 // as an input is and not run.
@@ -1482,6 +1469,12 @@ fn screenLoop(region : Region.Region, showing : Showing) : Unit receiving Screen
             paint(Region.edited(region, text, cursor, offered), showing)
       | Entered ->
             paint(Region.entered(region), showing)
+      // answered as it is taken: what is sent once the answer is in is
+      // taken after this paint
+      | Abandoned(reply) -> {
+            answer(reply, Unit);
+            paint(Region.abandoned(region), showing)
+        }
       | Taken ->
             paint(Region.taken(region), showing)
       // the size the event carries, the terminal's on the shell's own node
@@ -1575,6 +1568,10 @@ fn plainLoop(showing : Showing) : Unit receiving ScreenMsg = {
             showing
       | Entered ->
             showing
+      | Abandoned(reply) -> {
+            answer(reply, Unit);
+            showing
+        }
       | Taken ->
             showing
       | Resized(_) ->
@@ -1728,10 +1725,14 @@ fn read(shell : Address(ShellMsg),
                                          last = Ordinary))
                     }
               | Editor.Cancel -> {
-                    // what was typed stays in the transcript, abandoned, and
-                    // in the history to recall and mend; the session draws
-                    // the line's end, as it draws the prompt after it
+                    // report §11.2, §6.4: what was typed stays in the
+                    // transcript, abandoned, and in the history to recall and
+                    // mend; the screen has committed it before the session is
+                    // told, so that what the session says comes after it, and
+                    // the keys typed after it, which this process sends too,
+                    // are drawn on the fresh line
                     let historyFile = remember(screen, reading.local, editing, historyFile);
+                    let _ = Address.call(screen, Abandoned, screenMs);
                     send(shell, Interrupted);
                     readLoop(shell,
                              screen,

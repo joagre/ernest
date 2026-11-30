@@ -112,13 +112,23 @@ export fn edited(region : Region,
 /// not draw among them, and the region stops drawing it and what was shown
 /// under it.
 export fn entered(region : Region) : #(Region, String) =
+    committed(region, "")
+
+/// Report §11.2: the input `C-c` abandoned joins the transcript as an input
+/// entered does, and its prompt stays for the line typed next.
+export fn abandoned(region : Region) : #(Region, String) =
+    committed(region, region.prompt)
+
+// The input joined to the transcript whole, and the region left with that
+// prompt and nothing typed after it.
+fn committed(region : Region, prompt : String) : #(Region, String) =
     match region {
-        // nothing typed and no prompt, an input typed ahead and interrupted,
-        // leaves no row
+        // nothing typed and no prompt, an empty line entered or abandoned
+        // while an input runs, leaves no row
         Region(=tail, prompt = "", typed = "") ->
             painted(Region(..region, cursor = 0, offered = [], tail = []), tail)
       | Region(=tail) ->
-            painted(Region(..region, prompt = "", typed = "", cursor = 0, offered = [], tail = []),
+            painted(Region(..region, =prompt, typed = "", cursor = 0, offered = [], tail = []),
                     tail <> inputRows(region))
     }
 
@@ -687,12 +697,28 @@ let enteredEmpty = Test.Case(name = "nothing typed after no prompt leaves no row
     let #(_, bytes) = entered(typed("", 0));
     let #(region, _) = said(new(Terminal.Size(rows = 24, columns = 80)), "");
     let #(_, none) = entered(region);
+    let #(_, noneAbandoned) = abandoned(region);
     // a row committed would end in a line feed
-    if String.contains(bytes, "> \n") && !String.contains(none, "\n") then
+    if String.contains(bytes, "> \n")
+        && !String.contains(none, "\n")
+        && !String.contains(noneAbandoned, "\n") then
         Test.Passed
     else
-        Test.Failed(String.replace(none, "\u{1b}", "ESC"))
+        Test.Failed(String.replace(none <> noneAbandoned, "\u{1b}", "ESC"))
 })
+
+// Report §11.2: an input `C-c` abandons is committed as one entered is,
+// and its prompt stays for the line typed next, so that a second `C-c`
+// commits that prompt on a row of its own.
+let abandonedKeepsThePrompt =
+    Test.Case(name = "an input abandoned joins the transcript, its prompt staying", run = fn() = {
+        let #(typed, _) = edited(prompted(), "a\nb", 3, []);
+        let #(region, bytes) = abandoned(typed);
+        let #(_, again) = abandoned(region);
+        Test.equal(#(bytes, again),
+                   #("\r\u{1b}[1A\u{1b}[2K\u{1b}[1C\u{1b}[J\r> a\n... b\n> \r\u{1b}[2C",
+                     "\r\u{1b}[2K\u{1b}[1C\u{1b}[J\r> \n> \r\u{1b}[2C"))
+    })
 
 let wrapsTheInput =
     Test.Case(name = "a line wider than the screen wraps, the cursor after it", run = fn() = {

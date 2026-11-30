@@ -8071,11 +8071,11 @@ end_of_input_waits() ->
                   {expect, "finished"}]),
     ?assertEqual(nomatch, binary:match(Screen, <<"Killed">>)).
 
-%% report §11.2, §6.4: `C-c` abandons the line, whose end and the next
-%% prompt the session draws, one sender, so two held in one read draw two
-%% prompts, each on a row of its own. The next input is typed once both
-%% are drawn. A regression test: the reader drew the line's end and the
-%% session the prompt, and two drew `> > `
+%% report §11.2, §6.4: `C-c` abandons the line, whose end the reader
+%% draws, its prompt staying for the line typed next, so two held in one
+%% read leave two prompts, each on a row of its own, and the reader takes
+%% the next input after them. A regression test: the reader drew the
+%% line's end and the session the prompt, and two drew `> > `
 interrupts_in_one_read_test_() ->
     ern_harness:counted_test({waits, 6}, fun interrupts_in_one_read/0).
 
@@ -8388,6 +8388,45 @@ two_interrupts_while_a_load_runs() ->
     ?assertMatch({[<<"waiting">>, <<"Hang.waited:1 was killed; nothing was loaded">>,
                    <<"> 1 + 1">>, <<"2 : Int">> | _], _},
                  {lists:dropwhile(fun(Row) -> Row =/= <<"waiting">> end, rows(Screen)), Screen}).
+
+%% report §11.2 *Editing*, *Loading and reloading*, *Startup and history*:
+%% `C-c` abandons the line being typed, which stays on its row as it was
+%% typed, and the keys typed after it, here in the same read, are the next
+%% input's, standing on the prompt, where `Enter` runs them: at the prompt,
+%% and while a `:load` runs, whose answer the prompt follows. The interrupt
+%% ends the binding that holds the load. Written before the mend: the
+%% session drew the abandoned line's end once it took the interrupt, after
+%% the reader had drawn the keys typed after it, so the abandoned row showed
+%% those keys and the prompt stood empty over an editor that held them
+typed_after_an_interrupt_test_() ->
+    ern_harness:counted_test({waits, 10}, fun typed_after_an_interrupt/0).
+
+typed_after_an_interrupt() ->
+    Dir = ern_helpers:tmp("ern_typed_after_"),
+    hang_module(Dir, "hang.ern"),
+    Screen = screen(alone("../bin/ern shell --source-root " ++ Dir),
+                    [{expect, "> "},
+                     {send, hex("1")},
+                     {expect, "1"},
+                     {send, "03" ++ hex("3 + 3")},
+                     {expect, "3 + 3"},
+                     {send, hex("\r")},
+                     {expect, "6 : Int"},
+                     {send, hex(":load Hang\r")},
+                     {expect, "waiting"},
+                     {send, hex("1 + 1")},
+                     {expect, "1 + 1"},
+                     {send, "03" ++ hex("2 + 2")},
+                     {expect, "Hang.waited:1 was killed; nothing was loaded"},
+                     {expect, "> "},
+                     {send, hex("\r")},
+                     {expect, "4 : Int"},
+                     {send, "04"}],
+                    {24, 80}),
+    ?assertMatch({[<<"> 1">>, <<"> 3 + 3">>, <<"6 : Int">>, <<"> :load Hang">>, <<"waiting">>,
+                   <<"1 + 1">>, <<"Hang.waited:1 was killed; nothing was loaded">>,
+                   <<"> 2 + 2">>, <<"4 : Int">> | _], _},
+                 {lists:dropwhile(fun(Row) -> Row =/= <<"> 1">> end, rows(Screen)), Screen}).
 
 %% A module in Dir's File whose one binding waits for an hour, saying first
 %% that it does, `waited` on line 1, its namespace the file's name.
