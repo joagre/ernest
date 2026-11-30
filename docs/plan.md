@@ -137,8 +137,9 @@ Item 185 is taken on its date, before whatever item is in hand then.
 
 ### Then what a running program meets
 
-Items 122 and 158 open one process, a socket's writer. Item 4 is taken when ernest-httpd's
-proposal comes.
+Items 122 and 158 open one process, a socket's writer, and wait, the user's word of
+2026-11-30 (the log's *Items 122 and 158 Wait*): the items after them are taken meanwhile,
+in their order. Item 4 is taken when ernest-httpd's proposal comes.
 
 - **122. Whether a socket's writes that time out are bounded**, found 2026-11-18 by item
   106's reading (the log's *What a Program's Helper Holds*). E.18 says of `Tcp.write` what
