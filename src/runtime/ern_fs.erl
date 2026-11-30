@@ -71,6 +71,13 @@ handle({'ListEntries', Path, Reply}) ->
                   end);
 handle({'Stat', Path, Reply}) ->
     answer(Reply, entry(text(Path)));
+%% Report Appendix E.17: a regular file's bytes or a directory's entries
+%% on the disk, the path opened anew and synced; anything else is never
+%% opened, since a named pipe's open waits for a writer.
+handle({'Sync', Path, Reply}) ->
+    Text = text(Path),
+    answer(Reply, of_kind(Text, [regular, directory],
+                          fun(#file_info{type = Type}) -> synced(Text, Type) end));
 handle({'MakeDir', Path, Reply}) ->
     answer(Reply, unit(filelib:ensure_path(text(Path))));
 %% Report Appendix E.17: the permission bits as the host writes them; a
@@ -236,6 +243,27 @@ made_mode(Destination, Mode, none) ->
     file:change_mode(Destination, Mode band 8#777 band bnot ern_os:umask());
 made_mode(_, _, #file_info{}) ->
     ok.
+
+%% Report Appendix E.17: the host's sync of the path opened for reading, a
+%% directory in its own mode, and the close's answer where the sync's was
+%% ok.
+synced(Text, Type) ->
+    Modes = case Type of
+                regular -> [read, raw];
+                directory -> [read, raw, directory]
+            end,
+    case file:open(Text, Modes) of
+        {ok, File} ->
+            Synced = file:sync(File),
+            Closed = file:close(File),
+            case {Synced, Closed} of
+                {ok, ok} -> {ok, 'Unit'};
+                {ok, Error} -> Error;
+                {Error, _} -> Error
+            end;
+        Error ->
+            Error
+    end.
 
 %% A write's answer, and the close's where the write was whole, since the
 %% host may report a write's failure at the close.

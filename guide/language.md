@@ -206,7 +206,7 @@ The *host* is the Erlang runtime Ernest runs on and the operating system under i
 export fn main() : Unit =
     match Os.run(Os.command("echo", ["hi"]), 5000) {
         Right(finished) -> Io.print(String.fromUtf8Lossy(finished.stdout))
-      | Left(error) -> Io.printlnError(Io.show(error))
+      | Left(error) -> Io.printlnError(Io.errorText(error))
     }
 ```
 
@@ -596,7 +596,7 @@ The names every module may use without a module's name before them, `Some`, `Lef
 - **One verb per operation, in every module that has it.** `Map.get(m, k)` and `List.get(xs, 0)`; `remove` takes the key, `Map.remove(m, k)`, and a list's removal by index is `List.removeAt(xs, 0)`; `size`, `isEmpty`, `contains`, `put`, `map`, `filter`, `fold`, `forEach`, `find`, `fromList`, `toList` wherever they apply, and `foldLeft` in place of `fold` where the container has an order, as a list has.
 - **Subject first, callbacks last**, so the pipe works: `xs |> List.foldLeft(0, fn(acc, x) = acc + x)`.
 - **A conversion is named by the other type.** Where one type is built from the other, or the other is its encoding, both directions are that type's module's: `String.fromList` and `String.toList`, `Bytes.toHex` and `Bytes.fromHex`. Any other conversion is its argument's module's `toX`: `String.toInt`, `Int.toString`.
-- **A partial operation returns `Optional`; one with a cause returns `Either`.** `List.get` and `String.toInt` return `Optional`, `Fs.read` returns `Either(Io.Error, Bytes)`. A program writes an `Io.Error` with `Io.show`, as a value, `Io.Other("address already in use")`, or in its own words by a `match` over its constructors. `Io.Error` is no prelude type, so its constructors are written with the module's name, `Io.Timeout`, `Io.NotFound`, in a pattern as in an expression (report §4.2).
+- **A partial operation returns `Optional`; one with a cause returns `Either`.** `List.get` and `String.toInt` return `Optional`, `Fs.read` returns `Either(Io.Error, Bytes)`. A program words an `Io.Error` with `Io.errorText`, `"not found"` for `Io.NotFound`, or words the cases it cares about by a `match` over its constructors and leaves the rest to `Io.errorText`. `Io.Error` is no prelude type, so its constructors are written with the module's name, `Io.Timeout`, `Io.NotFound`, in a pattern as in an expression (report §4.2).
 - **A function that waits takes a timeout in milliseconds, last**, and may answer `Left(Io.Timeout)`: `Fs.read(path, 5000)`. `Io.Timeout` is `Io.Error`'s, whichever module answers it, `Peer.find` (§8.2) among them. A file, a socket, a peer and a program the runtime started are waited on so, since each can hang unseen. A wait for a life has a form without a time, which says so in its name: `Tcp.acceptForever`, `Tcp.readForever` and `Os.readForever` (§8.8).
 
   The functions that wait on the program's own streams take no time: `Io.readLine`, `Io.read`, `Io.print`, `Io.println`, `Io.write` and their standard-error forms, and `Terminal`'s; a read that fails faults the process that asked, and a stream that cannot be written ends the program (report §7.4, §12.1).
@@ -2469,13 +2469,13 @@ fn heavy(a : Int, b : Int) : Int =
 export fn main() : Unit =
     match Peer.compute("foo", fn() = heavy(3, 4), 5000) {
         Right(value) -> Io.println("foo computed " <> Int.toString(value))
-      | Left(error) -> Io.println("no foo: " <> Io.show(error))
+      | Left(error) -> Io.println("no foo: " <> Io.errorText(error))
     }
 ```
 
 ```console
 $ ern run square.erc
-no foo: Io.NotListed
+no foo: not listed
 ```
 
 With a peer named `foo` in `ernest.conf`, it prints `foo computed 25`. Two nodes on one machine run here from one directory, a new one, since a node reads every compiled file under its program's root and refuses §7.1's `build/` beneath it (report §11.2): `square.erc` on the node `a`, and `foo` a *bare node*, started from its configuration directory with no program, which holds nothing of `square`'s and is sent `heavy` by the compute (report §8.7). Both stand on one floor, one minor release of `ern` on one major release of OTP.
@@ -2581,14 +2581,14 @@ export fn main() : Unit receiving Msg = {
                 Computed(value) -> Io.println("foo computed " <> Int.toString(value))
             }
       | Left(error) ->
-            Io.println("no foo: " <> Io.show(error))
+            Io.println("no foo: " <> Io.errorText(error))
     }
 }
 ```
 
 ```console
 $ ern run sent.erc
-no foo: Io.NotListed
+no foo: not listed
 ```
 
 What the function captures, and where it runs, is as for a compute: `me` crosses, and still names this process. A process spawned so that it never receives needs no annotation: nothing fixes its mailbox type, which is then `Never` (§4.1).
@@ -2708,7 +2708,7 @@ fn count(total : Int) : Unit receiving Msg =
       | Terminating(reply) -> {
             match keep(total) {
                 Right(_) -> Unit
-              | Left(error) -> Io.printlnError("the count was not kept: " <> Io.show(error))
+              | Left(error) -> Io.printlnError("the count was not kept: " <> Io.errorText(error))
             };
             answer(reply, Unit)
         }
@@ -2727,7 +2727,7 @@ fn kept() : Int =
       | Left(Io.NotFound) ->
             0
       | Left(error) ->
-            fault("the file count cannot be read: " <> Io.show(error))
+            fault("the file count cannot be read: " <> Io.errorText(error))
     }
 
 // The count written beside the file `count` and renamed over it, so that
@@ -2757,7 +2757,7 @@ export fn main() : Unit =
             }
         }
       | Left(error) ->
-            Io.println("no store: " <> Io.show(error))
+            Io.println("no store: " <> Io.errorText(error))
     }
 ```
 
@@ -2777,7 +2777,7 @@ export fn main() : Unit = {
 
 ```console
 $ ern run desk.erc
-no store: Io.NotListed
+no store: not listed
 ```
 
 On two nodes the desk finds the store. The store's directory is made with `ern config --config-dir store --listen 127.0.0.1:8655`, and the desk's with `ern config --config-dir desk`, with no `--listen`, since it only dials; `--peer-dir` lists each in the other's file, and the desk's names the service, `"services": {"counter": ["store"]}`. The store runs in a terminal of its own:
@@ -2816,6 +2816,8 @@ The address found is used as any other: `send`, `Address.call`, `monitor` and `k
 **The end.** `ern stop` is termination, as a service manager's stop is ([*Running Ernest*, section 1.5](deployment.md#15-under-a-service-manager)), and the counter itself is told of it: `Os.subscribeTermination(Terminating)` subscribes the calling process, and at the end the runtime puts `Terminating(reply)` in its mailbox, waits until the reply is answered, and only then ends the program. Every end tells the subscribers, a return of `main`, an `Os.exit` and a termination alike, but the caller of the `Os.exit` that began it, which is neither told nor waited for (report §8.6).
 
 Told, the counter writes its total to `count.new` beside the kept file, renames it over `count`, answers, and ends; a rename replaces a file whole, so a reader of `count` sees the old count or the new, whole, and never a part (report Appendix E.17).
+
+Neither the write nor the rename waits for the disk, and a power loss may undo either. A count that must survive one is synced: written beside its place, `Fs.sync` of the file, `Fs.rename` over the old, and `Fs.sync` of the directory, `Fs.sync(Path("."), 1000)`, each sync answering once the host has written what it names to the disk (report Appendix E.17).
 
 It reads `count` when it begins to count: no file is the first start, and 0, and a file that holds no number was written by nothing of the store's, so the counter faults with its cause rather than begin at 0 unsaid.
 
@@ -2879,7 +2881,7 @@ export fn main() : Unit =
             Unit
         }
       | Left(error) ->
-            Io.printlnError("cannot listen: " <> Io.show(error))
+            Io.log("cannot listen: " <> Io.errorText(error))
     }
 
 fn serve(listener : Address(Tcp.ListenerMsg)) : Unit =
@@ -3167,7 +3169,7 @@ type Session = Arrived(Optional(Bytes)) | Ticked(Int)
 export fn main() : Unit =
     match Tcp.listen("127.0.0.1", 7000) {
         Right(listener) -> serve(listener)
-      | Left(error) -> Io.printlnError("cannot listen: " <> Io.show(error))
+      | Left(error) -> Io.log("cannot listen: " <> Io.errorText(error))
     }
 
 fn serve(listener : Address(Tcp.ListenerMsg)) : Unit =

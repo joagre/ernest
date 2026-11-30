@@ -4330,7 +4330,7 @@ let writtenAfterClose =
                                    List.repeat(Left(Socket(Io.Closed)), 4)))
                   }
                 | Left(error) ->
-                      Test.Failed(Io.show(error))
+                      Test.Failed(Io.errorText(error))
               })
 
 // report Appendix G.11: written with the code.
@@ -4362,7 +4362,7 @@ let writeFaults =
                                  #(List.repeat(Test.Passed, 2), Right(#(response, <<>>))))
                   }
                 | Left(error) ->
-                      Test.Failed(Io.show(error))
+                      Test.Failed(Io.errorText(error))
               })
 
 // report Appendix G.11: a header's value that holds a carriage return, a
@@ -4390,7 +4390,7 @@ let writtenMalformed =
                                    Right(#(response, <<>>))))
                   }
                 | Left(error) ->
-                      Test.Failed(Io.show(error))
+                      Test.Failed(Io.errorText(error))
               })
 
 // report Appendix G.11: written with the code, and `writeBody`'s answer
@@ -4416,5 +4416,5 @@ let writtenInNoTime =
                                    Right(#(response, <<>>))))
                   }
                 | Left(error) ->
-                      Test.Failed(Io.show(error))
+                      Test.Failed(Io.errorText(error))
               })

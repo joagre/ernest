@@ -8457,6 +8457,27 @@ config_peer_directories_test() ->
                  | [Peer ++ ": no configuration directory, which --peer-dir names"
                     || Peer <- [Uncertified, Plain]]]].
 
+%% report §11.7: a `--config-dir` of `ern run`, `ern shell` or `ern test`
+%% that names nothing is refused with what makes it, the path shown as the
+%% line shows it, a control character as its bytes; `ern stop`, `ern
+%% reload` and `ern config` with `--peer-dir` refuse it with the bare line,
+%% and each exits with status 1
+config_dir_missing_makes_it_test() ->
+    Dir = tmp(),
+    write(Dir, "hello.ern", hello()),
+    ?assertEqual(0, build_err(["--source-root", Dir, filename:join(Dir, "hello.ern")])),
+    Program = filename:join(Dir, "hello.erc"),
+    [Missing, Controlled] = [filename:join(Dir, Name) || Name <- ["nodir", "c\eg"]],
+    Peer = filename:join(Dir, "peer"),
+    ?assertEqual(0, ern_err(["config", "--config-dir", Peer])),
+    Bare = fun(Shown) -> Shown ++ ": no such file or directory, which --config-dir names" end,
+    MakesIt = fun(Shown) -> Bare(Shown) ++ "; ern config --config-dir " ++ Shown ++ " makes it" end,
+    [?assertEqual(refusal(Job, MakesIt(Shown)), said([Job, "--config-dir", Given | After]))
+     || {Job, After} <- [{"run", [Program]}, {"shell", []}, {"test", [Program]}],
+        {Given, Shown} <- [{Missing, Missing}, {Controlled, Dir ++ "/c\\x1Bg"}]],
+    [?assertEqual(refusal(Job, Bare(Missing)), said([Job, "--config-dir", Missing | After]))
+     || {Job, After} <- [{"stop", []}, {"reload", []}, {"config", ["--peer-dir", Peer]}]].
+
 %% report §11.3, §12.5: the peer's directory, its `ernest.conf` and its
 %% certificate are read as a node reads its own: a file that is not JSON
 %% and a certificate that is none are refused, each naming the peer's
@@ -8733,11 +8754,14 @@ run_given_paths_test() ->
 
 %% The words that name a directory a run, a test or a shell reads with a
 %% link before `..`, each with its refusal where only the host's path names
-%% a directory, File given after them.
+%% a directory, File given after them; report §11.7: a `--config-dir`'s
+%% says what makes it.
 missing_directories(File) ->
     [{["--" ++ Option, "link/../" ++ Directory, File],
-      Directory ++ ": no such file or directory, which --" ++ Option ++ " names"}
-     || {Option, Directory} <- [{"load-path", "lib"}, {"libs-dir", "libs"}, {"config-dir", "cfg"}]].
+      Directory ++ ": no such file or directory, which --" ++ Option ++ " names" ++ Then}
+     || {Option, Directory, Then} <- [{"load-path", "lib", ""}, {"libs-dir", "libs", ""},
+                                      {"config-dir", "cfg",
+                                       "; ern config --config-dir cfg makes it"}]].
 
 %% report §11, §11.2: `ern test` runs the tests of the file and of the
 %% directory its argument names, and reads the directories its options

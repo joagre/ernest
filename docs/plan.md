@@ -178,16 +178,6 @@ in their order. Item 4 is taken when ernest-httpd's proposal comes.
   count what the host holds, and the place is held for up to E.18's bound. Read again on
   2026-11-28 with MVP 4.18's item 1, it stays here (the log's *The Socket's Reset Stays
   After the Launch*).
-- **96. A write that reaches the disk**, feedback 260, found 2026-11-17 (the log's *The
-  Outside Reviews Read*, its paragraph *A write that survives a crash*). `Fs` has no sync,
-  so a program that keeps data across a power loss cannot be written in Ernest. E.0 rule 1
-  admits the operation, since the host has `file:sync/1` and `file:datasync/1`.
-
-  Decided with the user, in a design discussion of its own: its shape. `Fs` has paths and
-  no open file, where the host's sync takes an open file, and a write that survives needs
-  the file synced and, after the rename, its directory. Recommended: one function over a
-  path, a file's or a directory's, with `Fs.write` left as it is, since a write that always
-  synced would make every write pay for a need few have. E.17 changes first.
 - **4. Whether `Tcp` hands a listener over**, feedback 261, added with the user on 2026-11-17
   (the log's *The Server's Answers*, its paragraph *A listener handed over*): a listener
   given to another process, or a listen beside a live one, so that a program takes new code
@@ -505,6 +495,10 @@ Item 167, so that OTP's answer to its report may come first.
   built (the log's *A Job That Ends at Once Has Lost No Line*). The loss the item read
   from the code did not show: a job outside a run is held at a write its stream does not
   take, so what it said on the other stream is written before it finds one gone. §11 stays.
+- **96. A write that reaches the disk**, closed 2026-11-30 (the log's *A Sync Over a
+  Path*), feedback 260. `Fs.sync(path, ms)` has the host sync a regular file or a
+  directory, opened anew, and answers `Left(NotAFile)` for anything else; `Fs.write` is as
+  it was, and the guide shows the replaced file that survives a power loss.
 - **168. A row of the library's bench in a process of its own**, closed 2026-11-30 (the
   log's *A Timing in a Process of Its Own*). `ern_measure` makes each time and each count
   in a process of its own, a side's count before its time, and every host function is a

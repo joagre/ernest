@@ -31,7 +31,7 @@ export fn git(tool : String, arguments : List(String)) : String =
 export fn bytes(tool : String, path : String) : Bytes =
     match Fs.read(Path(path), fileMs) {
         Right(read) -> read
-      | Left(error) -> quit(tool, "cannot read " <> path <> ": " <> Io.show(error))
+      | Left(error) -> quit(tool, "cannot read " <> path <> ": " <> Io.errorText(error))
     }
 
 /// The text of the file at the path, the tool ended where it is not UTF-8.

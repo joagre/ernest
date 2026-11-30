@@ -33,7 +33,7 @@ export fn main() : Unit =
             Io.println("total on b: " <> Io.show(total))
         }
       | Left(error) ->
-            Io.println("no counter found: " <> Io.show(error))
+            Io.println("no counter found: " <> Io.errorText(error))
     }
 
 // Node b's entry point, run with --main: its own process, offered as the service, is the

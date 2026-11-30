@@ -762,6 +762,7 @@ fs_scenarios(Dir, Bytes) ->
     FsMakeTempDir = Fs(makeTempDir),
     FsSetModified = Fs(setModified),
     FsSetMode = Fs(setMode),
+    FsSync = Fs(sync),
     [{<<"Fs.read">>,
       {made(Holding([file]), fun({_, P}) -> fun() -> FsRead(P("file"), 5000) end end),
        made(Holding([file]), fun({In, _}) -> fun() -> file:read_file(In("file"), [raw]) end end)}},
@@ -904,7 +905,20 @@ fs_scenarios(Dir, Bytes) ->
      {<<"Fs.setMode">>,
       {made(Holding([file]), fun({_, P}) -> fun() -> FsSetMode(P("file"), 8#644, 5000) end end),
        made(Holding([file]),
-            fun({In, _}) -> fun() -> file:change_mode(In("file"), 8#644) end end)}}].
+            fun({In, _}) -> fun() -> file:change_mode(In("file"), 8#644) end end)}},
+     %% a file just written synced, beside the host's open, sync and close of
+     %% it: both wait for the disk, so the row is the disk's time and what Ernest
+     %% adds to it, the stat that keeps a named pipe from being opened among it
+     {<<"Fs.sync">>,
+      {made(Holding([file]), fun({_, P}) -> fun() -> FsSync(P("file"), 5000) end end),
+       made(Holding([file]),
+            fun({In, _}) ->
+                    fun() ->
+                            {ok, Fd} = file:open(In("file"), [read, raw]),
+                            ok = file:sync(Fd),
+                            file:close(Fd)
+                    end
+            end)}}].
 
 %% A directory of its own under Dir, holding each of Needs: `file`, Bytes;
 %% `dir`, a directory of SIZE empty files; `link`, a link to the file. The
@@ -927,7 +941,8 @@ fs_need(link, In, _) ->
     file:make_symlink(In("file"), In("link")).
 
 %% The host's side writes to /dev/null, opened in the measurement's
-%% process, whose file it is.
+%% process, whose file it is. Io.log's is the text alone, so that its row
+%% shows what the stamp adds (Appendix E.1).
 io_scenarios(Bytes) ->
     Text = text(?SIZE),
     Io = ern_named:functions('ern@io'),
@@ -935,6 +950,7 @@ io_scenarios(Bytes) ->
     IoPrintln = Io(println),
     IoPrintError = Io(printError),
     IoPrintlnError = Io(printlnError),
+    IoLog = Io(log),
     IoWrite = Io(write),
     IoWriteError = Io(writeError),
     IoDebug = Io(debug),
@@ -946,6 +962,7 @@ io_scenarios(Bytes) ->
      {<<"Io.println">>, {fun() -> IoPrintln(Text) end, Written(Text)}},
      {<<"Io.printError">>, {fun() -> IoPrintError(Text) end, Written(Text)}},
      {<<"Io.printlnError">>, {fun() -> IoPrintlnError(Text) end, Written(Text)}},
+     {<<"Io.log">>, {fun() -> IoLog(Text) end, Written(Text)}},
      {<<"Io.write">>, {fun() -> IoWrite(Bytes) end, Written(Bytes)}},
      {<<"Io.writeError">>, {fun() -> IoWriteError(Bytes) end, Written(Bytes)}},
      %% the descriptor the compiler passes for the value's type (Appendix E.1)

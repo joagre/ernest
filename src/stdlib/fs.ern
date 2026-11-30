@@ -119,6 +119,7 @@ type Msg =
   | MakeTempDir(parent : Path, reply : Reply(Either(Io.Error, Path)))
   | SetModified(path : Path, modified : Int, reply : Reply(Either(Io.Error, Unit)))
   | SetMode(path : Path, mode : Int, reply : Reply(Either(Io.Error, Unit)))
+  | Sync(path : Path, reply : Reply(Either(Io.Error, Unit)))
 
 // Report §8.2: the system reference, the runtime's address of the file system,
 // bound at each start.
@@ -429,6 +430,36 @@ export fn setModified(path : Path, modified : Int, ms : Int) : Either(Io.Error, 
 /// since 0.2.0
 export fn setMode(path : Path, mode : Int, ms : Int) : Either(Io.Error, Unit) =
     asked(fn(reply) = SetMode(=path, =mode, =reply), ms)
+
+/// Answers once the host has written to the disk what the path holds: a
+/// regular file's bytes, or a directory's entries, a file made in it,
+/// renamed into it or removed from it among them. Links are followed, and
+/// a path that names anything else, a named pipe, a device or a socket,
+/// answers `Left(NotAFile)`.
+///
+/// No other function waits for the disk: what one has done may be lost
+/// with the machine's power until a `sync` has answered. `sync` promises no
+/// more than the disk keeps.
+///
+/// ### Examples
+///
+/// A file replaced so that a power loss leaves the old one or the new,
+/// whole: written beside its place, synced, renamed over it, and its
+/// directory synced:
+///
+/// ```ernest
+/// {
+///     let _ <- Fs.write(Path("count.new"), String.toUtf8("42"), 5000);
+///     let _ <- Fs.sync(Path("count.new"), 5000);
+///     let _ <- Fs.rename(Path("count.new"), Path("count"), 5000);
+///     Fs.sync(Path("."), 5000)
+/// }
+/// // => Right(Unit)
+/// ```
+///
+/// since 0.13.0
+export fn sync(path : Path, ms : Int) : Either(Io.Error, Unit) =
+    asked(fn(reply) = Sync(=path, =reply), ms)
 
 // Report Appendix E.17: the request asked of the file system's process,
 // and `Left(Timeout)` where it does not answer within the milliseconds.

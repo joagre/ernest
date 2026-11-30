@@ -1,0 +1,11 @@
+//
+// A program that writes two lines of Io.log and one of printlnError, for
+// the terminal tests: at a terminal none has a time (report Appendix E.1,
+// §11.2).
+//
+
+export fn main() : Unit = {
+    Io.log("one");
+    Io.printlnError("plain");
+    Io.log("two\nlines")
+}

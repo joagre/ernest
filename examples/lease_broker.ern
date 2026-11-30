@@ -430,7 +430,7 @@ export fn visit() : Unit receiving MainMsg =
             printLedger(far)
         }
       | Left(error) ->
-            Io.println("no broker found: " <> Io.show(error))
+            Io.println("no broker found: " <> Io.errorText(error))
     }
 
 //

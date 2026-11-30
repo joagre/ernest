@@ -38,7 +38,7 @@ fn listed(directory : String) : List(String) = {
             List.filter(List.map(entries, fn(entry) = entry.path),
                         fn(path) = Path.extension(path) == Some("times"))
       | Left(error) ->
-            Repository.quit("slowest", "cannot list " <> directory <> ": " <> Io.show(error))
+            Repository.quit("slowest", "cannot list " <> directory <> ": " <> Io.errorText(error))
     };
     let lines =
         List.flatMap(files,

@@ -75,7 +75,7 @@ fn written(directory : String) : Either(String, String) = {
     let text = before <> String.join(lines, "\n") <> following;
     let _ <-
         Either.mapLeft(Fs.write(Path(terminal), String.toUtf8(text), Repository.fileMs),
-                       fn(error) = "cannot write " <> terminal <> ": " <> Io.show(error));
+                       fn(error) = "cannot write " <> terminal <> ": " <> Io.errorText(error));
     Right(Int.toString(List.size(table)) <> " ranges from Unicode " <> version)
 }
 
@@ -88,7 +88,8 @@ fn contents(directory : String, name : String) : Either(String, String) = {
     let path = Path(directory) <> Path(name);
     let bytes <-
         Either.mapLeft(Fs.read(path, Repository.fileMs),
-                       fn(error) = "cannot read " <> Path.toString(path) <> ": " <> Io.show(error));
+                       fn(error) =
+                           "cannot read " <> Path.toString(path) <> ": " <> Io.errorText(error));
     Either.fromOptional(String.fromUtf8(bytes), Path.toString(path) <> " is not UTF-8")
 }
 

@@ -102,6 +102,8 @@ A second `ern stop` while the first waits is a second termination, which ends th
 
 Both `ern stop` and `ern reload` fail where no node holds the file, `ern stop: dir/ernest.pid: no node holds it: no node runs from the directory`, or `no such file or directory` where the node's end removed it, so that no signal reaches a process whose number the file names by chance. Each refuses an `ernest.pid` that is not its user's own, the superuser being refused another user's too: `ern stop: dir/ernest.pid: is another user's, and names no node of this user's` (report §11.2).
 
+A run that is no node writes no `ernest.pid` and is not stopped by `ern stop`. Its process is the runtime's, `beam.smp` to the host, and is found by its program, `pgrep -f counter.erc`; the termination signal ends it as it ends a node.
+
 ### 1.4 Exit statuses and the two streams
 
 A process *faults* when it meets an error it did not expect, a division by zero among them. A node exits with (report §11.8):
@@ -112,7 +114,7 @@ A process *faults* when it meets an error it did not expect, a division by zero 
 - the termination signal itself when termination ends it, which a shell shows as 143 and a service manager counts as a clean stop;
 - 141 when its output, a pipe or a file, can no longer be written; the hangup signal itself, which a shell shows as 129, when its output is a terminal that has gone.
 
-Standard output is the program's own, and the node never changes it. Standard error is the node's: every fault, as `the process of Counter.main:57 faulted: division by zero`, every line of section 7, and the host's reports of a module's `on_load` function that failed, in the host's words (report §11). Where standard error is a file or a pipe, and not a terminal or a service manager's journal (section 1.5), each line begins with its time in UTC, `2026-10-13T14:22:11.836Z the peer a connected`, a report of the host's on its first line alone, so that a file of them is a log (report §11.2). The two streams together are the node's record; keep both.
+Standard output is the program's own, and the node never changes it. Standard error is the node's: every fault, as `the process of Counter.main:57 faulted: division by zero`, every line of section 7, and the host's reports of a module's `on_load` function that failed, in the host's words (report §11). Where standard error is a file or a pipe, and not a terminal or a service manager's journal (section 1.5), each line begins with its time in UTC, `2026-10-13T14:22:11.836Z the peer a connected`, a report of the host's on its first line alone, so that a file of them is a log (report §11.2). A server writes its own lines with `Io.log`, which begin with their time where the node's do; nothing else the program writes is changed (report Appendix E.1). The two streams together are the node's record; keep both.
 
 ### 1.5 Under a service manager
 
@@ -352,7 +354,7 @@ Counter, compiled again
 
 `:reload` finds that the source of `b`'s `Counter` has changed, and `b` compiles the second build from the text the shell sends. `Counter.moved()` runs on `b`, and the shell prints its value with its type: `Code.running` lists the processes running the old loop, `count`, by its name and its message type, which both builds write alike, here the counter `serve` started, and `moved` sends each the `Upgrade` that hands it `countAloud`. Asked again once the counter has taken its `Upgrade`, it finds none.
 
-The tool, the second build's `main`, makes the move from a node of its own, for every peer at once: it moves a counter of its own first, then spawns on each peer a process that moves the peer's counters and tells it how many, one line a peer; the spawn carries `countAloud` to a peer at the first build, which lacks it and keeps it. Section 8 runs it, and a peer it could not start on is a line with the failure, `c: Io.Unreachable`.
+The tool, the second build's `main`, makes the move from a node of its own, for every peer at once: it moves a counter of its own first, then spawns on each peer a process that moves the peer's counters and tells it how many, one line a peer; the spawn carries `countAloud` to a peer at the first build, which lacks it and keeps it. Section 8 runs it, and a peer it could not start on is a line with the failure, `c: unreachable`.
 
 A service under `restarting`, started so that the runtime restarts it at a fault, is moved so only until its next fault, when the restart runs the function the service was started with, the old code (report §6.9). Such a service takes new code as a new service, started when the new build's binding is evaluated, by `Code.load`, the program loading a build into itself (the language guide's §8.4), or a shell's `:reload`, which loads a module's new source in place of the old, and the old service runs on beside it (report §11.2, Appendix E.28).
 
@@ -392,6 +394,7 @@ The first column is the line as it is written, with the peer's name from `ernest
 | `the process of Counter.moving:106 faulted: division by zero, spawned by the peer a` | A process a peer spawned here faulted; its trace follows. | The program's author's; the site says where. |
 | `the end waits for 1 subscriber: Keeper.main` | Termination has told a subscriber and waits for its answer. | Wait, or a second `ern stop` ends at once, losing what it was writing. |
 | `the subscriber Keeper.main answered` | The subscriber has done its work, and the end goes on. Both lines are written at every orderly end of a program with a subscriber, however short the wait. | None. |
+| `ern run: dir: no such file or directory, which --config-dir names; ern config --config-dir dir makes it` | The directory `--config-dir` names is not there; the `ern run` command writes it, and `ern shell` and `ern test` the same. | Make it with the command the line names, or give the directory meant. |
 | `ern run: dir is the configuration directory of the running node N, which ernest.pid names` | A second start from a directory whose `ernest.pid` a running node holds; the `ern run` command writes it, not a node. | Stop the first, or start from the directory meant. |
 | `ern run: a node needs pidfd_open, of Linux 5.3 and later, which this host, Linux 4.15.0-213-generic, does not have` | The operating system cannot say when a process has ended, which a node's lock on `ernest.pid` needs; the `ern run` command writes it. | Run the node on Linux 5.3 or later; in a container, allow the call. |
 | `ern stop: dir/ernest.pid: no node holds it: no node runs from the directory` | `ern stop` or `ern reload` with no running node there; `no such file or directory` where the node's end removed the file. The command writes it. | None; the node is already down. |
@@ -489,4 +492,4 @@ the node b ended
 
 `b` and `c` never connected to each other, and `a` has ended, so no node hears `c`'s end.
 
-**When a step fails.** A `refused` line at the first connection is a key or a floor, section 7's `refused` rows; a `not loaded` line at the tool's spawn is a binding or a host module the peer lacks, section 7's `not loaded` rows; a peer's line that shows a failure in place of a count, `c: Io.Unreachable`, is a peer the tool could not start on, and its reason. Nothing of the above changes the nodes' directories: a deployment that goes wrong is stopped, the files fixed, and started again.
+**When a step fails.** A `refused` line at the first connection is a key or a floor, section 7's `refused` rows; a `not loaded` line at the tool's spawn is a binding or a host module the peer lacks, section 7's `not loaded` rows; a peer's line that shows a failure in place of a count, `c: unreachable`, is a peer the tool could not start on, and its reason. Nothing of the above changes the nodes' directories: a deployment that goes wrong is stopped, the files fixed, and started again.

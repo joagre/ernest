@@ -25,7 +25,7 @@ fn manual(report : String, version : String, pages : String) : Either(String, Li
     let text = Repository.contents("manual", report);
     let entries <-
         Either.mapLeft(Fs.list(Path(pages), Repository.fileMs),
-                       fn(error) = "cannot list " <> pages <> ": " <> Io.show(error));
+                       fn(error) = "cannot list " <> pages <> ": " <> Io.errorText(error));
     let section <-
         Either.fromOptional(toolchain(Markdown.parse(text)),
                             "no section 11. Toolchain in " <> report);

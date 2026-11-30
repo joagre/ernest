@@ -479,7 +479,9 @@ named_directories(Job, Spec, Options) ->
                               {true, _} -> ok;
                               {false, true} -> ern_build:fail(Directory ++ ": not a directory"
                                                               ++ Named);
-                              {false, false} -> no_such_directory(Directory, Named)
+                              {false, false} ->
+                                  no_such_directory(Directory,
+                                                    Named ++ makes_it(Job, Key, Directory))
                           end;
                      ({peer_dir, Directory}) ->
                           %% report §11.7: one that names nothing is refused as a
@@ -494,6 +496,13 @@ named_directories(Job, Spec, Options) ->
                      (_) ->
                           ok
                   end, Options).
+
+%% Report §11.7: a `--config-dir` of a job that starts a node from it says
+%% what makes it.
+makes_it(Job, config_dir, Directory) when Job =:= "run"; Job =:= "shell"; Job =:= "test" ->
+    "; ern config --config-dir " ++ Directory ++ " makes it";
+makes_it(_Job, _Key, _Directory) ->
+    "".
 
 %% Report §11, §11.7: a directory an option names that names nothing, in
 %% the host's words for a missing path, and the option.

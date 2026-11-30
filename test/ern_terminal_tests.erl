@@ -127,6 +127,16 @@ unstamped_at_a_terminal() ->
     ?assertMatch({match, _}, re:run(Screen, "^Faulty\\.main faulted: division by zero",
                                     [multiline])).
 
+%% report Appendix E.1, §11.2: at a terminal a line of Io.log is bare, as
+%% a fault line is, and so is a line of printlnError
+logged_at_a_terminal_test_() ->
+    ern_harness:counted_test({waits, 3}, fun logged_at_a_terminal/0).
+
+logged_at_a_terminal() ->
+    ok = build("fixtures/terminal/logged.ern", "fixtures/terminal"),
+    {0, Screen} = pty("../bin/ern run build/terminal/logged.erc", [{expect, "lines"}]),
+    ?assertEqual([<<"one">>, <<"plain">>, <<"two">>, <<"lines">>], lines(Screen)).
+
 %% report §12.1: a key is read as UTF-8 whatever the host's locale, and the
 %% terminal's interrupt arrives as `Interrupt` to a program that reads
 %% keys. A regression test: the interrupt's signal was turned back on for

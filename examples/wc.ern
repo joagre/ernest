@@ -72,14 +72,13 @@ fn read(name : String) : Either(String, Counts) = {
     }
 }
 
-// The errors the program says in its own words, and the rest as the
-// library shows them.
+// The errors the program says in its own words, and the rest in the
+// library's.
 fn errorText(error : Io.Error) : String =
     match error {
         Io.NotFound -> "no such file"
-      | Io.Denied -> "permission denied"
       | Io.NotAFile -> "not a regular file"
-      | _ -> Io.show(error)
+      | _ -> Io.errorText(error)
     }
 
 // The lines counted as `wc` counts them, by their line feeds, so that a

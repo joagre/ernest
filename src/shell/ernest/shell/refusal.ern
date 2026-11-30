@@ -27,16 +27,14 @@ export fn textFromWorkingDirectory(path : Path) : String =
     controlFree(fromWorkingDirectory(path))
 
 /// Report §11.2: the host's reason for a file a job could not read, write
-/// or make, in §11's words where it has them and the job's own where it has
-/// none; an error no file call answers is shown as `Io` shows it.
+/// or make, in §11's words where they are a file's and `Io.errorText`'s
+/// elsewhere (Appendix E.1).
 export fn trouble(error : Io.Error) : String =
     match error {
         Io.NotFound -> "no such file or directory"
-      | Io.Denied -> "permission denied"
       | Io.Timeout -> "the file system did not answer"
       | Io.Invalid -> "the path is not one the host can take"
-      | Io.Other(text) -> text
-      | _ -> Io.show(error)
+      | _ -> Io.errorText(error)
     }
 
 /// Report §11, §2.1: a path, a word of the command line or a text read from
@@ -106,16 +104,18 @@ let fromRoot =
                              #("/home/a/.ernest/startup", "a/x")))
 
 let reasons =
-    Test.Case(name = "a file's trouble is said in §11's words, or the host's",
+    Test.Case(name = "a file's trouble is said in §11's words, the host's or Io.errorText's",
               run = fn() =
                   Test.equal(List.map([Io.NotFound,
                                        Io.Denied,
                                        Io.Timeout,
                                        Io.Invalid,
-                                       Io.Other("no space left on device")],
+                                       Io.Other("no space left on device"),
+                                       Io.NotUtf8(<<255>>)],
                                       trouble),
                              ["no such file or directory",
                               "permission denied",
                               "the file system did not answer",
                               "the path is not one the host can take",
-                              "no space left on device"]))
+                              "no space left on device",
+                              "not UTF-8"]))

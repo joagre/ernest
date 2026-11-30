@@ -1495,20 +1495,32 @@ kill_reaches_a_program_out_of_its_group() ->
     ok = file:delete(Fifo),
     ?assertEqual({0, normal}, {Ended, RunEnded}).
 
-%% report Appendix E.23: a `workingDirectory` that is empty answers
-%% `Left(Invalid)`, as a variable's empty name does, before the helper is
-%% opened. A regression test: the empty directory reached the helper, whose
-%% `chdir` failed, and the start answered `Left(Other(": NotFound"))`, a
-%% line that named no directory; a directory the helper cannot enter, whose
-%% answer names it, is not covered
+%% report Appendix E.23, E.17: a `workingDirectory` that is empty answers
+%% `Left(NotFound)`, as an empty path does, before the helper is opened,
+%% under pipes, under a terminal and to `run`; one that holds U+0000 answers
+%% `Left(Invalid)`. A regression test: the empty directory reached the
+%% helper, whose `chdir` failed, and the start answered
+%% `Left(Other(": NotFound"))`, a line that named no directory; a directory
+%% the helper cannot enter, whose answer names it, is not covered
 empty_working_directory_test() ->
     Self = self(),
+    In = fun(Directory) ->
+                 {'Command', <<"true">>, [], <<>>, {'Inherited', []}, {'Path', Directory}}
+         end,
+    Size = {'Size', 24, 80},
     ok = ern_rt:run_main(
            fun() ->
-               Command = {'Command', <<"true">>, [], <<>>, {'Inherited', []}, {'Path', <<>>}},
-               Self ! {started, started(Command)}
+               Self ! {started, [started(In(<<>>)),
+                                 ern_rt:call_forever(ern_rt:system_process(os),
+                                                     fun(Reply) ->
+                                                         {'StartTerminal', In(<<>>), Size, Self,
+                                                          Reply}
+                                                     end),
+                                 (ern_named:function('ern@os', run))(In(<<>>), 5000),
+                                 started(In(<<"a", 0>>))]}
            end, <<"main">>, ern_helpers:quiet()),
-    ?assertEqual({'Left', 'Invalid'}, ern_waits:wait(started)).
+    ?assertEqual([{'Left', 'NotFound'}, {'Left', 'NotFound'}, {'Left', 'NotFound'},
+                  {'Left', 'Invalid'}], ern_waits:wait(started)).
 
 %% report Appendix E.23: a signal sent once the program has exited answers
 %% `Left(Closed)`, and one the program handles is the program's to act on,

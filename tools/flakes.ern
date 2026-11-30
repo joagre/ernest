@@ -112,14 +112,14 @@ fn hunted(hunt : Hunt) : Either(String, Int) receiving HuntMsg = {
     let _ <-
         Either.mapLeft(Fs.makeDir(records, Repository.fileMs),
                        fn(error) =
-                           "cannot make " <> Path.toString(records) <> ": " <> Io.show(error));
+                           "cannot make " <> Path.toString(records) <> ": " <> Io.errorText(error));
     let _ <- List.tryForEach(hunt.parts, fn(part) = cleared(records, part));
     let loops <-
         Either.mapLeft(List.tryMap(List.range(1, hunt.loops), fn(_) = Os.start(busyLoop)),
-                       fn(error) = "cannot start a busy loop: " <> Io.show(error));
+                       fn(error) = "cannot start a busy loop: " <> Io.errorText(error));
     let rounds <-
         Either.mapLeft(Fs.makeTempDir(Repository.fileMs),
-                       fn(error) = "cannot make the rounds' directory: " <> Io.show(error));
+                       fn(error) = "cannot make the rounds' directory: " <> Io.errorText(error));
     let until = Clock.now() + 60000 * hunt.minutes;
     let hunter = self();
     let hosts = List.map(hunt.parts, fn(part) = {
@@ -207,7 +207,10 @@ fn relay(host : Address(Os.ProgramMsg), errors : Path, pending : Bytes) : Either
                 Right(_) ->
                     Unit
               | Left(error) ->
-                    said("cannot append to " <> Path.toString(errors) <> ": " <> Io.show(error))
+                    said("cannot append to "
+                             <> Path.toString(errors)
+                             <> ": "
+                             <> Io.errorText(error))
             };
             relay(host, errors, pending)
         }
@@ -264,7 +267,7 @@ fn partSummary(part : Part, records : Path, outcome : Outcome) : Either(String, 
     let ending = match outcome {
         Ran(status = 0) -> ""
       | Ran(=status) -> "ended before its time, with status " <> Int.toString(status)
-      | NotRun(=error) -> "could not be run: " <> Io.show(error)
+      | NotRun(=error) -> "could not be run: " <> Io.errorText(error)
     };
     let _ <- if ending == "" then
         Right(Unit)
@@ -273,7 +276,10 @@ fn partSummary(part : Part, records : Path, outcome : Outcome) : Either(String, 
                                  String.toUtf8("\n== " <> part.name <> " " <> ending <> "\n"),
                                  Repository.fileMs),
                        fn(error) =
-                           "cannot append to " <> Path.toString(file) <> ": " <> Io.show(error));
+                           "cannot append to "
+                               <> Path.toString(file)
+                               <> ": "
+                               <> Io.errorText(error));
     let rounds <- linesOf(partFile(records, part, Rounds));
     let recorded <- linesOf(file);
     let seconds = List.filterMap(rounds, String.toInt);
@@ -323,9 +329,12 @@ fn cleared(records : Path, part : Part) : Either(String, Unit) =
     List.tryForEach(partFiles, fn(file) = {
         let path = partFile(records, part, file);
         match Fs.remove(path, Repository.fileMs) {
-            Right(_) -> Right(Unit)
-          | Left(Io.NotFound) -> Right(Unit)
-          | Left(error) -> Left("cannot remove " <> Path.toString(path) <> ": " <> Io.show(error))
+            Right(_) ->
+                Right(Unit)
+          | Left(Io.NotFound) ->
+                Right(Unit)
+          | Left(error) ->
+                Left("cannot remove " <> Path.toString(path) <> ": " <> Io.errorText(error))
         }
     })
 
@@ -334,7 +343,7 @@ fn linesOf(path : Path) : Either(String, List(String)) =
     match Fs.read(path, Repository.fileMs) {
         Right(bytes) -> Right(String.lines(String.fromUtf8Lossy(bytes)))
       | Left(Io.NotFound) -> Right([])
-      | Left(error) -> Left("cannot read " <> Path.toString(path) <> ": " <> Io.show(error))
+      | Left(error) -> Left("cannot read " <> Path.toString(path) <> ": " <> Io.errorText(error))
     }
 
 // Removes the rounds' directory, which the program made, with everything in
@@ -343,7 +352,7 @@ fn linesOf(path : Path) : Either(String, List(String)) =
 fn removed(path : Path) : Either(String, Unit) = {
     let finished <-
         Either.mapLeft(Os.run(Os.command("rm", ["-rf", Path.toString(path)]), Repository.fileMs),
-                       fn(error) = "cannot run rm: " <> Io.show(error));
+                       fn(error) = "cannot run rm: " <> Io.errorText(error));
     if finished.status == 0 then
         Right(Unit)
     else

@@ -299,7 +299,7 @@ fn absent(out : Path) : Either(String, Unit) =
             Left(Path.toString(out)
                      <> " is there already; the site is written into a new directory")
       | Left(error) ->
-            Left("cannot read " <> Path.toString(out) <> ": " <> Io.show(error))
+            Left("cannot read " <> Path.toString(out) <> ": " <> Io.errorText(error))
     }
 
 // Every template and fragment under site/templates/, by its path there.

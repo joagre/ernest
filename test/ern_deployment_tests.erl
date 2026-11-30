@@ -322,7 +322,7 @@ upgrade(Base) ->
     {_, Again} = node(Base, Tool),
     ?assertEqual(0, Again()),
     {Out, _} = ern_harness:said(A),
-    ern_harness:has(Out, "\nc: Io.Unreachable\n"),
+    ern_harness:has(Out, "\nc: unreachable\n"),
     ern_harness:stop(B, WaitB).
 
 %%
@@ -537,6 +537,18 @@ another_build(Base) ->
     {1, "", Err} = job(Base, "run --config-dir s stale.erc"),
     ?assertNot(filelib:is_file(filename:join(Dir, "ernest.pid"))),
     cataloged(Err, "7", "compiled by another build", [{"prog.erc", "stale.erc"}]).
+
+%% guide/deployment.md, section 7, report §11.7: a `--config-dir` that names
+%% nothing is refused with what makes it, and nothing is made
+missing_directory_test_() ->
+    ern_harness:nodes_test({waits, 1}, fun missing_directory/1).
+
+missing_directory(Base) ->
+    {1, "", Err} = job(Base, "run --config-dir absent"),
+    ?assertNot(filelib:is_file(filename:join(Base, "absent"))),
+    %% the guide's `dir` stands twice, and not in the option's name
+    cataloged(Err, "7", "makes it", [{"run: dir", "run: absent"},
+                                     {"config-dir dir", "config-dir absent"}]).
 
 %% guide/deployment.md, sections 7 and 5: every line the guide quotes
 %% there is held to a node's or a shell's by a check that names it, beside

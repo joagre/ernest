@@ -215,6 +215,33 @@ export fn readLine() : Optional(String) =
 export fn read() : Optional(Bytes) =
     Address.callForever(stdin, Read)
 
+/// Writes the string to standard error and a line feed after it, in one
+/// write, as `printlnError` does, with the time first where the job's own
+/// lines carry one: where standard error is neither a terminal nor a
+/// service manager's journal (report §11.2). The time is the call's, in UTC
+/// as RFC 3339 writes it, written once before the text whatever line feeds
+/// it holds. A server writes its own lines with it, which then stand among
+/// the node's.
+///
+/// ### Examples
+///
+/// Prints `a server started` on standard error, written to a file as
+/// `2026-09-27T14:22:11.836Z a server started`:
+///
+/// ```ernest
+/// Io.log("a server started")
+/// // => Unit
+/// ```
+///
+/// since 0.13.0
+export fn log(text : String) : Unit =
+    writeTo(stderr, String.toUtf8(stamp() <> text <> "\n"))
+
+// Report §11.2: what the job's own lines begin with, the time now or
+// nothing, as the runtime decides it for them.
+foreign fn stamp() : String =
+    "ern_job_line:stamp/0"
+
 /// Writes the bytes to standard output, as they are.
 ///
 /// ### Examples
@@ -292,3 +319,51 @@ export fn debug(value : a) : a needs a.show = {
     printlnError(show(value));
     value
 }
+
+/// The error in words, to stand after a program's own: `not found` for
+/// `NotFound`, `timed out` for `Timeout`, and `not UTF-8` for `NotUtf8`,
+/// without its bytes. `NotLoaded(text)` and `Other(text)` are their `text`.
+///
+/// A program words the cases it cares about by its own `match` and leaves
+/// the rest to `errorText`.
+///
+/// ### Examples
+///
+/// A file that is not there, said after the program's words:
+///
+/// ```ernest
+/// match Fs.read(Path("no-such-file"), 1000) {
+///     Left(Io.Denied) -> "the file is not ours to read"
+///   | Left(error) -> "cannot read the file: " <> Io.errorText(error)
+///   | Right(_) -> "read"
+/// }
+/// // => "cannot read the file: not found"
+/// ```
+///
+/// ```ernest
+/// Io.errorText(Io.NotUtf8(<<104, 105, 255>>))
+/// // => "not UTF-8"
+/// ```
+///
+/// since 0.13.0
+export fn errorText(error : Error) : String =
+    // Report Appendix E.1: a clause for each constructor and no other, so
+    // that a constructor added has words before the module compiles.
+    match error {
+        NotFound -> "not found"
+      | Denied -> "permission denied"
+      | Refused -> "connection refused"
+      | Closed -> "closed"
+      | Timeout -> "timed out"
+      | NotATerminal -> "not a terminal"
+      | NotAFile -> "the wrong kind of file"
+      | Exists -> "already exists"
+      | NotUtf8(_) -> "not UTF-8"
+      | Invalid -> "invalid argument"
+      | NotListed -> "not listed"
+      | Unreachable -> "unreachable"
+      | NotOffered -> "not offered"
+      | OtherType -> "offered at another type"
+      | NotLoaded(text) -> text
+      | Other(text) -> text
+    }

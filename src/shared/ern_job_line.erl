@@ -5,7 +5,8 @@
 %% nodes and the shell, which write such lines.
 -module(ern_job_line).
 
--export([set_error_device/1, error_line/1, set_stamped/1, is_stamped/0, stamp/1, stamp/2]).
+-export([set_error_device/1, error_line/1, set_stamped/1, is_stamped/0, stamp/0, stamp/1,
+         stamp/2]).
 
 %% Report §12.5, §11.2: the job's own standard error, the device the job
 %% writes its own lines on, put as the job starts.
@@ -33,6 +34,12 @@ set_stamped(Stamped) ->
 -spec is_stamped() -> boolean().
 is_stamped() ->
     persistent_term:get({?MODULE, stamped}, false).
+
+%% Report Appendix E.1, §11.2: what a line of `Io.log` begins with, as the
+%% job's own lines begin, the time now.
+-spec stamp() -> binary().
+stamp() ->
+    iolist_to_binary(stamp(is_stamped())).
 
 %% Report §11.2, §12.5: what a line on standard error begins with, a fault's
 %% or a node's: its time, in UTC as RFC 3339 writes it, where the lines are

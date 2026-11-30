@@ -234,13 +234,10 @@ fn socketErrorText(error : Http.SocketError) : String =
       | Http.Socket(socketError) -> errorText(socketError)
     }
 
-// The errors the program says in its own words, and the rest as the
-// library shows them.
+// The errors the program says in its own words, and the rest in the
+// library's.
 fn errorText(error : Io.Error) : String =
     match error {
-        Io.Timeout -> "timed out"
-      | Io.Closed -> "the connection closed"
-      | Io.Refused -> "connection refused"
-      | Io.Other(text) -> text
-      | _ -> Io.show(error)
+        Io.Closed -> "the connection closed"
+      | _ -> Io.errorText(error)
     }

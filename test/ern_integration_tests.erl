@@ -202,7 +202,7 @@ word_frequency() ->
     ?assertEqual(<<"most frequent: the, on">>, Frequent),
     ?assertEqual({2, <<"usage: word_frequency file\n">>},
                  sh("../bin/ern run build/word_frequency.erc")),
-    ?assertEqual({1, <<"word_frequency: fixtures/input/absent.txt: Io.NotFound\n">>},
+    ?assertEqual({1, <<"word_frequency: fixtures/input/absent.txt: not found\n">>},
                  sh("../bin/ern run build/word_frequency.erc fixtures/input/absent.txt")).
 
 %% report §6.10, §8.7, §11.1, Appendix E.28: the upgrade example's two
@@ -2240,6 +2240,41 @@ stamped() ->
                 ++ " ../bin/ern run " ++ Dir ++ "/faulty.erc 2> " ++ ErrorFile),
     ?assertMatch({ok, <<"Faulty.main faulted: division by zero\n    erlang:'div'/2\n"
                         "    Faulty.main:3\n", _/binary>>}, file:read_file(ErrorFile)).
+
+%% report Appendix E.1, §11.2: where standard error is a file, a line of
+%% Io.log begins with its time as the fault line of the same run does, in
+%% UTC as RFC 3339 writes it, once for a text of two lines, and a line of
+%% printlnError does not; where it is a journal, as JOURNAL_STREAM names
+%% it, neither does, and a terminal's is ern_terminal_tests' to show
+logged_test_() ->
+    ern_harness:counted_test({waits, 3}, fun logged/0).
+
+logged() ->
+    Dir = "build/logged",
+    ok = filelib:ensure_path(Dir),
+    ok = file:write_file(Dir ++ "/logged.ern",
+                         "export fn main() : Unit = {\n"
+                         "    Io.log(\"one\");\n"
+                         "    Io.printlnError(\"plain\");\n"
+                         "    Io.log(\"two\\nlines\");\n"
+                         "    let z = List.size([]);\n"
+                         "    let _ = 1 / z;\n"
+                         "    Unit\n"
+                         "}\n"),
+    0 = build("--source-root " ++ Dir ++ " " ++ Dir ++ "/logged.ern"),
+    ErrorFile = Dir ++ "/err",
+    {1, _} = sh("../bin/ern run " ++ Dir ++ "/logged.erc 2> " ++ ErrorFile),
+    {ok, Stamped} = file:read_file(ErrorFile),
+    Time = "[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\\.[0-9]{3}Z ",
+    ?assertMatch({match, _}, re:run(Stamped, "^" ++ Time ++ "one\nplain\n" ++ Time
+                                    ++ "two\nlines\n" ++ Time
+                                    ++ "Logged\\.main faulted: division by zero\n")),
+    ok = file:write_file(ErrorFile, <<>>),
+    {ok, #file_info{major_device = Device, inode = Inode}} = file:read_file_info(ErrorFile),
+    {1, _} = sh("env JOURNAL_STREAM=" ++ integer_to_list(Device) ++ ":" ++ integer_to_list(Inode)
+                ++ " ../bin/ern run " ++ Dir ++ "/logged.erc 2> " ++ ErrorFile),
+    ?assertMatch({ok, <<"one\nplain\ntwo\nlines\nLogged.main faulted: division by zero\n",
+                        _/binary>>}, file:read_file(ErrorFile)).
 
 %% report §8.6, §11.2: the host's termination and hangup end `ern run` by the
 %% signal itself once its output is flushed, so that the process that started

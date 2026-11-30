@@ -52,7 +52,7 @@ export fn main() : Unit =
                       | None -> fail(name <> ": not UTF-8 text")
                     }
               | Left(error) ->
-                    fail(name <> ": " <> Io.show(error))
+                    fail(name <> ": " <> Io.errorText(error))
             }
       | _ -> {
             Io.printlnError("usage: word_frequency file");

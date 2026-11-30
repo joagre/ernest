@@ -27,7 +27,7 @@ A counter is a process that holds a number. A spawn names its function by hash, 
 ```ernest-fragment
 match Peer.spawn("foo", fn() = count(0), 5000) {
     Right(counter) -> send(counter, Inc(5))
-  | Left(error) -> Io.println("no foo: " <> Io.show(error))
+  | Left(error) -> Io.println("no foo: " <> Io.errorText(error))
 }
 ```
 
@@ -40,7 +40,7 @@ A computation needs room more than a place, so it need not name a node at all. `
 ```ernest-fragment
 match Peer.computeAnywhere(fn() = render(scene, row), 5000) {
     Right(pixels) -> putRow(row, pixels)
-  | Left(error) -> Io.println("no peer: " <> Io.show(error))
+  | Left(error) -> Io.println("no peer: " <> Io.errorText(error))
 }
 ```
 

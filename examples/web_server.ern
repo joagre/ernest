@@ -50,7 +50,7 @@ export fn main() : Unit = {
             acceptor(sessions, listener)
         }
       | Left(error) ->
-            Io.println("cannot listen: " <> errorText(error))
+            Io.log("cannot listen: " <> Io.errorText(error))
     }
 }
 
@@ -85,7 +85,7 @@ fn acceptor(sessions : Address(SessionMsg), listener : Address(Tcp.ListenerMsg))
             acceptor(sessions, listener)
         }
       | Left(error) ->
-            Io.println("cannot accept: " <> errorText(error))
+            Io.log("cannot accept: " <> Io.errorText(error))
     }
 
 // One process per connection: reads a request, writes a response, closes.
@@ -126,15 +126,6 @@ fn response(status : Int, headers : List(Http.Header)) : Http.Response =
 fn closingHeaders() : List(Http.Header) =
     [Http.Header(name = "Date", value = Http.date(Clock.now())),
      Http.Header(name = "Connection", value = "close")]
-
-// The errors the program says in its own words, and the rest as the
-// library shows them.
-fn errorText(error : Io.Error) : String =
-    match error {
-        Io.Denied -> "permission denied"
-      | Io.Other(text) -> text
-      | _ -> Io.show(error)
-    }
 
 //
 // Session ids

@@ -33,13 +33,13 @@
 export fn main() : Unit =
     match Tcp.listen("127.0.0.1", 0) {
         Left(error) -> {
-            Io.printlnError("shout: cannot listen: " <> Io.show(error));
+            Io.log("shout: cannot listen: " <> Io.errorText(error));
             Os.exit(1)
         }
       | Right(listener) ->
             match Tcp.port(listener) {
                 Left(error) -> {
-                    Io.printlnError("shout: no port: " <> Io.show(error));
+                    Io.log("shout: no port: " <> Io.errorText(error));
                     Os.exit(1)
                 }
               | Right(port) -> {
@@ -59,7 +59,7 @@ fn accepting(listener : Address(Tcp.ListenerMsg)) : Unit =
             accepting(listener)
         }
       | Left(error) ->
-            Io.printlnError("shout: cannot accept: " <> Io.show(error))
+            Io.log("shout: cannot accept: " <> Io.errorText(error))
     }
 
 // Answers each line that has arrived, and reads for more, until the client

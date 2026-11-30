@@ -1062,6 +1062,29 @@ io_read_line_test() ->
     ?assertEqual(ok, Result),
     ?assertEqual([{'Some', <<"one">>}, {'Some', <<"two">>}, 'None'], ern_helpers:taken(read)).
 
+%% report Appendix E.1: errorText is each error in its words, the fourteen
+%% constructors that hold no text in their order, and the text of
+%% NotLoaded and of Other
+io_error_text_test() ->
+    ErrorText = ern_named:function('ern@io', errorText),
+    ?assertEqual([<<"not found">>, <<"permission denied">>, <<"connection refused">>,
+                  <<"closed">>, <<"timed out">>, <<"not a terminal">>,
+                  <<"the wrong kind of file">>, <<"already exists">>, <<"not UTF-8">>,
+                  <<"invalid argument">>, <<"not listed">>, <<"unreachable">>,
+                  <<"not offered">>, <<"offered at another type">>,
+                  <<"the binding M.limit has no value here">>, <<"address already in use">>],
+                 lists:map(ErrorText,
+                           ['NotFound', 'Denied', 'Refused', 'Closed', 'Timeout', 'NotATerminal',
+                            'NotAFile', 'Exists', {'NotUtf8', <<104, 105, 255>>}, 'Invalid',
+                            'NotListed', 'Unreachable', 'NotOffered', 'OtherType',
+                            {'NotLoaded', <<"the binding M.limit has no value here">>},
+                            {'Other', <<"address already in use">>}])).
+
+%% report Appendix E.1: NotUtf8's words hold none of its bytes
+io_error_text_without_bytes_test() ->
+    Text = (ern_named:function('ern@io', errorText))({'NotUtf8', <<"secret", 255>>}),
+    ?assertEqual(nomatch, binary:match(Text, [<<"secret">>, <<"255">>, <<"<<">>])).
+
 %% report Appendix E.17, E.23: an entry holds its file's permission bits,
 %% as Fs.setMode takes them and without the host's type bits, and the
 %% host's number for the user it belongs to, which is Os.user for a file
@@ -1382,6 +1405,80 @@ fs_named_pipe_test() ->
                            end, <<"fs_named_pipe_test">>, #{})),
         Refused = {'Left', 'NotAFile'},
         ?assertEqual(lists:duplicate(6, Refused) ++ [{'Right', <<"hi">>}], ern_helpers:taken(fs))
+    end).
+
+%% report Appendix E.17: sync answers Right(Unit) for a regular file and a
+%% directory, and for a link to each, its links followed; NotFound for a
+%% path that names nothing and for the empty path, Invalid for one that
+%% holds U+0000, Timeout for a time of 0, and NotAFile for a device and a
+%% named pipe, which it answers without waiting for a writer, the time
+%% given far longer than the answer takes. No test here can hold that the
+%% bytes reached the disk: the host's sync answers the same where they are
+%% in the kernel's cache alone
+fs_sync_test() ->
+    Self = self(),
+    scratch("ern_sync_", fun(Dir) ->
+        "" = os:cmd("mkfifo " ++ filename:join(Dir, "pipe")),
+        ok = file:write_file(filename:join(Dir, "plain"), <<"hi">>),
+        ok = file:make_dir(filename:join(Dir, "shelf")),
+        ok = file:make_symlink("plain", filename:join(Dir, "to_plain")),
+        ok = file:make_symlink("shelf", filename:join(Dir, "to_shelf")),
+        InDir = fun(Name) -> {'Path', unicode:characters_to_binary(filename:join(Dir, Name))} end,
+        Sync = ern_named:function('ern@fs', sync),
+        Paths = [InDir("plain"), InDir("shelf"), InDir("to_plain"), InDir("to_shelf"),
+                 {'Path', unicode:characters_to_binary(Dir)}, InDir("missing"), {'Path', <<>>},
+                 {'Path', <<"a", 0>>}, {'Path', <<"/dev/null">>}, InDir("pipe")],
+        ?assertEqual(ok, ern_rt:run_main(
+                           fun() ->
+                               Self ! {synced, [Sync(Path, 60000) || Path <- Paths]
+                                               ++ [Sync(InDir("plain"), 0)]}
+                           end, <<"fs_sync_test">>, #{})),
+        ?assertEqual(lists:duplicate(5, {'Right', 'Unit'})
+                     ++ [{'Left', 'NotFound'}, {'Left', 'NotFound'}, {'Left', 'Invalid'},
+                         {'Left', 'NotAFile'}, {'Left', 'NotAFile'}, {'Left', 'Timeout'}],
+                     ern_waits:wait(synced))
+    end).
+
+%% report Appendix E.17: an empty path names no file, and each function
+%% answers NotFound for it, each of the two paths of rename, copy,
+%% makeSymlink and makeHardLink among them, the other naming a file that is
+%% there or a name that is free. Written after the code
+fs_empty_path_test() ->
+    Self = self(),
+    scratch("ern_empty_", fun(Dir) ->
+        ok = file:write_file(filename:join(Dir, "plain"), <<"hi">>),
+        InDir = fun(Name) -> {'Path', unicode:characters_to_binary(filename:join(Dir, Name))} end,
+        Empty = {'Path', <<>>},
+        Plain = InDir("plain"),
+        Free = InDir("free"),
+        Fs = ern_named:functions('ern@fs'),
+        Calls = [fun() -> Fs(read)(Empty, 1000) end,
+                 fun() -> Fs(readRange)(Empty, 0, 1, 1000) end,
+                 fun() -> Fs(write)(Empty, <<"x">>, 1000) end,
+                 fun() -> Fs(append)(Empty, <<"x">>, 1000) end,
+                 fun() -> Fs(list)(Empty, 1000) end,
+                 fun() -> Fs(stat)(Empty, 1000) end,
+                 fun() -> Fs(makeDir)(Empty, 1000) end,
+                 fun() -> Fs(remove)(Empty, 1000) end,
+                 fun() -> Fs(rename)(Empty, Free, 1000) end,
+                 fun() -> Fs(rename)(Plain, Empty, 1000) end,
+                 fun() -> Fs(copy)(Empty, Free, 1000) end,
+                 fun() -> Fs(copy)(Plain, Empty, 1000) end,
+                 fun() -> Fs(makeSymlink)(Empty, Plain, 1000) end,
+                 fun() -> Fs(makeSymlink)(Free, Empty, 1000) end,
+                 fun() -> Fs(makeHardLink)(Empty, Plain, 1000) end,
+                 fun() -> Fs(makeHardLink)(Free, Empty, 1000) end,
+                 fun() -> Fs(readLink)(Empty, 1000) end,
+                 fun() -> Fs(makeFile)(Empty, <<"x">>, 1000) end,
+                 fun() -> Fs(setModified)(Empty, 0, 1000) end,
+                 fun() -> Fs(setMode)(Empty, 8#644, 1000) end],
+        ?assertEqual(ok, ern_rt:run_main(
+                           fun() -> Self ! {fs, [Call() || Call <- Calls]} end,
+                           <<"fs_empty_path_test">>, #{})),
+        ?assertEqual(lists:duplicate(length(Calls), {'Left', 'NotFound'}),
+                     ern_waits:wait(fs)),
+        ?assertEqual([], [Name || Name <- ["free"], filelib:is_file(filename:join(Dir, Name))]),
+        ?assertEqual({ok, <<"hi">>}, file:read_file(filename:join(Dir, "plain")))
     end).
 
 %% report Appendix E.17, E.1: a path whose segment before its last names a
