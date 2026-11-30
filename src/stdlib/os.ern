@@ -583,7 +583,7 @@ export fn read(program : Address(ProgramMsg), ms : Int) : Either(Io.Error, Outpu
 /// `read` answers it without a time: it waits without a limit. A read whose
 /// caller has ended before it is answered is dropped, and what it would have
 /// taken is the next read's. Each read after the one that answered the exit
-/// status answers it again.
+/// status answers it again. It answers no `Left`.
 ///
 /// ### Errors
 ///

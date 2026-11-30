@@ -924,7 +924,7 @@ An echo comes among what the program writes, so the echo of a line written while
 
 When `ms` milliseconds pass first, `read` answers `Left(Timeout)`, the program running on, and what it writes meanwhile is the next read's; a read or a write given 0 answers `Left(Timeout)` before any other answer, whatever the program's state (E.0 shape rule 8).
 
-`readForever(program)` is `read` without a time: it waits without a limit, and answers as `read` does, but for `Left(Timeout)`, and on a program whose process has ended faults, as below.
+`readForever(program)` is `read` without a time: it waits without a limit. `read` answers two `Left`s, `Left(Timeout)` and, on a program whose process has ended, `Left(Closed)`; `readForever` answers none, and on such a program faults, as below.
 
 A program ends by its own exit, by a signal `signal` sends that it does not handle, or by `kill`, and has no `close`. A program is killed when its process is killed or a fault ends it (§6.5). Its process is owned by the process that called `start` or `startTerminal`, and `give(program, process)` makes another its owner; it is killed when its owner dies, a program given to a process that has ended at once, and a restart is no death (§6.9). The processes the program started that are still in its process group are killed with it. Its process lives on after the program has exited, as a socket's does after its connection closes (Appendix E.18), until it is killed, until a fault ends it, until its owner dies or until the Ernest program ends, and each `read` after the one that answered `Exited(status)` answers `Exited(status)` again.
 
