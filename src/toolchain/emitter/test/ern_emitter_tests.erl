@@ -167,6 +167,33 @@ validator_refusal_compiled_again_test() ->
                  compile:noenv_forms(Forms, [return_errors])),
     ?assertEqual({ok, <<"-79\n">>}, ern_program:run(Text)).
 
+%% report §11, and docs/otp_bugs.md's report 3, the same defect of the
+%% type pass through rem in its other symptom: a module whose type pass
+%% the host's compiler crashes in, a function its bounds of a `rem` left
+%% reachable and no call reaches, joining the types of no argument, is
+%% compiled again without that pass, and runs. Written before the code;
+%% the shape is the one `make test-typed` found (seed 71471221), reduced.
+%% It also holds that the host still crashes on the module, so that it
+%% fails, and says the workaround can go, once an OTP with the fix runs it
+type_pass_crash_compiled_again_test() ->
+    Text = "fn g(x : Int, xs : List(Int)) : Int =\n"
+           "    match List.size(xs) % x {\n"
+           "        -1 -> h(x)\n"
+           "      | _ -> 0\n"
+           "    }\n"
+           "\n"
+           "fn h(x : Int) : Int = 1\n"
+           "\n"
+           "export fn f(x : Int, xs : List(Int)) : #(Int, Int) = #(g(-2, xs), g(x, xs))\n"
+           "\n"
+           "export fn main() : Unit = Io.println(Io.show(f(3, [1])))\n",
+    {ok, Typed, _, Env} = ern_typecheck:check_string(['M'], Text),
+    Forms = ern_compile:forms(['M'], Typed, Env),
+    ?assertMatch({error, [{_, [{none, compile, {crash, beam_ssa_opt, function_clause,
+                                                [{beam_types, join, [[]], _} | _]}}]}], _},
+                 compile:noenv_forms(Forms, [return_errors])),
+    ?assertEqual({ok, <<"#(0, 0)\n">>}, ern_program:run(Text)).
+
 %% report §3.5, §4.8, §5.8, §11.1, and docs/otp_bugs.md's report 27, the
 %% compiler's destructive update pass growing a literal binary in place: a
 %% field selected from an `if` whose arm the host's compiler can tell

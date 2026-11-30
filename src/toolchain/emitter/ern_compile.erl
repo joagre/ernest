@@ -25,6 +25,10 @@
 -include_lib("checker/include/ern_canonical.hrl").
 -include_lib("emitter/include/ern_unit.hrl").
 
+%% Report §8.6: each receive that can wait, by its kind (docs/code_style.md).
+-receives({answered_at_once, [taken/2]}).
+-receives({own_process, [kept/2]}).
+
 %% What a link reads a reference by (link/5): the module's namespace, the
 %% namespace its forms write its names under, the checker's environment and
 %% the unit of each namespace whose unit is not its module's Erlang name.
@@ -214,7 +218,10 @@ recorded_foreign(#foreign_function{qualified_name = QualifiedName} = Declaration
 %% Report §11.1: a unit's abstract forms compiled by the host, with its
 %% chunks, or the host's errors. A build's errors are a defect of the
 %% toolchain (compile/5); a unit made from forms that arrived answers them
-%% as the peer's reason (ern_arrival, §12.7).
+%% as the peer's reason (ern_arrival, §12.7). What the host's compiler
+%% prints as it crashes in a pass is printed where the compile fails, and
+%% not where the compile again without the type pass makes the module
+%% (printed_apart/1).
 %%
 %% `no_ssa_opt_destructive_update` is a workaround of a defect of OTP's
 %% compiler, docs/otp_bugs.md's report 27, its destructive update pass
@@ -233,32 +240,107 @@ compiled(Forms, Chunks) ->
     %% report §11: the host's compiler takes nothing from the environment
     Options = [return_errors, debug_info, no_ssa_opt_destructive_update,
                {extra_chunks, Chunks}],
+    case printed_apart(fun() -> host_compiled(Forms, Options) end) of
+        {{ok, ErlangModule, Beam}, _} ->
+            {ok, ErlangModule, Beam};
+        {Refused, Printed} ->
+            ok = io:put_chars(Printed),
+            {error, Errors, _} = Refused,
+            {error, Errors}
+    end.
+
+%% The host's answer of the forms, compiled again where it shows the defect
+%% compiled_without_type_pass/3 works around.
+host_compiled(Forms, Options) ->
     case compile:noenv_forms(Forms, Options) of
-        {ok, ErlangModule, Beam} -> {ok, ErlangModule, Beam};
-        {error, Errors, _} -> compiled_without_type_pass(Forms, Options, Errors)
+        {error, Errors, _} -> compiled_without_type_pass(Forms, Options, Errors);
+        Compiled -> Compiled
     end.
 
 %% A workaround of a defect of OTP's compiler, docs/otp_bugs.md's report 3,
-%% the compiler's validator refusing what its type pass made through rem.
-%% OTP 29's compiler 10.0.5 narrows a recursive function's parameter to a
-%% range its call's argument breaks, a `rem` whose divisor's range holds 0
-%% among them, and its own validator then refuses valid Erlang. A module the
-%% validator refuses so is compiled again with that type pass off,
-%% `no_type_opt`, its code then a little slower, and no other module is. The
-%% workaround goes when an OTP that Ernest requires has the fix; another
-%% refusal is the emitter's defect, as before.
+%% the range its type pass gives a `rem`, which OTP 29's compiler 10.0.8
+%% shows two ways. It narrows a recursive function's parameter to a range
+%% its call's argument breaks, a `rem` whose divisor's range holds 0 among
+%% them, and its own validator then refuses valid Erlang. Or, a known
+%% negative divisor giving a wider range than an unknown one, it keeps a
+%% function no call reaches, and its pass `beam_ssa_opt` crashes joining
+%% the types of no argument, `beam_types:join([])`. A module refused so is
+%% compiled again with that type pass off, `no_type_opt`, its code then a
+%% little slower, and no other module is. The workaround goes when an OTP
+%% that Ernest requires has the fix; another refusal, another crash in that
+%% pass among them, is the emitter's defect, as before.
 compiled_without_type_pass(Forms, Options, Errors) ->
-    Refused = case refused_by_validator(Errors) of
-                  true -> compile:noenv_forms(Forms, [no_type_opt | Options]);
-                  false -> {error, Errors, []}
-              end,
-    case Refused of
-        {ok, ErlangModule, Beam} -> {ok, ErlangModule, Beam};
-        {error, Errors1, _} -> {error, Errors1}
+    case lists:any(fun is_type_pass_defect/1, [Error || {_, Refusals} <- Errors,
+                                                        Error <- Refusals]) of
+        true -> compile:noenv_forms(Forms, [no_type_opt | Options]);
+        false -> {error, Errors, []}
     end.
 
-refused_by_validator(Errors) ->
-    lists:any(fun({_, Refusals}) -> lists:keymember(beam_validator, 2, Refusals) end, Errors).
+is_type_pass_defect({_, beam_validator, _}) ->
+    true;
+is_type_pass_defect({_, compile, {crash, beam_ssa_opt, function_clause,
+                                  [{beam_types, join, [[]], _} | _]}}) ->
+    true;
+is_type_pass_defect(_) ->
+    false.
+
+%% Report §11: Run's answer, run with the calling process's group leader a
+%% process that keeps what is written to it, and the text it kept. The
+%% host's compiler runs in a process of its own, which takes the caller's
+%% group leader, and prints two lines there as it crashes in a pass, which
+%% compiled/2 prints where the compile fails. The caller's group leader is
+%% its own again before the answer, and a raise of Run's is raised once the
+%% text is printed.
+printed_apart(Run) ->
+    Leader = group_leader(),
+    Caller = self(),
+    Keeper = spawn(fun() -> kept(erlang:monitor(process, Caller), []) end),
+    group_leader(Keeper, Caller),
+    try Run() of
+        Answer -> {Answer, taken(Keeper, Leader)}
+    catch
+        Class:Reason:Stack ->
+            ok = io:put_chars(taken(Keeper, Leader)),
+            erlang:raise(Class, Reason, Stack)
+    end.
+
+%% The caller's group leader given back, and the text Keeper kept, which it
+%% answers at once as it ends.
+taken(Keeper, Leader) ->
+    group_leader(Leader, self()),
+    MonitorRef = erlang:monitor(process, Keeper),
+    Keeper ! {take, self(), MonitorRef},
+    receive
+        {MonitorRef, Printed} -> erlang:demonitor(MonitorRef, [flush]), Printed;
+        {'DOWN', MonitorRef, process, _, _} -> []
+    end.
+
+%% The keeper: each text io:format and io:put_chars write kept, every
+%% request answered as a device answers it, until its caller takes the text
+%% or ends.
+kept(MonitorRef, Printed) ->
+    receive
+        {io_request, From, ReplyAs, {put_chars, Encoding, Chars}} ->
+            From ! {io_reply, ReplyAs, ok},
+            kept(MonitorRef, [Printed, text(Chars, Encoding)]);
+        {io_request, From, ReplyAs, {put_chars, Encoding, Module, Function, Arguments}} ->
+            From ! {io_reply, ReplyAs, ok},
+            kept(MonitorRef, [Printed, text(apply(Module, Function, Arguments), Encoding)]);
+        {io_request, From, ReplyAs, _} ->
+            From ! {io_reply, ReplyAs, {error, enotsup}},
+            kept(MonitorRef, Printed);
+        {take, Caller, Ref} ->
+            Caller ! {Ref, Printed};
+        {'DOWN', MonitorRef, process, _, _} ->
+            ok
+    end.
+
+%% What was written, as text, and nothing where it is none in its encoding.
+text(Chars, Encoding) ->
+    case unicode:characters_to_binary(Chars, Encoding) of
+        Text when is_binary(Text) -> Text;
+        _ -> <<>>
+    end.
 
 %% The abstract forms, for the golden tests and erl_prettypr.
 -spec forms([atom()], [tuple()], ern_typecheck:env()) -> [erl_parse:abstract_form()].

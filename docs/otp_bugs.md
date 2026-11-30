@@ -147,6 +147,29 @@ OTP 29, erts 17.1, compiler 10.0.5, on Linux x86_64.
 
 Found by a generator of random well-typed programs in a compiler that emits Erlang, which compiles a module the validator refuses again with `no_type_opt` until this is fixed.
 
+**A second symptom, not filed.** Found on 2026-11-30 (the log's *The Type Pass's Crash, Compiled Again*). On OTP 29.1.3, compiler 10.0.8, the same range of `rem` crashes the type pass where it refused above:
+
+```erlang
+-module(rem_crash).
+-export([f/2]).
+
+f(X, L) -> {g(-2, L), g(X, L)}.
+
+g(X, L) -> case length(L) rem X of -1 -> h(X); _ -> 0 end.
+
+h(_) -> 1.
+```
+
+```
+$ erlc rem_crash.erl
+Sub pass ssa_opt_type_continue
+Function: h/1
+rem_crash.erl: internal error in pass beam_ssa_opt:
+exception error: no function clause matching beam_types:join([])
+```
+
+`+no_type_opt` compiles it, and `rem_crash:f(3, [a])` answers `{0,0}`. `beam_bounds:bounds('rem', {0,'+inf'}, {-2,-2})` answers `{-1,1}` and, for an unknown divisor, `{0,'+inf'}`: the known divisor gives the wider range, so the pass keeps `h/1`, which no call then reaches. OTP's answer above covers it, so nothing is filed. The fix on `master` is the commit *Fix bound calculation for the rem operator* of 2026-08-13, for [erlang/otp#11400](https://github.com/erlang/otp/issues/11400): with its `rem_bounds` put into the installed `beam_bounds`, this module and the one above compile. `master` also removes a function the pass no longer reaches ([#11645](https://github.com/erlang/otp/pull/11645), for #11415 and #7509). Ernest compiles such a module again with `no_type_opt` too.
+
 ## 4. `string`'s searches match from inside a grapheme cluster
 
 Filed 2026-11-15 as [erlang/otp#12206](https://github.com/erlang/otp/issues/12206). Found on 2026-10-05; the log's *String Stands on the Host*.

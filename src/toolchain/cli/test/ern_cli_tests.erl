@@ -5970,6 +5970,32 @@ verbose_not_asked_test() ->
     end),
     ?assertEqual(<<"/33\ncounted: passed\n1 case, 0 failed\n">>, captured()).
 
+%% report §11.1, §11, and docs/otp_bugs.md's report 3: a module whose type
+%% pass the host's compiler crashes in builds, compiled again without that
+%% pass (ern_compile:compiled/2), and the build says nothing, on standard
+%% output or on standard error, of the lines the host's compiler prints as
+%% it crashes; the program runs to its value. Written before the code: the
+%% build ended with the status 70, the host's two lines on standard
+%% output. The shape is the one `make test-typed` found (seed 71471221),
+%% reduced
+type_pass_crash_built_quietly_test() ->
+    Dir = tmp(),
+    write(Dir, "src/remainder.ern",
+          "fn g(x : Int, xs : List(Int)) : Int =\n"
+          "    match List.size(xs) % x {\n"
+          "        -1 -> h(x)\n"
+          "      | _ -> 0\n"
+          "    }\n"
+          "\n"
+          "fn h(x : Int) : Int = 1\n"
+          "\n"
+          "export fn f(x : Int, xs : List(Int)) : #(Int, Int) = #(g(-2, xs), g(x, xs))\n"
+          "\n"
+          "export fn main() : Unit = Io.println(Io.show(f(3, [1])))\n"),
+    ?assertEqual({0, <<>>, <<>>},
+                 streams_of(["build", "--build-root", Dir ++ "/build", Dir ++ "/src"])),
+    ?assertEqual({0, <<"#(0, 0)\n">>, <<>>}, streams_of(["run", Dir ++ "/build/remainder.erc"])).
+
 %% report §11.4, §11.1: `ern doc --verbose` says the source root and the
 %% build root first, then each module it read or compiled, of a single
 %% file as of a directory, a module compiled in memory by its source alone,
