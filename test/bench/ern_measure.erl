@@ -705,7 +705,7 @@ scenarios(Dir) ->
                   os_scenarios(Bytes), process_scenarios(), supervisor_scenarios(),
                   tcp_scenarios(Bytes), terminal_scenarios(), ets_scenarios(),
                   peer_scenarios(), code_scenarios(), utilization_scenarios(), proxy_scenarios(),
-                  http_scenarios(), uri_scenarios()]).
+                  http_scenarios(), uri_scenarios(), regex_scenarios()]).
 
 %% A side whose call needs what Make makes, made in the measurement's
 %% process, Side giving the call from it.
@@ -1574,6 +1574,44 @@ uri_scenarios() ->
                    path => <<"/docs/index.html">>, query => <<"lang=en">>, fragment => <<"top">>},
     [{<<"Uri.toString">>,
       {fun() -> UriToString(Reference) end, fun() -> uri_string:recompose(Components) end}}].
+
+%% Appendix G.13: a pattern of two groups and a text of SIZE bytes that
+%% holds seven of its matches, since a pattern is drawn from no type, each
+%% function beside the host's `re` doing the same work: the compile, a
+%% match anywhere with nothing captured, the first match and every match
+%% as binaries, every match replaced by a function of it, and the parts
+%% between the matches. The pattern is compiled once, a value no process
+%% owns.
+regex_scenarios() ->
+    Regex = ern_named:functions('ern@regex'),
+    RegexCompile = Regex(compile),
+    RegexContains = Regex(contains),
+    RegexFind = Regex(find),
+    RegexFindAll = Regex(findAll),
+    RegexReplace = Regex(replace),
+    RegexSplit = Regex(split),
+    Source = <<"(\\d+)-(\\d+)">>,
+    {ok, Pattern} = re:compile(Source, [unicode]),
+    Text = binary:part(binary:copy(<<"due 2026-11, paid 2026-12; ">>, 4), 0, ?SIZE),
+    [{<<"Regex.compile">>,
+      {fun() -> RegexCompile(Source) end, fun() -> re:compile(Source, [unicode]) end}},
+     {<<"Regex.contains">>,
+      {fun() -> RegexContains(Text, Pattern) end,
+       fun() -> re:run(Text, Pattern, [{capture, none}]) end}},
+     {<<"Regex.find">>,
+      {fun() -> RegexFind(Text, Pattern) end,
+       fun() -> re:run(Text, Pattern, [{capture, all, binary}]) end}},
+     {<<"Regex.findAll">>,
+      {fun() -> RegexFindAll(Text, Pattern) end,
+       fun() -> re:run(Text, Pattern, [global, {capture, all, binary}]) end}},
+     {<<"Regex.replace">>,
+      {fun() -> RegexReplace(Text, Pattern, fun(_) -> <<"#">> end) end,
+       fun() ->
+               re:replace(Text, Pattern, fun(_, _) -> <<"#">> end, [global, {return, binary}])
+       end}},
+     {<<"Regex.split">>,
+      {fun() -> RegexSplit(Text, Pattern) end,
+       fun() -> re:split(Text, Pattern, [{return, binary}]) end}}].
 
 %% A table of SIZE rows, Ernest's and the host's, made in the
 %% measurement's process, which owns it (the Ets library's section).

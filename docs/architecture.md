@@ -26,7 +26,7 @@ One Ernest module goes through these stages, each a directory of Erlang under `s
 
 The applications call one another in one order, `shared`, `lexer`, `parser`, `formatter`, `checker`, `emitter`, `runtime`, `builder`, `nodes`, `shell` and `cli`, each calling only those before it, which `test/ern_xref_tests.erl` holds (*Calls*).
 
-`ern_json`, `ern_http` and `ern_uri` stand beside the stages, the shims of `libs/json`, `libs/http` and `libs/uri`, each beside its library's Ernest (*The libraries' primitives*).
+`ern_json`, `ern_http`, `ern_uri` and `ern_regex` stand beside the stages, the shims of `libs/json`, `libs/http`, `libs/uri` and `libs/regex`, each beside its library's Ernest (*The libraries' primitives*).
 
 The modules of `builder`, under `src/toolchain/builder/`:
 
@@ -333,6 +333,8 @@ A library under `src/libs/` stands on the host as the standard library does. The
 `src/libs/http/ern_http.erl` is `libs/http`'s (G.11): `ern_http:read_first/2` and `ern_http:read_field/2`, each a line of a head.
 
 `src/libs/uri/ern_uri.erl` is `libs/uri`'s (G.12): `ern_uri:parse/1`.
+
+`src/libs/regex/ern_regex.erl` is `libs/regex`'s (G.13): `ern_regex:compile/1`, a primitive over the host's `re:compile` that answers a pattern compiled or the host's message and byte offset; and over the host's `re:run`, `ern_regex:has_match/2`, whether a text has a match, `ern_regex:first/2`, its first match, and `ern_regex:every/2`, its every match with the text before each and the text after the last, each match cut from the text with its groups as many as the compiled pattern counts. Each of the three answers what it found, or the host's limit passed, or a match that cuts a character.
 
 ## The tools
 

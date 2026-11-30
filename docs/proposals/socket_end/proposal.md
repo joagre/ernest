@@ -1,6 +1,6 @@
 # What a socket's end holds, drops and tells
 
-Status: probes run and read, 2026-11-30; nothing decided and nothing built. The plan's MVP 4.5, items 122 and 158, and the two halves issue 23 of Ernest's tracker left open.
+Status: probes run and read, 2026-11-30. **Decided** with the user that day, each proposal below as written and the two sentences after them; E.18 and E.21 state them, read cold once, and the build follows. The plan's MVP 4.5, items 122 and 158, and the two halves issue 23 of Ernest's tracker left open.
 
 ## The questions
 
@@ -46,6 +46,17 @@ What each form holds after the close has answered:
 
 No form made `Tcp.close` answer later than today by more than 0.1 ms.
 
+The host's own close empties nothing. With OTP alone, a server socket sent 20,000 bytes that its process never took, then written 2,621,440 bytes and closed:
+
+| The server's reading mode | The client reads | Then |
+|---|---|---|
+| passive, nothing unread | all | closed |
+| passive, 20,000 unread | 2,458,752, and 1,043,712 in a second run | a reset |
+| active once, one piece taken | all | a reset |
+| `{active, true}`, the host's usual mode | all, both runs | closed |
+
+In `{active, true}` the host's driver takes every byte as it arrives, so nothing is left in the kernel at the close. A socket in Ernest takes one piece for each read (E.18), which leaves the rest there.
+
 Over TLS the plain drain mends nothing more than empty does: the shutdown that writes the record shuts the reading side too.
 
 ### A reset as a read sees it
@@ -69,7 +80,9 @@ A program wrote 64 KiB every 10 ms to a far end that read nothing.
 
 ## What this proposes
 
-**1. The close empties what arrived unread.** As a socket closes, what has arrived and its program has not read is dropped before the host's close. It mends the case a first user meets, a server that answers and closes with a request's bytes unread, over TCP and TLS by one mechanism. It costs no process, no hold and no time a run could measure. Bytes that reach a socket after its close still reset it, which E.18 states. The session leaned to the drain before the probes: it is set aside for its 5 seconds on every close whose far end stays open, and for TLS, where only the downgrade mends more and its wait has no bound.
+**1. The close empties what arrived unread.** It is a promise beyond the host's close, and its reason is the table above: it gives back at the close what the host's usual mode gives, where the loss comes from how a socket in Ernest reads and not from the program. As a socket closes, what has arrived and its program has not read is dropped before the host's close. It mends the case a first user meets, a server that answers and closes with a request's bytes unread, over TCP and TLS by one mechanism. It costs no process, no hold and no time a run could measure. Bytes that reach a socket after its close still reset it, which E.18 states.
+
+The session leaned to the drain before the probes: it is set aside for its 5 seconds on every close whose far end stays open, and for TLS, where only the downgrade mends more and its wait has no bound.
 
 **2. A reset reads as `Closed`.** No `Io.Error` is added. The host cannot tell a reset from a close over TLS, nor over TCP for the reset this runtime's own closer sends. An answer given sometimes is one no program can rest on. E.18 says that a read cannot tell them apart, and that a program which must know that it has every byte frames what it sends.
 
@@ -77,11 +90,11 @@ A program wrote 64 KiB every 10 ms to a far end that read nothing.
 
 **4. A write that timed out is the socket's to send, and its cost is stated.** E.18 says where such a write waits, that nothing bounds what a program writes so but the program, and that it is dropped unsent at the socket's end. A bound of the runtime's own would cut a gap in the stream or end the socket at the first timeout, and is not proposed.
 
-**5. What is held past its use is given back.** The writer lets go of the writes it has sent once its mailbox is empty.
+**5. What is held past its use is given back.** The writer lets go of the writes it has sent once its mailbox is empty. The build shows its cost as a fraction of a write on a connection that writes small pieces often, or comes back with the figures.
 
 ## Sentences a run shows false
 
-Each is mended whatever is decided above.
+Each is mended whatever is decided above. Of the bound, E.18 now says that where it passes the reset drops what the kernel's buffer still held too; of a failed write, that over TLS the piece the host had taken ahead is still read.
 
 | Where | It says | A run shows |
 |---|---|---|

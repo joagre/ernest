@@ -82,8 +82,12 @@ called(Xref, Caller, Callee) ->
 %% (called_by_name/0), each of which the test holds to be exported. A
 %% module whose name does not begin `ern` is vendored, and keeps its
 %% upstream's exports. A regression test, written once the tree was cleaned
-%% of every export it found.
-unused_exports_test() ->
+%% of every export it found. It reads every unit and every test's module,
+%% about three seconds alone and more beside make test's other areas.
+unused_exports_test_() ->
+    {timeout, 60, fun unused_exports/0}.
+
+unused_exports() ->
     Units = filelib:wildcard(filename:join(ern_tree:build("units"), "*.beam")),
     {ok, Xref} = xref:start([{xref_mode, functions}]),
     try

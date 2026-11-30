@@ -138,78 +138,40 @@ Item 185 is taken on its date, before whatever item is in hand then.
 
 ### Then what a running program meets
 
-Items 122 and 158 and the two open halves of issue 23 are one design, what a socket's
-end holds, drops and tells, taken as one proposal whose probes run first, the user's word
-of 2026-11-30 (the log's *The Socket's End as One Proposal*). The probes are run and
-[`proposals/socket_end/proposal.md`](proposals/socket_end/proposal.md) is written from
-them, for the user to read: nothing of it is decided. Item 187 is built after it, or
-meanwhile where it waits for the user's reading, decided with the user on 2026-11-30 (the
-log's *The Regex Library Waits Behind No Reading*), and item 186's proposal follows the
-socket's end. Item 4 is taken when ernest-httpd's proposal comes.
+Item 122 and the two open halves of issue 23 are one design, what a socket's end holds,
+drops and tells: [`proposals/socket_end/proposal.md`](proposals/socket_end/proposal.md),
+decided with the user on 2026-11-30 (the log's *The Socket's End, Decided*). E.18 and
+E.21 state it, read cold once, and item 122 is its build. Item 186's proposal follows
+it. Item 4 is taken when ernest-httpd's proposal comes.
 
-- **122. Whether a socket's writes that time out are bounded**, found 2026-11-18 by item
-  106's reading (the log's *What a Program's Helper Holds*). E.18 says of `Tcp.write` what
-  E.23 says of `Os.write`: a `Left(Timeout)` does not undo the write. A socket's writer
-  takes its writes from its mailbox one after another, so by a reading the writes that
-  timed out wait there and nothing bounds them. An agent first shows what a writer to a
-  socket whose far end reads nothing makes the node hold, and what gives it back. The
-  shape then follows item 106's: E.18 says what the rule costs, and what is held past
-  its use is mended.
+- **122. A socket's end, built**, the proposal's five decisions and the sentences a run
+  showed false (the log's *The Socket's End, Decided*). As a socket ends, what arrived
+  unread is dropped before the host's socket closes, over TCP and TLS. The writer lets go
+  of the writes it has sent once it holds none, its cost shown as a fraction of a write
+  where a connection writes small pieces often. A read answers `Closed` for a reset, and
+  no function ends a socket at once, whose line is in the known issues.
 
-  Shown by MVP 4.16's item 100's probes on 2026-11-21: a close ends the writer with the
-  writes it still holds, and one answered `Left(Timeout)` and not yet given to the host is
-  never sent, which E.18's "may" allows. Read from the host's driver and not shown: a
-  write's milliseconds may also wait on the far end's taking of the write's own bytes,
-  against E.18's sentence. This item starts from both and keeps the bound.
-- **158. A socket ended with what its host holds dropped**, feedback 270, found
-  2026-11-21 by ernest-httpd's session on 0.10.0 (the log's *A Close Answers Once Its
-  Bytes Are Sent*, its paragraph *Left at the close*). Nothing in `Tcp` ends a socket and
-  drops what its host holds: after a close or a kill the bytes go on, for up to E.18's
-  bound, to a far end the program has given up. That session's server gives a client up
-  at a write past its deadline, and three waves of 16 such clients took its node from 107
-  MiB to 225, outside its caps. E.18 is true and a kill does what 0.10.0's close did, so
-  it stands here. The shape: a function of `Tcp` that ends a socket at once, its far end
-  reading a reset, weighed on E.0's admission rules and decided with the user.
+  What closes it: a test for each new sentence of E.18 and E.21, far ends not written in
+  Ernest among them, as the proposal's probes were; the proposal's cases of bytes unread
+  at the close, lost today, read whole and to a clean end; `Tcp.close` answering no later
+  than it does; and `make test-full`. Issue 23 of the tracker is answered then.
 
-  It is built after item 122, which mends what the same writer holds, and item 177's
-  *P2 34*, whether `Tcp.close` takes a time, is weighed with it.
-
-  Issue 23 of Ernest's tracker is decided with it (the log's *A Close With Unread Bytes
-  Resets*): whether a socket's closer reads and drops what arrives while it waits, so that
-  a close with unread bytes loses nothing the far end would take, and whether a read
-  after a reset answers other than `Closed`. E.18 states the reset meanwhile.
-
-  Since 0.11.0 that server holds a client's place through its close's wait, so its caps
-  count what the host holds, and the place is held for up to E.18's bound. Read again on
-  2026-11-28 with MVP 4.18's item 1, it stays here (the log's *The Socket's Reset Stays
-  After the Launch*).
+  The build also shows four things the cold reading found unsaid, each a sentence of E.18
+  once shown (the log's *The Socket's End, Read Cold*): whether E.18's close over TLS that
+  "goes into the host's queue" still sends on with no bound under today's closer; what a
+  write of no bytes does, over TCP and TLS; whether the host's watermarks count a TLS
+  write's own bytes or its records'; and what a far end over TLS reads where its own
+  closing record arrives after the host's socket has closed.
 - **186. A file read through one open**, issue 30 of Ernest's tracker, found 2026-11-30
   by ernest-httpd's session (the log's *A File Read in Ranges Is Read by Its Path*). Each
   call of `Fs` opens its path anew, which E.17 states, so a file read in ranges while
   another is renamed over it is the old file's first ranges and the new one's later: a
   server that sends a large file a piece at a time sends a body of mixed bytes at a deploy.
 
-  A design of its own, in a proposal, after items 122 and 158's. The lean: an open file is
+  A design of its own, in a proposal, after item 122's. The lean: an open file is
   a process, as a socket and a started program are, read-only at first, owned and ended
   with its owner. Weighed in it: a fold over a file's pieces, a read that only refuses a
   file that changed, and whether an open file writes and syncs.
-- **187. `libs/regex`, a library over the host's `re`**, wanted by the user and decided
-  with them on 2026-11-30 (the log's *A Library for Regular Expressions*). Every decision,
-  the shape and what the host answers are
-  [`proposals/regex/proposal.md`](proposals/regex/proposal.md)'s, ready since that day:
-  `Regex.compile`, `contains`, `find`, `findAll`, `replace` and `split`, over a `Pattern`,
-  a `Match` and an `Error`.
-
-  The report first: G.13, from the proposal's *Decided*, *The shape* and *Read once more,
-  as decided*, and Appendix G's opening, which lists it. Then agents build what the
-  proposal's *Read against its owners* lists as touched. What closes it: a test that cites
-  G.13; `replace`, and `split` by a pattern without a group, held to the host's on
-  generated texts; the group count held to the host; a scenario for each function in the
-  measuring machine; what a run reports of a process the host ends with `internal_error`
-  shown, with its line in `known_issues.md`; and `make test-full`.
-
-  A decision for the user stands with it: whether the heap limit's two finds are reports of
-  `docs/otp_bugs.md`.
 - **4. Whether `Tcp` hands a listener over**, feedback 261, added with the user on 2026-11-17
   (the log's *The Server's Answers*, its paragraph *A listener handed over*): a listener
   given to another process, or a listen beside a live one, so that a program takes new code
@@ -232,8 +194,9 @@ evidence (the log's *The First Hour Before the Tag*).
   (the log's *The Feedback Held by an Item*): the 36 entries of
   [`language_feedback.md`](language_feedback.md) that the full review and the builds
   around it left once MVP 4.18's item 10 had decided six, the 21 the release review before 0.11.0 added, entries 321 to 341,
-  entries 342 and 343, which a build of 2026-11-28 added, and entries 344 to 346, which
-  the release review before 0.12.0 added, each a question where the report is true. Nothing is built before its verdict.
+  entries 342 and 343, which a build of 2026-11-28 added, entries 344 to 346, which
+  the release review before 0.12.0 added, and entries 347 to 350, which the build of
+  `libs/regex` added, each a question where the report is true. Nothing is built before its verdict.
 
   They are decided by family, as the review's `decide` round was. The session searches the
   log for each entry and runs its program, and writes a verdict for each line against §0
@@ -242,9 +205,10 @@ evidence (the log's *The First Hour Before the Tag*).
   [`known_issues.md`](known_issues.md); or a line of the log that drops the entry.
 
   The families, which the round's areas below take:
-  - the language's rules: 278, 283, 286, 292, 295, 304, 308, 314 and 317;
+  - the language's rules: 278, 283, 286, 292, 295, 304, 308, 314, 317, 348 and 350;
   - processes and calls: 287, 296, 300, 303 and 318;
-  - the library's functions: 275, 277, 279, 280, 288, 298, 306, 307, 310, 342 and 343;
+  - the library's functions: 275, 277, 279, 280, 288, 298, 306, 307, 310, 342, 343, 347
+    and 349;
   - the system's modules and the terminal: 271, 285, 290, 291, 293, 299, 311 and 319;
   - the toolchain: 282, 284, 302, 315 and 316;
   - the release reviews', 321 to 341 and 344 to 346, each placed in one of the five as the
@@ -531,6 +495,12 @@ Item 167, so that OTP's answer to its report may come first.
   Path*), feedback 260. `Fs.sync(path, ms)` has the host sync a regular file or a
   directory, opened anew, and answers `Left(NotAFile)` for anything else; `Fs.write` is as
   it was, and the guide shows the replaced file that survives a power loss.
+- **187. `libs/regex`, a library over the host's `re`**, closed 2026-12-01 (the log's
+  *`libs/regex` Built* and *`libs/regex` Ships at Its Cost*). `Regex` compiles a pattern,
+  finds its matches as strings, replaces by a function and splits, over four primitives
+  of its shim, as Appendix G.13 states it. It ships at 1.2 to 2.2 times the host's `re`,
+  the user's word; the boundary's check, the largest part of what is added, is feedback
+  350, item 176's.
 - **168. A row of the library's bench in a process of its own**, closed 2026-11-30 (the
   log's *A Timing in a Process of Its Own*). `ern_measure` makes each time and each count
   in a process of its own, a side's count before its time, and every host function is a

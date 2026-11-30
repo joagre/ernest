@@ -112,9 +112,10 @@ src/stdlib/        the standard library as Ernest source
 src/libs/          the first-party libraries, each a source root whose build ends
                    every job's load path, so that a program names none: ansi, base64,
                    crypto, ets, http, which needs time and uri, json, markdown, which
-                   needs ansi, proxy, time, uri and utilization; json, http and uri
-                   each hold their shim beside their Ernest, ern_json.erl, ern_http.erl
-                   and ern_uri.erl, http with its tests under test/
+                   needs ansi, proxy, regex, time, uri and utilization; json, http,
+                   uri and regex each hold their shim beside their Ernest,
+                   ern_json.erl, ern_http.erl, ern_uri.erl and ern_regex.erl, http and
+                   regex with their tests under test/
 src/shell/         the shell as Ernest source under ernest/, its host half
                    ern_shell.erl, whose tests stand under test/, and README.md, which
                    guides a reader through the code; beside the shell, ern unpack's
@@ -533,6 +534,8 @@ While a change is worked on, it runs the targets of its kind; which run a commit
 | a path `make bench` measures | the part of `make bench` that measures it, `make bench-<part>`, beside the targets of its kind |
 
 Which programs the tests compile and run is [`architecture.md`](architecture.md)'s *Tests*.
+
+A source whose page the site holds and that no commit holds yet, a new library's or a new module's of the standard library, fails `make test` at `ern_site_tests`' `head`, `site: git knows no commit of src/libs/regex/regex.ern`, since a page's date is its source's last commit. Such a source is committed first, every other check having passed, and the full run follows with the rest.
 
 One root's test module runs alone as the suite runs it, each test in a process of its own, begun in the run's directory (`ern_eunit`): its test beam and that module's by `make -s build/shared/test/ern_chunk_tests.beam build/runtime/test/ern_eunit.beam`, then, from the repository's root, `ERN_TEST_DIR=$(mktemp -d) erl -noshell -pa build/*/ebin build/toolchain/*/ebin build/runtime/test build/shared/test -eval 'eunit:test(ern_eunit:alone([ern_chunk_tests]), [])' -s init stop`. A whole `make test-full` takes about ten minutes: run it with its output in a file, and read the file for "timed out" and for EUnit's word for a canceled test, which it spells the British way, beside "failed", since EUnit prints `Failed: 0` beside a canceled test.
 

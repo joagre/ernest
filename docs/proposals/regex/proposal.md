@@ -1,6 +1,6 @@
 # Regular expressions
 
-Status: opened 2026-11-30 with the user, who wants the library. Read against its owners that day, the decisions the reading opened taken by the user, and read against them once more as decided. **Ready**, the user's word of 2026-11-30. It is MVP 4.5's item 187 (the log's *A Library for Regular Expressions*). Nothing built, and nothing in the report yet.
+Status: opened 2026-11-30 with the user, who wants the library. Read against its owners that day, the decisions the reading opened taken by the user, and read against them once more as decided. **Ready**, the user's word of 2026-11-30. It is MVP 4.5's item 187 (the log's *A Library for Regular Expressions*). Built 2026-11-30, G.13 stating it (the log's *`libs/regex` Built*).
 
 ## Decided
 
@@ -76,7 +76,7 @@ Read on OTP 29 with PCRE2 10.47, by [`probes/re_forms.erl`](probes/re_forms.erl)
 - **The limit bounds no match's time.** Each place a match is tried from has the whole count: `(a+)+$` on 20 runs of 21 `a` and a `b` answers a true `nomatch` after 2 seconds.
 - **An ordinary pattern meets it on a long text.** A group or an alternation under a repeat records a position each round: `(a|b)*c` and `(?:a|b)*c` match a text of 1,000,000 characters, holding 500 to 600 MB meanwhile, and meet the limit on one of 5,000,000, after 250 ms and 2.3 to 2.5 GB. A class or a dot under a repeat records none: `[ab]*c` and `.*c` match 5,000,000 characters in 9 ms and hold nothing.
 - **The depth limit** is the same number, so the match limit is met first. A pattern that sets a lower one, `(*LIMIT_DEPTH=10)`, answers `{error, match_limit_recursion}` with `report_errors` and `nomatch` without.
-- **The heap limit** is 20,000,000 KiB, 19 GiB, and the host reports it by no option. A pattern that sets a lower one, `(*LIMIT_HEAP=1)`, is answered `nomatch` where it would match, `report_errors` or not; met after the match has yielded once, it ends the process with `internal_error`, which no `try` catches. Two finds for `docs/otp_bugs.md`'s queue.
+- **The heap limit** is 20,000,000 KiB, 19 GiB, and the host reports it by no option. A pattern that sets a lower one, `(*LIMIT_HEAP=1)`, is answered `nomatch` where it would match, `report_errors` or not; met after the match has yielded once, it ends the process with `internal_error`, which no `try` catches. Both are report 37 of `docs/otp_bugs.md`.
 - **`\C`** compiles under `unicode` and matches one byte: on `"é"` the match is the byte 195 alone, which is not UTF-8, at the offsets `{0,1}` and then `{1,1}`.
 - **The group count** is the second element of the compiled pattern, `{re_pattern, 4, 1, 0, Ref}`. The host's page promises the tuple's first element alone, and its own `re:split` reads the count there. Offsets drop unset groups at the end as strings do, and groups asked by number are answered each, `{-1,0}` for an unset one.
 - **A replacement's template.** `&` is the match and `\&` an `&`, so `&lt;` writes the match and `lt;`. `\2` and `\g{2}` are the second group, a group the pattern has not is empty, `\0` is `0`, and `$1` is itself. A replacement may be a function of the match and its groups, where an unset group is `<<>>` and those at the end are dropped.
@@ -110,4 +110,4 @@ Until a program asks: a group by its name, where a match is in the text, a funct
 
 ## Next
 
-MVP 4.5's item 187: G.13 and Appendix G's opening are written first, and agents build it.
+Built. What the build found that this text does not say is the log's *`libs/regex` Built*: three primitives over `re:run` and not one, `split`'s rule against the host's where a group is captured inside an empty match, and a pattern's own depth and heap limits.

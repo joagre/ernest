@@ -13,6 +13,7 @@ Since 2026-11-30 the reports go to OTP one a month, so that no burst of them wea
 | 2027-02-28 | 34, `net_kernel:setopts/2` after `nodeup` |
 | 2027-03-28 | 30, a sign in an IPv4 field |
 | 2027-04-28 | 32, `dialyzer --raw` on a module that names no file |
+| 2027-05-28 | 37, `re:run/3` at PCRE2's heap limit |
 
 ## 1. `erl_child_setup` prints a line when the emulator ends while a port starts
 
@@ -2261,3 +2262,61 @@ A read after the alert answers `{error, closed}` at once, as a read that waited 
 **Affected versions**
 
 OTP 29.1.3, erts 17.1.2, ssl 11.7.9, on Linux x86_64.
+
+## 37. `re:run/3` at PCRE2's heap limit answers `nomatch`, and ends the process where the match had yielded
+
+Not filed. Found on 2026-11-30 by the proposal for `libs/regex`, whose probe is `docs/proposals/regex/probes/re_limit.erl`, and shown again that day with the program below; the log's *The Heap Limit's Two Finds, One Report*. A search of OTP's tracker on 2026-11-30 found no earlier issue. No Ernest program meets it unless its pattern sets `(*LIMIT_HEAP=n)`: `Regex` passes no limit of its own, and the host's default is 20,000,000 KiB (Appendix G.13; `docs/known_issues.md`).
+
+**Title:** re:run/3 with report_errors answers nomatch at PCRE2's heap limit, and raises an uncatchable internal_error where the limit is met after the match has yielded
+
+**Describe the bug**
+
+A match that passes PCRE2's match limit or its depth limit is answered `{error, match_limit}` or `{error, match_limit_recursion}` where `report_errors` is given. A match that passes the heap limit, `PCRE2_ERROR_HEAPLIMIT`, is answered in two other ways, by where the limit is met.
+
+Met in the first slice of the match, it is answered `nomatch`, `report_errors` or not. `build_exec_return` in `erl_bif_re.c` names `PCRE2_ERROR_MATCHLIMIT` and `PCRE2_ERROR_RECURSIONLIMIT` and answers every other result `nomatch`. So a program is told that a text does not match where it does, and the option that reports a limit reports the other two alone.
+
+Met after the match has yielded, it ends the process with `internal_error`, which no `try` catches. `re_run` lists `PCRE2_ERROR_HEAPLIMIT` among the results that are no match. `re_match_trap`, which resumes a match as `erlang:re_run_trap/3`, lists `PCRE2_ERROR_NOMATCH`, `PCRE2_ERROR_MATCHLIMIT` and `PCRE2_ERROR_RECURSIONLIMIT`, so the heap limit falls to its `default`, `BIF_ERROR(BIF_P, EXC_INTERNAL_ERROR)`.
+
+The limit is PCRE2's default unless a pattern lowers it, `(*LIMIT_HEAP=n)`, which a program that takes its patterns from outside cannot rule out.
+
+**To Reproduce**
+
+```sh
+erl -noshell -eval '
+    Text = fun(N) -> <<(binary:copy(<<"ab">>, N div 2))/binary, "c">> end,
+    Run = fun(Size, Pattern) ->
+              {Pid, Ref} = spawn_monitor(fun() ->
+                  exit(try re:run(Text(Size), Pattern, [{capture, none}, report_errors])
+                       catch Class:Reason -> {caught, Class, Reason} end)
+              end),
+              receive
+                  {_, Ref, process, Pid, {Why, [{erlang, F, _, _} | _]}} -> {Why, F};
+                  {_, Ref, process, Pid, Answer} -> Answer
+              end
+          end,
+    [io:format("~-26s on ~6w bytes: ~p~n", [Pattern, Size + 1, Run(Size, Pattern)])
+     || {Size, Pattern} <- [{10000, "(a|b)*c"},
+                            {10000, "(*LIMIT_MATCH=10)(a|b)*c"},
+                            {10000, "(*LIMIT_DEPTH=10)(a|b)*c"},
+                            {10000, "(*LIMIT_HEAP=1)(a|b)*c"},
+                            {400000, "(*LIMIT_HEAP=100)(a|b)*c"}]],
+    halt().'
+```
+
+It prints:
+
+```
+(a|b)*c                    on  10001 bytes: match
+(*LIMIT_MATCH=10)(a|b)*c   on  10001 bytes: {error,match_limit}
+(*LIMIT_DEPTH=10)(a|b)*c   on  10001 bytes: {error,match_limit_recursion}
+(*LIMIT_HEAP=1)(a|b)*c     on  10001 bytes: nomatch
+(*LIMIT_HEAP=100)(a|b)*c   on 400001 bytes: {internal_error,re_run_trap}
+```
+
+**Expected behavior**
+
+The heap limit answered as the other two are: `nomatch` without `report_errors`, and an error with it, `{error, match_limit}` or a reason of its own, whether or not the match had yielded. `re:run/3`'s page names `match_limit` and `match_limit_recursion` and says nothing of the heap limit.
+
+**Affected versions**
+
+OTP 29.1.3, erts 17.1.2, stdlib 8.1.2, on Linux x86_64.

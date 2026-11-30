@@ -241,8 +241,8 @@ paragraph_ceiling_test() ->
 %% hundred for `make comments` and this test holds them at the ceiling. A
 %% regression test, written after the night the documents got their
 %% ceiling found 166 comment blocks past it, a module header at 569 words
-comment_ceiling_test() ->
-    ?assertEqual([], words_listed("comments")).
+comment_ceiling_test_() ->
+    {timeout, 60, fun() -> ?assertEqual([], words_listed("comments")) end}.
 
 %% The lines tools/words.ern writes for the job at the ceiling, run from the
 %% repository's root, with what it writes on standard error, so that a
