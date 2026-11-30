@@ -1445,6 +1445,36 @@ working_directory() ->
     %% the name other tests' wildcards cannot read, which the host warns of
     ok = file:del_dir(<<"build/cwd/bad", 16#e9>>).
 
+%% report Appendix E.23: Os.workingDirectory names no symbolic link where
+%% the program was started in a directory reached through one, a link to a
+%% directory two levels down: it is the directory's own path, as the
+%% shell's `pwd -P` gives it, and not the link's, which the shell's `pwd`
+%% gives. A regression test, written after the code. Its steps: the build
+%% and the run.
+linked_working_directory_test_() ->
+    ern_harness:counted_test({waits, 2}, fun linked_working_directory/0).
+
+linked_working_directory() ->
+    ern_helpers:tmp("ern_linked_cwd_", fun linked_working_directory/1).
+
+linked_working_directory(Dir) ->
+    ok = file:write_file(filename:join(Dir, "here.ern"),
+                         "export fn main() : Unit =\n"
+                         "    Io.println(Path.toString(Os.workingDirectory))\n"),
+    0 = build("--source-root " ++ Dir ++ " --build-root " ++ Dir ++ " "
+              ++ filename:join(Dir, "here.ern")),
+    ok = filelib:ensure_path(filename:join([Dir, "real", "dir"])),
+    Linked = filename:join(Dir, "linked"),
+    ok = file:make_symlink("real/dir", Linked),
+    {0, Output} = sh("sh -c 'cd " ++ Linked ++ " && pwd -P && pwd && "
+                     ++ filename:absname("../bin/ern") ++ " run "
+                     ++ filename:join(Dir, "here.erc") ++ "'"),
+    [Resolved, Logical, Answer, <<>>] = binary:split(Output, <<"\n">>, [global]),
+    ?assertEqual(list_to_binary(Linked), Logical),
+    ?assert(lists:suffix("/real/dir", binary_to_list(Resolved))),
+    ?assertEqual(Resolved, Answer),
+    ?assertNotEqual(Logical, Answer).
+
 %% report §11: `ern --version` and `ern --help` read nothing of the working
 %% directory, and answer in one whose name is not UTF-8, where every job is
 %% refused before the host starts. A regression test (the log's *The
