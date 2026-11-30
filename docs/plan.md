@@ -183,17 +183,6 @@ in their order. Item 4 is taken when ernest-httpd's proposal comes.
   the file synced and, after the rename, its directory. Recommended: one function over a
   path, a file's or a directory's, with `Fs.write` left as it is, since a write that always
   synced would make every write pay for a need few have. E.17 changes first.
-- **68. A job that ends at once, and its other stream**, found 2026-11-15 by item 40's
-  diagnosis (the log's *The Shell's Last Line*). A stream that can no longer be written ends
-  a job outside a run at once, and so does the host's termination or hangup (§11). Neither
-  end writes the other stream out, and the host writes a stream from a thread of its own, so
-  a line the job has said on standard error may be lost where its standard output's reader
-  has gone. That is read from the code, and the item first runs a program that shows it.
-
-  Decided with the user: whether an end at once writes out what the other stream took.
-  Recommended: it does where a stream has gone, as the job's own end does since item 40,
-  and §11 says so; a signal's end stays at once, since a stream whose reader is slow would
-  hold a termination.
 - **4. Whether `Tcp` hands a listener over**, feedback 261, added with the user on 2026-11-17
   (the log's *The Server's Answers*, its paragraph *A listener handed over*): a listener
   given to another process, or a listen beside a live one, so that a program takes new code
@@ -507,6 +496,10 @@ Item 167, so that OTP's answer to its report may come first.
   screen keeps the line's prompt for the next, so the keys typed after `C-c` stand on the
   new prompt, at the prompt as during a `:load` or a `:reload`. §11.2 says what an
   abandoned line shows, and the known issues' line went.
+- **68. A job that ends at once, and its other stream**, closed 2026-11-30 with nothing
+  built (the log's *A Job That Ends at Once Has Lost No Line*). The loss the item read
+  from the code did not show: a job outside a run is held at a write its stream does not
+  take, so what it said on the other stream is written before it finds one gone. §11 stays.
 - **168. A row of the library's bench in a process of its own**, closed 2026-11-30 (the
   log's *A Timing in a Process of Its Own*). `ern_measure` makes each time and each count
   in a process of its own, a side's count before its time, and every host function is a
