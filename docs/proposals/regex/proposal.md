@@ -1,10 +1,10 @@
 # Regular expressions
 
-Status: opened 2026-11-30 with the user, who wants the library, and read against its owners that day. Not yet ready: the reading opened seven decisions, of which six are taken and one is listed under *Open*, and the user calls it ready after them. Then the plan gains its item, the report changes and agents build it. Nothing built, and nothing in the plan or the report yet.
+Status: opened 2026-11-30 with the user, who wants the library. Read against its owners that day, the seven decisions the reading opened taken by the user, and read against them once more as decided. No decision is open. It waits for the user to call it ready; then the plan gains its item, the report changes and agents build it. Nothing built, and nothing in the plan or the report yet.
 
 ## Decided
 
-**A library, not a language feature.** `libs/regex`, namespace `Regex`, a thin shim over the host's `re`, listed in Appendix G as G.13 because the host does its work and the library gives the host's module its types. No regex literal: the log refused one on 2026-09-19 and 2026-10-26, and the user confirmed it on 2026-11-30. One fact is new since then. From OTP 28, a compiled pattern holds a reference valid only on the node that compiled it, so a build cannot write a ready pattern into a module. `re:compile(P, [export])` gives a portable form, but `re:import/1` still has to run it through at run time. A top-level `let` already compiles a pattern once (§8.5), so a literal would save only that one compile.
+**A library, not a language feature.** `libs/regex`, namespace `Regex`, over the host's `re`, which compiles a pattern and finds its matches, listed in Appendix G as G.13 because the host does its work and the library gives the host's module its types. No regex literal: the log refused one on 2026-09-19 and 2026-10-26, and the user confirmed it on 2026-11-30. One fact is new since then. From OTP 28, a compiled pattern holds a reference valid only on the node that compiled it, so a build cannot write a ready pattern into a module. `re:compile(P, [export])` gives a portable form, but `re:import/1` still has to run it through at run time. A top-level `let` already compiles a pattern once (§8.5), so a literal would save only that one compile.
 
 **A match answers strings, not byte offsets.** The host has both: `{capture, all, index}` gives byte offsets, which is its default, and `{capture, all, binary}` gives the text. E.5 indexes a `String` in graphemes, so a byte offset is a position that no `String` function takes. The text is the host's own form and the only one that works with the rest of the library (principle 1).
 
@@ -22,26 +22,28 @@ Status: opened 2026-11-30 with the user, who wants the library, and read against
 
 **The text comes first.** `Regex.find(text, pattern)`, by shape rule 1, whose subject is the container, as the log of 2026-09-14 has it: the text is what is searched, as a list is in `List.contains(list, x)`. It gives `text |> Regex.split(comma)`, stands beside `String.split(text, separator)`, `String.replace` and `String.contains`, whose order a reader predicts here (principle 1), and is the host's order, whose page calls the text the subject. Set aside: the module's type first, as `Ets.put(table, key, value)`. Decided 2026-11-30.
 
+**Found anywhere is `contains`.** `Regex.contains(text, pattern)` answers whether the pattern matches anywhere in the text, as the host's `re:run` does. Shape rule 2 has one verb for an operation and gives a new verb only to an operation none of its verbs does, and found anywhere in a text is `contains`, as `String.contains(text, part)`. `matches` splits what a reader predicts: the whole text in Java and Kotlin, a place in the text in OCaml's `Str.string_match`, and the host has no such word. A match of the whole text is the pattern's own `^` and `$`. Set aside: `matches`; and `isMatch`, a predicate's form for what is no property of the text alone. Decided 2026-11-30.
+
 **A match that cuts a character faults.** `\C` matches one byte under `unicode`, so a match on `"é"` would be a `String` that is not UTF-8, which no `String` is. The library checks that each match and each group begins and ends between characters, where the byte is no continuation byte, two bytes read for each, and a match that does not faults the caller with `Fault("the pattern matched part of a character")`. It holds whatever construct cuts. Set aside: refusing `\C` at `compile`, which has the library read PCRE2's escapes, quoting and comments to find it and holds only for the constructs it knows; the host's `re` gives no option that refuses it, PCRE2's `NEVER_BACKSLASH_C` being none of its options. Decided 2026-11-30.
 
 **The limit is the host's.** The library passes no limit of its own with a run. At the host's limit a match has held up to 2.5 GB for a quarter of a second, and G.13 states the limit, what meets it and what a match holds. A number of the library's own is a policy, which E.0's admission rule 3 keeps out, and a program that wants less writes `(*LIMIT_MATCH=n)` in its pattern, the one way a setting is set here. Set aside: a lower limit of the library's, which no pattern could raise again, since a pattern only lowers what the run was given; and a limit as an argument, an options type by another name. Decided 2026-11-30.
 
 **MVP 4.5 takes it**, after the item in hand when the item is written, so that it ships in the milestone's one release. It needs nothing of the milestone, and nothing there needs it. Decided 2026-11-30.
 
-## The shape proposed
+## The shape
 
-As the decisions leave it. The line the open decision would change carries its number.
+As the decisions leave it.
 
 ```
 foreign type Pattern
 type Error = Error(message : String, at : Int)
 type Match = Match(text : String, groups : List(Optional(String)))
 Regex.compile : (String) -> Either(Error, Pattern)
-Regex.matches : (String, Pattern) -> Bool // 6
-Regex.find : (String, Pattern) -> Optional(Match)
-Regex.findAll : (String, Pattern) -> List(Match)
+Regex.contains : (String, Pattern) -> Bool // whether the pattern matches anywhere in the text
+Regex.find : (String, Pattern) -> Optional(Match) // the first match
+Regex.findAll : (String, Pattern) -> List(Match) // every match, in the text's order
 Regex.replace : (String, Pattern, (Match) -> String receiving e) -> String receiving e // every match
-Regex.split : (String, Pattern) -> List(String)
+Regex.split : (String, Pattern) -> List(String) // the parts between the matches, each match's groups after its part
 ```
 
 - **The type is `Pattern`.** E.0's shape rule 7 names a type for what it is within its module and never for the module, which refuses `Regex.Regex` as it refused `OrderedSet.OrderedSet` (the log, 2026-10-01).
@@ -91,16 +93,22 @@ Read 2026-11-30. What holds as written:
 - **§7.4** makes `compile`'s failure a value with its cause, as proposed.
 - **The group count** is read from the compiled pattern as the host's own `re:split` reads it, and a test holds it to the host, since the host's page does not promise it.
 
-What the item touches when it is built, by `libs/uri`'s: `src/libs/regex/` with `regex.ern` and its shim `ern_regex.erl`; the `Makefile`'s `lib-` target; G.13 and Appendix G's opening; a test that cites G.13; a scenario for each function in `test/bench/ern_measure.erl`, which `ern_measure_tests` holds to the library; `docs/architecture.md`'s *The libraries' primitives*; `docs/development.md`'s line on `src/libs/`; the manual's `libs/` index and the site's, which the build writes; `CHANGES.md`. The build shows what a run reports of a process that the host ends with `internal_error` inside `re:run`, and the corner gets its line in `docs/known_issues.md`.
+What the item touches when it is built, by `libs/uri`'s: `src/libs/regex/` with `regex.ern` and its shim `ern_regex.erl`; the `Makefile`'s `lib-` target; G.13 and Appendix G's opening; a test that cites G.13; a scenario for each function in `test/bench/ern_measure.erl`, which `ern_measure_tests` holds to the library; `docs/architecture.md`'s *The libraries' primitives*; `docs/development.md`'s line on `src/libs/`; the manual's `libs/` index and the site's, which the build writes; the guide's sentence on a pattern language, which names `Regex` then; `CHANGES.md`. The form at a top-level `let` gets its entry in `docs/language_feedback.md` where the library's examples and tests repeat it. The build shows what a run reports of a process that the host ends with `internal_error` inside `re:run`, and the corner gets its line in `docs/known_issues.md`.
 
-## Open
+## Read once more, as decided
 
-One decision, with the recommendation, numbered as the reading opened it; the others are under *Decided*. They are the user's, taken one at a time.
+Read 2026-11-30 against Appendix G's opening, E.0's eleven shape rules, §7.1 and §7.4. Nothing decided is contradicted. What the reading adds, each a sentence of G.13:
 
-**6. `matches`.** It answers whether the pattern matches anywhere in the text, as the host's `re:run` does. The word splits what a reader predicts: it is the whole text in Java and Kotlin, a place in the text in OCaml's `Str.string_match`, and the host has no such word. Shape rule 2 has one verb for an operation and gives a new verb only to an operation none of its verbs does: found anywhere in a text is `contains`, as `String.contains(text, part)`. *Recommended:* `Regex.contains(text, pattern)`. A match of the whole text is the pattern's own `^` and `$`. Set aside: `matches`; and `isMatch`, a predicate's form for what is no property of the text alone.
+- **`compile` stays.** `Json`, `Uri` and `Markdown` call a text read into a value `parse`, and what they answer is a structure the program takes apart. A `Pattern` is taken apart by nothing, a type alone of its kind names its own verb (shape rule 2), and the word a reader of the operation predicts is the host's, `compile` (shape rule 10).
+- **`contains` cuts no string**, so it makes no check for a match that cuts a character, and answers `true` where `find` would fault. Nothing unsound comes of it.
+- **A group that took no part is `""` in `split`'s parts**, as the host has it, where it is `None` in a `Match`: a list of strings has no other place for it.
+- **The two faults are Ernest's.** A shim that raises faults with the host's class and reason (§12.3), so the primitive answers the limit and the cut as values and the library's Ernest faults with the two texts, as `Ets.size` does for a table that has ended.
+- **The examples.** A `Pattern` shows as `<foreign>`, so the page's examples end in what a pattern finds, and `compile`'s in a `Left`.
 
-Left out until a program asks: a group by its name, where a match is in the text, and a function that quotes a text for use in a pattern.
+## Left out
+
+Until a program asks: a group by its name, where a match is in the text, a function that quotes a text for use in a pattern, and a replacement by a template.
 
 ## Next
 
-The user decides 6. The proposal is then written as decided and read once more against G's opening, E.0's shape rules and §7.4. Then the user calls it ready, and MVP 4.5 gains its item.
+The user calls it ready. MVP 4.5 then gains its item, G.13 and Appendix G's opening are written, and agents build it.
