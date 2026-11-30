@@ -1,6 +1,6 @@
 # Regular expressions
 
-Status: opened 2026-11-30 with the user, who wants the library, and read against its owners that day. Not yet ready: the reading opened seven decisions, of which four are taken and three are listed under *Open*, and the user calls it ready after them. Then the plan gains its item, the report changes and agents build it. Nothing built, and nothing in the plan or the report yet.
+Status: opened 2026-11-30 with the user, who wants the library, and read against its owners that day. Not yet ready: the reading opened seven decisions, of which five are taken and two are listed under *Open*, and the user calls it ready after them. Then the plan gains its item, the report changes and agents build it. Nothing built, and nothing in the plan or the report yet.
 
 ## Decided
 
@@ -17,6 +17,8 @@ Status: opened 2026-11-30 with the user, who wants the library, and read against
 **A match that meets the host's limit faults.** The host answers such a match as no match, a false answer nothing shows, which §0 has met by a check, and §7.4 makes a limit of the host met by the process's own work a fault. Every function runs with `report_errors`, and `{error, match_limit}` and `{error, match_limit_recursion}` fault the caller with `Fault("the match passed the host's limit")`. `re:replace` and `re:split` refuse `report_errors`, so `replace` and `split` are the library's own, over one primitive that answers every match of a text, at the host's cost, whose two are Erlang over the same `re:run`. *Split follows the host* stands, by the host's rule written out in G.13: the parts between the matches, each match's groups after its part, and an empty match that has nothing before it and every group empty splits nothing. G.13 states the limit as *What the host answers* has it. Decided 2026-11-30, after the limit was measured.
 
 **A match is a `Match`.** `type Match = Match(text : String, groups : List(Optional(String)))`, `find` answering `Optional(Match)` and `findAll` `List(Match)`; a pattern with no group answers `groups = []`. In a list the first entry is the match and is never `None`, which the type does not say, and the commonest use, every word of a text, has a function take a list apart for it where it is now `fn(found) = found.text`. Set aside: a tuple, which says the same and names neither part. Decided 2026-11-30.
+
+**`replace` takes a function of the match, and no template.** Its last argument is `(Match) -> String receiving e`, called once for each match in the text's order, and its answer is written as it stands. Which matches are replaced is the host's: every match, an empty one among them. `String.replace` takes its `to` as written, and a reader who knows it predicts the same here, where the host's template has `&lt;` write the match and `lt;`, `\0` write `0` and a group the pattern has not write nothing (principle 1). A replacement that is a value needs no quoting, the function computes where a template cannot, G.13 states no second small language, and a group that took no part is a `None` the program answers. It costs a fixed replacement `fn(_) = " "` and a use of groups a `match` on `found.groups`. Set aside: the template; a text taken as written, which reaches no group, so that a second function follows; and two functions, two ways (principle 2). Decided 2026-11-30.
 
 **A match that cuts a character faults.** `\C` matches one byte under `unicode`, so a match on `"é"` would be a `String` that is not UTF-8, which no `String` is. The library checks that each match and each group begins and ends between characters, where the byte is no continuation byte, two bytes read for each, and a match that does not faults the caller with `Fault("the pattern matched part of a character")`. It holds whatever construct cuts. Set aside: refusing `\C` at `compile`, which has the library read PCRE2's escapes, quoting and comments to find it and holds only for the constructs it knows; the host's `re` gives no option that refuses it, PCRE2's `NEVER_BACKSLASH_C` being none of its options. Decided 2026-11-30.
 
@@ -36,7 +38,7 @@ Regex.compile : (String) -> Either(Error, Pattern)
 Regex.matches : (Pattern, String) -> Bool // 5, 6
 Regex.find : (Pattern, String) -> Optional(Match) // 5
 Regex.findAll : (Pattern, String) -> List(Match) // 5
-Regex.replace : (Pattern, String, String) -> String // every match; the host's \N, \g{N} and &; 3, 5
+Regex.replace : (Pattern, String, (Match) -> String receiving e) -> String receiving e // every match; 5
 Regex.split : (Pattern, String) -> List(String) // 5
 ```
 
@@ -91,9 +93,7 @@ What the item touches when it is built, by `libs/uri`'s: `src/libs/regex/` with 
 
 ## Open
 
-Three decisions, each with the recommendation, numbered as the reading opened them; the others are under *Decided*. They are the user's, taken one at a time.
-
-**3. What `replace` takes.** `replace` is the library's own, so the host's template is the library's to read and to state, `&`, `\&`, `\N`, `\g{N}` and the rest. `String.replace(text, from, to)` takes its `to` as written, and a reader who knows it predicts the same here, where the template has `&lt;` write the match and `lt;`: what is written means something else, which principle 1 overrides. *Recommended:* a function of the match and no template, `Regex.replace : (String, Pattern, (Match) -> String receiving e) -> String receiving e`, called once for each match in the text's order. One way (principle 2), nothing of a second small language in the report, and no character of a replacement means anything. A fixed replacement is `fn(_) = " "`. Which matches are replaced is the host's: every match, an empty one among them. Set aside: the template, which is shorter for `\2/\1` and carries the trap; a text taken as written, which reaches no group, so that a second function follows; and two functions, two ways.
+Two decisions, each with the recommendation, numbered as the reading opened them; the others are under *Decided*. They are the user's, taken one at a time.
 
 **5. Which argument is first.** Shape rule 1 has the subject first, `x |> f(a)` being `f(x, a)`. The module's type first, as `Ets.put(table, key, value)`, gives `Regex.find(pattern, text)`. The text first gives `text |> Regex.split(comma)`, stands beside `String.split(text, separator)`, `String.replace` and `String.contains`, and is the host's order, whose page calls the text the subject. *Recommended:* the text first.
 
@@ -103,4 +103,4 @@ Left out until a program asks: a group by its name, where a match is in the text
 
 ## Next
 
-The user decides 3, 5 and 6. The proposal is then written as decided and read once more against G's opening, E.0's shape rules and §7.4. Then the user calls it ready, and MVP 4.5 gains its item.
+The user decides 5 and 6. The proposal is then written as decided and read once more against G's opening, E.0's shape rules and §7.4. Then the user calls it ready, and MVP 4.5 gains its item.
