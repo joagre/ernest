@@ -413,9 +413,12 @@ export fn connect(host : String, port : Int, ms : Int) : Either(Io.Error, Addres
 /// For a file it cannot read or refuses it answers `Left(Other(text))`, the
 /// file's name and what is wrong on one line: for one it cannot read, what `Fs`
 /// answers for the path, `cert.pem: NotFound`, `cert.pem: Denied` or
-/// `cert.pem: NotAFile`, and for one it refuses, `cert.pem: no certificate` or
-/// `key.pem: not one key`. Otherwise it answers as `listen` does. A key that
-/// is not the certificate's is not refused here, and fails each handshake.
+/// `cert.pem: NotAFile`, and for one it refuses, `cert.pem: no certificate`,
+/// `key.pem: not one key`, `key.pem: not a key` or
+/// `key.pem: not the certificate's key`. Otherwise it answers as `listen` does.
+/// A key is found not the certificate's by a signature made with it that the
+/// certificate's key does not verify; a key the host cannot sign with is not
+/// checked, and where it is not the certificate's it fails each handshake.
 ///
 /// `host` is read as `ipAddress` reads an address, and any other text is
 /// looked up as a name. A text that `ipAddress` does not read and that the

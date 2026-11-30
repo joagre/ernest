@@ -21,6 +21,7 @@
 -export([loop/0, strict_address/1, is_lax_address/1]).
 
 -include_lib("kernel/include/file.hrl").
+-include_lib("public_key/include/public_key.hrl").
 
 %% Report Appendix E.18: the host's process of a connection over TLS
 %% hibernates after a millisecond's wait, the host's shortest timer.
@@ -238,7 +239,9 @@ opened(Tcp, Transport, Socket, Made, Loop, Site, Owner) ->
 
 %% Report Appendix E.18: a listener on the interface the host's name or
 %% address names, over TCP or over TLS, whose certificate and key the
-%% host's ssl reads as it listens, each found a file first (regular_file/1).
+%% host's ssl reads as it listens, each found a file first (regular_file/1),
+%% and the key refused where it is found not the certificate's
+%% (is_another_key/2).
 %% Every request is answered: a port out of range, and what the host
 %% refuses by raising, are errors as much as what it answers.
 listen(Tcp, Host, Port, Kind, Owner, Reply) ->
@@ -292,7 +295,8 @@ held_open(Open, Transport, Socket) ->
 %% site and, over TLS, the server's certificate, its chain after it, and
 %% its key, and the refusal of a renegotiation a client asks for over TLS
 %% 1.2, so that a connection's parameters are its handshake's over both
-%% versions.
+%% versions. A key that is not the certificate's is refused before the
+%% host is given the two (is_another_key/2).
 listening(plain) ->
     {gen_tcp, <<"Tcp.listen">>, []};
 listening({tls, {'Path', Certificate}, {'Path', Key}}) ->
@@ -300,10 +304,62 @@ listening({tls, {'Path', Certificate}, {'Path', Key}}) ->
         {{error, Error}, _} -> {error, Error};
         {_, {error, Error}} -> {error, Error};
         {{ok, CertificateFile}, {ok, KeyFile}} ->
-            {ssl, <<"Tcp.listenTls">>,
-             [{certfile, CertificateFile}, {keyfile, KeyFile}, {client_renegotiation, false}
-              | ?TLS_HIBERNATION]}
+            case is_another_key(CertificateFile, KeyFile) of
+                true ->
+                    {error, file_error(KeyFile, another_key)};
+                false ->
+                    {ssl, <<"Tcp.listenTls">>,
+                     [{certfile, CertificateFile}, {keyfile, KeyFile},
+                      {client_renegotiation, false} | ?TLS_HIBERNATION]}
+            end
     end.
+
+%% Report Appendix E.18: whether the key is not the certificate's, found by
+%% a signature made with it that the public key of the file's first
+%% certificate does not verify. The key is the one entry of its file that
+%% the host's ssl reads a key from (is_key_entry/1).
+%%
+%% Only a signature that fails to verify refuses. A file that cannot be
+%% read or decoded, one that holds no certificate or not one key, and a key
+%% the host cannot sign with are passed, and the host's ssl answers for each
+%% as it listens, so that its refusals come first and no pair it takes is
+%% refused here. Every error of the check passes the key, and its reason,
+%% which may hold the key, is dropped. The key is read in the worker that
+%% answers the listen, which sends none of it, and is garbage once the
+%% worker ends.
+is_another_key(CertificateFile, KeyFile) ->
+    try
+        {CertificatePem, KeyPem} = pems(CertificateFile, KeyFile),
+        {'Certificate', Der, not_encrypted} =
+            lists:keyfind('Certificate', 1, public_key:pem_decode(CertificatePem)),
+        [KeyEntry] = [Entry || Entry <- public_key:pem_decode(KeyPem), is_key_entry(Entry)],
+        Signed = <<"Tcp.listenTls">>,
+        Signature = public_key:sign(Signed, sha256, public_key:pem_entry_decode(KeyEntry)),
+        not public_key:verify(Signed, sha256, Signature, public_key_of(Der))
+    catch
+        _:_ -> false
+    end.
+
+%% The texts of the certificate's file and of the key's.
+pems(CertificateFile, KeyFile) ->
+    {ok, CertificatePem} = file:read_file(CertificateFile, [raw]),
+    {ok, KeyPem} = file:read_file(KeyFile, [raw]),
+    {CertificatePem, KeyPem}.
+
+%% Whether an entry in PEM is one the host's ssl reads a key from, so that
+%% the key checked is the one it takes and a file of none or two is its to
+%% refuse.
+is_key_entry({Type, _, _}) ->
+    lists:member(Type, ['RSAPrivateKey', 'DSAPrivateKey', 'ECPrivateKey', 'PrivateKeyInfo']).
+
+%% The public key of a certificate in DER, as the host decodes one in PEM,
+%% which public_key:verify/4 takes.
+public_key_of(Der) ->
+    #'Certificate'{tbsCertificate = #'TBSCertificate'{subjectPublicKeyInfo = Info}} =
+        public_key:pkix_decode_cert(Der, plain),
+    public_key:pem_entry_decode({'SubjectPublicKeyInfo',
+                                 public_key:der_encode('SubjectPublicKeyInfo', Info),
+                                 not_encrypted}).
 
 %% Report Appendix E.18, E.17: a file of a listener's or a check's, by the
 %% name the host's ssl takes, found a regular file as Fs finds the file it
@@ -1406,7 +1462,9 @@ io_error(ssl, Error) ->
 %% a file the host cannot read, the answer Fs gives for the path, by the
 %% host's code, `cert.pem: Denied`, so that it is told from the port's;
 %% for one it refuses, Ernest's words for the reasons the host names, and
-%% else the host's reason as it writes it.
+%% for a key that is not the certificate's, which the host takes and
+%% listening/1 refuses (`another_key`); and else the host's reason as it
+%% writes it.
 file_error(File, {error, Reason}) ->
     file_error(File, Reason);
 file_error(File, no_certs) ->
@@ -1415,6 +1473,8 @@ file_error(File, {unexpected_content, {missing_single_key, _}}) ->
     file_other(File, "not one key");
 file_error(File, {unexpected_content, _}) ->
     file_other(File, "not a key");
+file_error(File, another_key) ->
+    file_other(File, "not the certificate's key");
 file_error(File, Reason) when is_atom(Reason) ->
     ern_io:path_error(File, ern_io:host_error(Reason, fun file:format_error/1));
 file_error(File, Reason) ->

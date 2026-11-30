@@ -3117,9 +3117,8 @@ tls_read_forever_waits_for_the_handshake_test() ->
 %% over two lines, and a missing file was not `NotFound`, and a directory
 %% was the host's words; and, written after the code, a file it could not
 %% read answered `Fs`'s answer bare, as a port refused answers, naming no
-%% file. It does not cover a key that does not match its certificate, which
-%% the host takes as it listens and refuses at each handshake, nor a key of
-%% a kind the host does not take, `not a key`
+%% file. It does not cover a key of a kind the host does not take, `not a
+%% key`
 listen_tls_refused_test() ->
     #{dir := Dir, server := {Certificate, Key}} = pki(),
     Unreadable = filename:join(Dir, "unreadable.key"),
@@ -3151,6 +3150,108 @@ listen_tls_refused_test() ->
                   Refused(Dir, "NotAFile"),
                   Refused(Dir, "NotAFile")],
                  ern_waits:wait(listened)).
+
+%% report Appendix E.18: `listenTls` refuses a key that is not the
+%% certificate's, `Left(Other(text))`, the key's file named, `key.pem: not
+%% the certificate's key`: an EC, an RSA and an Ed25519 certificate, each
+%% with the key of another certificate of its kind and with the key of each
+%% other kind. Written before the code, a regression test: the listener
+%% opened, and each handshake over it failed
+listen_tls_refuses_another_key_test() ->
+    Pairs = pairs(),
+    Mismatched = [{Certificate, Key}
+                  || {Kind, [{Certificate, _}, {_, Second}]} <- Pairs,
+                     Key <- [Second | [First || {Other, [{_, First}, _]} <- Pairs,
+                                                Other =/= Kind]]],
+    Self = self(),
+    ok = quietly(fun() -> Self ! {listened, [listen_tls(0, Pair) || Pair <- Mismatched]} end),
+    ?assertEqual([{'Left', {'Other', list_to_binary([Key, ": not the certificate's key"])}}
+                  || {_, Key} <- Mismatched],
+                 ern_waits:wait(listened)).
+
+%% report Appendix E.18: `listenTls` takes an EC, an RSA and an Ed25519
+%% certificate, each with its own key, and a handshake over the listener
+%% succeeds: a client over TLS reads what the server wrote. Written before
+%% the code, which is to refuse no good pair, and passing before it
+listen_tls_takes_its_own_key_test() ->
+    Own = [Pair || {_, Pairs} <- pairs(), Pair <- Pairs],
+    Self = self(),
+    ok = quietly(fun() -> Self ! {greeted, [greeted(Pair) || Pair <- Own]} end),
+    ?assertEqual(lists:duplicate(length(Own), {'Right', <<"paired">>}), ern_waits:wait(greeted)).
+
+%% report Appendix E.18: a certificate with a key that is not its own is
+%% answered first for what is wrong with a file, as before: a key's file it
+%% may not read, `Denied`, one that holds no key, a certificate alone, and
+%% one that holds two keys, `not one key`, and a certificate's file that
+%% holds no certificate, `no certificate`. Written before the code, and
+%% passing before it
+listen_tls_refuses_a_file_first_test() ->
+    [{ec, [{Certificate, _}, {OtherCertificate, OtherKey}]}, {rsa, [{_, RsaKey}, _]} | _] =
+        pairs(),
+    Dir = filename:dirname(Certificate),
+    Unreadable = filename:join(Dir, "unreadable.key"),
+    {ok, _} = file:copy(OtherKey, Unreadable),
+    ok = file:change_mode(Unreadable, 8#000),
+    Two = filename:join(Dir, "two.key"),
+    {ok, First} = file:read_file(OtherKey),
+    {ok, Second} = file:read_file(RsaKey),
+    ok = file:write_file(Two, [First, Second]),
+    Empty = filename:join(Dir, "empty.pem"),
+    ok = file:write_file(Empty, <<>>),
+    Self = self(),
+    ok = quietly(
+           fun() ->
+               Self ! {listened, [listen_tls(0, {Certificate, Key})
+                                  || Key <- [Unreadable, OtherCertificate, Two]]
+                                 ++ [listen_tls(0, {Empty, OtherKey})]}
+           end),
+    Refused = fun(File, What) -> {'Left', {'Other', list_to_binary([File, ": ", What])}} end,
+    ?assertEqual([Refused(Unreadable, "Denied"), Refused(OtherCertificate, "not one key"),
+                  Refused(Two, "not one key"), Refused(Empty, "no certificate")],
+                 ern_waits:wait(listened)).
+
+%% report Appendix E.18: a certificate's file holds its chain after it, and
+%% the key is the first certificate's: a server's certificate with the
+%% intermediate that signed it after it listens with the server's key, a
+%% handshake over it succeeding, and is refused with the intermediate's
+%% key, which the intermediate's certificate alone takes. Written before
+%% the code, a regression test: the intermediate's key was taken
+listen_tls_takes_the_first_certificates_key_test() ->
+    #{chain := Chain, key := Key, intermediate := Intermediate,
+      intermediate_key := IntermediateKey} = chain(),
+    Self = self(),
+    ok = quietly(
+           fun() ->
+               Self ! {greeted, greeted({Chain, Key})},
+               Self ! {alone, ern_helpers:side(listen_tls(0, {Intermediate, IntermediateKey}))},
+               Self ! {refused, listen_tls(0, {Chain, IntermediateKey})}
+           end),
+    ?assertEqual({'Right', <<"paired">>}, ern_waits:wait(greeted)),
+    ?assertEqual('Right', ern_waits:wait(alone)),
+    ?assertEqual({'Left', {'Other', list_to_binary([IntermediateKey,
+                                                    ": not the certificate's key"])}},
+                 ern_waits:wait(refused)).
+
+%% report Appendix E.18: a key the host cannot sign with is not checked,
+%% and where it is not the certificate's it fails each handshake: an EC
+%% certificate with an X25519 key, a key for agreeing on a secret alone,
+%% which the host takes as it listens, listens, and a client's handshake
+%% over it fails. Written before the code, and passing before it
+listen_tls_passes_a_key_it_cannot_sign_with_test() ->
+    [{ec, [{Certificate, _} | _]} | _] = pairs(),
+    Agreeing = pem_entries(filename:dirname(Certificate), "x25519.key",
+                           [public_key:pem_entry_encode(
+                              'PrivateKeyInfo', public_key:generate_key({namedCurve, x25519}))]),
+    Self = self(),
+    ok = quietly(
+           fun() ->
+               {'Right', Listener} = listen_tls(0, {Certificate, Agreeing}),
+               {'Right', Port} = port(Listener),
+               Acceptor = spawn(fun() -> accepting(Listener, 1) end),
+               Self ! {connected, connect_tls(<<"127.0.0.1">>, Port, 'Unverified', 5000)},
+               Acceptor ! done
+           end),
+    ?assertMatch({'Left', _}, ern_waits:wait(connected)).
 
 %% report Appendix E.17, E.18: `connectTls` to a port where nothing listens
 %% answers `Left(Refused)`, as `connect` does; to one whose far end does not
@@ -3286,6 +3387,24 @@ connected(Server, Host, Verification) ->
     Answer = connect_tls(Host, Port, Verification, 5000),
     Acceptor ! done,
     Answer.
+
+%% What a client over TLS that takes any certificate reads of a listener
+%% over the server's files, which writes to the client once it has accepted
+%% it, or what its connect answered where that failed.
+greeted(Server) ->
+    {'Right', Listener} = listen_tls(0, Server),
+    {'Right', Port} = port(Listener),
+    EntryProcess = self(),
+    _ = spawn(fun() ->
+                  Greeting = case connect_tls(<<"127.0.0.1">>, Port, 'Unverified', 5000) of
+                                 {'Right', Socket} -> read(Socket, 5000);
+                                 Failed -> Failed
+                             end,
+                  EntryProcess ! {greeting, Greeting}
+              end),
+    {'Right', Accepted} = accept(Listener, 5000),
+    _ = write(Accepted, <<"paired">>),
+    receive {greeting, Greeting} -> Greeting end.
 
 %% report Appendix E.18: a listener holds the largest backlog the host
 %% keeps, 65535, which the kernel lowers to its own limit, Linux's
@@ -4107,6 +4226,45 @@ server(Dir, Name, Root, Intermediates, AltNames) ->
 %% Keys and signatures every TLS version the host speaks takes.
 key_options() ->
     [{digest, sha256}, {key, {namedCurve, secp256r1}}].
+
+%% Report Appendix E.18: two self-signed certificates of each kind of key a
+%% test pairs, EC, RSA and Ed25519, in that order, each a file of its own
+%% beside its key's, made by the host's test data, the key in PKCS #8 as
+%% openssl writes one: `{Kind, [{Certificate, Key}, {Certificate, Key}]}`.
+pairs() ->
+    Dir = ern_helpers:tmp("ern_tcp_pairs_"),
+    [{Kind, [pair(Dir, atom_to_list(Kind) ++ "_" ++ integer_to_list(N), Generated)
+             || N <- [1, 2]]}
+     || {Kind, Generated} <- [{ec, {namedCurve, secp256r1}}, {rsa, {rsa, 2048, 65537}},
+                              {ed25519, {namedCurve, ed25519}}]].
+
+pair(Dir, Name, Generated) ->
+    #{cert := Certificate, key := Key} =
+        public_key:pkix_test_root_cert(Name, [{digest, sha256}, {key, Generated}]),
+    {pem(Dir, Name ++ ".pem", [Certificate]),
+     pem_entries(Dir, Name ++ ".key", [public_key:pem_entry_encode('PrivateKeyInfo', Key)])}.
+
+%% Report Appendix E.18: a server's certificate file with the intermediate
+%% that signed it after it, `chain`, and its key's, `key`; and the
+%% intermediate's certificate, a file of its own, and its key's,
+%% `intermediate` and `intermediate_key`; made by the host's test data.
+chain() ->
+    Dir = ern_helpers:tmp("ern_tcp_chain_"),
+    IntermediateKey = public_key:generate_key({namedCurve, secp256r1}),
+    Root = public_key:pkix_test_root_cert("Ernest chain authority", key_options()),
+    Configuration = public_key:pkix_test_data(#{root => Root,
+                                                intermediates => [[{digest, sha256},
+                                                                   {key, IntermediateKey}]],
+                                                peer => key_options()}),
+    {KeyType, Key} = proplists:get_value(key, Configuration),
+    [Intermediate] = [Der || Der <- proplists:get_value(cacerts, Configuration),
+                             not public_key:pkix_is_self_signed(Der)],
+    #{chain => pem(Dir, "chain.pem", [proplists:get_value(cert, Configuration), Intermediate]),
+      key => pem_entries(Dir, "chain.key", [{KeyType, Key, not_encrypted}]),
+      intermediate => pem(Dir, "intermediate.pem", [Intermediate]),
+      intermediate_key => pem_entries(Dir, "intermediate.key",
+                                      [public_key:pem_entry_encode('PrivateKeyInfo',
+                                                                   IntermediateKey)])}.
 
 pem(Dir, Name, Certificates) ->
     pem_entries(Dir, Name, [{'Certificate', Der, not_encrypted} || Der <- Certificates]).

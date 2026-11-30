@@ -76,7 +76,8 @@ of `ern config`'s refusal of `--listen` follows issue 3's text, built after 0.12
 the smoke test is tried from the installation, with no unpacked archive, a gap there the
 first issue filed. Step 8's quote of the server's `listening on` lines follows the form
 of the ernest-httpd release installed, which says the listener's kind after the port from
-the release after 0.2.0.
+the release after 0.2.0. Step 6's sentence on a key that is not the certificate's follows
+item 180, with the server's words for the refusal.
 
 **A decision the deploy may meet**: the site's largest file is bound at
 335,544 bytes by the configuration's caps, and `report/language.html` was 325,177 at
@@ -202,15 +203,6 @@ in their order. Item 4 is taken when ernest-httpd's proposal comes.
   end again and the session's prompt waits on it, or the reader holds its keys until the
   end is drawn, with a test that types after `C-c` and `interrupts_in_one_read` still
   passing.
-- **180. A key that is not the certificate's, refused by `listenTls`**, issue 2 of
-  Ernest's tracker, ernest-httpd's, taken with the user on 2026-11-29 (the log's *The
-  Applications' Eighteen Issues, Read*). Today the listener starts and each handshake
-  fails, which E.18 states, and a read answers the host's `Bad Record MAC`. `listenTls`
-  answers `Left(Other(text))`, `key.pem: not the certificate's key`, and E.18's clause
-  changes, and so does `site/deploy/README.md`'s step 6, which says the pair is not
-  refused. The check signs with the key and verifies with the certificate's, refuses only
-  where that fails, and passes a key it cannot sign with, so that no good pair is refused.
-  Its test holds an EC, an RSA and an Ed25519 pair, each with another's key.
 - **4. Whether `Tcp` hands a listener over**, feedback 261, added with the user on 2026-11-17
   (the log's *The Server's Answers*, its paragraph *A listener handed over*): a listener
   given to another process, or a listen beside a live one, so that a program takes new code
@@ -512,6 +504,12 @@ Item 167, so that OTP's answer to its report may come first.
   `Unreachable` at once and tells no peer, which §8.7 states, and a node tells none between
   two runs of `ern test`. The mechanism the item named, a dial refused once the node stops,
   is dropped, decided with the user: §8.7's sentence on a peer that connects then stands.
+- **180. A key that is not the certificate's, refused by `listenTls`**, closed 2026-11-30
+  (the log's *A Key That Is Not the Certificate's, Refused*), issue 2 of Ernest's tracker.
+  `listenTls` answers `key.pem: not the certificate's key` where a signature made with the
+  key does not verify under the certificate's, before a port is opened, and E.18 states the
+  check and its cost. `site/deploy/README.md`'s step 6 follows at the release's deploy
+  (MVP 4.5's opening).
 - **168. A row of the library's bench in a process of its own**, closed 2026-11-30 (the
   log's *A Timing in a Process of Its Own*). `ern_measure` makes each time and each count
   in a process of its own, a side's count before its time, and every host function is a
