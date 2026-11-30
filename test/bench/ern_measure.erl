@@ -1308,10 +1308,10 @@ host_paired() ->
 %% own, the client writing a head or a body of 5 bytes and the server
 %% reading it, beside the host's send and receive of the same bytes over a
 %% pair of the host's own and, for a head, the host's decode_packet reading
-%% it a line at a time, which the primitive stands on. The three writers
-%% write a head with its body, or a chunk, from the client, which the
-%% server reads whole, beside the host's send and receive of the same
-%% bytes.
+%% it a line at a time, which the primitive stands on. The four writers
+%% write a head with its body, a chunk, or a body's bytes as they are, from
+%% the client, which the server reads whole, beside the host's send and
+%% receive of the same bytes.
 http_scenarios() ->
     Http = ern_named:functions('ern@http'),
     HttpReadRequest = Http(readRequest),
@@ -1323,6 +1323,7 @@ http_scenarios() ->
     HttpWriteRequest = Http(writeRequest),
     HttpWriteResponse = Http(writeResponse),
     HttpWriteChunk = Http(writeChunk),
+    HttpWriteBody = Http(writeBody),
     Tcp = ern_named:functions('ern@tcp'),
     TcpWrite = Tcp(write),
     TcpRead = Tcp(read),
@@ -1399,7 +1400,10 @@ http_scenarios() ->
        HostWritten(ResponseWritten)}},
      {<<"Http.writeChunk">>,
       {Written(fun(Client) -> HttpWriteChunk(Client, Body, 1000) end, Chunk),
-       HostWritten(Chunk)}}].
+       HostWritten(Chunk)}},
+     {<<"Http.writeBody">>,
+      {Written(fun(Client) -> HttpWriteBody(Client, Body, 1000) end, Body),
+       HostWritten(Body)}}].
 
 %% A head read by the host's decode_packet, its first line and then its
 %% header lines to the empty one.

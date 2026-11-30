@@ -1385,6 +1385,8 @@ A response's status line carries the phrase `reason(status)` gives, the one IANA
 
 `writeRequest(socket, request, body, ms)`, `writeResponse(socket, response, body, ms)` and `writeChunk(socket, bytes, ms)` write to a socket of `Tcp` what `renderRequest`, `renderResponse` and `chunk` render, within `ms` milliseconds (E.0 shape rule 11). A `Left` is `Socket(error)`, the socket's, `Socket(Timeout)` when the milliseconds pass, or, from `writeRequest` and `writeResponse`, `Protocol(Malformed)` for a header's value that holds a carriage return, a line feed or U+0000, text another party may have sent; the values are read first, and what else the rendering refuses faults the caller as it does there.
 
+`writeBody(socket, bytes, ms)` writes `bytes` as they are, within `ms` milliseconds: a later piece of a body whose head `writeRequest` or `writeResponse` wrote, with its first piece, under a `Content-Length` that counts every piece. It counts nothing itself. A `Left` is `Socket(error)`.
+
 `date(time)` writes a time as RFC 9110's `IMF-fixdate`, `Sun, 06 Nov 1994 08:49:37 GMT`, over `libs/time`; `parseDate(text)` reads that form and the two obsolete ones the RFC has a reader accept, RFC 850's `Sunday, 06-Nov-94 08:49:37 GMT` and asctime's `Sun Nov  6 08:49:37 1994`, each in its own case and spacing with the day of the week the date's, RFC 850's two-digit year read against the clock as the year with those digits that puts the date not more than fifty years after now; it answers `None` for any other text.
 
 ```
@@ -1407,6 +1409,7 @@ Http.readResponseBody : (Address(Tcp.SocketMsg), Bytes, Response, Int, Int) -> E
 Http.writeRequest : (Address(Tcp.SocketMsg), Request, Bytes, Int) -> Either(SocketError, Unit) // the head and the body, as renderRequest writes them
 Http.writeResponse : (Address(Tcp.SocketMsg), Response, Bytes, Int) -> Either(SocketError, Unit) // the head and the body, as renderResponse writes them
 Http.writeChunk : (Address(Tcp.SocketMsg), Bytes, Int) -> Either(SocketError, Unit) // one chunk, as chunk writes it; empty bytes the last chunk
+Http.writeBody : (Address(Tcp.SocketMsg), Bytes, Int) -> Either(SocketError, Unit) // bytes of a body as they are, a later piece of one the head's Content-Length counts
 Http.header : (List(Header), String) -> Optional(String) // the first value under the name, in any case
 Http.headers : (List(Header), String) -> List(String) // every value under the name, in order
 Http.elements : (List(Header), String) -> List(String) // every element of the values under the name, parted at commas, in order

@@ -7,9 +7,10 @@
 /// reads a request's head with `readRequest` and its body with
 /// `readRequestBody`, its target with `target` and a cookie with `cookie`,
 /// and writes its response with `writeResponse`, a body in chunks with
-/// `writeChunk`; a client writes its request with `writeRequest` and reads
-/// the response with `readResponse` and `readResponseBody`. `parseRequest`
-/// and `parseResponse` read a head from bytes a program already holds, and
+/// `writeChunk` or in pieces under `Content-Length` with `writeBody`; a
+/// client writes its request with `writeRequest` and reads the response
+/// with `readResponse` and `readResponseBody`. `parseRequest` and
+/// `parseResponse` read a head from bytes a program already holds, and
 /// `renderRequest`, `renderResponse` and `chunk` write one to bytes.
 ///
 /// A program opens its connection with `Tcp`, and meets `Io.Error` there
@@ -1815,7 +1816,7 @@ export fn writeRequest(socket : Address(Tcp.SocketMsg),
                        body : Bytes,
                        ms : Int) : Either(SocketError, Unit) =
     if List.all(request.headers, isPlainValue) then
-        sent(socket, renderRequest(request, body), ms)
+        writeBody(socket, renderRequest(request, body), ms)
     else
         Left(Protocol(Malformed))
 
@@ -1855,7 +1856,7 @@ export fn writeResponse(socket : Address(Tcp.SocketMsg),
                         body : Bytes,
                         ms : Int) : Either(SocketError, Unit) =
     if List.all(response.headers, isPlainValue) then
-        sent(socket, renderResponse(response, body), ms)
+        writeBody(socket, renderResponse(response, body), ms)
     else
         Left(Protocol(Malformed))
 
@@ -1888,11 +1889,41 @@ export fn writeResponse(socket : Address(Tcp.SocketMsg),
 export fn writeChunk(socket : Address(Tcp.SocketMsg),
                      bytes : Bytes,
                      ms : Int) : Either(SocketError, Unit) =
-    sent(socket, chunk(bytes), ms)
+    writeBody(socket, chunk(bytes), ms)
 
-// Report Appendix G.11: the bytes written to the socket within the
-// milliseconds, its error the socket's.
-fn sent(socket : Address(Tcp.SocketMsg), bytes : Bytes, ms : Int) : Either(SocketError, Unit) =
+/// Writes `bytes` to `socket` as they are, within `ms` milliseconds: any
+/// later piece of a body whose head, with its first piece, `writeRequest`
+/// or `writeResponse` wrote.
+///
+/// The head's `Content-Length` counts every piece, and `writeBody` counts
+/// nothing: the pieces are the caller's to make agree with it.
+///
+/// A `Left` is `Socket(error)`, as `writeRequest` answers it.
+///
+/// ### Examples
+///
+/// A server's handler that answers with a body in pieces, its
+/// `Content-Length` the size of them all:
+///
+/// ```ernest
+/// fn writePieces(socket : Address(Tcp.SocketMsg),
+///                first : Bytes,
+///                rest : List(Bytes)) : Either(Http.SocketError, Unit) = {
+///     let size =
+///         List.foldLeft(rest, Bytes.size(first), fn(acc, piece) = acc + Bytes.size(piece));
+///     let sized = [Http.Header(name = "Content-Length", value = Int.toString(size))];
+///     let response = Http.Response(version = Http.http11, status = 200, headers = sized);
+///     let _ <- Http.writeResponse(socket, response, first, 5000);
+///     List.tryForEach(rest, fn(piece) = Http.writeBody(socket, piece, 5000))
+/// }
+///
+/// writePieces
+/// ```
+///
+/// since 0.13.0
+export fn writeBody(socket : Address(Tcp.SocketMsg),
+                    bytes : Bytes,
+                    ms : Int) : Either(SocketError, Unit) =
     Either.mapLeft(Tcp.write(socket, bytes, ms), Socket)
 
 /// The phrase IANA's registry of HTTP status codes gives `status`, `Not
@@ -4104,6 +4135,29 @@ let chunksWritten =
                              Right(#(Right(Unit), Right(#(String.toUtf8("Wikipedia"), <<>>)))))
               })
 
+// report Appendix G.11: a response whose head names `Content-Length`, its
+// first piece written with the head and the others after it as they are, is
+// read back whole, the head's `Content-Length` its own and no other. A
+// regression test, written after the code
+let piecesWritten =
+    Test.Case(name = "a response written head and pieces under Content-Length is read back whole",
+              run = fn() = {
+                  let response = answered(sized("9"));
+                  let write = fn(socket) = {
+                      let _ <- writeResponse(socket, response, String.toUtf8("Wi"), 1000);
+                      let _ <- writeBody(socket, String.toUtf8("ki"), 1000);
+                      writeBody(socket, String.toUtf8("pedia"), 1000)
+                  };
+                  let read = fn(socket) = {
+                      let #(head, carried) <- readResponse(socket, <<>>, defaultLimits, 1000);
+                      let #(body, rest) <- readResponseBody(socket, carried, head, 100, 1000);
+                      Right(#(head, body, rest))
+                  };
+                  Test.equal(exchanged(write, read),
+                             Right(#(Right(Unit),
+                                     Right(#(response, String.toUtf8("Wikipedia"), <<>>)))))
+              })
+
 // report Appendix G.11, G.12, E.14: a request's path placed under a root:
 // a target of no form, a path that does not begin with `/`, and a segment
 // whose octets hold a separator or U+0000, are not UTF-8 or are a step,
@@ -4256,7 +4310,8 @@ let connectAuthority =
                               reference(None, "", Some(443))])
               })
 
-// report Appendix G.11: written with the code.
+// report Appendix G.11: written with the code, and `writeBody`'s answer
+// after it, a regression test.
 let writtenAfterClose =
     Test.Case(name = "a write to a connection the far end has closed is the socket's Closed",
               run = fn() = match connection() {
@@ -4267,11 +4322,12 @@ let writtenAfterClose =
                       let written =
                           [writeRequest(server, asked([]), <<>>, 1000),
                            writeResponse(server, answered([]), <<>>, 1000),
-                           writeChunk(server, String.toUtf8("a"), 1000)];
+                           writeChunk(server, String.toUtf8("a"), 1000),
+                           writeBody(server, String.toUtf8("a"), 1000)];
                       Tcp.close(server);
                       Test.equal(#(read, written),
                                  #(Left(Socket(Io.Closed)),
-                                   List.repeat(Left(Socket(Io.Closed)), 3)))
+                                   List.repeat(Left(Socket(Io.Closed)), 4)))
                   }
                 | Left(error) ->
                       Test.Failed(Io.show(error))
@@ -4337,7 +4393,8 @@ let writtenMalformed =
                       Test.Failed(Io.show(error))
               })
 
-// report Appendix G.11: written with the code.
+// report Appendix G.11: written with the code, and `writeBody`'s answer
+// after it, a regression test.
 let writtenInNoTime =
     Test.Case(name = "a write given no milliseconds is the socket's Timeout, and writes nothing",
               run = fn() = match connection() {
@@ -4345,7 +4402,8 @@ let writtenInNoTime =
                       let written =
                           [writeRequest(server, asked([]), <<>>, 0),
                            writeResponse(server, answered([]), <<>>, 0),
-                           writeChunk(server, String.toUtf8("a"), 0)];
+                           writeChunk(server, String.toUtf8("a"), 0),
+                           writeBody(server, String.toUtf8("a"), 0)];
                       // the first bytes the client reads are the next write's
                       let response = Response(..answered([]), status = 204);
                       let read =
@@ -4354,7 +4412,7 @@ let writtenInNoTime =
                       Tcp.close(client);
                       Tcp.close(server);
                       Test.equal(#(written, read),
-                                 #(List.repeat(Left(Socket(Io.Timeout)), 3),
+                                 #(List.repeat(Left(Socket(Io.Timeout)), 4),
                                    Right(#(response, <<>>))))
                   }
                 | Left(error) ->
