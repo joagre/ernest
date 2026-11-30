@@ -594,6 +594,10 @@ export fn write(socket : Address(SocketMsg), bytes : Bytes, ms : Int) : Either(I
 /// bytes the far end has not taken, it waits until the far end takes them or
 /// the program ends. A process that must not wait kills the socket instead,
 /// whose bytes are sent the same way (report Appendix E.18).
+///
+/// A socket closed while it holds bytes its program has not read resets the
+/// connection, and so does one sent bytes after its close: what the kernel
+/// still held is dropped, and the far end's read answers `Closed`.
 export fn close(socket : Address(SocketMsg)) : Unit =
     callUntilEnded(socket, Close)
 

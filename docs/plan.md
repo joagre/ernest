@@ -169,6 +169,11 @@ in their order. Item 4 is taken when ernest-httpd's proposal comes.
   It is built after item 122, which mends what the same writer holds, and item 177's
   *P2 34*, whether `Tcp.close` takes a time, is weighed with it.
 
+  Issue 23 of Ernest's tracker is decided with it (the log's *A Close With Unread Bytes
+  Resets*): whether a socket's closer reads and drops what arrives while it waits, so that
+  a close with unread bytes loses nothing the far end would take, and whether a read
+  after a reset answers other than `Closed`. E.18 states the reset meanwhile.
+
   Since 0.11.0 that server holds a client's place through its close's wait, so its caps
   count what the host holds, and the place is held for up to E.18's bound. Read again on
   2026-11-28 with MVP 4.18's item 1, it stays here (the log's *The Socket's Reset Stays
