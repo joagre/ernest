@@ -155,6 +155,13 @@ it, and then item 186's proposal. Item 4 is taken when ernest-httpd's proposal c
   where a connection writes small pieces often. A read answers `Closed` for a reset, and
   no function ends a socket at once, whose line is in the known issues.
 
+  Before the build, a prototype and a decision (the log's *The Emptying Does Not Hold
+  Over TLS*). The emptying decided drops one piece over TLS and leaves the kernel's rest,
+  so a far end still loses bytes. A transport module under the host's `ssl`, which empties
+  the raw socket, is prototyped by one agent, with the runtime's tests over TLS and the
+  proposal's far ends under it. The user then decides what E.18 says over TLS: that
+  module, or the emptying as TCP's alone. The emptying is bounded either way.
+
   What closes it: a test for each new sentence of E.18 and E.21, far ends not written in
   Ernest among them, as the proposal's probes were; the proposal's cases of bytes unread
   at the close, lost today, read whole and to a clean end; `Tcp.close` answering no later

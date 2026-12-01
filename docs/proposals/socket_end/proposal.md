@@ -1,6 +1,6 @@
 # What a socket's end holds, drops and tells
 
-Status: probes run and read, 2026-11-30. **Decided** with the user that day, each proposal below as written and the two sentences after them; E.18 and E.21 state them, read cold once, and the build follows. The plan's MVP 4.5, items 122 and 158, and the two halves issue 23 of Ernest's tracker left open.
+Status: probes run and read, 2026-11-30. **Decided** with the user that day, each proposal below as written and the two sentences after them; E.18 and E.21 state them, read cold once, and the build follows. On 2026-12-01 the first proposal's emptying was shown not to hold over TLS past one piece, and its form there is open again (the log's *The Emptying Does Not Hold Over TLS*). The plan's MVP 4.5, items 122 and 158, and the two halves issue 23 of Ernest's tracker left open.
 
 ## The questions
 
