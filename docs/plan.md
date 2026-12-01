@@ -99,7 +99,7 @@ shows, builds or decides, and whether both write one sentence. Item 2 moved to t
 Interpolation, Admitted*), and item 195 that day (*The Formatter Writes What Keeps the
 Program*).
 
-### First, the formatter
+### First, the formatter and Http's errors
 
 - **195. The pun written by the formatter, and a long string's split**, issue 37 of
   Ernest's tracker, decided 2026-12-01 (the log's *The Formatter Writes What Keeps the
@@ -108,9 +108,16 @@ Program*).
   where a string too long for its line is split. The report's sentence and the guide's
   first, read cold, then one agent's build: the formatter's pun, the style test's pun rule
   kept only for the texts the formatter does not lay out, and the split held by the style
-  test over Ernest's texts, with the sweep that makes it hold. A new archive is made, and
-  ernest-httpd, ernest-epx and ernest-template are told by message. What closes it: the
-  build, the comment on issue 37 and the messages.
+  test over Ernest's texts, with the sweep that makes it hold. What closes it: the build
+  and the comment on issue 37; the archive comes with item 196.
+- **196. Http's errors in words**, issue 38 of Ernest's tracker, decided 2026-12-01 (the
+  log's *Http's Errors in Words*): `Http.errorText : (Error) -> String`, `malformed`,
+  `line too long`, `headers too large` and `body too large`, as `Io.errorText` words an
+  `Io.Error`. Appendix G.11's sentences first, then the build, its test citing them,
+  `examples/fetch.ern` worded by it, and the style guide's sentence on an `Io.Error` in
+  words gaining `Http`'s. Then one archive for both items, and ernest-httpd, ernest-epx
+  and ernest-template told by message, with the ask to run `ern format` on it. What closes
+  it: the build, the comment on issue 38, the archive and the messages.
 
 ### Then what a purge needs
 
