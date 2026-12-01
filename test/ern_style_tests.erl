@@ -961,12 +961,14 @@ interpolation_test_() ->
                                                   Token <- unwritten_holes(Lines, Tokens)])
      end}.
 
-%% guide/style.md: a string between double quotes too long for its line is
-%% split into strings joined by `<>`, after each run of line ends, `\n` or
-%% `\r\n`, that more text follows and, where a line of its text still does
-%% not fit, after the last space that fits, the space ending its string,
-%% never so that a string holds holes alone; strings joined by `<>` that
-%% fit their line as one are one string; in every text the pun rule reads
+%% guide/style.md: the strings between double quotes side by side in a
+%% chain of `<>`, whatever stands before or after them, are one text; a text
+%% too long for its line is split into strings joined by `<>`, after each
+%% run of line ends, `\n` or `\r\n`, that more text follows and, where a
+%% line of its text still does not fit, after the last space that fits, the
+%% space ending its string; a word too long for its line stands alone on it;
+%% no string holds holes alone, a line end beside a hole being text; and a
+%% text that fits its line is one string; in every text the pun rule reads
 %% but the inputs a user types, a console's and a session fixture's, which
 %% test what is typed, `<>` among it.
 %%
