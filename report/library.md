@@ -1400,6 +1400,8 @@ The codings of a body's framing are the elements of the head's `Transfer-Encodin
 
 A line of the chunked coding ends as a head's does, in a line feed with or without a carriage return before it. A chunk's size line is the size in hexadecimal digits of either case, then white space, then a `;` and the extensions; the white space and the extensions may be absent, and both are dropped. A chunk of size 0 is the last, however many digits write it. A size line of any other form, white space before the size among them, and a chunk whose bytes a line's ending does not follow directly are `Protocol(Malformed)`. A trailer is dropped unread, whatever its form.
 
+`errorText(error)` is the error in words, which stand after a program's own: `malformed`, `line too long`, `headers too large` and `body too large`, for the four constructors in their order below.
+
 `renderResponse(response, body)` and `renderRequest(request, body)` write the head and the body: the first line, with the value's version, each header as `name: value`, `Content-Length` of the body's size where the headers carry none and no `Transfer-Encoding`, the status is no 1xx, 204 or 304, and, for a request, the body is not empty, an empty line, and the body.
 
 A header whose name holds anything but a token's characters or whose value holds a carriage return, a line feed or U+0000, a method that is empty or is no token, a target that is empty or holds a byte outside U+0021 to U+007E, which `parseRequest` refuses, a status that is not three digits, from 100 to 999, which a status line's reader refuses as `Malformed`, and a body that is not empty with a status of 1xx, 204 or 304 fault the caller, a request this section refuses which the program alone could have kept (§7.4), the cause naming the header or the word; otherwise a value is written as given.
@@ -1435,6 +1437,7 @@ Http.writeRequest : (Address(Tcp.SocketMsg), Request, Bytes, Int) -> Either(Sock
 Http.writeResponse : (Address(Tcp.SocketMsg), Response, Bytes, Int) -> Either(SocketError, Unit) // the head and the body, as renderResponse writes them
 Http.writeChunk : (Address(Tcp.SocketMsg), Bytes, Int) -> Either(SocketError, Unit) // one chunk, as chunk writes it; empty bytes the last chunk
 Http.writeBody : (Address(Tcp.SocketMsg), Bytes, Int) -> Either(SocketError, Unit) // bytes of a body as they are, a later piece of one the head's Content-Length counts
+Http.errorText : (Error) -> String // the error in words
 Http.header : (List(Header), String) -> Optional(String) // the first value under the name, in any case
 Http.headers : (List(Header), String) -> List(String) // every value under the name, in order
 Http.elements : (List(Header), String) -> List(String) // every element of the values under the name, parted at commas, in order

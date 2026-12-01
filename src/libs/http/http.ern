@@ -1142,6 +1142,41 @@ fn toClose(reading : Reading, bytes : Bytes) : Either(SocketError, #(Bytes, Byte
       | Left(error) -> Left(error)
     }
 
+/// The error in words, to stand after a program's own: `malformed` for
+/// `Malformed`, `line too long` for `LineTooLong`, `headers too large` for
+/// `HeadersTooLarge` and `body too large` for `BodyTooLarge`.
+///
+/// A `SocketError` is worded by a `match` of the two: `Protocol(error)` by
+/// `errorText`, `Socket(error)` by `Io.errorText`.
+///
+/// ### Examples
+///
+/// A head with no version, said after the program's words:
+///
+/// ```ernest
+/// match Http.parseRequest(String.toUtf8("GET /\r\n\r\n"), Http.defaultLimits) {
+///     Left(error) -> "cannot read the request: " <> Http.errorText(error)
+///   | Right(_) -> "read"
+/// }
+/// // => "cannot read the request: malformed"
+/// ```
+///
+/// ```ernest
+/// Http.errorText(Http.BodyTooLarge)
+/// // => "body too large"
+/// ```
+///
+/// since 0.13.0
+export fn errorText(error : Error) : String =
+    // Report Appendix G.11: a clause for each constructor and no other, so
+    // that a constructor added has words before the module compiles.
+    match error {
+        Malformed -> "malformed"
+      | LineTooLong -> "line too long"
+      | HeadersTooLarge -> "headers too large"
+      | BodyTooLarge -> "body too large"
+    }
+
 /// The first value under `name` in `headers`, the names compared in any
 /// case of the letters `A` to `Z`; `None` where no header has the name.
 ///

@@ -107,8 +107,9 @@ Keeps the Program* and *Http's Errors in Words*).
   `Io.Error`. Appendix G.11's sentences first, then the build, its test citing them,
   `examples/fetch.ern` worded by it, and the style guide's sentence on an `Io.Error` in
   words gaining `Http`'s. Then one archive for both items, and ernest-httpd, ernest-epx
-  and ernest-template told by message, with the ask to run `ern format` on it. What closes
-  it: the build, the comment on issue 38, the archive and the messages.
+  and ernest-template told by message, with the ask to run `ern format` on it. Built
+  2026-12-01 (the log's *Http's Errors in Words, Built*). What closes it: the comment on
+  issue 38, the archive and the messages.
 
 ### Then what a purge needs
 

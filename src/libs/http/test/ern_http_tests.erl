@@ -7,7 +7,8 @@
 %%
 %% And a request's head and its body read from a loopback socket as they
 %% come in pieces, by the library's unit called from Erlang, which
-%% libs/http's own cases cannot pace; those cases hold the rules.
+%% libs/http's own cases cannot pace; those cases hold the rules. And an
+%% error's words, as the stdlib's tests hold Io.errorText's.
 -module(ern_http_tests).
 
 -include_lib("eunit/include/eunit.hrl").
@@ -139,6 +140,14 @@ body_in_pieces_test() ->
     ChunkedWriter = spawn(fun() -> written_one_by_one(Chunks) end),
     ?assertEqual({ok, {'Right', {<<"abcdefghijklmnopqrstuvwxyzWiki">>, <<"next">>}}},
                  served(ChunkedWriter, request_body(<<"1">>, Chunked))).
+
+%% report Appendix G.11: errorText is each error in its words, the four
+%% constructors in their order
+error_text_test() ->
+    ?assertEqual([<<"malformed">>, <<"line too long">>, <<"headers too large">>,
+                  <<"body too large">>],
+                 lists:map((http())(errorText),
+                           ['Malformed', 'LineTooLong', 'HeadersTooLarge', 'BodyTooLarge'])).
 
 %% A read of a request's head.
 request_head() ->

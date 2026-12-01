@@ -237,8 +237,8 @@ fn connectErrorText(error : Io.Error, target : Target, caFile : Path) : String =
 
 fn socketErrorText(error : Http.SocketError) : String =
     match error {
-        Http.Protocol(refusal) -> "refused as " <> Io.show(refusal)
-      | Http.Socket(socketError) -> errorText(socketError)
+        Http.Protocol(error) -> Http.errorText(error)
+      | Http.Socket(error) -> errorText(error)
     }
 
 // The errors the program says in its own words, and the rest in the
