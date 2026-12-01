@@ -97,14 +97,49 @@ log's *MVP 4.5's Order*), each pair of items read for whether one needs what the
 shows, builds or decides, and whether both write one sentence. Item 2 moved to the top on
 2026-11-29 (*Item 2 First*), items 191 to 193 before it on 2026-12-01 (*String
 Interpolation, Admitted*), items 195 and 196 that day (*The Formatter Writes What
-Keeps the Program* and *Http's Errors in Words*), and item 197 before item 179 on
-2026-12-02 (*A Package Installed Once*).
+Keeps the Program* and *Http's Errors in Words*), and item 197 to the top on
+2026-12-02 (*A Package Installed Once* and *Item 197 First*).
 
-### First, what a purge needs
+### First, a package installed once
 
-Item 2 comes next, placed first on 2026-11-29 with the user (the log's *Item 2 First*): it
-matters most, and its reading's answers are worth having while the question is weighed
-outside the project.
+Item 197 comes next, placed first on 2026-12-02 with the user (the log's *Item 197
+First*): a first user meets the gap now, and item 179 would make every first hour meet it.
+It is built in the milestone's one release with item 179.
+
+- **197. A package installed once**, a proposal first, decided with the user on 2026-12-02
+  (the log's *A Package Installed Once*). A package reaches a program only by a manifest
+  in the program's directory with the package under its `lib`, or by `--load-path` and
+  `--libs-dir` at each command (§11.2, §11.9), so a file in another directory, and
+  `ern shell` started there, use no package installed once. Item 179 makes the first hour
+  meet it: `examples/web_server.ern`, one file, becomes a directory with a manifest. The
+  form taken: one version of a package for each installation, as a library of Appendix G
+  has, put there by a build against what the installation holds; another version stays
+  the manifest's. What is known is
+  [`proposals/installed_packages/notes.md`](proposals/installed_packages/notes.md)'s.
+
+  To decide in the proposal, each read against its owner:
+  - where an installed package stands, the installation's tree or a directory of the
+    user's, tied to the `ern` that built it;
+  - what installs it, the package's own `make install` or a job of `ern`'s, and how
+    `ern` says where;
+  - what an install does to an installed package that depends on the one it replaces,
+    which a changed interface refuses at load (§11.2): builds it again from its source,
+    or refuses and names it;
+  - what a new `ern` does to the packages built by the one before, which it refuses at
+    load;
+  - how a named package and an installed one of the same name stand, the manifest's
+    winning;
+  - what an installed package costs a node, which reads every module of its load path at
+    its start (§8.7);
+  - how the argument of *A Libs Flag Instead of the Environment* is met;
+  - what the first hour does under item 179, which is read again against this item
+    before it is built.
+
+### Then what a purge needs
+
+Item 2 comes after item 197. It was placed first on 2026-11-29 with the user (the log's
+*Item 2 First*), and its let-go has waited since that day (*A Let-Go Waits*), the items
+after it taken meanwhile.
 
 - **2. What a purge needs**, a proposal first, added with the user on 2026-11-16 (the
   log's *A Purge Needs Sight*) and widened on 2026-11-29 (*A Purged Unit Comes Back on Its
@@ -347,34 +382,6 @@ Item 176's *the library's functions* and *the system's modules and the terminal*
   line reads Markdown itself, and they differ over a fence. The design is read from what
   the five readers need, a paragraph's first line in one and each line's kind in another,
   before a type that every `match` over a block pays for.
-- **197. A package installed once**, a proposal first, decided with the user on 2026-12-02
-  (the log's *A Package Installed Once*). A package reaches a program only by a manifest
-  in the program's directory with the package under its `lib`, or by `--load-path` and
-  `--libs-dir` at each command (§11.2, §11.9), so a file in another directory, and
-  `ern shell` started there, use no package installed once. Item 179 makes the first hour
-  meet it: `examples/web_server.ern`, one file, becomes a directory with a manifest. The
-  form taken: one version of a package for each installation, as a library of Appendix G
-  has, put there by a build against what the installation holds; another version stays
-  the manifest's. What is known is
-  [`proposals/installed_packages/notes.md`](proposals/installed_packages/notes.md)'s.
-
-  To decide in the proposal, each read against its owner:
-  - where an installed package stands, the installation's tree or a directory of the
-    user's, tied to the `ern` that built it;
-  - what installs it, the package's own `make install` or a job of `ern`'s, and how
-    `ern` says where;
-  - what an install does to an installed package that depends on the one it replaces,
-    which a changed interface refuses at load (§11.2): builds it again from its source,
-    or refuses and names it;
-  - what a new `ern` does to the packages built by the one before, which it refuses at
-    load;
-  - how a named package and an installed one of the same name stand, the manifest's
-    winning;
-  - what an installed package costs a node, which reads every module of its load path at
-    its start (§8.7);
-  - how the argument of *A Libs Flag Instead of the Environment* is met;
-  - what the first hour does under item 179, which is read again against this item
-    before it is built.
 - **179. `Http` becomes a package**, decided with the user on 2026-11-28 with MVP 4.18's
   item 6 (the log's *The Host Does the Work*, *Http Is a Package After the Launch*).
   Appendix G's rule does not admit it: the host reads a head's lines and the rest is
@@ -653,4 +660,4 @@ Item 167, so that OTP's answer to its report may come first.
 | Ernest 0.11.0 | the release of packages, and of the language, the library and the toolchain held against each other, with the release review before it | 2026-11-26 | tag `v0.11.0` | the log's *Ernest 0.11.0* |
 | Ernest 0.12.0 | the release of what a first program meets, and of a server's edges, with the release review before it | 2026-11-29 | tag `v0.12.0` | the log's *Ernest 0.12.0* |
 | MVP 4.18 | what ernest-httpd's review found of security, the release of 0.12.0, the three applications' releases on it, the site live at ernest-lang.org and the announcement: the launch; a decision on which libraries become packages; three faults that vanish, from the known issues; three lines of the release review before 0.11.0 that a first reader meets; the site's `/robots.txt` and `/sitemap.xml`; the six entries of the feedback that a first hour meets, decided; a test of the nodes' that fails about one full run in four, diagnosed; the applications' eighteen issues, read; and the old site's repository archived | 2026-11-29 | Ernest 0.12.0, tag `v0.12.0` | the log's *MVP 4.18 Is Done* and its entries from 2026-11-23 to 2026-11-29 |
-| MVP 4.5 | the shell's second round, two requests to OTP, for what a purge needs and for the interrupt, a decision on a listener handed over, and what the line of 2026-11-19 left after the launch: six items of MVP 4.16, a test from the known issues' sort, the library bench's rows each in a process of its own from MVP 4.4's item 2, the map's square from its item 3, five decisions from its item 4, a call's wait under a backlog, what `Markdown` gives a tool that reports a line, the 36 entries of the feedback file that the full review left, the 21 of the release review before 0.11.0, two a build added and three of the release review before 0.12.0, decided in one round with the review before 0.11.0's 54 questions where the report is true and the lines the review before 0.12.0 filed, an abandoned line's end in the shell, `Http` as a package, and four of the applications' issues: a key that is not the certificate's refused by `listenTls`, a declaration that a package's modules alone see, `ern test`'s names for a type's example and its module's, and `ern doc --man`'s `man3/`; ernest-httpd a server for anyone, with ernest-lang.org's deployment moved to Ernest; and string interpolation, with the repositories rewritten by it | | | above |
+| MVP 4.5 | the shell's second round, two requests to OTP, for what a purge needs and for the interrupt, a decision on a listener handed over, and what the line of 2026-11-19 left after the launch: six items of MVP 4.16, a test from the known issues' sort, the library bench's rows each in a process of its own from MVP 4.4's item 2, the map's square from its item 3, five decisions from its item 4, a call's wait under a backlog, what `Markdown` gives a tool that reports a line, the 36 entries of the feedback file that the full review left, the 21 of the release review before 0.11.0, two a build added and three of the release review before 0.12.0, decided in one round with the review before 0.11.0's 54 questions where the report is true and the lines the review before 0.12.0 filed, an abandoned line's end in the shell, `Http` as a package and a package installed once, and four of the applications' issues: a key that is not the certificate's refused by `listenTls`, a declaration that a package's modules alone see, `ern test`'s names for a type's example and its module's, and `ern doc --man`'s `man3/`; ernest-httpd a server for anyone, with ernest-lang.org's deployment moved to Ernest; and string interpolation, with the repositories rewritten by it | | | above |
