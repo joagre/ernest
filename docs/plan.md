@@ -99,19 +99,7 @@ shows, builds or decides, and whether both write one sentence. Item 2 moved to t
 Interpolation, Admitted*), and items 195 and 196 that day (*The Formatter Writes What
 Keeps the Program* and *Http's Errors in Words*).
 
-### First, Http's errors
-
-- **196. Http's errors in words**, issue 38 of Ernest's tracker, decided 2026-12-01 (the
-  log's *Http's Errors in Words*): `Http.errorText : (Error) -> String`, `malformed`,
-  `line too long`, `headers too large` and `body too large`, as `Io.errorText` words an
-  `Io.Error`. Appendix G.11's sentences first, then the build, its test citing them,
-  `examples/fetch.ern` worded by it, and the style guide's sentence on an `Io.Error` in
-  words gaining `Http`'s. Then one archive for both items, and ernest-httpd, ernest-epx
-  and ernest-template told by message, with the ask to run `ern format` on it. Built
-  2026-12-01 (the log's *Http's Errors in Words, Built*). What closes it: the comment on
-  issue 38, the archive and the messages.
-
-### Then what a purge needs
+### First, what a purge needs
 
 Item 2 comes next, placed first on 2026-11-29 with the user (the log's *Item 2 First*): it
 matters most, and its reading's answers are worth having while the question is weighed
@@ -558,6 +546,12 @@ Item 167, so that OTP's answer to its report may come first.
   one. The style test's `split_test_` holds the guide's split over Ernest's texts after a
   sweep of 40 runs in 22 files, and `pun_test_` reads only what the formatter does not lay
   out. The archive and the messages come with item 196.
+- **196. Http's errors in words**, closed 2026-12-01 (the log's *Http's Errors in Words*,
+  *Http's Errors in Words, Built* and *The Archive of Items 195 and 196*).
+  `Http.errorText` writes the four errors in words, G.11's sentence, and
+  `examples/fetch.ern` words a refused head by it. The archive of `afc9f833` was made, the
+  comment on issue 38 written, and a message to each application's session sent; `ern
+  format --check` names one module of ernest-httpd's, which was asked to run `ern format`.
 - **168. A row of the library's bench in a process of its own**, closed 2026-11-30 (the
   log's *A Timing in a Process of Its Own*). `ern_measure` makes each time and each count
   in a process of its own, a side's count before its time, and every host function is a
