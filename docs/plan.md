@@ -155,24 +155,22 @@ it, and then item 186's proposal. Item 4 is taken when ernest-httpd's proposal c
   where a connection writes small pieces often. A read answers `Closed` for a reset, and
   no function ends a socket at once, whose line is in the known issues.
 
-  Before the build, a prototype and a decision (the log's *The Emptying Does Not Hold
-  Over TLS*). The emptying decided drops one piece over TLS and leaves the kernel's rest,
-  so a far end still loses bytes. A transport module under the host's `ssl`, which empties
-  the raw socket, is prototyped by one agent, with the runtime's tests over TLS and the
-  proposal's far ends under it. The user then decides what E.18 says over TLS: that
-  module, or the emptying as TCP's alone. The emptying is bounded either way.
+  Decided with the user on 2026-12-01, after a prototype (the log's *The Transport
+  Module and What Has Arrived*): over TLS the emptying runs in a transport module under
+  the host's `ssl`, in its shutdown and its close, and over TCP and TLS it is bounded by
+  the kernel's buffer for receiving as it begins. The prototype's diff, its module and
+  its far ends are the build's start, kept with the project's probes,
+  `mvp45_item122/transport/`. E.18's sentences of that day are read cold once before
+  the build.
 
   What closes it: a test for each new sentence of E.18 and E.21, far ends not written in
   Ernest among them, as the proposal's probes were; the proposal's cases of bytes unread
   at the close, lost today, read whole and to a clean end; `Tcp.close` answering no later
   than it does; and `make test-full`. Issue 23 of the tracker is answered then.
 
-  The build also shows four things the cold reading found unsaid, each a sentence of E.18
-  once shown (the log's *The Socket's End, Read Cold*): whether E.18's close over TLS that
-  "goes into the host's queue" still sends on with no bound under today's closer; what a
-  write of no bytes does, over TCP and TLS; whether the host's watermarks count a TLS
-  write's own bytes or its records'; and what a far end over TLS reads where its own
-  closing record arrives after the host's socket has closed.
+  The four things the first cold reading found unsaid are shown and stated in E.18, and
+  the build tests each. It sweeps what the module changes: the line of the known issues
+  that says 15 seconds over TLS, and `tcp.ern`'s page for `close`.
 - **188. The fourteen characters in every escape**, decided with the user on 2026-11-30
   (the log's *The Fourteen in Every Escape*), built after item 122. Issue 31's build
   wrote a bidirectional control and a line or a paragraph separator as its bytes in a
