@@ -1069,6 +1069,27 @@ named(Items) ->
 selections([{'.', _}, {ident, _, _} | Rest]) -> selections(Rest);
 selections(Rest) -> Rest =:= [].
 
+%% guide/style.md's glossary, *errorText*: an `Io.Error` in words,
+%% `Io.errorText(error)`, is bound as `errorText`, not as `reason`, which
+%% names a `Reason`, in every text the pun rule reads. A regression test,
+%% written after the sweep that renamed every `reason` bound to one
+error_text_test_() ->
+    {timeout, 60,
+     fun() ->
+         ?assertEqual([], [{File, line(Name)} || {File, _, Tokens} <- pun_texts(),
+                                                 Name <- misnamed_error_texts(Tokens)])
+     end}.
+
+%% The name token of each `let` that binds `Io.errorText(...)` to a name
+%% other than `errorText`.
+misnamed_error_texts([{'let', _}, {ident, _, Name} = Token, {'=', _}, {typename, _, 'Io'},
+                      {'.', _}, {ident, _, errorText}, {'(', _} | Rest]) when Name =/= errorText ->
+    [Token | misnamed_error_texts(Rest)];
+misnamed_error_texts([_ | Rest]) ->
+    misnamed_error_texts(Rest);
+misnamed_error_texts([]) ->
+    [].
+
 %% A token's line, the first of its position, which ern_parser reads so too.
 line(Token) ->
     {Line, _, _, _} = element(2, Token),

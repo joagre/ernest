@@ -95,8 +95,8 @@ fn watching() : Unit receiving Counter.WatcherMsg =
             watching()
         }
       | Counter.Ended(=label, =down) -> {
-            let reason = Io.show(down.reason);
-            Io.println("\{label} ended: \{reason}");
+            let reasonText = Io.show(down.reason);
+            Io.println("\{label} ended: \{reasonText}");
             watching()
         }
     }

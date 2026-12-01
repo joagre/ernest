@@ -1677,7 +1677,7 @@ fn parse(portText : String, workersText : String) : Either(String, Config) = {
 fn show(result : Either(String, Config)) : String =
     match result {
         Right(Config(=port, =workers)) -> "port \{port}, \{workers} workers"
-      | Left(reason) -> "no config: \{reason}"
+      | Left(error) -> "no config: \{error}"
     }
 
 export fn main() : Unit = {
@@ -1712,7 +1712,7 @@ fn parsing() : Unit receiving ParserMsg =
 fn outcome(parser : Address(ParserMsg), text : String) : String =
     match Address.call(parser, fn(reply) = Parse(=text, =reply), 1000) {
         Some(Right(n)) -> "parsed \{n}"
-      | Some(Left(reason)) -> "refused: \{reason}"
+      | Some(Left(error)) -> "refused: \{error}"
       | None -> "no answer"
     }
 
@@ -3111,7 +3111,7 @@ export foreign fn lookup(key : String) : Either(String, Int) =
 export fn main() : Unit =
     match lookup("answer") {
         Right(n) -> Io.println("found \{n}")
-      | Left(reason) -> Io.println(reason)
+      | Left(error) -> Io.println(error)
     }
 ```
 

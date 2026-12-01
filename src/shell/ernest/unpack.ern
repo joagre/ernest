@@ -83,7 +83,7 @@ fn locked() : Either(String, Unit) =
     match Fs.stat(Path(lib), fileMs) {
         Right(entry) when entry.kind == Fs.Directory -> {
             let lock = Path(lib) <> Path(".unpack");
-            Either.mapLeft(hold(lock), fn(reason) = "\{lock}: \{reason}")
+            Either.mapLeft(hold(lock), fn(error) = "\{lock}: \{error}")
         }
       | _ ->
             Right(Unit)
@@ -250,8 +250,8 @@ fn members(entry : Entry, path : String, bytes : Bytes) : #(List(String), Option
     match Either.andThen(listed(bytes),
                          fn(listed) =
                              Either.map(files(bytes), fn(contents) = #(listed, contents))) {
-        Left(reason) ->
-            #(["\{path}: \{reason}"], None)
+        Left(error) ->
+            #(["\{path}: \{error}"], None)
       | Right(#(listed, contents)) -> {
             let directory = archiveName(entry);
             let known = List.filter(listed, fn(member) = member.kind != Unknown);

@@ -110,8 +110,8 @@ fn hunted(hunt : Hunt) : Either(String, Int) receiving HuntMsg = {
     Os.subscribeTermination(Stop);
     let records = Os.workingDirectory <> hunt.records;
     let _ <- Either.mapLeft(Fs.makeDir(records, Repository.fileMs), fn(error) = {
-        let reason = Io.errorText(error);
-        "cannot make \{records}: \{reason}"
+        let errorText = Io.errorText(error);
+        "cannot make \{records}: \{errorText}"
     });
     let _ <- List.tryForEach(hunt.parts, fn(part) = cleared(records, part));
     let loops <-
@@ -207,8 +207,8 @@ fn relay(host : Address(Os.ProgramMsg), errors : Path, pending : Bytes) : Either
                 Right(_) ->
                     Unit
               | Left(error) -> {
-                    let reason = Io.errorText(error);
-                    said("cannot append to \{errors}: \{reason}")
+                    let errorText = Io.errorText(error);
+                    said("cannot append to \{errors}: \{errorText}")
                 }
             };
             relay(host, errors, pending)
@@ -272,8 +272,8 @@ fn partSummary(part : Part, records : Path, outcome : Outcome) : Either(String, 
                                  String.toUtf8("\n== \{part.name} \{ending}\n"),
                                  Repository.fileMs),
                        fn(error) = {
-                           let reason = Io.errorText(error);
-                           "cannot append to \{file}: \{reason}"
+                           let errorText = Io.errorText(error);
+                           "cannot append to \{file}: \{errorText}"
                        });
     let rounds <- linesOf(partFile(records, part, Rounds));
     let recorded <- linesOf(file);
@@ -325,8 +325,8 @@ fn cleared(records : Path, part : Part) : Either(String, Unit) =
           | Left(Io.NotFound) ->
                 Right(Unit)
           | Left(error) -> {
-                let reason = Io.errorText(error);
-                Left("cannot remove \{path}: \{reason}")
+                let errorText = Io.errorText(error);
+                Left("cannot remove \{path}: \{errorText}")
             }
         }
     })
@@ -339,8 +339,8 @@ fn linesOf(path : Path) : Either(String, List(String)) =
       | Left(Io.NotFound) ->
             Right([])
       | Left(error) -> {
-            let reason = Io.errorText(error);
-            Left("cannot read \{path}: \{reason}")
+            let errorText = Io.errorText(error);
+            Left("cannot read \{path}: \{errorText}")
         }
     }
 
@@ -354,8 +354,8 @@ fn removed(path : Path) : Either(String, Unit) = {
     if finished.status == 0 then
         Right(Unit)
     else {
-        let reason = String.fromUtf8Lossy(finished.stderr);
-        Left("cannot remove \{path}: \{reason}")
+        let stderr = String.fromUtf8Lossy(finished.stderr);
+        Left("cannot remove \{path}: \{stderr}")
     }
 }
 

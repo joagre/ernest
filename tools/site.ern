@@ -298,8 +298,8 @@ fn absent(out : Path) : Either(String, Unit) =
       | Right(_) ->
             Left("\{out} is there already; the site is written into a new directory")
       | Left(error) -> {
-            let reason = Io.errorText(error);
-            Left("cannot read \{out}: \{reason}")
+            let errorText = Io.errorText(error);
+            Left("cannot read \{out}: \{errorText}")
         }
     }
 

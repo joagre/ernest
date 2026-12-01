@@ -660,8 +660,8 @@ fn readingOf(test : String, source : String) : Reading = {
       | Left(Io.NotFound) ->
             Unread(cause = "no record: run it first")
       | Left(error) -> {
-            let reason = Io.errorText(error);
-            Repository.quit("documents", "cannot read \{path}: \{reason}")
+            let errorText = Io.errorText(error);
+            Repository.quit("documents", "cannot read \{path}: \{errorText}")
         }
     }
 }
@@ -690,8 +690,8 @@ fn modifiedOf(path : String) : Optional(Int) =
       | Left(Io.NotFound) ->
             None
       | Left(error) -> {
-            let reason = Io.errorText(error);
-            Repository.quit("documents", "cannot read \{path}: \{reason}")
+            let errorText = Io.errorText(error);
+            Repository.quit("documents", "cannot read \{path}: \{errorText}")
         }
     }
 

@@ -132,8 +132,8 @@ fn faulted(what : String, f : () -> Unit receiving m) : Unit receiving Msg = {
     let _ = spawnMonitored(f, Died);
     receive {
         Died(down) -> {
-            let reason = Io.show(down.reason);
-            Io.println("\{what}: \{reason}")
+            let reasonText = Io.show(down.reason);
+            Io.println("\{what}: \{reasonText}")
         }
     }
 }
@@ -249,9 +249,9 @@ fn told(what : String) : Unit receiving Msg =
 
 // How a Down says its process ended, its reason and its site.
 fn printEnd(what : String, down : Down) : Unit = {
-    let reason = Io.show(down.reason);
+    let reasonText = Io.show(down.reason);
     let site = Io.show(down.site);
-    Io.println("\{what}: \{reason} \{site}")
+    Io.println("\{what}: \{reasonText} \{site}")
 }
 
 fn shape(n : Int) : Census.Shape =
@@ -992,9 +992,9 @@ fn received() : Down receiving Msg =
 fn shown(what : String, downs : List(Down), process : Process) : Unit =
     match List.find(downs, fn(down) = down.process == process) {
         Some(down) -> {
-            let reason = Io.show(down.reason);
+            let reasonText = Io.show(down.reason);
             let site = Io.show(down.site);
-            Io.println("\{what}: \{reason} \{site}")
+            Io.println("\{what}: \{reasonText} \{site}")
         }
       | None ->
             Io.println("\{what}: no Down")

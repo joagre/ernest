@@ -230,8 +230,8 @@ fn connectErrorText(error : Io.Error, target : Target, caFile : Path) : String =
         Io.Other(text) when String.startsWith(text, "\{caFile}: ") ->
             "cannot read the certificates in \{text}"
       | _ -> {
-            let reason = errorText(error);
-            "cannot connect to \{target.authority}: \{reason}"
+            let errorText = errorText(error);
+            "cannot connect to \{target.authority}: \{errorText}"
         }
     }
 

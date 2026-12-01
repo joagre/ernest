@@ -467,8 +467,8 @@ fn committed(tag : String, path : String) : Either(String, String) = {
     if finished.status == 0 && date != "" then
         Right(date)
     else {
-        let reason = String.trim(String.fromUtf8Lossy(finished.stderr));
-        Left("git knows no commit of \{path} at \{tag}: \{reason}")
+        let stderr = String.trim(String.fromUtf8Lossy(finished.stderr));
+        Left("git knows no commit of \{path} at \{tag}: \{stderr}")
     }
 }
 
@@ -481,34 +481,34 @@ export fn textOf(path : Path) : Either(String, String) = {
 /// A file's bytes.
 export fn bytesOf(path : Path) : Either(String, Bytes) =
     Either.mapLeft(Fs.read(path, Repository.fileMs), fn(error) = {
-        let reason = Io.errorText(error);
-        "cannot read \{path}: \{reason}"
+        let errorText = Io.errorText(error);
+        "cannot read \{path}: \{errorText}"
     })
 
 /// A directory's entries.
 export fn listed(path : Path) : Either(String, List(Fs.Entry)) =
     Either.mapLeft(Fs.list(path, Repository.fileMs), fn(error) = {
-        let reason = Io.errorText(error);
-        "cannot list \{path}: \{reason}"
+        let errorText = Io.errorText(error);
+        "cannot list \{path}: \{errorText}"
     })
 
 /// A directory made, with those above it.
 export fn made(path : Path) : Either(String, Unit) =
     Either.mapLeft(Fs.makeDir(path, Repository.fileMs), fn(error) = {
-        let reason = Io.errorText(error);
-        "cannot make \{path}: \{reason}"
+        let errorText = Io.errorText(error);
+        "cannot make \{path}: \{errorText}"
     })
 
 /// A file copied.
 export fn copied(from : Path, to : Path) : Either(String, Unit) =
     Either.mapLeft(Fs.copy(from, to, Repository.fileMs), fn(error) = {
-        let reason = Io.errorText(error);
-        "cannot copy \{from} to \{to}: \{reason}"
+        let errorText = Io.errorText(error);
+        "cannot copy \{from} to \{to}: \{errorText}"
     })
 
 /// A file written whole.
 export fn fileWritten(path : Path, contents : Bytes) : Either(String, Unit) =
     Either.mapLeft(Fs.write(path, contents, Repository.fileMs), fn(error) = {
-        let reason = Io.errorText(error);
-        "cannot write \{path}: \{reason}"
+        let errorText = Io.errorText(error);
+        "cannot write \{path}: \{errorText}"
     })

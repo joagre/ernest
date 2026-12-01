@@ -500,10 +500,10 @@ fn readHistory() : HistoryRead =
             match History.read() {
                 Right(inputs) ->
                     HistoryRead(earlier = inputs, historyFile = Some(file), notes = [])
-              | Left(reason) ->
+              | Left(error) ->
                     HistoryRead(earlier = [],
                                 historyFile = None,
-                                notes = [unkept(unkeptReason(reason, file))])
+                                notes = [unkept(unkeptReason(error, file))])
             }
         }
     }
@@ -515,8 +515,8 @@ fn unkept(why : String) : String =
 // Report §11.2: why the history is not kept, its directory named where the
 // host refused to make it its owner's alone or it is no directory, and its
 // file, `file`, where it is one the shell does not read and write.
-fn unkeptReason(reason : History.Unkept, file : String) : String =
-    match reason {
+fn unkeptReason(error : History.Unkept, file : String) : String =
+    match error {
         History.Unmade(=directory, error = Io.Exists) ->
             Refusal.textFromWorkingDirectory(directory) <> " is no directory"
       | History.Unmade(=directory, =error) ->
@@ -2248,8 +2248,8 @@ fn refusal(name : String, error : Io.Error) : String = {
       | Io.Other(text) or Io.NotLoaded(text) ->
             nodeRefusal(name, "could not load the shell: \{text}")
       | other -> {
-            let reason = Io.errorText(other);
-            "\{peer}: \{reason}"
+            let errorText = Io.errorText(other);
+            "\{peer}: \{errorText}"
         }
     }
 }

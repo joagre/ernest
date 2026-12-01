@@ -24,8 +24,8 @@ export fn main() : Unit =
 fn manual(report : String, version : String, pages : String) : Either(String, List(String)) = {
     let text = Repository.contents("manual", report);
     let entries <- Either.mapLeft(Fs.list(Path(pages), Repository.fileMs), fn(error) = {
-        let reason = Io.errorText(error);
-        "cannot list \{pages}: \{reason}"
+        let errorText = Io.errorText(error);
+        "cannot list \{pages}: \{errorText}"
     });
     let section <-
         Either.fromOptional(toolchain(Markdown.parse(text)),

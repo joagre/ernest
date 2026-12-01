@@ -52,8 +52,8 @@ export fn main() : Unit =
                       | None -> fail("\{name}: not UTF-8 text")
                     }
               | Left(error) -> {
-                    let reason = Io.errorText(error);
-                    fail("\{name}: \{reason}")
+                    let errorText = Io.errorText(error);
+                    fail("\{name}: \{errorText}")
                 }
             }
       | _ -> {
