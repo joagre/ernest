@@ -63,8 +63,10 @@ fn named(peers : List(String)) : List(#(String, String)) =
             said(["peer", peer, carrier]);
             #(carrier, peer)
         }
-      | Left(error) ->
-            fault("the peer \{peer} answered " <> Io.show(error))
+      | Left(error) -> {
+            let shown = Io.show(error);
+            fault("the peer \{peer} answered \{shown}")
+        }
     })
 
 //

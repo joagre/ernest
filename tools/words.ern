@@ -307,7 +307,8 @@ let pastMeasure : String = String.trim(String.repeat("word ", 151))
 
 /// A paragraph past the measure is listed at its line; one at the measure is not.
 let listsThePastMeasure = Test.Case(name = "lists a paragraph past the measure", run = fn() = {
-    let text = "# Title\n\nshort\n\n\{pastMeasure}\n\n" <> String.trim(String.repeat("w ", 150));
+    let atMeasure = String.trim(String.repeat("w ", 150));
+    let text = "# Title\n\nshort\n\n\{pastMeasure}\n\n\{atMeasure}";
     Test.equal(List.map(paragraphsOf("f.md", text, 150),
                         fn(paragraph) = #(paragraph.line, paragraph.words)),
                [#(5, 151)])
@@ -344,10 +345,8 @@ let showsTheBeginning = Test.Case(name = "shows a paragraph's first bytes", run 
 /// A comment block past the measure is listed at its first line, in Ernest
 /// and in Erlang, a doc block among them; code ends a block.
 let listsTheLongBlock = Test.Case(name = "lists a comment block past the measure", run = fn() = {
-    let text =
-        "// short\nfn f() = 1\n    /// \{pastMeasure}\n%%% one more\nx.\n%% "
-            <> String.trim(String.repeat("w ", 150))
-            <> "\n";
+    let atMeasure = String.trim(String.repeat("w ", 150));
+    let text = "// short\nfn f() = 1\n    /// \{pastMeasure}\n%%% one more\nx.\n%% \{atMeasure}\n";
     Test.equal(List.map(blocksOf("f.ern", text, 150), fn(block) = #(block.line, block.words)),
                [#(3, 153)])
 })

@@ -1372,8 +1372,12 @@ fn work(job : Int) : Int =
 
 fn report(job : Int) : Unit =
     match Process.run(fn() = work(job)) {
-        Right(value) -> Io.println("job \{job}: \{value}")
-      | Left(reason) -> Io.println("job \{job}: the worker ended, " <> Io.show(reason))
+        Right(value) ->
+            Io.println("job \{job}: \{value}")
+      | Left(reason) -> {
+            let reasonText = Io.show(reason);
+            Io.println("job \{job}: the worker ended, \{reasonText}")
+        }
     }
 
 export fn main() : Unit = {
@@ -1788,7 +1792,8 @@ fn supervise(jobs : List(Int)) : Unit =
         [] ->
             Io.println("all jobs done")
       | job :: rest -> {
-            Io.println("\{job}: " <> outcome(Process.run(fn() = 100 / job)));
+            let ended = outcome(Process.run(fn() = 100 / job));
+            Io.println("\{job}: \{ended}");
             supervise(rest)
         }
     }
@@ -2380,8 +2385,10 @@ fn square(side : Float) : Shape =
     Shape(name = "square", area = fn() = side * side)
 
 export fn main() : Unit =
-    List.forEach([circle(1.0), square(2.0)],
-                 fn(shape) = Io.println("\{shape.name}: " <> Float.toString(shape.area())))
+    List.forEach([circle(1.0), square(2.0)], fn(shape) = {
+        let area = shape.area();
+        Io.println("\{shape.name}: \{area}")
+    })
 ```
 
 ```console
@@ -2637,7 +2644,10 @@ A program that knows how busy it is better than its node's measure does, by a qu
 export fn main() : Unit =
     Gather.gathered([3, 1, 2], Placed.computed)
         |> List.sortBy(fn(piece) = piece.n)
-        |> List.forEach(fn(piece) = Io.println("\{piece.n}: " <> Io.show(piece.value)))
+        |> List.forEach(fn(piece) = {
+            let value = Io.show(piece.value);
+            Io.println("\{piece.n}: \{value}")
+        })
 ```
 
 ```console

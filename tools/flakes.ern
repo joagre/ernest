@@ -109,9 +109,10 @@ fn partsOf(words : List(String)) : Either(String, List(Part)) =
 fn hunted(hunt : Hunt) : Either(String, Int) receiving HuntMsg = {
     Os.subscribeTermination(Stop);
     let records = Os.workingDirectory <> hunt.records;
-    let _ <-
-        Either.mapLeft(Fs.makeDir(records, Repository.fileMs),
-                       fn(error) = "cannot make \{records}: " <> Io.errorText(error));
+    let _ <- Either.mapLeft(Fs.makeDir(records, Repository.fileMs), fn(error) = {
+        let reason = Io.errorText(error);
+        "cannot make \{records}: \{reason}"
+    });
     let _ <- List.tryForEach(hunt.parts, fn(part) = cleared(records, part));
     let loops <-
         Either.mapLeft(List.tryMap(List.range(1, hunt.loops), fn(_) = Os.start(busyLoop)),
@@ -203,8 +204,12 @@ fn relay(host : Address(Os.ProgramMsg), errors : Path, pending : Bytes) : Either
         }
       | Right(Os.Stderr(bytes)) -> {
             match Fs.append(errors, bytes, Repository.fileMs) {
-                Right(_) -> Unit
-              | Left(error) -> said("cannot append to \{errors}: " <> Io.errorText(error))
+                Right(_) ->
+                    Unit
+              | Left(error) -> {
+                    let reason = Io.errorText(error);
+                    said("cannot append to \{errors}: \{reason}")
+                }
             };
             relay(host, errors, pending)
         }
@@ -219,8 +224,9 @@ fn relay(host : Address(Os.ProgramMsg), errors : Path, pending : Bytes) : Either
 // The summary, and the hunt's status: 1 where a test did not pass or a
 // host ended before its time, and 0 otherwise.
 fn summary(hunt : Hunt, records : Path, outcomes : Map(String, Outcome)) : Either(String, Int) = {
-    Io.println("make flakes: the rounds each part ran in \{hunt.minutes} min beside \{hunt.loops}"
-                   <> (if hunt.loops == 1 then " busy loop:" else " busy loops:"));
+    let loopNoun = if hunt.loops == 1 then "busy loop" else "busy loops";
+    Io.println("make flakes: the rounds each part ran in \{hunt.minutes} min beside "
+                   <> "\{hunt.loops} \{loopNoun}:");
     let ended =
         List.filterMap(hunt.parts,
                        fn(part) =
@@ -265,7 +271,10 @@ fn partSummary(part : Part, records : Path, outcome : Outcome) : Either(String, 
         Either.mapLeft(Fs.append(file,
                                  String.toUtf8("\n== \{part.name} \{ending}\n"),
                                  Repository.fileMs),
-                       fn(error) = "cannot append to \{file}: " <> Io.errorText(error));
+                       fn(error) = {
+                           let reason = Io.errorText(error);
+                           "cannot append to \{file}: \{reason}"
+                       });
     let rounds <- linesOf(partFile(records, part, Rounds));
     let recorded <- linesOf(file);
     let seconds = List.filterMap(rounds, String.toInt);
@@ -274,11 +283,9 @@ fn partSummary(part : Part, records : Path, outcome : Outcome) : Either(String, 
         ""
     else
         ", the longest " <> Int.toString(List.foldLeft(seconds, 0, Int.max)) <> " s";
-    let line =
-        "\{part.name}: \{count}"
-            <> (if count == 1 then " round" else " rounds")
-            <> longest
-            <> (if ending == "" then "" else ", then \{ending}");
+    let roundNoun = if count == 1 then "round" else "rounds";
+    let endingText = if ending == "" then "" else ", then \{ending}";
+    let line = "\{part.name}: \{count} \{roundNoun}\{longest}\{endingText}";
     Right(PartSummary(=line,
                       failed = List.filterMap(recorded, fn(text) = notPassed(part, text)),
                       early = ending != ""))
@@ -313,18 +320,28 @@ fn cleared(records : Path, part : Part) : Either(String, Unit) =
     List.tryForEach(partFiles, fn(file) = {
         let path = partFile(records, part, file);
         match Fs.remove(path, Repository.fileMs) {
-            Right(_) -> Right(Unit)
-          | Left(Io.NotFound) -> Right(Unit)
-          | Left(error) -> Left("cannot remove \{path}: " <> Io.errorText(error))
+            Right(_) ->
+                Right(Unit)
+          | Left(Io.NotFound) ->
+                Right(Unit)
+          | Left(error) -> {
+                let reason = Io.errorText(error);
+                Left("cannot remove \{path}: \{reason}")
+            }
         }
     })
 
 // The lines of a file, none where it is not there.
 fn linesOf(path : Path) : Either(String, List(String)) =
     match Fs.read(path, Repository.fileMs) {
-        Right(bytes) -> Right(String.lines(String.fromUtf8Lossy(bytes)))
-      | Left(Io.NotFound) -> Right([])
-      | Left(error) -> Left("cannot read \{path}: " <> Io.errorText(error))
+        Right(bytes) ->
+            Right(String.lines(String.fromUtf8Lossy(bytes)))
+      | Left(Io.NotFound) ->
+            Right([])
+      | Left(error) -> {
+            let reason = Io.errorText(error);
+            Left("cannot read \{path}: \{reason}")
+        }
     }
 
 // Removes the rounds' directory, which the program made, with everything in
@@ -336,8 +353,10 @@ fn removed(path : Path) : Either(String, Unit) = {
                        fn(error) = "cannot run rm: " <> Io.errorText(error));
     if finished.status == 0 then
         Right(Unit)
-    else
-        Left("cannot remove \{path}: " <> String.fromUtf8Lossy(finished.stderr))
+    else {
+        let reason = String.fromUtf8Lossy(finished.stderr);
+        Left("cannot remove \{path}: \{reason}")
+    }
 }
 
 // A line of the hunt's own on standard error.

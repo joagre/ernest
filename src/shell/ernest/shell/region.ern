@@ -173,10 +173,9 @@ export fn cleared(region : Region) : #(Region, String) = {
 export fn ending(region : Region) : String =
     if region.windowStart == 0 && !String.isEmpty(region.prompt) then {
         let kept = Region(..region, typed = "", cursor = 0);
-        "\r"
-            <> Ansi.up(region.resting - resting(kept))
-            <> Ansi.right(column(kept) - 1)
-            <> "\{Ansi.clearBelow}\n"
+        let upward = Ansi.up(region.resting - resting(kept));
+        let rightward = Ansi.right(column(kept) - 1);
+        "\r\{upward}\{rightward}\{Ansi.clearBelow}\n"
     } else
         erase(region.resting - List.size(tailRowsOf(region)))
 
@@ -213,8 +212,11 @@ fn painted(region : Region, commits : List(String)) : #(Region, String) = {
 // erase from the screen's top corner, where the region's first row stands
 // after `C-l` and under a window; this erase is never from that corner but
 // on a screen of one column (docs/design/shell.md *Drawing*).
-fn erase(climb : Int) : String =
-    "\r" <> Ansi.up(climb) <> Ansi.clearRow <> Ansi.right(1) <> "\{Ansi.clearBelow}\r"
+fn erase(climb : Int) : String = {
+    let upward = Ansi.up(climb);
+    let rightward = Ansi.right(1);
+    "\r\{upward}\{Ansi.clearRow}\{rightward}\{Ansi.clearBelow}\r"
+}
 
 fn written(lines : List(String)) : String =
     String.join(List.map(lines, fn(line) = "\{line}\n"), "")

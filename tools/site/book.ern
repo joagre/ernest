@@ -148,11 +148,10 @@ fn chaptered(source : String, placed : List(CodeBlock.Placed)) : Either(String, 
             Right([])
       | CodeBlock.Placed(block = Markdown.Heading(=text)) :: rest -> {
             let #(own, later) = List.splitWhile(rest, fn(each) = !Run.isHeadingOf(2, each.block));
+            let plainText = Html.plain(text);
             let found <-
-                Either.fromOptional(Links.number(Html.plain(text)),
-                                    "\{source}: the chapter \""
-                                        <> Html.plain(text)
-                                        <> "\" has no number");
+                Either.fromOptional(Links.number(plainText),
+                                    "\{source}: the chapter \"\{plainText}\" has no number");
             let others <- chaptered(source, later);
             Right(Chapter(number = found, heading = text, blocks = own) :: others)
         }
@@ -250,9 +249,10 @@ fn chapterWritten(run : Run.Run,
         Some(summary) -> Right(Html.plain(summary))
       | None -> Run.described(book.source, List.map(chapter.blocks, fn(each) = each.block))
     };
+    let plainHeading = Html.plain(chapter.heading);
     Run.pageWritten(run,
                     Run.Output(=address,
-                               title = Html.plain(chapter.heading) <> " · \{book.title}",
+                               title = "\{plainHeading} · \{book.title}",
                                =description,
                                room = Some(book.room),
                                =main,

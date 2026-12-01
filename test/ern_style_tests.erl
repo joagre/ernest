@@ -865,15 +865,19 @@ closed(_, 0) -> false;
 closed([Token | Rest], Depth) -> closed(Rest, Depth + depth(Token));
 closed([], _) -> false.
 
-%% guide/style.md, report §2.5: a name or a field joined to a string
-%% literal, bare or through the `toString` of a `Char`, an `Int`, a
-%% `Float`, a `Bool` or a `Path`, is written in a hole, and an
+%% guide/style.md, report §2.5: a chain of `<>` that joins a string
+%% literal to a name or a field, bare or through the `toString` of a
+%% `Char`, an `Int`, a `Float`, a `Bool` or a `Path`, is one
+%% interpolation, any other value in it bound first and held, and an
 %% interpolation holds text beside its holes, in every text the pun rule
 %% reads. Both operands of `<>` have one type (§4.8), so the tokens decide.
-%% No text is excepted: the long forms a test must show, a chain whose
-%% hash an interpolation's is held to among them, are in the Erlang tests'
-%% strings, which the rule does not read. Written with the rule, after the
-%% sweep that made it hold
+%%
+%% A chain that holds a string between double quotes, and a hole or what a
+%% hole holds, has each operand but its literals reported, wherever it
+%% stands; literals joined to literals, a long interpolation split, are
+%% not. No text is excepted: the long forms a test must show are in the
+%% Erlang tests' strings, which the rule does not read. Written with the
+%% rule, after the sweep that made it hold
 interpolation_test_() ->
     {timeout, 60,
      fun() ->
@@ -881,15 +885,15 @@ interpolation_test_() ->
                                                   Token <- unwritten_holes(Lines, Tokens)])
      end}.
 
-%% The first token of each operand a hole should hold, and each
-%% interpolation of holes alone.
+%% The first token of each operand that should be a hole or bound and
+%% held, and each interpolation of holes alone.
 unwritten_holes(Lines, Tokens) ->
     joined(items([raw_marked(Token, Lines) || Token <- Tokens]))
         ++ [Token || {interpolation, _, Parts} = Token <- Tokens,
                      lists:all(fun is_tuple/1, Parts)].
 
-%% Report §2.5: a raw string, between backticks, holds no hole, so it is no
-%% string literal here; its first character tells it.
+%% Report §2.5: a raw string, between backticks, holds no hole; its first
+%% character tells it.
 raw_marked({string, {Line, Column, _, _} = Position, Text} = Token, Lines) ->
     {Line, Source} = lists:keyfind(Line, 1, Lines),
     case lists:nth(Column, Source) of
@@ -947,48 +951,50 @@ chains(Items) ->
 chain([{Operator, _} | Rest], Operands)
   when Operator =:= '<>'; Operator =:= '+'; Operator =:= '-' ->
     case operand(Rest) of
-        {Operand, After} when Operator =:= '<>' -> chain(After, [Operand | Operands]);
-        {_, After} -> reported(Operands) ++ chain(After, [other]);
-        none -> reported(Operands) ++ chains(Rest)
+        {Operand, After} when Operator =:= '<>' ->
+            chain(After, [Operand | Operands]);
+        {_, After} ->
+            {_, First} = lists:last(Operands),
+            reported(Operands) ++ chain(After, [{other, First}]);
+        none ->
+            reported(Operands) ++ chains(Rest)
     end;
 chain(Rest, Operands) ->
     reported(Operands) ++ chains(Rest).
 
-%% Each operand a hole holds where the operands of the chain between it
-%% and a string between double quotes are all strings or held: a hole can
-%% hold no call, so an operand that only a call joins to a string is
-%% joined to none.
+%% Each operand but a literal, where the chain holds a string between
+%% double quotes and a hole or what a hole holds.
 reported(Operands) ->
-    lists:append([[Token || {held, Token} <- Run] || Run <- runs(Operands),
-                                                      lists:member(string, Run)]).
+    Kinds = [Kind || {Kind, _} <- Operands],
+    Quoted = lists:member(string, Kinds) orelse lists:member(interpolation, Kinds),
+    Holed = lists:member(interpolation, Kinds) orelse lists:member(held, Kinds),
+    case Quoted andalso Holed of
+        true -> [First || {Kind, First} <- lists:reverse(Operands),
+                          Kind =:= held orelse Kind =:= other];
+        false -> []
+    end.
 
-%% The runs of a chain's operands between those that are neither a string
-%% nor held.
-runs(Operands) ->
-    lists:foldr(fun(other, Runs) -> [[] | Runs];
-                   (Operand, [Run | Runs]) -> [[Operand | Run] | Runs]
-                end, [[]], Operands).
-
-%% An operand as `string`, `{held, First}` where a hole holds it, or
-%% `other`, and the items after it; none where no operand begins.
+%% An operand as {Kind, First}, its first token and its kind: `string`,
+%% `interpolation` or `raw` for a literal, `held` where a hole holds it,
+%% and `other`; and the items after it. None where no operand begins.
 operand(Items) ->
     case unary(Items) of
         {Operand, Rest} -> factors(Rest, Operand);
         none -> none
     end.
 
-factors([{Operator, _} | Rest] = Items, Operand)
+factors([{Operator, _} | Rest] = Items, {_, First} = Operand)
   when Operator =:= '*'; Operator =:= '/'; Operator =:= '%' ->
     case unary(Rest) of
-        {_, After} -> factors(After, other);
+        {_, After} -> factors(After, {other, First});
         none -> {Operand, Items}
     end;
 factors(Rest, Operand) ->
     {Operand, Rest}.
 
-unary([{Prefix, _} | Rest]) when Prefix =:= '-'; Prefix =:= '!' ->
+unary([{Prefix, _} = First | Rest]) when Prefix =:= '-'; Prefix =:= '!' ->
     case primary(Rest) of
-        {_, After} -> {other, After};
+        {_, After} -> {{other, First}, After};
         none -> none
     end;
 unary(Items) ->
@@ -997,19 +1003,23 @@ unary(Items) ->
 %% A `Primary` with its calls and selections. `match` and `receive` begin
 %% none here: the expression after `match` is read as any other, and the
 %% braces of clauses are a group.
-primary([{Kind, _, _} | Rest]) when Kind =:= string; Kind =:= interpolation ->
+primary([{Kind, _, _} = First | Rest]) when Kind =:= string; Kind =:= interpolation;
+                                            Kind =:= raw ->
     case postfix(Rest) of
-        {[], After} -> {string, After};
-        {_, After} -> {other, After}
+        {[], After} -> {{Kind, First}, After};
+        {_, After} -> {{other, First}, After}
     end;
-primary([{Kind, _, _} | _] = Items) when Kind =:= typename; Kind =:= ident ->
+primary([{Kind, _, _} = First | _] = Items) when Kind =:= typename; Kind =:= ident ->
     {Name, AfterName} = qualified(Items),
     {Postfix, After} = postfix(AfterName),
-    {held(Name, Postfix), After};
-primary([{Kind, _, _} | Rest]) when Kind =:= raw; Kind =:= int; Kind =:= float; Kind =:= char;
-                                    Kind =:= bool; Kind =:= group ->
+    {{held(Name, Postfix), First}, After};
+primary([{group, Open, _} | Rest]) ->
     {_, After} = postfix(Rest),
-    {other, After};
+    {{other, Open}, After};
+primary([{Kind, _, _} = First | Rest]) when Kind =:= int; Kind =:= float; Kind =:= char;
+                                            Kind =:= bool ->
+    {_, After} = postfix(Rest),
+    {{other, First}, After};
 primary(_) ->
     none.
 
@@ -1036,15 +1046,15 @@ qualified([]) ->
 
 %% A name or a field, or the `toString` of one of the five types called on
 %% one, is held; anything else, a constructor among it, is no hole's.
-held([{typename, _, Type}, {'.', _}, {ident, _, toString}] = Name,
+held([{typename, _, Type}, {'.', _}, {ident, _, toString}],
      [{group, {'(', _}, Argument}]) ->
     case lists:member(Type, ['Char', 'Int', 'Float', 'Bool', 'Path']) andalso named(Argument) of
-        true -> {held, hd(Name)};
+        true -> held;
         false -> other
     end;
 held(Name, Postfix) ->
     case named(Name ++ Postfix) of
-        true -> {held, hd(Name)};
+        true -> held;
         false -> other
     end.
 

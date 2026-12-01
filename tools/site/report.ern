@@ -106,9 +106,10 @@ fn fileWritten(run : Run.Run,
                       Template.Markup(version <> List.flatMap(lines, fn(each) = each))),
                     #("page_nav_html", Template.Markup(navigation))]);
     let description <- Run.described(file.source, file.blocks);
+    let plainTitle = Html.plain(file.title);
     Run.pageWritten(run,
                     Run.Output(address = file.address,
-                               title = Html.plain(file.title) <> " · \{file.name}",
+                               title = "\{plainTitle} · \{file.name}",
                                =description,
                                room = Some("Report"),
                                =main,
@@ -137,13 +138,11 @@ fn marginLine(run : Run.Run,
               anchor : String) : Either(String, List(Template.Line)) =
     match Map.get(taught.sections, anchor) {
         Some(sections) -> {
-            let links =
-                List.map(sections,
-                         fn(section) =
-                             Markdown.Link(text = [Markdown.Text("§\{section}")],
-                                           url = "/guide/"
-                                               <> Links.chapter(section)
-                                               <> ".html#\{section}"));
+            let links = List.map(sections, fn(section) = {
+                let page = Links.chapter(section);
+                Markdown.Link(text = [Markdown.Text("§\{section}")],
+                              url = "/guide/\{page}.html#\{section}")
+            });
             let joined =
                 List.flatMap(List.indexed(links),
                              fn(#(index, link)) =

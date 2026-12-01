@@ -37,8 +37,10 @@ fn listed(directory : String) : List(String) = {
         Right(entries) ->
             List.filter(List.map(entries, fn(entry) = entry.path),
                         fn(path) = Path.extension(path) == Some("times"))
-      | Left(error) ->
-            Repository.quit("slowest", "cannot list \{directory}: " <> Io.errorText(error))
+      | Left(error) -> {
+            let reason = Io.errorText(error);
+            Repository.quit("slowest", "cannot list \{directory}: \{reason}")
+        }
     };
     let lines =
         List.flatMap(files,
@@ -46,15 +48,13 @@ fn listed(directory : String) : List(String) = {
     let found = timedOf(lines);
     let tests = List.foldLeft(found, 0, fn(acc, timed) = acc + timed.tests);
     let ms = List.foldLeft(found, 0, fn(acc, timed) = acc + timed.ms);
+    let hostCount = List.size(files);
+    let nameCount = List.size(found);
+    let total = seconds(ms);
     List.map(List.take(found, shown), row)
         <> ["",
-            "The records of "
-                <> Int.toString(List.size(files))
-                <> " hosts: \{tests} tests under "
-                <> Int.toString(List.size(found))
-                <> " names, "
-                <> seconds(ms)
-                <> " s in all."]
+            "The records of \{hostCount} hosts: \{tests} tests under \{nameCount} names, "
+                <> "\{total} s in all."]
 }
 
 // Each test's time from the recorded lines, the slowest first.
@@ -80,7 +80,8 @@ fn timedOf(lines : List(String)) : List(Timed) = {
 // A test's name: its module and function, and its description after them
 // where it has one.
 fn named(module : String, function : String, description : String) : String = {
-    let name = "\{module}:" <> testName(function);
+    let functionName = testName(function);
+    let name = "\{module}:\{functionName}";
     if String.isEmpty(description) then name else "\{name} (\{description})"
 }
 
@@ -97,10 +98,11 @@ fn testName(function : String) : String =
             function
     }
 
-fn row(timed : Timed) : String =
-    String.padStart(seconds(timed.ms), 9, " ")
-        <> " s  \{timed.name}, \{timed.tests}"
-        <> (if timed.tests == 1 then " test" else " tests")
+fn row(timed : Timed) : String = {
+    let padded = String.padStart(seconds(timed.ms), 9, " ");
+    let testNoun = if timed.tests == 1 then "test" else "tests";
+    "\{padded} s  \{timed.name}, \{timed.tests} \{testNoun}"
+}
 
 // Milliseconds as seconds, to the millisecond.
 fn seconds(ms : Int) : String =

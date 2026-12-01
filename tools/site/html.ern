@@ -111,18 +111,19 @@ export fn heading(level : Int, text : List(Markdown.Inline), headed : CodeBlock.
       | None -> ""
     };
     match headed.anchor {
-        Some(CodeBlock.Anchor(=id, =label)) ->
-            "<\{tag} id=\""
-                <> Template.escaped(id)
-                <> "\"\{class}>"
-                <> inlinesHtml(text)
-                <> "<a class=\"anchor\" href=\"#"
-                <> Template.escaped(fragment(id))
-                <> "\" aria-label=\""
-                <> Template.escaped(label)
-                <> "\">#</a></\{tag}>"
-      | None ->
-            "<\{tag}\{class}>" <> inlinesHtml(text) <> "</\{tag}>"
+        Some(CodeBlock.Anchor(=id, =label)) -> {
+            let escapedId = Template.escaped(id);
+            let textHtml = inlinesHtml(text);
+            let escapedFragment = Template.escaped(fragment(id));
+            let escapedLabel = Template.escaped(label);
+            "<\{tag} id=\"\{escapedId}\"\{class}>\{textHtml}"
+                <> "<a class=\"anchor\" href=\"#\{escapedFragment}\" "
+                <> "aria-label=\"\{escapedLabel}\">#</a></\{tag}>"
+        }
+      | None -> {
+            let textHtml = inlinesHtml(text);
+            "<\{tag}\{class}>\{textHtml}</\{tag}>"
+        }
     }
 }
 
@@ -179,9 +180,10 @@ fn row(tag : String,
        classes : List(String),
        cells : List(List(Markdown.Inline))) : List(Template.Line) =
     enclosed("<tr>",
-             List.map(List.zip(classes, cells),
-                      fn(#(class, cell)) =
-                          Template.Line("<\{tag}\{class}>" <> inlinesHtml(cell) <> "</\{tag}>")),
+             List.map(List.zip(classes, cells), fn(#(class, cell)) = {
+                 let cellHtml = inlinesHtml(cell);
+                 Template.Line("<\{tag}\{class}>\{cellHtml}</\{tag}>")
+             }),
              "</tr>")
 
 fn alignment(aligned : Markdown.Alignment) : String =

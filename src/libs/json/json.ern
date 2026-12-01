@@ -660,8 +660,8 @@ let tooLongReadOnce =
     Test.Case(name = "a too-long integer after a real one digit shorter is found reading once",
               run = fn() = {
                   let digits = longDigits();
-                  Test.equal(parse("[0." <> String.repeat("9", 1299999) <> ", \{digits}]"),
-                             longDigitsRefusedAt(1300005))
+                  let nines = String.repeat("9", 1299999);
+                  Test.equal(parse("[0.\{nines}, \{digits}]"), longDigitsRefusedAt(1300005))
               })
 
 // report Appendix G.6: a regression test: the host answered the end of

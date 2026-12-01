@@ -116,7 +116,8 @@ export fn equal(actual : a, expected : a) : Result needs a.show =
     else {
         let expectedText = Io.show(expected);
         let actualText = Io.show(actual);
-        Failed("expected \{expectedText}, got \{actualText}" <> parting(expectedText, actualText))
+        let difference = parting(expectedText, actualText);
+        Failed("expected \{expectedText}, got \{actualText}\{difference}")
     }
 
 // Where two texts that begin alike part, as `equal` says it: the grapheme,

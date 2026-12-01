@@ -107,7 +107,8 @@ fn moving(node : String, tool : Address(ToolMsg)) : Bool =
         Right(_) ->
             true
       | Left(failure) -> {
-            Io.println("\{node}: " <> Io.errorText(failure));
+            let reason = Io.errorText(failure);
+            Io.println("\{node}: \{reason}");
             false
         }
     }

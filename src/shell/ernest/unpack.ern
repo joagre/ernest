@@ -115,12 +115,19 @@ fn standing(entry : Entry) : Standing = {
             if heldVersion(path) == Version(entry.version) then Stands else Linked
       | Right(None) ->
             match Fs.stat(path, fileMs) {
-                Right(found) when found.kind == Fs.Directory -> directoryStanding(entry, path)
-              | Right(_) -> Refused(heldOtherwise(entry, "\{path} is no directory"))
-              | Left(error) -> Refused("\{path}: " <> Shell.Refusal.trouble(error))
+                Right(found) when found.kind == Fs.Directory ->
+                    directoryStanding(entry, path)
+              | Right(_) ->
+                    Refused(heldOtherwise(entry, "\{path} is no directory"))
+              | Left(error) -> {
+                    let trouble = Shell.Refusal.trouble(error);
+                    Refused("\{path}: \{trouble}")
+                }
             }
-      | Left(error) ->
-            Refused("\{path}: " <> Shell.Refusal.trouble(error))
+      | Left(error) -> {
+            let trouble = Shell.Refusal.trouble(error);
+            Refused("\{path}: \{trouble}")
+        }
     }
 }
 
@@ -170,16 +177,20 @@ fn judgedEntry(entry : Entry, standing : Standing) : Judged =
 fn read(entry : Entry) : #(List(String), Optional(Archive)) = {
     let path = archivePath(entry);
     match #(Fs.read(Path(path), fileMs), entry.sha256) {
-        #(Right(bytes), None) ->
-            #([noDigest(entry) <> "; \{path} has " <> digest(bytes)], None)
+        #(Right(bytes), None) -> {
+            let missing = noDigest(entry);
+            let computed = digest(bytes);
+            #(["\{missing}; \{path} has \{computed}"], None)
+        }
       | #(Right(bytes), Some(expected)) ->
             if digest(bytes) == expected then
                 members(entry, path, bytes)
-            else
-                #(["\{path}: its sha256 is "
-                       <> digest(bytes)
-                       <> ", and the entry for \{entry.name} says \{expected}"],
+            else {
+                let computed = digest(bytes);
+                #(["\{path}: its sha256 is \{computed}, "
+                       <> "and the entry for \{entry.name} says \{expected}"],
                   None)
+            }
       | #(Left(error), sha256) -> {
             let unchecked = if Optional.isNone(sha256) then [noDigest(entry)] else [];
             #(unchecked <> [unread(entry, path, error)], None)
@@ -198,14 +209,20 @@ fn unread(entry : Entry, path : String, error : Io.Error) : String =
         Io.NotFound -> {
             let package = "\{manifest}: \{entry.name} \{entry.version} is not under \{lib}";
             match entry.url {
-                Some(url) -> "\{package}; download \{url} to \{path}"
-              | None -> "\{package}; put " <> archiveName(entry) <> ".tar.gz in \{lib}"
+                Some(url) ->
+                    "\{package}; download \{url} to \{path}"
+              | None -> {
+                    let archive = archiveName(entry);
+                    "\{package}; put \{archive}.tar.gz in \{lib}"
+                }
             }
         }
       | Io.NotAFile ->
             "\{path}: is no regular file"
-      | _ ->
-            "\{path}: " <> Shell.Refusal.trouble(error)
+      | _ -> {
+            let trouble = Shell.Refusal.trouble(error);
+            "\{path}: \{trouble}"
+        }
     }
 
 // The archive's SHA-256, as a manifest writes one, its letters lowercase.
@@ -215,8 +232,10 @@ fn digest(bytes : Bytes) : String =
 fn archiveName(entry : Entry) : String =
     "\{entry.name}-\{entry.version}"
 
-fn archivePath(entry : Entry) : String =
-    "\{lib}/" <> archiveName(entry) <> ".tar.gz"
+fn archivePath(entry : Entry) : String = {
+    let archive = archiveName(entry);
+    "\{lib}/\{archive}.tar.gz"
+}
 
 // The path of the entry's package under `lib`.
 fn packagePath(entry : Entry) : Path =
@@ -397,8 +416,10 @@ fn heldToOthers(one : Judged, judged : List(Judged)) : Judged =
             one
     }
 
-fn sharedBeam(entry : Entry, beam : String, other : String) : String =
-    archivePath(entry) <> ": \{beam} is \{other}'s too, and the host loads one"
+fn sharedBeam(entry : Entry, beam : String, other : String) : String = {
+    let archive = archivePath(entry);
+    "\{archive}: \{beam} is \{other}'s too, and the host loads one"
+}
 
 fn ebinHeld(judged : Judged) : List(String) =
     match #(judged.standing, judged.archive) {
@@ -442,7 +463,8 @@ fn unpackedOne(judged : Judged) : List(String) =
                     refusals
             }
       | #(Stands, _, []) -> {
-            say(Path.toString(packagePath(judged.entry)) <> " stands at \{judged.entry.version}");
+            let package = packagePath(judged.entry);
+            say("\{package} stands at \{judged.entry.version}");
             []
         }
       | _ ->
@@ -541,7 +563,10 @@ fn under(staging : Path, segments : List(String)) : Path =
 
 // A file call's error as a refusal of the path, in the host's words.
 fn refusedAt(path : Path, result : Either(Io.Error, a)) : Either(String, a) =
-    Either.mapLeft(result, fn(error) = "\{path}: " <> Shell.Refusal.trouble(error))
+    Either.mapLeft(result, fn(error) = {
+        let trouble = Shell.Refusal.trouble(error);
+        "\{path}: \{trouble}"
+    })
 
 //
 // The host

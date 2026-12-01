@@ -26,6 +26,7 @@ fn ask(counter : Address(Counter.Msg), label : String, ms : Int) : Int = {
     if label == "away" then send(counter, Counter.Add(5)) else Unit;
     let called = Clock.monotonic();
     let answered = Address.call(counter, Counter.Get, ms);
-    Io.println("\{label}: " <> Io.show(answered));
+    let shown = Io.show(answered);
+    Io.println("\{label}: \{shown}");
     Clock.monotonic() - called
 }

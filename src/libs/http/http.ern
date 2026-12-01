@@ -1437,10 +1437,13 @@ fn pathEncoded(text : String) : String =
                     let #(authority, path) =
                         List.splitWhile(String.toList(afterSlashes),
                                         fn(char) = char != '/' && char != '?' && char != '#');
-                    "\{scheme}://" <> String.fromList(authority <> encoded(path))
+                    let encodedRest = String.fromList(authority <> encoded(path));
+                    "\{scheme}://\{encodedRest}"
                 }
-              | None ->
-                    "\{scheme}:" <> String.fromList(encoded(String.toList(rest)))
+              | None -> {
+                    let encodedRest = String.fromList(encoded(String.toList(rest)));
+                    "\{scheme}:\{encodedRest}"
+                }
             }
       | None ->
             text
@@ -1604,7 +1607,9 @@ export fn renderResponse(response : Response, body : Bytes) : Bytes = {
     let Response(=version, =status, =headers) = response;
     checkStatus(status);
     checkBodiless(status, body);
-    let statusLine = versionText(version) <> " \{status} " <> reason(status);
+    let versionName = versionText(version);
+    let phrase = reason(status);
+    let statusLine = "\{versionName} \{status} \{phrase}";
     written(statusLine, if isBodiless(status) then headers else withLength(headers, body), body)
 }
 
@@ -1648,7 +1653,8 @@ export fn renderRequest(request : Request, body : Bytes) : Bytes = {
     let Request(=method, =target, =version, =headers) = request;
     checkMethod(method);
     checkTarget(target);
-    let requestLine = "\{method} \{target} " <> versionText(version);
+    let versionName = versionText(version);
+    let requestLine = "\{method} \{target} \{versionName}";
     written(requestLine, if Bytes.isEmpty(body) then headers else withLength(headers, body), body)
 }
 
@@ -1683,11 +1689,10 @@ fn checkStatus(status : Int) : Unit =
 // Report Appendix G.11: faults the writer, as a program's own error, where
 // a body is given with a status that has none, 1xx, 204 or 304.
 fn checkBodiless(status : Int, body : Bytes) : Unit =
-    if isBodiless(status) && !Bytes.isEmpty(body) then
-        fault("a response of status \{status} has no body, and one of "
-                  <> Int.toString(Bytes.size(body))
-                  <> " bytes was given")
-    else
+    if isBodiless(status) && !Bytes.isEmpty(body) then {
+        let size = Bytes.size(body);
+        fault("a response of status \{status} has no body, and one of \{size} bytes was given")
+    } else
         Unit
 
 // Report Appendix G.11: faults the writer, as a program's own error, where
@@ -1719,11 +1724,11 @@ fn checkTarget(target : String) : Unit =
 fn checkHeader(header : Header) : Unit =
     if !isToken(String.toUtf8(header.name)) then
         fault("the header name " <> Io.show(header.name) <> " is no token")
-    else if !isPlainValue(header) then
-        fault("the value of the header \{header.name}, "
-                  <> Io.show(header.value)
-                  <> ", holds a carriage return, a line feed or U+0000")
-    else
+    else if !isPlainValue(header) then {
+        let shownValue = Io.show(header.value);
+        fault("the value of the header \{header.name}, \{shownValue}, "
+                  <> "holds a carriage return, a line feed or U+0000")
+    } else
         Unit
 
 // Report Appendix G.11: whether the header's value holds no carriage

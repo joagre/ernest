@@ -51,8 +51,10 @@ export fn main() : Unit =
                         Some(text) -> report(String.words(text))
                       | None -> fail("\{name}: not UTF-8 text")
                     }
-              | Left(error) ->
-                    fail("\{name}: " <> Io.errorText(error))
+              | Left(error) -> {
+                    let reason = Io.errorText(error);
+                    fail("\{name}: \{reason}")
+                }
             }
       | _ -> {
             Io.printlnError("usage: word_frequency file");

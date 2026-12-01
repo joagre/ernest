@@ -539,9 +539,14 @@ fn unkeptReason(reason : History.Unkept, file : String) : String =
 // UTF-8 is said so.
 fn historyTrouble(file : String, verb : String, error : Io.Error) : String =
     match error {
-        Io.NotAFile -> "\{file} is no regular file"
-      | Io.NotUtf8(_) -> "\{file} is not UTF-8"
-      | _ -> "\{file} could not be \{verb}: " <> Refusal.trouble(error)
+        Io.NotAFile ->
+            "\{file} is no regular file"
+      | Io.NotUtf8(_) ->
+            "\{file} is not UTF-8"
+      | _ -> {
+            let trouble = Refusal.trouble(error);
+            "\{file} could not be \{verb}: \{trouble}"
+        }
     }
 
 // Report §11.2: a startup file, by its path, and whose it is.
@@ -612,8 +617,10 @@ fn readFileInputs(file : String) : #(List(StartupInput), List(String)) = {
             #([], [])
       | Left(Io.NotAFile) ->
             #([], ["\{shown} is no regular file"])
-      | Left(error) ->
-            #([], ["\{shown} could not be read: " <> Refusal.trouble(error)])
+      | Left(error) -> {
+            let trouble = Refusal.trouble(error);
+            #([], ["\{shown} could not be read: \{trouble}"])
+        }
       | Right(bytes) ->
             match String.fromUtf8(bytes) {
                 Some(text) -> #(startupInputs(file, List.indexed(String.lines(text))), [])
@@ -1095,8 +1102,12 @@ fn indentedTrace(trace : String) : String =
 // ended.
 fn downLine(down : Down) : String =
     match down {
-        Down(reason = Fault(cause), =site) -> "\{site} faulted: " <> escaped(cause)
-      | Down(=site) -> "\{site} ended"
+        Down(reason = Fault(cause), =site) -> {
+            let causeText = escaped(cause);
+            "\{site} faulted: \{causeText}"
+        }
+      | Down(=site) ->
+            "\{site} ended"
     }
 
 // Report §11.2, §11: a cause as `ern run` writes it, in Ernest's escape,
@@ -1147,8 +1158,12 @@ fn origin(state : State, column : Int) : Origin =
 // file and line, as its diagnostic is.
 fn placed(state : State, text : String) : String =
     match state.startupLine {
-        Some(#(file, line)) -> Refusal.textFromWorkingDirectory(Path(file)) <> ":\{line}: \{text}"
-      | None -> text
+        Some(#(file, line)) -> {
+            let shown = Refusal.textFromWorkingDirectory(Path(file));
+            "\{shown}:\{line}: \{text}"
+        }
+      | None ->
+            text
     }
 
 // Lines the session says, in one message, and nothing for none.
@@ -1278,11 +1293,10 @@ fn typeOf(state : State, screen : Address(ScreenMsg), argument : String, column 
         Left(text) ->
             diagnoseCommand(state, screen, text)
       | Right(#(session, checked)) ->
-            if isExpression(checked) then
-                answerCommand(State(..state, =session),
-                              screen,
-                              ["\{argument} : " <> typeText(checked)])
-            else
+            if isExpression(checked) then {
+                let typeName = typeText(checked);
+                answerCommand(State(..state, =session), screen, ["\{argument} : \{typeName}"])
+            } else
                 // report §11.2: `:type` takes an expression
                 refuseCommand(state,
                               screen,
@@ -1595,8 +1609,12 @@ fn appendOutput(local : Address(LocalMsg),
                 text : String,
                 screenPlace : String) : Either(String, Unit) =
     match askLocal(local, fn(reply) = Append(=path, bytes = String.toUtf8(text), =reply)) {
-        Right(_) -> Right(Unit)
-      | Left(error) -> Left(cannotWrite(path, error) <> ", and output goes to \{screenPlace}\n")
+        Right(_) ->
+            Right(Unit)
+      | Left(error) -> {
+            let trouble = cannotWrite(path, error);
+            Left("\{trouble}, and output goes to \{screenPlace}\n")
+        }
     }
 
 // Report §11.2: where what programs write goes, as `:output` says it: the
@@ -2229,8 +2247,10 @@ fn refusal(name : String, error : Io.Error) : String = {
             "\{peer} did not answer in time"
       | Io.Other(text) or Io.NotLoaded(text) ->
             nodeRefusal(name, "could not load the shell: \{text}")
-      | other ->
-            "\{peer}: " <> Io.errorText(other)
+      | other -> {
+            let reason = Io.errorText(other);
+            "\{peer}: \{reason}"
+        }
     }
 }
 
@@ -2246,8 +2266,10 @@ fn startRefusal(name : String, reason : Reason) : String =
 
 // Report §11.2: a refusal of what the node itself did, `words` after its
 // name.
-fn nodeRefusal(name : String, words : String) : String =
-    "ern shell: the node " <> Refusal.controlFree(name) <> " \{words}"
+fn nodeRefusal(name : String, words : String) : String = {
+    let shown = Refusal.controlFree(name);
+    "ern shell: the node \{shown} \{words}"
+}
 
 // Report §11.2: until the session has its screen, the terminal's events
 // waiting meanwhile; an attached shell, `deadline` the moment its wait
@@ -2420,10 +2442,18 @@ fn end(status : Int, line : String) : Unit = {
 // the shell's own, a fault's cause written through `escaped`.
 fn nodeEnd(name : String, reason : Reason) : #(Int, String) =
     match reason {
-        ProgramEnd -> #(0, "the node \{name} ended")
-      | Unreachable -> #(1, "the node \{name} is lost")
-      | Fault(cause) -> #(70, "fault: the session on the node \{name}: " <> escaped(cause))
-      | other -> #(70, "fault: the session on the node \{name} ended: " <> Io.show(other))
+        ProgramEnd ->
+            #(0, "the node \{name} ended")
+      | Unreachable ->
+            #(1, "the node \{name} is lost")
+      | Fault(cause) -> {
+            let causeText = escaped(cause);
+            #(70, "fault: the session on the node \{name}: \{causeText}")
+        }
+      | other -> {
+            let reasonText = Io.show(other);
+            #(70, "fault: the session on the node \{name} ended: \{reasonText}")
+        }
     }
 
 // Report §11.2: in line mode, the reader of lines on the shell's own node,
@@ -2471,7 +2501,8 @@ fn cannotWrite(path : Path, error : Io.Error) : String = {
       | Io.NotFound -> "its directory is not there"
       | _ -> Refusal.trouble(error)
     };
-    "cannot write to " <> Refusal.pathText(path) <> ": \{why}"
+    let shown = Refusal.pathText(path);
+    "cannot write to \{shown}: \{why}"
 }
 
 //

@@ -75,8 +75,12 @@ fn written(directory : String) : Either(String, String) = {
     let text = before <> String.join(lines, "\n") <> following;
     let _ <-
         Either.mapLeft(Fs.write(Path(terminal), String.toUtf8(text), Repository.fileMs),
-                       fn(error) = "cannot write \{terminal}: " <> Io.errorText(error));
-    Right(Int.toString(List.size(table)) <> " ranges from Unicode \{version}")
+                       fn(error) = {
+                           let reason = Io.errorText(error);
+                           "cannot write \{terminal}: \{reason}"
+                       });
+    let rangeCount = List.size(table);
+    Right("\{rangeCount} ranges from Unicode \{version}")
 }
 
 // Whether EastAsianWidth.txt's text is of the version, as its first line
@@ -86,9 +90,10 @@ fn isOfVersion(widths : String, version : String) : Bool =
 
 fn contents(directory : String, name : String) : Either(String, String) = {
     let path = Path(directory) <> Path(name);
-    let bytes <-
-        Either.mapLeft(Fs.read(path, Repository.fileMs),
-                       fn(error) = "cannot read \{path}: " <> Io.errorText(error));
+    let bytes <- Either.mapLeft(Fs.read(path, Repository.fileMs), fn(error) = {
+        let reason = Io.errorText(error);
+        "cannot read \{path}: \{reason}"
+    });
     Either.fromOptional(String.fromUtf8(bytes), "\{path} is not UTF-8")
 }
 

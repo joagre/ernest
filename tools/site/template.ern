@@ -70,11 +70,11 @@ export fn fill(template : Template,
     let given = List.sort(List.map(values, fn(#(name, _)) = name));
     let _ <- if given == tokens(template) then
         Right(Unit)
-    else
-        Left("\{template.name} holds the tokens "
-                 <> String.join(tokens(template), ", ")
-                 <> ", and was given "
-                 <> String.join(given, ", "));
+    else {
+        let heldTokens = String.join(tokens(template), ", ");
+        let givenTokens = String.join(given, ", ");
+        Left("\{template.name} holds the tokens \{heldTokens}, and was given \{givenTokens}")
+    };
     let _ <- List.tryForEach(values, fn(#(name, value)) = kindHeld(template, name, value));
     let table = Map.fromList(values);
     Either.map(List.tryMap(template.lines, fn(line) = filledLine(template, line, table)),

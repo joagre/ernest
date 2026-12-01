@@ -179,7 +179,10 @@ fn shape(value : Json.Value) : List(String) =
         Json.Object(members) ->
             ("an object of " <> counted(Map.size(members), "member") <> ":")
                 :: List.map(List.sortBy(Map.toList(members), fn(#(name, _)) = name),
-                            fn(#(name, member)) = "  \{name}: " <> kind(member))
+                            fn(#(name, member)) = {
+                                let described = kind(member);
+                                "  \{name}: \{described}"
+                            })
       | Json.Array(elements) ->
             ("an array of " <> counted(List.size(elements), "element") <> ", of kinds:")
                 :: List.map(List.unique(List.map(elements, kindName)), fn(name) = "  \{name}")
@@ -208,8 +211,10 @@ fn kindName(value : Json.Value) : String =
     }
 
 // The count and the noun, `1 member`, `3 members`.
-fn counted(count : Int, noun : String) : String =
-    "\{count} " <> (if count == 1 then noun else "\{noun}s")
+fn counted(count : Int, noun : String) : String = {
+    let counting = if count == 1 then noun else "\{noun}s";
+    "\{count} \{counting}"
+}
 
 //
 // Errors
@@ -224,8 +229,10 @@ fn connectErrorText(error : Io.Error, target : Target, caFile : Path) : String =
     match error {
         Io.Other(text) when String.startsWith(text, "\{caFile}: ") ->
             "cannot read the certificates in \{text}"
-      | _ ->
-            "cannot connect to \{target.authority}: " <> errorText(error)
+      | _ -> {
+            let reason = errorText(error);
+            "cannot connect to \{target.authority}: \{reason}"
+        }
     }
 
 fn socketErrorText(error : Http.SocketError) : String =

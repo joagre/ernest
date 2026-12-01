@@ -30,32 +30,33 @@
 '$5'(Found_2) ->
     case Found_2 of
         {'Some', Snapshot_4 = {'Snapshot', Directory_3, _}} ->
+            Count_5 = '$6'(Snapshot_4),
             <<Directory_3/binary, " ",
-              (erlang:integer_to_binary('$6'(Snapshot_4)))/binary>>;
+              (erlang:integer_to_binary(Count_5))/binary>>;
         'None' -> <<"nothing">>
     end.
 
 %% Patterns.seen
-'$6'({'Snapshot', _, Count_5}) -> Count_5.
+'$6'({'Snapshot', _, Count_6}) -> Count_6.
 
 %% Patterns.negate
-'$7'(Number_6) -> -Number_6.
+'$7'(Number_7) -> -Number_7.
 
 %% Patterns.side
-'$8'(Shape_7) ->
+'$8'(Shape_8) ->
     begin
-        Body_8 = fun (Size_9) -> Size_9 end,
-        case Shape_7 of
-            {'Circle', Size_10} -> Body_8(Size_10);
-            {'Square', Size_11} -> Body_8(Size_11);
+        Body_9 = fun (Size_10) -> Size_10 end,
+        case Shape_8 of
+            {'Circle', Size_11} -> Body_9(Size_11);
+            {'Square', Size_12} -> Body_9(Size_12);
             'Dot' -> 0
         end
     end.
 
 %% Patterns.whole
-'$9'(List_12) ->
-    case List_12 of
-        All_15 = [First_13 | Rest_14] -> All_15;
+'$9'(List_13) ->
+    case List_13 of
+        All_16 = [First_14 | Rest_15] -> All_16;
         [] -> []
     end.
 

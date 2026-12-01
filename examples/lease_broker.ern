@@ -78,7 +78,7 @@
 //         LeaseBroker.holding:384
 //     the broker took back 2 from bob: Restarted
 //     a restarted client's lease goes to the client that waits: passed
-//     the process of LeaseBroker.brokerRestartVoids:485 faulted, restarted: lease 2 is not lent to the caller, started by the case "a restarted broker has every lease free, and its client none"
+//     the process of LeaseBroker.brokerRestartVoids:487 faulted, restarted: lease 2 is not lent to the caller, started by the case "a restarted broker has every lease free, and its client none"
 //         LeaseBroker.lending:263
 //     a restarted broker has every lease free, and its client none: passed
 //     3 cases, 0 failed
@@ -292,11 +292,11 @@ fn takeBack(leases : Leases, process : Process, reason : Reason) : Leases = {
     match held {
         [] ->
             Unit
-      | Loan(=holder) :: _ ->
-            Io.println("the broker took back "
-                           <> listed(taken)
-                           <> " from \{holder}: "
-                           <> Io.show(reason))
+      | Loan(=holder) :: _ -> {
+            let takenText = listed(taken);
+            let reasonText = Io.show(reason);
+            Io.println("the broker took back \{takenText} from \{holder}: \{reasonText}")
+        }
     };
     if reason == Restarted then demonitor(process) else Unit;
     Leases(free = List.sort(leases.free <> taken),
@@ -383,7 +383,9 @@ fn holding(broker : Address(BrokerMsg),
       | Fail(cause) ->
             fault(cause)
       | BrokerWatched(Down(=reason)) -> {
-            send(main, Did("\{name} drops " <> listed(held) <> ": the broker " <> Io.show(reason)));
+            let heldText = listed(held);
+            let reasonText = Io.show(reason);
+            send(main, Did("\{name} drops \{heldText}: the broker \{reasonText}"));
             holding(broker, name, main, [])
         }
     }

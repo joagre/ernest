@@ -263,7 +263,9 @@ fn taken(world : World, point : Point) : Bool =
 // so a tick's picture replaces the one before it.
 fn render(world : World) : String = {
     let rows = List.map(List.range(0, world.height - 1), fn(y) = row(world, y));
-    Ansi.clearScreen <> String.join(rows, "\n") <> "\n" <> status(world.players, world.tick) <> "\n"
+    let grid = String.join(rows, "\n");
+    let statusLine = status(world.players, world.tick);
+    "\{Ansi.clearScreen}\{grid}\n\{statusLine}\n"
 }
 
 // A row of the board, a character for each of its cells.
@@ -281,13 +283,15 @@ fn cell(players : Map(Int, Player), apples : List(Point), point : Point) : Char 
     else
         '.'
 
-fn status(players : Map(Int, Player), tick : Int) : String =
-    "tick \{tick}   "
-        <> String.join(List.map(Map.values(players), scoreText), "   ")
-        <> "   (arrows steer, Escape leaves)"
+fn status(players : Map(Int, Player), tick : Int) : String = {
+    let scores = String.join(List.map(Map.values(players), scoreText), "   ");
+    "tick \{tick}   \{scores}   (arrows steer, Escape leaves)"
+}
 
-fn scoreText(player : Player) : String =
-    "player \{player.id}: \{player.score}" <> (if player.alive then "" else " (dead)")
+fn scoreText(player : Player) : String = {
+    let mark = if player.alive then "" else " (dead)";
+    "player \{player.id}: \{player.score}\{mark}"
+}
 
 //
 // Small helpers

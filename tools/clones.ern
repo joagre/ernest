@@ -342,9 +342,10 @@ fn section(language : Language, found : #(List(Module), List(Clone))) : List(Str
     [heading(language)] <> List.map(clones, fn(clone) = row(modules, lines, clone)) <> [""]
 }
 
-fn heading(language : Language) : String =
-    "\{language.name}, clones of \{language.size} tokens or more"
-        <> (if language.attributes then ":" else ", attributes left out:")
+fn heading(language : Language) : String = {
+    let ending = if language.attributes then ":" else ", attributes left out:";
+    "\{language.name}, clones of \{language.size} tokens or more\{ending}"
+}
 
 // A clone's line: its tokens and its two stretches, each its path and its
 // lines.
@@ -357,8 +358,11 @@ fn row(modules : List(Module), lines : List(Map(Int, Int)), clone : Clone) : Str
 
 fn stretch(modules : List(Module), lines : List(Map(Int, Int)), stretch : Stretch) : String =
     match #(List.get(modules, stretch.module), List.get(lines, stretch.module)) {
-        #(Some(module), Some(byPlace)) ->
-            "\{module.path}:" <> line(byPlace, stretch.first) <> "-" <> line(byPlace, stretch.last)
+        #(Some(module), Some(byPlace)) -> {
+            let first = line(byPlace, stretch.first);
+            let last = line(byPlace, stretch.last);
+            "\{module.path}:\{first}-\{last}"
+        }
       | _ ->
             fault("a clone's stretch is in one of the modules read, each with its lines")
     }
@@ -372,13 +376,11 @@ fn line(byPlace : Map(Int, Int), place : Int) : String =
 // A language's count: its clones, the tokens they repeat, and its modules.
 fn counted(language : Language, found : #(List(Module), List(Clone))) : String = {
     let #(modules, clones) = found;
-    "\{language.name}: "
-        <> Int.toString(List.size(clones))
-        <> " clones, "
-        <> Int.toString(List.foldLeft(clones, 0, fn(acc, clone) = acc + clone.tokens))
-        <> " tokens repeated, among "
-        <> Int.toString(List.size(modules))
-        <> " modules."
+    let cloneCount = List.size(clones);
+    let repeated = List.foldLeft(clones, 0, fn(acc, clone) = acc + clone.tokens);
+    let moduleCount = List.size(modules);
+    "\{language.name}: \{cloneCount} clones, \{repeated} tokens repeated, "
+        <> "among \{moduleCount} modules."
 }
 
 //

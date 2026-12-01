@@ -6047,11 +6047,15 @@ changed_release(Dir, Old, New, Version) ->
     Ern = released(Dir, ern_tree:build("shell"), Version),
     Tree = ern_tree:tree(),
     Source = filename:join([Dir, "src", "shell"]),
+    Own = filename:join([Tree, "src", "shell"]),
+    %% a regular file alone, since an editor's lock on a changed buffer,
+    %% Emacs's `.#shell.ern`, is a link to no file whose name ends in `.ern`
     [begin
          File = filename:join(Source, Relative),
          ok = filelib:ensure_dir(File),
-         {ok, _} = file:copy(filename:join([Tree, "src", "shell", Relative]), File)
-     end || Relative <- filelib:wildcard("**/*.ern", filename:join([Tree, "src", "shell"]))],
+         {ok, _} = file:copy(filename:join(Own, Relative), File)
+     end || Relative <- filelib:wildcard("**/*.ern", Own),
+            filelib:is_regular(filename:join(Own, Relative))],
     Main = filename:join([Source, "ernest", "shell.ern"]),
     {ok, Text} = file:read_file(Main),
     [Before, After] = binary:split(Text, Old),

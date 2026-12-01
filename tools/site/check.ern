@@ -46,8 +46,10 @@ export fn checked(out : Path) : Either(String, List(String)) = {
                                         fn(link) = unresolvedOf(page.file, link, held, anchors)));
     if unresolved == [] then
         Right(List.sort(List.map(pages, fn(page) = addressOf(page.file))))
-    else
-        Left("\{out} holds links that lead nowhere:\n" <> String.join(unresolved, "\n"))
+    else {
+        let listed = String.join(unresolved, "\n");
+        Left("\{out} holds links that lead nowhere:\n\{listed}")
+    }
 }
 
 fn isPage(file : String) : Bool =
@@ -88,8 +90,10 @@ fn unresolvedOf(file : String,
 fn decoded(fragment : String) : Optional(String) =
     Optional.andThen(Uri.decode(fragment), String.fromUtf8)
 
-fn said(file : String, link : String) : String =
-    "  " <> addressOf(file) <> " links to \{link}"
+fn said(file : String, link : String) : String = {
+    let address = addressOf(file);
+    "  \{address} links to \{link}"
+}
 
 // The file a link's path leads to from a page, a directory's its
 // `index.html`, as the server serves it.

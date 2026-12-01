@@ -118,8 +118,10 @@ fn sectionOf(source : String,
             });
             Right(#(text, level, if section == None then rest else own))
         }
-      | _ ->
-            Left("\{source} has no heading " <> Optional.withDefault(section, "of the first level"))
+      | _ -> {
+            let named = Optional.withDefault(section, "of the first level");
+            Left("\{source} has no heading \{named}")
+        }
     }
 }
 

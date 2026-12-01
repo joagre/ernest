@@ -8,7 +8,8 @@ export fn main() : Unit =
         None ->
             Io.println("end")
       | Some(line) -> {
-            Io.println("[\{line}] " <> Int.toString(String.size(line)));
+            let size = String.size(line);
+            Io.println("[\{line}] \{size}");
             main()
         }
     }

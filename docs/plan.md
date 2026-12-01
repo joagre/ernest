@@ -96,17 +96,8 @@ Interpolation, Admitted*).
 
 ### First, string interpolation
 
-Items 194 and 193 are taken first, the user's word of 2026-12-01, in that order: the asks
-of item 193 carry the rule item 194 builds. Items 191 and 192, the form and its one
-spelling, are closed.
-
-- **194. Never a mixed line**, decided with the user on 2026-12-01 (the log's *Never a
-  Mixed Line*). The style guide's sentence stands: a chain of `<>` that joins a string
-  literal to a name or a field, bare or through one of the five `toString`s, is one
-  interpolation, any other value in it bound first and held. The style test holds the
-  whole chain, two literals joined by `<>` aside, and the sweep binds each call such a
-  chain holds, `examples/snake.ern:266` and `tools/site/links.ern:602` among them. What
-  closes it: the style test, and `make test-full`.
+Item 193 is taken first, the user's word of 2026-12-01. Items 191, 192 and 194, the form,
+its one spelling and never a mixed line, are closed.
 
 - **193. The other repositories rewritten**, the user's word of 2026-12-01: ernest-httpd,
   ernest-epx and ernest-template, each by its own session, as
@@ -114,8 +105,9 @@ spelling, are closed.
   the template first, the user's word of that day: by an issue on the template's tracker,
   and then by a message to each application's session, with the archive's path and its
   commit. Each ask states the style guide's rules for an interpolation, never a mixed
-  line among them, the user's word of that day. What closes it: the issue and the two
-  messages.
+  line among them, the user's word of that day, and that a release of theirs that
+  carries the rewrite waits for Ernest's release that carries the form (the log's *The
+  Rewrite Waits for the Release*). What closes it: the issue and the two messages.
 
 ### Then what a purge needs
 
@@ -201,7 +193,8 @@ evidence (the log's *The First Hour Before the Tag*).
   around it left once MVP 4.18's item 10 had decided six, the 21 the release review before 0.11.0 added, entries 321 to 341,
   entries 342 and 343, which a build of 2026-11-28 added, entries 344 to 346, which
   the release review before 0.12.0 added, entries 347 to 350, which the build of
-  `libs/regex` added, and entries 351 and 352, which item 189 added, each a question
+  `libs/regex` added, entries 351 and 352, which item 189 added, and entry 353, which
+  item 194 added, each a question
   where the report is true. Nothing is built before its verdict.
 
   They are decided by family, as the review's `decide` round was. The session searches the
@@ -546,6 +539,10 @@ Item 167, so that OTP's answer to its report may come first.
   holds text beside its holes, which the style test holds over every text the pun rule
   reads. The sweep rewrote 86 files, and a hole takes its type's `toString` by its
   qualified name in every build, the library's own among them.
+- **194. Never a mixed line**, closed 2026-12-01 (the log's *Never a Mixed Line* and
+  *Never a Mixed Line, Built*). A chain of `<>` that joins a string literal to a name or a
+  field is one interpolation, any other value in it bound first and held, which the style
+  test holds; the sweep bound 118 values in 42 files.
 - **168. A row of the library's bench in a process of its own**, closed 2026-11-30 (the
   log's *A Timing in a Process of Its Own*). `ern_measure` makes each time and each count
   in a process of its own, a side's count before its time, and every host function is a

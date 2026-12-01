@@ -108,7 +108,8 @@ fn listing(directory : Path,
             syncer(directory, peer, snapshot(entries))
         }
       | Listed(Left(error)) -> {
-            Io.println("cannot list \{directory}: " <> errorText(error));
+            let reason = errorText(error);
+            Io.println("cannot list \{directory}: \{reason}");
             let _ = tick();
             syncer(directory, peer, seen)
         }
@@ -170,8 +171,10 @@ fn pusher(peer : Address(SyncMsg), Change(=path, =modified) : Change) : Unit =
                 Some(name) -> push(peer, Path(name), modified, bytes)
               | None -> fault("a listed entry's path ends in the entry's name")
             }
-      | Left(error) ->
-            Io.println("cannot read \{path}: " <> errorText(error))
+      | Left(error) -> {
+            let reason = errorText(error);
+            Io.println("cannot read \{path}: \{reason}")
+        }
     }
 
 fn push(peer : Address(SyncMsg), path : Path, modified : Int, bytes : Bytes) : Unit =

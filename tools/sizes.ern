@@ -166,17 +166,14 @@ fn heading(last : String, before : String) : String =
         <> "module"
 
 // A module's line, or a total's, the name last.
-fn row(module : Module, name : String) : String =
-    column(Int.toString(module.lines))
-        <> "  "
-        <> column(atTag(module.last))
-        <> "  "
-        <> column(growth(module.lines, module.last))
-        <> "  "
-        <> column(atTag(module.before))
-        <> "  "
-        <> column(growth(module.lines, module.before))
-        <> "  \{name}"
+fn row(module : Module, name : String) : String = {
+    let lines = column(Int.toString(module.lines));
+    let last = column(atTag(module.last));
+    let sinceLast = column(growth(module.lines, module.last));
+    let before = column(atTag(module.before));
+    let sinceBefore = column(growth(module.lines, module.before));
+    "\{lines}  \{last}  \{sinceLast}  \{before}  \{sinceBefore}  \{name}"
+}
 
 fn column(text : String) : String =
     String.padStart(text, 7, " ")
@@ -203,7 +200,8 @@ fn total(modules : List(Module), language : String) : String = {
                                  lines = acc.lines + module.lines,
                                  last = acc.last + module.last,
                                  before = acc.before + module.before));
-    row(summed, "\{language}, " <> Int.toString(List.size(modules)) <> " modules")
+    let moduleCount = List.size(modules);
+    row(summed, "\{language}, \{moduleCount} modules")
 }
 
 //

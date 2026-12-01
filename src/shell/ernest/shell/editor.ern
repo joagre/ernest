@@ -148,8 +148,11 @@ export fn shownCursor(editing : Editing) : Int =
       | Editing(search = Some(search), =text, =cursor) -> String.size(asked(search, text)) + cursor
     }
 
-fn asked(search : Search, text : String) : String =
-    "(" <> failedMark(search.query, text) <> direction(search.forward) <> ")`\{search.query}': "
+fn asked(search : Search, text : String) : String = {
+    let failed = failedMark(search.query, text);
+    let heading = direction(search.forward);
+    "(\{failed}\{heading})`\{search.query}': "
+}
 
 fn failedMark(query : String, text : String) : String =
     if String.isEmpty(query) || String.indexOf(text, query) != None then "" else "failed "

@@ -70,9 +70,10 @@ fn storing(stock : Map(String, Int)) : Unit receiving StoreMsg =
     receive {
         Change(=key, =by, =reply) -> {
             let held = inStock(stock, key);
-            if held + by < 0 then
-                fault("\{key}: cannot take " <> Int.toString(-by) <> " of \{held}")
-            else {
+            if held + by < 0 then {
+                let asked = -by;
+                fault("\{key}: cannot take \{asked} of \{held}")
+            } else {
                 answer(reply, held + by);
                 storing(Map.put(stock, key, held + by))
             }

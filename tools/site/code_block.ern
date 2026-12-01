@@ -544,8 +544,10 @@ fn spanned(kind : Kind, text : String) : String =
       | #(None, _) -> written(text)
     }
 
-fn span(class : String, text : String) : String =
-    "<span class=\"\{class}\">" <> written(text) <> "</span>"
+fn span(class : String, text : String) : String = {
+    let escaped = written(text);
+    "<span class=\"\{class}\">\{escaped}</span>"
+}
 
 fn written(text : String) : String =
     Template.escaped(text)

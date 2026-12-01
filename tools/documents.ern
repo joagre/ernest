@@ -169,12 +169,10 @@ fn lengths() : List(String) = {
                       0,
                       fn(acc, #(_, found)) =
                           List.foldLeft(found, acc, fn(sum, #(_, count)) = sum + count));
+    let documentCount = List.size(files);
     [column("words", 7) <> column("whole", 7) <> "  section"]
         <> rows
-        <> ["",
-            "\{sections} sections in "
-                <> Int.toString(List.size(files))
-                <> " documents, \{all} words."]
+        <> ["", "\{sections} sections in \{documentCount} documents, \{all} words."]
 }
 
 // The words of a section's lines, a fence's own line aside, as `make
@@ -278,16 +276,14 @@ fn citationRow(row : #(String, List(String))) : String = {
 fn grouped(places : List(String)) : String = {
     let pairs = List.filterMap(places, fn(place) = String.splitOnce(place, ":"));
     let files = List.unique(List.map(pairs, fn(#(file, _)) = file));
-    String.join(List.map(files,
-                         fn(file) =
-                             "\{file}:"
-                                 <> String.join(List.filterMap(pairs,
-                                                               fn(#(other, line)) =
-                                                                   if other == file then
-                                                                       Some(line)
-                                                                   else
-                                                                       None),
-                                                ",")),
+    String.join(List.map(files, fn(file) = {
+                    let lines =
+                        String.join(List.filterMap(pairs,
+                                                   fn(#(other, line)) =
+                                                       if other == file then Some(line) else None),
+                                    ",");
+                    "\{file}:\{lines}"
+                }),
                 "  ")
 }
 
@@ -359,11 +355,11 @@ fn terms() : List(String) = {
         fn(index) =
             List.size(List.filter(rows, fn(#(_, counts)) = List.get(counts, index) == Some(0)));
     [column("report", 7) <> column("guide", 7) <> column("tour", 7) <> "  term"]
-        <> List.map(rows,
-                    fn(#(term, counts)) =
-                        String.join(List.map(counts, fn(count) = column(Int.toString(count), 7)),
-                                    "")
-                            <> "  \{term.name}")
+        <> List.map(rows, fn(#(term, counts)) = {
+            let columns =
+                String.join(List.map(counts, fn(count) = column(Int.toString(count), 7)), "");
+            "\{columns}  \{term.name}"
+        })
         <> ["",
             Int.toString(List.size(rows))
                 <> " terms: "
@@ -663,8 +659,10 @@ fn readingOf(test : String, source : String) : Reading = {
             }
       | Left(Io.NotFound) ->
             Unread(cause = "no record: run it first")
-      | Left(error) ->
-            Repository.quit("documents", "cannot read \{path}: " <> Io.errorText(error))
+      | Left(error) -> {
+            let reason = Io.errorText(error);
+            Repository.quit("documents", "cannot read \{path}: \{reason}")
+        }
     }
 }
 
@@ -687,9 +685,14 @@ fn judged(record : Record, source : String, modified : (String) -> Optional(Int)
 // The moment a file last changed, or none where it is gone.
 fn modifiedOf(path : String) : Optional(Int) =
     match Fs.stat(Path(path), Repository.fileMs) {
-        Right(entry) -> Some(entry.modified)
-      | Left(Io.NotFound) -> None
-      | Left(error) -> Repository.quit("documents", "cannot read \{path}: " <> Io.errorText(error))
+        Right(entry) ->
+            Some(entry.modified)
+      | Left(Io.NotFound) ->
+            None
+      | Left(error) -> {
+            let reason = Io.errorText(error);
+            Repository.quit("documents", "cannot read \{path}: \{reason}")
+        }
     }
 
 // A record's text read, as the tests write it: its first line the run's,
@@ -762,13 +765,16 @@ fn edits() : List(String) = {
     let rows = List.flatMap(counted, fn(#(_, rows)) = rows);
     let commits = List.foldLeft(counted, 0, fn(acc, #(count, _)) = acc + count);
     let sorted = List.sortBy(rows, fn(#(count, _)) = -count);
+    let sectionCount = List.size(rows);
+    let documentCount = List.size(files);
     [column("commits", 7) <> "  section"]
-        <> List.map(sorted, fn(#(count, row)) = column(Int.toString(count), 7) <> "  \{row}")
+        <> List.map(sorted, fn(#(count, row)) = {
+            let padded = column(Int.toString(count), 7);
+            "\{padded}  \{row}"
+        })
         <> ["",
-            Int.toString(List.size(rows))
-                <> " sections in "
-                <> Int.toString(List.size(files))
-                <> " documents, by \{commits} commits of their histories."]
+            "\{sectionCount} sections in \{documentCount} documents, "
+                <> "by \{commits} commits of their histories."]
 }
 
 // A document's commits, and each of its sections at HEAD by the commits

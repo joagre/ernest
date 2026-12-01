@@ -293,9 +293,14 @@ fn linesWritten(path : Path, lines : List(String)) : Either(String, Unit) =
 // The site is written whole into a directory of its own.
 fn absent(out : Path) : Either(String, Unit) =
     match Fs.stat(out, Repository.fileMs) {
-        Left(Io.NotFound) -> Right(Unit)
-      | Right(_) -> Left("\{out} is there already; the site is written into a new directory")
-      | Left(error) -> Left("cannot read \{out}: " <> Io.errorText(error))
+        Left(Io.NotFound) ->
+            Right(Unit)
+      | Right(_) ->
+            Left("\{out} is there already; the site is written into a new directory")
+      | Left(error) -> {
+            let reason = Io.errorText(error);
+            Left("cannot read \{out}: \{reason}")
+        }
     }
 
 // Every template and fragment under site/templates/, by its path there.
@@ -372,7 +377,8 @@ fn digestWritten(out : Path, relative : String, bytes : Bytes) : Either(String, 
         Some(found) -> found
       | None -> fault("each file named by its digest is written with an extension")
     };
-    let named = Path.toString(Path.withoutExtension(Path(relative))) <> ".\{digest}.\{extension}";
+    let stem = Path.withoutExtension(Path(relative));
+    let named = "\{stem}.\{digest}.\{extension}";
     let _ <- Run.fileWritten(out <> Path(named), bytes);
     Right("/\{named}")
 }
@@ -422,7 +428,8 @@ fn symbolOf(named : String, id : String, text : String) : Either(String, List(St
     };
     let kept = List.filter(attributes, fn(#(name, _)) = List.contains(symbolKept, name));
     let written = List.map(kept, fn(#(name, value)) = " \{name}=\"\{value}\"");
-    Right(["  <symbol id=\"\{id}\"" <> String.join(written, "") <> ">"]
+    let joined = String.join(written, "");
+    Right(["  <symbol id=\"\{id}\"\{joined}>"]
               <> List.map(children, fn(child) = "  \{child}")
               <> ["  </symbol>"])
 }

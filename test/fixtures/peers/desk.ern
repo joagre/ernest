@@ -131,7 +131,10 @@ fn total(counter : Address(Counter.Msg), least : Int) : Int =
 fn faulted(what : String, f : () -> Unit receiving m) : Unit receiving Msg = {
     let _ = spawnMonitored(f, Died);
     receive {
-        Died(down) -> Io.println("\{what}: " <> Io.show(down.reason))
+        Died(down) -> {
+            let reason = Io.show(down.reason);
+            Io.println("\{what}: \{reason}")
+        }
     }
 }
 
@@ -245,8 +248,11 @@ fn told(what : String) : Unit receiving Msg =
     }
 
 // How a Down says its process ended, its reason and its site.
-fn printEnd(what : String, down : Down) : Unit =
-    Io.println("\{what}: " <> Io.show(down.reason) <> " " <> Io.show(down.site))
+fn printEnd(what : String, down : Down) : Unit = {
+    let reason = Io.show(down.reason);
+    let site = Io.show(down.site);
+    Io.println("\{what}: \{reason} \{site}")
+}
 
 fn shape(n : Int) : Census.Shape =
     match n % 5 {
@@ -985,8 +991,13 @@ fn received() : Down receiving Msg =
 // How the process ended, by the one of the Downs that names it.
 fn shown(what : String, downs : List(Down), process : Process) : Unit =
     match List.find(downs, fn(down) = down.process == process) {
-        Some(down) -> Io.println("\{what}: " <> Io.show(down.reason) <> " " <> Io.show(down.site))
-      | None -> Io.println("\{what}: no Down")
+        Some(down) -> {
+            let reason = Io.show(down.reason);
+            let site = Io.show(down.site);
+            Io.println("\{what}: \{reason} \{site}")
+        }
+      | None ->
+            Io.println("\{what}: no Down")
     }
 
 // A counter of the desk's own, which a loss of the store leaves alone.
@@ -1180,11 +1191,11 @@ fn computes() : Unit receiving Msg = {
 // peer whose compute carried the cause, and whether a trace came with it.
 fn reported() : Unit receiving Msg =
     receive {
-        Reported(report) ->
-            Io.println("reported here: \{report.site} \{report.cause} "
-                           <> Io.show(report.peer)
-                           <> " "
-                           <> Io.show(report.trace != ""))
+        Reported(report) -> {
+            let peer = Io.show(report.peer);
+            let traced = Io.show(report.trace != "");
+            Io.println("reported here: \{report.site} \{report.cause} \{peer} \{traced}")
+        }
     }
 
 // The process running the function on the store watched there under the
@@ -1271,10 +1282,12 @@ fn waiting(answer : Either(Io.Error, Float)) : Bool =
 fn keeps(moment : String) : Unit = {
     let _ =
         Peer.spawn("store",
-                   fn() =
-                       Io.println("the store keeps the schedulers' time \{moment}: "
-                                      <> Io.show(statistic(Foreign.atom("scheduler_wall_time"))
-                                                     != Foreign.atom("undefined"))),
+                   fn() = {
+                       let kept =
+                           Io.show(statistic(Foreign.atom("scheduler_wall_time"))
+                                       != Foreign.atom("undefined"));
+                       Io.println("the store keeps the schedulers' time \{moment}: \{kept}")
+                   },
                    Harness.waitMs());
     Unit
 }

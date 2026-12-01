@@ -132,8 +132,10 @@ export fn parse(line : String) : Either(String, #(Action, String)) = {
     else match pick(String.drop(word, 1)) {
         Unknown ->
             Left("no command \{word}; :help lists them")
-      | Ambiguous(names) ->
-            Left("\{word} is " <> alternatives(names))
+      | Ambiguous(names) -> {
+            let listed = alternatives(names);
+            Left("\{word} is \{listed}")
+        }
       | Picked(Command(=name, =action, =takes)) ->
             match takes {
                 Needs(=what) when String.isEmpty(argument) -> Left(":\{name} takes \{what}")
@@ -168,8 +170,10 @@ fn alternatives(names : List(String)) : String =
 // `a or b`, and `a, b or c` for three.
 fn choice(words : List(String)) : String =
     match List.last(words) {
-        Some(last) when List.size(words) > 1 ->
-            String.join(List.dropLast(words, 1), ", ") <> " or \{last}"
+        Some(last) when List.size(words) > 1 -> {
+            let others = String.join(List.dropLast(words, 1), ", ");
+            "\{others} or \{last}"
+        }
       | _ ->
             fault("a choice is between two words or more")
     }

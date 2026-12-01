@@ -23,9 +23,10 @@ export fn main() : Unit =
 // The page's lines, or why there are none.
 fn manual(report : String, version : String, pages : String) : Either(String, List(String)) = {
     let text = Repository.contents("manual", report);
-    let entries <-
-        Either.mapLeft(Fs.list(Path(pages), Repository.fileMs),
-                       fn(error) = "cannot list \{pages}: " <> Io.errorText(error));
+    let entries <- Either.mapLeft(Fs.list(Path(pages), Repository.fileMs), fn(error) = {
+        let reason = Io.errorText(error);
+        "cannot list \{pages}: \{reason}"
+    });
     let section <-
         Either.fromOptional(toolchain(Markdown.parse(text)),
                             "no section 11. Toolchain in \{report}");

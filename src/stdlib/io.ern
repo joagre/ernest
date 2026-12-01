@@ -234,8 +234,10 @@ export fn read() : Optional(Bytes) =
 /// ```
 ///
 /// since 0.13.0
-export fn log(text : String) : Unit =
-    writeTo(stderr, String.toUtf8(stamp() <> "\{text}\n"))
+export fn log(text : String) : Unit = {
+    let prefix = stamp();
+    writeTo(stderr, String.toUtf8("\{prefix}\{text}\n"))
+}
 
 // Report §11.2: what the job's own lines begin with, the time now or
 // nothing, as the runtime decides it for them.

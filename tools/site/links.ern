@@ -233,8 +233,10 @@ export type Part = Part(section : String, name : String, anchor : String)
 export fn part(text : String) : Optional(Part) = {
     let found <- Regex.find(text, partHeading);
     match found.groups {
-        [Some(section), Some(name)] ->
-            Some(Part(=section, =name, anchor = "\{section}-" <> slugBase(name)))
+        [Some(section), Some(name)] -> {
+            let slug = slugBase(name);
+            Some(Part(=section, =name, anchor = "\{section}-\{slug}"))
+        }
       | _ ->
             None
     }
@@ -347,7 +349,8 @@ fn partLed(url : String,
     let #(page, section) <- String.splitOnce(url, "#");
     let own <- Map.get(parts, section);
     let anchor <- Map.get(own, Html.plain(named));
-    Some("\{page}#" <> Html.fragment(anchor))
+    let fragment = Html.fragment(anchor);
+    Some("\{page}#\{fragment}")
 }
 
 //
@@ -598,13 +601,22 @@ fn headingOf(table : Map(String, String), showing : Shown, slug : String) : Opti
 // stands on its chapter's page.
 fn addressOn(showing : Shown, anchor : Optional(String)) : String =
     match #(showing, anchor) {
-        #(Book(home), None) -> home
-      | #(Book(home), Some(found)) -> home <> chapter(found) <> ".html#\{found}"
-      | #(Numbered(whole), None) -> whole
-      | #(Numbered(whole), Some(found)) -> "\{whole}#\{found}"
-      | #(Slugged(whole), None) -> whole
-      | #(Slugged(whole), Some(found)) -> "\{whole}#\{found}"
-      | #(Whole(whole), _) -> whole
+        #(Book(home), None) ->
+            home
+      | #(Book(home), Some(found)) -> {
+            let page = chapter(found);
+            "\{home}\{page}.html#\{found}"
+        }
+      | #(Numbered(whole), None) ->
+            whole
+      | #(Numbered(whole), Some(found)) ->
+            "\{whole}#\{found}"
+      | #(Slugged(whole), None) ->
+            whole
+      | #(Slugged(whole), Some(found)) ->
+            "\{whole}#\{found}"
+      | #(Whole(whole), _) ->
+            whole
     }
 
 /// Whether a link leads off the site, by its scheme, `https://` or
@@ -676,8 +688,10 @@ fn declarationAddress(page : Page, found : Declaration) : Optional(String) =
         None
     else if found.address == page.address then
         Some("#" <> Html.fragment(found.anchor))
-    else
-        Some("\{found.address}#" <> Html.fragment(found.anchor))
+    else {
+        let fragment = Html.fragment(found.anchor);
+        Some("\{found.address}#\{fragment}")
+    }
 
 /// The declaration a qualified name names, on its module's page at the
 /// address; none for a bare name, which no namespace qualifies.
@@ -765,9 +779,14 @@ fn sectionAddress(document : Citations.Document,
                   found : String,
                   page : Page) : Either(String, String) =
     match document {
-        Citations.Report -> reportAnchor(found, page)
-      | Citations.Guide -> Right("/guide/" <> chapter(found) <> ".html#\{found}")
-      | Citations.Deployment -> Right("/deployment/#\{found}")
+        Citations.Report ->
+            reportAnchor(found, page)
+      | Citations.Guide -> {
+            let page = chapter(found);
+            Right("/guide/\{page}.html#\{found}")
+        }
+      | Citations.Deployment ->
+            Right("/deployment/#\{found}")
     }
 
 // A report section's address: its citation's first number or letter names
