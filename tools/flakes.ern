@@ -225,8 +225,8 @@ fn relay(host : Address(Os.ProgramMsg), errors : Path, pending : Bytes) : Either
 // host ended before its time, and 0 otherwise.
 fn summary(hunt : Hunt, records : Path, outcomes : Map(String, Outcome)) : Either(String, Int) = {
     let loopNoun = if hunt.loops == 1 then "busy loop" else "busy loops";
-    Io.println("make flakes: the rounds each part ran in \{hunt.minutes} min beside "
-                   <> "\{hunt.loops} \{loopNoun}:");
+    Io.println("make flakes: the rounds each part ran in \{hunt.minutes} min beside \{hunt.loops} "
+                   <> "\{loopNoun}:");
     let ended =
         List.filterMap(hunt.parts,
                        fn(part) =

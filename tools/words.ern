@@ -319,8 +319,14 @@ let listsThePastMeasure = Test.Case(name = "lists a paragraph past the measure",
 let leavesUnmeasured =
     Test.Case(name = "leaves a heading, a table, a tag and a fence unmeasured", run = fn() = {
         let text =
-            "# \{pastMeasure}\n\n| \{pastMeasure}\n\n<\{pastMeasure}\n\n"
-                <> "```\n\{pastMeasure}\n```\n\n- item\n# \{pastMeasure}\n";
+            "# \{pastMeasure}\n\n"
+                <> "| \{pastMeasure}\n\n"
+                <> "<\{pastMeasure}\n\n"
+                <> "```\n"
+                <> "\{pastMeasure}\n"
+                <> "```\n\n"
+                <> "- item\n"
+                <> "# \{pastMeasure}\n";
         Test.equal(paragraphsOf("f.md", text, 150), [])
     })
 
@@ -355,8 +361,12 @@ let listsTheLongBlock = Test.Case(name = "lists a comment block past the measure
 let splitsBlocks =
     Test.Case(name = "ends a comment block at a blank line and an item", run = fn() = {
         let text =
-            "// \{pastMeasure}\n//\n// \{pastMeasure}\n// - \{pastMeasure}\n"
-                <> "//   indented, no item\n// 1. \{pastMeasure}\n";
+            "// \{pastMeasure}\n"
+                <> "//\n"
+                <> "// \{pastMeasure}\n"
+                <> "// - \{pastMeasure}\n"
+                <> "//   indented, no item\n"
+                <> "// 1. \{pastMeasure}\n";
         Test.equal(List.map(blocksOf("f.ern", text, 150), fn(block) = #(block.line, block.words)),
                    [#(1, 151), #(3, 151), #(4, 155), #(6, 152)])
     })

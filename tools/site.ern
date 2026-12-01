@@ -406,8 +406,8 @@ fn iconsGathered(directory : Path) : Either(String, String) = {
         symbolOf(Path.toString(entry.path), id, text)
     });
     Right(String.join(["<svg xmlns=\"http://www.w3.org/2000/svg\">",
-                       "  <!-- Lucide icons, ISC License: icons/LICENSE. Gathered from icons/, one"
-                           <> " symbol each; their line is the stylesheet's .icon. -->"]
+                       "  <!-- Lucide icons, ISC License: icons/LICENSE. Gathered from icons/, one "
+                           <> "symbol each; their line is the stylesheet's .icon. -->"]
                           <> List.flatMap(symbols, fn(lines) = lines)
                           <> ["</svg>", ""],
                       "\n"))

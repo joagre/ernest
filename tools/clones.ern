@@ -379,8 +379,8 @@ fn counted(language : Language, found : #(List(Module), List(Clone))) : String =
     let cloneCount = List.size(clones);
     let repeated = List.foldLeft(clones, 0, fn(acc, clone) = acc + clone.tokens);
     let moduleCount = List.size(modules);
-    "\{language.name}: \{cloneCount} clones, \{repeated} tokens repeated, "
-        <> "among \{moduleCount} modules."
+    "\{language.name}: \{cloneCount} clones, \{repeated} tokens repeated, among \{moduleCount} "
+        <> "modules."
 }
 
 //

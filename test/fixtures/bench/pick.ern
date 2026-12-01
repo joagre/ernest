@@ -41,8 +41,8 @@ export fn main() : Unit receiving PickMsg =
                      number(bursts),
                      number(streams))
       | _ ->
-            fault("usage: calibrate steps runs peer... | "
-                      <> "measure steps bursts streams interval peer...")
+            fault("usage: calibrate steps runs peer... | measure steps bursts streams interval "
+                      <> "peer...")
     }
 
 fn number(text : String) : Int =

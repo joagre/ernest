@@ -146,8 +146,8 @@ fn directoryStanding(entry : Entry, path : Path) : Standing = {
 }
 
 fn heldOtherwise(entry : Entry, held : String) : String =
-    "\{manifest}: the entry for \{entry.name} says \{entry.version}, and \{held}; "
-        <> "remove it, and ern unpack puts \{entry.version} there"
+    "\{manifest}: the entry for \{entry.name} says \{entry.version}, and \{held}; remove it, and "
+        <> "ern unpack puts \{entry.version} there"
 
 //
 // Each archive judged
@@ -187,8 +187,8 @@ fn read(entry : Entry) : #(List(String), Optional(Archive)) = {
                 members(entry, path, bytes)
             else {
                 let computed = digest(bytes);
-                #(["\{path}: its sha256 is \{computed}, "
-                       <> "and the entry for \{entry.name} says \{expected}"],
+                #(["\{path}: its sha256 is \{computed}, and the entry for \{entry.name} "
+                       <> "says \{expected}"],
                   None)
             }
       | #(Left(error), sha256) -> {
@@ -370,8 +370,8 @@ fn packageRefusals(entry : Entry, unpacked : List(Unpacked), directory : String)
                 None ->
                     ["\{directory}/VERSION is not one line that holds a version"]
               | Some(held) when held != entry.version ->
-                    ["holds \{entry.name} \{held}, "
-                         <> "and the entry for \{entry.name} says \{entry.version}"]
+                    ["holds \{entry.name} \{held}, and the entry for \{entry.name} "
+                         <> "says \{entry.version}"]
               | Some(_) ->
                     []
             }

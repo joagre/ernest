@@ -53,8 +53,8 @@ fn listed(directory : String) : List(String) = {
     let total = seconds(ms);
     List.map(List.take(found, shown), row)
         <> ["",
-            "The records of \{hostCount} hosts: \{tests} tests under \{nameCount} names, "
-                <> "\{total} s in all."]
+            "The records of \{hostCount} hosts: \{tests} tests under \{nameCount} names, \{total} "
+                <> "s in all."]
 }
 
 // Each test's time from the recorded lines, the slowest first.

@@ -258,8 +258,8 @@ export fn parts(source : String,
     List.tryFold(List.filterMap(headings(blocks), part), Map.empty, fn(acc, found) = {
         let named = Optional.withDefault(Map.get(acc, found.section), Map.empty);
         if Map.any(named, fn(_, anchor) = anchor == found.anchor) then
-            Left("\{source}: two parts of section \{found.section} are anchored \{found.anchor}; "
-                     <> "a part's anchor is made from its name")
+            Left("\{source}: two parts of section \{found.section} are anchored \{found.anchor}; a "
+                     <> "part's anchor is made from its name")
         else
             Right(Map.put(acc, found.section, Map.put(named, found.name, found.anchor)))
     })

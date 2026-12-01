@@ -589,8 +589,8 @@ fn readStartup(file : StartupFile) : #(List(StartupInput), List(String)) =
             if isWrittenByOthers(file.path) then {
                 let shown = Refusal.textFromWorkingDirectory(Path(file.path));
                 #([],
-                  ["\{shown} may be written by others than its owner, and is not run; "
-                       <> "chmod go-w \{shown}"])
+                  ["\{shown} may be written by others than its owner, and is not run; chmod "
+                       <> "go-w \{shown}"])
             } else
                 readFileInputs(file.path)
     }

@@ -1726,8 +1726,8 @@ fn checkHeader(header : Header) : Unit =
         fault("the header name " <> Io.show(header.name) <> " is no token")
     else if !isPlainValue(header) then {
         let shownValue = Io.show(header.value);
-        fault("the value of the header \{header.name}, \{shownValue}, "
-                  <> "holds a carriage return, a line feed or U+0000")
+        fault("the value of the header \{header.name}, \{shownValue}, holds a carriage return, a "
+                  <> "line feed or U+0000")
     } else
         Unit
 
@@ -2579,7 +2579,8 @@ let asWritten =
     Test.Case(name = "a line's words are parted at runs of blanks, and read as written",
               run = fn() = {
                   let request =
-                      requestOf("PATCH  /a%CC%81\tHTTP/1.0 \r\nhost: a\r\n"
+                      requestOf("PATCH  /a%CC%81\tHTTP/1.0 \r\n"
+                                    <> "host: a\r\n"
                                     <> "Sec-WebSocket-Key: k\r\n\r\n");
                   let statuses =
                       ["HTTP/1.1  200 OK",
@@ -2793,7 +2794,8 @@ let headEndSplit =
                                     fn(socket) =
                                         Either.map(readRequest(socket,
                                                                String.toUtf8("GET / HTTP/1.1\r\n"
-                                                                                 <> "X: a\r\n\r"),
+                                                                                 <> "X: a\r\n"
+                                                                                 <> "\r"),
                                                                Limits(line = 100, headers = 6),
                                                                1000),
                                                    fn(#(request, rest)) =
@@ -3026,8 +3028,8 @@ let cookieParts =
                   <> "one with no = or no name dropped, its quotes kept",
               run = fn() =
                   Test.equal(cookies([Header(name = "Cookie",
-                                             value = " a = 1 ;b=x=y;  ; flag ;=2; = 3;e= x y ;"
-                                                 <> "\tf=\u{A0}z\t;c=\"q;\";d= ")]),
+                                             value = " a = 1 ;b=x=y;  ; flag ;=2; = 3;e= x y "
+                                                 <> ";\tf=\u{A0}z\t;c=\"q;\";d= ")]),
                              [#("a", "1"),
                               #("b", "x=y"),
                               #("e", "x y"),
@@ -3079,11 +3081,11 @@ let renderFaults =
             [#(fn() = withHeader("X Y", "a"), "the header name \"X Y\" is no token"),
              #(fn() = withHeader("", "a"), "the header name \"\" is no token"),
              #(fn() = withHeader("X", "a\r\nSet-Cookie: evil"),
-               "the value of the header X, \"a\\r\\nSet-Cookie: evil\", holds a carriage return,"
-                   <> " a line feed or U+0000"),
+               "the value of the header X, \"a\\r\\nSet-Cookie: evil\", holds a carriage return, a "
+                   <> "line feed or U+0000"),
              #(fn() = withHeader("X", "a\u{0}b"),
-               "the value of the header X, \"a\\u{0}b\", holds a carriage return, a line feed or"
-                   <> " U+0000"),
+               "the value of the header X, \"a\\u{0}b\", holds a carriage return, a line feed or "
+                   <> "U+0000"),
              #(fn() = renderRequest(Request(..request, method = "GE T"), <<>>),
                "the method \"GE T\" is no token"),
              #(fn() = renderRequest(Request(..request, method = "GET("), <<>>),

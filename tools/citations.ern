@@ -153,8 +153,8 @@ let readsLists =
 let readsDocumentNames =
     Test.Case(name = "reads a document's name before a citation",
               run = fn() =
-                  Test.equal(pieces("the deployment guide's §6, the Guide, §2, report§1 and "
-                                        <> "the report's Appendix C",
+                  Test.equal(pieces("the deployment guide's §6, the Guide, §2, report§1 and the "
+                                        <> "report's Appendix C",
                                     Guide),
                              [Text("the "),
                               Citation(label = "deployment guide's §6",
@@ -175,8 +175,7 @@ let readsDocumentNames =
 let readsBoundaries =
     Test.Case(name = "reads E.n and an appendix between word boundaries",
               run = fn() =
-                  Test.equal(pieces("xE.5, E.6x, éE.7, Appendix Ex, Appendix E. and "
-                                        <> "Appendix E.17x",
+                  Test.equal(pieces("xE.5, E.6x, éE.7, Appendix Ex, Appendix E. and Appendix E.17x",
                                     Report),
                              [Text("xE.5, E.6x, é"),
                               Citation(label = "E.7", document = Report, section = "E.7"),

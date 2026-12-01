@@ -178,6 +178,20 @@ format_check_clauses_test() ->
                  file:read_file(Module)),
     ?assertEqual(0, ern_err(["format", "--check", Module])).
 
+%% report §11.6: --check names a module that holds a field given or matched
+%% by its own name alone, which is not in the layout, and ern format writes
+%% the field as a pun
+format_check_pun_test() ->
+    Dir = tmp(),
+    Before = "fn f(seen) =\n    Snapshot(seen = seen)\n",
+    Module = write(Dir, "pun.ern", Before),
+    ?assertEqual(1, ern_err(["format", "--check", Module])),
+    ?assertEqual(Module ++ "\n", binary_to_list(captured())),
+    ?assertEqual({ok, list_to_binary(Before)}, file:read_file(Module)),
+    ?assertEqual(0, ern_err(["format", Module])),
+    ?assertEqual({ok, <<"fn f(seen) =\n    Snapshot(=seen)\n">>}, file:read_file(Module)),
+    ?assertEqual(0, ern_err(["format", "--check", Module])).
+
 %% report §11.6: a module already in the layout is not written back, named
 %% alone or under a directory: its file is the one it was, so that a
 %% layout of every source writes none it leaves as it was. A regression

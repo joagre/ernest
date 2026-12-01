@@ -913,8 +913,15 @@ let entersATallInputWhole =
         let #(region, _) = edited(promptedOn(6, 80), numbered(8), 15, []);
         let #(_, bytes) = entered(region);
         Test.equal(bytes,
-                   "\r\u{1b}[5A\u{1b}[2K\u{1b}[1C\u{1b}[J\r"
-                       <> "> 1\n... 2\n... 3\n... 4\n... 5\n... 6\n... 7\n... 8\n\r")
+                   "\r\u{1b}[5A\u{1b}[2K\u{1b}[1C\u{1b}[J\r> 1\n"
+                       <> "... 2\n"
+                       <> "... 3\n"
+                       <> "... 4\n"
+                       <> "... 5\n"
+                       <> "... 6\n"
+                       <> "... 7\n"
+                       <> "... 8\n"
+                       <> "\r")
     })
 
 // Report §11.2, Appendix G.3: the region erases its first row and then the
@@ -930,8 +937,12 @@ let erasesFromOneColumnIn =
                   let #(_, clean) = cleared(typed("a", 1));
                   Test.equal(#(Ansi.clearRow, key, clean),
                              #("\u{1b}[2K",
-                               "\r\u{1b}[5A\u{1b}[2K\u{1b}[1C\u{1b}[J\r"
-                                   <> "... 3\n... 4\n... 5\n... 6\n... 7\n... 8\r\u{1b}[4C",
+                               "\r\u{1b}[5A\u{1b}[2K\u{1b}[1C\u{1b}[J\r... 3\n"
+                                   <> "... 4\n"
+                                   <> "... 5\n"
+                                   <> "... 6\n"
+                                   <> "... 7\n"
+                                   <> "... 8\r\u{1b}[4C",
                                "\u{1b}[2J\u{1b}[H\r\u{1b}[2K\u{1b}[1C\u{1b}[J\r> a\r\u{1b}[3C"))
               })
 

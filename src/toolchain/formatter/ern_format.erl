@@ -1,8 +1,10 @@
 %% The formatter, report §11.6: a module in its one layout, where only
-%% line breaks and the spaces between tokens change. Every token is
-%% written as it was written, cut from the source by its span, so a
-%% literal's spelling, a parenthesis and the form a `|>` took stay as they
-%% are; every comment stays beside the token it was beside.
+%% line breaks, the spaces between tokens and one spelling change, a field
+%% given or matched by its own name alone, `seen = seen`, written as a
+%% pun, `=seen`. Every other token is written as it was written, cut from
+%% the source by its span, so a literal's spelling, a parenthesis and the
+%% form a `|>` took stay as they are; every comment stays beside the token
+%% it was beside.
 %%
 %% Two passes. The first walks the parse tree and builds a template of
 %% the layout, one function per production of Appendix A, naming each
@@ -540,20 +542,33 @@ args(Args, Code) ->
     bracket(token('('), [expr(Arg, Code) || Arg <- Args], ')', last(Args), Code).
 
 %% Report §5.6: a path's segments, each after its dot; a pun, `=seen`, is
-%% written tight, as the report writes it.
-field_set(#field_set{path = Segments, expr = Expr} = FieldSet, Code) ->
-    case is_pun(FieldSet, Code) of
-        true ->
-            [token('='), token()];
-        false ->
-            [token(), [[token('.'), token()] || _ <- Segments], space(), token('='), space(),
-             expr(Expr, Code)]
+%% written tight, as the report writes it, and so is a field given its own
+%% name alone (long_pair/3).
+field_set(#field_set{name = Name, path = Segments, expr = Expr} = FieldSet, Code) ->
+    Pair = [token(), [[token('.'), token()] || _ <- Segments], space(), token('='), space(),
+            expr(Expr, Code)],
+    case {is_pun(FieldSet, Code), Segments, Expr} of
+        {true, _, _} -> [token('='), token()];
+        {false, [], #e_var{namespace = [], name = Name}} -> long_pair(FieldSet, Pair, Code);
+        _ -> Pair
     end.
 
 %% Whether a field is a pun, `=seen`, which begins at its `=` (report §5.6,
 %% §5.10).
 is_pun(Field, Code) ->
     ern_lexer:symbol(element(first_index(Field, Code), Code#code.tokens)) =:= '='.
+
+%% Report §11.6: a field given or matched by its own name alone, `seen =
+%% seen`, is written as a pun, `=seen`, where its three tokens stand side by
+%% side, the value no parenthesis around it, and the second pass finds no
+%% comment within them (pun/3). The parser reads both as one field, so the
+%% tree stays.
+long_pair(Field, Pair, Code) ->
+    First = first_index(Field, Code),
+    case last_index(Field, Code) =:= First + 2 of
+        true -> {pun, Pair};
+        false -> Pair
+    end.
 
 %% A block's, a match's and a receive's brace runs over lines.
 braces(Inside) ->
@@ -722,11 +737,14 @@ pattern(#p_or{alternatives = Alternatives}, Code) ->
 pattern(#p_bitstring{segments = Segments}, Code) ->
     bracket(token('<<'), [segment(Segment, Code, fun pattern/2) || Segment <- Segments], '>>').
 
-%% Report §5.10: a pun, `=seen`, is written tight, as in a construction.
-field_pattern(#field_pattern{pattern = Pattern} = FieldPattern, Code) ->
-    case is_pun(FieldPattern, Code) of
-        true -> [token('='), token()];
-        false -> [token(), space(), token('='), space(), pattern(Pattern, Code)]
+%% Report §5.10: a pun, `=seen`, is written tight, as in a construction,
+%% and so is a field that binds a variable of its own name (long_pair/3).
+field_pattern(#field_pattern{name = Name, pattern = Pattern} = FieldPattern, Code) ->
+    Pair = [token(), space(), token('='), space(), pattern(Pattern, Code)],
+    case {is_pun(FieldPattern, Code), Pattern} of
+        {true, _} -> [token('='), token()];
+        {false, #p_var{name = Name}} -> long_pair(FieldPattern, Pair, Code);
+        _ -> Pair
     end.
 
 %%
@@ -793,9 +811,34 @@ resolve({alternative, Template}, Code, Cursor) ->
 resolve({hug_then, Template}, Code, Cursor) ->
     {Layout, Cursor1} = resolve(Template, Code, Cursor),
     {{choice, branch, [space(), Layout, space()], [{nest, 4, [line, Layout]}, line]}, Cursor1};
+resolve({pun, Pair}, Code, Cursor) ->
+    pun(Pair, Code, Cursor);
 resolve({hug_else, Template}, Code, Cursor) ->
     {Layout, Cursor1} = resolve(Template, Code, Cursor),
     {{choice, branch, [space(), Layout], {nest, 4, [line, Layout]}}, Cursor1}.
+
+%% Report §11.6: a field given or matched by its own name alone, its name,
+%% its `=` and its value, written as a pun, `=seen`, with the comments
+%% before its name and those after its value on their line; one with a
+%% comment within it is written as it was.
+pun(Pair, Code, #cursor{index = Index, trivia = Trivia} = Cursor) ->
+    {Line, Column, _, _} = ern_lexer:position(element(Index, Code#code.tokens)),
+    {ValueLine, ValueColumn, {EndLine, _}, _} =
+        ern_lexer:position(element(Index + 2, Code#code.tokens)),
+    Within = [Trivium || #trivium{line = TriviumLine, column = TriviumColumn} = Trivium <- Trivia,
+                         {TriviumLine, TriviumColumn} > {Line, Column},
+                         {TriviumLine, TriviumColumn} < {ValueLine, ValueColumn}],
+    case Within of
+        [_ | _] ->
+            resolve(Pair, Code, Cursor);
+        [] ->
+            {Lead, Cursor1} = lead_trivia(Cursor, Code),
+            Blank = blank_before(Cursor1, Line, ident),
+            Cursor2 = Cursor1#cursor{index = Index + 3, last_line = EndLine, previous = ident,
+                                     force_blank = false},
+            {Trailing, Cursor3} = trailing(Cursor2, Code, EndLine),
+            {[Lead, Blank, <<"=">>, element(Index, Code#code.texts), Trailing], Cursor3}
+    end.
 
 %% A clause's head and body resolved, beside whether its body is a block;
 %% a further clause's beside the bar that leads it.

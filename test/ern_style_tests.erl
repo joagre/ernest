@@ -643,27 +643,46 @@ modules() ->
     ?assert(length(Modules) > 20),
     Modules.
 
+%% A module's doc blocks' lines, numbered, each without its `///`.
+doc_block_lines(File) ->
+    doc_lines([{Number, Line} || {Number, Line} <- numbered(File),
+                                 lists:prefix("///", string:trim(Line))]).
+
 doc_lines(Docs) ->
     [{Number, lists:nthtail(3, string:trim(Line, leading))} || {Number, Line} <- Docs].
 
 %% The ```ernest fences, each its lines, an example that must not compile
 %% among them.
 fences(Lines) ->
-    fences(Lines, none).
+    [Fence || {_, Fence} <- languaged_fences(Lines)].
 
-fences([], _) -> [];
-fences([{Number, Line} | Rest], Inside) ->
-    case {lists:prefix("```", string:trim(Line)), Inside} of
+%% The ```ernest fences, each its language, the info string's first word,
+%% `ernest` or `ernest-rejected`, and its lines.
+languaged_fences(Lines) ->
+    languaged_fences(Lines, none).
+
+languaged_fences([], _) -> [];
+languaged_fences([{Number, Line} | Rest], Inside) ->
+    Trimmed = string:trim(Line),
+    case {lists:prefix("```", Trimmed), Inside} of
         {true, none} ->
-            case lists:prefix("```ernest", string:trim(Line)) of
-                true -> fences(Rest, []);
-                false -> fences(Rest, other)
+            case lists:prefix("```ernest", Trimmed) of
+                true -> languaged_fences(Rest, {info_word(Trimmed), []});
+                false -> languaged_fences(Rest, other)
             end;
-        {true, other} -> fences(Rest, none);
-        {true, Fence} -> [lists:reverse(Fence) | fences(Rest, none)];
-        {false, other} -> fences(Rest, other);
-        {false, none} -> fences(Rest, none);
-        {false, Fence} -> fences(Rest, [{Number, Line} | Fence])
+        {true, other} -> languaged_fences(Rest, none);
+        {true, {Language, Fence}} ->
+            [{Language, lists:reverse(Fence)} | languaged_fences(Rest, none)];
+        {false, other} -> languaged_fences(Rest, other);
+        {false, none} -> languaged_fences(Rest, none);
+        {false, {Language, Fence}} ->
+            languaged_fences(Rest, {Language, [{Number, Line} | Fence]})
+    end.
+
+info_word("```" ++ Info) ->
+    case string:lexemes(Info, " ") of
+        [Word | _] -> Word;
+        [] -> ""
     end.
 
 %% Each text of Ernest as the lexer's tokens, their lines the file's: a
@@ -675,11 +694,7 @@ ernest_tokens() ->
 %% Each text of Ernest as its numbered lines.
 ernest_texts() ->
     Texts = [{File, numbered(File)} || File <- modules()]
-        ++ [{File, Fence} || File <- modules(),
-                             Fence <- fences(doc_lines([{Number, Line}
-                                                        || {Number, Line} <- numbered(File),
-                                                           lists:prefix("///",
-                                                                        string:trim(Line))]))]
+        ++ [{File, Fence} || File <- modules(), Fence <- fences(doc_block_lines(File))]
         ++ [{File, Fence} || File <- ?DOCUMENTS, Fence <- fences(numbered(File))],
     [{File, Lines} || {File, Lines} <- Texts, Lines =/= []].
 
@@ -723,10 +738,15 @@ depth(_) -> 0.
 
 %% guide/style.md, report §5.6, §5.10: a field given or matched by the
 %% variable of its own name is written as a pun, `Desk(=local)`, in every
-%% module, every example of its doc blocks, every Ernest block and every
-%% shell input of a tracked document, the documents being those the
-%% paragraph listing reads, and every input of a session's fixture. A text
-%% the lexer refuses there, a shell input or the catalog's example of the
+%% text of Ernest that `ern format` does not lay out, and so does not write
+%% so (report §11.6): an example of a module's doc block or an Ernest block
+%% of the guide and the report that does not parse, or whose language the
+%% formatter passes over, every Ernest block and shell input of every other
+%% tracked document the paragraph listing reads, and every input of a
+%% session's fixture. A module, and every example and block the formatter
+%% lays out, are formatted_test_'s.
+%%
+%% A text the lexer refuses, a shell input or the catalog's example of the
 %% lexer's own errors, holds no field and is passed over. No text is
 %% excepted: the long pairs a test must show, the parser's and the
 %% formatter's and the checker's `Some(x = x)`, are in the Erlang tests'
@@ -735,9 +755,39 @@ depth(_) -> 0.
 pun_test_() ->
     {timeout, 60,
      fun() ->
-         ?assertEqual([], [{File, line(First)} || {File, Tokens} <- pun_tokens(),
+         ?assertEqual([], [{File, line(First)} || {File, Tokens} <- unlaid_tokens(),
                                                   {First, _} <- long_pairs(Tokens)])
      end}.
+
+%% Each text the pun rule reads that `ern format` does not lay out, as the
+%% lexer's tokens: the examples of the modules' doc blocks and the Ernest
+%% blocks of the guide and the report that the formatter leaves as they are
+%% (ern_format:markdown/1), and the other documents' texts and the
+%% sessions' inputs that pun_texts/0 reads.
+unlaid_tokens() ->
+    Examples = [{File, Fence} || File <- modules(),
+                                 {Language, Fence} <- languaged_fences(doc_block_lines(File)),
+                                 not laid_out(Language =:= "ernest", Fence)],
+    Blocks = [{File, Fence}
+              || File <- ?DOCUMENTS, {Language, Fence} <- languaged_fences(numbered(File)),
+                 not laid_out(Language =:= "ernest" orelse lists:prefix("ernest-", Language),
+                              Fence)],
+    Others = [{File, Lines} || {File, Lines} <- Examples ++ Blocks, Lines =/= []],
+    ?assert(length(Others) > 0),
+    [{File, tokens(File, Lines)} || {File, Lines} <- Others] ++ document_tokens().
+
+%% Report §11.6: whether `ern format` lays out an Ernest block of the
+%% language it lays out, one that parses as a module or as a function's
+%% body, as ern_format's fence/1 asks.
+laid_out(false, _Lines) ->
+    false;
+laid_out(true, Lines) ->
+    Text = unicode:characters_to_binary(lists:join("\n", [Line || {_, Line} <- Lines])),
+    case ern_format:format(Text) of
+        {ok, _} -> true;
+        {error, _} ->
+            element(1, ern_format:format(<<"fn f() = {\n", Text/binary, "\n}\n">>)) =:= ok
+    end.
 
 %% Each text the pun rule reads, as the lexer's tokens.
 pun_tokens() ->
@@ -748,21 +798,47 @@ pun_tokens() ->
 %% document that lex, its fences and its console's inputs, and a session's
 %% fixture's inputs.
 pun_texts() ->
-    Documents = string:lexemes(os:cmd("git -C " ++ ?ROOT ++ " ls-files -- '*.md'"
-                                      " ':!docs/log/' ':!docs/proposals/'"),
-                               "\n"),
-    ?assert(length(Documents) > 20),
-    Fences = [{File, Fence} || File <- Documents -- ?DOCUMENTS, Fence <- fences(numbered(File)),
-                               Fence =/= []],
+    written_texts() ++ input_texts().
+
+%% Each text of Ernest a program is written in, as pun_texts/0 gives it:
+%% the style's texts and the other documents' fences.
+written_texts() ->
+    [{File, Lines, tokens(File, Lines)} || {File, Lines} <- ernest_texts()]
+        ++ lexed_texts([{File, Fence} || File <- tracked_documents() -- ?DOCUMENTS,
+                                         Fence <- fences(numbered(File)), Fence =/= []]).
+
+%% Each input a user types, as pun_texts/0 gives it: a document's console
+%% inputs and a session's fixture's inputs, each a line.
+input_texts() ->
     Inputs = [{File, [{Number, Input}]}
-              || File <- Documents, {Number, Input} <- inputs(numbered(File))]
+              || File <- tracked_documents(), {Number, Input} <- inputs(numbered(File))]
         ++ [{File, [{Number, Input}]}
             || File <- ern_repository:files(["test/fixtures/session/*.in"]),
                {Number, Input} <- numbered(File)],
     ?assert(length(Inputs) > 100),
-    [{File, Lines, tokens(File, Lines)} || {File, Lines} <- ernest_texts()]
-        ++ [{File, Lines, Tokens} || {File, Lines} <- Fences ++ Inputs,
-                                     {ok, Tokens} <- [lexed(Lines)]].
+    lexed_texts(Inputs).
+
+%% The tracked documents the paragraph listing reads.
+tracked_documents() ->
+    Documents = string:lexemes(os:cmd("git -C " ++ ?ROOT ++ " ls-files -- '*.md'"
+                                      " ':!docs/log/' ':!docs/proposals/'"),
+                               "\n"),
+    ?assert(length(Documents) > 20),
+    Documents.
+
+%% Texts that lex, each its file, its numbered lines and the lexer's tokens.
+lexed_texts(Texts) ->
+    [{File, Lines, Tokens} || {File, Lines} <- Texts, {ok, Tokens} <- [lexed(Lines)]].
+
+%% The texts of the tracked documents but the style's own that lex, their
+%% fences and their console's inputs, and a session's fixture's inputs.
+document_texts() ->
+    lexed_texts([{File, Fence} || File <- tracked_documents() -- ?DOCUMENTS,
+                                  Fence <- fences(numbered(File)), Fence =/= []])
+        ++ input_texts().
+
+document_tokens() ->
+    [{File, Tokens} || {File, _, Tokens} <- document_texts()].
 
 %% A text's tokens, their lines the file's, or `error` where the lexer
 %% refuses it.
@@ -884,6 +960,227 @@ interpolation_test_() ->
          ?assertEqual([], [{File, line(Token)} || {File, Lines, Tokens} <- pun_texts(),
                                                   Token <- unwritten_holes(Lines, Tokens)])
      end}.
+
+%% guide/style.md: a string between double quotes too long for its line is
+%% split into strings joined by `<>`, after each run of line ends, `\n` or
+%% `\r\n`, that more text follows and, where a line of its text still does
+%% not fit, after the last space that fits, the space ending its string,
+%% never so that a string holds holes alone; strings joined by `<>` that
+%% fit their line as one are one string; in every text the pun rule reads
+%% but the inputs a user types, a console's and a session fixture's, which
+%% test what is typed, `<>` among it.
+%%
+%% A run is the strings between double quotes that stand side by side in
+%% one chain of `<>`, a raw string never among them. Its line is
+%% line_length_test's 100 columns, the run laid out as `ern format` lays
+%% it: the first string where it stands, each further one on a line of its
+%% own after `<> `, a step in from the chain's first operand, and the last
+%% carrying what followed it. A word that fits no line stands alone on its
+%% line, whose length is line_length_test's to report, and so is a string
+%% alone too long for its line, which a pattern, a `foreign fn`'s
+%% implementation and a `receive` guard cannot split. Written with the
+%% rule, after the sweep that made it hold
+split_test_() ->
+    {timeout, 60,
+     fun() ->
+         ?assertEqual([], [{File, line(First), Expected}
+                           || {File, Lines, Tokens} <- written_texts(),
+                              {First, Expected} <- unsplit(File, Lines, Tokens)])
+     end}.
+
+%% Each run of a text laid out otherwise than the rule lays it out, as its
+%% first token and the strings the rule gives, each its text between its
+%% quotes.
+unsplit(File, Lines, Tokens) ->
+    Original = maps:from_list(numbered(File)),
+    Width = fun(Line, Column) ->
+                {Line, Text} = lists:keyfind(Line, 1, Lines),
+                Offset = case maps:find(Line, Original) of
+                             {ok, Whole} -> string:length(Whole) - string:length(Text);
+                             error -> 0
+                         end,
+                Offset + string:length(lists:sublist(Text, Column - 1))
+            end,
+    [{First, Expected}
+     || {Operands, Operators} <- string_chains(items([raw_marked(Token, Lines)
+                                                     || Token <- Tokens])),
+        [First | _] = Run <- runs(Operands),
+        Expected <- [run_laid(Run, Operands, Operators, Lines, Width)],
+        Expected =/= [string_text(Token, Lines) || Token <- Run]].
+
+%% Report §2.6: the chains of `<>` among items, at each level, each its
+%% operands as {Kind, First} in order and its operators' tokens.
+string_chains(Items) ->
+    level_chains(Items) ++ lists:append([string_chains(Inner) || {group, _, Inner} <- Items]).
+
+level_chains([]) ->
+    [];
+level_chains(Items) ->
+    case operand(Items) of
+        {Operand, Rest} -> level_chain(Rest, [Operand], []);
+        none -> level_chains(tl(Items))
+    end.
+
+level_chain([{Operator, _} = Token | Rest], Operands, Operators)
+  when Operator =:= '<>'; Operator =:= '+'; Operator =:= '-' ->
+    case operand(Rest) of
+        {Operand, After} when Operator =:= '<>' ->
+            level_chain(After, [Operand | Operands], [Token | Operators]);
+        {_, After} ->
+            {_, First} = lists:last(Operands),
+            [{lists:reverse(Operands), lists:reverse(Operators)}
+             | level_chain(After, [{other, First}], [])];
+        none ->
+            [{lists:reverse(Operands), lists:reverse(Operators)} | level_chains(Rest)]
+    end;
+level_chain(Rest, Operands, Operators) ->
+    [{lists:reverse(Operands), lists:reverse(Operators)} | level_chains(Rest)].
+
+%% The runs of a chain's operands, each the tokens of strings between
+%% double quotes side by side; a string alone in its chain is no run, and
+%% one alone between other operands is a run of one.
+runs([{_, _}]) ->
+    [];
+runs(Operands) ->
+    quoted_runs(Operands, []).
+
+quoted_runs([{Kind, Token} | Rest], Run) when Kind =:= string; Kind =:= interpolation ->
+    quoted_runs(Rest, [Token | Run]);
+quoted_runs([_ | Rest], Run) ->
+    [lists:reverse(Run) || Run =/= []] ++ quoted_runs(Rest, []);
+quoted_runs([], Run) ->
+    [lists:reverse(Run) || Run =/= []].
+
+%% A string token's text between its quotes, as written, which a line
+%% break never stands in (report §2.5); moved/2 moved its line alone.
+string_text(Token, Lines) ->
+    {Line, Column, {_, EndColumn}, _} = element(2, Token),
+    {Line, Text} = lists:keyfind(Line, 1, Lines),
+    lists:sublist(Text, Column + 1, EndColumn - Column - 2).
+
+%% The strings the rule lays a run out as: its text whole where it fits its
+%% line, and otherwise split after each run of line ends and at the last space
+%% that fits. The first stands where the run's first string stands, a
+%% further one after the `<> ` of a line a step in from the chain's first
+%% operand, where the chain breaks already its operators' column, and the
+%% last carries what follows the run on its line.
+run_laid([First | _] = Run, Operands, Operators, Lines, Width) ->
+    Text = lists:append([string_text(Token, Lines) || Token <- Run]),
+    Last = lists:last(Run),
+    {LastLine, _, {_, LastEnd}, _} = element(2, Last),
+    {LastLine, LastText} = lists:keyfind(LastLine, 1, Lines),
+    After = string:length(string:trim(lists:nthtail(LastEnd - 1, LastText), trailing)),
+    Start = token_width(First, Width),
+    Step = case [Operator || Operator <- Operators, begins_line(Operator, Lines)] of
+               [Broken | _] -> token_width(Broken, Width) + 3;
+               [] -> token_width(element(2, hd(Operands)), Width) + 4 + 3
+           end,
+    case Start + string:length(Text) + 2 + After =< 100 of
+        true -> [Text];
+        false -> split_lines(units(Text), Start, Step, After)
+    end.
+
+token_width(Token, Width) ->
+    {Line, Column, _, _} = element(2, Token),
+    Width(Line, Column).
+
+begins_line(Token, Lines) ->
+    {Line, Column, _, _} = element(2, Token),
+    {Line, Text} = lists:keyfind(Line, 1, Lines),
+    string:trim(lists:sublist(Text, Column - 1)) =:= "".
+
+%% Report §2.5: a string's text as its units, each a character, an escape
+%% or a hole, as written: {line_end, Text} for `\n` and `\r\n`, {hole,
+%% Text} for a hole, and {text, Text} for the rest.
+units([]) ->
+    [];
+units("\\r\\n" ++ Rest) ->
+    [{line_end, "\\r\\n"} | units(Rest)];
+units("\\n" ++ Rest) ->
+    [{line_end, "\\n"} | units(Rest)];
+units("\\{" ++ Rest) ->
+    {Inside, [$} | After]} = lists:splitwith(fun(Char) -> Char =/= $} end, Rest),
+    [{hole, "\\{" ++ Inside ++ "}"} | units(After)];
+units("\\u{" ++ Rest) ->
+    {Inside, [$} | After]} = lists:splitwith(fun(Char) -> Char =/= $} end, Rest),
+    [{text, "\\u{" ++ Inside ++ "}"} | units(After)];
+units([$\\, Char | Rest]) ->
+    [{text, [$\\, Char]} | units(Rest)];
+units([Char | Rest]) ->
+    [{text, [Char]} | units(Rest)].
+
+unit_text({_, Text}) -> Text.
+
+text_of(Units) ->
+    lists:append([unit_text(Unit) || Unit <- Units]).
+
+%% The lines of a text, each after a run of line ends that more text follows,
+%% a line of holes alone kept with the one before it, each line split at
+%% its spaces; the first line starts at Start, the others at Step, and the
+%% last carries After.
+split_lines(Units, Start, Step, After) ->
+    Pieces = newline_lines(Units),
+    Count = length(Pieces),
+    lists:append([spaced(Piece, case Index of 1 -> Start; _ -> Step end,
+                         Step, case Index of Count -> After; _ -> 0 end)
+                  || {Index, Piece} <- lists:enumerate(Pieces)]).
+
+newline_lines(Units) ->
+    joined_holes(cut_newlines(Units, [])).
+
+cut_newlines([{line_end, _} = LineEnd | Rest], Acc) ->
+    {LineEnds, More} = lists:splitwith(fun(Unit) -> element(1, Unit) =:= line_end end, Rest),
+    Line = lists:reverse(Acc, [LineEnd | LineEnds]),
+    case More of
+        [] -> [Line];
+        _ -> [Line | cut_newlines(More, [])]
+    end;
+cut_newlines([Unit | Rest], Acc) ->
+    cut_newlines(Rest, [Unit | Acc]);
+cut_newlines([], []) ->
+    [];
+cut_newlines([], Acc) ->
+    [lists:reverse(Acc)].
+
+joined_holes([Line, Next | Rest]) ->
+    case holes_alone(Next) of
+        true -> joined_holes([Line ++ Next | Rest]);
+        false -> [Line | joined_holes([Next | Rest])]
+    end;
+joined_holes(Lines) ->
+    Lines.
+
+%% Whether units are holes alone, a line end being text.
+holes_alone(Units) ->
+    Units =/= [] andalso lists:all(fun({hole, _}) -> true; (_) -> false end, Units).
+
+%% A line of a text as strings, split after the last space that fits each,
+%% `"` and `"` around it from At, the last carrying After; a word that fits
+%% no line stands alone on its line, and no string holds holes alone.
+spaced(Units, At, Step, After) ->
+    case At + string:length(text_of(Units)) + 2 + After =< 100 of
+        true ->
+            [text_of(Units)];
+        false ->
+            case cut(Units, At) of
+                none -> [text_of(Units)];
+                {Before, Rest} -> [text_of(Before) | spaced(Rest, Step, Step, After)]
+            end
+    end.
+
+%% Units cut after the last space that fits from At, or the first where
+%% none fits, leaving no string of holes alone on either side.
+cut(Units, At) ->
+    Cuts = [Index || {Index, {text, " "}} <- lists:enumerate(Units), Index < length(Units),
+                     not holes_alone(lists:sublist(Units, Index)),
+                     not holes_alone(lists:nthtail(Index, Units))],
+    Fitting = [Index || Index <- Cuts,
+                        At + string:length(text_of(lists:sublist(Units, Index))) + 2 =< 100],
+    case {Fitting, Cuts} of
+        {[_ | _], _} -> lists:split(lists:last(Fitting), Units);
+        {[], [Index | _]} -> lists:split(Index, Units);
+        {[], []} -> none
+    end.
 
 %% The first token of each operand that should be a hole or bound and
 %% held, and each interpolation of holes alone.

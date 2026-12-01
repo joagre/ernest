@@ -214,6 +214,6 @@ fn projectOf(source : String, item : List(Markdown.Block)) : Either(String, Proj
             None
     };
     Either.fromOptional(found,
-                        "\{source}: a project's line is its name linked to its repository, `: `"
-                            <> " and its purpose")
+                        "\{source}: a project's line is its name linked to its repository, `: ` "
+                            <> "and its purpose")
 }

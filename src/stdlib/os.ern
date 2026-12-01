@@ -521,8 +521,8 @@ export fn startTerminal(command : Command,
 /// ```ernest
 /// {
 ///     let script =
-///         "trap 'set -- $(stty size); exit $1' WINCH; printf ready;"
-///             <> " sleep 1000 > /dev/null 2>&1 & wait";
+///         "trap 'set -- $(stty size); exit $1' WINCH; printf ready; sleep 1000 > /dev/null 2>&1 "
+///             <> "& wait";
 ///     let sh <-
 ///         Os.startTerminal(Os.command("sh", ["-c", script]),
 ///                          Terminal.Size(rows = 24, columns = 80));

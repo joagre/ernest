@@ -96,20 +96,11 @@ decided with the user.
 log's *MVP 4.5's Order*), each pair of items read for whether one needs what the other
 shows, builds or decides, and whether both write one sentence. Item 2 moved to the top on
 2026-11-29 (*Item 2 First*), items 191 to 193 before it on 2026-12-01 (*String
-Interpolation, Admitted*), and item 195 that day (*The Formatter Writes What Keeps the
-Program*).
+Interpolation, Admitted*), and items 195 and 196 that day (*The Formatter Writes What
+Keeps the Program* and *Http's Errors in Words*).
 
-### First, the formatter and Http's errors
+### First, Http's errors
 
-- **195. The pun written by the formatter, and a long string's split**, issue 37 of
-  Ernest's tracker, decided 2026-12-01 (the log's *The Formatter Writes What Keeps the
-  Program* and *The Formatter Writes the Pun Alone*): `ern format` writes a field given
-  or matched by its own name alone as a pun, as §11.6 says, and the style guide names
-  where a string too long for its line is split. The report's sentence and the guide's
-  first, read cold, then one agent's build: the formatter's pun, the style test's pun rule
-  kept only for the texts the formatter does not lay out, and the split held by the style
-  test over Ernest's texts, with the sweep that makes it hold. What closes it: the build
-  and the comment on issue 37; the archive comes with item 196.
 - **196. Http's errors in words**, issue 38 of Ernest's tracker, decided 2026-12-01 (the
   log's *Http's Errors in Words*): `Http.errorText : (Error) -> String`, `malformed`,
   `line too long`, `headers too large` and `body too large`, as `Io.errorText` words an
@@ -559,6 +550,13 @@ Item 167, so that OTP's answer to its report may come first.
   to each application's session asks the rewrite of its own sources, each ask with the
   style guide's paragraph, the lines Ernest's style test reports there, and that a
   release that carries the rewrite waits for Ernest's release that carries the form.
+- **195. The pun written by the formatter, and a long string's split**, closed 2026-12-01
+  (the log's *The Formatter Writes the Pun Alone*, *The Pun's and the Split's Sentences,
+  Read Cold* and *The Pun and the Split, Built*). `ern format` writes a field, not a path,
+  given or matched by its own name alone as a pun, and `--check` names a module that holds
+  one. The style test's `split_test_` holds the guide's split over Ernest's texts after a
+  sweep of 40 runs in 22 files, and `pun_test_` reads only what the formatter does not lay
+  out. The archive and the messages come with item 196.
 - **168. A row of the library's bench in a process of its own**, closed 2026-11-30 (the
   log's *A Timing in a Process of Its Own*). `ern_measure` makes each time and each count
   in a process of its own, a side's count before its time, and every host function is a

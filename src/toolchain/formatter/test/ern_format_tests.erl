@@ -714,11 +714,10 @@ update_path_test() ->
 
 %% report §5.6, §5.10, §11.6: a pun is written tight, `=seen`, as the
 %% report writes it, in a construction, a record update and a pattern,
-%% and stands as an item of a bracket that does not fit; `seen = seen`
-%% stays as written, the formatter keeping the tokens. Written after the
+%% and stands as an item of a bracket that does not fit. Written after the
 %% code
 pun_test() ->
-    fixed(["fn f(directory, seen) =", "    Snapshot(=directory, seen = seen)"]),
+    fixed(["fn f(directory, seen) =", "    Snapshot(=directory, seen = s)"]),
     ?assertEqual([<<"fn f(p, seen) =">>, <<"    Snapshot(..p, =seen)">>],
                  laid(["fn f(p, seen) = Snapshot( ..p , = seen )"])),
     ?assertEqual([<<"fn f(s) =">>,
@@ -732,3 +731,113 @@ pun_test() ->
            "             =attachedSessions,",
            "             =localHalfOfTheShell,",
            "             =sizeOfTheScreen)"]).
+
+%% report §11.6, §5.6, §5.10: a field given or matched by its own name
+%% alone is written as a pun, in a construction, a record update, a fill
+%% and a pattern, however the pair was spaced or broken over lines, and the
+%% bracket it shortens is joined where it now fits
+long_pair_test() ->
+    ?assertEqual([<<"fn f(directory, seen) =">>, <<"    Snapshot(=directory, seen = s)">>],
+                 laid(["fn f(directory, seen) = Snapshot(directory = directory, seen = s)"])),
+    ?assertEqual([<<"fn f(p, seen) =">>, <<"    Snapshot(..p, =seen)">>],
+                 laid(["fn f(p, seen) = Snapshot(..p, seen=seen)"])),
+    ?assertEqual([<<"fn f(toList) =">>, <<"    Operations(..Set, =toList)">>],
+                 laid(["fn f(toList) = Operations(..Set, toList =", "    toList)"])),
+    ?assertEqual([<<"fn f(s) =">>,
+                  <<"    match s {">>,
+                  <<"        Snapshot(=seen, dir = d) -> seen">>,
+                  <<"    }">>],
+                 laid(["fn f(s) = match s { Snapshot(seen = seen, dir = d) -> seen }"])),
+    ?assertEqual([<<"fn f(a) =">>, <<"    Snapshot(=directoryOfTheProgram, =seenSoFarInTheRun)">>],
+                 laid(["fn f(a) =",
+                       "    Snapshot(directoryOfTheProgram = directoryOfTheProgram,",
+                       "             seenSoFarInTheRun = seenSoFarInTheRun)"])).
+
+%% report §11.6: only a field given or matched by its own name alone is
+%% written as a pun: a value in parentheses, a qualified name, a pattern
+%% with `as`, another name, a path and a positional field stay as written
+long_pair_stays_test() ->
+    fixed(["fn f(seen) =", "    Snapshot(seen = (seen))"]),
+    fixed(["fn f() =", "    Snapshot(seen = Mod.seen)"]),
+    fixed(["fn f(s) =", "    match s {", "        Snapshot(seen = seen as all) -> all", "    }"]),
+    fixed(["fn f(seen) =", "    Snapshot(seen = other)"]),
+    fixed(["fn f(p, indexed) =", "    Pool(..p, stats.indexed = indexed)"]),
+    fixed(["fn f(seen) =", "    Snapshot(seen = seen + 1)"]),
+    fixed(["fn f(x) =", "    Some(x)"]).
+
+%% report §11.6: a field with a comment within it, between its name and its
+%% value, stays as written; a comment before its name or after its value
+%% stays beside the pun, as it stands beside one written so
+long_pair_comment_test() ->
+    fixed(["fn f(seen) =", "    Snapshot(seen = /* why */ seen)"]),
+    fixed(["fn f(seen) =", "    Snapshot(seen /* why */ = seen)"]),
+    fixed(["fn f(seen) =", "    Snapshot(seen = // why", "             seen)"]),
+    ?assertEqual(laid(["fn f(seen, y) = Snapshot( // lead",
+                       "    /* before */ =seen, // after",
+                       "    =y /* last */)"]),
+                 laid(["fn f(seen, y) = Snapshot( // lead",
+                       "    /* before */ seen = seen, // after",
+                       "    y = y /* last */)"])).
+
+%% report §11.6: what the formatter writes lexes, comments and all, to what
+%% it read, but for each field given or matched by its own name alone,
+%% whose `seen = seen` is `=seen`; and it parses to the tree the source
+%% does, a pun being the long pair read textually (report §5.6, §5.10)
+long_pair_keeps_the_tokens_test() ->
+    Source = <<"// A module.\n"
+               "fn f(p, seen, x) = {\n"
+               "    let a = Snapshot(seen = seen, dir = (dir), x = Mod.x, y = y); // trailing\n"
+               "    let b = Snapshot(..p, seen = seen, stats.indexed = indexed);\n"
+               "    let c = Ops(..Set, toList = toList, x = /* within */ x);\n"
+               "    match a {\n"
+               "        Snapshot(seen = seen, d = d, e = e as all) -> seen\n"
+               "    }\n"
+               "}\n">>,
+    {ok, Laid} = ern_format:format(Source),
+    ?assertEqual(punned(lexed(Source)), lexed(Laid)),
+    ?assertNotEqual(lexed(Source), lexed(Laid)),
+    {ok, Tree} = ern_parser:parse_string(Source),
+    {ok, LaidTree} = ern_parser:parse_string(Laid),
+    ?assertEqual(unspanned(Tree), unspanned(LaidTree)),
+    ?assertEqual({ok, Laid}, ern_format:format(Laid)).
+
+%% A text's tokens, comments among them, each its symbol and its text.
+lexed(Text) ->
+    {ok, Tokens} = ern_lexer:tokenize(Text, [comments]),
+    [{ern_lexer:symbol(Token), case Token of {_, _, Value} -> Value; _ -> none end}
+     || Token <- Tokens].
+
+%% Tokens with each field given or matched by its own name alone, a name
+%% after `(` or `,`, `=` and the same name before `,` or `)`, as a pun.
+punned([{Symbol, _} = Before, {ident, Name}, {'=', _} = Equals, {ident, Name}, {Next, _} = After
+        | Rest])
+  when (Symbol =:= '(' orelse Symbol =:= ','), (Next =:= ',' orelse Next =:= ')') ->
+    [Before, Equals, {ident, Name} | punned([After | Rest])];
+punned([Token | Rest]) ->
+    [Token | punned(Rest)];
+punned([]) ->
+    [].
+
+%% A tree with every span taken out, so that two trees differ only where
+%% their nodes do.
+unspanned({Line, Column, {EndLine, EndColumn}})
+  when is_integer(Line), is_integer(Column), is_integer(EndLine), is_integer(EndColumn) ->
+    span;
+unspanned(Tuple) when is_tuple(Tuple) ->
+    list_to_tuple([unspanned(Element) || Element <- tuple_to_list(Tuple)]);
+unspanned(List) when is_list(List) ->
+    [unspanned(Element) || Element <- List];
+unspanned(Other) ->
+    Other.
+
+%% report §11.6: a doc block's examples are laid out with the pun, and so
+%% is a CommonMark text's Ernest block
+long_pair_in_examples_test() ->
+    ?assertEqual([<<"/// ```ernest">>,
+                  <<"/// Snapshot(=seen)">>,
+                  <<"/// ```">>,
+                  <<"export let x : Int = 1">>],
+                 laid(["/// ```ernest", "/// Snapshot(seen = seen)", "/// ```",
+                       "export let x : Int = 1"])),
+    ?assertEqual(<<"```ernest\nlet s = Snapshot(=seen)\n```\n">>,
+                 ern_format:markdown(<<"```ernest\nlet s = Snapshot(seen = seen)\n```\n">>)).

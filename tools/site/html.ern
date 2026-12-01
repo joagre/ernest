@@ -116,9 +116,8 @@ export fn heading(level : Int, text : List(Markdown.Inline), headed : CodeBlock.
             let textHtml = inlinesHtml(text);
             let escapedFragment = Template.escaped(fragment(id));
             let escapedLabel = Template.escaped(label);
-            "<\{tag} id=\"\{escapedId}\"\{class}>\{textHtml}"
-                <> "<a class=\"anchor\" href=\"#\{escapedFragment}\" "
-                <> "aria-label=\"\{escapedLabel}\">#</a></\{tag}>"
+            "<\{tag} id=\"\{escapedId}\"\{class}>\{textHtml}<a class=\"anchor\" "
+                <> "href=\"#\{escapedFragment}\" aria-label=\"\{escapedLabel}\">#</a></\{tag}>"
         }
       | None -> {
             let textHtml = inlinesHtml(text);

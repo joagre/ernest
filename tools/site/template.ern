@@ -38,8 +38,8 @@ fn pieces(name : String, line : String) : Either(String, List(Piece)) =
                     Either.map(pieces(name, rest),
                                fn(later) = literal(before) <> (Token(token) :: later))
               | _ ->
-                    Left("\{name}: a token is {{name}}, "
-                             <> "a name of lowercase words joined by _: \{line}")
+                    Left("\{name}: a token is {{name}}, a name of lowercase words joined by "
+                             <> "_: \{line}")
             }
     }
 
@@ -128,8 +128,8 @@ fn inline(template : Template,
               | Markup([Line(text)]) ->
                     Right(text)
               | Markup(_) ->
-                    Left("\{template.name}: \{name} was given several lines "
-                             <> "where it stands beside other text")
+                    Left("\{template.name}: \{name} was given several lines where it stands beside "
+                             <> "other text")
             }
     }
 

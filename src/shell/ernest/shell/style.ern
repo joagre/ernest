@@ -117,14 +117,31 @@ let diagnostics =
 // plain.
 let severalDiagnostics = {
     let text =
-        "a:1:1: bad\n1 | a\n  | ^\n\nC is not loaded\nb:1:1: worse\n1 | b\n  | ^\n...\n"
-            <> "3 | c\n  | - c\nMain is not loaded";
+        "a:1:1: bad\n"
+            <> "1 | a\n"
+            <> "  | ^\n\n"
+            <> "C is not loaded\n"
+            <> "b:1:1: worse\n"
+            <> "1 | b\n"
+            <> "  | ^\n"
+            <> "...\n"
+            <> "3 | c\n"
+            <> "  | - c\n"
+            <> "Main is not loaded";
     Test.Case(name = "each error's first line is red, and no other line but the first",
               run = fn() =
                   Test.equal(#(diagnostic(text, Markdown.Styled), diagnostic(text, Markdown.Plain)),
-                             #("\u{1b}[31ma:1:1: bad\u{1b}[39m\n1 | a\n  | ^\n\nC is not loaded\n"
-                                   <> "\u{1b}[31mb:1:1: worse\u{1b}[39m\n1 | b\n  | ^\n...\n"
-                                   <> "3 | c\n  | - c\nMain is not loaded",
+                             #("\u{1b}[31ma:1:1: bad\u{1b}[39m\n"
+                                   <> "1 | a\n"
+                                   <> "  | ^\n\n"
+                                   <> "C is not loaded\n"
+                                   <> "\u{1b}[31mb:1:1: worse\u{1b}[39m\n"
+                                   <> "1 | b\n"
+                                   <> "  | ^\n"
+                                   <> "...\n"
+                                   <> "3 | c\n"
+                                   <> "  | - c\n"
+                                   <> "Main is not loaded",
                                text)))
 }
 

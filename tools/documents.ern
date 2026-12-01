@@ -773,8 +773,8 @@ fn edits() : List(String) = {
             "\{padded}  \{row}"
         })
         <> ["",
-            "\{sectionCount} sections in \{documentCount} documents, "
-                <> "by \{commits} commits of their histories."]
+            "\{sectionCount} sections in \{documentCount} documents, by \{commits} commits of "
+                <> "their histories."]
 }
 
 // A document's commits, and each of its sections at HEAD by the commits
@@ -947,8 +947,8 @@ let keysSections =
 /// but in the language guide; an appendix and `E.n` are the report's.
 let readsCitations = Test.Case(name = "reads a line's citations of the report", run = fn() = {
     let line =
-        "see report §3.9, §4.2 and §5.1, the guide's §2.1, deployment guide §1.1, §1.2, "
-            <> "a bare §6.4, Appendix E, Appendix E.17 and E.12.";
+        "see report §3.9, §4.2 and §5.1, the guide's §2.1, deployment guide §1.1, §1.2, a bare "
+            <> "§6.4, Appendix E, Appendix E.17 and E.12.";
     Test.equal(#(citedOn("guide/why.md", line), citedOn("guide/language.md", line)),
                #(["3.9", "4.2", "5.1", "6.4", "Appendix E", "E.17", "E.12"],
                  ["3.9", "4.2", "5.1", "Appendix E", "E.17", "E.12"]))
@@ -959,8 +959,11 @@ let readsCitations = Test.Case(name = "reads a line's citations of the report", 
 let countsTerms = Test.Case(name = "counts a term in prose and in code", run = fn() = {
     let glossary = [termOf("adapted address"), termOf("`as`")];
     let lines =
-        linesOf("An Adapted address, two adapted addresses.\n`p as x` as prose\n"
-                    <> "```\nlet y = p as q\n```\n");
+        linesOf("An Adapted address, two adapted addresses.\n"
+                    <> "`p as x` as prose\n"
+                    <> "```\n"
+                    <> "let y = p as q\n"
+                    <> "```\n");
     let counted = countedIn(glossary, lines);
     Test.equal(List.map(glossary, fn(term) = countOf(counted, term)), [2, 2])
 })
@@ -1020,8 +1023,15 @@ let mapsReplacements = Test.Case(name = "maps the lines a commit replaced", run 
 /// A document's history ends with the commit that copied it.
 let endsAtTheCopy = Test.Case(name = "ends a history at its copy", run = fn() = {
     let log =
-        "commit a\n@@ -1 +1 @@\n-x\n+y\ncommit b\ncopy from README.md\n"
-            <> "@@ -3,0 +4,2 @@\ncommit c\n@@ -1 +1 @@\n";
+        "commit a\n"
+            <> "@@ -1 +1 @@\n"
+            <> "-x\n"
+            <> "+y\n"
+            <> "commit b\n"
+            <> "copy from README.md\n"
+            <> "@@ -3,0 +4,2 @@\n"
+            <> "commit c\n"
+            <> "@@ -1 +1 @@\n";
     Test.equal(diffsOf(String.toUtf8(log)),
                [Diff(hunks = [Hunk(oldStart = 1, oldCount = 1, newStart = 1, newCount = 1)],
                      copied = false),
