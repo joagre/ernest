@@ -341,13 +341,15 @@ escape_errors_test() ->
                  refusal("\"\\u{1234567}\"")),
     ?assertEqual({1, 2, "`\\u{` needs one to six hexadecimal digits"}, refusal("\"\\u{}\"")).
 
-%% report §2.5, §11.5: an unknown escape's help lists the escapes and names
-%% the one that writes any code point. A regression test, written after the
-%% code: it does not cover the help's wording beyond this one escape
+%% report §2.5, §11.5: an unknown escape's help lists the escapes, names
+%% the one that writes any code point, and names the raw string, which takes
+%% a backslash as written. A regression test, written after the code: it does
+%% not cover the help's wording beyond this one escape
 unknown_escape_help_test() ->
     {error, #diagnostic{help = Help}} = ern_lexer:tokenize("\"\\a\""),
     ?assertEqual("the escapes are `\\'`, `\\\"`, `\\\\`, `\\n`, `\\r`, `\\t` and `\\u{...}`, which"
-                 " writes any code point, a bell as `\\u{7}`", Help).
+                 " writes any code point, a bell as `\\u{7}`; a raw string, between backticks,"
+                 " takes a backslash as written", Help).
 
 %% report §2.5: a char literal holds one code point and closes on its line
 char_literal_errors_test() ->

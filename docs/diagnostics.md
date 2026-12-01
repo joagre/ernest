@@ -268,7 +268,7 @@ $ ern build example.ern
 example.ern:1:30: unknown escape `\a`
 1 | export fn bell() : String = "\a"
   |                              ^
-  | = help: the escapes are `\'`, `\"`, `\\`, `\n`, `\r`, `\t` and `\u{...}`, which writes any code point, a bell as `\u{7}`
+  | = help: the escapes are `\'`, `\"`, `\\`, `\n`, `\r`, `\t` and `\u{...}`, which writes any code point, a bell as `\u{7}`; a raw string, between backticks, takes a backslash as written
 ```
 
 ### A line break after a backslash (§2.5)

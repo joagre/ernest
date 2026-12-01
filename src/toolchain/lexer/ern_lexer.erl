@@ -460,10 +460,11 @@ escape([Char | _], Line, Column) when Char =:= $\n; Char =:= $\r ->
     error_at(Line, Column, "a line break cannot follow `\\`", "use `\\n`");
 escape([Char | _], Line, Column) ->
     %% report §2.5: the help lists the escapes, and the one that writes any
-    %% code point
+    %% code point, and names the raw string, which takes a backslash as written
     error_at(Line, Column, io_lib:format("unknown escape `\\~ts`", [[Char]]),
              "the escapes are `\\'`, `\\\"`, `\\\\`, `\\n`, `\\r`, `\\t` and `\\u{...}`, which"
-             " writes any code point, a bell as `\\u{7}`");
+             " writes any code point, a bell as `\\u{7}`; a raw string, between backticks,"
+             " takes a backslash as written");
 escape([], Line, Column) ->
     error_at(Line, Column, "the input ends inside an escape").
 
