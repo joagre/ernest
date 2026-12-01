@@ -160,8 +160,8 @@ it, and then item 186's proposal. Item 4 is taken when ernest-httpd's proposal c
   the host's `ssl`, in its shutdown and its close, and over TCP and TLS it is bounded by
   the kernel's buffer for receiving as it begins. The prototype's diff, its module and
   its far ends are the build's start, kept with the project's probes,
-  `mvp45_item122/transport/`. E.18's sentences of that day are read cold once before
-  the build.
+  `mvp45_item122/transport/`. E.18's sentences of that day were read cold and mended
+  (the log's *The Emptying's Sentences, Read Cold*).
 
   What closes it: a test for each new sentence of E.18 and E.21, far ends not written in
   Ernest among them, as the proposal's probes were; the proposal's cases of bytes unread
