@@ -96,15 +96,26 @@ Interpolation, Admitted*).
 
 ### First, string interpolation
 
-Item 193 is taken first, the user's word of 2026-12-01. Items 191 and 192, the form and
-its one spelling, are closed.
+Items 194 and 193 are taken first, the user's word of 2026-12-01, in that order: the asks
+of item 193 carry the rule item 194 builds. Items 191 and 192, the form and its one
+spelling, are closed.
+
+- **194. Never a mixed line**, decided with the user on 2026-12-01 (the log's *Never a
+  Mixed Line*). The style guide's sentence stands: a chain of `<>` that joins a string
+  literal to a name or a field, bare or through one of the five `toString`s, is one
+  interpolation, any other value in it bound first and held. The style test holds the
+  whole chain, two literals joined by `<>` aside, and the sweep binds each call such a
+  chain holds, `examples/snake.ern:266` and `tools/site/links.ern:602` among them. What
+  closes it: the style test, and `make test-full`.
 
 - **193. The other repositories rewritten**, the user's word of 2026-12-01: ernest-httpd,
   ernest-epx and ernest-template, each by its own session, as
   [`clean_room.md`](clean_room.md) has it. An archive is made, and Ernest's session asks,
   the template first, the user's word of that day: by an issue on the template's tracker,
   and then by a message to each application's session, with the archive's path and its
-  commit. What closes it: the issue and the two messages.
+  commit. Each ask states the style guide's rules for an interpolation, never a mixed
+  line among them, the user's word of that day. What closes it: the issue and the two
+  messages.
 
 ### Then what a purge needs
 

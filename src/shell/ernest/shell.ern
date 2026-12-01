@@ -367,8 +367,8 @@ fn session(desk : Desk) : Unit receiving ShellMsg = {
     // node's where the node runs another release
     let nodeVersion = version();
     let on = if nodeVersion == desk.version then "" else " on ern \{nodeVersion}";
-    let greeting = "Ernest \{desk.version}, session " <> Int.toString(number(state.session));
-    send(screen, Said("\{greeting}\{on}. :help for help.\n"));
+    let session = number(state.session);
+    send(screen, Said("Ernest \{desk.version}, session \{session}\{on}. :help for help.\n"));
     // report §11.2: a process that faults is news at the prompt, whichever
     // it is, and the session hears of it as any subscriber does, from
     // before the program's entry point runs
