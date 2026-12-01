@@ -65,8 +65,10 @@ is_control(Char) -> Char < 16#20 orelse (Char >= 16#7F andalso Char =< 16#9F).
 %% U+202E and U+2066 to U+2069, or a line or a paragraph separator, U+2028
 %% and U+2029, which every escape a job writes in escapes as it escapes a
 %% control character: the job's own (ern_build:control_free/1), Ernest's
-%% (ern_show:controls/2) and JSON's (ern_conf:quoted/1). It is a rule of
-%% §11's, no shim of Char's, and is_control/1 keeps the set §2.1 names.
+%% (ern_show:controls/2) and JSON's (ern_conf:quoted/1); and which a peer's
+%% name holds none of, as it holds no control character (§12.5). It is a
+%% rule of §11's, no shim of Char's, and is_control/1 keeps the set §2.1
+%% names.
 -spec is_bidirectional_or_separator(char()) -> boolean().
 is_bidirectional_or_separator(Char) ->
     lists:member(Char, [16#061C, 16#200E, 16#200F, 16#2028, 16#2029])

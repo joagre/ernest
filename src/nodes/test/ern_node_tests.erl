@@ -396,6 +396,36 @@ peer_name_control_test() ->
                    {<<"a", 16#7F, "b">>, "\"a\\u007Fb\""},
                    {<<"a", 16#9B/utf8, "b">>, "\"a\\u009Bb\""}]).
 
+%% report §12.5, §11: a peer's name holds no bidirectional control, U+061C,
+%% U+200E, U+200F, U+202A to U+202E and U+2066 to U+2069, and no line or
+%% paragraph separator, U+2028 and U+2029, and the read refuses one, the
+%% name quoted as JSON writes it, `\u202E`; U+200D and U+00E9, beside them,
+%% are a name's
+peer_name_bidirectional_test() ->
+    Dir = made(),
+    Peer = other_key(),
+    Read = fun(Char) ->
+               with(Dir, #{<<"peers">> => [#{<<"name">> => <<"a", Char/utf8, "b">>,
+                                             <<"public-key">> => Peer}]}),
+               refusal(fun() -> ern_node:read(Dir) end)
+           end,
+    lists:foreach(fun({Char, Written}) ->
+                      ?assertEqual({Char, filename:join(Dir, "ernest.conf")
+                                          ++ ": a peer's name holds a bidirectional control or"
+                                             " a separator: \"a" ++ Written ++ "b\""},
+                                   {Char, Read(Char)})
+                  end,
+                  [{16#061C, "\\u061C"}, {16#200E, "\\u200E"}, {16#200F, "\\u200F"},
+                   {16#202A, "\\u202A"}, {16#202B, "\\u202B"}, {16#202C, "\\u202C"},
+                   {16#202D, "\\u202D"}, {16#202E, "\\u202E"}, {16#2066, "\\u2066"},
+                   {16#2067, "\\u2067"}, {16#2068, "\\u2068"}, {16#2069, "\\u2069"},
+                   {16#2028, "\\u2028"}, {16#2029, "\\u2029"}]),
+    lists:foreach(fun(Char) ->
+                      Name = <<"a", Char/utf8, "b">>,
+                      ?assertMatch({Char, {accepted, #configuration{peers = [#peer{name = Name}]}}},
+                                   {Char, Read(Char)})
+                  end, [16#200D, 16#00E9]).
+
 %% report §11, §12.5, §2.1: a value a refusal quotes from ernest.conf is
 %% written as JSON writes it, each control character as its escape there,
 %% DEL and U+009B among them, in the capitals of `\u001B`, and a

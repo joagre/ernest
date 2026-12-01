@@ -8468,6 +8468,20 @@ config_peer_name_control_test() ->
                  said(["config", "--config-dir", A, "--peer-dir", Peer])),
     ?assertEqual({ok, Before}, file:read_file(Conf)).
 
+%% report §11.3, §12.5, §11: `--peer-dir` refuses a directory whose name
+%% holds a bidirectional control, U+202E, since a peer's name holds none,
+%% quoting the name as JSON writes it, `\u202E`, and writes nothing
+config_peer_name_bidirectional_test() ->
+    Dir = tmp(),
+    [A, Peer] = [filename:join(Dir, Name) || Name <- ["a", [$p, 16#202E, $q]]],
+    [?assertEqual(0, ern_err(["config", "--config-dir", Made])) || Made <- [A, Peer]],
+    Conf = filename:join(A, "ernest.conf"),
+    {ok, Before} = file:read_file(Conf),
+    ?assertEqual(refusal("config", ern_build:shown(Conf) ++ ": a peer's name holds a"
+                                   " bidirectional control or a separator: \"p\\u202Eq\""),
+                 said(["config", "--config-dir", A, "--peer-dir", Peer])),
+    ?assertEqual({ok, Before}, file:read_file(Conf)).
+
 %% report §11.7: given `--peer-dir`, `ern config`'s `--config-dir` names a
 %% directory that is there, and `--peer-dir` a configuration directory, which
 %% holds `ernest.conf` and a certificate; one that names nothing, or a
