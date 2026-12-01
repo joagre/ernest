@@ -106,15 +106,18 @@ needs the one before it. Item 191, the form itself, is closed.
   lines in 83 of the 179 `.ern` files join a string literal to what a hole holds on one
   line. What closes it: the style test, and `make test-full`.
 
-  **A decision for the user before the sweep: a hole in the standard library's own
-  modules.** The library's build takes a module's dependencies from the names it writes,
-  so a hole of a `Char`, an `Int`, a `Float`, a `Bool` or a `Path` in a module of the
-  library that writes no other name of that type's module is `unknown name
-  Int.toString` there (the log's *String Interpolation, Built*). At `0c56e1a7` the sweep
-  meets it at one line, `src/stdlib/test.ern:131`. The lean: the checker gives a hole
-  its type's `toString` by its qualified name and the type §2.5 fixes, `(Int) -> String`,
-  with no module named, as a `String`'s `<>` resolves in `either.ern` and `process.ern`,
-  which name no `String.`, so that a hole resolves alike in every build.
+  **Built first, before the sweep**, decided with the user on 2026-12-01 (the log's *A
+  Hole in the Library, and a Function's Kind*), by one agent:
+
+  - A hole takes its type's `toString` by the function's qualified name and the type §2.5
+    fixes, `(Int) -> String`, with no module named, as a `String`'s `<>` resolves in
+    `either.ern` and `process.ern`, which name no `String.`. The library's own build takes
+    a module's dependencies from the names it writes, so a hole of an `Int` in a module of
+    the library that writes no other `Int.` is `unknown name Int.toString` today; the
+    sweep meets it at `src/stdlib/test.ern:131`.
+  - A hole of a type it does not take names a function's or a tuple's kind before its
+    type, `and g is a function, () -> Unit`, `and pair is a tuple, #(Int, String)`, and a
+    named type keeps its article, `and items is a List(Int)`.
 
 - **193. The other repositories rewritten**, the user's word of 2026-12-01: ernest-httpd,
   ernest-epx and ernest-template, each by its own session, as
