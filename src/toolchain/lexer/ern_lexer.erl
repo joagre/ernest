@@ -10,13 +10,19 @@
 %% last line is Line plus the number of "\n" in the text. With `comments`,
 %% an ordinary comment is a token {comment, Position, Text} too
 %% (tokenize/2).
+%%
+%% A string between double quotes that holds a hole is {interpolation,
+%% Position, Parts} (report §2.5): its text runs, each a binary that is not
+%% empty, and its holes, each {hole, Position, Tokens}, the tokens of the
+%% name or the field it holds at their own columns, as they are lexed
+%% outside a string. One without a hole is a `string` token.
 -module(ern_lexer).
 
 -export([tokenize/1, tokenize/2, symbol/1, position/1]).
 
 -include_lib("shared/include/ern_diagnostic.hrl").
 
--export_type([position/0, token/0]).
+-export_type([position/0, token/0, part/0]).
 
 -type position() :: ern_diagnostic:position().
 %% line, column, the end (exclusive) as line and column, and the end of the
@@ -26,12 +32,16 @@
   | {float, position(), float()}
   | {char, position(), char()}
   | {string, position(), unicode:unicode_binary()}
+  | {interpolation, position(), [part()]}
   | {bool, position(), boolean()}
   | {ident, position(), atom()}
   | {typename, position(), atom()}
   | {doc, position(), unicode:unicode_binary()}
   | {comment, position(), unicode:unicode_binary()}
   | {atom(), position()}.
+
+%% Report §2.5: an interpolation's text run, or one of its holes.
+-type part() :: unicode:unicode_binary() | {hole, position(), [token()]}.
 
 -define(RESERVED, [type, abstract, receiving, foreign, match, 'when', 'receive', 'after',
                    'or', as, 'if', then, 'else', fn, 'let', export]).
@@ -147,10 +157,9 @@ lex([Char | _] = Input, Line, Column, PreviousEnd, Acc, Lexing)
     lex(Rest, Line, EndColumn, {Line, EndColumn},
         [{Kind, {Line, Column, {Line, EndColumn}, PreviousEnd}, Value} | Acc], Lexing);
 lex([$" | Rest], Line, Column, PreviousEnd, Acc, Lexing) ->
-    {Chars, Rest1, EndLine, EndColumn} = string_body(Rest, Line, Column + 1, Line, Column, []),
-    lex(Rest1, EndLine, EndColumn, {EndLine, EndColumn},
-        [{string, {Line, Column, {EndLine, EndColumn}, PreviousEnd},
-          unicode:characters_to_binary(Chars)} | Acc], Lexing);
+    {Parts, Rest1, EndColumn} = string_body(Rest, Line, Column + 1, Column, [], [], Lexing),
+    Position = {Line, Column, {Line, EndColumn}, PreviousEnd},
+    lex(Rest1, Line, EndColumn, {Line, EndColumn}, [quoted(Position, Parts) | Acc], Lexing);
 lex([$` | Rest], Line, Column, PreviousEnd, Acc, Lexing) ->
     %% report §2.5: a raw string, no escapes, may span lines
     {Chars, Rest1, EndLine, EndColumn} = raw_body(Rest, Line, Column + 1, Line, Column, []),
@@ -378,18 +387,95 @@ exponent(Rest) ->
 %% Strings and chars. Content excludes the quote, backslash, LF, and CR.
 %%
 
-string_body([], _Line, _Column, StartLine, StartColumn, _Acc) ->
-    error_at(StartLine, StartColumn, "the string literal never closes");
-string_body([$" | Rest], Line, Column, _StartLine, _StartColumn, Acc) ->
-    {lists:reverse(Acc), Rest, Line, Column + 1};
-string_body([Char | _], Line, Column, _StartLine, _StartColumn, _Acc)
+%% A string between double quotes on its line, which begins at StartColumn:
+%% its parts, the rest and the column after its closing quote. Chars is
+%% the text run being read and Parts the parts before it, both reversed.
+string_body([], Line, _Column, StartColumn, _Chars, _Parts, _Lexing) ->
+    error_at(Line, StartColumn, "the string literal never closes");
+string_body([$" | Rest], _Line, Column, _StartColumn, Chars, Parts, _Lexing) ->
+    {lists:reverse(with_text(Chars, Parts)), Rest, Column + 1};
+string_body([Char | _], Line, Column, _StartColumn, _Chars, _Parts, _Lexing)
   when Char =:= $\n; Char =:= $\r ->
     error_at(Line, Column, "a line break in a string literal", "use `\\n`");
-string_body([$\\ | Rest], Line, Column, StartLine, StartColumn, Acc) ->
+string_body([$\\, ${ | Rest], Line, Column, StartColumn, Chars, Parts, Lexing) ->
+    {Hole, Rest1, EndColumn} = hole(Rest, Line, Column, Lexing),
+    string_body(Rest1, Line, EndColumn, StartColumn, [], [Hole | with_text(Chars, Parts)],
+                Lexing);
+string_body([$\\ | Rest], Line, Column, StartColumn, Chars, Parts, Lexing) ->
     {Char, Rest1, Length} = escape(Rest, Line, Column),
-    string_body(Rest1, Line, Column + 1 + Length, StartLine, StartColumn, [Char | Acc]);
-string_body([Char | Rest], Line, Column, StartLine, StartColumn, Acc) ->
-    string_body(Rest, Line, Column + 1, StartLine, StartColumn, [Char | Acc]).
+    string_body(Rest1, Line, Column + 1 + Length, StartColumn, [Char | Chars], Parts, Lexing);
+string_body([Char | Rest], Line, Column, StartColumn, Chars, Parts, Lexing) ->
+    string_body(Rest, Line, Column + 1, StartColumn, [Char | Chars], Parts, Lexing).
+
+%% The parts read so far with the text run Chars, where it is not empty.
+with_text([], Parts) -> Parts;
+with_text(Chars, Parts) -> [unicode:characters_to_binary(lists:reverse(Chars)) | Parts].
+
+%% Report §2.5: a string between double quotes is a `string` token where it
+%% holds no hole, and an `interpolation` where it holds one.
+quoted(Position, []) -> {string, Position, <<>>};
+quoted(Position, [Text]) when is_binary(Text) -> {string, Position, Text};
+quoted(Position, Parts) -> {interpolation, Position, Parts}.
+
+%% Report §2.5: a hole after its `\{`, which stands at Column, `{ typename
+%% "." } ident { "." ident }` and `}`, its names as the tokens they are
+%% outside a string, each at its own column; the rest, and the column after
+%% the `}`. Anything else is refused at the `\{`.
+hole(Input, Line, Column, Lexing) ->
+    Start = Column + 2,
+    {Tokens, Rest, EndColumn} = hole_names(Input, Line, Start, {Line, Start}, [], Column, Lexing),
+    {{hole, {Line, Column, {Line, EndColumn}, {Line, Column}}, Tokens}, Rest, EndColumn}.
+
+%% The qualifier's type names, each followed by `.`, and then the name.
+hole_names(Input, Line, Column, PreviousEnd, Acc, HoleColumn, Lexing) ->
+    case hole_word(Input, Line, Column, PreviousEnd, Lexing) of
+        {{typename, _, _} = Token, [$. | Rest], EndColumn} ->
+            Dot = {'.', {Line, EndColumn, {Line, EndColumn + 1}, {Line, EndColumn}}},
+            hole_names(Rest, Line, EndColumn + 1, {Line, EndColumn + 1}, [Dot, Token | Acc],
+                       HoleColumn, Lexing);
+        {{ident, _, _} = Token, Rest, EndColumn} ->
+            hole_fields(Rest, Line, EndColumn, [Token | Acc], HoleColumn, Lexing);
+        _ ->
+            malformed_hole(Line, HoleColumn)
+    end.
+
+%% The fields selected after the name, each `.` and a name, and the `}`.
+hole_fields([$} | Rest], _Line, Column, Acc, _HoleColumn, _Lexing) ->
+    {lists:reverse(Acc), Rest, Column + 1};
+hole_fields([$. | Rest], Line, Column, Acc, HoleColumn, Lexing) ->
+    Dot = {'.', {Line, Column, {Line, Column + 1}, {Line, Column}}},
+    case hole_word(Rest, Line, Column + 1, {Line, Column + 1}, Lexing) of
+        {{ident, _, _} = Token, Rest1, EndColumn} ->
+            hole_fields(Rest1, Line, EndColumn, [Token, Dot | Acc], HoleColumn, Lexing);
+        _ ->
+            malformed_hole(Line, HoleColumn)
+    end;
+hole_fields(_, Line, _Column, _Acc, HoleColumn, _Lexing) ->
+    malformed_hole(Line, HoleColumn).
+
+%% A word in a hole as the token it is outside one, with the rest and the
+%% column after it; none where no word begins.
+hole_word([Char | _] = Input, Line, Column, PreviousEnd, Lexing)
+  when Char >= $a, Char =< $z; Char =:= $_; Char >= $A, Char =< $Z ->
+    {Name, Rest} = word(Input, Line, Column),
+    EndColumn = Column + length(Name),
+    Position = {Line, Column, {Line, EndColumn}, PreviousEnd},
+    Token = case Char >= $A andalso Char =< $Z of
+                true -> {typename, Position, name(Name, Lexing)};
+                false -> word_token(Name, Position, Lexing)
+            end,
+    {Token, Rest, EndColumn};
+hole_word(_, _, _, _, _) ->
+    none.
+
+%% Report §2.5, §11.5: a hole that holds anything else, or does not close;
+%% the help names the binding that holds any other value, and the raw
+%% string, where `\{` is text.
+-spec malformed_hole(pos_integer(), pos_integer()) -> no_return().
+malformed_hole(Line, Column) ->
+    error_at(Line, Column, "`\\{` needs a name, or a field of one, followed by `}`",
+             "bind any other value first, `let ... = ...`; a raw string, between backticks,"
+             " takes `\\{` as written").
 
 %% Report §2.5: everything up to the next backtick, a line break being a
 %% line feed and a carriage return before it dropped.

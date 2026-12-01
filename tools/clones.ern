@@ -175,7 +175,8 @@ fn category(category : String) : String =
 
 let names : Set(String) = Set.fromList(["ident", "typename", "var", "atom"])
 
-let literals : Set(String) = Set.fromList(["int", "float", "char", "string", "bool", "integer"])
+let literals : Set(String) =
+    Set.fromList(["int", "float", "char", "string", "interpolation", "bool", "integer"])
 
 // Erlang's tokens with each attribute left out, a form that begins with
 // `-`, to its `.`.

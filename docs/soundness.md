@@ -48,7 +48,7 @@ It does not argue the following.
 
 ## 3. The calculus
 
-The calculus is the language without its conveniences. The pipe is a call (§5.7), an operator on a known type is a call of its member (§4.8), and a bitstring is a primitive whose failures are faults or failed matches (§5.11); none adds a rule.
+The calculus is the language without its conveniences. The pipe is a call (§5.7), an operator on a known type is a call of its member (§4.8), an interpolation is `String.<>` over its text and its holes, each hole a `String` or the call of its type's `toString` (§2.5, Appendix H), and a bitstring is a primitive whose failures are faults or failed matches (§5.11); none adds a rule.
 
 **Types and effects.**
 
@@ -160,7 +160,7 @@ A name is read only after its binding has a value: top-level bindings are evalua
 
 **Generalization.** A top-level `let` is generalized where its initializer is a value, a literal, a name, a lambda, a tuple or a list of values, a list built with `::` from values, or a constructor applied to values (§4.6). Such a value holds no value of the types its variables stand for, so it is a value of each instance, which is why `let empty = []` is generalized though it is no lambda. Section 6.1 gives the initializer that is no value.
 
-A definition is generalized over no variable that anything outside it constrains: none a name in scope around it holds (§3.9), and none a check of its own still constrains, since its operators, negations, orderings, selections and `<-`s are resolved before it is generalized (§4.8, §5.5), a block `let` that binds a lambda being a definition of its own.
+A definition is generalized over no variable that anything outside it constrains: none a name in scope around it holds (§3.9), and none a check of its own still constrains, since its operators, negations, orderings, selections, holes and `<-`s are resolved before it is generalized (§4.8, §5.5), a block `let` that binds a lambda being a definition of its own.
 
 An operator is resolved once, to the member of one type, and what it computes is of that member's result type, which until then is a variable of its own, a member's type being `(T, T) -> R` and an operator's result determining nothing of its operands (§4.8); a binding generalized over that variable would let each use read at a type of its own a value the member computed at one: `{ let f = fn(n) = List.map([1], fn(d) = d + n); f(6) }` read at `List(String)` would hold an `Int` where a `String` is typed, so `f` is `(Int) -> List(Int)` and the read is refused.
 

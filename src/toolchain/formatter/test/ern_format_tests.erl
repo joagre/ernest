@@ -59,6 +59,14 @@ keeps_what_was_written_test() ->
                   <<"    x |> f() |> `raw`">>],
                  laid(["fn f(x)=(x+0x1F_FF)|>g", "fn h(x) = x |> f() |> `raw`"])).
 
+%% report §11.6, §2.5: an interpolation is one token, written as it
+%% stands, its holes and its escapes as written, and an operand like any
+%% other
+interpolation_test() ->
+    ?assertEqual([<<"fn f(count, r) =">>,
+                  <<"    \"count is \\{count}\\t\\{Config.port}\" <> \"\\{r.a.b}\"">>],
+                 laid(["fn f(count,r)=\"count is \\{count}\\t\\{Config.port}\"<>\"\\{r.a.b}\""])).
+
 %% report §11.6, §3.5: a constructor's several positional fields, which
 %% the checker refuses, are laid out as written, one a line where they do
 %% not fit. A regression test: the formatter crashed on them

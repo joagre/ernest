@@ -271,6 +271,20 @@ example.ern:1:30: unknown escape `\a`
   | = help: the escapes are `\'`, `\"`, `\\`, `\n`, `\r`, `\t` and `\u{...}`, which writes any code point, a bell as `\u{7}`; a raw string, between backticks, takes a backslash as written
 ```
 
+### A hole that holds no name (§2.5)
+
+```ernest-rejected
+export fn next(count : Int) : String = "next is \{count + 1}"
+```
+
+```console
+$ ern build example.ern
+example.ern:1:49: `\{` needs a name, or a field of one, followed by `}`
+1 | export fn next(count : Int) : String = "next is \{count + 1}"
+  |                                                 ^
+  | = help: bind any other value first, `let ... = ...`; a raw string, between backticks, takes `\{` as written
+```
+
 ### A line break after a backslash (§2.5)
 
 ```ernest-rejected
@@ -981,6 +995,25 @@ example.ern:3:9: expected a pattern instead of `)`
 2 |     match x {
 3 |         ) -> 1
   |         ^
+```
+
+### A hole in a pattern (§5.10, §2.5)
+
+```ernest-rejected
+fn greeted(name : String, line : String) : Bool =
+    match line {
+        "hello \{name}" -> true
+      | _ -> false
+    }
+```
+
+```console
+$ ern build example.ern
+example.ern:3:9: a string in a pattern holds no hole
+2 |     match line {
+3 |         "hello \{name}" -> true
+  |         ^^^^^^^^^^^^^^^
+  | = help: bind the value and compare it in a guard
 ```
 
 ### A constructor pattern the input ends inside (§5.10)
@@ -2833,6 +2866,34 @@ example.ern:1:35: `+` is not defined on Bool
   |                                   ^^^^^
 ```
 
+### A hole of a type it does not take (§2.5)
+
+```ernest-rejected
+fn report(items : List(Int)) : String = "items \{items}"
+```
+
+```console
+$ ern build example.ern
+example.ern:1:50: `\{items}` needs a String, a Char, an Int, a Float, a Bool or a Path, and items is a List(Int)
+1 | fn report(items : List(Int)) : String = "items \{items}"
+  |                                                  ^^^^^
+  | = help: write its text first, `let text = Io.show(items)`
+```
+
+### A hole whose type is not determined (§2.5, §4.8)
+
+```ernest-rejected
+fn greet(name) = "hello \{name}"
+```
+
+```console
+$ ern build example.ern
+example.ern:1:27: the type of `\{name}` is not determined
+1 | fn greet(name) = "hello \{name}"
+  |                           ^^^^
+  | = help: annotate the parameter, `name : ...`
+```
+
 ### An ordering operator on a type of the program's without compare (§3.10, §4.8)
 
 ```ernest-rejected
@@ -3073,6 +3134,20 @@ example.ern:2:8: `<` needs a.compare, which smaller does not declare
 2 |     if x < y then x else y
   |        ^^^^^
   | = help: add `needs a.compare` to smaller's signature
+```
+
+### A hole of a type variable of the signature (§2.5, §4.8, §4.9)
+
+```ernest-rejected
+fn labeled(value : a) : String needs a.show = "value \{value}"
+```
+
+```console
+$ ern build example.ern
+example.ern:1:56: `\{value}` needs a String, a Char, an Int, a Float, a Bool or a Path, and value is a value of a, a type variable of labeled's signature
+1 | fn labeled(value : a) : String needs a.show = "value \{value}"
+  |                                                        ^^^^^
+  | = help: under `needs a.show`, write its text first, `let text = Io.show(value)`
 ```
 
 ### An operator on a type no operand fixes (§3.10, §4.9)

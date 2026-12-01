@@ -983,6 +983,50 @@ juxtaposition_test() ->
     ?assertEqual("the integer `1` cannot follow an expression",
                  expression_refusal("{ let a = f 1; a }")).
 
+%% report §2.5, §5.2, §11.5: an interpolation is an operand, and one
+%% directly after an expression is refused as a literal is
+interpolation_juxtaposition_test() ->
+    ?assertEqual("an interpolation cannot follow an expression",
+                 refusal("fn g() = f \"a \\{x}\"")).
+
+%% report §2.5, Appendix A's Primary: an interpolation is a primary, its
+%% text runs and its holes in order, each hole the name or the field
+%% selection it holds, spanned where it stands inside the string; the
+%% interpolation spans the string, and is an operand like any other
+interpolation_test() ->
+    #e_interpolation{span = {1, 1, {1, 33}},
+                     parts = [<<"a ">>,
+                              #e_var{span = {1, 6, {1, 17}}, namespace = ['Config'],
+                                     written = ['Config'], name = port},
+                              <<" b ">>,
+                              #e_selection{span = {1, 23, {1, 31}}, field = target,
+                                           field_span = {1, 25, {1, 31}},
+                                           expr = #e_var{span = {1, 23, {1, 24}},
+                                                         name = r}}]} =
+        expression("\"a \\{Config.port} b \\{r.target}\""),
+    #e_binop{operator = '<>', left = #e_interpolation{parts = [#e_var{name = x}]},
+             right = #e_literal{kind = string}} = expression("\"\\{x}\" <> \"y\""),
+    #e_call{args = [#e_interpolation{}]} = expression("f(\"\\{x}!\")"),
+    #e_selection{expr = #e_interpolation{}, field = n} = expression("\"\\{x}!\".n").
+
+%% report §2.5, §5.10, §11.5: a pattern takes a literal and no
+%% interpolation, refused at the string with the help to compare in a
+%% guard
+interpolation_pattern_test() ->
+    ?assertEqual({"a string in a pattern holds no hole",
+                  "bind the value and compare it in a guard"},
+                 refusal_and_help("fn f(s) = match s { \"a\\{s}\" -> 1 | _ -> 2 }")),
+    ?assertMatch({error, #diagnostic{span = {1, 21, _}}},
+                 ern_parser:parse_string("fn f(s) = match s { \"a\\{s}\" -> 1 | _ -> 2 }")),
+    ?assertEqual("a string in a pattern holds no hole",
+                 expression_refusal("{ let \"\\{x}\" = y; y }")).
+
+%% report §2.5, §8.4, §11.5: a foreign function's implementation is a
+%% string literal, and an interpolation there is refused as the token it is
+interpolation_implementation_test() ->
+    ?assertEqual("expected the implementation name as a string instead of an interpolation",
+                 refusal("foreign fn f() : Int = \"\\{x}\"")).
+
 %% report §5.4
 trailing_semicolon_test() ->
     ?assertEqual("a block ends with an expression", expression_refusal("{ let x = 1; x; }")),
@@ -1124,6 +1168,7 @@ token_found_test() ->
     ?assertEqual("the reserved word `match`", Found("match")),
     ?assertEqual("the reserved word `true`", Found("true")),
     ?assertEqual("a string literal", Found("\"s\"")),
+    ?assertEqual("an interpolation", Found("\"s \\{x}\"")),
     ?assertEqual("a character literal", Found("'c'")),
     ?assertEqual("`}`", Found("}")),
     ?assertEqual("expected a declaration (`type`, `abstract`, `fn`, `let`, `foreign`) instead of"

@@ -89,6 +89,11 @@
 
 -record(e_literal, {span, kind, value, type}).
 %% kind: int | float | char | string | bool
+-record(e_interpolation, {span, parts, type}).
+%% parts: the text before, between and after the holes, each a binary that
+%% is not empty, and each hole's #e_var{} or #e_selection{}, in source
+%% order (report §2.5); the checker makes it the `<>` chain Appendix H
+%% names once its holes are resolved, so no typed definition holds one
 -record(e_var, {span, namespace = [], name, referent, supplies = [], written = [], type}).
 %% referent, which the checker sets (report §4.2): var, a name bound around
 %% it; #own_declaration{}, this module's declaration; #remote_declaration{},

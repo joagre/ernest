@@ -1068,13 +1068,13 @@ own_changes([], Come, Gone) ->
 %% again: its text, where it came from, the name it prints with, and the
 %% session's names as they stand at it, under which it was checked, so that
 %% a later declaration of a name changes nothing the input meant: those its
-%% text writes, since a name it does not write is none it meant, and every
-%% member of a type, which an operator or a requirement's supply reaches
-%% unwritten (§4.8, §4.9).
+%% text writes, in a hole too (§2.5), since a name it does not write is none
+%% it meant, and every member of a type, which an operator or a
+%% requirement's supply reaches unwritten (§4.8, §4.9).
 input_text(#checked{text = Text, origin = Origin, printed_name = PrintedName},
            #session{scope = Scope}) ->
     {ok, Tokens} = ern_lexer:tokenize(Text),
-    Names = #{Name => true || {Category, _, Name} <- Tokens,
+    Names = #{Name => true || Token <- Tokens, {Category, _, Name} <- written_tokens(Token),
                               Category =:= ident orelse Category =:= typename},
     IsWritten = fun({_MemberOf, _Name}, _) -> true;
                    (Name, _) -> is_map_key(Name, Names)
@@ -1082,6 +1082,12 @@ input_text(#checked{text = Text, origin = Origin, printed_name = PrintedName},
     Written = #{Which => maps:filter(IsWritten, maps:get(Which, Scope, #{}))
                 || Which <- [values, types, constructors]},
     #input_text{text = Text, origin = Origin, scope = Written, printed_name = PrintedName}.
+
+%% A token, or an interpolation's holes' tokens (report §2.5).
+written_tokens({interpolation, _, Parts}) ->
+    [Token || {hole, _, Tokens} <- Parts, Token <- Tokens];
+written_tokens(Token) ->
+    [Token].
 
 %% Report §11.2, §4.6: the type an input gives a name, `it` among them,
 %% closed as a top-level `let` that is not generalized closes its own, its

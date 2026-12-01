@@ -34,13 +34,15 @@ lexeme(Token) ->
     {Line, Column, {EndLine, EndColumn}, _} = element(2, Token),
     {'Lexeme', kind(Token), {'Position', Line, Column}, {'Position', EndLine, EndColumn}}.
 
-%% The lexer's category, a constructor of the site's Kind; a symbol spelled
-%% with letters is a reserved word (report §2.4), any other an operator or a
-%% delimiter (report §2.6).
+%% The lexer's category, a constructor of the site's Kind, an
+%% interpolation a string whole, holes and all, as the editor colors it
+%% (report §2.5); a symbol spelled with letters is a reserved word (report
+%% §2.4), any other an operator or a delimiter (report §2.6).
 kind({int, _, _}) -> 'IntLiteral';
 kind({float, _, _}) -> 'FloatLiteral';
 kind({char, _, _}) -> 'CharLiteral';
 kind({string, _, _}) -> 'StringLiteral';
+kind({interpolation, _, _}) -> 'StringLiteral';
 kind({bool, _, _}) -> 'BoolLiteral';
 kind({ident, _, _}) -> 'Name';
 kind({typename, _, _}) -> 'TypeName';

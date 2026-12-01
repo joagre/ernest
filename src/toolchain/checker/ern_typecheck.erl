@@ -212,6 +212,10 @@
 %% (report §6.3), checked once the type is known; the operator's own
 %% deferral, which reads both operands, asks for the annotation first.
 -record(deferred_guard_order, {span, operator, operand_type}).
+%% A hole whose type is still a variable (report §2.5, §4.8), checked once
+%% the type is known: span, where its name or its selector stands; text,
+%% the hole as written, `count` of `\{count}`; local, as an operator's.
+-record(deferred_hole, {span, text, operand_type, local}).
 
 %% What the checks after inference need of a definition: its scope as it
 %% ends, since a deferred operator calls its member under the definition's
@@ -249,6 +253,9 @@
 -define(STRING, {tcon, ['String'], []}).
 -define(BYTES, {tcon, ['Bytes'], []}).
 -define(BOOL, {tcon, ['Bool'], []}).
+%% Report §2.5: the types besides String a hole takes, each written by
+%% its module's `toString`.
+-define(HOLE_TYPES, ['Char', 'Int', 'Float', 'Bool', 'Path']).
 -define(UNIT, {tcon, ['Unit'], []}).
 -define(NEVER, {tcon, ['Never'], []}).
 -define(ARITH, ['+', '-', '*', '/', '%']).
@@ -545,12 +552,8 @@ where_declared(prelude) -> "the prelude's type".
 %% other, Held, as written: there are no type aliases; a type that holds a
 %% String is written `type Word = Word(String)`.
 alias_help(TypeName, Held) ->
-    Article = case Held of
-                  [First | _] when First =:= $A; First =:= $E; First =:= $I; First =:= $O -> "an ";
-                  _ -> "a "
-              end,
     Type = atom_to_list(TypeName),
-    "there are no type aliases; a type that holds " ++ Article ++ Held ++ " is written `type "
+    "there are no type aliases; a type that holds " ++ with_article(Held) ++ " is written `type "
         ++ Type ++ " = " ++ Type ++ "(" ++ Held ++ ")`".
 
 %% Report §11.1: the host holds a name of at most 255 characters, so a
@@ -3181,6 +3184,7 @@ waits_on_unknown(Item, #env{type_state = TypeState}) ->
 waited_on(#deferred_operator{operand_type = OperandType}) -> OperandType;
 waited_on(#deferred_selection{operand_type = OperandType}) -> OperandType;
 waited_on(#deferred_guard_order{operand_type = OperandType}) -> OperandType;
+waited_on(#deferred_hole{operand_type = OperandType}) -> OperandType;
 waited_on(#deferred_bind_arrow{expr_type = ExprType, rest_type = RestType}) ->
     {ttuple, [ExprType, RestType]}.
 
@@ -3190,6 +3194,8 @@ waited(#deferred_operator{operand_type = OperandType, result = Result}) ->
 waited(#deferred_selection{operand_type = OperandType, result = Result}) ->
     {ttuple, [OperandType, Result]};
 waited(#deferred_guard_order{operand_type = OperandType}) ->
+    OperandType;
+waited(#deferred_hole{operand_type = OperandType}) ->
     OperandType;
 waited(#deferred_bind_arrow{expr_type = ExprType, pattern_type = PatternType,
                             rest_type = RestType}) ->
@@ -3230,6 +3236,20 @@ unresolved(#deferred_guard_order{span = Span, operator = Operator, operand_type 
            Env) ->
     undetermined(Span, "the operand type of `" ++ atom_to_list(Operator) ++ "` is not determined",
                  operand, OperandType, undefined, Env);
+unresolved(#deferred_hole{span = Span, text = Text, operand_type = OperandType, local = Local},
+           Env) ->
+    %% report §4.8, §2.5: no requirement reaches a hole, so a type variable
+    %% of the signature is a type no hole takes
+    case signature_variable(OperandType, Env) of
+        {Variable, Declaration} ->
+            fail(Span, hole_needs(Text) ++ ", and " ++ Text ++ " is a value of " ++ Variable
+                       ++ ", a type variable of " ++ Declaration ++ "'s signature", [],
+                 "under `needs " ++ Variable ++ ".show`, write its text first, `let text = "
+                 "Io.show(" ++ Text ++ ")`");
+        none ->
+            undetermined(Span, "the type of `\\{" ++ Text ++ "}` is not determined", operand,
+                         OperandType, Local, Env)
+    end;
 unresolved(#deferred_selection{span = Span, field = Field, operand_type = OperandType,
                                local = Local}, Env) ->
     %% report §11.5: a type variable of the signature is determined and has
@@ -3364,6 +3384,11 @@ solve_one(#deferred_operator{span = Span, operator = Operator, operand_type = Op
             {solved, unify_at(Span, Result, Opened, Env1#env{type_state = TypeState},
                               "the result of `" ++ operator_text(Operator) ++ "`",
                               settled_origin(Deferred, Env1))}
+    end;
+solve_one(#deferred_hole{span = Span, text = Text, operand_type = OperandType}, Env) ->
+    case ern_types:resolve(OperandType, Env#env.type_state) of
+        {tvar, _} -> unsolved;
+        Type -> {solved, hole_of(Span, Text, Type, Env)}
     end;
 solve_one(#deferred_guard_order{span = Span, operand_type = OperandType}, Env) ->
     case ern_types:resolve(OperandType, Env#env.type_state) of
@@ -3710,6 +3735,103 @@ operator_member(Span, Operator, OperandType) ->
         false ->
             undefined
     end.
+
+%%
+%% Holes (report §2.5)
+%%
+
+%% Report §2.5, §4.8: an interpolation's part, its text as it is and a
+%% hole inferred, its type resolved at once where it is known and at the
+%% definition's end where it is not.
+hole(Text, Env) when is_binary(Text) ->
+    {Text, Env};
+hole(Hole, Env) ->
+    {Typed, Type, Env1} = infer(Hole, Env),
+    Span = hole_span(Typed),
+    Text = ern_ast:help_text(Typed),
+    case ern_types:resolve(Type, Env1#env.type_state) of
+        {tvar, _} ->
+            Deferred = #deferred_hole{span = Span, text = Text, operand_type = Type,
+                                      local = annotatable(Typed, Env1)},
+            {Typed, Env1#env{deferred = [Deferred | Env1#env.deferred]}};
+        Resolved ->
+            {Typed, hole_of(Span, Text, Resolved, Env1)}
+    end.
+
+%% Report §11.5: a hole's error stands at its name, or at its selector.
+hole_span(#e_selection{field_span = FieldSpan}) -> FieldSpan;
+hole_span(Hole) -> ern_ast:span(Hole).
+
+%% Report §2.5: a hole takes a String and a value of the five types whose
+%% `toString` writes it; any other type is refused, the help writing it
+%% with `Io.show` (Appendix E.1).
+hole_of(Span, Text, Type, #env{type_state = TypeState} = Env) ->
+    case is_hole_type(Type) of
+        true ->
+            Env;
+        false ->
+            fail(Span, hole_needs(Text) ++ ", and " ++ Text ++ " is "
+                       ++ with_article(ern_types:format(Type, TypeState)), [],
+                 "write its text first, `let text = Io.show(" ++ Text ++ ")`")
+    end.
+
+is_hole_type({tcon, [Name], []}) -> lists:member(Name, ['String' | ?HOLE_TYPES]);
+is_hole_type(_) -> false.
+
+hole_needs(Text) ->
+    "`\\{" ++ Text ++ "}` needs a String, a Char, an Int, a Float, a Bool or a Path".
+
+%% Report §2.5, Appendix H: an interpolation is the `<>` chain of its
+%% parts, joined left to right, once its holes' types are known: a text
+%% run is a string literal, a String hole is its value, and any other hole
+%% is the call of its type's `toString` on it. A hole of a type a failed
+%% definition left open stays as it is, since the module fails (§11.5).
+interpolation_chain(#e_interpolation{span = Span, parts = Parts}, Env) ->
+    {Operands, Env1} = lists:mapfoldl(fun(Part, Acc) -> hole_text(Span, Part, Acc) end, Env,
+                                      Parts),
+    Join = fun(Right, Left) ->
+               #e_binop{span = Span, operator = '<>', left = Left, right = Right,
+                        member = undefined, type = ?STRING}
+           end,
+    {lists:foldl(Join, hd(Operands), tl(Operands)), Env1}.
+
+hole_text(Span, Text, Env) when is_binary(Text) ->
+    {#e_literal{span = Span, kind = string, value = Text, type = ?STRING}, Env};
+hole_text(_Span, Hole, Env) ->
+    Converted = case ern_types:resolve(node_type(Hole), Env#env.type_state) of
+                    {tcon, [TypeName], []} -> lists:member(TypeName, ?HOLE_TYPES) andalso TypeName;
+                    _ -> false
+                end,
+    case Converted of
+        false ->
+            {Hole, Env};
+        Name ->
+            HoleSpan = ern_ast:span(Hole),
+            {Scheme, Referent, Env1} = to_string(HoleSpan, Name, Env),
+            {Callee, _, TypeState} = used_instance(Scheme, Referent, Env1),
+            Written = case Env1#env.namespace of
+                          [Name] -> [];
+                          _ -> [Name]
+                      end,
+            {#e_call{span = HoleSpan,
+                     callee = #e_var{span = HoleSpan, namespace = [Name], name = toString,
+                                     referent = Referent, written = Written, type = Callee},
+                     args = [Hole], type = ?STRING},
+             Env1#env{type_state = TypeState}}
+    end.
+
+%% The `toString` of the type Name, the module's own in Name's module.
+to_string(_Span, Name,
+          #env{namespace = [Name], local_values = #{toString := QualifiedName}} = Env) ->
+    local_global(QualifiedName, Env);
+to_string(Span, Name, Env) ->
+    lookup_global(Span, [Name], toString, Env).
+
+%% A type as a message writes it after `is`: `a List(Int)`, `an Optional(Int)`.
+with_article([First | _] = Text) when First =:= $A; First =:= $E; First =:= $I; First =:= $O ->
+    "an " ++ Text;
+with_article(Text) ->
+    "a " ++ Text.
 
 %%
 %% Derived members (report §3.5)
@@ -4337,6 +4459,9 @@ supplied(#pending_member{span = Span, type = Type, member = Member, need = Need}
         true -> {undefined, Env};
         false -> supply(Span, Type, Member, Need, undefined, Env)
     end;
+supplied(#e_interpolation{} = Interpolation, Env) ->
+    {Chain, Env1} = interpolation_chain(Interpolation, Env),
+    supplied(Chain, Env1);
 supplied(Node, Env) when is_tuple(Node) ->
     {Elements, Env1} = lists:mapfoldl(fun supplied/2, Env, tuple_to_list(Node)),
     {list_to_tuple(Elements), Env1};
@@ -5107,6 +5232,11 @@ open_effect(Type, TypeState) ->
 infer(#e_literal{kind = Kind} = Expr, Env) ->
     Type = literal_type(Kind),
     {Expr#e_literal{type = Type}, Type, Env};
+infer(#e_interpolation{parts = Parts} = Expr, Env) ->
+    %% report §2.5: a String, its holes inferred as the names and the
+    %% fields they hold
+    {Typed, Env1} = lists:mapfoldl(fun hole/2, Env, Parts),
+    {Expr#e_interpolation{parts = Typed, type = ?STRING}, ?STRING, Env1};
 infer(#e_var{span = Span, namespace = Namespace, name = Name} = Expr, Env) ->
     %% report §4.5: a member's name is no value
     no_member_written(Expr, value, Env),

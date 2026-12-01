@@ -478,6 +478,10 @@ expr(Expr, Code) -> {node, Expr, bare_expr(Expr, Code)}.
 
 bare_expr(#e_literal{}, _) ->
     token();
+bare_expr(#e_interpolation{}, _) ->
+    %% report §2.5: an interpolation is one token, its holes written as
+    %% they stand in it
+    token();
 bare_expr(#e_var{namespace = Namespace}, _) ->
     [namespace(Namespace), token()];
 bare_expr(#e_constructor{namespace = Namespace, args = none}, _) ->

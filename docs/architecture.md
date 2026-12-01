@@ -73,7 +73,7 @@ The Emacs mode calls the toolchain only as `ern format -` ([`design/emacs_mode.m
 
 ## Tokens and AST
 
-`ern_lexer:tokenize/1` returns `{ok, [Token]}` or `{error, #diagnostic{}}`. A token is `{Category, Position, Value}` for a literal, an `ident`, a `typename` or a `doc` block, and `{Symbol, Position}` for the rest; `Position` is `{Line, Column, End, PreviousEnd}`. `tokenize/2` with `comments` adds each comment as a token, for the formatter.
+`ern_lexer:tokenize/1` returns `{ok, [Token]}` or `{error, #diagnostic{}}`. A token is `{Category, Position, Value}` for a literal, an `ident`, a `typename` or a `doc` block, and `{Symbol, Position}` for the rest; `Position` is `{Line, Column, End, PreviousEnd}`. An `interpolation` holds its text runs and each hole's tokens at their own columns, which the parser reads as it reads a name outside a string (§2.5). `tokenize/2` with `comments` adds each comment as a token, for the formatter.
 
 `ern_parser:parse/1` takes tokens; `parse_string/1`, `parse_expr/1`, `parse_type/1` and the shell's `parse_statement/1` are conveniences. The diagnostic of an unfinished input carries `expected`, which completion reads, and `within`, which `Shift-Tab` reads (§11.2).
 
@@ -109,7 +109,7 @@ A requirement (§4.9) is held in these places:
 - in the environment's `requirement`, the members in force;
 - in a use's `supplies` or an operator's `member`, a `#pending_member{}` until the definition ends, when `supplied/2` replaces each with a supply of `ern_types.hrl` (the glossary's *Supply*).
 
-`derived_members/2` makes each `derives compare` an `fn T.compare` declaration before the values are checked, each field compared by a call of the prelude's `compare`, which at the field's type is that type's (`derived_compare/5`, §3.5). `filled/7` reads `Ops(..Set)` as a construction, and `updated_through_paths/7` a path in a record update as bindings and constructions (§5.6).
+`derived_members/2` makes each `derives compare` an `fn T.compare` declaration before the values are checked, each field compared by a call of the prelude's `compare`, which at the field's type is that type's (`derived_compare/5`, §3.5). `filled/7` reads `Ops(..Set)` as a construction, and `updated_through_paths/7` a path in a record update as bindings and constructions (§5.6). A hole's type is checked as an operator's operand is, at once or when the definition ends, and `supplied/2` makes the interpolation its `<>` chain, so that nothing after the checker meets one (§2.5, Appendix H).
 
 A block's local `fn`s (§5.4), an initializer (§4.6, `is_value_form/1`) and a built-in type's operators (`builtin_operators/2`, §4.8) are checked in the same module.
 

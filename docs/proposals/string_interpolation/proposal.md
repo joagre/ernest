@@ -1,6 +1,6 @@
 # String interpolation
 
-Status: opened 2026-12-01 with the user, who took every decision here that day, each as recommended. Read against its owners that day, and its report sentences read cold once. **Ready**, the user's word of 2026-12-01. It is MVP 4.5's items 191 to 193, taken first (the log's *String Interpolation, Admitted*). Nothing built.
+Status: opened 2026-12-01 with the user, who took every decision here that day, each as recommended. Read against its owners that day, and its report sentences read cold once. **Ready**, the user's word of 2026-12-01. It is MVP 4.5's items 191 to 193, taken first (the log's *String Interpolation, Admitted*). Item 191 is built, 2026-12-01, and the report states it (the log's *String Interpolation, Built*); items 192 and 193 are to come.
 
 ## Decided
 

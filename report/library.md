@@ -465,7 +465,7 @@ Char.toUpper : (Char) -> Char // itself when it has no single upper-case form
 Char.toLower : (Char) -> Char // itself when it has no single lower-case form
 Char.toAsciiLower : (Char) -> Char // the lower-case letter of one of A to Z, itself otherwise
 Char.toAsciiUpper : (Char) -> Char // the upper-case letter of one of a to z, itself otherwise
-Char.toString : (Char) -> String
+Char.toString : (Char) -> String // the string of that one character
 Char.toCodePoint : (Char) -> Int // the code point
 Char.fromCodePoint : (Int) -> Optional(Char) // None outside U+0000 to U+10FFFF or for a surrogate
 ```
@@ -495,7 +495,7 @@ Int.bitNot : (Int) -> Int
 Int.shiftLeft : (Int, Int) -> Int // times two to the power of the second; a second below 0 is 0; a result beyond the host's integers faults with Fault("error:system_limit") (§7.4)
 Int.shiftRight : (Int, Int) -> Int // arithmetic, sign-preserving; a second below 0 is 0
 Int.pow : (Int, Int) -> Optional(Int) // exact; None for a negative exponent; Int.pow(0, 0) is Some(1)
-Int.toString : (Int) -> String
+Int.toString : (Int) -> String // its decimal digits, with - before a negative
 Int.toStringBase : (Int, Int) -> String // in that base, 2 to 36, with upper-case letters; a base outside faults with Fault("a base is from 2 to 36") (§7.4)
 Int.toFloat : (Int) -> Float // faults where it rounds to no finite Float, §3.1
 ```
@@ -609,7 +609,7 @@ Path.withoutExtension : (Path) -> Path // removed, the rest as written; the root
 Path.under : (Path, Path) -> Optional(Path) // the second under the first, where it is relative and each segment names an entry: None for an absolute or empty path, or one with a "." or ".." segment
 Path.from : (Path, Path) -> Optional(Path) // the first from the second, the path under places there: None where the first does not begin with the second's segments, is the second itself, or has a "." or ".." segment after them
 Path.isAbsolute : (Path) -> Bool
-Path.toString : (Path) -> String
+Path.toString : (Path) -> String // its text as written
 ```
 
 ### Appendix E.15. `clock.ern` (namespace `Clock`)

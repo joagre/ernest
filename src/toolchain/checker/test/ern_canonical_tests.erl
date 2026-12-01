@@ -370,6 +370,25 @@ local_names_and_layout_test() ->
     ?assertNotEqual(hash("fn f(x : Int) : Int = { let y = x + 1; y }", f),
                     hash("fn f(x : Int) : Int = { let y = x + 1; x }", f)).
 
+%% report Appendix H, §2.5: an interpolation is the `<>` chain the checker
+%% makes of it, joined left to right, each text run a string literal and
+%% each hole its value, or the call of its type's `toString` on it, so a
+%% definition that writes the chain hashes as the one that writes the
+%% interpolation; a hole first and last, two side by side and one of each
+%% type among them
+interpolation_is_its_chain_test() ->
+    ?assertEqual(hash("fn f(count : Int) : String = \"count is \" <> Int.toString(count)\n", f),
+                 hash("fn f(count : Int) : String = \"count is \\{count}\"\n", f)),
+    Params = "(s : String, c : Char, n : Int, x : Float, b : Bool, p : Path) : String",
+    Chain = "fn f" ++ Params ++ " =\n"
+            "    s <> Char.toString(c) <> \" \" <> Int.toString(n) <> Float.toString(x)"
+            " <> \"\\n\" <> Bool.toString(b) <> \"/\" <> Path.toString(p)\n",
+    Holes = "fn f" ++ Params ++ " = \"\\{s}\\{c} \\{n}\\{x}\\n\\{b}/\\{p}\"\n",
+    ?assertEqual(hash(Chain, f), hash(Holes, f)),
+    %% the chain is left to right, so another grouping is another definition
+    ?assertNotEqual(hash("fn f(a : String, b : String) : String = \"<\" <> (a <> b)\n", f),
+                    hash("fn f(a : String, b : String) : String = \"<\\{a}\\{b}\"\n", f)).
+
 %% report §8.7, Appendix H: a top-level function's qualified name is in its
 %% hash, so a renamed function is another definition, and so are its
 %% dependents, since a reference is the hash of what it names

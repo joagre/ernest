@@ -249,11 +249,11 @@ Everything in Ernest is immutable. Bindings introduce names; there is no assignm
 
 The scalar types, with `Bytes` and `Unit`, are these. An `Int` is an integer of arbitrary precision, written `42`, or in another base `0xFF`, `0o644` and `0b1010`, and an `_` between digits groups them, `1_000_000`. A `Float` is an IEEE 754 binary64 number, finite values only, written `3.14`. A `Char` is one Unicode scalar value, a code point other than a surrogate, written `'a'`.
 
-A `String` is Unicode text, written `"hello"`, with the escapes `\n`, `\t`, `\\`, `\"` and `\u{1F600}` among them (report §2.5). `<>` joins two strings, and a type's `toString` makes its text: `"n = " <> Int.toString(3)`. `Io.show` makes the text of any value, as its source would write it (§1.1). There is no interpolation, and `String.padStart` lays text out in columns.
+A `String` is Unicode text, written `"hello"`, with the escapes `\n`, `\t`, `\\`, `\"` and `\u{1F600}` among them (report §2.5). A hole, `\{count}`, writes a value's text into the string: `"count is \{count} of \{total}"`. It holds a name, qualified or not, or a field selected from one, `\{Config.port}`, `\{request.path}`, whose value is a `String`, written as it is, or a `Char`, an `Int`, a `Float`, a `Bool` or a `Path`, written as its type's `toString` writes it. Any other value is bound first, `let text = Io.show(items)`. A hole does not fix its name's type, so a parameter it names is annotated: `fn greet(name : String) = "hello \{name}"`. `<>` joins two strings, `first <> last`, and `Io.show` makes the text of any value, as its source would write it (§1.1). A hole formats nothing, and `String.padStart` lays text out in columns.
 
 A `Bytes` is a sequence of octets, written between `<<` and `>>`, one octet per number: `<<0, 1, 2>>` (§8.7). A `Bool` is `true` or `false`; `&&` and `||` short-circuit, and `!` negates. `Unit` has one value, also called `Unit`.
 
-A raw string, between backticks, is taken exactly as written, with no escapes, except that a line break in it is a line feed. It is the form for text full of backslashes or quotes, and for text over several lines, since a line break in it is part of the text. The shell prints a string as a `"..."` literal, so it shows what the raw string saved writing:
+A raw string, between backticks, is taken exactly as written, with no escapes and no hole, except that a line break in it is a line feed. It is the form for text full of backslashes or quotes, and for text over several lines, since a line break in it is part of the text. The shell prints a string as a `"..."` literal, so it shows what the raw string saved writing:
 
 ```console
 $ ern shell

@@ -1276,6 +1276,18 @@ examples_test_() ->
                 ?assertEqual({ok, Output}, ern_program:run(Namespace, Source))
             end} || {Base, Output} <- Expected].
 
+%% report §2.5, Appendix H, Appendix E.6 to E.9, E.14: a hole of each type
+%% it takes is its value's text, a String as it is and any other as its
+%% type's `toString` writes it, `'a'` as `a`, `-5` as `-5` and the Path
+%% `a//b/` as written, a field selected from a record among them, joined
+%% with the text around it and the escapes beside it
+interpolation_program_test() ->
+    {Namespace, Source} = example("interpolation"),
+    ?assertEqual({ok, <<"name Ada, initial a, count -5\n"
+                        "ratio 2.5, done true, path a//b/\n"
+                        "3 at a//b/\tA\n">>},
+                 ern_program:run(Namespace, Source)).
+
 %% report §11.1, §11.4: a compiled module without the Docs chunk reads as
 %% an error that names the chunk and quotes no bytes. A regression test:
 %% the host's text of the error was given, and it quotes the whole module.

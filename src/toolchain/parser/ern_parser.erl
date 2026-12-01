@@ -957,7 +957,8 @@ expr(Tokens) ->
 %% Report §11.5, §4.2: the name `import` before a type name, the operand or
 %% the expression it follows, has the help that says there is no `import`.
 refuse_juxtaposition(Expr, [Token | Rest]) ->
-    case lists:member(ern_lexer:symbol(Token), [ident, typename, int, float, char, string, bool]) of
+    case lists:member(ern_lexer:symbol(Token),
+                      [ident, typename, int, float, char, string, interpolation, bool]) of
         true ->
             Help = case {Expr, Token, Rest} of
                        {#e_var{namespace = [], name = import}, {typename, _, _}, _} ->
@@ -1230,6 +1231,9 @@ within(Namespace, Name, Argument, Parse) ->
 primary([{Kind, Position, Value} | Rest]) when Kind =:= int; Kind =:= float; Kind =:= char;
                                                Kind =:= string; Kind =:= bool ->
     spanned({#e_literal{span = Position, kind = Kind, value = Value}, Rest});
+primary([{interpolation, Position, Parts} | Rest]) ->
+    spanned({#e_interpolation{span = Position, parts = [interpolated(Part) || Part <- Parts]},
+             Rest});
 primary([{ident, Position, Name} | Rest]) ->
     spanned({#e_var{span = Position, name = Name}, Rest});
 primary([{typename, Position, _} | _] = Tokens) ->
@@ -1274,6 +1278,16 @@ primary([{Keyword, Position} | _]) when Keyword =:= 'if'; Keyword =:= fn ->
 primary([Token | _]) ->
     wanted(expression, ern_lexer:position(Token),
            "expected an expression instead of " ++ describe(Token)).
+
+%% Report §2.5: an interpolation's text, and each hole the name or the
+%% field it holds, read from its tokens as it is read outside a string, so
+%% that its nodes and their spans are those the name would have there.
+interpolated({hole, _, Tokens}) ->
+    {_, _, {Line, Column} = End, _} = ern_lexer:position(lists:last(Tokens)),
+    {Expr, [{eof, _}]} = postfix(Tokens ++ [{eof, {Line, Column, End, End}}]),
+    Expr;
+interpolated(Text) ->
+    Text.
 
 %% Report §3.2, §5.11, Appendix A: a tuple, a list or a bitstring, of
 %% expressions or of patterns alike, each element read by Element, the
@@ -1665,6 +1679,11 @@ atompat([{'-', Position}, {Kind, _, Value} | Rest]) when Kind =:= int; Kind =:= 
 atompat([{'-', _}, Token | _]) ->
     fail(ern_lexer:position(Token),
          "expected a number after `-` in a pattern instead of " ++ describe(Token));
+atompat([{interpolation, Position, _} | _]) ->
+    %% report §5.10, §2.5: a pattern takes a literal, and an interpolation
+    %% is none
+    fail(Position, "a string in a pattern holds no hole",
+         "bind the value and compare it in a guard");
 atompat([{typename, Position, _} | _] = Tokens) ->
     case qualified(Tokens) of
         {{con, Namespace, Name}, Rest} -> constructor_pattern(Position, Namespace, Name, Rest);
@@ -2007,14 +2026,15 @@ reserved_word(_) ->
 
 %% Report §11.5: the token a parse error found, by its kind and its text,
 %% a number's text as Ernest writes its value (§2.5, E.8, E.9); a string,
-%% a character, a doc block and the end of input by their kind alone; and
-%% a symbol as written.
+%% an interpolation, a character, a doc block and the end of input by
+%% their kind alone; and a symbol as written.
 describe({ident, _, Name}) -> "the name `" ++ atom_to_list(Name) ++ "`";
 describe({typename, _, Name}) -> "the type name `" ++ atom_to_list(Name) ++ "`";
 describe({int, _, Value}) -> "the integer `" ++ integer_to_list(Value) ++ "`";
 describe({float, _, Value}) -> "the float `" ++ ern_literal:float_text(Value) ++ "`";
 describe({char, _, _}) -> "a character literal";
 describe({string, _, _}) -> "a string literal";
+describe({interpolation, _, _}) -> "an interpolation";
 describe({bool, _, Value}) -> "the reserved word `" ++ atom_to_list(Value) ++ "`";
 describe({doc, _, _}) -> "a doc block";
 describe({eof, _}) -> "the end of input";

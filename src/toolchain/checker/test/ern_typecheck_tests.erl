@@ -5519,6 +5519,119 @@ never_root_test() ->
                         "fn q() : Unit receiving Never = helper()")).
 
 %%
+%% Holes (report §2.5)
+%%
+
+%% report §2.5: an interpolation is a String, and a hole takes a String, a
+%% Char, an Int, a Float, a Bool and a Path, a field selected from a record
+%% at any depth, and a qualified name
+hole_types_test() ->
+    [?assertEqual({Type, "(" ++ Type ++ ") -> String"},
+                  {Type, type_of("export fn f(x : " ++ Type ++ ") = \"x is \\{x}\"", f)})
+     || Type <- ["String", "Char", "Int", "Float", "Bool", "Path"]],
+    ?assertEqual(ok, ok("type Inner = Inner(port : Int)\n"
+                        "type Outer = Outer(inner : Inner, name : String)\n"
+                        "fn f(o : Outer) : String =\n"
+                        "    \"\\{o.name}:\\{o.inner.port}/\\{Float.pi}\"\n")),
+    ?assertEqual(ok, ok("let count = 3\nlet text = \"count is \\{count}\"\n")).
+
+%% report §4.8, §2.5: a hole whose type a later use in its definition
+%% fixes is resolved at the definition's end, a field's among them, and so
+%% is one in a lambda, which belongs to the definition it stands in
+hole_resolved_at_the_end_test() ->
+    ?assertEqual(ok, ok("fn f(x) : String = { let s = \"x is \\{x}\"; let n : Int = x; s }\n")),
+    ?assertEqual(ok, ok("type Line = Line(total : Int)\n"
+                        "fn f(line) : String = {\n"
+                        "    let s = \"total \\{line.total}\";\n"
+                        "    let l : Line = line;\n"
+                        "    s\n"
+                        "}\n")),
+    ?assertEqual(ok, ok("fn f(n : Int) : List(String) = List.map([n], fn(x) = \"\\{x}!\")\n")).
+
+%% report §2.5, §11.5: a hole of another type is a type error at its name,
+%% or at its selector, naming the six types and the hole's type, whose help
+%% writes Io.show
+hole_of_another_type_test() ->
+    ?assertEqual({"`\\{items}` needs a String, a Char, an Int, a Float, a Bool or a Path, and"
+                  " items is a List(Int)",
+                  "write its text first, `let text = Io.show(items)`"},
+                 refusal_and_help("fn f(items : List(Int)) : String = \"items \\{items}\"")),
+    ?assertEqual("`\\{o}` needs a String, a Char, an Int, a Float, a Bool or a Path, and o is an"
+                 " Optional(Int)",
+                 refusal("fn f(o : Optional(Int)) : String = \"\\{o}\"")),
+    #diagnostic{span = {1, 45, {1, 50}}} =
+        diagnostic("fn f(items : List(Int)) : String = \"items \\{items}\""),
+    Selected = "type Line = Line(parts : List(Int))\n"
+               "fn f(line : Line) : String = \"\\{line.parts}!\"\n",
+    #diagnostic{span = {2, 38, {2, 43}}, message = Message} = diagnostic(Selected),
+    ?assertEqual("`\\{line.parts}` needs a String, a Char, an Int, a Float, a Bool or a Path, and"
+                 " line.parts is a List(Int)", Message),
+    %% a type the definition fixes later is refused at its end
+    ?assertEqual("`\\{x}` needs a String, a Char, an Int, a Float, a Bool or a Path, and x is a"
+                 " #(Int, Int)",
+                 refusal("fn f(x) : String = { let s = \"\\{x}\"; let t : #(Int, Int) = x; s }")).
+
+%% report §4.8, §3.9, §11.5: a hole whose type nothing in its definition
+%% fixes asks for an annotation, at its name, with §4.8's help: the
+%% parameter's, the local's, and otherwise the request to annotate the
+%% value where it is bound
+hole_not_determined_test() ->
+    ?assertEqual({"the type of `\\{name}` is not determined",
+                  "annotate the parameter, `name : ...`"},
+                 refusal_and_help("fn greet(name) = \"hello \\{name}\"")),
+    #diagnostic{span = {1, 27, {1, 31}}} = diagnostic("fn greet(name) = \"hello \\{name}\""),
+    ?assertEqual({"the type of `\\{name}` is not determined",
+                  "annotate the local, `let name : ... = ...`"},
+                 refusal_and_help("fn greet() : String =\n"
+                                  "    { let name = fault(\"x\"); \"\\{name}\" }")),
+    ?assertEqual({"the type of `\\{x}` is not determined", "annotate the value where it is bound"},
+                 refusal_and_help("fn f(g) : String = match g() { x -> \"\\{x}\" }")),
+    %% a local function's hole is its own, whatever calls it
+    ?assertEqual({"the type of `\\{y}` is not determined", "annotate the parameter, `y : ...`"},
+                 refusal_and_help("fn f(x : Int) : String = { fn g(y) = \"\\{y}\"; g(x) }")).
+
+%% report §4.8, §4.9, §2.5: no requirement reaches a hole, so a value of a
+%% type variable of the signature is refused, `needs a.show` or not; the
+%% help writes its text with Io.show under that requirement
+hole_of_signature_variable_test() ->
+    Expected = {"`\\{x}` needs a String, a Char, an Int, a Float, a Bool or a Path, and x is a"
+                " value of a, a type variable of f's signature",
+                "under `needs a.show`, write its text first, `let text = Io.show(x)`"},
+    ?assertEqual(Expected, refusal_and_help("fn f(x : a) : String = \"x is \\{x}\"")),
+    ?assertEqual(Expected,
+                 refusal_and_help("fn f(x : a) : String needs a.show = \"x is \\{x}\"")).
+
+%% report §2.5, §11.5: a name in a hole nothing binds is unknown at its
+%% column inside the string, and a field the type lacks is §3.5's error
+%% at the selector
+hole_errors_inside_the_string_test() ->
+    #diagnostic{span = {1, 24, {1, 29}}, message = "unknown name count"} =
+        diagnostic("fn f() : String = \"a \\{count}\""),
+    #diagnostic{span = {2, 29, {2, 30}}, message = "R has no field b"} =
+        diagnostic("type R = R(a : Int)\nfn f(r : R) : String = \"\\{r.b}\""),
+    #diagnostic{span = {1, 22, {1, 31}}, message = "unknown name Prelude.x"} =
+        diagnostic("fn f() : String = \"\\{Prelude.x}\"").
+
+%% report §11.5: a hole of a type a failed definition left open is that
+%% definition's error alone
+hole_of_failed_definition_test() ->
+    ?assertMatch([_], refusals("let bad = 1 + \"a\"\nfn f() : String = \"\\{bad}\"\n")).
+
+%% report §6.3, §2.5: an interpolation is no operand of a `receive`
+%% guard, refused as `<>` is; a `match` guard takes it
+interpolation_in_guards_test() ->
+    Refused = {"a comparison in a `receive` guard compares variables, top-level lets, their"
+               " fields, literals, and nullary constructors", "receive the message and `match` it"},
+    ?assertEqual(Refused,
+                 refusal_and_help("fn f(s : String) : Unit receiving String =\n"
+                                  "    receive { m when m == \"a\\{s}\" -> Unit }\n")),
+    ?assertEqual(Refused,
+                 refusal_and_help("fn f(s : String) : Unit receiving String =\n"
+                                  "    receive { m when m == \"a\" <> s -> Unit }\n")),
+    ?assertEqual(ok, ok("fn f(s : String, m : String) : Bool =\n"
+                        "    match m { x when x == \"a\\{s}\" -> true | _ -> false }\n")).
+
+%%
 %% Error placement (report §11.5)
 %%
 

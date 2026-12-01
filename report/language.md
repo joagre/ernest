@@ -45,7 +45,7 @@ Five principles. Principles 2 to 5 are constructive. Principle 1 overrides where
 
    No variants for the same thing, no two concepts that overlap. The standard library adds a second way only where Appendix E.0 names the pair.
 
-   A second spelling of what the language already writes enters only where the first would nest where the reader reads a sequence, repeat a body, rebuild what a pattern already holds, or pair a record's field with the declaration of its name in one namespace or with the name in scope that gives or binds it; one that only shortens stays out. A form enters, too, where the reader of principle 1 predicts it, or where it promises what the first spelling cannot: a member no caller chooses, a monitor from the process's start.
+   A second spelling of what the language already writes enters only where the first would nest where the reader reads a sequence, break a string at each value in it, repeat a body, rebuild what a pattern already holds, or pair a record's field with the declaration of its name in one namespace or with the name in scope that gives or binds it; one that only shortens stays out. A form enters, too, where the reader of principle 1 predicts it, or where it promises what the first spelling cannot: a member no caller chooses, a monitor from the process's start.
 
 3. Nothing invisible.
 
@@ -85,7 +85,7 @@ The grammar is Wirth-style EBNF. `=` defines, juxtaposition concatenates, `|` se
 
 ### 2.1 Characters
 
-Source text is Unicode in UTF-8; a leading byte-order mark (U+FEFF) is stripped. A source that is not UTF-8 is an error at its first byte that begins no character, before any other. Whitespace is space (U+0020), tab (U+0009), line feed (U+000A), and carriage return (U+000D); it separates tokens. A blank line has one meaning more: it decides what a doc block documents (§2.2). Any other control character, U+0000 to U+001F and U+007F to U+009F, is an error wherever it stands, in a comment and a doc block as elsewhere, and so is a bidirectional control, U+061C, U+200E, U+200F, U+202A to U+202E and U+2066 to U+2069, and a line or a paragraph separator, U+2028 and U+2029. A string or a character literal writes each as an escape, `"a\u{202E}b"`.
+Source text is Unicode in UTF-8; a leading byte-order mark (U+FEFF) is stripped. A source that is not UTF-8 is an error at its first byte that begins no character, before any other. Whitespace is space (U+0020), tab (U+0009), line feed (U+000A), and carriage return (U+000D); it separates tokens. A blank line has one meaning more: it decides what a doc block documents (§2.2). Any other control character, U+0000 to U+001F and U+007F to U+009F, is an error wherever it stands, in a comment and a doc block as elsewhere, and so is a bidirectional control, U+061C, U+200E, U+200F, U+202A to U+202E and U+2066 to U+2069, and a line or a paragraph separator, U+2028 and U+2029. A string, an interpolation or a character literal writes each as an escape, `"a\u{202E}b"`.
 
 ### 2.2 Comments
 
@@ -143,6 +143,8 @@ string   = '"' { character | escape } '"' | "`" { rawchar } "`" .
 escape   = '\' ( "'" | '"' | '\' | "n" | "r" | "t"
            | "u{" hexdigit [ hexdigit ] [ hexdigit ] [ hexdigit ] [ hexdigit ] [ hexdigit ] "}" ) .
 bool     = "true" | "false" .
+interpolation = '"' { character | escape } hole { character | escape | hole } '"' .
+hole          = '\{' { typename "." } ident { "." ident } '}' .
 ```
 
 `1` is `Int`; `1.0`, `1.0e-9`, and `1e10` are `Float`. A float literal denotes the nearest `Float`, ties to even. A literal whose value rounds beyond the largest finite `Float` is an error, `1.0e400`; one that rounds to zero is `0.0`, `1.0e-400`. Literals carry no sign; `-` is a prefix operator. There are no overloaded literals and no default. `0x`, `0o`, and `0b` begin a hexadecimal, an octal, and a binary integer: `0x10FFFF`, `0o644`, `0b1010`. The prefix is lowercase. An `_` between two digits groups them and is ignored: `1_000_000`, `0xFFFF_FFFF`, `3.141_592`. An `_` anywhere else in a number is an error: `1_`, `1__0`, `0x_FF`. A letter or digit directly after a number is an error: `0b102`, `0x1g`, `12px`.
@@ -159,7 +161,9 @@ The escapes:
 | `\t`         | tab (U+0009)                                   |
 | `\u{...}`    | Unicode scalar; one to six hex digits          |
 
-`\u{...}` denotes a Unicode scalar value, U+0000 through U+10FFFF excluding the surrogates U+D800 through U+DFFF. One that names a surrogate or a value above U+10FFFF is an error: `'\u{D800}'`. A `character` inside a `char` or `string` literal is any code point other than the enclosing quote, `\`, U+000A, and U+000D. A raw string, `` `\d+\.\d+` ``, is a `String` whose text is taken as written: `rawchar` is any code point other than the backtick, there are no escapes, and it may span lines, a line break in it being a line feed, with a carriage return before it dropped.
+`\u{...}` denotes a Unicode scalar value, U+0000 through U+10FFFF excluding the surrogates U+D800 through U+DFFF. One that names a surrogate or a value above U+10FFFF is an error: `'\u{D800}'`. A `character` inside a `char`, a `string` literal or an `interpolation` is any code point other than the enclosing quote, `\`, U+000A, and U+000D. A raw string, `` `\d+\.\d+` ``, is a `String` whose text is taken as written: `rawchar` is any code point other than the backtick, there are no escapes, and it may span lines, a line break in it being a line feed, with a carriage return before it dropped.
+
+A *hole*, `\{count}`, stands in a string between double quotes and makes it an *interpolation*: `"count is \{count} of \{total}"`. A hole holds the name of a value, qualified or not (§2.3), or a field selected from one (§3.5), at any depth: `\{Config.port}`, `\{request.target.authority}`. A hole that holds anything else, or does not close, is an error: `\{count + 1}`, `\{}`, `\{count`. An interpolation is an expression of type `String` and no literal: the text around its holes and each hole's text, joined in order. A hole's text is its value where that is a `String`, and what `Char.toString`, `Int.toString`, `Float.toString`, `Bool.toString` or `Path.toString` gives of it where it is of the type that function takes (Appendix E.6 to E.9, E.14). A hole of another type is a type error, whose help writes `Io.show`.
 
 ### 2.6 Operators and delimiters
 
@@ -302,6 +306,7 @@ An effect position is the type after `receiving`. A value position is an argumen
 Inference asks for an annotation at:
 
 - an operator whose operand type nothing in the definition fixes (§4.8);
+- a hole whose type nothing in the definition fixes (§2.5);
 - a field selection whose operand type nothing fixes (§3.5);
 - a top-level binding that is not generalized whose type keeps a variable nothing resolves (§4.6);
 - a `<-` whose sum type is still open (§5.5);
@@ -540,9 +545,11 @@ The arithmetic operators `+`, `-`, `*`, `/`, `%` and `<>` resolve against the op
 
 Both operands have one type, which either may determine, and there is no numeric type to generalize over: `fn f(a, b : Int) = a + b` uses `Int.+`. The operand type is determined when its type constructor is known: `xs <> []` is `List.<>`. An operator's result does not determine its operands.
 
-An operator is resolved once its definition is inferred, and before the definition is generalized. Its definition is the enclosing `fn` declaration, top-level or local, the enclosing top-level `let`, or a block `let` that binds a lambda (§3.9, §4.6); any other lambda belongs to the definition it stands in. So `fn add(a, b) = a + b` in a block is a type error, whatever calls it later, and `fn add(a : Int, b : Int) = a + b` is not. An operand whose type is then a type variable of the enclosing declaration's signature resolves to the member its requirement names, `needs a.+` (§4.9). An operand type still undetermined then, or a type variable no requirement names, is a type error. A field selection (§3.5) is resolved in the same way, against its operand's type.
+An operator is resolved once its definition is inferred, and before the definition is generalized. Its definition is the enclosing `fn` declaration, top-level or local, the enclosing top-level `let`, or a block `let` that binds a lambda (§3.9, §4.6); any other lambda belongs to the definition it stands in. So `fn add(a, b) = a + b` in a block is a type error, whatever calls it later, and `fn add(a : Int, b : Int) = a + b` is not. An operand whose type is then a type variable of the enclosing declaration's signature resolves to the member its requirement names, `needs a.+` (§4.9). An operand type still undetermined then, or a type variable no requirement names, is a type error.
 
-An operator whose operand type is not determined, and a field read on a value whose type is not determined (§3.5), are reported with a help that names what to annotate and writes its form: ``help: annotate the local, `let line : ... = ...` `` where the operand is read from a local that a `let` binds by its name with `=`, ``help: annotate the parameter, `b : ...` `` where it is read from a parameter, and otherwise the request to annotate it. An operator's help reads its left operand, and its right where the left is read from neither.
+A field selection (§3.5) is resolved in the same way, against its operand's type. A hole (§2.5) is resolved in the same way, against its value's type, and no requirement reaches it.
+
+An operator whose operand type is not determined, a field read on a value whose type is not determined (§3.5), and a hole whose type is not determined are reported with a help that names what to annotate and writes its form: ``help: annotate the local, `let line : ... = ...` `` where the operand is read from a local that a `let` binds by its name with `=`, ``help: annotate the parameter, `b : ...` `` where it is read from a parameter, and otherwise the request to annotate it. An operator's help reads its left operand, and its right where the left is read from neither.
 
 Where the type that is not determined is the type of the messages a `receive` takes, or a part of it, the `receive` is labeled ``this `receive` takes the message``, the first line names the function the `receive` stands in, and the help gives that function its mailbox type with `receiving` and, for a field read on the whole message, names a constructor's pattern.
 
@@ -599,7 +606,7 @@ BinExpr   = Unary { binop Unary } .
 Unary     = [ "-" | "!" ] Primary { Call | Select } .
 Call      = "(" [ Expr { "," Expr } ] ")" .
 Select    = "." ident .
-Primary   = literal | QName | Tuple | ListLit
+Primary   = literal | interpolation | QName | Tuple | ListLit
           | BitExpr | Block | MatchExpr | ReceiveExpr | "(" Expr ")" .
 QName     = { typename "." } ( ident | conname [ "(" ( Expr | Fields ) ")" ] ) .
 Fields    = ".." Expr [ "," UpdateSet { "," UpdateSet } ] | FieldSet { "," FieldSet } .
@@ -1317,7 +1324,7 @@ BinExpr     = Unary { binop Unary } .
 Unary       = [ "-" | "!" ] Primary { Call | Select } .
 Call        = "(" [ Expr { "," Expr } ] ")" .
 Select      = "." ident .
-Primary     = literal | QName | Tuple | ListLit
+Primary     = literal | interpolation | QName | Tuple | ListLit
             | BitExpr | Block | MatchExpr | ReceiveExpr | "(" Expr ")" .
 QName       = { typename "." } ( ident | conname [ "(" ( Expr | Fields ) ")" ] ) .
 Fields      = ".." Expr [ "," UpdateSet { "," UpdateSet } ] | FieldSet { "," FieldSet } .
@@ -1522,9 +1529,11 @@ Every technical term this report introduces, with a gloss and the section that d
 - **hash** — the SHA-256 of a definition's canonical form, its identity on every node, or of a type's, which a service carries. §8.7, §11.1, Appendix H.
 - **hide** — to be the one found where two share a namespace or a spelling: a module before a later root's, a module's declaration before the prelude's, a binding before a declaration's or the prelude's. §4.2, §11.1.
 - **Hindley-Milner** — the type system Ernest uses; inference asks for an annotation only where §3.9 says. §3.9.
+- **hole** — `\{count}`, the name of a value or a field selected from one, standing in a string between double quotes, which makes it an interpolation. §2.5.
 - **host** — the host runtime Ernest runs on, a rule of which is Ernest's only where the report states it as Ernest's own. §0.
 - **identity** — what a reference to a definition names: a function's or a type's hash, a binding's qualified name with its definition's hash. §8.7.
 - **inferred restriction** — the equality constraint or process-only, inferred from a body; where there is none, written on a foreign type's parameter or given by §4.7 and §9. §3.9.
+- **interpolation** — a string between double quotes that holds a hole at least, an expression of type `String` and no literal. §2.5, Appendix H.
 - **interrupt** — the host's signal `SIGINT`, which ends the Ernest program at once; sent to a running program by `Os.signal`. §8.6, Appendix E.23.
 - **irrefutable pattern** — a pattern that cannot fail. §5.10.
 - **key** — a node's own key, the key pair by which it is identified. §8.3, §8.7, §11.3.

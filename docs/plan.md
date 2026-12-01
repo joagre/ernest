@@ -96,24 +96,8 @@ Interpolation, Admitted*).
 
 ### First, string interpolation
 
-Items 191 to 193 are taken first, the user's word of 2026-12-01, in their order: each
-needs the one before it.
-
-- **191. A hole in the ordinary string**, `"count is \{count}"`, wanted by the user and
-  decided with them on 2026-12-01 (the log's *String Interpolation, Admitted*). Every
-  decision, the report's sentences and the errors' texts are
-  [`proposals/string_interpolation/proposal.md`](proposals/string_interpolation/proposal.md)'s,
-  ready since that day: a hole holds a name, qualified or not, or a field selected from
-  one; its type is a `String`, a `Char`, an `Int`, a `Float`, a `Bool` or a `Path`; and an
-  interpolation is the `<>` chain the checker makes of it.
-
-  The report first, from the proposal's *The sentences proposed*: §0's sentence of
-  principle 2, §2.5, §4.8, §3.9, §5 and Appendix A, §11.5, §11.2, Appendix H, E.6, E.8,
-  E.14 and the glossary, with `docs/soundness.md`'s paragraphs in the commit that changes
-  §4.8. Then agents build what the proposal's *Read against its owners* lists as touched.
-  What closes it: tests that cite §2.5, §4.8, Appendix A and Appendix H, one holding an
-  interpolation's hash to its chain's; the four diagnostics in `docs/diagnostics.md`; the
-  guide's passage on strings; and `make test-full`.
+Items 192 and 193 are taken first, the user's word of 2026-12-01, in their order: each
+needs the one before it. Item 191, the form itself, is closed.
 
 - **192. One site, one spelling**, decided with item 191. The style guide's two sentences
   and its word list, the style test that holds both over the lexer's tokens, and the
@@ -121,6 +105,16 @@ needs the one before it.
   rewritten, an annotation added where only a `<>` fixed a name's type. At `439f412b`, 437
   lines in 83 of the 179 `.ern` files join a string literal to what a hole holds on one
   line. What closes it: the style test, and `make test-full`.
+
+  **A decision for the user before the sweep: a hole in the standard library's own
+  modules.** The library's build takes a module's dependencies from the names it writes,
+  so a hole of a `Char`, an `Int`, a `Float`, a `Bool` or a `Path` in a module of the
+  library that writes no other name of that type's module is `unknown name
+  Int.toString` there (the log's *String Interpolation, Built*). At `0c56e1a7` the sweep
+  meets it at one line, `src/stdlib/test.ern:131`. The lean: the checker gives a hole
+  its type's `toString` by its qualified name and the type §2.5 fixes, `(Int) -> String`,
+  with no module named, as a `String`'s `<>` resolves in `either.ern` and `process.ern`,
+  which name no `String.`, so that a hole resolves alike in every build.
 
 - **193. The other repositories rewritten**, the user's word of 2026-12-01: ernest-httpd,
   ernest-epx and ernest-template, each by its own session, as
@@ -546,6 +540,13 @@ Item 167, so that OTP's answer to its report may come first.
   and `site/code_block.ern` read a heading, a part, an anchor, a list item's start and a
   file's line by patterns, every listing and the site the same byte for byte. What the
   writing showed is feedback 351 and 352, item 176's, and new sites of 347.
+- **191. A hole in the ordinary string**, closed 2026-12-01 (the log's *String
+  Interpolation, Admitted* and *String Interpolation, Built*). `"count is \{count}"`
+  holds a name, qualified or not, or a field selected from one, of a `String`, a `Char`,
+  an `Int`, a `Float`, a `Bool` or a `Path`, and is the `<>` chain the checker makes of it,
+  which hashes as the chain written. Principle 2's sentence, §2.5, §4.8 and the other
+  sections the proposal named state it, with the guide's passage on strings, and
+  `docs/diagnostics.md` holds its five errors.
 - **168. A row of the library's bench in a process of its own**, closed 2026-11-30 (the
   log's *A Timing in a Process of Its Own*). `ern_measure` makes each time and each count
   in a process of its own, a side's count before its time, and every host function is a

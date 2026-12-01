@@ -441,7 +441,10 @@ spellings(float) ->
 spellings(char) ->
     ["'a'", "'\\n'", "'\\''", "'\\u{1F600}'", "'\x{e9}'", "'\"'"];
 spellings(string) ->
-    ["\"\"", "\"hi\"", "\"a\\tb\"", "\"\\u{41}\"", "`raw\\d`", "\"\x{e9}\"", "\"'\""].
+    ["\"\"", "\"hi\"", "\"a\\tb\"", "\"\\u{41}\"", "`raw\\d`", "\"\x{e9}\"", "\"'\""];
+spellings(interpolation) ->
+    ["\"\\{x}\"", "\"a \\{x} b\"", "\"\\{T.y}\\{x.z.w}\"", "\"\\t\\{Foo.B2.go}\\u{41}\"",
+     "\"\\{_x}\x{e9}\""].
 
 %% The tokens as source text, whitespace between each two: mostly a
 %% space, sometimes a line break, a blank line or a tab.

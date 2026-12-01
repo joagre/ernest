@@ -3706,6 +3706,15 @@ opening_test() ->
     ?assertEqual('None', ern_shell:opening(<<"g(1) // )">>)),
     ?assertEqual('None', ern_shell:opening(<<"/* ( */ )">>)).
 
+%% report §11.2, §2.5: a bracket in an interpolation moves nothing, the
+%% `}` that closes a hole among them, and one after it shows the bracket
+%% it closes outside the string
+interpolation_bracket_test() ->
+    ?assertEqual('None', ern_shell:opening(<<"\"a \\{x}">>)),
+    ?assertEqual('None', ern_shell:opening(<<"\"(\\{x})">>)),
+    ?assertEqual('None', ern_shell:opening(<<"\"(\\{x}\" )">>)),
+    ?assertEqual({'Some', 1}, ern_shell:opening(<<"f(\"\\{x} (\")">>)).
+
 %% report §11.2: the cursor stands on the `(` a typed `)` closes, and
 %% then returns to the end of the line
 bracket_shown_test_() ->
@@ -4253,6 +4262,30 @@ reload_reaches_session_declarations() ->
     %% shadowing declaration as it was
     ?assertMatch({_, _}, binary:match(Output, <<"> 2 : Int\n> 1 : Int\n> 7 : Int\n">>)),
     ?assertMatch({match, _}, re:run(Output, "input 15:1:1: [^\n]*broken")).
+
+%% report §11.2, §2.5: a declaring input compiled again by a reload reads
+%% the session's names as they stood at it, a name it writes only in a
+%% hole among them, so a later declaration of that name changes nothing
+%% the input meant
+reload_reads_names_in_holes_test_() ->
+    ern_harness:counted_test({waits, 1}, fun reload_reads_names_in_holes/0).
+
+reload_reads_names_in_holes() ->
+    Dir = ern_helpers:tmp("ern_reload_holes_"),
+    Shape = fun(Answer) -> ["export fn answer() : Int = ", integer_to_list(Answer), "\n"] end,
+    ok = file:write_file(filename:join(Dir, "shape.ern"), Shape(1)),
+    {0, Output} =
+        source_root_session(Dir,
+                            [":load Shape\n",
+                             "let label = \"count\"\n",
+                             "fn told() : String =\n",
+                             "    { let n = Shape.answer(); \"\\{label} \\{n}\" }\n",
+                             "let label = 5\n",
+                             write_source(Dir, "shape.ern", Shape(2)),
+                             ":reload\n",
+                             "told()\n"]),
+    ?assertMatch({_, _}, binary:match(Output, <<"input 3, compiled again\n">>)),
+    ?assertMatch({_, _}, binary:match(Output, <<"> \"count 2\" : String\n">>)).
 
 %% report §11.2, §6.9, §8.6: a spawn site of a reload's version carries the
 %% version's number, as its unit is named, so that `:processes` and the
