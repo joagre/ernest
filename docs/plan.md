@@ -101,16 +101,16 @@ Program*).
 
 ### First, the formatter
 
-- **195. The formatter writes what keeps the program**, issue 37 of Ernest's tracker,
-  decided 2026-12-01 (the log's *The Formatter Writes What Keeps the Program*): `ern
-  format` writes a field given or matched by its own name as a pun, a block of one
-  expression as its expression, and a run of strings joined by `<>` as the layout breaks
-  it, as §11.6 is to say. The report's sentences first, read cold, then one agent's build,
-  with a test that what the formatter writes is the program it read, and the style test's
-  pun and block rules kept only for the texts the formatter does not lay out. A new
-  archive is made, and ernest-httpd, ernest-epx and ernest-template are told by message,
-  with ernest-template's request for a run of Ernest's style test declined. What closes
-  it: the build, the comment on issue 37 and the messages.
+- **195. The pun written by the formatter, and a long string's split**, issue 37 of
+  Ernest's tracker, decided 2026-12-01 (the log's *The Formatter Writes What Keeps the
+  Program* and *The Formatter Writes the Pun Alone*): `ern format` writes a field given
+  or matched by its own name alone as a pun, as §11.6 says, and the style guide names
+  where a string too long for its line is split. The report's sentence and the guide's
+  first, read cold, then one agent's build: the formatter's pun, the style test's pun rule
+  kept only for the texts the formatter does not lay out, and the split held by the style
+  test over Ernest's texts, with the sweep that makes it hold. A new archive is made, and
+  ernest-httpd, ernest-epx and ernest-template are told by message. What closes it: the
+  build, the comment on issue 37 and the messages.
 
 ### Then what a purge needs
 
