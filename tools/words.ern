@@ -200,30 +200,22 @@ fn isFence(line : String) : Bool = {
 fn isUnmeasured(line : String) : Bool =
     String.startsWith(line, "#") || String.startsWith(line, "|") || String.startsWith(line, "<")
 
-// A list item: "- ", "* ", or a number, a small letter or none, a dot and a
-// space, "1. " or "1a. ".
-fn isItem(line : String) : Bool = {
-    let chars = String.toList(String.trimStart(line));
-    isBullet(chars)
-        || match afterNumber(chars) {
-            Some('.' :: ' ' :: _) -> true
-          | Some(letter :: '.' :: ' ' :: _) -> letter >= 'a' && letter <= 'z'
-          | _ -> false
-        }
+// Whether the line begins a list item, its indentation aside.
+fn isItem(line : String) : Bool =
+    Regex.contains(String.trimStart(line), item)
+
+// A list item's start: "- ", "* ", or a number, a small letter or none, a
+// dot and a space, "1. " or "1a. ".
+let item : Regex.Pattern = match Regex.compile(`^(?:[-*] |\d+[a-z]?\. )`) {
+    Right(pattern) -> pattern
+  | Left(error) -> fault(error.message)
 }
 
-fn isBullet(chars : List(Char)) : Bool =
-    match chars {
-        '-' :: ' ' :: _ -> true
-      | '*' :: ' ' :: _ -> true
-      | _ -> false
-    }
-
-// The characters after the digits the characters begin with, or `None`
-// where they begin with none.
-fn afterNumber(chars : List(Char)) : Optional(List(Char)) = {
-    let #(digits, rest) = List.splitWhile(chars, Char.isAsciiDigit);
-    if List.isEmpty(digits) then None else Some(rest)
+// A list item's start in a comment: "- ", "* ", or a number, a dot and a
+// space.
+let commentItem : Regex.Pattern = match Regex.compile(`^(?:[-*] |\d+\. )`) {
+    Right(pattern) -> pattern
+  | Left(error) -> fault(error.message)
 }
 
 fn indentation(line : String) : Int =
@@ -289,17 +281,13 @@ fn commented(file : String,
              reading : CommentReading,
              comment : String) : CommentReading = {
     let count = List.size(String.words(comment));
-    let chars = String.toList(comment);
-    let isItemBegun =
-        isBullet(chars)
-            || match afterNumber(chars) {
-                Some('.' :: ' ' :: _) -> true
-              | _ -> false
-            };
     if count == 0 then
         blockEnded(file, measure, reading)
     else {
-        let begun = if isItemBegun then blockEnded(file, measure, reading) else reading;
+        let begun = if Regex.contains(comment, commentItem) then
+            blockEnded(file, measure, reading)
+        else
+            reading;
         let started = if begun.words == 0 then begun.line else begun.start;
         CommentReading(..begun, start = started, words = begun.words + count)
     }

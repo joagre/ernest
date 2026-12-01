@@ -57,179 +57,80 @@ export fn bareOf(path : String) : Document =
 /// The text's pieces, a bare `§` the section of the document `bare` where
 /// no list after a document's name holds it.
 export fn pieces(text : String, bare : Document) : List(Piece) =
-    read(String.toList(text), [], None, bare)
+    // Report Appendix G.13: a match holds no place in its text, and since
+    // `citation` matches no empty text, the parts between its matches and
+    // the matches stand in turn, a part first and a part last.
+    match Regex.split(text, citation) {
+        first :: parts -> read(first, List.zip(Regex.findAll(text, citation), parts), None, bare)
+      | [] -> []
+    }
 
-// The text from `chars` on, the characters read since the last citation
-// standing in `pending`, last first, since the words before a `§` name the
-// document it cites, and `listed` the document of that citation where it
-// was a `§`'s, which a list after it continues.
-fn read(chars : List(Char),
-        pending : List(Char),
+// A citation, in three forms: a `§` and its number, of two numbers at
+// most, after the words that name its document, with `'s`, a comma and a
+// space after them or not, or after none; an appendix, after `report ` or
+// `the report's ` or none, its letter and a section, `E.17`, or its letter
+// where no word goes on; and `E.n` between word boundaries. `\b` and `\d`
+// are ASCII's (report Appendix G.13), so a word ends beside any character
+// but an ASCII letter, digit or `_`.
+let citation : Regex.Pattern =
+    match Regex.compile(`(?:([Dd]eployment guide|[Rr]eport|[Gg]uide)(?:'s)?,? ?)?§(\d+(?:\.\d+)?)`
+                            <> `|(?:[Rr]eport(?:'s)? )?Appendix ([A-Z](?:\.\d+|\b))`
+                            <> `|\bE\.\d+\b`) {
+        Right(pattern) -> pattern
+      | Left(error) -> fault(error.message)
+    }
+
+// The pieces from the text `before` on, each match with the text after it
+// in `matches`, `listed` the document of the citation before `before` where
+// it was a `§`'s, which a list after it continues.
+fn read(before : String,
+        matches : List(#(Regex.Match, String)),
         listed : Optional(Document),
-        bare : Document) : List(Piece) =
-    match chars {
+        bare : Document) : List(Piece) = {
+    let text = if before == "" then [] else [Text(before)];
+    match matches {
         [] ->
-            flushed(pending, [])
-      | _ when begins(chars, "Appendix ") ->
-            match appendix(charsAfter(chars, "Appendix ")) {
-                Some(#(section, rest)) -> {
-                    let #(word, before) = reportWord(pending);
-                    let label = word <> "Appendix " <> section;
-                    cited(before, Citation(=label, document = Report, =section), rest, None, bare)
-                }
-              | None ->
-                    read(charsAfter(chars, "Appendix "),
-                         List.reverse(String.toList("Appendix ")) <> pending,
-                         listed,
-                         bare)
-            }
-      | 'E' :: '.' :: rest when isBoundary(pending) ->
-            match digitRun(rest) {
-                #(run, later) when run != [] && isBoundary(later) -> {
-                    let section = "E." <> String.fromList(run);
-                    cited(pending,
-                          Citation(label = section, document = Report, =section),
-                          later,
-                          None,
-                          bare)
-                }
-              | _ ->
-                    read(rest, '.' :: 'E' :: pending, listed, bare)
-            }
-      | '§' :: rest ->
-            match numberAt(rest) {
-                Some(#(section, later)) -> {
-                    let #(document, word, before) = sectionWord(pending, listed, bare);
-                    cited(before,
-                          Citation(label = word <> "§" <> section, =document, =section),
-                          later,
-                          Some(document),
-                          bare)
-                }
-              | None ->
-                    read(rest, '§' :: pending, listed, bare)
-            }
-      | char :: rest ->
-            read(rest, char :: pending, listed, bare)
+            text
+      | #(found, following) :: rest -> {
+            let #(piece, continued) = cited(found, before, listed, bare);
+            text <> (piece :: read(following, rest, continued, bare))
+        }
     }
+}
 
-fn cited(pending : List(Char),
-         citation : Piece,
-         rest : List(Char),
+// The citation a match is, its label the text matched, and the document a
+// list after it continues: a `§`'s is the one its words name, the one of
+// the list it continues, the `§` before it joined to it by `, ` or ` and `,
+// or else `bare`.
+fn cited(found : Regex.Match,
+         before : String,
          listed : Optional(Document),
-         bare : Document) : List(Piece) =
-    flushed(pending, citation :: read(rest, [], listed, bare))
-
-fn flushed(pending : List(Char), later : List(Piece)) : List(Piece) =
-    if pending == [] then later else Text(String.fromList(List.reverse(pending))) :: later
-
-/// An appendix's letter and the section after it, `E` or `E.17`, where no
-/// letter follows the letter, and what follows it.
-export fn appendix(chars : List(Char)) : Optional(#(String, List(Char))) =
-    match chars {
-        letter :: '.' :: rest when isCapital(letter) ->
-            match digitRun(rest) {
-                #([], _) ->
-                    Some(#(Char.toString(letter), '.' :: rest))
-              | #(run, later) ->
-                    Some(#(Char.toString(letter) <> "." <> String.fromList(run), later))
-            }
-      | letter :: rest when isCapital(letter) && isBoundary(rest) ->
-            Some(#(Char.toString(letter), rest))
+         bare : Document) : #(Piece, Optional(Document)) =
+    match found.groups {
+        [named, Some(section), _] -> {
+            let document = match named {
+                Some(word) ->
+                    documentNamed(word)
+              | None when List.contains([", ", " and "], before) ->
+                    Optional.withDefault(listed, bare)
+              | None ->
+                    bare
+            };
+            #(Citation(label = found.text, =document, =section), Some(document))
+        }
+      | [_, _, Some(section)] ->
+            #(Citation(label = found.text, document = Report, =section), None)
       | _ ->
-            None
+            #(Citation(label = found.text, document = Report, section = found.text), None)
     }
 
-// The words before an appendix that name the report, `report ` or `the
-// report's `, which the label takes in.
-fn reportWord(pending : List(Char)) : #(String, List(Char)) =
-    match List.find(["report's ", "Report's ", "report ", "Report "],
-                    fn(word) = endsIn(pending, word)) {
-        Some(word) -> #(word, charsAfter(pending, word))
-      | None -> #("", pending)
-    }
-
-// The forms of the words before a `§` that name the document it cites:
-// the report, the guide or the deployment guide, with `'s`, a comma and a
-// space after it or not, the deployment guide's before the guide's.
-let forms : List(#(String, Document)) =
-    List.flatMap([#("deployment guide", Deployment),
-                  #("Deployment guide", Deployment),
-                  #("report", Report),
-                  #("Report", Report),
-                  #("guide", Guide),
-                  #("Guide", Guide)],
-                 fn(#(word, document)) =
-                     List.map(["'s, ", "'s,", "'s ", "'s", ", ", ",", " ", ""],
-                              fn(tail) = #(word <> tail, document)))
-
-// The document a `§` cites and the words before it that name it, which the
-// label takes in: the document its words name, the one of the list it
-// continues, the `§` before it joined to it by `, ` or ` and `, or else
-// `bare`.
-fn sectionWord(pending : List(Char),
-               listed : Optional(Document),
-               bare : Document) : #(Document, String, List(Char)) = {
-    let joined = List.contains([", ", " and "], String.fromList(List.reverse(pending)));
-    match #(List.find(forms, fn(#(form, _)) = endsIn(pending, form)), listed) {
-        #(Some(#(form, document)), _) -> #(document, form, charsAfter(pending, form))
-      | #(None, Some(document)) when joined -> #(document, "", pending)
-      | _ -> #(bare, "", pending)
-    }
-}
-
-/// A section number at the characters' start, `6` or `6.5`, and what
-/// follows it.
-export fn numberAt(chars : List(Char)) : Optional(#(String, List(Char))) =
-    match digitRun(chars) {
-        #([], _) ->
-            None
-      | #(whole, '.' :: rest) ->
-            match digitRun(rest) {
-                #([], _) ->
-                    Some(#(String.fromList(whole), '.' :: rest))
-              | #(part, later) ->
-                    Some(#(String.fromList(whole) <> "." <> String.fromList(part), later))
-            }
-      | #(whole, rest) ->
-            Some(#(String.fromList(whole), rest))
-    }
-
-fn digitRun(chars : List(Char)) : #(List(Char), List(Char)) =
-    List.splitWhile(chars, Char.isAsciiDigit)
-
-/// Whether the character is a capital of ASCII, `A` to `Z`, as an
-/// appendix's letter is.
-export fn isCapital(char : Char) : Bool =
-    char >= 'A' && char <= 'Z'
-
-// Whether the character list begins with the word's characters.
-fn begins(chars : List(Char), word : String) : Bool = {
-    let wanted = String.toList(word);
-    List.take(chars, List.size(wanted)) == wanted
-}
-
-// The characters after as many as the word has, a word's beginning them,
-// or the read ones, last first, ending in it.
-fn charsAfter(chars : List(Char), word : String) : List(Char) =
-    List.drop(chars, List.size(String.toList(word)))
-
-// Whether the characters read so far, last first, end in the word.
-fn endsIn(pending : List(Char), word : String) : Bool =
-    begins(pending, String.fromList(List.reverse(String.toList(word))))
-
-// Whether a word ends before the characters, last first or next first: the
-// one beside is no ASCII letter, digit or `_`, as a regular expression's
-// `\b` reads a word in the documents' test.
-fn isBoundary(beside : List(Char)) : Bool =
-    match beside {
-        char :: _ ->
-            !(char >= 'a' && char <= 'z'
-                  || isCapital(char)
-                  || Char.isAsciiDigit(char)
-                  || char == '_')
-      | [] ->
-            true
+// The document a `§`'s words name, the deployment guide's being the words
+// `citation` reads but the report's and the guide's.
+fn documentNamed(word : String) : Document =
+    match String.toLower(word) {
+        "report" -> Report
+      | "guide" -> Guide
+      | _ -> Deployment
     }
 
 /// Each `§` of a list after a document's name, joined to the one before by
@@ -245,3 +146,44 @@ let readsLists =
                               Citation(label = "§9", document = Report, section = "9"),
                               Text(", then "),
                               Citation(label = "§2", document = Guide, section = "2")]))
+
+/// The words before a `§` name its document in either case, with `'s`, a
+/// comma and a space after them or not, and `report ` or `the report's `
+/// before an appendix is taken into its label.
+let readsDocumentNames =
+    Test.Case(name = "reads a document's name before a citation",
+              run = fn() =
+                  Test.equal(pieces("the deployment guide's §6, the Guide, §2, report§1 and "
+                                        <> "the report's Appendix C",
+                                    Guide),
+                             [Text("the "),
+                              Citation(label = "deployment guide's §6",
+                                       document = Deployment,
+                                       section = "6"),
+                              Text(", the "),
+                              Citation(label = "Guide, §2", document = Guide, section = "2"),
+                              Text(", "),
+                              Citation(label = "report§1", document = Report, section = "1"),
+                              Text(" and the "),
+                              Citation(label = "report's Appendix C",
+                                       document = Report,
+                                       section = "C")]))
+
+/// `E.n` and an appendix's letter stand where no ASCII letter, digit or `_`
+/// goes on beside them, a letter of another script ending a word; and an
+/// appendix's dot with no number after it is the appendix's, `Appendix E.`.
+let readsBoundaries =
+    Test.Case(name = "reads E.n and an appendix between word boundaries",
+              run = fn() =
+                  Test.equal(pieces("xE.5, E.6x, éE.7, Appendix Ex, Appendix E. and "
+                                        <> "Appendix E.17x",
+                                    Report),
+                             [Text("xE.5, E.6x, é"),
+                              Citation(label = "E.7", document = Report, section = "E.7"),
+                              Text(", Appendix Ex, "),
+                              Citation(label = "Appendix E", document = Report, section = "E"),
+                              Text(". and "),
+                              Citation(label = "Appendix E.17",
+                                       document = Report,
+                                       section = "E.17"),
+                              Text("x")]))

@@ -124,14 +124,14 @@ fn sectionsOf(lines : List(Line)) : List(Section) = {
 fn levelOf(line : Line) : Optional(Int) =
     if line.place != Prose then
         None
-    else {
-        let #(marks, rest) = List.splitWhile(String.toList(line.text), fn(char) = char == '#');
-        let level = List.size(marks);
-        match rest {
-            ' ' :: _ when level >= 1 && level <= 3 -> Some(level)
-          | _ -> None
-        }
-    }
+    else
+        Optional.map(Regex.find(line.text, headingMarks), fn(found) = String.size(found.text) - 1)
+
+// A heading's marks, one to three, and the space after them.
+let headingMarks : Regex.Pattern = match Regex.compile(`^#{1,3} `) {
+    Right(pattern) -> pattern
+  | Left(error) -> fault(error.message)
+}
 
 fn titleOf(heading : String) : String = {
     let #(_, rest) = List.splitWhile(String.toList(heading), fn(char) = char == '#');
@@ -247,21 +247,19 @@ fn cited(section : Section) : Optional(String) =
         numberOf(section.title)
 
 fn numberOf(title : String) : Optional(String) =
-    match String.stripPrefix(title, "Appendix ") {
-        Some(rest) ->
-            match String.toList(rest) {
-                letter :: '.' :: tail when Char.isUpper(letter) ->
-                    match leadingDigits(tail) {
-                        #([], _) ->
-                            Some("Appendix " <> Char.toString(letter))
-                      | #(digits, _) ->
-                            Some(Char.toString(letter) <> "." <> String.fromList(digits))
-                    }
-              | _ ->
-                    None
-            }
-      | None ->
-            Optional.map(Citations.numberAt(String.toList(title)), fn(#(number, _)) = number)
+    Optional.map(Regex.find(title, titleNumber), fn(found) = match found.groups {
+        [Some(letter), Some(digits)] -> letter <> "." <> digits
+      | [Some(letter), None] -> "Appendix " <> letter
+      | _ -> found.text
+    })
+
+// The number a title begins with: an appendix's capital letter and a dot,
+// and its section's digits after them or none; or a section's number, `3`
+// or `3.9`.
+let titleNumber : Regex.Pattern =
+    match Regex.compile(`^(?:Appendix (\p{Lu})\.(\d+)?|\d+(?:\.\d+)?)`) {
+        Right(pattern) -> pattern
+      | Left(error) -> fault(error.message)
     }
 
 // The citation a key is shown as, `§3.9`, `Appendix E` or `Appendix E.17`.
@@ -328,12 +326,6 @@ fn reportKey(section : String) : String =
         [letter] when Char.isUpper(letter) -> "Appendix " <> section
       | _ -> section
     }
-
-fn leadingDigits(chars : List(Char)) : #(List(Char), List(Char)) =
-    List.splitWhile(chars, Char.isAsciiDigit)
-
-fn isWordChar(char : Char) : Bool =
-    Char.isAlpha(char) || Char.isAsciiDigit(char) || char == '_'
 
 //
 // The terms
@@ -412,18 +404,14 @@ fn termOf(name : String) : Term =
     }
 
 // The tokens of a text: its runs of letters, digits and `_`.
-fn tokensOf(text : String) : List(String) = {
-    let #(last, found) =
-        List.foldLeft(String.toList(text),
-                      #([], []),
-                      fn(#(current, acc), char) =
-                          if isWordChar(char) then
-                              #(char :: current, acc)
-                          else if current == [] then
-                              #([], acc)
-                          else
-                              #([], String.fromList(List.reverse(current)) :: acc));
-    List.reverse(if last == [] then found else String.fromList(List.reverse(last)) :: found)
+fn tokensOf(text : String) : List(String) =
+    List.map(Regex.findAll(text, token), fn(found) = found.text)
+
+// A token: a run of letters of any script, Unicode's category L as
+// `Char.isAlpha` has it, ASCII digits and `_`.
+let token : Regex.Pattern = match Regex.compile(`[\p{L}0-9_]+`) {
+    Right(pattern) -> pattern
+  | Left(error) -> fault(error.message)
 }
 
 // A line's prose and its code: a fenced block's line is code, and a prose

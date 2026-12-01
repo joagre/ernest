@@ -179,52 +179,41 @@ fn numbered(texts : List(String)) : Map(String, String) = {
 fn numberKey(found : String) : String = {
     let digits = String.replace(found, ".", "");
     match String.toList(found) {
-        first :: _ when Citations.isCapital(first) -> "appendix-" <> String.toLower(digits)
+        first :: _ when Char.isUpper(first) -> "appendix-" <> String.toLower(digits)
       | _ -> digits
     }
 }
 
 // The digits a GitHub anchor begins with, as numberKey gives a heading's.
 fn fragmentKey(fragment : String) : String =
-    match String.stripPrefix(fragment, "appendix-") {
-        Some(rest) -> {
-            let #(run, _) = List.splitWhile(String.toList(rest), isAsciiLetterOrDigit);
-            "appendix-" <> String.fromList(run)
-        }
-      | None -> {
-            let #(run, _) = List.splitWhile(String.toList(fragment), Char.isAsciiDigit);
-            String.fromList(run)
-        }
+    match Regex.find(fragment, fragmentDigits) {
+        Some(found) -> found.text
+      | None -> ""
     }
 
-fn isAsciiLetterOrDigit(char : Char) : Bool =
-    char >= 'a' && char <= 'z' || Char.isAsciiDigit(char)
+// The digits a GitHub anchor begins with, an appendix's with its letter.
+let fragmentDigits : Regex.Pattern = match Regex.compile(`^(?:appendix-[a-z0-9]*|\d*)`) {
+    Right(pattern) -> pattern
+  | Left(error) -> fault(error.message)
+}
 
 /// The section number a heading's text begins with: `1.1` of `1.1 The
 /// shell`, `1` of `1. Run a program`, `E.17` of `Appendix E.17. ...` and `A`
 /// of `Appendix A. Grammar`; none for a heading that is not numbered.
 export fn number(text : String) : Optional(String) =
-    match String.stripPrefix(text, "Appendix ") {
-        Some(rest) -> appendixNumber(String.toList(rest))
-      | None -> sectionNumber(String.toList(text))
-    }
+    Optional.map(Regex.find(text, headingNumber), fn(found) = match found.groups {
+        [Some(appendix)] -> appendix
+      | _ -> found.text
+    })
 
-fn sectionNumber(chars : List(Char)) : Optional(String) =
-    match Citations.numberAt(chars) {
-        Some(#(found, rest)) ->
-            match rest {
-                ' ' :: _ -> Some(found)
-              | '.' :: ' ' :: _ -> Some(found)
-              | _ -> None
-            }
-      | None ->
-            None
-    }
-
-fn appendixNumber(chars : List(Char)) : Optional(String) =
-    match Citations.appendix(chars) {
-        Some(#(found, '.' :: _)) -> Some(found)
-      | _ -> None
+// A heading's number: a section's, `1` or `1.1`, and a space after it or a
+// dot and a space; or an appendix's capital letter, and its section or
+// none, and a dot after them. A number is read whole and never in part, so
+// that `Appendix E.17 Fs`, with no dot after the number, numbers nothing.
+let headingNumber : Regex.Pattern =
+    match Regex.compile(`^(?:\d+(?:\.\d+)?+(?=\.? )|Appendix ([A-Z](?:\.\d+)?+)\.)`) {
+        Right(pattern) -> pattern
+      | Left(error) -> fault(error.message)
     }
 
 //
@@ -243,20 +232,21 @@ export type Part = Part(section : String, name : String, anchor : String)
 
 /// The part a heading's text names, and none for any other heading.
 export fn part(text : String) : Optional(Part) = {
-    let #(section, rest) <- Citations.numberAt(String.toList(text));
-    match rest {
-        '.' :: following ->
-            match List.splitWhile(following, Char.isAsciiDigit) {
-                #(own, ' ' :: named) when own != [] -> {
-                    let name = String.fromList(named);
-                    Some(Part(=section, =name, anchor = section <> "-" <> slugBase(name)))
-                }
-              | _ ->
-                    None
-            }
+    let found <- Regex.find(text, partHeading);
+    match found.groups {
+        [Some(section), Some(name)] ->
+            Some(Part(=section, =name, anchor = section <> "-" <> slugBase(name)))
       | _ ->
             None
     }
+}
+
+// A part's heading: its section's number, a dot, its own number and a
+// space, and its name. The section's number is read whole, as
+// `headingNumber` reads one, so that `1.23 Name` is no part 23 of section 1.
+let partHeading : Regex.Pattern = match Regex.compile(`(?s)^(\d+(?:\.\d+)?+)\.\d+ (.*)`) {
+    Right(pattern) -> pattern
+  | Left(error) -> fault(error.message)
 }
 
 /// The parts of a document's sections, each section's by its number, each
@@ -384,19 +374,17 @@ fn githubAnchors(texts : List(String)) : List(String) = {
 }
 
 fn slugBase(heading : String) : String =
-    String.join(List.map(String.toList(String.toLower(heading)), slugPiece), "")
+    Regex.replace(String.toLower(heading),
+                  unslugged,
+                  fn(found) = if found.text == " " then "-" else "")
 
-fn slugPiece(char : Char) : String =
-    if char == ' ' then
-        "-"
-    else if Char.isAlpha(char)
-        || Char.isMark(char)
-        || Char.isNumber(char)
-        || char == '_'
-        || char == '-' then
-        Char.toString(char)
-    else
-        ""
+// A character a GitHub anchor drops or writes `-` for: any but a letter, a
+// mark, a number, `_` and `-`, Unicode's categories L, M and N as `Char` has
+// them.
+let unslugged : Regex.Pattern = match Regex.compile(`[^\p{L}\p{M}\p{N}_-]`) {
+    Right(pattern) -> pattern
+  | Left(error) -> fault(error.message)
+}
 
 //
 // The links
@@ -821,3 +809,32 @@ export fn chapter(found : String) : String =
         Some(#(first, _)) -> first
       | None -> found
     }
+
+//
+// Tests
+//
+
+/// A heading's number is read whole: a section's before a space or a dot
+/// and a space, an appendix's before a dot, and none where the number goes
+/// on. A part's section is read whole too, and its anchor is its name's
+/// GitHub anchor after the section's number.
+let readsNumbers =
+    Test.Case(name = "reads a heading's number and a part's",
+              run = fn() =
+                  Test.equal(#(List.map(["1.1 The shell",
+                                         "1. Run a program",
+                                         "Appendix E.17. `fs.ern`",
+                                         "Appendix A. Grammar",
+                                         "Appendix E.17 Fs",
+                                         "1.2.3 Deep"],
+                                        number),
+                               List.map(["11.2.8 Loading, and Reloading!",
+                                         "1.23 Name",
+                                         "11.2 Loading"],
+                                        part)),
+                             #([Some("1.1"), Some("1"), Some("E.17"), Some("A"), None, None],
+                               [Some(Part(section = "11.2",
+                                          name = "Loading, and Reloading!",
+                                          anchor = "11.2-loading-and-reloading")),
+                                None,
+                                None])))

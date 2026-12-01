@@ -142,22 +142,7 @@ Item 185 is taken on its date, before whatever item is in hand then.
 
 ### Then what a running program meets
 
-Item 189 comes first, then item 186's proposal. Item 4 is taken when ernest-httpd's
-proposal comes.
-
-- **189. The repository's tools take `Regex`**, added with the user on 2026-12-01 (the
-  log's *The Tools Take `Regex` First*). Nothing in the tree calls
-  the library but its own tests. `tools/citations.ern` is first: 247 lines that find
-  `§4.2`, `Appendix E.17` and `E.18` in a text character by character. Then, each where
-  a pattern reads shorter than what it replaces and nowhere else: `tools/documents.ern`,
-  a heading's level, a title's number and a text's tokens; `tools/site/links.ern`, a
-  numbered heading's key and an anchor's slug; `tools/words.ern`, a list item's start;
-  and the one-line tests of `tools/site/code_block.ern` and `tools/site/template.ern`.
-
-  What closes it: each tool's own tests and `make test-site` pass unchanged, and what the
-  writing shows of the library is said at once and entered in `language_feedback.md`,
-  where a match stands in its text above all, which G.13 leaves out until a program asks.
-  `libs/markdown`, `libs/http`, the standard library and the shell are not part of it.
+Item 186's proposal comes first. Item 4 is taken when ernest-httpd's proposal comes.
 
 - **186. A file read through one open**, issue 30 of Ernest's tracker, found 2026-11-30
   by ernest-httpd's session (the log's *A File Read in Ranges Is Read by Its Path*). Each
@@ -191,8 +176,9 @@ evidence (the log's *The First Hour Before the Tag*).
   [`language_feedback.md`](language_feedback.md) that the full review and the builds
   around it left once MVP 4.18's item 10 had decided six, the 21 the release review before 0.11.0 added, entries 321 to 341,
   entries 342 and 343, which a build of 2026-11-28 added, entries 344 to 346, which
-  the release review before 0.12.0 added, and entries 347 to 350, which the build of
-  `libs/regex` added, each a question where the report is true. Nothing is built before its verdict.
+  the release review before 0.12.0 added, entries 347 to 350, which the build of
+  `libs/regex` added, and entries 351 and 352, which item 189 added, each a question
+  where the report is true. Nothing is built before its verdict.
 
   They are decided by family, as the review's `decide` round was. The session searches the
   log for each entry and runs its program, and writes a verdict for each line against §0
@@ -517,6 +503,12 @@ Item 167, so that OTP's answer to its report may come first.
   `paragraph separator U+2029`, and a literal as Ernest writes it, `Io.show`'s and a
   help's, writes each as `\u{...}`. A diagnostic's source and the shell's input draw each
   as U+FFFD.
+- **189. The repository's tools take `Regex`**, closed 2026-12-01 (the log's *The Tools
+  Take `Regex` First* and *The Tools Take `Regex`, Built*). `tools/citations.ern` reads a
+  text's citations with one pattern, and `documents.ern`, `site/links.ern`, `words.ern`
+  and `site/code_block.ern` read a heading, a part, an anchor, a list item's start and a
+  file's line by patterns, every listing and the site the same byte for byte. What the
+  writing showed is feedback 351 and 352, item 176's, and new sites of 347.
 - **168. A row of the library's bench in a process of its own**, closed 2026-11-30 (the
   log's *A Timing in a Process of Its Own*). `ern_measure` makes each time and each count
   in a process of its own, a side's count before its time, and every host function is a

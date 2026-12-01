@@ -159,7 +159,7 @@ fn continuedBy(found : Optional(Session), lines : List(String)) : Session =
 // input; one that exports `main` is loaded.
 fn moduleButtons(lines : List(String)) : Buttons =
     match lines {
-        first :: _ when namesFile(first) -> CopyAlone
+        first :: _ when Regex.contains(first, fileLine) -> CopyAlone
       | _ when !isOneInput(lines) -> CopyAlone
       | _ when List.any(lines, fn(line) = String.startsWith(line, "export fn main(")) -> Load
       | _ -> Paste
@@ -235,20 +235,10 @@ let declaring : List(String) = ["type", "abstract", "foreign", "export"]
 
 // A first line that places its block in a file, `// net/http.ern`, the
 // file's path lowercase words, digits and `_` between `/`s (report §11.1).
-fn namesFile(line : String) : Bool =
-    match Optional.andThen(String.stripPrefix(line, "// "),
-                           fn(rest) = String.splitOnce(rest, ".ern")) {
-        Some(#(path, _)) ->
-            path != ""
-                && List.all(String.toList(path),
-                            fn(char) =
-                                char >= 'a' && char <= 'z'
-                                    || Char.isAsciiDigit(char)
-                                    || char == '_'
-                                    || char == '/')
-      | None ->
-            false
-    }
+let fileLine : Regex.Pattern = match Regex.compile(`^// [a-z0-9_/]+\.ern`) {
+    Right(pattern) -> pattern
+  | Left(error) -> fault(error.message)
+}
 
 fn sessionButtons(session : Optional(Session)) : Buttons =
     match session {

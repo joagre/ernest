@@ -105,7 +105,9 @@ numbered_name_test() ->
 
 numbered_names(File) ->
     Text = ern_repository:read(File),
-    Code = re:replace(Text, "'(?:[^'\\\\]|\\\\.)'|\"(?:[^\"\\\\]|\\\\.)*\"|//[^\n]*", "",
+    %% A character, a string, a raw string and a comment are no code
+    %% (report §2.5), so a pattern's `[a-z0-9]` names nothing.
+    Code = re:replace(Text, "'(?:[^'\\\\]|\\\\.)'|\"(?:[^\"\\\\]|\\\\.)*\"|`[^`]*`|//[^\n]*", "",
                       [global, {return, binary}]),
     Host = ["utf8", "utf16", "sha1", "sha256", "base64", "atan2", "crc32", "md5", "int64"],
     Meant = [<<"year10000">>, <<"yearMinus9999">>, <<"rfc850">>, <<"rfc3339">>, <<"http11">>,
