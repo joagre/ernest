@@ -94,24 +94,9 @@ shows, builds or decides, and whether both write one sentence. Item 2 moved to t
 2026-11-29 (*Item 2 First*), and items 191 to 193 before it on 2026-12-01 (*String
 Interpolation, Admitted*).
 
-### First, string interpolation
+### First, what a purge needs
 
-Item 193 is taken first, the user's word of 2026-12-01. Items 191, 192 and 194, the form,
-its one spelling and never a mixed line, are closed.
-
-- **193. The other repositories rewritten**, the user's word of 2026-12-01: ernest-httpd,
-  ernest-epx and ernest-template, each by its own session, as
-  [`clean_room.md`](clean_room.md) has it. An archive is made, and Ernest's session asks,
-  the template first, the user's word of that day: by an issue on the template's tracker,
-  and then by a message to each application's session, with the archive's path and its
-  commit. Each ask states the style guide's rules for an interpolation, never a mixed
-  line among them, the user's word of that day, and that a release of theirs that
-  carries the rewrite waits for Ernest's release that carries the form (the log's *The
-  Rewrite Waits for the Release*). What closes it: the issue and the two messages.
-
-### Then what a purge needs
-
-Item 2 comes next, placed first on 2026-11-29 with the user (the log's *Item 2 First*): it
+Item 2 is taken first, placed first on 2026-11-29 with the user (the log's *Item 2 First*): it
 matters most, and its reading's answers are worth having while the question is weighed
 outside the project.
 
@@ -543,6 +528,12 @@ Item 167, so that OTP's answer to its report may come first.
   *Never a Mixed Line, Built*). A chain of `<>` that joins a string literal to a name or a
   field is one interpolation, any other value in it bound first and held, which the style
   test holds; the sweep bound 118 values in 42 files.
+- **193. The other repositories rewritten**, closed 2026-12-01 (the log's *The Rewrite
+  Waits for the Release* and *The Other Repositories Asked*). The archive of `534071b4`
+  was made. ernest-template's issue 19 asks the rewrite of `tools/docs.ern`, and a message
+  to each application's session asks the rewrite of its own sources, each ask with the
+  style guide's paragraph, the lines Ernest's style test reports there, and that a
+  release that carries the rewrite waits for Ernest's release that carries the form.
 - **168. A row of the library's bench in a process of its own**, closed 2026-11-30 (the
   log's *A Timing in a Process of Its Own*). `ern_measure` makes each time and each count
   in a process of its own, a side's count before its time, and every host function is a
