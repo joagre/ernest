@@ -81,9 +81,11 @@ place([], Line, Column) -> {Line, Column};
 place([$\n | Rest], Line, _) -> place(Rest, Line + 1, 1);
 place([_ | Rest], Line, Column) -> place(Rest, Line, Column + 1).
 
-%% Report §2.1: a control character but tab, line feed and carriage return
-%% is an error wherever it stands, a comment and a doc block among them,
-%% so that no source carries one to a terminal; its help writes the escape
+%% Report §2.1: a control character but tab, line feed and carriage
+%% return, a bidirectional control and a line or a paragraph separator are
+%% each an error wherever they stand, a comment and a doc block among them,
+%% so that no source carries one to a terminal or reorders the line a
+%% reader sees; the first is refused, and its help writes the escape
 %% (§11.5).
 refuse_controls([], _, _) ->
     ok;
@@ -91,11 +93,22 @@ refuse_controls([$\n | Rest], Line, _) ->
     refuse_controls(Rest, Line + 1, 1);
 refuse_controls([Char | _], Line, Column) when Char < 16#20, Char =/= $\t, Char =/= $\r;
                                                Char >= 16#7F, Char =< 16#9F ->
-    error_at(Line, Column, io_lib:format("control character U+~4.16.0B", [Char]),
+    refused(Line, Column, "control character", Char);
+refuse_controls([Char | Rest], Line, Column) ->
+    case ern_literal:is_bidirectional_or_separator(Char) of
+        true -> refused(Line, Column, refused_kind(Char), Char);
+        false -> refuse_controls(Rest, Line, Column + 1)
+    end.
+
+-spec refused(pos_integer(), pos_integer(), string(), char()) -> no_return().
+refused(Line, Column, Kind, Char) ->
+    error_at(Line, Column, io_lib:format("~ts U+~4.16.0B", [Kind, Char]),
              lists:flatten(["a string or a character literal writes it `",
-                            ern_literal:escape(Char, none), "`"]));
-refuse_controls([_ | Rest], Line, Column) ->
-    refuse_controls(Rest, Line, Column + 1).
+                            ern_literal:escape(Char, none), "`"])).
+
+refused_kind(16#2028) -> "line separator";
+refused_kind(16#2029) -> "paragraph separator";
+refused_kind(_) -> "bidirectional control".
 
 %%
 %% Main loop. Acc is reversed; PreviousEnd is the end of the last token

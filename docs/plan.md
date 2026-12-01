@@ -142,19 +142,8 @@ Item 185 is taken on its date, before whatever item is in hand then.
 
 ### Then what a running program meets
 
-Item 190's decision comes first, then item 189, and then item 186's proposal. Item 4 is
-taken when ernest-httpd's proposal comes.
-
-- **190. Whether a source holds the fourteen**, a decision for the user, found 2026-12-01
-  (the log's *The Fourteen in Every Escape, Built*). §2.1 refuses a control character in
-  a source and not a bidirectional control or a line or a paragraph separator, so a string
-  literal or a comment may hold U+202E, and a diagnostic writes its source line as it
-  stands, reordered on a terminal; so does a terminal that shows the source for review. To
-  decide: §2.1 refuses the fourteen wherever they stand, as it refuses a control
-  character, a literal writing one as an escape, the session's lean, by principle 1 and
-  one set across the toolchain; or a diagnostic alone draws them in its source line, which
-  leaves the source reorderable; or a line of the known issues. The session puts it with
-  its recommendation, then the sentence and the build.
+Item 189 comes first, then item 186's proposal. Item 4 is taken when ernest-httpd's
+proposal comes.
 
 - **189. The repository's tools take `Regex`**, added with the user on 2026-12-01 (the
   log's *The Tools Take `Regex` First*). Nothing in the tree calls
@@ -520,8 +509,14 @@ Item 167, so that OTP's answer to its report may come first.
   Fourteen in Every Escape*, *The Fourteen in Every Escape, Built* and *A Peer's Name Holds
   None of the Fourteen*), issue 31 of the tracker. A fault's cause, what is typed at the
   prompt and a value quoted from `ernest.conf` or a manifest escape the fourteen characters
-  a refusal escapes, each in its own escape, as §11 states; `Io.show` is as it was. A
-  peer's name holds none of them (§12.5).
+  a refusal escapes, each in its own escape, as §11 states. A peer's name holds none of
+  them (§12.5).
+- **190. A source holds none of the fourteen**, closed 2026-12-01 (the log's *A Source
+  Holds None of the Fourteen*). §2.1 refuses them wherever they stand, as it refuses a
+  control character, as `bidirectional control U+202E`, `line separator U+2028` or
+  `paragraph separator U+2029`, and a literal as Ernest writes it, `Io.show`'s and a
+  help's, writes each as `\u{...}`. A diagnostic's source and the shell's input draw each
+  as U+FFFD.
 - **168. A row of the library's bench in a process of its own**, closed 2026-11-30 (the
   log's *A Timing in a Process of Its Own*). `ern_measure` makes each time and each count
   in a process of its own, a side's count before its time, and every host function is a

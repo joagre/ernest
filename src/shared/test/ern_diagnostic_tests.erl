@@ -16,6 +16,28 @@ control_picture_test() ->
                  "  |       ^\n",
                  lists:flatten(ern_diagnostic:format("main.ern", "/// a \e[2J\n", Diagnostic))).
 
+%% report §11.5, §2.1: the source shows a bidirectional control and a line
+%% or a paragraph separator as U+FFFD, one column, so the caret stays
+%% under it and none reorders or breaks the line on the terminal
+bidirectional_shown_test() ->
+    Diagnostic = #diagnostic{span = {1, 11, {1, 12}}, message = "bidirectional control U+202E"},
+    ?assertEqual("main.ern:1:11: bidirectional control U+202E\n"
+                 "1 | let s = \"a\x{FFFD}b\x{FFFD}c\"\n"
+                 "  |           ^\n",
+                 lists:flatten(ern_diagnostic:format("main.ern",
+                                                     [<<"let s = \"a">>, 16#202E, "b", 16#2028,
+                                                      "c\""],
+                                                     Diagnostic))),
+    Separator = #diagnostic{span = {2, 4, {2, 5}}, message = "line separator U+2028"},
+    ?assertEqual("main.ern:2:4: line separator U+2028\n"
+                 "1 | // \x{FFFD}\n"
+                 "2 | // \x{FFFD} \x{FFFD}\n"
+                 "  |    ^\n",
+                 lists:flatten(ern_diagnostic:format("main.ern",
+                                                     ["// ", 16#2029, "\n// ", 16#2028, " ",
+                                                      16#061C, "\n"],
+                                                     Separator))).
+
 %% report §11.5: the source shows a byte that begins no UTF-8 character
 %% as U+FFFD, one column. A regression test: the release review found
 %% `ern build` of such a source ending as a failure of ern itself

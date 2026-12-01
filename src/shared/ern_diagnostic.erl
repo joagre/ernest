@@ -128,11 +128,17 @@ decoded(<<Char/utf8, Rest/binary>>) -> [Char | decoded(Rest)];
 decoded(<<_, Rest/binary>>) -> [16#FFFD | decoded(Rest)];
 decoded(<<>>) -> [].
 
-%% Report §11.5: an excerpt shows a tab as a space and a control character
-%% as its picture, one column each, so that the caret stays under it and
-%% no control character of a source reaches the terminal.
+%% Report §11.5: an excerpt shows a tab as a space, a control character
+%% as its picture, and one of U+0080 to U+009F, a bidirectional control or
+%% a line or a paragraph separator (§2.1) as U+FFFD, one column each, so
+%% that the caret stays under it and none of a source's reaches the
+%% terminal to reorder or break the line.
 shown($\t) -> $\s;
 shown(Char) when Char < 16#20 -> 16#2400 + Char;
 shown(16#7F) -> 16#2421;
 shown(Char) when Char >= 16#80, Char =< 16#9F -> 16#FFFD;
-shown(Char) -> Char.
+shown(Char) ->
+    case ern_literal:is_bidirectional_or_separator(Char) of
+        true -> 16#FFFD;
+        false -> Char
+    end.

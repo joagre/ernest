@@ -203,10 +203,10 @@ bytes(Bytes, Limits) ->
     ["<<", join(Shown), ">>"].
 
 %% Report §11.2, §11: a text the toolchain writes on a line of its own, a
-%% fault's cause, in Ernest's escape: each control character as the escape
-%% a literal writes for it, and each bidirectional control and line or
-%% paragraph separator (ern_char:is_bidirectional_or_separator/1) as
-%% `\u{...}`, `\u{202E}`, so that none of a program's reaches the terminal
+%% fault's cause, in Ernest's escape: each control character, bidirectional
+%% control and line or paragraph separator (§2.1) as the escape a literal
+%% writes for it, `\u{202E}`, so that none of a program's reaches the
+%% terminal as itself, and every other character, a backslash among them,
 %% as itself. With `lines`, a line feed stays, for the host's stack; with
 %% `line`, it is `\n`, so that a fault is one line.
 -spec controls(unicode:unicode_binary(), line | lines) -> unicode:unicode_binary().
@@ -214,12 +214,8 @@ controls(Text, Keep) ->
     unicode:characters_to_binary([control(Char, Keep) || Char <- unicode:characters_to_list(Text)]).
 
 control($\n, lines) -> $\n;
-control(Char, _) when Char < 16#20; Char >= 16#7F, Char =< 16#9F -> ern_literal:escape(Char, none);
-control(Char, _) ->
-    case ern_char:is_bidirectional_or_separator(Char) of
-        true -> ern_literal:code_point_escape(Char);
-        false -> Char
-    end.
+control($\\, _) -> $\\;
+control(Char, _) -> ern_literal:escape(Char, none).
 
 join(Parts) -> lists:join(", ", Parts).
 

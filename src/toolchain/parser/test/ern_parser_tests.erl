@@ -456,7 +456,8 @@ or_pattern_test() ->
 %% alternatives it joins, and in a clause the help writes the clause's
 %% alternatives out whole, a literal, a pun, a size and `as` as written; a
 %% `let` and a parameter take no `or`, and have no help. A regression test,
-%% written after the code.
+%% written after the code. Report §2.1: a literal is written as Ernest
+%% writes it, a bidirectional control and a separator as `\u{...}`.
 or_inside_a_pattern_test() ->
     Refused = "an `or` stands between a clause's whole patterns",
     ?assertMatch({error, #diagnostic{message = Refused, span = {1, 13, {1, 26}}}},
@@ -469,6 +470,8 @@ or_inside_a_pattern_test() ->
     ?assertEqual({Refused, Help("[1, 3] or [2, 3] or []")}, Clause("[1 or 2, 3] or []")),
     ?assertEqual({Refused, Help("Some(\"a\\n\" as s) or Some('b' as s)")},
                  Clause("Some(\"a\\n\" as s or 'b' as s)")),
+    ?assertEqual({Refused, Help("Some(\"a\\u{202E}b\") or Some('\\u{2028}')")},
+                 Clause("Some(\"a\\u{202e}b\" or '\\u{2028}')")),
     ?assertEqual({Refused, Help("P(=x, y = -1) or P(=x, y = 2.5)")},
                  Clause("P(=x, y = -1 or 2.5)")),
     ?assertEqual({Refused, Help("#(A, C) as t or #(A, D) as t or #(B, C) as t or #(B, D) as t")},

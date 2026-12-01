@@ -74,14 +74,14 @@ fields(What, Item, Known) ->
 %% Report §11: a string the file gives, quoted as JSON writes it, each
 %% character one, in a fault that names a value not of its form: `"0.11"`.
 %% Every control character of §2.1, bidirectional control and line or
-%% paragraph separator (ern_char:is_bidirectional_or_separator/1) is
+%% paragraph separator (ern_literal:is_bidirectional_or_separator/1) is
 %% written as its escape there, `\u001B`, `\u202E`: the host's encoder
 %% writes those below U+0020 so, and passes the others as they are, which
 %% are written in its form and its capitals.
 -spec quoted(binary()) -> string().
 quoted(Text) ->
     lists:append([case ern_char:is_control(Char)
-                           orelse ern_char:is_bidirectional_or_separator(Char) of
+                           orelse ern_literal:is_bidirectional_or_separator(Char) of
                       true -> lists:flatten(io_lib:format("\\u~4.16.0B", [Char]));
                       false -> [Char]
                   end || Char <- unicode:characters_to_list(iolist_to_binary(json:encode(Text)))]).

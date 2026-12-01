@@ -56,12 +56,14 @@ fn controlFreeChar(char : Char) : String =
     else
         Char.toString(char)
 
-/// Report §11: a bidirectional control, U+061C, U+200E, U+200F, U+202A to
+/// Report §2.1: a bidirectional control, U+061C, U+200E, U+200F, U+202A to
 /// U+202E and U+2066 to U+2069, or a line or a paragraph separator, U+2028
-/// and U+2029, which every escape a job writes in escapes as it escapes a
-/// control character: `controlFree` as its bytes, and the shell's line of a
-/// fault's cause or of what was typed as Ernest's `\u{202E}`. A rule of
-/// §11's, not a class of the character's (§2.1).
+/// and U+2029, which no source holds, and which every escape a job writes
+/// in escapes as it escapes a control character (§11): `controlFree` as its
+/// bytes, and the shell's line of a fault's cause or of what was typed as
+/// Ernest's `\u{202E}`; the live region draws one typed as U+FFFD
+/// (§11.2). No class of the character's: `Char.isControl` keeps the
+/// control characters alone.
 export fn isBidirectionalOrSeparator(char : Char) : Bool =
     char == '\u{61C}'
         || char == '\u{200E}'

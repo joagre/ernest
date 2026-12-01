@@ -371,21 +371,25 @@ fn inputRows(region : Region) : List(String) =
              fn(#(index, line)) =
                  (if index == 0 then region.prompt else continuation) <> pictured(line))
 
-// Report §11.2, §11.5: a control character of what is typed is painted as
-// its picture, `␛` for U+001B, one of U+0080 to U+009F as U+FFFD, so that
-// none reaches the terminal as itself, a paste's or the history's among
-// them; the input keeps it as typed. A tab is painted by `expand`.
+// Report §11.2, §11.5: what is typed is painted as a diagnostic's source
+// is drawn, a control character as its picture, `␛` for U+001B, and one of
+// U+0080 to U+009F, a bidirectional control or a line or a paragraph
+// separator (§2.1) as U+FFFD, so that none reaches the terminal as itself,
+// a paste's or the history's among them, to reorder or break the row; the
+// input keeps it as typed. A tab is painted by `expand`.
 fn pictured(text : String) : String =
     String.join(List.map(String.toList(text), picture), "")
 
 fn picture(char : Char) : String = {
     let code = Char.toCodePoint(char);
-    if code == 9 || code >= 32 && code < 127 || code > 159 then
+    if code == 9 || code >= 32 && code < 127 then
         Char.toString(char)
     else if code < 32 then
         controlPicture(code)
     else if code == 127 then
         "\u{2421}"
+    else if code > 159 && !Refusal.isBidirectionalOrSeparator(char) then
+        Char.toString(char)
     else
         "\u{FFFD}"
 }
@@ -570,6 +574,17 @@ let picturesControls =
         let region = typed("x\u{1b}]0;t\u{7}y\u{7f}\u{85}", 10);
         Test.equal(#(inputRows(region), resting(region), column(region)),
                    #(["> x\u{241b}]0;t\u{2407}y\u{2421}\u{fffd}"], 0, 13))
+    })
+
+// Report §11.2, §11.5, §2.1: a bidirectional control and a line or a
+// paragraph separator typed or pasted are each painted as U+FFFD, one
+// column, as a diagnostic's source draws them, and the input holds them as
+// typed
+let picturesBidirectional =
+    Test.Case(name = "a bidirectional control or a separator is painted as U+FFFD", run = fn() = {
+        let region = typed("a\u{202E}b\u{2028}c", 5);
+        Test.equal(#(inputRows(region), region.typed, column(region)),
+                   #(["> a\u{FFFD}b\u{FFFD}c"], "a\u{202E}b\u{2028}c", 8))
     })
 
 let restsOnTheFirstRow =

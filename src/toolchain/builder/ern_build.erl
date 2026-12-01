@@ -937,14 +937,14 @@ bytes_text(Name) ->
 %% Report §11, §2.1: a text as a job writes it on standard output or
 %% standard error, in the job's own escape: each control character, each
 %% bidirectional control and each line or paragraph separator
-%% (ern_char:is_bidirectional_or_separator/1) as its bytes in UTF-8, each
+%% (ern_literal:is_bidirectional_or_separator/1) as its bytes in UTF-8, each
 %% `\xHH`, and every other character, a backslash among them, as itself; a
 %% text that holds none is as it was. A refusal's text is made so where the
 %% refusal is made, and a path where a line that is no refusal names it
 %% (path_text/1), since the path a job opens is the one shown/1 gives.
 -spec control_free(unicode:chardata()) -> string().
 control_free(Text) ->
-    lists:append([case is_control(Char) orelse ern_char:is_bidirectional_or_separator(Char) of
+    lists:append([case is_control(Char) orelse ern_literal:is_bidirectional_or_separator(Char) of
                       true -> lists:append([hex_byte(Byte)
                                             || <<Byte>> <= unicode:characters_to_binary([Char])]);
                       false -> [Char]

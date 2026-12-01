@@ -6152,6 +6152,29 @@ excerpt_draws_controls_test() ->
     ?assertMatch({_, _}, binary:match(Control, <<"1 | export fn f() : String = \"a\x{FFFD}b\"\n"
                                                  "  |                            ^\n"/utf8>>)).
 
+%% report §2.1, §11.5: a source that holds a bidirectional control is
+%% refused at it, and the excerpt draws it as U+FFFD, one column, with the
+%% caret under it, so that its bytes reach the terminal nowhere in what the
+%% build writes
+excerpt_draws_bidirectional_test() ->
+    {1, Output} = built(["export fn f() : String = \"a", 16#202E, "b\"\n"]),
+    ?assertMatch({_, _}, binary:match(Output, <<":1:28: bidirectional control U+202E\n">>)),
+    ?assertMatch({_, _}, binary:match(Output, <<"1 | export fn f() : String = \"a\x{FFFD}b\"\n"
+                                                "  |                            ^\n"/utf8>>)),
+    ?assertMatch({_, _}, binary:match(Output, <<"= help: a string or a character literal writes"
+                                                " it `\\u{202E}`\n">>)),
+    ?assertEqual(nomatch, binary:match(Output, <<16#E2, 16#80, 16#AE>>)).
+
+%% report §2.1, §2.5, §5.10: a help that writes a pattern back writes a
+%% string holding a bidirectional control as a literal writes it, with its
+%% escape
+pattern_help_escapes_bidirectional_test() ->
+    {1, Output} = built("export fn f(p : #(String, Int)) : Int = match p {\n"
+                        "    #(\"a\\u{202E}b\" or \"x\", 1) -> 1\n  | _ -> 0\n}\n"),
+    ?assertMatch({_, _}, binary:match(Output, <<"= help: write the clause's alternatives out:"
+                                                " `#(\"a\\u{202E}b\", 1) or #(\"x\", 1)`\n">>)),
+    ?assertEqual(nomatch, binary:match(Output, <<16#E2, 16#80, 16#AE>>)).
+
 %% report §2.5, §5.10: a help that writes a pattern back writes a carriage
 %% return as its escape
 pattern_help_escapes_a_return_test() ->
@@ -8468,7 +8491,7 @@ config_peer_name_control_test() ->
                  said(["config", "--config-dir", A, "--peer-dir", Peer])),
     ?assertEqual({ok, Before}, file:read_file(Conf)).
 
-%% report §11.3, §12.5, §11: `--peer-dir` refuses a directory whose name
+%% report §11.3, §12.5, §2.1, §11: `--peer-dir` refuses a directory whose name
 %% holds a bidirectional control, U+202E, since a peer's name holds none,
 %% quoting the name as JSON writes it, `\u202E`, and writes nothing
 config_peer_name_bidirectional_test() ->

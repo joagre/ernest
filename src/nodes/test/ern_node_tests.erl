@@ -396,11 +396,11 @@ peer_name_control_test() ->
                    {<<"a", 16#7F, "b">>, "\"a\\u007Fb\""},
                    {<<"a", 16#9B/utf8, "b">>, "\"a\\u009Bb\""}]).
 
-%% report §12.5, §11: a peer's name holds no bidirectional control, U+061C,
-%% U+200E, U+200F, U+202A to U+202E and U+2066 to U+2069, and no line or
-%% paragraph separator, U+2028 and U+2029, and the read refuses one, the
-%% name quoted as JSON writes it, `\u202E`; U+200D and U+00E9, beside them,
-%% are a name's
+%% report §12.5, §2.1, §11: a peer's name holds no bidirectional control,
+%% U+061C, U+200E, U+200F, U+202A to U+202E and U+2066 to U+2069, and no
+%% line or paragraph separator, U+2028 and U+2029, and the read refuses one,
+%% the name quoted as JSON writes it, `\u202E`; U+200D and U+00E9, beside
+%% them, are a name's
 peer_name_bidirectional_test() ->
     Dir = made(),
     Peer = other_key(),

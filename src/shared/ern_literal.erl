@@ -1,11 +1,13 @@
 %% A value as Ernest writes its literal, report §2.5 and Appendix E.9: a
 %% float's shortest digits laid out, and a string and a character with the
 %% escapes they need. The runtime's printer of values (ern_show),
-%% `Float.toString` and the parser's helps, which write a pattern back,
-%% each write a literal so, and the rule is written once, here.
+%% `Float.toString`, the parser's helps, which write a pattern back, and
+%% the lexer's, which writes an escape, each write a literal so, and the
+%% rule is written once, here, with §2.1's set of the characters beyond
+%% the control characters that no source holds and every escape escapes.
 -module(ern_literal).
 
--export([float_text/1, string_text/1, char_text/1, escape/2, code_point_escape/1]).
+-export([float_text/1, string_text/1, char_text/1, escape/2, is_bidirectional_or_separator/1]).
 
 %% Report Appendix E.9: the shortest digits that read back as the same
 %% value, which float_to_list/2's `short` gives, written plain from 0.0001
@@ -55,7 +57,9 @@ string_text(Text) -> [$", [escape(Char, $") || Char <- unicode:characters_to_lis
 char_text(Char) -> [$', escape(Char, $'), $'].
 
 %% Report §2.5: the escapes a literal needs, the quote being the literal's
-%% own, or `none` outside a literal.
+%% own, or `none` outside a literal. Report §2.1: a control character, a
+%% bidirectional control and a line or a paragraph separator, which no
+%% source holds, are written as `\u{...}`, `"a\u{202E}b"`.
 -spec escape(char(), char() | none) -> unicode:chardata().
 escape(Quote, Quote) -> [$\\, Quote];
 escape($\\, _) -> "\\\\";
@@ -63,11 +67,28 @@ escape($\n, _) -> "\\n";
 escape($\t, _) -> "\\t";
 escape($\r, _) -> "\\r";
 escape(Char, _) when Char < 16#20; Char >= 16#7F, Char =< 16#9F -> code_point_escape(Char);
-escape(Char, _) -> [Char].
+escape(Char, _) ->
+    case is_bidirectional_or_separator(Char) of
+        true -> code_point_escape(Char);
+        false -> [Char]
+    end.
 
 %% Report §2.5: a character as `\u{...}` writes it, its code point in hex,
-%% upper case and unpadded, `\u{1B}`, which a literal writes for a control
-%% character, and a fault's cause for a bidirectional control or a
-%% separator too (ern_show:controls/2, §11).
--spec code_point_escape(char()) -> string().
+%% upper case and unpadded, `\u{1B}`, `\u{202E}`.
 code_point_escape(Char) -> "\\u{" ++ integer_to_list(Char, 16) ++ "}".
+
+%% Report §2.1: a bidirectional control, U+061C, U+200E, U+200F, U+202A to
+%% U+202E and U+2066 to U+2069, or a line or a paragraph separator, U+2028
+%% and U+2029, which no source holds, as it holds no control character,
+%% and which every escape escapes as it escapes one (§11): a literal's and
+%% a fault's cause's, `\u{202E}` (escape/2, ern_show:controls/2), the job's
+%% own (ern_build:control_free/1) and JSON's (ern_conf:quoted/1). A peer's
+%% name holds none of them either (§12.5). It is no class of the
+%% character's, and Char.isControl keeps the control characters alone.
+-spec is_bidirectional_or_separator(char()) -> boolean().
+is_bidirectional_or_separator(Char) when Char < 16#061C; Char > 16#2069 ->
+    false;
+is_bidirectional_or_separator(Char) ->
+    lists:member(Char, [16#061C, 16#200E, 16#200F, 16#2028, 16#2029])
+        orelse (Char >= 16#202A andalso Char =< 16#202E)
+        orelse (Char >= 16#2066 andalso Char =< 16#2069).

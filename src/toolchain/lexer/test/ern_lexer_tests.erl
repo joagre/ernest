@@ -33,6 +33,54 @@ control_character_test() ->
     ?assertEqual({1, 10, "control character U+009B"}, refusal("let s = \"\x{9B}\"")),
     ?assertMatch([_ | _], tokens("let s = \"tab\there\"\r\n")).
 
+%% report §2.1: a bidirectional control, U+061C, U+200E, U+200F, U+202A to
+%% U+202E and U+2066 to U+2069, and a line or a paragraph separator, U+2028
+%% and U+2029, are each an error wherever they stand, as a control
+%% character is: in a comment, a doc block, a string, a character or a raw
+%% string literal, and between tokens, at the character's column. Report
+%% §11.5: the help line writes its escape. U+200D and U+00E9, beside them,
+%% are a source's
+bidirectional_refused_test() ->
+    Fourteen = [16#061C, 16#200E, 16#200F, 16#202A, 16#202B, 16#202C, 16#202D, 16#202E,
+                16#2066, 16#2067, 16#2068, 16#2069, 16#2028, 16#2029],
+    Places = [{"// a ", " comment\n", 6}, {"/* a ", " */\n", 6}, {"/// a ", " doc\n", 7},
+              {"let s = \"a", "b\"\n", 11}, {"let c = '", "'\n", 10},
+              {"let r = `a", "b`\n", 11}, {"let x =", "1\n", 8}],
+    lists:foreach(fun(Char) ->
+                      Kind = case Char of
+                                 16#2028 -> "line separator";
+                                 16#2029 -> "paragraph separator";
+                                 _ -> "bidirectional control"
+                             end,
+                      Message = lists:flatten(io_lib:format("~ts U+~4.16.0B", [Kind, Char])),
+                      [?assertEqual({Char, {2, Column, Message}},
+                                    {Char, refusal(["\n", Before, Char, After])})
+                       || {Before, After, Column} <- Places]
+                  end, Fourteen),
+    Refused = fun(Text) ->
+                  {error, #diagnostic{span = {Line, Column, _}, message = Message, help = Help}} =
+                      ern_lexer:tokenize(Text),
+                  {Line, Column, Message, Help}
+              end,
+    ?assertEqual({1, 11, "bidirectional control U+202E",
+                  "a string or a character literal writes it `\\u{202E}`"},
+                 Refused([<<"let s = \"a">>, 16#202E, <<"b\"">>])),
+    ?assertEqual({1, 6, "line separator U+2028",
+                  "a string or a character literal writes it `\\u{2028}`"},
+                 Refused(["// a ", 16#2028, " comment"])),
+    ?assertEqual({1, 10, "paragraph separator U+2029",
+                  "a string or a character literal writes it `\\u{2029}`"},
+                 Refused(["let c = '", 16#2029, "'"])),
+    ?assertEqual({1, 8, "bidirectional control U+061C",
+                  "a string or a character literal writes it `\\u{61C}`"},
+                 Refused(["let x =", 16#061C, "1"])),
+    %% the first of a control character and one of these is refused
+    ?assertEqual({1, 4, "control character U+001B"}, refusal(["// \e ", 16#202E])),
+    ?assertEqual({1, 4, "bidirectional control U+202E"}, refusal(["// ", 16#202E, " \e"])),
+    ?assertMatch([{string, <<"a", 16#200D/utf8, 16#E9/utf8, "b">>}],
+                 tokens(["// ", 16#200D, 16#E9, "\n\"a", 16#200D, 16#E9, "b\""])),
+    ?assertMatch([{string, <<"a", 16#202E/utf8, "b">>}], tokens("\"a\\u{202E}b\"")).
+
 %% report §2.4
 reserved_words_test() ->
     ?assertEqual([type, abstract, receiving, foreign, match, 'when', 'receive', 'after', 'or',
