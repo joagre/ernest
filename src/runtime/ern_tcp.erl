@@ -27,6 +27,12 @@
 %% hibernates after a millisecond's wait, the host's shortest timer.
 -define(TLS_HIBERNATION, [{hibernate_after, 1}]).
 
+%% Report Appendix E.18: the transport the host's ssl runs a connection
+%% over, gen_tcp but that its shutdown of both ways and its close first
+%% drop what has arrived unread (ern_tls_transport), with gen_tcp's tags.
+-define(TLS_TRANSPORT,
+        [{cb_info, {ern_tls_transport, tcp, tcp_closed, tcp_error, tcp_passive}}]).
+
 %% Report Appendix E.18: a listener's backlog, the largest the host keeps,
 %% which the kernel lowers to its own limit. The host keeps a backlog's
 %% low 16 bits, so that 65536 listens with none (docs/otp_bugs.md, 20).
@@ -293,10 +299,11 @@ held_open(Open, Transport, Socket) ->
 
 %% Report Appendix E.18: what a listener's kind adds, its transport, its
 %% site and, over TLS, the server's certificate, its chain after it, and
-%% its key, and the refusal of a renegotiation a client asks for over TLS
-%% 1.2, so that a connection's parameters are its handshake's over both
-%% versions. A key that is not the certificate's is refused before the
-%% host is given the two (is_another_key/2).
+%% its key, the refusal of a renegotiation a client asks for over TLS 1.2,
+%% so that a connection's parameters are its handshake's over both
+%% versions, and the transport the host's ssl runs each connection over.
+%% A key that is not the certificate's is refused before the host is given
+%% the two (is_another_key/2).
 listening(plain) ->
     {gen_tcp, <<"Tcp.listen">>, []};
 listening({tls, {'Path', Certificate}, {'Path', Key}}) ->
@@ -310,7 +317,7 @@ listening({tls, {'Path', Certificate}, {'Path', Key}}) ->
                 false ->
                     {ssl, <<"Tcp.listenTls">>,
                      [{certfile, CertificateFile}, {keyfile, KeyFile},
-                      {client_renegotiation, false} | ?TLS_HIBERNATION]}
+                      {client_renegotiation, false} | ?TLS_HIBERNATION ++ ?TLS_TRANSPORT]}
             end
     end.
 
@@ -460,9 +467,9 @@ connect(Tcp, Host, Port, Kind, Deadline, Owner, Reply) ->
     end.
 
 %% Report Appendix E.18: what a connect's kind adds, its transport, its site
-%% and, over TLS, the check of the far end's certificate and the host's
-%% name the far end is told, or the error of the file of the check's
-%% certificates.
+%% and, over TLS, the check of the far end's certificate, the host's name
+%% the far end is told and the transport the host's ssl runs the
+%% connection over, or the error of the file of the check's certificates.
 connecting(plain, _) ->
     {gen_tcp, <<"Tcp.connect">>, []};
 connecting({tls, Verification}, Host) ->
@@ -470,7 +477,8 @@ connecting({tls, Verification}, Host) ->
     case verification(Verification, Reference) of
         {error, Error} -> {error, Error};
         Checked ->
-            {ssl, <<"Tcp.connectTls">>, Checked ++ server_name(Reference) ++ ?TLS_HIBERNATION}
+            {ssl, <<"Tcp.connectTls">>,
+             Checked ++ server_name(Reference) ++ ?TLS_HIBERNATION ++ ?TLS_TRANSPORT}
     end.
 
 %% Report Appendix E.18: `Verified(caFile)` checks the far end's certificate
@@ -927,13 +935,27 @@ writer(Transport, Socket, SocketProcess, open) ->
 writing(Transport, Socket, SocketProcess) ->
     receive
         {write, Bytes, Reply} ->
-            Sent = Transport:send(Socket, Bytes),
-            ern_rt:answer(Reply, case Sent of
-                                     ok -> {'Right', 'Unit'};
-                                     {error, Error} -> {'Left', io_error(Transport, Error)}
-                                 end),
-            SocketProcess ! {written, Sent},
-            writing(Transport, Socket, SocketProcess)
+            sending(Transport, Socket, SocketProcess, Bytes, Reply)
+    end.
+
+%% Report Appendix E.18: "Once the host's send has answered every write the
+%% socket holds, the socket holds none of their bytes." The writer still
+%% references the binaries it has sent until it is next collected, which a
+%% writer that waits is not; so once its mailbox holds no write, it is
+%% collected before it waits.
+sending(Transport, Socket, SocketProcess, Bytes, Reply) ->
+    Sent = Transport:send(Socket, Bytes),
+    ern_rt:answer(Reply, case Sent of
+                             ok -> {'Right', 'Unit'};
+                             {error, Error} -> {'Left', io_error(Transport, Error)}
+                         end),
+    SocketProcess ! {written, Sent},
+    receive
+        {write, Next, NextReply} ->
+            sending(Transport, Socket, SocketProcess, Next, NextReply)
+    after 0 ->
+        erlang:garbage_collect(),
+        writing(Transport, Socket, SocketProcess)
     end.
 
 %% Report Appendix E.18: a write given before the socket's process knew that
@@ -1096,12 +1118,16 @@ ending(ssl, _) ->
 %% socket open, with its descriptor, for as long as the far end takes
 %% nothing, and once the socket's owner has ended no process can stop that;
 %% so a socket with bytes waiting is handed to a closer. A socket over TLS
-%% is too, since ssl's close writes the record that ends the connection and
-%% waits for the far end's answer, in two waits of 5 seconds of its own
-%% whatever time it is given (docs/otp_bugs.md, 10). Where the host can no
-%% longer read the socket's statistics, or give it to the closer, its
-%% connection has gone, and it is closed here; the closer then ends with
-%% the socket's process (closer/1).
+%% is too, since the record that ends the connection waits in the host's
+%% queue as the socket's bytes do. Where the host can no longer read the
+%% socket's statistics, or give it to the closer, its connection has gone,
+%% and it is closed here; the closer then ends with the socket's process
+%% (closer/1).
+%%
+%% Under the runtime's transport ssl's close no longer waits for the far
+%% end's answer (ern_tls_transport); the wait left is the host's sender's,
+%% to write the record behind bytes the far end has not taken, up to 5
+%% seconds of its own whatever time it is given (docs/otp_bugs.md, 10).
 %%
 %% Report Appendix E.18: over TCP the far end reads the connection's close
 %% straight after the last of the bytes. So a socket over TCP handed to its
@@ -1156,7 +1182,8 @@ close_socket(Transport, Socket, Ending) ->
             catch
                 error:system_limit ->
                     _ = Inet:setopts(Socket, [{linger, {true, 0}}]),
-                    closed_here(Transport, Socket)
+                    _ = Transport:close(Socket),
+                    none
             end;
         _ ->
             closed_here(Transport, Socket)
@@ -1165,8 +1192,20 @@ close_socket(Transport, Socket, Ending) ->
 %% The host's socket closed by the socket's process, which no closer
 %% finishes.
 closed_here(Transport, Socket) ->
-    _ = Transport:close(Socket),
+    host_closed(Transport, Socket),
     none.
+
+%% Report Appendix E.18: the host's socket closed, what has arrived and no
+%% read has taken dropped just before, so that it resets nothing: over TCP
+%% here, and over TLS by the transport the host's ssl closes through, after
+%% the record that ends the connection (ern_tls_transport). Over TCP a close
+%% with a linger of no time drops nothing first, since it resets the
+%% connection; over TLS the transport drops before that close too.
+host_closed(gen_tcp, Socket) ->
+    ern_tls_transport:emptied(Socket),
+    gen_tcp:close(Socket);
+host_closed(ssl, Socket) ->
+    ssl:close(Socket).
 
 %% Report Appendix E.18: a socket's closer, waiting for the host's socket,
 %% which the socket's process gives it with what the host held then
@@ -1185,17 +1224,21 @@ closer(SocketProcess) ->
 %% Report Appendix E.18: the closer looks at what the host still holds, at
 %% once and then each time after as long as has passed since the socket's
 %% end, Ended, a millisecond at least and LINGER_CHECK at most. Nothing left
-%% closes the socket. Nothing taken for 5 seconds, or 3 minutes since the
+%% closes the socket, what has arrived unread dropped first
+%% (host_closed/2). Nothing taken for 5 seconds, or 3 minutes since the
 %% end, drops the rest and resets the connection, which the host's close
 %% does with a linger of no time.
 %%
 %% Over TLS once the handshake has ended, nothing left first has the host
 %% write the record that ends the connection, by its shutdown of both ways,
 %% which returns at once only where the host holds none of the socket's
-%% bytes, and behind them waits 10 seconds of its own; the look then goes on
+%% bytes, and behind them waits for the host's sender to write the record,
+%% up to 5 seconds of its own (docs/otp_bugs.md, 10); the look then goes on
 %% at once, since a record written while the kernel's buffer is full waits
 %% in the host's queue as the bytes did, and the host's close comes once
-%% none of it is left.
+%% none of it is left. Under the runtime's transport neither the shutdown
+%% nor the close waits for the far end's answer (ern_tls_transport), so the
+%% reset at the bound comes up to those 5 seconds later than over TCP.
 lingering(Transport, Socket, Ending, Pending, Moved, Ended) ->
     Inet = inet_module(Transport),
     Now = erlang:monotonic_time(millisecond),
@@ -1206,7 +1249,7 @@ lingering(Transport, Socket, Ending, Pending, Moved, Ended) ->
             _ = ssl:shutdown(Socket, read_write),
             lingering(Transport, Socket, close, Pending, Now, Ended);
         {ok, [{send_pend, 0}]} ->
-            Transport:close(Socket);
+            host_closed(Transport, Socket);
         {ok, [{send_pend, Left}]} when Left < Pending, InTime ->
             receive after Ms -> ok end,
             lingering(Transport, Socket, Ending, Left, Now, Ended);
@@ -1224,9 +1267,9 @@ lingering(Transport, Socket, Ending, Pending, Moved, Ended) ->
             ok
     end.
 
-%% Report Appendix E.18: a write is answered once the socket has taken the
-%% bytes, by the writer, which gen_tcp holds while the connection is
-%% behind, or `Left(Timeout)` when the milliseconds pass first, which does
+%% Report Appendix E.18: a write is answered when the host's send answers,
+%% by the writer, which gen_tcp holds while it holds bytes past its high
+%% watermark, or `Left(Timeout)` when the milliseconds pass first, which does
 %% not undo the write: the writer's later answer is dropped as a second
 %% answer is (E.0 shape rule 8). A write given while the handshake runs
 %% waits for it so.

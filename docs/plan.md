@@ -142,37 +142,11 @@ Item 185 is taken on its date, before whatever item is in hand then.
 
 ### Then what a running program meets
 
-Item 122 and the two open halves of issue 23 are one design, what a socket's end holds,
-drops and tells: [`proposals/socket_end/proposal.md`](proposals/socket_end/proposal.md),
-decided with the user on 2026-11-30 (the log's *The Socket's End, Decided*). E.18 and
-E.21 state it, read cold once, and item 122 is its build. Items 188 and 189 follow
-it, and then item 186's proposal. Item 4 is taken when ernest-httpd's proposal comes.
+Items 188 and 189 come first, and then item 186's proposal. Item 4 is taken when
+ernest-httpd's proposal comes.
 
-- **122. A socket's end, built**, the proposal's five decisions and the sentences a run
-  showed false (the log's *The Socket's End, Decided*). As a socket ends, what arrived
-  unread is dropped before the host's socket closes, over TCP and TLS. The writer lets go
-  of the writes it has sent once it holds none, its cost shown as a fraction of a write
-  where a connection writes small pieces often. A read answers `Closed` for a reset, and
-  no function ends a socket at once, whose line is in the known issues.
-
-  Decided with the user on 2026-12-01, after a prototype (the log's *The Transport
-  Module and What Has Arrived*): over TLS the emptying runs in a transport module under
-  the host's `ssl`, in its shutdown and its close, and over TCP and TLS it is bounded by
-  the kernel's buffer for receiving as it begins. The prototype's diff, its module and
-  its far ends are the build's start, kept with the project's probes,
-  `mvp45_item122/transport/`. E.18's sentences of that day were read cold and mended
-  (the log's *The Emptying's Sentences, Read Cold*).
-
-  What closes it: a test for each new sentence of E.18 and E.21, far ends not written in
-  Ernest among them, as the proposal's probes were; the proposal's cases of bytes unread
-  at the close, lost today, read whole and to a clean end; `Tcp.close` answering no later
-  than it does; and `make test-full`. Issue 23 of the tracker is answered then.
-
-  The four things the first cold reading found unsaid are shown and stated in E.18, and
-  the build tests each. It sweeps what the module changes: the line of the known issues
-  that says 15 seconds over TLS, and `tcp.ern`'s page for `close`.
 - **188. The fourteen characters in every escape**, decided with the user on 2026-11-30
-  (the log's *The Fourteen in Every Escape*), built after item 122. Issue 31's build
+  (the log's *The Fourteen in Every Escape*). Issue 31's build
   wrote a bidirectional control and a line or a paragraph separator as its bytes in a
   refusal (§11). The three other places a job writes a value in an escape follow, each
   in its own: a fault's cause and what is typed at the prompt, `\u{202E}`, and a value
@@ -200,8 +174,7 @@ it, and then item 186's proposal. Item 4 is taken when ernest-httpd's proposal c
   another is renamed over it is the old file's first ranges and the new one's later: a
   server that sends a large file a piece at a time sends a body of mixed bytes at a deploy.
 
-  A design of its own, in a proposal, after item 122's. The lean: an open file is
-  a process, as a socket and a started program are, read-only at first, owned and ended
+  A design of its own, in a proposal. The lean: an open file is a process, as a socket and a started program are, read-only at first, owned and ended
   with its owner. Weighed in it: a fold over a file's pieces, a read that only refuses a
   file that changed, and whether an open file writes and syncs.
 - **4. Whether `Tcp` hands a listener over**, feedback 261, added with the user on 2026-11-17
@@ -533,6 +506,14 @@ Item 167, so that OTP's answer to its report may come first.
   of its shim, as Appendix G.13 states it. It ships at 1.2 to 2.2 times the host's `re`,
   the user's word; the boundary's check, the largest part of what is added, is feedback
   350, item 176's.
+- **122. A socket's end, built**, closed 2026-12-01 (the log's *The Socket's End,
+  Decided*, *The Transport Module and What Has Arrived* and *A Socket's End, Built*), and
+  with it the two halves of issue 23 of the tracker left open. As a socket ends, what arrived unread
+  is dropped before the host's socket closes, bounded by the kernel's buffer for receiving,
+  over TLS by `ern_tls_transport`, a transport under the host's `ssl`; the reset at the bound
+  over TLS comes up to 5 seconds late where it came up to 10. The writer is collected once
+  it has answered a write and finds no other. A reset reads as `Closed`, and no function
+  ends a socket at once, which the known issues hold.
 - **168. A row of the library's bench in a process of its own**, closed 2026-11-30 (the
   log's *A Timing in a Process of Its Own*). `ern_measure` makes each time and each count
   in a process of its own, a side's count before its time, and every host function is a

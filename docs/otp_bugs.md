@@ -457,7 +457,7 @@ Filed 2026-11-15 as [erlang/otp#12212](https://github.com/erlang/otp/issues/1221
 
 A comment of 2026-11-28 gives #12237 a second symptom of the alert's wait, a call to a connection whose handshake failed held 5,000 ms, gone with `alert_timeout` 0, which Ernest sets since that day (the log's *The Host's Wait After Its Alert Goes*), and says that the setting leaves this report's two waits as they are: its reproduction still printed 10002 ms.
 
-Found on 2026-11-01, building TLS in `Tcp` (the log's *TLS in `Tcp` and a Terminal in `Os`*, *The TLS linger bound*), and measured on 2026-11-02; `src/runtime/ern_tcp.erl`'s `close_socket/3` hands a socket over TLS to its closer, and Appendix E.18 states the host's bound, up to 10 seconds past the one it states for a plain socket.
+Found on 2026-11-01, building TLS in `Tcp` (the log's *TLS in `Tcp` and a Terminal in `Os`*, *The TLS linger bound*), and measured on 2026-11-02; `src/runtime/ern_tcp.erl`'s `close_socket/3` hands a socket over TLS to its closer, and Appendix E.18 states the host's bound, up to 5 seconds past the one it states for a plain socket, since the runtime's transport under `ssl`, `src/runtime/ern_tls_transport.erl`, takes the close off its wait for the peer's close.
 
 **Title:** ssl:close/2 closes a TLS connection in its own two 5-second waits whatever Timeout it is given
 

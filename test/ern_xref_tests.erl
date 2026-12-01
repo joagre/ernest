@@ -193,4 +193,12 @@ called_by_name() ->
         %% the count of its parameters, which the checker holds a
         %% declaration to; the compiler calls show/2, the descriptor of the
         %% value's type after the value, and no code calls this one
-        ++ [{ern_io, show, 1}].
+        ++ [{ern_io, show, 1}]
+        %% Report Appendix E.18: the transport the host's ssl runs a
+        %% connection over, which it calls by the name ern_tcp's cb_info
+        %% gives it
+        ++ [{ern_tls_transport, Function, Arity}
+            || {Function, Arity} <- [{listen, 2}, {accept, 2}, {connect, 4}, {send, 2},
+                                     {shutdown, 2}, {close, 1}, {setopts, 2}, {getopts, 2},
+                                     {getstat, 2}, {peername, 1}, {sockname, 1}, {port, 1},
+                                     {controlling_process, 2}]].

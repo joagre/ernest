@@ -4,16 +4,17 @@
 -include_lib("eunit/include/eunit.hrl").
 -include_lib("public_key/include/public_key.hrl").
 
--export([at_the_file_limit/0, tls_connection_of/1, tls_taken/2, pki/0]).
+-export([at_the_file_limit/0, tls_connection_of/1, closed_at_a_full_table/1, tls_taken/2, pki/0]).
 
 %% Report Appendix E.18: the window in which a socket that has ended may
 %% send what the far end has not taken with nothing taken; the longest
 %% wait of a socket that has ended between two looks at what the host
-%% holds, a fifth of the window; and the time the host's ssl takes to
-%% close a connection, in two waits of 5 seconds of its own.
+%% holds, a fifth of the window; and the time the host's ssl may take to
+%% close a connection over the runtime's transport, its sender's wait of 5
+%% seconds to write the record that ends the connection.
 -define(LINGER_IDLE, 5000).
 -define(LINGER_CHECK, (?LINGER_IDLE div 5)).
--define(TLS_CLOSE, 10000).
+-define(TLS_CLOSE, 5000).
 
 %% Report Appendix E.18: the time after a socket's end from which the
 %% closer it made waits at least as long between two looks, at whose start
@@ -2308,35 +2309,28 @@ gone(HostSockets, Ms) ->
                    end].
 
 %% report Appendix E.21, E.18: a socket's memory counts its writer's, which
-%% holds the bytes it wrote until it runs again, where the socket's own
-%% process has let them go and no line of `:processes` would show them
-%% otherwise; and the socket holds no closer before it ends, which it makes
-%% as it ends. A regression test, written after the code; the closer's
-%% absence after the code too, which made it with the socket. It does not
-%% cover a socket over TLS, whose writer is the same process.
+%% references the bytes of a write while the host holds it back, where the
+%% socket's own process has let them go and no line of `:processes` would
+%% show them otherwise; and the socket holds no closer before it ends,
+%% which it makes as it ends. Against a far end that takes nothing, the host
+%% holds bytes once writes of 4 MiB are answered, and a write of a megabyte
+%% given HELD milliseconds then waits in the host's send. A regression test,
+%% written after the code; the closer's absence after the code too, which
+%% made it with the socket. It does not cover a socket over TLS, whose
+%% writer is the same process.
 socket_memory_counts_its_writer_test() ->
     Size = 1 bsl 20,
     Self = self(),
     ok = ern_waits:with_room(fun() ->
          quietly(
            fun() ->
-               EntryProcess = self(),
                {'Right', Listener} = listen(0),
                {'Right', Port} = port(Listener),
-               FarEnd = spawn(fun() ->
-                                  {ok, Connected} = gen_tcp:connect("127.0.0.1", Port,
-                                                                    [binary, {active, false}]),
-                                  {ok, _} = gen_tcp:recv(Connected, Size),
-                                  EntryProcess ! taken,
-                                  receive close -> gen_tcp:close(Connected) end
-                              end),
+               FarEnd = python_end(Port, tcp, go, 0),
                {'Right', Socket} = accept(Listener, 5000),
-               _ = ern_rt:spawn(fun() ->
-                                    write(Socket, binary:copy(<<0>>, Size)),
-                                    EntryProcess ! written
-                                end, <<"M.write:1">>),
-               receive written -> ok end,
-               receive taken -> ok after 5000 -> error(not_taken) end,
+               _ = python_connected(FarEnd),
+               _ = held_by(Socket, host_socket(Socket), 1 bsl 22),
+               {'Left', 'Timeout'} = write(Socket, binary:copy(<<0>>, Size), ?HELD),
                Process = ern_rt:process_of(Socket),
                erlang:garbage_collect(Process),
                {binary, Own} = erlang:process_info(Process, binary),
@@ -2345,8 +2339,9 @@ socket_memory_counts_its_writer_test() ->
                                  erlang:process_info(Pid, current_function)
                                      =:= {current_function, {ern_tcp, closer, 1}}],
                {'Some', {'Status', _, _, _, Memory}} = ern_rt:status(Process),
-               Self ! {counted, {Own, Closers, Memory >= Size}},
-               FarEnd ! close
+               _ = socket_close_sent(Socket),
+               <<_/binary>> = python_go(FarEnd),
+               Self ! {counted, {Own, Closers, Memory >= Size}}
            end)
          end),
     ?assertEqual({[], [], true}, ern_waits:wait(counted)).
@@ -4045,6 +4040,919 @@ close_without_the_far_ends_answer() ->
     after
         [erlang:trace_pattern(MFA, false, [global]) || MFA <- Traced]
     end.
+
+%% report Appendix E.18: as a socket ends, what has arrived and its program
+%% has not read is dropped just before the host's socket closes, over TLS
+%% after the record that ends the connection, and so resets nothing. A far
+%% end sends 20000 bytes, within the kernel's buffer for receiving, and
+%% reads only once the socket has ended: it reads every byte the socket
+%% wrote and then a clean end, over TCP and over TLS, the socket closed,
+%% killed or ended with its program, and its host's socket closed by the
+%% socket's process or, where the host held bytes at the end, by its closer
+%% once the far end has taken them.
+%%
+%% Written first, a regression test: before the drop the far end read a reset
+%% over TCP wherever the host held none of the socket's bytes at its end;
+%% over TLS the host's own wait for the far end's answer to the record read
+%% what had arrived
+unread_bytes_reset_nothing_test_() ->
+    {timeout, 60,
+     fun() ->
+         #{server := Server} = pki(),
+         Cases = [{Kind, End, Size} || Kind <- [tcp, tls],
+                                       {End, Size} <- [{close, 1000}, {close, 1 bsl 22},
+                                                       {kill, 1000}, {ending, 1000},
+                                                       {ending, 1 bsl 22}]],
+         ?assertEqual([{Case, iolist_to_binary([integer_to_list(Size), " end"])}
+                       || {_, _, Size} = Case <- Cases],
+                      [ended_unread(Server, Case) || Case <- Cases])
+     end}.
+
+%% A socket over Kind written Size bytes, ended End while 20000 bytes of its
+%% far end's wait unread: what the far end then read and how its connection
+%% ended. The far end is this process's, so that it outlives the program.
+ended_unread(Server, {Kind, End, Size} = Case) ->
+    Self = self(),
+    Runner = erlang:spawn_link(
+               fun() ->
+                   ok = quietly(
+                          fun() ->
+                              {'Right', Listener} = listener_of(Kind, Server),
+                              {'Right', Port} = port(Listener),
+                              Self ! {listening, self(), Port},
+                              {'Right', Socket} = accept(Listener, 5000),
+                              receive connected -> ok end,
+                              {'Right', 'Unit'} = write(Socket, binary:copy(<<1>>, Size)),
+                              case End of
+                                  close ->
+                                      ok = ended_by(Socket, fun() -> closing(Socket) end);
+                                  kill ->
+                                      ok = ended_by(Socket, fun() -> ern_rt:kill(Socket) end);
+                                  ending ->
+                                      ok
+                              end
+                          end),
+                   Self ! {ran, self()}
+               end),
+    {EntryProcess, Port} = receive {listening, Entry, Listened} -> {Entry, Listened} end,
+    FarEnd = python_end(Port, Kind, go, 20000),
+    _ = python_connected(FarEnd),
+    EntryProcess ! connected,
+    receive {ran, Runner} -> ok end,
+    {Case, python_go(FarEnd)}.
+
+%% A close of Socket made by a process of its own, which may answer at once
+%% or wait on the far end.
+closing(Socket) ->
+    _ = ern_rt:spawn(fun() -> close(Socket) end, <<"closing">>),
+    ok.
+
+%% report Appendix E.18: the drop reads what the kernel's buffer for
+%% receiving holds until it holds none, or until the bytes dropped reach the
+%% buffer's size as the drop began, and waits for no more: against a far end
+%% that sends 2000000 bytes, more than the buffer holds, and one that sends
+%% as fast as it can, the drop reads fewer bytes than that size and a piece,
+%% and the close answers, over TCP and over TLS. The drop's reads are the
+%% host's, traced: its `recbuf` read as it begins, and each read of no wait
+%% with what it answered. Whether the far end then reads a reset is not
+%% tested: the drop may end at a moment with nothing arrived. Written with
+%% the code
+drop_waits_for_no_more_test_() ->
+    {timeout, 60,
+     fun() ->
+         #{server := Server} = pki(),
+         Cases = [{Kind, Mode} || Mode <- [flood, hose], Kind <- [tcp, tls]],
+         ?assertEqual([{Case, 'Unit', true} || Case <- Cases],
+                      [dropped_against(Server, Case) || Case <- Cases])
+     end}.
+
+%% A socket over Kind whose far end sends as Mode says, closed: the close's
+%% answer, and whether each drop read fewer bytes than its bound and a
+%% piece, at least one drop made.
+dropped_against(Server, {Kind, Mode} = Case) ->
+    Self = self(),
+    Traced = [{inet, getopts, 2}, {gen_tcp, recv, 3}],
+    _ = erlang:trace_pattern({inet, getopts, 2}, [{['_', [recbuf]], [], [{return_trace}]}],
+                             [global]),
+    _ = erlang:trace_pattern({gen_tcp, recv, 3}, [{['_', 0, 0], [], [{return_trace}]}], [global]),
+    try
+        ok = quietly(
+               fun() ->
+                   {'Right', Listener} = listener_of(Kind, Server),
+                   {'Right', Port} = port(Listener),
+                   FarEnd = python_end(Port, Kind, Mode, 2000000),
+                   {'Right', Socket} = accept(Listener, 5000),
+                   _ = python_connected(FarEnd),
+                   {'Right', 'Unit'} = write(Socket, <<"w">>),
+                   SocketPid = ern_rt:process_of(Socket),
+                   Dropping = [SocketPid | [tls_connection_of(SocketPid) || Kind =:= tls]],
+                   [1 = erlang:trace(Pid, true, [call, set_on_spawn, {tracer, Self}])
+                    || Pid <- Dropping],
+                   Self ! {closed, close(Socket)},
+                   _ = python_said(FarEnd),
+                   python_gone(FarEnd)
+               end),
+        Closed = ern_waits:wait(closed),
+        Delivered = erlang:trace_delivered(all),
+        receive {trace_delivered, all, Delivered} -> ok end,
+        Drops = drops(),
+        {Case, Closed, Drops =/= [] andalso
+                           lists:all(fun({Bound, Dropped}) -> Dropped < Bound + ?TCP_PIECE end,
+                                     Drops)}
+    after
+        [erlang:trace_pattern(MFA, false, [global]) || MFA <- Traced]
+    end.
+
+%% The drops the host traced, oldest first, each its bound and the bytes it
+%% read, the trace messages taken out.
+drops() ->
+    lists:reverse(drops([])).
+
+drops(Drops) ->
+    receive
+        {trace, _, return_from, {inet, getopts, 2}, {ok, [{recbuf, Bound}]}} ->
+            drops([{Bound, 0} | Drops]);
+        {trace, _, return_from, {gen_tcp, recv, 3}, {ok, Bytes}} ->
+            [{Bound, Dropped} | Rest] = Drops,
+            drops([{Bound, Dropped + byte_size(Bytes)} | Rest]);
+        {trace, _, _, _} ->
+            drops(Drops);
+        {trace, _, _, _, _} ->
+            drops(Drops)
+    after 0 ->
+        Drops
+    end.
+
+%% report Appendix E.18: a reset by the far end is read as its close is,
+%% what had arrived before it read first: a far end sends 20000 bytes and
+%% then resets the connection, closing with a linger of no time, and the
+%% reads answer every byte and then `Left(Closed)`, over TCP and over TLS.
+%% Written with the sentence; the host read so before
+reset_read_as_closed_test() ->
+    #{server := Server} = pki(),
+    ?assertEqual([{Kind, 20000, {'Left', 'Closed'}} || Kind <- [tcp, tls]],
+                 [read_after_reset(Server, Kind) || Kind <- [tcp, tls]]).
+
+read_after_reset(Server, Kind) ->
+    Self = self(),
+    ok = quietly(
+           fun() ->
+               {'Right', Listener} = listener_of(Kind, Server),
+               {'Right', Port} = port(Listener),
+               FarEnd = python_end(Port, Kind, reset, 20000),
+               {'Right', Socket} = accept(Listener, 5000),
+               <<"reset">> = python_said(FarEnd),
+               python_gone(FarEnd),
+               {Pieces, Last} = reads(Socket),
+               Self ! {read, {Kind, iolist_size(Pieces), Last}}
+           end),
+    ern_waits:wait(read).
+
+%% report Appendix E.18: a write of no bytes answers as any write does and
+%% sends nothing, over TLS no record: between writes of "a" and "b" it
+%% answers `Right(Unit)`, and a far end reading the connection's own bytes
+%% reads "ab" over TCP, and over TLS a record of "a", one of "b" and the
+%% record that ends the connection, and none between. Written with the
+%% sentence, after a probe found the host so
+write_of_no_bytes_test() ->
+    #{server := Server} = pki(),
+    Right = {'Right', 'Unit'},
+    ?assertEqual([{tcp, [Right, Right, Right], <<"records ab">>},
+                  {tls, [Right, Right, Right], <<"records a,b,close">>}],
+                 [wrote_no_bytes(Server, Kind) || Kind <- [tcp, tls]]).
+
+wrote_no_bytes(Server, Kind) ->
+    Self = self(),
+    ok = quietly(
+           fun() ->
+               {'Right', Listener} = listener_of(Kind, Server),
+               {'Right', Port} = port(Listener),
+               FarEnd = python_end(Port, Kind, records, 0),
+               {'Right', Socket} = accept(Listener, 5000),
+               _ = python_connected(FarEnd),
+               Answers = [write(Socket, Bytes) || Bytes <- [<<"a">>, <<>>, <<"b">>]],
+               'Unit' = close(Socket),
+               Self ! {wrote, {Kind, Answers, python_said(FarEnd)}},
+               python_gone(FarEnd)
+           end),
+    ern_waits:wait(wrote).
+
+%% report Appendix E.18: a write of no bytes given while the host holds
+%% earlier bytes answers as any write does: where those are 8192 or more,
+%% the host's high watermark, only once it holds 4096 or fewer, so that one
+%% given HELD milliseconds answers `Left(Timeout)` against a far end that
+%% takes nothing, over TCP and over TLS. The host comes to hold bytes by
+%% writes of a megabyte, each answered at once while it held none; where
+%% the first that it does not take whole leaves it fewer than 8192, the
+%% write of no bytes answers `Right(Unit)` at once, as any write would.
+%% Written with the sentence, which a probe found so
+write_of_no_bytes_behind_held_bytes_test() ->
+    #{server := Server} = pki(),
+    ?assertEqual([{Kind, true} || Kind <- [tcp, tls]],
+                 [no_bytes_behind(Server, Kind) || Kind <- [tcp, tls]]).
+
+no_bytes_behind(Server, Kind) ->
+    Self = self(),
+    ok = quietly(
+           fun() ->
+               {'Right', Listener} = listener_of(Kind, Server),
+               {'Right', Port} = port(Listener),
+               FarEnd = python_end(Port, Kind, go, 0),
+               {'Right', Socket} = accept(Listener, 5000),
+               HostSocket = host_socket_of(Kind, Socket, python_connected(FarEnd)),
+               Held = held_by(Socket, HostSocket, 1 bsl 20),
+               Answer = write(Socket, <<>>, ?HELD),
+               Expected = case Held >= 8192 of
+                              true -> {'Left', 'Timeout'};
+                              false -> {'Right', 'Unit'}
+                          end,
+               _ = socket_close_sent(Socket),
+               <<_/binary>> = python_go(FarEnd),
+               Self ! {wrote, {Kind, Held > 0 andalso Answer =:= Expected}}
+           end),
+    ern_waits:wait(wrote).
+
+%% Writes of Size bytes to Socket, each answered, until the host holds
+%% bytes on HostSocket, which the far end takes none of: the bytes it
+%% holds.
+held_by(Socket, HostSocket, Size) ->
+    {'Right', 'Unit'} = write(Socket, binary:copy(<<1>>, Size)),
+    case inet:getstat(HostSocket, [send_pend]) of
+        {ok, [{send_pend, 0}]} -> held_by(Socket, HostSocket, Size);
+        {ok, [{send_pend, Held}]} -> Held
+    end.
+
+%% report Appendix E.18: one write given while the host holds earlier
+%% bytes is taken, and where those and its own are 8192 bytes or more it is
+%% answered only once the host holds 4096 or fewer; over TLS the host
+%% counts the bytes of the records it writes, a write's bytes and the bytes
+%% TLS adds; so a write's milliseconds may wait on the far end's taking of
+%% the write's own bytes.
+%%
+%% The host comes to hold fewer than a thousand bytes against a far end that
+%% takes nothing, by writes of 1000 bytes, each answered at once while it
+%% held none. Then a write that leaves the host 10 bytes short of 8192 is
+%% answered at once over TCP and is not answered in HELD milliseconds over
+%% TLS, its record's bytes passing the watermark, and one 10 bytes past it is
+%% not answered over TCP either. Written with the sentence, which a probe
+%% found so
+watermarks_count_the_records_test() ->
+    #{server := Server} = pki(),
+    ?assertEqual([{tcp, -10, {'Right', 'Unit'}}, {tcp, 10, {'Left', 'Timeout'}},
+                  {tls, -10, {'Left', 'Timeout'}}],
+                 [held_write(Server, Case) || Case <- [{tcp, -10}, {tcp, 10}, {tls, -10}]]).
+
+%% A socket over Kind whose host holds bytes its far end has not taken, as
+%% written a write of 8192 bytes and Past less those: the write's answer
+%% within HELD milliseconds.
+held_write(Server, {Kind, Past}) ->
+    Self = self(),
+    ok = quietly(
+           fun() ->
+               {'Right', Listener} = listener_of(Kind, Server),
+               {'Right', Port} = port(Listener),
+               FarEnd = python_end(Port, Kind, go, 0),
+               {'Right', Socket} = accept(Listener, 5000),
+               HostSocket = host_socket_of(Kind, Socket, python_connected(FarEnd)),
+               Held = held_by(Socket, HostSocket, 1000),
+               Answer = write(Socket, binary:copy(<<1>>, 8192 - Held + Past), ?HELD),
+               _ = socket_close_sent(Socket),
+               <<_/binary>> = python_go(FarEnd),
+               Self ! {wrote, {Kind, Past, Answer}}
+           end),
+    ern_waits:wait(wrote).
+
+%% report Appendix E.18: over TLS the host holds the record that ends the
+%% connection as it holds the socket's bytes, under the same bound, and the
+%% reset at the bound comes up to 5 seconds later than over TCP, the host's
+%% ssl first waiting to write the record. Against a far end that takes
+%% nothing, `close` of a socket whose host holds bytes answers once 5
+%% seconds have passed with nothing taken, at the look after them, and over
+%% TLS up to TLS_CLOSE later; the far end, which reads once both have
+%% answered, reads fewer bytes than were written and a reset, and over TLS
+%% no record. The two sockets close side by side. Some 10 seconds. Written
+%% after the code, a regression test: over TLS the close answered up to 10
+%% seconds after the bound
+close_at_the_bound_over_tls_test_() ->
+    {timeout, 60, fun close_at_the_bound_over_tls/0}.
+
+close_at_the_bound_over_tls() ->
+    Self = self(),
+    #{server := Server} = pki(),
+    Size = 1 bsl 22,
+    ok = quietly(
+           fun() ->
+               EntryProcess = self(),
+               Ends = [begin
+                           {'Right', Listener} = listener_of(Kind, Server),
+                           {'Right', Port} = port(Listener),
+                           FarEnd = python_end(Port, Kind, go, 0),
+                           {'Right', Socket} = accept(Listener, 5000),
+                           _ = held_by(Socket, host_socket_of(Kind, Socket,
+                                                              python_connected(FarEnd)), Size),
+                           _ = ern_rt:spawn(
+                                 fun() ->
+                                     Start = erlang:monotonic_time(millisecond),
+                                     'Unit' = close(Socket),
+                                     Took = erlang:monotonic_time(millisecond) - Start,
+                                     EntryProcess ! {closed, Kind, Took}
+                                 end, <<"closing">>),
+                           {Kind, FarEnd}
+                       end || Kind <- [tcp, tls]],
+               Took = [receive {closed, Kind, Ms} -> {Kind, Ms} end || {Kind, _} <- Ends],
+               Read = [{Kind, python_go(FarEnd)} || {Kind, FarEnd} <- Ends],
+               Self ! {closed, Took, Read}
+           end),
+    {closed, [{tcp, Tcp}, {tls, Tls}], Read} = receive {closed, _, _} = M -> M end,
+    Look = ?LINGER_IDLE + ?LINGER_CHECK + ?LINGER_CHECK,
+    ?assert(Tcp >= ?LINGER_IDLE andalso Tcp < Look),
+    ?assert(Tls >= ?LINGER_IDLE andalso Tls < Look + ?TLS_CLOSE),
+    ?assertEqual([{tcp, true}, {tls, true}],
+                 [{Kind, reset_short(Said, Size)} || {Kind, Said} <- Read]).
+
+%% report Appendix E.18: bytes of the far end's that arrive after the host's
+%% socket has closed reset the connection, and what the kernel's buffer for
+%% sending still held for the far end is then dropped, though the far end
+%% would take it. The host's buffer for sending is set larger than what the
+%% socket writes, so that the host holds none of it and `close` closes the
+%% host's socket at once, with what the far end has not taken in the
+%% kernel's buffer; the far end, which has read nothing, then sends 100
+%% bytes and reads: fewer bytes than were written, and a reset. Over TCP and
+%% over TLS. Written with the sentence, which the host held before
+bytes_after_the_close_reset_test() ->
+    #{server := Server} = pki(),
+    ?assertEqual([{Kind, true} || Kind <- [tcp, tls]],
+                 [sent_after_the_close(Server, Kind) || Kind <- [tcp, tls]]).
+
+sent_after_the_close(Server, Kind) ->
+    Self = self(),
+    Size = 1 bsl 18,
+    ok = quietly(
+           fun() ->
+               {'Right', Listener} = listener_of(Kind, Server),
+               {'Right', Port} = port(Listener),
+               FarEnd = python_end(Port, Kind, 'after', 100),
+               {'Right', Socket} = accept(Listener, 5000),
+               HostSocket = host_socket_of(Kind, Socket, python_connected(FarEnd)),
+               ok = inet:setopts(HostSocket, [{sndbuf, 1 bsl 20}]),
+               {'Right', 'Unit'} = write(Socket, binary:copy(<<1>>, Size)),
+               {ok, [{send_pend, 0}]} = inet:getstat(HostSocket, [send_pend]),
+               'Unit' = close(Socket),
+               Self ! {read, {Kind, reset_short(python_go(FarEnd), Size)}}
+           end),
+    ern_waits:wait(read).
+
+%% report Appendix E.18: over TLS a far end that has read the record that
+%% ends the connection has read every byte, and what it sends after, its
+%% own closing record among it, costs it nothing: a far end reads every
+%% byte the socket wrote and the clean end, and then sends its own closing
+%% record. Written with the sentence, which a probe found so
+own_closing_record_after_the_close_test() ->
+    #{server := Server} = pki(),
+    Self = self(),
+    ok = quietly(
+           fun() ->
+               {'Right', Listener} = listen_tls(0, Server),
+               {'Right', Port} = port(Listener),
+               FarEnd = python_end(Port, tls, answer, 0),
+               {'Right', Socket} = accept(Listener, 5000),
+               _ = python_connected(FarEnd),
+               {'Right', 'Unit'} = write(Socket, binary:copy(<<1>>, 20000)),
+               'Unit' = close(Socket),
+               Self ! {read, python_said(FarEnd)},
+               python_gone(FarEnd)
+           end),
+    ?assertMatch([<<"20000">>, <<"end">>, _],
+                 binary:split(ern_waits:wait(read), <<" ">>, [global])).
+
+%% report Appendix E.18: after a fatal alert of its own the host closes a
+%% connection over TLS at once, what has arrived dropped first: a far end
+%% that sends 20000 bytes that are no TLS reads the host's alert, 7 bytes,
+%% and then a clean end. Written with the code; the host read what had
+%% arrived before too, in its own close over gen_tcp
+fatal_alert_drops_what_arrived_test() ->
+    #{server := Server} = pki(),
+    Self = self(),
+    ok = quietly(
+           fun() ->
+               {'Right', Listener} = listen_tls(0, Server),
+               {'Right', Port} = port(Listener),
+               FarEnd = python_end(Port, tls, garbage, 20000),
+               {'Right', Socket} = accept(Listener, 5000),
+               _ = python_connected(FarEnd),
+               Self ! {read, python_said(FarEnd)},
+               python_gone(FarEnd),
+               'Unit' = close(Socket)
+           end),
+    ?assertEqual(<<"7 end">>, ern_waits:wait(read)).
+
+%% report Appendix E.18: "Such a write closes the host's socket, and what
+%% had arrived and the socket had not taken is lost, over TLS the piece the
+%% host takes ahead among it. The piece a read that timed out left is still
+%% read." The far end sends 100 bytes and closes once its kernel tells that
+%% they have arrived, and writes are then made until one answers
+%% `Left(Closed)`. Where a read of the socket's had timed out before the
+%% bytes came, the socket's process takes them, over TCP and over TLS, and
+%% the reads answer them and then `Left(Closed)`. Over TLS where no read
+%% waited, the host's process of the connection takes them ahead of the
+%% reads, and the reads answer `Left(Closed)` alone.
+%%
+%% Written with the sentence; the piece taken ahead over TLS was found lost
+%% so, where the sentence before it said that it was still read
+piece_taken_read_after_a_failed_write_test() ->
+    #{server := Server} = pki(),
+    Piece = binary:copy(<<"p">>, 100),
+    Closed = {'Left', 'Closed'},
+    Cases = [{tcp, timed_out}, {tls, timed_out}, {tls, ahead}],
+    ?assertEqual([{{tcp, timed_out}, Closed, {[Piece], Closed}},
+                  {{tls, timed_out}, Closed, {[Piece], Closed}},
+                  {{tls, ahead}, Closed, {[], Closed}}],
+                 [read_after_a_failed_write(Server, Case) || Case <- Cases]).
+
+%% A socket over Kind whose far end's 100 bytes were Taken by the socket's
+%% process, after a read that timed out, or ahead by the host's process of
+%% the connection over TLS, and whose far end then closed: the answer of the
+%% write that answered otherwise than `Right(Unit)`, and the reads after it.
+read_after_a_failed_write(Server, {Kind, Taken} = Case) ->
+    Self = self(),
+    ok = quietly(
+           fun() ->
+               {'Right', Listener} = listener_of(Kind, Server),
+               {'Right', Port} = port(Listener),
+               FarEnd = python_end(Port, Kind, later, 100),
+               {'Right', Socket} = accept(Listener, 5000),
+               _ = python_connected(FarEnd),
+               SocketPid = ern_rt:process_of(Socket),
+               %% over TLS the handshake has ended once a write is answered
+               {'Right', 'Unit'} = write(Socket, <<>>),
+               {Taker, Tag} = case {Kind, Taken} of
+                                  {tcp, timed_out} -> {SocketPid, tcp};
+                                  {tls, timed_out} -> {SocketPid, ssl};
+                                  {tls, ahead} -> {tls_connection_of(SocketPid), tcp}
+                              end,
+               _ = case Taken of
+                       timed_out -> {'Left', 'Timeout'} = read(Socket, 20);
+                       ahead -> none
+                   end,
+               1 = erlang:trace(Taker, true, ['receive']),
+               true = erlang:port_command(FarEnd, <<"go\n">>),
+               %% a wait in a test's code, the host's to the deadlock detector
+               receive {trace, Taker, 'receive', {Tag, _, _}} -> ok end,
+               1 = erlang:trace(Taker, false, ['receive']),
+               ok = ern_waits:flushed(Taker),
+               <<"closed">> = python_said(FarEnd),
+               python_gone(FarEnd),
+               Written = lists:last(written_until_refused(Socket)),
+               Self ! {read, {Case, Written, reads(Socket)}}
+           end),
+    ern_waits:wait(read).
+
+%% report Appendix E.18: the transport the host's ssl runs a connection over
+%% is among the runtime's modules, which a run loads at its start, so that
+%% no close loads it.
+tls_transport_loaded_at_the_start_test() ->
+    ?assert(lists:member("ern_tls_transport.beam",
+                         [filename:basename(Beam) || Beam <- ern_tree:run_code()])).
+
+%% report Appendix E.18, §12.5: where the table of processes has no room
+%% for the process a socket makes as it ends, the socket closes with a
+%% linger of no time: what the far end has not taken is dropped and the
+%% connection reset, over TCP at once and over TLS up to TLS_CLOSE later,
+%% the host's ssl first waiting to write the record that ends the
+%% connection, and `close` answers then.
+%%
+%% A host of the test's own, whose table holds 1024 processes and which runs
+%% processes on one scheduler, runs the program, which fills the table once
+%% its socket's host holds bytes that a far end does not take, and leaves a
+%% process of high priority to take the room the socket's writer leaves as it
+%% ends, before the socket's process of normal priority can run again. The
+%% far end, told to read once the close has answered and the table has room
+%% again, reads fewer bytes than were written and a reset. Some 6 seconds.
+%% Written after the code, which made the close at a full table over TLS wait
+%% up to 10 seconds
+close_at_a_full_table_test_() ->
+    {timeout, 60,
+     fun() ->
+         #{server := Server} = pki(),
+         Own = [Dir || Dir <- code:get_path(), not lists:prefix(code:root_dir(), Dir)],
+         {ok, Host, _} = peer:start(#{connection => standard_io,
+                                      args => ["+P", "1024", "+S", "1:1", "-kernel",
+                                               "logger_level", "notice"
+                                               | lists:append([["-pz", Dir] || Dir <- Own])]}),
+         try
+             [{tcp, Tcp, 1, TcpRead}, {tls, Tls, 1, TlsRead}] =
+                 peer:call(Host, ?MODULE, closed_at_a_full_table, [Server], 60000),
+             ?assert(Tcp < ?LINGER_CHECK),
+             ?assert(Tls < ?LINGER_CHECK + ?TLS_CLOSE),
+             ?assertEqual([true, true], [reset_short(Read, 1 bsl 22) || Read <- [TcpRead, TlsRead]])
+         after
+             peer:stop(Host)
+         end
+     end}.
+
+%% The program of close_at_a_full_table_test_, run in its host: over TCP
+%% and over TLS, the milliseconds of the close at the full table, whether
+%% the room the writer left was taken, and what the far end then read.
+-spec closed_at_a_full_table({file:filename(), file:filename()}) ->
+          [{tcp | tls, integer(), non_neg_integer(), binary()}].
+closed_at_a_full_table(Server) ->
+    {ok, _} = application:ensure_all_started(ssl),
+    Self = self(),
+    ok = quietly(
+           fun() ->
+               Self ! {closed, [closed_at_a_full_table(Server, Kind) || Kind <- [tcp, tls]]}
+           end),
+    receive {closed, Closed} -> Closed end.
+
+closed_at_a_full_table(Server, Kind) ->
+    {'Right', Listener} = listener_of(Kind, Server),
+    {'Right', Port} = port(Listener),
+    FarEnd = python_end(Port, Kind, go, 0),
+    {'Right', Socket} = accept(Listener, 5000),
+    _ = held_by(Socket, host_socket_of(Kind, Socket, python_connected(FarEnd)), 1 bsl 22),
+    Close = ern_named:function('ern@tcp', close),
+    Writer = writer(Socket),
+    Self = self(),
+    Taker = erlang:spawn(fun() ->
+                             _ = process_flag(priority, high),
+                             MonitorRef = erlang:monitor(process, Writer),
+                             Self ! {taking, self()},
+                             receive {'DOWN', MonitorRef, process, Writer, _} -> ok end,
+                             Self ! {taken, self(), filled_table()},
+                             receive after infinity -> ok end
+                         end),
+    receive {taking, Taker} -> ok end,
+    Filled = filled_table(),
+    Start = erlang:monotonic_time(millisecond),
+    'Unit' = Close(Socket),
+    Took = erlang:monotonic_time(millisecond) - Start,
+    Taken = receive {taken, Taker, Pids} -> Pids end,
+    All = [Taker | Taken ++ Filled],
+    [exit(Pid, kill) || Pid <- All],
+    ok = ern_waits:ended(All),
+    {Kind, Took, length(Taken), python_go(FarEnd)}.
+
+%% Processes that wait for ever, made until the table of processes has no
+%% room for another.
+filled_table() ->
+    try erlang:spawn(fun() -> receive after infinity -> ok end end) of
+        Pid -> [Pid | filled_table()]
+    catch
+        error:system_limit -> []
+    end.
+
+%% Whether the far end said it read fewer bytes than Size and a reset.
+reset_short(Said, Size) ->
+    case binary:split(Said, <<" ">>) of
+        [Got, <<"reset">>] -> binary_to_integer(Got) < Size;
+        _ -> Said
+    end.
+
+%% report Appendix E.18: on Linux the buffer for receiving starts at the
+%% second number of `net.ipv4.tcp_rmem` and grows as the socket is read, to
+%% the third at most, and a far end's buffer for sending grows to the third
+%% number of its `net.ipv4.tcp_wmem` at most: the host's `recbuf` of a
+%% socket is that second number before its first read and grows past it,
+%% to the third at most, as 32 megabytes are read, and a far end of the
+%% host's own that sends them has a `sndbuf` of the third number of
+%% `tcp_wmem` at most. Written with the sentence, which a probe found so
+buffers_as_read_test() ->
+    [_, Start, Most] = kernel_numbers("tcp_rmem"),
+    [_, _, SendMost] = kernel_numbers("tcp_wmem"),
+    Size = 1 bsl 25,
+    Self = self(),
+    {ok, Listen} = gen_tcp:listen(0, [binary, {active, false}, {ip, loopback}]),
+    {ok, Port} = inet:port(Listen),
+    FarEnd = spawn(fun() ->
+                       {ok, Accepted} = gen_tcp:accept(Listen),
+                       ok = gen_tcp:send(Accepted, binary:copy(<<1>>, Size)),
+                       Self ! {far_sndbuf, inet:getopts(Accepted, [sndbuf])},
+                       receive done -> gen_tcp:close(Accepted) end
+                   end),
+    ok = ern_rt:run_main(
+           fun() ->
+               {'Right', Socket} = connect(Port, 2000),
+               HostSocket = host_socket(Socket),
+               {ok, [{recbuf, Before}]} = inet:getopts(HostSocket, [recbuf]),
+               _ = pieces(Socket, Size),
+               {ok, [{recbuf, After}]} = inet:getopts(HostSocket, [recbuf]),
+               Self ! {recbuf, {Before, After}}
+           end, <<"main">>, ern_helpers:quiet()),
+    {ok, [{sndbuf, FarSent}]} = ern_waits:wait(far_sndbuf),
+    FarEnd ! done,
+    gen_tcp:close(Listen),
+    {Before, After} = ern_waits:wait(recbuf),
+    ?assertEqual({Start, true, true}, {Before, After > Start andalso After =< Most,
+                                       FarSent =< SendMost}).
+
+%% The three numbers of the kernel's setting Name of TCP's buffers.
+kernel_numbers(Name) ->
+    {ok, Text} = file:read_file(filename:join("/proc/sys/net/ipv4", Name)),
+    [binary_to_integer(Number) || Number <- binary:split(Text, [<<"\t">>, <<" ">>, <<"\n">>],
+                                                         [global, trim_all])].
+
+%% report Appendix E.18: a write that timed out was taken by the host, or
+%% waits in the socket for its turn; one that waits is given to the host in
+%% its turn, whether or not its caller lives, unless the socket ends first,
+%% and is then never sent; what the host had taken at the socket's end is
+%% sent.
+%%
+%% Against a far end that takes nothing yet, a write of 4 MiB is answered at
+%% once and leaves the host holding bytes, a write of "y" given HELD
+%% milliseconds is taken by the host behind them and answers `Left(Timeout)`,
+%% and a write of "z" given as long by a process of its own answers
+%% `Left(Timeout)` too, waiting in the socket, and its caller ends. Where the
+%% far end then reads to the end and the socket is closed once the process
+%% that does the socket's writes has answered the "z" and waits for
+%% more, the far end reads every byte of the three writes; where the socket
+%% is closed first, it reads the first two and not the "z". Over TCP and over
+%% TLS. About a second. Written with the sentences, which the host held
+%% before
+write_waits_its_turn_test_() ->
+    {timeout, 60,
+     fun() ->
+         #{server := Server} = pki(),
+         Size = 1 bsl 22,
+         Cases = [{Kind, End} || Kind <- [tcp, tls], End <- [read_first, closed_first]],
+         ?assertEqual([{Case, iolist_to_binary([integer_to_list(Size + Written), " end"])}
+                       || {_, End} = Case <- Cases,
+                          Written <- [case End of read_first -> 2; closed_first -> 1 end]],
+                      [waited_its_turn(Server, Size, Case) || Case <- Cases])
+     end}.
+
+waited_its_turn(Server, Size, {Kind, End} = Case) ->
+    Self = self(),
+    ok = quietly(
+           fun() ->
+               {'Right', Listener} = listener_of(Kind, Server),
+               {'Right', Port} = port(Listener),
+               FarEnd = python_end(Port, Kind, go, 0),
+               {'Right', Socket} = accept(Listener, 5000),
+               _ = python_connected(FarEnd),
+               Writer = writer(Socket),
+               {'Right', 'Unit'} = write(Socket, binary:copy(<<1>>, Size)),
+               {'Left', 'Timeout'} = write(Socket, <<"y">>, ?HELD),
+               EntryProcess = self(),
+               Caller = ern_rt:spawn(fun() -> EntryProcess ! {z, write(Socket, <<"z">>, ?HELD)} end,
+                                     <<"writing">>),
+               {'Left', 'Timeout'} = receive {z, Z} -> Z end,
+               ok = ern_waits:ended([ern_rt:process_of(Caller)]),
+               case End of
+                   read_first ->
+                       true = erlang:port_command(FarEnd, <<"go\n">>),
+                       ok = ern_waits:until(Writer, fun() -> waits_for_writes(Writer) end),
+                       'Unit' = close(Socket);
+                   closed_first ->
+                       ok = ended_by(Socket, fun() -> closing(Socket) end),
+                       true = erlang:port_command(FarEnd, <<"go\n">>)
+               end,
+               Self ! {read, {Case, python_said(FarEnd)}},
+               python_gone(FarEnd)
+           end),
+    ern_waits:wait(read).
+
+%% Whether Writer, the process that does a socket's writes, waits for a
+%% write with none in its mailbox, every write it took answered.
+waits_for_writes(Writer) ->
+    erlang:process_info(Writer, [message_queue_len, status, current_function]) =:=
+        [{message_queue_len, 0}, {status, waiting}, {current_function, {ern_tcp, writing, 3}}].
+
+%% report Appendix E.18: "Once the host's send has answered every write the
+%% socket holds, the socket holds none of their bytes." Against a far end
+%% that takes nothing yet, writes of a megabyte given a millisecond each
+%% wait in the socket until 8 or more wait in the mailbox of the process
+%% that does its writes. The far end then reads, and once that process
+%% waits for writes with none in its mailbox, every write answered, neither
+%% it nor the socket's process references a binary of a megabyte. Over TCP
+%% and over TLS.
+%%
+%% Written first, a regression test: the process that does the writes
+%% referenced the binaries it had sent until it was next collected, which
+%% one that waits is not, and the test failed so before the collection
+socket_lets_go_of_answered_writes_test() ->
+    #{server := Server} = pki(),
+    ?assertEqual([{Kind, [false, false]} || Kind <- [tcp, tls]],
+                 [let_go_of_answered(Server, Kind) || Kind <- [tcp, tls]]).
+
+let_go_of_answered(Server, Kind) ->
+    Self = self(),
+    Size = 1 bsl 20,
+    ok = quietly(
+           fun() ->
+               {'Right', Listener} = listener_of(Kind, Server),
+               {'Right', Port} = port(Listener),
+               FarEnd = python_end(Port, Kind, go, 0),
+               {'Right', Socket} = accept(Listener, 5000),
+               _ = python_connected(FarEnd),
+               Writer = writer(Socket),
+               _ = waiting_writes(Socket, Writer, 8),
+               true = erlang:port_command(FarEnd, <<"go\n">>),
+               ok = ern_waits:until(Writer, fun() -> waits_for_writes(Writer) end),
+               Held = [ern_waits:references(Pid, Size)
+                       || Pid <- [Writer, ern_rt:process_of(Socket)]],
+               'Unit' = close(Socket),
+               <<_/binary>> = python_said(FarEnd),
+               python_gone(FarEnd),
+               Self ! {held, {Kind, Held}}
+           end),
+    ern_waits:wait(held).
+
+%% report Appendix E.18, E.21: a write that timed out waits in the socket for
+%% its turn, and `Process.status` may leave its bytes out of the socket's
+%% memory, as it may a binary of a message waiting in a mailbox: against a
+%% far end that takes nothing, writes of a megabyte given a millisecond
+%% each, until 32 wait in the mailbox of the process that does the socket's
+%% writes, leave the socket's memory below the megabytes waiting. Written
+%% with the sentences, after the proposal's probe found the host so
+status_leaves_out_waiting_writes_test() ->
+    Self = self(),
+    ok = quietly(
+           fun() ->
+               {'Right', Listener} = listen(0),
+               {'Right', Port} = port(Listener),
+               FarEnd = python_end(Port, tcp, go, 0),
+               {'Right', Socket} = accept(Listener, 5000),
+               _ = python_connected(FarEnd),
+               Writer = writer(Socket),
+               Waiting = waiting_writes(Socket, Writer, 32),
+               {'Some', {'Status', _, _, _, Memory}} = ern_rt:status(ern_rt:process_of(Socket)),
+               _ = socket_close_sent(Socket),
+               <<_/binary>> = python_go(FarEnd),
+               Self ! {memory, {Memory, Waiting * (1 bsl 20)}}
+           end),
+    {Memory, Waiting} = ern_waits:wait(memory),
+    ?assert(Memory < Waiting).
+
+%% Writes of a megabyte to Socket, each given a millisecond, until Count or
+%% more wait in Writer's mailbox: how many.
+waiting_writes(Socket, Writer, Count) ->
+    _ = write(Socket, binary:copy(<<1>>, 1 bsl 20), 1),
+    case erlang:process_info(Writer, message_queue_len) of
+        {message_queue_len, Waiting} when Waiting >= Count -> Waiting;
+        _ -> waiting_writes(Socket, Writer, Count)
+    end.
+
+%% A listener over Kind, with Server's certificate over TLS.
+listener_of(tcp, _) -> listen(0);
+listener_of(tls, Server) -> listen_tls(0, Server).
+
+%% The host's socket of a socket over Kind, whose far end's port is
+%% FarPort.
+host_socket_of(tcp, Socket, _) -> host_socket(Socket);
+host_socket_of(tls, _, FarPort) -> tls_host_socket(FarPort).
+
+%% Report Appendix E.18: a far end not the host's, in Python, which reads a
+%% reset as one, a close without the record that ends the connection as
+%% such, and TLS strictly.
+%%
+%% It connects to Port over Kind and, unless Mode says otherwise, sends Count
+%% bytes and waits until the host's kernel has acknowledged them or the
+%% connection has been reset, looking each millisecond since the kernel tells
+%% no process of it, says `connected` and its port, and reads to the end,
+%% saying how many bytes it read and how the connection ended.
+%%
+%% `go` reads once told; `flood` sends its bytes and `hose` sends for ever,
+%% each from a thread of its own while it reads; `reset` resets the
+%% connection once its bytes are acknowledged; `records` reads the
+%% connection's own bytes, saying each record's plain bytes over TLS, a
+%% record of none as none and the closing record as `close`; `answer` sends
+%% its own closing record after the end; `garbage` sends bytes that are no
+%% TLS; `later` and `after`, once told, send their bytes and wait as above,
+%% `later` then closing and saying `closed`, and `after` then reading.
+python_end(Port, Kind, Mode, Count) ->
+    erlang:open_port({spawn_executable, os:find_executable("python3")},
+                     [{args, ["-I", "-c", lists:flatten(lists:join("\n", python_script())),
+                              integer_to_list(Port), atom_to_list(Kind), atom_to_list(Mode),
+                              integer_to_list(Count)]},
+                      {line, 1024}, binary, exit_status, use_stdio]).
+
+python_script() ->
+    ["import fcntl, select, socket, ssl, struct, sys, termios, threading",
+     "port, kind, mode, count = int(sys.argv[1]), sys.argv[2], sys.argv[3], int(sys.argv[4])",
+     "raw = socket.create_connection(('127.0.0.1', port))",
+     "s = raw",
+     "if kind == 'tls' and mode != 'garbage':",
+     "    context = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)",
+     "    context.check_hostname = False",
+     "    context.verify_mode = ssl.CERT_NONE",
+     "    if mode == 'records':",
+     "        incoming, outgoing = ssl.MemoryBIO(), ssl.MemoryBIO()",
+     "        s = context.wrap_bio(incoming, outgoing)",
+     "        while True:",
+     "            try:",
+     "                s.do_handshake()",
+     "                break",
+     "            except ssl.SSLWantReadError:",
+     "                raw.sendall(outgoing.read())",
+     "                incoming.write(raw.recv(65536))",
+     "        raw.sendall(outgoing.read())",
+     "    else:",
+     "        s = context.wrap_socket(raw, suppress_ragged_eofs=False)",
+     "sock = s if isinstance(s, socket.socket) else raw",
+     "def say(text):",
+     "    print(text, flush=True)",
+     "def ended():",
+     "    got = 0",
+     "    s.settimeout(30)",
+     "    try:",
+     "        while True:",
+     "            data = s.recv(65536)",
+     "            if not data:",
+     "                return '%d end' % got",
+     "            got += len(data)",
+     "    except ConnectionResetError:",
+     "        return '%d reset' % got",
+     "    except ssl.SSLEOFError:",
+     "        return '%d eof' % got",
+     "    except OSError as error:",
+     "        return '%d %s' % (got, type(error).__name__)",
+     "def arrived():",
+     "    while (struct.unpack('i', fcntl.ioctl(sock, termios.TIOCOUTQ, bytes(4)))[0] and",
+     "           sock.getsockopt(socket.IPPROTO_TCP, socket.TCP_INFO, 1)[0] != 7):",
+     "        select.select([], [], [], 0.001)",
+     "def sending(size):",
+     "    try:",
+     "        while size != 0:",
+     "            size -= s.send(b'u' * (1048576 if size < 0 else min(size, 1048576)))",
+     "    except OSError:",
+     "        pass",
+     "if mode in ('flood', 'hose'):",
+     "    size = count if mode == 'flood' else -1",
+     "    threading.Thread(target=sending, args=(size,), daemon=True).start()",
+     "elif count and mode not in ('later', 'after'):",
+     "    s.sendall((b'g' if mode == 'garbage' else b'u') * count)",
+     "    arrived()",
+     "if mode == 'reset':",
+     "    sock.setsockopt(socket.SOL_SOCKET, socket.SO_LINGER, struct.pack('ii', 1, 0))",
+     "    sock.close()",
+     "    say('reset')",
+     "    sys.exit(0)",
+     "say('connected %d' % sock.getsockname()[1])",
+     "if mode == 'records':",
+     "    raw.settimeout(30)",
+     "    stream, seen = b'', []",
+     "    while True:",
+     "        data = raw.recv(65536)",
+     "        if not data:",
+     "            break",
+     "        if kind == 'tcp':",
+     "            seen.append(data.decode())",
+     "            continue",
+     "        stream += data",
+     "        while len(stream) >= 5 and len(stream) >= 5 + int.from_bytes(stream[3:5], 'big'):",
+     "            size = 5 + int.from_bytes(stream[3:5], 'big')",
+     "            incoming.write(stream[:size])",
+     "            stream = stream[size:]",
+     "            try:",
+     "                seen.append(s.read(65536).decode() or 'close')",
+     "            except ssl.SSLWantReadError:",
+     "                seen.append('')",
+     "    say('records ' + ('' if kind == 'tcp' else ',').join(seen))",
+     "    sys.exit(0)",
+     "if mode in ('go', 'later', 'after'):",
+     "    sys.stdin.readline()",
+     "if mode in ('later', 'after'):",
+     "    s.sendall(b'p' * count)",
+     "    arrived()",
+     "if mode == 'later':",
+     "    sock.close()",
+     "    say('closed')",
+     "    sys.exit(0)",
+     "if mode == 'answer':",
+     "    result = ended()",
+     "    try:",
+     "        s.unwrap()",
+     "        say(result + ' unwrapped')",
+     "    except OSError as error:",
+     "        say(result + ' ' + type(error).__name__)",
+     "else:",
+     "    say(ended())"].
+
+%% The next line the far end says, or `timeout` where none has come in 30
+%% seconds, a limit that only a failing test meets.
+python_said(FarEnd) ->
+    receive
+        {FarEnd, {data, {eol, Line}}} -> Line
+    after 30000 ->
+        timeout
+    end.
+
+%% The far end's port, once it says it has connected.
+python_connected(FarEnd) ->
+    <<"connected ", Port/binary>> = python_said(FarEnd),
+    binary_to_integer(Port).
+
+%% What a far end told to go says once it has read to the end, once it has
+%% ended.
+python_go(FarEnd) ->
+    true = erlang:port_command(FarEnd, <<"go\n">>),
+    Said = python_said(FarEnd),
+    python_gone(FarEnd),
+    Said.
+
+%% Until the far end has ended, its status 0.
+python_gone(FarEnd) ->
+    receive {FarEnd, {exit_status, 0}} -> ok after 30000 -> error(python_not_gone) end.
 
 %% The calls of ssl's shutdown and close the host traced of a process the
 %% socket's process made, oldest first, each named with how it shut down.

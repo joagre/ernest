@@ -29,7 +29,8 @@
 /// the end that answers an `Either`, but `acceptForever` and `readForever`,
 /// which fault. `close` returns once the bytes written, and over TLS the record
 /// that ends the connection, are with the kernel, or the bytes are dropped,
-/// so a program that writes, closes and ends cuts nothing off.
+/// so a program that writes, closes and ends cuts nothing off, and what the
+/// far end sent that it never read is dropped, as `close` says.
 ///
 /// **A wait that times out takes nothing.** The last argument of a function
 /// that waits is the milliseconds it waits, but for `acceptForever` and
@@ -518,6 +519,10 @@ export fn connectTls(host : String,
 /// has ended, however it ended, and `Left(Timeout)` where nothing comes in
 /// time, having taken nothing. A read whose caller has ended before it is
 /// answered is dropped the same way, and what arrives waits for the next read.
+/// A reset by the far end is read as its close is. Where a write answers
+/// `Left(Closed)` first, what had arrived and the socket had not taken is
+/// lost, over TLS the piece the host takes ahead among it; the piece a read
+/// that timed out left is still read.
 export fn read(socket : Address(SocketMsg), ms : Int) : Either(Io.Error, Bytes) =
     timed(callLimited(socket, fn(reply) = Read(=ms, =reply)), ms)
 
@@ -561,21 +566,23 @@ export fn readForever(socket : Address(SocketMsg)) : Either(Io.Error, Bytes) =
     Address.callForever(socket, ReadForever)
 
 /// Writes `bytes` to the connection by the host's send, and answers
-/// `Right(Unit)` once the host has taken them, at most `ms` milliseconds. The
-/// host takes a write whole, whatever its size, and holds what the far end has
-/// not taken. Once it holds 8 KB or more of earlier writes past the kernel's
-/// buffer for the socket, it holds the next write back until it holds under
-/// 4 KB, so `ms` bounds a write's wait behind earlier writes and never the far
-/// end's taking of its own bytes, and a write that waits holds up no read of
-/// the socket. That the host took the bytes does not mean that the far end has
-/// them.
+/// `Right(Unit)` when the host's send answers, at most `ms` milliseconds. The
+/// host takes a write whole, whatever its size, and holds what the kernel's
+/// buffer for sending has no room for. A write given while the host holds
+/// nothing is answered at once. One given while it holds earlier bytes is
+/// taken too, and where those and its own are 8192 bytes or more it is
+/// answered only once the host holds 4096 or fewer; over TLS the host counts
+/// the bytes of its records, a write's and those TLS adds. So `ms` may wait on
+/// the far end's taking of the write's own bytes. A write that waits holds up
+/// no read of the socket, and that the host took the bytes does not mean that
+/// the far end has them.
 ///
 /// It answers `Left(Timeout)` where the milliseconds pass first, which does not
 /// undo the write: the bytes may still be sent, after those written before. It
 /// answers `Left(Closed)` once the connection has closed, from either end or by
 /// a failure, or once the socket has ended, however it ended, and
 /// `Left(Other(text))` where the host refuses the bytes for another reason, in
-/// its words.
+/// its words. A write of no bytes answers as any write does and sends nothing.
 export fn write(socket : Address(SocketMsg), bytes : Bytes, ms : Int) : Either(Io.Error, Unit) =
     timed(callLimited(socket, fn(reply) = Write(=bytes, =ms, =reply)), ms)
 
@@ -586,18 +593,19 @@ export fn write(socket : Address(SocketMsg), bytes : Bytes, ms : Int) : Either(I
 /// where the handshake has not ended, and on a socket that has ended already,
 /// where it does nothing.
 ///
-/// The bytes the socket has taken that the far end has not are sent on while
-/// the far end takes them, and the close waits for them. Those it has not taken
-/// 5 seconds after the close, or after the last bytes it took, or 3 minutes
-/// after the close, are dropped and the connection is reset. Over TLS the
-/// reset comes up to 10 seconds later, and where the host's close waits behind
-/// bytes the far end has not taken, it waits until the far end takes them or
-/// the program ends. A process that must not wait kills the socket instead,
-/// whose bytes are sent the same way (report Appendix E.18).
+/// The bytes the host holds for the socket are sent on while the far end takes
+/// them, and the close waits for them. Where the host still holds bytes 5
+/// seconds after the close, or after it last gave the kernel any, or 3 minutes
+/// after the close, they are dropped and the connection is reset. Over TLS the
+/// reset comes up to 5 seconds later. A process that must not wait kills the
+/// socket instead, whose bytes are sent the same way (report Appendix E.18).
 ///
-/// A socket closed while it holds bytes its program has not read resets the
-/// connection, and so does one sent bytes after its close: what the kernel
-/// still held is dropped, and the far end's read answers `Closed`.
+/// What has arrived and the program has not read is dropped just before the
+/// connection closes, and resets nothing. The drop takes no more than the
+/// kernel's buffer for receiving holds, and what it leaves or what arrives
+/// after it resets the connection, dropping what the kernel still held for
+/// the far end. A program whose far end may have sent bytes it has not read
+/// reads them first, until `Left(Closed)` or a time of its own.
 export fn close(socket : Address(SocketMsg)) : Unit =
     callUntilEnded(socket, Close)
 
