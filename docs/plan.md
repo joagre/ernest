@@ -91,11 +91,47 @@ decided with the user.
 **The items stand in the order they are taken**, decided with the user on 2026-11-28 (the
 log's *MVP 4.5's Order*), each pair of items read for whether one needs what the other
 shows, builds or decides, and whether both write one sentence. Item 2 moved to the top on
-2026-11-29 (*Item 2 First*).
+2026-11-29 (*Item 2 First*), and items 191 to 193 before it on 2026-12-01 (*String
+Interpolation, Admitted*).
 
-### First, what a purge needs
+### First, string interpolation
 
-Item 2 comes first, decided with the user on 2026-11-29 (the log's *Item 2 First*): it
+Items 191 to 193 are taken first, the user's word of 2026-12-01, in their order: each
+needs the one before it.
+
+- **191. A hole in the ordinary string**, `"count is \{count}"`, wanted by the user and
+  decided with them on 2026-12-01 (the log's *String Interpolation, Admitted*). Every
+  decision, the report's sentences and the errors' texts are
+  [`proposals/string_interpolation/proposal.md`](proposals/string_interpolation/proposal.md)'s,
+  ready since that day: a hole holds a name, qualified or not, or a field selected from
+  one; its type is a `String`, a `Char`, an `Int`, a `Float`, a `Bool` or a `Path`; and an
+  interpolation is the `<>` chain the checker makes of it.
+
+  The report first, from the proposal's *The sentences proposed*: §0's sentence of
+  principle 2, §2.5, §4.8, §3.9, §5 and Appendix A, §11.5, §11.2, Appendix H, E.6, E.8,
+  E.14 and the glossary, with `docs/soundness.md`'s paragraphs in the commit that changes
+  §4.8. Then agents build what the proposal's *Read against its owners* lists as touched.
+  What closes it: tests that cite §2.5, §4.8, Appendix A and Appendix H, one holding an
+  interpolation's hash to its chain's; the four diagnostics in `docs/diagnostics.md`; the
+  guide's passage on strings; and `make test-full`.
+
+- **192. One site, one spelling**, decided with item 191. The style guide's two sentences
+  and its word list, the style test that holds both over the lexer's tokens, and the
+  sweep: the repository's Ernest, the guide's and the report's examples and the tour
+  rewritten, an annotation added where only a `<>` fixed a name's type. At `439f412b`, 437
+  lines in 83 of the 179 `.ern` files join a string literal to what a hole holds on one
+  line. What closes it: the style test, and `make test-full`.
+
+- **193. The other repositories rewritten**, the user's word of 2026-12-01: ernest-httpd,
+  ernest-epx and ernest-template, each by its own session, as
+  [`clean_room.md`](clean_room.md) has it. Once item 192 is closed an archive is made,
+  and Ernest's session asks: by a message to each application's session, with the
+  archive's path and its commit, and by an issue on the template's tracker. What closes
+  it: the two messages and the issue.
+
+### Then what a purge needs
+
+Item 2 comes next, placed first on 2026-11-29 with the user (the log's *Item 2 First*): it
 matters most, and its reading's answers are worth having while the question is weighed
 outside the project.
 
@@ -581,4 +617,4 @@ Item 167, so that OTP's answer to its report may come first.
 | Ernest 0.11.0 | the release of packages, and of the language, the library and the toolchain held against each other, with the release review before it | 2026-11-26 | tag `v0.11.0` | the log's *Ernest 0.11.0* |
 | Ernest 0.12.0 | the release of what a first program meets, and of a server's edges, with the release review before it | 2026-11-29 | tag `v0.12.0` | the log's *Ernest 0.12.0* |
 | MVP 4.18 | what ernest-httpd's review found of security, the release of 0.12.0, the three applications' releases on it, the site live at ernest-lang.org and the announcement: the launch; a decision on which libraries become packages; three faults that vanish, from the known issues; three lines of the release review before 0.11.0 that a first reader meets; the site's `/robots.txt` and `/sitemap.xml`; the six entries of the feedback that a first hour meets, decided; a test of the nodes' that fails about one full run in four, diagnosed; the applications' eighteen issues, read; and the old site's repository archived | 2026-11-29 | Ernest 0.12.0, tag `v0.12.0` | the log's *MVP 4.18 Is Done* and its entries from 2026-11-23 to 2026-11-29 |
-| MVP 4.5 | the shell's second round, two requests to OTP, for what a purge needs and for the interrupt, a decision on a listener handed over, and what the line of 2026-11-19 left after the launch: six items of MVP 4.16, a test from the known issues' sort, the library bench's rows each in a process of its own from MVP 4.4's item 2, the map's square from its item 3, five decisions from its item 4, a call's wait under a backlog, what `Markdown` gives a tool that reports a line, the 36 entries of the feedback file that the full review left, the 21 of the release review before 0.11.0, two a build added and three of the release review before 0.12.0, decided in one round with the review before 0.11.0's 54 questions where the report is true and the lines the review before 0.12.0 filed, an abandoned line's end in the shell, `Http` as a package, and four of the applications' issues: a key that is not the certificate's refused by `listenTls`, a declaration that a package's modules alone see, `ern test`'s names for a type's example and its module's, and `ern doc --man`'s `man3/`; and ernest-httpd a server for anyone, with ernest-lang.org's deployment moved to Ernest | | | above |
+| MVP 4.5 | the shell's second round, two requests to OTP, for what a purge needs and for the interrupt, a decision on a listener handed over, and what the line of 2026-11-19 left after the launch: six items of MVP 4.16, a test from the known issues' sort, the library bench's rows each in a process of its own from MVP 4.4's item 2, the map's square from its item 3, five decisions from its item 4, a call's wait under a backlog, what `Markdown` gives a tool that reports a line, the 36 entries of the feedback file that the full review left, the 21 of the release review before 0.11.0, two a build added and three of the release review before 0.12.0, decided in one round with the review before 0.11.0's 54 questions where the report is true and the lines the review before 0.12.0 filed, an abandoned line's end in the shell, `Http` as a package, and four of the applications' issues: a key that is not the certificate's refused by `listenTls`, a declaration that a package's modules alone see, `ern test`'s names for a type's example and its module's, and `ern doc --man`'s `man3/`; ernest-httpd a server for anyone, with ernest-lang.org's deployment moved to Ernest; and string interpolation, with the repositories rewritten by it | | | above |
