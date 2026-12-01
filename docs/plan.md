@@ -83,6 +83,10 @@ of the ernest-httpd release installed, which says the listener's kind after the 
 the release after 0.2.0, 0.3.0, out since 2026-11-30. Step 6's sentence on a key that is not the certificate's follows
 item 180, with the server's words for the refusal.
 
+The README's quotes of the server's errors, `Io.Denied` at a port below 1024 and `make
+smoke`'s `failed:` lines, follow the words of the release installed, which writes an
+`Io.Error` by `Io.errorText` from the release after 0.3.0.
+
 **A decision the deploy may meet**: the site's largest file is bound at
 335,544 bytes by the configuration's caps, and `report/language.html` was 325,177 at
 0.12.0; where the site passes it, fewer connections a listener or a bound above 256 MiB,
@@ -91,12 +95,26 @@ decided with the user.
 **The items stand in the order they are taken**, decided with the user on 2026-11-28 (the
 log's *MVP 4.5's Order*), each pair of items read for whether one needs what the other
 shows, builds or decides, and whether both write one sentence. Item 2 moved to the top on
-2026-11-29 (*Item 2 First*), and items 191 to 193 before it on 2026-12-01 (*String
-Interpolation, Admitted*).
+2026-11-29 (*Item 2 First*), items 191 to 193 before it on 2026-12-01 (*String
+Interpolation, Admitted*), and item 195 that day (*The Formatter Writes What Keeps the
+Program*).
 
-### First, what a purge needs
+### First, the formatter
 
-Item 2 is taken first, placed first on 2026-11-29 with the user (the log's *Item 2 First*): it
+- **195. The formatter writes what keeps the program**, issue 37 of Ernest's tracker,
+  decided 2026-12-01 (the log's *The Formatter Writes What Keeps the Program*): `ern
+  format` writes a field given or matched by its own name as a pun, a block of one
+  expression as its expression, and a run of strings joined by `<>` as the layout breaks
+  it, as §11.6 is to say. The report's sentences first, read cold, then one agent's build,
+  with a test that what the formatter writes is the program it read, and the style test's
+  pun and block rules kept only for the texts the formatter does not lay out. A new
+  archive is made, and ernest-httpd, ernest-epx and ernest-template are told by message,
+  with ernest-template's request for a run of Ernest's style test declined. What closes
+  it: the build, the comment on issue 37 and the messages.
+
+### Then what a purge needs
+
+Item 2 comes next, placed first on 2026-11-29 with the user (the log's *Item 2 First*): it
 matters most, and its reading's answers are worth having while the question is weighed
 outside the project.
 
