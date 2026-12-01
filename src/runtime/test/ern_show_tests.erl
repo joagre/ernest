@@ -13,6 +13,29 @@ controls_shown_test() ->
     ?assertEqual(<<"a\\u{9B}\\nb">>, ern_show:controls(<<"a", 16#9B/utf8, "\nb">>, line)),
     ?assertEqual(<<"a\\u{9B}\nb">>, ern_show:controls(<<"a", 16#9B/utf8, "\nb">>, lines)).
 
+%% report §11, §11.2: a fault's cause is written in Ernest's escape, a
+%% bidirectional control, U+061C, U+200E, U+200F, U+202A to U+202E and
+%% U+2066 to U+2069, and a line or a paragraph separator, U+2028 and U+2029,
+%% as `\u{...}`, as a control character is: U+202E is written `\u{202E}`.
+%% U+200D and U+00E9, beside them, are written as themselves, and a string
+%% Io.show writes keeps U+202E as itself, a program's own output being its
+%% own
+controls_bidirectional_test() ->
+    lists:foreach(fun({Char, Written}) ->
+                      ?assertEqual({Char, <<"a", Written/binary, "b">>},
+                                   {Char, ern_show:controls(<<"a", Char/utf8, "b">>, line)})
+                  end,
+                  [{16#061C, <<"\\u{61C}">>}, {16#200E, <<"\\u{200E}">>},
+                   {16#200F, <<"\\u{200F}">>}, {16#202A, <<"\\u{202A}">>},
+                   {16#202B, <<"\\u{202B}">>}, {16#202C, <<"\\u{202C}">>},
+                   {16#202D, <<"\\u{202D}">>}, {16#202E, <<"\\u{202E}">>},
+                   {16#2066, <<"\\u{2066}">>}, {16#2067, <<"\\u{2067}">>},
+                   {16#2068, <<"\\u{2068}">>}, {16#2069, <<"\\u{2069}">>},
+                   {16#2028, <<"\\u{2028}">>}, {16#2029, <<"\\u{2029}">>},
+                   {16#200D, <<16#200D/utf8>>}, {16#00E9, <<16#00E9/utf8>>}]),
+    ?assertEqual(<<"a\\u{202E}b">>, ern_show:controls(<<"a", 16#202E/utf8, "b">>, lines)),
+    ?assertEqual(<<"\"a", 16#202E/utf8, "b\"">>, ern_show:show(string, <<"a", 16#202E/utf8, "b">>)).
+
 %% report Appendix E.1: by the descriptor of the argument's type
 by_type_test() ->
     ?assertEqual(<<"'a'">>, ern_show:show(char, $a)),

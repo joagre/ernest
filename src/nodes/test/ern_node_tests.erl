@@ -398,13 +398,36 @@ peer_name_control_test() ->
 
 %% report §11, §12.5, §2.1: a value a refusal quotes from ernest.conf is
 %% written as JSON writes it, each control character as its escape there,
-%% DEL and U+009B among them, in the capitals of `\u001B`
+%% DEL and U+009B among them, in the capitals of `\u001B`, and a
+%% bidirectional control and a line separator so too, `\u202E` and
+%% `\u2028`. A regression test: the value held their bytes, each `\xHH`,
+%% inside the quotes
 read_refusal_quoted_control_test() ->
     Dir = made(),
-    with(Dir, #{<<"listen">> => <<"a", 16#7F, "b", 16#9B/utf8, "c\ed">>}),
+    with(Dir, #{<<"listen">> => <<"a", 16#7F, "b", 16#9B/utf8, "c\ed", 16#202E/utf8, "e",
+                                  16#2028/utf8, "f">>}),
     ?assertEqual(filename:join(Dir, "ernest.conf")
-                 ++ ": listen is not address:port: \"a\\u007Fb\\u009Bc\\u001Bd\"",
+                 ++ ": listen is not address:port:"
+                    " \"a\\u007Fb\\u009Bc\\u001Bd\\u202Ee\\u2028f\"",
                  refusal(fun() -> ern_node:read(Dir) end)).
+
+%% report §11: a value quoted as JSON writes it escapes a bidirectional
+%% control, U+061C, U+200E, U+200F, U+202A to U+202E and U+2066 to U+2069,
+%% and a line or a paragraph separator, U+2028 and U+2029, as it escapes a
+%% control character, `\uXXXX` in capitals; U+200D and U+00E9, beside them,
+%% are written as themselves (ern_conf:quoted/1, which a manifest's refusal
+%% quotes with too)
+quoted_bidirectional_test() ->
+    lists:foreach(fun({Char, Written}) ->
+                      ?assertEqual({Char, "\"a" ++ Written ++ "b\""},
+                                   {Char, ern_conf:quoted(<<"a", Char/utf8, "b">>)})
+                  end,
+                  [{16#061C, "\\u061C"}, {16#200E, "\\u200E"}, {16#200F, "\\u200F"},
+                   {16#202A, "\\u202A"}, {16#202B, "\\u202B"}, {16#202C, "\\u202C"},
+                   {16#202D, "\\u202D"}, {16#202E, "\\u202E"}, {16#2066, "\\u2066"},
+                   {16#2067, "\\u2067"}, {16#2068, "\\u2068"}, {16#2069, "\\u2069"},
+                   {16#2028, "\\u2028"}, {16#2029, "\\u2029"},
+                   {16#200D, [16#200D]}, {16#00E9, [16#00E9]}]).
 
 %% report §12.5: a peer's name is not resolved when the configuration is
 %% read: a name that resolves to nothing, and one that resolves only to the

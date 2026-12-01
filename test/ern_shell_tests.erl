@@ -1178,6 +1178,32 @@ fault_line_escaped() ->
     ?assertMatch({_, _}, binary:match(Output, <<"fault: c\\u{1B}d">>)),
     ?assertEqual(nomatch, binary:match(Output, <<27>>)).
 
+%% report §11, §11.2: the shell writes what was typed in a command's
+%% refusal, and a fault's cause, in Ernest's escape, a bidirectional
+%% control, U+061C, U+200E, U+200F, U+202A to U+202E and U+2066 to U+2069,
+%% and a line or a paragraph separator, U+2028 and U+2029, as `\u{...}`, as
+%% it writes a control character: U+202E is written `\u{202E}`. U+200D and
+%% U+00E9, beside them, are written as themselves
+bidirectional_escaped_test_() ->
+    ern_harness:counted_test({waits, 1}, fun bidirectional_escaped/0).
+
+bidirectional_escaped() ->
+    Escaped = [{16#061C, "\\u{61C}"}, {16#200E, "\\u{200E}"}, {16#200F, "\\u{200F}"},
+               {16#202A, "\\u{202A}"}, {16#202B, "\\u{202B}"}, {16#202C, "\\u{202C}"},
+               {16#202D, "\\u{202D}"}, {16#202E, "\\u{202E}"}, {16#2066, "\\u{2066}"},
+               {16#2067, "\\u{2067}"}, {16#2068, "\\u{2068}"}, {16#2069, "\\u{2069}"},
+               {16#2028, "\\u{2028}"}, {16#2029, "\\u{2029}"},
+               {16#200D, [16#200D]}, {16#00E9, [16#00E9]}],
+    {0, Output} = line_session(unicode:characters_to_binary(
+                                   [[":help", Char, "me\n"] || {Char, _} <- Escaped]
+                                   ++ "fault(\"a\\u{202e}b\")\n")),
+    lists:foreach(fun({Char, Written}) ->
+                      Line = unicode:characters_to_binary(
+                                 ["no command :help", Written, "me; :help lists them\n"]),
+                      ?assertEqual({Char, 1}, {Char, ern_pty:count(Output, Line)})
+                  end, Escaped),
+    ?assertMatch({_, _}, binary:match(Output, <<"fault: a\\u{202E}b\n">>)).
+
 %% report §11.2: before the shell ends it writes every fault reported to it
 %% until then. The last input spawns a process that faults and waits for
 %% its Down, which the reaper delivers after it has started the fault's

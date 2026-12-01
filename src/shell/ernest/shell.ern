@@ -1100,10 +1100,11 @@ fn downLine(down : Down) : String =
       | Down(=site) -> site <> " ended"
     }
 
-// Report §11.2: a cause as `ern run` writes it, each control character as
-// the escape a literal writes for it, so that a fault's line, and each frame
-// of its trace, is one line, and none of a program's reaches the terminal
-// as itself.
+// Report §11.2, §11: a cause as `ern run` writes it, in Ernest's escape,
+// each control character as the escape a literal writes for it and each
+// bidirectional control and line or paragraph separator as `\u{...}`,
+// `\u{202E}`, so that a fault's line, and each frame of its trace, is one
+// line, and none of a program's reaches the terminal as itself.
 fn escaped(text : String) : String =
     String.join(List.map(String.toList(text), escapedChar), "")
 
@@ -1116,7 +1117,7 @@ fn escapedChar(char : Char) : String =
       | 13 ->
             "\\r"
       | code ->
-            if code < 32 || code >= 127 && code <= 159 then
+            if Char.isControl(char) || Refusal.isBidirectionalOrSeparator(char) then
                 "\\u{" <> Int.toStringBase(code, 16) <> "}"
             else
                 Char.toString(char)
@@ -1170,8 +1171,7 @@ fn printLines(screen : Address(ScreenMsg), lines : List(String)) : Unit =
 // action a command line selects.
 
 // Report §11.2: a command line, trimmed as an input is, whose refusal
-// names what was typed, each control character written as its escape, as a
-// fault's cause is.
+// names what was typed as a fault's cause is written, in Ernest's escape.
 fn perform(state : State, screen : Address(ScreenMsg), input : String) : Next receiving ShellMsg =
     match Command.parse(String.trim(input)) {
         Left(text) -> refuseCommand(state, screen, escaped(text))

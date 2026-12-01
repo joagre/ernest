@@ -202,10 +202,12 @@ bytes(Bytes, Limits) ->
     Shown = parts([Byte || <<Byte>> <= Bytes], Limits, fun integer_to_list/1),
     ["<<", join(Shown), ">>"].
 
-%% Report §11.2: a text the toolchain writes on a line of its own, a fault's
-%% cause, with each control character as the escape a literal writes for
-%% it, so that no control character of a program's reaches the terminal as
-%% itself. With `lines`, a line feed stays, for the host's stack; with
+%% Report §11.2, §11: a text the toolchain writes on a line of its own, a
+%% fault's cause, in Ernest's escape: each control character as the escape
+%% a literal writes for it, and each bidirectional control and line or
+%% paragraph separator (ern_char:is_bidirectional_or_separator/1) as
+%% `\u{...}`, `\u{202E}`, so that none of a program's reaches the terminal
+%% as itself. With `lines`, a line feed stays, for the host's stack; with
 %% `line`, it is `\n`, so that a fault is one line.
 -spec controls(unicode:unicode_binary(), line | lines) -> unicode:unicode_binary().
 controls(Text, Keep) ->
@@ -213,14 +215,18 @@ controls(Text, Keep) ->
 
 control($\n, lines) -> $\n;
 control(Char, _) when Char < 16#20; Char >= 16#7F, Char =< 16#9F -> ern_literal:escape(Char, none);
-control(Char, _) -> Char.
+control(Char, _) ->
+    case ern_char:is_bidirectional_or_separator(Char) of
+        true -> ern_literal:code_point_escape(Char);
+        false -> Char
+    end.
 
 join(Parts) -> lists:join(", ", Parts).
 
 %% Report §11.2, Appendix E.21: a fault's trace as it is printed beneath
 %% the fault's line, `ern run`'s and the shell's `:load`'s alike, a frame
-%% a line, each indented by four spaces, a control character written as
-%% its escape.
+%% a line, each indented by four spaces, each written as controls/2 writes
+%% a cause.
 -spec indented_trace(binary()) -> iolist().
 indented_trace(Trace) ->
     [["    ", controls(Frame, line), "\n"]

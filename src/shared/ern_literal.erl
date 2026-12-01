@@ -5,7 +5,7 @@
 %% each write a literal so, and the rule is written once, here.
 -module(ern_literal).
 
--export([float_text/1, string_text/1, char_text/1, escape/2]).
+-export([float_text/1, string_text/1, char_text/1, escape/2, code_point_escape/1]).
 
 %% Report Appendix E.9: the shortest digits that read back as the same
 %% value, which float_to_list/2's `short` gives, written plain from 0.0001
@@ -62,6 +62,12 @@ escape($\\, _) -> "\\\\";
 escape($\n, _) -> "\\n";
 escape($\t, _) -> "\\t";
 escape($\r, _) -> "\\r";
-escape(Char, _) when Char < 16#20; Char >= 16#7F, Char =< 16#9F ->
-    ["\\u{", integer_to_list(Char, 16), "}"];
+escape(Char, _) when Char < 16#20; Char >= 16#7F, Char =< 16#9F -> code_point_escape(Char);
 escape(Char, _) -> [Char].
+
+%% Report §2.5: a character as `\u{...}` writes it, its code point in hex,
+%% upper case and unpadded, `\u{1B}`, which a literal writes for a control
+%% character, and a fault's cause for a bidirectional control or a
+%% separator too (ern_show:controls/2, §11).
+-spec code_point_escape(char()) -> string().
+code_point_escape(Char) -> "\\u{" ++ integer_to_list(Char, 16) ++ "}".

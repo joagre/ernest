@@ -548,14 +548,15 @@ package_refusal_control_written_test() ->
 
 %% report §11, §11.9, §2.1: a value a manifest's refusal quotes is written
 %% as JSON writes it, each control character as its escape there, DEL and
-%% U+009B among them, in the capitals of `\u001B`
+%% U+009B among them, in the capitals of `\u001B`, and a bidirectional
+%% control so too, `\u202E`
 package_refusal_quoted_control_test() ->
     Dir = tmp(),
-    write(Dir, "package.conf", ["{\"ernest\": \"0.1\x7F", <<16#9B/utf8>>, "\\u001b\","
+    write(Dir, "package.conf", ["{\"ernest\": \"0.1\x7F", <<16#9B/utf8>>, "\\u001b\\u202e\","
                                 " \"packages\": []}\n"]),
     ?assertEqual(refusal("run", Dir ++ "/package.conf: ernest is not three numbers joined by"
                                 " `.`, none written with a leading zero:"
-                                " \"0.1\\u007F\\u009B\\u001B\""),
+                                " \"0.1\\u007F\\u009B\\u001B\\u202E\""),
                  said(["run", "--package-dir", Dir, "x.erc"])).
 
 %% report §11, §11.5, §2.1: an error's first line writes its file so, a
@@ -5240,6 +5241,20 @@ test_name_escaped_test() ->
     ?assertEqual(0, ern(["build", "--build-root", Dir ++ "/build", Dir ++ "/src"])),
     ?assertEqual(0, ern_err(["test", Dir ++ "/build/names.erc"])),
     ?assertEqual(<<"red\\u{1B}[31mX\\nsecond: passed\n1 case, 0 failed\n">>, captured()).
+
+%% report §11, §11.2: `ern test` writes a test's name and a fault's cause
+%% in Ernest's escape, a bidirectional control and a line or a paragraph
+%% separator as `\u{...}`, as it writes a control character: U+202E is
+%% written `\u{202E}`
+test_bidirectional_escaped_test() ->
+    Dir = tmp(),
+    write(Dir, "src/turned.ern",
+          "let t = Test.Case(name = \"a\\u{202e}b\",\n"
+          "                  run = fn() = fault(\"c\\u{2028}d\\u{61c}e\"))\n"),
+    ?assertEqual(0, ern(["build", "--build-root", Dir ++ "/build", Dir ++ "/src"])),
+    ?assertEqual(1, ern_err(["test", Dir ++ "/build/turned.erc"])),
+    ?assertEqual(<<"a\\u{202E}b: faulted: c\\u{2028}d\\u{61C}e\n1 case, 1 failed\n">>,
+                 untraced(captured())).
 
 %% report §11.2, Appendix E.23: the words after `ern run`'s file are the
 %% program's, whatever they look like, and the job's options come before
