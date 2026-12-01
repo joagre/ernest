@@ -125,9 +125,10 @@ needs the one before it.
 - **193. The other repositories rewritten**, the user's word of 2026-12-01: ernest-httpd,
   ernest-epx and ernest-template, each by its own session, as
   [`clean_room.md`](clean_room.md) has it. Once item 192 is closed an archive is made,
-  and Ernest's session asks: by a message to each application's session, with the
-  archive's path and its commit, and by an issue on the template's tracker. What closes
-  it: the two messages and the issue.
+  and Ernest's session asks, the template first, the user's word of that day: by an
+  issue on the template's tracker, and then by a message to each application's session,
+  with the archive's path and its commit. What closes it: the issue and the two
+  messages.
 
 ### Then what a purge needs
 
