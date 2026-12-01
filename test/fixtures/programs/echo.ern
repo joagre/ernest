@@ -38,13 +38,8 @@ export fn main() : Unit receiving Msg =
                         Served(_) -> Unit
                     };
                     match measured {
-                        Right(_) ->
-                            Io.println(Int.toString(rounds)
-                                           <> " round trips in "
-                                           <> Int.toString(elapsed)
-                                           <> " ms")
-                      | Left(error) ->
-                            Io.printlnError("a round trip failed: " <> Io.show(error))
+                        Right(_) -> Io.println("\{rounds} round trips in \{elapsed} ms")
+                      | Left(error) -> Io.printlnError("a round trip failed: " <> Io.show(error))
                     }
                 }
             }

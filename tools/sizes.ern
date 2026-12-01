@@ -51,7 +51,7 @@ export fn main() : Unit =
 // The listing's lines: its heading, a line a module and the totals.
 fn listed() : List(String) = {
     let last = Repository.git("sizes", ["describe", "--tags", "--abbrev=0"]);
-    let before = Repository.git("sizes", ["describe", "--tags", "--abbrev=0", last <> "^"]);
+    let before = Repository.git("sizes", ["describe", "--tags", "--abbrev=0", "\{last}^"]);
     let files = Set.fromList(String.lines(Repository.git("sizes", ["ls-files"])));
     let sinceLast = since(last, files);
     let sinceBefore = since(before, files);
@@ -176,8 +176,7 @@ fn row(module : Module, name : String) : String =
         <> column(atTag(module.before))
         <> "  "
         <> column(growth(module.lines, module.before))
-        <> "  "
-        <> name
+        <> "  \{name}"
 
 fn column(text : String) : String =
     String.padStart(text, 7, " ")
@@ -204,7 +203,7 @@ fn total(modules : List(Module), language : String) : String = {
                                  lines = acc.lines + module.lines,
                                  last = acc.last + module.last,
                                  before = acc.before + module.before));
-    row(summed, language <> ", " <> Int.toString(List.size(modules)) <> " modules")
+    row(summed, "\{language}, " <> Int.toString(List.size(modules)) <> " modules")
 }
 
 //

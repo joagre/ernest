@@ -195,7 +195,7 @@ fn signalOf(name : String) : Optional(Os.Signal) =
 // A line on standard error, and the harness's end with the status 2, as
 // for a command line it cannot read.
 fn fail(text : String) : a = {
-    Io.printlnError("pty: " <> text);
+    Io.printlnError("pty: \{text}");
     Os.exit(2)
 }
 
@@ -391,7 +391,7 @@ fn report(seen : Bytes, unmet : List(Step), status : String, options : Options) 
     else
         Io.printlnError("unmet " <> String.join(List.map(unmet, kindOf), " "));
     let data = if options.screen then String.toUtf8(rendered(seen, options.size)) else seen;
-    Io.println("status " <> status);
+    Io.println("status \{status}");
     Io.println("data " <> Base64.encode(data))
 }
 

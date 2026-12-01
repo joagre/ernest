@@ -75,7 +75,7 @@ fn manualPage(path : String) : Optional(String) = {
     let rest <- String.stripPrefix(path, "build/");
     let page <- String.stripSuffix(rest, ".md");
     if String.startsWith(page, "stdlib/") || String.startsWith(page, "libs/") then
-        Some("/man/" <> page <> ".html")
+        Some("/man/\{page}.html")
     else
         None
 }
@@ -133,8 +133,7 @@ export fn anchored(path : String, placed : List(CodeBlock.Placed)) : List(CodeBl
 /// A numbered heading's anchor, its number, and none for a heading that is
 /// not numbered (site.md *Anchors*).
 export fn numberAnchor(text : String) : Optional(CodeBlock.Anchor) =
-    Optional.map(number(text),
-                 fn(found) = CodeBlock.Anchor(id = found, label = "Link to " <> found))
+    Optional.map(number(text), fn(found) = CodeBlock.Anchor(id = found, label = "Link to \{found}"))
 
 // A heading's anchor in a document that numbers its headings: a numbered
 // heading's number, a part's own anchor, and none for any other.
@@ -145,7 +144,7 @@ fn headingAnchor(text : String) : Optional(CodeBlock.Anchor) =
       | None ->
             Optional.map(part(text),
                          fn(found) =
-                             CodeBlock.Anchor(id = found.anchor, label = "Link to " <> found.name))
+                             CodeBlock.Anchor(id = found.anchor, label = "Link to \{found.name}"))
     }
 
 // The text of each top-level heading, as a GitHub anchor reads it.
@@ -235,7 +234,7 @@ export fn part(text : String) : Optional(Part) = {
     let found <- Regex.find(text, partHeading);
     match found.groups {
         [Some(section), Some(name)] ->
-            Some(Part(=section, =name, anchor = section <> "-" <> slugBase(name)))
+            Some(Part(=section, =name, anchor = "\{section}-" <> slugBase(name)))
       | _ ->
             None
     }
@@ -257,12 +256,8 @@ export fn parts(source : String,
     List.tryFold(List.filterMap(headings(blocks), part), Map.empty, fn(acc, found) = {
         let named = Optional.withDefault(Map.get(acc, found.section), Map.empty);
         if Map.any(named, fn(_, anchor) = anchor == found.anchor) then
-            Left(source
-                     <> ": two parts of section "
-                     <> found.section
-                     <> " are anchored "
-                     <> found.anchor
-                     <> "; a part's anchor is made from its name")
+            Left("\{source}: two parts of section \{found.section} are anchored \{found.anchor}; "
+                     <> "a part's anchor is made from its name")
         else
             Right(Map.put(acc, found.section, Map.put(named, found.name, found.anchor)))
     })
@@ -352,7 +347,7 @@ fn partLed(url : String,
     let #(page, section) <- String.splitOnce(url, "#");
     let own <- Map.get(parts, section);
     let anchor <- Map.get(own, Html.plain(named));
-    Some(page <> "#" <> Html.fragment(anchor))
+    Some("\{page}#" <> Html.fragment(anchor))
 }
 
 //
@@ -367,8 +362,7 @@ fn githubAnchors(texts : List(String)) : List(String) = {
     let #(_, anchors) = List.mapFold(texts, Map.empty, fn(counts, text) = {
         let base = slugBase(text);
         let count = Optional.withDefault(Map.get(counts, base), 0);
-        #(Map.put(counts, base, count + 1),
-          if count == 0 then base else base <> "-" <> Int.toString(count))
+        #(Map.put(counts, base, count + 1), if count == 0 then base else "\{base}-\{count}")
     });
     anchors
 }
@@ -433,10 +427,10 @@ export fn headingLinked(text : List(Markdown.Inline),
                         page : Page) : Either(String, List(Markdown.Inline)) =
     match #(text, number(Html.plain(text))) {
         #(Markdown.Text(first) :: rest, Some(found)) ->
-            match String.stripPrefix(first, "Appendix " <> found) {
+            match String.stripPrefix(first, "Appendix \{found}") {
                 Some(following) ->
                     Either.map(inlinesLinked(Markdown.Text(following) :: rest, page),
-                               fn(linked) = Markdown.Text("Appendix " <> found) :: linked)
+                               fn(linked) = Markdown.Text("Appendix \{found}") :: linked)
               | None ->
                     inlinesLinked(text, page)
             }
@@ -562,7 +556,7 @@ fn mapped(url : String, page : Page) : Either(String, String) =
             #(None, None) ->
                 Right(elsewhere)
           | #(None, Some(anchor)) ->
-                Right(elsewhere <> "#" <> anchor)
+                Right("\{elsewhere}#\{anchor}")
           | #(Some(showing), None) ->
                 Right(local(page, addressOn(showing, None)))
           | #(Some(showing), Some(slug)) ->
@@ -572,10 +566,7 @@ fn mapped(url : String, page : Page) : Either(String, String) =
                     Some(anchor) ->
                         Right(local(page, addressOn(showing, Some(anchor))))
                   | None ->
-                        Left(page.source
-                                 <> " links to "
-                                 <> url
-                                 <> ", a heading the site anchors none of")
+                        Left("\{page.source} links to \{url}, a heading the site anchors none of")
                 }
         }
     }
@@ -583,7 +574,7 @@ fn mapped(url : String, page : Page) : Either(String, String) =
 // The file a link to Path names: a directory's README.md where the site
 // shows that and not the directory, as GitHub shows a directory by it.
 fn namedFile(path : String) : String = {
-    let readme = path <> "/README.md";
+    let readme = "\{path}/README.md";
     if Optional.isNone(shown(path)) && Optional.isSome(shown(readme)) then readme else path
 }
 
@@ -608,11 +599,11 @@ fn headingOf(table : Map(String, String), showing : Shown, slug : String) : Opti
 fn addressOn(showing : Shown, anchor : Optional(String)) : String =
     match #(showing, anchor) {
         #(Book(home), None) -> home
-      | #(Book(home), Some(found)) -> home <> chapter(found) <> ".html#" <> found
+      | #(Book(home), Some(found)) -> home <> chapter(found) <> ".html#\{found}"
       | #(Numbered(whole), None) -> whole
-      | #(Numbered(whole), Some(found)) -> whole <> "#" <> found
+      | #(Numbered(whole), Some(found)) -> "\{whole}#\{found}"
       | #(Slugged(whole), None) -> whole
-      | #(Slugged(whole), Some(found)) -> whole <> "#" <> found
+      | #(Slugged(whole), Some(found)) -> "\{whole}#\{found}"
       | #(Whole(whole), _) -> whole
     }
 
@@ -623,10 +614,10 @@ export fn isElsewhere(link : String) : Bool =
 
 // A file of the repository on GitHub at the tag, and a directory.
 fn github(tag : String, path : String) : String =
-    "https://github.com/joagre/ernest/blob/" <> tag <> "/" <> path
+    "https://github.com/joagre/ernest/blob/\{tag}/\{path}"
 
 fn githubDirectory(tag : String, path : String) : String =
-    "https://github.com/joagre/ernest/tree/" <> tag <> "/" <> path
+    "https://github.com/joagre/ernest/tree/\{tag}/\{path}"
 
 /// The repository's path a relative link names, read from its source's
 /// directory, or why it names none: a link that leaves the repository, or
@@ -634,10 +625,7 @@ fn githubDirectory(tag : String, path : String) : String =
 /// the repository's.
 export fn resolved(source : String, link : String) : Either(String, String) =
     if String.startsWith(link, "/") then
-        Left(source
-                 <> " links to "
-                 <> link
-                 <> ", an absolute path; a link written for GitHub is relative")
+        Left("\{source} links to \{link}, an absolute path; a link written for GitHub is relative")
     else {
         let directory = List.dropLast(String.split(source, "/"), 1);
         let walked <-
@@ -647,7 +635,7 @@ export fn resolved(source : String, link : String) : Either(String, String) =
                              #("..", _ :: above) ->
                                  Right(above)
                            | #("..", []) ->
-                                 Left(source <> " links to " <> link <> ", outside the repository")
+                                 Left("\{source} links to \{link}, outside the repository")
                            | #(".", _) ->
                                  Right(acc)
                            | #("", _) ->
@@ -661,7 +649,7 @@ export fn resolved(source : String, link : String) : Either(String, String) =
 // An address on the page being written is its anchor alone.
 fn local(page : Page, led : String) : String =
     match String.splitOnce(led, "#") {
-        Some(#(before, anchor)) when before == page.address -> "#" <> anchor
+        Some(#(before, anchor)) when before == page.address -> "#\{anchor}"
       | _ -> led
     }
 
@@ -689,7 +677,7 @@ fn declarationAddress(page : Page, found : Declaration) : Optional(String) =
     else if found.address == page.address then
         Some("#" <> Html.fragment(found.anchor))
     else
-        Some(found.address <> "#" <> Html.fragment(found.anchor))
+        Some("\{found.address}#" <> Html.fragment(found.anchor))
 
 /// The declaration a qualified name names, on its module's page at the
 /// address; none for a bare name, which no namespace qualifies.
@@ -743,19 +731,16 @@ fn isLogCited(previous : Optional(Markdown.Inline)) : Bool =
 fn logEntry(page : Page, title : List(Markdown.Inline)) : Either(String, String) = {
     let named = Html.plain(title);
     match Map.get(page.log, named) {
-        Some([place]) ->
-            Right(place)
-      | Some(_) ->
-            Left(page.source <> " cites the log's *" <> named <> "*, a title several entries hold")
-      | None ->
-            Left(page.source <> " cites the log's *" <> named <> "*, which no entry is titled")
+        Some([place]) -> Right(place)
+      | Some(_) -> Left("\{page.source} cites the log's *\{named}*, a title several entries hold")
+      | None -> Left("\{page.source} cites the log's *\{named}*, which no entry is titled")
     }
 }
 
 // A citation of the log, its title as the source writes it, linked to the
 // entry on GitHub at the tag (site.md *Links*).
 fn logLink(page : Page, title : Markdown.Inline, place : String) : Markdown.Inline =
-    Markdown.Link(text = [title], url = github(page.tag, "docs/log/" <> place))
+    Markdown.Link(text = [title], url = github(page.tag, "docs/log/\{place}"))
 
 //
 // The citations
@@ -781,16 +766,16 @@ fn sectionAddress(document : Citations.Document,
                   page : Page) : Either(String, String) =
     match document {
         Citations.Report -> reportAnchor(found, page)
-      | Citations.Guide -> Right("/guide/" <> chapter(found) <> ".html#" <> found)
-      | Citations.Deployment -> Right("/deployment/#" <> found)
+      | Citations.Guide -> Right("/guide/" <> chapter(found) <> ".html#\{found}")
+      | Citations.Deployment -> Right("/deployment/#\{found}")
     }
 
 // A report section's address: its citation's first number or letter names
 // its page (report §0).
 fn reportAnchor(anchor : String, page : Page) : Either(String, String) =
     match reportFile(chapter(anchor)) {
-        Some(file) -> Right("/report/" <> file <> ".html#" <> anchor)
-      | None -> Left(page.source <> " cites " <> anchor <> ", which no page of the report holds")
+        Some(file) -> Right("/report/\{file}.html#\{anchor}")
+      | None -> Left("\{page.source} cites \{anchor}, which no page of the report holds")
     }
 
 fn reportFile(first : String) : Optional(String) =

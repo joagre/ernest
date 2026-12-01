@@ -229,13 +229,7 @@ fn beginning(line : String) : String = {
 }
 
 fn shown(paragraph : Paragraph) : String =
-    paragraph.file
-        <> ":"
-        <> Int.toString(paragraph.line)
-        <> ": "
-        <> Int.toString(paragraph.words)
-        <> " words  "
-        <> paragraph.first
+    "\{paragraph.file}:\{paragraph.line}: \{paragraph.words} words  \{paragraph.first}"
 
 //
 // The comments
@@ -303,7 +297,7 @@ fn blockEnded(file : String, measure : Int, reading : CommentReading) : CommentR
 }
 
 fn shownBlock(block : Block) : String =
-    block.file <> ":" <> Int.toString(block.line) <> ": " <> Int.toString(block.words) <> " words"
+    "\{block.file}:\{block.line}: \{block.words} words"
 
 //
 // Tests
@@ -313,8 +307,7 @@ let pastMeasure : String = String.trim(String.repeat("word ", 151))
 
 /// A paragraph past the measure is listed at its line; one at the measure is not.
 let listsThePastMeasure = Test.Case(name = "lists a paragraph past the measure", run = fn() = {
-    let text =
-        "# Title\n\nshort\n\n" <> pastMeasure <> "\n\n" <> String.trim(String.repeat("w ", 150));
+    let text = "# Title\n\nshort\n\n\{pastMeasure}\n\n" <> String.trim(String.repeat("w ", 150));
     Test.equal(List.map(paragraphsOf("f.md", text, 150),
                         fn(paragraph) = #(paragraph.line, paragraph.words)),
                [#(5, 151)])
@@ -325,17 +318,8 @@ let listsThePastMeasure = Test.Case(name = "lists a paragraph past the measure",
 let leavesUnmeasured =
     Test.Case(name = "leaves a heading, a table, a tag and a fence unmeasured", run = fn() = {
         let text =
-            "# "
-                <> pastMeasure
-                <> "\n\n| "
-                <> pastMeasure
-                <> "\n\n<"
-                <> pastMeasure
-                <> "\n\n```\n"
-                <> pastMeasure
-                <> "\n```\n\n- item\n# "
-                <> pastMeasure
-                <> "\n";
+            "# \{pastMeasure}\n\n| \{pastMeasure}\n\n<\{pastMeasure}\n\n"
+                <> "```\n\{pastMeasure}\n```\n\n- item\n# \{pastMeasure}\n";
         Test.equal(paragraphsOf("f.md", text, 150), [])
     })
 
@@ -343,14 +327,7 @@ let leavesUnmeasured =
 /// where its lines stop being indented past it; a numbered item may carry a
 /// letter.
 let readsItems = Test.Case(name = "reads a list item as a paragraph", run = fn() = {
-    let text =
-        "- "
-            <> pastMeasure
-            <> "\n- short\n  "
-            <> pastMeasure
-            <> "\nplain after\n1a. "
-            <> pastMeasure
-            <> "\n";
+    let text = "- \{pastMeasure}\n- short\n  \{pastMeasure}\nplain after\n1a. \{pastMeasure}\n";
     Test.equal(List.map(paragraphsOf("f.md", text, 150),
                         fn(paragraph) = #(paragraph.file, paragraph.line)),
                [#("f.md", 1), #("f.md", 2), #("f.md", 5)])
@@ -368,9 +345,7 @@ let showsTheBeginning = Test.Case(name = "shows a paragraph's first bytes", run 
 /// and in Erlang, a doc block among them; code ends a block.
 let listsTheLongBlock = Test.Case(name = "lists a comment block past the measure", run = fn() = {
     let text =
-        "// short\nfn f() = 1\n    /// "
-            <> pastMeasure
-            <> "\n%%% one more\nx.\n%% "
+        "// short\nfn f() = 1\n    /// \{pastMeasure}\n%%% one more\nx.\n%% "
             <> String.trim(String.repeat("w ", 150))
             <> "\n";
     Test.equal(List.map(blocksOf("f.ern", text, 150), fn(block) = #(block.line, block.words)),
@@ -381,15 +356,8 @@ let listsTheLongBlock = Test.Case(name = "lists a comment block past the measure
 let splitsBlocks =
     Test.Case(name = "ends a comment block at a blank line and an item", run = fn() = {
         let text =
-            "// "
-                <> pastMeasure
-                <> "\n//\n// "
-                <> pastMeasure
-                <> "\n// - "
-                <> pastMeasure
-                <> "\n//   indented, no item\n// 1. "
-                <> pastMeasure
-                <> "\n";
+            "// \{pastMeasure}\n//\n// \{pastMeasure}\n// - \{pastMeasure}\n"
+                <> "//   indented, no item\n// 1. \{pastMeasure}\n";
         Test.equal(List.map(blocksOf("f.ern", text, 150), fn(block) = #(block.line, block.words)),
                    [#(1, 151), #(3, 151), #(4, 155), #(6, 152)])
     })

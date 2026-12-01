@@ -164,7 +164,7 @@ export fn main() : Unit =
             Os.exit(2)
         }
       | names ->
-            List.forEach(names, fn(name) = Io.println("hello, " <> name))
+            List.forEach(names, fn(name) = Io.println("hello, \{name}"))
     }
 ```
 
@@ -401,7 +401,7 @@ $ ern shell
 Ernest 0.13.0, session 1. :help for help.
 > let xs = 1 :: [2, 3]
 xs : List(Int)
-> match xs { [] -> "empty" | head :: _ -> "first is " <> Int.toString(head) }
+> match xs { [] -> "empty" | head :: _ -> "first is \{head}" }
 "first is 1" : String
 > let point = #(3, 4)
 point : #(Int, Int)
@@ -898,7 +898,7 @@ export fn main() : Unit = {
     send(counter, Inc(5));
     send(counter, Inc(3));
     match Address.call(counter, Get, 1000) {
-        Some(total) -> Io.println("count is " <> Int.toString(total))
+        Some(total) -> Io.println("count is \{total}")
       | None -> Io.println("counter did not answer")
     }
 }
@@ -1020,7 +1020,7 @@ export fn main() : Unit receiving MainMsg = {
     let _ = spawn(fn() = send(me, Took(take(queue))));
     send(queue, Put(7));
     receive {
-        Took(item) -> Io.println("took " <> Int.toString(item))
+        Took(item) -> Io.println("took \{item}")
     }
 }
 
@@ -1077,8 +1077,7 @@ fn gather(running : Int, pieces : List(Piece(a))) : List(Piece(a)) receiving Ran
 export fn main() : Unit =
     Gather.gathered([3, 1, 2], fn(n) = n * n)
         |> List.sortBy(fn(piece) = piece.n)
-        |> List.forEach(fn(piece) =
-                            Io.println(Int.toString(piece.n) <> ": " <> Int.toString(piece.value)))
+        |> List.forEach(fn(piece) = Io.println("\{piece.n}: \{piece.value}"))
 ```
 
 ```console
@@ -1122,7 +1121,7 @@ fn consume(producer : Address(ProducerMsg), taken : Int, sum : Int) : Unit recei
             consume(producer, taken + 1, sum + value)
         }
       | Finished ->
-            Io.println("sum " <> Int.toString(sum))
+            Io.println("sum \{sum}")
     }
 
 export fn main() : Unit receiving ConsumerMsg = {
@@ -1195,13 +1194,13 @@ export fn main() : Unit = {
     send(counter, Inc(5));
     send(counter, Inc(3));
     match Address.call(counter, Get, 1000) {
-        Some(total) -> Io.println("before upgrade: " <> Int.toString(total))
+        Some(total) -> Io.println("before upgrade: \{total}")
       | None -> Io.println("timeout")
     };
     send(counter, Upgrade(next = countTwice));
     send(counter, Inc(1));
     match Address.call(counter, Get, 1000) {
-        Some(total) -> Io.println("after upgrade: " <> Int.toString(total))
+        Some(total) -> Io.println("after upgrade: \{total}")
       | None -> Io.println("timeout")
     }
 }
@@ -1302,7 +1301,7 @@ fn ping(opponent : Address(PongMsg), round : Int) : Unit =
     if round == 0 then
         send(opponent, Stop)
     else {
-        Io.println("ping " <> Int.toString(round));
+        Io.println("ping \{round}");
         match Address.call(opponent, fn(reply) = Ping(=round, =reply), 5000) {
             Some(_) ->
                 ping(opponent, round - 1)
@@ -1316,7 +1315,7 @@ fn ping(opponent : Address(PongMsg), round : Int) : Unit =
 fn pong() : Unit receiving PongMsg =
     receive {
         Ping(=round, =reply) -> {
-            Io.println("pong " <> Int.toString(round));
+            Io.println("pong \{round}");
             answer(reply, round);
             pong()
         }
@@ -1373,10 +1372,8 @@ fn work(job : Int) : Int =
 
 fn report(job : Int) : Unit =
     match Process.run(fn() = work(job)) {
-        Right(value) ->
-            Io.println("job " <> Int.toString(job) <> ": " <> Int.toString(value))
-      | Left(reason) ->
-            Io.println("job " <> Int.toString(job) <> ": the worker ended, " <> Io.show(reason))
+        Right(value) -> Io.println("job \{job}: \{value}")
+      | Left(reason) -> Io.println("job \{job}: the worker ended, " <> Io.show(reason))
     }
 
 export fn main() : Unit = {
@@ -1416,7 +1413,7 @@ A delivery that foreign code arranges for after its call has returned, from a ti
 
 The fault's trace is the entry process's. A frame of a process waiting in a `receive` names the `receive`'s line (report Appendix E.21).
 
-Beneath the trace the fault's report lists the other processes left waiting, a line for each group with one spawn site, one frame they wait in and one callee, with their count. A process waiting in a call has the call's callee, which the line names by its spawn site after `on`. One waiting in a `receive` has none. [`examples/lease_broker.ern`](../examples/lease_broker.ern) run with the argument `deadlock` writes so of its three clients, which call the broker: `3 processes of LeaseBroker.started:351 wait in LeaseBroker.holding:369 on LeaseBroker.broker:161` (report §12.4).
+Beneath the trace the fault's report lists the other processes left waiting, a line for each group with one spawn site, one frame they wait in and one callee, with their count. A process waiting in a call has the call's callee, which the line names by its spawn site after `on`. One waiting in a `receive` has none. [`examples/lease_broker.ern`](../examples/lease_broker.ern) run with the argument `deadlock` writes so of its three clients, which call the broker: `3 processes of LeaseBroker.started:349 wait in LeaseBroker.holding:367 on LeaseBroker.broker:161` (report §12.4).
 
 A node detects no deadlock, so a program started with `--config-dir` goes on waiting where every process waits, and a wait on another node's process, which only a node can make, is never found to be one (report §8.6). Nor does a shell detect one while it holds the terminal. There `C-c` ends an input left waiting, and its line names where it waited, the input's frame and, where it waited in a call, the callee's spawn site after `on`, as the line of waiting processes above writes them: `Killed, waiting in Stuck.ask:12 on Stuck.start:9` (§9.3, report §11.2).
 
@@ -1445,8 +1442,8 @@ fn startWorker() : Unit receiving GameMsg = {
     let me = self();
     let _ = spawn(fn() = worker(adapted(me, Done)));
     receive {
-        Done(Right(n)) -> Io.println("done: " <> Int.toString(n))
-      | Done(Left(error)) -> Io.println("failed: " <> error)
+        Done(Right(n)) -> Io.println("done: \{n}")
+      | Done(Left(error)) -> Io.println("failed: \{error}")
       | Ticked(_) -> Unit
     }
 }
@@ -1582,13 +1579,13 @@ fn chat() : Unit receiving ChatMsg = {
 fn talk() : Unit receiving ChatMsg =
     receive {
         Line(Some(text)) -> {
-            Io.println("you: " <> text);
+            Io.println("you: \{text}");
             talk()
         }
       | Line(None) ->
             Unit
       | Said(text) -> {
-            Io.println("them: " <> text);
+            Io.println("them: \{text}");
             talk()
         }
     }
@@ -1606,7 +1603,7 @@ export fn main() : Unit receiving MainMsg = {
     let totals = spawn(fn() = tally(Map.empty));
     countAll(totals, ["the cat and the hat", "the bat and the ball", "a cat"]);
     match Address.call(totals, fn(reply) = Top(limit = 3, =reply), 1000) {
-        Some(best) -> List.forEach(best, fn(#(w, c)) = Io.println(w <> " " <> Int.toString(c)))
+        Some(best) -> List.forEach(best, fn(#(w, c)) = Io.println("\{w} \{c}"))
       | None -> Io.println("the tally did not answer")
     }
 }
@@ -1663,8 +1660,8 @@ A failure the caller can act on is returned: `Optional` when absence is the whol
 type Config = Config(port : Int, workers : Int)
 
 fn field(text : String, name : String) : Either(String, Int) = {
-    let number <- Either.fromOptional(String.toInt(text), name <> " is not a number");
-    if number > 0 then Right(number) else Left(name <> " must be positive")
+    let number <- Either.fromOptional(String.toInt(text), "\{name} is not a number");
+    if number > 0 then Right(number) else Left("\{name} must be positive")
 }
 
 fn parse(portText : String, workersText : String) : Either(String, Config) = {
@@ -1675,10 +1672,8 @@ fn parse(portText : String, workersText : String) : Either(String, Config) = {
 
 fn show(result : Either(String, Config)) : String =
     match result {
-        Right(Config(=port, =workers)) ->
-            "port " <> Int.toString(port) <> ", " <> Int.toString(workers) <> " workers"
-      | Left(reason) ->
-            "no config: " <> reason
+        Right(Config(=port, =workers)) -> "port \{port}, \{workers} workers"
+      | Left(reason) -> "no config: \{reason}"
     }
 
 export fn main() : Unit = {
@@ -1705,15 +1700,15 @@ type ParserMsg = Parse(text : String, reply : Reply(Either(String, Int)))
 fn parsing() : Unit receiving ParserMsg =
     receive {
         Parse(=text, =reply) -> {
-            answer(reply, Either.fromOptional(String.toInt(text), text <> " is not a number"));
+            answer(reply, Either.fromOptional(String.toInt(text), "\{text} is not a number"));
             parsing()
         }
     }
 
 fn outcome(parser : Address(ParserMsg), text : String) : String =
     match Address.call(parser, fn(reply) = Parse(=text, =reply), 1000) {
-        Some(Right(n)) -> "parsed " <> Int.toString(n)
-      | Some(Left(reason)) -> "refused: " <> reason
+        Some(Right(n)) -> "parsed \{n}"
+      | Some(Left(reason)) -> "refused: \{reason}"
       | None -> "no answer"
     }
 
@@ -1751,7 +1746,7 @@ export fn main() : Unit receiving MainMsg = {
     let _ = spawnMonitored(fn() = worker(0), WorkerDied);
     receive {
         WorkerDied(Down(reason = Fault(cause), =site)) ->
-            Io.println("the worker spawned at " <> site <> " faulted: " <> cause)
+            Io.println("the worker spawned at \{site} faulted: \{cause}")
       | WorkerDied(_) ->
             Io.println("the worker ended")
     }
@@ -1793,7 +1788,7 @@ fn supervise(jobs : List(Int)) : Unit =
         [] ->
             Io.println("all jobs done")
       | job :: rest -> {
-            Io.println(Int.toString(job) <> ": " <> outcome(Process.run(fn() = 100 / job)));
+            Io.println("\{job}: " <> outcome(Process.run(fn() = 100 / job)));
             supervise(rest)
         }
     }
@@ -1802,7 +1797,7 @@ fn supervise(jobs : List(Int)) : Unit =
 fn outcome(ran : Either(Reason, Int)) : String =
     match ran {
         Right(value) -> Int.toString(value)
-      | Left(Fault(cause)) -> "failed, " <> cause
+      | Left(Fault(cause)) -> "failed, \{cause}"
       | Left(reason) -> "ended, " <> Io.show(reason)
     }
 
@@ -2031,7 +2026,7 @@ export fn parse(text : String) : Optional(Order) =
 // main.ern  (namespace Main)
 export fn main() : Unit =
     match Shop.Order.parse("apples 3") {
-        Some(Shop.Order.Order(=item, =count)) -> Io.println(Int.toString(count) <> " " <> item)
+        Some(Shop.Order.Order(=item, =count)) -> Io.println("\{count} \{item}")
       | None -> Io.println("bad order")
     }
 ```
@@ -2386,7 +2381,7 @@ fn square(side : Float) : Shape =
 
 export fn main() : Unit =
     List.forEach([circle(1.0), square(2.0)],
-                 fn(shape) = Io.println(shape.name <> ": " <> Float.toString(shape.area())))
+                 fn(shape) = Io.println("\{shape.name}: " <> Float.toString(shape.area())))
 ```
 
 ```console
@@ -2468,7 +2463,7 @@ fn heavy(a : Int, b : Int) : Int =
 
 export fn main() : Unit =
     match Peer.compute("foo", fn() = heavy(3, 4), 5000) {
-        Right(value) -> Io.println("foo computed " <> Int.toString(value))
+        Right(value) -> Io.println("foo computed \{value}")
       | Left(error) -> Io.println("no foo: " <> Io.errorText(error))
     }
 ```
@@ -2553,7 +2548,7 @@ export fn main() : Unit receiving Msg = {
     let _ = spawn(fn() = send(me, Computed(heavy(5))));
     Io.println("asked");
     receive {
-        Computed(value) -> Io.println("computed " <> Int.toString(value))
+        Computed(value) -> Io.println("computed \{value}")
     }
 }
 ```
@@ -2578,7 +2573,7 @@ export fn main() : Unit receiving Msg = {
     match Peer.spawn("foo", fn() = send(me, Computed(heavy(5))), 5000) {
         Right(_) ->
             receive {
-                Computed(value) -> Io.println("foo computed " <> Int.toString(value))
+                Computed(value) -> Io.println("foo computed \{value}")
             }
       | Left(error) ->
             Io.println("no foo: " <> Io.errorText(error))
@@ -2642,8 +2637,7 @@ A program that knows how busy it is better than its node's measure does, by a qu
 export fn main() : Unit =
     Gather.gathered([3, 1, 2], Placed.computed)
         |> List.sortBy(fn(piece) = piece.n)
-        |> List.forEach(fn(piece) =
-                            Io.println(Int.toString(piece.n) <> ": " <> Io.show(piece.value)))
+        |> List.forEach(fn(piece) = Io.println("\{piece.n}: " <> Io.show(piece.value)))
 ```
 
 ```console
@@ -2752,7 +2746,7 @@ export fn main() : Unit =
         Right(counter) -> {
             send(counter, Counter.Add(5));
             match Address.call(counter, Counter.Get, 1000) {
-                Some(total) -> Io.println("the counter is at " <> Int.toString(total))
+                Some(total) -> Io.println("the counter is at \{total}")
               | None -> Io.println("no answer")
             }
         }
@@ -2769,7 +2763,7 @@ export fn main() : Unit = {
     let counter = Proxy.start(Counter.service, 5000);
     send(counter, Counter.Add(5));
     match Address.call(counter, Counter.Get, 1000) {
-        Some(total) -> Io.println("the counter is at " <> Int.toString(total))
+        Some(total) -> Io.println("the counter is at \{total}")
       | None -> Io.println("no answer")
     }
 }
@@ -2937,7 +2931,7 @@ fn count(total : Int) : Unit receiving CounterMsg =
 fn countAloud(total : Int) : Unit receiving CounterMsg =
     receive {
         Inc(amount) -> {
-            Io.println("inc " <> Int.toString(amount));
+            Io.println("inc \{amount}");
             countAloud(total + amount)
         }
       | Get(reply) -> {
@@ -3106,7 +3100,7 @@ export foreign fn lookup(key : String) : Either(String, Int) =
 
 export fn main() : Unit =
     match lookup("answer") {
-        Right(n) -> Io.println("found " <> Int.toString(n))
+        Right(n) -> Io.println("found \{n}")
       | Left(reason) -> Io.println(reason)
     }
 ```
@@ -3247,7 +3241,7 @@ fn asked(host : String, port : Int, line : String) : Either(Io.Error, Bytes) =
 // end closes it.
 fn ask(host : String, port : Int, line : String) : Either(Io.Error, Bytes) = {
     let socket <- Tcp.connect(host, port, 5000);
-    let _ <- Tcp.write(socket, String.toUtf8(line <> "\n"), 5000);
+    let _ <- Tcp.write(socket, String.toUtf8("\{line}\n"), 5000);
     Tcp.read(socket, 5000)
 }
 ```

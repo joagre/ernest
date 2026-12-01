@@ -190,7 +190,7 @@ fn isEncoded(bytes : Bytes) : Bool =
 ///
 /// since 0.10.0
 export fn parseAuthority(text : String) : Optional(Authority) =
-    match parse("//" <> text) {
+    match parse("//\{text}") {
         Some(Reference(=authority, path = "", query = None, fragment = None)) -> authority
       | _ -> None
     }
@@ -341,14 +341,14 @@ fn upperDigit(value : Int) : Int =
 /// since 0.11.0
 export fn toString(reference : Reference) : String = {
     let text =
-        String.join([written(reference.scheme, fn(scheme) = scheme <> ":"),
+        String.join([written(reference.scheme, fn(scheme) = "\{scheme}:"),
                      match reference.authority {
                          Some(authority) -> "//" <> authorityText(authority)
                        | None -> ""
                      },
                      reference.path,
-                     written(reference.query, fn(query) = "?" <> query),
-                     written(reference.fragment, fn(fragment) = "#" <> fragment)],
+                     written(reference.query, fn(query) = "?\{query}"),
+                     written(reference.fragment, fn(fragment) = "#\{fragment}")],
                     "");
     // Report Appendix G.12: the text is the reference's only where `parse`
     // reads it back as that reference.
@@ -359,12 +359,12 @@ export fn toString(reference : Reference) : String = {
 // holds a `:`.
 fn authorityText(authority : Authority) : String = {
     let host = if String.contains(authority.host, ":") then
-        "[" <> authority.host <> "]"
+        "[\{authority.host}]"
     else
         authority.host;
-    written(authority.userinfo, fn(userinfo) = userinfo <> "@")
+    written(authority.userinfo, fn(userinfo) = "\{userinfo}@")
         <> host
-        <> written(Optional.map(authority.port, Int.toString), fn(port) = ":" <> port)
+        <> written(Optional.map(authority.port, Int.toString), fn(port) = ":\{port}")
 }
 
 // A component's text with its delimiter, or none where it is not there.
@@ -416,7 +416,7 @@ let rfcExamples = Test.Case(name = "parse reads RFC 3986's examples of URIs", ru
                          "mailto:John.Doe@example.com",
                          "tel:+1-816-555-1212",
                          "telnet://192.0.2.16:80/",
-                         "urn:" <> docbook],
+                         "urn:\{docbook}"],
                         parse),
                [Some(Reference(scheme = Some("ldap"),
                                authority = Some(hostAndPort("2001:db8::7", None)),

@@ -107,28 +107,22 @@ export fn plain(inlines : List(Markdown.Inline)) : String =
 export fn heading(level : Int, text : List(Markdown.Inline), headed : CodeBlock.Headed) : String = {
     let tag = "h" <> Int.toString(Int.min(Int.max(level, 1), 6));
     let class = match headed.class {
-        Some(name) -> " class=\"" <> name <> "\""
+        Some(name) -> " class=\"\{name}\""
       | None -> ""
     };
     match headed.anchor {
         Some(CodeBlock.Anchor(=id, =label)) ->
-            "<"
-                <> tag
-                <> " id=\""
+            "<\{tag} id=\""
                 <> Template.escaped(id)
-                <> "\""
-                <> class
-                <> ">"
+                <> "\"\{class}>"
                 <> inlinesHtml(text)
                 <> "<a class=\"anchor\" href=\"#"
                 <> Template.escaped(fragment(id))
                 <> "\" aria-label=\""
                 <> Template.escaped(label)
-                <> "\">#</a></"
-                <> tag
-                <> ">"
+                <> "\">#</a></\{tag}>"
       | None ->
-            "<" <> tag <> class <> ">" <> inlinesHtml(text) <> "</" <> tag <> ">"
+            "<\{tag}\{class}>" <> inlinesHtml(text) <> "</\{tag}>"
     }
 }
 
@@ -143,7 +137,7 @@ fn listOpening(start : Optional(Int)) : String =
     match start {
         None -> "<ul>"
       | Some(1) -> "<ol>"
-      | Some(first) -> "<ol start=\"" <> Int.toString(first) <> "\">"
+      | Some(first) -> "<ol start=\"\{first}\">"
     }
 
 // An item's first paragraph stands on the `<li>` line, as a tight list's
@@ -187,14 +181,7 @@ fn row(tag : String,
     enclosed("<tr>",
              List.map(List.zip(classes, cells),
                       fn(#(class, cell)) =
-                          Template.Line("<"
-                                            <> tag
-                                            <> class
-                                            <> ">"
-                                            <> inlinesHtml(cell)
-                                            <> "</"
-                                            <> tag
-                                            <> ">")),
+                          Template.Line("<\{tag}\{class}>" <> inlinesHtml(cell) <> "</\{tag}>")),
              "</tr>")
 
 fn alignment(aligned : Markdown.Alignment) : String =

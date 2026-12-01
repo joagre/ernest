@@ -48,7 +48,7 @@ export fn main() : Unit receiving PickMsg =
 fn number(text : String) : Int =
     match String.toInt(text) {
         Some(count) -> count
-      | None -> fault("not a number: " <> text)
+      | None -> fault("not a number: \{text}")
     }
 
 fn said(words : List(String)) : Unit =
@@ -64,7 +64,7 @@ fn named(peers : List(String)) : List(#(String, String)) =
             #(carrier, peer)
         }
       | Left(error) ->
-            fault("the peer " <> peer <> " answered " <> Io.show(error))
+            fault("the peer \{peer} answered " <> Io.show(error))
     })
 
 //

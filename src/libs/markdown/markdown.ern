@@ -1201,11 +1201,11 @@ fn rendered(block : Block, width : Int, output : Output) : List(String) =
       | Paragraph(text) ->
             List.map(wrapped(piecesOf(text, output, [], []), width), written)
       | Code(=lines) ->
-            List.map(lines, fn(line) = if isBlank(line) then "" else "    " <> line)
+            List.map(lines, fn(line) = if isBlank(line) then "" else "    \{line}")
       // an empty row of the quote is the bar alone, with no space after it
       | Quote(inner) ->
             List.map(render(inner, width - 2, output),
-                     fn(row) = if String.isEmpty(row) then "│" else "│ " <> row)
+                     fn(row) = if String.isEmpty(row) then "│" else "│ \{row}")
       | Items(=start, =items) ->
             itemRows(start, items, width, output)
       | Rule ->
@@ -1381,8 +1381,7 @@ fn pieceOf(inline : Inline, output : Output, around : List(Span), place : List(I
             if plain(text) == url then
                 [Piece(text = url, spans = around)]
             else
-                piecesOf(text, output, around, place)
-                    <> [Piece(text = " (" <> url <> ")", spans = around)]
+                piecesOf(text, output, around, place) <> [Piece(text = " (\{url})", spans = around)]
       | Break ->
             [Piece(text = "\n", spans = around)]
     }
@@ -1674,9 +1673,9 @@ fn roffItems(start : Optional(Int), items : List(List(Block))) : List(String) = 
             Paragraph(text) :: more -> #(textLines(roffSpans(text, Roman)), more)
           | _ -> #([], item)
         };
-        (".IP " <> label <> " " <> width)
+        (".IP \{label} \{width}")
             :: opening
-                <> List.flatMap(others, fn(block) = (".RS " <> width) :: roffed(block) <> [".RE"])
+                <> List.flatMap(others, fn(block) = (".RS \{width}") :: roffed(block) <> [".RE"])
     })
 }
 
@@ -1743,7 +1742,7 @@ fn textLines(text : String) : List(String) =
 // begins with a period, so it begins with roff's empty character; an
 // apostrophe, the other mark of a request, is escaped already.
 fn textLine(text : String) : String =
-    if String.startsWith(text, ".") then "\\&" <> text else text
+    if String.startsWith(text, ".") then "\\&\{text}" else text
 
 // A line of a code block or of raw lines, as it is written: roff keeps its
 // spaces in a block it does not fill.
@@ -2177,7 +2176,7 @@ let styledWidth =
               run = fn() =
                   Test.equal(render(parse("*aaaa* *bbbb* *cccc* *dddd*"), 20, Styled),
                              [String.join(List.map(["aaaa", "bbbb", "cccc", "dddd"],
-                                                   fn(word) = "\u{1b}[3m" <> word <> "\u{1b}[23m"),
+                                                   fn(word) = "\u{1b}[3m\{word}\u{1b}[23m"),
                                           " ")]))
 
 // report Appendix G.2

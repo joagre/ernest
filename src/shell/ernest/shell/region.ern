@@ -176,8 +176,7 @@ export fn ending(region : Region) : String =
         "\r"
             <> Ansi.up(region.resting - resting(kept))
             <> Ansi.right(column(kept) - 1)
-            <> Ansi.clearBelow
-            <> "\n"
+            <> "\{Ansi.clearBelow}\n"
     } else
         erase(region.resting - List.size(tailRowsOf(region)))
 
@@ -215,10 +214,10 @@ fn painted(region : Region, commits : List(String)) : #(Region, String) = {
 // after `C-l` and under a window; this erase is never from that corner but
 // on a screen of one column (docs/design/shell.md *Drawing*).
 fn erase(climb : Int) : String =
-    "\r" <> Ansi.up(climb) <> Ansi.clearRow <> Ansi.right(1) <> Ansi.clearBelow <> "\r"
+    "\r" <> Ansi.up(climb) <> Ansi.clearRow <> Ansi.right(1) <> "\{Ansi.clearBelow}\r"
 
 fn written(lines : List(String)) : String =
-    String.join(List.map(lines, fn(line) = line <> "\n"), "")
+    String.join(List.map(lines, fn(line) = "\{line}\n"), "")
 
 fn paint(rows : List(String), row : Int, column : Int) : String =
     String.join(rows, "\n") <> Ansi.up(List.size(rows) - 1 - row) <> "\r" <> Ansi.right(column - 1)
@@ -294,7 +293,7 @@ fn offeredRows(region : Region) : List(String) = {
     else {
         let shown = fitting(lines, room - 1);
         let more = List.size(lines) - List.size(shown);
-        List.flatMap(shown, fn(rows) = rows) <> ["and " <> Int.toString(more) <> " more"]
+        List.flatMap(shown, fn(rows) = rows) <> ["and \{more} more"]
     }
 }
 
@@ -483,7 +482,7 @@ fn clipping(graphemes : List(String),
                 grapheme :: rest when fits(grapheme, left, taken) ->
                     clipping(rest, left - Terminal.width(grapheme), acc <> grapheme, inStyle, true)
               | _ ->
-                    if inStyle then acc <> "\u{1b}[0m" else acc
+                    if inStyle then "\{acc}\u{1b}[0m" else acc
             }
     }
 
@@ -1013,7 +1012,7 @@ fn numbered(count : Int) : String =
 
 // That many lines to show under the input, `o1` and on.
 fn listed(count : Int) : List(String) =
-    List.map(List.range(1, count), fn(number) = "o" <> Int.toString(number))
+    List.map(List.range(1, count), fn(number) = "o\{number}")
 
 // A region with an input being typed in it, without the bytes that drew
 // it: the geometry is what these tests read.

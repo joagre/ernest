@@ -80,7 +80,7 @@ export fn main() : Unit receiving Unit = {
 fn reports() : Unit receiving Process.FaultReport =
     receive {
         report -> {
-            Io.println("the store's subscriber: " <> report.cause);
+            Io.println("the store's subscriber: \{report.cause}");
             reports()
         }
     }
@@ -95,7 +95,7 @@ fn watching() : Unit receiving Counter.WatcherMsg =
             watching()
         }
       | Counter.Ended(=label, =down) -> {
-            Io.println(label <> " ended: " <> Io.show(down.reason));
+            Io.println("\{label} ended: " <> Io.show(down.reason));
             watching()
         }
     }

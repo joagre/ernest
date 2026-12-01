@@ -33,7 +33,7 @@ fn sign(number : Int) : String =
 
 fn describe(found : Optional(Snapshot)) : String =
     match found {
-        Some(Snapshot(=directory) as snapshot) -> directory <> " " <> Int.toString(seen(snapshot))
+        Some(Snapshot(=directory) as snapshot) -> "\{directory} " <> Int.toString(seen(snapshot))
       | None -> "nothing"
     }
 

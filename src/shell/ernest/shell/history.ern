@@ -142,7 +142,7 @@ fn trim(path : Path, inputs : List(String)) : Either(Unkept, List(String)) = {
 // session writes at once: the first of `history.new1`, `history.new2` and
 // on that `makeFile` makes, since it refuses one that exists.
 fn replace(path : Path, bytes : Bytes, attempt : Int) : Either(Io.Error, Unit) = {
-    let beside = Path.withExtension(path, "new" <> Int.toString(attempt));
+    let beside = Path.withExtension(path, "new\{attempt}");
     match Fs.makeFile(beside, bytes, fileMs) {
         Left(Io.Exists) ->
             replace(path, bytes, attempt + 1)

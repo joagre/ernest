@@ -71,7 +71,7 @@ fn storing(stock : Map(String, Int)) : Unit receiving StoreMsg =
         Change(=key, =by, =reply) -> {
             let held = inStock(stock, key);
             if held + by < 0 then
-                fault(key <> ": cannot take " <> Int.toString(-by) <> " of " <> Int.toString(held))
+                fault("\{key}: cannot take " <> Int.toString(-by) <> " of \{held}")
             else {
                 answer(reply, held + by);
                 storing(Map.put(stock, key, held + by))
@@ -130,13 +130,13 @@ fn obey(command : Command, line : String) : Unit =
             change(key, -count, line)
       | Count(key) ->
             match Address.call(store, fn(reply) = Get(=key, =reply), 5000) {
-                Some(held) -> Io.println(key <> ": " <> Int.toString(held))
-              | None -> Io.println(line <> ": no answer")
+                Some(held) -> Io.println("\{key}: \{held}")
+              | None -> Io.println("\{line}: no answer")
             }
       | Audit ->
             match asked(audit, Entries) {
                 Some(entries) -> Io.println("audit: " <> audited(entries))
-              | None -> Io.println(line <> ": no answer")
+              | None -> Io.println("\{line}: no answer")
             }
     }
 
@@ -145,13 +145,13 @@ fn change(key : String, by : Int, line : String) : Unit =
     match Address.call(store, fn(reply) = Change(=key, =by, =reply), 5000) {
         Some(held) -> {
             match asked(ids, NextId) {
-                Some(id) -> send(audit, Record("#" <> Int.toString(id) <> " " <> line))
-              | None -> Io.println(line <> ": no answer")
+                Some(id) -> send(audit, Record("#\{id} \{line}"))
+              | None -> Io.println("\{line}: no answer")
             };
-            Io.println(key <> ": " <> Int.toString(held))
+            Io.println("\{key}: \{held}")
         }
       | None ->
-            Io.println(line <> ": no answer")
+            Io.println("\{line}: no answer")
     }
 
 // A service's answer, asked once more where none came: a service that

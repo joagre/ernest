@@ -30,7 +30,7 @@ export fn apply(counter : Address(CounterMsg), line : String) : String =
                     "ok"
                 }
               | None ->
-                    "not a number: " <> text
+                    "not a number: \{text}"
             }
       | ["get"] ->
             match Address.call(counter, Get, 1000) {
@@ -38,5 +38,5 @@ export fn apply(counter : Address(CounterMsg), line : String) : String =
               | None -> "no answer"
             }
       | _ ->
-            "unknown: " <> line
+            "unknown: \{line}"
     }

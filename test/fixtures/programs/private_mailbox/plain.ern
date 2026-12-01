@@ -10,7 +10,7 @@ type Msg = Add(Int)
 export fn count(total : Int) : Unit receiving Msg =
     receive {
         Add(amount) -> {
-            Io.println("added " <> Int.toString(amount));
+            Io.println("added \{amount}");
             count(total + amount)
         }
     }

@@ -626,7 +626,7 @@ let tooLong =
     Test.Case(name = "a too-long integer is not read, and is found past a string holding it",
               run = fn() = {
                   let digits = longDigits();
-                  Test.equal(#(parse(digits), parse("[\"" <> digits <> "\", " <> digits <> "]")),
+                  Test.equal(#(parse(digits), parse("[\"\{digits}\", \{digits}]")),
                              #(longDigitsRefusedAt(1), longDigitsRefusedAt(1300006)))
               })
 
@@ -636,8 +636,7 @@ let tooLong =
 let tooLongAfterReal =
     Test.Case(name = "a too-long integer is found past a real holding its digits", run = fn() = {
         let digits = longDigits();
-        Test.equal(#(parse("[0." <> digits <> ", " <> digits <> "]"),
-                     parse("[1" <> digits <> "e-1300000, " <> digits <> "]")),
+        Test.equal(#(parse("[0.\{digits}, \{digits}]"), parse("[1\{digits}e-1300000, \{digits}]")),
                    #(longDigitsRefusedAt(1300006), longDigitsRefusedAt(1300014)))
     })
 
@@ -648,8 +647,8 @@ let tooLongAfterItsDigits =
     Test.Case(name = "a too-long integer is found past a real that begins with its digits",
               run = fn() = {
                   let digits = longDigits();
-                  Test.equal(#(parse("[" <> digits <> "e-1300000, " <> digits <> "]"),
-                               parse("[" <> digits <> ".5e-1300000, " <> digits <> "]")),
+                  Test.equal(#(parse("[\{digits}e-1300000, \{digits}]"),
+                               parse("[\{digits}.5e-1300000, \{digits}]")),
                              #(longDigitsRefusedAt(1300013), longDigitsRefusedAt(1300015)))
               })
 
@@ -661,7 +660,7 @@ let tooLongReadOnce =
     Test.Case(name = "a too-long integer after a real one digit shorter is found reading once",
               run = fn() = {
                   let digits = longDigits();
-                  Test.equal(parse("[0." <> String.repeat("9", 1299999) <> ", " <> digits <> "]"),
+                  Test.equal(parse("[0." <> String.repeat("9", 1299999) <> ", \{digits}]"),
                              longDigitsRefusedAt(1300005))
               })
 

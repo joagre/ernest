@@ -143,7 +143,7 @@ fn sectionsIn(path : String) : List(Section) =
 
 // A section's place, `guide/language.md:120`.
 fn placeOf(path : String, section : Section) : String =
-    path <> ":" <> Int.toString(section.heading.number)
+    "\{path}:\{section.heading.number}"
 
 // A section's heading as the document writes it.
 fn headingOf(section : Section) : String =
@@ -172,12 +172,9 @@ fn lengths() : List(String) = {
     [column("words", 7) <> column("whole", 7) <> "  section"]
         <> rows
         <> ["",
-            Int.toString(sections)
-                <> " sections in "
+            "\{sections} sections in "
                 <> Int.toString(List.size(files))
-                <> " documents, "
-                <> Int.toString(all)
-                <> " words."]
+                <> " documents, \{all} words."]
 }
 
 // The words of a section's lines, a fence's own line aside, as `make
@@ -248,8 +245,8 @@ fn cited(section : Section) : Optional(String) =
 
 fn numberOf(title : String) : Optional(String) =
     Optional.map(Regex.find(title, titleNumber), fn(found) = match found.groups {
-        [Some(letter), Some(digits)] -> letter <> "." <> digits
-      | [Some(letter), None] -> "Appendix " <> letter
+        [Some(letter), Some(digits)] -> "\{letter}.\{digits}"
+      | [Some(letter), None] -> "Appendix \{letter}"
       | _ -> found.text
     })
 
@@ -265,9 +262,9 @@ let titleNumber : Regex.Pattern =
 // The citation a key is shown as, `§3.9`, `Appendix E` or `Appendix E.17`.
 fn shownKey(key : String) : String =
     match String.toList(key) {
-        letter :: '.' :: _ when Char.isUpper(letter) -> "Appendix " <> key
+        letter :: '.' :: _ when Char.isUpper(letter) -> "Appendix \{key}"
       | _ when String.startsWith(key, "Appendix ") -> key
-      | _ -> "§" <> key
+      | _ -> "§\{key}"
     }
 
 fn citationRow(row : #(String, List(String))) : String = {
@@ -283,8 +280,7 @@ fn grouped(places : List(String)) : String = {
     let files = List.unique(List.map(pairs, fn(#(file, _)) = file));
     String.join(List.map(files,
                          fn(file) =
-                             file
-                                 <> ":"
+                             "\{file}:"
                                  <> String.join(List.filterMap(pairs,
                                                                fn(#(other, line)) =
                                                                    if other == file then
@@ -299,11 +295,8 @@ fn grouped(places : List(String)) : String = {
 // place, a line's each once.
 fn citingPlaces(path : String) : List(#(String, String)) =
     List.flatMap(linesOf(Repository.contents("documents", path)), fn(line) = match line.place {
-        Prose ->
-            List.map(citedOn(path, line.text),
-                     fn(key) = #(key, path <> ":" <> Int.toString(line.number)))
-      | _ ->
-            []
+        Prose -> List.map(citedOn(path, line.text), fn(key) = #(key, "\{path}:\{line.number}"))
+      | _ -> []
     })
 
 // The report's sections a line cites, as `Citations` reads them: a `§`
@@ -323,7 +316,7 @@ fn citedOn(path : String, line : String) : List(String) =
 // appendix's letter alone.
 fn reportKey(section : String) : String =
     match String.toList(section) {
-        [letter] when Char.isUpper(letter) -> "Appendix " <> section
+        [letter] when Char.isUpper(letter) -> "Appendix \{section}"
       | _ -> section
     }
 
@@ -370,8 +363,7 @@ fn terms() : List(String) = {
                     fn(#(term, counts)) =
                         String.join(List.map(counts, fn(count) = column(Int.toString(count), 7)),
                                     "")
-                            <> "  "
-                            <> term.name)
+                            <> "  \{term.name}")
         <> ["",
             Int.toString(List.size(rows))
                 <> " terms: "
@@ -436,7 +428,7 @@ fn segmentsOf(line : Line) : #(List(String), List(String)) =
 fn countedIn(glossary : List(Term), lines : List(Line)) : Counted = {
     let #(code, prose) = List.partition(glossary, fn(term) = term.code);
     let proseFirsts = Set.fromList(List.flatMap(prose, fn(term) = match term.tokens {
-        [only] -> [only, only <> "s", only <> "es"]
+        [only] -> [only, "\{only}s", "\{only}es"]
       | first :: _ -> [first]
       | [] -> []
     }));
@@ -501,8 +493,8 @@ fn countOf(counted : Counted, term : Term) : Int = {
                       fn(acc, last) =
                           acc
                               + count(counted.prose, stem <> [last])
-                              + count(counted.prose, stem <> [last <> "s"])
-                              + count(counted.prose, stem <> [last <> "es"]))
+                              + count(counted.prose, stem <> ["\{last}s"])
+                              + count(counted.prose, stem <> ["\{last}es"]))
     }
 }
 
@@ -616,7 +608,7 @@ fn markOf(block : Block) : String =
 // A block's place, its document's path and its fence's line, as a record
 // writes it.
 fn blockPlace(block : Block) : String =
-    block.file <> ":" <> Int.toString(block.line)
+    "\{block.file}:\{block.line}"
 
 // A block's first line as the listing shows it, a character its bytes cut
 // short left out.
@@ -662,7 +654,7 @@ fn testOf(source : String) : String =
 
 // A test's record as the listing reads it, the test's source beside it.
 fn readingOf(test : String, source : String) : Reading = {
-    let path = recordsDir <> test <> ".txt";
+    let path = "\{recordsDir}\{test}.txt";
     match Fs.read(Path(path), Repository.fileMs) {
         Right(bytes) ->
             match recordOf(Repository.text("documents", path, bytes)) {
@@ -672,7 +664,7 @@ fn readingOf(test : String, source : String) : Reading = {
       | Left(Io.NotFound) ->
             Unread(cause = "no record: run it first")
       | Left(error) ->
-            Repository.quit("documents", "cannot read " <> path <> ": " <> Io.errorText(error))
+            Repository.quit("documents", "cannot read \{path}: " <> Io.errorText(error))
     }
 }
 
@@ -683,8 +675,8 @@ fn judged(record : Record, source : String, modified : (String) -> Optional(Int)
     let since = record.started - record.started % 1000;
     let stale = List.filterMap(source :: record.covers, fn(path) = match modified(path) {
         Some(ms) when ms < since -> None
-      | Some(_) -> Some("record older than " <> path <> ": run it again")
-      | None -> Some("record of " <> path <> ", which is gone: run it again")
+      | Some(_) -> Some("record older than \{path}: run it again")
+      | None -> Some("record of \{path}, which is gone: run it again")
     });
     match stale {
         cause :: _ -> Unread(=cause)
@@ -695,12 +687,9 @@ fn judged(record : Record, source : String, modified : (String) -> Optional(Int)
 // The moment a file last changed, or none where it is gone.
 fn modifiedOf(path : String) : Optional(Int) =
     match Fs.stat(Path(path), Repository.fileMs) {
-        Right(entry) ->
-            Some(entry.modified)
-      | Left(Io.NotFound) ->
-            None
-      | Left(error) ->
-            Repository.quit("documents", "cannot read " <> path <> ": " <> Io.errorText(error))
+        Right(entry) -> Some(entry.modified)
+      | Left(Io.NotFound) -> None
+      | Left(error) -> Repository.quit("documents", "cannot read \{path}: " <> Io.errorText(error))
     }
 
 // A record's text read, as the tests write it: its first line the run's,
@@ -774,20 +763,18 @@ fn edits() : List(String) = {
     let commits = List.foldLeft(counted, 0, fn(acc, #(count, _)) = acc + count);
     let sorted = List.sortBy(rows, fn(#(count, _)) = -count);
     [column("commits", 7) <> "  section"]
-        <> List.map(sorted, fn(#(count, row)) = column(Int.toString(count), 7) <> "  " <> row)
+        <> List.map(sorted, fn(#(count, row)) = column(Int.toString(count), 7) <> "  \{row}")
         <> ["",
             Int.toString(List.size(rows))
                 <> " sections in "
                 <> Int.toString(List.size(files))
-                <> " documents, by "
-                <> Int.toString(commits)
-                <> " commits of their histories."]
+                <> " documents, by \{commits} commits of their histories."]
 }
 
 // A document's commits, and each of its sections at HEAD by the commits
 // that touched it.
 fn editsOf(path : String) : #(Int, List(#(Int, String))) = {
-    let shown = ["show", "HEAD:" <> path];
+    let shown = ["show", "HEAD:\{path}"];
     let lines =
         linesOf(Repository.text("documents", "git show", Repository.gitBytes("documents", shown)));
     let sections = sectionsOf(lines);

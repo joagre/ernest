@@ -78,7 +78,7 @@ export fn styled(text : String, style : Style) : String = {
       | Underline -> #("4", "24")
       | Foreground(color) -> #("3" <> Int.toString(colorCode(color)), "39")
     };
-    sequence(on <> "m") <> text <> sequence(off <> "m")
+    sequence("\{on}m") <> text <> sequence("\{off}m")
 }
 
 fn colorCode(color : Color) : Int =
@@ -155,7 +155,7 @@ fn move(count : Int, direction : String) : String =
 /// ### Examples
 ///
 /// ```ernest
-/// "\r" <> Ansi.clearRow
+/// "\r\{Ansi.clearRow}"
 /// // => "\r\u{1B}[2K"
 /// ```
 ///
@@ -167,7 +167,7 @@ export let clearRow = "\u{1b}[2K"
 /// ### Examples
 ///
 /// ```ernest
-/// "\r" <> Ansi.clearBelow
+/// "\r\{Ansi.clearBelow}"
 /// // => "\r\u{1B}[J"
 /// ```
 export let clearBelow = "\u{1b}[J"
@@ -184,4 +184,4 @@ export let clearScreen = "\u{1b}[2J\u{1b}[H"
 
 // ECMA-48's control sequence introducer and what follows it.
 fn sequence(body : String) : String =
-    "\u{1b}[" <> body
+    "\u{1b}[\{body}"

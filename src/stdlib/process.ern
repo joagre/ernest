@@ -151,8 +151,8 @@ export type FaultReport =
 ///
 /// ```ernest
 /// match Process.Ended(site = "Tcp.acceptForever") {
-///     Process.Faulted(=site) -> "the fault of the callee " <> site
-///   | Process.Ended(=site) -> "the callee " <> site
+///     Process.Faulted(=site) -> "the fault of the callee \{site}"
+///   | Process.Ended(=site) -> "the callee \{site}"
 /// }
 /// // => "the callee Tcp.acceptForever"
 /// ```

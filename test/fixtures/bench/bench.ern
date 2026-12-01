@@ -142,13 +142,13 @@ fn raises(depths : List(Int)) : Unit receiving Msg = {
     List.forEach(depths, fn(depth) = {
         let _ = systemFlag(backtraceDepth, depth);
         let suffix = Int.toString(depth);
-        measureRuns("raise_" <> suffix, 1000000, failedToInt);
+        measureRuns("raise_\{suffix}", 1000000, failedToInt);
         let _ = deepened(40, fn() = {
-            measureRuns("raise_deep_" <> suffix, 1000000, failedToInt);
+            measureRuns("raise_deep_\{suffix}", 1000000, failedToInt);
             0
         });
-        measureRuns("fault_" <> suffix, 3000, fn(index) = faulted(index, 0));
-        measureRuns("fault_deep_" <> suffix, 3000, fn(index) = faulted(index, 40))
+        measureRuns("fault_\{suffix}", 3000, fn(index) = faulted(index, 0));
+        measureRuns("fault_deep_\{suffix}", 3000, fn(index) = faulted(index, 40))
     });
     let _ = systemFlag(backtraceDepth, 64);
     let _ = deepened(100000, fn() = {
@@ -210,7 +210,7 @@ fn endedProcess() : Address(Never) receiving Msg = {
 fn measure(key : String, count : Int, operation : (Int) -> Int receiving m) : Unit receiving m = {
     let took =
         Int.min(timed(count, operation), Int.min(timed(count, operation), timed(count, operation)));
-    Io.println(key <> " " <> Int.toString(count) <> " " <> Int.toString(took))
+    Io.println("\{key} \{count} \{took}")
 }
 
 fn timed(count : Int, operation : (Int) -> Int receiving m) : Int receiving m = {

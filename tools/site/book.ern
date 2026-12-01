@@ -104,7 +104,7 @@ fn chapterLinked(run : Run.Run,
                  chapter : Chapter) : Either(String, Chapter) = {
     let page =
         Links.Page(..bookPage,
-                   address = home <> chapter.number <> ".html",
+                   address = "\{home}\{chapter.number}.html",
                    declared = CodeBlock.declared(chapter.blocks));
     let heading <- Links.headingLinked(chapter.heading, page);
     let blocks <- Run.linkedAll(run, chapter.blocks, page);
@@ -150,8 +150,7 @@ fn chaptered(source : String, placed : List(CodeBlock.Placed)) : Either(String, 
             let #(own, later) = List.splitWhile(rest, fn(each) = !Run.isHeadingOf(2, each.block));
             let found <-
                 Either.fromOptional(Links.number(Html.plain(text)),
-                                    source
-                                        <> ": the chapter \""
+                                    "\{source}: the chapter \""
                                         <> Html.plain(text)
                                         <> "\" has no number");
             let others <- chaptered(source, later);
@@ -186,7 +185,7 @@ fn contentsWritten(run : Run.Run, book : Book) : Either(String, Unit) = {
 fn chapterEntry(run : Run.Run,
                 book : Book,
                 chapter : Chapter) : Either(String, List(Template.Line)) = {
-    let address = book.home <> chapter.number <> ".html";
+    let address = "\{book.home}\{chapter.number}.html";
     match Map.get(book.summaries, chapter.number) {
         Some(summary) ->
             Run.filled(run,
@@ -201,7 +200,7 @@ fn chapterEntry(run : Run.Run,
                                 Run.filled(run,
                                            "fragments/section.html",
                                            [#("href",
-                                              Template.Plain(address <> "#" <> section.anchor)),
+                                              Template.Plain("\{address}#\{section.anchor}")),
                                             #("label_html", Run.labeled(section.text))]));
             let listed <- if lines == [] then
                 Right([])
@@ -226,7 +225,7 @@ fn chapterWritten(run : Run.Run,
                                 Chapter,
                                 Optional(Chapter))) : Either(String, Unit) = {
     let #(earlier, chapter, later) = neighbors;
-    let address = book.home <> chapter.number <> ".html";
+    let address = "\{book.home}\{chapter.number}.html";
     let sidebar <- Run.sidebar(run, "fragments/contents.html", "On this page", sections(chapter));
     let titled <-
         Run.filled(run,
@@ -253,7 +252,7 @@ fn chapterWritten(run : Run.Run,
     };
     Run.pageWritten(run,
                     Run.Output(=address,
-                               title = Html.plain(chapter.heading) <> " · " <> book.title,
+                               title = Html.plain(chapter.heading) <> " · \{book.title}",
                                =description,
                                room = Some(book.room),
                                =main,
@@ -261,7 +260,7 @@ fn chapterWritten(run : Run.Run,
 }
 
 fn neighbor(book : Book, chapter : Chapter) : Run.Neighbor =
-    Run.Neighbor(address = book.home <> chapter.number <> ".html", text = chapter.heading)
+    Run.Neighbor(address = "\{book.home}\{chapter.number}.html", text = chapter.heading)
 
 // Each numbered heading under the chapter's, a section's or one under it,
 // as the sidebar and the contents list them.

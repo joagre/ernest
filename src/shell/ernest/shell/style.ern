@@ -81,7 +81,7 @@ export fn named(text : String, color : Markdown.Output) : String = {
 /// carries meaning where the other colors only help the eye.
 export fn emphasis(text : String, color : Markdown.Output) : String =
     match color {
-        Markdown.Plain -> if String.isEmpty(text) then text else "*" <> text <> "*"
+        Markdown.Plain -> if String.isEmpty(text) then text else "*\{text}*"
       | Markdown.Styled -> paint(text, Ansi.Foreground(Ansi.Cyan), color)
     }
 

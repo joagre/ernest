@@ -18,13 +18,13 @@ export fn main() : Unit = {
     send(counter, Inc(5));
     send(counter, Inc(3));
     match Address.call(counter, Get, 1000) {
-        Some(total) -> Io.println("before upgrade: " <> Int.toString(total))
+        Some(total) -> Io.println("before upgrade: \{total}")
       | None -> Io.println("timeout")
     };
     send(counter, Upgrade(migrate = fn(total) = total, next = countTwice));
     send(counter, Inc(1));
     match Address.call(counter, Get, 1000) {
-        Some(total) -> Io.println("after upgrade: " <> Int.toString(total))
+        Some(total) -> Io.println("after upgrade: \{total}")
       | None -> Io.println("timeout")
     }
 }

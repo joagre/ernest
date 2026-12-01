@@ -111,7 +111,7 @@ export fn main() : Unit = {
     send(counter, Inc(5));
     send(counter, Inc(3));
     match Address.call(counter, Get, 1000) {
-        Some(total) -> Io.println("count is " <> Int.toString(total))
+        Some(total) -> Io.println("count is \{total}")
       | None -> Io.println("counter did not answer")
     }
 }

@@ -13,7 +13,7 @@ export fn main() : Unit =
 
 fn show(parsed : Either(String, #(String, Int))) : String =
     match parsed {
-        Right(#(key, value)) -> key <> " " <> Int.toString(value)
+        Right(#(key, value)) -> "\{key} \{value}"
       | Left(error) -> error
     }
 
@@ -35,11 +35,11 @@ fn keyOf(chars : List(Char)) : Either(String, #(String, List(Char))) = {
 fn expectEquals(chars : List(Char), line : String) : Either(String, List(Char)) =
     match chars {
         '=' :: rest -> Right(rest)
-      | _ -> Left("expected =: " <> line)
+      | _ -> Left("expected =: \{line}")
     }
 
 fn number(chars : List(Char), line : String) : Either(String, Int) =
     match String.toInt(String.fromList(chars)) {
         Some(value) -> Right(value)
-      | None -> Left("bad number: " <> line)
+      | None -> Left("bad number: \{line}")
     }

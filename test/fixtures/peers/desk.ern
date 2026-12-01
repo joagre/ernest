@@ -131,7 +131,7 @@ fn total(counter : Address(Counter.Msg), least : Int) : Int =
 fn faulted(what : String, f : () -> Unit receiving m) : Unit receiving Msg = {
     let _ = spawnMonitored(f, Died);
     receive {
-        Died(down) -> Io.println(what <> ": " <> Io.show(down.reason))
+        Died(down) -> Io.println("\{what}: " <> Io.show(down.reason))
     }
 }
 
@@ -220,7 +220,7 @@ fn restarted(counter : Address(Counter.Msg)) : Unit receiving Msg = {
 // The first message this process takes, printed.
 fn firstTaken() : Unit receiving Int =
     receive {
-        n -> Io.println("old adapted: " <> Int.toString(n))
+        n -> Io.println("old adapted: \{n}")
     }
 
 // An adapted address of the target, made on the store, which doubles.
@@ -246,12 +246,12 @@ fn told(what : String) : Unit receiving Msg =
 
 // How a Down says its process ended, its reason and its site.
 fn printEnd(what : String, down : Down) : Unit =
-    Io.println(what <> ": " <> Io.show(down.reason) <> " " <> Io.show(down.site))
+    Io.println("\{what}: " <> Io.show(down.reason) <> " " <> Io.show(down.site))
 
 fn shape(n : Int) : Census.Shape =
     match n % 5 {
         0 -> Census.Point(x = Int.toFloat(n), y = 0.5)
-      | 1 -> Census.Named(name = "n" <> Int.toString(n), tags = ["a", "b"])
+      | 1 -> Census.Named(name = "n\{n}", tags = ["a", "b"])
       | 2 -> Census.Nested(Some(if n % 2 == 0 then Left("left") else Right(n)))
       | 3 -> Census.Raw(String.toUtf8(Int.toString(n)))
       | _ -> Census.Pair(#('x', n % 2 == 0))
@@ -679,7 +679,7 @@ fn monitoredThere(limit : Int) : Unit receiving Msg = {
         Started("watching") -> kill(p)
     };
     receive {
-        Started(seen) -> Io.println("the monitor there: " <> seen)
+        Started(seen) -> Io.println("the monitor there: \{seen}")
     }
 }
 
@@ -744,7 +744,7 @@ fn calledThere(limit : Int) : Unit receiving Msg = {
         Started("stalled") -> kill(stalling)
     };
     receive {
-        Started(ended) -> Io.println("callForever there, its callee killed: " <> ended)
+        Started(ended) -> Io.println("callForever there, its callee killed: \{ended}")
     }
 }
 
@@ -803,7 +803,7 @@ fn givenBackFromTheStore() : Unit receiving Msg = {
         send(q, Record(2 * index))
     });
     receive {
-        Started(ordered) -> Io.println("in turn through both, in order: " <> ordered)
+        Started(ordered) -> Io.println("in turn through both, in order: \{ordered}")
     };
     carried("q through the address given back", back, q);
     carried("the address given back through q", q, back);
@@ -852,7 +852,7 @@ fn carried(what : String,
            address : Address(RecorderMsg)) : Unit receiving Msg = {
     send(through, Carry(address));
     receive {
-        Started(named) -> Io.println(what <> ": " <> named)
+        Started(named) -> Io.println("\{what}: \{named}")
     }
 }
 
@@ -985,8 +985,8 @@ fn received() : Down receiving Msg =
 // How the process ended, by the one of the Downs that names it.
 fn shown(what : String, downs : List(Down), process : Process) : Unit =
     match List.find(downs, fn(down) = down.process == process) {
-        Some(down) -> Io.println(what <> ": " <> Io.show(down.reason) <> " " <> Io.show(down.site))
-      | None -> Io.println(what <> ": no Down")
+        Some(down) -> Io.println("\{what}: " <> Io.show(down.reason) <> " " <> Io.show(down.site))
+      | None -> Io.println("\{what}: no Down")
     }
 
 // A counter of the desk's own, which a loss of the store leaves alone.
@@ -1181,11 +1181,7 @@ fn computes() : Unit receiving Msg = {
 fn reported() : Unit receiving Msg =
     receive {
         Reported(report) ->
-            Io.println("reported here: "
-                           <> report.site
-                           <> " "
-                           <> report.cause
-                           <> " "
+            Io.println("reported here: \{report.site} \{report.cause} "
                            <> Io.show(report.peer)
                            <> " "
                            <> Io.show(report.trace != ""))
@@ -1276,9 +1272,7 @@ fn keeps(moment : String) : Unit = {
     let _ =
         Peer.spawn("store",
                    fn() =
-                       Io.println("the store keeps the schedulers' time "
-                                      <> moment
-                                      <> ": "
+                       Io.println("the store keeps the schedulers' time \{moment}: "
                                       <> Io.show(statistic(Foreign.atom("scheduler_wall_time"))
                                                      != Foreign.atom("undefined"))),
                    Harness.waitMs());
@@ -1300,7 +1294,7 @@ fn gatedPasses() : Unit receiving Int = {
     Io.println("found meanwhile: " <> started(Peer.find(Counter.opener, Harness.waitMs())));
     send(opener, Unit);
     receive {
-        n -> Io.println("through the gate: " <> Int.toString(n))
+        n -> Io.println("through the gate: \{n}")
     }
 }
 

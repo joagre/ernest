@@ -92,7 +92,7 @@ export fn pageWritten(run : Run, output : Output) : Either(String, Unit) = {
                 #("tag", Template.Plain(run.tag)),
                 #("origin", Template.Plain(siteOrigin))]);
     let file = if String.endsWith(output.address, "/") then
-        output.address <> "index.html"
+        "\{output.address}index.html"
     else
         output.address;
     let path = run.out <> Path(String.drop(file, 1));
@@ -127,7 +127,7 @@ fn navigationHtml(run : Run, room : Optional(String)) : Either(String, List(Temp
 /// A page's title: its heading, and where the heading does not name
 /// Ernest, the site's name after it, `Install · Ernest`.
 export fn titled(heading : String) : String =
-    if String.contains(heading, "Ernest") then heading else heading <> " · Ernest"
+    if String.contains(heading, "Ernest") then heading else "\{heading} · Ernest"
 
 /// The page's `h1`, its heading's text, with its anchor where it has one.
 export fn headingHtml(text : List(Markdown.Inline),
@@ -236,7 +236,7 @@ export fn opening(source : String,
                   blocks : List(Markdown.Block)) : Either(String, List(Markdown.Inline)) =
     match firstProse(blocks) {
         Some(inlines) -> Right(firstSentence(inlines))
-      | None -> Left(source <> ": a page has a paragraph, whose first sentence describes it")
+      | None -> Left("\{source}: a page has a paragraph, whose first sentence describes it")
     }
 
 fn firstProse(blocks : List(Markdown.Block)) : Optional(List(Markdown.Inline)) =
@@ -356,10 +356,8 @@ export fn unrunnableRead(root : Path) : Either(String, Set(#(String, String))) =
     let listed <- List.tryMap(items, fn(item) = match item {
         [Markdown.Paragraph([Markdown.CodeSpan(address),
                              Markdown.Text(" "),
-                             Markdown.CodeSpan(line)])] ->
-            Right(#(address, line))
-      | _ ->
-            Left(source <> ": an item is a page's address and a block's first line, two code spans")
+                             Markdown.CodeSpan(line)])] -> Right(#(address, line))
+      | _ -> Left("\{source}: an item is a page's address and a block's first line, two code spans")
     });
     Right(Set.fromList(listed))
 }
@@ -416,7 +414,7 @@ export fn titleOf(source : String,
     let #(_, titled) = List.splitWhile(blocks, fn(block) = !isHeadingOf(1, block));
     match titled {
         Markdown.Heading(=text) :: rest -> Right(#(text, rest))
-      | _ -> Left(source <> " has no title, a first-level heading")
+      | _ -> Left("\{source} has no title, a first-level heading")
     }
 }
 
@@ -447,7 +445,7 @@ export fn filled(run : Run,
                  values : List(#(String, Template.Value))) : Either(String, List(Template.Line)) =
     match Map.get(run.templates, name) {
         Some(template) -> Template.fill(template, values)
-      | None -> Left("site/templates/" <> name <> " is not there")
+      | None -> Left("site/templates/\{name} is not there")
     }
 
 //
@@ -461,7 +459,7 @@ export fn documentOf(root : Path, path : String) : Either(String, List(Markdown.
 
 // A source's last commit date at the tag, from the checkout's history.
 fn committed(tag : String, path : String) : Either(String, String) = {
-    let command = Os.command("git", ["log", "-1", "--format=%cs", tag, "--", ":(top)" <> path]);
+    let command = Os.command("git", ["log", "-1", "--format=%cs", tag, "--", ":(top)\{path}"]);
     let finished <-
         Either.mapLeft(Os.run(command, Repository.fileMs),
                        fn(error) = "cannot run git: " <> Io.errorText(error));
@@ -469,48 +467,37 @@ fn committed(tag : String, path : String) : Either(String, String) = {
     if finished.status == 0 && date != "" then
         Right(date)
     else
-        Left("git knows no commit of "
-                 <> path
-                 <> " at "
-                 <> tag
-                 <> ": "
+        Left("git knows no commit of \{path} at \{tag}: "
                  <> String.trim(String.fromUtf8Lossy(finished.stderr)))
 }
 
 /// A file's text, which is UTF-8.
 export fn textOf(path : Path) : Either(String, String) = {
     let bytes <- bytesOf(path);
-    Either.fromOptional(String.fromUtf8(bytes), Path.toString(path) <> " is not UTF-8")
+    Either.fromOptional(String.fromUtf8(bytes), "\{path} is not UTF-8")
 }
 
 /// A file's bytes.
 export fn bytesOf(path : Path) : Either(String, Bytes) =
     Either.mapLeft(Fs.read(path, Repository.fileMs),
-                   fn(error) = "cannot read " <> Path.toString(path) <> ": " <> Io.errorText(error))
+                   fn(error) = "cannot read \{path}: " <> Io.errorText(error))
 
 /// A directory's entries.
 export fn listed(path : Path) : Either(String, List(Fs.Entry)) =
     Either.mapLeft(Fs.list(path, Repository.fileMs),
-                   fn(error) = "cannot list " <> Path.toString(path) <> ": " <> Io.errorText(error))
+                   fn(error) = "cannot list \{path}: " <> Io.errorText(error))
 
 /// A directory made, with those above it.
 export fn made(path : Path) : Either(String, Unit) =
     Either.mapLeft(Fs.makeDir(path, Repository.fileMs),
-                   fn(error) = "cannot make " <> Path.toString(path) <> ": " <> Io.errorText(error))
+                   fn(error) = "cannot make \{path}: " <> Io.errorText(error))
 
 /// A file copied.
 export fn copied(from : Path, to : Path) : Either(String, Unit) =
     Either.mapLeft(Fs.copy(from, to, Repository.fileMs),
-                   fn(error) =
-                       "cannot copy "
-                           <> Path.toString(from)
-                           <> " to "
-                           <> Path.toString(to)
-                           <> ": "
-                           <> Io.errorText(error))
+                   fn(error) = "cannot copy \{from} to \{to}: " <> Io.errorText(error))
 
 /// A file written whole.
 export fn fileWritten(path : Path, contents : Bytes) : Either(String, Unit) =
     Either.mapLeft(Fs.write(path, contents, Repository.fileMs),
-                   fn(error) =
-                       "cannot write " <> Path.toString(path) <> ": " <> Io.errorText(error))
+                   fn(error) = "cannot write \{path}: " <> Io.errorText(error))

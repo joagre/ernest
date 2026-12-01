@@ -82,14 +82,11 @@ fn interpret(env : Map(String, Value)) : Unit =
 fn evaluateLine(env : Map(String, Value), text : String) : Map(String, Value) =
     match tokenize(text) {
         Left(BadChar(=char, =index)) -> {
-            Io.println("illegal character "
-                           <> Char.toString(char)
-                           <> " at "
-                           <> Int.toString(index));
+            Io.println("illegal character \{char} at \{index}");
             env
         }
       | Left(TooLarge(=index)) -> {
-            Io.println("number too large at " <> Int.toString(index));
+            Io.println("number too large at \{index}");
             env
         }
       // a line with nothing on it answers nothing
@@ -162,7 +159,7 @@ fn tokenText(token : Token) : String =
 
 fn evalErrorText(error : EvalError) : String =
     match error {
-        Unbound(name) -> "unbound " <> name
+        Unbound(name) -> "unbound \{name}"
       | DivisionByZero -> "division by zero"
       | NotAFunction -> "not a function"
       | NotANumber -> "not a number"

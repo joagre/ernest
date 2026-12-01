@@ -116,11 +116,7 @@ export fn equal(actual : a, expected : a) : Result needs a.show =
     else {
         let expectedText = Io.show(expected);
         let actualText = Io.show(actual);
-        Failed("expected "
-                   <> expectedText
-                   <> ", got "
-                   <> actualText
-                   <> parting(expectedText, actualText))
+        Failed("expected \{expectedText}, got \{actualText}" <> parting(expectedText, actualText))
     }
 
 // Where two texts that begin alike part, as `equal` says it: the grapheme,
@@ -184,14 +180,14 @@ foreign fn marked(f : () -> a receiving m, cause : String) : () -> a receiving m
 // The verdict on a call that was to fault with `cause` and whose process
 // answered `ran`.
 fn verdict(ran : Either(Reason, a), cause : String) : Result = {
-    let prefix = "expected the fault " <> cause <> ", got ";
+    let prefix = "expected the fault \{cause}, got ";
     match ran {
         Left(Fault(faulted)) ->
-            if faulted == cause then Passed else Failed(prefix <> "the fault " <> faulted)
+            if faulted == cause then Passed else Failed("\{prefix}the fault \{faulted}")
       | Left(reason) ->
             Failed(prefix <> Io.show(reason))
       | Right(_) ->
-            Failed(prefix <> "a return")
+            Failed("\{prefix}a return")
     }
 }
 

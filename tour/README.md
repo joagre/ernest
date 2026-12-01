@@ -159,7 +159,7 @@ export fn apply(counter : Address(CounterMsg), line : String) : String =
                     "ok"
                 }
               | None ->
-                    "not a number: " <> text
+                    "not a number: \{text}"
             }
       | ["get"] ->
             match Address.call(counter, Get, 1000) {
@@ -167,7 +167,7 @@ export fn apply(counter : Address(CounterMsg), line : String) : String =
               | None -> "no answer"
             }
       | _ ->
-            "unknown: " <> line
+            "unknown: \{line}"
     }
 ```
 
@@ -311,7 +311,7 @@ export fn count(tally : Tally.Tally(String)) : Unit receiving CounterMsg =
     }
 
 fn shown(entries : List(#(String, Int))) : String =
-    String.join(List.map(entries, fn(#(key, total)) = key <> ": " <> Int.toString(total)), ", ")
+    String.join(List.map(entries, fn(#(key, total)) = "\{key}: \{total}"), ", ")
 
 let countsPerKey : Test.Case(m) = Test.Case(name = "counts per key", run = fn() = {
     let counter = spawn(fn() = count(Tally.empty()));
@@ -495,7 +495,7 @@ foreign fn systemInfo(item : Foreign.Term) : Int =
     "erlang:system_info/1"
 
 export fn primes(below : Int) : Int = {
-    Io.println("counting the primes below " <> Int.toString(below));
+    Io.println("counting the primes below \{below}");
     List.size(List.filter(List.range(2, below - 1), isPrime))
 }
 

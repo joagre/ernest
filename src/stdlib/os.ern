@@ -207,7 +207,7 @@ fn timed(called : Optional(Either(Io.Error, a)), ms : Int) : Either(Io.Error, a)
 ///
 /// ```ernest
 /// match Os.arguments {
-///     [name] -> Io.println("hello, " <> name)
+///     [name] -> Io.println("hello, \{name}")
 ///   | _ -> Io.printlnError("usage: hello name")
 /// }
 /// ```
@@ -241,7 +241,7 @@ export fn environment(name : String) : Optional(String) =
       | Some(bytes) ->
             match String.fromUtf8(bytes) {
                 Some(text) -> Some(text)
-              | None -> fault("the environment variable " <> name <> " is not UTF-8")
+              | None -> fault("the environment variable \{name} is not UTF-8")
             }
     }
 

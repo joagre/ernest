@@ -59,7 +59,7 @@ fn counted(name : String) : Either(String, Counts) =
             Right(counts)
         }
       | Left(cause) -> {
-            Io.printlnError("wc: " <> name <> ": " <> cause);
+            Io.printlnError("wc: \{name}: \{cause}");
             Left(cause)
         }
     }

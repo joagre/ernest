@@ -739,10 +739,15 @@ pun_test_() ->
                                                   {First, _} <- long_pairs(Tokens)])
      end}.
 
-%% Each text the pun rule reads, as the lexer's tokens: the style's texts
-%% of Ernest, and those of every other tracked document that lex, its
-%% fences and its console's inputs, and a session's fixture's inputs.
+%% Each text the pun rule reads, as the lexer's tokens.
 pun_tokens() ->
+    [{File, Tokens} || {File, _, Tokens} <- pun_texts()].
+
+%% Each text the pun rule reads, as its numbered lines and the lexer's
+%% tokens: the style's texts of Ernest, and those of every other tracked
+%% document that lex, its fences and its console's inputs, and a session's
+%% fixture's inputs.
+pun_texts() ->
     Documents = string:lexemes(os:cmd("git -C " ++ ?ROOT ++ " ls-files -- '*.md'"
                                       " ':!docs/log/' ':!docs/proposals/'"),
                                "\n"),
@@ -755,8 +760,9 @@ pun_tokens() ->
             || File <- ern_repository:files(["test/fixtures/session/*.in"]),
                {Number, Input} <- numbered(File)],
     ?assert(length(Inputs) > 100),
-    ernest_tokens() ++ [{File, Tokens} || {File, Lines} <- Fences ++ Inputs,
-                                         {ok, Tokens} <- [lexed(Lines)]].
+    [{File, Lines, tokens(File, Lines)} || {File, Lines} <- ernest_texts()]
+        ++ [{File, Lines, Tokens} || {File, Lines} <- Fences ++ Inputs,
+                                     {ok, Tokens} <- [lexed(Lines)]].
 
 %% A text's tokens, their lines the file's, or `error` where the lexer
 %% refuses it.
@@ -858,6 +864,200 @@ closed([{')', _} | _], 0) -> true;
 closed(_, 0) -> false;
 closed([Token | Rest], Depth) -> closed(Rest, Depth + depth(Token));
 closed([], _) -> false.
+
+%% guide/style.md, report §2.5: a name or a field joined to a string
+%% literal, bare or through the `toString` of a `Char`, an `Int`, a
+%% `Float`, a `Bool` or a `Path`, is written in a hole, and an
+%% interpolation holds text beside its holes, in every text the pun rule
+%% reads. Both operands of `<>` have one type (§4.8), so the tokens decide.
+%% No text is excepted: the long forms a test must show, a chain whose
+%% hash an interpolation's is held to among them, are in the Erlang tests'
+%% strings, which the rule does not read. Written with the rule, after the
+%% sweep that made it hold
+interpolation_test_() ->
+    {timeout, 60,
+     fun() ->
+         ?assertEqual([], [{File, line(Token)} || {File, Lines, Tokens} <- pun_texts(),
+                                                  Token <- unwritten_holes(Lines, Tokens)])
+     end}.
+
+%% The first token of each operand a hole should hold, and each
+%% interpolation of holes alone.
+unwritten_holes(Lines, Tokens) ->
+    joined(items([raw_marked(Token, Lines) || Token <- Tokens]))
+        ++ [Token || {interpolation, _, Parts} = Token <- Tokens,
+                     lists:all(fun is_tuple/1, Parts)].
+
+%% Report §2.5: a raw string, between backticks, holds no hole, so it is no
+%% string literal here; its first character tells it.
+raw_marked({string, {Line, Column, _, _} = Position, Text} = Token, Lines) ->
+    {Line, Source} = lists:keyfind(Line, 1, Lines),
+    case lists:nth(Column, Source) of
+        $` -> {raw, Position, Text};
+        _ -> Token
+    end;
+raw_marked(Token, _) ->
+    Token.
+
+%% Tokens as items, each a token or a bracket with the items it holds,
+%% {group, Open, Items}. A closing bracket ends the group open, whichever
+%% it is; one with none open, in a fragment, is an item.
+items(Tokens) ->
+    case grouped(Tokens) of
+        {Items, []} -> Items;
+        {Items, [Close | Rest]} -> Items ++ [Close | items(Rest)]
+    end.
+
+%% The items up to the closing bracket that ends them, and the rest from
+%% that bracket on.
+grouped([]) ->
+    {[], []};
+grouped([Token | Rest] = Tokens) ->
+    case depth(Token) of
+        -1 ->
+            {[], Tokens};
+        1 ->
+            {Inner, After} = grouped(Rest),
+            {Items, Remaining} = grouped(after_close(After)),
+            {[{group, Token, Inner} | Items], Remaining};
+        0 ->
+            {Items, Remaining} = grouped(Rest),
+            {[Token | Items], Remaining}
+    end.
+
+after_close([]) -> [];
+after_close([_ | Rest]) -> Rest.
+
+%% The operands to report among items and within each of their groups.
+joined(Items) ->
+    chains(Items) ++ lists:append([joined(Inner) || {group, _, Inner} <- Items]).
+
+%% Report §2.6, Appendix A: the chains of `<>` at one level, each operand
+%% a `Unary` and the operators of level 1 that bind tighter. `+` and `-`
+%% share `<>`'s level and associate left, so an operand of either ends the
+%% chain before it, and the whole is an operand of the next.
+chains([]) ->
+    [];
+chains(Items) ->
+    case operand(Items) of
+        {Operand, Rest} -> chain(Rest, [Operand]);
+        none -> chains(tl(Items))
+    end.
+
+chain([{Operator, _} | Rest], Operands)
+  when Operator =:= '<>'; Operator =:= '+'; Operator =:= '-' ->
+    case operand(Rest) of
+        {Operand, After} when Operator =:= '<>' -> chain(After, [Operand | Operands]);
+        {_, After} -> reported(Operands) ++ chain(After, [other]);
+        none -> reported(Operands) ++ chains(Rest)
+    end;
+chain(Rest, Operands) ->
+    reported(Operands) ++ chains(Rest).
+
+%% Each operand a hole holds where the operands of the chain between it
+%% and a string between double quotes are all strings or held: a hole can
+%% hold no call, so an operand that only a call joins to a string is
+%% joined to none.
+reported(Operands) ->
+    lists:append([[Token || {held, Token} <- Run] || Run <- runs(Operands),
+                                                      lists:member(string, Run)]).
+
+%% The runs of a chain's operands between those that are neither a string
+%% nor held.
+runs(Operands) ->
+    lists:foldr(fun(other, Runs) -> [[] | Runs];
+                   (Operand, [Run | Runs]) -> [[Operand | Run] | Runs]
+                end, [[]], Operands).
+
+%% An operand as `string`, `{held, First}` where a hole holds it, or
+%% `other`, and the items after it; none where no operand begins.
+operand(Items) ->
+    case unary(Items) of
+        {Operand, Rest} -> factors(Rest, Operand);
+        none -> none
+    end.
+
+factors([{Operator, _} | Rest] = Items, Operand)
+  when Operator =:= '*'; Operator =:= '/'; Operator =:= '%' ->
+    case unary(Rest) of
+        {_, After} -> factors(After, other);
+        none -> {Operand, Items}
+    end;
+factors(Rest, Operand) ->
+    {Operand, Rest}.
+
+unary([{Prefix, _} | Rest]) when Prefix =:= '-'; Prefix =:= '!' ->
+    case primary(Rest) of
+        {_, After} -> {other, After};
+        none -> none
+    end;
+unary(Items) ->
+    primary(Items).
+
+%% A `Primary` with its calls and selections. `match` and `receive` begin
+%% none here: the expression after `match` is read as any other, and the
+%% braces of clauses are a group.
+primary([{Kind, _, _} | Rest]) when Kind =:= string; Kind =:= interpolation ->
+    case postfix(Rest) of
+        {[], After} -> {string, After};
+        {_, After} -> {other, After}
+    end;
+primary([{Kind, _, _} | _] = Items) when Kind =:= typename; Kind =:= ident ->
+    {Name, AfterName} = qualified(Items),
+    {Postfix, After} = postfix(AfterName),
+    {held(Name, Postfix), After};
+primary([{Kind, _, _} | Rest]) when Kind =:= raw; Kind =:= int; Kind =:= float; Kind =:= char;
+                                    Kind =:= bool; Kind =:= group ->
+    {_, After} = postfix(Rest),
+    {other, After};
+primary(_) ->
+    none.
+
+%% The calls and selections after a primary, and the items after them.
+postfix([{'.', _} = Dot, {ident, _, _} = Name | Rest]) ->
+    {Postfix, After} = postfix(Rest),
+    {[Dot, Name | Postfix], After};
+postfix([{group, {'(', _}, _} = Call | Rest]) ->
+    {Postfix, After} = postfix(Rest),
+    {[Call | Postfix], After};
+postfix(Rest) ->
+    {[], Rest}.
+
+%% A qualified name's tokens, its type names each with its `.`, and the
+%% items after it.
+qualified([{typename, _, _} = Type, {'.', _} = Dot, {Kind, _, _} = Next | Rest])
+  when Kind =:= typename; Kind =:= ident ->
+    {Name, After} = qualified([Next | Rest]),
+    {[Type, Dot | Name], After};
+qualified([Token | Rest]) ->
+    {[Token], Rest};
+qualified([]) ->
+    {[], []}.
+
+%% A name or a field, or the `toString` of one of the five types called on
+%% one, is held; anything else, a constructor among it, is no hole's.
+held([{typename, _, Type}, {'.', _}, {ident, _, toString}] = Name,
+     [{group, {'(', _}, Argument}]) ->
+    case lists:member(Type, ['Char', 'Int', 'Float', 'Bool', 'Path']) andalso named(Argument) of
+        true -> {held, hd(Name)};
+        false -> other
+    end;
+held(Name, Postfix) ->
+    case named(Name ++ Postfix) of
+        true -> {held, hd(Name)};
+        false -> other
+    end.
+
+%% Whether items are a name, qualified or not, or a field selected from
+%% one, at any depth.
+named(Items) ->
+    case qualified(Items) of
+        {[], _} -> false;
+        {Name, Rest} -> element(1, lists:last(Name)) =:= ident andalso selections(Rest)
+    end.
+
+selections([{'.', _}, {ident, _, _} | Rest]) -> selections(Rest);
+selections(Rest) -> Rest =:= [].
 
 %% A token's line, the first of its position, which ern_parser reads so too.
 line(Token) ->

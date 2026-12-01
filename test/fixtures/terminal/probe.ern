@@ -21,7 +21,7 @@ fn sizeText() : String =
     match Terminal.size() {
         Left(Io.NotATerminal) -> "no size"
       | Left(_) -> fault("Terminal.size answers no error but NotATerminal")
-      | Right(Terminal.Size(=rows, =columns)) -> Int.toString(rows) <> "x" <> Int.toString(columns)
+      | Right(Terminal.Size(=rows, =columns)) -> "\{rows}x\{columns}"
     }
 
 fn loop() : Unit receiving Msg =
@@ -49,7 +49,7 @@ fn loop() : Unit receiving Msg =
             loop()
         }
       | Key(Terminal.Key(char)) -> {
-            Io.println("char " <> Char.toString(char));
+            Io.println("char \{char}");
             loop()
         }
       | Key(Terminal.Pasted(text)) -> {
@@ -57,7 +57,7 @@ fn loop() : Unit receiving Msg =
             loop()
         }
       | Key(Terminal.Resized(Terminal.Size(=rows, =columns))) -> {
-            Io.println("resized " <> Int.toString(rows) <> "x" <> Int.toString(columns));
+            Io.println("resized \{rows}x\{columns}");
             loop()
         }
       | after 10000 ->

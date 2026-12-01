@@ -110,7 +110,7 @@ fn commandWord(typedWord : String, line : String) : Completion = {
 fn commandNames() : List(Name) =
     List.map(Command.commands(),
              fn(command) =
-                 Name(text = ":" <> command.name, kind = Value, shown = Command.line(command)))
+                 Name(text = ":\{command.name}", kind = Value, shown = Command.line(command)))
 
 // Report §11.2: a lone candidate is completed as far as it goes, so one
 // that takes a value after it, a command with an argument or a setting,
@@ -118,7 +118,7 @@ fn commandNames() : List(Name) =
 fn withSpace(completion : Completion, takes : Bool) : Completion =
     match completion {
         Completion(word = completed, candidates = [_]) ->
-            if takes then Completion(..completion, word = completed <> " ") else completion
+            if takes then Completion(..completion, word = "\{completed} ") else completion
       | _ ->
             completion
     }
@@ -197,7 +197,7 @@ fn argumentNames(completes : Command.Completes,
       | Command.SettingWords ->
             List.map(Command.settings,
                      fn(#(setting, value)) =
-                         Name(text = setting, kind = Value, shown = setting <> " " <> value))
+                         Name(text = setting, kind = Value, shown = "\{setting} \{value}"))
       | Command.Paths ->
             []
     }
@@ -219,7 +219,7 @@ fn sourceModules(typedWord : String,
                                            fn(path) =
                                                Optional.map(component(part),
                                                             fn(name) = path <> Path(name))));
-    let prefix = String.join(List.map(finished, fn(part) = part <> "."), "");
+    let prefix = String.join(List.map(finished, fn(part) = "\{part}."), "");
     match Optional.map(directory, entries) {
         Some(Right(entries)) -> List.filterMap(entries, fn(entry) = sourceModule(prefix, entry))
       | _ -> []
@@ -231,7 +231,7 @@ fn sourceModule(prefix : String, entry : Fs.Entry) : Optional(Name) =
         Fs.Entry(=path, kind = Fs.Directory) ->
             Optional.map(Optional.andThen(Path.name(path), segment), fn(namespace) = {
                 let text = prefix <> namespace;
-                Name(=text, kind = Namespace, shown = text <> ".")
+                Name(=text, kind = Namespace, shown = "\{text}.")
             })
       | Fs.Entry(=path) ->
             if Path.extension(path) != Some("ern") then
@@ -342,7 +342,7 @@ fn held(names : List(Name), keep : (Name) -> Bool) : List(Name) =
                         List.any(names,
                                  fn(inner) =
                                      !isHolder(inner)
-                                         && String.startsWith(inner.text, name.text <> ".")
+                                         && String.startsWith(inner.text, "\{name.text}.")
                                          && keep(inner))
                     else
                         keep(name))
@@ -360,8 +360,8 @@ fn isKind(name : Name, kind : Kind) : Bool =
 fn whole(name : Name, slot : Slot) : String =
     match #(name.kind, slot) {
         #(Module, Modules) -> name.text
-      | #(Module, _) -> name.text <> "."
-      | #(Namespace, _) -> name.text <> "."
+      | #(Module, _) -> "\{name.text}."
+      | #(Namespace, _) -> "\{name.text}."
       | _ -> name.text
     }
 
@@ -382,7 +382,7 @@ export fn withNamespaces(names : List(Name)) : List(Name) = {
     names
         <> List.map(fresh,
                     fn(prefix) =
-                        Name(text = prefix, kind = Namespace, shown = "namespace " <> prefix))
+                        Name(text = prefix, kind = Namespace, shown = "namespace \{prefix}"))
 }
 
 /// Report §11.2: the whole name the cursor stands in, what is before it
@@ -519,7 +519,7 @@ fn namespaced(loose : List(Name), typedWord : String) : String = {
       | Some(index) -> String.drop(typedWord, index + 1)
     };
     match namespaces {
-        [namespace] -> if String.isEmpty(namespace) then "" else namespace <> "." <> last
+        [namespace] -> if String.isEmpty(namespace) then "" else "\{namespace}.\{last}"
       | _ -> ""
     }
 }

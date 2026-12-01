@@ -31,7 +31,7 @@ export fn git(tool : String, arguments : List(String)) : String =
 export fn bytes(tool : String, path : String) : Bytes =
     match Fs.read(Path(path), fileMs) {
         Right(read) -> read
-      | Left(error) -> quit(tool, "cannot read " <> path <> ": " <> Io.errorText(error))
+      | Left(error) -> quit(tool, "cannot read \{path}: " <> Io.errorText(error))
     }
 
 /// The text of the file at the path, the tool ended where it is not UTF-8.
@@ -43,7 +43,7 @@ export fn contents(tool : String, path : String) : String =
 export fn text(tool : String, source : String, read : Bytes) : String =
     match String.fromUtf8(read) {
         Some(written) -> written
-      | None -> quit(tool, source <> " is not UTF-8")
+      | None -> quit(tool, "\{source} is not UTF-8")
     }
 
 /// The paths, but those THIRD_PARTY_LICENSES says were copied from
@@ -87,6 +87,6 @@ fn before(text : String, separator : String) : String =
 /// The tool's end: the message on standard error after the tool's name,
 /// and status 1.
 export fn quit(tool : String, message : String) : a = {
-    Io.printlnError(tool <> ": " <> message);
+    Io.printlnError("\{tool}: \{message}");
     Os.exit(1)
 }

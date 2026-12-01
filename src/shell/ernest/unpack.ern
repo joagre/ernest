@@ -83,7 +83,7 @@ fn locked() : Either(String, Unit) =
     match Fs.stat(Path(lib), fileMs) {
         Right(entry) when entry.kind == Fs.Directory -> {
             let lock = Path(lib) <> Path(".unpack");
-            Either.mapLeft(hold(lock), fn(reason) = Path.toString(lock) <> ": " <> reason)
+            Either.mapLeft(hold(lock), fn(reason) = "\{lock}: \{reason}")
         }
       | _ ->
             Right(Unit)
@@ -116,11 +116,11 @@ fn standing(entry : Entry) : Standing = {
       | Right(None) ->
             match Fs.stat(path, fileMs) {
                 Right(found) when found.kind == Fs.Directory -> directoryStanding(entry, path)
-              | Right(_) -> Refused(heldOtherwise(entry, Path.toString(path) <> " is no directory"))
-              | Left(error) -> Refused(Path.toString(path) <> ": " <> Shell.Refusal.trouble(error))
+              | Right(_) -> Refused(heldOtherwise(entry, "\{path} is no directory"))
+              | Left(error) -> Refused("\{path}: " <> Shell.Refusal.trouble(error))
             }
       | Left(error) ->
-            Refused(Path.toString(path) <> ": " <> Shell.Refusal.trouble(error))
+            Refused("\{path}: " <> Shell.Refusal.trouble(error))
     }
 }
 
@@ -130,25 +130,17 @@ fn directoryStanding(entry : Entry, path : Path) : Standing = {
         Version(version) when version == entry.version ->
             Stands
       | Version(version) ->
-            Refused(heldOtherwise(entry, named <> " holds " <> version))
+            Refused(heldOtherwise(entry, "\{named} holds \{version}"))
       | NoVersion ->
-            Refused(heldOtherwise(entry, named <> " holds no VERSION"))
+            Refused(heldOtherwise(entry, "\{named} holds no VERSION"))
       | NotOfForm ->
-            Refused(heldOtherwise(entry, named <> "/VERSION is not one line that holds a version"))
+            Refused(heldOtherwise(entry, "\{named}/VERSION is not one line that holds a version"))
     }
 }
 
 fn heldOtherwise(entry : Entry, held : String) : String =
-    manifest
-        <> ": the entry for "
-        <> entry.name
-        <> " says "
-        <> entry.version
-        <> ", and "
-        <> held
-        <> "; remove it, and ern unpack puts "
-        <> entry.version
-        <> " there"
+    "\{manifest}: the entry for \{entry.name} says \{entry.version}, and \{held}; "
+        <> "remove it, and ern unpack puts \{entry.version} there"
 
 //
 // Each archive judged
@@ -179,18 +171,14 @@ fn read(entry : Entry) : #(List(String), Optional(Archive)) = {
     let path = archivePath(entry);
     match #(Fs.read(Path(path), fileMs), entry.sha256) {
         #(Right(bytes), None) ->
-            #([noDigest(entry) <> "; " <> path <> " has " <> digest(bytes)], None)
+            #([noDigest(entry) <> "; \{path} has " <> digest(bytes)], None)
       | #(Right(bytes), Some(expected)) ->
             if digest(bytes) == expected then
                 members(entry, path, bytes)
             else
-                #([path
-                       <> ": its sha256 is "
+                #(["\{path}: its sha256 is "
                        <> digest(bytes)
-                       <> ", and the entry for "
-                       <> entry.name
-                       <> " says "
-                       <> expected],
+                       <> ", and the entry for \{entry.name} says \{expected}"],
                   None)
       | #(Left(error), sha256) -> {
             let unchecked = if Optional.isNone(sha256) then [noDigest(entry)] else [];
@@ -200,7 +188,7 @@ fn read(entry : Entry) : #(List(String), Optional(Archive)) = {
 }
 
 fn noDigest(entry : Entry) : String =
-    manifest <> ": the entry for " <> entry.name <> " has no sha256"
+    "\{manifest}: the entry for \{entry.name} has no sha256"
 
 // Report §11.9: an archive that is not there is said with where to put it,
 // and what to download where the entry has a `url`; any other is refused
@@ -208,17 +196,16 @@ fn noDigest(entry : Entry) : String =
 fn unread(entry : Entry, path : String, error : Io.Error) : String =
     match error {
         Io.NotFound -> {
-            let package =
-                manifest <> ": " <> entry.name <> " " <> entry.version <> " is not under " <> lib;
+            let package = "\{manifest}: \{entry.name} \{entry.version} is not under \{lib}";
             match entry.url {
-                Some(url) -> package <> "; download " <> url <> " to " <> path
-              | None -> package <> "; put " <> archiveName(entry) <> ".tar.gz in " <> lib
+                Some(url) -> "\{package}; download \{url} to \{path}"
+              | None -> "\{package}; put " <> archiveName(entry) <> ".tar.gz in \{lib}"
             }
         }
       | Io.NotAFile ->
-            path <> ": is no regular file"
+            "\{path}: is no regular file"
       | _ ->
-            path <> ": " <> Shell.Refusal.trouble(error)
+            "\{path}: " <> Shell.Refusal.trouble(error)
     }
 
 // The archive's SHA-256, as a manifest writes one, its letters lowercase.
@@ -226,10 +213,10 @@ fn digest(bytes : Bytes) : String =
     Bytes.toHex(Crypto.sha256(bytes))
 
 fn archiveName(entry : Entry) : String =
-    entry.name <> "-" <> entry.version
+    "\{entry.name}-\{entry.version}"
 
 fn archivePath(entry : Entry) : String =
-    lib <> "/" <> archiveName(entry) <> ".tar.gz"
+    "\{lib}/" <> archiveName(entry) <> ".tar.gz"
 
 // The path of the entry's package under `lib`.
 fn packagePath(entry : Entry) : Path =
@@ -245,7 +232,7 @@ fn members(entry : Entry, path : String, bytes : Bytes) : #(List(String), Option
                          fn(listed) =
                              Either.map(files(bytes), fn(contents) = #(listed, contents))) {
         Left(reason) ->
-            #([path <> ": " <> reason], None)
+            #(["\{path}: \{reason}"], None)
       | Right(#(listed, contents)) -> {
             let directory = archiveName(entry);
             let known = List.filter(listed, fn(member) = member.kind != Unknown);
@@ -258,7 +245,7 @@ fn members(entry : Entry, path : String, bytes : Bytes) : #(List(String), Option
                 List.flatMap(known, fn(member) = memberRefusals(member, directory))
                     <> packageRefusals(entry, unpacked, directory)
                     <> List.flatMap(ebin, ownBeamRefusals);
-            #(List.map(refusals, fn(refusal) = path <> ": " <> refusal),
+            #(List.map(refusals, fn(refusal) = "\{path}: \{refusal}"),
               Some(Archive(=unpacked, =ebin)))
         }
     }
@@ -273,7 +260,7 @@ fn withBytes(listed : List(Member),
             && name == member.name ->
             #(member, Some(bytes)) :: withBytes(rest, more)
       | #(member :: _, _) when member.kind == Regular ->
-            fault("the host extracted no file for the member " <> member.name)
+            fault("the host extracted no file for the member \{member.name}")
       | #(member :: rest, _) ->
             #(member, None) :: withBytes(rest, contents)
       | #([], _) ->
@@ -288,13 +275,13 @@ fn segments(name : String) : List(String) =
 fn memberRefusals(member : Member, directory : String) : List(String) = {
     let kind = match member.kind {
         Directory or Regular -> []
-      | _ -> [member.name <> " is neither a directory nor a regular file"]
+      | _ -> ["\{member.name} is neither a directory nor a regular file"]
     };
     let name = match segments(member.name) {
         named when List.contains(named, "..") || List.isEmpty(named) ->
-            [member.name <> " is no member's name"]
+            ["\{member.name} is no member's name"]
       | first :: _ when first != directory ->
-            [member.name <> " stands outside " <> directory]
+            ["\{member.name} stands outside \{directory}"]
       | _ ->
             []
     };
@@ -362,16 +349,10 @@ fn packageRefusals(entry : Entry, unpacked : List(Unpacked), directory : String)
       | Some(Written(=bytes)) ->
             match versionOf(bytes) {
                 None ->
-                    [directory <> "/VERSION is not one line that holds a version"]
+                    ["\{directory}/VERSION is not one line that holds a version"]
               | Some(held) when held != entry.version ->
-                    ["holds "
-                         <> entry.name
-                         <> " "
-                         <> held
-                         <> ", and the entry for "
-                         <> entry.name
-                         <> " says "
-                         <> entry.version]
+                    ["holds \{entry.name} \{held}, "
+                         <> "and the entry for \{entry.name} says \{entry.version}"]
               | Some(_) ->
                     []
             }
@@ -385,9 +366,9 @@ fn packageRefusals(entry : Entry, unpacked : List(Unpacked), directory : String)
 // is, or as a module the host finds first.
 fn ownBeamRefusals(beam : String) : List(String) =
     if String.startsWith(beam, "ern@") then
-        [beam <> " is named as a unit is"]
+        ["\{beam} is named as a unit is"]
     else if isFoundFirst(beam) then
-        [beam <> " is the host's own module, which is found first"]
+        ["\{beam} is the host's own module, which is found first"]
     else
         []
 
@@ -417,7 +398,7 @@ fn heldToOthers(one : Judged, judged : List(Judged)) : Judged =
     }
 
 fn sharedBeam(entry : Entry, beam : String, other : String) : String =
-    archivePath(entry) <> ": " <> beam <> " is " <> other <> "'s too, and the host loads one"
+    archivePath(entry) <> ": \{beam} is \{other}'s too, and the host loads one"
 
 fn ebinHeld(judged : Judged) : List(String) =
     match #(judged.standing, judged.archive) {
@@ -461,7 +442,7 @@ fn unpackedOne(judged : Judged) : List(String) =
                     refusals
             }
       | #(Stands, _, []) -> {
-            say(Path.toString(packagePath(judged.entry)) <> " stands at " <> judged.entry.version);
+            say(Path.toString(packagePath(judged.entry)) <> " stands at \{judged.entry.version}");
             []
         }
       | _ ->
@@ -492,7 +473,7 @@ fn unpacking(entry : Entry,
 // followed.
 fn leftoversRemoved(entry : Entry) : Either(String, Unit) = {
     let left <- refusedAt(Path(lib), Fs.list(Path(lib), fileMs));
-    let begun = "." <> entry.name <> "-";
+    let begun = ".\{entry.name}-";
     List.tryForEach(List.filter(left, fn(found) = match Path.name(found.path) {
                         Some(name) -> String.startsWith(name, begun)
                       | None -> fault("an entry's path is lib's joined with its name")
@@ -560,7 +541,7 @@ fn under(staging : Path, segments : List(String)) : Path =
 
 // A file call's error as a refusal of the path, in the host's words.
 fn refusedAt(path : Path, result : Either(Io.Error, a)) : Either(String, a) =
-    Either.mapLeft(result, fn(error) = Path.toString(path) <> ": " <> Shell.Refusal.trouble(error))
+    Either.mapLeft(result, fn(error) = "\{path}: " <> Shell.Refusal.trouble(error))
 
 //
 // The host

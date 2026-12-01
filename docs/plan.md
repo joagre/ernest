@@ -96,28 +96,15 @@ Interpolation, Admitted*).
 
 ### First, string interpolation
 
-Items 192 and 193 are taken first, the user's word of 2026-12-01, in their order: each
-needs the one before it. Item 191, the form itself, is closed.
-
-- **192. One site, one spelling**, decided with item 191. The style guide's two sentences
-  and its word list, the style test that holds both over the lexer's tokens, and the
-  sweep: the repository's Ernest, the guide's and the report's examples and the tour
-  rewritten, an annotation added where only a `<>` fixed a name's type. At `439f412b`, 437
-  lines in 83 of the 179 `.ern` files join a string literal to what a hole holds on one
-  line. What closes it: the style test, and `make test-full`.
-
-  Built first, on 2026-12-01 (the log's *A Hole in the Library, and a Function's Kind,
-  Built*): a hole takes its type's `toString` by its qualified name in every build, the
-  library's own among them, and a hole of a type it does not take names a function's or a
-  tuple's kind before its type. `src/stdlib/test.ern:131` is swept with it.
+Item 193 is taken first, the user's word of 2026-12-01. Items 191 and 192, the form and
+its one spelling, are closed.
 
 - **193. The other repositories rewritten**, the user's word of 2026-12-01: ernest-httpd,
   ernest-epx and ernest-template, each by its own session, as
-  [`clean_room.md`](clean_room.md) has it. Once item 192 is closed an archive is made,
-  and Ernest's session asks, the template first, the user's word of that day: by an
-  issue on the template's tracker, and then by a message to each application's session,
-  with the archive's path and its commit. What closes it: the issue and the two
-  messages.
+  [`clean_room.md`](clean_room.md) has it. An archive is made, and Ernest's session asks,
+  the template first, the user's word of that day: by an issue on the template's tracker,
+  and then by a message to each application's session, with the archive's path and its
+  commit. What closes it: the issue and the two messages.
 
 ### Then what a purge needs
 
@@ -542,6 +529,12 @@ Item 167, so that OTP's answer to its report may come first.
   which hashes as the chain written. Principle 2's sentence, §2.5, §4.8 and the other
   sections the proposal named state it, with the guide's passage on strings, and
   `docs/diagnostics.md` holds its five errors.
+- **192. One site, one spelling**, closed 2026-12-01 (the log's *A Hole in the Library,
+  and a Function's Kind, Built* and *One Site, One Spelling, Built*). The style guide
+  writes a name or a field joined to a string literal in a hole, and an interpolation
+  holds text beside its holes, which the style test holds over every text the pun rule
+  reads. The sweep rewrote 86 files, and a hole takes its type's `toString` by its
+  qualified name in every build, the library's own among them.
 - **168. A row of the library's bench in a process of its own**, closed 2026-11-30 (the
   log's *A Timing in a Process of Its Own*). `ern_measure` makes each time and each count
   in a process of its own, a side's count before its time, and every host function is a

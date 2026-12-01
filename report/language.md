@@ -1377,7 +1377,7 @@ export fn main() : Unit = {
     send(counter, Inc(5));
     send(counter, Inc(3));
     match Address.call(counter, Get, 1000) {
-        Some(total) -> Io.println("count is " <> Int.toString(total))
+        Some(total) -> Io.println("count is \{total}")
       | None -> Io.println("counter is not answering")
     }
 }
@@ -1414,7 +1414,7 @@ fn ping(opponent : Address(PongMsg), round : Int) : Unit =
     if round == 0 then
         send(opponent, Stop)
     else {
-        Io.println("ping " <> Int.toString(round));
+        Io.println("ping \{round}");
         match Address.call(opponent, fn(reply) = Ping(=round, =reply), 5000) {
             Some(_) ->
                 ping(opponent, round - 1)
@@ -1428,7 +1428,7 @@ fn ping(opponent : Address(PongMsg), round : Int) : Unit =
 fn pong() : Unit receiving PongMsg =
     receive {
         Ping(=round, =reply) -> {
-            Io.println("pong " <> Int.toString(round));
+            Io.println("pong \{round}");
             answer(reply, round);
             pong()
         }

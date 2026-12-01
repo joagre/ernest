@@ -49,10 +49,10 @@ export fn main() : Unit =
                 Right(bytes) ->
                     match String.fromUtf8(bytes) {
                         Some(text) -> report(String.words(text))
-                      | None -> fail(name <> ": not UTF-8 text")
+                      | None -> fail("\{name}: not UTF-8 text")
                     }
               | Left(error) ->
-                    fail(name <> ": " <> Io.errorText(error))
+                    fail("\{name}: " <> Io.errorText(error))
             }
       | _ -> {
             Io.printlnError("usage: word_frequency file");
@@ -70,7 +70,7 @@ fn report(words : List(String)) : Unit = {
 
 // Why the file could not be counted, on standard error, and the status 1.
 fn fail(cause : String) : Unit = {
-    Io.printlnError("word_frequency: " <> cause);
+    Io.printlnError("word_frequency: \{cause}");
     Os.exit(1)
 }
 
@@ -94,4 +94,4 @@ fn wordOf(entry : Entry) : String =
     entry.word
 
 fn shown(pairs : List(#(String, Int))) : String =
-    String.join(List.map(pairs, fn(#(word, count)) = word <> " " <> Int.toString(count)), ", ")
+    String.join(List.map(pairs, fn(#(word, count)) = "\{word} \{count}"), ", ")

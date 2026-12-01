@@ -97,7 +97,7 @@ fn handle(sessions : Address(SessionMsg), socket : Address(Tcp.SocketMsg)) : Uni
               | None -> freshSessionId()
             };
             let visits = Address.callForever(sessions, fn(reply) = Visit(=id, =reply));
-            let body = String.toUtf8("Visit number " <> Int.toString(visits));
+            let body = String.toUtf8("Visit number \{visits}");
             let setCookie = "sid=" <> sessionIdText(id) <> "; path=/";
             let headers = Http.Header(name = "Set-Cookie", value = setCookie) :: closingHeaders();
             let _ = Http.writeResponse(socket, response(200, headers), body, 5000);

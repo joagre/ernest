@@ -24,7 +24,7 @@ fn taking() : Unit receiving Int =
             if n < 0 then
                 Io.println("the taker ends")
             else {
-                Io.println("the taker took " <> Int.toString(n));
+                Io.println("the taker took \{n}");
                 taking()
             }
     }

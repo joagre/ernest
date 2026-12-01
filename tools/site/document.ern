@@ -63,7 +63,7 @@ export fn written(run : Run.Run) : Either(String, Unit) = {
 
 fn documentWritten(run : Run.Run, document : Document) : Either(String, Unit) = {
     let source = document.source;
-    let address <- Either.fromOptional(Links.address(source), source <> " has no page of the site");
+    let address <- Either.fromOptional(Links.address(source), "\{source} has no page of the site");
     let blocks <- Run.documentOf(run.root, source);
     let placed = Links.anchored(source, document.placing(blocks));
     let #(heading, level, own) <- sectionOf(source, document.section, placed);
@@ -119,9 +119,7 @@ fn sectionOf(source : String,
             Right(#(text, level, if section == None then rest else own))
         }
       | _ ->
-            Left(source
-                     <> " has no heading "
-                     <> Optional.withDefault(section, "of the first level"))
+            Left("\{source} has no heading " <> Optional.withDefault(section, "of the first level"))
     }
 }
 
@@ -154,7 +152,7 @@ type Project = Project(name : String, repository : String, purpose : List(Markdo
 /// its list, a project a line.
 export fn projectsWritten(run : Run.Run) : Either(String, Unit) = {
     let source = "site/projects.md";
-    let address <- Either.fromOptional(Links.address(source), source <> " has no page of the site");
+    let address <- Either.fromOptional(Links.address(source), "\{source} has no page of the site");
     let document <- Run.documentOf(run.root, source);
     let #(heading, rest) <- Run.titleOf(source, document);
     let #(opening, listed) = List.splitWhile(rest, fn(block) = match block {
@@ -163,7 +161,7 @@ export fn projectsWritten(run : Run.Run) : Either(String, Unit) = {
     });
     let items <- match listed {
         [Markdown.Items(=items)] -> Right(items)
-      | _ -> Left(source <> " ends with its list of projects, and holds no other")
+      | _ -> Left("\{source} ends with its list of projects, and holds no other")
     };
     let found <- List.tryMap(items, fn(item) = projectOf(source, item));
     let page <- Run.linkPage(run, source, address, CodeBlock.copied(rest));
@@ -172,7 +170,7 @@ export fn projectsWritten(run : Run.Run) : Either(String, Unit) = {
         let purpose <- Links.inlinesLinked(project.purpose, page);
         Run.filled(run,
                    "fragments/project.html",
-                   [#("icon", Template.Plain("/assets/img/projects/" <> project.name <> ".png")),
+                   [#("icon", Template.Plain("/assets/img/projects/\{project.name}.png")),
                     #("href", Template.Plain(project.repository)),
                     #("name", Template.Plain(project.name)),
                     #("purpose_html", Run.inlined(purpose))])
@@ -214,7 +212,6 @@ fn projectOf(source : String, item : List(Markdown.Block)) : Either(String, Proj
             None
     };
     Either.fromOptional(found,
-                        source
-                            <> ": a project's line is its name linked to its repository, `: `"
+                        "\{source}: a project's line is its name linked to its repository, `: `"
                             <> " and its purpose")
 }

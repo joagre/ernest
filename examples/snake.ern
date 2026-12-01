@@ -282,18 +282,12 @@ fn cell(players : Map(Int, Player), apples : List(Point), point : Point) : Char 
         '.'
 
 fn status(players : Map(Int, Player), tick : Int) : String =
-    "tick "
-        <> Int.toString(tick)
-        <> "   "
+    "tick \{tick}   "
         <> String.join(List.map(Map.values(players), scoreText), "   ")
         <> "   (arrows steer, Escape leaves)"
 
 fn scoreText(player : Player) : String =
-    "player "
-        <> Int.toString(player.id)
-        <> ": "
-        <> Int.toString(player.score)
-        <> (if player.alive then "" else " (dead)")
+    "player \{player.id}: \{player.score}" <> (if player.alive then "" else " (dead)")
 
 //
 // Small helpers

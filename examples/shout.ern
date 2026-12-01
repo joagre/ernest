@@ -43,7 +43,7 @@ export fn main() : Unit =
                     Os.exit(1)
                 }
               | Right(port) -> {
-                    Io.println("listening on 127.0.0.1:" <> Int.toString(port));
+                    Io.println("listening on 127.0.0.1:\{port}");
                     accepting(listener)
                 }
             }

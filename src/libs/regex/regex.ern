@@ -301,7 +301,7 @@ export fn findAll(text : String, pattern : Pattern) : List(Match) = {
 ///               date,
 ///               fn(found) =
 ///                   match found.groups {
-///                       [Some(year), Some(month)] -> month <> "/" <> year
+///                       [Some(year), Some(month)] -> "\{month}/\{year}"
 ///                     | _ -> found.text
 ///                   })
 /// // => "due 11/2026"
@@ -513,16 +513,14 @@ let emptyMatches =
 let replaced =
     Test.Case(name = "replace writes what the function answers for every match",
               run = fn() =
-                  Test.equal([replace("a1b22",
-                                      written(`\d+`),
-                                      fn(found) = "<" <> found.text <> ">"),
+                  Test.equal([replace("a1b22", written(`\d+`), fn(found) = "<\{found.text}>"),
                               replace("ab", written("x*"), fn(_) = "-"),
                               replace("ab", written("a"), fn(_) = `&\1$1`),
                               replace("abc", written("x"), fn(_) = "-"),
                               replace("2026-11",
                                       written(`(\d+)-(\d+)`),
                                       fn(found) = match found.groups {
-                                          [Some(year), Some(month)] -> month <> "/" <> year
+                                          [Some(year), Some(month)] -> "\{month}/\{year}"
                                         | _ -> "?"
                                       })],
                              ["a<1>b<22>", "-a-b-", `&\1$1b`, "abc", "11/2026"]))
@@ -534,7 +532,7 @@ let replaceCalls =
               run = fn() = {
                   let #(text, captured) =
                       Test.capture(fn() = replace("ab1", written(`\d|x*`), fn(found) = {
-                          Io.print("[" <> found.text <> "]");
+                          Io.print("[\{found.text}]");
                           "#"
                       }));
                   Test.equal(#(text, captured.stdout), #("#a#b##", String.toUtf8("[][][1][]")))

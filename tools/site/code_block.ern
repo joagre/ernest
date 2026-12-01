@@ -402,8 +402,8 @@ fn pre(class : String, given : Buttons, body : String) : List(Template.Line) = {
       | Load -> " data-shell=\"load\""
       | Signature -> " data-tools=\"none\""
     };
-    let open = "<pre class=\"" <> class <> "\"" <> shell <> "><code>";
-    let whole = open <> body <> "</code></pre>";
+    let open = "<pre class=\"\{class}\"\{shell}><code>";
+    let whole = "\{open}\{body}</code></pre>";
     match String.splitOnce(whole, "\n") {
         Some(#(first, rest)) ->
             Template.Line(first) :: List.map(String.split(rest, "\n"), Template.Verbatim)
@@ -545,7 +545,7 @@ fn spanned(kind : Kind, text : String) : String =
     }
 
 fn span(class : String, text : String) : String =
-    "<span class=\"" <> class <> "\">" <> written(text) <> "</span>"
+    "<span class=\"\{class}\">" <> written(text) <> "</span>"
 
 fn written(text : String) : String =
     Template.escaped(text)

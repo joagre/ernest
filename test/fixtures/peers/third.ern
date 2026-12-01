@@ -15,7 +15,7 @@ export fn main() : Unit receiving Unit = {
 fn echoes() : Unit receiving Int =
     receive {
         n -> {
-            Io.println("the echo got " <> Int.toString(n));
+            Io.println("the echo got \{n}");
             echoes()
         }
     }

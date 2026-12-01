@@ -193,7 +193,7 @@ fn atLastDot(named : String) : #(String, Optional(String)) = {
 /// // => #("a/b.md", "a/b.")
 /// ```
 export fn withExtension(path : Path, extension : String) : Path =
-    if hasStem(path) then extended(path, "." <> extension) else path
+    if hasStem(path) then extended(path, ".\{extension}") else path
 
 /// The path without its extension, the rest as it was written. The root, `.`
 /// and `..` have no name to shorten, and are answered as they are.

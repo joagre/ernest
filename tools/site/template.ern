@@ -38,9 +38,8 @@ fn pieces(name : String, line : String) : Either(String, List(Piece)) =
                     Either.map(pieces(name, rest),
                                fn(later) = literal(before) <> (Token(token) :: later))
               | _ ->
-                    Left(name
-                             <> ": a token is {{name}}, a name of lowercase words joined by _: "
-                             <> line)
+                    Left("\{name}: a token is {{name}}, "
+                             <> "a name of lowercase words joined by _: \{line}")
             }
     }
 
@@ -72,8 +71,7 @@ export fn fill(template : Template,
     let _ <- if given == tokens(template) then
         Right(Unit)
     else
-        Left(template.name
-                 <> " holds the tokens "
+        Left("\{template.name} holds the tokens "
                  <> String.join(tokens(template), ", ")
                  <> ", and was given "
                  <> String.join(given, ", "));
@@ -88,7 +86,7 @@ fn kindHeld(template : Template, name : String, value : Value) : Either(String, 
     match value {
         Markup(_) when String.endsWith(name, "_html") -> Right(Unit)
       | Plain(_) when !String.endsWith(name, "_html") -> Right(Unit)
-      | _ -> Left(template.name <> ": " <> name <> " was given a value of the other kind")
+      | _ -> Left("\{template.name}: \{name} was given a value of the other kind")
     }
 
 // A line of the template filled. A token alone on its line, after its
@@ -130,10 +128,8 @@ fn inline(template : Template,
               | Markup([Line(text)]) ->
                     Right(text)
               | Markup(_) ->
-                    Left(template.name
-                             <> ": "
-                             <> name
-                             <> " was given several lines where it stands beside other text")
+                    Left("\{template.name}: \{name} was given several lines "
+                             <> "where it stands beside other text")
             }
     }
 
@@ -174,7 +170,7 @@ export fn text(lines : List(Line)) : String =
 /// The lines' text, each line ended by a line feed, as a page's is and
 /// every file of lines the generator writes.
 export fn linesText(lines : List(String)) : String =
-    String.join(List.map(lines, fn(line) = line <> "\n"), "")
+    String.join(List.map(lines, fn(line) = "\{line}\n"), "")
 
 fn lineText(line : Line) : String =
     match line {

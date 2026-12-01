@@ -82,7 +82,7 @@ fn count(total : Int) : Unit receiving CounterMsg =
 fn countAloud(total : Int) : Unit receiving CounterMsg =
     receive {
         Inc(amount) -> {
-            Io.println("inc " <> Int.toString(amount));
+            Io.println("inc \{amount}");
             countAloud(total + amount)
         }
       | Get(reply) -> {
@@ -107,7 +107,7 @@ fn moving(node : String, tool : Address(ToolMsg)) : Bool =
         Right(_) ->
             true
       | Left(failure) -> {
-            Io.println(node <> ": " <> Io.errorText(failure));
+            Io.println("\{node}: " <> Io.errorText(failure));
             false
         }
     }
@@ -118,7 +118,7 @@ fn told(left : Int) : Unit receiving ToolMsg =
         Unit
     else receive {
         Moved(=node, =count) -> {
-            Io.println(node <> ": " <> Int.toString(count) <> " moved");
+            Io.println("\{node}: \{count} moved");
             told(left - 1)
         }
     }

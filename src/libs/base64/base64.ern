@@ -220,7 +220,7 @@ let exactlyWritten =
     Test.Case(name = "of the texts of four characters after Q, those encode writes are read",
               run = fn() = {
                   let characters =
-                      List.map(String.toList(alphabet <> "= "), fn(char) = String.fromList([char]));
+                      List.map(String.toList("\{alphabet}= "), fn(char) = String.fromList([char]));
                   let texts =
                       extended(extended(extended(["Q"], characters), characters), characters);
                   let decoded =

@@ -149,12 +149,7 @@ export fn shownCursor(editing : Editing) : Int =
     }
 
 fn asked(search : Search, text : String) : String =
-    "("
-        <> failedMark(search.query, text)
-        <> direction(search.forward)
-        <> ")`"
-        <> search.query
-        <> "': "
+    "(" <> failedMark(search.query, text) <> direction(search.forward) <> ")`\{search.query}': "
 
 fn failedMark(query : String, text : String) : String =
     if String.isEmpty(query) || String.indexOf(text, query) != None then "" else "failed "
@@ -1544,8 +1539,7 @@ fn tried() : List(List(Terminal.Event)) = {
     let unbegun = List.filter(ascii, fn(char) = char != '[' && char != 'O');
     let finals = List.filter(ascii, fn(char) = char >= '@' && char <= '~');
     let endings =
-        List.map(finals, Char.toString)
-            <> List.map(List.range(0, 99), fn(number) = Int.toString(number) <> "~");
+        List.map(finals, Char.toString) <> List.map(List.range(0, 99), fn(number) = "\{number}~");
     List.map(controls, fn(char) = [Terminal.Key(char)])
         <> List.map(unbegun, fn(char) = escaped(Char.toString(char)))
         <> [[Terminal.ArrowUp],
@@ -1640,11 +1634,11 @@ fn shows(edited : Edit) : String =
 
 fn said(edited : Edit) : String =
     match edited {
-        Edited(Editing(=text)) -> "typing \"" <> text <> "\""
-      | Matching(Editing(=text)) -> "closing in \"" <> text <> "\""
+        Edited(Editing(=text)) -> "typing \"\{text}\""
+      | Matching(Editing(=text)) -> "closing in \"\{text}\""
       | Completing(_) -> "completing"
       | Documenting(_) -> "documenting"
-      | Submit(Editing(=text)) -> "submitted \"" <> text <> "\""
+      | Submit(Editing(=text)) -> "submitted \"\{text}\""
       | Cancel -> "canceled"
       | ClearScreen(_) -> "cleared"
       | Quit -> "left"

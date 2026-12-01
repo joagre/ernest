@@ -20,7 +20,7 @@ export fn main() : Unit receiving MainMsg =
         [written, told, text] ->
             match String.toInt(text) {
                 Some(ms) -> started(written, told, ms)
-              | None -> Io.printlnError("not milliseconds: " <> text)
+              | None -> Io.printlnError("not milliseconds: \{text}")
             }
       | _ ->
             Io.printlnError("usage: written told ms")

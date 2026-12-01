@@ -1437,10 +1437,10 @@ fn pathEncoded(text : String) : String =
                     let #(authority, path) =
                         List.splitWhile(String.toList(afterSlashes),
                                         fn(char) = char != '/' && char != '?' && char != '#');
-                    scheme <> "://" <> String.fromList(authority <> encoded(path))
+                    "\{scheme}://" <> String.fromList(authority <> encoded(path))
                 }
               | None ->
-                    scheme <> ":" <> String.fromList(encoded(String.toList(rest)))
+                    "\{scheme}:" <> String.fromList(encoded(String.toList(rest)))
             }
       | None ->
             text
@@ -1604,7 +1604,7 @@ export fn renderResponse(response : Response, body : Bytes) : Bytes = {
     let Response(=version, =status, =headers) = response;
     checkStatus(status);
     checkBodiless(status, body);
-    let statusLine = versionText(version) <> " " <> Int.toString(status) <> " " <> reason(status);
+    let statusLine = versionText(version) <> " \{status} " <> reason(status);
     written(statusLine, if isBodiless(status) then headers else withLength(headers, body), body)
 }
 
@@ -1648,13 +1648,13 @@ export fn renderRequest(request : Request, body : Bytes) : Bytes = {
     let Request(=method, =target, =version, =headers) = request;
     checkMethod(method);
     checkTarget(target);
-    let requestLine = method <> " " <> target <> " " <> versionText(version);
+    let requestLine = "\{method} \{target} " <> versionText(version);
     written(requestLine, if Bytes.isEmpty(body) then headers else withLength(headers, body), body)
 }
 
 // `HTTP/1.1`.
 fn versionText(version : Version) : String =
-    "HTTP/" <> Int.toString(version.major) <> "." <> Int.toString(version.minor)
+    "HTTP/\{version.major}.\{version.minor}"
 
 // The headers, and a `Content-Length` of the body's size after them where
 // they carry neither it nor `Transfer-Encoding` (RFC 9112, section 6.2).
@@ -1670,7 +1670,7 @@ fn withLength(headers : List(Header), body : Bytes) : List(Header) =
 // carriage return and a line feed, an empty line, and the body.
 fn written(first : String, headers : List(Header), body : Bytes) : Bytes = {
     List.forEach(headers, checkHeader);
-    let lines = List.map(headers, fn(header) = header.name <> ": " <> header.value);
+    let lines = List.map(headers, fn(header) = "\{header.name}: \{header.value}");
     String.toUtf8(String.join(first :: lines <> ["", ""], "\r\n")) <> body
 }
 
@@ -1678,18 +1678,13 @@ fn written(first : String, headers : List(Header), body : Bytes) : Bytes = {
 // the status would not read back, as `parseResponse` reads it: one that is
 // not three digits, from 100 to 999.
 fn checkStatus(status : Int) : Unit =
-    if status < 100 || status > 999 then
-        fault("the status " <> Int.toString(status) <> " is not three digits")
-    else
-        Unit
+    if status < 100 || status > 999 then fault("the status \{status} is not three digits") else Unit
 
 // Report Appendix G.11: faults the writer, as a program's own error, where
 // a body is given with a status that has none, 1xx, 204 or 304.
 fn checkBodiless(status : Int, body : Bytes) : Unit =
     if isBodiless(status) && !Bytes.isEmpty(body) then
-        fault("a response of status "
-                  <> Int.toString(status)
-                  <> " has no body, and one of "
+        fault("a response of status \{status} has no body, and one of "
                   <> Int.toString(Bytes.size(body))
                   <> " bytes was given")
     else
@@ -1725,9 +1720,7 @@ fn checkHeader(header : Header) : Unit =
     if !isToken(String.toUtf8(header.name)) then
         fault("the header name " <> Io.show(header.name) <> " is no token")
     else if !isPlainValue(header) then
-        fault("the value of the header "
-                  <> header.name
-                  <> ", "
+        fault("the value of the header \{header.name}, "
                   <> Io.show(header.value)
                   <> ", holds a carriage return, a line feed or U+0000")
     else
@@ -2197,7 +2190,7 @@ fn dayName(civil : Time.Civil) : String =
 fn monthName(month : Int) : String =
     match List.get(months, month - 1) {
         Some(name) -> name
-      | None -> fault("the month " <> Int.toString(month) <> " is not 1 to 12")
+      | None -> fault("the month \{month} is not 1 to 12")
     }
 
 // The names of the months, January first (RFC 9110, section 5.6.7).
@@ -2292,8 +2285,8 @@ let targetForms =
              "OPTIONS * HTTP/1.1",
              "get /a%20b HTTP/1.1"];
         let read =
-            fn(line) =
-                Optional.map(requestOf(line <> "\r\n\r\n"),
+            fn(line : String) =
+                Optional.map(requestOf("\{line}\r\n\r\n"),
                              fn(request) = #(request.method, request.target));
         Test.equal(List.map(lines, read),
                    [Some(#("GET", "/where?q=now")),
@@ -2383,7 +2376,7 @@ let rawCharacters =
     Test.Case(name = "each character RFC 3986 writes in no path and no query is read encoded",
               run = fn() =
                   Test.equal(List.map(["\"", "<", ">", "[", "\\", "]", "^", "`", "{", "|", "}"],
-                                      fn(char) = pathAndQueryOf("/" <> char <> "?" <> char)),
+                                      fn(char) = pathAndQueryOf("/\{char}?\{char}")),
                              [Some(#("/%22", Some("%22"))),
                               Some(#("/%3C", Some("%3C"))),
                               Some(#("/%3E", Some("%3E"))),
@@ -2505,7 +2498,7 @@ let versions =
 let pipelined =
     Test.Case(name = "two requests sent at once: the second is the bytes after the first's head",
               run = fn() = {
-                  let bytes = String.toUtf8("GET /a HTTP/1.1\r\n\r\n" <> helloText);
+                  let bytes = String.toUtf8("GET /a HTTP/1.1\r\n\r\n\{helloText}");
                   match parseRequest(bytes, defaultLimits) {
                       Right(Parsed(head = first, =rest)) ->
                           Test.equal(#(first.target, parseRequest(rest, defaultLimits)),
@@ -2591,8 +2584,8 @@ let asWritten =
                        "HTTP/1.1 404 ",
                        "HTTP/1.0 200 Very Fine"];
                   let status =
-                      fn(line) =
-                          Optional.map(headOf(parseResponse(String.toUtf8(line <> "\r\n\r\n"),
+                      fn(line : String) =
+                          Optional.map(headOf(parseResponse(String.toUtf8("\{line}\r\n\r\n"),
                                                             defaultLimits)),
                                        fn(response) = #(response.version.minor, response.status));
                   Test.equal(#(request, List.map(statuses, status)),
@@ -2663,12 +2656,11 @@ let responseFolds =
               run = fn() = {
                   let text = "HTTP/1.1 200 OK\r\nX: a \r\n\t b\r\n c\r\nY: d\r\n\r\n";
                   let bareReturn = "HTTP/1.1 200 OK\r\nX: a\r\r\n b\r\n\r\n";
-                  let headers =
-                      fn(text) =
-                          Optional.map(headOf(parseResponse(String.toUtf8("HTTP/1.1 200 OK\r\n"
-                                                                              <> text),
-                                                            defaultLimits)),
-                                       fn(response) = response.headers);
+                  let headers = fn(text : String) = {
+                      let bytes = String.toUtf8("HTTP/1.1 200 OK\r\n\{text}");
+                      Optional.map(headOf(parseResponse(bytes, defaultLimits)),
+                                   fn(response) = response.headers)
+                  };
                   Test.equal(#(Optional.map(headOf(parseResponse(String.toUtf8(text),
                                                                  defaultLimits)),
                                             fn(response) = response.headers),
@@ -2694,7 +2686,7 @@ let lineTooLong =
               run = fn() = {
                   // 24 bytes
                   let line = "GET /abcdefgh HTTP/1.1\r\n";
-                  Test.equal(#(headOf(parseRequest(String.toUtf8(line <> "\r\n"),
+                  Test.equal(#(headOf(parseRequest(String.toUtf8("\{line}\r\n"),
                                                    Limits(line = 24, headers = 0))),
                                parseRequest(String.toUtf8(line), Limits(line = 23, headers = 0)),
                                parseRequest(String.toUtf8("GET /abcdefghijklmnopqrstuvwxyz"),
@@ -2761,15 +2753,15 @@ let headersInLine =
                                      fn(parsed) = Optional.isSome(headOf(Right(parsed))));
                   Test.equal([read("GET / HTTP/1.1\r\nX: abcdefghijklm", 16, 100),
                               read("GET / HTTP/1.1\r\nX: abcdefghijkl", 16, 100),
-                              read(head <> "YYY", 100, 10),
-                              read(head <> "YYYY", 100, 10),
+                              read("\{head}YYY", 100, 10),
+                              read("\{head}YYYY", 100, 10),
                               read(head <> String.repeat("Y", 90), 100, 10),
                               read("GET / HTTP/1.1\r\nX", 100, 0),
-                              read(head <> "\r\nrest", 100, 6),
+                              read("\{head}\r\nrest", 100, 6),
                               read("GET / HTTP/1.1\r\n\r\n", 100, 0),
-                              read(head <> "\r\n", 100, -1),
+                              read("\{head}\r\n", 100, -1),
                               // 2^40, past the most the host's size takes
-                              read(head <> "\r\n", 1099511627776, 1099511627776)],
+                              read("\{head}\r\n", 1099511627776, 1099511627776)],
                              [Left(HeadersTooLarge),
                               Right(false),
                               Right(false),
@@ -2844,11 +2836,9 @@ let refusedLast =
 // table reads otherwise than RFC 9110's token, of which there is none.
 let nameToken = Test.Case(name = "a header whose name holds U+007F is malformed", run = fn() = {
     let field = "X\u{7f}Y: a\r\n";
-    Test.equal(#(parseRequest(String.toUtf8("GET / HTTP/1.1\r\n" <> field <> "\r\n"),
-                              defaultLimits),
-                 parseResponse(String.toUtf8("HTTP/1.1 200 OK\r\n" <> field <> "\r\n"),
-                               defaultLimits),
-                 parseRequest(String.toUtf8("GET / HTTP/1.1\r\n" <> field), defaultLimits)),
+    Test.equal(#(parseRequest(String.toUtf8("GET / HTTP/1.1\r\n\{field}\r\n"), defaultLimits),
+                 parseResponse(String.toUtf8("HTTP/1.1 200 OK\r\n\{field}\r\n"), defaultLimits),
+                 parseRequest(String.toUtf8("GET / HTTP/1.1\r\n\{field}"), defaultLimits)),
                #(Left(Malformed), Left(Malformed), Left(Malformed)))
 })
 
@@ -3147,8 +3137,8 @@ let renderedWithout =
                               Some("HTTP/1.1 101 Switching Protocols\r\n"
                                        <> "Upgrade: websocket\r\n\r\n"),
                               Some("HTTP/1.1 304 Not Modified\r\n\r\n"),
-                              Some("HTTP/1.1 200 OK\r\n" <> chunkedRest),
-                              Some("POST / HTTP/1.1\r\n" <> chunkedRest)])
+                              Some("HTTP/1.1 200 OK\r\n\{chunkedRest}"),
+                              Some("POST / HTTP/1.1\r\n\{chunkedRest}")])
               })
 
 // report Appendix G.11
@@ -3411,7 +3401,7 @@ let oneRequest =
 let everySplit =
     Test.Case(name = "a head split anywhere between the carried bytes and the socket is read whole",
               run = fn() = {
-                  let bytes = String.toUtf8(helloText <> "GET");
+                  let bytes = String.toUtf8("\{helloText}GET");
                   let read =
                       fn(count) =
                           served([String.fromUtf8Lossy(Bytes.drop(bytes, count))],
@@ -3451,7 +3441,7 @@ let fromCarried =
                                     StaysOpen,
                                     fn(socket) =
                                         readRequest(socket,
-                                                    String.toUtf8(helloText <> "GET"),
+                                                    String.toUtf8("\{helloText}GET"),
                                                     defaultLimits,
                                                     0)),
                              Right(Right(#(hello, String.toUtf8("GET"))))))

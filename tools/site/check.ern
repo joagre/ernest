@@ -47,9 +47,7 @@ export fn checked(out : Path) : Either(String, List(String)) = {
     if unresolved == [] then
         Right(List.sort(List.map(pages, fn(page) = addressOf(page.file))))
     else
-        Left(Path.toString(out)
-                 <> " holds links that lead nowhere:\n"
-                 <> String.join(unresolved, "\n"))
+        Left("\{out} holds links that lead nowhere:\n" <> String.join(unresolved, "\n"))
 }
 
 fn isPage(file : String) : Bool =
@@ -91,7 +89,7 @@ fn decoded(fragment : String) : Optional(String) =
     Optional.andThen(Uri.decode(fragment), String.fromUtf8)
 
 fn said(file : String, link : String) : String =
-    "  " <> addressOf(file) <> " links to " <> link
+    "  " <> addressOf(file) <> " links to \{link}"
 
 // The file a link's path leads to from a page, a directory's its
 // `index.html`, as the server serves it.
@@ -114,7 +112,7 @@ fn targetOf(file : String, path : String) : String = {
           | _ -> segment :: acc
         });
     let joined = String.join(List.reverse(segments), "/");
-    if joined == "" || String.endsWith(joined, "/") then joined <> "index.html" else joined
+    if joined == "" || String.endsWith(joined, "/") then "\{joined}index.html" else joined
 }
 
 // A page's address as a link names it, `/guide/` for guide/index.html
@@ -123,8 +121,8 @@ fn addressOf(file : String) : String =
     if file == "index.html" then
         "/"
     else match String.stripSuffix(file, "/index.html") {
-        Some(directory) -> "/" <> directory <> "/"
-      | None -> "/" <> file
+        Some(directory) -> "/\{directory}/"
+      | None -> "/\{file}"
     }
 
 // Each value of the attribute in a file's UTF-8, as the file writes it:
@@ -136,7 +134,7 @@ fn addressOf(file : String) : String =
 // writes are read back, so that a value is compared as it means.
 fn valuesOf(bytes : Bytes, attribute : String) : List(String) = {
     let quote = String.toUtf8("\"");
-    List.filterMap(List.drop(Bytes.split(bytes, String.toUtf8(" " <> attribute <> "=\"")), 1),
+    List.filterMap(List.drop(Bytes.split(bytes, String.toUtf8(" \{attribute}=\"")), 1),
                    fn(piece) =
                        Optional.andThen(Bytes.indexOf(piece, quote),
                                         fn(end) =
@@ -158,7 +156,7 @@ fn filesUnder(directory : Path, prefix : String) : Either(String, List(String)) 
           | None -> fault("Fs.list joins each entry's name to its directory's path")
         };
         match entry.kind {
-            Fs.Directory -> filesUnder(entry.path, prefix <> name <> "/")
+            Fs.Directory -> filesUnder(entry.path, "\{prefix}\{name}/")
           | _ -> Right([prefix <> name])
         }
     });

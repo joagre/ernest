@@ -108,7 +108,7 @@ fn listing(directory : Path,
             syncer(directory, peer, snapshot(entries))
         }
       | Listed(Left(error)) -> {
-            Io.println("cannot list " <> Path.toString(directory) <> ": " <> errorText(error));
+            Io.println("cannot list \{directory}: " <> errorText(error));
             let _ = tick();
             syncer(directory, peer, seen)
         }
@@ -171,15 +171,15 @@ fn pusher(peer : Address(SyncMsg), Change(=path, =modified) : Change) : Unit =
               | None -> fault("a listed entry's path ends in the entry's name")
             }
       | Left(error) ->
-            Io.println("cannot read " <> Path.toString(path) <> ": " <> errorText(error))
+            Io.println("cannot read \{path}: " <> errorText(error))
     }
 
 fn push(peer : Address(SyncMsg), path : Path, modified : Int, bytes : Bytes) : Unit =
     match Address.call(peer, fn(reply) = Put(=path, =modified, =bytes, =reply), 30000) {
         Some(Stored) -> Unit
-      | Some(Conflict) -> Io.println("conflict: " <> Path.toString(path))
-      | Some(Failed(_)) -> Io.println("the peer failed: " <> Path.toString(path))
-      | None -> Io.println("the peer is not answering: " <> Path.toString(path))
+      | Some(Conflict) -> Io.println("conflict: \{path}")
+      | Some(Failed(_)) -> Io.println("the peer failed: \{path}")
+      | None -> Io.println("the peer is not answering: \{path}")
     }
 
 //
@@ -202,7 +202,7 @@ fn snapshot(entries : List(Fs.Entry)) : Map(Path, Int) =
     List.foldLeft(entries, Map.empty, fn(acc, entry) = Map.put(acc, entry.path, entry.modified))
 
 fn conflictPath(path : Path) : Path =
-    Path(Path.toString(path) <> ".conflict")
+    Path("\{path}.conflict")
 
 // The errors the program says in its own words, and the rest in the
 // library's.

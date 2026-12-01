@@ -138,7 +138,7 @@ export fn print(text : String) : Unit =
 
 /// Writes the string to standard output, and a line feed after it.
 export fn println(text : String) : Unit =
-    writeTo(stdout, String.toUtf8(text <> "\n"))
+    writeTo(stdout, String.toUtf8("\{text}\n"))
 
 // The bytes to a stream, once it has taken them.
 fn writeTo(stream : Address(OutMsg), bytes : Bytes) : Unit =
@@ -165,7 +165,7 @@ export fn printError(text : String) : Unit =
 
 /// Writes the string to standard error, and a line feed after it.
 export fn printlnError(text : String) : Unit =
-    writeTo(stderr, String.toUtf8(text <> "\n"))
+    writeTo(stderr, String.toUtf8("\{text}\n"))
 
 /// The next line of standard input, without its line feed, or `None` at the end
 /// of the input. A carriage return before the line feed is dropped too, and a
@@ -186,7 +186,7 @@ export fn printlnError(text : String) : Unit =
 ///
 /// ```ernest
 /// match Io.readLine() {
-///     Some(line) -> Io.println("read: " <> line)
+///     Some(line) -> Io.println("read: \{line}")
 ///   | None -> Io.println("no more input")
 /// }
 /// ```
@@ -235,7 +235,7 @@ export fn read() : Optional(Bytes) =
 ///
 /// since 0.13.0
 export fn log(text : String) : Unit =
-    writeTo(stderr, String.toUtf8(stamp() <> text <> "\n"))
+    writeTo(stderr, String.toUtf8(stamp() <> "\{text}\n"))
 
 // Report §11.2: what the job's own lines begin with, the time now or
 // nothing, as the runtime decides it for them.

@@ -64,7 +64,7 @@ export fn main() : Unit =
 
 // The line on standard error, and the end of the program with status 1.
 fn fail(cause : String) : Unit = {
-    Io.printlnError("fetch: " <> cause);
+    Io.printlnError("fetch: \{cause}");
     Os.exit(1)
 }
 
@@ -114,7 +114,7 @@ fn targetOf(url : String) : Either(String, Target) = {
         #(Some("https"), Some(Uri.Authority(userinfo = None, =host, =port))) when host != "" -> {
             let path = if reference.path == "" then "/" else reference.path;
             let query = match reference.query {
-                Some(text) -> "?" <> text
+                Some(text) -> "?\{text}"
               | None -> ""
             };
             Right(Target(=host,
@@ -123,11 +123,11 @@ fn targetOf(url : String) : Either(String, Target) = {
                          path = path <> query))
         }
       | #(Some("https"), Some(Uri.Authority(userinfo = Some(_)))) ->
-            Left("a URL with user information is refused: " <> url)
+            Left("a URL with user information is refused: \{url}")
       | #(Some("http"), _) ->
-            Left("an http:// URL is refused, since fetch shows TLS: " <> url)
+            Left("an http:// URL is refused, since fetch shows TLS: \{url}")
       | _ ->
-            Left("not an https:// URL with a host: " <> url)
+            Left("not an https:// URL with a host: \{url}")
     }
 }
 
@@ -135,9 +135,9 @@ fn targetOf(url : String) : Either(String, Target) = {
 // the brackets `Uri.parse` takes off it: of the hosts a URL names, an IPv6
 // address alone holds a `:` (RFC 3986 §3.2.2).
 fn hostHeader(host : String, port : Optional(Int)) : String = {
-    let written = if String.contains(host, ":") then "[" <> host <> "]" else host;
+    let written = if String.contains(host, ":") then "[\{host}]" else host;
     match port {
-        Some(number) -> written <> ":" <> Int.toString(number)
+        Some(number) -> "\{written}:\{number}"
       | None -> written
     }
 }
@@ -151,7 +151,7 @@ fn hostHeader(host : String, port : Optional(Int)) : String = {
 fn report(response : Http.Response, body : Bytes) : Unit = {
     Io.println("status: " <> statusText(response.status));
     let contentType = Optional.withDefault(Http.header(response.headers, "Content-Type"), "none");
-    Io.println("content type: " <> contentType);
+    Io.println("content type: \{contentType}");
     Io.println("body: " <> counted(Bytes.size(body), "byte"));
     match String.fromUtf8(body) {
         Some(text) ->
@@ -168,7 +168,7 @@ fn report(response : Http.Response, body : Bytes) : Unit = {
 fn statusText(status : Int) : String =
     match Http.reason(status) {
         "" -> Int.toString(status)
-      | phrase -> Int.toString(status) <> " " <> phrase
+      | phrase -> "\{status} \{phrase}"
     }
 
 // The lines that describe the value: an object's members, each with its
@@ -179,10 +179,10 @@ fn shape(value : Json.Value) : List(String) =
         Json.Object(members) ->
             ("an object of " <> counted(Map.size(members), "member") <> ":")
                 :: List.map(List.sortBy(Map.toList(members), fn(#(name, _)) = name),
-                            fn(#(name, member)) = "  " <> name <> ": " <> kind(member))
+                            fn(#(name, member)) = "  \{name}: " <> kind(member))
       | Json.Array(elements) ->
             ("an array of " <> counted(List.size(elements), "element") <> ", of kinds:")
-                :: List.map(List.unique(List.map(elements, kindName)), fn(name) = "  " <> name)
+                :: List.map(List.unique(List.map(elements, kindName)), fn(name) = "  \{name}")
       | scalar ->
             [kindName(scalar) <> ": " <> String.trimEnd(Json.format(scalar))]
     }
@@ -209,7 +209,7 @@ fn kindName(value : Json.Value) : String =
 
 // The count and the noun, `1 member`, `3 members`.
 fn counted(count : Int, noun : String) : String =
-    Int.toString(count) <> " " <> (if count == 1 then noun else noun <> "s")
+    "\{count} " <> (if count == 1 then noun else "\{noun}s")
 
 //
 // Errors
@@ -222,10 +222,10 @@ fn counted(count : Int, noun : String) : String =
 // Appendix E.18).
 fn connectErrorText(error : Io.Error, target : Target, caFile : Path) : String =
     match error {
-        Io.Other(text) when String.startsWith(text, Path.toString(caFile) <> ": ") ->
-            "cannot read the certificates in " <> text
+        Io.Other(text) when String.startsWith(text, "\{caFile}: ") ->
+            "cannot read the certificates in \{text}"
       | _ ->
-            "cannot connect to " <> target.authority <> ": " <> errorText(error)
+            "cannot connect to \{target.authority}: " <> errorText(error)
     }
 
 fn socketErrorText(error : Http.SocketError) : String =

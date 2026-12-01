@@ -51,46 +51,45 @@ export fn main() : Unit =
 // The table written from the directory's data, and the line that says so.
 fn written(directory : String) : Either(String, String) = {
     let #(major, minor) = specVersion();
-    let version = Int.toString(major) <> "." <> Int.toString(minor);
+    let version = "\{major}.\{minor}";
     let widths <- contents(directory, "EastAsianWidth.txt");
     let _ <- if isOfVersion(widths, version) then
         Right(Unit)
     else
-        Left("the data in " <> directory <> " is not Unicode " <> version <> ", the host's");
+        Left("the data in \{directory} is not Unicode \{version}, the host's");
     let data <- contents(directory, "UnicodeData.txt");
     let emoji <- contents(directory, "emoji-data.txt");
     let table <- tableOf(data, widths, emoji);
     let source <- contents(".", terminal);
     let lines =
-        [beginMarker <> " from Unicode " <> version <> "'s data, under the Unicode",
+        ["\{beginMarker} from Unicode \{version}'s data, under the Unicode",
          "// License v3 (THIRD_PARTY_LICENSES); not edited by hand."]
             <> rows(List.map(table, entry))
             <> [endMarker];
     let #(before, rest) <-
         Either.fromOptional(String.splitOnce(source, beginMarker),
-                            "no line " <> beginMarker <> " in " <> terminal);
+                            "no line \{beginMarker} in \{terminal}");
     let #(_, following) <-
         Either.fromOptional(String.splitOnce(rest, endMarker),
-                            "no line " <> endMarker <> " in " <> terminal);
+                            "no line \{endMarker} in \{terminal}");
     let text = before <> String.join(lines, "\n") <> following;
     let _ <-
         Either.mapLeft(Fs.write(Path(terminal), String.toUtf8(text), Repository.fileMs),
-                       fn(error) = "cannot write " <> terminal <> ": " <> Io.errorText(error));
-    Right(Int.toString(List.size(table)) <> " ranges from Unicode " <> version)
+                       fn(error) = "cannot write \{terminal}: " <> Io.errorText(error));
+    Right(Int.toString(List.size(table)) <> " ranges from Unicode \{version}")
 }
 
 // Whether EastAsianWidth.txt's text is of the version, as its first line
 // names it.
 fn isOfVersion(widths : String, version : String) : Bool =
-    String.contains(widths, "EastAsianWidth-" <> version <> ".")
+    String.contains(widths, "EastAsianWidth-\{version}.")
 
 fn contents(directory : String, name : String) : Either(String, String) = {
     let path = Path(directory) <> Path(name);
     let bytes <-
         Either.mapLeft(Fs.read(path, Repository.fileMs),
-                       fn(error) =
-                           "cannot read " <> Path.toString(path) <> ": " <> Io.errorText(error));
-    Either.fromOptional(String.fromUtf8(bytes), Path.toString(path) <> " is not UTF-8")
+                       fn(error) = "cannot read \{path}: " <> Io.errorText(error));
+    Either.fromOptional(String.fromUtf8(bytes), "\{path} is not UTF-8")
 }
 
 // The table from the three files' text: each code point given the width of
@@ -191,7 +190,7 @@ fn range(codes : String) : Either(String, #(Int, Int)) =
     }
 
 fn hex(text : String) : Either(String, Int) =
-    Either.fromOptional(String.toIntBase(String.trim(text), 16), "not a code point: " <> text)
+    Either.fromOptional(String.toIntBase(String.trim(text), 16), "not a code point: \{text}")
 
 fn entry(run : Run) : String =
     "#(0x" <> code(run.low) <> ", 0x" <> code(run.high) <> ", " <> widthName(run.width) <> ")"

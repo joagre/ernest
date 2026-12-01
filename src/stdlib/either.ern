@@ -119,7 +119,7 @@ export fn map(either : Either(e, a), f : (a) -> b receiving x) : Either(e, b) re
 /// ```ernest
 /// {
 ///     let failed : Either(String, Int) = Left("bad");
-///     Either.mapLeft(failed, fn(s) = s <> "!")
+///     Either.mapLeft(failed, fn(s) = "\{s}!")
 /// }
 /// // => Left("bad!")
 /// ```

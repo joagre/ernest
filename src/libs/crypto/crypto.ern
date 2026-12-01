@@ -124,11 +124,7 @@ export fn bitXor(left : Bytes, right : Bytes) : Bytes = {
     if leftSize == rightSize then
         exclusiveOr(left, right)
     else
-        fault("the byte strings are of different sizes, "
-                  <> Int.toString(leftSize)
-                  <> " and "
-                  <> Int.toString(rightSize)
-                  <> " bytes")
+        fault("the byte strings are of different sizes, \{leftSize} and \{rightSize} bytes")
 }
 
 //
@@ -192,8 +188,8 @@ let ofOneSize =
 let differentSizes =
     Test.Case(name = "two byte strings of different sizes fault the caller", run = fn() = {
         let cause = "the byte strings are of different sizes, ";
-        Test.equal([Test.faults(fn() = bitXor(<<1>>, <<1, 2>>), cause <> "1 and 2 bytes"),
-                    Test.faults(fn() = bitXor(<<1, 2, 3>>, <<>>), cause <> "3 and 0 bytes")],
+        Test.equal([Test.faults(fn() = bitXor(<<1>>, <<1, 2>>), "\{cause}1 and 2 bytes"),
+                    Test.faults(fn() = bitXor(<<1, 2, 3>>, <<>>), "\{cause}3 and 0 bytes")],
                    [Test.Passed, Test.Passed])
     })
 

@@ -124,7 +124,7 @@ fn homeWritten(run : Run.Run) : Either(String, Unit) = {
     let lines <- List.tryMap(List.take(claims, claimsShown), fn(#(name, sentence)) = {
         let anchor <-
             Either.fromOptional(Map.get(anchored, name),
-                                source <> ": the claim " <> name <> " has no heading of its own");
+                                "\{source}: the claim \{name} has no heading of its own");
         Run.filled(run,
                    "fragments/claim.html",
                    [#("anchor", Template.Plain(anchor)),
@@ -178,10 +178,10 @@ fn claimsOf(source : String,
                             Run.firstSentence(sentence)))
                 }
               | _ ->
-                    Left(source <> ": a claim is its bold name and its sentences")
+                    Left("\{source}: a claim is its bold name and its sentences")
             })
       | _ ->
-            Left(source <> " lists no claims after \"What Ernest adds is where the parts meet\"")
+            Left("\{source} lists no claims after \"What Ernest adds is where the parts meet\"")
     }
 }
 
@@ -245,7 +245,7 @@ fn notFoundWritten(run : Run.Run) : Either(String, Unit) = {
 // sitemap (site.md *The root*).
 fn robotsWritten(out : Path) : Either(String, Unit) =
     linesWritten(out <> Path("robots.txt"),
-                 ["User-agent: *", "Allow: /", "", "Sitemap: " <> urlOf("/" <> sitemapFile)])
+                 ["User-agent: *", "Allow: /", "", "Sitemap: " <> urlOf("/\{sitemapFile}")])
 
 // The sitemap: a `<url>` for every page the site holds but the 404 page,
 // each its `<loc>` alone, in the order of the addresses, as the check
@@ -293,13 +293,9 @@ fn linesWritten(path : Path, lines : List(String)) : Either(String, Unit) =
 // The site is written whole into a directory of its own.
 fn absent(out : Path) : Either(String, Unit) =
     match Fs.stat(out, Repository.fileMs) {
-        Left(Io.NotFound) ->
-            Right(Unit)
-      | Right(_) ->
-            Left(Path.toString(out)
-                     <> " is there already; the site is written into a new directory")
-      | Left(error) ->
-            Left("cannot read " <> Path.toString(out) <> ": " <> Io.errorText(error))
+        Left(Io.NotFound) -> Right(Unit)
+      | Right(_) -> Left("\{out} is there already; the site is written into a new directory")
+      | Left(error) -> Left("cannot read \{out}: " <> Io.errorText(error))
     }
 
 // Every template and fragment under site/templates/, by its path there.
@@ -308,8 +304,7 @@ fn templatesRead(directory : Path) : Either(String, Map(String, Template.Templat
     let fragments <- htmlFiles(directory <> Path("fragments"), "fragments/");
     let read <- List.tryMap(pages <> fragments, fn(#(name, path)) = {
         let text <- Run.textOf(path);
-        Either.map(Template.parse("site/templates/" <> name, text),
-                   fn(template) = #(name, template))
+        Either.map(Template.parse("site/templates/\{name}", text), fn(template) = #(name, template))
     });
     Right(Map.fromList(read))
 }
@@ -358,7 +353,7 @@ fn treeCopied(from : Path,
             Fs.Directory -> treeCopied(entry.path, to <> Path(name), relative, left)
           | Fs.File when List.contains(left, String.join(relative, "/")) -> Right(Unit)
           | Fs.File -> Run.copied(entry.path, to <> Path(name))
-          | _ -> Left(Path.toString(entry.path) <> " is neither a file nor a directory")
+          | _ -> Left("\{entry.path} is neither a file nor a directory")
         }
     })
 }
@@ -377,10 +372,9 @@ fn digestWritten(out : Path, relative : String, bytes : Bytes) : Either(String, 
         Some(found) -> found
       | None -> fault("each file named by its digest is written with an extension")
     };
-    let named =
-        Path.toString(Path.withoutExtension(Path(relative))) <> "." <> digest <> "." <> extension;
+    let named = Path.toString(Path.withoutExtension(Path(relative))) <> ".\{digest}.\{extension}";
     let _ <- Run.fileWritten(out <> Path(named), bytes);
-    Right("/" <> named)
+    Right("/\{named}")
 }
 
 // The icons' file, one symbol for each icon of the directory, by its
@@ -420,16 +414,16 @@ fn symbolOf(named : String, id : String, text : String) : Either(String, List(St
     let #(head, body) = List.splitWhile(String.lines(text), fn(line) = line != ">");
     let attributes <- match head {
         "<svg" :: rest -> List.tryMap(rest, fn(line) = attributeOf(named, line))
-      | _ -> Left(named <> " does not begin with the line <svg, as Lucide writes an icon")
+      | _ -> Left("\{named} does not begin with the line <svg, as Lucide writes an icon")
     };
     let children <- match List.reverse(body) {
         "</svg>" :: inner -> Right(List.drop(List.reverse(inner), 1))
-      | _ -> Left(named <> " does not end with the line </svg> after its children")
+      | _ -> Left("\{named} does not end with the line </svg> after its children")
     };
     let kept = List.filter(attributes, fn(#(name, _)) = List.contains(symbolKept, name));
-    let written = List.map(kept, fn(#(name, value)) = " " <> name <> "=\"" <> value <> "\"");
-    Right(["  <symbol id=\"" <> id <> "\"" <> String.join(written, "") <> ">"]
-              <> List.map(children, fn(child) = "  " <> child)
+    let written = List.map(kept, fn(#(name, value)) = " \{name}=\"\{value}\"");
+    Right(["  <symbol id=\"\{id}\"" <> String.join(written, "") <> ">"]
+              <> List.map(children, fn(child) = "  \{child}")
               <> ["  </symbol>"])
 }
 
@@ -446,13 +440,9 @@ fn attributeOf(named : String, line : String) : Either(String, #(String, String)
         Some(#(name, value)) when List.contains(symbolKept <> symbolLeft, name) ->
             Right(#(name, value))
       | Some(#(name, _)) ->
-            Left(named
-                     <> " gives its svg element "
-                     <> name
-                     <> ", which its symbol has no place for")
+            Left("\{named} gives its svg element \{name}, which its symbol has no place for")
       | None ->
-            Left(named
-                     <> ": an attribute of its svg element is name=\"value\" on a line of its own")
+            Left("\{named}: an attribute of its svg element is name=\"value\" on a line of its own")
     }
 }
 

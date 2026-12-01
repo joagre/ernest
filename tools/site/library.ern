@@ -54,7 +54,7 @@ export fn read(root : Path) : Either(String, Library) = {
     let #(opening, listed) = List.splitWhile(rest, fn(block) = !isList(block));
     let items <- match listed {
         Markdown.Items(=items) :: _ -> Right(items)
-      | _ -> Left(source <> " lists no group of modules")
+      | _ -> Left("\{source} lists no group of modules")
     };
     let groups <-
         List.tryMap(List.filterMap(items, fn(item) = groupItem(source, item)),
@@ -136,7 +136,7 @@ fn groupRead(root : Path, name : List(Markdown.Inline), path : String) : Either(
       | _ -> []
     });
     let modules <- List.tryMap(items, fn(item) = moduleOf(root, path, item));
-    let address <- Either.fromOptional(Links.address(path), path <> " has no page of the site");
+    let address <- Either.fromOptional(Links.address(path), "\{path} has no page of the site");
     let id = match List.last(List.dropLast(String.split(path, "/"), 1)) {
         Some(directory) -> directory
       | None -> fault("a group's index is a path that ends in /index.md or /README.md")
@@ -150,7 +150,7 @@ fn moduleOf(root : Path, index : String, item : List(Markdown.Block)) : Either(S
             let path <- Links.resolved(index, url);
             let address <-
                 Either.fromOptional(Links.address(path),
-                                    index <> " lists " <> url <> ", which is no module's page");
+                                    "\{index} lists \{url}, which is no module's page");
             let library = List.get(List.filterMap(rest, fn(inline) = match inline {
                                        Markdown.CodeSpan(code) -> Some(code)
                                      | _ -> None
@@ -172,7 +172,7 @@ fn moduleOf(root : Path, index : String, item : List(Markdown.Block)) : Either(S
                          =source))
         }
       | _ ->
-            Left(index <> ": a module's line is a link to its page")
+            Left("\{index}: a module's line is a link to its page")
     }
 
 //
@@ -227,7 +227,7 @@ fn moduleWritten(run : Run.Run, module : Module) : Either(String, Row) = {
     let _ <-
         Run.pageWritten(run,
                         Run.Output(address = module.address,
-                                   title = module.name <> " · Ernest library",
+                                   title = "\{module.name} · Ernest library",
                                    description = String.trim(Html.plain(purpose)),
                                    room = Some("Library"),
                                    =main,
@@ -247,7 +247,7 @@ fn generated(blocks : List(Markdown.Block)) : #(List(Markdown.Block), Optional(S
             let stem =
                 Optional.andThen(String.splitOnce(Html.plain(last), " from "),
                                  fn(#(_, rest)) = String.stripSuffix(rest, ".ern."));
-            #(List.reverse(kept), Optional.map(stem, fn(name) = name <> ".ern"))
+            #(List.reverse(kept), Optional.map(stem, fn(name) = "\{name}.ern"))
         }
       | _ ->
             #(blocks, None)
@@ -269,7 +269,7 @@ fn declared(name : String,
              fn(#(_, each, following)) = match #(each.block, declarationOf(each, following)) {
                  #(Markdown.Heading(), Some(qualified)) -> {
                      let code = [Markdown.CodeSpan(qualified)];
-                     let anchor = CodeBlock.Anchor(id = qualified, label = "Link to " <> qualified);
+                     let anchor = CodeBlock.Anchor(id = qualified, label = "Link to \{qualified}");
                      let headed =
                          CodeBlock.Headed(anchor = Some(anchor), class = Some("declaration"));
                      #(CodeBlock.Placed(..each,
@@ -319,7 +319,7 @@ fn declarationOf(each : CodeBlock.Placed,
 // A declaration's name without its module's, `size` of `List.size`; a
 // prelude name, which no module's name heads, as it is.
 fn shortName(name : String, qualified : String) : String =
-    Optional.withDefault(String.stripPrefix(qualified, name <> "."), qualified)
+    Optional.withDefault(String.stripPrefix(qualified, "\{name}."), qualified)
 
 //
 // The contents pages

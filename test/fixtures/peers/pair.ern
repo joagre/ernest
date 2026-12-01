@@ -111,7 +111,7 @@ fn started(build : String) : Either(String, Address(Os.ProgramMsg)) = {
                                   #("network-address", firstAddress),
                                   #("public-key", Json.Text(firstKey))]));
     let conf =
-        Json.Object(Map.fromList([#("listen", Json.Text("127.0.0.1:" <> Int.toString(port))),
+        Json.Object(Map.fromList([#("listen", Json.Text("127.0.0.1:\{port}")),
                                   #("peers", Json.Array([peer]))]));
     let _ <- written(["b", "ernest.conf"], Json.format(conf));
     let program <- shown(Os.start(Os.command("ern", ["run", "--config-dir", "b", file])));
@@ -140,7 +140,7 @@ fn written(path : List(String), text : String) : Either(String, Unit) =
 
 fn member(value : Json.Value, name : String) : Either(String, Json.Value) =
     match value {
-        Json.Object(members) -> Either.fromOptional(Map.get(members, name), "no " <> name)
+        Json.Object(members) -> Either.fromOptional(Map.get(members, name), "no \{name}")
       | other -> Left("not an object: " <> Io.show(other))
     }
 
@@ -166,7 +166,7 @@ fn said(program : Address(Os.ProgramMsg), bytes : Bytes, seen : Bytes) : Either(
     else match Os.read(program, Harness.waitMs()) {
         Right(Os.Stdout(more)) -> said(program, bytes, seen <> more)
       | Right(Os.Stderr(_)) -> said(program, bytes, seen)
-      | Right(Os.Exited(status)) -> Left("the second node ended with " <> Int.toString(status))
+      | Right(Os.Exited(status)) -> Left("the second node ended with \{status}")
       | Left(error) -> Left(Io.show(error))
     }
 

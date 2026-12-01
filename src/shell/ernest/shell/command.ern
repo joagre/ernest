@@ -131,13 +131,13 @@ export fn parse(line : String) : Either(String, #(Action, String)) = {
         Left("a command is one line")
     else match pick(String.drop(word, 1)) {
         Unknown ->
-            Left("no command " <> word <> "; :help lists them")
+            Left("no command \{word}; :help lists them")
       | Ambiguous(names) ->
-            Left(word <> " is " <> alternatives(names))
+            Left("\{word} is " <> alternatives(names))
       | Picked(Command(=name, =action, =takes)) ->
             match takes {
-                Needs(=what) when String.isEmpty(argument) -> Left(":" <> name <> " takes " <> what)
-              | Nothing when !String.isEmpty(argument) -> Left(":" <> name <> " takes no argument")
+                Needs(=what) when String.isEmpty(argument) -> Left(":\{name} takes \{what}")
+              | Nothing when !String.isEmpty(argument) -> Left(":\{name} takes no argument")
               | _ -> Right(#(action, argument))
             }
     }
@@ -163,13 +163,13 @@ fn pick(name : String) : Selection = {
 
 // `:bindings or :browse`, and `:a, :b or :c` for three.
 fn alternatives(names : List(String)) : String =
-    choice(List.map(names, fn(name) = ":" <> name))
+    choice(List.map(names, fn(name) = ":\{name}"))
 
 // `a or b`, and `a, b or c` for three.
 fn choice(words : List(String)) : String =
     match List.last(words) {
         Some(last) when List.size(words) > 1 ->
-            String.join(List.dropLast(words, 1), ", ") <> " or " <> last
+            String.join(List.dropLast(words, 1), ", ") <> " or \{last}"
       | _ ->
             fault("a choice is between two words or more")
     }
@@ -224,8 +224,8 @@ export fn line(command : Command) : String = {
     let head = if String.isEmpty(command.placeholder) then
         command.name
     else
-        command.name <> " " <> command.placeholder;
-    String.padEnd(":" <> head, column, " ") <> command.about
+        "\{command.name} \{command.placeholder}";
+    String.padEnd(":\{head}", column, " ") <> command.about
 }
 
 // The column a help line's prose starts at, past the longest command and
@@ -240,7 +240,7 @@ let column = 16
 export let settings = [#("depth", "n"), #("length", "n"), #("rows", "n"), #("timing", "on or off")]
 
 fn settingsAbout() : String =
-    String.join(List.map(settings, fn(#(setting, value)) = setting <> " " <> value), ", ")
+    String.join(List.map(settings, fn(#(setting, value)) = "\{setting} \{value}"), ", ")
         <> "; :set alone shows them"
 
 /// Report §11.2: what `:set`'s argument sets, or the refusal that says why
@@ -259,9 +259,9 @@ export fn setting(argument : String) : Either(String, Setting) =
 fn counted(what : String, text : String, made : (Int) -> Setting) : Either(String, Setting) =
     match String.toInt(text) {
         Some(value) ->
-            if value < 0 then Left(":set " <> what <> " takes 0 or more") else Right(made(value))
+            if value < 0 then Left(":set \{what} takes 0 or more") else Right(made(value))
       | None ->
-            Left(":set " <> what <> " takes a number")
+            Left(":set \{what} takes a number")
     }
 
 //

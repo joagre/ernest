@@ -47,8 +47,8 @@ fn fileRead(run : Run.Run, source : String) : Either(String, File) = {
     let #(heading, rest) <- Run.titleOf(source, document);
     let #(name, title) <-
         Either.fromOptional(String.splitOnce(Html.plain(heading), ": "),
-                            source <> ": the report's title is its name, `: ` and the file's");
-    let address <- Either.fromOptional(Links.address(source), source <> " has no page of the site");
+                            "\{source}: the report's title is its name, `: ` and the file's");
+    let address <- Either.fromOptional(Links.address(source), "\{source} has no page of the site");
     match rest {
         Markdown.Paragraph(version) :: blocks when isVersion(version) ->
             Right(File(=source,
@@ -58,7 +58,7 @@ fn fileRead(run : Run.Run, source : String) : Either(String, File) = {
                        =version,
                        blocks = Run.withoutContents(blocks)))
       | _ ->
-            Left(source <> ": the line after the title is its version line, `For Ernest x.y.z.`")
+            Left("\{source}: the line after the title is its version line, `For Ernest x.y.z.`")
     }
 }
 
@@ -108,7 +108,7 @@ fn fileWritten(run : Run.Run,
     let description <- Run.described(file.source, file.blocks);
     Run.pageWritten(run,
                     Run.Output(address = file.address,
-                               title = Html.plain(file.title) <> " · " <> file.name,
+                               title = Html.plain(file.title) <> " · \{file.name}",
                                =description,
                                room = Some("Report"),
                                =main,
@@ -140,11 +140,10 @@ fn marginLine(run : Run.Run,
             let links =
                 List.map(sections,
                          fn(section) =
-                             Markdown.Link(text = [Markdown.Text("§" <> section)],
+                             Markdown.Link(text = [Markdown.Text("§\{section}")],
                                            url = "/guide/"
                                                <> Links.chapter(section)
-                                               <> ".html#"
-                                               <> section));
+                                               <> ".html#\{section}"));
             let joined =
                 List.flatMap(List.indexed(links),
                              fn(#(index, link)) =
@@ -209,7 +208,7 @@ fn fileEntry(run : Run.Run, file : File) : Either(String, List(Template.Line)) =
                     fn(entry) =
                         Run.filled(run,
                                    "fragments/section.html",
-                                   [#("href", Template.Plain(file.address <> "#" <> entry.anchor)),
+                                   [#("href", Template.Plain("\{file.address}#\{entry.anchor}")),
                                     #("label_html", Run.labeled(entry.text))]));
     let listed <-
         Run.filled(run, "fragments/sections.html", [#("entries_html", Run.markup(lines))]);
