@@ -5568,8 +5568,33 @@ hole_of_another_type_test() ->
                  " line.parts is a List(Int)", Message),
     %% a type the definition fixes later is refused at its end
     ?assertEqual("`\\{x}` needs a String, a Char, an Int, a Float, a Bool or a Path, and x is a"
-                 " #(Int, Int)",
+                 " tuple, #(Int, Int)",
                  refusal("fn f(x) : String = { let s = \"\\{x}\"; let t : #(Int, Int) = x; s }")).
+
+%% report §2.5, §11.5: a hole of a function or a tuple names its kind
+%% before its type, a function's effect printed as its type is, and a
+%% named type keeps its article
+hole_of_another_kind_test() ->
+    Needs = "needs a String, a Char, an Int, a Float, a Bool or a Path, and ",
+    ?assertEqual({"`\\{g}` " ++ Needs ++ "g is a function, () -> Unit",
+                  "write its text first, `let text = Io.show(g)`"},
+                 refusal_and_help("fn f(g : () -> Unit) : String = \"\\{g}\"")),
+    ?assertEqual("`\\{g}` " ++ Needs ++ "g is a function, (Int) -> Unit receiving Msg",
+                 refusal("type Msg = Go\n"
+                         "fn f(g : (Int) -> Unit receiving Msg) : String = \"\\{g}\"")),
+    ?assertEqual("`\\{pair}` " ++ Needs ++ "pair is a tuple, #(Int, String)",
+                 refusal("fn f(pair : #(Int, String)) : String = \"\\{pair}\"")),
+    ?assertEqual("`\\{items}` " ++ Needs ++ "items is a List(Int)",
+                 refusal("fn f(items : List(Int)) : String = \"\\{items}\"")).
+
+%% report §2.5: a hole takes its type's toString by its qualified name at
+%% the type §2.5 fixes, with no module named, which is the type the
+%% standard library's interface gives the function
+hole_to_string_scheme_test() ->
+    Env = ern_typecheck:prelude_env(),
+    [?assertEqual({Name, ern_typecheck:global_scheme([Name, toString], Env)},
+                  {Name, ern_typecheck:to_string_scheme(Name)})
+     || Name <- ['Char', 'Int', 'Float', 'Bool', 'Path']].
 
 %% report §4.8, §3.9, §11.5: a hole whose type nothing in its definition
 %% fixes asks for an annotation, at its name, with §4.8's help: the

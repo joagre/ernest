@@ -26,7 +26,7 @@
          with_interfaces/2, lookup_type/2, identity/2, position/2, reach/2, ground_term/2, shim/2,
          global_scheme/2,
          is_provided/2, described_type/2, let_order/1, settled/2, foreign_implementation/1,
-         spawned_position/1,
+         spawned_position/1, to_string_scheme/1,
          constructor_code/2, fields/2, declared_scheme/3, declared_referent/3, is_running_never/2,
          declaration_type/2, is_top_let/2, is_foreign/2, declaration_scheme/2, declared_fields/3,
          found_in/3, is_member_name/3, prelude_one_text/2, session_member/3, lookup_constructor/4,
@@ -3771,9 +3771,19 @@ hole_of(Span, Text, Type, #env{type_state = TypeState} = Env) ->
             Env;
         false ->
             fail(Span, hole_needs(Text) ++ ", and " ++ Text ++ " is "
-                       ++ with_article(ern_types:format(Type, TypeState)), [],
+                       ++ kind_and_type(Type, TypeState), [],
                  "write its text first, `let text = Io.show(" ++ Text ++ ")`")
     end.
+
+%% Report §11.5: a type as a hole's refusal writes it after `is`: a
+%% function's and a tuple's kind before it, `a function, () -> Unit`, `a
+%% tuple, #(Int, String)`, and a named type with its article.
+kind_and_type({tfn, _, _, _} = Type, TypeState) ->
+    "a function, " ++ ern_types:format(Type, TypeState);
+kind_and_type({ttuple, _} = Type, TypeState) ->
+    "a tuple, " ++ ern_types:format(Type, TypeState);
+kind_and_type(Type, TypeState) ->
+    with_article(ern_types:format(Type, TypeState)).
 
 is_hole_type({tcon, [Name], []}) -> lists:member(Name, ['String' | ?HOLE_TYPES]);
 is_hole_type(_) -> false.
@@ -3807,7 +3817,7 @@ hole_text(_Span, Hole, Env) ->
             {Hole, Env};
         Name ->
             HoleSpan = ern_ast:span(Hole),
-            {Scheme, Referent, Env1} = to_string(HoleSpan, Name, Env),
+            {Scheme, Referent, Env1} = to_string(Name, Env),
             {Callee, _, TypeState} = used_instance(Scheme, Referent, Env1),
             Written = case Env1#env.namespace of
                           [Name] -> [];
@@ -3820,12 +3830,23 @@ hole_text(_Span, Hole, Env) ->
              Env1#env{type_state = TypeState}}
     end.
 
-%% The `toString` of the type Name, the module's own in Name's module.
-to_string(_Span, Name,
-          #env{namespace = [Name], local_values = #{toString := QualifiedName}} = Env) ->
+%% Report §2.5, §4.8: the `toString` of the type Name, by its qualified
+%% name at the type §2.5 fixes, with no module named, so that a hole
+%% resolves alike in every build, the standard library's own among them,
+%% whose modules depend on the names they write (§11.1); in Name's own
+%% module its own declaration, inferred before the definitions that name
+%% it.
+to_string(Name, #env{namespace = [Name], local_values = #{toString := QualifiedName}} = Env) ->
     local_global(QualifiedName, Env);
-to_string(Span, Name, Env) ->
-    lookup_global(Span, [Name], toString, Env).
+to_string(Name, Env) ->
+    {to_string_scheme(Name),
+     #remote_declaration{namespace = [Name], member_of = undefined, name = toString}, Env}.
+
+%% Report §2.5: the type of the `toString` a hole of the type Name takes,
+%% `(Int) -> String`, which a test holds to the library's interface.
+-spec to_string_scheme(atom()) -> #scheme{}.
+to_string_scheme(Name) ->
+    #scheme{type = {tfn, [{tcon, [Name], []}], none, ?STRING}}.
 
 %% A type as a message writes it after `is`: `a List(Int)`, `an Optional(Int)`.
 with_article([First | _] = Text) when First =:= $A; First =:= $E; First =:= $I; First =:= $O ->

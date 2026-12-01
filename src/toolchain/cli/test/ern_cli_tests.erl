@@ -868,9 +868,11 @@ stdlib_build_sets_its_copy_aside() ->
 %% and in the latest its dependencies allow, each module as late as the
 %% modules that use it let it come, gives the same units.
 %%
-%% A regression test for a defect the order a build took met by chance; the
-%% library names no module it does not depend on, so the test holds the
-%% order's not mattering, not a module reached by name alone
+%% A regression test for a defect the order a build took met by chance;
+%% each module the library names by name alone, `Int` by a hole of an
+%% `Int` in `Test`, is one it depends on through another, checked before
+%% it in either order, so the test holds the order's not mattering, not a
+%% module reached by name alone
 stdlib_order_test_() ->
     {timeout, 120, fun stdlib_order/0}.
 

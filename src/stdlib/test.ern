@@ -128,7 +128,7 @@ export fn equal(actual : a, expected : a) : Result needs a.show =
 // nothing where the texts differ at once or not at all.
 fn parting(expectedText : String, actualText : String) : String =
     match partsAt(String.graphemes(expectedText), String.graphemes(actualText), 1) {
-        Some(at) when at > 1 -> ", differing at character " <> Int.toString(at)
+        Some(at) when at > 1 -> ", differing at character \{at}"
       | _ -> ""
     }
 
