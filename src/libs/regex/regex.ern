@@ -165,7 +165,8 @@ fn graphemeAt(graphemes : List(String), offset : Int) : Int =
     }
 
 /// Whether `pattern` matches anywhere in `text`. A match of the whole text
-/// is the pattern's own `^` and `$`.
+/// is the pattern's own `\A` and `\z`; `$` matches before a line feed that
+/// ends the text too.
 ///
 /// It answers `true` where the match begins or ends inside a character,
 /// which `find` faults on.
@@ -448,6 +449,16 @@ let anywhere =
                               contains("", written("x*")),
                               contains("", written("x"))],
                              [true, false, true, false]))
+
+// report Appendix G.13: the host's `$` matches at the text's end and before
+// a line feed that ends it, and `\z` at the end alone
+let wholeText =
+    Test.Case(name = "a whole text is \\A and \\z, and $ matches before a final line feed",
+              run = fn() =
+                  Test.equal([contains("ab\n", written("^[a-z]+$")),
+                              contains("ab\n", written(`\A[a-z]+\z`)),
+                              contains("ab", written(`\A[a-z]+\z`))],
+                             [true, false, true]))
 
 // report Appendix G.13
 let firstAndEvery =
