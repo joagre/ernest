@@ -79,6 +79,9 @@ Template and ernest-epx on the Release's Day*): once the release is out, ernest-
 session is asked for a release of its own, its first step the template's tag that item
 197 asks for, since its first user types `make install` there that day. ernest-httpd
 takes that tag at its own next release, as it takes any.
+ernest-http, which item 179 makes, releases on the new Ernest, its floor, before
+ernest-httpd, whose manifest names `http`, the user's word of 2026-12-02 (*ernest-http
+Before ernest-httpd*).
 
 Ernest's session deploys the server from its release archive
 by its README, as a stranger does, and files what it meets on that tracker. Step 5's quote
