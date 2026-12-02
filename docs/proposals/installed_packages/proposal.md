@@ -1,6 +1,6 @@
 # A package installed once
 
-Status: written 2026-12-02 from the report, the code and one measurement. Decided with the user that day: the form (the log's *A Package Installed Once*) decision 1 (*An Installed Package Stands in the Tree*), decision 2 (*`ern install` and `ern uninstall`*) decision 3 (*An Install Refuses What Would Leave a Dependent Stale*) decision 4 (*The Packages Go With the Tree*) decision 5 (*A Manifest Finds No Installed Package*) and decision 6 (*A Node Reads the Installed Packages*). **Decisions 7 and 8 are not decided**, and each has a recommendation below. The plan's MVP 4.5, item 197.
+Status: written 2026-12-02 from the report, the code and one measurement. Decided with the user that day: the form (the log's *A Package Installed Once*) decision 1 (*An Installed Package Stands in the Tree*), decision 2 (*`ern install` and `ern uninstall`*) decision 3 (*An Install Refuses What Would Leave a Dependent Stale*) decision 4 (*The Packages Go With the Tree*) decision 5 (*A Manifest Finds No Installed Package*) decision 6 (*A Node Reads the Installed Packages*) and decision 7 (*The Libs Flag's Argument, Met by the Installation*). **Decision 8 is not decided**, and each has a recommendation below. The plan's MVP 4.5, item 197.
 
 ## The need
 
@@ -107,9 +107,9 @@ A bare node holds the installed packages of its own installation, as it holds `J
 
 That entry held that nothing outside the command may change what runs, and it cleared `ERL_LIBS`: a variable nobody sees. *A Package and Its Manifest* kept its force by three limits.
 
-An installed package meets it as a library of Appendix G does. What a command runs depends on the `ern` its first word names, and on nothing in the environment, the working directory or the user's home. The namespace at the use site names the package (principle 3), and `--verbose` names its version and each file read from it.
+Decided 2026-12-02: the argument is met, with the cost below written into the report's sentences. An installed package meets it as a library of Appendix G does. What a command runs depends on the `ern` its first word names, and on nothing in the environment, the working directory or the user's home. The namespace at the use site names the package (principle 3), and `--verbose` names its version and each file read from it.
 
-What is new, and is the cost: two installations of one release may hold different packages. A program that uses one the installation lacks is refused at its build, at its line. A program built against another version than the one a second machine holds runs what that machine holds, as it does with a library of another release.
+What is new, and is the cost: two installations of one release may hold different packages. A program that uses one the installation lacks is refused at its build, at its line. A program built against one version of a package runs, on a second machine, the version that machine holds: refused at load where an interface differs (§11.2), and run where only bodies do, as a program runs with a library of another release. Under a manifest no installed package is found (decision 5).
 
 ### 8. The first hour under item 179
 

@@ -133,10 +133,13 @@ It is built in the milestone's one release with item 179.
     and not name by name, and a project with a manifest names each package it uses, as
     today (*A Manifest Finds No Installed Package*);
   - a node reads the installed packages' modules at its start, about 1 ms a module, and
-    a bare node holds those of its installation (*A Node Reads the Installed Packages*).
+    a bare node holds those of its installation (*A Node Reads the Installed Packages*);
+  - the argument of *A Libs Flag Instead of the Environment* is met as a library of
+    Appendix G meets it, by the `ern` the command names, and two installations of one
+    release may hold different packages (*The Libs Flag's Argument, Met by the
+    Installation*).
 
-  To decide with the user, in the proposal's order, each read against its owner:
-  - how the argument of *A Libs Flag Instead of the Environment* is met;
+  To decide with the user, read against its owner:
   - what the first hour does under item 179, which is read again against this item
     before it is built.
 
