@@ -1,7 +1,9 @@
 %% Report §11.9: the host half of `ern unpack`, the foreign functions of
-%% `Ernest.Unpack` (src/shell/ernest/unpack.ern), the job's Ernest, which
-%% does the rest over `Fs` and `Crypto`: the root package's entries, which
-%% the command read (ern_cli:unpack/3); an archive's members and its regular
+%% `Ernest.Unpack` (src/shell/ernest/unpack.ern), the job's Ernest, and of
+%% `Ernest.Unpack.Rules` (src/shell/ernest/unpack/rules.ern), the rules it
+%% shares with `ern install`, which do the rest over `Fs` and `Crypto`: the
+%% root package's entries, which the command read (ern_cli:unpack/3); an
+%% archive's members and its regular
 %% files' bytes, as the host's `erl_tar` reads them; the job's lock on
 %% `lib/.unpack`, held by the helper (ern_os:job_locked/1); whether a `.beam`
 %% is named as a module §11.2 finds first; and a `VERSION`'s form, by the
@@ -21,7 +23,7 @@
 given(Entries, IsVerbose) ->
     persistent_term:put({?MODULE, given}, {Entries, IsVerbose}).
 
-%% Report §11.9: the entries as `Ernest.Unpack.Entry` values, each its name,
+%% Report §11.9: the entries as `Ernest.Unpack.Rules.Entry` values, each its name,
 %% its version, and its `url` and its `sha256` where it has them.
 -spec entries() -> [{'Entry', binary(), binary(), ern_rt:optional(binary()),
                      ern_rt:optional(binary())}].

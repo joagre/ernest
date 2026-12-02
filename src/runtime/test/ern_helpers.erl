@@ -319,11 +319,13 @@ normalized([Segment | Rest], Acc) -> normalized(Rest, [Segment | Acc]).
 %% copy of the launcher, which follows only its own links to its tree, and
 %% in its `build` a link to each build of the repository the toolchain was
 %% loaded from, so that the toolchain finds its tree here, from where its
-%% modules were loaded (ern_tree:tree/0); and beside them the installation's
-%% package, `build/package`, whose manifest holds Manifest, with an empty
-%% `lib`, or none where Manifest is none. No test writes the repository's
-%% own `build/package`, which holds no package by design. Answers the tree
-%% as the launcher finds it, with no link in its path.
+%% modules were loaded (ern_tree:tree/0); its `installed`, which tells an
+%% installation from a checkout (ern_tree:is_installation/0), listing the
+%% launcher's link as `make install` lists it; and beside them the
+%% installation's package, `build/package`, whose manifest holds Manifest,
+%% with an empty `lib`, or none where Manifest is none. No test writes the
+%% repository's own `build/package`, which holds no package by design.
+%% Answers the tree as the launcher finds it, with no link in its path.
 -spec installation(file:filename(), iodata() | none) -> file:filename().
 installation(Dir, Manifest) ->
     Tree = filename:join(Dir, "lib/ernest"),
@@ -332,6 +334,7 @@ installation(Dir, Manifest) ->
     ok = filelib:ensure_dir(Launcher),
     {ok, _} = file:copy(filename:join(Repository, "bin/ern"), Launcher),
     ok = file:change_mode(Launcher, 8#755),
+    write(Tree, "installed", "bin/ern\n"),
     {ok, Builds} = file:list_dir(filename:join(Repository, "build")),
     ok = filelib:ensure_path(filename:join(Tree, "build")),
     [ok = file:make_symlink(filename:join([Repository, "build", Build]),

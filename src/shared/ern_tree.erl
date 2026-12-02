@@ -6,7 +6,7 @@
 %% (docs/design/install.md).
 -module(ern_tree).
 
--export([tree/0, build/1, libraries/0, code_path/0, own_code/0, run_code/0]).
+-export([tree/0, build/1, is_installation/0, libraries/0, code_path/0, own_code/0, run_code/0]).
 
 %% The tree, found from where this module was loaded, its build/shared/ebin.
 -spec tree() -> file:filename().
@@ -20,6 +20,14 @@ tree() ->
 -spec build(file:filename()) -> file:filename().
 build(Path) ->
     filename:join([tree(), "build", Path]).
+
+%% Report §11.9: whether the tree is an installation's, which holds its
+%% `installed`, the list of the files `make install` put outside it, and
+%% not the repository's own build, which holds no package
+%% (docs/design/install.md).
+-spec is_installation() -> boolean().
+is_installation() ->
+    filelib:is_regular(filename:join(tree(), "installed")).
 
 %% Report §11.1, §11.2, Appendix G: the builds of the toolchain's own
 %% libraries, each directory `build/libs/<name>` under the tree, in the

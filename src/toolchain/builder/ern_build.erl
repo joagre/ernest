@@ -10,6 +10,7 @@
 -module(ern_build).
 
 -export([compile/4, compile_in_memory/5, path_kind/1, given_refused/2, started_said/4,
+         packages_built/4,
          held_another/4, verbose/2, saying/1, package_said/2, modules_of/4,
          hiding/5, hidden_library/3, form_hiding/4, hiding_found/5, outside_package/3,
          form_out_of_place/3, found_out_of_place/4, not_built/2, library_name/1,
@@ -88,8 +89,8 @@ compile(Job, Options, Path, ErrorDevice, Emit) ->
     case Emit of
         {memory, Reading} ->
             started_said(Options, SourceRoot, BuildRoot, Say),
-            {Status, Compiled, _} = built_tree(Job, Path, Roots, load_path(Options),
-                                               {memory, Reading(Say)}, ErrorDevice, Say),
+            {Status, Compiled, _, _} = built_tree(Job, Path, Roots, load_path(Options),
+                                                  {memory, Reading(Say)}, ErrorDevice, Say),
             {Status, Compiled};
         _ ->
             said_roots(SourceRoot, BuildRoot, Say),
@@ -102,10 +103,10 @@ compile(Job, Options, Path, ErrorDevice, Emit) ->
             %% named package's build, and the root package's modules are
             %% compiled against them as built
             package_said(Options, Say),
-            {PackagesStatus, Built} = packages_built(Job, Options, ErrorDevice, Say),
-            {Status, Compiled, _} = built_tree(Job, Path, Roots,
-                                               load_path(with_built(Options, Built)), Emit,
-                                               ErrorDevice, Say),
+            {PackagesStatus, Built, _} = packages_built(Job, Options, ErrorDevice, Say),
+            {Status, Compiled, _, _} = built_tree(Job, Path, Roots,
+                                                  load_path(with_built(Options, Built)), Emit,
+                                                  ErrorDevice, Say),
             {max(PackagesStatus, Status), Compiled}
     end.
 
@@ -160,29 +161,35 @@ started_said(Options, SourceRoot, BuildRoot, Say) ->
 %% standard library, the builds of the packages its own manifest names, as
 %% built here, and the builds of the toolchain's libraries; no option's
 %% directory and no other named package. A package with no `src` builds
-%% nothing. The status, 1 where a package's module failed, and each package
-%% as built, by its name, with the namespaces of its modules that failed or
-%% were left uncompiled, which a module that uses one is not compiled for.
+%% nothing. The status, 1 where a package's module failed; each package as
+%% built, by its name, with the namespaces of its modules that failed or
+%% were left uncompiled, which a module that uses one is not compiled for;
+%% and, in build order, the packages one of whose modules failed itself,
+%% which `ern install` and `ern uninstall` name in their last lines.
+-spec packages_built(string(), [term()], io:device(), fun((iodata()) -> ok)) ->
+          {0 | 1, #{string() => #named_package{}}, [string()]}.
 packages_built(Job, Options, ErrorDevice, Say) ->
     Named = [Package || {named_package, Package} <- Options],
-    lists:foldl(fun(Name, {Status, Built}) ->
-                        #named_package{src = Src, build = Build, uses = Uses} = Package =
-                            lists:keyfind(Name, #named_package.name, Named),
-                        case filelib:is_dir(Src) of
-                            false ->
-                                {Status, Built#{Name => Package}};
-                            true ->
-                                LoadPath = load_path([{named_package, maps:get(Used, Built)}
-                                                      || Used <- Uses]),
-                                said_roots(Src, Build, Say),
-                                {PackageStatus, _, Failed} = built_tree(Job, Src,
-                                                                        {Src, Build, true},
-                                                                        LoadPath,
-                                                                        erc, ErrorDevice, Say),
-                                {max(Status, PackageStatus),
-                                 Built#{Name => Package#named_package{failed = Failed}}}
-                        end
-                end, {0, #{}}, [Name || {package_order, Names} <- Options, Name <- Names]).
+    {Status, Built, Broken} =
+        lists:foldl(fun(Name, {StatusAcc, BuiltAcc, BrokenAcc}) ->
+                            #named_package{src = Src, build = Build, uses = Uses} = Package =
+                                lists:keyfind(Name, #named_package.name, Named),
+                            case filelib:is_dir(Src) of
+                                false ->
+                                    {StatusAcc, BuiltAcc#{Name => Package}, BrokenAcc};
+                                true ->
+                                    LoadPath = load_path([{named_package, maps:get(Used, BuiltAcc)}
+                                                          || Used <- Uses]),
+                                    said_roots(Src, Build, Say),
+                                    {PackageStatus, _, Failed, IsBroken} =
+                                        built_tree(Job, Src, {Src, Build, true}, LoadPath, erc,
+                                                   ErrorDevice, Say),
+                                    {max(StatusAcc, PackageStatus),
+                                     BuiltAcc#{Name => Package#named_package{failed = Failed}},
+                                     [Name || IsBroken] ++ BrokenAcc}
+                            end
+                    end, {0, #{}, []}, [Name || {package_order, Names} <- Options, Name <- Names]),
+    {Status, Built, lists:reverse(Broken)}.
 
 %% Options with each named package as packages_built/4 built it, and one it
 %% did not build, the installation's package's, as it stands (§11.9).
@@ -199,7 +206,8 @@ with_built(Options, Built) ->
 %% source root was given, over the load path LoadPath, each failure
 %% reported as the job named Job reports it, and a directory's cleanup made
 %% where every module compiled. The status, the modules compiled in memory,
-%% and the namespaces of the modules that failed or were left uncompiled.
+%% the namespaces of the modules that failed or were left uncompiled, and
+%% whether a module failed that was not only left uncompiled.
 built_tree(Job, Path, {SourceRoot, BuildRoot, IsRootGiven}, LoadPath, Emit, ErrorDevice, Say) ->
     IsDirectory = filelib:is_dir(Path),
     Files = case IsDirectory of
@@ -255,15 +263,20 @@ built_tree(Job, Path, {SourceRoot, BuildRoot, IsRootGiven}, LoadPath, Emit, Erro
             [] ->
                 IsDirectory andalso IsErc
                     andalso sweep(absolute(Path), SourceRoot, BuildRoot, saying(ErrorDevice)),
-                {0, Compiled, Namespaces};
+                {0, Compiled, Namespaces, false};
             Reported ->
                 [report_failure(Job, Failure, Diagnostics, ErrorDevice)
                  || {Failure, Diagnostics} <- Reported],
-                {1, Compiled, Namespaces}
+                {1, Compiled, Namespaces, lists:any(fun is_failed_itself/1, Reported)}
         end
     after
         put_back(SetAside)
     end.
+
+%% Whether a module's failure is its own, and not that it was left
+%% uncompiled since a module it uses failed (built/4).
+is_failed_itself({{skipped, _, _}, _}) -> false;
+is_failed_itself(_) -> true.
 
 %% Report §11.1: a .erc that holds another namespace than the build names
 %% is not written over, as a build of a file under another source root

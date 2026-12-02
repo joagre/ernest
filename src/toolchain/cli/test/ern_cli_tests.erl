@@ -534,7 +534,8 @@ usage_refusal_control_written_test() ->
                        " describes the job\n">>},
                  said(["build", "--bo\egus"])),
     ?assertEqual({1, <<"ern: no job bu\\x09ild; the jobs are build, doc, format, run, test, shell,"
-                       " config, reload, stop and unpack; ern --help describes them\n">>},
+                       " config, reload, stop, unpack, install and uninstall; ern --help describes"
+                       " them\n">>},
                  said(["bu\tild"])).
 
 %% report §11, §11.1, §2.1: a word or a name that is not UTF-8 writes each
@@ -7548,8 +7549,8 @@ job_first_test() ->
     ?assertEqual(Required, said([])),
     ?assertEqual(Required, said(["", "x.erc"])),
     [?assertEqual({1, iolist_to_binary(["ern: no job ", Word, "; the jobs are build, doc, format,"
-                                        " run, test, shell, config, reload, stop and unpack; ern"
-                                        " --help describes them\n"])},
+                                        " run, test, shell, config, reload, stop, unpack, install"
+                                        " and uninstall; ern --help describes them\n"])},
                   said([Word, "x.ern"]))
      || Word <- ["compile", "help"]].
 
@@ -7646,7 +7647,7 @@ form_refusals_name_the_help_test() ->
                {["--help", "x"], "ern: --help stands alone: ern --help, or ern <job> --help"},
                {["compile"],
                 "ern: no job compile; the jobs are build, doc, format, run, test, shell, config,"
-                " reload, stop and unpack; ern --help describes them"},
+                " reload, stop, unpack, install and uninstall; ern --help describes them"},
                {["build", "--help", "x.ern"], "ern build: --help stands alone: ern build --help"},
                {["build", "--bogus", "x.ern"],
                 Help("build", "--bogus is not an option of ern build")},

@@ -1,0 +1,722 @@
+/// `ern install` and `ern uninstall` (report §11.9): a package entered into
+/// the installation's package, `build/package` under the toolchain's tree,
+/// from its directory or its archive, or taken out of it, and the
+/// installation's packages built again; `ern install` with no argument
+/// builds them alone. Each says nothing but its refusals, each on standard
+/// error after the job's name, and the build's errors, which the host
+/// writes, and its status is 1 where it refused anything or its build
+/// failed; under `--verbose` it says what `ern build` says of the build,
+/// and the package it installed or uninstalled.
+///
+/// Each holds the installation's `lib/.unpack` locked for the whole of its
+/// work, and keeps what stood at the package's name, its archive and the
+/// manifest aside under names that begin with `.<name>-` until the build
+/// has passed; where it fails, what the job wrote is removed, what it kept
+/// aside put back, and the packages built again, saying nothing. A package
+/// is judged and written by `ern unpack`'s rules (`Ernest.Unpack.Rules`).
+/// The host answers the command, the installation's place, the manifest's
+/// reading and writing, a package's name and namespace, and the build; the
+/// rest is Ernest over `Fs`.
+
+// The command the job was given: `ern install` with the path of a
+// package's directory or archive, or none, or `ern uninstall` with a
+// package's name.
+type Command = Install(Optional(String)) | Uninstall(String)
+
+// The build of the installation's packages: passed; refused, every refusal
+// a line; or failed, with the packages a module of whose did not compile,
+// in the order they were built, and the packages each package's manifest
+// names.
+type Built =
+    Passed
+  | Refused(List(String))
+  | Failed(broken : List(String), uses : List(#(String, List(String))))
+
+// A package to enter, judged whole: its name, its version, what it holds,
+// and, where it came as an archive, the archive's bytes.
+type Entering =
+    Entering(name : String,
+             version : String,
+             unpacked : List(Unpack.Rules.Unpacked),
+             archive : Optional(Bytes))
+
+// The installation's package as a job reads it: where it stands, its
+// `lib`, its manifest, and the entries the manifest held as the job began,
+// none where it held none.
+type Place =
+    Place(package : Path, lib : Path, manifest : Path, entries : Optional(List(Unpack.Rules.Entry)))
+
+// What a job keeps aside of the package Name as it changes the
+// installation: the package that stood, by its entry, where one stood; and
+// the renames that put what it wrote at their names, each from where it
+// was written to its name, which a put-back undoes.
+type Kept =
+    Kept(place : Place,
+         name : String,
+         old : Optional(Unpack.Rules.Entry),
+         renames : List(#(Path, Path)))
+
+/// Report §11.9, §11.8: the job, its refusals and its last lines said in
+/// the order they are made, and its status 1 where it refused anything or
+/// its build failed. The lock is held by this process, and goes as it
+/// ends.
+export fn main() : Unit = {
+    let #(job, outcome) = match command() {
+        Install(given) -> #("ern install", installed(given))
+      | Uninstall(name) -> #("ern uninstall", uninstalled(name))
+    };
+    match outcome {
+        Right(_) ->
+            Unit
+      | Left(lines) -> {
+            List.forEach(lines, fn(line) = {
+                let written = Shell.Refusal.controlFree(line);
+                Io.printlnError("\{job}: \{written}")
+            });
+            Os.exit(1)
+        }
+    }
+}
+
+//
+// The installation's package
+//
+
+// Report §11.9: `ern install`, refused where the tree is the repository's
+// own build; with no argument, the installation's packages built, and
+// nothing done where the installation holds none.
+fn installed(given : Optional(String)) : Either(List(String), Unit) =
+    if !isInstallation() then
+        Left(["this ern runs from its checkout, which holds no package; make install PREFIX=dir "
+                  <> "installs one that does"])
+    else {
+        let package = package();
+        match #(given, holdsManifest(package)) {
+            #(None, false) ->
+                Right(Unit)
+          | #(None, true) -> {
+                let place <- held(package, "ern install");
+                rebuilt(place)
+            }
+          | #(Some(path), _) -> {
+                let place <- held(package, "ern install");
+                entered(place, path)
+            }
+        }
+    }
+
+// Report §11.9: whether the installation's package holds a manifest, the
+// name `package.conf`, whatever it reaches.
+fn holdsManifest(package : Path) : Bool =
+    isThere(package <> Path("package.conf"))
+
+fn isThere(path : Path) : Bool =
+    match Fs.readLink(path, Unpack.Rules.fileMs) {
+        Left(Io.NotFound) -> false
+      | _ -> true
+    }
+
+// Report §11.9: the installation's package held for the job: a package it
+// cannot write refused before it writes anything, or, where there is none,
+// the directory it would make it in, with the host's reason and who may;
+// then the package and its `lib` made where they are not there, and its
+// `lib/.unpack` locked; then its manifest read, where it holds one, by the
+// toolchain's reader, every fault of its form refused.
+fn held(package : Path, job : String) : Either(List(String), Place) = {
+    let lib = package <> Path("lib");
+    let manifest = package <> Path("package.conf");
+    let tested = if isThere(package) then
+        package :: (if isThere(lib) then [lib] else [])
+    else
+        [Optional.withDefault(Path.parent(package), Path("."))];
+    let _ <- List.tryForEach(tested, fn(directory) = writable(directory, job));
+    let _ <- one(madeOpen(package));
+    let _ <- one(madeOpen(lib));
+    let lock = lib <> Path(".unpack");
+    let fresh = !isThere(lock);
+    let _ <- one(Unpack.Rules.locked(lock));
+    let _ <- if fresh then
+        one(Unpack.Rules.refusedAt(lock, Fs.setMode(lock, 0o644, Unpack.Rules.fileMs)))
+    else
+        Right(Unit);
+    let entries <- if isThere(manifest) then Either.map(readManifest(), Some) else Right(None);
+    Right(Place(=package, =lib, =manifest, =entries))
+}
+
+fn writable(directory : Path, job : String) : Either(List(String), Unit) =
+    Either.mapLeft(mayWrite(directory),
+                   fn(reason) =
+                       ["\{directory}: \{reason}; run \{job} as a user who may write there"])
+
+// Report §11.9: a directory the job writes, made where it is not there,
+// which every user may read and its owner alone write, whatever the host's
+// mask.
+fn madeOpen(directory : Path) : Either(String, Unit) =
+    if isThere(directory) then
+        Right(Unit)
+    else {
+        let _ <- Unpack.Rules.refusedAt(directory, Fs.makeDir(directory, Unpack.Rules.fileMs));
+        Unpack.Rules.refusedAt(directory, Fs.setMode(directory, 0o755, Unpack.Rules.fileMs))
+    }
+
+fn one(result : Either(String, a)) : Either(List(String), a) =
+    Either.mapLeft(result, fn(refusal) = [refusal])
+
+//
+// `ern install` with no argument
+//
+
+// Report §11.9: the installation's packages built, a package whose build
+// is not there among them, with nothing to put back; a package that does
+// not build stands as it is, and its line says so.
+fn rebuilt(place : Place) : Either(List(String), Unit) =
+    match built(false) {
+        Passed ->
+            Right(Unit)
+      | Refused(lines) ->
+            Left(lines)
+      | Failed(=broken) ->
+            Left(List.map(broken, fn(name) = {
+                let package = named(place, name);
+                "\{package} does not build; ern uninstall \{name}, or ern install a version that "
+                    <> "does"
+            }))
+    }
+
+// A package of the installation by its name and its entry's version,
+// `epx 0.3.0`, as a line names one.
+fn named(place : Place, name : String) : String = {
+    let entries = Optional.withDefault(place.entries, []);
+    match List.find(entries, fn(entry) = entry.name == name) {
+        Some(entry) -> "\{name} \{entry.version}"
+      | None -> name
+    }
+}
+
+//
+// A package judged
+//
+
+// Report §11.9: the package at the path given entered: its directory where
+// the path reaches one, and else its archive, judged whole before anything
+// is written.
+fn entered(place : Place, path : String) : Either(List(String), Unit) = {
+    let entries = Optional.withDefault(place.entries, []);
+    let given <- one(Unpack.Rules.refusedAt(Path(path), Fs.stat(Path(path), Unpack.Rules.fileMs)));
+    let entering <- match given.kind {
+        Fs.Directory -> fromDirectory(place, path, entries)
+      | Fs.File -> fromArchive(place, path, entries)
+      | _ -> Left(["\{path}: is no regular file"])
+    };
+    written(place, entering)
+}
+
+// Report §11.9: a package's directory, which holds `package.conf`,
+// `VERSION` and `src`; its version is its `VERSION`'s, its name the one
+// namespace at the top of `src`, which no entry may give where a library of
+// the toolchain's own or §4.2 takes it; the five names it copies follow no
+// link and hold directories and regular files alone; and its `ebin` is held
+// to `ern unpack`'s tests against every other installed package. Every
+// refusal is said, a line each, in that order.
+fn fromDirectory(place : Place,
+                 path : String,
+                 entries : List(Unpack.Rules.Entry)) : Either(List(String), Entering) = {
+    let directory = Path(path);
+    let top <- one(Unpack.Rules.refusedAt(directory, Fs.list(directory, Unpack.Rules.fileMs)));
+    let found = fn(name) = List.find(top, fn(entry) = Path.name(entry.path) == Some(name));
+    let lacking =
+        List.filterMap(["package.conf", "VERSION", "src"],
+                       fn(name) =
+                           if Optional.isNone(found(name)) then
+                               Some("\{path}: holds no \{name}")
+                           else
+                               None);
+    let #(version, unversioned) = match #(found("VERSION"), Unpack.Rules.heldVersion(directory)) {
+        #(None, _) -> #(None, [])
+      | #(_, Unpack.Rules.Version(held)) -> #(Some(held), [])
+      | _ -> #(None, ["\{path}/VERSION is not one line that holds a version"])
+    };
+    let src = directory <> Path("src");
+    let #(name, unnamed) = match found("src") {
+        Some(entry) when entry.kind == Fs.Directory || entry.kind == Fs.File ->
+            match topNamespace(src) {
+                Right(name) -> #(Some(name), [])
+              | Left(refusals) -> #(None, refusals)
+            }
+      | _ ->
+            #(None, [])
+    };
+    let untaken = match Optional.andThen(name, taken) {
+        Some(clause) -> ["\{src}: \{clause}"]
+      | None -> []
+    };
+    let #(uncopied, unpacked) =
+        List.foldLeft(List.filterMap(["package.conf", "VERSION", "src", "ebin", "priv"], found),
+                      #([], []),
+                      fn(#(refusals, copies), entry) = {
+                          let #(more, copy) = copied(entry, nameOf(entry.path));
+                          #(refusals <> more, copies <> copy)
+                      });
+    let ebin = Unpack.Rules.ebinOf(unpacked);
+    let refusals =
+        lacking
+            <> unversioned
+            <> unnamed
+            <> untaken
+            <> uncopied
+            <> List.map(List.flatMap(ebin, Unpack.Rules.ownBeamRefusals),
+                        fn(refusal) = "\{path}: \{refusal}")
+            <> Unpack.Rules.sharedBeams(path, ebin, othersEbin(place, entries, name));
+    match #(refusals, name, version) {
+        #([], Some(name), Some(version)) ->
+            Right(Entering(=name, =version, =unpacked, archive = None))
+      | _ ->
+            Left(refusals)
+    }
+}
+
+// Report §11.9: what a package's directory holds at the found entry, by its
+// segments under it, copied as an archive holds it: a regular file with its
+// bytes, which may be run where its owner may run it, and a directory with
+// what it holds, in the order of the names; a link, a named pipe, a device
+// or a socket refused, a line each, and a file the job cannot read with
+// the host's reason.
+fn copied(entry : Fs.Entry,
+          segments : List(String)) : #(List(String), List(Unpack.Rules.Unpacked)) =
+    match entry.kind {
+        Fs.File ->
+            match Fs.read(entry.path, Unpack.Rules.fileMs) {
+                Right(bytes) ->
+                    #([],
+                      [Unpack.Rules.Written(=segments,
+                                            =bytes,
+                                            runs = Int.bitAnd(entry.mode, 0o100) != 0)])
+              | Left(error) -> {
+                    let trouble = Shell.Refusal.trouble(error);
+                    #(["\{entry.path}: \{trouble}"], [])
+                }
+            }
+      | Fs.Directory ->
+            match Fs.list(entry.path, Unpack.Rules.fileMs) {
+                Right(held) ->
+                    List.foldLeft(List.sortBy(held, fn(one) = Path.toString(one.path)),
+                                  #([], [Unpack.Rules.Made(=segments)]),
+                                  fn(#(refusals, copies), one) = {
+                                      let #(more, copy) = copied(one, segments <> nameOf(one.path));
+                                      #(refusals <> more, copies <> copy)
+                                  })
+              | Left(error) -> {
+                    let trouble = Shell.Refusal.trouble(error);
+                    #(["\{entry.path}: \{trouble}"], [])
+                }
+            }
+      | _ ->
+            #(["\{entry.path} is neither a directory nor a regular file"], [])
+    }
+
+// Report §11.9: a package's archive, named as `ern unpack` reads one,
+// `epx-0.3.0.tar.gz`, whose name gives the package's name and version, and
+// which no entry may give where a library of the toolchain's own or §4.2
+// takes it; read and judged by `ern unpack`'s rules but the digest's, each
+// refusal naming the archive given, and its `ebin` held to every other
+// installed package's.
+fn fromArchive(place : Place,
+               path : String,
+               entries : List(Unpack.Rules.Entry)) : Either(List(String), Entering) =
+    match archiveNamed(path) {
+        None ->
+            Left(["\{path} is not named name-version.tar.gz, as a package's archive is"])
+      | Some(#(name, version)) -> {
+            let untaken = match taken(name) {
+                Some(clause) -> ["\{path}: \{clause}"]
+              | None -> []
+            };
+            let bytes <-
+                Either.mapLeft(Unpack.Rules.refusedAt(Path(path),
+                                                      Fs.read(Path(path), Unpack.Rules.fileMs)),
+                               fn(refusal) = untaken <> [refusal]);
+            let #(refusals, archive) = Unpack.Rules.judged(path, bytes, name, version, "its name");
+            let shared = match archive {
+                Some(archive) ->
+                    Unpack.Rules.sharedBeams(path,
+                                             archive.ebin,
+                                             othersEbin(place, entries, Some(name)))
+              | None ->
+                    []
+            };
+            match #(untaken <> refusals <> shared, archive) {
+                #([], Some(archive)) ->
+                    Right(Entering(=name,
+                                   =version,
+                                   unpacked = archive.unpacked,
+                                   archive = Some(bytes)))
+              | #(all, _) ->
+                    Left(all)
+            }
+        }
+    }
+
+// Report §11.9: each other installed package by its name, with the `.beam`
+// files of its `ebin` as it stands under `lib`.
+fn othersEbin(place : Place,
+              entries : List(Unpack.Rules.Entry),
+              name : Optional(String)) : List(#(String, List(String))) =
+    List.filterMap(entries,
+                   fn(entry) =
+                       if Some(entry.name) == name then
+                           None
+                       else
+                           Some(#(entry.name, Unpack.Rules.ebinIn(place.lib <> Path(entry.name)))))
+
+//
+// A package written
+//
+
+// Report §11.9: a package judged whole entered: what a run left beside its
+// name removed; its directory written under `.<name>-<version>` and its
+// archive beside it, where it came as one; what stood at its name, its
+// archive and the manifest kept aside; the two renamed to their names; its
+// entry written into the manifest in place of one of its name, its archive's
+// SHA-256 in it where it came as one; and the packages built. Under
+// `--verbose` the package is said by where it stands once the build has
+// passed.
+fn written(place : Place, entering : Entering) : Either(List(String), Unit) = {
+    let name = entering.name;
+    let version = entering.version;
+    let package = place.lib <> Path(name);
+    let staging = place.lib <> Path(".\{name}-\{version}");
+    let archive = place.lib <> Path("\{name}-\{version}.tar.gz");
+    let stagedArchive = place.lib <> Path(".\{name}-\{version}.tar.gz");
+    let entries = Optional.withDefault(place.entries, []);
+    let old = List.find(entries, fn(entry) = entry.name == name);
+    let entry =
+        Unpack.Rules.Entry(=name,
+                           =version,
+                           url = None,
+                           sha256 = Optional.map(entering.archive,
+                                                 fn(bytes) = Bytes.toHex(Crypto.sha256(bytes))));
+    let renames = match entering.archive {
+        Some(_) -> [#(staging, package), #(stagedArchive, archive)]
+      | None -> [#(staging, package)]
+    };
+    let _ <- one(Unpack.Rules.leftoversRemoved(place.lib, name));
+    let _ <- Unpack.Rules.staged(staging, entering.unpacked, Unpack.Rules.Open);
+    let _ <- Unpack.Rules.withdrawnUnless(staging, match entering.archive {
+        Some(bytes) -> {
+            let _ <-
+                Unpack.Rules.refusedAt(stagedArchive,
+                                       Fs.write(stagedArchive, bytes, Unpack.Rules.fileMs));
+            Unpack.Rules.refusedAt(stagedArchive,
+                                   Fs.setMode(stagedArchive, 0o644, Unpack.Rules.fileMs))
+        }
+      | None ->
+            Right(Unit)
+    });
+    let changed = {
+        let _ <- keptAside(place, name, old);
+        let _ <- List.tryForEach(renames, fn(#(from, to)) = renamed(from, to));
+        manifestWritten(replaced(entries, entry))
+    };
+    let stays = match old {
+        Some(stood) -> "\{name} \{stood.version} stays"
+      | None -> "no \{name} is installed"
+    };
+    let lines = fn(broken, uses) = List.map(broken, fn(other) = {
+        let built = named(place, other);
+        if other == name then
+            "\{name} \{version} does not build, and \{stays}"
+        else if List.contains(reached(uses, other), name) then
+            "\{built} does not build over \{name} \{version}, and \{stays}; ern uninstall \{other} "
+                <> "first"
+        else
+            "\{built} does not build, and \{stays}; ern uninstall \{other} first"
+    });
+    let installedAt = Path.toString(package);
+    finished(Kept(=place, =name, =old, =renames),
+             changed,
+             lines,
+             "installed \{name} \{version} as \{installedAt}")
+}
+
+// The entries with Entry in place of one of its name, or after them where
+// none names it.
+fn replaced(entries : List(Unpack.Rules.Entry),
+            entry : Unpack.Rules.Entry) : List(Unpack.Rules.Entry) =
+    if List.any(entries, fn(one) = one.name == entry.name) then
+        List.map(entries, fn(one) = if one.name == entry.name then entry else one)
+    else
+        entries <> [entry]
+
+// The packages the package Name uses, directly or through another, by what
+// each package's manifest names.
+fn reached(uses : List(#(String, List(String))), name : String) : List(String) =
+    reachedFrom(uses, [name], [])
+
+fn reachedFrom(uses : List(#(String, List(String))),
+               pending : List(String),
+               seen : List(String)) : List(String) =
+    match pending {
+        [] ->
+            seen
+      | next :: rest -> {
+            let direct = match List.find(uses, fn(#(user, _)) = user == next) {
+                Some(#(_, used)) -> List.filter(used, fn(one) = !List.contains(seen, one))
+              | None -> []
+            };
+            reachedFrom(uses, rest <> direct, seen <> direct)
+        }
+    }
+
+//
+// What is kept aside
+//
+
+// Report §11.9: what stands at the package's name kept aside before the
+// job writes it: the manifest copied to `lib/.<name>-package.conf`, every
+// user may read it, the directory at its name renamed `lib/.<name>-kept`,
+// and its entry's archive `lib/.<name>-kept.tar.gz`, each where it is
+// there.
+fn keptAside(place : Place,
+             name : String,
+             old : Optional(Unpack.Rules.Entry)) : Either(String, Unit) = {
+    let copy = keptManifest(place, name);
+    let _ <- if Optional.isSome(place.entries) then {
+        let _ <- Unpack.Rules.refusedAt(copy, Fs.copy(place.manifest, copy, Unpack.Rules.fileMs));
+        Unpack.Rules.refusedAt(copy, Fs.setMode(copy, 0o644, Unpack.Rules.fileMs))
+    } else
+        Right(Unit);
+    let package = place.lib <> Path(name);
+    let _ <- if isThere(package) then renamed(package, keptPackage(place, name)) else Right(Unit);
+    match old {
+        Some(stood) -> {
+            let archive = archiveOf(place, stood);
+            if isThere(archive) then renamed(archive, keptArchive(place, name)) else Right(Unit)
+        }
+      | None ->
+            Right(Unit)
+    }
+}
+
+fn keptManifest(place : Place, name : String) : Path =
+    place.lib <> Path(".\{name}-package.conf")
+
+fn keptPackage(place : Place, name : String) : Path =
+    place.lib <> Path(".\{name}-kept")
+
+fn keptArchive(place : Place, name : String) : Path =
+    place.lib <> Path(".\{name}-kept.tar.gz")
+
+// The archive of an installed package by its entry, `lib/epx-0.3.0.tar.gz`.
+fn archiveOf(place : Place, entry : Unpack.Rules.Entry) : Path = {
+    let archive = "\{entry.name}-\{entry.version}.tar.gz";
+    place.lib <> Path(archive)
+}
+
+// A path's last segment, as the segments under a directory its copy
+// takes.
+fn nameOf(path : Path) : List(String) =
+    match Path.name(path) {
+        Some(name) -> [name]
+      | None -> []
+    }
+
+fn renamed(from : Path, to : Path) : Either(String, Unit) =
+    Unpack.Rules.refusedAt(from, Fs.rename(from, to, Unpack.Rules.fileMs))
+
+// Report §11.9: what follows the job's change, Changed, once made: the
+// packages built; where the build passes, what was kept aside removed and,
+// under `--verbose`, the line Said; and where the change or the build
+// fails, the change undone (putBack/1), with the change's refusal, the
+// build's refusals, or the last lines Lines makes of the packages that did
+// not build and of what each package's manifest names, said after the
+// build's errors, which the host writes as they come.
+fn finished(kept : Kept,
+            changed : Either(String, Unit),
+            lines : (List(String), List(#(String, List(String)))) -> List(String),
+            said : String) : Either(List(String), Unit) =
+    match changed {
+        Left(refusal) ->
+            Left(refusal :: putBack(kept))
+      | Right(_) ->
+            match built(false) {
+                Passed -> {
+                    let _ <- one(Unpack.Rules.leftoversRemoved(kept.place.lib, kept.name));
+                    say(said);
+                    Right(Unit)
+                }
+              | Refused(refusals) ->
+                    Left(refusals <> putBack(kept))
+              | Failed(=broken, =uses) -> {
+                    let unput = putBack(kept);
+                    Left(unput <> lines(broken, uses))
+                }
+            }
+    }
+
+// Report §11.9: the job's change undone, so that the installation's package
+// stands as it stood: what it wrote removed, from its name where it was
+// renamed there and else from where it was written; what it kept aside put
+// back; the manifest it read put back, or removed where it read none; and
+// the packages built again, saying nothing. The refusal of a step that
+// cannot be made, after which the rest is left as it is.
+fn putBack(kept : Kept) : List(String) = {
+    let place = kept.place;
+    let package = place.lib <> Path(kept.name);
+    let manifestKept = keptManifest(place, kept.name);
+    let steps = {
+        let _ <-
+            List.tryForEach(kept.renames,
+                            fn(#(from, to)) = removedAt(if isThere(from) then from else to));
+        let _ <- if isThere(keptPackage(place, kept.name)) then
+            renamed(keptPackage(place, kept.name), package)
+        else
+            Right(Unit);
+        let _ <- match kept.old {
+            Some(stood) when isThere(keptArchive(place, kept.name)) ->
+                renamed(keptArchive(place, kept.name), archiveOf(place, stood))
+          | _ ->
+                Right(Unit)
+        };
+        if isThere(manifestKept) then
+            renamed(manifestKept, place.manifest)
+        else if Optional.isNone(place.entries) && isThere(place.manifest) then
+            Unpack.Rules.refusedAt(place.manifest, Fs.remove(place.manifest, Unpack.Rules.fileMs))
+        else
+            Right(Unit)
+    };
+    let _ = built(true);
+    match steps {
+        Right(_) -> []
+      | Left(refusal) -> [refusal]
+    }
+}
+
+// What stands at Path removed, a directory with all it holds, and a link
+// removed and not followed; nothing where nothing stands there.
+fn removedAt(path : Path) : Either(String, Unit) =
+    match Fs.readLink(path, Unpack.Rules.fileMs) {
+        Left(Io.NotFound) ->
+            Right(Unit)
+      | Right(None) ->
+            match Fs.stat(path, Unpack.Rules.fileMs) {
+                Right(found) when found.kind == Fs.Directory -> {
+                    let held <- Unpack.Rules.refusedAt(path, Fs.list(path, Unpack.Rules.fileMs));
+                    let _ <- List.tryForEach(held, Unpack.Rules.removed);
+                    Unpack.Rules.refusedAt(path, Fs.remove(path, Unpack.Rules.fileMs))
+                }
+              | _ ->
+                    Unpack.Rules.refusedAt(path, Fs.remove(path, Unpack.Rules.fileMs))
+            }
+      | _ ->
+            Unpack.Rules.refusedAt(path, Fs.remove(path, Unpack.Rules.fileMs))
+    }
+
+//
+// `ern uninstall`
+//
+
+// Report §11.9: `ern uninstall`, the package of the name given taken out,
+// its directory, its archive and its entry; a name the installation's
+// package does not name refused, before anything is held where it holds no
+// manifest, and, before anything is removed, a package another installed
+// package needs, a line for each that needs it. The packages are then
+// built as `ern install` builds them, with nothing in the package's place,
+// and the package is put back where the build fails. Under `--verbose` the
+// package is said once the build has passed.
+fn uninstalled(name : String) : Either(List(String), Unit) = {
+    let package = package();
+    let absent = "no \{name} is installed";
+    let _ <- if holdsManifest(package) then Right(Unit) else Left([absent]);
+    let place <- held(package, "ern uninstall");
+    let entries = Optional.withDefault(place.entries, []);
+    let entry <- Either.fromOptional(List.find(entries, fn(one) = one.name == name), [absent]);
+    let others = List.filter(entries, fn(one) = one.name != name);
+    let needing =
+        List.filterMap(others,
+                       fn(other) =
+                           if List.contains(needs(place.lib <> Path(other.name)), name) then
+                               Some("\{other.name} \{other.version} needs \{name}; ern uninstall "
+                                        <> "\{other.name} first")
+                           else
+                               None);
+    let _ <- if List.isEmpty(needing) then Right(Unit) else Left(needing);
+    let old = Some(entry);
+    let _ <- one(Unpack.Rules.leftoversRemoved(place.lib, name));
+    let changed = {
+        let _ <- keptAside(place, name, old);
+        manifestWritten(others)
+    };
+    let stays = "\{name} \{entry.version} stays";
+    let lines = fn(broken, _) = List.map(broken, fn(other) = {
+        let built = named(place, other);
+        "\{built} does not build, and \{stays}; ern uninstall \{other} first"
+    });
+    finished(Kept(=place, =name, =old, renames = []),
+             changed,
+             lines,
+             "uninstalled \{name} \{entry.version}")
+}
+
+// A line `--verbose` writes on standard error, and nothing without it.
+fn say(line : String) : Unit =
+    if isVerbose() then Io.printlnError(Shell.Refusal.controlFree(line)) else Unit
+
+//
+// The host
+//
+
+// Report §11.9: the command the job was given, its path named as a job
+// names one.
+foreign fn command() : Command =
+    "ern_installation:command/0"
+
+// Report §11.9: whether the command was given `--verbose`.
+foreign fn isVerbose() : Bool =
+    "ern_installation:is_verbose/0"
+
+// Report §11.9: whether the toolchain's tree is an installation's, by its
+// `installed`, and not the repository's own build.
+foreign fn isInstallation() : Bool =
+    "ern_installation:is_installation/0"
+
+// Report §11.9: the installation's package, named as a job names a path.
+foreign fn package() : Path =
+    "ern_installation:package/0"
+
+// Report §11.9: whether the job may write the directory, or the host's
+// reason where it may not.
+foreign fn mayWrite(directory : Path) : Either(String, Unit) =
+    "ern_installation:may_write/1"
+
+// Report §11.9: the installation's manifest's entries, by the toolchain's
+// reader, or every fault of its form.
+foreign fn readManifest() : Either(List(String), List(Unpack.Rules.Entry)) =
+    "ern_installation:installed/0"
+
+// Report §11.9: the packages the manifest of the package there names.
+foreign fn needs(package : Path) : List(String) =
+    "ern_installation:needs/1"
+
+// Report §11.9, §11.1: the one namespace at the top of a package's `src`,
+// as directory mode finds a module, or the refusals.
+foreign fn topNamespace(src : Path) : Either(List(String), String) =
+    "ern_installation:top_namespace/1"
+
+// Report §11.9: the refusal of a package's name whose namespace §4.2 takes
+// or a library of the toolchain's own provides.
+foreign fn taken(name : String) : Optional(String) =
+    "ern_installation:taken/1"
+
+// Report §11.9: the name and the version a package's archive is named by.
+foreign fn archiveNamed(path : String) : Optional(#(String, String)) =
+    "ern_installation:archive_named/1"
+
+// Report §11.9: the installation's manifest written whole, holding the
+// entries, or the refusal of the write.
+foreign fn manifestWritten(entries : List(Unpack.Rules.Entry)) : Either(String, Unit) =
+    "ern_installation:manifest_written/1"
+
+// Report §11.9: the installation's packages built, the build's errors and
+// lines written by the host, or nowhere where it is silent.
+foreign fn built(silent : Bool) : Built =
+    "ern_installation:built/1"

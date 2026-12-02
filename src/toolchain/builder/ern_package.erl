@@ -9,17 +9,21 @@
 %% `--verbose` says of them.
 %%
 %% The installation's package is read as any root package is, but that no
-%% job builds its named packages, `ern install` alone, and so none holds
-%% the build's rules, nor the test of a directory every user may write, and
-%% its refusals name `ern install` where a project's name `ern unpack` or
-%% `ern build`.
+%% job builds its named packages but `ern install` and `ern uninstall`,
+%% which hold the build's rules in their own words, and none holds the test
+%% of a directory every user may write, and its refusals name `ern install`
+%% where a project's name `ern unpack` or `ern build`. Those two jobs read
+%% the installation's manifest by this module's reader too, and a package's
+%% name and version and the namespace it takes by its tests (entries_read/1,
+%% named_in/1, is_name/1, is_version/1, taken_by/1).
 %%
 %% Whether a directory holds a manifest, the look, is the job's
 %% (ern_cli:root_package/3), so that a job started where there is none
 %% loads nothing of this module.
 -module(ern_package).
 
--export([read/4, packages/1, entries/1, built_order/1, said/1, version_held/1, version_of/1]).
+-export([read/4, packages/1, entries/1, entries_read/1, named_in/1, built_order/1, said/1,
+         version_held/1, version_of/1, is_name/1, is_version/1, taken_by/1, running_release/0]).
 
 -include_lib("kernel/include/file.hrl").
 -include_lib("builder/include/ern_build.hrl").
@@ -81,7 +85,8 @@
 %% `ern unpack` refuses no named package that is not under `lib`, which it
 %% puts there. `ern build` and `ern doc` refuse a path given under `lib`,
 %% and `ern build` alone holds the build's rules, where the root package is
-%% not the installation's. A job that cannot read the manifest has one
+%% not the installation's; where it is, `"install"` and `"uninstall"` hold
+%% them, in their own words (rules/3). A job that cannot read the manifest has one
 %% fault of its form, and the other groups are said all the same. Every
 %% fault is thrown, a line each, as `{cli_errors, Lines}`, which the job
 %% writes after its name, each holding no control character
@@ -110,14 +115,19 @@ read(Dir, Place, Job, Given) ->
                      Line <- given_under_lib(Job, GivenPath, Lib, Named, builder(Installed))],
     %% report §11.9: `ern build` alone reads the named packages' manifests,
     %% each under `lib`, which its rules hold and its builds follow, and
-    %% none of the installation's package's, which it builds none of
-    Builds = Job =:= "build" andalso not Installed,
+    %% none of the installation's package's, which `ern install` and `ern
+    %% uninstall` alone build
+    Builds = case Installed of
+                 false -> Job =:= "build";
+                 true -> is_installing(Job)
+             end,
+    Words = rule_words(Shown, Installed),
     Manifests = [#placed_package{name = Name, version = Version, directory = Package,
                                  form_lines = FormLines, form = PackageForm}
                  || Builds, {Name, Version, Package} <- Placed,
-                    {FormLines, PackageForm} <- [named_manifest(Shown, Package)]],
+                    {FormLines, PackageForm} <- [named_manifest(Words, Package)]],
     Rules = case Builds of
-                true -> rules(Shown, RootForm, Manifests);
+                true -> rules(Words, RootForm, Manifests);
                 false -> []
             end,
     case [Shown ++ ": " ++ Fault || Fault <- Form] ++ Open ++ Taken ++ Absent ++ Under ++ Rules of
@@ -137,6 +147,22 @@ placer(false) -> "ern unpack".
 
 builder(true) -> "ern install";
 builder(false) -> "ern build".
+
+%% Report §11.9: the jobs that build the installation's packages.
+is_installing(Job) ->
+    Job =:= "install" orelse Job =:= "uninstall".
+
+%% Report §11.9: how the build's rules are said: `ern build`'s after the
+%% root package's manifest, `{manifest, Shown}`, and those of `ern install`
+%% and `ern uninstall`, the only jobs that build the installation's
+%% packages, `installed`, which name no manifest and speak of what is
+%% installed; and each line's beginning, the manifest and a colon or
+%% nothing.
+rule_words(_Shown, true) -> installed;
+rule_words(Shown, false) -> {manifest, Shown}.
+
+said_by({manifest, Shown}) -> Shown ++ ": ";
+said_by(installed) -> "".
 
 %% Report §11.9: a manifest's faults of form, read where it is a file the
 %% job can read, its fault otherwise.
@@ -179,10 +205,9 @@ is_sticky_open(Dir) ->
 %% the named packages its own manifest names, as Manifests read it. Each
 %% says whether its manifest is the installation's package's, Installed.
 named_packages(Manifest, Packages, Builds, Job, Manifests, Installed) ->
-    Directories = case Job of
-                      "build" -> ["build"];
-                      "doc" -> ["build"];
-                      _ -> ["build", "ebin"]
+    Directories = case lists:member(Job, ["run", "test", "shell"]) of
+                      true -> ["build", "ebin"];
+                      false -> ["build"]
                   end,
     [#named_package{name = Name,
                     version = Version,
@@ -212,6 +237,36 @@ packages(#package{packages = Packages}) ->
 -spec entries(package()) -> [entry()].
 entries(#package{entries = Entries}) ->
     Entries.
+
+%% Report §11.9: the entries of the manifest Manifest, a file that is
+%% there, of their form, the first of each name, in its order, as entries/1
+%% gives a root package's; or every fault of its form, a line each, after
+%% the file, each holding no control character. `ern install` and `ern
+%% uninstall` read the installation's manifest so before they write it.
+-spec entries_read(file:filename()) -> {ok, [entry()]} | {faults, [string()]}.
+entries_read(Manifest) ->
+    case manifest(Manifest) of
+        #form{faults = [], entries = Entries} ->
+            {ok, Entries};
+        #form{faults = Faults} ->
+            {faults, [ern_build:control_free(ern_build:shown(Manifest) ++ ": " ++ Fault)
+                      || Fault <- Faults]}
+    end.
+
+%% Report §11.9: the names the entries of the package Package's manifest
+%% give, each entry of its form, in its order, none where it holds no name
+%% `package.conf`: the packages it needs, which `ern uninstall` holds an
+%% installed package to.
+-spec named_in(file:filename()) -> [string()].
+named_in(Package) ->
+    Manifest = filename:join(Package, "package.conf"),
+    case file:read_link_info(Manifest, [raw]) of
+        {error, enoent} ->
+            [];
+        _ ->
+            #form{named = Named} = manifest(Manifest),
+            [Name || {Name, _} <- Named]
+    end.
 
 %% Report §11.9: the names of the named packages in the order `ern build`
 %% builds them, which its options carry as `{package_order, Names}`
@@ -453,11 +508,13 @@ version_faults(What, _Value) ->
     [What ++ " is not a string"].
 
 %% Report §11.9, §11.1: a name is written as a file's name is.
+-spec is_name(binary()) -> boolean().
 is_name(Name) ->
     ern_namespace:is_component(unicode:characters_to_list(Name)).
 
 %% Report §11.9: three numbers joined by `.`, none written with a leading
 %% zero.
+-spec is_version(binary()) -> boolean().
 is_version(Text) ->
     case binary:split(Text, <<".">>, [global]) of
         [_, _, _] = Numbers -> lists:all(fun is_numeral/1, Numbers);
@@ -493,15 +550,22 @@ is_digest(Text) ->
 %% Report §11.9, §4.2: each entry whose namespace §4.2 takes, or a library
 %% of the toolchain's own provides, refused in the manifest's order.
 taken(Named, Shown) ->
+    [lists:flatten([Shown, ": the entry for ", Name, " names ", Segment, Whose])
+     || {Name, _} <- Named, {Segment, Whose} <- [taken_by(Name)]].
+
+%% Report §11.9, §4.2: the namespace the package Name takes, with whose it
+%% is, where §4.2 takes it or a library of the toolchain's own provides it,
+%% and none otherwise, which `ern install` asks of a package's name too.
+-spec taken_by(string()) -> {string(), string()} | none.
+taken_by(Name) ->
     Taken = [atom_to_list(Namespace) || Namespace <- ern_build:taken_namespaces()],
     Libraries = [ern_build:library_name(Library) || Library <- ern_tree:libraries()],
-    [lists:flatten([Shown, ": the entry for ", Name, " names ", Segment, Whose])
-     || {Name, _} <- Named, {ok, Segment} <- [ern_namespace:segment(Name)],
-        Whose <- case {lists:member(Segment, Taken), lists:member(Segment, Libraries)} of
-                     {true, _} -> [", which no package may take"];
-                     {false, true} -> [", which a library of the toolchain's own provides"];
-                     {false, false} -> []
-                 end].
+    {ok, Segment} = ern_namespace:segment(Name),
+    case {lists:member(Segment, Taken), lists:member(Segment, Libraries)} of
+        {true, _} -> {Segment, ", which no package may take"};
+        {false, true} -> {Segment, ", which a library of the toolchain's own provides"};
+        {false, false} -> none
+    end.
 
 %%
 %% A path given under `lib`
@@ -542,22 +606,27 @@ given_under_lib(Job, {How, Path}, Lib, Named, Builder) ->
 %% Report §11.9: the build's rules broken, a line each: the running `ern`'s
 %% first, then the lines of each named package under `lib`, Manifests, each
 %% with its manifest as read, in the order of the root package's entries,
-%% and each cycle's last. Shown names the root package's manifest, read as
-%% RootForm.
-rules(Shown, #form{ernest = Ernest} = RootForm, Manifests) ->
+%% and each cycle's last, in the Words rule_words/2 gives. The root
+%% package's manifest is read as RootForm.
+rules(Words, #form{ernest = Ernest} = RootForm, Manifests) ->
     Running = running(),
-    written_for(Shown ++ ": written for ern from ", Ernest, Running)
-        ++ lists:append([package_rules(Shown, RootForm, PlacedPackage, Running)
+    written_for(said_by(Words) ++ "written for ern from ", Ernest, Running)
+        ++ lists:append([package_rules(Words, RootForm, PlacedPackage, Running)
                          || PlacedPackage <- Manifests])
-        ++ cycles(Shown, Manifests).
+        ++ cycles(said_by(Words), Manifests).
 
 %% Report §11.7: the running `ern`'s release, the three numbers of its
 %% version text, and the text whole.
 running() ->
     Text = ern_release:version_text(),
-    {ern_release:release(lists:takewhile(fun(Char) -> Char =/= $- andalso Char =/= $+ end,
-                                         Text)),
-     Text}.
+    {ern_release:release(running_release()), Text}.
+
+%% Report §11.7, §11.9: the three numbers of the running `ern`'s version
+%% text, its release, which `ern install` writes as the installation's
+%% `ernest`, a version of the manifest's form.
+-spec running_release() -> string().
+running_release() ->
+    lists:takewhile(fun(Char) -> Char =/= $- andalso Char =/= $+ end, ern_release:version_text()).
 
 %% Report §11.9: the line of a manifest whose `ernest` names a later release
 %% than the running `ern`'s, after Said; none where it names none of its form.
@@ -570,25 +639,25 @@ written_for(Said, Ernest, {Release, Text}) ->
 %% Report §11.9: a named package's lines: its manifest's form first, then
 %% the rules in the report's order, its `VERSION`, its `ernest`, its entries
 %% in its manifest's order, and its modules, each by its path.
-package_rules(Shown, RootForm, #placed_package{name = Name, version = Version, directory = Package,
+package_rules(Words, RootForm, #placed_package{name = Name, version = Version, directory = Package,
                                                form_lines = FormLines, form = Form},
               Running) ->
-    Said = lists:flatten([Shown, ": ", Name, " ", Version]),
+    Said = lists:flatten([said_by(Words), Name, " ", Version]),
     FormLines
-        ++ version_rule(Shown, Name, Version, Package)
+        ++ version_rule(Words, Name, Version, Package)
         ++ written_for(Said ++ " is written for ern from ", Form#form.ernest, Running)
         ++ [lists:flatten([Said, " needs ", Needed, " from ", Least, ", and ", Unmet])
-            || {Needed, Least} <- Form#form.named, Unmet <- unmet(Needed, Least, RootForm)]
+            || {Needed, Least} <- Form#form.named, Unmet <- unmet(Words, Needed, Least, RootForm)]
         ++ modules_outside(Name, Package).
 
 %% Report §11.9: a named package's manifest read as the root package's is,
 %% each fault of its form naming its file, and the manifest as read; a
 %% package that holds no name `package.conf` holds no manifest.
-named_manifest(Shown, Package) ->
+named_manifest(Words, Package) ->
     Manifest = filename:join(Package, "package.conf"),
     case file:read_link_info(Manifest, [raw]) of
         {error, enoent} ->
-            {[Shown ++ ": " ++ ern_build:shown(Package) ++ " holds no package.conf"], #form{}};
+            {[said_by(Words) ++ ern_build:shown(Package) ++ " holds no package.conf"], #form{}};
         _ ->
             #form{faults = Faults} = Form = manifest(Manifest),
             {[ern_build:shown(Manifest) ++ ": " ++ Fault || Fault <- Faults], Form}
@@ -596,13 +665,15 @@ named_manifest(Shown, Package) ->
 
 %% Report §11.9: a named package's `VERSION` of its form, which says its
 %% entry's version; where the package's directory under `lib` is a link,
-%% the version line does not ask for it to be removed.
-version_rule(Shown, Name, Version, Package) ->
+%% the version line does not ask for it to be removed. The job that puts it
+%% there is the one a refusal of a package not under `lib` names.
+version_rule(Words, Name, Version, Package) ->
+    Said = said_by(Words),
     case version_held(Package) of
         absent ->
-            [Shown ++ ": " ++ ern_build:shown(Package) ++ " holds no VERSION"];
+            [Said ++ ern_build:shown(Package) ++ " holds no VERSION"];
         not_of_form ->
-            [Shown ++ ": " ++ ern_build:shown(filename:join(Package, "VERSION"))
+            [Said ++ ern_build:shown(filename:join(Package, "VERSION"))
              ++ " is not one line that holds a version"];
         {version, Version} ->
             [];
@@ -611,24 +682,34 @@ version_rule(Shown, Name, Version, Package) ->
                           {ok, #file_info{type = symlink}} -> "";
                           _ -> "remove it, and "
                       end,
-            [lists:flatten([Shown, ": the entry for ", Name, " says ", Version, ", and ",
+            [lists:flatten([Said, "the entry for ", Name, " says ", Version, ", and ",
                             ern_build:shown(Package), " holds ", Held, "; ", Removed,
-                            "ern unpack puts ", Version, " there"])]
+                            placer(Words =:= installed), " puts ", Version, " there"])]
     end.
 
 %% Report §11.9: what the root package's manifest, RootForm, lacks of an
 %% entry of a named package's that names Needed from the version Least: an
-%% entry of that name whose version is Least or a later one. An entry of
-%% the name whose version is not of its form lacks nothing here, since its
-%% own fault is said.
-unmet(Needed, Least, #form{named = Named, names = Names}) ->
+%% entry of that name whose version is Least or a later one, said of the
+%% manifest's entries, or, in the installation's package, of what is
+%% installed, with the way out. An entry of the name whose version is not
+%% of its form lacks nothing here, since its own fault is said.
+unmet(Words, Needed, Least, #form{named = Named, names = Names}) ->
     case lists:keyfind(Needed, 1, Named) of
         {_, Given} ->
-            ["the entry for " ++ Needed ++ " says " ++ Given
+            [unmet_text(Words, Needed, {early, Given})
              || ern_release:release(Given) < ern_release:release(Least)];
         false ->
-            ["no entry names " ++ Needed || not lists:member(Needed, Names)]
+            [unmet_text(Words, Needed, none) || not lists:member(Needed, Names)]
     end.
+
+unmet_text({manifest, _}, Needed, {early, Given}) ->
+    "the entry for " ++ Needed ++ " says " ++ Given;
+unmet_text({manifest, _}, Needed, none) ->
+    "no entry names " ++ Needed;
+unmet_text(installed, Needed, {early, Given}) ->
+    Needed ++ " " ++ Given ++ " is installed; ern install puts a later one there";
+unmet_text(installed, Needed, none) ->
+    "no " ++ Needed ++ " is installed; ern install puts it there".
 
 %% Report §11.9, §11.1: each module under a named package's `src` that does
 %% not stand at the namespace of the package's name or under it, by its
@@ -669,8 +750,9 @@ is_provided(Source, Src, Name) ->
 %% Report §11.9: a line for each cycle among the named packages Manifests,
 %% each with the packages its manifest names among them, a package that
 %% names itself among the cycles, its packages in the order of the root
-%% package's entries, the lines in the order of their first packages.
-cycles(Shown, Manifests) ->
+%% package's entries, the lines in the order of their first packages, each
+%% after Said.
+cycles(Said, Manifests) ->
     Order = [Name || #placed_package{name = Name} <- Manifests],
     Graph = digraph:new(),
     try
@@ -680,7 +762,7 @@ cycles(Shown, Manifests) ->
             {Needed, _} <- Named, lists:member(Needed, Order)],
         Cycles = [[Name || Name <- Order, lists:member(Name, Component)]
                   || Component <- digraph_utils:cyclic_strong_components(Graph)],
-        [lists:flatten([Shown, ": a cycle among the packages: ", lists:join(", ", Cycle)])
+        [lists:flatten([Said, "a cycle among the packages: ", lists:join(", ", Cycle)])
          || Name <- Order, [First | _] = Cycle <- Cycles, First =:= Name]
     after
         digraph:delete(Graph)

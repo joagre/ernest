@@ -1,7 +1,7 @@
 %% The toolchain of report §11: one command, ern, whose first word is its
 %% job, build and doc (§11.1, §11.4), format (§11.6), run, test and shell
-%% (§11.2), config (§11.3), reload and stop (§11.2, §12.5), and unpack
-%% (§11.9). The launcher bin/ern is thin;
+%% (§11.2), config (§11.3), reload and stop (§11.2, §12.5), and unpack,
+%% install and uninstall (§11.9). The launcher bin/ern is thin;
 %% everything is here so that the tests can call it.
 %% `ern/1,2` returns the exit status, which the launcher's entry point ends
 %% the host with.
@@ -190,7 +190,9 @@ jobs() ->
      {"reload", signal_options("the node that reads its configuration again"), "",
       fun reload/3},
      {"stop", signal_options("the node that ends"), "", fun stop/3},
-     {"unpack", [verbose_option(), help_option()], "", fun unpack/3}].
+     {"unpack", [verbose_option(), help_option()], "", fun unpack/3},
+     {"install", [verbose_option(), help_option()], "[dir | name-version.tar.gz]", fun install/3},
+     {"uninstall", [verbose_option(), help_option()], "name", fun uninstall/3}].
 
 %% Report §11: a first word that is no job, refused with the jobs named
 %% and `ern --help`, which describes them; an option a job takes, given
@@ -217,7 +219,7 @@ jobs_help(Refusal) ->
 
 no_such_job(Word) ->
     "no job " ++ Word ++ "; the jobs are build, doc, format, run, test, shell, config, reload,"
-        " stop and unpack; ern --help describes them".
+        " stop, unpack, install and uninstall; ern --help describes them".
 
 %% An option's whole name, before any `=`.
 option_name(Word) ->
@@ -236,16 +238,18 @@ refuse(Message, ErrorDevice) ->
 
 usage(Device) ->
     io:format(Device, "Usage: ern <job> [options] ...~n~n"
-              "  build   compile a module, or every module under a directory~n"
-              "  doc     write the documentation of a module or a directory~n"
-              "  format  lay out modules in the language's one layout~n"
-              "  run     run a program~n"
-              "  test    run the tests of a module, or of every module under a directory~n"
-              "  shell   run an interactive shell~n"
-              "  config  create the configuration directory, or list a peer in it~n"
-              "  reload  have a running node read its configuration again~n"
-              "  stop    end a running node~n"
-              "  unpack  unpack the archives of the packages a manifest names~n~n"
+              "  build      compile a module, or every module under a directory~n"
+              "  doc        write the documentation of a module or a directory~n"
+              "  format     lay out modules in the language's one layout~n"
+              "  run        run a program~n"
+              "  test       run the tests of a module, or of every module under a directory~n"
+              "  shell      run an interactive shell~n"
+              "  config     create the configuration directory, or list a peer in it~n"
+              "  reload     have a running node read its configuration again~n"
+              "  stop       end a running node~n"
+              "  unpack     unpack the archives of the packages a manifest names~n"
+              "  install    enter a package into the installation, or build its packages again~n"
+              "  uninstall  take a package out of the installation~n~n"
               "ern <job> --help lists a job's options; ern --version prints the version.~n",
               []).
 
@@ -330,6 +334,12 @@ counted(Job, Options, Arguments) ->
             ok;
         {"unpack", [_ | _]} ->
             usage_fail(none_taken(Arguments));
+        {"install", [_, _ | _]} ->
+            usage_fail(too_many("one directory or archive, or none", Arguments));
+        {"uninstall", [_]} ->
+            ok;
+        {"uninstall", _} ->
+            usage_fail(one_argument("a package's name", "one package's name", Arguments));
         {"run", []} ->
             %% report §11.2: `--config-dir` makes a run a node, and a node
             %% with no `.erc` is a bare node; a run that is no node runs a
@@ -463,6 +473,9 @@ resolved_option({Key, Path}) when Key =:= source_root; Key =:= build_root; Key =
 resolved_option(Option) ->
     Option.
 
+%% Report §11.9: `ern uninstall`'s word is a package's name, and no path.
+resolved_arguments("uninstall", Words) ->
+    Words;
 resolved_arguments("format", Words) ->
     [case Word of
          "-" -> standard_input;
@@ -1506,8 +1519,14 @@ unpack(Options, [], ErrorDevice) ->
     lists:keymember(root_package, 1, Options)
         orelse ern_build:refused("package.conf", enoent),
     ern_unpack:given([Entry || {package_entry, Entry} <- Options], lists:member(verbose, Options)),
+    run_toolchain(['Ernest', 'Unpack'], ErrorDevice).
+
+%% Report §11.9: a job's Ernest of the toolchain's own, the module
+%% Namespace of the shell's build, loaded as the shell's is and its `main`
+%% run as `ern run` runs an entry point; a tree whose shell is not built is
+%% refused.
+run_toolchain(Namespace, ErrorDevice) ->
     run_started(),
-    Namespace = ['Ernest', 'Unpack'],
     ErlangModule = ern_namespace:erlang_module(Namespace),
     case ern_code:ensure_loaded(ErlangModule) of
         {module, ErlangModule} -> ok;
@@ -1519,6 +1538,24 @@ unpack(Options, [], ErrorDevice) ->
     RunOptions = reporting_options(#{init => init_fun([ErlangModule])}, ErrorDevice),
     report_outcome(ErrorDevice, Site,
                    ern_rt:run_main(fun() -> ErlangModule:Main() end, Site, RunOptions)).
+
+%% Report §11.9: `ern install` and `ern uninstall`, whose command the job's
+%% Erlang half holds (ern_installation:given/3) with the device the build
+%% writes on, for their Ernest, `Ernest.Install`, which the shell's build
+%% holds and is loaded and run as `ern unpack`'s is (run_toolchain/2). The
+%% status is 1 where the job refused anything or its build failed (§11.8),
+%% which its `Os.exit` gives.
+install(Options, Arguments, ErrorDevice) ->
+    Path = case Arguments of
+               [Given] -> Given;
+               [] -> none
+           end,
+    ern_installation:given({install, Path}, lists:member(verbose, Options), ErrorDevice),
+    run_toolchain(['Ernest', 'Install'], ErrorDevice).
+
+uninstall(Options, [Name], ErrorDevice) ->
+    ern_installation:given({uninstall, Name}, lists:member(verbose, Options), ErrorDevice),
+    run_toolchain(['Ernest', 'Install'], ErrorDevice).
 
 %% Report §11.2, §11.3: `ern config`, `ern reload` and `ern stop` name the
 %% configuration directory they act on, which they require.

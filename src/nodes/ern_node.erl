@@ -115,7 +115,7 @@ written(ConfigDir, Listening) ->
     %% written by the host's JSON formatter, its fields in Appendix C's
     %% order, two spaces a level, and a line feed at its end
     Fields = Listening ++ [{<<"peers">>, []}, {<<"services">>, #{}}],
-    Json = json:format({object, Fields}, fun ordered/3, #{indent => 2}),
+    Json = ern_conf:written({object, Fields}),
     %% report §11.3: the two readable by all and writable by their owner
     %% alone, whatever the umask
     ok = ern_build:write_output(filename:join(ConfigDir, ?CONF), Json, 8#644),
@@ -146,15 +146,6 @@ listening(Listen) ->
         no_address -> ern_build:form_fail("--listen names no address: " ++ Listen);
         {mapped, Mapped} -> ern_build:fail("--listen names " ++ mapped_text(Mapped))
     end.
-
-%% Report Appendix C: an object whose fields keep the order given, as
-%% `ernest.conf` is decoded (decoded/1), for the host's JSON formatter,
-%% which writes a map's fields in the order of their names; every other
-%% value as the formatter writes it.
-ordered({object, Fields}, Encode, State) ->
-    json:format_key_value_list_checked(Fields, Encode, State);
-ordered(Value, Encode, State) ->
-    json:format_value(Value, Encode, State).
 
 %% Report §12.5: a node's public key in PEM, the DER of its
 %% SubjectPublicKeyInfo, as `ern config` prints it and a shell session's
@@ -256,8 +247,8 @@ add_peer(ConfigDir, PeerDir) ->
     %% each peer a map, which the formatter writes a field a line in the
     %% order of the fields' names, Appendix C's
     Written = [maps:from_list(Pairs) || {object, Pairs} <- Listing] ++ [Entry],
-    Json = json:format({object, lists:keystore(<<"peers">>, 1, Fields, {<<"peers">>, Written})},
-                       fun ordered/3, #{indent => 2}),
+    Json = ern_conf:written({object, lists:keystore(<<"peers">>, 1, Fields,
+                                                    {<<"peers">>, Written})}),
     ern_build:write_whole(file(ConfigDir, conf), Json).
 
 %% Report §11.3, §11.7, §12.5: the key a peer's certificate certifies, and

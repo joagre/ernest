@@ -1,0 +1,641 @@
+%% `ern install` and `ern uninstall` (report §11.9): the two jobs run whole,
+%% `Ernest.Install` over its host half `src/shell/ern_installation.erl`, by
+%% the launcher of an installation of Ernest made in a moment under the
+%% test's directory (ern_helpers:installation/2), as a person runs it, over
+%% packages and archives the tests write themselves. No test writes the
+%% repository's own `build/package`, which holds no package.
+-module(ern_installation_tests).
+
+-include_lib("eunit/include/eunit.hrl").
+-include_lib("kernel/include/file.hrl").
+
+%%
+%% Entering a package
+%%
+
+%% report §11.9, §11.7, §11.1: a package entered from its directory into an
+%% installation that holds no package: the job makes the installation's
+%% package, copies `package.conf`, `VERSION`, `src`, `ebin` and `priv` and
+%% nothing else under the package's name, writes its entry, the name and
+%% the version alone, into a manifest in `ern config`'s layout whose
+%% `ernest` is the running release, and builds it; under `--verbose` it
+%% says what `ern build` says of the build, and the package by where it
+%% stands, each path outside the working directory written whole; it leaves
+%% `lib/.unpack` and nothing beside the package. Then the other jobs read
+%% what it wrote: a program outside a project builds and runs over it
+installs_test_() ->
+    {timeout, 120, fun installs/0}.
+
+installs() ->
+    Tree = installation(),
+    Work = tmp(),
+    Leaf = package(Work, "leaf", "1.0.0", [], "export fn one() : Int =\n    1\n"),
+    write(Leaf, "ebin/ern_leaf_own.beam", <<"beam">>),
+    write(Leaf, "priv/data.txt", <<"data">>),
+    write(Leaf, "README.md", <<"not copied">>),
+    Lib = lib(Tree),
+    ?assertEqual({0, "", said_lines(["manifest " ++ manifest(Tree),
+                                "package leaf 1.0.0 at " ++ Lib ++ "/leaf",
+                                "source root " ++ Lib ++ "/leaf/src",
+                                "build root " ++ Lib ++ "/leaf/build",
+                                "compiled Leaf from " ++ Lib ++ "/leaf/src/leaf.ern to " ++ Lib
+                                ++ "/leaf/build/leaf.erc",
+                                "installed leaf 1.0.0 as " ++ Lib ++ "/leaf"])},
+                 ern(Tree, Work, "install --verbose leaf")),
+    ?assertEqual(["VERSION", "build", "build/leaf.erc", "ebin", "ebin/ern_leaf_own.beam",
+                  "package.conf", "priv", "priv/data.txt", "src", "src/leaf.ern"],
+                 every_name(Lib ++ "/leaf")),
+    ?assertEqual([".unpack", "leaf"], names(Lib)),
+    ?assertEqual(iolist_to_binary(["{\n  \"ernest\": \"", release(), "\",\n  \"packages\": [{\n"
+                                   "      \"name\": \"leaf\",\n      \"version\": \"1.0.0\"\n"
+                                   "    }]\n}\n"]),
+                 read(manifest(Tree))),
+    write(Work, "main.ern",
+          "export fn main() : Unit =\n    Io.println(Int.toString(Leaf.one()))\n"),
+    ?assertEqual({0, "", ""}, ern(Tree, Work, "build main.ern")),
+    ?assertEqual({0, "1\n", ""}, ern(Tree, Work, "run main.erc")).
+
+%% report §11.9: each directory and file the jobs write, every user may
+%% read and its owner alone may write, and a file its owner may run, every
+%% user may run, whatever the host's mask: under a mask of 077 the
+%% installation's package, its `lib`, the lock, the manifest, the package's
+%% directories and files, a file its owner may run, the build's directory
+%% and its compiled module, and an archive copied in
+modes_test_() ->
+    {timeout, 120, fun modes/0}.
+
+modes() ->
+    Tree = installation(),
+    Work = tmp(),
+    Leaf = package(Work, "leaf", "1.0.0", [], "export fn one() : Int =\n    1\n"),
+    write(Leaf, "priv/run.sh", <<"#!/bin/sh\n">>),
+    ok = file:change_mode(Leaf ++ "/priv/run.sh", 8#700),
+    ?assertEqual({0, "", ""}, ern(Tree, Work, "install leaf", "umask 077")),
+    Package = Tree ++ "/build/package",
+    ?assertEqual([{Package, 8#755}, {Package ++ "/lib", 8#755}, {Package ++ "/lib/.unpack", 8#644},
+                  {Package ++ "/package.conf", 8#644}],
+                 [{Path, mode(Path)} || Path <- [Package, Package ++ "/lib",
+                                                 Package ++ "/lib/.unpack",
+                                                 Package ++ "/package.conf"]]),
+    ?assertEqual([{"", 8#755}, {"VERSION", 8#644}, {"build", 8#755}, {"build/leaf.erc", 8#644},
+                  {"package.conf", 8#644}, {"priv", 8#755}, {"priv/run.sh", 8#755},
+                  {"src", 8#755}, {"src/leaf.ern", 8#644}],
+                 [{Name, mode(filename:join(lib(Tree) ++ "/leaf", Name))}
+                  || Name <- ["" | every_name(lib(Tree) ++ "/leaf")]]),
+    archive(Work, "tip", "1.0.0", "export fn two() : Int =\n    2\n"),
+    ?assertEqual({0, "", ""}, ern(Tree, Work, "install tip-1.0.0.tar.gz", "umask 077")),
+    ?assertEqual([8#644, 8#755, 8#644],
+                 [mode(lib(Tree) ++ Path) || Path <- ["/tip-1.0.0.tar.gz", "/tip/src",
+                                                      "/tip/build/tip.erc"]]).
+
+%% report §11.9, §11.1: an install of another version of a package
+%% replaces it, entry and directory, and compiles again the package that
+%% uses it, which a program over both then runs; what was kept aside is
+%% gone once the build has passed
+replaces_test_() ->
+    {timeout, 120, fun replaces/0}.
+
+replaces() ->
+    {Tree, Work} = leaf_and_mid(),
+    package(Work, "leaf2", "leaf", "1.1.0", [], "export fn one() : Int =\n    10\n"),
+    {0, "", Said} = ern(Tree, Work, "install --verbose leaf2"),
+    Lib = lib(Tree),
+    ?assert(lists:member("compiled Mid from " ++ Lib ++ "/mid/src/mid.ern to " ++ Lib
+                         ++ "/mid/build/mid.erc", string:split(Said, "\n", all))),
+    ?assertEqual(<<"1.1.0\n">>, read(Lib ++ "/leaf/VERSION")),
+    ?assertEqual([".unpack", "leaf", "mid"], names(Lib)),
+    ?assertMatch({match, _}, re:run(read(manifest(Tree)), "\"version\": \"1.1.0\"")),
+    ?assertEqual({0, "11\n", ""}, ern(Tree, Work, "run main.erc")).
+
+%% report §11.9, §11.1: a version a package that uses it does not build
+%% over: the build's error at that package's source, then the last line,
+%% what stays and the way out; the old version put back and built again,
+%% the manifest and `lib` as they stood, and a program over both runs as
+%% before
+dependent_fails_test_() ->
+    {timeout, 120, fun dependent_fails/0}.
+
+dependent_fails() ->
+    {Tree, Work} = leaf_and_mid(),
+    package(Work, "leaf2", "leaf", "2.0.0", [], "export fn one() : String =\n    \"one\"\n"),
+    Manifest = read(manifest(Tree)),
+    {1, "", Said} = ern(Tree, Work, "install leaf2"),
+    Lib = lib(Tree),
+    ?assert(lists:prefix(Lib ++ "/mid/src/mid.ern:2:", Said)),
+    ?assertEqual("ern install: mid 0.1.0 does not build over leaf 2.0.0, and leaf 1.0.0 stays;"
+                 " ern uninstall mid first", last_line(Said)),
+    ?assertEqual(<<"1.0.0\n">>, read(Lib ++ "/leaf/VERSION")),
+    ?assertEqual(Manifest, read(manifest(Tree))),
+    ?assertEqual([".unpack", "leaf", "mid"], names(Lib)),
+    ?assertEqual({0, "2\n", ""}, ern(Tree, Work, "run main.erc")).
+
+%% report §11.9: a package that does not compile is not installed, and the
+%% last line says what stays: the version that stood, or, where none
+%% stood, that none is installed, the installation's package then holding
+%% no manifest, as it stood
+itself_fails_test_() ->
+    {timeout, 120, fun itself_fails/0}.
+
+itself_fails() ->
+    Tree = installation(),
+    Work = tmp(),
+    package(Work, "leaf", "1.0.0", [], "export fn one() : Int =\n    \"one\"\n"),
+    {1, "", First} = ern(Tree, Work, "install leaf"),
+    ?assertEqual("ern install: leaf 1.0.0 does not build, and no leaf is installed",
+                 last_line(First)),
+    ?assertEqual([".unpack"], names(lib(Tree))),
+    ?assertNot(filelib:is_file(manifest(Tree))),
+    package(Work, "leaf", "1.0.0", [], "export fn one() : Int =\n    1\n"),
+    ?assertEqual({0, "", ""}, ern(Tree, Work, "install leaf")),
+    package(Work, "leaf2", "leaf", "1.1.0", [], "export fn one() : Int =\n    \"one\"\n"),
+    {1, "", Second} = ern(Tree, Work, "install leaf2"),
+    ?assertEqual("ern install: leaf 1.1.0 does not build, and leaf 1.0.0 stays", last_line(Second)),
+    ?assertEqual(<<"1.0.0\n">>, read(lib(Tree) ++ "/leaf/VERSION")).
+
+%% report §11.9: an installed package that does not build and does not use
+%% the package entered: its line names it and the way out; then `ern
+%% install` with no argument says it does not build, and `ern uninstall`
+%% of another package, which it does not need, puts that one back with the
+%% same kind of line
+other_fails_test_() ->
+    {timeout, 120, fun other_fails/0}.
+
+other_fails() ->
+    Tree = installation(),
+    Work = tmp(),
+    package(Work, "bar", "0.2.0", [], "export fn three() : Int =\n    3\n"),
+    ?assertEqual({0, "", ""}, ern(Tree, Work, "install bar")),
+    write(lib(Tree), "bar/src/bar.ern", "export fn three() : Int =\n    \"three\"\n"),
+    package(Work, "leaf", "1.0.0", [], "export fn one() : Int =\n    1\n"),
+    {1, "", Installed} = ern(Tree, Work, "install leaf"),
+    ?assertEqual("ern install: bar 0.2.0 does not build, and no leaf is installed; ern uninstall"
+                 " bar first", last_line(Installed)),
+    {1, "", Rebuilt} = ern(Tree, Work, "install"),
+    ?assertEqual("ern install: bar 0.2.0 does not build; ern uninstall bar, or ern install a"
+                 " version that does", last_line(Rebuilt)),
+    write(lib(Tree), "bar/src/bar.ern", "export fn three() : Int =\n    3\n"),
+    ?assertEqual({0, "", ""}, ern(Tree, Work, "install leaf")),
+    write(lib(Tree), "bar/src/bar.ern", "export fn three() : Int =\n    \"three\"\n"),
+    {1, "", Uninstalled} = ern(Tree, Work, "uninstall leaf"),
+    ?assertEqual("ern uninstall: bar 0.2.0 does not build, and leaf 1.0.0 stays; ern uninstall bar"
+                 " first", last_line(Uninstalled)),
+    ?assertEqual([".unpack", "bar", "leaf"], names(lib(Tree))).
+
+%% report §11.9: the build's rules in the two jobs' words, which name no
+%% manifest and speak of what is installed: a package that needs one not
+%% installed, and one that needs a later version than is installed, each
+%% refused with the way out, and the installation left as it stood
+needs_test_() ->
+    {timeout, 120, fun needs/0}.
+
+needs() ->
+    Tree = installation(),
+    Work = tmp(),
+    package(Work, "mid", "0.1.0", [{"leaf", "1.0.0"}], "export fn two() : Int =\n    2\n"),
+    ?assertEqual({1, "", "ern install: mid 0.1.0 needs leaf from 1.0.0, and no leaf is installed;"
+                         " ern install puts it there\n"},
+                 ern(Tree, Work, "install mid")),
+    ?assertEqual([".unpack"], names(lib(Tree))),
+    package(Work, "leaf", "1.0.0", [], "export fn one() : Int =\n    1\n"),
+    ?assertEqual({0, "", ""}, ern(Tree, Work, "install leaf")),
+    Manifest = read(manifest(Tree)),
+    package(Work, "mid", "0.1.0", [{"leaf", "1.2.0"}], "export fn two() : Int =\n    2\n"),
+    ?assertEqual({1, "", "ern install: mid 0.1.0 needs leaf from 1.2.0, and leaf 1.0.0 is"
+                         " installed; ern install puts a later one there\n"},
+                 ern(Tree, Work, "install mid")),
+    ?assertEqual(Manifest, read(manifest(Tree))),
+    ?assertEqual([".unpack", "leaf"], names(lib(Tree))).
+
+%%
+%% An archive
+%%
+
+%% report §11.9: a package entered from its archive, named as `ern unpack`
+%% reads one: the archive copied into `lib`, the package unpacked there,
+%% and the entry holding the archive's SHA-256; an archive not so named,
+%% one that holds no manifest and one whose `VERSION` says another version
+%% than its name are refused, naming the archive given, and the archive
+%% path that names nothing as §11 refuses it
+archive_test_() ->
+    {timeout, 120, fun archive_form/0}.
+
+archive_form() ->
+    Tree = installation(),
+    Work = tmp(),
+    Bytes = archive(Work, "leaf", "1.0.0", "export fn one() : Int =\n    1\n"),
+    ?assertEqual({0, "", "installed leaf 1.0.0 as " ++ lib(Tree) ++ "/leaf\n"},
+                 last_said(ern(Tree, Work, "install --verbose leaf-1.0.0.tar.gz"))),
+    ?assertEqual(Bytes, read(lib(Tree) ++ "/leaf-1.0.0.tar.gz")),
+    ?assertEqual([".unpack", "leaf", "leaf-1.0.0.tar.gz"], names(lib(Tree))),
+    ?assertMatch({match, _},
+                 re:run(read(manifest(Tree)), "\"sha256\": \"" ++ digest(Bytes) ++ "\"")),
+    ok = file:rename(Work ++ "/leaf-1.0.0.tar.gz", Work ++ "/leaf.tgz"),
+    ?assertEqual({1, "", "ern install: leaf.tgz is not named name-version.tar.gz, as a package's"
+                         " archive is\n"},
+                 ern(Tree, Work, "install leaf.tgz")),
+    ?assertEqual({1, "", "ern install: nosuch-1.0.0.tar.gz: no such file or directory\n"},
+                 ern(Tree, Work, "install nosuch-1.0.0.tar.gz")),
+    tar(Work ++ "/tip-1.0.0.tar.gz",
+        [{"tip-1.0.0/VERSION", <<"1.1.0\n">>},
+         {"tip-1.0.0/src/tip.ern", <<"export fn two() : Int =\n    2\n">>}]),
+    ?assertEqual({1, "", lines(["tip-1.0.0.tar.gz: holds no package.conf",
+                                "tip-1.0.0.tar.gz: holds tip 1.1.0, and its name says 1.0.0"])},
+                 ern(Tree, Work, "install tip-1.0.0.tar.gz")),
+    ?assertEqual([".unpack", "leaf", "leaf-1.0.0.tar.gz"], names(lib(Tree))).
+
+%%
+%% A directory's refusals
+%%
+
+%% report §11.9, §11: a package's directory held to its three files, its
+%% `VERSION`'s form, one namespace at the top of its `src`, a name no entry
+%% may give, and a copy of directories and regular files alone, a link and
+%% a named pipe refused; every refusal a line, each path outside the
+%% working directory written whole, and no package or manifest written
+directory_refusals_test_() ->
+    {timeout, 120, fun directory_refusals/0}.
+
+directory_refusals() ->
+    Tree = installation(),
+    Work = tmp(),
+    Bare = Work ++ "/bare",
+    write(Bare, "package.conf", manifest_text([])),
+    ?assertEqual({1, "", lines(["bare: holds no VERSION", "bare: holds no src"])},
+                 ern(Tree, Work, "install bare")),
+    Two = package(Work, "two", "1.0.0", [], "export fn one() : Int =\n    1\n"),
+    write(Two, "VERSION", "1.0\n"),
+    write(Two, "src/util.ern", "export fn u() : Int =\n    1\n"),
+    ?assertEqual({1, "", lines(["two/VERSION is not one line that holds a version",
+                                "two/src holds Two and Util at its top, and a package provides one"
+                                " namespace and what stands under it"])},
+                 ern(Tree, Work, "install two")),
+    Empty = package(Work, "empty", "1.0.0", [], "export fn one() : Int =\n    1\n"),
+    ok = file:delete(Empty ++ "/src/empty.ern"),
+    ?assertEqual({1, "", lines(["empty/src holds no module"])}, ern(Tree, Work, "install empty")),
+    package(Work, "json", "1.0.0", [], "export fn one() : Int =\n    1\n"),
+    ?assertEqual({1, "", lines(["json/src: the package json names Json, which a library of the"
+                                " toolchain's own provides"])},
+                 ern(Tree, Work, "install json")),
+    Linked = package(Work, "linked", "1.0.0", [], "export fn one() : Int =\n    1\n"),
+    write(Linked, "priv/real.so", <<"so">>),
+    ok = file:make_symlink("real.so", Linked ++ "/priv/libx.so"),
+    "" = os:cmd("mkfifo '" ++ Linked ++ "/priv/fifo'"),
+    ?assertEqual({1, "", lines(["linked/priv/fifo is neither a directory nor a regular file",
+                                "linked/priv/libx.so is neither a directory nor a regular file"])},
+                 ern(Tree, Work, "install linked")),
+    Outside = tmp(),
+    ?assertEqual({1, "", lines([Work ++ "/bare: holds no VERSION", Work ++ "/bare: holds no src"])},
+                 ern(Tree, Outside, "install " ++ Work ++ "/bare")),
+    ?assertEqual([".unpack"], names(lib(Tree))),
+    ?assertNot(filelib:is_file(manifest(Tree))).
+
+%% report §11.9, §11.2: a package's `ebin` is held to `ern unpack`'s tests
+%% against every other installed package's, and to the host's modules and
+%% the units' names, a line each
+ebin_test_() ->
+    {timeout, 120, fun ebin/0}.
+
+ebin() ->
+    Tree = installation(),
+    Work = tmp(),
+    Leaf = package(Work, "leaf", "1.0.0", [], "export fn one() : Int =\n    1\n"),
+    write(Leaf, "ebin/ern_shared_util.beam", <<"beam">>),
+    ?assertEqual({0, "", ""}, ern(Tree, Work, "install leaf")),
+    Mid = package(Work, "mid", "0.1.0", [], "export fn two() : Int =\n    2\n"),
+    write(Mid, "ebin/ern_shared_util.beam", <<"beam">>),
+    write(Mid, "ebin/lists.beam", <<"beam">>),
+    write(Mid, "ebin/ern@mid.beam", <<"beam">>),
+    ?assertEqual({1, "", lines(["mid: ern@mid.beam is named as a unit is",
+                                "mid: lists.beam is the host's own module, which is found first",
+                                "mid: ern_shared_util.beam is leaf's too, and the host loads"
+                                " one"])},
+                 ern(Tree, Work, "install mid")),
+    ?assertEqual([".unpack", "leaf"], names(lib(Tree))).
+
+%%
+%% With no argument
+%%
+
+%% report §11.9: `ern install` with no argument builds the installation's
+%% packages, a package whose build is not there among them; where the
+%% installation holds none it does nothing, and makes nothing
+no_argument_test_() ->
+    {timeout, 120, fun no_argument/0}.
+
+no_argument() ->
+    Bare = installation(),
+    Work = tmp(),
+    ?assertEqual({0, "", ""}, ern(Bare, Work, "install")),
+    ?assertNot(filelib:is_dir(Bare ++ "/build/package")),
+    {Tree, _} = leaf_and_mid(),
+    ok = file:del_dir_r(lib(Tree) ++ "/leaf/build"),
+    ok = file:del_dir_r(lib(Tree) ++ "/mid/build"),
+    {0, "", Said} = ern(Tree, Work, "install --verbose"),
+    ?assertEqual(["manifest " ++ manifest(Tree)], lists:sublist(string:split(Said, "\n", all), 1)),
+    ?assert(filelib:is_regular(lib(Tree) ++ "/leaf/build/leaf.erc")),
+    ?assert(filelib:is_regular(lib(Tree) ++ "/mid/build/mid.erc")).
+
+%%
+%% Uninstalling
+%%
+
+%% report §11.9, §11.7: `ern uninstall` refuses a name the installation
+%% does not name, where it holds no package and where it holds one, and a
+%% package another installed package needs, a line for each, before
+%% anything is removed; then takes the package out, its directory, its
+%% archive and its entry, and under `--verbose` says it
+uninstall_test_() ->
+    {timeout, 120, fun uninstall/0}.
+
+uninstall() ->
+    Bare = installation(),
+    Work = tmp(),
+    ?assertEqual({1, "", "ern uninstall: no leaf is installed\n"},
+                 ern(Bare, Work, "uninstall leaf")),
+    ?assertNot(filelib:is_dir(Bare ++ "/build/package")),
+    Tree = installation(),
+    archive(Work, "leaf", "1.0.0", "export fn one() : Int =\n    1\n"),
+    ?assertEqual({0, "", ""}, ern(Tree, Work, "install leaf-1.0.0.tar.gz")),
+    package(Work, "mid", "0.1.0", [{"leaf", "1.0.0"}], "export fn two() : Int =\n    2\n"),
+    package(Work, "top", "0.1.0", [{"leaf", "1.0.0"}], "export fn three() : Int =\n    3\n"),
+    ?assertEqual({0, "", ""}, ern(Tree, Work, "install mid")),
+    ?assertEqual({0, "", ""}, ern(Tree, Work, "install top")),
+    ?assertEqual({1, "", "ern uninstall: no nope is installed\n"},
+                 ern(Tree, Work, "uninstall nope")),
+    ?assertEqual({1, "", lines_of("uninstall", ["mid 0.1.0 needs leaf; ern uninstall mid first",
+                                                "top 0.1.0 needs leaf; ern uninstall top first"])},
+                 ern(Tree, Work, "uninstall leaf")),
+    ?assertEqual({0, "", ""}, ern(Tree, Work, "uninstall mid")),
+    ?assertEqual({0, "", "uninstalled top 0.1.0\n"},
+                 last_said(ern(Tree, Work, "uninstall --verbose top"))),
+    ?assertEqual({0, "", ""}, ern(Tree, Work, "uninstall leaf")),
+    ?assertEqual([".unpack"], names(lib(Tree))),
+    ?assertEqual(iolist_to_binary(["{\n  \"ernest\": \"", release(),
+                                   "\",\n  \"packages\": []\n}\n"]),
+                 read(manifest(Tree))).
+
+%%
+%% Before the work
+%%
+
+%% report §11.9, §11: the repository's own build refuses `ern install`, in
+%% each of its forms, and writes nothing; `ern uninstall` there is told no
+%% package is installed
+checkout_test() ->
+    Work = tmp(),
+    Ern = filename:join(ern_tree:tree(), "bin/ern"),
+    Refused = "ern install: this ern runs from its checkout, which holds no package; make install"
+        " PREFIX=dir installs one that does\n",
+    ?assertEqual({1, "", Refused}, run(Ern, Work, "install")),
+    ?assertEqual({1, "", Refused}, run(Ern, Work, "install leaf")),
+    ?assertEqual({1, "", "ern uninstall: no leaf is installed\n"},
+                 run(Ern, Work, "uninstall leaf")),
+    ?assertNot(filelib:is_dir(ern_tree:build("package"))).
+
+%% report §11.9: a job refuses an installation's package it cannot write,
+%% or, where there is none, the directory it would make it in, with the
+%% host's reason and who may, before it writes anything. Passed over where
+%% the host lets the test write what it may not, as it lets root
+write_refusal_test_() ->
+    {timeout, 120, fun write_refusal/0}.
+
+write_refusal() ->
+    Tree = installation(),
+    Work = tmp(),
+    package(Work, "leaf", "1.0.0", [], "export fn one() : Int =\n    1\n"),
+    Build = Tree ++ "/build",
+    ok = file:change_mode(Build, 8#555),
+    try
+        case file:read_file_info(Build) of
+            {ok, #file_info{access = read}} ->
+                ?assertEqual({1, "", "ern install: " ++ Build ++ ": permission denied; run ern"
+                                     " install as a user who may write there\n"},
+                             ern(Tree, Work, "install leaf")),
+                ?assertNot(filelib:is_dir(Build ++ "/package"));
+            _ ->
+                ok
+        end
+    after
+        ok = file:change_mode(Build, 8#755)
+    end,
+    ?assertEqual({0, "", ""}, ern(Tree, Work, "install leaf")),
+    Package = Build ++ "/package",
+    ok = file:change_mode(Package, 8#555),
+    try
+        case file:read_file_info(Package) of
+            {ok, #file_info{access = read}} ->
+                ?assertEqual({1, "", "ern uninstall: " ++ Package ++ ": permission denied; run ern"
+                                     " uninstall as a user who may write there\n"},
+                             ern(Tree, Work, "uninstall leaf"));
+            _ ->
+                ok
+        end
+    after
+        ok = file:change_mode(Package, 8#755)
+    end.
+
+%% report §11.9: an install started while another job holds the
+%% installation's `lib/.unpack` ends once the other lets it go, and
+%% installs. The wait is shown by order, and no wait is timed: before the
+%% holder lets go, the job's answer is looked for once without waiting, a
+%% weak check, since the job may not yet have asked for the lock
+lock_test_() ->
+    {timeout, 120, fun lock/0}.
+
+lock() ->
+    Tree = installation(),
+    Work = tmp(),
+    package(Work, "leaf", "1.0.0", [], "export fn one() : Int =\n    1\n"),
+    ok = filelib:ensure_path(lib(Tree)),
+    Self = self(),
+    Holder = spawn(fun() ->
+                       Self ! {held, ern_os:job_locked(lib(Tree) ++ "/.unpack")},
+                       receive stop -> ok end
+                   end),
+    ?assertEqual(locked, receive {held, Held} -> Held end),
+    spawn(fun() -> Self ! {run, ern(Tree, Work, "install leaf")} end),
+    Early = receive {run, Answer} -> {early, Answer} after 0 -> waiting end,
+    Holder ! stop,
+    ?assertEqual({waiting, {0, "", ""}}, {Early, receive {run, Said} -> Said end}),
+    ?assertEqual([".unpack", "leaf"], names(lib(Tree))).
+
+%% report §11, §11.7: `ern install` takes one path or none and `ern
+%% uninstall` one name, each count refused with what it takes and the
+%% help, before anything is read; `--verbose` and `--help` are their
+%% options, and `ern --help` names both jobs
+command_line_test() ->
+    Help = fun(Job, Text) -> {1, iolist_to_binary(["ern ", Job, ": ", Text, "; ern ", Job,
+                                                   " --help describes the job\n"])}
+           end,
+    ?assertEqual(Help("install", "one directory or archive, or none is taken, and 2 were given"),
+                 said(["install", "a", "b"])),
+    ?assertEqual(Help("uninstall", "a package's name is required"), said(["uninstall"])),
+    ?assertEqual(Help("uninstall", "one package's name is taken, and 2 were given"),
+                 said(["uninstall", "a", "b"])),
+    ?assertEqual({1, <<"ern install: --load-path is not an option of ern install; ern build, ern"
+                       " doc, ern run, ern test and ern shell take it\n">>},
+                 said(["install", "--load-path", "x"])),
+    Usage = os:cmd(filename:join(ern_tree:tree(), "bin/ern") ++ " --help"),
+    ?assertNotEqual(nomatch, string:find(Usage, "\n  install    enter a package")),
+    ?assertNotEqual(nomatch, string:find(Usage, "\n  uninstall  take a package out")),
+    InstallHelp = os:cmd(filename:join(ern_tree:tree(), "bin/ern") ++ " install --help"),
+    ?assert(lists:prefix("Usage: ern install [--verbose] [dir | name-version.tar.gz]\n",
+                         InstallHelp)).
+
+%%
+%% The installation and its packages
+%%
+
+%% An installation of Ernest under a fresh directory that holds no
+%% installation's package (ern_helpers:installation/2): its tree.
+installation() ->
+    ern_helpers:installation(tmp(), none).
+
+%% An installation whose packages are `leaf` 1.0.0, whose `one()` gives 1,
+%% and `mid` 0.1.0, which needs it and whose `two()` gives one more, and a
+%% working directory beside it that holds `main.erc`, built over both,
+%% which prints `Mid.two()`.
+leaf_and_mid() ->
+    Tree = installation(),
+    Work = tmp(),
+    package(Work, "leaf", "1.0.0", [], "export fn one() : Int =\n    1\n"),
+    package(Work, "mid", "0.1.0", [{"leaf", "1.0.0"}],
+            "export fn two() : Int =\n    Leaf.one() + 1\n"),
+    ?assertEqual({0, "", ""}, ern(Tree, Work, "install leaf")),
+    ?assertEqual({0, "", ""}, ern(Tree, Work, "install mid")),
+    write(Work, "main.ern", "export fn main() : Unit =\n    Io.println(Int.toString(Mid.two()))\n"),
+    ?assertEqual({0, "", ""}, ern(Tree, Work, "build main.ern")),
+    {Tree, Work}.
+
+%% The directory Dir/Name of the package Name at Version, its manifest
+%% naming Needs, each a name and the least version, and its one module
+%% `src/<name>.ern`, Source; a directory there before is replaced. The
+%% five-argument form names the directory Directory and the package Name.
+package(Dir, Name, Version, Needs, Source) ->
+    package(Dir, Name, Name, Version, Needs, Source).
+
+package(Dir, Directory, Name, Version, Needs, Source) ->
+    Package = filename:join(Dir, Directory),
+    _ = file:del_dir_r(Package),
+    write(Package, "package.conf", manifest_text(Needs)),
+    write(Package, "VERSION", [Version, "\n"]),
+    write(Package, "src/" ++ Name ++ ".ern", Source),
+    Package.
+
+%% The archive Dir/Name-Version.tar.gz of the package Name at Version, its
+%% manifest naming none and its one module Source: its bytes.
+archive(Dir, Name, Version, Source) ->
+    Top = Name ++ "-" ++ Version,
+    Path = filename:join(Dir, Top ++ ".tar.gz"),
+    tar(Path, [{Top ++ "/package.conf", manifest_text([])},
+               {Top ++ "/VERSION", list_to_binary([Version, "\n"])},
+               {Top ++ "/src/" ++ Name ++ ".ern", list_to_binary(Source)}]),
+    read(Path).
+
+%% A tar archive compressed by gzip at Path, of Files, each its name and
+%% its bytes, as the host's `erl_tar` writes one.
+tar(Path, Files) ->
+    ok = erl_tar:create(Path, [{Name, iolist_to_binary(Bytes)} || {Name, Bytes} <- Files],
+                        [compressed]).
+
+%% A manifest naming Needs, each a name and a version, written for the
+%% running release.
+manifest_text(Needs) ->
+    iolist_to_binary(["{\"ernest\": \"", release(), "\", \"packages\": [",
+                      lists:join(", ", [["{\"name\": \"", Name, "\", \"version\": \"", Version,
+                                         "\"}"] || {Name, Version} <- Needs]),
+                      "]}\n"]).
+
+%% The running release, the three numbers of the version text.
+release() ->
+    lists:takewhile(fun(Char) -> Char =/= $- andalso Char =/= $+ end,
+                    ern_release:version_text()).
+
+%% Report §11.9: an archive's SHA-256 as a manifest writes one.
+digest(Bytes) ->
+    binary_to_list(binary:encode_hex(crypto:hash(sha256, Bytes), lowercase)).
+
+%% The installation's package's `lib` and its manifest, of the tree Tree.
+lib(Tree) ->
+    Tree ++ "/build/package/lib".
+
+manifest(Tree) ->
+    Tree ++ "/build/package/package.conf".
+
+%%
+%% What a run says and leaves
+%%
+
+%% The launcher of the installation's tree Tree run in the working
+%% directory Dir with the words Words, after the shell's command Before
+%% where it is given: its status, what it wrote on standard output and what
+%% it wrote on standard error.
+ern(Tree, Dir, Words) ->
+    ern(Tree, Dir, Words, "true").
+
+ern(Tree, Dir, Words, Before) ->
+    run(Tree ++ "/bin/ern", Dir, Words, Before).
+
+run(Ern, Dir, Words) ->
+    run(Ern, Dir, Words, "true").
+
+run(Ern, Dir, Words, Before) ->
+    Err = filename:join(tmp(), "err"),
+    Said = os:cmd(lists:flatten(["cd '", Dir, "' && ", Before, " && '", Ern, "' ", Words,
+                                 " < /dev/null 2> '", Err, "'; echo \"status:$?\""])),
+    [Out, Status] = string:split(Said, "status:", trailing),
+    {list_to_integer(string:trim(Status)), Out, binary_to_list(read(Err))}.
+
+%% A job run in this host by its words, ern_cli:ern/2: its status, and what
+%% it wrote on standard error.
+said(Args) ->
+    Device = ern_helpers:device(),
+    Status = ern_cli:ern(Args, Device),
+    {Status, ern_helpers:device_bytes(Device)}.
+
+%% A run's answer with only the last line it wrote on standard error.
+last_said({Status, Out, Err}) ->
+    {Status, Out, last_line(Err) ++ "\n"}.
+
+last_line(Text) ->
+    lists:last(string:split(string:trim(Text, trailing, "\n"), "\n", all)).
+
+%% Refusals as `ern install` writes them, each after its name; and as the
+%% job Job writes them.
+lines(Lines) ->
+    lines_of("install", Lines).
+
+lines_of(Job, Lines) ->
+    lists:flatten([["ern ", Job, ": ", Line, "\n"] || Line <- Lines]).
+
+%% Lines as `--verbose` writes them.
+said_lines(Lines) ->
+    lists:flatten([[Line, "\n"] || Line <- Lines]).
+
+tmp() ->
+    ern_helpers:tmp("ern_installation_").
+
+write(Dir, Relative, Bytes) ->
+    ern_helpers:write(Dir, Relative, Bytes).
+
+read(Path) ->
+    {ok, Bytes} = file:read_file(Path),
+    Bytes.
+
+%% The names in Dir, dot names among them, sorted.
+names(Dir) ->
+    {ok, Names} = file:list_dir_all(Dir),
+    lists:sort(Names).
+
+%% Every name under Dir, each its path from Dir, in order.
+every_name(Dir) ->
+    lists:sort(lists:append([[Name | [filename:join(Name, Under) || Under <- every_name(Path)]]
+                             || Name <- names(Dir), Path <- [filename:join(Dir, Name)],
+                                filelib:is_dir(Path)]
+                            ++ [[Name] || Name <- names(Dir),
+                                          not filelib:is_dir(filename:join(Dir, Name))])).
+
+%% The permission bits of the file at Path, no link followed.
+mode(Path) ->
+    {ok, #file_info{mode = Mode}} = file:read_link_info(Path),
+    Mode band 8#7777.

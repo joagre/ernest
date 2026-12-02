@@ -4,10 +4,11 @@
 %% fields in the file's order and twice where the file gives one twice, and
 %% an object's fields held to the names it knows. A fault is said in the
 %% same words in either file; the reader of the file says it, after the
-%% file's name, `ernest.conf: is not JSON`.
+%% file's name, `ernest.conf: is not JSON`. And written the one way, in one
+%% layout, by `ern config` and by `ern install` (written/1).
 -module(ern_conf).
 
--export([decoded/1, pairs/3, fields/3, quoted/1]).
+-export([decoded/1, pairs/3, fields/3, quoted/1, written/1]).
 
 -type value() :: {object, [{binary(), value()}]} | [value()] | binary() | number() | boolean()
                | null.
@@ -88,3 +89,20 @@ quoted(Text) ->
 
 text(Name) ->
     unicode:characters_to_list(Name).
+
+%% Report §11.3, §11.9: Value as a file of the toolchain's own is written,
+%% by the host's JSON formatter, each object `{object, Fields}` with its
+%% fields in the order given, two spaces a level, and a line feed at its
+%% end: the layout `ern config` writes `ernest.conf` in, and `ern install`
+%% the installation's manifest.
+-spec written(value() | map()) -> iodata().
+written(Value) ->
+    json:format(Value, fun ordered/3, #{indent => 2}).
+
+%% An object whose fields keep the order given, for the host's JSON
+%% formatter, which writes a map's fields in the order of their names;
+%% every other value as the formatter writes it.
+ordered({object, Fields}, Encode, State) ->
+    json:format_key_value_list_checked(Fields, Encode, State);
+ordered(Value, Encode, State) ->
+    json:format_value(Value, Encode, State).

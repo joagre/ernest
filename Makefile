@@ -31,6 +31,7 @@ JOBS := $(shell getconf _NPROCESSORS_ONLN 2>/dev/null || echo 4)
 # Every Ernest source of the repository, which `make format` lays out and
 # the Emacs mode's tests read (report §11.6, docs/design/emacs_mode.md).
 ERNEST_SOURCES = src/stdlib/*.ern src/shell/ernest/*.ern src/shell/ernest/shell/*.ern \
+		src/shell/ernest/unpack/*.ern \
 		examples/*.ern \
 		examples/upgrade/*/*.ern \
 		test/fixtures/*/*.ern test/fixtures/programs/modules/*.ern \
@@ -128,12 +129,13 @@ lib-http: lib-time lib-uri
 $(filter-out lib-markdown lib-http,$(LIB_BUILDS)): lib-%: stdlib
 	@bin/ern build --verbose --source-root src/libs/$* --build-root build/libs/$* src/libs/$*
 
-# The shell, written in Ernest (report §11.2), and `ern unpack`'s Ernest
-# beside it (§11.9): src/shell/ compiled by ern build into build/shell,
-# where `ern shell` and `ern unpack` load them by namespace, with
+# The shell, written in Ernest (report §11.2), and the Ernest of `ern
+# unpack`, `ern install` and `ern uninstall` beside it (§11.9): src/shell/
+# compiled by ern build into build/shell, where the jobs load them by
+# namespace, with
 # libs/ansi and libs/markdown, which the shell renders and styles
 # documentation with, libs/ets, whose `ownedCount` it says an input's
-# tables by, and libs/crypto, whose `sha256` the job checks an archive by,
+# tables by, and libs/crypto, whose `sha256` the jobs check an archive by,
 # each compiled against from its build under build/libs.
 shell: lib-ansi lib-markdown lib-ets lib-crypto
 	@bin/ern build --verbose --build-root build/shell src/shell
