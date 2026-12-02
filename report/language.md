@@ -1533,6 +1533,7 @@ Every technical term this report introduces, with a gloss and the section that d
 - **host** — the host runtime Ernest runs on, a rule of which is Ernest's only where the report states it as Ernest's own. §0.
 - **identity** — what a reference to a definition names: a function's or a type's hash, a binding's qualified name with its definition's hash. §8.7.
 - **inferred restriction** — the equality constraint or process-only, inferred from a body; where there is none, written on a foreign type's parameter or given by §4.7 and §9. §3.9.
+- **installation's package** — the package an installation of Ernest holds in its own tree, which `ern install` and `ern uninstall` alone write, and the root package of a job that reads no manifest of a directory. §11.9.
 - **interpolation** — a string between double quotes that holds a hole at least, an expression of type `String` and no literal. §2.5, Appendix H.
 - **interrupt** — the host's signal `SIGINT`, which ends the Ernest program at once; sent to a running program by `Os.signal`. §8.6, Appendix E.23.
 - **irrefutable pattern** — a pattern that cannot fail. §5.10.
@@ -1546,14 +1547,14 @@ Every technical term this report introduces, with a gloss and the section that d
 - **loss** — a connection closed by the network, by the host for its silence or at a faulty frame, and not by a node's end in order. §8.7.
 - **mailbox** — the queue of values a process receives. §6.
 - **mailbox type** — the `M` in `(A) -> B receiving M`; the type of the process's mailbox. §6.1.
-- **manifest** — `package.conf`, the file that makes a directory a package: the least release of Ernest the package is written for, and an entry for each package its modules use, directly or through another package. §11.9.
+- **manifest** — `package.conf`, the file that makes a directory a package: the least release of Ernest the package is written for, an entry for each package its modules use, directly or through another package, and, where it says so, that those packages are the installation's. §11.9.
 - **`match`** — the pattern-matching expression form. §5.9.
 - **measure** — one of the host's measures a node runs, `cpu`, `memory` or `disk`, named in `ernest.conf`. §12.5, Appendix C.
 - **member** — an operator, `compare` or `negate` of a type, in the type's nested namespace, reached by its operator or `compare` alone. §4.2, §4.5, §4.9.
 - **module** — a single Ernest source file (`.ern`); the unit of compilation and namespace. §4.1.
 - **monitor** — `monitor(p, wrap)`; sends `wrap(d)` to the caller when the process `p` dies. §6.9, §9.5.
 - **named field** — a field on a constructor identified by name, not position. §3.5.
-- **named package** — a package the root package's manifest names, which stands under the root package's `lib`. §11.9.
+- **named package** — a package the root package's manifest names, which stands under the root package's `lib`, or under the installation's package's where the manifest says so. §11.9.
 - **namespace** — the dotted prefix of a name; equal to the module's path. §4.2.
 - **`Never`** — the type with no values; as a mailbox type, a process that cannot receive. §3.7, §6.8.
 - **node** — one running runtime, started with a configuration directory and identified by its key. §8.3, §8.7.
@@ -1597,7 +1598,7 @@ Every technical term this report introduces, with a gloss and the section that d
 - **restart** — `restarting`'s run of its function again after a fault, or when a `Supervisor` asks, in the same process with its address, its mailbox emptied. §6.9.
 - **restart limit** — `RestartLimit(restarts, within)`, how many faults a restarting function or a group takes within a time, or `Unlimited`. §6.9, Appendix E.22.
 - **rigid** — of a type variable an annotation names, which means every type its inferred restrictions admit. §3.9.
-- **root package** — the package whose manifest a job reads: the directory `--package-dir` names, or without that option the directory the job is started in, where the job is given no file or directory, or one under it. §11.9.
+- **root package** — the package whose manifest a job reads: the directory `--package-dir` names, or without that option the directory the job is started in, where it holds a manifest and the job is given no file or directory, or one under it, and otherwise the installation's package. §11.9.
 - **runner** — what `ern run`, `ern test` and `ern shell` start: it starts the system processes and calls the entry point. §11.2.
 - **runtime** — the system that runs Ernest programs. §10.
 - **scrutinee** — the value a `match` matches. §5.9.
