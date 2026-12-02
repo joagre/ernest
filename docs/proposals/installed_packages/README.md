@@ -25,20 +25,34 @@ Forms weighed for a manifest whose packages are the installation's, and for two 
 - **`ern install` as the build while a package is written.** It runs under `sudo` at each compile, reports an error at the copy's path, and runs no test before the package is installed.
 - **Two installs at once left as a limit.** Each writes the manifest whole, so one would report success and lose its entry. The lock is the one an archive's unpacking holds already.
 
-## To read before it is ready
+## Read against its owners
 
-Each owner the proposal touches, and what the reading must settle there.
+Read on 2026-12-02, the report's sections, `ern_cli:root_package/3`, `ern_package`, `docs/design/install.md` and ernest-template's Makefile. Each owner the proposal touches, and what it gains or loses when the report is written. The design did not move. Four points wait for the user, and stand last.
 
-- §11's opening: the jobs' list, the sentence on what a job reads from the directory it is started in, and the sentence on whom a job trusts.
-- §11.1: the source root's and the build root's defaults, which name the root package's `src` and `build`, and `--verbose`'s lines.
-- §11.2: the load path, a bare node's, `--package-dir`, and the shell's `--source-root`.
-- §11.7 and §11.8: the two jobs' options and exit statuses.
-- §11.9, whole. Three cases it must settle: a job started in a project and given a path outside it, which reads no manifest today; `ern unpack` started where there is no manifest, which is refused today and should stay so; and the test of a directory every user may write, which the installation's is not held to.
-- §11.9 again, for the manifest's field: the manifest's form, which is an object of two fields today, and the faults of a field's value; the order of a root package's refusals; each rule of **The build**, the one that holds a named package's need to the root package's entry among them, and a cycle that passes through the root package; the load path's sentence, which places a named package under `lib`; a `--package-dir` that names such a root package; and `ern unpack`, its `--verbose` line among it.
-- §11.9's sentences on `lib/.unpack`, the lock `ern unpack` holds: the two jobs hold the same file in the installation's `lib` for the whole of their work, and what a link there or a file the job cannot write gives.
-- §8.7 and §4.2, to confirm that no sentence changes.
-- Appendix F, *root package* and *named package*.
-- `docs/design/install.md` and `tools/install.sh`: the layout gains `build/package`, and `make install` names the packages it removes with the old tree.
-- `docs/development.md`: a checkout's `build/package`.
-- The guide's section on packages, `release/README.md` and the first hour.
-- The plan's item 179, and ernest-template's `make install`, asked on its tracker once this is built. Whether a checkout made from the template may say that its packages are the installation's is asked there too.
+- **§11's opening.** The jobs' list gains `ern install` and `ern uninstall`, the first taking one path and the second one name. The sentence on what a job reads from the directory it is started in gains the installation's package, read where the job reads no manifest of a directory, and the installation's `lib`, read where a manifest says so. The sentence on whom a job trusts gains that the installation's package is trusted as the toolchain's own tree is. The sentence on two jobs that write one file at once stands: the lock keeps two installs apart.
+- **§11.1.** Nothing changes in the defaults. They name the root package's `src` and `build`, and the installation's package has neither, so a file elsewhere takes the working directory as before. `--verbose` writes the manifest it read by its path, and each package's line gains its place where the packages are the installation's.
+- **§11.2.** The load path's sentence stands, since it leaves a named package's place to §11.9. So do a bare node's and the shell's `--source-root`, whose default falls through to the working directory. A `--package-dir` that names a package whose manifest holds the field takes that package's packages from the installation, with no rule of its own.
+- **§11.7 and §11.8.** `--verbose` gains the two jobs. No option is new, and a refused install exits with status 1 as any refusal does.
+- **§11.9, the manifest.** An object of three fields, the third one optional, and a value of it that is not `"installation"` is a fault of form in a named package's manifest too.
+- **§11.9, the root package.** A job that reads no manifest of a directory takes the installation's. `ern unpack` started where there is none stays refused. The test of a directory every user may write is held of the working directory as today and not of the installation's package. The order of a root package's refusals keeps its places: a package not installed, or installed too early, stands where one not under `lib` stands.
+- **§11.9, the load path and the build.** A named package's build and `ebin` are placed under the installation's `lib` where the manifest says so. The rule that holds a named package's need to the root package's entry keeps its half on the name and drops its half on the version there. `ern build` builds no named package there, as `ern doc` builds none anywhere.
+- **§11.9, `ern unpack`.** Under the field it unpacks nothing, holds no lock and makes no `lib`, and `--verbose` says where each package stands. The sentences on `lib/.unpack` gain the two jobs, which hold the same name in the installation's `lib` for the whole of their work.
+- **§4.2 and §8.7.** Nothing changes: both speak of a named package and of a node's whole load path.
+- **Appendix F.** *root package* gains the installation's, *named package* its second place, *manifest* the field, and the installation's package is a term of its own.
+- **`docs/design/install.md` and `tools/install.sh`.** The layout gains `build/package`. The stage of a checkout does not take the checkout's own `build/package`. `make install` names the packages it removes by each directory's name and its `VERSION`, since it runs no `ern` and reads no JSON.
+- **`docs/development.md`.** A checkout's `build/package` goes at `make clean`, and a toolchain built again refuses each package at load.
+- **The guide, the FAQ and the site.** The guide's 9.6 and its list of jobs, the FAQ's three answers on packages, and `site/projects.md`'s sentence that no project is installed with Ernest. The release's README and the first hour name no package today, and gain the step item 179 decides.
+- **ernest-template**, asked on its tracker once this is built. Its `make install` in a library says today that there is nothing to install, and becomes `ern install` of the staged tree. Its `make test` builds a dependent whose `lib` links to the checkout's `lib`, which a package under the field does not have. Its `make install` of an application copies the packages from `lib` into the installed tree, and under the field copies none: the launcher's `--package-dir` then names a package whose packages are the installation's.
+- **The plan's item 179**, read again against the proposal before it is built.
+
+## What the reading left for the user
+
+1. **A job started in a project and given a path outside it.** It reads no manifest today. The reading has it take the installation's package, as a job started anywhere else does, so that a program runs the same from every directory.
+2. **A job started below a package's directory**, `cd src && ern build foo.ern`. No job looks upward for a manifest (the log's entry of 2026-11-14), so it takes the installation's package. Before `foo` is installed it builds, and sees every installed package. After, it is refused at `foo`'s own namespace, and the refusal's advice, to give the module another name, is wrong there.
+3. **`ern build` given a path under the installation's `lib`.** The refusal ends `which ern build builds`, where `ern install` builds it.
+4. **A cycle through the package itself**, under the field: `foo` names `bar`, and the installed `bar` names `foo`. The checkout is told that no entry names `foo`, and an entry for `foo` then refuses `foo`'s own modules. The install refuses the cycle by its own rule.
+
+## Not read, and not run
+
+- The guide's 9.6 and the FAQ were found by their lines and not read whole.
+- Of the field, one probe stands: a job reads another tree's built package as it stands. The least version, a package not named being unseen, and `ern unpack` unpacking nothing are argued and cannot run before the code.
