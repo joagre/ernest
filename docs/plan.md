@@ -109,7 +109,8 @@ written and decided, and its build is not planned yet, the items after it going 
 - **197. A package installed once**, a proposal, decided with the user on 2026-12-02 (the
   log's *A Package Installed Once*). The first user's case: a package's author runs
   `make install` in the package, once, and then uses it with no manifest, no `lib` and
-  no flag, in `ern shell` and in a file of one module in any directory. Today a package
+  no flag, in `ern shell` and in a file of one module in any directory, and builds a
+  package that uses it where that one stands, with no `lib`. Today a package
   reaches a program only by a manifest in the program's directory, or by `--load-path`
   and `--libs-dir` at each command (§11.2, §11.9). Without the item, item 179 would
   make the first hour meet it, `examples/web_server.ern`, one file, becoming a directory
@@ -119,8 +120,11 @@ written and decided, and its build is not planned yet, the items after it going 
   [`proposals/installed_packages/proposal.md`](proposals/installed_packages/proposal.md):
   one mechanism, the manifest. The installation holds a package of its own in the
   toolchain's tree, a job started where there is no manifest takes it as its root
-  package, and `ern install` and `ern uninstall` alone write it. The log's entries of
-  2026-12-02 argue it, from *Two Mechanisms, Doubted* on.
+  package, and `ern install` and `ern uninstall` alone write it, one at a time. A
+  manifest may say that its packages are the installation's, `"lib": "installation"`,
+  and a package is then built where it stands over those it names. The log's entries of
+  2026-12-02 argue it, from *Two Mechanisms, Doubted* on, the last two *A Package Built
+  Over the Installation* and *One Install at a Time*.
 
   It stays a proposal, the user's word of 2026-12-02 (the log's *The Proposal Stands
   Alone*): it may be read by its first user before anything is built, and it is written

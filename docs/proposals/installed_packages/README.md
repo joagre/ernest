@@ -10,7 +10,7 @@ Nothing flows from it into the report until the user says it is ready.
 
 ## Where its history is
 
-The proposal stands alone and names no form that was left. The log's entries of 2026-12-02 hold them, from *A Package Installed Once* to *The Proposal Stands Alone*: a first form, a package installed by a mechanism of its own, was decided point by point and then found too complicated, and its proposal stands at `c40a6f55`. The notes that came before the proposal stood here as `notes.md` until that day, and what they held is in the proposal.
+The proposal stands alone and names no form that was left. The log's entries of 2026-12-02 hold them, from *A Package Installed Once* to *The Proposal Stands Alone*: a first form, a package installed by a mechanism of its own, was decided point by point and then found too complicated, and its proposal stands at `c40a6f55`. Two entries of that day came after: *A Package Built Over the Installation*, for a manifest whose packages are the installation's, and *One Install at a Time*. The notes that came before the proposal stood here as `notes.md` until that day, and what they held is in the proposal.
 
 ## Set aside, and not in the proposal
 
