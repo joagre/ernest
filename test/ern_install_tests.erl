@@ -44,6 +44,8 @@ parts({Base, Ms}) ->
                {timeout, Bound(2), {"a bin/ern of a person's own", fun() -> own(Base) end}},
                {timeout, Bound(1), {"a prefix that cannot be written",
                                     fun() -> closed(Base) end}},
+               {timeout, Bound(2), {"the packages kept by a new installation",
+                                    fun() -> kept(Base) end}},
                {timeout, Bound(2), {"the release archive", fun release/0}}]}.
 
 %% docs/design/install.md: make install writes the tree under a
@@ -230,6 +232,58 @@ closed(Base) ->
             ?assertEqual({ok, []}, file:list_dir(Base ++ "/closed")),
             ok = file:change_mode(Base ++ "/closed", 8#755)
     end.
+
+%% docs/design/install.md, report §11.9: make install over an installation
+%% keeps the installation's package, the package's directory, its source
+%% and its entry in the manifest, and removes its build alone, naming the
+%% package on a line of standard output, which an install with no package
+%% writes none of; a program outside any project over the package is then
+%% refused with the way out, and builds and runs once `ern install` with
+%% no argument has built it; make uninstall takes the package with the
+%% tree. Written with the code.
+kept(Base) ->
+    Prefix = Base ++ "/k",
+    Work = Base ++ "/k-work",
+    Make = fun(Job) ->
+               ern_integration_tests:succeed("make -s -C .. " ++ Job ++ " PREFIX=" ++ Prefix
+                                             ++ " 2>" ++ Base ++ "/k-make.err")
+           end,
+    ?assertEqual([], [Line || Line <- lines(Make("install")), lists:prefix("kept:", Line)]),
+    Leaf = Work ++ "/leaf",
+    ok = filelib:ensure_path(Leaf ++ "/src"),
+    ok = file:write_file(Leaf ++ "/package.conf",
+                         ["{\"ernest\": \"", version(), "\", \"packages\": []}\n"]),
+    ok = file:write_file(Leaf ++ "/VERSION", <<"1.0.0\n">>),
+    ok = file:write_file(Leaf ++ "/src/leaf.ern", <<"export fn one() : Int =\n    1\n">>),
+    ok = file:write_file(Work ++ "/main.ern", <<"export fn main() : Unit =\n"
+                                                "    Io.println(Int.toString(Leaf.one()))\n">>),
+    Ern = Prefix ++ "/bin/ern",
+    InWork = fun(Command) -> ern_integration_tests:sh(Ern ++ " " ++ Command, [{cd, Work}]) end,
+    ?assertEqual({0, <<>>}, InWork("install leaf")),
+    Package = Prefix ++ "/lib/ernest/build/package",
+    ?assert(filelib:is_regular(Package ++ "/lib/leaf/build/leaf.erc")),
+    {ok, Manifest} = file:read_file(Package ++ "/package.conf"),
+    ?assertMatch({_, _}, binary:match(Manifest, <<"\"name\": \"leaf\"">>)),
+    ?assert(lists:member("kept: leaf 1.0.0; ern install builds them", lines(Make("install")))),
+    ?assertEqual({ok, Manifest}, file:read_file(Package ++ "/package.conf")),
+    ?assert(filelib:is_regular(Package ++ "/lib/leaf/src/leaf.ern")),
+    ?assert(filelib:is_regular(Package ++ "/lib/leaf/VERSION")),
+    ?assertNot(filelib:is_dir(Package ++ "/lib/leaf/build")),
+    {1, Refused} = InWork("build main.ern"),
+    ?assertEqual("main.ern:2:29: no module Leaf under the source root or on the load path;"
+                 " leaf 1.0.0 is installed and not built; ern install builds it",
+                 hd(lines(Refused))),
+    ?assertEqual({0, <<>>}, InWork("install")),
+    ?assertEqual({0, <<>>}, InWork("build main.ern")),
+    ?assertEqual({0, <<"1\n">>}, InWork("run main.erc")),
+    _ = Make("uninstall"),
+    ?assertNot(filelib:is_dir(Prefix ++ "/lib/ernest")),
+    ?assertEqual([],
+                 [File || File <- filelib:wildcard(Prefix ++ "/**/*"), not filelib:is_dir(File)]).
+
+%% The lines of a command's output.
+lines(Output) ->
+    string:lexemes(binary_to_list(Output), "\n").
 
 %% A command run in the work directory under Base: its status and output.
 in_work(Base, Command) ->

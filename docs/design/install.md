@@ -2,7 +2,7 @@
 
 Status: the installation's design note, which changes when the installation does. It is not a proposal, and not authoritative.
 
-How the installation is built, from a checkout and from the release archive; the README and the archive's own README tell a user how to install. The plan's MVP 2.95 decided it, and the log's *`bin/ern` Is a Launcher*, *The Layout Under the Prefix*, *One Archive, Compiled Where It Is Installed*, *The Release Has a README of Its Own*, *The Layout Completed* and *The First Start's Schedulers* argue it. `installation_test_` in `test/ern_install_tests.erl` and `working_directory_test_` in `test/ern_integration_tests.erl` test it.
+How the installation is built, from a checkout and from the release archive; the README and the archive's own README tell a user how to install. The plan's MVP 2.95 decided it, and the log's *`bin/ern` Is a Launcher*, *The Layout Under the Prefix*, *One Archive, Compiled Where It Is Installed*, *The Release Has a README of Its Own*, *The Layout Completed*, *The First Start's Schedulers* and *The Packages Stay Across a New `ern`* argue it. `installation_test_` in `test/ern_install_tests.erl` and `working_directory_test_` in `test/ern_integration_tests.erl` test it.
 
 ## The layout
 
@@ -21,6 +21,9 @@ lib/ernest/                      the toolchain's tree, bin/ and build/ as the re
     build/shell/                 the shell, compiled, and ebin/, its host half
     build/libs/<name>/           each library, compiled, a root of every load path, with
                                  its shim where it has one
+    build/package/               the installation's package, its manifest and lib/, which
+                                 ern install and ern uninstall write (report §11.9) and
+                                 make install keeps
     installed                    every file put outside the tree
 share/man/man1/ern.1             §11 of the report
 share/man/man3/Ernest.*.3ern     the prelude's page, each module's and each library's (report §11.4)
@@ -64,6 +67,10 @@ It needs `sh`, `readlink` and `iconv`, and uses `nproc` or `getconf` where eithe
 
 ## Removing it
 
-The tree's `installed` lists every file put outside it, one a line, relative to the prefix, and each directory of the installation's own with a slash after it, `share/doc/ernest/` and each beneath it, each listed before the one that holds it. `make uninstall` removes the files, then those directories, in that order, where they are empty, then the tree; a file of the user's in `share/man/man3` stays, and so does every directory the prefix shares. `make install` first removes an installation already in the prefix the same way.
+The tree's `installed` lists every file put outside it, one a line, relative to the prefix, and each directory of the installation's own with a slash after it, `share/doc/ernest/` and each beneath it, each listed before the one that holds it. `make uninstall` removes the files, then those directories, in that order, where they are empty, then the tree, the installed packages with it; a file of the user's in `share/man/man3` stays, and so does every directory the prefix shares.
 
-Neither target changes anything where it cannot write. Each first checks every directory it must write, or, for one not there yet, the nearest one above it that is, and stops with that directory's name and the two ways out: to run as a user who can write there, or to give another `PREFIX`. `make install` refuses a `lib/ernest` or a `bin/ern` that is not an installation of Ernest, and `make uninstall` a prefix that holds none.
+`make install` over an installation already in the prefix removes the files and directories the old tree lists the same way, and everything of the tree but `build/package`. There it removes each package's `build`, `lib/<name>/build`, which a new `ern` refuses, and keeps the rest where it stands: the manifest, each package's directory, the archives, the lock and any leftover of an install. Nothing is moved aside, and `installed` goes only as the new one is copied over it, so an interrupted run leaves an installation that the next `make install` takes, its packages in place.
+
+Where `make install` keeps a package, it writes one line to standard output, each directory of `build/package/lib` whose name begins with no dot in the C locale's order, by its name and the first line of its `VERSION`, or by its name alone where it has no `VERSION` to read: `kept: epx 0.3.0, http 0.1.0; ern install builds them`. `ern install` with no argument builds them (report §11.9).
+
+Neither target changes anything where it cannot write. Each first checks every directory it must write, or, for one not there yet, the nearest one above it that is, each package's directory whose `build` `make install` removes among them, and stops with that directory's name and the two ways out: to run as a user who can write there, or to give another `PREFIX`. `make install` refuses a `lib/ernest` or a `bin/ern` that is not an installation of Ernest, and `make uninstall` a prefix that holds none.

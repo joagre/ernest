@@ -19,6 +19,15 @@
 # staged; the release archive is a staged tree whose helper is compiled
 # where it is installed. Nothing is changed where a directory to be written
 # cannot be.
+#
+# Over an installation, make install removes what the old tree lists
+# outside it and everything of the tree but build/package, the
+# installation's package, which ern install and ern uninstall write (report
+# §11.9). There it removes each installed package's build alone, which no
+# new ern reads, and keeps the rest where it stands, so that an interrupted
+# run strands no package. It names each package kept on one line, `kept:
+# epx 0.3.0, http 0.1.0; ern install builds them`. make uninstall removes
+# the packages with the tree.
 
 set -eu
 
@@ -129,12 +138,13 @@ edited() {
 }
 
 # A staged tree in $1 installed under root, the files it lists outside
-# its tree copied, and any installation already there removed first.
+# its tree copied, over any installation already there, whose installation's
+# package stays but for each package's build, and the packages kept named.
 install() {
     from=$1
     [ -x "$from/lib/ernest/build/runtime/priv/ern_exec" ] ||
         fail "$from holds no helper; make builds it"
-    for d in "$tree" "$root/bin" "$root/share/man/man1" "$root/share/man/man3" \
+    for d in "$tree" "$tree/build" "$root/bin" "$root/share/man/man1" "$root/share/man/man3" \
              "$root/share/doc" "$root/share/emacs/site-lisp"; do
         writable "$d"
     done
@@ -142,13 +152,30 @@ install() {
         fail "$root/bin/ern is there already and is not Ernest's"
     fi
     if [ -f "$tree/installed" ]; then
-        uninstall
+        for b in "$tree"/build/package/lib/*/build; do
+            if [ -e "$b" ]; then writable "${b%/build}"; fi
+        done
+        outside_removed
+        # `installed` goes when the new one is copied over it, so that a run
+        # ended before then leaves an installation make install takes
+        for f in $(entries "$tree"); do
+            case $f in
+                build/package | installed) ;;
+                *) rm -rf "${tree:?}/$f" ;;
+            esac
+        done
+        for b in "$tree"/build/package/lib/*/build; do
+            rm -rf "$b"
+        done
     elif [ -e "$tree" ]; then
         fail "$tree is there already and is no installation of Ernest"
     fi
-    mkdir -p "$root/lib"
-    cp -R "$from/lib/ernest" "$tree"
-    chmod -R u=rwX,go=rX "$tree"
+    mkdir -p "$tree/build"
+    chmod u=rwx,go=rx "$tree" "$tree/build"
+    for f in $(entries "$from/lib/ernest"); do
+        cp -R "$from/lib/ernest/$f" "$tree/$f"
+        chmod -R u=rwX,go=rX "$tree/$f"
+    done
     while read -r f; do
         case $f in
             */) ;;
@@ -157,6 +184,34 @@ install() {
                    chmod u=rw,go=r "$root/$f" ;;
         esac
     done < "$tree/installed"
+    kept=$(packages | LC_ALL=C sort | awk '{ printf "%s%s", (NR > 1 ? ", " : ""), $0 }')
+    if [ -n "$kept" ]; then
+        echo "kept: $kept; ern install builds them"
+    fi
+}
+
+# The entries of the toolchain's tree at $1, each by its path there, a
+# line each: those at its top but build, and those in build, the
+# installation's package among them. The stage names none with a space.
+entries() {
+    for f in "$1"/* "$1"/build/*; do
+        if [ "$f" != "$1/build" ] && [ -e "$f" ]; then
+            echo "${f#"$1"/}"
+        fi
+    done
+}
+
+# The packages of the installation's package, a line each: each directory
+# of its lib whose name begins with no dot, by its name and the first line
+# of its VERSION, or by its name alone where it has no VERSION to read.
+packages() {
+    for d in "$tree"/build/package/lib/*/; do
+        if [ -d "$d" ]; then
+            d=${d%/}
+            version=$(head -n 1 "$d/VERSION" 2>/dev/null) || version=
+            echo "${d##*/}${version:+ $version}"
+        fi
+    done
 }
 
 # Whether the path is the link an installation makes, to the launcher in
@@ -165,11 +220,18 @@ is_ours() {
     [ -L "$1" ] && [ "$(readlink "$1")" = ../lib/ernest/bin/ern ]
 }
 
-# The files the tree lists, `bin/ern` where it is still the installation's
-# link, then the directories it lists where they are empty, then the tree.
+# The installation removed: what its tree lists outside it, then the tree.
 uninstall() {
     [ -f "$tree/installed" ] || fail "no installation of Ernest in $root"
     writable "$root/lib"
+    outside_removed
+    rm -rf "$tree"
+}
+
+# The files the tree lists outside it, `bin/ern` where it is still the
+# installation's link, then the directories it lists where they are empty,
+# each directory a file is removed from checked first.
+outside_removed() {
     while read -r f; do
         writable "$(dirname "$root/${f%/}")"
     done < "$tree/installed"
@@ -185,7 +247,6 @@ uninstall() {
             */) rmdir "$root/$f" 2>/dev/null || true ;;
         esac
     done < "$tree/installed"
-    rm -rf "$tree"
 }
 
 # The release archive: a staged tree without the helper, whose C source

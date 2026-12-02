@@ -63,7 +63,7 @@ lines of [`known_issues.md`](known_issues.md), each naming the item it was (the 
 Plan Sorted Against the Known Issues*).
 
 **The milestone has one release,** decided with the user on 2026-11-28: a minor once
-the round is built, item 179 in it, by `docs/reviews/release.md`'s step, so that there is
+item 179 and the round are built, by `docs/reviews/release.md`'s step, so that there is
 one release review and what breaks a program breaks it once. Item 179's "release that
 drops the library" is this one, and item 167, which waits for OTP, holds it back for
 nothing.
@@ -108,8 +108,9 @@ shows, builds or decides, and whether both write one sentence. Item 2 moved to t
 2026-11-29 (*Item 2 First*), item 197 above it on 2026-12-02 (*A Package Installed
 Once* and *Item 197 First*), items 183 and 182 out of the round that day (*Items 183 and
 182 Before the Round*), item 2 to the milestone's end that day (*Item 2 Matures to the
-Milestone's End*), and item 198 after item 197 that day (*A Log Line Captured With No
-Time*).
+Milestone's End*), item 198 after item 197 that day (*A Log Line Captured With No
+Time*), and item 179 out of the round to between them that day (*Item 179 Before the
+Round*).
 
 **The order, and what each item waits for.** The item taken next is the first below that
 waits for nothing. One that waits is passed, and is taken when what it waits for comes,
@@ -117,31 +118,34 @@ before whatever is in hand then. An item that closes moves to *Closed*.
 
 | | Item | Where it stands | What it waits for |
 |---|---|---|---|
-| 1 | 197, a package installed once | its report's sentences written, the refusal of a compiled module at a named package's namespace, the installation's package, and `ern install` and `ern uninstall` built | nothing: `tools/install.sh` keeping the packages across a new `ern` is its next step |
-| 2 | 198, a log line captured with no time | not begun | nothing |
-| 3 | 185, the shell's cap read | not begun | its date, around 2027-01-28 |
-| 4 | 183, `ern doc --man` writes its pages under `man3/` | not begun | nothing |
-| 5 | 182, a type's example and its module's told apart by `ern test` | not begun | nothing: it opens with a name decided with the user |
-| 6 | 186, a file read through one open | built | the milestone's release, which closes it |
-| 7 | 4, whether `Tcp` hands a listener over | not begun | ernest-httpd's proposal for new code while it serves |
-| 8 | the round, items 176 and 177, an area at a time, each with the items under it in the order they stand | not begun | the user's word that it opens |
-| 8a | Processes, with items 174 and 113 | | |
-| 8b | The language's rules, with items 169, 170, 171 and 181 | | |
-| 8c | The library, with items 175 and 179 | | item 179 for item 197 as well |
-| 8d | The toolchain, the shell and the documents, with items 1, 172 and 173 | | |
-| 9 | 167, the map's square | its report to OTP written, to be filed on 2026-12-28 (`docs/otp_bugs.md`) | OTP's answer to report 28 |
-| 10 | 2, what a purge needs | the forms kept compact built, what could still be built measured, its proposal maturing with a recommendation | the milestone's end, where it is decided with the user |
-| 11 | the release | | the round built, item 179 in it, and so item 197 |
+| 1 | 197, a package installed once | its report's sentences written, the refusal of a compiled module at a named package's namespace, the installation's package, and `ern install` and `ern uninstall` built, and the packages kept across a new `ern` | nothing: the documents are its last step |
+| 2 | 179, `Http` becomes a package | its changes listed, each to be read against its owner | item 197 |
+| 3 | 198, a log line captured with no time | not begun | nothing |
+| 4 | 185, the shell's cap read | not begun | its date, around 2027-01-28 |
+| 5 | 183, `ern doc --man` writes its pages under `man3/` | not begun | nothing |
+| 6 | 182, a type's example and its module's told apart by `ern test` | not begun | nothing: it opens with a name decided with the user |
+| 7 | 186, a file read through one open | built | the milestone's release, which closes it |
+| 8 | 4, whether `Tcp` hands a listener over | not begun | ernest-httpd's proposal for new code while it serves |
+| 9 | the round, items 176 and 177, an area at a time, each with the items under it in the order they stand | not begun | the user's word that it opens |
+| 9a | Processes, with items 174 and 113 | | |
+| 9b | The language's rules, with items 169, 170, 171 and 181 | | |
+| 9c | The library, with item 175 | | |
+| 9d | The toolchain, the shell and the documents, with items 1, 172 and 173 | | |
+| 10 | 167, the map's square | its report to OTP written, to be filed on 2026-12-28 (`docs/otp_bugs.md`) | OTP's answer to report 28 |
+| 11 | 2, what a purge needs | the forms kept compact built, what could still be built measured, its proposal maturing with a recommendation | the milestone's end, where it is decided with the user |
+| 12 | the release | | items 197 and 179, and the round, built |
 
-**What is next is item 197**, the first that waits for nothing: `tools/install.sh` keeps
-the packages across a new `ern`.
-Item 198 follows it, then items 183 and 182, and the round after them. The round was placed to wait for
+**What is next is item 197**, the first that waits for nothing: its documents, the guide's
+9.1 and 9.6, the FAQ, the site's Projects page and the known issues' line.
+Item 179 follows it, then items 198, 183 and 182, and the round after them. The round was placed to wait for
 the launch's first weeks, and the user says when it opens.
 
-### First, a package installed once
+### First, a package installed once, then `Http` as one
 
 Item 197 was placed first on 2026-12-02 with the user (the log's *Item 197 First*): a first
-user meets the gap now, and item 179 would make every first hour meet it.
+user meets the gap now, and item 179 would make every first hour meet it. Item 179
+follows it, out of the round that day (*Item 179 Before the Round*): it is decided, its
+work is mostly a session of its own beside Ernest's, and it is the release's longest way.
 
 - **197. A package installed once**, a proposal, decided with the user on 2026-12-02 (the
   log's *A Package Installed Once*). The first user's case: a package's author runs
@@ -174,15 +178,15 @@ user meets the gap now, and item 179 would make every first hour meet it.
   at a Named Package's Namespace, Built*). The installation's package is the default root
   package of the five jobs, built (*The Installation's Package, Built*). `ern install`, in
   its three forms, and `ern uninstall` are built, with the lock and what is put back
-  (*`ern install` and `ern uninstall`, Built*). ernest-template is asked for `make install`
-  and `make uninstall` in a library, its issue 20, with an archive of `f7e46774`, so that
-  its session builds them against it and its tag is out the day the release is (*The
-  Template Asked for a Library's Install*).
+  (*`ern install` and `ern uninstall`, Built*). `make install` over an installation keeps
+  the installation's package and removes each package's build alone, built (*The Packages
+  Kept by a New Installation, Built*).
 
-  The steps, in their order, each closed before the next opens:
-  - **The installation**: `tools/install.sh` keeps the packages across a new `ern` and
-    removes each package's build, and `docs/design/install.md` and
-    `docs/development.md` say so.
+  ernest-template is asked for `make install` and `make uninstall` in a library, its issue
+  20, with an archive of `f7e46774`, so that its session builds them against it and its
+  tag is out the day the release is (*The Template Asked for a Library's Install*).
+
+  The last step:
   - **The documents**: the guide's 9.1, and 9.6 opening with the installed package, then
     the project that names exact versions, a package that uses an installed one among
     them; the FAQ's answer on a package manager, the site's Projects page, and the known
@@ -190,6 +194,34 @@ user meets the gap now, and item 179 would make every first hour meet it.
 
   `make test-full` passes before the commit that closes the item. Item 179 is read again
   against the proposal before item 179 is built.
+- **179. `Http` becomes a package**, decided with the user on 2026-11-28 with MVP 4.18's
+  item 6 (the log's *The Host Does the Work*, *Http Is a Package After the Launch*), and
+  taken out of the round on 2026-12-02 (*Item 179 Before the Round*).
+  Appendix G's rule does not admit it: the host reads a head's lines and the rest is
+  Ernest's own writing of two RFCs. It is listed by name until it moves. `Time` and `Uri`
+  ship, so a program over `Http` names one package. A package cannot be named `http`
+  while a library of the toolchain's provides `Http` (§11.9), so the release that drops
+  the library is the package's floor.
+
+  Its home is a repository of its own, ernest-http, made from ernest-template and
+  developed by its own session, as ernest-epx is, decided with the user that day. Its
+  version is its own.
+
+  What the move changes, each read against its owner before the build:
+  - G.11 becomes `Unused`, and Appendix G's opening loses the sentence that lists `Http`
+    by name;
+  - `web_server.ern` and `fetch.ern` go to the package's repository as its examples,
+    one file each over the installed package (item 197), since Ernest's tests build both
+    and cannot build a program over a package the repository does not hold;
+  - the guide's §7.1 names `Json` alone as a library of the toolchain's, where it names
+    `Json` or `Http`;
+  - `/man/libs/` and the installed pages lose `Http`'s, and the site's Projects page
+    lists the package;
+  - ernest-httpd's manifest names `http`, and the site's deployment,
+    `site/deploy/README.md`, still fetches one archive of the server's;
+  - a node that runs a spawned function over `Http` holds the package, by its
+    installation or by its own manifest, since a package's shim is each node's to hold
+    (§8.7).
 
 ### Then what asks little of the user
 
@@ -445,33 +477,6 @@ Item 176's *the library's functions* and *the system's modules and the terminal*
   line reads Markdown itself, and they differ over a fence. The design is read from what
   the five readers need, a paragraph's first line in one and each line's kind in another,
   before a type that every `match` over a block pays for.
-- **179. `Http` becomes a package**, decided with the user on 2026-11-28 with MVP 4.18's
-  item 6 (the log's *The Host Does the Work*, *Http Is a Package After the Launch*).
-  Appendix G's rule does not admit it: the host reads a head's lines and the rest is
-  Ernest's own writing of two RFCs. It is listed by name until it moves. `Time` and `Uri`
-  ship, so a program over `Http` names one package. A package cannot be named `http`
-  while a library of the toolchain's provides `Http` (§11.9), so the release that drops
-  the library is the package's floor.
-
-  Its home is a repository of its own, ernest-http, made from ernest-template and
-  developed by its own session, as ernest-epx is, decided with the user that day. Its
-  version is its own.
-
-  What the move changes, each read against its owner before the build:
-  - G.11 becomes `Unused`, and Appendix G's opening loses the sentence that lists `Http`
-    by name;
-  - `web_server.ern` and `fetch.ern` go to the package's repository as its examples,
-    one file each over the installed package (item 197), since Ernest's tests build both
-    and cannot build a program over a package the repository does not hold;
-  - the guide's §7.1 names `Json` alone as a library of the toolchain's, where it names
-    `Json` or `Http`;
-  - `/man/libs/` and the installed pages lose `Http`'s, and the site's Projects page
-    lists the package;
-  - ernest-httpd's manifest names `http`, and the site's deployment,
-    `site/deploy/README.md`, still fetches one archive of the server's;
-  - a node that runs a spawned function over `Http` holds the package, by its
-    installation or by its own manifest, since a package's shim is each node's to hold
-    (§8.7).
 
 #### The toolchain, the shell and the documents
 
