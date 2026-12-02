@@ -110,9 +110,9 @@ It is built in the milestone's one release with item 179.
   (the log's *A Package Installed Once*). A package reaches a program only by a manifest
   in the program's directory with the package under its `lib`, or by `--load-path` and
   `--libs-dir` at each command (§11.2, §11.9), so a file in another directory, and
-  `ern shell` started there, use no package installed once. Item 179 makes the first hour
-  meet it: `examples/web_server.ern`, one file, becomes a directory with a manifest. The
-  form taken: one version of a package for each installation, as a library of Appendix G
+  `ern shell` started there, use no package installed once. Without it, item 179 would make
+  the first hour meet it, `examples/web_server.ern`, one file, becoming a directory with
+  a manifest. The form taken: one version of a package for each installation, as a library of Appendix G
   has, put there by a build against what the installation holds; another version stays
   the manifest's. The proposal is
   [`proposals/installed_packages/proposal.md`](proposals/installed_packages/proposal.md),
@@ -137,11 +137,12 @@ It is built in the milestone's one release with item 179.
   - the argument of *A Libs Flag Instead of the Environment* is met as a library of
     Appendix G meets it, by the `ern` the command names, and two installations of one
     release may hold different packages (*The Libs Flag's Argument, Met by the
-    Installation*).
+    Installation*);
+  - the first hour gains one `ern install`, and item 179's examples stay one file each
+    (*The First Hour Over an Installed Package*).
 
-  To decide with the user, read against its owner:
-  - what the first hour does under item 179, which is read again against this item
-    before it is built.
+  The proposal is not yet ready: it is read against each owner it touches, and the user
+  says when. Item 179 is read again against this item before it is built.
 
 ### Then what a purge needs
 
@@ -405,8 +406,9 @@ Item 176's *the library's functions* and *the system's modules and the terminal*
   What the move changes, each read against its owner before the build:
   - G.11 becomes `Unused`, and Appendix G's opening loses the sentence that lists `Http`
     by name;
-  - `web_server.ern` and `fetch.ern` each become a directory with a manifest, or go to
-    the package's repository as its examples;
+  - `web_server.ern` and `fetch.ern` go to the package's repository as its examples,
+    one file each over the installed package (item 197), since Ernest's tests build both
+    and cannot build a program over a package the repository does not hold;
   - the guide's §7.1 names `Json` alone as a library of the toolchain's, where it names
     `Json` or `Http`;
   - `/man/libs/` and the installed pages lose `Http`'s, and the site's Projects page
