@@ -3037,9 +3037,10 @@ writer_bytes(Writer) ->
 
 %% Appendix E.18, E.21, E.23: the calling socket's process or running
 %% program's names its writer, the process that does its writes, which
-%% holds the bytes it wrote until it runs again, and a write that waits,
-%% and has no row of its own, so that Process.status counts it as the
-%% caller's.
+%% holds a write that waits, and has no row of its own, so that
+%% Process.status counts it as the caller's. A socket's writer is collected
+%% before it waits, and holds none of the bytes it sent (ern_tcp:sending/5);
+%% a program's holds those it gave the helper until it is next collected.
 -spec writes_through(pid()) -> ok.
 writes_through(Writer) ->
     _ = erlang:put(?WRITER, Writer),

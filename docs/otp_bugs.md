@@ -2265,7 +2265,7 @@ OTP 29.1.3, erts 17.1.2, ssl 11.7.9, on Linux x86_64.
 
 ## 37. `re:run/3` at PCRE2's heap limit answers `nomatch`, and ends the process where the match had yielded
 
-Not filed. Found on 2026-11-30 by the proposal for `libs/regex`, whose probe is `docs/proposals/regex/probes/re_limit.erl`, and shown again that day with the program below; the log's *The Heap Limit's Two Finds, One Report*. A search of OTP's tracker on 2026-11-30 found no earlier issue. No Ernest program meets it unless its pattern sets `(*LIMIT_HEAP=n)`: `Regex` passes no limit of its own, and the host's default is 20,000,000 KiB (Appendix G.13; `docs/known_issues.md`).
+Not filed. Found on 2026-11-30 by the proposal for `libs/regex`, and shown again that day with the program below; the log's *The Heap Limit's Two Finds, One Report*. A search of OTP's tracker on 2026-11-30 found no earlier issue. No Ernest program meets it unless its pattern sets `(*LIMIT_HEAP=n)`: `Regex` passes no limit of its own, and the host's default is 20,000,000 KiB (Appendix G.13; `docs/known_issues.md`).
 
 **Title:** re:run/3 with report_errors answers nomatch at PCRE2's heap limit, and raises an uncatchable internal_error where the limit is met after the match has yielded
 

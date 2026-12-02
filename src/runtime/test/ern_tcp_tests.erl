@@ -4763,7 +4763,8 @@ let_go_of_answered(Server, Kind) ->
 %% far end that takes nothing, writes of a megabyte given a millisecond
 %% each, until 32 wait in the mailbox of the process that does the socket's
 %% writes, leave the socket's memory below the megabytes waiting. Written
-%% with the sentences, after the proposal's probe found the host so
+%% with the sentences, after a probe found the host so
+%% (the log's *The Socket's End, Probed and Proposed, 2026-11-30*)
 status_leaves_out_waiting_writes_test() ->
     Self = self(),
     ok = quietly(

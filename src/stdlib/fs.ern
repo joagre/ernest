@@ -229,7 +229,8 @@ export fn open(path : Path, ms : Int) : Either(Io.Error, Address(FileMsg)) = {
 /// order they came, and the milliseconds run while one waits behind
 /// another. One that answered `Left(Timeout)`, and one whose caller has
 /// ended, are still made, each in its turn. It answers `Left(Closed)` once
-/// the open file has ended, however it ended.
+/// the open file has ended, however it ended. A program that reads one file
+/// from several processes side by side opens it once for each.
 ///
 /// ### Examples
 ///

@@ -218,9 +218,9 @@ beside Ernest's, and it is the release's longest way.
   another is renamed over it is the old file's first ranges and the new one's later: a
   server that sends a large file a piece at a time sends a body of mixed bytes at a deploy.
 
-  The proposal is [`proposals/open_file/proposal.md`](proposals/open_file/proposal.md),
-  written on 2026-12-02 from probes of the host (the log's *A File Kept Open, Probed and
-  Proposed*): an open file is a process, as a socket and a running program are, opened for
+  Its proposal was written on 2026-12-02 from probes of the host (the log's *A File Kept
+  Open, Probed and Proposed*), and swept that day once built (*The Open File's Proposal
+  Swept*): an open file is a process, as a socket and a running program are, opened for
   reading by `Fs.open`, read by `Fs.readAt` and `Fs.statOpen`, and ended by `Fs.close`
   or with its owner. It sets aside a fold over a file's pieces, a read that refuses a file
   that changed, and a hard link of the program's own.
@@ -242,9 +242,8 @@ beside Ernest's, and it is the release's longest way.
   since that day, `readRange` removed with it (*The Open File, Built*).
 
   What is left is the release's: its note says that `readRange` went and what to write,
-  issue 30 is answered when the release is out, ernest-httpd's session is told of the
-  archive, and the proposal's directory goes then, what only it holds read into the log
-  first.
+  issue 30 is answered when the release is out, and ernest-httpd's session is told of the
+  archive.
 - **4. Whether `Tcp` hands a listener over**, feedback 261, added with the user on 2026-11-17
   (the log's *The Server's Answers*, its paragraph *A listener handed over*): a listener
   given to another process, or a listen beside a live one, so that a program takes new code
@@ -332,6 +331,13 @@ evidence (the log's *The First Hour Before the Tag*).
   character (*S 2*); whether `Fs.makeTempDir` removes a directory another wrote into (*S 4*) and
   the two checks become one (*S 5*); and whether an interface's values are checked as it is read
   (*C2 D4*).
+
+  And principle 2's standing text, which four readers found unclear on 2026-12-01, none of it
+  decided then (the log's *The Interpolation Proposal Swept*): the fifth reason, the fill's
+  and the pun's, is where a reader loses the thread; "enters only where" is followed by "A form
+  enters, too"; no reader put the update's path under "nest where the reader reads a
+  sequence"; and the sentence never says that the second spelling cures what it names. They
+  are decided in the round's area of the language's rules.
 
   And the lines the review before 0.12.0 filed, decided with the user on 2026-11-29 (the log's
   entries of that day, from *The Release Review Before 0.12.0, Its Readers* to *The Round Read
@@ -613,12 +619,13 @@ matures until the milestone's end.
   file's line by patterns, every listing and the site the same byte for byte. What the
   writing showed is feedback 351 and 352, item 176's, and new sites of 347.
 - **191. A hole in the ordinary string**, closed 2026-12-01 (the log's *String
-  Interpolation, Admitted* and *String Interpolation, Built*). `"count is \{count}"`
-  holds a name, qualified or not, or a field selected from one, of a `String`, a `Char`,
-  an `Int`, a `Float`, a `Bool` or a `Path`, and is the `<>` chain the checker makes of it,
-  which hashes as the chain written. Principle 2's sentence, §2.5, §4.8 and the other
-  sections the proposal named state it, with the guide's passage on strings, and
-  `docs/diagnostics.md` holds its five errors.
+  Interpolation, Admitted* and *String Interpolation, Built*). `"count is \{count}"` holds
+  the name of a value, qualified or not, or a field selected from one, of a `String`, a
+  `Char`, an `Int`, a `Float`, a `Bool` or a `Path`, and is the `<>` chain the checker
+  makes of it, which hashes as the chain written. Principle 2's sentence, §2.1, §2.5,
+  §3.9, §4.8, §5 and Appendix A, §11.2, §11.5, Appendix H, E.6, E.8, E.14 and the glossary
+  state it, with the guide's passage on strings, and `docs/diagnostics.md` holds its five
+  errors.
 - **192. One site, one spelling**, closed 2026-12-01 (the log's *A Hole in the Library,
   and a Function's Kind, Built* and *One Site, One Spelling, Built*). The style guide
   writes a name or a field joined to a string literal in a hole, and an interpolation
