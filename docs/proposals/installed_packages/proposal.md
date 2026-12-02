@@ -1,6 +1,6 @@
 # A package installed once
 
-Status: rewritten 2026-12-02. The direction is decided with the user that day: one mechanism, the manifest, with one held by the installation (the log's *Two Mechanisms, Doubted* and *The Installation Holds a Manifest*). Decided since: `ern install`, now, over a directory and an archive (*`ern install`, a Hand Over the Manifest*). **The rest is not decided**, and *What is to decide* lists it. The first form, an installed package with a mechanism of its own, stands at `c40a6f55` and in the log's eight entries of that day. The plan's MVP 4.5, item 197.
+Status: rewritten 2026-12-02. The direction is decided with the user that day: one mechanism, the manifest, with one held by the installation (the log's *Two Mechanisms, Doubted* and *The Installation Holds a Manifest*). Decided since: `ern install`, now, over a directory and an archive (*`ern install`, a Hand Over the Manifest*), and a program's own module at an installed package's namespace refused (*A Package's Namespace Is the Package's, Installed Too*). **The rest is not decided**, and *What is to decide* lists it. The first form, an installed package with a mechanism of its own, stands at `c40a6f55` and in the log's eight entries of that day. The plan's MVP 4.5, item 197.
 
 ## The need
 
@@ -73,7 +73,7 @@ On the main machine, medians of fifteen runs, interleaved.
 Each has the form above as its recommendation.
 
 1. Decided 2026-12-02: `ern install`, now, over a directory and an archive.
-2. **A program's own module at an installed package's namespace is refused**, as a project's is at a named package's (§11.9): `util.ern: Util is the package util's, which /usr/local/lib/ernest/build/package/package.conf names`. The first form let it hide the package, as it hides a library. Installing `util` can then stop a program elsewhere from building, with that line.
+2. Decided 2026-12-02: a program's own module at an installed package's namespace is refused, as a project's is at a named package's (§11.9), where the first form let it hide the package. Two texts are mended with it, for a project too. The build's says what to write: `util.ern: Util is the package util's, which /usr/local/lib/ernest/build/package/package.conf names; give util another name`. The run's names the file passed over, where it says `no module Big, which Main uses, on the load path` today with `big.erc` beside it. A directory that keeps its own module gives it another name, or holds a manifest of its own.
 3. **A failed install puts back what stood there.** Without it, an install whose dependent no longer compiles leaves the installation with a package no job loads and every node's start refuses, until the next install mends it, as in a project.
 4. **No job removes a package.**
 
