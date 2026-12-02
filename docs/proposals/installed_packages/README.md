@@ -4,9 +4,9 @@ What each file here is, and which is current. The plan's MVP 4.5, item 197.
 
 | File | What it is | Status |
 |---|---|---|
-| [`proposal.md`](proposal.md) | the proposal: the installation holds a package of its own, a job with no manifest takes it as its root package, a manifest may say that its packages are the installation's, and `ern install` and `ern uninstall` alone write it | current; decided with the user on 2026-12-02, read against its owners and read cold, not built, and its build not planned: two decisions stand before it is called ready, which the plan's item names |
+| [`proposal.md`](proposal.md) | the proposal: the installation holds a package of its own, a job with no manifest takes it as its root package, a manifest may say that its packages are the installation's, and `ern install` and `ern uninstall` alone write it | current and ready, the user's word of 2026-12-02: decided, read against its owners and read cold. Not built; the plan's item holds the steps |
 
-Nothing flows from it into the report until the user says it is ready.
+The report's sentences are written from it next, as the plan's item says.
 
 ## Where its history is
 

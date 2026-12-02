@@ -106,7 +106,7 @@ before whatever is in hand then. An item that closes moves to *Closed*.
 
 | | Item | Where it stands | What it waits for |
 |---|---|---|---|
-| 1 | 197, a package installed once | its proposal decided, read against its owners and read cold | two decisions with the user, the last the word that it is ready |
+| 1 | 197, a package installed once | its proposal ready, nothing built | nothing: the report's sentences are its first step |
 | 2 | 185, the shell's cap read | not begun | its date, around 2027-01-28 |
 | 3 | 183, `ern doc --man` writes its pages under `man3/` | not begun | nothing |
 | 4 | 182, a type's example and its module's told apart by `ern test` | not begun | nothing: it opens with a name decided with the user |
@@ -121,9 +121,9 @@ before whatever is in hand then. An item that closes moves to *Closed*.
 | 9 | 2, what a purge needs | the forms kept compact built, what could still be built measured, its proposal maturing with a recommendation | the milestone's end, where it is decided with the user |
 | 10 | the release | | the round built, item 179 in it, and so item 197 |
 
-**What is next is item 183**, the first that waits for nothing, and item 182 after it. The
-round follows them. It was placed to wait for the launch's first weeks, and the user says
-when it opens.
+**What is next is item 197**, the first that waits for nothing: its report's sentences.
+Items 183 and 182 follow it, and the round after them. The round was placed to wait for
+the launch's first weeks, and the user says when it opens.
 
 ### First, a package installed once
 
@@ -150,29 +150,33 @@ user meets the gap now, and item 179 would make every first hour meet it.
   2026-12-02 argue it, from *Two Mechanisms, Doubted* on, the last two *A Package Built
   Over the Installation* and *One Install at a Time*.
 
-  It stays a proposal, the user's word of 2026-12-02 (the log's *The Proposal Stands
-  Alone*): it may be read by its first user before anything is built, and it is written
-  to stand alone for that. Nothing of the report or the code follows from it until the
-  user says. It is read against its owners, and its directory's README holds what each
-  gains (the log's *A Package Installed Once, Read Against Its Owners*).
+  The proposal is ready, the user's word of 2026-12-02 (the log's *A Package Installed
+  Once, Its Proposal Is Ready*). It is decided, read against its owners, whose gains its
+  directory's README holds, and read cold, and it opens with what a package's author
+  types. The log's entries of that day hold each step, from *A Package Installed Once,
+  Read Against Its Owners* to *The Two Jobs' Refusals Name Packages and a Way Out*.
 
-  It opens with what a package's author types, the make targets and the jobs (*The Proposal Says What
-  Its Author Types*), and its sentences are read cold and mended (*A Package Installed
-  Once, Read Cold*). Of that reading, a job refuses a compiled module at a named
-  package's namespace under another root, for every root package (*A Compiled Module at
-  a Named Package's Namespace Is Refused*), and a checkout of Ernest holds no package
-  (*A Checkout Holds No Package*). A new `ern` keeps the packages, which `ern install`
-  with no argument builds again (*The Packages Stay Across a New `ern`*).
+  The steps, in their order, each closed before the next opens:
+  - **The report's sentences**: §11's opening, §11.1, §11.7, §11.9 and Appendix F, as
+    the proposal's *What the report gains* and its README list them. The two jobs'
+    plainer refusals get their words here, and go to the user.
+  - **A compiled module at a named package's namespace under another root is refused**,
+    for every root package: one agent's build, which needs nothing of the rest.
+  - **The installation's package and the field**: the default root package of the five
+    jobs, which builds none and holds none of the build's rules, `"lib": "installation"`,
+    and their texts. One agent's build.
+  - **`ern install` in its three forms, and `ern uninstall`**, with the lock and what is
+    put back, tested against a staged installation. One agent's build.
+  - **The installation**: `tools/install.sh` keeps the packages across a new `ern` and
+    removes each package's build, and `docs/design/install.md` and
+    `docs/development.md` say so.
+  - **The documents**: the guide's 9.1 and 9.6, the FAQ's answer on a package manager,
+    the site's Projects page, and the known issues' line.
+  - **ernest-template** is asked on its tracker for `make install` and `make uninstall`
+    in a library, and for its dependent's test under the field.
 
-  **Two decisions stand before it is called ready**, each the user's, in this order:
-  the texts of an install or an uninstall that the build's rule refuses and of a
-  manifest whose field was forgotten; and whether the first user's two layouts of
-  2026-12-02 stand for his reading, with the word that it is ready. Then the report's
-  sentences are written, and the code after them. Item 179 is read again against it
-  before item 179 is built.
-
-  The items after it are taken meanwhile in their order, decided with the user that day
-  (the log's *Item 197 Matures*), as with item 2's let-go. Item 179 alone waits for it.
+  `make test-full` passes before the commit that closes the item. Item 179 is read again
+  against the proposal before item 179 is built.
 
 ### Then what asks little of the user
 
