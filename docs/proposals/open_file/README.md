@@ -4,7 +4,7 @@ What each file here is, and which is current. The plan's MVP 4.5, item 186, and 
 
 | File | What it is | Status |
 |---|---|---|
-| [`proposal.md`](proposal.md) | the proposal: an open file is a process, opened for reading by `Fs.open`, read by `Fs.readOpen` and `Fs.statOpen`, and ended by `Fs.close` or with its owner | current; written 2026-12-02, the mechanism and that it is read only decided that day, three points waiting |
+| [`proposal.md`](proposal.md) | the proposal: an open file is a process, opened for reading by `Fs.open`, read by `Fs.readOpen` and `Fs.statOpen`, and ended by `Fs.close` or with its owner | current; written 2026-12-02, the mechanism, that it is read only and that it has no `give` decided that day, two points waiting |
 | `probes/host.erl` | what the host answers of a file kept open: a read after a rename over its path, after a removal and after a write in place, a read by another process, the opener's death, the open file's entry, and a replaced file's device and inode | OTP alone: `erlc host.erl && erl -noshell -pa . -run host main DIR`, `DIR` a directory to write in, once on each file system |
 | `probes/cost.erl` | a 20 MB file read in pieces of 64 KiB by its path, through a process that holds it open, and by the host's read alone; an open and a close; what 1,000 open files hold | OTP alone: `erlc cost.erl && erl -noshell -pa . -run cost main DIR` |
 | `probes/append.erl` | a line of 100 bytes appended by its path, as `Fs.append` writes one, and written through a file kept open | OTP alone: `erlc append.erl && erl -noshell -pa . -run append main DIR` |
