@@ -114,10 +114,12 @@ It is built in the milestone's one release with item 179.
   meet it: `examples/web_server.ern`, one file, becomes a directory with a manifest. The
   form taken: one version of a package for each installation, as a library of Appendix G
   has, put there by a build against what the installation holds; another version stays
-  the manifest's. What is known is
-  [`proposals/installed_packages/notes.md`](proposals/installed_packages/notes.md)'s.
+  the manifest's. The proposal is
+  [`proposals/installed_packages/proposal.md`](proposals/installed_packages/proposal.md),
+  written 2026-12-02 (the log's *A Package Installed Once, Proposed*), with a
+  recommendation for each decision below and none decided.
 
-  To decide in the proposal, each read against its owner:
+  To decide with the user, in the proposal's order, each read against its owner:
   - where an installed package stands, the installation's tree or a directory of the
     user's, tied to the `ern` that built it;
   - what installs it, the package's own `make install` or a job of `ern`'s, and how
