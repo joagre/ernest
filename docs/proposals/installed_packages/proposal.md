@@ -1,6 +1,6 @@
 # A package installed once
 
-Status: written 2026-12-02 from the report, the code and one measurement. Decided with the user that day: the form (the log's *A Package Installed Once*) and decision 1 (*An Installed Package Stands in the Tree*). **Decisions 2 to 8 are not decided**, and each has a recommendation below. The plan's MVP 4.5, item 197.
+Status: written 2026-12-02 from the report, the code and one measurement. Decided with the user that day: the form (the log's *A Package Installed Once*) decision 1 (*An Installed Package Stands in the Tree*) and decision 2 (*`ern install` and `ern uninstall`*). **Decisions 3 to 8 are not decided**, and each has a recommendation below. The plan's MVP 4.5, item 197.
 
 ## The need
 
@@ -33,7 +33,7 @@ The cost: an installation under `/usr/local` is root's, so `ern install` is run 
 
 ### 2. What installs it
 
-**A job, `ern install dir`**, which takes a package's directory. The package's own `make install` may call it.
+Decided 2026-12-02, with `ern uninstall name` below. **A job, `ern install dir`**, which takes a package's directory. The package's own `make install` may call it.
 
 The build must be against what the installation holds, and a build started in the package's own directory reads its manifest and builds against its `lib` (§11.9). So a Makefile cannot do it with the jobs there are, and `ern` would have to say where its tree is. A job needs neither.
 

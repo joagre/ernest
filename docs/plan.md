@@ -121,11 +121,11 @@ It is built in the milestone's one release with item 179.
 
   Decided with the user on 2026-12-02: an installed package stands in the toolchain's
   tree, `build/packages/<name>`, beside the libraries, tied to the `ern` that built it
-  by its place (the log's *An Installed Package Stands in the Tree*).
+  by its place (the log's *An Installed Package Stands in the Tree*). A job installs
+  it, `ern install dir`, from a package's directory, and `ern uninstall name` removes
+  it (the log's *`ern install` and `ern uninstall`*).
 
   To decide with the user, in the proposal's order, each read against its owner:
-  - what installs it, the package's own `make install` or a job of `ern`'s, and how
-    `ern` says where;
   - what an install does to an installed package that depends on the one it replaces,
     which a changed interface refuses at load (§11.2): builds it again from its source,
     or refuses and names it;
