@@ -4,7 +4,7 @@ What each file here is, and which is current. The plan's MVP 4.5, item 197.
 
 | File | What it is | Status |
 |---|---|---|
-| [`proposal.md`](proposal.md) | the proposal: the installation holds a package of its own, a job with no manifest takes it as its root package, a manifest may say that its packages are the installation's, and `ern install` and `ern uninstall` alone write it | current; decided with the user on 2026-12-02, read against its owners and read cold, not built, and its build not planned: three decisions stand before it is called ready, which the plan's item names |
+| [`proposal.md`](proposal.md) | the proposal: the installation holds a package of its own, a job with no manifest takes it as its root package, a manifest may say that its packages are the installation's, and `ern install` and `ern uninstall` alone write it | current; decided with the user on 2026-12-02, read against its owners and read cold, not built, and its build not planned: two decisions stand before it is called ready, which the plan's item names |
 
 Nothing flows from it into the report until the user says it is ready.
 
@@ -40,8 +40,8 @@ Read on 2026-12-02, the report's sections, `ern_cli:root_package/3`, `ern_packag
 - **§11.9, `ern unpack`.** Under the field it unpacks nothing, holds no lock and makes no `lib`, and `--verbose` says where each package stands. The sentences on `lib/.unpack` gain the two jobs, which hold the same name in the installation's `lib` for the whole of their work.
 - **§4.2 and §8.7.** Nothing changes: both speak of a named package and of a node's whole load path.
 - **Appendix F.** *root package* gains the installation's, *named package* its second place, *manifest* the field, and the installation's package is a term of its own.
-- **`docs/design/install.md` and `tools/install.sh`.** The layout gains `build/package`. The stage of a checkout does not take the checkout's own `build/package`. `make install` names the packages it removes by each directory's name and its `VERSION`, since it runs no `ern` and reads no JSON.
-- **`docs/development.md`.** A checkout's `build/package` goes at `make clean`, and a toolchain built again refuses each package at load.
+- **`docs/design/install.md` and `tools/install.sh`.** The layout gains `build/package`, which an installation alone holds: `ern install` tells one from a checkout by the tree's `installed`, which `make install` alone writes. `make install` names the packages it removes by each directory's name and its `VERSION`, since it runs no `ern` and reads no JSON.
+- **`docs/development.md`.** A checkout holds no package, so no test reads one, and the tests of the two jobs run against a staged installation, as the installation's tests do.
 - **The guide.** 9.1's list of jobs gains `ern install` and `ern uninstall`. 9.6 opens by saying that a program that uses a package names it in its own manifest, which then holds of a project alone, and gains two parts after the project's: a package installed once and used from any directory, and a package built over the installation, with the field.
 - **The FAQ.** The answer on a package manager says that three things hold of every program and that its files show each, the first being that the program's manifest names every package it loads. Outside a project the manifest is the installation's, so the answer says which manifest a program is held to, and its last sentence, that no package is loaded unnamed, stands. Its sentences that nothing chooses a version and that no job runs a package's code while it unpacks or builds stand, an install among them. The answers on Gleam and on the host's libraries stand as they are.
 - **The site.** `site/projects.md` says that a program takes a library by an entry in its `package.conf` and `ern unpack`, and gains `ern install`. Its sentence that no project is installed with Ernest stands. The release's README and the first hour name no package today, and gain the step item 179 decides.
@@ -58,7 +58,7 @@ Read on 2026-12-02, the report's sections, `ern_cli:root_package/3`, `ern_packag
 
 ## Read cold
 
-Read on 2026-12-02 by one reader with the proposal and the report's sections alone. The log's *A Package Installed Once, Read Cold* holds what was mended and what was left, and *A Compiled Module at a Named Package's Namespace Is Refused* the decision that came of it. The proposal's first section, what a package's author types, was written that day too (*The Proposal Says What Its Author Types*).
+Read on 2026-12-02 by one reader with the proposal and the report's sections alone. The log's *A Package Installed Once, Read Cold* holds what was mended and what was left, and *A Compiled Module at a Named Package's Namespace Is Refused* and *A Checkout Holds No Package* the decisions that came of it. The proposal's first section, what a package's author types, was written that day too (*The Proposal Says What Its Author Types*).
 
 ## Not run
 

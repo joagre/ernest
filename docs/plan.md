@@ -106,7 +106,7 @@ before whatever is in hand then. An item that closes moves to *Closed*.
 
 | | Item | Where it stands | What it waits for |
 |---|---|---|---|
-| 1 | 197, a package installed once | its proposal decided, read against its owners and read cold | three decisions with the user, the last the word that it is ready |
+| 1 | 197, a package installed once | its proposal decided, read against its owners and read cold | two decisions with the user, the last the word that it is ready |
 | 2 | 185, the shell's cap read | not begun | its date, around 2027-01-28 |
 | 3 | 183, `ern doc --man` writes its pages under `man3/` | not begun | nothing |
 | 4 | 182, a type's example and its module's told apart by `ern test` | not begun | nothing: it opens with a name decided with the user |
@@ -154,17 +154,17 @@ user meets the gap now, and item 179 would make every first hour meet it.
   Alone*): it may be read by its first user before anything is built, and it is written
   to stand alone for that. Nothing of the report or the code follows from it until the
   user says. It is read against its owners, and its directory's README holds what each
-  gains (the log's *A Package Installed Once, Read Against Its Owners*). It opens with
-  what a package's author types, the make targets and the jobs (*The Proposal Says What
+  gains (the log's *A Package Installed Once, Read Against Its Owners*).
+
+  It opens with what a package's author types, the make targets and the jobs (*The Proposal Says What
   Its Author Types*), and its sentences are read cold and mended (*A Package Installed
   Once, Read Cold*). Of that reading, a job refuses a compiled module at a named
   package's namespace under another root, for every root package (*A Compiled Module at
-  a Named Package's Namespace Is Refused*).
+  a Named Package's Namespace Is Refused*), and a checkout of Ernest holds no package
+  (*A Checkout Holds No Package*).
 
-  **Three decisions stand before it is called ready**, each the user's, in this order:
-  what a checkout does with its packages when its toolchain is built again, since stale
-  ones refuse every node started outside a project and the tests run the checkout's
-  `ern`; the texts of an install or an uninstall that the build's rule refuses and of a
+  **Two decisions stand before it is called ready**, each the user's, in this order:
+  the texts of an install or an uninstall that the build's rule refuses and of a
   manifest whose field was forgotten; and whether the first user's two layouts of
   2026-12-02 stand for his reading, with the word that it is ready. Then the report's
   sentences are written, and the code after them. Item 179 is read again against it
