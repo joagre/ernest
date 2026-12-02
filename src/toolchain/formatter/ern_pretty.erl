@@ -1,8 +1,11 @@
 %% The layout ern_format builds, and the printer that lays it out in 100
-%% columns (report §11.6). It is Wadler's prettier printer,
-%% evaluated strictly as Lindig's is, with what §11.6's layout needs
-%% beside it: alignment to a column, a choice between two layouts made on
-%% the first line of the first, and a trailing comment that ends its line.
+%% columns (report §11.6), less those of what stands before each of its
+%% lines in the file, as a doc block's indentation and `/// ` stand before
+%% an example's. It is Wadler's prettier printer, evaluated strictly as
+%% Lindig's is, with what §11.6's layout needs beside it: alignment to a
+%% column, a layout made for the indentation it begins at, as Leijen's
+%% `nesting` is, a choice between two layouts made on the first line of
+%% the first, and a trailing comment that ends its line.
 %%
 %% A layout is text, a list of layouts one after the other, or one of these:
 %%   line             a space on one line, a line break when the group
@@ -11,6 +14,8 @@
 %%   blank            a blank line where a line break falls here
 %%   {nest, N, Inner}   Inner's line breaks indent N more
 %%   {align, Inner}     Inner's line breaks indent to the column it begins at
+%%   {nesting, LayoutOf}  the layout LayoutOf gives for the indentation of
+%%                    the line it stands on
 %%
 %%   {group, Inner}     Inner on one line when that fits, else every break taken
 %%   {bracket, Inner}   a group, which a fit after it takes flat, so that of
@@ -27,7 +32,7 @@
 %%   {suffix, Text}   Text at the end of the line, which then ends
 -module(ern_pretty).
 
--export([render/1]).
+-export([render/1, render/2]).
 
 -export_type([layout/0]).
 
@@ -36,6 +41,7 @@
                 | line | hardline | blank
                 | {nest, integer(), layout()}
                 | {align, layout()}
+                | {nesting, fun((integer()) -> layout())}
                 | {group, layout()}
                 | {bracket, layout()}
                 | {choice, hug | branch | body | lambda_body | alternative | clauses,
@@ -45,21 +51,30 @@
 
 -define(WIDTH, 100).
 
-%% The printer's state: the column, a line break not yet written (its
-%% indentation, and whether a blank line goes with it), the line being
-%% written, reversed, the lines finished, reversed, whether anything was
-%% written, the trailing comments waiting for the line's end, and, in a
-%% choice's trial, whether its mark was reached: the mark is not a layout
-%% but what the trial puts after the choice's first layout, so that a
-%% choice inside it, whose own trial is over, marks nothing.
--record(printer, {column = 0, pending = none, line = [], lines = [], started = false,
-                  suffixes = [], trial = false, marked = false}).
+%% The printer's state: the columns a line may fill, the column, a line
+%% break not yet written (its indentation, and whether a blank line goes
+%% with it), the line being written, reversed, the lines finished,
+%% reversed, whether anything was written, the trailing comments waiting
+%% for the line's end, and, in a choice's trial, whether its mark was
+%% reached: the mark is not a layout but what the trial puts after the
+%% choice's first layout, so that a choice inside it, whose own trial is
+%% over, marks nothing.
+-record(printer, {width = ?WIDTH, column = 0, pending = none, line = [], lines = [],
+                  started = false, suffixes = [], trial = false, marked = false}).
 
 %% The text a layout lays out, each line without the spaces the layout
 %% wrote at its end, ending in a line feed.
 -spec render(layout()) -> unicode:unicode_binary().
 render(Layout) ->
-    Printer = print([{0, break, Layout}], #printer{}),
+    render(Layout, 0).
+
+%% The text a layout lays out where Before columns of other text stand
+%% before each of its lines, so that the lines fit within the 100 counted
+%% from the first of them; Before is negative where columns the text was
+%% laid out with are taken from each of its lines.
+-spec render(layout(), integer()) -> unicode:unicode_binary().
+render(Layout, Before) ->
+    Printer = print([{0, break, Layout}], #printer{width = ?WIDTH - Before}),
     Lines = lists:reverse([finish_line(Printer) | Printer#printer.lines]),
     unicode:characters_to_binary([lists:join($\n, Lines), $\n]).
 
@@ -81,10 +96,12 @@ print([{Indent, Mode, Layout} | Rest], Printer) ->
         mark -> print(Rest, Printer#printer{marked = true});
         {nest, More, Inner} -> print([{Indent + More, Mode, Inner} | Rest], Printer);
         {align, Inner} -> print([{column(Printer), Mode, Inner} | Rest], Printer);
+        {nesting, LayoutOf} -> print([{Indent, Mode, LayoutOf(Indent)} | Rest], Printer);
         {bracket, Inner} -> print([{Indent, Mode, {group, Inner}} | Rest], Printer);
         {group, Inner} when Mode =:= flat -> print([{Indent, flat, Inner} | Rest], Printer);
         {group, Inner} ->
-            GroupMode = case fits(?WIDTH - column(Printer), [{Indent, flat, Inner} | Rest]) of
+            Room = Printer#printer.width - column(Printer),
+            GroupMode = case fits(Room, [{Indent, flat, Inner} | Rest]) of
                             true -> flat;
                             false -> break
                         end,
@@ -223,6 +240,7 @@ fits(Room, [{Indent, Mode, Layout} | Rest], Ended) ->
         _ when Layout =:= blank; Layout =:= mark -> fits(Room, Rest, Ended);
         {nest, More, Inner} -> fits(Room, [{Indent + More, Mode, Inner} | Rest], Ended);
         {align, Inner} -> fits(Room, [{Indent, Mode, Inner} | Rest], Ended);
+        {nesting, LayoutOf} -> fits(Room, [{Indent, Mode, LayoutOf(Indent)} | Rest], Ended);
         {group, Inner} -> fits(Room, [{Indent, Mode, Inner} | Rest], Ended);
         {bracket, Inner} -> fits(Room, [{Indent, flat, Inner} | Rest], Ended);
         {choice, hug, First, _} -> fits(Room, [{Indent, Mode, First} | Rest], Ended);
@@ -263,7 +281,7 @@ accept(Kind, Stack, Printer) ->
     Tried = try print(Stack, Trial) catch throw:{first_line, Stopped} -> Stopped end,
     Written = string:trim(unicode:characters_to_binary(lists:reverse(Tried#printer.line)),
                           trailing, " "),
-    Tried#printer.column =< ?WIDTH andalso
+    Tried#printer.column =< Tried#printer.width andalso
         case Kind of
             _ when Kind =:= hug; Kind =:= branch -> ends_with(Written, <<"{">>);
             whole -> Tried#printer.marked;

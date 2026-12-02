@@ -32,19 +32,24 @@
 
 %% A comment or a doc block, which the second pass writes between the code
 %% tokens: its kind, which is line, block or doc; the line and the column
-%% it begins at; the line it ends on; and its text, a doc block's as its
-%% lines.
+%% it begins at; the line it ends on; and its text, a doc block's as the
+%% layout of its lines.
 -record(trivium, {kind, line, column, end_line, text}).
 
 %% A module in the layout, or the diagnostic that stopped it.
 -spec format(unicode:chardata()) ->
           {ok, unicode:unicode_binary()} | {error, ern_diagnostic:diagnostic()}.
 format(Text) ->
+    format(Text, 0).
+
+%% A module in the layout where Before columns stand before each of its
+%% lines in the file (ern_pretty:render/2).
+format(Text, Before) ->
     SourceLines = source_lines(Text),
     case ern_lexer:tokenize(Text, [comments]) of
         {error, _} = Error -> Error;
         {ok, Tokens} ->
-            {CodeTokens, Trivia} = split(Tokens, SourceLines),
+            {CodeTokens, Trivia} = split(Tokens, SourceLines, Before),
             %% report §11.6, §2.2: the module is parsed as `ern build` parses
             %% it, its doc blocks in place, so that one that documents
             %% nothing is refused; the layout is made without them
@@ -53,13 +58,13 @@ format(Text) ->
                 {{error, _} = Error, _} -> Error;
                 {_, {error, _} = Error} -> Error;
                 {_, {ok, Declarations}} ->
-                    {ok, laid_out(Declarations, CodeTokens, Trivia, SourceLines)}
+                    {ok, laid_out(Declarations, CodeTokens, Trivia, SourceLines, Before)}
             end
     end.
 
 %% The module's text in the layout: its template, resolved over every
 %% code token and every comment, each written once.
-laid_out(Declarations, CodeTokens, Trivia, SourceLines) ->
+laid_out(Declarations, CodeTokens, Trivia, SourceLines, Before) ->
     Code = code(CodeTokens, SourceLines),
     Template = module(Declarations, Code),
     {Layout, Cursor} = resolve(Template, Code, #cursor{trivia = Trivia}),
@@ -68,7 +73,7 @@ laid_out(Declarations, CodeTokens, Trivia, SourceLines) ->
         {true, []} -> ok;
         _ -> error({not_all_written, Cursor1#cursor.index, Cursor1#cursor.trivia})
     end,
-    ern_pretty:render([Layout, Tail]).
+    ern_pretty:render([Layout, Tail], Before).
 
 %% A CommonMark text with each Ernest block in the layout: one that
 %% parses as a module is laid out as one, one that parses as a function's
@@ -83,16 +88,16 @@ markdown(Text) ->
                    Language =:= <<"ernest">> orelse string:prefix(Language, "ernest-") =/= nomatch
                end,
     Kept = fun(Line) -> Line end,
-    iolist_to_binary(lists:join(<<"\n">>, fences(Lines, Kept, Kept, IsErnest))).
+    iolist_to_binary(lists:join(<<"\n">>, fences(Lines, Kept, {Kept, IsErnest, 0}))).
 
 %% Report §2.2, §11.6: lines whose CommonMark text ContentOf gives, each
 %% fenced block among them whose language IsLaid takes laid out
 %% (ern_parser:fenced/1), its lines indented as its opening fence is and
-%% each made a line by LineOf; a line outside one, a block of another
-%% language, an unclosed block and one that does not change, as written.
-fences(Lines, ContentOf, LineOf, IsLaid) ->
-    laid_out_fences(ern_parser:fenced([ContentOf(Line) || Line <- Lines]), Lines,
-                    {LineOf, IsLaid}).
+%% each made a line by LineOf, which puts Margin columns before it, and
+%% measured with them; a line outside one, a block of another language,
+%% an unclosed block and one that does not change, as written.
+fences(Lines, ContentOf, Laying) ->
+    laid_out_fences(ern_parser:fenced([ContentOf(Line) || Line <- Lines]), Lines, Laying).
 
 laid_out_fences([#fence{} = Fence | Parts], Lines, Laying) ->
     {Own, Rest} = lists:split(ern_parser:line_count(Fence), Lines),
@@ -105,8 +110,8 @@ laid_out_fences([], [], _Laying) ->
 laid_fence(#fence{closing = none}, Own, _Laying) ->
     Own;
 laid_fence(#fence{language = Language, indent = Indent, content = Content}, [Opening | Own],
-           {LineOf, IsLaid}) ->
-    case IsLaid(Language) andalso fence(Content) of
+           {LineOf, IsLaid, Margin}) ->
+    case IsLaid(Language) andalso fence(Content, Margin + Indent) of
         false ->
             [Opening | Own];
         Content ->
@@ -116,13 +121,16 @@ laid_fence(#fence{language = Language, indent = Indent, content = Content}, [Ope
             [Opening] ++ [LineOf(indent(Pad, Line)) || Line <- Formatted] ++ [lists:last(Own)]
     end.
 
-fence(Lines) ->
+%% An example laid out as a module or as a function's body, Before
+%% columns standing before each of its lines; a body is laid out in the
+%% wrapper whose four columns its lines lose.
+fence(Lines, Before) ->
     Text = iolist_to_binary(lists:join(<<"\n">>, Lines)),
-    case format(Text) of
+    case format(Text, Before) of
         {ok, Formatted} -> lines(Formatted);
         {error, _} ->
             Wrapped = <<"fn f() = {\n", Text/binary, "\n}\n">>,
-            case format(Wrapped) of
+            case format(Wrapped, Before - 4) of
                 {ok, Formatted} ->
                     Inner = lists:droplast(tl(lines(Formatted))),
                     Continued = continued_lines(Formatted),
@@ -171,10 +179,10 @@ source_lines(Text) ->
 
 %% The code tokens, each told that the code token before it ended where it
 %% did, so that the parser's spans end at code; and the comments and doc
-%% blocks, as #trivium{}s.
-split(Tokens, SourceLines) ->
+%% blocks, as #trivium{}s, Before columns standing before each line.
+split(Tokens, SourceLines, Before) ->
     {CodeTokens, Trivia} = lists:partition(fun(Token) -> not is_trivium(Token) end, Tokens),
-    {relink(CodeTokens, {1, 1}), [trivium(Token, SourceLines) || Token <- Trivia]}.
+    {relink(CodeTokens, {1, 1}), [trivium(Token, SourceLines, Before) || Token <- Trivia]}.
 
 is_trivium({comment, _, _}) -> true;
 is_trivium({doc, _, _}) -> true;
@@ -186,22 +194,25 @@ relink([Token | Tokens], PreviousEnd) ->
 relink([], _) ->
     [].
 
-trivium({comment, {Line, Column, {EndLine, _}, _}, Text}, _SourceLines) ->
+trivium({comment, {Line, Column, {EndLine, _}, _}, Text}, _SourceLines, _Before) ->
     Kind = case Text of <<"/*", _/binary>> -> block; _ -> line end,
     #trivium{kind = Kind, line = Line, column = Column, end_line = EndLine, text = Text};
-trivium({doc, {Line, Column, {EndLine, _}, _}, _}, SourceLines) ->
-    %% a doc block is kept as written, but for where its lines begin
+trivium({doc, {Line, Column, {EndLine, _}, _}, _}, SourceLines, Before) ->
+    %% a doc block is kept as written, but for where its lines begin, which
+    %% its examples are measured from
     Lines = [unicode:characters_to_binary(string:trim(element(Number, SourceLines), leading))
              || Number <- lists:seq(Line, EndLine - 1)],
+    LayoutOf = fun(Indent) -> lists:join(hardline, doc_lines(Lines, Before + Indent)) end,
     #trivium{kind = doc, line = Line, column = Column, end_line = EndLine - 1,
-             text = doc_lines(Lines)}.
+             text = {nesting, LayoutOf}}.
 
 %% A doc block's lines, each Ernest example in it, a fenced `ernest`
-%% block (report §11.2), laid out; a line outside an example, and an
-%% example that does not change, as written.
-doc_lines(Lines) ->
+%% block (report §11.2), laid out, each of its lines measured with the
+%% Column columns and the `/// ` before it (report §11.6); a line outside
+%% an example, and an example that does not change, as written.
+doc_lines(Lines, Column) ->
     IsExample = fun(Language) -> Language =:= <<"ernest">> end,
-    fences(Lines, fun doc_content/1, fun doc_line/1, IsExample).
+    fences(Lines, fun doc_content/1, {fun doc_line/1, IsExample, Column + 4}).
 
 doc_content(<<"/// ", Rest/binary>>) -> Rest;
 doc_content(<<"///", Rest/binary>>) -> Rest.
@@ -982,7 +993,7 @@ lead_trivia(#cursor{trivia = [#trivium{kind = Kind, line = Line, column = Column
             Cursor1 = Cursor#cursor{trivia = Rest, last_line = EndLine, previous = Kind,
                                     force_blank = Stays},
             {More, Cursor2} = lead_trivia(Cursor1, Code),
-            {[hardline, Blank, trivium_layout(Kind, Text), hardline, More], Cursor2};
+            {[hardline, Blank, Text, hardline, More], Cursor2};
         false -> {[], Cursor}
     end;
 lead_trivia(Cursor, _Code) ->
@@ -1035,9 +1046,6 @@ trailing(#cursor{trivia = [#trivium{kind = Kind, line = Line, column = Column,
     end;
 trailing(Cursor, _Code, _TokenLine) ->
     {[], Cursor}.
-
-trivium_layout(doc, Lines) -> lists:join(hardline, Lines);
-trivium_layout(_, Text) -> Text.
 
 blank_before(#cursor{force_blank = true}, _Line, _Symbol) ->
     blank;

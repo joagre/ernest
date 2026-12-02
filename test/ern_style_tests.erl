@@ -778,7 +778,7 @@ unlaid_tokens() ->
 
 %% Report §11.6: whether `ern format` lays out an Ernest block of the
 %% language it lays out, one that parses as a module or as a function's
-%% body, as ern_format's fence/1 asks.
+%% body, as ern_format's fence/2 asks.
 laid_out(false, _Lines) ->
     false;
 laid_out(true, Lines) ->

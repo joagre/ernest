@@ -620,7 +620,7 @@ An error at a rejected call site is reported at the first argument whose type br
 
 Only line breaks, the spaces between tokens and one spelling change. A field, not a path, given or matched by its own name alone, `seen = seen`, with no comment within it, is written as a pun, `=seen` (§5.6, §5.10), and a module that holds such a field is not in the layout. Every other token is written as it was written, so a literal keeps its spelling and a parenthesis stays.
 
-Every comment stays beside the token it was beside. A block comment on a line of code is one space apart from the tokens around it, but for none after an opening bracket and none before a closing bracket or a separator. A blank line inside a construct is kept, one where there were several, except after an opening bracket and before a closing one. One blank line stands between two top-level declarations. A doc block is kept as written, and each Ernest example in it that parses as a module or as a function's body is laid out as one; any other is left as it is.
+Every comment stays beside the token it was beside. A block comment on a line of code is one space apart from the tokens around it, but for none after an opening bracket and none before a closing bracket or a separator. A blank line inside a construct is kept, one where there were several, except after an opening bracket and before a closing one. One blank line stands between two top-level declarations. A doc block is kept as written, and each Ernest example in it that parses as a module or as a function's body is laid out as one, each of its lines measured with the indentation and the `/// ` before it; any other is left as it is.
 
 The layout indents by steps of four spaces, and fits a line within 100 columns where these rules can:
 

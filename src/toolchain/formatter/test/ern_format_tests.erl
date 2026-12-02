@@ -644,6 +644,97 @@ doc_example_raw_string_test() ->
            "/// ```",
            "export let x : Int = 1"]).
 
+%% report §11.6: each line of a doc block's example is measured with the
+%% indentation and the `/// ` before it, so that the file's line fits
+%% within 100 columns, an example laid out as a module as one laid out as a
+%% body, in a doc block at the top level and in one on a constructor; a
+%% line of 100 columns stays. A regression test: an example laid out as a
+%% module was given its `/// ` after a layout in 100 columns, and one in an
+%% indented doc block was laid out as at the top level, so that a line of
+%% each stood at up to 104 columns
+doc_example_width_test() ->
+    ?assertEqual([<<"/// Joins the words.">>,
+                  <<"///">>,
+                  <<"/// ```ernest">>,
+                  <<"/// fn sample() : String =">>,
+                  <<"///     Example.joined([\"alpha\",">>,
+                  <<"///                     \"beta\",">>,
+                  <<"///                     \"gamma\",">>,
+                  <<"///                     \"delta\",">>,
+                  <<"///                     \"epsilon\",">>,
+                  <<"///                     \"zeta\",">>,
+                  <<"///                     \"eta\",">>,
+                  <<"///                     \"theaaaaaaaaa\"])">>,
+                  <<"/// ```">>,
+                  <<"export fn joined(words : List(String)) : String =">>,
+                  <<"    String.join(words, \" \")">>],
+                 laid(["/// Joins the words.",
+                       "///",
+                       "/// ```ernest",
+                       "/// fn sample() : String =",
+                       "///     Example.joined([\"alpha\", \"beta\", \"gamma\", \"delta\","
+                       " \"epsilon\", \"zeta\", \"eta\", \"theaaaaaaaaa\"])",
+                       "/// ```",
+                       "export fn joined(words : List(String)) : String =",
+                       "    String.join(words, \" \")"])),
+    ?assertEqual([<<"type Shape =">>,
+                  <<"    /// A circle.">>,
+                  <<"    ///">>,
+                  <<"    /// ```ernest">>,
+                  <<"    /// Example.area(Example.Circle(radius = 1.0,">>,
+                  <<"    ///                             label = \"unit circle of the plane\",">>,
+                  <<"    ///                             more = \"yyyy\"))">>,
+                  <<"    /// ```">>,
+                  <<"    ///">>,
+                  <<"    /// ```ernest">>,
+                  <<"    /// fn sample() : Float =">>,
+                  <<"    ///     Example.area(Example.Circle(radius = 1.0,">>,
+                  <<"    ///                                 label = \"unit circle of the"
+                    " plane\",">>,
+                  <<"    ///                                 more = \"\"))">>,
+                  <<"    /// ```">>,
+                  <<"    Circle(radius : Float, label : String, more : String)">>,
+                  <<"  | Square(side : Float)">>],
+                 laid(["type Shape =",
+                       "    /// A circle.",
+                       "    ///",
+                       "    /// ```ernest",
+                       "    /// Example.area(Example.Circle(radius = 1.0,"
+                       " label = \"unit circle of the plane\", more = \"yyyy\"))",
+                       "    /// ```",
+                       "    ///",
+                       "    /// ```ernest",
+                       "    /// fn sample() : Float =",
+                       "    ///     Example.area(Example.Circle(radius = 1.0,"
+                       " label = \"unit circle of the plane\", more = \"\"))",
+                       "    /// ```",
+                       "    Circle(radius : Float, label : String, more : String)",
+                       "  | Square(side : Float)"])),
+    Full = [<<"/// ```ernest">>,
+            <<"/// fn sample() : String =">>,
+            <<"///     Example.joined([\"alpha\", \"beta\", \"gamma\", \"delta\", \"epsilon\","
+              " \"zeta\", \"eta\", \"theaaaaaaaa\"])">>,
+            <<"/// ```">>,
+            <<"export fn joined(words : List(String)) : String =">>,
+            <<"    String.join(words, \" \")">>,
+            <<>>,
+            <<"type Shape =">>,
+            <<"    /// ```ernest">>,
+            <<"    /// Example.area(Example.Circle(radius = 1.0,"
+              " label = \"unit circle of the plane\", more = \"yyy\"))">>,
+            <<"    /// ```">>,
+            <<"    ///">>,
+            <<"    /// ```ernest">>,
+            <<"    /// fn sample() : Float =">>,
+            <<"    ///     Example.area(Example.Circle(radius = 1.0,"
+              " label = \"unit circle of the plan\", more = \"\"))">>,
+            <<"    /// ```">>,
+            <<"    Circle(radius : Float, label : String, more : String)">>,
+            <<"  | Square(side : Float)">>],
+    ?assertEqual([100, 100, 100], [string:length(Line) || Line <- Full,
+                                                         string:length(Line) > 60]),
+    fixed(Full).
+
 %% report §11.6: a module that does not parse is not laid out, one whose
 %% doc block documents nothing among them, as `ern build` refuses it. A
 %% regression test for the doc block: the formatter parsed without the doc
