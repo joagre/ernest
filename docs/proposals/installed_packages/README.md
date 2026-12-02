@@ -4,7 +4,7 @@ What each file here is, and which is current. The plan's MVP 4.5, item 197.
 
 | File | What it is | Status |
 |---|---|---|
-| [`proposal.md`](proposal.md) | the proposal: the installation holds a package of its own, a job with no manifest takes it as its root package, a manifest may say that its packages are the installation's, and `ern install` and `ern uninstall` alone write it | current; decided with the user on 2026-12-02, not built, and its build not planned: it waits to be read |
+| [`proposal.md`](proposal.md) | the proposal: the installation holds a package of its own, a job with no manifest takes it as its root package, a manifest may say that its packages are the installation's, and `ern install` and `ern uninstall` alone write it | current; decided with the user on 2026-12-02, read against its owners and read cold, not built, and its build not planned: three decisions stand before it is called ready, which the plan's item names |
 
 Nothing flows from it into the report until the user says it is ready.
 
@@ -36,13 +36,17 @@ Read on 2026-12-02, the report's sections, `ern_cli:root_package/3`, `ern_packag
 - **§11.9, the manifest.** An object of three fields, the third one optional, and a value of it that is not `"installation"` is a fault of form in a named package's manifest too.
 - **§11.9, the root package.** A job that reads no manifest of a directory takes the installation's. `ern unpack` started where there is none stays refused. The test of a directory every user may write is held of the working directory as today and not of the installation's package. The order of a root package's refusals keeps its places: a package not installed, or installed too early, stands where one not under `lib` stands.
 - **§11.9, the load path and the build.** A named package's build and `ebin` are placed under the installation's `lib` where the manifest says so. The rule that holds a named package's need to the root package's entry keeps its half on the name and drops its half on the version there. `ern build` builds no named package there, as `ern doc` builds none anywhere.
+- **§11.9, the namespaces.** The sentence that an `.erc` at a named package's namespace under any other root is passed over becomes a refusal, for every root package. `:reload` passing over a source there stands, since the build fails that file alone.
 - **§11.9, `ern unpack`.** Under the field it unpacks nothing, holds no lock and makes no `lib`, and `--verbose` says where each package stands. The sentences on `lib/.unpack` gain the two jobs, which hold the same name in the installation's `lib` for the whole of their work.
 - **§4.2 and §8.7.** Nothing changes: both speak of a named package and of a node's whole load path.
 - **Appendix F.** *root package* gains the installation's, *named package* its second place, *manifest* the field, and the installation's package is a term of its own.
 - **`docs/design/install.md` and `tools/install.sh`.** The layout gains `build/package`. The stage of a checkout does not take the checkout's own `build/package`. `make install` names the packages it removes by each directory's name and its `VERSION`, since it runs no `ern` and reads no JSON.
 - **`docs/development.md`.** A checkout's `build/package` goes at `make clean`, and a toolchain built again refuses each package at load.
-- **The guide, the FAQ and the site.** The guide's 9.6 and its list of jobs, the FAQ's three answers on packages, and `site/projects.md`'s sentence that no project is installed with Ernest. The release's README and the first hour name no package today, and gain the step item 179 decides.
-- **ernest-template**, asked on its tracker once this is built. Its `make install` in a library says today that there is nothing to install, and becomes `ern install` of the staged tree. Its `make test` builds a dependent whose `lib` links to the checkout's `lib`, which a package under the field does not have. Its `make install` of an application copies the packages from `lib` into the installed tree, and under the field copies none: the launcher's `--package-dir` then names a package whose packages are the installation's.
+- **The guide.** 9.1's list of jobs gains `ern install` and `ern uninstall`. 9.6 opens by saying that a program that uses a package names it in its own manifest, which then holds of a project alone, and gains two parts after the project's: a package installed once and used from any directory, and a package built over the installation, with the field.
+- **The FAQ.** The answer on a package manager says that three things hold of every program and that its files show each, the first being that the program's manifest names every package it loads. Outside a project the manifest is the installation's, so the answer says which manifest a program is held to, and its last sentence, that no package is loaded unnamed, stands. Its sentences that nothing chooses a version and that no job runs a package's code while it unpacks or builds stand, an install among them. The answers on Gleam and on the host's libraries stand as they are.
+- **The site.** `site/projects.md` says that a program takes a library by an entry in its `package.conf` and `ern unpack`, and gains `ern install`. Its sentence that no project is installed with Ernest stands. The release's README and the first hour name no package today, and gain the step item 179 decides.
+- **ernest-template**, asked on its tracker once this is built. Its `make install` in a library says today that there is nothing to install, and becomes `ern install` of the staged tree, and its `make uninstall` there `ern uninstall`. Its `make test` builds a dependent whose `lib` links to the checkout's `lib`, which a package under the field does not have. Its `make install` of an application copies the packages from `lib` into the installed tree, and under the field copies none: the launcher's `--package-dir` then names a package whose packages are the installation's.
+- **The known issues.** `ern build` started in the installation's package's own directory builds there as in any project, which must be done on purpose: a line when the item is built.
 - **The plan's item 179**, read again against the proposal before it is built.
 
 ## The four points of the reading
@@ -52,7 +56,10 @@ Read on 2026-12-02, the report's sections, `ern_cli:root_package/3`, `ern_packag
 3. **`ern build` given a path under the installation's `lib`.** The refusal ends `which ern build builds`, where `ern install` builds it. Mended in the proposal, the fourth text.
 4. **A cycle through the package itself**, under the field: `foo` names `bar`, and the installed `bar` names `foo`. The checkout is told that no entry names `foo`, and an entry for `foo` then refuses `foo`'s own modules. The install refuses the cycle by its own rule. Decided with the user on 2026-12-02: left as it is, with no rule, no text and no line in the known issues. A project with a `lib` of its own is told the same today, each refusal says a true thing, and a rule would need the root package's name, which its manifest does not hold.
 
-## Not read, and not run
+## Read cold
 
-- The guide's 9.6 and the FAQ were found by their lines and not read whole.
+Read on 2026-12-02 by one reader with the proposal and the report's sections alone. The log's *A Package Installed Once, Read Cold* holds what was mended and what was left, and *A Compiled Module at a Named Package's Namespace Is Refused* the decision that came of it. The proposal's first section, what a package's author types, was written that day too (*The Proposal Says What Its Author Types*).
+
+## Not run
+
 - Of the field, one probe stands: a job reads another tree's built package as it stands. The least version, a package not named being unseen, and `ern unpack` unpacking nothing are argued and cannot run before the code.
