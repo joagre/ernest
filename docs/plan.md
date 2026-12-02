@@ -181,7 +181,7 @@ Item 185 is taken on its date, before whatever item is in hand then.
 
 ### Then what a running program meets
 
-Item 186's proposal is written, four of its points decided, and its names wait for the user. Item 4 is taken when ernest-httpd's proposal comes.
+Item 186's proposal is decided point by point and is read cold before the user says it is ready. Item 4 is taken when ernest-httpd's proposal comes.
 
 - **186. A file read through one open**, issue 30 of Ernest's tracker, found 2026-11-30
   by ernest-httpd's session (the log's *A File Read in Ranges Is Read by Its Path*). Each
@@ -192,15 +192,20 @@ Item 186's proposal is written, four of its points decided, and its names wait f
   The proposal is [`proposals/open_file/proposal.md`](proposals/open_file/proposal.md),
   written on 2026-12-02 from probes of the host (the log's *A File Kept Open, Probed and
   Proposed*): an open file is a process, as a socket and a running program are, opened for
-  reading by `Fs.open`, read by `Fs.readOpen` and `Fs.statOpen`, and ended by `Fs.close`
+  reading by `Fs.open`, read by `Fs.readAt` and `Fs.statOpen`, and ended by `Fs.close`
   or with its owner. It sets aside a fold over a file's pieces, a read that refuses a file
   that changed, and a hard link of the program's own.
 
   Decided with the user: the mechanism (the log's *An Open File Is a Process*), that an
   open file is read and not written (*An Open File Is Read*), that it has no `give` (*An
   Open File Has No Give*), and that `readRange` goes in the release that brings `open`,
-  where the proposal first had it stay (*`readRange` Goes With the Open File*). To decide
-  with the user: the names.
+  where the proposal first had it stay (*`readRange` Goes With the Open File*), and the
+  names (*The Open File's Names, and the Whole Read Cold*).
+
+  The proposal is not ready. One reader reads it cold, with no sight of the session's
+  reasoning, as a programmer who knows the file interfaces of other systems, since the
+  whole changed under its five decisions and the user doubted its shape. To decide with
+  the user after that reading: what it found, and whether the proposal is ready.
   When it is ready it is read against each owner its directory's README lists, then the
   report's sentences are written and read cold, §3.11 among them, and the code after.
 - **4. Whether `Tcp` hands a listener over**, feedback 261, added with the user on 2026-11-17
