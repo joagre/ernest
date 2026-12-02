@@ -8,6 +8,12 @@
 %% the job its named packages, as its load path holds them, and what
 %% `--verbose` says of them.
 %%
+%% The installation's package is read as any root package is, but that no
+%% job builds its named packages, `ern install` alone, and so none holds
+%% the build's rules, nor the test of a directory every user may write, and
+%% its refusals name `ern install` where a project's name `ern unpack` or
+%% `ern build`.
+%%
 %% Whether a directory holds a manifest, the look, is the job's
 %% (ern_cli:root_package/3), so that a job started where there is none
 %% loads nothing of this module.
@@ -22,12 +28,14 @@
 -define(ENTRY_FIELDS, [<<"name">>, <<"version">>, <<"url">>, <<"sha256">>]).
 
 %% Report §11.9: the root package as the job read it: its manifest and its
-%% `lib`, as the job reached them, its named packages, each the name and
-%% the version of an entry of its form, in the manifest's order, each as
-%% the job's load path holds it, its entries with their `url` and their
-%% `sha256`, and, in `ern build`, their names in the order it builds them.
+%% `lib`, as the job reached them, whether it is the installation's
+%% package, its named packages, each the name and the version of an entry
+%% of its form, in the manifest's order, each as the job's load path holds
+%% it, its entries with their `url` and their `sha256`, and, in `ern build`,
+%% their names in the order it builds them.
 -record(package, {manifest :: file:filename(),
                   lib :: file:filename(),
+                  installation = false :: boolean(),
                   named :: [{string(), string()}],
                   packages :: [#named_package{}],
                   entries = [] :: [entry()],
@@ -62,28 +70,30 @@
 -export_type([package/0, entry/0]).
 
 %% Report §11.9: the root package Dir, which holds a manifest, Place being
-%% where it is, the `working_directory` the job was started in or the
-%% `package_dir` its `--package-dir` names, read by the job Job, `"build"`,
-%% `"doc"`, `"run"`, `"test"`, `"shell"` or `"unpack"`, given the paths
-%% Given, as resolved (§11), each an `{argument, Path}`, the `{build_root,
-%% Path}` its `--build-root` names or the `{doc_root, Path}` its
-%% `--doc-root` names. The job's load path takes each named
-%% package's build, and its `ebin` too where the job runs code.
+%% where it is, the `working_directory` the job was started in, the
+%% `package_dir` its `--package-dir` names or the `installation`'s package,
+%% read by the job Job, `"build"`, `"doc"`, `"run"`, `"test"`, `"shell"` or
+%% `"unpack"`, given the paths Given, as resolved (§11), each an `{argument,
+%% Path}`, the `{build_root, Path}` its `--build-root` names or the
+%% `{doc_root, Path}` its `--doc-root` names. The job's load path takes each
+%% named package's build, and its `ebin` too where the job runs code.
 %%
 %% `ern unpack` refuses no named package that is not under `lib`, which it
 %% puts there. `ern build` and `ern doc` refuse a path given under `lib`,
-%% and `ern build` alone holds the build's rules. A job that cannot read the
-%% manifest has one fault of its form, and the other groups are said all
-%% the same. Every fault is thrown, a line each, as `{cli_errors, Lines}`,
-%% which the job writes after its name, each holding no control character
+%% and `ern build` alone holds the build's rules, where the root package is
+%% not the installation's. A job that cannot read the manifest has one
+%% fault of its form, and the other groups are said all the same. Every
+%% fault is thrown, a line each, as `{cli_errors, Lines}`, which the job
+%% writes after its name, each holding no control character
 %% (ern_build:control_free/1).
--spec read(file:filename(), working_directory | package_dir, string(),
+-spec read(file:filename(), working_directory | package_dir | installation, string(),
            [{argument | build_root | doc_root, file:filename()}]) -> package().
 read(Dir, Place, Job, Given) ->
     Manifest = filename:join(Dir, "package.conf"),
     Lib = filename:join(Dir, "lib"),
     #form{faults = Form, named = Named, entries = Entries} = RootForm = manifest(Manifest),
     Shown = ern_build:shown(Manifest),
+    Installed = Place =:= installation,
     Packages = [{Name, Version, filename:join(Lib, Name)} || {Name, Version} <- Named],
     Open = [ern_build:shown(Dir) ++ ": may be written by every user"
             || Place =:= working_directory, is_sticky_open(Dir)],
@@ -94,26 +104,39 @@ read(Dir, Place, Job, Given) ->
     {Placed, Unplaced} = lists:partition(fun({_, _, Package}) -> filelib:is_dir(Package) end,
                                          Packages),
     Absent = [lists:flatten([Shown, ": ", Name, " ", Version, " is not under ",
-                             ern_build:shown(Lib), "; ern unpack puts it there"])
+                             ern_build:shown(Lib), "; ", placer(Installed), " puts it there"])
               || Job =/= "unpack", {Name, Version, _} <- Unplaced],
     Under = [Line || Job =:= "build" orelse Job =:= "doc", GivenPath <- Given,
-                     Line <- given_under_lib(Job, GivenPath, Lib, Named)],
+                     Line <- given_under_lib(Job, GivenPath, Lib, Named, builder(Installed))],
     %% report §11.9: `ern build` alone reads the named packages' manifests,
-    %% each under `lib`, which its rules hold and its builds follow
+    %% each under `lib`, which its rules hold and its builds follow, and
+    %% none of the installation's package's, which it builds none of
+    Builds = Job =:= "build" andalso not Installed,
     Manifests = [#placed_package{name = Name, version = Version, directory = Package,
                                  form_lines = FormLines, form = PackageForm}
-                 || Job =:= "build", {Name, Version, Package} <- Placed,
+                 || Builds, {Name, Version, Package} <- Placed,
                     {FormLines, PackageForm} <- [named_manifest(Shown, Package)]],
-    Rules = case Job of
-                "build" -> rules(Shown, RootForm, Manifests);
-                _ -> []
+    Rules = case Builds of
+                true -> rules(Shown, RootForm, Manifests);
+                false -> []
             end,
     case [Shown ++ ": " ++ Fault || Fault <- Form] ++ Open ++ Taken ++ Absent ++ Under ++ Rules of
-        [] -> #package{manifest = Manifest, lib = Lib, named = Named,
-                       packages = named_packages(Manifest, Packages, Job, Manifests),
+        [] -> #package{manifest = Manifest, lib = Lib, installation = Installed, named = Named,
+                       packages = named_packages(Manifest, Packages, Builds, Job, Manifests,
+                                                 Installed),
                        entries = Entries, order = in_built_order(Manifests)};
         Lines -> throw({cli_errors, [ern_build:control_free(Line) || Line <- Lines]})
     end.
+
+%% Report §11.9: the job that puts a named package under `lib`, `ern
+%% install` in the installation's package and `ern unpack` in any other,
+%% and the job that builds it, `ern install` there and `ern build` in any
+%% other, as a refusal names them.
+placer(true) -> "ern install";
+placer(false) -> "ern unpack".
+
+builder(true) -> "ern install";
+builder(false) -> "ern build".
 
 %% Report §11.9: a manifest's faults of form, read where it is a file the
 %% job can read, its fault otherwise.
@@ -148,29 +171,33 @@ is_sticky_open(Dir) ->
     end.
 
 %% Report §11.9, §11.1, §11.2: each named package, in the manifest's
-%% order, with its build and its `src`, absolute, and the directories it
-%% puts on the job's load path: its build, and its `ebin` where the job runs
-%% code, `ern run`, `ern test` and `ern shell`, each that is there; and
-%% under `ern build`, which makes it, its build whether it is there or not,
-%% and the named packages its own manifest names, as Manifests read it.
-named_packages(Manifest, Packages, Job, Manifests) ->
+%% order, with its entry's version, its build and its `src`, absolute, and
+%% the directories it puts on the job's load path: its build, and its
+%% `ebin` where the job runs code, `ern run`, `ern test` and `ern shell`,
+%% each that is there; and where the job Builds them, `ern build` outside
+%% the installation's package, its build whether it is there or not, and
+%% the named packages its own manifest names, as Manifests read it. Each
+%% says whether its manifest is the installation's package's, Installed.
+named_packages(Manifest, Packages, Builds, Job, Manifests, Installed) ->
     Directories = case Job of
                       "build" -> ["build"];
                       "doc" -> ["build"];
                       _ -> ["build", "ebin"]
                   end,
     [#named_package{name = Name,
+                    version = Version,
                     build = ern_build:absolute(filename:join(Package, "build")),
                     src = ern_build:absolute(filename:join(Package, "src")),
                     roots = [Root || Directory <- Directories,
                                      Root <- [ern_build:absolute(filename:join(Package,
                                                                                Directory))],
-                                     Job =:= "build" orelse filelib:is_dir(Root)],
+                                     Builds orelse filelib:is_dir(Root)],
                     manifest = ern_build:absolute(Manifest),
+                    installation = Installed,
                     uses = [Used || #placed_package{form = #form{named = Uses}}
                                         <- [lists:keyfind(Name, #placed_package.name, Manifests)],
                                     {Used, _} <- Uses, lists:keymember(Used, 1, Packages)]}
-     || {Name, _, Package} <- Packages].
+     || {Name, Version, Package} <- Packages].
 
 %% The named packages, which the job's options carry as `{named_package,
 %% Package}` to its load path, after the options' directories and before
@@ -217,13 +244,21 @@ ordered(Name, Uses, {Built, Seen}) ->
 %% `VERSION` holds, read for this line, which `ern build` says once its
 %% rules have held the `VERSION` to its entry, and, where its
 %% directory under `lib` is a link, the link's target, taken from `lib` with
-%% no further link followed. The job's options carry them as
-%% `{package_said, Line}`.
+%% no further link followed, and else, where the root package is the
+%% installation's, its directory, each written as a path is. The job's
+%% options carry them as `{package_said, Line}`.
 -spec said(package()) -> [string()].
-said(#package{manifest = Manifest, lib = Lib, named = Named}) ->
+said(#package{manifest = Manifest, lib = Lib, installation = Installed, named = Named}) ->
     ["manifest " ++ ern_build:shown(Manifest)
-     | [lists:flatten(["package ", Name, " ", version_said(Package), linked_from(Lib, Package)])
+     | [lists:flatten(["package ", Name, " ", version_said(Package),
+                       placed_at(Lib, Package, Installed)])
         || {Name, _} <- Named, Package <- [filename:join(Lib, Name)]]].
+
+placed_at(Lib, Package, Installed) ->
+    case {linked_from(Lib, Package), Installed} of
+        {[], true} -> [" at ", ern_build:shown(Package)];
+        {Linked, _} -> Linked
+    end.
 
 version_said(Package) ->
     case version_held(Package) of
@@ -478,8 +513,9 @@ taken(Named, Shown) ->
 %% one, compared by its segments: `ern build` refuses every such path, and
 %% `ern doc` every one but a compiled module given as its argument, which
 %% it reads (§11.4). A path under `lib` and under no named package's
-%% directory has the text of `lib`.
-given_under_lib(Job, {How, Path}, Lib, Named) ->
+%% directory has the text of `lib`. Builder is the job that builds the
+%% named packages, which the refusal names.
+given_under_lib(Job, {How, Path}, Lib, Named, Builder) ->
     case ern_build:relative(Path, Lib) of
         outside ->
             [];
@@ -492,9 +528,10 @@ given_under_lib(Job, {How, Path}, Lib, Named) ->
                     [];
                 {false, true} ->
                     [lists:flatten([ern_build:shown(Path), " is the package ", First,
-                                    "'s, which ern build builds"])];
+                                    "'s, which ", Builder, " builds"])];
                 {false, false} ->
-                    [ern_build:shown(Lib) ++ " holds the named packages, which ern build builds"]
+                    [ern_build:shown(Lib) ++ " holds the named packages, which " ++ Builder
+                     ++ " builds"]
             end
     end.
 

@@ -9,16 +9,19 @@
                        resolved = [], shortest, too_long = []}).
 
 %% A named package as a job's load path holds it (report §11.9): its name,
-%% `epx`, which is its namespace's path, its build and its `src`, absolute,
-%% the directories it puts on the load path, those of its build and its
-%% `ebin` that are there, its build alone under `ern build`, which makes it,
-%% and the manifest that names it, which a refusal names. Under `ern
-%% build`, beside them: the named packages its own manifest names, `uses`,
-%% by their names, whose builds its build's load path holds; and the
-%% namespaces of its modules that the job's build of it failed or left
-%% uncompiled, `failed`, which a module that uses one is not compiled for
-%% (ern_build:compile/4).
--record(named_package, {name, build, src, roots = [], manifest, uses = [], failed = []}).
+%% `epx`, which is its namespace's path, the version its entry gives, its
+%% build and its `src`, absolute, the directories it puts on the load path,
+%% those of its build and its `ebin` that are there, its build alone under
+%% `ern build`, which makes it, the manifest that names it, which a refusal
+%% names, and whether that manifest is the installation's package's, whose
+%% refusals name the way out of it (ern_build:packages_namespace/3,
+%% not_built/2). Under `ern build`, beside them: the named packages its own
+%% manifest names, `uses`, by their names, whose builds its build's load
+%% path holds; and the namespaces of its modules that the job's build of it
+%% failed or left uncompiled, `failed`, which a module that uses one is not
+%% compiled for (ern_build:compile/4).
+-record(named_package, {name, version, build, src, roots = [], manifest, installation = false,
+                        uses = [], failed = []}).
 
 %% An entry of a manifest of its form (report §11.9): its name, its
 %% version, and its `url` and its `sha256` where it has them, none where it

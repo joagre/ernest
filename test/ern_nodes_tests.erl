@@ -7327,6 +7327,64 @@ package_node_start(Base) ->
     ?assertEqual({1, ""}, Run(Node)),
     Refused(InDecoy, "NsLeaf.Extra").
 
+%% report §11.9, §8.7: a node started where the working directory holds no
+%% manifest takes the installation's package as its root package, and its
+%% start reads the module of a named package installed there from that
+%% package's build, though the program uses none, which a plain run does
+%% not read; and it refuses a compiled module at that package's namespace
+%% under a `--load-path` root, before anything runs, naming both ways out
+installation_package_node_start_test_() ->
+    ern_harness:nodes_test({waits, 6}, fun installation_package_node_start/1).
+
+installation_package_node_start(Base) ->
+    E = ern_harness:made(Base, "e", none),
+    Tree = ern_helpers:installation(
+             filename:join(Base, "install"),
+             "{\"ernest\": \"0.11.0\",\n"
+             " \"packages\": [{\"name\": \"ni_epx\", \"version\": \"0.3.0\"}]}\n"),
+    Installed = filename:join(Tree, "build/package/lib/ni_epx"),
+    [Src, Build, Work] = [filename:join(Root, Sub)
+                          || {Root, Sub} <- [{Installed, "src"}, {Installed, "build"},
+                                             {Base, "work"}]],
+    ern_helpers:write(Installed, "package.conf", "{\"ernest\": \"0.11.0\", \"packages\": []}\n"),
+    ern_helpers:write(Installed, "VERSION", "0.3.0\n"),
+    ern_helpers:write(Src, "ni_epx.ern", "export let word : String = \"epx\"\n"),
+    0 = ern_harness:built(["--source-root", Src, "--build-root", Build, Src]),
+    Main = ern_helpers:write(Work, "main.ern", "export fn main() : Unit = Io.println(\"plain\")\n"),
+    0 = ern_harness:built(["--source-root", Work, Main]),
+    Err = E ++ ".err",
+    Run = fun(Options) ->
+              {0, "plain\n"} = finished(["cd ", Work, " && ", Tree, "/bin/ern run --verbose",
+                                         Options, " main.erc 2> ", Err]),
+              {ok, Said} = file:read_file(Err),
+              Said
+          end,
+    Read = unicode:characters_to_binary(["read NiEpx from ", Build, "/ni_epx.erc\n"]),
+    Manifest = filename:join(Tree, "build/package/package.conf"),
+    Started = Run(" --config-dir " ++ E),
+    ?assertMatch({_, _}, binary:match(Started, unicode:characters_to_binary(
+                                                   ["manifest ", Manifest, "\n"]))),
+    ?assertMatch({_, _}, binary:match(Started, Read)),
+    ?assertEqual(nomatch, binary:match(Run(""), Read)),
+    Decoy = filename:join(Base, "decoy"),
+    Stray = filename:join(Decoy, "ni_epx.erc"),
+    ok = filelib:ensure_dir(Stray),
+    {ok, _} = file:copy(filename:join(Build, "ni_epx.erc"), Stray),
+    ?assertMatch({0, "plain\n"},
+                 finished(["cd ", Work, " && ", Tree, "/bin/ern run --load-path ", Decoy,
+                           " main.erc"])),
+    ?assertEqual({1, iolist_to_binary(["ern run: ", Stray, ": NiEpx is the package ni_epx's,"
+                                       " which ", Manifest, " names; give ni_epx another name,"
+                                       " or start the job in a directory that holds a"
+                                       " package.conf\n"])},
+                 begin
+                     {Status, ""} = finished(["cd ", Work, " && ", Tree, "/bin/ern run",
+                                              " --config-dir ", E, " --load-path ", Decoy,
+                                              " main.erc 2> ", Err]),
+                     {ok, Bytes} = file:read_file(Err),
+                     {Status, Bytes}
+                 end).
+
 %% report §8.7, §12.7, §8.4, Appendix E.27: a lambda crosses as the definition
 %% that encloses it, and what that definition names beyond the lambda's
 %% reach and the bare node lacks is linked there to a fault that names it:

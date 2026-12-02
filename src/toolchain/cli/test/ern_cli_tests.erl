@@ -11894,3 +11894,305 @@ every_name(Dir) ->
                                 filelib:is_dir(Path)]
                             ++ [[Name] || Name <- Names,
                                           not filelib:is_dir(filename:join(Dir, Name))])).
+
+%%
+%% The installation's package, report §11.9
+%%
+
+%% An installation of Ernest under a fresh directory, made in a moment
+%% (ern_helpers:installation/2), whose installation's package names
+%% `ip_epx` at 0.3.0, installed under its `lib` and built, its `hello()`
+%% giving "epx": the installation's tree, as its launcher finds it.
+installed_epx() ->
+    Tree = ern_helpers:installation(tmp(), manifest_of([{"ip_epx", "0.3.0"}])),
+    named_package(installation_package(Tree), "ip_epx", "0.3.0", "epx"),
+    Tree.
+
+%% The installation's package of the tree Tree.
+installation_package(Tree) ->
+    filename:join(Tree, "build/package").
+
+%% The launcher of the installation's tree Tree run in the working
+%% directory Dir with the words Words, given the standard input Input,
+%% under a home of its own that holds no startup file (report §11.2): its
+%% status, what it wrote on standard output and what it wrote on standard
+%% error. The three-argument form gives no input.
+installed_ern(Tree, Dir, Words) ->
+    installed_ern(Tree, Dir, Words, "").
+
+installed_ern(Tree, Dir, Words, Input) ->
+    Home = tmp(),
+    Given = write(Home, "input", Input),
+    Err = filename:join(Home, "err"),
+    Said = os:cmd(lists:flatten(["cd '", Dir, "' && HOME='", Home, "' '", Tree, "/bin/ern' ",
+                                 Words, " < '", Given, "' 2> '", Err, "'; echo \"status:$?\""])),
+    [Out, Status] = string:split(Said, "status:", trailing),
+    {ok, Errors} = file:read_file(Err),
+    {list_to_integer(string:trim(Status)), Out, binary_to_list(Errors)}.
+
+%% The program `ip_main.ern` under the directory Dir, which prints what
+%% `IpEpx.hello()` gives, and the module `ip_checked.ern`, whose test
+%% holds it to "epx".
+installation_programs(Dir) ->
+    write(Dir, "ip_main.ern", "export fn main() : Unit =\n    Io.println(IpEpx.hello())\n"),
+    write(Dir, "ip_checked.ern",
+          "let found : Test.Case(Never) =\n"
+          "    Test.Case(name = \"found\", run = fn() = Test.equal(IpEpx.hello(), \"epx\"))\n").
+
+%% report §11.9, §11, §11.1, §11.2, §11.4, Appendix F: started where the
+%% working directory holds no manifest, and given no `--package-dir`, `ern
+%% build`, `ern doc`, `ern run`, `ern test` and `ern shell` take the
+%% installation's package as their root package: the build of its named
+%% package stands on their load path, where a module of it is found, and
+%% `--verbose` names the installation's manifest and the package's
+%% directory, each written whole outside the working directory, as §11.5
+%% writes a path
+installation_package_jobs_test_() ->
+    {timeout, 120, fun installation_package_jobs/0}.
+
+installation_package_jobs() ->
+    Tree = installed_epx(),
+    Package = installation_package(Tree),
+    Work = tmp(),
+    installation_programs(Work),
+    Said = ["manifest " ++ Package ++ "/package.conf",
+            "package ip_epx 0.3.0 at " ++ Package ++ "/lib/ip_epx"],
+    Read = "read IpEpx from " ++ Package ++ "/lib/ip_epx/build/ip_epx.erc",
+    ?assertEqual({0, "", lines(["source root .", "build root ." | Said]
+                               ++ [Read, "compiled IpMain from ip_main.ern to ip_main.erc"])},
+                 installed_ern(Tree, Work, "build --verbose ip_main.ern")),
+    ?assertEqual({0, "", ""}, installed_ern(Tree, Work, "build ip_checked.ern")),
+    ?assertEqual({0, "epx\n", lines(Said ++ ["read IpMain from ip_main.erc", Read,
+                                             "the end ended 0 processes"])},
+                 installed_ern(Tree, Work, "run --verbose ip_main.erc")),
+    {0, "found: passed\n1 case, 0 failed\n", Tested} =
+        installed_ern(Tree, Work, "test --verbose ip_checked.erc"),
+    ?assert(lists:prefix(lines(Said), Tested)),
+    {0, Page, Documented} = installed_ern(Tree, Work, "doc --verbose ip_main.ern"),
+    ?assert(lists:prefix("# Ernest module IpMain\n", Page)),
+    ?assert(lists:prefix(lines(["source root .", "build root ." | Said]), Documented)),
+    {0, Session, ""} = installed_ern(Tree, Work, "shell", ":load IpEpx\nIpEpx.hello()\n"),
+    ?assertNotEqual(nomatch, string:find(Session, "> \"epx\" : String\n")).
+
+%% report §11.9, Appendix F, §11.7: a job started in a project and given a
+%% path that does not lie under the working directory reads no manifest of
+%% the working directory, and takes the installation's package; given
+%% `--package-dir`, it takes the directory that option names in place of
+%% either
+installation_package_outside_test_() ->
+    {timeout, 120, fun installation_package_outside/0}.
+
+installation_package_outside() ->
+    Tree = installed_epx(),
+    Installed = "manifest " ++ installation_package(Tree) ++ "/package.conf\n",
+    Project = tmp(),
+    write(Project, "package.conf", manifest_of([])),
+    Elsewhere = tmp(),
+    installation_programs(Elsewhere),
+    {0, "", Built} = installed_ern(Tree, Project, "build --verbose --source-root " ++ Elsewhere
+                                   ++ " " ++ Elsewhere ++ "/ip_main.ern"),
+    ?assert(lists:prefix(lines(["source root " ++ Elsewhere, "build root " ++ Elsewhere])
+                         ++ Installed, Built)),
+    Main = Elsewhere ++ "/ip_main.erc",
+    {0, "epx\n", Ran} = installed_ern(Tree, Project, "run --verbose " ++ Main),
+    ?assert(lists:prefix(Installed, Ran)),
+    {0, "epx\n", ""} = installed_ern(Tree, Project, "run " ++ Main),
+    {1, "", Given} = installed_ern(Tree, Elsewhere, "run --verbose --package-dir " ++ Project
+                                   ++ " ip_main.erc"),
+    ?assertEqual(lines(["manifest " ++ Project ++ "/package.conf", "read IpMain from ip_main.erc",
+                        "ern run: no module IpEpx, which IpMain uses, on the load path"]),
+                 Given).
+
+%% report §11.9: an installation that holds no installation's package gives
+%% a job started where there is no manifest no root package: `--verbose`
+%% names no manifest, and a module of no package is found nowhere, refused
+%% with no ending; and `ern unpack` started where there is no manifest is
+%% refused, whether the installation holds a package or not
+installation_package_none_test_() ->
+    {timeout, 120, fun installation_package_none/0}.
+
+installation_package_none() ->
+    Bare = ern_helpers:installation(tmp(), none),
+    Work = tmp(),
+    installation_programs(Work),
+    {1, "", Built} = installed_ern(Bare, Work, "build --verbose ip_main.ern"),
+    ?assert(lists:prefix(lines(["source root .", "build root .",
+                                "ip_main.ern:2:16: no module IpEpx under the source root or on"
+                                " the load path"]), Built)),
+    Unpacked = {1, "", "ern unpack: package.conf: no such file or directory\n"},
+    ?assertEqual(Unpacked, installed_ern(Bare, Work, "unpack")),
+    ?assertEqual(Unpacked, installed_ern(installed_epx(), Work, "unpack")).
+
+%% report §11.9, §11: the installation's package is held to no test of a
+%% directory every user may write: a job started where every user may
+%% write the working directory, which has the sticky bit and holds no
+%% manifest, takes it, and so does one whose installation's package is such
+%% a directory
+installation_package_untested_test_() ->
+    {timeout, 120, fun installation_package_untested/0}.
+
+installation_package_untested() ->
+    Tree = installed_epx(),
+    Work = tmp(),
+    installation_programs(Work),
+    ?assertEqual({0, "", ""}, installed_ern(Tree, Work, "build ip_main.ern")),
+    sticky_mode(Work, 8#1777),
+    ?assertEqual({0, "epx\n", ""}, installed_ern(Tree, Work, "run ip_main.erc")),
+    sticky_mode(installation_package(Tree), 8#1777),
+    ?assertEqual({0, "epx\n", ""}, installed_ern(Tree, Work, "run ip_main.erc")).
+
+%% report §11.9, §11.5: the installation's manifest is read as any root
+%% package's is, and named whole outside the working directory: one of a
+%% bad form is refused, every fault a line, and the groups stand in their
+%% order, the manifest's form, the entries' namespaces, the named packages
+%% not under `lib`, which `ern install` puts there, and a path given under
+%% `lib`; a manifest that is not JSON is one fault; and an attached shell
+%% reads none, refused here as it is without `--config-dir`
+installation_package_form_test_() ->
+    {timeout, 120, fun installation_package_form/0}.
+
+installation_package_form() ->
+    Tree = installed_epx(),
+    Package = installation_package(Tree),
+    Manifest = Package ++ "/package.conf",
+    Lib = Package ++ "/lib",
+    Work = tmp(),
+    installation_programs(Work),
+    write(Package, "package.conf",
+          ["{\"ernest\": \"", element(1, running_release()), "\", \"x\": 1, \"packages\": [",
+           "{\"name\": \"ip_epx\", \"version\": \"0.3.0\"}, ",
+           "{\"name\": \"io\", \"version\": \"1.0.0\"}, ",
+           "{\"name\": \"ip_gone\", \"version\": \"1.0.0\"}]}\n"]),
+    ?assertEqual({1, "", lines(["ern build: " ++ Manifest ++ ": the file has the unknown field x",
+                                "ern build: " ++ Manifest ++ ": the entry for io names Io, which"
+                                " no package may take",
+                                "ern build: " ++ Manifest ++ ": io 1.0.0 is not under " ++ Lib
+                                ++ "; ern install puts it there",
+                                "ern build: " ++ Manifest ++ ": ip_gone 1.0.0 is not under "
+                                ++ Lib ++ "; ern install puts it there",
+                                "ern build: " ++ Lib ++ "/ip_epx/src/ip_epx.ern is the package"
+                                " ip_epx's, which ern install builds"])},
+                 installed_ern(Tree, Work, "build " ++ Lib ++ "/ip_epx/src/ip_epx.ern")),
+    write(Package, "package.conf", "{"),
+    ?assertEqual({1, "", "ern run: " ++ Manifest ++ ": is not JSON\n"},
+                 installed_ern(Tree, Work, "run ip_main.erc")),
+    {1, "", Attached} = installed_ern(Tree, Work, "shell --attach peer"),
+    ?assert(lists:prefix("ern shell: --attach needs --config-dir", Attached)).
+
+%% report §11.9: a job whose root package is the installation's builds no
+%% named package and holds none of the build's rules: `ern build` over an
+%% installed package written for a later `ern`, whose manifest needs a
+%% package no entry names, whose `VERSION` says another version than its
+%% entry, one of whose sources stands outside its namespace and another not
+%% compiled, builds the program against the package's build as it stands,
+%% `--verbose` naming the version the `VERSION` holds, and leaves the
+%% installation's package as it was
+installation_package_rules_test_() ->
+    {timeout, 120, fun installation_package_rules/0}.
+
+installation_package_rules() ->
+    Tree = installed_epx(),
+    Package = installation_package(Tree),
+    Installed = filename:join(Package, "lib/ip_epx"),
+    write(Installed, "package.conf", manifest_for(later_release(), [{"ip_codec", "1.0.0"}])),
+    write(Installed, "VERSION", "0.4.0\n"),
+    write(Installed, "src/ip_other.ern", "export fn one() : Int =\n    1\n"),
+    write(Installed, "src/ip_epx/extra.ern", "export fn two() : Int =\n    2\n"),
+    Work = tmp(),
+    installation_programs(Work),
+    Held = in_directory(Package, fun held/0),
+    ?assertEqual({0, "", lines(["source root .", "build root .",
+                                "manifest " ++ Package ++ "/package.conf",
+                                "package ip_epx 0.4.0 at " ++ Installed,
+                                "read IpEpx from " ++ Installed ++ "/build/ip_epx.erc",
+                                "compiled IpMain from ip_main.ern to ip_main.erc"])},
+                 installed_ern(Tree, Work, "build --verbose ip_main.ern")),
+    ?assertEqual({0, "epx\n", ""}, installed_ern(Tree, Work, "run ip_main.erc")),
+    ?assertEqual(Held, in_directory(Package, fun held/0)).
+
+%% report §11.9, §11.4: where the root package is the installation's, `ern
+%% build` refuses a path given under its `lib`, a named package's directory,
+%% a path under one and a path under `lib` and under no named package's
+%% directory, and so does `ern doc` but for a `.erc`, which it reads, and
+%% each refuses its `--build-root` there the same way, each refusal ending
+%% `which ern install builds`
+installation_package_under_lib_test_() ->
+    {timeout, 120, fun installation_package_under_lib/0}.
+
+installation_package_under_lib() ->
+    Tree = installed_epx(),
+    Lib = installation_package(Tree) ++ "/lib",
+    Work = tmp(),
+    installation_programs(Work),
+    Package = fun(Path) -> Path ++ " is the package ip_epx's, which ern install builds" end,
+    Named = Lib ++ " holds the named packages, which ern install builds",
+    [?assertEqual({1, "", lines(["ern " ++ Job ++ ": " ++ Refusal])},
+                  installed_ern(Tree, Work, Job ++ " " ++ Words))
+     || {Job, Words, Refusal} <-
+            [{"build", Lib ++ "/ip_epx/src/ip_epx.ern", Package(Lib ++ "/ip_epx/src/ip_epx.ern")},
+             {"build", Lib ++ "/ip_epx", Package(Lib ++ "/ip_epx")},
+             {"build", Lib, Named},
+             {"build", Lib ++ "/ip_stray/x.ern", Named},
+             {"doc", Lib ++ "/ip_epx/src/ip_epx.ern", Package(Lib ++ "/ip_epx/src/ip_epx.ern")},
+             {"build", "--build-root " ++ Lib ++ "/ip_epx/build ip_main.ern",
+              Package(Lib ++ "/ip_epx/build")},
+             {"doc", "--build-root " ++ Lib ++ " ip_main.ern", Named}]],
+    {0, Page, ""} = installed_ern(Tree, Work, "doc " ++ Lib ++ "/ip_epx/build/ip_epx.erc"),
+    ?assert(lists:prefix("# Ernest module IpEpx\n", Page)).
+
+%% report §11.9, §11.2: where the root package is the installation's, a
+%% module at a named package's namespace that is not the package's names
+%% both ways out: a source, which `ern build` and `ern doc` refuse, a
+%% compiled module given, and one found under another root of the load
+%% path, which `ern run`, `ern test` and `ern shell` given a file refuse
+%% before anything runs
+installation_package_namespace_test_() ->
+    {timeout, 120, fun installation_package_namespace/0}.
+
+installation_package_namespace() ->
+    Tree = installed_epx(),
+    Manifest = installation_package(Tree) ++ "/package.conf",
+    Work = tmp(),
+    installation_programs(Work),
+    ?assertEqual({0, "", ""}, installed_ern(Tree, Work, "build ip_main.ern")),
+    ?assertEqual({0, "", ""}, installed_ern(Tree, Work, "build ip_checked.ern")),
+    Refusal = fun(Job, File, Name) ->
+                  {1, "", lines(["ern " ++ Job ++ ": " ++ File ++ ": " ++ Name ++ " is the"
+                                 " package ip_epx's, which " ++ Manifest ++ " names; give ip_epx"
+                                 " another name, or start the job in a directory that holds a"
+                                 " package.conf"])}
+              end,
+    Source = "export fn hello() : String =\n    \"stray\"\n",
+    write(Work, "ip_epx/inner.ern", Source),
+    [?assertEqual(Refusal(Job, "ip_epx/inner.ern", "IpEpx.Inner"),
+                  installed_ern(Tree, Work, Job ++ " ip_epx/inner.ern"))
+     || Job <- ["build", "doc"]],
+    Elsewhere = tmp(),
+    compiled_elsewhere(Elsewhere, "ip_epx.ern", Source, filename:join(Work, "ip_epx.erc")),
+    [?assertEqual(Refusal(Job, "ip_epx.erc", "IpEpx"),
+                  installed_ern(Tree, Work, Job ++ " " ++ Given))
+     || {Job, Given} <- [{"run", "ip_main.erc"}, {"test", "ip_checked.erc"},
+                         {"shell", "ip_main.erc"}, {"run", "ip_epx.erc"}]].
+
+%% report §11.9, §11.5, §11.2: where the root package is the installation's,
+%% §11.5's refusal of a module found nowhere at the namespace of a named
+%% package whose build is not there gains the ending that names `ern
+%% install`, with the version its entry gives, in `ern build` and `ern doc`;
+%% `ern run`'s refusal of a module the load path lacks gains none
+installation_package_not_built_test_() ->
+    {timeout, 120, fun installation_package_not_built/0}.
+
+installation_package_not_built() ->
+    Tree = installed_epx(),
+    Work = tmp(),
+    installation_programs(Work),
+    ?assertEqual({0, "", ""}, installed_ern(Tree, Work, "build ip_main.ern")),
+    ok = file:del_dir_r(installation_package(Tree) ++ "/lib/ip_epx/build"),
+    Nowhere = "ip_main.ern:2:16: no module IpEpx under the source root or on the load path;"
+        " ip_epx 0.3.0 is installed and not built; ern install builds it\n",
+    [begin
+         {1, _, Said} = installed_ern(Tree, Work, Job ++ " ip_main.ern"),
+         ?assert(lists:prefix(Nowhere, Said))
+     end || Job <- ["build", "doc"]],
+    ?assertEqual({1, "", "ern run: no module IpEpx, which IpMain uses, on the load path\n"},
+                 installed_ern(Tree, Work, "run ip_main.erc")).

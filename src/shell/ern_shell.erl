@@ -3046,7 +3046,7 @@ read_beam(File) ->
 %% Report §11.2: a qualified name that names nothing in scope, of a module
 %% the session could load, has the `:load` that puts it there as its help.
 %% Report §4.2, §11.5: where it has none, it has the helps the build gives
-%% (ern_build:unknown_hinted/3), the module that hides a library's being
+%% (ern_build:unknown_hinted/4), the module that hides a library's being
 %% one the session loaded (took/2), and the module found nowhere one
 %% neither loaded nor found at the root (is_found/2); where none of them
 %% stands, the `:browse` that lists its namespace's names (browse_hinted/2).
@@ -3058,7 +3058,8 @@ load_hinted(Session, #diagnostic{unknown_namespace = [_ | _] = Namespace,
         none ->
             Took = fun(Root) -> took(Session, Root) end,
             IsFound = fun(Segment) -> is_found(Session, Segment) end,
-            browse_hinted(Session, ern_build:unknown_hinted(Diagnostic, Took, IsFound))
+            browse_hinted(Session, ern_build:unknown_hinted(Diagnostic, Took, IsFound,
+                                                            load_path(Session)))
     end;
 load_hinted(_Session, Diagnostic) ->
     Diagnostic.
@@ -3322,10 +3323,14 @@ form_loaded(Session, Name, _Namespace, none) ->
     {'Left', found_nowhere_text(Session, Name)}.
 
 %% Report §11.2, §11.5: the refusal of a module `:load` names that is found
-%% nowhere, the source root written as a path is, as `:reload` names it.
-found_nowhere_text(#session{source_root = SourceRoot}, Name) ->
+%% nowhere, the source root written as a path is, as `:reload` names it,
+%% and report §11.9: with the ending of an installed package not built,
+%% where the load path names one at its namespace (ern_build:not_built/2).
+found_nowhere_text(#session{source_root = SourceRoot} = Session, Name) ->
+    Path = ern_namespace:path(string:split(unicode:characters_to_list(Name), ".", all)),
     unicode:characters_to_binary(["no module ", Name, " under the source root ",
-                                  ern_build:path_text(SourceRoot), " or on the load path\n"]).
+                                  ern_build:path_text(SourceRoot), " or on the load path",
+                                  ern_build:not_built(Path, load_path(Session)), "\n"]).
 
 %% Report §11.2: the modules a `:load` found, compiled and placed, the
 %% sources in the order they use one another and then Roots, the compiled
@@ -3700,11 +3705,14 @@ used_placed(Namespace, Dependencies, #placing{failed = Failed, forms = Forms} = 
 %% Report §11.2, §11.5: why a module, Namespace, that uses one found
 %% nowhere, Dependency, is not loaded: who uses it, and then where it was
 %% looked for, the source root written as §11.5 writes a path, as the
-%% refusal of a module `:load` names (found_nowhere_text/2).
-found_nowhere(#session{source_root = SourceRoot}, Namespace, Dependency) ->
+%% refusal of a module `:load` names (found_nowhere_text/2), with its
+%% ending of an installed package not built (§11.9).
+found_nowhere(#session{source_root = SourceRoot} = Session, Namespace, Dependency) ->
     unicode:characters_to_binary(["no module ", ern_namespace:text(Dependency), ", which ",
                                   ern_namespace:text(Namespace), " uses, under the source root ",
-                                  ern_build:path_text(SourceRoot), " or on the load path\n"]).
+                                  ern_build:path_text(SourceRoot), " or on the load path",
+                                  ern_build:not_built(ern_namespace:module_path(Dependency),
+                                                      load_path(Session)), "\n"]).
 
 %% A compiled form the load takes, made its unit, or failed where the host
 %% cannot place it (compiled_unit/5).

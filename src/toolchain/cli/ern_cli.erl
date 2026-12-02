@@ -345,9 +345,10 @@ counted(Job, Options, Arguments) ->
 %% Report §11, §11.9: the job's options, with its root package where it
 %% reads one: the directory `--package-dir` names, which holds a manifest,
 %% or else the working directory where it holds one and the job's
-%% arguments lie under it, none naming a path outside; an attached shell
-%% reads none. The look for the manifest's name follows no link, and is
-%% all a job pays where there is none.
+%% arguments lie under it, none naming a path outside, or else the
+%% installation's package where the installation holds one, but for `ern
+%% unpack`; an attached shell reads none. The look for the manifest's name
+%% follows no link, and is all a job pays where there is none.
 root_package(Job, Options, Arguments) ->
     case {reads_manifest(Job), lists:keymember(attach, 1, Options),
           proplists:get_value(package_dir, Options)} of
@@ -358,11 +359,21 @@ root_package(Job, Options, Arguments) ->
         {true, false, undefined} ->
             case lists:all(fun(Path) -> filename:pathtype(Path) =/= absolute end, Arguments) of
                 true -> packaged(Options, ".", working_directory, Job, Arguments);
-                false -> Options
+                false -> installation_packaged(Options, Job, Arguments)
             end;
         {true, false, Dir} ->
             packaged(Options, Dir, package_dir, Job, Arguments)
     end.
+
+%% Report §11.9: Options with the installation's package as the root
+%% package, `build/package` under the toolchain's tree, where it holds a
+%% manifest, for every job that reads one but `ern unpack`, which is
+%% refused where the working directory holds none (unpack/3). The
+%% repository's own build holds none.
+installation_packaged(Options, "unpack", _Arguments) ->
+    Options;
+installation_packaged(Options, Job, Arguments) ->
+    packaged(Options, ern_tree:build("package"), installation, Job, Arguments).
 
 %% Report §11.9: the jobs that read a manifest. What each takes of it is
 %% the package's (ern_package:read/4).
@@ -370,18 +381,23 @@ reads_manifest(Job) ->
     lists:member(Job, ["build", "doc", "run", "test", "shell", "unpack"]).
 
 %% Report §11.9: Options with the root package Dir, Place being the
-%% `working_directory` or the `package_dir` `--package-dir` names, read
-%% where Dir holds the name `package.conf`, whatever it reaches, by the job
-%% Job given the paths Arguments, its `--build-root` and its `--doc-root`:
-%% the package's directory, whose `src` and `build` are default roots
-%% (§11.1, §11.2), its own `ebin` where the job runs code and it is there,
-%% its named packages, as the load path holds them (ern_build:load_path/1),
-%% under `ern build` the order it builds them in, under `ern unpack` the
-%% entries with their `url` and their `sha256`, and, where `--verbose`
-%% asks, what it says of them, as data, since the build, which is in the
-%% compiler's hash, calls no module of the package's
-%% (ern_build:load_path/1). A Dir `--package-dir` names that holds none is
-%% refused, and so is one whose name cannot be looked for.
+%% `working_directory`, the `package_dir` `--package-dir` names or the
+%% `installation`'s package, read where Dir holds the name `package.conf`,
+%% whatever it reaches, by the job Job given the paths Arguments, its
+%% `--build-root` and its `--doc-root`: the package's directory, whose `src`
+%% and `build` are default roots (§11.1, §11.2), and its own `ebin` where
+%% the job runs code and it is there, neither of the installation's
+%% package, which has none; its named packages, as the load path holds them
+%% (ern_build:load_path/1), under `ern build` the order it builds them in,
+%% under `ern unpack` the entries with their `url` and their `sha256`, and,
+%% where `--verbose` asks, what it says of them, as data, since the build,
+%% which is in the compiler's hash, calls no module of the package's
+%% (ern_build:load_path/1).
+%%
+%% A working directory that holds none gives the installation's package in
+%% its place, and an installation that holds none no root package; a Dir
+%% `--package-dir` names that holds none is refused, and so is one whose
+%% name cannot be looked for.
 packaged(Options, Dir, Place, Job, Arguments) ->
     Manifest = filename:join(Dir, "package.conf"),
     case {file:read_link_info(Manifest, [raw]), Place} of
@@ -391,8 +407,9 @@ packaged(Options, Dir, Place, Job, Arguments) ->
                                    Key =:= build_root orelse Key =:= doc_root],
             Package = ern_package:read(Dir, Place, Job, Given),
             Root = ern_build:absolute(Dir),
-            Options ++ [{root_package, Root}]
-                ++ [{root_ebin, Ebin} || lists:member(Job, ["run", "test", "shell"]),
+            Options ++ [{root_package, Root} || Place =/= installation]
+                ++ [{root_ebin, Ebin} || Place =/= installation,
+                                         lists:member(Job, ["run", "test", "shell"]),
                                          Ebin <- [filename:join(Root, "ebin")],
                                          filelib:is_dir(Ebin)]
                 ++ [{named_package, Named} || Named <- ern_package:packages(Package)]
@@ -403,6 +420,8 @@ packaged(Options, Dir, Place, Job, Arguments) ->
                 ++ [{package_said, Line} || lists:member(verbose, Options),
                                             Line <- ern_package:said(Package)];
         {{error, enoent}, working_directory} ->
+            installation_packaged(Options, Job, Arguments);
+        {{error, enoent}, installation} ->
             Options;
         {{error, Error}, _} ->
             ern_build:refused(Manifest, Error)

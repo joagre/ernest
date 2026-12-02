@@ -4844,6 +4844,62 @@ package_load_found_elsewhere() ->
                                                 "SfUser is not loaded, since it uses SfLeaf,"
                                                 " which failed\n">>)).
 
+%% report §11.9, §11.2, §11.5: the shell started where the working
+%% directory holds no manifest takes the installation's package: `:load` of
+%% its named package's module loads it from the package's build, and
+%% `:load` of a source at the package's namespace names both ways out; where
+%% the package's build is not there, `:load` of its module and of a module
+%% compiled with no source that uses it refuse it with the ending that names
+%% `ern install`, and so does the build's refusal of a source `:load`
+%% compiles and of an input that names it
+installation_package_load_test_() ->
+    ern_harness:counted_test({waits, 4}, fun installation_package_load/0).
+
+installation_package_load() ->
+    Dir = ern_helpers:tmp("ern_installation_load_"),
+    Tree = ern_helpers:installation(
+             filename:join(Dir, "install"),
+             "{\"ernest\": \"0.11.0\",\n"
+             " \"packages\": [{\"name\": \"si_epx\", \"version\": \"0.3.0\"}]}\n"),
+    Package = filename:join(Tree, "build/package"),
+    Installed = filename:join(Package, "lib/si_epx"),
+    [Src, Build, Work] = [filename:join(Root, Sub)
+                          || {Root, Sub} <- [{Installed, "src"}, {Installed, "build"},
+                                             {Dir, "work"}]],
+    ern_helpers:write(Installed, "package.conf", "{\"ernest\": \"0.11.0\", \"packages\": []}\n"),
+    ern_helpers:write(Installed, "VERSION", "0.3.0\n"),
+    ern_helpers:write(Src, "si_epx.ern", "export fn hello() : String = \"epx\"\n"),
+    {0, _} = ern_pty:sh("../bin/ern build --source-root " ++ Src ++ " --build-root " ++ Build
+                        ++ " " ++ Src),
+    Uses = "export fn word() : String = SiEpx.hello()\n",
+    User = ern_helpers:write(Work, "si_user.ern", Uses),
+    {0, _} = ern_pty:sh("cd " ++ Work ++ " && " ++ Tree ++ "/bin/ern build si_user.ern"),
+    ok = file:delete(User),
+    ern_helpers:write(Work, "si_caller.ern", Uses),
+    ern_helpers:write(Work, "si_epx/inner.ern", "export fn one() : Int = 1\n"),
+    Session = fun(Inputs) ->
+                  fed("cd " ++ Work ++ " && " ++ alone(Tree ++ "/bin/ern shell"), Inputs)
+              end,
+    {0, Loaded} = Session(":load SiEpx\nSiEpx.hello()\n:load SiEpx.Inner\n"),
+    ?assertMatch({_, _}, binary:match(Loaded, <<"> SiEpx, from ", (list_to_binary(Build))/binary,
+                                                "/si_epx.erc\n> \"epx\" : String\n">>)),
+    ?assertMatch({_, _}, binary:match(Loaded, <<"> si_epx/inner.ern: SiEpx.Inner is the package"
+                                                " si_epx's, which ",
+                                                (list_to_binary(Package))/binary,
+                                                "/package.conf names; give si_epx another name,"
+                                                " or start the job in a directory that holds a"
+                                                " package.conf\n">>)),
+    ok = file:del_dir_r(Build),
+    {0, Refused} = Session(":load SiEpx\n:load SiUser\n:load SiCaller\nSiEpx.hello()\n"),
+    Ending = <<"; si_epx 0.3.0 is installed and not built; ern install builds it\n">>,
+    Built = <<"no module SiEpx under the source root or on the load path">>,
+    [?assertMatch({_, _}, binary:match(Refused, <<"> ", Line/binary, Ending/binary>>))
+     || Line <- [<<"no module SiEpx under the source root . or on the load path">>,
+                 <<"no module SiEpx, which SiUser uses, under the source root . or on the load"
+                   " path">>,
+                 <<"si_caller.ern:1:29: ", Built/binary>>, <<"input 4:1:1: ", Built/binary>>]],
+    ?assertEqual(4, ern_pty:count(Refused, Ending)).
+
 %% report §11.2, §11.9: a shell given a file compiled in a root package,
 %% whose named package's build lies under the file's root, does not name
 %% the package's module, loaded from its compiled form, as a module whose

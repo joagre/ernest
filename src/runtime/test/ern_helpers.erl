@@ -6,14 +6,15 @@
 %% reports, sent the test and taken; the side of an Either; the options of
 %% a run whose standard output is let go; what EUnit has captured; an I/O
 %% server that keeps what it is given; a process of another node; a node's
-%% certificate forged; and a document's fenced blocks, with the record of
-%% those a test checks.
+%% certificate forged; a document's fenced blocks, with the record of
+%% those a test checks; and an installation of Ernest made in a moment, with
+%% its installation's package.
 -module(ern_helpers).
 
 -export([run_dir/0, tmp/1, tmp/2, write/3, bound/1, loaded/2, unloaded/1, forge/2, taken/1,
          reporter/0, reported/0, side/1, quiet/0, quiet/1, silent/0, captured_output/0,
          device/0, device_bytes/1, far_process/0, forged_certificate/2, record_checked/3,
-         blocks/1, record_of/1]).
+         blocks/1, record_of/1, installation/2]).
 
 -include_lib("public_key/include/public_key.hrl").
 
@@ -311,3 +312,36 @@ normalized([], Acc) -> lists:reverse(Acc);
 normalized(["." | Rest], Acc) -> normalized(Rest, Acc);
 normalized([".." | Rest], [_ | Acc]) -> normalized(Rest, Acc);
 normalized([Segment | Rest], Acc) -> normalized(Rest, [Segment | Acc]).
+
+%% Report §11.9: an installation of Ernest under Dir, its toolchain's tree
+%% `lib/ernest` as `make install` lays one out (docs/design/install.md),
+%% made in a moment, where `make install` takes minutes: in its `bin` a
+%% copy of the launcher, which follows only its own links to its tree, and
+%% in its `build` a link to each build of the repository the toolchain was
+%% loaded from, so that the toolchain finds its tree here, from where its
+%% modules were loaded (ern_tree:tree/0); and beside them the installation's
+%% package, `build/package`, whose manifest holds Manifest, with an empty
+%% `lib`, or none where Manifest is none. No test writes the repository's
+%% own `build/package`, which holds no package by design. Answers the tree
+%% as the launcher finds it, with no link in its path.
+-spec installation(file:filename(), iodata() | none) -> file:filename().
+installation(Dir, Manifest) ->
+    Tree = filename:join(Dir, "lib/ernest"),
+    Repository = ern_tree:tree(),
+    Launcher = filename:join(Tree, "bin/ern"),
+    ok = filelib:ensure_dir(Launcher),
+    {ok, _} = file:copy(filename:join(Repository, "bin/ern"), Launcher),
+    ok = file:change_mode(Launcher, 8#755),
+    {ok, Builds} = file:list_dir(filename:join(Repository, "build")),
+    ok = filelib:ensure_path(filename:join(Tree, "build")),
+    [ok = file:make_symlink(filename:join([Repository, "build", Build]),
+                            filename:join([Tree, "build", Build]))
+     || Build <- Builds, Build =/= "package"],
+    case Manifest of
+        none ->
+            ok;
+        _ ->
+            write(Tree, "build/package/package.conf", Manifest),
+            ok = filelib:ensure_path(filename:join(Tree, "build/package/lib"))
+    end,
+    string:trim(os:cmd("cd '" ++ Tree ++ "' && pwd -P"), trailing, "\n").

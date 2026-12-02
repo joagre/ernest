@@ -4,7 +4,7 @@ What each file here is, and which is current. The plan's MVP 4.5, item 197.
 
 | File | What it is | Status |
 |---|---|---|
-| [`proposal.md`](proposal.md) | the proposal: the installation holds a package of its own, a job with no manifest takes it as its root package, and `ern install` and `ern uninstall` alone write it | current and ready, the user's word of 2026-12-02: decided, read against its owners and read cold. In the report since 2026-12-02, which now holds where they differ; no code built, and the plan's item holds the steps |
+| [`proposal.md`](proposal.md) | the proposal: the installation holds a package of its own, a job with no manifest takes it as its root package, and `ern install` and `ern uninstall` alone write it | current and ready, the user's word of 2026-12-02: decided, read against its owners and read cold. In the report since 2026-12-02, which now holds where they differ; its code built in part, and the plan's item holds the steps |
 
 The report's sentences are written from it (the log's *A Package Installed Once in the Report*), and the code is built from the report, as the plan's item says.
 

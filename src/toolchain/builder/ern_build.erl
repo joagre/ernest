@@ -12,13 +12,13 @@
 -export([compile/4, compile_in_memory/5, path_kind/1, given_refused/2, started_said/4,
          held_another/4, verbose/2, saying/1, package_said/2, modules_of/4,
          hiding/5, hidden_library/3, form_hiding/4, hiding_found/5, outside_package/3,
-         form_out_of_place/3, found_out_of_place/4, library_name/1, compiled_in_order/3,
-         shown/1, path_text/1, sources/1, found_path/1, compiled_under/1,
+         form_out_of_place/3, found_out_of_place/4, not_built/2, library_name/1,
+         compiled_in_order/3, shown/1, path_text/1, sources/1, found_path/1, compiled_under/1,
          bytes_text/1, control_free/1, is_control/1, module_of/2, module_of/3, shape/2,
          compile_order/3, parse_all/3, order/1,
          module_cycle/1, resolved_module/3, namespace_test/3, compiled_dependencies/1,
          source_root/3, build_root/2, doc_root/2, is_stdlib_root/1, taken_namespaces/0, checked/4,
-         unknown_hinted/3, at_root/3, stdlib_hash/0,
+         unknown_hinted/4, at_root/3, stdlib_hash/0,
          dependency_interfaces/6, changed_since/3, changed_cause/2, gone_since/2, load_path/1,
          load_path_of/1, set_load_path/1, load_path/0, with_root/2,
          directories/1, looked_in/3, compiled_on/1, is_compiled_against/4, compiler_modules/0,
@@ -184,11 +184,14 @@ packages_built(Job, Options, ErrorDevice, Say) ->
                         end
                 end, {0, #{}}, [Name || {package_order, Names} <- Options, Name <- Names]).
 
-%% Options with each named package as packages_built/4 built it.
+%% Options with each named package as packages_built/4 built it, and one it
+%% did not build, the installation's package's, as it stands (§11.9).
 with_built(Options, Built) ->
     [case Option of
-         {named_package, #named_package{name = Name}} -> {named_package, maps:get(Name, Built)};
-         _ -> Option
+         {named_package, #named_package{name = Name} = Package} ->
+             {named_package, maps:get(Name, Built, Package)};
+         _ ->
+             Option
      end || Option <- Options].
 
 %% Report §11.1: one build, the modules Path names, a file or a directory,
@@ -640,10 +643,15 @@ found_out_of_place(Root, File, Namespace, #load_path{named = Named}) ->
 %% the package leaf's, which package.conf names; give leaf another name`,
 %% the part of the path to rename named as §11.1 names a taken segment's
 %% (placed_module/3): the first under its root, which is the package's
-%% name, a file's or a directory's.
-packages_namespace(File, Namespace, #named_package{name = Name} = Package) ->
+%% name, a file's or a directory's. Where the root package is the
+%% installation's, the refusal names the other way out too, a root package
+%% of the job's own.
+packages_namespace(File, Namespace, #named_package{name = Name, installation = Installed} =
+                                        Package) ->
     lists:flatten([shown(File), ": ", ern_namespace:text(Namespace), " is ",
-                   packages_own(Package), "; give ", Name, " another name"]).
+                   packages_own(Package), "; give ", Name, " another name",
+                   [", or start the job in a directory that holds a package.conf"
+                    || Installed]]).
 
 %% Report §11.9: whose a refused module's namespace is, `the package epx's,
 %% which package.conf names`.
@@ -658,6 +666,25 @@ package_at(Path, Named) ->
     case lists:keyfind(First, #named_package.name, Named) of
         false -> none;
         Package -> Package
+    end.
+
+%% Report §11.9: the ending of a refusal of a module found nowhere, §11.5's
+%% or the shell's (§11.2), at the path Path, `epx` or `epx/window`, where
+%% it stands at the namespace of a named package of the installation's
+%% package whose build is not there, `; epx 0.3.0 is installed and not
+%% built; ern install builds it`, the version its entry gives; none, the
+%% empty text, for any other, a project's package among them.
+-spec not_built(file:filename(), load_path()) -> string().
+not_built(Path, #load_path{named = Named}) ->
+    case package_at(Path, Named) of
+        #named_package{installation = true, name = Name, version = Version, build = Build} ->
+            case filelib:is_dir(Build) of
+                true -> "";
+                false -> lists:flatten(["; ", Name, " ", Version, " is installed and not built;"
+                                        " ern install builds it"])
+            end;
+        _ ->
+            ""
     end.
 
 %% Report §11.9: whether the build of the named package at whose namespace
@@ -1853,7 +1880,7 @@ checked(#build_module{namespace = Namespace, declarations = Declarations, shorte
             AtRoot = fun(Segment) -> at_root(Segment, SourceRoot, LoadPath) end,
             Took = fun(Root) -> module_taken(Root, SourceRoot, LoadPath) end,
             {error, [unknown_hinted(ern_resolve:out_of_reach(Diagnostic, Namespace, Resolved,
-                                                             AtRoot), Took, AtRoot)
+                                                             AtRoot), Took, AtRoot, LoadPath)
                      || Diagnostic <- Diagnostics]};
         Checked ->
             Checked
@@ -1863,14 +1890,15 @@ checked(#build_module{namespace = Namespace, declarations = Declarations, shorte
 %% of the job's own stands for, with the helps the build and the prompt
 %% give alike, in their order: the module that hides a library's, which
 %% Took names (library_hidden/2), the module found nowhere, which IsFound
-%% answers (found_nowhere/2), and else the nearest name its namespace
-%% exports (nearest_hinted/1); any other diagnostic as it is.
+%% answers, with what the load path LoadPath says of its namespace
+%% (found_nowhere/3), and else the nearest name its namespace exports
+%% (nearest_hinted/1); any other diagnostic as it is.
 -spec unknown_hinted(ern_diagnostic:diagnostic(),
                      fun(([atom()]) -> {ok, file:filename()} | none),
-                     fun((atom()) -> boolean())) ->
+                     fun((atom()) -> boolean()), load_path()) ->
           ern_diagnostic:diagnostic().
-unknown_hinted(Diagnostic, Took, IsFound) ->
-    nearest_hinted(found_nowhere(library_hidden(Diagnostic, Took), IsFound)).
+unknown_hinted(Diagnostic, Took, IsFound, LoadPath) ->
+    nearest_hinted(found_nowhere(library_hidden(Diagnostic, Took), IsFound, LoadPath)).
 
 %% Report §4.2, §11.5: Diagnostic, a qualified name unknown under a
 %% namespace whose first segment's module at the root hides a library's
@@ -1907,21 +1935,25 @@ library_hidden(Diagnostic, _Took) ->
 %% Report §11.5, §4.2: Diagnostic, a qualified name unknown under a
 %% namespace whose first segment is found nowhere, neither one of the
 %% prelude's or the standard library's nor a module's at the root, which
-%% IsFound answers, refused by naming the module; any other as it is. A
+%% IsFound answers, refused by naming the module, and report §11.9: with
+%% the ending of an installed package not built, where the load path
+%% LoadPath names one at its namespace (not_built/2); any other as it is. A
 %% namespace the climb found nearer than the root begins with the writer's
 %% own first segment, which is found, so the first segment of the namespace
 %% a name resolved to is the one written wherever it is found nowhere.
--spec found_nowhere(ern_diagnostic:diagnostic(), fun((atom()) -> boolean())) ->
+-spec found_nowhere(ern_diagnostic:diagnostic(), fun((atom()) -> boolean()), load_path()) ->
           ern_diagnostic:diagnostic().
-found_nowhere(#diagnostic{unknown_namespace = [First | _]} = Diagnostic, IsFound) ->
+found_nowhere(#diagnostic{unknown_namespace = [First | _]} = Diagnostic, IsFound, LoadPath) ->
     case lists:member(First, given_namespaces()) orelse IsFound(First) of
         true ->
             Diagnostic;
         false ->
             Diagnostic#diagnostic{message = "no module " ++ ern_namespace:text([First])
-                                            ++ " under the source root or on the load path"}
+                                            ++ " under the source root or on the load path"
+                                            ++ not_built(ern_namespace:module_path([First]),
+                                                         LoadPath)}
     end;
-found_nowhere(Diagnostic, _IsFound) ->
+found_nowhere(Diagnostic, _IsFound, _LoadPath) ->
     Diagnostic.
 
 %% Report §11.5: Diagnostic with the help that names the nearest name its

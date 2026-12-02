@@ -1,6 +1,6 @@
 # A package installed once
 
-Status: ready, the user's word of 2026-12-02, and written into the report that day, which holds where the two differ. No code of it is built. The plan's MVP 4.5, item 197, holds the steps that follow.
+Status: ready, the user's word of 2026-12-02, and written into the report that day, which holds where the two differ. Its code is built in part, and the plan's MVP 4.5, item 197, holds the steps that follow.
 
 ## The question
 
