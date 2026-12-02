@@ -117,11 +117,13 @@ It is built in the milestone's one release with item 179.
   the manifest's. The proposal is
   [`proposals/installed_packages/proposal.md`](proposals/installed_packages/proposal.md),
   written 2026-12-02 (the log's *A Package Installed Once, Proposed*), with a
-  recommendation for each decision below and none decided.
+  recommendation for each decision below.
+
+  Decided with the user on 2026-12-02: an installed package stands in the toolchain's
+  tree, `build/packages/<name>`, beside the libraries, tied to the `ern` that built it
+  by its place (the log's *An Installed Package Stands in the Tree*).
 
   To decide with the user, in the proposal's order, each read against its owner:
-  - where an installed package stands, the installation's tree or a directory of the
-    user's, tied to the `ern` that built it;
   - what installs it, the package's own `make install` or a job of `ern`'s, and how
     `ern` says where;
   - what an install does to an installed package that depends on the one it replaces,

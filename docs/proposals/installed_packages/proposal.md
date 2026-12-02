@@ -1,6 +1,6 @@
 # A package installed once
 
-Status: written 2026-12-02 from the report, the code and one measurement. **Nothing here is decided** but the form, taken with the user that day (the log's *A Package Installed Once*). Each of the plan's eight decisions has a recommendation below. The plan's MVP 4.5, item 197.
+Status: written 2026-12-02 from the report, the code and one measurement. Decided with the user that day: the form (the log's *A Package Installed Once*) and decision 1 (*An Installed Package Stands in the Tree*). **Decisions 2 to 8 are not decided**, and each has a recommendation below. The plan's MVP 4.5, item 197.
 
 ## The need
 
@@ -20,7 +20,7 @@ A job that reads no manifest finds an installed package as it finds a library of
 
 ### 1. Where it stands
 
-**In the toolchain's tree**, `build/packages/<name>`, in an installation and in a checkout alike.
+Decided 2026-12-02. **In the toolchain's tree**, `build/packages/<name>`, in an installation and in a checkout alike.
 
 - It is tied to the `ern` that built it by its place. Nothing has to record which `ern` a package belongs to.
 - It follows the host, whose applications stand in the `lib` of its own installation (principle 1).
