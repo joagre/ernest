@@ -15,4 +15,5 @@ What each file here is, and which is current. The plan's MVP 4.5, item 2.
 | `probes/reloader.erl` | the error handler `old_code` and `unit_costs` run under | |
 | `probes/unit_costs.erl` | each unit's sizes, and a reload's and a remake's times | the toolchain built: its header says how |
 | `probes/remade_md5.erl` | a unit remade from its forms, its md5 against the build's | the toolchain built: its header says how |
+| `probes/shared.erl` | what a version of a module shares with the one before, over its committed history: the hashes held, the entries of the same bytes, and what forms kept once would return of code and row | the toolchain built: its header says how the history is made and how it runs |
 | `probes/remade_diff.erl` | where such a unit differs from the build's: its functions' names and order, its `FunT` but for each entry's digest, the funs whose instructions differ, and the variables' names behind them; `host/0` shows the host order a fun's captured variables by their names | the toolchain built: its header says how; `host/0` OTP alone |

@@ -1,6 +1,6 @@
 # Letting go of code no one uses
 
-Status: the reading and what it proposes, 2026-11-29. Its first proposal, the forms kept encoded, each definition alone, was decided with the user and built that day, and the numbers here are written for it. A let-go waits, decided with the user that day, and nothing of it is built. Added 2026-12-02: how long a node lasts, when old content gets a new name, what a version shares with the one before, and where `http` remade differs. The plan's MVP 4.5, item 2.
+Status: the reading and what it proposes, 2026-11-29. Its first proposal, the forms kept encoded, each definition alone, was decided with the user and built that day, and the numbers here are written for it. A let-go waits, decided with the user that day, and nothing of it is built. Added 2026-12-02: how long a node lasts, when old content gets a new name, what a version shares with the one before, measured, and where `http` remade differs. It matures, decided with the user that day: nothing more is built now, and it is taken at the end of MVP 4.5 and decided then. *What this proposes* holds the recommendation it is decided from. The plan's MVP 4.5, item 2.
 
 ## The question
 
@@ -41,6 +41,18 @@ Arithmetic on the table above. No node was run so.
 - Module names end before atoms. The same content under a new name adds one atom, its name: 200 names added the 99 atoms beyond their own that 40 added (`residue.erl`). A version that names new functions adds theirs.
 - So memory ends a node before a table of the host's does, unless its modules are small and its machine large.
 - A load of a module makes a version of it, its forms unchanged, where a module it uses was placed as a version (`ern_code:placement/4`). So a reload may cost more units than the one that changed. Read from the code.
+
+What each thing that could still be built gives a node with 1 GB to spare, at a version of `http` an hour:
+
+| Built | Returns of a version's cost | The node lasts |
+|---|---|---|
+| Nothing more | | 65 days |
+| The row holds each form once | 4.6% | 68 days |
+| Forms kept once by hash | 24 to 27% | 86 to 89 days |
+| A let-go | 26% | 88 days |
+| Forms kept once and a let-go | about 51% | about 135 days |
+
+Each row is a node restarted every few months, and none is a node that runs for good.
 
 ## When old content gets a new name
 
@@ -90,7 +102,15 @@ So a unit's content comes back only after the unit was let go, and nothing is le
 ## What this proposes
 
 1. **The forms kept encoded**, built. A unit no file holds keeps each definition's forms encoded, and a definition is decoded when a peer's request or an arrival's link reads it. That returned 70 to 80% of such a unit's memory, and touched only the code table's row and its readers. Its design is the next section.
-2. **A let-go**, which waits. With the forms encoded it returns 23 to 29% of what a unit no file holds costs, against the machinery in *What a let-go gives back*.
+2. **The row holds each form once**, recommended. A definition's entry keeps its form with the lines alone, and a reader that wants the form strips it. It returns 4 to 5% of what a unit no file holds costs, adds no mechanism, and a read is no slower (*What a version shares with the one before*).
+3. **Forms kept once by hash**, not now. They return 15 to 27% over the histories measured, for a table of entries and a count on each that every path that lets a unit go must keep right. A wrong count loses a form a peer asks for. No program has shown versions piling up.
+4. **A let-go**, not recommended. It returns 23 to 29%, against the machinery in *What a let-go gives back*, and a process that foreign code starts cannot carry the handler (9).
+
+Nothing of 2 to 4 changes what a user meets: a node that is reloaded without end grows, and is restarted (*How long a node lasts*). The forms kept encoded were the change in kind.
+
+What would change this is a program that makes code without end, a server that loads modules it generates. A quarter returned does not help it either. It needs a way to give code back, which is another design, and no such program exists yet. The probes and the measures stay here for that day.
+
+Nothing of 2 to 4 is decided. The proposal matures, and is decided with the user at the end of MVP 4.5.
 
 ## The forms kept encoded
 
@@ -131,12 +151,30 @@ The times are medians of 31. The compile is the back end's of the whole unit fro
 
 ## What a version shares with the one before
 
-Not measured. A reload that changes one definition makes a unit that holds every other definition again, its code and its forms.
+Measured by `shared.erl` on 2026-12-02, over the committed histories of seven modules, each version built by today's compiler. A reload that changes one definition makes a unit that holds every other definition again, its code and its forms.
 
-- **The forms.** The row is 36 to 46% of what a unit no file holds costs. Forms kept once by hash, for every version that holds them, would return up to that of each later version, against a let-go's 23 to 29%, with no handler, no purge and no name held.
-- **Not the same bytes today.** A definition's form is encoded with its form with the source's lines, as one binary (`ern_code:encoded/1`), and an edit moves the lines of every definition under it. The form alone is what the hash is taken of.
-- **Two measures decide it**, over real histories of reloads, before a let-go is weighed: the share of definition hashes unchanged from a version to the next, and a definition's lines beside its form, in bytes, which is what each version would still keep of it.
+| History | Versions, pairs | Hashes held from the version before | Of those, the same bytes today | The same with lines counted from the definition's first | Forms once by hash returns | Entries once returns |
+|---|---|---|---|---|---|---|
+| `http` | 19, 17 | 92.4% | 38.3% | 99.4% | 23.8% | 26.7% |
+| `json` | 14, 13 | 70.9% | 60.3% | 99.0% | 18.1% | 19.9% |
+| `markdown` | 4, 3 | 65.0% | 33.5% | 98.8% | 16.5% | 17.8% |
+| `lease_broker` | 7, 6 | 87.8% | 76.4% | 99.0% | 18.7% | 20.0% |
+| `web_server` | 9, 7 | 86.5% | 45.6% | 95.6% | 15.2% | 14.6% |
+| `file_sync` | 8, 7 | 87.3% | 62.7% | 90.9% | 18.6% | 18.2% |
+| `snake` | 5, 4 | 84.2% | 66.3% | 98.0% | 17.4% | 18.6% |
+
+A pair is two versions whose commits follow one another and both compile. The last two columns are of the code and the rows of every version that compiles, as a node that loaded each would hold them, each version's code measured in a host of its own.
+
+- **Most hashes are held.** A commit keeps 65 to 92% of the definitions' hashes, and one commit of `json` kept 11%. A commit is many edits and a reload often one, so a reload keeps more.
+- **The bytes differ by the lines alone.** Of the definitions held, 34 to 76% have the same entry in the row. Counted from the definition's first line, 91 to 99% do.
+- **Forms kept once return 15 to 27%** of what these versions cost, about what a let-go returns, 23 to 29%, and not more. Two forms were measured: each form once by its hash with every version's lines beside it, and each entry once where the hash and the lines counted from the definition's first are the same.
+- **The ceiling is 27 to 33%.** The entries are 69 to 77% of a row, and the fields kept as terms beside them, a definition's hash, group, kind and names, stay in every version. The row is 38 to 46% of code and row here, as in *What a let-go gives back*.
+- **The row holds each form twice.** A definition's form is its form with the lines, stripped (`ern_canonical:stripped/1`), which held of every definition of the 66 versions. Kept with the lines alone, the entries return 3.6 to 4.9% of code and row, with no table and no count, and a read is no slower: `http`'s largest definition is decoded and stripped in 120 µs, against 180 decoded as kept (`shared:largest/1`).
+- **The two add.** A let-go returns code and forms kept once return row, so both together return between two fifths and a half.
+- **What it would need**: a table of entries by hash, a count on each for the units that are let go, a shell's input and a test's run today, and each row naming its entries. It needs no handler, no purge and no name held.
 - **The code.** Sharing it needs a grain finer than the unit, each definition a module of the host's. That spends module names, the table that ends first: the code bench's module of 436 definitions would take 436 where it takes one. It is not proposed.
+
+What limits the measure: 66 of the 177 committed versions compile today, the rest failing against today's library; the histories are short, and the first version of each shares nothing; and no history of reloads was at hand, only of commits.
 
 ## What this does not propose
 
@@ -148,7 +186,7 @@ Not measured. A reload that changes one definition makes a unit that holds every
 
 ## What a later let-go would answer
 
-- First, the two measures of *What a version shares with the one before*, since forms shared may return more than a let-go does, for less.
+- Whether forms kept once come first: *What a version shares with the one before* measured them at about a let-go's return, for a table and a count.
 - What a reload loads: the stripped binary, a fifth of the code and the same md5 by construction, or the forms, which cost nothing more but give no md5 for an arrival and take up to seconds.
 - How every process that runs a program's code carries the handler: the three kinds in 9 among them, and foreign code's processes.
 - When a unit is let go, given 3 and 14.

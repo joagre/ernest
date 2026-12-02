@@ -96,8 +96,9 @@ decided with the user.
 log's *MVP 4.5's Order*), each pair of items read for whether one needs what the other
 shows, builds or decides, and whether both write one sentence. Item 2 moved to the top on
 2026-11-29 (*Item 2 First*), item 197 above it on 2026-12-02 (*A Package Installed
-Once* and *Item 197 First*), and items 183 and 182 out of the round that day (*Items 183 and
-182 Before the Round*).
+Once* and *Item 197 First*), items 183 and 182 out of the round that day (*Items 183 and
+182 Before the Round*), and item 2 to the milestone's end that day (*Item 2 Matures to the
+Milestone's End*).
 
 **The order, and what each item waits for.** The item taken next is the first below that
 waits for nothing. One that waits is passed, and is taken when what it waits for comes,
@@ -106,18 +107,18 @@ before whatever is in hand then. An item that closes moves to *Closed*.
 | | Item | Where it stands | What it waits for |
 |---|---|---|---|
 | 1 | 197, a package installed once | its proposal decided and read against its owners | one cold reading, its first user's reading, and the user's word that it is ready |
-| 2 | 2, what a purge needs | the reading made, the forms kept compact built, a let-go proposed | two measures, and the user's word on the let-go |
-| 3 | 185, the shell's cap read | not begun | its date, around 2027-01-28 |
-| 4 | 183, `ern doc --man` writes its pages under `man3/` | not begun | nothing |
-| 5 | 182, a type's example and its module's told apart by `ern test` | not begun | nothing: it opens with a name decided with the user |
-| 6 | 186, a file read through one open | built | the milestone's release, which closes it |
-| 7 | 4, whether `Tcp` hands a listener over | not begun | ernest-httpd's proposal for new code while it serves |
-| 8 | the round, items 176 and 177, an area at a time, each with the items under it in the order they stand | not begun | the user's word that it opens |
-| 8a | Processes, with items 174 and 113 | | |
-| 8b | The language's rules, with items 169, 170, 171 and 181 | | |
-| 8c | The library, with items 175 and 179 | | item 179 for item 197 as well |
-| 8d | The toolchain, the shell and the documents, with items 1, 172 and 173 | | |
-| 9 | 167, the map's square | its report to OTP written, to be filed on 2026-12-28 (`docs/otp_bugs.md`) | OTP's answer to report 28 |
+| 2 | 185, the shell's cap read | not begun | its date, around 2027-01-28 |
+| 3 | 183, `ern doc --man` writes its pages under `man3/` | not begun | nothing |
+| 4 | 182, a type's example and its module's told apart by `ern test` | not begun | nothing: it opens with a name decided with the user |
+| 5 | 186, a file read through one open | built | the milestone's release, which closes it |
+| 6 | 4, whether `Tcp` hands a listener over | not begun | ernest-httpd's proposal for new code while it serves |
+| 7 | the round, items 176 and 177, an area at a time, each with the items under it in the order they stand | not begun | the user's word that it opens |
+| 7a | Processes, with items 174 and 113 | | |
+| 7b | The language's rules, with items 169, 170, 171 and 181 | | |
+| 7c | The library, with items 175 and 179 | | item 179 for item 197 as well |
+| 7d | The toolchain, the shell and the documents, with items 1, 172 and 173 | | |
+| 8 | 167, the map's square | its report to OTP written, to be filed on 2026-12-28 (`docs/otp_bugs.md`) | OTP's answer to report 28 |
+| 9 | 2, what a purge needs | the forms kept compact built, what could still be built measured, its proposal maturing with a recommendation | the milestone's end, where it is decided with the user |
 | 10 | the release | | the round built, item 179 in it, and so item 197 |
 
 **What is next is item 183**, the first that waits for nothing, and item 182 after it. The
@@ -160,47 +161,6 @@ user meets the gap now, and item 179 would make every first hour meet it.
 
   The items after it are taken meanwhile in their order, decided with the user that day
   (the log's *Item 197 Matures*), as with item 2's let-go. Item 179 alone waits for it.
-
-### Then what a purge needs
-
-Item 2 was placed first on 2026-11-29 with the user (the log's *Item 2 First*), and its
-let-go has waited since that day (*A Let-Go Waits*).
-
-- **2. What a purge needs**, a proposal first, added with the user on 2026-11-16 (the
-  log's *A Purge Needs Sight*) and widened on 2026-11-29 (*A Purged Unit Comes Back on Its
-  Call*): a way for a node to hold less of the code no one uses (§11.2 *What a node holds*).
-  The reading was made on 2026-11-29 (*The Purge's Reading*), and its answers are
-  [`proposals/purge/proposal.md`](proposals/purge/proposal.md)'s, with the probes beside it,
-  and so is what a let-go gives back (*What a Let-Go Gives Back*). The proposal is written
-  for a reader who knows the BEAM, short and in the host's own terms.
-
-  The forms kept compact are built, decided with the user that day (*The Forms Kept
-  Compact*, *Each Definition Encoded Alone*, *Each Definition Encoded Alone, Built*): a
-  unit no file holds keeps each definition's forms encoded, a definition decoded when a
-  peer's request or an arrival's link reads it, which returned 70 to 80% of such a unit's
-  memory, and the proposal's numbers are written for it.
-
-  A let-go waits, decided with the user that day (*A Let-Go Waits*), its proposal left in
-  place and the items after this one taken meanwhile in their order. To decide with the
-  user when it is taken up: a let-go, a unit no process runs deleted and purged, and
-  loaded again at its next call. With the forms encoded it returns 23 to 29% of what a unit
-  no file holds costs, 5 KB to 165 KB over the proposal's four units, against the machinery
-  the proposal's *What a let-go gives back* names. Its questions are the proposal's *What a
-  later let-go would answer*. A let-go frees about two thirds of a unit's code and not the
-  host's counts of module names, export entries, function entries and atoms, which never
-  fall (§11.2).
-
-  Two measures come before the let-go is weighed (the log's *No Name Made From an Arrival's
-  Content*): the share of definition hashes unchanged from a version to the next, over real
-  histories of reloads, and a definition's lines beside its form, in bytes. Forms kept once
-  by hash may return more than a let-go does, with none of its machinery, and the proposal's
-  *What a version shares with the one before* holds what is known. An arrival named by its
-  content is not proposed. The proposal says how long a node lasts and why a remake has
-  another md5 than the build's (*A Remake's md5 Follows the Locals' Names*).
-
-  Two decisions for the user stand with it: whether the contradiction in the documentation
-  of `erlang:check_process_code/3` is filed as a report of `docs/otp_bugs.md`, and whether
-  a token of the runtime's own is weighed.
 
 ### Then what asks little of the user
 
@@ -507,7 +467,8 @@ Item 176's *the toolchain*, item 177's other families and the parts 0.11.0 left 
 
 ### Last
 
-Item 167, so that OTP's answer to its report may come first.
+Item 167, so that OTP's answer to its report may come first, and item 2, whose proposal
+matures until the milestone's end.
 
 - **167. The map's square**, found 2026-11-22 by MVP 4.4's item 3 (the log's *The Raise's
   Walk Reported* and *The Sentence Alone for the Square*). A raise reads a recursion
@@ -524,6 +485,44 @@ Item 167, so that OTP's answer to its report may come first.
   become loops, which covers every raise in a function `List` calls and leaves a program's
   own recursion. Neither closes the square, and each is weighed against E.0 rule 1 and
   against keeping no code only for speed.
+
+- **2. What a purge needs**, a proposal first, added with the user on 2026-11-16 (the
+  log's *A Purge Needs Sight*) and widened on 2026-11-29 (*A Purged Unit Comes Back on Its
+  Call*): a way for a node to hold less of the code no one uses (§11.2 *What a node holds*).
+  The reading was made on 2026-11-29 (*The Purge's Reading*), and its answers are
+  [`proposals/purge/proposal.md`](proposals/purge/proposal.md)'s, with the probes beside it.
+  The proposal is written for a reader who knows the BEAM, short and in the host's own
+  terms.
+
+  The forms kept compact are built, decided with the user that day (*The Forms Kept
+  Compact*, *Each Definition Encoded Alone*, *Each Definition Encoded Alone, Built*): a
+  unit no file holds keeps each definition's forms encoded, a definition decoded when a
+  peer's request or an arrival's link reads it, which returned 70 to 80% of such a unit's
+  memory, and the proposal's numbers are written for it.
+
+  The proposal matures, decided with the user on 2026-12-02 (*Item 2 Matures to the
+  Milestone's End*): nothing more is built now, and the item is taken at the milestone's
+  end and decided then, from the proposal's *What this proposes*. It stood first from
+  2026-11-29 (*Item 2 First*), its let-go waiting from that day (*A Let-Go Waits*).
+
+  To decide with the user then, three things that could still be built, each with the
+  session's recommendation. The row keeps each definition's form once, which returns 4 to
+  5% of what a unit no file holds costs and adds no mechanism: recommended. Forms kept once
+  by hash across a module's versions, 15 to 27% for a table and a count: not now. A let-go,
+  a unit no process runs deleted and purged and loaded again at its next call, 23 to 29%
+  against the machinery the proposal's *What a let-go gives back* names: not recommended.
+  None changes what a user meets, a node that grows and is restarted, and none moves the
+  host's counts of module names, export entries, function entries and atoms (§11.2).
+
+  The proposal gained on 2026-12-02 how long a node lasts, when old content gets a new
+  name, an arrival named by its content being not proposed (*No Name Made From an Arrival's
+  Content*), what a version shares with the one before, measured (*Forms Kept Once Return a
+  Let-Go's Worth*), and why a remake has another md5 than the build's (*A Remake's md5
+  Follows the Locals' Names*).
+
+  Two decisions for the user stand with it: whether the contradiction in the documentation
+  of `erlang:check_process_code/3` is filed as a report of `docs/otp_bugs.md`, and whether
+  a token of the runtime's own is weighed.
 
 ### Closed
 
