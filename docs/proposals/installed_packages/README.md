@@ -27,7 +27,7 @@ Forms weighed for a manifest whose packages are the installation's, and for two 
 
 ## Read against its owners
 
-Read on 2026-12-02, the report's sections, `ern_cli:root_package/3`, `ern_package`, `docs/design/install.md` and ernest-template's Makefile. Each owner the proposal touches, and what it gains or loses when the report is written. The design did not move. Four points wait for the user, and stand last.
+Read on 2026-12-02, the report's sections, `ern_cli:root_package/3`, `ern_package`, `docs/design/install.md` and ernest-template's Makefile. Each owner the proposal touches, and what it gains or loses when the report is written. The design did not move. Four points came of the reading, each decided with the user that day, and stand last. The log's *A Package Installed Once, Read Against Its Owners* argues them.
 
 - **§11's opening.** The jobs' list gains `ern install` and `ern uninstall`, the first taking one path and the second one name. The sentence on what a job reads from the directory it is started in gains the installation's package, read where the job reads no manifest of a directory, and the installation's `lib`, read where a manifest says so. The sentence on whom a job trusts gains that the installation's package is trusted as the toolchain's own tree is. The sentence on two jobs that write one file at once stands: the lock keeps two installs apart.
 - **§11.1.** Nothing changes in the defaults. They name the root package's `src` and `build`, and the installation's package has neither, so a file elsewhere takes the working directory as before. `--verbose` writes the manifest it read by its path, and each package's line gains its place where the packages are the installation's.
@@ -45,12 +45,12 @@ Read on 2026-12-02, the report's sections, `ern_cli:root_package/3`, `ern_packag
 - **ernest-template**, asked on its tracker once this is built. Its `make install` in a library says today that there is nothing to install, and becomes `ern install` of the staged tree. Its `make test` builds a dependent whose `lib` links to the checkout's `lib`, which a package under the field does not have. Its `make install` of an application copies the packages from `lib` into the installed tree, and under the field copies none: the launcher's `--package-dir` then names a package whose packages are the installation's.
 - **The plan's item 179**, read again against the proposal before it is built.
 
-## What the reading left for the user
+## The four points of the reading
 
-1. **A job started in a project and given a path outside it.** It reads no manifest today. The reading has it take the installation's package, as a job started anywhere else does, so that a program runs the same from every directory.
-2. **A job started below a package's directory**, `cd src && ern build foo.ern`. No job looks upward for a manifest (the log's entry of 2026-11-14), so it takes the installation's package. Before `foo` is installed it builds, and sees every installed package. After, it is refused at `foo`'s own namespace, and the refusal's advice, to give the module another name, is wrong there.
-3. **`ern build` given a path under the installation's `lib`.** The refusal ends `which ern build builds`, where `ern install` builds it.
-4. **A cycle through the package itself**, under the field: `foo` names `bar`, and the installed `bar` names `foo`. The checkout is told that no entry names `foo`, and an entry for `foo` then refuses `foo`'s own modules. The install refuses the cycle by its own rule.
+1. **A job started in a project and given a path outside it.** Decided with the user on 2026-12-02, and in the proposal: it takes the installation's package, as a job started anywhere else does, so that a program runs the same from every directory.
+2. **A job started below a package's directory**, `cd src && ern build foo.ern`. No job looks upward for a manifest (the log's entry of 2026-11-14), so it takes the installation's package. Before `foo` is installed it builds, and sees every installed package. After, it is refused at `foo`'s own namespace, and the refusal's advice, to give the module another name, is wrong there. Decided with the user on 2026-12-02, and in the proposal: no job looks upward, the proposal states what follows, and the refusal names both ways out where the manifest is the installation's.
+3. **`ern build` given a path under the installation's `lib`.** The refusal ends `which ern build builds`, where `ern install` builds it. Mended in the proposal, the fourth text.
+4. **A cycle through the package itself**, under the field: `foo` names `bar`, and the installed `bar` names `foo`. The checkout is told that no entry names `foo`, and an entry for `foo` then refuses `foo`'s own modules. The install refuses the cycle by its own rule. Decided with the user on 2026-12-02: left as it is, with no rule, no text and no line in the known issues. A project with a `lib` of its own is told the same today, each refusal says a true thing, and a rule would need the root package's name, which its manifest does not hold.
 
 ## Not read, and not run
 

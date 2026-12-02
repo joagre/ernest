@@ -54,7 +54,7 @@ One mechanism, the manifest, with one more place for it and one more place for a
 
 **The installation holds a package of its own**, in the toolchain's tree at `build/package`: a `package.conf` and a `lib`, as a project has. `epx` installed is `/usr/local/lib/ernest/build/package/lib/epx`.
 
-**A job started where there is no manifest takes it as its root package**, where the command gives no `--package-dir`. Everything the report says of a project's packages then holds of the installation's, with no rule of its own.
+**A job started where there is no manifest takes it as its root package**, where the command gives no `--package-dir`. So does a job started in a package and given a path outside it, which reads no manifest today: a program runs the same from every directory. Everything the report says of a project's packages then holds of the installation's, with no rule of its own.
 
 **Such a job builds none of them.** It reads their compiled modules as they stand, as `ern doc` reads a project's. They are built when they are installed.
 
@@ -95,7 +95,8 @@ Each job says nothing but its refusals. `--verbose` adds what `ern build` writes
 - **A package builds where it stands as `ern install` will build it**, against the installed packages its manifest names. One it uses and does not name is refused at the line that uses it.
 - **A package's checkout builds while a version of it is installed.** Its manifest does not name the package itself, so the job sees the checkout's modules and not the installed ones.
 - **A version reads two ways**, exact under a project's own `lib` and the least over the installation, and the field says which. A field that is forgotten is a refusal, and so is the field under an `ern` from before it.
-- **A package owns its namespace.** A program's own module at an installed package's namespace is refused, as a project's is: `util.ern: Util is the package util's, which /usr/local/lib/ernest/build/package/package.conf names; give util another name`. So an install can stop an unrelated program on that machine from building. That program gives its module another name, or holds a manifest of its own.
+- **A package owns its namespace.** A program's own module at an installed package's namespace is refused, as a project's is: `util.ern: Util is the package util's, which /usr/local/lib/ernest/build/package/package.conf names; give util another name, or start the job where a package.conf of its own stands`. So an install can stop an unrelated program on that machine from building. That program gives its module another name, or holds a manifest of its own.
+- **A job started below a package's directory reads no manifest**, since no job looks upward for one, and takes the installation's package: `cd src && ern build foo.ern`. Before `foo` is installed it builds, and sees every installed package. After, it is refused at `foo`'s own namespace, and the refusal says where to start the job.
 - **A node reads the packages' modules at its start**, as it reads every module of its load path (§8.7), and a bare node holds them.
 - **A new `ern` keeps none.** It refuses a module another build of `ern` compiled. `make install` of a new `ern` removes the old tree, the packages with it, and names each: `removed with the old installation: epx 0.3.0, http 0.1.0; install each again`. The author runs `make install` in each package again. In a checkout, `build/package` goes at `make clean`, and a toolchain built again refuses each package at load.
 - **Nothing outside the command decides what runs.** `ern` clears `ERL_LIBS` and reads nothing under `HOME` for this. What a command loads depends on the `ern` its first word names, and `--verbose` names the manifest read, `manifest /usr/local/lib/ernest/build/package/package.conf`.
@@ -141,9 +142,10 @@ Four are new, for a manifest whose packages are the installation's.
 - A value of the field that is not the one it takes: `ern build: package.conf: lib is not "installation": "../deps"`.
 - A module of an installed package that the manifest does not name gains an ending: `main.ern:2:16: no module Http under the source root or on the load path; http 0.1.0 is installed, and package.conf names no http`. A manifest without the field gains none.
 
-Three are mended, for a project too where the text is a project's.
+Four are mended, for a project too where the text is a project's.
 
-- The build's refusal of a module at a package's namespace gains what to write, `; give util another name`.
+- The build's refusal of a module at a package's namespace gains what to write, `; give util another name`. Where the manifest is the installation's it names both ways out, `; give util another name, or start the job where a package.conf of its own stands`.
+- The refusal of a path given under the installation's `lib` ends `which ern install builds`, where a project's ends `which ern build builds`.
 - The run's refusal in probe 7 names the file passed over.
 - Where the installation's package names a package that is not under its `lib`, the refusal ends `; ern install puts it there`, where a project's ends `; ern unpack puts it there`.
 

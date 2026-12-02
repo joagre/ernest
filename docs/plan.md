@@ -129,8 +129,10 @@ written and decided, and its build is not planned yet, the items after it going 
   It stays a proposal, the user's word of 2026-12-02 (the log's *The Proposal Stands
   Alone*): it may be read by its first user before anything is built, and it is written
   to stand alone for that. Nothing of the report or the code follows from it until the
-  user says. When it is taken up, it is read against each owner its directory's README
-  lists, then the report's sentences are written, and the code after them. Item 179 is
+  user says. It is read against its owners, and its directory's README holds what each
+  gains (the log's *A Package Installed Once, Read Against Its Owners*). What stands
+  before it is called ready: one cold reading of its sentences, and its first user's
+  reading. Then the report's sentences are written, and the code after them. Item 179 is
   read again against it before item 179 is built.
 
   The items after it are taken meanwhile in their order, decided with the user that day
