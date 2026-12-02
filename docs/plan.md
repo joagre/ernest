@@ -130,9 +130,9 @@ It is built in the milestone's one release with item 179.
   *`ern install`, a Hand Over the Manifest*); and a program's own module at an
   installed package's namespace refused, as a project's is at a named package's, with
   the build's and the run's texts mended (*A Package's Namespace Is the Package's,
-  Installed Too*). To decide with the user, each with the proposal's recommendation:
-  - a failed install puts back what stood there;
-  - no job removes a package.
+  Installed Too*); and a failed install puts back what stood there, so that one that
+  completes leaves the installation whole (*An Install That Fails Changes Nothing*).
+  To decide with the user: whether a job removes a package.
 
   What stands of the first form: the place is the toolchain's tree; `make install` of a
   new `ern` removes the packages with the old tree and names each; a node reads their
