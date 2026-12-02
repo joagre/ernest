@@ -37,7 +37,7 @@ What a user meets today: a node that is reloaded or sent new code without end gr
 
 **Before it is decided**, two things are worth reading, since neither was measured:
 
-- how many units a node that loads new code while it runs holds, and its code memory, over some weeks. ernest-httpd's node is the one such program;
+- how many units a node that loads new code while it runs holds, and its code memory, over some weeks. No program does so today: ernest-httpd is restarted at each deploy, and would take new code while it serves only by a proposal not yet written (the plan's item 4). So there is no such node to read yet;
 - how many units one reload makes. A load makes a version of a module, its forms unchanged, where a module it uses was placed as a version (`ern_code:placement/4`, read from the code), so *How long a node lasts* counts units and not reloads.
 
 ## What this does not propose
