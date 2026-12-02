@@ -188,11 +188,11 @@ Four *admission rules* decide whether a function is in: rules 1 to 3 each admit 
 Eleven *shape rules* give a function its shape. The shape rules hold in every library; the admission rules in the standard library alone.
 
 1. The subject comes first, callbacks last but for shape rule 8's milliseconds, an accumulator between them: `x |> f(a)` is `f(x, a)`. A time that is the operation's own subject, an alarm's or a sleep's, comes first; one that bounds a wait comes last (shape rule 8). No aliases, no argument-order variants. A function that needs a type's member declares the requirement (§4.9) and takes no function of the member's shape: `List.sort(list)` under `needs a.compare`, and `List.sortBy(list, key)` for an order by a key.
-2. One verb per operation on each kind of type that has it, and a type alone of its kind names its own; a module whose operations serve two kinds names the second's with the kind, `closeListener`, `nextFloat`.
+2. One verb per operation on each kind of type that has it, and a type alone of its kind names its own; a module whose operations serve two kinds names the second's with the kind, `closeListener`, `statOpen`, `nextFloat`.
 
    The container operations are `empty`, `size`, `isEmpty`, `contains`, `get` for lookup by index or key, `put` for insertion, `remove`, `map`, `filter`, `filterMap`, `fold`, `forEach`, `any`, `all`, `find`, `fromList`, and `toList`, and a container with an order folds by `foldLeft`, in that order, in place of `fold`; the sum-type operations are `withDefault`, `map`, and `andThen`.
 
-   A predicate is `isX`. `empty` is a value, and so is what the host gives once as the program starts and nothing selects from, `Os.arguments`; a function that makes something which belongs to a process and ends, as G.1's table does, is `new`. A function that starts a process to run what the caller names, a program or a policy, and answers its address is `start`; a resource a protocol opens is named by the protocol's act, `listen`, `accept` and `connect`; one that makes an entry of the file system is `make`. A function that builds a value of a record type from the fields a caller must give, the rest their defaults, is named by the type in lower case, `Os.command`.
+   A predicate is `isX`. `empty` is a value, and so is what the host gives once as the program starts and nothing selects from, `Os.arguments`; a function that makes something which belongs to a process and ends, as G.1's table does, is `new`. A function that starts a process to run what the caller names, a program or a policy, and answers its address is `start`; a resource a protocol opens is named by the protocol's act, `listen`, `accept` and `connect`; one that opens a file and keeps it open is `open`; one that makes an entry of the file system is `make`. A function that builds a value of a record type from the fields a caller must give, the rest their defaults, is named by the type in lower case, `Os.command`.
 
    On a type read through `toList`, `String` and `Bytes`, `contains` takes a run of its own type and finds it anywhere, the empty run being in every value, and `size` counts the units its section names.
 
@@ -252,7 +252,7 @@ Output to standard output and standard error, and input from standard input, thr
 
 `errorText(error)` is the error in words, which stand after a program's own: `not found`, `permission denied`, `connection refused`, `closed`, `timed out`, `not a terminal`, `the wrong kind of file`, `already exists`, `not UTF-8`, `invalid argument`, `not listed`, `unreachable`, `not offered` and `offered at another type`, for the fourteen constructors that hold no text, in their order below. For `NotLoaded(text)` and `Other(text)` it is `text`.
 
-A module's functions answer these constructors and no other: `Fs`'s `NotFound`, `Denied`, `Timeout`, `NotAFile`, `Exists`, `NotUtf8`, `Invalid` and `Other`; `Tcp`'s `Denied`, `Refused`, `Closed`, `Timeout`, `Invalid` and `Other`; `Os`'s `NotFound`, `Denied`, `Closed`, `Timeout`, `NotATerminal`, `Invalid` and `Other`; `Terminal`'s `NotATerminal` and `Other`; `Peer`'s `Timeout`, `NotListed`, `Unreachable`, `NotOffered`, `OtherType`, `NotLoaded` and `Other`; and `Code`'s `NotFound`, `Denied`, `NotAFile`, `Invalid` and `Other`.
+A module's functions answer these constructors and no other: `Fs`'s `NotFound`, `Denied`, `Closed`, `Timeout`, `NotAFile`, `Exists`, `NotUtf8`, `Invalid` and `Other`; `Tcp`'s `Denied`, `Refused`, `Closed`, `Timeout`, `Invalid` and `Other`; `Os`'s `NotFound`, `Denied`, `Closed`, `Timeout`, `NotATerminal`, `Invalid` and `Other`; `Terminal`'s `NotATerminal` and `Other`; `Peer`'s `Timeout`, `NotListed`, `Unreachable`, `NotOffered`, `OtherType`, `NotLoaded` and `Other`; and `Code`'s `NotFound`, `Denied`, `NotAFile`, `Invalid` and `Other`.
 
 ```
 type Error = NotFound | Denied | Refused | Closed | Timeout | NotATerminal | NotAFile | Exists
@@ -658,9 +658,11 @@ Terminal.width : (String) -> Int // the columns the text takes at a terminal: an
 
 ### Appendix E.17. `fs.ern` (namespace `Fs`)
 
-Over the file system's system reference (§8.2). Every function is a primitive, reaching the file system's process (E.0 rule 1). A request the table of processes leaves no room to serve answers as §12.5 says. A `Left(Timeout)` does not undo the request: a write, a rename or a removal that answered it may still take place. `rename` keeps the host's promise, `rename(2)`'s: a file at the second path is replaced, and a reader of that path sees the old file or the new, whole, and never a part, within one file system. Each call opens its path anew: ranges of a file read by several calls are each of the file the path names at that call.
+Over the file system's system reference (§8.2). Every function is a primitive (E.0 rule 1): `readAt` and `statOpen` reach the process of the open file they are given, each through a call private to the module, `close` ends that process and waits for its end, and every other function reaches the file system's process. A call of `readAt` or `statOpen` ends its wait by a time of its own; `close` takes no time, and its wait is not limited (E.21).
 
-A relative path names a file under the working directory, `Os.workingDirectory` (Appendix E.23). A path that holds U+0000 names no file, and each function answers `Left(Invalid)` for it. An empty path names no file, and each function answers `Left(NotFound)` for it. A time is as E.0 shape rule 8 says, a wait given 0 answering `Left(Timeout)` as it begins. `read`, `readRange`, `write`, and `copy` work on regular files: a path that names anything else, a directory, a named pipe, a device, or a socket, answers `Left(NotAFile)`. `append` works on a regular file and on a device, a terminal among them, and answers `Left(NotAFile)` for a directory, a named pipe, or a socket. `list` works on a directory, and answers `Left(NotAFile)` for a path that names anything else.
+A request the table of processes leaves no room to serve answers as §12.5 says. A `Left(Timeout)` does not undo the request: a write, a rename or a removal that answered it may still take place. `rename` keeps the host's promise, `rename(2)`'s: a file at the second path is replaced, and a reader of that path sees the old file or the new, whole, and never a part, within one file system. Each call of a function that takes a path opens its path anew: a `stat` and a `read` of one path are each of the file the path names at that call.
+
+A relative path names a file under the working directory, `Os.workingDirectory` (Appendix E.23). A path that holds U+0000 names no file, and each function answers `Left(Invalid)` for it. An empty path names no file, and each function answers `Left(NotFound)` for it. A time is as E.0 shape rule 8 says, a wait given 0 answering `Left(Timeout)` as it begins. `read`, `open`, `write`, and `copy` work on regular files: a path that names anything else, a directory, a named pipe, a device, or a socket, answers `Left(NotAFile)`. `append` works on a regular file and on a device, a terminal among them, and answers `Left(NotAFile)` for a directory, a named pipe, or a socket. `list` works on a directory, and answers `Left(NotAFile)` for a path that names anything else.
 
 A path whose segment before its last, or whose last followed by a separator, names anything but a directory, `index.html/x`, `index.html/x/y` and `index.html/` where `index.html` is a regular file, leads to nothing, and each function answers `Left(NotFound)` for it, as for a path that names nothing; so does a path through a loop of links, as a link that leads nowhere is answered. A path with a name longer than the host holds, or longer as a whole than the host holds, is `Left(Invalid)`, as one that holds U+0000 is.
 
@@ -674,19 +676,35 @@ A function follows the symbolic links of the paths it is given, but for a path's
 
 `makeTempDir` makes a directory in the host's directory for temporary files, the one `TMPDIR` names where `Os.environment` reads it set and not empty (Appendix E.23), and `/tmp` where it does not. `makeTempDir` faults its caller where `TMPDIR` is not UTF-8, as `Os.environment` does (Appendix E.23). The directory's name is `ern-` and sixteen lowercase hexadecimal digits drawn at random, drawn again where an entry has that name. It is made as `makeDir` makes a directory, and its path, the temporary directory's path joined with its name, is answered once its mode is set to `0o700`, and it holds nothing then. It stays until the program removes it. A directory that another wrote into as it was made is left with its entry, and a new name is drawn.
 
+`open(path, ms)` opens for reading the file the path names at that call and answers the address of an *open file*, a process that holds it. An open file is a process: its address can be sent like any other, and its process killed and monitored. It is bound to its node (§3.11). It is a foreign process (§8.4) but no system process, so `Process.live`, `Process.status` and `Process.subscribeFaults` include it. An `open` that answered `Left(Timeout)` holds nothing: a file the host opens after it is closed at once.
+
+`readAt` and `statOpen` read the file `open` opened, whatever its path names later: a file renamed over or removed is read as the file it was. Where the host can no longer reach the file, one on another machine removed there, they answer the host's error (Appendix E.1), and the open file lives on. An open file is no copy of its file: a file written in place while it is open, by `write`, by `append` or by a `copy` onto it, is read as it is at each read. No function writes through an open file.
+
+An open file keeps no position: each `readAt` names its offset. Its requests, `readAt`'s and `statOpen`'s, are made one at a time, in the order they came, and a request's milliseconds run while it waits behind another. A request that answered `Left(Timeout)`, but one given 0, and one whose caller has ended are still made by the host, each in its turn, and a later one waits behind them.
+
+`statOpen` answers the open file's entry as it is when its turn comes. The file may hold more or fewer bytes than the entry's `size` at a later read, and a file of the host's that states no size, `/proc/cpuinfo`, has `size` 0 and bytes to read.
+
+The site of an open file is `Fs.open` (§6.9), with no line. It is owned by the process that called `open`, and no function makes another its owner. It lives until `close`, until it is killed, until a fault ends it (§6.5), until its owner dies, which kills it (§6.9), or until the program ends, and a restart is no death (§6.9). Its file is one of those the run holds open (§12) until the host closes it: as the open file ends or a moment after, or, where the host is making a read then, when that read returns.
+
+`close` answers `Unit` once the open file has ended, behind no read, and at once where it had ended already. It does not wait for the host to close the file. On an open file that has ended, however it ended, or that ends while a call waits on it, `readAt` and `statOpen` answer `Left(Closed)`, but one given 0 (E.0 shape rule 8).
+
 ```
 type Kind = File | Directory | Link | Other // Other: a named pipe, a device, or a socket
 type Entry = Entry(path : Path, modified : Int, size : Int, kind : Kind, mode : Int, user : Int) // modified in milliseconds since the epoch, as Clock.now, read to the second and so a multiple of 1000, a time before the year 1902 or past the year 9999 read as the first second of 1902 or the last of 9999, as the host reads it; size in bytes; mode the permission bits, as setMode takes them; user the host's number for the user the file belongs to, as Os.user is the program's
+abstract type FileMsg // what an open file takes
 Fs.read : (Path, Int) -> Either(Io.Error, Bytes) // the whole file, however large
-Fs.readRange : (Path, Int, Int, Int) -> Either(Io.Error, Bytes) // up to count bytes from offset, fewer at the end of the file and none past it; an offset or a count below 0 is 0
-Fs.write : (Path, Bytes, Int) -> Either(Io.Error, Unit) // creates or replaces
+Fs.open : (Path, Int) -> Either(Io.Error, Address(FileMsg)) // a regular file, opened for reading
+Fs.readAt : (Address(FileMsg), Int, Int, Int) -> Either(Io.Error, Bytes) // offset, count: up to count bytes from the offset, fewer at the end of the file and none past it, however large either is; an offset or a count below 0 is 0
+Fs.statOpen : (Address(FileMsg), Int) -> Either(Io.Error, Entry) // the open file as it is now, its path the one open was given
+Fs.close : (Address(FileMsg)) -> Unit
+Fs.write : (Path, Bytes, Int) -> Either(Io.Error, Unit) // creates or writes over
 Fs.append : (Path, Bytes, Int) -> Either(Io.Error, Unit) // creates or extends a file, or writes to a device
 Fs.list : (Path, Int) -> Either(Io.Error, List(Entry)) // the entries of a directory but `.` and `..`, in unspecified order, each entry's path the directory's path joined with the entry's name, each described as it is; a name that is not UTF-8 answers `Left(NotUtf8(name))`, the first such in the order of their bytes (§12.1), and an entry gone before it is described is left out
 Fs.stat : (Path, Int) -> Either(Io.Error, Entry) // what the path leads to, its links followed
 Fs.makeDir : (Path, Int) -> Either(Io.Error, Unit) // with its missing parents; an existing directory is not an error
 Fs.remove : (Path, Int) -> Either(Io.Error, Unit) // a file, a link, or an empty directory; Left(Exists) for a directory that is not empty
 Fs.rename : (Path, Path, Int) -> Either(Io.Error, Unit) // the first to the second; replaces, whole or not at all
-Fs.copy : (Path, Path, Int) -> Either(Io.Error, Unit) // a file, the first to the second; replaces
+Fs.copy : (Path, Path, Int) -> Either(Io.Error, Unit) // a file, the first to the second; writes over
 Fs.makeSymlink : (Path, Path, Int) -> Either(Io.Error, Unit) // a symbolic link at the first path to the second, which may name nothing
 Fs.makeHardLink : (Path, Path, Int) -> Either(Io.Error, Unit) // a hard link at the first path to the regular file the second names, a second name for it
 Fs.readLink : (Path, Int) -> Either(Io.Error, Optional(Path)) // the path a symbolic link holds, as it was written
@@ -844,7 +862,7 @@ A process is `Suspended` while the host holds it: in a `send` to another node, o
 
 Its `memory` is the bytes the process holds as the host counts them: its stack, its heap and its mailbox, and each binary it references, whole, however small the part it uses, but a binary of a message waiting in its mailbox, which may be left out until the message is taken. A binary is counted for each reference and in each process that holds one, so the memories of a node's processes can add up to more than the node holds. A process that waits still counts what it dropped, until it runs again or the host collects it (§10). A binary that code holds, a constant's (§4.6) or a shell's binding's (§11.2), is not counted. A socket's counts the process that does its writes too (E.18), and not the host's processes of a connection over TLS. A running program's counts the process that does its writes too (E.23).
 
-`live` answers the processes a program spawned, with the entry process and the process `run` keeps while it waits (below), and the listeners, sockets and running programs a system module opened (Appendix E.18, E.23), that have not ended; no process of the runtime's own, its evaluators among them (E.28), and no system process is among them; in a shell, and on a node a shell is attached to, each session's own processes are excepted too (§11.2).
+`live` answers the processes a program spawned, with the entry process and the process `run` keeps while it waits (below), and the listeners, sockets, running programs and open files a system module opened (Appendix E.17, E.18, E.23), that have not ended; no process of the runtime's own, its evaluators among them (E.28), and no system process is among them; in a shell, and on a node a shell is attached to, each session's own processes are excepted too (§11.2).
 
 A process is started to end with another through a function of the runtime's own, which the report does not state and the toolchain's libraries alone bind.
 
@@ -885,7 +903,7 @@ Process.current : () -> Process // the running process, a wrap's recipient, or i
 Process.status : (Process) -> Optional(Status) // its spawn site (§6.9), the messages in its mailbox, its activity and the bytes it holds
 Process.live : () -> List(Process) // in unspecified order
 Process.peer : (Process) -> Optional(String)
-Process.owned : (Process) -> List(Process) // the processes that end with it: each listener, socket and running program it owns (E.18, E.23) and each process started to end with it, told apart by their sites; none once it has ended
+Process.owned : (Process) -> List(Process) // the processes that end with it: each listener, socket, running program and open file it owns (E.17, E.18, E.23) and each process started to end with it, told apart by their sites; none once it has ended
 Process.subscribeFaults : ((FaultReport) -> m) -> Unit receiving m // every fault from now on, wrapped, in the caller's mailbox
 Process.run : (() -> a receiving m) -> Either(Reason, a) // the value `f` returned in a process of its own, or the reason it ended with first; waits as a call of `f` would
 ```
@@ -1166,7 +1184,9 @@ A node's code after its start (§8.7, §11.2): a compiled module loaded by the p
 
 A module it depends on whose file is such a file answers `Left(Invalid)` as the file given does.
 
-`load` evaluates the bindings of the module and of those it depends on that have no value on the node, in §8.5's order, each as a body of mailbox type `Never`, as `ern run` evaluates a program's before `main`, in a process of the runtime's own, its *evaluator*, while the calling process waits. The evaluator ends once every binding has its value, unless a binding opened what it owns, a listener, a socket, a running program, a table or a process started to end with it (Appendix D, E.18, E.21, E.23): it then lives on until each process it owns has ended, a program's once it has exited and a socket's once its connection has closed counting as ended, one it gave away counted until its end, until the program's end where it owns a table, or until it is killed, as the entry process lives through a program (§8.5).
+`load` evaluates the bindings of the module and of those it depends on that have no value on the node, in §8.5's order, each as a body of mailbox type `Never`, as `ern run` evaluates a program's before `main`, in a process of the runtime's own, its *evaluator*, while the calling process waits.
+
+The evaluator ends once every binding has its value, unless a binding opened what it owns, a listener, a socket, a running program, an open file, a table or a process started to end with it (Appendix D, E.17, E.18, E.21, E.23): it then lives on until each process it owns has ended, a program's once it has exited and a socket's once its connection has closed counting as ended, one it gave away counted until its end, until the program's end where it owns a table, or until it is killed, as the entry process lives through a program (§8.5).
 
 `Process.current()` in a binding the evaluator evaluates is the evaluator, as it is the entry process in a binding `ern run` evaluates (Appendix E.21), and the evaluator's site is the binding it evaluates, as the entry process's is (§8.5). A shell's load evaluates in an evaluator the same way (§11.2), and `live` leaves every evaluator out (Appendix E.21).
 

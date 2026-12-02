@@ -4,18 +4,18 @@ What each file here is, and which is current. The plan's MVP 4.5, item 186, and 
 
 | File | What it is | Status |
 |---|---|---|
-| [`proposal.md`](proposal.md) | the proposal: an open file is a process, opened for reading by `Fs.open`, read by `Fs.readAt` and `Fs.statOpen`, and ended by `Fs.close` or with its owner | current; written 2026-12-02, each of its points decided with the user that day, read cold once and mended, read against its owners, and called ready by the user that day; not yet in the report |
+| [`proposal.md`](proposal.md) | the proposal: an open file is a process, opened for reading by `Fs.open`, read by `Fs.readAt` and `Fs.statOpen`, and ended by `Fs.close` or with its owner | current; written 2026-12-02, each of its points decided with the user that day, read cold once and mended, read against its owners, and called ready by the user that day; in the report since that day, which owns it now, and not yet built |
 | `probes/host.erl` | what the host answers of a file kept open: a read after a rename over its path, after a removal and after a write in place, a read by another process, the opener's death, the open file's entry, and a replaced file's device and inode | OTP alone: `erlc host.erl && erl -noshell -pa . -run host main DIR`, `DIR` a directory to write in, once on each file system |
 | `probes/cost.erl` | a 20 MB file read in pieces of 64 KiB by its path, through a process that holds it open, and by the host's read alone; an open and a close; what 1,000 open files hold | OTP alone: `erlc cost.erl && erl -noshell -pa . -run cost main DIR` |
 | `probes/append.erl` | a line of 100 bytes appended by its path, as `Fs.append` writes one, and written through a file kept open | OTP alone: `erlc append.erl && erl -noshell -pa . -run append main DIR` |
 | `probes/held.erl` | what the cold reading showed, run again: a replaced file's device and inode while it is held open, the open file's size after writes in place, a count far past a file's end, and a regular file with no size | OTP alone: `erlc held.erl && erl -noshell -pa . -run held main DIR`, once on each file system |
 | `probes/stuck.erl` | a process killed while the host reads for it, a named pipe standing in for a device that does not answer | OTP alone: `erlc stuck.erl && erl -noshell -pa . -run stuck main DIR` |
 
-The user called it ready on 2026-12-02. The report's sentences are written from it next, as the plan's item 186 orders the steps.
+The user called it ready on 2026-12-02, and the report's sentences were written from it and read cold that day. The build is next, as the plan's item 186 orders the steps.
 
 ## Read against its owners
 
-Read on 2026-12-02. Each owner the proposal touches, and what it gains or loses when the report is written.
+Read on 2026-12-02. Each owner the proposal touches, and what it gains or loses when the report is written. The report is written, and the two entries of the log that say so, *The Open File in the Report* and *The Open File's Sentences, Read Cold*, name what this list lacked or had wrong: §6.9, §7, §10, §12.3, §12.4, E.21 and the glossary gained an open file too, and E.0's admission rule 2 did not.
 
 - **Appendix E.17.** Its opening has every function reach the file system's process: `open` does, and `readAt`, `statOpen` and `close` reach the open file's process, each through a call private to the module, as E.18's opening has it of a socket. A call of `readAt` or `statOpen` has a time of its own, as a path's request has, since the open file's process is held while the host reads and cannot answer by a time itself; `close` takes none. The sentence that each call opens its path anew stays, said of every function that takes a path, a `stat` and a `read` among them, and its half on ranges goes. `open` takes `readRange`'s place among the functions that work on regular files. The listing loses `readRange` and gains the type and the four functions. The open file's paragraphs are the proposal's points 1 to 8, with what is left out said where a reader would look for it: no position, no write, no `give`.
 - **Appendix E.1.** `Fs`'s constructors gain `Closed`.
@@ -36,6 +36,6 @@ Read on 2026-12-02. Each owner the proposal touches, and what it gains or loses 
 ## For the build
 
 - `open` reads the path's entry before it opens, as every function here does, since a named pipe's open waits for a writer. It reads the open file's own entry after, and answers `Left(NotAFile)` where that is no regular file.
-- `close` ends the process as a kill does and waits for its end, so that it never waits behind a read.
-- The host makes room for a read's count before it reads, and answers `enomem` for a count it has no room for. `range/3` bounds the count by the file's size, found by seeking its end, which the host refuses on a file such as `/proc/cpuinfo`, and whose entry has size 0. `readAt` needs a bound on every read that does not refuse a file `Fs.read` reads whole, and the cost's prototype has none.
+- `close` ends the process as a kill does and waits for its end, so that it never waits behind a read. The signal is a kill's and the reason is not: a closed resource's process ends `{ern, closed}`, which is `Returned` (§6.9, §12.3). It does not wait for the host to close the file, which the host does now and then a moment after the process's end.
+- The host makes room for a read's count before it reads, and answers `enomem` for a count it has no room for. `range/3` bounds the count by the file's size, found by seeking its end, which the host refuses on a file such as `/proc/cpuinfo`, and whose entry has size 0. `readAt` needs a bound on every read that does not refuse a file `Fs.read` reads whole, and the cost's prototype has none. The host answers `einval` for an offset from 2^63-1 and for a count from 2^64, where E.17 has no bytes past the end and what the file holds.
 - The cost of a read through an open file is measured against the host's read and against a socket's, and the open file's memory against a socket's.

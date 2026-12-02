@@ -181,7 +181,7 @@ Item 185 is taken on its date, before whatever item is in hand then.
 
 ### Then what a running program meets
 
-Item 186's proposal is ready, and its report sentences are the next work. Item 4 is taken when ernest-httpd's proposal comes.
+Item 186 is in the report, read cold, and its build is the next work. Item 4 is taken when ernest-httpd's proposal comes.
 
 - **186. A file read through one open**, issue 30 of Ernest's tracker, found 2026-11-30
   by ernest-httpd's session (the log's *A File Read in Ranges Is Read by Its Path*). Each
@@ -205,21 +205,20 @@ Item 186's proposal is ready, and its report sentences are the next work. Item 4
   mended by what the reading found (*The Open File, Read Cold*), and read against its
   owners.
 
-  **Ready**, the user's word of 2026-12-02 (*The Open File's Proposal Is Ready*). What
-  follows, in order:
+  **Ready**, the user's word of 2026-12-02 (*The Open File's Proposal Is Ready*). The
+  report holds it since that day (*The Open File in the Report*): E.17, E.1, E.0's shape
+  rule 2, §3.11, §6.9, §7, §8.6, §10, §11.2, §12.3, §12.4, E.21, E.28 and the glossary,
+  with `docs/soundness.md`'s *What crosses*. One reader read the sentences cold, and they
+  are mended by what it found (*The Open File's Sentences, Read Cold*). What follows, in
+  order:
 
-  1. The session writes the report's sentences, as the README's *Read against its owners*
-     lists them owner by owner: E.17, E.1, E.0, §3.11, §8.6, §11.2 and E.28, with
-     `docs/soundness.md`'s *What crosses* in the same commit, and the log's entry.
-  2. One reader reads those sentences cold, §3.11 being a rule of §3, and what it finds is
-     mended before any code.
-  3. One agent builds it from the report and the README's *For the build*: the open
+  1. One agent builds it from the report and the README's *For the build*: the open
      file's process in the runtime, `Fs`'s four functions and its page, a test for each
      sentence E.17 gains, `readRange` removed with its clause, its tests and its bench
      row, and `docs/design/runtime.md`. It measures a read through an open file against
      the host's read and a socket's. `make test-full` passes before the commit that
      closes the item.
-  4. The release's note says that `readRange` went and what to write. Issue 30 is
+  2. The release's note says that `readRange` went and what to write. Issue 30 is
      answered when the release is out, and ernest-httpd's session told of the archive.
 - **4. Whether `Tcp` hands a listener over**, feedback 261, added with the user on 2026-11-17
   (the log's *The Server's Answers*, its paragraph *A listener handed over*): a listener
