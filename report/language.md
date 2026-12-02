@@ -420,7 +420,7 @@ The namespace of a library of the toolchain's own (Appendix G) is not taken. A p
 
 A program's module whose namespace is that of a library's module on which a module the job takes depends, a library's or a named package's, is refused where a job compiles it, where a run, a session or a node takes it compiled (§11.1, §11.2), and where `Code.load` loads it (Appendix E.28), and a run that finds it for a library's module compiled against the library's is refused (§11.2).
 
-The modules a job takes are those it is given and each module they depend on, for `ern build` and `ern doc` as for a run; a session takes every library and every named package on its load path, and a node its whole load path, every module of which it loads at its start (§8.7): a program's `time.ern` that `ern build` and `ern run` take is refused at a node's start, since `Http` uses `Time`. A shell given a file takes a run's modules until its first `:load` or `:reload`.
+The modules a job takes are those it is given and each module they depend on, for `ern build` and `ern doc` as for a run; a session takes every library and every named package on its load path, and a node its whole load path, every module of which it loads at its start (§8.7): a program's `ansi.ern` that `ern build` and `ern run` take is refused at a node's start, since `Markdown` uses `Ansi`. A shell given a file takes a run's modules until its first `:load` or `:reload`.
 
 ```ernest-fragment
 // net/http.ern

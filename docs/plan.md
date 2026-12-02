@@ -118,7 +118,7 @@ before whatever is in hand then. An item that closes moves to *Closed*.
 
 | | Item | Where it stands | What it waits for |
 |---|---|---|---|
-| 1 | 179, `Http` becomes a package | its changes listed, each to be read against its owner | nothing |
+| 1 | 179, `Http` becomes a package | Ernest's side built, the library to be moved into ernest-http | nothing |
 | 2 | 198, a log line captured with no time | not begun | nothing |
 | 3 | 185, the shell's cap read | not begun | its date, around 2027-01-28 |
 | 4 | 183, `ern doc --man` writes its pages under `man3/` | not begun | nothing |
@@ -134,10 +134,10 @@ before whatever is in hand then. An item that closes moves to *Closed*.
 | 10 | 2, what a purge needs | the forms kept compact built, what could still be built measured, its proposal maturing with a recommendation | the milestone's end, where it is decided with the user |
 | 11 | the release | | item 179 and the round built |
 
-**What is next is item 179**, the first that waits for nothing: what it changes, read
-against each owner, and ernest-http made from ernest-template with a session of its own.
-Items 198, 183 and 182 follow it, and the round after them. The round was placed to wait for
-the launch's first weeks, and the user says when it opens.
+**What is next is item 179**, the first that waits for nothing: the library moved into
+ernest-http, made from ernest-template, and that repository's session started on an archive
+of Ernest's. Items 198, 183 and 182 follow it, and the round after them. The round was
+placed to wait for the launch's first weeks, and the user says when it opens.
 
 ### First, `Http` as a package
 
@@ -158,25 +158,46 @@ beside Ernest's, and it is the release's longest way.
   developed by its own session, as ernest-epx is, decided with the user that day. Its
   version is its own.
 
-  What the move changes, each read against its owner before the build:
-  - G.11 becomes `Unused`, and Appendix G's opening loses the sentence that lists `Http`
-    by name;
-  - `web_server.ern` and `fetch.ern` go to the package's repository as its examples,
-    one file each over the installed package (item 197), since Ernest's tests build both
-    and cannot build a program over a package the repository does not hold;
-  - the first hour and the release's README gain one step, once, before the web server:
-    `ern install http-0.1.0.tar.gz`, from the archive downloaded (*The First Hour Over an
-    Installed Package*, whose `tar xzf` and `ern install` of the directory §11.9's
-    archive form makes one command);
-  - the guide's §7.1 names `Json` alone as a library of the toolchain's, where it names
-    `Json` or `Http`;
-  - `/man/libs/` and the installed pages lose `Http`'s, and the site's Projects page
-    lists the package;
+  Read against its owners on 2026-12-03 (the log's *Item 179 Read Against Its Owners*),
+  four questions decided with the user that day: one session moves the library (*`Http`
+  Moved by One Session*), `guide/why.md` names it the exception to the projects' clean
+  room (*ernest-http's Library Is the Exception*), E.0's shape rule 11 keeps its example
+  with no section (*Shape Rule 11 Keeps Its Example*), and Ernest's documents name the
+  package where a reader looks for HTTP (*A Reader Finds HTTP at the Package*).
+
+  What the move changes:
+  - G.11 becomes `Unused` and Appendix G's opening loses `Http`; §4.2, §11.1, §11.2 and the
+    guide's §7.1 hold a library over another as `Markdown` over `Ansi`, E.0's shape rule 11
+    a library that speaks HTTP over `Tcp`, G.10 RFC 3339's date alone, and G.12 the path
+    `parse` answers;
+  - `web_server.ern` and `fetch.ern` go to the package's repository as its examples, one
+    file each over the installed package (item 197); `examples/README.md` and the guide's
+    `Tcp` section name the package `http`, one of the projects, with no version, and the
+    step that installs it is ernest-http's README's;
+  - `/man/libs/` and the installed pages lose `Http`'s, and the site's Projects page lists
+    the package with its icon;
+  - the tests that hold a library over another hold `Ansi` under `Markdown`, and the tests
+    of `Http`, of its two examples and of its bench go;
   - ernest-httpd's manifest names `http`, and the site's deployment,
-    `site/deploy/README.md`, still fetches one archive of the server's;
+    `site/deploy/README.md`, still fetches one archive of the server's, which holds the
+    packages under its `lib/`;
   - a node that runs a spawned function over `Http` holds the package, by its
     installation or by its own manifest, since a package's shim is each node's to hold
     (§8.7).
+
+  Its steps:
+  1. Ernest's side, one commit: the report, the guide, the documents and the code. Built
+     on 2026-12-03 (*`Http` Leaves the Toolchain, Built*).
+  2. ernest-http made from the template on GitHub, by the user or on the user's word, and
+     one commit there by Ernest's session: `http.ern`, its shim and its EUnit test as they
+     stood before step 1, G.11's text, the two examples and the pictures, unchanged, at
+     the template's layout. It is pushed on the user's word.
+  3. An archive of Ernest at step 1's commit, and ernest-http's session started on it on
+     the user's word: it takes the template's first step and makes the library a package,
+     the three EUnit tests over Ernest's own test helpers, the doc block's paragraph on
+     the load path and the citations of G.11 and of Ernest's log written again.
+  4. The release's: its note says that `Http` became the package `http` and what a
+     program writes, and ernest-http releases on it, before ernest-httpd.
 
 ### Then what asks little of the user
 

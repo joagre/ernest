@@ -3,9 +3,7 @@
 /// percent-encoding and written in it.
 ///
 /// Use it where a program reads a URL or a request's target: a client finds
-/// the host and the port it dials, and a server the path it serves. A server
-/// over `Http` reads a request's target with `Http.target`, which reads it
-/// in its form by the method.
+/// the host and the port it dials, and a server the path it serves.
 ///
 /// The library stands on every job's load path, so a program names it with
 /// no option (report Appendix G).
@@ -63,8 +61,8 @@
 ///
 /// ## See also
 ///
-/// `Http` for a request's target, `Tcp` for the host and the port a client
-/// dials, `String` for the text a segment's octets write.
+/// `Tcp` for the host and the port a client dials, `String` for the text a
+/// segment's octets write.
 ///
 /// since 0.10.0
 

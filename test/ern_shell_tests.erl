@@ -5001,19 +5001,19 @@ file_source_root() ->
                                                 "the source root . holds no source of FrMain\n">>)),
     ?assertMatch({_, _}, binary:match(Working, Root(<<".">>))).
 
-%% The refusal of a program's module of the library Time's namespace, its
-%% source or its compiled form File under Dir, which the library Http uses
-%% (Appendix G.11), the file named as the shell names it.
-hides_time(Dir, File) ->
-    <<(shown(Dir, File))/binary, ": Time hides the library Time, which the library Http uses;"
-      " give time another name">>.
+%% The refusal of a program's module of the library Ansi's namespace, its
+%% source or its compiled form File under Dir, which the library Markdown
+%% uses (Appendix G.3), the file named as the shell names it.
+hides_ansi(Dir, File) ->
+    <<(shown(Dir, File))/binary, ": Ansi hides the library Ansi, which the library Markdown"
+      " uses; give ansi another name">>.
 
-%% A program's compiled form of Time under Dir, written as a build of the
+%% A program's compiled form of Ansi under Dir, written as a build of the
 %% toolchain that held no module to the refusal of one that hides a
 %% library's would have left it (forms/2).
-time_form(Dir) ->
-    ok = file:write_file(filename:join(Dir, "time.ern"), "export fn mine() : String = \"mine\"\n"),
-    forms(Dir, ["time.ern"]).
+ansi_form(Dir) ->
+    ok = file:write_file(filename:join(Dir, "ansi.ern"), "export fn mine() : String = \"mine\"\n"),
+    forms(Dir, ["ansi.ern"]).
 
 %% The compiled forms of the sources Files under Dir, compiled in memory as
 %% `ern build` compiles a module (ern_build:compiled_in_order/3), the
@@ -5032,27 +5032,27 @@ forms(Dir, Files) ->
 
 %% report §11.1, §11.2, §4.2: `:load` refuses a module whose source under
 %% the source root is at the namespace of a library's module another
-%% library depends on, `time.ern`, which the library Http uses, before it
-%% is parsed, and a name of it is answered with the refusal; a module at
+%% library depends on, `ansi.ern`, which the library Markdown uses, before
+%% it is parsed, and a name of it is answered with the refusal; a module at
 %% the namespace of a library's module no library uses, `json.ern`, and one
-%% under a library's namespace, `time/zone.ern`, load. A regression test,
+%% under a library's namespace, `ansi/palette.ern`, load. A regression test,
 %% written after the code and run against the code before it, where it fails
 load_hiding_a_library_test_() ->
     ern_harness:counted_test({waits, 1}, fun load_hiding_a_library/0).
 
 load_hiding_a_library() ->
     Dir = ern_helpers:tmp("ern_load_hiding_"),
-    ok = file:write_file(filename:join(Dir, "time.ern"), "export fn mine( = 1\n"),
+    ok = file:write_file(filename:join(Dir, "ansi.ern"), "export fn mine( = 1\n"),
     ok = file:write_file(filename:join(Dir, "json.ern"),
                          "export fn parse(text : String) : Int = String.size(text)\n"),
-    ok = filelib:ensure_path(filename:join(Dir, "time")),
-    ok = file:write_file(filename:join(Dir, "time/zone.ern"),
-                         "export fn name() : String = \"UTC\"\n"),
+    ok = filelib:ensure_path(filename:join(Dir, "ansi")),
+    ok = file:write_file(filename:join(Dir, "ansi/palette.ern"),
+                         "export fn name() : String = \"plain\"\n"),
     {0, Output} =
-        source_root_session(Dir, "Time.mine()\n:load Time\n:load Json\nJson.parse(\"seven\")\n"
-                                 ":load Time.Zone\nTime.Zone.name()\n"),
-    Refusal = hides_time(Dir, "time.ern"),
-    ?assertMatch({_, _}, binary:match(Output, <<"unknown name Time.mine\n1 | Time.mine()\n"
+        source_root_session(Dir, "Ansi.mine()\n:load Ansi\n:load Json\nJson.parse(\"seven\")\n"
+                                 ":load Ansi.Palette\nAnsi.Palette.name()\n"),
+    Refusal = hides_ansi(Dir, "ansi.ern"),
+    ?assertMatch({_, _}, binary:match(Output, <<"unknown name Ansi.mine\n1 | Ansi.mine()\n"
                                                 "  | ^^^^^^^^^\n  | = help: ", Refusal/binary,
                                                 "\n">>)),
     ?assertMatch({_, _}, binary:match(Output, <<"> ", Refusal/binary, "\n> ">>)),
@@ -5060,13 +5060,13 @@ load_hiding_a_library() ->
     ?assertMatch({_, _}, binary:match(Output, <<"Json, compiled from ",
                                                 (shown(Dir, "json.ern"))/binary,
                                                 "\n> 5 : Int\n">>)),
-    ?assertMatch({_, _}, binary:match(Output, <<"Time.Zone, compiled from ",
-                                                (shown(Dir, "time/zone.ern"))/binary,
-                                                "\n> \"UTC\" : String\n">>)).
+    ?assertMatch({_, _}, binary:match(Output, <<"Ansi.Palette, compiled from ",
+                                                (shown(Dir, "ansi/palette.ern"))/binary,
+                                                "\n> \"plain\" : String\n">>)).
 
 %% report §11.1, §11.2: `:load` refuses a compiled form under the source
 %% root at such a namespace, with no source beside it, by its file, taken
-%% for itself or for Http, which uses it, and a name of it is answered with
+%% for itself or for Markdown, which uses it, and a name of it is answered with
 %% the refusal. A regression test, written after
 %% the code and run against the code before it, where it fails
 load_form_hiding_a_library_test_() ->
@@ -5074,16 +5074,16 @@ load_form_hiding_a_library_test_() ->
 
 load_form_hiding_a_library() ->
     Dir = ern_helpers:tmp("ern_load_form_hiding_"),
-    time_form(Dir),
-    {0, Output} = source_root_session(Dir, "Time.mine()\n:load Time\n1\n:load Http\n"),
-    Refusal = hides_time(Dir, "time.erc"),
+    ansi_form(Dir),
+    {0, Output} = source_root_session(Dir, "Ansi.mine()\n:load Ansi\n1\n:load Markdown\n"),
+    Refusal = hides_ansi(Dir, "ansi.erc"),
     ?assertMatch({_, _}, binary:match(Output, <<"  | = help: ", Refusal/binary, "\n">>)),
     ?assertMatch({_, _}, binary:match(Output, <<"> ", Refusal/binary, "\n> 1 : Int\n> ",
                                                 Refusal/binary, "\n">>)).
 
 %% report §11.2, §11.1: a source that appears under the source root at the
-%% namespace of a module the session loaded from a library's build, `Time`,
-%% which the library Http uses, is refused by `:reload`, and nothing is
+%% namespace of a module the session loaded from a library's build, `Ansi`,
+%% which the library Markdown uses, is refused by `:reload`, and nothing is
 %% reloaded: the library's module, which the session loaded from its
 %% compiled form, is not refused. A regression test, written after the code
 %% and run against the code before it, where it fails
@@ -5094,15 +5094,15 @@ reload_hiding_a_library() ->
     Dir = ern_helpers:tmp("ern_reload_hiding_"),
     {0, Output} =
         source_root_session(Dir,
-                            [":load Time\nTime.toCivil(0).year\n",
-                             write_source(Dir, "time.ern",
+                            [":load Ansi\nString.size(Ansi.up(2))\n",
+                             write_source(Dir, "ansi.ern",
                                           "export fn mine() : String = \"mine\"\n"),
-                             ":reload\nTime.toCivil(0).year\n"]),
-    Library = ern_tree:build("libs/time"),
-    ?assertMatch({_, _}, binary:match(Output, <<"Time, from ", (shown(Library, "time.erc"))/binary,
-                                                "\n> 1970 : Int\n">>)),
-    ?assertMatch({_, _}, binary:match(Output, <<"> ", (hides_time(Dir, "time.ern"))/binary,
-                                                "\nnothing was reloaded\n> 1970 : Int\n">>)).
+                             ":reload\nString.size(Ansi.up(2))\n"]),
+    Library = ern_tree:build("libs/ansi"),
+    ?assertMatch({_, _}, binary:match(Output, <<"Ansi, from ", (shown(Library, "ansi.erc"))/binary,
+                                                "\n> 4 : Int\n">>)),
+    ?assertMatch({_, _}, binary:match(Output, <<"> ", (hides_ansi(Dir, "ansi.ern"))/binary,
+                                                "\nnothing was reloaded\n> 4 : Int\n">>)).
 
 %% Under Dir, the root package `pkg`, which names the package `hs_server`,
 %% whose module, built, uses the library Base64, which no library uses; the
@@ -5172,10 +5172,10 @@ package_reload_hiding() ->
     ?assertMatch({_, _}, binary:match(Output, <<"> ", (hides_base64(Pkg))/binary,
                                                 "\nnothing was reloaded\n> \"aGk=\" : String\n">>)).
 
-%% report §11.2: `ern shell` given a program that uses Http, whose root
-%% holds a compiled form of a program's Time, refuses it before the prompt,
+%% report §11.2: `ern shell` given a program that uses Markdown, whose root
+%% holds a compiled form of a program's Ansi, refuses it before the prompt,
 %% naming the file found as §11.1 names the module that hides the
-%% library's, where it said Http was compiled against another Time. A
+%% library's, where it said Markdown was compiled against another Ansi. A
 %% regression test, written after the code and run against the code before it
 shell_finding_a_module_hiding_a_library_test_() ->
     ern_harness:counted_test({waits, 2}, fun shell_finding_a_module_hiding_a_library/0).
@@ -5183,18 +5183,19 @@ shell_finding_a_module_hiding_a_library_test_() ->
 shell_finding_a_module_hiding_a_library() ->
     Dir = ern_helpers:tmp("ern_shell_hiding_"),
     ok = file:write_file(filename:join(Dir, "main.ern"),
-                         "export fn main() : Unit = Io.println(Http.date(0))\n"),
+                         "export fn main() : Unit =\n"
+                         "    Io.println(Int.toString(List.size(Markdown.parse(\"x\"))))\n"),
     {0, _} = ern_pty:sh("../bin/ern build " ++ Dir),
-    time_form(Dir),
+    ansi_form(Dir),
     {Status, Output} = line_session(" " ++ filename:join(Dir, "main.erc"), "1\n"),
-    ?assertEqual({1, <<"ern shell: ", (hides_time(Dir, "time.erc"))/binary, "\n">>},
+    ?assertEqual({1, <<"ern shell: ", (hides_ansi(Dir, "ansi.erc"))/binary, "\n">>},
                  {Status, Output}).
 
-%% report §11.2: `:load` of a library's module, Http, compiled against the
-%% library's Time, in a session that holds a program's Time, which the
+%% report §11.2: `:load` of a library's module, Markdown, compiled against
+%% the library's Ansi, in a session that holds a program's Ansi, which the
 %% file given to `ern shell` uses, refuses it, naming the form the session
 %% holds as §11.1 names a module that hides the library's, where it said
-%% Http was compiled against another Time. A regression test, written
+%% Markdown was compiled against another Ansi. A regression test, written
 %% after the code and run against the code before it.
 %%
 %% The file has no entry point, so that nothing is spawned beside the
@@ -5207,13 +5208,14 @@ load_beside_a_module_hiding_a_library_test_() ->
 
 load_beside_a_module_hiding_a_library() ->
     Dir = ern_helpers:tmp("ern_load_beside_hiding_"),
-    ok = file:write_file(filename:join(Dir, "time.ern"), "export fn mine() : String = \"mine\"\n"),
+    ok = file:write_file(filename:join(Dir, "ansi.ern"), "export fn mine() : String = \"mine\"\n"),
     ok = file:write_file(filename:join(Dir, "main.ern"),
-                         "export fn mine() : String = Time.mine()\n"),
-    forms(Dir, ["time.ern", "main.ern"]),
-    {0, Output} = line_session(" " ++ filename:join(Dir, "main.erc"), "Time.mine()\n:load Http\n"),
+                         "export fn mine() : String = Ansi.mine()\n"),
+    forms(Dir, ["ansi.ern", "main.ern"]),
+    {0, Output} = line_session(" " ++ filename:join(Dir, "main.erc"),
+                               "Ansi.mine()\n:load Markdown\n"),
     ?assertMatch({_, _}, binary:match(Output, <<"> \"mine\" : String\n> ",
-                                                (hides_time(Dir, "time.erc"))/binary, "\n">>)).
+                                                (hides_ansi(Dir, "ansi.erc"))/binary, "\n">>)).
 
 %% Under Dir, the compiled forms of the sources Sources, each a file and its
 %% text, compiled together (forms/2); the sources of Kept are then written
@@ -5259,21 +5261,21 @@ load_a_forms_source() ->
 %% report §11.1, §11.2: a source under the source root at the namespace of
 %% a library's module another library depends on is refused where `:load`
 %% reaches it through a compiled form, as where the module loaded uses it:
-%% Time, which the library Http uses, for `:load Http`, and Ansi, which the
-%% library Markdown uses, for a module that uses Markdown and not Ansi. The
-%% refusal is the load's only answer, and nothing is loaded. Written before
-%% the code and run against the code before it, where it failed: the
-%% library's module was loaded
+%% Ansi, which the library Markdown uses, for `:load Markdown`, and for a
+%% module that uses Markdown and not Ansi. The refusal is the load's only
+%% answer, and nothing is loaded. Written before the code and run against
+%% the code before it, where it failed: the library's module was loaded
 load_hiding_through_a_form_test_() ->
     ern_harness:counted_test({waits, 2}, fun load_hiding_through_a_form/0).
 
 load_hiding_through_a_form() ->
     Mine = "export fn mine() : String = \"mine\"\n",
-    Http = ern_helpers:tmp("ern_load_hiding_http_"),
-    ok = file:write_file(filename:join(Http, "time.ern"), Mine),
-    {0, HttpOutput} = source_root_session(Http, ":load Http\nHttp.date(0)\n"),
-    ?assertMatch({_, _}, binary:match(HttpOutput, <<"> ", (hides_time(Http, "time.ern"))/binary,
-                                                    "\n> input 2:1:1: unknown name Http.date\n">>)),
+    Library = ern_helpers:tmp("ern_load_hiding_library_"),
+    ok = file:write_file(filename:join(Library, "ansi.ern"), Mine),
+    {0, LibraryOutput} = source_root_session(Library, ":load Markdown\nMarkdown.parse(\"x\")\n"),
+    ?assertMatch({_, _},
+                 binary:match(LibraryOutput, <<"> ", (hides_ansi(Library, "ansi.ern"))/binary,
+                                               "\n> input 2:1:1: unknown name Markdown.parse\n">>)),
     Markdown = ern_helpers:tmp("ern_load_hiding_markdown_"),
     ok = file:write_file(filename:join(Markdown, "ansi.ern"), Mine),
     ok = file:write_file(filename:join(Markdown, "main.ern"),
@@ -5281,9 +5283,7 @@ load_hiding_through_a_form() ->
                          "    List.size(Markdown.parse(text))\n"),
     {0, MarkdownOutput} = source_root_session(Markdown, ":load Main\nMain.count(\"x\")\n"),
     ?assertMatch({_, _}, binary:match(MarkdownOutput,
-                                      <<"> ", (shown(Markdown, "ansi.ern"))/binary,
-                                        ": Ansi hides the library Ansi, which the library Markdown"
-                                        " uses; give ansi another name\n"
+                                      <<"> ", (hides_ansi(Markdown, "ansi.ern"))/binary, "\n"
                                         "> input 2:1:1: unknown name Main.count\n">>)).
 
 %% report §11.2, §11.5: a source that `:load` finds through a compiled form
@@ -5507,44 +5507,45 @@ load_a_source_naming_a_module_found_nowhere() ->
 %% report §11.2, §11.1: a compiled form at the namespace of a library's
 %% module another library depends on is refused with the sources, before
 %% any module is compiled, and its refusal is the load's only answer: a
-%% program's Time on the load path, used by a source that has a diagnostic
+%% program's Ansi on the load path, used by a source that has a diagnostic
 %% of its own, and the same form beside the source, its own source gone.
-%% Each such refusal is reported, a source's and a form's: Main uses
-%% Markdown, whose form uses Ansi, beside a program's `ansi.ern`. Written
-%% before the code and run against the code before it, where it failed:
-%% the source's diagnostic came first, and beside the source the form was
-%% said to be stale
+%% Each such refusal is reported, a source's and a form's: in a root package
+%% whose named package `hs_server` uses the library Base64, Main uses
+%% HsServer, whose form uses Base64, beside the root package's `base64.ern`,
+%% and the program's Ansi on the load path. Written before the code and run
+%% against the code before it, where it failed: the source's diagnostic came
+%% first, and beside the source the form was said to be stale
 load_refuses_a_hiding_form_first_test_() ->
-    ern_harness:counted_test({waits, 3}, fun load_refuses_a_hiding_form_first/0).
+    ern_harness:counted_test({waits, 4}, fun load_refuses_a_hiding_form_first/0).
 
 load_refuses_a_hiding_form_first() ->
-    Uses = "export fn mine() : String = Time.mine()\nexport fn bad() : Int = \"x\"\n",
+    Uses = "export fn mine() : String = Ansi.mine()\nexport fn bad() : Int = \"x\"\n",
     Dir = ern_helpers:tmp("ern_load_hiding_form_"),
     [Source, Library] = [filename:join(Dir, Leaf) || Leaf <- ["src", "lib"]],
     [ok = filelib:ensure_path(Path) || Path <- [Source, Library]],
-    time_form(Library),
+    ansi_form(Library),
     ok = file:write_file(filename:join(Source, "main.ern"), Uses),
     {0, Output} = source_root_session(Source, [Library], ":load Main\n1\n"),
-    ?assertMatch({_, _}, binary:match(Output, <<"> ", (hides_time(Library, "time.erc"))/binary,
+    ?assertMatch({_, _}, binary:match(Output, <<"> ", (hides_ansi(Library, "ansi.erc"))/binary,
                                                 "\n> 1 : Int\n">>)),
     Beside = ern_helpers:tmp("ern_load_hiding_form_beside_"),
-    time_form(Beside),
+    ansi_form(Beside),
     ok = file:write_file(filename:join(Beside, "main.ern"), Uses),
     {0, BesideOutput} = source_root_session(Beside, ":load Main\n1\n"),
-    ?assertMatch({_, _}, binary:match(BesideOutput, <<"> ", (hides_time(Beside, "time.erc"))/binary,
+    ?assertMatch({_, _}, binary:match(BesideOutput, <<"> ", (hides_ansi(Beside, "ansi.erc"))/binary,
                                                       "\n> 1 : Int\n">>)),
-    Both = filename:join(Dir, "both"),
-    ok = filelib:ensure_path(Both),
-    ok = file:write_file(filename:join(Both, "ansi.ern"), "export fn mine() : String = \"mine\"\n"),
-    ok = file:write_file(filename:join(Both, "main.ern"),
-                         [Uses, "export fn count(text : String) : Int =\n"
-                                "    List.size(Markdown.parse(text))\n"]),
-    {0, BothOutput} = source_root_session(Both, [Library], ":load Main\n1\n"),
+    Pkg = base64_package(filename:join(Dir, "both")),
+    ok = file:write_file(filename:join(Pkg, "src/base64.ern"),
+                         "export fn mine() : String = \"mine\"\n"),
+    ok = file:write_file(filename:join(Pkg, "src/main.ern"),
+                         [Uses, "export fn decoded(text : String) : Optional(Bytes) =\n"
+                                "    HsServer.decoded(text)\n"]),
+    {0, BothOutput} = line_session(" --package-dir " ++ Pkg ++ " --source-root "
+                                   ++ filename:join(Pkg, "src") ++ " --load-path " ++ Library,
+                                   ":load Main\n1\n"),
     ?assertMatch({_, _}, binary:match(BothOutput,
-                                      <<"> ", (shown(Both, "ansi.ern"))/binary,
-                                        ": Ansi hides the library Ansi, which the library Markdown"
-                                        " uses; give ansi another name\n",
-                                        (hides_time(Library, "time.erc"))/binary,
+                                      <<"> ", (hides_base64(Pkg))/binary, "\n",
+                                        (hides_ansi(Library, "ansi.erc"))/binary,
                                         "\n> 1 : Int\n">>)).
 
 %% report §11.2: a compiled form refused as one compiled against another

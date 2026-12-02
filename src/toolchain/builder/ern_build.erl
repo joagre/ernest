@@ -762,7 +762,7 @@ dependent_text({library, Root}) ->
     ["the library ", library_name(Root)].
 
 %% Report Appendix G: a library by its namespace, its directory's name read
-%% as a module's file name is (§4.2): `Http` of `build/libs/http`.
+%% as a module's file name is (§4.2): `Markdown` of `build/libs/markdown`.
 -spec library_name(file:filename()) -> string().
 library_name(Library) ->
     ern_namespace:text(ern_namespace:namespace([filename:basename(Library)])).

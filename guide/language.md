@@ -2068,7 +2068,7 @@ A build of one file, `ern build main.ern`, compiles that module alone, so a prog
 
 The source root is `--source-root dir`; without it, the directory `ern build` is given, or for a single file the working directory, and in a package its `src` (§9.6). No segment of a module's namespace, at any depth, may be a namespace the prelude or the standard library has, nor `Ernest`, the toolchain's own: `io.ern`, `fs/entry.ern`, `shop/io.ern`, `ernest.ern` and `ernest/shell.ern` are refused (report §4.2, report §11.1).
 
-The namespace of a library of the toolchain's own, `Json` or `Http` (report Appendix G), is not taken: a program's module of its name hides the library's, which stands last on the load path (report §4.2). A module that hides one another library uses is refused where the program uses that library, as `time.ern` is beside a module that uses `Http`, since `Http` uses `Time`. A node and the shell's `:load` refuse it whether or not the program uses the library. The refusal ends with what to do: `time.ern: Time hides the library Time, which the library Http uses; give time another name` (report §4.2, report §11.1).
+The namespace of a library of the toolchain's own, `Json` (report Appendix G), is not taken: a program's module of its name hides the library's, which stands last on the load path (report §4.2). A module that hides one another library uses is refused where the program uses that library, as `ansi.ern` is beside a module that uses `Markdown`, since `Markdown` uses `Ansi`. A node and the shell's `:load` refuse it whether or not the program uses the library. The refusal ends with what to do: `ansi.ern: Ansi hides the library Ansi, which the library Markdown uses; give ansi another name` (report §4.2, report §11.1).
 
 **Declarations use local names.** In `shop/order.ern`, `export fn parse(...)` declares `parse`, which the code outside reaches as `Shop.Order.parse`, and the code inside by its plain name (report §4.2).
 
@@ -3258,7 +3258,7 @@ fn ask(host : String, port : Int, line : String) : Either(Io.Error, Bytes) = {
 
 `Tcp.close` returns once the bytes written are sent or dropped, so a program that writes, closes and ends cuts nothing off. That the far end took what was written a program learns only from what the far end sends back. A process that cannot wait kills the socket, `kill(Process.fromAddress(socket))`: its bytes are sent the same way while the program runs (report Appendix E.18).
 
-`Tcp.listenTls` and `Tcp.connectTls` open a listener and a socket over TLS, which the same functions accept, read, write, give and close. A listener takes connections of its address's family alone, so a server for IPv4 and IPv6 opens `"0.0.0.0"` and `"::"` on one port (report Appendix E.18). A program that speaks HTTP opens its connection with `Tcp` and reads and writes it with the library `Http` (report Appendix G.11).
+`Tcp.listenTls` and `Tcp.connectTls` open a listener and a socket over TLS, which the same functions accept, read, write, give and close. A listener takes connections of its address's family alone, so a server for IPv4 and IPv6 opens `"0.0.0.0"` and `"::"` on one port (report Appendix E.18). A program that speaks HTTP opens its connection with `Tcp` and reads and writes it with the package `http`, one of the [projects](../site/projects.md).
 
 ### 8.9 Exercise
 

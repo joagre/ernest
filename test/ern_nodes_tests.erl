@@ -701,8 +701,8 @@ unopened_load_path(Base) ->
 
 %% report §11.2, §8.7: a node, which reads every module of its load path,
 %% refuses before anything runs a program whose root holds a current
-%% compiled form of a program's Time, which hides the library Time that the
-%% library Http uses, though the program uses no library, naming the form
+%% compiled form of a program's Ansi, which hides the library Ansi that the
+%% library Markdown uses, though the program uses no library, naming the form
 %% found; so does a bare node whose `--load-path` root holds it. The same
 %% program run as no node does not read the form, and runs. A regression
 %% test, written after the code; it does not cover a form a node finds
@@ -718,31 +718,31 @@ hiding_a_library(Base) ->
     ok = file:write_file(filename:join(Source, "main.ern"),
                          "export fn main() : Unit = Io.println(\"ran\")\n"),
     0 = ern_harness:built(["--build-root", Build, Source]),
-    Time = current_time(Build),
+    Ansi = current_ansi(Build),
     Main = filename:join(Build, "main.erc"),
     Run = fun(Words) -> finished([?ERN, " run ", Words, " 2>&1"]) end,
     ?assertEqual({0, "ran\n"}, Run(Main)),
-    Refusal = "ern run: " ++ ern_build:shown(Time) ++ ": Time hides the library Time, which the"
-        " library Http uses; give time another name\n",
+    Refusal = "ern run: " ++ ern_build:shown(Ansi) ++ ": Ansi hides the library Ansi, which the"
+        " library Markdown uses; give ansi another name\n",
     ?assertEqual({1, Refusal}, Run(["--config-dir ", Lone, " ", Main])),
     Bare = ern_harness:made(Base, "bare", ern_harness:free_port()),
     ?assertEqual({1, Refusal}, Run(["--config-dir ", Bare, " --load-path ", Build])),
     ?assertNot(filelib:is_regular(filename:join(Lone, "ernest.pid"))),
     ?assertNot(filelib:is_regular(filename:join(Bare, "ernest.pid"))).
 
-%% A program's compiled form of Time under Root, beside its source, written
+%% A program's compiled form of Ansi under Root, beside its source, written
 %% as a build of the toolchain that held no module to the refusal of one
 %% that hides a library's would have left it, and found current: compiled
 %% in memory as `ern build` compiles a module (ern_build:compiled_in_order/3),
 %% the refusal being the job's and no part of the compile.
-current_time(Root) ->
-    Source = filename:join(Root, "time.ern"),
+current_ansi(Root) ->
+    Source = filename:join(Root, "ansi.ern"),
     ok = file:write_file(Source, "export fn mine() : String = \"mine\"\n"),
     SourceRoot = ern_build:absolute(Root),
     Order = ern_build:compile_order([ern_build:module_of(ern_build:absolute(Source), SourceRoot)],
                                     SourceRoot, ern_build:load_path_of([SourceRoot])),
-    {[], #{['Time'] := Beam}} = ern_build:compiled_in_order(Order, SourceRoot, SourceRoot),
-    Erc = filename:join(Root, "time.erc"),
+    {[], #{['Ansi'] := Beam}} = ern_build:compiled_in_order(Order, SourceRoot, SourceRoot),
+    Erc = filename:join(Root, "ansi.erc"),
     ok = file:write_file(Erc, Beam),
     Erc.
 
@@ -7247,7 +7247,7 @@ verbose_node_start(Base) ->
     LibrariesSize = byte_size(Read) - EndedSize,
     <<Libraries:LibrariesSize/binary, Ended:EndedSize/binary>> = Read,
     %% Every library's compiled module is read, each once; a library a
-    %% module needs, Time under Http, is read as it is needed, so the lines'
+    %% module needs, Ansi under Markdown, is read as it is needed, so the lines'
     %% order is the need's and not the directories', and the sets are held.
     ?assertEqual(lists:sort([unicode:characters_to_binary(ern_build:shown(File))
                              || Library <- ern_tree:libraries(),

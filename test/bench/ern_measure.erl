@@ -705,7 +705,7 @@ scenarios(Dir) ->
                   os_scenarios(Bytes), process_scenarios(), supervisor_scenarios(),
                   tcp_scenarios(Bytes), terminal_scenarios(), ets_scenarios(),
                   peer_scenarios(), code_scenarios(), utilization_scenarios(), proxy_scenarios(),
-                  http_scenarios(), uri_scenarios(), regex_scenarios()]).
+                  uri_scenarios(), regex_scenarios()]).
 
 %% A side whose call needs what Make makes, made in the measurement's
 %% process, Side giving the call from it.
@@ -1353,119 +1353,6 @@ host_paired() ->
     {Listener, Client} = host_connected(),
     {ok, Server} = gen_tcp:accept(Listener),
     {Client, Server}.
-
-%% Appendix G.11: the four readers over a loopback pair of the measurement's
-%% own, the client writing a head or a body of 5 bytes and the server
-%% reading it, beside the host's send and receive of the same bytes over a
-%% pair of the host's own and, for a head, the host's decode_packet reading
-%% it a line at a time, which the primitive stands on. The four writers
-%% write a head with its body, a chunk, or a body's bytes as they are, from
-%% the client, which the server reads whole, beside the host's send and
-%% receive of the same bytes.
-http_scenarios() ->
-    Http = ern_named:functions('ern@http'),
-    HttpReadRequest = Http(readRequest),
-    HttpReadRequestBody = Http(readRequestBody),
-    HttpReadResponse = Http(readResponse),
-    HttpReadResponseBody = Http(readResponseBody),
-    HttpRenderRequest = Http(renderRequest),
-    HttpRenderResponse = Http(renderResponse),
-    HttpWriteRequest = Http(writeRequest),
-    HttpWriteResponse = Http(writeResponse),
-    HttpWriteChunk = Http(writeChunk),
-    HttpWriteBody = Http(writeBody),
-    Tcp = ern_named:functions('ern@tcp'),
-    TcpWrite = Tcp(write),
-    TcpRead = Tcp(read),
-    Limits = {'Limits', 8192, 65536},
-    Sized = [{'Header', <<"Content-Length">>, <<"5">>}],
-    RequestText = <<"GET /hello.txt HTTP/1.1\r\nHost: www.example.com\r\n"
-                    "Content-Length: 5\r\n\r\n">>,
-    ResponseText = <<"HTTP/1.1 200 OK\r\nContent-Length: 5\r\n\r\n">>,
-    Request = {'Request', <<"GET">>, <<"/hello.txt">>, {'Version', 1, 1}, Sized},
-    Response = {'Response', {'Version', 1, 1}, 200, Sized},
-    Body = <<"hello">>,
-    Read = fun(Text, Reader) ->
-                   made(fun tcp_paired/0,
-                        fun({Client, Server}) ->
-                                fun() ->
-                                        {'Right', 'Unit'} = TcpWrite(Client, Text, 1000),
-                                        {'Right', _} = Reader(Server)
-                                end
-                        end)
-           end,
-    Written = fun(Write, Text) ->
-                      made(fun tcp_paired/0,
-                           fun({Client, Server}) ->
-                                   fun() ->
-                                           {'Right', 'Unit'} = Write(Client),
-                                           echoed(fun() -> TcpRead(Server, 1000) end,
-                                                  byte_size(Text))
-                                   end
-                           end)
-              end,
-    HostWritten = fun(Text) ->
-                          made(fun host_paired/0,
-                               fun({Client, Server}) -> host_sent(Client, Server, Text) end)
-                  end,
-    RequestWritten = iolist_to_binary(HttpRenderRequest(Request, Body)),
-    ResponseWritten = iolist_to_binary(HttpRenderResponse(Response, Body)),
-    Chunk = <<"5\r\nhello\r\n">>,
-    HostRead = fun(Text, Parse) ->
-                       made(fun host_paired/0,
-                            fun({Client, Server}) ->
-                                    fun() ->
-                                            ok = gen_tcp:send(Client, Text),
-                                            {ok, Received} = gen_tcp:recv(Server, byte_size(Text)),
-                                            Parse(Received)
-                                    end
-                            end)
-               end,
-    [{<<"Http.readRequest">>,
-      {Read(RequestText, fun(Server) -> HttpReadRequest(Server, <<>>, Limits, 1000) end),
-       HostRead(RequestText, fun host_head/1)}},
-     {<<"Http.readResponse">>,
-      {Read(ResponseText, fun(Server) -> HttpReadResponse(Server, <<>>, Limits, 1000) end),
-       HostRead(ResponseText, fun host_head/1)}},
-     {<<"Http.readRequestBody">>,
-      {Read(Body, fun(Server) -> HttpReadRequestBody(Server, <<>>, Request, 1000, 1000) end),
-       HostRead(Body, fun(Received) -> Received end)}},
-     {<<"Http.readResponseBody">>,
-      {Read(Body, fun(Server) -> HttpReadResponseBody(Server, <<>>, Response, 1000, 1000) end),
-       HostRead(Body, fun(Received) -> Received end)}},
-     %% a head rendered from a request or a response that is whole, since a
-     %% drawn method or target is empty, which the renderer faults on (G.11)
-     {<<"Http.renderRequest">>,
-      {fun() -> HttpRenderRequest(Request, Body) end,
-       fun() -> iolist_to_binary([RequestText, Body]) end}},
-     {<<"Http.renderResponse">>,
-      {fun() -> HttpRenderResponse(Response, Body) end,
-       fun() -> iolist_to_binary([ResponseText, Body]) end}},
-     {<<"Http.writeRequest">>,
-      {Written(fun(Client) -> HttpWriteRequest(Client, Request, Body, 1000) end, RequestWritten),
-       HostWritten(RequestWritten)}},
-     {<<"Http.writeResponse">>,
-      {Written(fun(Client) -> HttpWriteResponse(Client, Response, Body, 1000) end,
-               ResponseWritten),
-       HostWritten(ResponseWritten)}},
-     {<<"Http.writeChunk">>,
-      {Written(fun(Client) -> HttpWriteChunk(Client, Body, 1000) end, Chunk),
-       HostWritten(Chunk)}},
-     {<<"Http.writeBody">>,
-      {Written(fun(Client) -> HttpWriteBody(Client, Body, 1000) end, Body),
-       HostWritten(Body)}}].
-
-%% A head read by the host's decode_packet, its first line and then its
-%% header lines to the empty one.
-host_head(Bytes) ->
-    {ok, _, Rest} = erlang:decode_packet(http_bin, Bytes, [{packet_size, 8192}]),
-    host_headers(Rest).
-
-host_headers(Bytes) ->
-    case erlang:decode_packet(httph_bin, Bytes, [{packet_size, 8192}]) of
-        {ok, http_eoh, Rest} -> Rest;
-        {ok, {http_header, _, _, _, _}, Rest} -> host_headers(Rest)
-    end.
 
 terminal_scenarios() ->
     [{<<"Terminal.subscribe">>, {not_measured, <<"reads a terminal">>}},

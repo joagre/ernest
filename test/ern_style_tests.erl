@@ -97,9 +97,9 @@ quoted([{Number, Line} | Rest], Under) ->
 %% its name (report §5.4), and no function's, a loop's successor named for
 %% what changed, `countGuarded` beside `count`; but for a name the host
 %% writes, `utf8`, `sha1`, and one whose number is the thing named,
-%% `year10000`, the low 64 bits, `low64`, an RFC's format, `rfc850`, a
-%% protocol's version, `http11`. A regression test for the function's name,
-%% which it once did not read, when `count2` stood in the tour's upgrade
+%% `year10000`, the low 64 bits, `low64`, an RFC's format, `rfc3339`. A
+%% regression test for the function's name, which it once did not read,
+%% when `count2` stood in the tour's upgrade
 numbered_name_test() ->
     ?assertEqual([], lists:append([numbered_names(File) || File <- modules()])).
 
@@ -110,8 +110,7 @@ numbered_names(File) ->
     Code = re:replace(Text, "'(?:[^'\\\\]|\\\\.)'|\"(?:[^\"\\\\]|\\\\.)*\"|`[^`]*`|//[^\n]*", "",
                       [global, {return, binary}]),
     Host = ["utf8", "utf16", "sha1", "sha256", "base64", "atan2", "crc32", "md5", "int64"],
-    Meant = [<<"year10000">>, <<"yearMinus9999">>, <<"rfc850">>, <<"rfc3339">>, <<"http11">>,
-             <<"low64">>],
+    Meant = [<<"year10000">>, <<"yearMinus9999">>, <<"rfc3339">>, <<"low64">>],
     [{File, Name} || Name <- matches("\\b([a-z][A-Za-z]*[0-9]+)\\b", Code),
                      not lists:member(Name, Meant),
                      not lists:any(fun(Word) -> lists:suffix(Word, lowercase(Name)) end, Host)].
@@ -1368,11 +1367,10 @@ named(Items) ->
 selections([{'.', _}, {ident, _, _} | Rest]) -> selections(Rest);
 selections(Rest) -> Rest =:= [].
 
-%% guide/style.md's glossary, *errorText*: an `Io.Error` or an `Http.Error`
-%% in words, `Io.errorText(error)` or `Http.errorText(error)`, is bound as
-%% `errorText`, not as `reason`, which names a `Reason`, in every text the
-%% pun rule reads. A regression test, written after the sweep that renamed
-%% every `reason` bound to one
+%% guide/style.md's glossary, *errorText*: an `Io.Error` in words,
+%% `Io.errorText(error)`, is bound as `errorText`, not as `reason`, which
+%% names a `Reason`, in every text the pun rule reads. A regression test,
+%% written after the sweep that renamed every `reason` bound to one
 error_text_test_() ->
     {timeout, 60,
      fun() ->
@@ -1380,11 +1378,11 @@ error_text_test_() ->
                                                  Name <- misnamed_error_texts(Tokens)])
      end}.
 
-%% The name token of each `let` that binds `Io.errorText(...)` or
-%% `Http.errorText(...)` to a name other than `errorText`.
-misnamed_error_texts([{'let', _}, {ident, _, Name} = Token, {'=', _}, {typename, _, Module},
+%% The name token of each `let` that binds `Io.errorText(...)` to a name
+%% other than `errorText`.
+misnamed_error_texts([{'let', _}, {ident, _, Name} = Token, {'=', _}, {typename, _, 'Io'},
                       {'.', _}, {ident, _, errorText}, {'(', _} | Rest])
-  when Name =/= errorText, Module =:= 'Io' orelse Module =:= 'Http' ->
+  when Name =/= errorText ->
     [Token | misnamed_error_texts(Rest)];
 misnamed_error_texts([_ | Rest]) ->
     misnamed_error_texts(Rest);

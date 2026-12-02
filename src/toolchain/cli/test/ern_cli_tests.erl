@@ -1502,10 +1502,11 @@ module_under_a_library_namespace_test() ->
     ?assertEqual(0, ern_err(["run", Dir ++ "/build/main.erc"])),
     ?assertEqual(<<"UTC 1970\n">>, captured()).
 
-%% The refusal of a program's `time.ern`, or of its compiled form, which
-%% hides the library Time, which the library Http uses (Appendix G.11).
-hides_time(File) ->
-    File ++ ": Time hides the library Time, which the library Http uses; give time another name".
+%% The refusal of a program's `ansi.ern`, or of its compiled form, which
+%% hides the library Ansi, which the library Markdown uses (Appendix G.3).
+hides_ansi(File) ->
+    File ++ ": Ansi hides the library Ansi, which the library Markdown uses;"
+        " give ansi another name".
 
 %% A module's compiled form under the source root Under, written as a
 %% build of the toolchain that held no module to the refusal of one that
@@ -1526,31 +1527,31 @@ current_form(Under, Relative, Text) ->
 
 %% report §11.1, §4.2: `ern build` refuses a module whose namespace is that
 %% of a library's module another library depends on, where a module in the
-%% job's reach uses that library: a program's `time.ern` beside a module
-%% that uses the library Http, which uses the library Time. Its refusal is
-%% its only error, though it does not parse, and it alone fails, the module
-%% that uses it named as not compiled and the other built. Built again with
-%% no `.erc` of it, and with one found current, it is refused the same way,
-%% and the build writes over nothing; in single-file mode too, where the
-%% module itself uses Http. Written before the code, which built it, after
-%% which Http never ran
+%% job's reach uses that library: a program's `ansi.ern` beside a module
+%% that uses the library Markdown, which uses the library Ansi. Its refusal
+%% is its only error, though it does not parse, and it alone fails, the
+%% module that uses it named as not compiled and the other built. Built
+%% again with no `.erc` of it, and with one found current, it is refused the
+%% same way, and the build writes over nothing; in single-file mode too,
+%% where the module itself uses Markdown. Written before the code, which
+%% built it, after which the library that used the hidden one never ran
 tree_hiding_a_library_refused_test() ->
     Dir = tmp(),
-    write(Dir, "time.ern", "export fn mine( = 1\n"),
-    write(Dir, "other.ern", "export fn main() : Unit = Io.println(Http.date(0))\n"),
-    write(Dir, "main.ern", "export fn main() : Unit = Io.println(Time.mine())\n"),
+    write(Dir, "ansi.ern", "export fn mine( = 1\n"),
+    write(Dir, "other.ern", markdown_user()),
+    write(Dir, "main.ern", "export fn main() : Unit = Io.println(Ansi.mine())\n"),
     Built = fun(Args) ->
                 {1, Said} = in_directory(Dir, fun() -> said(["build" | Args]) end),
                 Said
             end,
-    Refused = list_to_binary(["ern build: ", hides_time("time.ern"), "\n"]),
-    Skipped = <<"ern build: Main is not compiled, since it uses Time, which failed\n">>,
+    Refused = list_to_binary(["ern build: ", hides_ansi("ansi.ern"), "\n"]),
+    Skipped = <<"ern build: Main is not compiled, since it uses Ansi, which failed\n">>,
     ?assertEqual(<<Refused/binary, Skipped/binary>>, Built(["."])),
     ?assert(filelib:is_regular(Dir ++ "/other.erc")),
-    ?assertNot(filelib:is_regular(Dir ++ "/time.erc")),
+    ?assertNot(filelib:is_regular(Dir ++ "/ansi.erc")),
     ?assertNot(filelib:is_regular(Dir ++ "/main.erc")),
     ?assertEqual(<<Refused/binary, Skipped/binary>>, Built(["."])),
-    Erc = current_form(Dir, "time.ern", "export fn mine() : String = \"the program's\"\n"),
+    Erc = current_form(Dir, "ansi.ern", "export fn mine() : String = \"the program's\"\n"),
     {ok, Form} = file:read_file(Erc),
     Verbose = Built(["--verbose", "."]),
     ?assertMatch(<<"source root .\nbuild root .\n", _/binary>>, Verbose),
@@ -1559,46 +1560,52 @@ tree_hiding_a_library_refused_test() ->
                  binary:part(Verbose, byte_size(Verbose) - Last, Last)),
     ?assertEqual({ok, Form}, file:read_file(Erc)),
     ?assertNot(filelib:is_regular(Dir ++ "/main.erc")),
-    write(Dir, "time.ern", "export fn mine() : String = Http.date(0)\n"),
-    ?assertEqual(Refused, Built(["time.ern"])),
+    write(Dir, "ansi.ern",
+          "export fn mine() : String = Int.toString(List.size(Markdown.parse(\"x\")))\n"),
+    ?assertEqual(Refused, Built(["ansi.ern"])),
     ?assertEqual({ok, Form}, file:read_file(Erc)).
 
 %% report §4.2, §11.1: a program whose job's reach holds no module of a
-%% library that depends on Time builds its own `time.ern`, documents it and
+%% library that depends on Ansi builds its own `ansi.ern`, documents it and
 %% runs it: `ern build` of the directory, and `ern doc` of the module and
 %% of the directory. Written before the code, which refused it
-own_time_beside_no_dependent_test() ->
+own_ansi_beside_no_dependent_test() ->
     Dir = tmp(),
-    write(Dir, "time.ern", "/// The program's own.\nexport fn mine() : Int = 7\n"),
-    write(Dir, "main.ern", "export fn main() : Unit = Io.println(Int.toString(Time.mine()))\n"),
+    write(Dir, "ansi.ern", "/// The program's own.\nexport fn mine() : Int = 7\n"),
+    write(Dir, "main.ern", "export fn main() : Unit = Io.println(Int.toString(Ansi.mine()))\n"),
     in_directory(Dir, fun() ->
                           ?assertEqual(0, ern_err(["build", "."])),
                           ?assertEqual(0, ern_err(["run", "main.erc"])),
                           ?assertEqual(<<"7\n">>, captured()),
-                          ?assertEqual(0, ern_err(["doc", "time.ern"])),
+                          ?assertEqual(0, ern_err(["doc", "ansi.ern"])),
                           ?assertEqual(0, ern_err(["doc", "."]))
                       end),
-    ?assert(filelib:is_regular(filename:join(Dir, "time.md"))).
+    ?assert(filelib:is_regular(filename:join(Dir, "ansi.md"))).
 
-%% A directory of its own holding `other.ern`, which uses Http, and a
-%% current compiled form of a program's documented `time.ern`.
-time_beside_http() ->
+%% A program's module that uses the library Markdown, which uses the
+%% library Ansi.
+markdown_user() ->
+    "export fn main() : Unit = Io.println(Int.toString(List.size(Markdown.parse(\"x\"))))\n".
+
+%% A directory of its own holding `other.ern`, which uses Markdown, and a
+%% current compiled form of a program's documented `ansi.ern`.
+ansi_beside_markdown() ->
     Dir = tmp(),
-    write(Dir, "other.ern", "export fn main() : Unit = Io.println(Http.date(0))\n"),
-    current_form(Dir, "time.ern", "/// The program's own.\nexport fn mine() : String = \"mine\"\n"),
+    write(Dir, "other.ern", markdown_user()),
+    current_form(Dir, "ansi.ern", "/// The program's own.\nexport fn mine() : String = \"mine\"\n"),
     Dir.
 
 %% report §11.1, §4.2: `ern doc` refuses such a module as `ern build` does
-%% where the job's reach holds a module that uses Http, in a directory;
+%% where the job's reach holds a module that uses Markdown, in a directory;
 %% given its source alone, whose reach holds none, and given its `.erc`,
 %% which it tests not, it writes its page. Written before the code
 doc_of_a_module_hiding_a_library_test() ->
-    in_directory(time_beside_http(), fun() ->
-        {0, Read} = said(["doc", "time.ern"]),
-        ?assertMatch(<<"# Ernest module Time\n", _/binary>>, Read),
-        ?assertEqual(refusal("doc", hides_time("time.ern")), said(["doc", "."])),
-        {0, Given} = said(["doc", "time.erc"]),
-        ?assertMatch(<<"# Ernest module Time\n", _/binary>>, Given)
+    in_directory(ansi_beside_markdown(), fun() ->
+        {0, Read} = said(["doc", "ansi.ern"]),
+        ?assertMatch(<<"# Ernest module Ansi\n", _/binary>>, Read),
+        ?assertEqual(refusal("doc", hides_ansi("ansi.ern")), said(["doc", "."])),
+        {0, Given} = said(["doc", "ansi.erc"]),
+        ?assertMatch(<<"# Ernest module Ansi\n", _/binary>>, Given)
     end).
 
 %% report §11.4: in a directory a module refused as hiding a library's
@@ -1608,17 +1615,17 @@ doc_of_a_module_hiding_a_library_test() ->
 %% and is not listed. Written with the code, before which `ern doc` of a
 %% directory wrote nothing where a module failed
 doc_beside_a_module_hiding_a_library_test() ->
-    Dir = time_beside_http(),
+    Dir = ansi_beside_markdown(),
     Documented = fun() -> in_directory(Dir, fun() -> ern_err(["doc", "."]) end) end,
     Index = filename:join(Dir, "index.md"),
     ?assertEqual(1, Documented()),
     ?assert(filelib:is_regular(filename:join(Dir, "other.md"))),
-    ?assertNot(filelib:is_regular(filename:join(Dir, "time.md"))),
+    ?assertNot(filelib:is_regular(filename:join(Dir, "ansi.md"))),
     ?assertEqual({ok, <<"# Modules\n\n- [Other](other.md)\n">>}, file:read_file(Index)),
-    Earlier = write(Dir, "time.md", "# Ernest module Time\n"),
+    Earlier = write(Dir, "ansi.md", "# Ernest module Ansi\n"),
     ?assertEqual(1, Documented()),
-    ?assertEqual({ok, <<"# Ernest module Time\n">>}, file:read_file(Earlier)),
-    ?assertEqual({ok, <<"# Modules\n\n- [Other](other.md)\n- [Time](time.md)\n">>},
+    ?assertEqual({ok, <<"# Ernest module Ansi\n">>}, file:read_file(Earlier)),
+    ?assertEqual({ok, <<"# Modules\n\n- [Ansi](ansi.md)\n- [Other](other.md)\n">>},
                  file:read_file(Index)),
     Elsewhere = filename:join(Dir, "elsewhere.md"),
     ok = file:rename(Earlier, Elsewhere),
@@ -1626,52 +1633,53 @@ doc_beside_a_module_hiding_a_library_test() ->
     ?assertEqual(1, Documented()),
     ?assertEqual({ok, <<"# Modules\n\n- [Other](other.md)\n">>}, file:read_file(Index)).
 
-%% report §11.2: `ern run` and `ern test`, given a program that uses Http,
-%% whose root holds a compiled form of a program's Time, refuse it before
-%% anything runs, naming the file found as §11.1 names the module that
-%% hides the library's, where they said Http was compiled against another
-%% Time, which no build of the program can mend. Written before the code.
-%% A node's start, which reads every module of its load path, is not
+%% report §11.2: `ern run` and `ern test`, given a program that uses
+%% Markdown, whose root holds a compiled form of a program's Ansi, refuse it
+%% before anything runs, naming the file found as §11.1 names the module
+%% that hides the library's, where they said Markdown was compiled against
+%% another Ansi, which no build of the program can mend. Written before the
+%% code. A node's start, which reads every module of its load path, is not
 %% covered, nor `ern shell` given a file, which ern_shell_tests holds
 run_finding_a_module_hiding_a_library_test() ->
     Dir = tmp(),
-    write(Dir, "main.ern", "export fn main() : Unit = Io.println(Http.date(0))\n"),
+    write(Dir, "main.ern", markdown_user()),
     write(Dir, "check.ern",
-          "let dated : Test.Case(Never) =\n"
-          "    Test.Case(name = \"dated\",\n"
-          "              run = fn() = Test.equal(String.size(Http.date(0)), 29))\n"),
+          "let parsed : Test.Case(Never) =\n"
+          "    Test.Case(name = \"parsed\",\n"
+          "              run = fn() = Test.equal(List.size(Markdown.parse(\"x\")), 1))\n"),
     ?assertEqual(0, ern(["build", Dir])),
     ?assertEqual(0, ern_err(["test", Dir ++ "/check.erc"])),
-    current_form(Dir, "time.ern", "export fn mine() : String = \"the program's\"\n"),
-    Found = ern_build:shown(Dir ++ "/time.erc"),
+    current_form(Dir, "ansi.ern", "export fn mine() : String = \"the program's\"\n"),
+    Found = ern_build:shown(Dir ++ "/ansi.erc"),
     ?assertEqual(1, ern_err(["run", Dir ++ "/main.erc"])),
     ?assertEqual(1, ern_err(["test", Dir ++ "/check.erc"])),
-    ?assertEqual(list_to_binary(["dated: passed\n1 case, 0 failed\n",
-                                 "ern run: ", hides_time(Found), "\n",
-                                 "ern test: ", hides_time(Found), "\n"]),
+    ?assertEqual(list_to_binary(["parsed: passed\n1 case, 0 failed\n",
+                                 "ern run: ", hides_ansi(Found), "\n",
+                                 "ern test: ", hides_ansi(Found), "\n"]),
                  captured()).
 
 %% report §11.1, §4.2: a module that hides a library's module no library
-%% depends on, `Json`, is built and documented, and so is one under a
-%% library's namespace, `time/zone.ern`, which hides nothing; and a
-%% library's own module, built from its own source root, is not refused.
-%% Written with the code, so a regression test; the build and the run of
-%% the first two are own_module_before_library_test's and
-%% module_under_a_library_namespace_test's
+%% depends on, `Json`, is built and documented, and so is one under the
+%% namespace of a library another library depends on, `ansi/palette.ern`
+%% beside the library Ansi, which hides nothing; and a library's own module
+%% that another library depends on, Ansi, built from its own source root,
+%% is not refused. Written with the code, so a regression test; the run of
+%% the first is own_module_before_library_test's, and of a module under a
+%% library's namespace module_under_a_library_namespace_test's
 hiding_allowed_test() ->
     Dir = tmp(),
     write(Dir, "json.ern", "export fn parse(text : String) : Int = String.size(text)\n"),
-    write(Dir, "time/zone.ern", "export fn name() : String = \"UTC\"\n"),
+    write(Dir, "ansi/palette.ern", "export fn name() : String = \"plain\"\n"),
     ?assertEqual(0, ern_err(["build", Dir])),
     ?assertEqual(0, ern_err(["doc", Dir])),
     ?assert(filelib:is_regular(Dir ++ "/json.erc")),
-    ?assert(filelib:is_regular(Dir ++ "/time/zone.erc")),
-    Time = filename:join([ern_tree:tree(), "src", "libs", "time"]),
+    ?assert(filelib:is_regular(Dir ++ "/ansi/palette.erc")),
+    Ansi = filename:join([ern_tree:tree(), "src", "libs", "ansi"]),
     Build = Dir ++ "/library",
-    ?assertEqual(0, ern_err(["build", "--source-root", Time, "--build-root", Build, Time])),
-    ?assertEqual(0, ern_err(["doc", "--source-root", Time, "--build-root", Build, Time])),
-    ?assert(filelib:is_regular(Build ++ "/time.erc")),
-    ?assert(filelib:is_regular(Build ++ "/time.md")),
+    ?assertEqual(0, ern_err(["build", "--source-root", Ansi, "--build-root", Build, Ansi])),
+    ?assertEqual(0, ern_err(["doc", "--source-root", Ansi, "--build-root", Build, Ansi])),
+    ?assert(filelib:is_regular(Build ++ "/ansi.erc")),
+    ?assert(filelib:is_regular(Build ++ "/ansi.md")),
     ?assertEqual(<<>>, captured()).
 
 %% report §11.1: the refusal names the library of the first module, in the

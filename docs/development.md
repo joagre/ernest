@@ -111,11 +111,10 @@ src/runtime/       the runtime, its modules beside include/ and test/, and c_src
 src/stdlib/        the standard library as Ernest source
 src/libs/          the first-party libraries, each a source root whose build ends
                    every job's load path, so that a program names none: ansi, base64,
-                   crypto, ets, http, which needs time and uri, json, markdown, which
-                   needs ansi, proxy, regex, time, uri and utilization; json, http,
-                   uri and regex each hold their shim beside their Ernest,
-                   ern_json.erl, ern_http.erl, ern_uri.erl and ern_regex.erl, http and
-                   regex with their tests under test/
+                   crypto, ets, json, markdown, which needs ansi, proxy, regex,
+                   time, uri and utilization; json, uri and regex each hold their
+                   shim beside their Ernest, ern_json.erl, ern_uri.erl and
+                   ern_regex.erl, regex with its tests under test/
 src/shell/         the shell as Ernest source under ernest/, its host half
                    ern_shell.erl, whose tests stand under test/, and README.md, which
                    guides a reader through the code; beside the shell, ern unpack's

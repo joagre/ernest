@@ -688,8 +688,8 @@ other_interface_test() ->
     ?assertEqual([<<"Left(Io.Invalid)">>], ran(filename:rootname(Main) ++ ".erc")).
 
 %% Appendix E.28, report §11.1: a compiled form of a program's module at
-%% the namespace of a library's module another library depends on, `Time`,
-%% which the library Http uses, is Invalid, given and as a module of the
+%% the namespace of a library's module another library depends on, `Ansi`,
+%% which the library Markdown uses, is Invalid, given and as a module of the
 %% reach, its source outside the library's source root; the library's own
 %% form of it loads, and so does a program's `Json`, which no library
 %% uses. The program's forms are compiled in memory as `ern build` compiles
@@ -698,10 +698,10 @@ other_interface_test() ->
 library_hidden_test() ->
     Dir = tmp(),
     Plug = filename:join(Dir, "plug"),
-    Hiding = compiled_form(Plug, "time.ern", "export fn mine() : String = \"mine\"\n"),
-    Reaching = compiled_form(Plug, "reach.ern", "export fn mine() : String = Time.mine()\n"),
+    Hiding = compiled_form(Plug, "ansi.ern", "export fn mine() : String = \"mine\"\n"),
+    Reaching = compiled_form(Plug, "reach.ern", "export fn mine() : String = Ansi.mine()\n"),
     Allowed = compiled_form(Plug, "json.ern", "export fn mine() : String = \"mine\"\n"),
-    Library = filename:join(ern_tree:build("libs/time"), "time.erc"),
+    Library = filename:join(ern_tree:build("libs/ansi"), "ansi.erc"),
     Paths = lists:join("\", \"", [Hiding, Reaching, Allowed, Library]),
     Main = write(Dir, "main.ern",
                  "export fn main() : Unit =\n"

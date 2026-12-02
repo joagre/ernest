@@ -26,7 +26,7 @@ One Ernest module goes through these stages, each a directory of Erlang under `s
 
 The applications call one another in one order, `shared`, `lexer`, `parser`, `formatter`, `checker`, `emitter`, `runtime`, `builder`, `nodes`, `shell` and `cli`, each calling only those before it, which `test/ern_xref_tests.erl` holds (*Calls*).
 
-`ern_json`, `ern_http`, `ern_uri` and `ern_regex` stand beside the stages, the shims of `libs/json`, `libs/http`, `libs/uri` and `libs/regex`, each beside its library's Ernest (*The libraries' primitives*).
+`ern_json`, `ern_uri` and `ern_regex` stand beside the stages, the shims of `libs/json`, `libs/uri` and `libs/regex`, each beside its library's Ernest (*The libraries' primitives*).
 
 The modules of `builder`, under `src/toolchain/builder/`:
 
@@ -332,8 +332,6 @@ A library under `src/libs/` stands on the host as the standard library does. The
 `src/libs/json/ern_json.erl` is `libs/json`'s (G.6): `ern_json:decode/1`, `ern_json:format/1` and `ern_json:encode/1`.
 
 `libs/base64` has no shim: its primitives are the host's `base64:encode/1` and `base64:decode/1`, named in its `foreign fn`s (G.8).
-
-`src/libs/http/ern_http.erl` is `libs/http`'s (G.11): `ern_http:read_first/2` and `ern_http:read_field/2`, each a line of a head.
 
 `src/libs/uri/ern_uri.erl` is `libs/uri`'s (G.12): `ern_uri:parse/1`.
 

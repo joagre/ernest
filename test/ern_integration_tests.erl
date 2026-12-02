@@ -50,11 +50,9 @@ program(Build, Name) ->
 
 %% The examples compiled here: snake waits for a terminal, so it is only
 %% compiled here and ern_terminal_tests plays it under a pseudo-terminal;
-%% fetch reaches a host on the network, so it is compiled here and run
-%% only where its file of certificates cannot be read; the others
-%% run below. The echo measurement, kept for the tests, prints timings, so
-%% it is compiled alone.
--define(COMPILES, ["fetch", "file_sync", "interpreter", "snake", "web_server"]).
+%% the others run below. The echo measurement, kept for the tests, prints
+%% timings, so it is compiled alone.
+-define(COMPILES, ["file_sync", "interpreter", "snake"]).
 
 %% report §11.1: each example of ?COMPILES, and the echo measurement,
 %% compiles as `ern build` compiles a program.
@@ -69,21 +67,6 @@ compiles_test_() ->
 compiles(Build, Name) ->
     0 = build(Build ++ Name ++ ".ern"),
     ?assert(filelib:is_regular("build/" ++ Name ++ ".erc")).
-
-%% report Appendix E.18, examples/fetch.ern: a file of certificates fetch
-%% cannot read is named, with what is wrong, before any dial, on standard
-%% error, and the status is 1. A regression test, written after the fix:
-%% the example matched errors `connectTls` never answers for the file, and
-%% said it could not connect
-fetch_unread_certificates_test_() ->
-    ern_harness:counted_test({waits, 2},
-     fun() ->
-         0 = build(?BUILD ++ "../examples/fetch.ern"),
-         ?assertEqual({1, <<"fetch: cannot read the certificates in fixtures/input/absent.pem:"
-                            " NotFound\n">>},
-                      sh("../bin/ern run build/fetch.erc https://localhost:1/"
-                         " fixtures/input/absent.pem"))
-     end).
 
 %% report §8.1, §8.6, Appendix E.17, E.23: wc counts the files its
 %% command line names, a total last; a file it cannot read is named on
@@ -749,43 +732,6 @@ interrupt() ->
     _ = os:cmd("kill -INT " ++ integer_to_list(OsPid)),
     ?assertEqual({130, <<>>}, ern_harness:collected(Program, 1)).
 
-%% examples/web_server.ern: the server serves until it is stopped, so the harness
-%% starts it, makes three requests over one session, and stops it. The
-%% second request carries the cookie the first set, and the visit count
-%% proves the session store kept it between connections. The third carries
-%% it in a second `Cookie` header among other cookies, every one of which
-%% `Http.cookie` reads; that request is a regression test, written with
-%% the function.
-%% report §8.2 (Tcp's reference), Appendix E.18 (Tcp), §6.6 (the store's request-reply),
-%% Appendix G.11 (Http.cookie)
-%% Its steps: the build, the wait for the server's line, and each request's
-%% connection and answer.
-web_server_test_() ->
-    ern_harness:counted_test({waits, 8}, fun web_server/0).
-
-web_server() ->
-    0 = build(?BUILD ++ "../examples/web_server.ern"),
-    Server = open_port({spawn, "../bin/ern run build/web_server.erc"},
-                       [exit_status, stderr_to_stdout, binary]),
-    {os_pid, OsPid} = erlang:port_info(Server, os_pid),
-    try
-        %% the server says so once it listens
-        ?assertEqual(ok, said_line(Server, <<"listening on 127.0.0.1:8080">>)),
-        First = request([]),
-        ?assertMatch({_, _}, binary:match(First, <<"HTTP/1.1 200 OK">>)),
-        ?assertMatch({_, _}, binary:match(First, <<"Set-Cookie: sid=">>)),
-        ?assertMatch({_, _}, binary:match(First, <<"Visit number 1">>)),
-        SessionId = cookie_of(First),
-        Second = request([<<"cookie: sid=", SessionId/binary, "\r\n">>]),
-        ?assertMatch({_, _}, binary:match(Second, <<"Visit number 2">>)),
-        Third = request([<<"Cookie: theme=dark\r\n">>,
-                         <<"Cookie: lang=sv; sid=", SessionId/binary, "\r\n">>]),
-        ?assertMatch({_, _}, binary:match(Third, <<"Visit number 3">>))
-    after
-        os:cmd("kill " ++ integer_to_list(OsPid)),
-        try port_close(Server) catch _:_ -> true end
-    end.
-
 %% report Appendix E.18, §8.6: shout listens on the port the system gives
 %% it, which it prints, answers each line a client sends in capitals, a
 %% connection's lines one after another, and serves until it is stopped. A
@@ -847,30 +793,6 @@ said_line(Port, Line, Said) ->
         _ ->
             ok
     end.
-
-%% The web server's answer to a request with Headers, over a connection of
-%% its own, each of the connection and the answer a step of the harness's.
-request(Headers) ->
-    Socket = ern_harness:connected(8080, []),
-    ok = gen_tcp:send(Socket, [<<"GET / HTTP/1.1\r\nhost: localhost\r\n">>, Headers, <<"\r\n">>]),
-    ern_harness:step({answer, Socket}),
-    Answer = recv_all(Socket, []),
-    gen_tcp:close(Socket),
-    Answer.
-
-%% What the server sent, read until it closes the connection, as it does
-%% once it has answered; a wait of the harness's in which nothing more
-%% comes fails the test.
-recv_all(Socket, Acc) ->
-    case gen_tcp:recv(Socket, 0, ern_harness:wait_ms()) of
-        {ok, Bytes} -> recv_all(Socket, [Bytes | Acc]);
-        {error, closed} -> iolist_to_binary(lists:reverse(Acc))
-    end.
-
-cookie_of(Answer) ->
-    [_, After] = binary:split(Answer, <<"Set-Cookie: sid=">>),
-    [SessionId | _] = binary:split(After, <<";">>),
-    SessionId.
 
 %% report Appendix G: a library's build is on every job's load path, and
 %% `make` removes the build of a library whose directory is gone, so that

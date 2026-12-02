@@ -238,10 +238,10 @@ fn extended(path : Path, suffix : String) : Path = {
 /// `path` placed below `root`, or `None` where it could name something outside
 /// it: where `path` is absolute or empty, or has a `.` or `..` segment. Use it
 /// for a name that comes from outside the program, a file a peer sends, where
-/// `<>` would let it leave `root`; a request's path is `Http.filePath`'s, which
-/// decodes its segments before it places them here. It reads the text alone: a
-/// link under `root` may still lead out, which the file system decides. `from`
-/// is its inverse.
+/// `<>` would let it leave `root`; a request's path has each segment decoded by
+/// `Uri.decode` before it is placed here. It reads the text alone: a link under
+/// `root` may still lead out, which the file system decides. `from` is its
+/// inverse.
 ///
 /// ### Examples
 ///
