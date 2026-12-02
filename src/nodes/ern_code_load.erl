@@ -169,15 +169,21 @@ with_dependencies(#found{chunk = #{deps := Dependencies}} = Module, LoadPath, Wa
 
 %% Report §11.2: a module's compiled form found by its namespace on the
 %% load path, the first root that holds it, and report §11.9: a named
-%% package's under its build alone; one the load path lacks is `NotFound`.
+%% package's under its build, one found under another root `Invalid`, as a
+%% file that holds another module is (Appendix E.28,
+%% ern_build:found_out_of_place/4); one the load path lacks is `NotFound`.
 compiled_file(Namespace, LoadPath) ->
     Path = ern_namespace:module_path(Namespace),
     Relative = Path ++ ".erc",
     {none, Roots} = ern_build:looked_in(Path, none, LoadPath),
-    case [Found || Dir <- Roots, Found <- [filename:join(Dir, Relative)],
-                   filelib:is_regular(Found)] of
-        [Found | _] -> Found;
-        [] -> refuse('NotFound')
+    case [{Dir, Found} || Dir <- Roots, Found <- [filename:join(Dir, Relative)],
+                          filelib:is_regular(Found)] of
+        [{Dir, Found} | _] ->
+            ern_build:found_out_of_place(Dir, Found, Namespace, LoadPath) =:= none
+                orelse refuse('Invalid'),
+            Found;
+        [] ->
+            refuse('NotFound')
     end.
 
 %% Appendix E.28: a compiled form read, of the namespace Expected or of

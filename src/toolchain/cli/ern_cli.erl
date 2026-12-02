@@ -1915,8 +1915,9 @@ program(File, Options, Say) ->
                               ++ ern_namespace:text(Namespace)),
     Given = ern_build:load_path(Options),
     %% report §11.9: a file at a named package's namespace outside that
-    %% package's build, and one in a named package's build at another
-    %% namespace, is refused before anything runs
+    %% package's build, in the words of one found there, and one in a
+    %% named package's build at another namespace, is refused before
+    %% anything runs
     case ern_build:form_out_of_place(Absolute, Namespace, Given) of
         none -> ok;
         Refusal -> ern_build:fail(Refusal)
@@ -2653,8 +2654,9 @@ say_read(Say, Namespace, File) ->
 %% Report §8.7: every compiled module on the load path loaded, as the
 %% modules a program uses are, with the same checks, and none initialized,
 %% each said by Say as it is read (§11.2, --verbose); report §11.9: a
-%% named package's namespace under its build alone, which provides no other
-%% (ern_build:compiled_on/1).
+%% named package's build provides no other namespace, and a module at a
+%% package's namespace under another root is refused as it is found
+%% (ern_build:compiled_on/1, compiled_file/4).
 whole_build(LoadPath, Say) ->
     Namespaces = [placed(Root, File, Beam, Namespace)
                   || {Root, File} <- ern_build:compiled_on(LoadPath),
@@ -2725,20 +2727,26 @@ placed(Root, File, Beam, Namespace) ->
     end.
 
 %% Report §11.2: a module's compiled form, found by its namespace on the
-%% load path, and report §11.9: a named package's under its build alone.
-%% One the path lacks is named with the module that uses it, `no module
-%% Util, which Main uses, on the load path`; report §8.7: and, for a node,
-%% with the rule that makes a module the program does not use its need,
-%% after a semicolon. The program's own load comes first, so a module its
-%% reach lacks is refused with the program's text.
+%% load path, and report §11.9: a named package's under its build, one
+%% found under another root refused before it is read, as a file at a
+%% module's path that holds another module is (held_chunk/4), the
+%% program's load and a node's start alike (§8.7). One the path lacks is
+%% named with the module that uses it, `no module Util, which Main uses, on
+%% the load path`; report §8.7: and, for a node, with the rule that makes a
+%% module the program does not use its need, after a semicolon. The
+%% program's own load comes first, so a module its reach lacks is refused
+%% with the program's text.
 compiled_file(Namespace, Waiting, LoadPath, Reader) ->
     Path = ern_namespace:module_path(Namespace),
     Relative = Path ++ ".erc",
     {none, Roots} = ern_build:looked_in(Path, none, LoadPath),
-    case [Found || Dir <- Roots, Found <- [filename:join(Dir, Relative)],
-                   filelib:is_regular(Found)] of
-        [Found | _] ->
-            Found;
+    case [{Dir, Found} || Dir <- Roots, Found <- [filename:join(Dir, Relative)],
+                          filelib:is_regular(Found)] of
+        [{Dir, Found} | _] ->
+            case ern_build:found_out_of_place(Dir, Found, Namespace, LoadPath) of
+                none -> Found;
+                Refusal -> ern_build:fail(Refusal)
+            end;
         [] ->
             ern_build:fail(["no module ", ern_namespace:text(Namespace), used_by(Waiting),
                             " on the load path", read_by(Reader)])

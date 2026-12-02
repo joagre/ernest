@@ -164,7 +164,7 @@ Four are mended, for a project too where the text is a project's.
 
 - The build's refusal of a module at a package's namespace gains what to write, `; give util another name`. Outside a project it names both ways out, `; give util another name, or start the job in a directory that holds a package.conf`.
 - The refusal of a path given under the installation's `lib` ends `which ern install builds`, where a project's ends `which ern build builds`.
-- A compiled module at a named package's namespace under another root is refused where it was passed over, in the build's words at the file found: `ern run: ../build/leaf.erc: Leaf is the package leaf's, which package.conf names; give leaf another name`, with both ways out outside a project. Probe 7's run is then told so, and not `no module Big`.
+- A compiled module at a named package's namespace under another root is refused where it was passed over, in the build's words at the file found: `ern run: /home/ada/src/leaf/build/leaf.erc: Leaf is the package leaf's, which package.conf names; give leaf another name`, with both ways out outside a project. Probe 7's run is then told so, and not `no module Big`.
 - Where the installation's package names a package that is not under its `lib`, the refusal ends `; ern install puts it there`, where a project's ends `; ern unpack puts it there`.
 
 ## Set aside

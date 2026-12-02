@@ -7256,16 +7256,22 @@ verbose_node_start(Base) ->
                              || Line <- string:split(Libraries, "\n", all), Line =/= <<>>])).
 
 %% report §11.9, §11.2, §8.7: a node started in a root package finds a
-%% named package's namespace under that package's build alone, the
-%% program's and its start's reads alike: a module at it under the loaded
-%% module's root is passed over, and so is a module at another namespace in
-%% the package's build, which provides none
+%% named package's namespace under that package's build, the program's and
+%% its start's reads alike, and passes over a module at another namespace
+%% in the package's build, which provides none; it refuses a compiled
+%% module at the package's namespace, or under it, under another root,
+%% before anything runs, in the words of the build's refusal at the file
+%% found: one the program uses under the loaded module's root, though the
+%% package's build holds it too, and one no module uses under a
+%% `--load-path` root, which only the node's start reads, a plain run
+%% looking for none of its own
 package_node_start_test_() ->
-    ern_harness:nodes_test({waits, 5}, fun package_node_start/1).
+    ern_harness:nodes_test({waits, 7}, fun package_node_start/1).
 
 package_node_start(Base) ->
     E = ern_harness:made(Base, "e", none),
-    [Pkg, Root, Elsewhere] = [filename:join(Base, Leaf) || Leaf <- ["pkg", "root", "elsewhere"]],
+    [Pkg, Root, Elsewhere, Decoy] =
+        [filename:join(Base, Leaf) || Leaf <- ["pkg", "root", "elsewhere", "decoy"]],
     Package = filename:join(Pkg, "lib/ns_leaf"),
     [Src, Build] = [filename:join(Package, Sub) || Sub <- ["src", "build"]],
     Write = fun(Dir, File, Source) ->
@@ -7274,30 +7280,52 @@ package_node_start(Base) ->
                 ok = file:write_file(Path, Source),
                 Path
             end,
+    Copy = fun(From, To) ->
+               ok = filelib:ensure_dir(To),
+               {ok, _} = file:copy(From, To)
+           end,
     Write(Src, "ns_leaf.ern", "export let word : String = \"package\"\n"),
     0 = ern_harness:built(["--source-root", Src, "--build-root", Build, Src]),
-    Write(Pkg, "package.conf",
-          "{\"ernest\": \"0.11.0\",\n"
-          " \"packages\": [{\"name\": \"ns_leaf\", \"version\": \"1.0.0\"}]}\n"),
-    Other = Write(Elsewhere, "ns_other.ern", "export let word : String = \"other\"\n"),
-    Decoy = Write(Elsewhere, "ns_leaf.ern", "export let word : String = \"decoy\"\n"),
-    [0 = ern_harness:built(["--source-root", Elsewhere, File]) || File <- [Other, Decoy]],
-    {ok, _} = file:copy(filename:join(Elsewhere, "ns_other.erc"),
-                        filename:join(Build, "ns_other.erc")),
+    Manifest = Write(Pkg, "package.conf",
+                     "{\"ernest\": \"0.11.0\",\n"
+                     " \"packages\": [{\"name\": \"ns_leaf\", \"version\": \"1.0.0\"}]}\n"),
+    Write(Elsewhere, "ns_other.ern", "export let word : String = \"other\"\n"),
+    Write(Elsewhere, "ns_leaf.ern", "export let word : String = \"decoy\"\n"),
+    Write(Elsewhere, "ns_leaf/extra.ern", "export let word : String = \"extra\"\n"),
+    0 = ern_harness:built([Elsewhere]),
+    Copy(filename:join(Elsewhere, "ns_other.erc"), filename:join(Build, "ns_other.erc")),
     Main = Write(Root, "main.ern", "export fn main() : Unit = Io.println(NsLeaf.word)\n"),
     0 = ern_harness:built(["--source-root", Root, "--load-path", Build, Main]),
-    {ok, _} = file:copy(filename:join(Elsewhere, "ns_leaf.erc"),
-                        filename:join(Root, "ns_leaf.erc")),
+    ok = filelib:ensure_path(Decoy),
     Err = E ++ ".err",
-    ?assertEqual({0, "package\n"},
-                 finished([?ERN, " run --verbose --config-dir ", E, " --package-dir ", Pkg, " ",
-                           filename:join(Root, "main.erc"), " 2> ", Err])),
+    Run = fun(Options) ->
+              finished([?ERN, " run", Options, " --package-dir ", Pkg, " --load-path ", Decoy,
+                        " ", filename:join(Root, "main.erc"), " 2> ", Err])
+          end,
+    Node = " --config-dir " ++ E,
+    ?assertEqual({0, "package\n"}, Run(" --verbose" ++ Node)),
     {ok, Said} = file:read_file(Err),
     Read = unicode:characters_to_binary(["read NsLeaf from ", Build, "/ns_leaf.erc\n"]),
     ?assertMatch({_, _}, binary:match(Said, Read)),
     ?assertEqual(nomatch, binary:match(Said, <<"NsOther">>)),
-    ?assertEqual(nomatch, binary:match(Said, unicode:characters_to_binary(
-                                               ["NsLeaf from ", Root]))).
+    Refused = fun(Found, Name) ->
+                  {ok, Bytes} = file:read_file(Err),
+                  ?assertEqual(iolist_to_binary(["ern run: ", ern_build:shown(Found), ": ", Name,
+                                                 " is the package ns_leaf's, which ",
+                                                 ern_build:shown(Manifest),
+                                                 " names; give ns_leaf another name\n"]),
+                               Bytes)
+              end,
+    InRoot = filename:join(Root, "ns_leaf.erc"),
+    Copy(filename:join(Elsewhere, "ns_leaf.erc"), InRoot),
+    ?assertEqual({1, ""}, Run(Node)),
+    Refused(InRoot, "NsLeaf"),
+    ok = file:delete(InRoot),
+    InDecoy = filename:join(Decoy, "ns_leaf/extra.erc"),
+    Copy(filename:join(Elsewhere, "ns_leaf/extra.erc"), InDecoy),
+    ?assertEqual({0, "package\n"}, Run("")),
+    ?assertEqual({1, ""}, Run(Node)),
+    Refused(InDecoy, "NsLeaf.Extra").
 
 %% report §8.7, §12.7, §8.4, Appendix E.27: a lambda crosses as the definition
 %% that encloses it, and what that definition names beyond the lambda's

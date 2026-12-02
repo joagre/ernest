@@ -4740,20 +4740,20 @@ reload_passes_over_a_pipe() ->
                                                 "> 1 : Int\n">>)).
 
 %% report §11.9, §11.2: the shell started in a root package finds a named
-%% package's namespace under that package's build alone, a `--load-path`
-%% root's module at it passed over, and a source under the source root at
-%% it, which is no module's source, neither compiled by `:load` nor by
-%% `:reload`; the package's build provides no other namespace; and `:load`
-%% refuses a source under the source root at the package's namespace that
-%% the package's build does not hold, which lies outside the named
-%% packages. A regression test: `:load` refused the package's module for
-%% the source beside it, and `:reload` compiled that source
+%% package's namespace under that package's build, and a source under the
+%% source root at it, which is no module's source, is neither compiled by
+%% `:load` nor by `:reload`; the package's build provides no other
+%% namespace; and `:load` refuses a source under the source root at the
+%% package's namespace that the package's build does not hold, which lies
+%% outside the named packages. A regression test: `:load` refused the
+%% package's module for the source beside it, and `:reload` compiled that
+%% source
 package_load_test_() ->
-    ern_harness:counted_test({waits, 4}, fun package_load/0).
+    ern_harness:counted_test({waits, 3}, fun package_load/0).
 
 package_load() ->
     Dir = ern_helpers:tmp("ern_package_load_"),
-    [Pkg, Decoy, Elsewhere] = [filename:join(Dir, Leaf) || Leaf <- ["pkg", "decoy", "elsewhere"]],
+    [Pkg, Elsewhere] = [filename:join(Dir, Leaf) || Leaf <- ["pkg", "elsewhere"]],
     Package = filename:join(Pkg, "lib/sl_leaf"),
     [Src, Build] = [filename:join(Package, Sub) || Sub <- ["src", "build"]],
     Write = fun(Root, File, Text) ->
@@ -4769,14 +4769,12 @@ package_load() ->
           " \"packages\": [{\"name\": \"sl_leaf\", \"version\": \"1.0.0\"}]}\n"),
     Write(Pkg, "src/sl_leaf/extra.ern", "export fn one() : Int = 1\n"),
     Write(Pkg, "src/sl_leaf.ern", "export fn hello() : String = \"stray\"\n"),
-    Write(Decoy, "sl_leaf.ern", "export fn hello() : String = \"decoy\"\n"),
-    {0, _} = ern_pty:sh("../bin/ern build " ++ Decoy),
     Write(Elsewhere, "sl_other.ern", "export fn word() : String = \"other\"\n"),
     {0, _} = ern_pty:sh("../bin/ern build " ++ Elsewhere),
     {ok, _} = file:copy(filename:join(Elsewhere, "sl_other.erc"),
                         filename:join(Build, "sl_other.erc")),
     {0, Output} = line_session(" --package-dir " ++ Pkg ++ " --source-root "
-                               ++ filename:join(Pkg, "src") ++ " --load-path " ++ Decoy,
+                               ++ filename:join(Pkg, "src"),
                                ":load SlLeaf\nSlLeaf.hello()\n:reload\n:load SlOther\n"
                                ":load SlLeaf.Extra\n"),
     ?assertMatch({_, _}, binary:match(Output, <<"SlLeaf, from ",
@@ -4790,7 +4788,61 @@ package_load() ->
     ?assertMatch({_, _}, binary:match(Output, <<"> ", (shown(Pkg, "src/sl_leaf/extra.ern"))/binary,
                                                 ": SlLeaf.Extra is the package sl_leaf's, which ",
                                                 (shown(Pkg, "package.conf"))/binary,
-                                                " names\n">>)).
+                                                " names; give sl_leaf another name\n">>)).
+
+%% report §11.9, §11.2: the shell started in a root package refuses a
+%% compiled module at a named package's namespace, or under it, under a
+%% root of its load path other than that package's build, though the
+%% package's build holds the module too: `:load` of that module, under a
+%% `--load-path` root and under the source root, where `:load` finds a
+%% compiled form first, and a module `:load` compiles that uses it, which
+%% the session finds as `:load` finds the module it names and does not
+%% load, in the words of the build's refusal at the file found
+package_load_found_elsewhere_test_() ->
+    ern_harness:counted_test({waits, 3}, fun package_load_found_elsewhere/0).
+
+package_load_found_elsewhere() ->
+    Dir = ern_helpers:tmp("ern_package_found_"),
+    [Pkg, Elsewhere, Decoy] = [filename:join(Dir, Leaf) || Leaf <- ["pkg", "elsewhere", "decoy"]],
+    Package = filename:join(Pkg, "lib/sf_leaf"),
+    [Src, Build] = [filename:join(Package, Sub) || Sub <- ["src", "build"]],
+    Write = fun(Root, File, Text) ->
+                Path = filename:join(Root, File),
+                ok = filelib:ensure_dir(Path),
+                ok = file:write_file(Path, Text)
+            end,
+    Write(Src, "sf_leaf.ern", "export fn hello() : String = \"package\"\n"),
+    Write(Src, "sf_leaf/inner.ern", "export fn word() : String = \"inner\"\n"),
+    {0, _} = ern_pty:sh("../bin/ern build --source-root " ++ Src ++ " --build-root " ++ Build
+                        ++ " " ++ Src),
+    Write(Pkg, "package.conf",
+          "{\"ernest\": \"0.11.0\",\n"
+          " \"packages\": [{\"name\": \"sf_leaf\", \"version\": \"1.0.0\"}]}\n"),
+    Write(Pkg, "src/sf_user.ern", "export fn both() : String = SfLeaf.hello()\n"),
+    Write(Elsewhere, "sf_leaf.ern", "export fn hello() : String = \"decoy\"\n"),
+    Write(Elsewhere, "sf_leaf/inner.ern", "export fn word() : String = \"decoy\"\n"),
+    {0, _} = ern_pty:sh("../bin/ern build " ++ Elsewhere),
+    Placed = [{Decoy, "sf_leaf.erc"}, {filename:join(Pkg, "src"), "sf_leaf/inner.erc"}],
+    [begin
+         ok = filelib:ensure_dir(filename:join(Root, File)),
+         {ok, _} = file:copy(filename:join(Elsewhere, File), filename:join(Root, File))
+     end || {Root, File} <- Placed],
+    {0, Output} = line_session(" --package-dir " ++ Pkg ++ " --source-root "
+                               ++ filename:join(Pkg, "src") ++ " --load-path " ++ Decoy,
+                               ":load SfLeaf\n:load SfLeaf.Inner\n:load SfUser\n"),
+    Refused = fun(Root, File, Name) ->
+                  <<(shown(Root, File))/binary, ": ", Name/binary, " is the package sf_leaf's,"
+                    " which ", (shown(Pkg, "package.conf"))/binary,
+                    " names; give sf_leaf another name\n">>
+              end,
+    Leaf = Refused(Decoy, "sf_leaf.erc", <<"SfLeaf">>),
+    ?assertMatch({_, _}, binary:match(Output, <<"> ", Leaf/binary, "> ",
+                                                (Refused(filename:join(Pkg, "src"),
+                                                         "sf_leaf/inner.erc",
+                                                         <<"SfLeaf.Inner">>))/binary,
+                                                "> ", Leaf/binary,
+                                                "SfUser is not loaded, since it uses SfLeaf,"
+                                                " which failed\n">>)).
 
 %% report §11.2, §11.9: a shell given a file compiled in a root package,
 %% whose named package's build lies under the file's root, does not name

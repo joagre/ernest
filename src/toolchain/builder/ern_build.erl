@@ -12,7 +12,7 @@
 -export([compile/4, compile_in_memory/5, path_kind/1, given_refused/2, started_said/4,
          held_another/4, verbose/2, saying/1, package_said/2, modules_of/4,
          hiding/5, hidden_library/3, form_hiding/4, hiding_found/5, outside_package/3,
-         form_out_of_place/3, library_name/1, compiled_in_order/3,
+         form_out_of_place/3, found_out_of_place/4, library_name/1, compiled_in_order/3,
          shown/1, path_text/1, sources/1, found_path/1, compiled_under/1,
          bytes_text/1, control_free/1, is_control/1, module_of/2, module_of/3, shape/2,
          compile_order/3, parse_all/3, order/1,
@@ -368,10 +368,11 @@ package_said(Options, Say) ->
 %% package's namespace that the package's build does not hold
 %% (outside_package/3): each fails alone, and a module that uses it is
 %% named as one left uncompiled. One at a namespace the package's build
-%% holds fails by its file, since a module that uses the namespace finds it
-%% under that build alone and is compiled against it. A module that hides
-%% a library's module is refused once the job's reach is known
-%% (refused_hiding/4).
+%% holds fails by its file, since a module that uses the namespace takes it
+%% from that build alone and is compiled against it, where no compiled
+%% module elsewhere is refused in its place (found_out_of_place/4). A
+%% module that hides a library's module is refused once the job's reach is
+%% known (refused_hiding/4).
 -spec modules_of([found()], file:filename(), tree | file, load_path()) ->
           {[#build_module{}],
            [{{file, file:filename()} | [atom()], {refused, string()}, []}]}.
@@ -392,10 +393,9 @@ modules_of(Files, SourceRoot, Mode, LoadPath) ->
                                     none ->
                                         {[Module | Modules], Misnamed};
                                     Refusal ->
-                                        Key = case compiled_found(Namespace, LoadPath,
-                                                                  SourceRoot) of
-                                                  none -> Namespace;
-                                                  _ -> {file, Source}
+                                        Key = case is_package_held(Namespace, LoadPath) of
+                                                  false -> Namespace;
+                                                  true -> {file, Source}
                                               end,
                                         {Modules, [{Key, {refused, Refusal}, []} | Misnamed]}
                                 end
@@ -564,9 +564,10 @@ dependents(Libraries, #load_path{named = Named}) ->
 %% Report §11.9: the refusal of a module outside the named packages, its
 %% source File under no named package's `src`, at a named package's
 %% namespace or under it, `src/leaf.ern: Leaf is the package leaf's, which
-%% package.conf names`; none for any other. A path is compared as it is
-%% resolved (§11), so a source reached through a link under `lib` lies in
-%% the package's `src` by the link's path alone.
+%% package.conf names; give leaf another name` (packages_namespace/3); none
+%% for any other. A path is compared as it is resolved (§11), so a source
+%% reached through a link under `lib` lies in the package's `src` by the
+%% link's path alone.
 -spec outside_package(file:filename(), [atom()], load_path()) -> none | string().
 outside_package(_File, _Namespace, #load_path{named = []}) ->
     none;
@@ -580,29 +581,27 @@ outside_package(File, Namespace, #load_path{named = Named}) ->
                                    end, Named),
             case IsPackages of
                 true -> none;
-                false -> lists:flatten([shown(File), ": ", ern_namespace:text(Namespace), " is ",
-                                        packages_own(Package)])
+                false -> packages_namespace(File, Namespace, Package)
             end
     end.
 
 %% Report §11.9, §11.2, Appendix E.28: the refusal of a compiled form given
 %% a run, a test or a load out of its place, File, which holds the module
 %% of Namespace: at a named package's namespace or under it, outside that
-%% package's build, `build/epx.erc holds Epx, the package epx's, which
-%% package.conf names`, or in a named package's build at any other
-%% namespace, `lib/epx/build/tool.erc holds Tool, and the package epx
-%% provides Epx and what stands under it`; none for any other.
+%% package's build, in the words of a module found there,
+%% `build/epx.erc: Epx is the package epx's, which package.conf names; give
+%% epx another name` (packages_namespace/3), or in a named package's build
+%% at any other namespace, `lib/epx/build/tool.erc holds Tool, and the
+%% package epx provides Epx and what stands under it`; none for any other.
 -spec form_out_of_place(file:filename(), [atom()], load_path()) -> none | string().
 form_out_of_place(_File, _Namespace, #load_path{named = []}) ->
     none;
 form_out_of_place(File, Namespace, #load_path{named = Named}) ->
     Absolute = absolute(File),
-    Held = ern_namespace:text(Namespace),
     case package_at(ern_namespace:module_path(Namespace), Named) of
         #named_package{build = Build} = Package ->
             case relative(Absolute, Build) of
-                outside -> lists:flatten([shown(File), " holds ", Held, ", ",
-                                          packages_own(Package)]);
+                outside -> packages_namespace(File, Namespace, Package);
                 _ -> none
             end;
         none ->
@@ -610,12 +609,41 @@ form_out_of_place(File, Namespace, #load_path{named = Named}) ->
                              relative(Absolute, Build) =/= outside] of
                 [#named_package{name = Name} | _] ->
                     {ok, Provided} = ern_namespace:segment(Name),
-                    lists:flatten([shown(File), " holds ", Held, ", and the package ", Name,
-                                   " provides ", Provided, " and what stands under it"]);
+                    lists:flatten([shown(File), " holds ", ern_namespace:text(Namespace),
+                                   ", and the package ", Name, " provides ", Provided,
+                                   " and what stands under it"]);
                 [] ->
                     none
             end
     end.
+
+%% Report §11.9, §8.7, Appendix E.28: the refusal of the compiled module
+%% File, found by its namespace, Namespace, under the root Root of the load
+%% path LoadPath (looked_in/3), where Namespace is a named package's or
+%% under it and Root is not that package's build, in the words of the
+%% build's refusal at the file found (packages_namespace/3), whether or not
+%% the package's build holds the module too; none for any other.
+-spec found_out_of_place(file:filename(), file:filename(), [atom()], load_path()) ->
+          none | string().
+found_out_of_place(_Root, _File, _Namespace, #load_path{named = []}) ->
+    none;
+found_out_of_place(Root, File, Namespace, #load_path{named = Named}) ->
+    case package_at(ern_namespace:module_path(Namespace), Named) of
+        none -> none;
+        #named_package{build = Root} -> none;
+        Package -> packages_namespace(File, Namespace, Package)
+    end.
+
+%% Report §11.9: the refusal of the module of Namespace at File, a source
+%% or a compiled module, which stands at the named package Package's
+%% namespace or under it and is not the package's, `src/leaf.ern: Leaf is
+%% the package leaf's, which package.conf names; give leaf another name`,
+%% the part of the path to rename named as §11.1 names a taken segment's
+%% (placed_module/3): the first under its root, which is the package's
+%% name, a file's or a directory's.
+packages_namespace(File, Namespace, #named_package{name = Name} = Package) ->
+    lists:flatten([shown(File), ": ", ern_namespace:text(Namespace), " is ",
+                   packages_own(Package), "; give ", Name, " another name"]).
 
 %% Report §11.9: whose a refused module's namespace is, `the package epx's,
 %% which package.conf names`.
@@ -631,6 +659,13 @@ package_at(Path, Named) ->
         false -> none;
         Package -> Package
     end.
+
+%% Report §11.9: whether the build of the named package at whose namespace
+%% Namespace stands holds its module.
+is_package_held(Namespace, #load_path{named = Named}) ->
+    Path = ern_namespace:module_path(Namespace),
+    #named_package{build = Build} = package_at(Path, Named),
+    filelib:is_regular(filename:join(Build, Path ++ ".erc")).
 
 %% Report §11.1: the refusal of File's module of Namespace, which hides the
 %% module of the library whose build is Library, naming the library or the
@@ -2065,13 +2100,15 @@ type_names(_, Acc) ->
 %% Report §11.1: a module outside the source root is found by its namespace
 %% under the build directory, then under each --load-path root in order,
 %% and one whose source the source root holds under the build directory
-%% alone, and report §11.9: a named package's under its build alone
-%% (compiled_found/3). A stale .erc is no module. User is the module that
-%% uses it, which a refusal names. Reader is the job that reads it: a
-%% build's, `{build, IsRootGiven}`, refuses a .erc whose source the source
-%% root holds and has changed since it was compiled, and a .erc of another
-%% module with the advice of a build given no source root where it was
-%% given none; the shell's, `shell`, compiles such a source itself.
+%% alone, and report §11.9: a named package's under its build, one found
+%% under any other root refused as a .erc of another module is, with the
+%% same effect (compiled_found/3, found_out_of_place/4). A stale .erc is
+%% no module. User is the module that uses it, which a refusal names.
+%% Reader is the job that reads it: a build's, `{build, IsRootGiven}`,
+%% refuses a .erc whose source the source root holds and has changed since
+%% it was compiled, and a .erc of another module with the advice of a
+%% build given no source root where it was given none; the shell's,
+%% `shell`, compiles such a source itself.
 -spec dependency_interface([atom()], [atom()], #{[atom()] => #interface{}}, load_path(),
                            file:filename(), reader()) ->
           {[atom()], #interface{}}.
@@ -2084,8 +2121,12 @@ dependency_interface(User, Dependency, Interfaces,
                              none ->
                                  Relative = ern_namespace:module_path(Dependency) ++ ".erc",
                                  {BuildRoot, filename:join(BuildRoot, Relative)};
-                             Found ->
-                                 Found
+                             {Root, File} = Found ->
+                                 case found_out_of_place(Root, File, Dependency,
+                                                         DependencyRoots) of
+                                     none -> Found;
+                                     Refusal -> fail(Refusal)
+                                 end
                          end,
             Name = ern_namespace:text(Dependency),
             Missing = ["no module ", Name, ", which ", ern_namespace:text(User), " uses: "],
@@ -2197,8 +2238,9 @@ source_uses(Namespace, SourceRoot, DependencyRoots) ->
 %% whose source the source root holds is the source root's, compiled or not,
 %% and its compiled form is the build root's, the load path's first, alone;
 %% a job with no source root, `none`, finds it under any of them. Report
-%% §11.9: a named package's module is its build's alone, and no other
-%% module is.
+%% §11.9: a named package's module is its build's, and no other module is;
+%% one found under another root first is refused by the job that takes it
+%% (looked_in/3, found_out_of_place/4).
 compiled_found(Namespace, LoadPath, GivenRoot) ->
     Path = ern_namespace:module_path(Namespace),
     {SourceRoot, Roots} = looked_in(Path, GivenRoot, LoadPath),
@@ -2227,14 +2269,16 @@ first_holding(Relative, Roots) ->
 
 %% Report §11.1, §4.1: the modules a module outside the build uses, as its
 %% compiled form records them, the form found as dependency_interface/6
-%% finds it; none for a module whose form no root holds, does not read or
-%% is stale, which is no module, and which the build refuses where a
-%% module of its own uses it. A build's order reads each such module here,
-%% first and once, so Say says it here (report §11.1, --verbose).
+%% finds it; none for a module whose form no root holds, does not read,
+%% is stale or stands outside its named package's build (report §11.9),
+%% which is no module, and which the build refuses where a module of its
+%% own uses it. A build's order reads each such module here, first and
+%% once, so Say says it here (report §11.1, --verbose).
 recorded_uses(Namespace, DependencyRoots, SourceRoot, Say) ->
     case compiled_found(Namespace, DependencyRoots, SourceRoot) of
         {Dir, Erc} ->
-            case read_erc(Erc) of
+            case found_out_of_place(Dir, Erc, Namespace, DependencyRoots) =:= none
+                andalso read_erc(Erc) of
                 {ok, #{deps := DependencyHashes} = Chunk} ->
                     case gone(Chunk, Dir, SourceRoot) of
                         false ->
@@ -2337,13 +2381,15 @@ directories(#load_path{roots = Roots}) ->
 
 %% Report §11.1, §11.2, §11.9, §4.2: where the module at the path Path,
 %% `epx/window`, is looked for: the source root SourceRoot, or none, and the
-%% roots of the load path in their order; a named package's module under
-%% that package's build alone, with no source root, and any other under the
-%% source root and the roots that are no named package's build, wherever
-%% the build stands. Of each name this asks whether its first segment is a
-%% named package's, and of each root whether it is a named package's
-%% build, and neither question reads a file; a load path that names no
-%% package asks neither.
+%% roots of the load path in their order; a named package's module with no
+%% source root, under every other root of the load path in its order and
+%% then under that package's build, so that a compiled module found
+%% elsewhere is found first, which the job refuses (found_out_of_place/4),
+%% and any other module under the source root and the roots that are no
+%% named package's build, wherever the build stands. Of each name this
+%% asks whether its first segment is a named package's, and of each root
+%% whether it is a named package's build, and neither question reads a
+%% file; a load path that names no package asks neither.
 -spec looked_in(string(), file:filename() | none, load_path()) ->
           {file:filename() | none, [file:filename()]}.
 looked_in(_Path, SourceRoot, #load_path{roots = Roots, named = []}) ->
@@ -2351,7 +2397,7 @@ looked_in(_Path, SourceRoot, #load_path{roots = Roots, named = []}) ->
 looked_in(Path, SourceRoot, #load_path{roots = Roots, named = Named}) ->
     case package_at(Path, Named) of
         none -> {SourceRoot, [Root || Root <- Roots, not is_build(Root, Named)]};
-        #named_package{build = Build} -> {none, [Build]}
+        #named_package{build = Build} -> {none, [Root || Root <- Roots, Root =/= Build] ++ [Build]}
     end.
 
 %% Whether the root Root is a named package's build.
@@ -2361,7 +2407,10 @@ is_build(Root, Named) ->
 %% Report §8.7, §11.9: each compiled module of the load path with its
 %% root, in the load path's order, under the root that provides it: a
 %% named package's build its package's namespaces alone, and any other root
-%% every namespace but the named packages'. A node's start reads them so.
+%% every namespace but the named packages'; and a module at a named
+%% package's namespace under any root, which a node's start finds as a
+%% lookup does (looked_in/3) and refuses where it stands outside the
+%% package's build (found_out_of_place/4). A node's start reads them so.
 -spec compiled_on(load_path()) -> [{file:filename(), file:filename()}].
 compiled_on(#load_path{roots = Roots, named = Named}) ->
     [{Root, File} || Root <- Roots, File <- compiled_under(Root), is_provided(Root, File, Named)].
@@ -2369,10 +2418,8 @@ compiled_on(#load_path{roots = Roots, named = Named}) ->
 is_provided(_Root, _File, []) ->
     true;
 is_provided(Root, File, Named) ->
-    case package_at(filename:rootname(relative(File, Root)), Named) of
-        none -> not is_build(Root, Named);
-        #named_package{build = Build} -> Root =:= Build
-    end.
+    package_at(filename:rootname(relative(File, Root)), Named) =/= none
+        orelse not is_build(Root, Named).
 
 added({load_path, Dir}) -> [absolute(Dir)];
 added({libs_dir, Dir}) -> application_ebins(Dir);

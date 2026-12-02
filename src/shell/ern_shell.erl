@@ -3262,9 +3262,10 @@ module_loaded(Session, Name, Namespace) ->
 
 %% Report §11.9: the compiled form of a named package's module, its build's
 %% alone, which `:load` takes and compiles no file under the source root at
-%% its namespace, none for one the package's build does not hold, whose
-%% source there is refused as the build refuses it (source_refusal/3), and
-%% not_package for a module of no named package.
+%% its namespace, and refuses where a root before the build holds one
+%% (compiled_of/2); none for one no root holds, whose source there is
+%% refused as the build refuses it (source_refusal/3), and not_package for
+%% a module of no named package.
 package_form(Session, Namespace) ->
     case is_package_module(Session, Namespace) of
         true -> taken_form(Session, Namespace);
@@ -3272,8 +3273,8 @@ package_form(Session, Namespace) ->
     end.
 
 %% Report §11.9: whether the module at Namespace is a named package's,
-%% looked for under its package's build alone and never under the source
-%% root (ern_build:looked_in/3).
+%% looked for under the roots of the load path, its package's build last,
+%% and never under the source root (ern_build:looked_in/3).
 is_package_module(#session{source_root = SourceRoot} = Session, Namespace) ->
     case ern_build:looked_in(ern_namespace:module_path(Namespace), SourceRoot,
                              load_path(Session)) of
@@ -4963,7 +4964,8 @@ load_path(#session{load_path = LoadPath, source_root = SourceRoot}) ->
 
 %% Report §11.2, §11.9: the roots of the session's load path under which
 %% the compiled form of the module at the path Path, `epx/window`, is looked
-%% for, a named package's under its build alone (ern_build:looked_in/3).
+%% for, a named package's under every other root first, where one found is
+%% refused (compiled_of/2), and then under its build (ern_build:looked_in/3).
 form_roots(Session, Path) ->
     {none, Roots} = ern_build:looked_in(Path, none, load_path(Session)),
     Roots.
@@ -4982,36 +4984,43 @@ source_of(#session{source_root = SourceRoot} = Session, Namespace) ->
 %% another module as `ern run` refuses it, and one that holds no interface
 %% the toolchain reads, or whose code the host will not load, as `ern run`
 %% refuses a dependency so (§11), the file named from the working
-%% directory (§11.5).
+%% directory (§11.5). Report §11.9: one at a named package's namespace
+%% under a root other than the package's build is refused as `ern run`
+%% refuses it, before it is read (ern_build:found_out_of_place/4).
 compiled_of(Session, Namespace) ->
     Path = ern_namespace:module_path(Namespace),
     Relative = Path ++ ".erc",
-    case [Candidate || Dir <- form_roots(Session, Path),
-                       Candidate <- [filename:join(Dir, Relative)],
-                       filelib:is_regular(Candidate)] of
-        [File | _] ->
-            case ern_build:regular_bytes(File) of
-                {ok, Beam} ->
-                    case ern_interface:read(Beam) of
-                        {ok, #{interface := #interface{namespace = Namespace},
-                               source_hash := Hash}} ->
-                            case ern_chunk:is_loadable(ern_namespace:erlang_module(Namespace),
-                                                       Beam) of
-                                true -> {ok, File, Beam, Hash};
-                                false -> not_compiled(File)
-                            end;
-                        {ok, #{interface := #interface{namespace = Held}}} ->
-                            {error, unicode:characters_to_binary(ern_build:control_free(
-                                      ern_build:held_another(File, Held, Namespace, rebuild)))};
-                        {error, _} ->
-                            not_compiled(File)
-                    end;
-                {error, Error} ->
-                    {error, unicode:characters_to_binary([ern_build:bytes_text(File), ": ",
-                                                          ern_build:reason(Error)])}
+    case [{Dir, Candidate} || Dir <- form_roots(Session, Path),
+                              Candidate <- [filename:join(Dir, Relative)],
+                              filelib:is_regular(Candidate)] of
+        [{Dir, File} | _] ->
+            case ern_build:found_out_of_place(Dir, File, Namespace, load_path(Session)) of
+                none -> compiled_read(Namespace, File);
+                Refusal -> {error, unicode:characters_to_binary(ern_build:control_free(Refusal))}
             end;
         [] ->
             none
+    end.
+
+%% The compiled form of Namespace at File, read as compiled_of/2 says.
+compiled_read(Namespace, File) ->
+    case ern_build:regular_bytes(File) of
+        {ok, Beam} ->
+            case ern_interface:read(Beam) of
+                {ok, #{interface := #interface{namespace = Namespace}, source_hash := Hash}} ->
+                    case ern_chunk:is_loadable(ern_namespace:erlang_module(Namespace), Beam) of
+                        true -> {ok, File, Beam, Hash};
+                        false -> not_compiled(File)
+                    end;
+                {ok, #{interface := #interface{namespace = Held}}} ->
+                    {error, unicode:characters_to_binary(ern_build:control_free(
+                              ern_build:held_another(File, Held, Namespace, rebuild)))};
+                {error, _} ->
+                    not_compiled(File)
+            end;
+        {error, Error} ->
+            {error, unicode:characters_to_binary([ern_build:bytes_text(File), ": ",
+                                                  ern_build:reason(Error)])}
     end.
 
 not_compiled(File) ->

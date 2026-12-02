@@ -727,35 +727,53 @@ compiled_form(Root, Relative, Text) ->
     Erc.
 
 %% Appendix E.28, report §11.9: Code.load finds a named package's namespace
-%% under that package's build alone, a module at it under the loaded
-%% module's root passed over, and answers Invalid for a file that holds a
-%% module at a named package's namespace outside that package's build; one
-%% in the build loads
+%% under that package's build, and answers Invalid for a module of the
+%% reach at it, or under it, found under another root, though the package's
+%% build holds the module too, the loaded module's root and a
+%% `--load-path` root alike, and for a file given at it outside that
+%% package's build; the same module over a root that holds none loads, and
+%% so does the package's own
 package_namespace_test() ->
     Dir = tmp(),
-    [Pkg, Plug, Decoy] = [filename:join(Dir, Leaf) || Leaf <- ["pkg", "plug", "decoy"]],
+    [Pkg, Plug, Clean, Decoy, Elsewhere] =
+        [filename:join(Dir, Leaf) || Leaf <- ["pkg", "plug", "clean", "decoy", "elsewhere"]],
     Leaf = filename:join(Pkg, "lib/cl_leaf"),
     write(Leaf, "src/cl_leaf.ern", "export let word : String = \"package\"\n"),
+    write(Leaf, "src/cl_leaf/inner.ern", "export let word : String = \"inner\"\n"),
     [Src, Build] = [filename:join(Leaf, Sub) || Sub <- ["src", "build"]],
     ?assertEqual(0, ern_cli:ern(["build", "--source-root", Src, "--build-root", Build, Src])),
     write(Pkg, "package.conf",
           "{\"ernest\": \"0.11.0\",\n"
           " \"packages\": [{\"name\": \"cl_leaf\", \"version\": \"1.0.0\"}]}\n"),
-    User = write(Plug, "cl_user.ern", "let said : Unit = Io.println(ClLeaf.word)\n"),
-    ?assertEqual(0, ern_cli:ern(["build", "--source-root", Plug, "--load-path", Build, User])),
-    write(Decoy, "cl_leaf.ern", "export let word : String = \"decoy\"\n"),
-    built(Decoy, "cl_leaf.ern"),
-    {ok, _} = file:copy(filename:join(Decoy, "cl_leaf.erc"), filename:join(Plug, "cl_leaf.erc")),
+    Users = [write(Plug, "cl_user.ern", "let said : Unit = Io.println(ClLeaf.word)\n"),
+             write(Plug, "cl_inner_user.ern", "let said : Unit = Io.println(ClLeaf.Inner.word)\n")],
+    [?assertEqual(0, ern_cli:ern(["build", "--source-root", Plug, "--load-path", Build, User]))
+     || User <- Users],
+    ok = filelib:ensure_path(Clean),
+    [{ok, _} = file:copy(filename:join(Plug, File), filename:join(Clean, File))
+     || File <- ["cl_user.erc", "cl_inner_user.erc"]],
+    write(Elsewhere, "cl_leaf.ern", "export let word : String = \"decoy\"\n"),
+    write(Elsewhere, "cl_leaf/inner.ern", "export let word : String = \"decoy\"\n"),
+    ?assertEqual(0, ern_cli:ern(["build", Elsewhere])),
+    {ok, _} = file:copy(filename:join(Elsewhere, "cl_leaf.erc"),
+                        filename:join(Plug, "cl_leaf.erc")),
+    ok = filelib:ensure_path(filename:join(Decoy, "cl_leaf")),
+    {ok, _} = file:copy(filename:join(Elsewhere, "cl_leaf/inner.erc"),
+                        filename:join(Decoy, "cl_leaf/inner.erc")),
     Paths = lists:join("\", \"", [filename:join(Plug, "cl_user.erc"),
+                                  filename:join(Clean, "cl_inner_user.erc"),
                                   filename:join(Plug, "cl_leaf.erc"),
+                                  filename:join(Clean, "cl_user.erc"),
                                   filename:join(Build, "cl_leaf.erc")]),
     Main = write(Dir, "main.ern",
                  "export fn main() : Unit =\n"
                  "    List.forEach([\"" ++ Paths ++ "\"],\n"
                  "                 fn(path) = Io.println(Io.show(Code.load(Path(path)))))\n"),
     built(Dir, "main.ern"),
-    ?assertEqual([<<"package">>, <<"Right(Unit)">>, <<"Left(Io.Invalid)">>, <<"Right(Unit)">>],
-                 ran(filename:rootname(Main) ++ ".erc", ["--package-dir", Pkg])).
+    ?assertEqual([<<"Left(Io.Invalid)">>, <<"Left(Io.Invalid)">>, <<"Left(Io.Invalid)">>,
+                  <<"package">>, <<"Right(Unit)">>, <<"Right(Unit)">>],
+                 ran(filename:rootname(Main) ++ ".erc",
+                     ["--package-dir", Pkg, "--load-path", Decoy])).
 
 %% Appendix E.28, report §11.9: Code.load answers Invalid for a file given
 %% in a named package's build at another namespace than the package's, and

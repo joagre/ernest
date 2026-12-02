@@ -10313,11 +10313,11 @@ compiled_elsewhere(Dir, Relative, Text, Destination) ->
     ok.
 
 %% report §11.9, §4.2, §11.1, §11.2: a named package's namespace, and every
-%% namespace under it, is found under that package's build alone, by `ern
-%% build`, `ern doc`, `ern run` and `ern test`: a module at it under the
-%% build root, which is also the loaded module's root, or under a
-%% `--load-path` root is passed over; and the package's build provides no
-%% other namespace, a module at another's path in it being no module
+%% namespace under it, is found under that package's build, by `ern build`,
+%% `ern doc`, `ern run` and `ern test`, where no other root holds a module
+%% at it (package_namespace_found_elsewhere/0); and the package's build
+%% provides no other namespace, a module at another's path in it being no
+%% module
 package_namespace_lookup_test_() ->
     {timeout, 60, fun() -> in_directory(tmp(), fun package_namespace_lookup/0) end}.
 
@@ -10327,11 +10327,6 @@ package_namespace_lookup() ->
     named_package(".", "nl_leaf", "1.0.0", "package"),
     compiled_elsewhere(Elsewhere, "nl_other.ern", "export fn word() : String =\n    \"other\"\n",
                        "lib/nl_leaf/build/nl_other.erc"),
-    Decoy = filename:join(Elsewhere, "decoy"),
-    compiled_elsewhere(Decoy, "nl_leaf.ern", "export fn hello() : Int =\n    7\n",
-                       "nl_leaf.erc"),
-    compiled_elsewhere(Decoy, "nl_leaf/inner.ern", "export fn word() : Int =\n    8\n",
-                       filename:join(Decoy, "nl_leaf/inner.erc")),
     write(".", "package.conf", manifest_of([{"nl_leaf", "1.0.0"}])),
     write(".", "nl_main.ern",
           "export fn main() : Unit =\n    Io.println(NlLeaf.hello() <> NlLeaf.Inner.word())\n"),
@@ -10340,26 +10335,93 @@ package_namespace_lookup() ->
           "    Test.Case(name = \"found\",\n"
           "              run = fn() = Test.equal(NlLeaf.hello(), \"package\"))\n"),
     write(".", "nl_other_user.ern", "export fn main() : Unit =\n    Io.println(NlOther.word())\n"),
-    ?assertEqual({0, <<>>}, said(["build", "--load-path", Decoy, "nl_main.ern"])),
-    ?assertEqual({0, <<>>}, said(["build", "--load-path", Decoy, "nl_checked.ern"])),
-    ?assertEqual({0, <<"packageinner\n">>}, said(["run", "--load-path", Decoy, "nl_main.erc"])),
-    {0, Read} = said(["run", "--verbose", "--load-path", Decoy, "nl_main.erc"]),
+    ?assertEqual({0, <<>>}, said(["build", "nl_main.ern"])),
+    ?assertEqual({0, <<>>}, said(["build", "nl_checked.ern"])),
+    ?assertEqual({0, <<"packageinner\n">>}, said(["run", "nl_main.erc"])),
+    {0, Read} = said(["run", "--verbose", "nl_main.erc"]),
     ?assertNotEqual(nomatch, binary:match(Read, <<"read NlLeaf from lib/nl_leaf/build/nl_leaf.erc\n"
                                                   "read NlLeaf.Inner from"
                                                   " lib/nl_leaf/build/nl_leaf/inner.erc\n">>)),
-    ?assertEqual({0, <<"found: passed\n1 case, 0 failed\n">>},
-                 said(["test", "--load-path", Decoy, "nl_checked.erc"])),
-    {0, Page} = said(["doc", "--load-path", Decoy, "nl_main.ern"]),
+    ?assertEqual({0, <<"found: passed\n1 case, 0 failed\n">>}, said(["test", "nl_checked.erc"])),
+    {0, Page} = said(["doc", "nl_main.ern"]),
     ?assertMatch({_, _}, binary:match(Page, <<"# Ernest module NlMain\n">>)),
     {1, Unfound} = said(["build", "nl_other_user.ern"]),
     ?assertMatch({_, _}, binary:match(Unfound, <<"NlOther">>)),
     ?assertNot(filelib:is_file("nl_other_user.erc")).
 
+%% report §11.9, §11.1, §11.2: a compiled module at a named package's
+%% namespace, or under it, under a root of the load path other than that
+%% package's build, is refused where a job looks for it, in the words of the
+%% build's refusal at the file found, though the package's build holds the
+%% module too: by `ern build` and `ern doc` of a module that uses it, which
+%% fail that file alone, and by `ern run`, `ern test` and `ern shell` given
+%% a file, before anything runs; under the root of the module built or run,
+%% which is the build root too, and under a `--load-path` root
+package_namespace_found_elsewhere_test_() ->
+    {timeout, 60, fun() -> in_directory(tmp(), fun package_namespace_found_elsewhere/0) end}.
+
+package_namespace_found_elsewhere() ->
+    write(".", "lib/nf_leaf/src/nf_leaf/inner.ern", "export fn word() : String =\n    \"inner\"\n"),
+    named_package(".", "nf_leaf", "1.0.0", "package"),
+    write(".", "package.conf", manifest_of([{"nf_leaf", "1.0.0"}])),
+    Both = "NfLeaf.hello() <> NfLeaf.Inner.word()",
+    write(".", "nf_main.ern", ["export fn main() : Unit =\n    Io.println(", Both, ")\n"]),
+    write(".", "nf_checked.ern",
+          ["let found : Test.Case(Never) =\n"
+           "    Test.Case(name = \"found\", run = fn() = Test.equal(", Both,
+           ", \"packageinner\"))\n"]),
+    ?assertEqual({0, <<>>}, said(["build", "nf_main.ern"])),
+    ?assertEqual({0, <<>>}, said(["build", "nf_checked.ern"])),
+    Elsewhere = tmp(),
+    compiled_elsewhere(Elsewhere, "nf_leaf.ern", "export fn hello() : String =\n    \"decoy\"\n",
+                       "nf_leaf.erc"),
+    compiled_elsewhere(Elsewhere, "nf_leaf/inner.ern",
+                       "export fn word() : String =\n    \"decoy\"\n", "decoy/nf_leaf/inner.erc"),
+    Jobs = [{"build", "nf_main.ern"}, {"doc", "nf_main.ern"}, {"run", "nf_main.erc"},
+            {"test", "nf_checked.erc"}, {"shell", "nf_main.erc"}],
+    [?assertEqual(refusal(Job, "nf_leaf.erc: NfLeaf is the package nf_leaf's, which package.conf"
+                               " names; give nf_leaf another name"),
+                  said([Job, Given]))
+     || {Job, Given} <- Jobs],
+    ok = file:delete("nf_leaf.erc"),
+    [?assertEqual(refusal(Job, "decoy/nf_leaf/inner.erc: NfLeaf.Inner is the package nf_leaf's,"
+                               " which package.conf names; give nf_leaf another name"),
+                  said([Job, "--load-path", "decoy", Given]))
+     || {Job, Given} <- Jobs].
+
+%% report §11.9, §11.2: a program built with a module of its own, run once a
+%% manifest names a package at that module's namespace, is refused at the
+%% module beside it, where the package's build holds no such module and
+%% where it holds one of the same interface. A regression test, of the
+%% run the log's *A Compiled Module at a Named Package's Namespace Is
+%% Refused* names: the first said `no module PlBig, which PlMain uses, on
+%% the load path`, and the second ran the package's module
+package_namespace_named_later_test_() ->
+    {timeout, 60, fun() -> in_directory(tmp(), fun package_namespace_named_later/0) end}.
+
+package_namespace_named_later() ->
+    write(".", "pl_big.ern", "export fn one() : Int =\n    100\n"),
+    write(".", "pl_main.ern", "export fn main() : Unit =\n    Io.println(Io.show(PlBig.one()))\n"),
+    ?assertEqual({0, <<>>}, said(["build", "pl_big.ern"])),
+    ?assertEqual({0, <<>>}, said(["build", "pl_main.ern"])),
+    ?assertEqual({0, <<"100\n">>}, said(["run", "pl_main.erc"])),
+    write(".", "lib/pl_big/package.conf", manifest_of([])),
+    write(".", "lib/pl_big/VERSION", "1.0.0\n"),
+    write(".", "package.conf", manifest_of([{"pl_big", "1.0.0"}])),
+    Refused = refusal("run", "pl_big.erc: PlBig is the package pl_big's, which package.conf names;"
+                             " give pl_big another name"),
+    ?assertEqual(Refused, said(["run", "pl_main.erc"])),
+    write(".", "lib/pl_big/src/pl_big.ern", "export fn one() : Int =\n    1\n"),
+    in_directory("lib/pl_big",
+                 fun() -> ?assertEqual(0, ern_err(["build", "--build-root", "build", "src"])) end),
+    ?assertEqual(Refused, said(["run", "pl_main.erc"])).
+
 %% report §11.9, §11.1: a module outside the named packages, its source
 %% under no named package's `src`, at a named package's namespace or under
 %% it, is refused by `ern build` and `ern doc`, which fail that file alone,
-%% as a module that does not compile fails: a module that uses the
-%% namespace is compiled against the package's build
+%% as a module that does not compile fails, the refusal naming the part of
+%% the path to rename, a directory or a file, as a taken segment's does: a
+%% module that uses the namespace is compiled against the package's build
 package_namespace_refused_test_() ->
     {timeout, 60, fun() -> in_directory(tmp(), fun package_namespace_refused/0) end}.
 
@@ -10373,9 +10435,10 @@ package_namespace_refused() ->
     %% of its name
     Refused = fun(Job) ->
                   refused_lines(Job, ["src/nr_leaf/util.ern: NrLeaf.Util is the package"
-                                      " nr_leaf's, which package.conf names",
+                                      " nr_leaf's, which package.conf names; give nr_leaf"
+                                      " another name",
                                       "src/nr_leaf.ern: NrLeaf is the package nr_leaf's, which"
-                                      " package.conf names"])
+                                      " package.conf names; give nr_leaf another name"])
               end,
     Tree = ["--source-root", "src", "--build-root", "build", "src"],
     ?assertEqual(Refused("build"), said(["build" | Tree])),
@@ -10385,16 +10448,15 @@ package_namespace_refused() ->
     ?assertEqual({0, <<"package\n">>}, said(["run", "build/nr_main.erc"])),
     ?assertEqual(Refused("doc"), said(["doc" | Tree])),
     ?assertNot(filelib:is_file("build/nr_leaf.md")),
-    ?assertEqual(refusal("build", "src/nr_leaf.ern: NrLeaf is the package nr_leaf's, which"
-                                  " package.conf names"),
-                 said(["build", "--source-root", "src", "src/nr_leaf.ern"])),
-    ?assertEqual(refusal("doc", "src/nr_leaf.ern: NrLeaf is the package nr_leaf's, which"
-                                " package.conf names"),
-                 said(["doc", "--source-root", "src", "src/nr_leaf.ern"])).
+    [?assertEqual(refusal(Job, "src/nr_leaf.ern: NrLeaf is the package nr_leaf's, which"
+                               " package.conf names; give nr_leaf another name"),
+                  said([Job, "--source-root", "src", "src/nr_leaf.ern"]))
+     || Job <- ["build", "doc"]].
 
-%% report §11.9, §11.2: `ern run` and `ern test` refuse a file given at a
-%% named package's namespace or under it, outside that package's build,
-%% before anything runs, and run one given in it
+%% report §11.9, §11.2: `ern run`, `ern test`, and `ern shell` given a file,
+%% refuse a file given at a named package's namespace or under it, outside
+%% that package's build, before anything runs, in the words of a module
+%% found there, and `ern run` runs one given in it
 package_namespace_given_file_test_() ->
     {timeout, 60, fun() -> in_directory(tmp(), fun package_namespace_given_file/0) end}.
 
@@ -10407,14 +10469,14 @@ package_namespace_given_file() ->
     {ok, _} = file:copy("lib/ng_epx/build/ng_epx.erc", "build/ng_epx.erc"),
     {ok, _} = file:copy("lib/ng_epx/build/ng_epx/tool.erc", "build/ng_epx/tool.erc"),
     ?assertEqual({0, <<"epx\n">>}, said(["run", "lib/ng_epx/build/ng_epx/tool.erc"])),
-    [?assertEqual(refusal(Job, "build/ng_epx/tool.erc holds NgEpx.Tool, the package ng_epx's,"
-                               " which package.conf names"),
+    [?assertEqual(refusal(Job, "build/ng_epx/tool.erc: NgEpx.Tool is the package ng_epx's,"
+                               " which package.conf names; give ng_epx another name"),
                   said([Job, "build/ng_epx/tool.erc"]))
-     || Job <- ["run", "test"]],
-    [?assertEqual(refusal(Job, "build/ng_epx.erc holds NgEpx, the package ng_epx's, which"
-                               " package.conf names"),
+     || Job <- ["run", "test", "shell"]],
+    [?assertEqual(refusal(Job, "build/ng_epx.erc: NgEpx is the package ng_epx's, which"
+                               " package.conf names; give ng_epx another name"),
                   said([Job, "build/ng_epx.erc"]))
-     || Job <- ["run", "test"]].
+     || Job <- ["run", "test", "shell"]].
 
 %% report §11.9, §11.2: `ern run`, `ern test`, and `ern shell` given a file,
 %% refuse a compiled module given in a named package's build at another
@@ -10459,8 +10521,8 @@ package_tested_directory() ->
     write(".", "tested/zz_checked.ern", Checked),
     ?assertEqual({0, <<"found: passed\n1 case, 0 failed\n">>},
                  said(["test", "tested/zz_checked.erc"])),
-    ?assertEqual(refusal("test", "tested/pt_epx.erc holds PtEpx, the package pt_epx's, which"
-                                 " package.conf names"),
+    ?assertEqual(refusal("test", "tested/pt_epx.erc: PtEpx is the package pt_epx's, which"
+                                 " package.conf names; give pt_epx another name"),
                  said(["test", "tested"])).
 
 %% Under the working directory, the trial's package that loads a package, as
@@ -10574,7 +10636,7 @@ package_build_trial_at_package_namespace_test() ->
                      trial(),
                      write(".", "src/leaf.ern", "export fn hello() : String =\n    \"app\"\n"),
                      ?assertEqual(refusal("build", "src/leaf.ern: Leaf is the package leaf's, which"
-                                                   " package.conf names"),
+                                                   " package.conf names; give leaf another name"),
                                   trial_built(trial_entries())),
                      ?assert(filelib:is_regular("build/app.erc"))
                  end).
