@@ -1,6 +1,6 @@
 # A file read through one open
 
-Status: probes run and the proposal written, 2026-12-02. **Decided** with the user that day: the mechanism, an open file as a process, that it is read and not written, and that it has no `give`. Two points wait, each marked: that `readRange` stays, and the names. The plan's MVP 4.5, item 186, and issue 30 of Ernest's tracker.
+Status: probes run and the proposal written, 2026-12-02. **Decided** with the user that day: the mechanism, an open file as a process, that it is read and not written, that it has no `give`, and that `readRange` goes. The names wait. The plan's MVP 4.5, item 186, and issue 30 of Ernest's tracker.
 
 ## The question
 
@@ -8,7 +8,7 @@ Every function of `Fs` takes a path, and each call opens its path anew (report A
 
 A server that sends a large file a piece at a time meets it at a deploy. Issue 30's run sent a body of the announced 20,000,000 bytes, 10,878,976 of the old file and 9,121,024 of the new. `rsync`, and every deploy that writes a file beside its place and renames it in, does this to a server it does not know.
 
-E.17 states today's rule. The question is whether `Fs` gains a read that holds one file across calls, and in what form.
+E.17 states today's rule. The question is whether `Fs` gains a read that holds one file across calls, and in what form, and what then becomes of `readRange`.
 
 ## What the host gives
 
@@ -34,7 +34,7 @@ Two of these decide the form. On the host an open file belongs to one process an
 ```
 abstract type FileMsg // what an open file takes
 Fs.open : (Path, Int) -> Either(Io.Error, Address(FileMsg)) // a regular file, opened for reading
-Fs.readOpen : (Address(FileMsg), Int, Int, Int) -> Either(Io.Error, Bytes) // up to count bytes from offset, as readRange reads a path
+Fs.readOpen : (Address(FileMsg), Int, Int, Int) -> Either(Io.Error, Bytes) // up to count bytes from offset, fewer at the end of the file and none past it; an offset or a count below 0 is 0
 Fs.statOpen : (Address(FileMsg), Int) -> Either(Io.Error, Entry) // the open file as it is now, its path the one it was opened by
 Fs.close : (Address(FileMsg)) -> Unit
 ```
@@ -44,18 +44,18 @@ A server opens the file, reads its entry for the response's length and date, rea
 1. **`open` opens what the path names at that call**, its links followed, for reading. It answers as `read` answers for a path: `Left(NotFound)`, `Left(Denied)`, `Left(Invalid)`, and `Left(NotAFile)` for anything but a regular file. At the limit of open files and at a full table of processes it answers as §12 and §12.5 say.
 2. **Every read through it is of that one file**, whatever its path names later. A file renamed over or removed is read as it was opened.
 3. **The promise is one file, and not one content.** A file written in place while it is open, by `Fs.write`, `Fs.append` or a copy onto it, is read as it is at each read. This is the host's rule, and E.17 would state it.
-4. **`readOpen` reads as `readRange` does**: up to the count of bytes from the offset, fewer at the file's end and none past it, an offset or a count below 0 being 0. The open file keeps no position, so reads by several processes do not disturb each other.
+4. **`readOpen` reads a range**: up to the count of bytes from the offset, fewer at the file's end and none past it, an offset or a count below 0 being 0, as `readRange` reads one today. The open file keeps no position, so reads by several processes do not disturb each other.
 5. **`statOpen` answers the open file's entry**, its size and modification time those of the bytes its reads give. A `stat` of the path promises that of no later read.
 6. **It lives as a socket lives.** Its site is `Fs.open`. The process that called `open` owns it, and it lives until `close`, until it is killed, until a fault ends it, until its owner dies, or until the program ends. It is bound to its node (§3.11). It is a foreign process and no system process, so `Process.live`, `Process.status` and `Process.subscribeFaults` include it. On one that has ended, or that ends while a call waits on it, `readOpen` and `statOpen` answer `Left(Closed)`, and `close` does nothing.
 7. **`close` takes no milliseconds.** It answers once the open file has ended, which waits on the runtime's own process and never on the file's device (E.0 shape rule 8). The host closes the file as the process ends, or, where the host is still making a read, when that read returns.
 8. **`open`, `readOpen` and `statOpen` take milliseconds**, as every request of a file does. A read that answered `Left(Timeout)` is still made by the host, and a later read waits behind it. An `open` that answered `Left(Timeout)` holds nothing: a file the host opens after it is closed at once.
 
-Four things are left out, each on purpose. Point 12 waits for the user, and so do the listing's names.
+Three things are left out, each on purpose, and one function goes. The listing's names wait for the user.
 
 9. **An open file is read, and not written.** Decided. `write`, `append` and `sync` stay the path's. A program writes files of its own, which no stranger renames over between two appends, so no program has shown a write that a path gets wrong. An append by its path follows a log that is rotated, which an open file would not. On the host alone a line of 100 bytes appended by its path costs 7 to 9 µs, and about 1 µs through a file kept open, and nothing is built only to go faster. `Fs` writes at no offset, which an open file that writes would give, and no program has asked for it. A file opened for writing would be a function and a message type of its own.
 10. **There is no `give`.** Decided. A socket is accepted once and a program started once, by a process that hands it on, so each needs a way to change its owner. A file is opened by the process that reads it. A listener and a table of `Ets` have an owner and no `give` either. An open file's address is sent as any address is, and another process reads through it while its owner lives. A process that opens a file and wants another to send it has that one open it: a second `open` may be another file.
 11. **There is no read with a position.** One function reads from any place, and a second that reads on from the last would add a state that two readers share.
-12. **`readRange` stays as it is**: one range by a path, in one call, with nothing to close. It promises nothing across calls, which E.17 says.
+12. **`readRange` goes**, in the release that brings `open`. Decided. It was added so that a file too large to hold whole could be read a part at a time, which is the loop that mixes two files, and its page and `read`'s teach that loop. The open file does that job soundly. What is left of `readRange` is one range alone, a file's first bytes, which is `open`, `readOpen` and `close`: a composition, which E.0's admission rule 4 does not add, and a second way (principle 2). A `stat` and then a range are two opens of what may be two files, as two ranges are. No program in Ernest's repository calls it, and each of ernest-httpd's three calls follows a `stat`. E.17's sentence on ranges read by several calls goes with it, and the sentence that each call opens its path anew stays.
 
 ## What it costs
 
@@ -63,7 +63,7 @@ Measured with the host alone, a prototype of the process and not the built thing
 
 | | A piece |
 |---|---|
-| By the path, as `Fs` serves a range today: a process, a stat, an open and a close each piece | 19 to 30 µs |
+| By the path, as `readRange` serves a range today: a process, a stat, an open and a close each piece | 19 to 30 µs |
 | Through a process that holds the file open | 5 to 9 µs |
 | The host's read alone | 4 to 7 µs |
 
@@ -87,7 +87,7 @@ So a file sent through one open costs a quarter to a half of what it costs today
 
 ## What an earlier decision said
 
-The log's *A file read in parts*, of 2026-09-29, weighed an open file as a process against `readRange` and took `readRange`. It gave three reasons: a handle and its lifetime in `Fs`, a message for every part, and a concept no program had asked for. A program has now asked. The lifetime is the one a socket and a running program have, under the same owner's rule. And the message costs less than the open and the close it replaces.
+The log's *What `Fs` Holds*, of 2026-09-28, in its paragraph on a file read in parts, weighed an open file as a process against `readRange` and took `readRange`. It gave three reasons: a handle and its lifetime in `Fs`, a message for every part, and a concept no program had asked for. A program has now asked. The lifetime is the one a socket and a running program have, under the same owner's rule. And the message costs less than the open and the close it replaces.
 
 ## Not shown
 
