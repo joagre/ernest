@@ -1,6 +1,6 @@
 # A file read through one open
 
-Status: probes run and the proposal written, 2026-12-02. **Nothing is decided.** The plan's MVP 4.5, item 186, and issue 30 of Ernest's tracker.
+Status: probes run and the proposal written, 2026-12-02. **Decided** with the user that day: the mechanism, an open file as a process. Four points wait, each marked: that it is read and not written, that it has no `give`, that `readRange` stays, and the names. The plan's MVP 4.5, item 186, and issue 30 of Ernest's tracker.
 
 ## The question
 
@@ -29,7 +29,7 @@ Two of these decide the form. On the host an open file belongs to one process an
 
 ## What this proposes
 
-**An open file is a process**, as a socket and a running program are (E.18, E.23). E.0's rule 1 ends on the sentence that decides it: where a value's identity, lifetime or failure is the program's concern, it is a process.
+**An open file is a process**, as a socket and a running program are (E.18, E.23). Decided. E.0's rule 1 ends on the sentence that decides it: where a value's identity, lifetime or failure is the program's concern, it is a process.
 
 ```
 abstract type FileMsg // what an open file takes
@@ -50,7 +50,7 @@ A server opens the file, reads its entry for the response's length and date, rea
 7. **`close` takes no milliseconds.** It answers once the open file has ended, which waits on the runtime's own process and never on the file's device (E.0 shape rule 8). The host closes the file as the process ends, or, where the host is still making a read, when that read returns.
 8. **`open`, `readOpen` and `statOpen` take milliseconds**, as every request of a file does. A read that answered `Left(Timeout)` is still made by the host, and a later read waits behind it. An `open` that answered `Left(Timeout)` holds nothing: a file the host opens after it is closed at once.
 
-Four things are left out, each on purpose.
+Four things are left out, each on purpose. Points 9, 10 and 12 wait for the user, and so do the listing's names.
 
 9. **An open file is read, and not written.** `write`, `append` and `sync` stay the path's. No program has shown a write that a path gets wrong, and an append by its path follows a log that is rotated, which an open file would not.
 10. **There is no `give`.** A socket is accepted once and a program started once, so each needs a way to change its owner. A file is opened by the process that reads it.
@@ -72,6 +72,8 @@ An open and a close, with the process made and ended, took 9 to 19 µs. An open 
 So a file sent through one open costs a quarter to a half of what it costs today. Within a run the process added about 1 µs to the host's read in seven runs of the eight, and 4 µs in one.
 
 ## Weighed and set aside
+
+**The file system's process holding every open file**, a handle being a value. `Fs` has one system process, which today starts a process for each request so that one slow file does not hold up the rest. The host lets only the process that opened a file read it, so the system process would make every read of every open file itself, one at a time. It would watch each handle's owner and close the file at the owner's death, a socket's bookkeeping kept in a table. And the handle would be a value with a lifetime, which E.0's rule 1 refuses. A process for each open file is one process where a file read in 306 pieces starts 306 today.
 
 **A fold over a file's pieces.** One function that opens, calls the program's function for each piece and closes. It hides the same resource: a fold whose caller dies midway needs the owner's rule all the same. It also needs the entry for the headers, an offset for a part of a file, a way to stop early and a rule for what its milliseconds bound, and it is then one server's loop with six arguments. A program writes that loop in a few lines over `open`.
 
