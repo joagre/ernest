@@ -77,7 +77,8 @@ deployed on its own.
 **ernest-epx releases at once after it**, the user's word of 2026-12-02 (the log's *The
 Template and ernest-epx on the Release's Day*): once the release is out, ernest-epx's
 session is asked for a release of its own, its first step the template's tag that item
-197 asks for, since its first user types `make install` there that day. ernest-httpd
+197 asks for, since its first user types `make install` there that day. Its session was
+told so on 2026-12-02, the user's word (*ernest-epx Told of Its Release*). ernest-httpd
 takes that tag at its own next release, as it takes any.
 ernest-http, which item 179 makes, releases on the new Ernest, its floor, before
 ernest-httpd, whose manifest names `http`, the user's word of 2026-12-02 (*ernest-http
