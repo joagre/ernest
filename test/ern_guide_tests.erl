@@ -46,10 +46,12 @@
 %% ern run` names `--config-dir` runs on nodes, and those of the language
 %% guide's §8.1 and §8.2 are tests of their own.
 %%
-%% The language guide's §9.6 makes two packages in a reader's directory,
-%% each block a file of one or a console of commands beside `ern`: a test
-%% of its own replays it (packages/0), and the check above passes over
-%% every block under its heading.
+%% The language guide's §9.6 makes a package in a reader's directory,
+%% installs it into the installation of Ernest and takes it out, and makes
+%% a project that names it, each block a file or a console of commands
+%% beside `ern`: a test of its own replays it over an installation of its
+%% own (packages/0), and the check above passes over every block under its
+%% heading.
 %%
 %% Each block a test here checks is recorded as the test reads it, its
 %% document and its fence's line, for `make unchecked` to read
@@ -598,13 +600,18 @@ services_across_nodes(Base) ->
 
 %% guide/language.md §9.6; report §11.1, §11.7, §11.9: the section replayed
 %% in an empty directory as a reader follows it, its blocks in order. Each
-%% `$` line of its consoles is run as shown by `sh`, this checkout's `bin`
-%% first on the `PATH`, in the directory the commands before it left, and
-%% prints the lines the console shows after it, standard output and
-%% standard error together; it exits with status 1 where those lines begin
-%% with its `ern` job's refusal, `ern build: `, and with 0 otherwise. Each
-%% `ernest` block is written at the path its first line names, and the
-%% `json` block at `chart/package.conf`, when the section reaches it.
+%% `$` line of its consoles is run as shown by `sh`, in the directory the
+%% commands before it left, and prints the lines the console shows after
+%% it, standard error among them; it exits with status 1 where those lines
+%% begin with its `ern` job's refusal, `ern build: `, and 0 otherwise.
+%% Each `ernest` block is written at the path its first line names, and
+%% the `json` block at `chart/package.conf`, when the section reaches it.
+%%
+%% The checkout's `ern` refuses `ern install` (report §11.9), so the
+%% commands run an installation's, made in a moment beside that directory
+%% (ern_helpers:installation/2), its `bin` first on the `PATH`. It holds
+%% no installation's package, which the section's first `ern install`
+%% makes.
 %%
 %% The page cuts a digest short, `bbba7f66…`, and each run's archive has a
 %% digest of its own, since `tar` records times and owners: a digest shown
@@ -614,8 +621,11 @@ services_across_nodes(Base) ->
 %%
 %% A regression test, written after the section; it does not cover what
 %% the prose quotes outside a console, a named package's least version and
-%% a changed entry's refusals among it, nor `--package-dir` of `ern test`
-%% and `ern shell`. Its limit is the sum of its commands' waits, one each
+%% a changed entry's refusals among it, `make install`'s line of the
+%% packages it kept and `ern install`'s refusal of a package that needs a
+%% later version than the one installed, nor `:load Leaf` in `ern shell`
+%% and `--package-dir` of `ern test` and `ern shell`. Its limit is the sum
+%% of its commands' waits, one each
 packages_test_() ->
     Commands = [Command || #block{info = <<"console">>, code = Code} <- section_blocks(?PACKAGES),
                            Command <- replayed_commands(Code)],
@@ -625,7 +635,8 @@ packages() ->
     Base = tmp(),
     Start = filename:join(Base, "section"),
     ok = filelib:ensure_path(Start),
-    Path = filename:absname("../bin") ++ ":" ++ os:getenv("PATH"),
+    Tree = ern_helpers:installation(filename:join(Base, "prefix"), none),
+    Path = filename:join(Tree, "bin") ++ ":" ++ os:getenv("PATH"),
     Blocks = section_blocks(?PACKAGES),
     ?assertNotEqual([], Blocks),
     recorded(?GUIDE, [Number || #block{line = Number} <- Blocks]),

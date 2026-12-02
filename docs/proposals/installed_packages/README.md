@@ -4,7 +4,7 @@ What each file here is, and which is current. The plan's MVP 4.5, item 197.
 
 | File | What it is | Status |
 |---|---|---|
-| [`proposal.md`](proposal.md) | the proposal: the installation holds a package of its own, a job with no manifest takes it as its root package, and `ern install` and `ern uninstall` alone write it | current and ready, the user's word of 2026-12-02: decided, read against its owners and read cold. In the report since 2026-12-02, which now holds where they differ; its code built in part, and the plan's item holds the steps |
+| [`proposal.md`](proposal.md) | the proposal: the installation holds a package of its own, a job with no manifest takes it as its root package, and `ern install` and `ern uninstall` alone write it | built 2026-12-02, the report holding where they differ. It stays until its first user has read it, the user's word, an exception to a built proposal's going, and then goes as one goes |
 
 The report's sentences are written from it (the log's *A Package Installed Once in the Report*), and the code is built from the report, as the plan's item says.
 
@@ -24,7 +24,7 @@ Forms weighed for a package that uses an installed one, and for two installs at 
 
 Read on 2026-12-02, the report's sections, `ern_cli:root_package/3`, `ern_package`, `docs/design/install.md` and ernest-template's Makefile. Each owner the proposal touches, and what it gains or loses when the report is written. The design did not move. Four points came of the reading, each decided with the user that day, and stand last. The log's *A Package Installed Once, Read Against Its Owners* argues them.
 
-- **§11's opening.** The jobs' list gains `ern install` and `ern uninstall`, the first taking one path and the second one name. The sentence on what a job reads from the directory it is started in gains the installation's package, read where the job reads no manifest of a directory. The sentence on whom a job trusts gains that the installation's package is trusted as the toolchain's own tree is. The sentence on two jobs that write one file at once stands: the lock keeps two installs apart.
+- **§11's opening.** The jobs' list gains `ern install` and `ern uninstall`, the first taking one path or none and the second one name. The sentence on what a job reads from the directory it is started in gains the installation's package, read where the job reads no manifest of a directory. The sentence on whom a job trusts gains that the installation's package is trusted as the toolchain's own tree is. The sentence on two jobs that write one file at once stands: the lock keeps two installs apart.
 - **§11.1.** Nothing changes in the defaults. They name the root package's `src` and `build`, and the installation's package has neither, so a file elsewhere takes the working directory as before. `--verbose` writes the manifest it read by its path, and each package's line gains its place where the root package is the installation's.
 - **§11.2.** The load path's sentence stands, since it leaves a named package's place to §11.9. So do a bare node's and the shell's `--source-root`, whose default falls through to the working directory.
 - **§11.7 and §11.8.** `--verbose` gains the two jobs. No option is new, and a refused install exits with status 1 as any refusal does.

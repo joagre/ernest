@@ -1,6 +1,6 @@
 # A package installed once
 
-Status: ready, the user's word of 2026-12-02, and written into the report that day, which holds where the two differ. Its code is built in part, and the plan's MVP 4.5, item 197, holds the steps that follow.
+Status: built, 2026-12-02, the plan's MVP 4.5, item 197. The report holds its rules and holds where the two differ, and the guide's §9.6 shows what one types.
 
 ## The question
 
@@ -72,7 +72,7 @@ ern run web_server.erc
 
 One mechanism, the manifest, with one more place for it.
 
-**The installation holds a package of its own**, in the toolchain's tree at `build/package`: a `package.conf` and a `lib`, as a project has. `epx` installed is `/usr/local/lib/ernest/build/package/lib/epx`: the installed tree is laid out as a checkout's, hence `build`. The first `ern install` makes the package, and its `ernest` names that `ern`'s release. Where there is none, a job has no root package, as today. A checkout of Ernest holds none: `ern install` is refused there, `ern install: this ern runs from its checkout, which holds no package; make install PREFIX=dir installs one that does`.
+**The installation holds a package of its own**, in the toolchain's tree at `build/package`: a `package.conf` and a `lib`, as a project has. `epx` installed is `/usr/local/lib/ernest/build/package/lib/epx`: the installed tree is laid out as a checkout's, hence `build`. The first `ern install` makes the package, and its `ernest` names the release of the `ern` that last wrote it. Where there is none, a job has no root package, as today. A checkout of Ernest holds none: `ern install` is refused there, `ern install: this ern runs from its checkout, which holds no package; make install PREFIX=dir installs one that does`.
 
 **`ern build`, `ern doc`, `ern run`, `ern test` and `ern shell` started where there is no manifest take it as their root package**, where the command gives no `--package-dir`. So does one started in a package and given a path outside it, which reads no manifest today: a program of no package runs the same from every directory that holds no manifest. What the report says of a project's packages then holds of the installation's. An attached shell reads no manifest, as today, and `ern unpack` started where there is none stays refused.
 
@@ -86,9 +86,9 @@ One mechanism, the manifest, with one more place for it.
 2. `package.conf`, `VERSION`, `src`, `ebin` and `priv` are copied into the installation's `lib`, under another name and renamed to the package's once whole, as `ern unpack` writes a package. The directory that stood there, and its archive, are kept aside until the build has passed. The `ebin` is held to `ern unpack`'s tests: no `.beam` named as a module of the host's, of the toolchain's or of another package's.
 3. The entry, the name and the version and no `sha256`, is written into the installation's manifest, in place of an entry of that name.
 4. The installation's packages are built as `ern build` builds a project's. So a package that needs one that is not there, or a later version of it, is refused, and a package that uses the one replaced is compiled again where it is no longer current.
-5. Where the build fails, what the job copied is removed, the directory, the archive and the entry that stood there are put back, and the build runs again. Nothing is installed, and the job's last line says what stays and the way out.
+5. Where the build fails, what the job copied is removed, the directory, the archive and the entry that stood there are put back, and the build runs again. Nothing is installed, and the job's last lines say, for each package that did not build, what stays and the way out.
 
-**`ern install name-version.tar.gz` enters a package from its archive.** The archive, named as `ern unpack` reads one, is copied to the installation's `lib`, its SHA-256 is written into the entry, and it is unpacked by `ern unpack`'s rules, in the place of the directory that stood there, which is kept aside as in step 2. Then steps 4 and 5. So `ern` alone opens an archive, by one set of rules, and the entry holds the digest of the archive opened.
+**`ern install name-version.tar.gz` enters a package from its archive.** The archive, named as `ern unpack` reads one, is copied to the installation's `lib`, its SHA-256 is written into the entry, and it is unpacked by `ern unpack`'s rules but the digest's, in the place of the directory that stood there, which is kept aside as in step 2. Then steps 4 and 5. So `ern` alone opens an archive, by one set of rules, and the entry holds the digest of the archive opened.
 
 **`ern install` with no argument builds what the installation holds.** It is step 4 alone, with nothing to put back, for the packages a new `ern` kept.
 
@@ -100,7 +100,7 @@ The two jobs' own refusals get their texts with the report's sentences: a `dir` 
 
 **One job writes at a time.** The two hold `.unpack` in the installation's `lib` locked for the whole of their work, as `ern unpack` holds a project's (§11.9). A second job waits for the lock.
 
-Each job says nothing but its refusals. `--verbose` adds what `ern build` writes, and `installed epx 0.3.0 as /usr/local/lib/ernest/build/package/lib/epx`.
+Each job says nothing but its refusals and the build's errors. `--verbose` adds what `ern build` writes, and `installed epx 0.3.0 as /usr/local/lib/ernest/build/package/lib/epx` or `uninstalled epx 0.3.0`.
 
 ## What follows
 

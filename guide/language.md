@@ -3277,6 +3277,7 @@ The tools are one command, `ern` (§1), and a mode for Emacs. `ern --help` lists
 - `ern doc file.ern` writes the module's documentation to standard output as CommonMark (report §11.4). It reads the compiled forms of the modules that module uses under the build's roots, so after the directory build above it is given both roots: `ern doc --source-root src --build-root build src/file.ern`. `ern doc src` writes a page for each module under `src` and an `index.md`, and for the standard library's root a `prelude.md` as well. `ern doc --man` renders a manual page instead, to standard output for one module and, for a directory, as a file beside each module, `Ernest.List.3ern`, which `man -l` shows, or `man Ernest.List` once it is installed where `man` looks.
 - `ern format file.ern` lays the module out in the one layout report §11.6 states, and `ern format src` every module under `src`; only line breaks and spaces change, and every comment stays where it was. `ern format --check src` names each module not laid out and changes none; `ern format - < file.ern` writes the module as `ern format` would lay it out, to standard output, and changes nothing.
 - `ern unpack` unpacks each package the program's manifest names from its archive under `lib`, once the archive's digest is its entry's, and reads no network (§9.6, report §11.9).
+- `ern install leaf-1.2.0` puts a package into the installation of Ernest from its directory, or from its archive, `ern install leaf-1.2.0.tar.gz`, and builds it there; `ern uninstall leaf` takes it out, and `ern install` alone builds every installed package again (§9.6, report §11.9).
 
 ### 9.2 Running
 
@@ -3336,7 +3337,7 @@ A program meant to keep running is left to the operating system's service manage
 
 ### 9.6 Packages
 
-A *package* is a directory that holds a *manifest*, the file `package.conf`, with its Ernest under `src` and its version in the file `VERSION`. A program that uses another package's modules names that package in its own manifest, and `ern unpack` unpacks the package's archive under the program's `lib` (report §11.9).
+A *package* is a directory that holds a *manifest*, the file `package.conf`, with its Ernest under `src` and its version in the file `VERSION`. `ern install` puts a package into the installation of Ernest once, and a program in any directory then uses it. A *project*, a directory whose manifest names each package it uses at one version, uses those alone, and `ern unpack` unpacks each from its archive under the project's `lib` (report §11.9).
 
 **A package.** `leaf` is a library of one module, at version 1.2.0:
 
@@ -3355,7 +3356,34 @@ export fn words(text : String) : List(String) =
 
 The manifest's `ernest` is the least release of Ernest the package is written for, and its `packages` names the packages its modules use, here none. The package `leaf` provides the namespace `Leaf` and what stands under it, and no other: its modules are `src/leaf.ern` and those under `src/leaf/`.
 
-A package travels as an archive named by the package's name, `-` and its version, which holds one directory of that name:
+**Installed once.** A program of one file uses `Leaf`, with no manifest of its own:
+
+```ernest
+// words.ern  (namespace Words)
+export fn main() : Unit =
+    Io.println(String.join(Leaf.words("to be or not to be"), " "))
+```
+
+```console
+$ ern install leaf-1.2.0
+$ ern build words.ern
+$ ern run words.erc
+to be or not
+```
+
+`ern install` copies the package's directory into the installation, builds it there, and says nothing. A job started where no `package.conf` stands takes the installation's package as its *root package*, so each installed package's modules stand on its load path, and `:load Leaf` in `ern shell` finds `Leaf` too. The installation stands beneath the prefix Ernest was installed under: one under `/usr/local` takes `sudo ern install`, or `sudo env PATH="$PATH" ern install` where `sudo`'s own `PATH` finds no `erl`, as with an OTP built by kerl, and one that `make install PREFIX=$HOME/.local` made takes no `sudo`.
+
+An installation holds one version of a package. `ern install` of another replaces it and builds again each installed package that uses it, and where that build fails, the version that stood is put back. `ern uninstall leaf` takes the package out:
+
+```console
+$ ern uninstall leaf
+$ ern run words.erc
+ern run: no module Leaf, which Words uses, on the load path
+```
+
+A new Ernest keeps the packages and not their builds, since one `ern` refuses a module another compiled: its `make install` says `kept: leaf 1.2.0; ern install builds them`, and `ern install` with no argument builds them.
+
+**An archive.** A package travels as an archive named by the package's name, `-` and its version, which holds one directory of that name:
 
 ```console
 $ tar -czf leaf-1.2.0.tar.gz leaf-1.2.0
@@ -3363,9 +3391,9 @@ $ sha256sum leaf-1.2.0.tar.gz
 bbba7f66…  leaf-1.2.0.tar.gz
 ```
 
-The digest is 64 hexadecimal digits, cut short on this page. Yours differs, since `tar` records each file's time and owner.
+The digest is 64 hexadecimal digits, cut short on this page. Yours differs, since `tar` records each file's time and owner. `ern install leaf-1.2.0.tar.gz` installs the package from its archive as from its directory.
 
-**A program that names it.** `chart` is a program, and a package too, since it holds a manifest. Its manifest, `chart/package.conf`, names `leaf`:
+**A project.** `chart` is a program, and a package too, since it holds a manifest. Its manifest, `chart/package.conf`, names `leaf`:
 
 ```console
 $ mkdir -p chart/src
@@ -3393,7 +3421,7 @@ export fn main() : Unit =
 
 An entry's `version` is the version the program is built with. Its `url` says where the archive is downloaded from, and its `sha256` is the archive's digest, written whole. `ern unpack` alone reads the two, and refuses an entry without a `sha256` in a line that gives the archive's.
 
-A job started in `chart` reads its manifest. `chart` is then the job's *root package* and `leaf` a *named package*, which stands under the root package's `lib`. A job refuses one that is not there:
+A job started in `chart` reads its manifest. `chart` is then the job's root package, in place of the installation's, and `leaf` a *named package*, which stands under the root package's `lib`; no installed package stands on its load path. A job refuses one that is not there:
 
 ```console
 $ cd chart
@@ -3420,13 +3448,15 @@ A package's Erlang (§8.6) stands compiled under its `ebin`, with its `priv` bes
 
 **Every package is named in the root.** The root package's manifest names every package the program loads, those a named package uses among them. An entry of a named package's manifest says the least version that package works with, and the root package's entry of that name says that version or a later one. `ern build` refuses a build where it does not: `ern build: package.conf: mid 0.4.0 needs leaf from 1.3.0, and the entry for leaf says 1.2.0`.
 
+**A package that uses another.** `mid`, a package whose modules use `Leaf`, names `leaf` in its own manifest at the least version it works with, and is built and tested where it stands as a project is, with an archive of `leaf` under its own `lib`. `ern install` then builds it over the installed `leaf`, and refuses it until a `leaf` of that version or a later one is installed: `ern install: mid 0.4.0 needs leaf from 1.3.0, and leaf 1.2.0 is installed; ern install puts a later one there`.
+
 No job chooses a version. A new version of a package is an edit of its entry, and a job then refuses what stands under `lib`: `ern build: package.conf: the entry for leaf says 1.3.0, and lib/leaf holds 1.2.0; remove it, and ern unpack puts 1.3.0 there`.
 
 **What a digest promises.** `ern unpack` unpacks only an archive whose SHA-256 is its entry's, so what it puts under `lib` is what that archive holds. The digest promises nothing of a `lib` filled by hand or changed since. A build reads `lib` as it stands and holds a named package to its `VERSION` alone, and `ern unpack` passes by a package that stands at its entry's version.
 
 So a checkout linked at `lib/leaf`, a package worked on beside its program, is built as it stands, and so is a file changed after it was unpacked. Removing `lib/leaf` and running `ern unpack` checks the digest again.
 
-**Started from another directory.** A job reads the manifest of the directory it is started in, and looks for none in a directory above. Started elsewhere, the program finds no named package:
+**Started from another directory.** A job reads the manifest of the directory it is started in, and looks for none in a directory above. Started elsewhere, it takes the installation's package, and the program finds no `leaf`, which was uninstalled above. So does a job started below a package's own directory, in its `examples` or its `src`: it runs over the installed version of the package, not over the checkout's.
 
 ```console
 $ cd ..

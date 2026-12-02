@@ -24,7 +24,8 @@ lib/ernest/                      the toolchain's tree, bin/ and build/ as the re
     build/package/               the installation's package, its manifest and lib/, which
                                  ern install and ern uninstall write (report §11.9) and
                                  make install keeps
-    installed                    every file put outside the tree
+    installed                    every file put outside the tree, and the mark of an
+                                 installation, which a checkout lacks (ern_tree:is_installation/0)
 share/man/man1/ern.1             §11 of the report
 share/man/man3/Ernest.*.3ern     the prelude's page, each module's and each library's (report §11.4)
 share/doc/ernest/                the tracked files of report/, guide/, tour/ and examples/, and
@@ -42,7 +43,7 @@ The README is `release/README.md`, the release's: it says how to install from th
 
 Each `.md` of those paths is staged with each link into the checkout, to a file that is not installed, made a link into the repository: on `main` where a checkout is installed, and in the archive at what it was made from, the release's tag, `v<version>`, or the commit (§11.7). A link to one of the paths installed, or to the logo under `assets/`, stays a link to the installed copy, as the guide's links to the examples and to the Emacs README do; the guide's other links outside them, to the log and to `docs/module_doc_template.md`, go to the repository. Every other file is copied as it is. So every link of an installed document names what is installed beside it, or an address.
 
-`tools/install.sh` stages, installs, uninstalls and writes the archive. `make` builds everything installed, the manual pages included, and `make install` stages the checkout in a temporary directory outside it and installs from there, so that one run as another user writes nothing into the checkout. Nothing installed names the prefix, so a prefix moved whole runs where it is moved to.
+`tools/install.sh` stages, installs, uninstalls and writes the archive. `make` builds everything installed, the manual pages included, and `make install` stages the checkout in a temporary directory outside it and installs from there, so that one run as another user writes nothing into the checkout. Nothing installed names the prefix, the installation's manifest among it, so a prefix moved whole runs where it is moved to, its packages with it.
 
 ## The launcher
 
@@ -69,7 +70,7 @@ It needs `sh`, `readlink` and `iconv`, and uses `nproc` or `getconf` where eithe
 
 The tree's `installed` lists every file put outside it, one a line, relative to the prefix, and each directory of the installation's own with a slash after it, `share/doc/ernest/` and each beneath it, each listed before the one that holds it. `make uninstall` removes the files, then those directories, in that order, where they are empty, then the tree, the installed packages with it; a file of the user's in `share/man/man3` stays, and so does every directory the prefix shares.
 
-`make install` over an installation already in the prefix removes the files and directories the old tree lists the same way, and everything of the tree but `build/package`. There it removes each package's `build`, `lib/<name>/build`, which a new `ern` refuses, and keeps the rest where it stands: the manifest, each package's directory, the archives, the lock and any leftover of an install. Nothing is moved aside, and `installed` goes only as the new one is copied over it, so an interrupted run leaves an installation that the next `make install` takes, its packages in place.
+`make install` over an installation already in the prefix removes the files and directories the old tree lists the same way, and everything of the tree but `build/package`. There it removes each package's `build`, `lib/<name>/build`, which a new `ern` refuses, and keeps the rest where it stands: the manifest, each package's directory, the archives, the lock and any leftover of an install. The new tree is copied in entry by entry, so that neither the copy nor its modes reach `build/package`. Nothing is moved aside, and `installed` goes only as the new one is copied over it, so an interrupted run leaves an installation that the next `make install` takes, its packages in place.
 
 Where `make install` keeps a package, it writes one line to standard output, each directory of `build/package/lib` whose name begins with no dot in the C locale's order, by its name and the first line of its `VERSION`, or by its name alone where it has no `VERSION` to read: `kept: epx 0.3.0, http 0.1.0; ern install builds them`. `ern install` with no argument builds them (report §11.9).
 

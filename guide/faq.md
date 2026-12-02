@@ -122,15 +122,15 @@ Three answers exist to the question. Emerald and Obliq keep a moved closure's fr
 
 ### Why does Ernest have packages and no package manager?
 
-A package is a directory with a manifest, and a program's manifest names the packages the program uses. Each travels as an archive, which `ern unpack` unpacks under the program's `lib` (the guide's §9.6). No job resolves a version, and there is no lockfile and no registry (report §11.9).
+A package is a directory with a manifest. `ern install` puts one into the installation of Ernest, whose own manifest names it, and a program outside a project uses it from there; a project's manifest names the packages the project uses, each an archive that `ern unpack` unpacks under the project's `lib` (the guide's §9.6). No job resolves a version, and there is no lockfile and no registry (report §11.9).
 
-Three things then hold of every program, and its files show each. The program's manifest names every package the program loads, those reached through another package among them, each at the version it is built with. So a package that brings a thousand others costs its user a thousand entries.
+Three things then hold of every program, and its files show each. The manifest the program is held to, its project's or the installation's, names every package the program loads, those reached through another package among them, each at the version it is built with. So a package that brings a thousand others costs its user a thousand entries.
 
-Nothing chooses a version. `ern build` holds the manifests to each other, and refuses a package that needs a later version of another than the program's entry says.
+Nothing chooses a version. `ern build` and `ern install` hold the manifests to each other, and refuse a package that needs a later version of another than the one named.
 
-No job runs code of a package while it unpacks or builds it. `ern unpack` reads no network, and a package's code first runs under `ern run`, `ern test` or `ern shell`.
+No job runs code of a package while it unpacks, installs or builds it. `ern unpack` and `ern install` read no network, and a package's code first runs under `ern run`, `ern test` or `ern shell`.
 
-The cost stands beside them: a new version of a package that other packages use is an edit by hand in the program's manifest, since nothing resolves it.
+The cost stands beside them: a new version of a package that other packages use is an edit by hand in the program's manifest, or an install by hand, since nothing resolves it.
 
 None of this makes a package safe to run. A named package's `ebin` holds compiled Erlang, and `--libs-dir` lets in any library of the host's. What holds is that no package is loaded unnamed.
 

@@ -95,7 +95,7 @@ text(Name) ->
 %% fields in the order given, two spaces a level, and a line feed at its
 %% end: the layout `ern config` writes `ernest.conf` in, and `ern install`
 %% the installation's manifest.
--spec written(value() | map()) -> iodata().
+-spec written(value() | map()) -> iolist().
 written(Value) ->
     json:format(Value, fun ordered/3, #{indent => 2}).
 
