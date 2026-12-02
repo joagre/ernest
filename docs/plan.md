@@ -74,6 +74,12 @@ Site's Deployment Built*). Until then the site stays as it runs, Ernest 0.12.0
 under ernest-httpd 0.2.0, the user's word of 2026-12-01: ernest-httpd 0.3.0 is not
 deployed on its own.
 
+**ernest-epx releases at once after it**, the user's word of 2026-12-02 (the log's *The
+Template and ernest-epx on the Release's Day*): once the release is out, ernest-epx's
+session is asked for a release of its own, its first step the template's tag that item
+197 asks for, since its first user types `make install` there that day. ernest-httpd
+takes that tag at its own next release, as it takes any.
+
 Ernest's session deploys the server from its release archive
 by its README, as a stranger does, and files what it meets on that tracker. Step 5's quote
 of `ern config`'s refusal of `--listen` follows issue 3's text, built after 0.12.0, and
@@ -171,6 +177,11 @@ user meets the gap now, and item 179 would make every first hour meet it.
     and their texts. One agent's build.
   - **`ern install` in its three forms, and `ern uninstall`**, with the lock and what is
     put back, tested against a staged installation. One agent's build.
+  - **ernest-template** is asked on its tracker for `make install` and `make uninstall`
+    in a library, and for its dependent's test under the field, with an archive of the
+    commit that builds `ern install`, so that its session builds them against it and its
+    tag is out the day the release is (the log's *The Template and ernest-epx on the
+    Release's Day*).
   - **The installation**: `tools/install.sh` keeps the packages across a new `ern` and
     removes each package's build, and `docs/design/install.md` and
     `docs/development.md` say so.
@@ -178,8 +189,6 @@ user meets the gap now, and item 179 would make every first hour meet it.
     a package built over the installation, then the project that names exact versions;
     the FAQ's answer on a package manager, the site's Projects page, and the known
     issues' line.
-  - **ernest-template** is asked on its tracker for `make install` and `make uninstall`
-    in a library, and for its dependent's test under the field.
 
   `make test-full` passes before the commit that closes the item. Item 179 is read again
   against the proposal before item 179 is built.
