@@ -95,8 +95,9 @@ decided with the user.
 **The items stand in the order they are taken**, decided with the user on 2026-11-28 (the
 log's *MVP 4.5's Order*), each pair of items read for whether one needs what the other
 shows, builds or decides, and whether both write one sentence. Item 2 moved to the top on
-2026-11-29 (*Item 2 First*), and item 197 above it on 2026-12-02 (*A Package Installed
-Once* and *Item 197 First*).
+2026-11-29 (*Item 2 First*), item 197 above it on 2026-12-02 (*A Package Installed
+Once* and *Item 197 First*), and items 183 and 182 out of the round that day (*Items 183 and
+182 Before the Round*).
 
 **The order, and what each item waits for.** The item taken next is the first below that
 waits for nothing. One that waits is passed, and is taken when what it waits for comes,
@@ -107,18 +108,21 @@ before whatever is in hand then. An item that closes moves to *Closed*.
 | 1 | 197, a package installed once | its proposal decided and read against its owners | one cold reading, its first user's reading, and the user's word that it is ready |
 | 2 | 2, what a purge needs | the reading made, the forms kept compact built, a let-go proposed | two measures, and the user's word on the let-go |
 | 3 | 185, the shell's cap read | not begun | its date, around 2027-01-28 |
-| 4 | 186, a file read through one open | built | the milestone's release, which closes it |
-| 5 | 4, whether `Tcp` hands a listener over | not begun | ernest-httpd's proposal for new code while it serves |
-| 6 | the round, items 176 and 177, an area at a time, each with the items under it in the order they stand | not begun | the user's word that it opens |
-| 6a | Processes, with items 174 and 113 | | |
-| 6b | The language's rules, with items 169, 170, 171 and 181 | | |
-| 6c | The library, with items 175 and 179 | | item 179 for item 197 as well |
-| 6d | The toolchain, the shell and the documents, with items 1, 172, 173, 182 and 183 | | |
-| 7 | 167, the map's square | its report to OTP written, to be filed on 2026-12-28 (`docs/otp_bugs.md`) | OTP's answer to report 28 |
-| 8 | the release | | the round built |
+| 4 | 183, `ern doc --man` writes its pages under `man3/` | not begun | nothing |
+| 5 | 182, a type's example and its module's told apart by `ern test` | not begun | nothing: it opens with a name decided with the user |
+| 6 | 186, a file read through one open | built | the milestone's release, which closes it |
+| 7 | 4, whether `Tcp` hands a listener over | not begun | ernest-httpd's proposal for new code while it serves |
+| 8 | the round, items 176 and 177, an area at a time, each with the items under it in the order they stand | not begun | the user's word that it opens |
+| 8a | Processes, with items 174 and 113 | | |
+| 8b | The language's rules, with items 169, 170, 171 and 181 | | |
+| 8c | The library, with items 175 and 179 | | item 179 for item 197 as well |
+| 8d | The toolchain, the shell and the documents, with items 1, 172 and 173 | | |
+| 9 | 167, the map's square | its report to OTP written, to be filed on 2026-12-28 (`docs/otp_bugs.md`) | OTP's answer to report 28 |
+| 10 | the release | | the round built, item 179 in it, and so item 197 |
 
-**What is next is the round**, since each item above it waits. It was placed to wait for
-the launch's first weeks, and the user says when it opens.
+**What is next is item 183**, the first that waits for nothing, and item 182 after it. The
+round follows them. It was placed to wait for the launch's first weeks, and the user says
+when it opens.
 
 ### First, a package installed once
 
@@ -208,6 +212,19 @@ let-go has waited since that day (*A Let-Go Waits*).
   made while 20 or more ran, and the most at once. `shell.most-at-once` in
   `site/deploy/config.json` and the slice's `CPUQuota` are sized again from them, with the
   machine's size, which the user decides that day, 8 GB or 4.
+- **183. `ern doc --man` writes its pages under `man3/`**, issue 18 of Ernest's tracker,
+  ernest-epx's, taken with the user on 2026-11-29 (the log's *The Applications' Eighteen
+  Issues, Read*). A page stands in the directory its module's `.erc` has (§11.4), where
+  `man -M` finds none, and Ernest's installation, the template and ernest-epx each copy
+  the pages into one `man3/`. The pages are written under `doc-root`'s `man3/`, one
+  directory, §11.4's sentence and what it says of a page written again follow, and the
+  Makefile's copy goes. The template's session is told once it is built.
+- **182. A type's example and its module's told apart by `ern test`**, issue 17 of
+  Ernest's tracker, ernest-epx's, taken with the user on 2026-11-29 (the log's *The
+  Applications' Eighteen Issues, Read*). Where a module declares a type and a module of
+  the type's name stands beside it, each with an example, both cases are
+  `Shapes.Circle example 1` (§11.2), and a failure's line read alone names either. The
+  case's name is decided with the user, and §11.2's sentence follows.
 
 ### Then what a running program meets
 
@@ -487,19 +504,6 @@ Item 176's *the toolchain*, item 177's other families and the parts 0.11.0 left 
 
   Item 177's *P3 12*, a binding's form holding its name, changes the same layout and is
   decided with it.
-- **182. A type's example and its module's told apart by `ern test`**, issue 17 of
-  Ernest's tracker, ernest-epx's, taken with the user on 2026-11-29 (the log's *The
-  Applications' Eighteen Issues, Read*). Where a module declares a type and a module of
-  the type's name stands beside it, each with an example, both cases are
-  `Shapes.Circle example 1` (§11.2), and a failure's line read alone names either. The
-  case's name is decided with the user, and §11.2's sentence follows.
-- **183. `ern doc --man` writes its pages under `man3/`**, issue 18 of Ernest's tracker,
-  ernest-epx's, taken with the user on 2026-11-29 (the log's *The Applications' Eighteen
-  Issues, Read*). A page stands in the directory its module's `.erc` has (§11.4), where
-  `man -M` finds none, and Ernest's installation, the template and ernest-epx each copy
-  the pages into one `man3/`. The pages are written under `doc-root`'s `man3/`, one
-  directory, §11.4's sentence and what it says of a page written again follow, and the
-  Makefile's copy goes. The template's session is told once it is built.
 
 ### Last
 
