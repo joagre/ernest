@@ -1,6 +1,6 @@
 # A file read through one open
 
-Status: probes run and the proposal written, 2026-12-02. **Decided** with the user that day, each of its five points: the mechanism, an open file as a process, that it is read and not written, that it has no `give`, that `readRange` goes, and the names. Read cold once that day, by a reader who knew other systems' file interfaces and saw none of the reasoning, and mended by what the reading found. Read against each owner that day, which its directory's README holds. The user says when it is ready. The plan's MVP 4.5, item 186, and issue 30 of Ernest's tracker.
+Status: probes run and the proposal written, 2026-12-02. **Decided** with the user that day, each of its five points: the mechanism, an open file as a process, that it is read and not written, that it has no `give`, that `readRange` goes, and the names. Read cold once that day, by a reader who knew other systems' file interfaces and saw none of the reasoning, and mended by what the reading found. Read against each owner that day, which its directory's README holds. **Ready**, the user's word of that day: the report's sentences are written from it, read cold, and the code follows. The plan's MVP 4.5, item 186, and issue 30 of Ernest's tracker.
 
 ## The question
 

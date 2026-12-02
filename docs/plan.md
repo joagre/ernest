@@ -181,7 +181,7 @@ Item 185 is taken on its date, before whatever item is in hand then.
 
 ### Then what a running program meets
 
-Item 186's proposal is decided, read cold and read against its owners, and waits for the user's word that it is ready. Item 4 is taken when ernest-httpd's proposal comes.
+Item 186's proposal is ready, and its report sentences are the next work. Item 4 is taken when ernest-httpd's proposal comes.
 
 - **186. A file read through one open**, issue 30 of Ernest's tracker, found 2026-11-30
   by ernest-httpd's session (the log's *A File Read in Ranges Is Read by Its Path*). Each
@@ -196,25 +196,31 @@ Item 186's proposal is decided, read cold and read against its owners, and waits
   or with its owner. It sets aside a fold over a file's pieces, a read that refuses a file
   that changed, and a hard link of the program's own.
 
-  Decided with the user: the mechanism (the log's *An Open File Is a Process*), that an
-  open file is read and not written (*An Open File Is Read*), that it has no `give` (*An
-  Open File Has No Give*), and that `readRange` goes in the release that brings `open`,
-  where the proposal first had it stay (*`readRange` Goes With the Open File*), and the
-  names (*The Open File's Names, and the Whole Read Cold*).
+  Decided with the user that day, each in its entry of the log: the mechanism (*An Open
+  File Is a Process*), read and not written (*An Open File Is Read*), no `give` (*An Open
+  File Has No Give*), `readRange` gone in the release that brings `open` (*`readRange`
+  Goes With the Open File*), the names (*The Open File's Names, and the Whole Read Cold*),
+  and nothing that asks whether a path still names the open file (*The Open File, Read
+  Against Its Owners*). It was read cold by one reader with no sight of the reasoning and
+  mended by what the reading found (*The Open File, Read Cold*), and read against its
+  owners.
 
-  It was read cold that day by one reader with no sight of the session's reasoning, as a
-  programmer who knows the file interfaces of other systems, since the whole changed
-  under its five decisions and the user doubted its shape. The reader found the
-  interface an ordinary one and eight findings, each mended in the proposal (the log's
-  *The Open File, Read Cold*). Decided with the user after it: nothing asks whether a path
-  still names the open file, which the reading showed the host could answer. The gap the
-  reading met in `libs/crypto`, which hashes no file in pieces, has its line in the known
-  issues.
+  **Ready**, the user's word of 2026-12-02 (*The Open File's Proposal Is Ready*). What
+  follows, in order:
 
-  It was read against each owner that day, and the directory's README holds what each
-  gains or loses (the log's *The Open File, Read Against Its Owners*). To decide with the
-  user: whether the proposal is ready. Then the report's sentences are written, §3.11's
-  and `docs/soundness.md`'s paragraph among them, and read cold, and the code follows.
+  1. The session writes the report's sentences, as the README's *Read against its owners*
+     lists them owner by owner: E.17, E.1, E.0, §3.11, §8.6, §11.2 and E.28, with
+     `docs/soundness.md`'s *What crosses* in the same commit, and the log's entry.
+  2. One reader reads those sentences cold, §3.11 being a rule of §3, and what it finds is
+     mended before any code.
+  3. One agent builds it from the report and the README's *For the build*: the open
+     file's process in the runtime, `Fs`'s four functions and its page, a test for each
+     sentence E.17 gains, `readRange` removed with its clause, its tests and its bench
+     row, and `docs/design/runtime.md`. It measures a read through an open file against
+     the host's read and a socket's. `make test-full` passes before the commit that
+     closes the item.
+  4. The release's note says that `readRange` went and what to write. Issue 30 is
+     answered when the release is out, and ernest-httpd's session told of the archive.
 - **4. Whether `Tcp` hands a listener over**, feedback 261, added with the user on 2026-11-17
   (the log's *The Server's Answers*, its paragraph *A listener handed over*): a listener
   given to another process, or a listen beside a live one, so that a program takes new code
