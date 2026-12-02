@@ -1,6 +1,6 @@
 # A package installed once
 
-Status: written 2026-12-02 from the report, the code and one measurement. **The form and the eight decisions are decided** with the user that day, each by the entry of the log its section names. It is not yet ready: it is read against each owner it touches first, and the user says when. The plan's MVP 4.5, item 197.
+Status: written 2026-12-02 from the report, the code and one measurement. **The form and the eight decisions are decided** with the user that day, each by the entry of the log its section names. **It is not ready, and its direction is open again**: the user found the whole too complicated that day, a second mechanism beside the manifest, and asked that the seam of *Beside `ern unpack`* be closed (the log's *Two Mechanisms, Doubted*). Decisions 2, 3, 4 and 8 change with the answer, and nothing here is built from until it is given. The plan's MVP 4.5, item 197.
 
 ## The need
 

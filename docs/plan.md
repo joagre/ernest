@@ -141,8 +141,12 @@ It is built in the milestone's one release with item 179.
   - the first hour gains one `ern install`, and item 179's examples stay one file each
     (*The First Hour Over an Installed Package*).
 
-  The proposal is not yet ready: it is read against each owner it touches, and the user
-  says when. Item 179 is read again against this item before it is built.
+  The proposal is not ready, and a decision waits for the user: whether a package used
+  outside a project keeps a mechanism of its own, as the list above has it, or rides on
+  the manifest, the installation holding one that a job reads where its directory holds
+  none (the log's *Two Mechanisms, Doubted*). The second changes the list's second,
+  third, fourth and last lines. Item 179 is read again against this item before it is
+  built.
 
 ### Then what a purge needs
 
