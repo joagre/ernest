@@ -107,46 +107,37 @@ First*): a first user meets the gap now, and item 179 would make every first hou
 It is built in the milestone's one release with item 179.
 
 - **197. A package installed once**, a proposal first, decided with the user on 2026-12-02
-  (the log's *A Package Installed Once*). A package reaches a program only by a manifest
-  in the program's directory with the package under its `lib`, or by `--load-path` and
-  `--libs-dir` at each command (§11.2, §11.9), so a file in another directory, and
-  `ern shell` started there, use no package installed once. Without it, item 179 would make
-  the first hour meet it, `examples/web_server.ern`, one file, becoming a directory with
-  a manifest. The form taken: one version of a package for each installation, as a library of Appendix G
-  has, put there by a build against what the installation holds; another version stays
-  the manifest's. The proposal is
+  (the log's *A Package Installed Once*). The first user's case: a package's author runs
+  `make install` in the package, once, and then uses it with no manifest, no `lib` and
+  no flag, in `ern shell` and in a file of one module in any directory. Today a package
+  reaches a program only by a manifest in the program's directory, or by `--load-path`
+  and `--libs-dir` at each command (§11.2, §11.9). Without the item, item 179 would
+  make the first hour meet it, `examples/web_server.ern`, one file, becoming a directory
+  with a manifest.
+
+  The direction, decided with the user on 2026-12-02 (the log's *Two Mechanisms,
+  Doubted* and *The Installation Holds a Manifest*): one mechanism, the manifest. The
+  installation holds a package of its own in the toolchain's tree, a `package.conf` and
+  a `lib`, and a job started where there is no manifest takes it as its root package. A
+  first form, an installed package with a mechanism of its own and two jobs, was decided
+  that day in eight entries of the log and found too complicated.
+
+  The proposal is
   [`proposals/installed_packages/proposal.md`](proposals/installed_packages/proposal.md),
-  written 2026-12-02 (the log's *A Package Installed Once, Proposed*), with a
-  recommendation for each decision below.
+  rewritten on that direction and not ready. To decide with the user, each with the
+  proposal's recommendation:
+  - `ern install dir`, and the same given an archive, which the package's `make install`
+    calls: a hand over the manifest, `ern unpack` and the build, and no mechanism of
+    its own;
+  - a program's own module at an installed package's namespace refused, as a project's
+    is at a named package's;
+  - a failed install puts back what stood there;
+  - no job removes a package.
 
-  Decided with the user on 2026-12-02, each by its entry of the log:
-  - an installed package stands in the toolchain's tree, `build/packages/<name>`, beside
-    the libraries, tied to the `ern` that built it by its place (*An Installed Package
-    Stands in the Tree*);
-  - a job installs it, `ern install dir`, from a package's directory, and `ern uninstall
-    name` removes it (*`ern install` and `ern uninstall`*);
-  - an install that replaces a package another installed package's manifest names is
-    refused, naming that one (*An Install Refuses What Would Leave a Dependent Stale*);
-  - a new `ern` keeps none: `make install` removes the packages with the old tree and
-    names each (*The Packages Go With the Tree*);
-  - a job that reads a manifest finds no installed package, so the manifest wins whole
-    and not name by name, and a project with a manifest names each package it uses, as
-    today (*A Manifest Finds No Installed Package*);
-  - a node reads the installed packages' modules at its start, about 1 ms a module, and
-    a bare node holds those of its installation (*A Node Reads the Installed Packages*);
-  - the argument of *A Libs Flag Instead of the Environment* is met as a library of
-    Appendix G meets it, by the `ern` the command names, and two installations of one
-    release may hold different packages (*The Libs Flag's Argument, Met by the
-    Installation*);
-  - the first hour gains one `ern install`, and item 179's examples stay one file each
-    (*The First Hour Over an Installed Package*).
-
-  The proposal is not ready, and a decision waits for the user: whether a package used
-  outside a project keeps a mechanism of its own, as the list above has it, or rides on
-  the manifest, the installation holding one that a job reads where its directory holds
-  none (the log's *Two Mechanisms, Doubted*). The second changes the list's second,
-  third, fourth and last lines. Item 179 is read again against this item before it is
-  built.
+  What stands of the first form: the place is the toolchain's tree; `make install` of a
+  new `ern` removes the packages with the old tree and names each; a node reads their
+  modules at its start; and item 179's examples stay one file each. Item 179 is read
+  again against this item before it is built.
 
 ### Then what a purge needs
 
