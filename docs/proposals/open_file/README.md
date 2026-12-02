@@ -4,7 +4,7 @@ What each file here is, and which is current. The plan's MVP 4.5, item 186, and 
 
 | File | What it is | Status |
 |---|---|---|
-| [`proposal.md`](proposal.md) | the proposal: an open file is a process, opened for reading by `Fs.open`, read by `Fs.readAt` and `Fs.statOpen`, and ended by `Fs.close` or with its owner | current; written 2026-12-02, each of its five points decided with the user that day, read cold once and mended; not ready, the owners' reading to come |
+| [`proposal.md`](proposal.md) | the proposal: an open file is a process, opened for reading by `Fs.open`, read by `Fs.readAt` and `Fs.statOpen`, and ended by `Fs.close` or with its owner | current; written 2026-12-02, each of its points decided with the user that day, read cold once and mended, and read against its owners; the user says when it is ready |
 | `probes/host.erl` | what the host answers of a file kept open: a read after a rename over its path, after a removal and after a write in place, a read by another process, the opener's death, the open file's entry, and a replaced file's device and inode | OTP alone: `erlc host.erl && erl -noshell -pa . -run host main DIR`, `DIR` a directory to write in, once on each file system |
 | `probes/cost.erl` | a 20 MB file read in pieces of 64 KiB by its path, through a process that holds it open, and by the host's read alone; an open and a close; what 1,000 open files hold | OTP alone: `erlc cost.erl && erl -noshell -pa . -run cost main DIR` |
 | `probes/append.erl` | a line of 100 bytes appended by its path, as `Fs.append` writes one, and written through a file kept open | OTP alone: `erlc append.erl && erl -noshell -pa . -run append main DIR` |
@@ -13,24 +13,25 @@ What each file here is, and which is current. The plan's MVP 4.5, item 186, and 
 
 Nothing flows from it into the report until the user says it is ready.
 
-## To read before it is ready
+## Read against its owners
 
-Each owner the proposal touches, and what the reading must settle there.
+Read on 2026-12-02. Each owner the proposal touches, and what it gains or loses when the report is written.
 
-- Appendix E.17, whole: the opening's sentence that every function is a primitive reaching the file system's process, the sentence that each call opens its path anew, whose half on ranges read by several calls goes, the sentence that names the functions that work on regular files, and the listing, which loses `readRange`.
-- Appendix E.1: `Closed` among the constructors `Fs` answers.
-- Appendix E.0: shape rule 2, a second kind's names and `open` among the acts that open a resource; shape rule 8, `close` beside `Tcp.close` and the sentence that a request of a file has no `Forever` form.
-- §3.11: an open file's address among the resources bound to their node, and `Fs.FileMsg` among the bound message types. A rule of §3 changes, so `docs/soundness.md`'s paragraph is rewritten with it, and the sentences get their cold reading before the code.
-- §6.6 and §7.4: what a call on an open file that has ended answers, and that no `Forever` form is added.
-- §6.9: the site of an open file.
-- §8.6: an open file with a read under way among what holds a program from its end.
-- §11.2: an open file among what a shell's input owns.
-- §12 and §12.5: the limit of open files and a full table of processes, at `open`.
-- Appendix E.21: `Process.live`, `Process.status` and `Process.subscribeFaults` on an open file, and what `Process.status` reads of a wait on one.
-- `docs/design/runtime.md`: the open file's process beside a socket's and a running program's.
-- The guide, where it teaches `Fs`, and `Fs`'s manual page: `read`'s sentence that a file too large to hold whole is read with `readRange` names `open`. The page says that an open file holds one of the host's open files until it ends, so that a process that lives long closes on each path, and that a read to an announced size ends on a read of no bytes too.
-- What `readRange` leaves: `ern_fs`'s clause and `range/3`, its tests in `ern_stdlib_tests`, and its row of the bench. The release's note says that it went and what to write.
-- Issue 30, answered when the build is released, and ernest-httpd's session told of the archive and that `readRange` is gone from it.
+- **Appendix E.17.** Its opening has every function reach the file system's process: `open` does, and `readAt`, `statOpen` and `close` reach the open file's process, each through a call private to the module, as E.18's opening has it of a socket. A call of `readAt` or `statOpen` has a time of its own, as a path's request has, since the open file's process is held while the host reads and cannot answer by a time itself; `close` takes none. The sentence that each call opens its path anew stays, said of every function that takes a path, a `stat` and a `read` among them, and its half on ranges goes. `open` takes `readRange`'s place among the functions that work on regular files. The listing loses `readRange` and gains the type and the four functions. The open file's paragraphs are the proposal's points 1 to 8, with what is left out said where a reader would look for it: no position, no write, no `give`.
+- **Appendix E.1.** `Fs`'s constructors gain `Closed`.
+- **Appendix E.0.** Admission rule 2's sentence on what is read in pieces of bytes and has no line form gains an open file. Shape rule 2's sentence on how a resource's opening is named gains a file kept open, `open`, and its sentence on a second kind gains `statOpen` beside `closeListener`. Shape rule 8 stands as it is: `close` waits on a process of the runtime's own, and a request of a file still has no `Forever` form.
+- **§3.11.** A resource is the address of a socket, a listener, a program the runtime started or an open file, and `Fs.FileMsg` is bound with the three message types. A rule of §3 changes, so `docs/soundness.md`'s *What crosses* names an open file's message type in the same commit, and the sentences are read cold before the code.
+- **§6.6 and §7.4.** Nothing changes: both speak of a `Forever` form, and an open file has none.
+- **§6.9.** Nothing changes: E.17 states the site, `Fs.open`, with no line, as E.18 states a socket's.
+- **§8.6.** The sentence on what holds a program from ending for want of progress names a listener and a socket, and gains an open file, which the runtime counts as it counts them. An open file with no read under way holds nothing.
+- **§11.2.** An open file joins what an input's process owns and the session says at its end, `Fs.open ended with f`, with E.17 among the appendices cited.
+- **§12 and §12.5.** Nothing changes: §12's sentence on an operation that would open a file beyond the limit covers `open`, and E.17's own on a full table of processes does.
+- **Appendix E.21.** Nothing changes: E.17 says, as E.18 does of a socket, that an open file is a foreign process and no system process, so `Process.live`, `Process.status` and `Process.subscribeFaults` include it.
+- **Appendix E.28.** An open file joins what a binding of a load may open and its evaluator then owns. It counts as ended only when it has ended, having no state that is spent as a closed connection is.
+- **`docs/design/runtime.md`.** The file system's section gains the open file's process, and the passages on a load's evaluator and on what is spent name it.
+- **`Fs`'s manual page.** `read`'s sentence that a file too large to hold whole is read with `readRange` names `open`. The page says that an open file holds one of the host's open files until it ends, so that a process that lives long closes on each path, and that a read to an announced size ends on a read of no bytes too. The guide teaches `Fs.read` and `Fs.write` alone and does not change.
+- **What `readRange` leaves.** `ern_fs`'s clause and `range/3`, its tests in `ern_stdlib_tests`, and its row of the bench. The release's note says that it went and what to write.
+- **Issue 30.** Answered when the build is released, and ernest-httpd's session told of the archive and that `readRange` is gone from it.
 
 ## For the build
 

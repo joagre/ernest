@@ -181,7 +181,7 @@ Item 185 is taken on its date, before whatever item is in hand then.
 
 ### Then what a running program meets
 
-Item 186's proposal is decided point by point and read cold, and two decisions wait for the user. Item 4 is taken when ernest-httpd's proposal comes.
+Item 186's proposal is decided, read cold and read against its owners, and waits for the user's word that it is ready. Item 4 is taken when ernest-httpd's proposal comes.
 
 - **186. A file read through one open**, issue 30 of Ernest's tracker, found 2026-11-30
   by ernest-httpd's session (the log's *A File Read in Ranges Is Read by Its Path*). Each
@@ -206,14 +206,15 @@ Item 186's proposal is decided point by point and read cold, and two decisions w
   programmer who knows the file interfaces of other systems, since the whole changed
   under its five decisions and the user doubted its shape. The reader found the
   interface an ordinary one and eight findings, each mended in the proposal (the log's
-  *The Open File, Read Cold*). To decide with the user: that nothing asks whether a path
-  still names the open file, which the reading showed the host could answer; and what
-  becomes of the gap the reading met in `libs/crypto`, which hashes no file in pieces.
+  *The Open File, Read Cold*). Decided with the user after it: nothing asks whether a path
+  still names the open file, which the reading showed the host could answer. The gap the
+  reading met in `libs/crypto`, which hashes no file in pieces, has its line in the known
+  issues.
 
-  The proposal is not ready. It is read against each owner its directory's README lists
-  first, and the user then says whether it is.
-  When it is ready it is read against each owner its directory's README lists, then the
-  report's sentences are written and read cold, §3.11 among them, and the code after.
+  It was read against each owner that day, and the directory's README holds what each
+  gains or loses (the log's *The Open File, Read Against Its Owners*). To decide with the
+  user: whether the proposal is ready. Then the report's sentences are written, §3.11's
+  and `docs/soundness.md`'s paragraph among them, and read cold, and the code follows.
 - **4. Whether `Tcp` hands a listener over**, feedback 261, added with the user on 2026-11-17
   (the log's *The Server's Answers*, its paragraph *A listener handed over*): a listener
   given to another process, or a listen beside a live one, so that a program takes new code
