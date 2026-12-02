@@ -104,7 +104,7 @@ Keeps the Program* and *Http's Errors in Words*), and item 197 to the top on
 
 Item 197 was placed first on 2026-12-02 with the user (the log's *Item 197 First*): a first
 user meets the gap now, and item 179 would make every first hour meet it. Its proposal is
-written and decided, and its build is not planned yet.
+written and decided, and its build is not planned yet, the items after it going on.
 
 - **197. A package installed once**, a proposal, decided with the user on 2026-12-02 (the
   log's *A Package Installed Once*). The first user's case: a package's author runs
@@ -129,8 +129,8 @@ written and decided, and its build is not planned yet.
   lists, then the report's sentences are written, and the code after them. Item 179 is
   read again against it before item 179 is built.
 
-  A decision for the user stands with it: what is taken meanwhile, the items after it
-  in their order, as with item 2's let-go, or nothing of the milestone until it is read.
+  The items after it are taken meanwhile in their order, decided with the user that day
+  (the log's *Item 197 Matures*), as with item 2's let-go. Item 179 alone waits for it.
 
 ### Then what a purge needs
 
