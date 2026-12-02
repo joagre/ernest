@@ -140,8 +140,7 @@ user meets the gap now, and item 179 would make every first hour meet it.
 - **197. A package installed once**, a proposal, decided with the user on 2026-12-02 (the
   log's *A Package Installed Once*). The first user's case: a package's author runs
   `make install` in the package, once, and then uses it with no manifest, no `lib` and
-  no flag, in `ern shell` and in a file of one module in any directory, and builds a
-  package that uses it where that one stands, with no `lib`. Today a package
+  no flag, in `ern shell` and in a file of one module in any directory. Today a package
   reaches a program only by a manifest in the program's directory, or by `--load-path`
   and `--libs-dir` at each command (§11.2, §11.9). Without the item, item 179 would
   make the first hour meet it, `examples/web_server.ern`, one file, becoming a directory
@@ -151,11 +150,10 @@ user meets the gap now, and item 179 would make every first hour meet it.
   [`proposals/installed_packages/proposal.md`](proposals/installed_packages/proposal.md):
   one mechanism, the manifest. The installation holds a package of its own in the
   toolchain's tree, a job started where there is no manifest takes it as its root
-  package, and `ern install` and `ern uninstall` alone write it, one at a time. A
-  manifest may say that its packages are the installation's, `"lib": "installation"`,
-  and a package is then built where it stands over those it names. The log's entries of
-  2026-12-02 argue it, from *Two Mechanisms, Doubted* on, the last two *A Package Built
-  Over the Installation* and *One Install at a Time*.
+  package, and `ern install` and `ern uninstall` alone write it, one at a time. The
+  log's entries of 2026-12-02 argue it, from *Two Mechanisms, Doubted* on. A field
+  that built a package over the installation's packages was taken out that day, before
+  any code held it (*The Field Taken Out*); its line stands in the known issues.
 
   The proposal is ready, the user's word of 2026-12-02 (the log's *A Package Installed
   Once, Its Proposal Is Ready*). It is decided, read against its owners, whose gains its
@@ -172,22 +170,20 @@ user meets the gap now, and item 179 would make every first hour meet it.
     for every root package, a given `.erc` there in the same words, and the build's
     refusal of a source there gains its way out: one agent's build, which needs nothing
     of the rest.
-  - **The installation's package and the field**: the default root package of the five
-    jobs, which builds none and holds none of the build's rules, `"lib": "installation"`,
-    and their texts. One agent's build.
+  - **The installation's package**: the default root package of the five jobs, which
+    builds none and holds none of the build's rules, and its texts. One agent's build.
   - **`ern install` in its three forms, and `ern uninstall`**, with the lock and what is
     put back, tested against a staged installation. One agent's build.
   - **ernest-template** is asked on its tracker for `make install` and `make uninstall`
-    in a library, and for its dependent's test under the field, with an archive of the
-    commit that builds `ern install`, so that its session builds them against it and its
-    tag is out the day the release is (the log's *The Template and ernest-epx on the
-    Release's Day*).
+    in a library, with an archive of the commit that builds `ern install`, so that its
+    session builds them against it and its tag is out the day the release is (the log's
+    *The Template and ernest-epx on the Release's Day*).
   - **The installation**: `tools/install.sh` keeps the packages across a new `ern` and
     removes each package's build, and `docs/design/install.md` and
     `docs/development.md` say so.
   - **The documents**: the guide's 9.1, and 9.6 opening with the installed package, then
-    a package built over the installation, then the project that names exact versions;
-    the FAQ's answer on a package manager, the site's Projects page, and the known
+    the project that names exact versions, a package that uses an installed one among
+    them; the FAQ's answer on a package manager, the site's Projects page, and the known
     issues' line.
 
   `make test-full` passes before the commit that closes the item. Item 179 is read again

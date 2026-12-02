@@ -1547,14 +1547,14 @@ Every technical term this report introduces, with a gloss and the section that d
 - **loss** — a connection closed by the network, by the host for its silence or at a faulty frame, and not by a node's end in order. §8.7.
 - **mailbox** — the queue of values a process receives. §6.
 - **mailbox type** — the `M` in `(A) -> B receiving M`; the type of the process's mailbox. §6.1.
-- **manifest** — `package.conf`, the file that makes a directory a package: the least release of Ernest the package is written for, an entry for each package its modules use, directly or through another package, and, where it says so, that those packages are the installation's. §11.9.
+- **manifest** — `package.conf`, the file that makes a directory a package: the least release of Ernest the package is written for, and an entry for each package its modules use, directly or through another package. §11.9.
 - **`match`** — the pattern-matching expression form. §5.9.
 - **measure** — one of the host's measures a node runs, `cpu`, `memory` or `disk`, named in `ernest.conf`. §12.5, Appendix C.
 - **member** — an operator, `compare` or `negate` of a type, in the type's nested namespace, reached by its operator or `compare` alone. §4.2, §4.5, §4.9.
 - **module** — a single Ernest source file (`.ern`); the unit of compilation and namespace. §4.1.
 - **monitor** — `monitor(p, wrap)`; sends `wrap(d)` to the caller when the process `p` dies. §6.9, §9.5.
 - **named field** — a field on a constructor identified by name, not position. §3.5.
-- **named package** — a package the root package's manifest names, which stands under the root package's `lib`, or under the installation's package's where the manifest says so. §11.9.
+- **named package** — a package the root package's manifest names, which stands under the root package's `lib`. §11.9.
 - **namespace** — the dotted prefix of a name; equal to the module's path. §4.2.
 - **`Never`** — the type with no values; as a mailbox type, a process that cannot receive. §3.7, §6.8.
 - **node** — one running runtime, started with a configuration directory and identified by its key. §8.3, §8.7.
