@@ -131,11 +131,11 @@ It is built in the milestone's one release with item 179.
     names each (*The Packages Go With the Tree*);
   - a job that reads a manifest finds no installed package, so the manifest wins whole
     and not name by name, and a project with a manifest names each package it uses, as
-    today (*A Manifest Finds No Installed Package*).
+    today (*A Manifest Finds No Installed Package*);
+  - a node reads the installed packages' modules at its start, about 1 ms a module, and
+    a bare node holds those of its installation (*A Node Reads the Installed Packages*).
 
   To decide with the user, in the proposal's order, each read against its owner:
-  - what an installed package costs a node, which reads every module of its load path at
-    its start (§8.7);
   - how the argument of *A Libs Flag Instead of the Environment* is met;
   - what the first hour does under item 179, which is read again against this item
     before it is built.
@@ -410,8 +410,9 @@ Item 176's *the library's functions* and *the system's modules and the terminal*
     lists the package;
   - ernest-httpd's manifest names `http`, and the site's deployment,
     `site/deploy/README.md`, still fetches one archive of the server's;
-  - a node that runs a spawned function over `Http` holds the package, by its own
-    manifest, since a package's shim is each node's to hold (§8.7).
+  - a node that runs a spawned function over `Http` holds the package, by its
+    installation or by its own manifest, since a package's shim is each node's to hold
+    (§8.7).
 
 #### The toolchain, the shell and the documents
 

@@ -1,6 +1,6 @@
 # A package installed once
 
-Status: written 2026-12-02 from the report, the code and one measurement. Decided with the user that day: the form (the log's *A Package Installed Once*) decision 1 (*An Installed Package Stands in the Tree*), decision 2 (*`ern install` and `ern uninstall`*) decision 3 (*An Install Refuses What Would Leave a Dependent Stale*) decision 4 (*The Packages Go With the Tree*) and decision 5 (*A Manifest Finds No Installed Package*). **Decisions 6 to 8 are not decided**, and each has a recommendation below. The plan's MVP 4.5, item 197.
+Status: written 2026-12-02 from the report, the code and one measurement. Decided with the user that day: the form (the log's *A Package Installed Once*) decision 1 (*An Installed Package Stands in the Tree*), decision 2 (*`ern install` and `ern uninstall`*) decision 3 (*An Install Refuses What Would Leave a Dependent Stale*) decision 4 (*The Packages Go With the Tree*) decision 5 (*A Manifest Finds No Installed Package*) and decision 6 (*A Node Reads the Installed Packages*). **Decisions 7 and 8 are not decided**, and each has a recommendation below. The plan's MVP 4.5, item 197.
 
 ## The need
 
@@ -93,7 +93,7 @@ The cost: a project that has a manifest uses no installed package. A new project
 
 ### 6. What it costs a node
 
-**Its modules are read at each start of a node on that installation**, as each library's are, and the report says so in §8.7's sentence.
+Decided 2026-12-02. **Its modules are read at each start of a node on that installation**, as each library's are, and the report says so in §8.7's sentence.
 
 Measured on the main machine: a node's start with forty more modules on its load path, thirty definitions each, against the same start without them, fifteen runs each, interleaved. The medians are 578 ms and 538 ms: about 1 ms a module.
 
@@ -122,7 +122,7 @@ ern build web_server.ern
 ern run web_server.erc
 ```
 
-Item 179's bullet on the examples then reads: `web_server.ern` and `fetch.ern` stay one file each and go to the package's repository as its examples, since Ernest's own tests cannot build a program over a package Ernest does not hold. Its bullet on a node changes as decision 6 says. Both are item 179's to decide when it is read again.
+Item 179's bullet on the examples then reads: `web_server.ern` and `fetch.ern` stay one file each and go to the package's repository as its examples, since Ernest's own tests cannot build a program over a package Ernest does not hold. That is item 179's to decide when it is read again. Its bullet on a node says what decision 6 decided.
 
 ernest-template's `make install` says `nothing to install` of a library today. Whether it calls `ern install` is that repository's, asked on its tracker once this is built.
 
