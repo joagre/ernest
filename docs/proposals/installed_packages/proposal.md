@@ -54,6 +54,7 @@ Then `make`, `make test` and `make install` as above, with no `lib` and no `ern 
 ern install dir                    # a package's directory
 ern install name-version.tar.gz    # or its archive
 ern uninstall name
+ern install                        # after a new Ernest: builds them all again
 ```
 
 `--verbose` names the `package.conf` a job read.
@@ -61,7 +62,7 @@ ern uninstall name
 **Three things to know.**
 
 - An installation holds one version of a package. Installing another replaces it and compiles the packages that use it again. Where that build fails, the old one is put back.
-- A new `ern` keeps no package, since a compiled module belongs to the `ern` that built it. After a new Ernest is installed, `make install` runs in each package again.
+- A new `ern` keeps the packages and builds them again, since a compiled module belongs to the `ern` that built it. After a new Ernest is installed, `ern install` with no argument does it, once, in their order.
 - A job is started at the top of a package's checkout. A directory below it, `examples` among them, holds no manifest, so a job started there takes the installed `epx` and not the checkout's.
 
 Once `Http` is a package (the plan's item 179), its examples stay one file each:
@@ -112,6 +113,8 @@ A manifest without the field reads as it does today. In the manifest of a packag
 
 **`ern install name-version.tar.gz` enters a package from its archive.** The archive, named as `ern unpack` reads one, is copied to the installation's `lib`, its SHA-256 is written into the entry, and it is unpacked by `ern unpack`'s rules, in the place of the directory that stood there, which is kept aside as in step 2. Then steps 4 and 5. So `ern` alone opens an archive, by one set of rules, and the entry holds the digest of the archive opened.
 
+**`ern install` with no argument builds what the installation holds.** It is step 4 alone, with nothing to put back, for the packages a new `ern` kept.
+
 **`ern uninstall name` takes a package out**: its directory, its archive and its entry. It is steps 4 and 5 with nothing in the package's place, so a package that another still needs is not removed: `ern uninstall: package.conf: mid 1.0.0 needs leaf from 1.0.0, and no entry names leaf`.
 
 The two jobs' own refusals get their texts with the report's sentences: a `dir` that lacks one of the three, a `src` with no one namespace at its top, an archive not named as one, a name that is not installed, and a tree the user may not write.
@@ -124,7 +127,7 @@ Each job says nothing but its refusals. `--verbose` adds what `ern build` writes
 
 ## What follows
 
-- **A package's place ties it to the `ern` that built it.** An installation moved whole keeps its packages.
+- **A package's place ties it to its installation.** An installation moved whole keeps its packages.
 - **One version of a package for each installation.** The manifest has one entry for a name. Another version at the same time is a project with a manifest, or a second installation under a prefix of its own.
 - **A project sees none of the installation's packages unless its manifest says so**, and then those it names and no other. A job has one root package, and its packages stand in one place. So a project's text says all that it builds with, and installing a package for one program changes nothing that a project with a `lib` of its own runs.
 - **A package builds where it stands over what `ern install` will let it see**, the installed packages its manifest names. One it uses and does not name is refused at the line that uses it. Its own modules are held to the package's namespace only at the install.
@@ -133,7 +136,7 @@ Each job says nothing but its refusals. `--verbose` adds what `ern build` writes
 - **A package owns its namespace.** A program's own module at an installed package's namespace is refused, as a project's is: `util.ern: Util is the package util's, which /usr/local/lib/ernest/build/package/package.conf names; give util another name, or start the job where a package.conf of its own stands`. A program built before the install is refused at its run, by the same text at its `.erc`. So an install can stop an unrelated program on that machine from building, and one already built from running. That program gives its module another name, or holds a manifest of its own. So can a program's module that hides a library of the toolchain's own which an installed package uses: a session and a node, which take every installed package, refuse it, where `ern run` does not.
 - **A job started below a package's directory reads no manifest**, since no job looks upward for one, and takes the installation's package: `cd src && ern build foo.ern`. Before `foo` is installed it builds, and sees every installed package. After, it is refused at `foo`'s own namespace, and the refusal says where to start the job. A job started in `examples` there runs its program over the installed `foo` and not the checkout's, and `--verbose` names the manifest it read. Given the checkout's build by `--load-path`, it is refused, and the refusal says where to start the job.
 - **A node reads the packages' modules at its start**, as it reads every module of its load path (§8.7), and a bare node holds them.
-- **A new `ern` keeps none.** It refuses a module another build of `ern` compiled. `make install` of a new `ern` removes the old tree, the packages with it, and names each: `removed with the old installation: epx 0.3.0, http 0.1.0; install each again`. The author runs `make install` in each package again. A checkout's `make` builds a new `ern` each time its compiler changes, which is why a checkout holds no package.
+- **A new `ern` keeps the packages and not their builds.** It refuses a module another build of `ern` compiled. `make install` of a new Ernest leaves `build/package` as it stands but for each package's `build`, which it removes, and names each package: `kept: epx 0.3.0, http 0.1.0; ern install builds them`. Until that job has run, no module of theirs stands on a load path, so every node starts, and a program over one is told that it is not built. A kept package that the new `ern` does not compile fails that build by its error, and each install after it, until a version that compiles is installed or the package is uninstalled: steps 4 and 5 give that with no rule of its own. `make uninstall` removes the packages with the tree. A checkout's `make` builds a new `ern` each time its compiler changes, which is why a checkout holds no package.
 - **No variable of the environment decides what runs.** `ern` clears `ERL_LIBS` and reads nothing under `HOME` for this. What a command loads depends on the `ern` its first word names, and `--verbose` names the manifest read, `manifest /usr/local/lib/ernest/build/package/package.conf`.
 - **Two installations of one release may hold different packages.** A program over a package the installation lacks is refused at its build, at its line. A program built against one version runs, on a second machine, the version that machine holds: refused at load where an interface differs, and run where only bodies do.
 - **An installation under `/usr/local` is root's**, so `ern install` runs under `sudo` there. Where `sudo`'s `PATH` holds no `erl`, as with an OTP from kerl, the user gives `sudo` the `PATH`, or installs Ernest under a prefix of their own, `make install PREFIX=$HOME/.local`. An installation that a system's package manager owns would take no package from its users; there is none yet.
@@ -171,12 +174,13 @@ On the main machine, OTP 29, ERTS 17.1.2. Each time is a median of fifteen runs,
 
 ## The texts
 
-Four are new, for a manifest whose packages are the installation's.
+Five are new, the first four for a manifest whose packages are the installation's.
 
 - A package that is not installed: `ern build: package.conf: needs epx from 0.3.0, and no epx is installed; ern install puts it there`.
 - An installed version that is too early: `ern build: package.conf: needs epx from 0.4.0, and epx 0.3.0 is installed; ern install puts a later one there`.
 - A value of the field that is not the one it takes: `ern build: package.conf: lib is not "installation": "../deps"`.
 - A module of an installed package that the manifest does not name gains an ending: `main.ern:2:16: no module Http under the source root or on the load path; http 0.1.0 is installed, and package.conf names no http`. A manifest without the field gains none.
+- A module of an installed package that is not built gains an ending, under the field and with no manifest alike: `main.ern:2:16: no module Epx under the source root or on the load path; epx 0.3.0 is installed and not built; ern install builds it`.
 
 Four are mended, for a project too where the text is a project's.
 
@@ -199,7 +203,10 @@ Four are mended, for a project too where the text is a project's.
 - **A directory alone, with `tar` before it.** What `tar` opens is held to none of `ern unpack`'s rules, and the manifest would hold no digest of what went in. **An archive alone**: a package's `make install` would have to make one first.
 - **Leaving a failed install as it is**, as a project's build does. One failed install would stop every node on the machine (probe 5), and the old version may be gone.
 - **Building in a copy of the whole package, swapped in by one rename.** It closes the two limits, and every install would copy every package.
-- **Packages kept across a new `ern`**, built again by its `make install`. Ernest's own `make install` would then need `erl` on root's `PATH`, which it does not today. And a release before 1.0 may refuse a program the last one accepted, so a kept package may no longer compile, and would fail every later install until it was removed.
+- **Packages removed with the old tree**, each installed again by hand. That is every package, in the order they need each other, at each release.
+- **A new `ern` that builds the kept packages in its own `make install`.** Ernest's `make install` would then need `erl` on root's `PATH`, which it does not today.
+- **A compiled package kept across a new `ern`**, loaded where the compiled form did not change. A module is held to the compiler's own code and to the standard library's interfaces, and every release changes both.
+- **A job that builds a kept package when it first meets it.** A job outside a project builds nothing, and a tree under `/usr/local` is not its user's to write.
 - **An install that copies a built package and compiles nothing**, as an application is copied into the host's `lib`. A compiled module is held to the `ern` that built it and to the interface of each module it uses, so a copy is refused at load wherever either differs, and a package that uses the one replaced would stand stale.
 - **A node that holds only the packages its program uses.** A bare node has no program to read that from.
 
@@ -211,7 +218,7 @@ The directory's README holds the forms set aside that only the design's own read
 - §11.1: the sentence that `ern build` builds a named package's modules first holds of a project with a `lib` of its own.
 - §11.7: `--verbose` gains the two jobs.
 - §11.9: under *The namespaces*, a compiled module at a named package's namespace under another root is refused, where it is passed over.
-- §11.9: the installation's package, the default, that such a job builds none of its packages, the two jobs, and the texts.
+- §11.9: the installation's package, the default, that such a job builds none of its packages, the two jobs, `ern install` with no argument, and the texts.
 - §11.9: the manifest's third field, and under it the place of the named packages, the version's reading, the build's rules, the load path and `ern unpack`.
 - Appendix F: *root package* gains the installation's, *named package* its second place, and *manifest* the field.
 

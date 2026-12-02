@@ -161,7 +161,8 @@ user meets the gap now, and item 179 would make every first hour meet it.
   Once, Read Cold*). Of that reading, a job refuses a compiled module at a named
   package's namespace under another root, for every root package (*A Compiled Module at
   a Named Package's Namespace Is Refused*), and a checkout of Ernest holds no package
-  (*A Checkout Holds No Package*).
+  (*A Checkout Holds No Package*). A new `ern` keeps the packages, which `ern install`
+  with no argument builds again (*The Packages Stay Across a New `ern`*).
 
   **Two decisions stand before it is called ready**, each the user's, in this order:
   the texts of an install or an uninstall that the build's rule refuses and of a
