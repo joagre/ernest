@@ -102,12 +102,12 @@ Keeps the Program* and *Http's Errors in Words*), and item 197 to the top on
 
 ### First, a package installed once
 
-Item 197 comes next, placed first on 2026-12-02 with the user (the log's *Item 197
-First*): a first user meets the gap now, and item 179 would make every first hour meet it.
-It is built in the milestone's one release with item 179.
+Item 197 was placed first on 2026-12-02 with the user (the log's *Item 197 First*): a first
+user meets the gap now, and item 179 would make every first hour meet it. Its proposal is
+written and decided, and its build is not planned yet.
 
-- **197. A package installed once**, a proposal first, decided with the user on 2026-12-02
-  (the log's *A Package Installed Once*). The first user's case: a package's author runs
+- **197. A package installed once**, a proposal, decided with the user on 2026-12-02 (the
+  log's *A Package Installed Once*). The first user's case: a package's author runs
   `make install` in the package, once, and then uses it with no manifest, no `lib` and
   no flag, in `ern shell` and in a file of one module in any directory. Today a package
   reaches a program only by a manifest in the program's directory, or by `--load-path`
@@ -115,35 +115,22 @@ It is built in the milestone's one release with item 179.
   make the first hour meet it, `examples/web_server.ern`, one file, becoming a directory
   with a manifest.
 
-  The direction, decided with the user on 2026-12-02 (the log's *Two Mechanisms,
-  Doubted* and *The Installation Holds a Manifest*): one mechanism, the manifest. The
-  installation holds a package of its own in the toolchain's tree, a `package.conf` and
-  a `lib`, and a job started where there is no manifest takes it as its root package. A
-  first form, an installed package with a mechanism of its own and two jobs, was decided
-  that day in eight entries of the log and found too complicated.
-
   The proposal is
-  [`proposals/installed_packages/proposal.md`](proposals/installed_packages/proposal.md),
-  rewritten on that direction. Decided with the user that day, each by its entry of the
-  log:
-  - `ern install`, given a package's directory or its archive, which the package's `make
-    install` calls, a hand over the manifest, `ern unpack` and the build (*`ern install`,
-    a Hand Over the Manifest*);
-  - a program's own module at an installed package's namespace refused, as a project's
-    is at a named package's, with the build's and the run's texts mended (*A Package's
-    Namespace Is the Package's, Installed Too*);
-  - a failed install puts back what stood there, so that one that completes leaves the
-    installation whole (*An Install That Fails Changes Nothing*);
-  - `ern uninstall name`, the two jobs alone writing the installation's package (*A Job
-    Removes, and No Hand Writes the Installation's Manifest*).
+  [`proposals/installed_packages/proposal.md`](proposals/installed_packages/proposal.md):
+  one mechanism, the manifest. The installation holds a package of its own in the
+  toolchain's tree, a job started where there is no manifest takes it as its root
+  package, and `ern install` and `ern uninstall` alone write it. The log's entries of
+  2026-12-02 argue it, from *Two Mechanisms, Doubted* on.
 
-  Next: the proposal is read against each owner it lists, and the user says whether it
-  is ready. Then the report's sentences, and the code after them.
+  It stays a proposal, the user's word of 2026-12-02 (the log's *The Proposal Stands
+  Alone*): it may be read by its first user before anything is built, and it is written
+  to stand alone for that. Nothing of the report or the code follows from it until the
+  user says. When it is taken up, it is read against each owner its directory's README
+  lists, then the report's sentences are written, and the code after them. Item 179 is
+  read again against it before item 179 is built.
 
-  What stands of the first form: the place is the toolchain's tree; `make install` of a
-  new `ern` removes the packages with the old tree and names each; a node reads their
-  modules at its start; and item 179's examples stay one file each. Item 179 is read
-  again against this item before it is built.
+  A decision for the user stands with it: what is taken meanwhile, the items after it
+  in their order, as with item 2's let-go, or nothing of the milestone until it is read.
 
 ### Then what a purge needs
 
