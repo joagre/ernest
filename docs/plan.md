@@ -107,8 +107,9 @@ log's *MVP 4.5's Order*), each pair of items read for whether one needs what the
 shows, builds or decides, and whether both write one sentence. Item 2 moved to the top on
 2026-11-29 (*Item 2 First*), item 197 above it on 2026-12-02 (*A Package Installed
 Once* and *Item 197 First*), items 183 and 182 out of the round that day (*Items 183 and
-182 Before the Round*), and item 2 to the milestone's end that day (*Item 2 Matures to the
-Milestone's End*).
+182 Before the Round*), item 2 to the milestone's end that day (*Item 2 Matures to the
+Milestone's End*), and item 198 after item 197 that day (*A Log Line Captured With No
+Time*).
 
 **The order, and what each item waits for.** The item taken next is the first below that
 waits for nothing. One that waits is passed, and is taken when what it waits for comes,
@@ -117,23 +118,24 @@ before whatever is in hand then. An item that closes moves to *Closed*.
 | | Item | Where it stands | What it waits for |
 |---|---|---|---|
 | 1 | 197, a package installed once | its report's sentences written, the refusal of a compiled module at a named package's namespace, the installation's package, and `ern install` and `ern uninstall` built | nothing: `tools/install.sh` keeping the packages across a new `ern` is its next step |
-| 2 | 185, the shell's cap read | not begun | its date, around 2027-01-28 |
-| 3 | 183, `ern doc --man` writes its pages under `man3/` | not begun | nothing |
-| 4 | 182, a type's example and its module's told apart by `ern test` | not begun | nothing: it opens with a name decided with the user |
-| 5 | 186, a file read through one open | built | the milestone's release, which closes it |
-| 6 | 4, whether `Tcp` hands a listener over | not begun | ernest-httpd's proposal for new code while it serves |
-| 7 | the round, items 176 and 177, an area at a time, each with the items under it in the order they stand | not begun | the user's word that it opens |
-| 7a | Processes, with items 174 and 113 | | |
-| 7b | The language's rules, with items 169, 170, 171 and 181 | | |
-| 7c | The library, with items 175 and 179 | | item 179 for item 197 as well |
-| 7d | The toolchain, the shell and the documents, with items 1, 172 and 173 | | |
-| 8 | 167, the map's square | its report to OTP written, to be filed on 2026-12-28 (`docs/otp_bugs.md`) | OTP's answer to report 28 |
-| 9 | 2, what a purge needs | the forms kept compact built, what could still be built measured, its proposal maturing with a recommendation | the milestone's end, where it is decided with the user |
-| 10 | the release | | the round built, item 179 in it, and so item 197 |
+| 2 | 198, a log line captured with no time | not begun | nothing |
+| 3 | 185, the shell's cap read | not begun | its date, around 2027-01-28 |
+| 4 | 183, `ern doc --man` writes its pages under `man3/` | not begun | nothing |
+| 5 | 182, a type's example and its module's told apart by `ern test` | not begun | nothing: it opens with a name decided with the user |
+| 6 | 186, a file read through one open | built | the milestone's release, which closes it |
+| 7 | 4, whether `Tcp` hands a listener over | not begun | ernest-httpd's proposal for new code while it serves |
+| 8 | the round, items 176 and 177, an area at a time, each with the items under it in the order they stand | not begun | the user's word that it opens |
+| 8a | Processes, with items 174 and 113 | | |
+| 8b | The language's rules, with items 169, 170, 171 and 181 | | |
+| 8c | The library, with items 175 and 179 | | item 179 for item 197 as well |
+| 8d | The toolchain, the shell and the documents, with items 1, 172 and 173 | | |
+| 9 | 167, the map's square | its report to OTP written, to be filed on 2026-12-28 (`docs/otp_bugs.md`) | OTP's answer to report 28 |
+| 10 | 2, what a purge needs | the forms kept compact built, what could still be built measured, its proposal maturing with a recommendation | the milestone's end, where it is decided with the user |
+| 11 | the release | | the round built, item 179 in it, and so item 197 |
 
 **What is next is item 197**, the first that waits for nothing: `tools/install.sh` keeps
 the packages across a new `ern`.
-Items 183 and 182 follow it, and the round after them. The round was placed to wait for
+Item 198 follows it, then items 183 and 182, and the round after them. The round was placed to wait for
 the launch's first weeks, and the user says when it opens.
 
 ### First, a package installed once
@@ -191,6 +193,14 @@ user meets the gap now, and item 179 would make every first hour meet it.
 
 ### Then what asks little of the user
 
+- **198. A log line captured with no time**, issue 43 of Ernest's tracker, ernest-httpd's,
+  taken with the user on 2026-12-02 (the log's *A Log Line Captured With No Time*).
+  `Io.log` writes the time first where the job's lines carry one (E.1, §11.2), and
+  `Test.capture` answers what was written (E.24), so a test of a log line passes at a
+  terminal and fails where `ern test`'s standard error is a file or a pipe, as in CI.
+  Under `Test.capture`, `Io.log` writes no time: E.1's sentence on `log` gains the
+  clause, the runtime's stamp asks whether the caller's chain is captured, and a test
+  holds each kind of standard error. ernest-httpd's session is told once it is built.
 - **185. The shell's cap read**, moved from ernest-httpd's plan by item 184 (the log's
   *The Site's Deployment Built*, and that repository's log's *The shell's cap at 40*),
   taken around 2027-01-28. The server's journal is read as `httpd` through the rule of
@@ -741,4 +751,4 @@ matures until the milestone's end.
 | Ernest 0.11.0 | the release of packages, and of the language, the library and the toolchain held against each other, with the release review before it | 2026-11-26 | tag `v0.11.0` | the log's *Ernest 0.11.0* |
 | Ernest 0.12.0 | the release of what a first program meets, and of a server's edges, with the release review before it | 2026-11-29 | tag `v0.12.0` | the log's *Ernest 0.12.0* |
 | MVP 4.18 | what ernest-httpd's review found of security, the release of 0.12.0, the three applications' releases on it, the site live at ernest-lang.org and the announcement: the launch; a decision on which libraries become packages; three faults that vanish, from the known issues; three lines of the release review before 0.11.0 that a first reader meets; the site's `/robots.txt` and `/sitemap.xml`; the six entries of the feedback that a first hour meets, decided; a test of the nodes' that fails about one full run in four, diagnosed; the applications' eighteen issues, read; and the old site's repository archived | 2026-11-29 | Ernest 0.12.0, tag `v0.12.0` | the log's *MVP 4.18 Is Done* and its entries from 2026-11-23 to 2026-11-29 |
-| MVP 4.5 | the shell's second round, two requests to OTP, for what a purge needs and for the interrupt, a decision on a listener handed over, and what the line of 2026-11-19 left after the launch: six items of MVP 4.16, a test from the known issues' sort, the library bench's rows each in a process of its own from MVP 4.4's item 2, the map's square from its item 3, five decisions from its item 4, a call's wait under a backlog, what `Markdown` gives a tool that reports a line, the 36 entries of the feedback file that the full review left, the 21 of the release review before 0.11.0, two a build added and three of the release review before 0.12.0, decided in one round with the review before 0.11.0's 54 questions where the report is true and the lines the review before 0.12.0 filed, an abandoned line's end in the shell, `Http` as a package and a package installed once, and four of the applications' issues: a key that is not the certificate's refused by `listenTls`, a declaration that a package's modules alone see, `ern test`'s names for a type's example and its module's, and `ern doc --man`'s `man3/`; ernest-httpd a server for anyone, with ernest-lang.org's deployment moved to Ernest; and string interpolation, with the repositories rewritten by it | | | above |
+| MVP 4.5 | the shell's second round, two requests to OTP, for what a purge needs and for the interrupt, a decision on a listener handed over, and what the line of 2026-11-19 left after the launch: six items of MVP 4.16, a test from the known issues' sort, the library bench's rows each in a process of its own from MVP 4.4's item 2, the map's square from its item 3, five decisions from its item 4, a call's wait under a backlog, what `Markdown` gives a tool that reports a line, the 36 entries of the feedback file that the full review left, the 21 of the release review before 0.11.0, two a build added and three of the release review before 0.12.0, decided in one round with the review before 0.11.0's 54 questions where the report is true and the lines the review before 0.12.0 filed, an abandoned line's end in the shell, `Http` as a package and a package installed once, and five of the applications' issues: a key that is not the certificate's refused by `listenTls`, a declaration that a package's modules alone see, `ern test`'s names for a type's example and its module's, `ern doc --man`'s `man3/`, and a log line captured with no time; ernest-httpd a server for anyone, with ernest-lang.org's deployment moved to Ernest; and string interpolation, with the repositories rewritten by it | | | above |
