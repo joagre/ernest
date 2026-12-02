@@ -895,9 +895,9 @@ fn sayAndLetGo(screen : Address(ScreenMsg)) : Unit = {
 }
 
 // Report §11.2 *Inputs*, Appendix E.21, G.1: a line for each listener,
-// socket, running program, table and process started to end with it that
-// the binder owns, by its site, `Tcp.listen ended with l`, and a table by
-// `Ets.new`.
+// socket, running program, open file, table and process started to end
+// with it that the binder owns, by its site, `Tcp.listen ended with l`,
+// and a table by `Ets.new`.
 fn endedLines(binder : Process, names : List(String)) : List(String) = {
     let ended = " ended with " <> String.join(names, ", ");
     List.filterMap(Process.owned(binder),

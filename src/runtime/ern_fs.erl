@@ -1,27 +1,51 @@
-%% Report §8.2, Appendix E.17: the process behind Fs's reference. It answers
-%% each of Fs's messages with Either(Io.Error, a), doing the work in a process of its own so
-%% that one slow file does not hold up the rest. The work that opens a file
-%% goes around the host's file server, which does one request at a time:
-%% raw, as the host calls it. A Path is {'Path', Bytes} and an Entry's fields
-%% are in declared order (report §3.5): path, modified, size, kind, mode and
-%% user, as entry/2 builds them.
+%% Report §8.2, Appendix E.17: the process behind Fs's reference, and the
+%% process behind an open file. The first answers each of Fs's messages
+%% with Either(Io.Error, a), doing the work in a process of its own so that
+%% one slow file does not hold up the rest. The work that opens a file goes
+%% around the host's file server, which does one request at a time: raw, as
+%% the host calls it. A Path is {'Path', Bytes} and an Entry's fields are in
+%% declared order (report §3.5): path, modified, size, kind, mode and user,
+%% as entry/2 builds them.
+%%
+%% An open file is a process that holds a raw file of the host's, which
+%% only the process that opened it may read, and makes its requests one at
+%% a time, in the order they came. It traps no exits, so that a close or a
+%% kill ends it at once, even while the host makes a read for it; the host
+%% closes its file as it ends, or once that read returns.
 -module(ern_fs).
 
 -export([loop/0, is_utf8/1, name_bytes/1, private/1]).
 
 -include_lib("kernel/include/file.hrl").
 
-%% Report §8.6: each receive that can wait, by its kind (docs/code_style.md).
--receives({own_process, [loop/0]}).
+%% Report Appendix E.17: the largest offset a file of the host's may have,
+%% past which the host refuses a read, and the most bytes one read of an
+%% open file asks the host for, which makes room for them before it reads.
+-define(LAST_OFFSET, ((1 bsl 63) - 1)).
+-define(PIECE, (1 bsl 20)).
 
+%% Report §8.6: each receive that can wait, by its kind (docs/code_style.md).
+-receives({own_process, [serving/1, opened_answer/3, opening/4, file_loop/4]}).
+
+%% Report §8.6: every open file is linked to this process, which the
+%% runtime kills when the program ends, so none outlives it; this process
+%% traps the exits, so that one ending takes nothing else with it, and
+%% forgets what the runtime recorded of the one that ended.
 -spec loop() -> no_return().
 loop() ->
+    process_flag(trap_exit, true),
+    serving(erlang:self()).
+
+serving(Fs) ->
     receive
+        {'EXIT', Pid, _} ->
+            ern_rt:forget_opened(Pid),
+            serving(Fs);
         Message ->
-            try erlang:spawn(fun() -> serve(Message) end)
+            try erlang:spawn(fun() -> serve(Message, Fs) end)
             catch error:system_limit -> answered_limited(Message)
             end,
-            loop()
+            serving(Fs)
     end.
 
 %% Report §7.4, §12.5: a request whose process the host's full table of
@@ -37,22 +61,23 @@ reply_of(Message) ->
 
 %% Report Appendix E.17: a path that holds U+0000 names no file, and the
 %% request is answered so before any work.
-serve(Message) ->
+serve(Message, Fs) ->
     Fields = tuple_to_list(Message),
     case [Bytes || {'Path', Bytes} <- Fields, binary:match(Bytes, <<0>>) =/= nomatch] of
-        [] -> handle(Message);
+        [] -> handle(Message, Fs);
         _ -> ern_rt:answer(reply_of(Message), {'Left', 'Invalid'})
     end.
+
+%% Report Appendix E.17: an open file, opened by a process of its own
+%% (opened/4) before the request's milliseconds pass from its arrival.
+handle({'Open', Path, Ms, Owner, Reply}, Fs) ->
+    ern_rt:answer(Reply, opened(text(Path), ern_rt:deadline(Ms), Owner, Fs));
+handle(Message, _Fs) ->
+    handle(Message).
 
 handle({'Read', Path, Reply}) ->
     Text = text(Path),
     answer(Reply, regular(Text, fun(_) -> file:read_file(Text, [raw]) end));
-%% Report Appendix E.17: a part of a file, read where it lies, without
-%% holding the rest; fewer bytes at its end, and none past it. Report §7.4:
-%% an offset or a count below 0 is none.
-handle({'ReadRange', Path, Offset, Count, Reply}) ->
-    Text = text(Path),
-    answer(Reply, regular(Text, fun(_) -> range(Text, max(Offset, 0), max(Count, 0)) end));
 handle({'Write', Path, Bytes, Reply}) ->
     Text = text(Path),
     answer(Reply, regular_or_none(Text, fun(_) -> unit(file:write_file(Text, Bytes, [raw])) end));
@@ -163,25 +188,159 @@ handle({'Copy', SourcePath, DestinationPath, Reply}) ->
                                                       end)
                                   end)).
 
-range(Text, Offset, Count) ->
+%% Report Appendix E.17, §7.4, §12.5: the open file's process started, and
+%% its answer, or `Left(Other("error:system_limit"))` where the host's full
+%% table of processes refuses it.
+opened(Text, Deadline, Owner, Fs) ->
+    Worker = erlang:self(),
+    try erlang:spawn(fun() -> opening(Text, Owner, Worker, Fs) end) of
+        File -> opened_answer(File, Owner, Deadline)
+    catch
+        error:system_limit -> {'Left', ern_io:limited()}
+    end.
+
+%% Report Appendix E.17: the open file's word, where it comes before the
+%% deadline: that it holds the file, which is recorded as opened, under its
+%% owner, before it is let go on and its address given out
+%% (ern_rt:opened_file/2), or the host's refusal. At the deadline the open
+%% file, which holds nothing yet that any process can name, is killed, so
+%% that a file the host opens after is closed at once, and the open answers
+%% `Left(Timeout)`.
+opened_answer(File, Owner, Deadline) ->
+    receive
+        {File, opened} ->
+            ern_rt:opened_file(File, Owner),
+            File ! go,
+            {'Right', File};
+        {File, refused, Error} ->
+            {'Left', io_error(Error)}
+    after ern_rt:remaining(Deadline) ->
+        case ern_rt:remaining(Deadline) of
+            0 ->
+                exit(File, kill),
+                {'Left', 'Timeout'};
+            _ ->
+                opened_answer(File, Owner, Deadline)
+        end
+    end.
+
+%% Report Appendix E.17: the open file's process, linked to the file
+%% system's process from its start (loop/0), and watching its owner from
+%% then too, so that what an owner holds is what watches it (ern_rt:owned/1).
+%% Report §6.9: the watch is the host's priority monitor, whose `DOWN` the
+%% open file takes ahead of the requests already in its mailbox, so that
+%% its owner's death makes none of them; a read the host is making then
+%% returns first.
+%% It reads the path's entry before it opens the file, so that no named
+%% pipe and no device is opened, whose open may wait for ever, and then the
+%% entry of the file it opened, so that a path made to name another kind
+%% between the two is refused as well. It tells Worker whether it holds the
+%% file, and waits for the word that its address is given out.
+opening(Text, Owner, Worker, Fs) ->
+    link(Fs),
+    MonitorRef = erlang:monitor(process, Owner, [priority]),
+    case regular(Text, fun(_) -> opened_regular(Text) end) of
+        {ok, File} ->
+            Worker ! {erlang:self(), opened},
+            receive go -> file_loop(File, Text, MonitorRef, infinity) end;
+        {error, Error} ->
+            Worker ! {erlang:self(), refused, Error}
+    end.
+
+opened_regular(Text) ->
     case file:open(Text, [read, raw, binary]) of
         {ok, File} ->
-            %% the host makes room for the count before it reads, so the
-            %% count asked for is what the file holds from the offset
-            Read = case file:position(File, eof) of
-                       {ok, Size} when Offset >= Size -> eof;
-                       {ok, Size} -> file:pread(File, Offset, min(Count, Size - Offset));
-                       Failed -> Failed
-                   end,
-            ok = file:close(File),
-            case Read of
-                {ok, Bytes} -> {ok, Bytes};
-                eof -> {ok, <<>>};
+            case file:read_file_info(File, [raw]) of
+                {ok, #file_info{type = regular}} -> {ok, File};
+                {ok, _} -> {error, not_regular};
                 Error -> Error
             end;
         Error ->
             Error
     end.
+
+%% Report Appendix E.17: the open file's requests, one at a time, in the
+%% order they came, each made whether or not its caller still waits, a
+%% read of the file it opened, at the offset the read names, and its entry
+%% as it is, its path the one the open was given; its owner's death, which
+%% kills it (report §6.9); and a fault in an adapted address's function, or
+%% a bad message's, which ends it (report §6.5, §8.4). Report §7.4: an
+%% offset or a count below 0 is 0.
+%%
+%% An open file still references the bytes of the read it answered until
+%% it is next collected, which one that waits is not; so once it has
+%% answered and its mailbox holds nothing it takes, Wait 0, it is collected
+%% before it waits, and holds none of the bytes it answered.
+file_loop(File, Text, MonitorRef, Wait) ->
+    receive
+        {'ReadAt', Offset, Count, Reply} ->
+            answer(Reply, read_at(File, max(Offset, 0), max(Count, 0))),
+            file_loop(File, Text, MonitorRef, 0);
+        {'StatOpen', Reply} ->
+            answer(Reply, entry(Text, file:read_file_info(File, [raw, {time, posix}]))),
+            file_loop(File, Text, MonitorRef, 0);
+        {'DOWN', MonitorRef, process, _, _} ->
+            exit({ern, killed});
+        {'$ern_fault', Thrown} ->
+            exit(ern_rt:fault_ended(Thrown))
+    after Wait ->
+        erlang:garbage_collect(),
+        file_loop(File, Text, MonitorRef, infinity)
+    end.
+
+%% Report Appendix E.17: up to Count bytes of the open file from Offset,
+%% fewer at its end and none past it, however large either is, read where
+%% they lie. The host makes room for a read's count before it reads, and
+%% refuses a read that would pass the largest offset a file may have, so
+%% the host is asked at once for no more than the open file's entry says
+%% the file holds, or than ?PIECE where it states no size past the offset,
+%% and for nothing past that offset.
+%%
+%% A count above ?PIECE is asked for at once up to the entry's size, which
+%% joins no pieces: the rest, of a file that grew since, is read in pieces
+%% only where that read came back full, the first no larger than that read
+%% (pieces/5). Report §10: a read costs a fraction of the host's, its bytes
+%% copied by no join but where a file outgrows its entry or states no size.
+read_at(File, Offset, Count) when Count > ?PIECE, Offset < ?LAST_OFFSET ->
+    case file:read_file_info(File, [raw]) of
+        {ok, #file_info{size = Size}} when Size > Offset ->
+            Asked = min(min(Count, Size - Offset), ?LAST_OFFSET - Offset),
+            case file:pread(File, Offset, Asked) of
+                {ok, Bytes} when byte_size(Bytes) =:= Asked, Asked < Count ->
+                    pieces(File, Offset + Asked, Count - Asked, [Bytes], min(Asked, ?PIECE));
+                {ok, Bytes} -> {ok, Bytes};
+                eof -> {ok, <<>>};
+                Error -> Error
+            end;
+        {ok, _} ->
+            pieces(File, Offset, Count, [], ?PIECE);
+        Error ->
+            Error
+    end;
+read_at(File, Offset, Count) ->
+    pieces(File, Offset, Count, [], ?PIECE).
+
+%% Up to Count bytes from Offset, in pieces, Read holding the pieces read
+%% so far, the last first: the first piece asks for no more than Most
+%% bytes, each after it no more than ?PIECE, and none past the largest
+%% offset. The host reads a piece until it has its count or a read of its
+%% own answers none, so a piece with fewer bytes than it asked for ends at
+%% the end of the file, a file of the host's that states no size among
+%% them.
+pieces(_File, Offset, Count, Read, _Most) when Count =:= 0; Offset >= ?LAST_OFFSET ->
+    {ok, joined(Read)};
+pieces(File, Offset, Count, Read, Most) ->
+    Asked = min(min(Count, Most), ?LAST_OFFSET - Offset),
+    case file:pread(File, Offset, Asked) of
+        {ok, Bytes} when byte_size(Bytes) < Asked -> {ok, joined([Bytes | Read])};
+        {ok, Bytes} -> pieces(File, Offset + Asked, Count - Asked, [Bytes | Read], ?PIECE);
+        eof -> {ok, joined(Read)};
+        Error -> Error
+    end.
+
+joined([]) -> <<>>;
+joined([Bytes]) -> Bytes;
+joined(Read) -> iolist_to_binary(lists:reverse(Read)).
 
 %% Report Appendix E.17: the source copied into the destination between two
 %% handles of this process's, as every file here is opened, the source
@@ -271,9 +430,9 @@ closed({ok, _}, ok) -> {ok, 'Unit'};
 closed({ok, _}, Error) -> Error;
 closed(Error, _) -> Error.
 
-%% Report Appendix E.17: read, write and copy work on regular files, since
-%% a named pipe waits for a writer that may never come and a device may
-%% never end; a path that names nothing may be written.
+%% Report Appendix E.17: read, open, write and copy work on regular files,
+%% since a named pipe waits for a writer that may never come and a device
+%% may never end; a path that names nothing may be written.
 regular(Text, Then) ->
     of_kind(Text, [regular], Then).
 

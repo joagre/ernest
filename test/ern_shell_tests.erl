@@ -198,7 +198,8 @@ browse_in_the_session_names_test_() ->
 
 browse_in_the_session_names() ->
     {0, Output} = line_session(":browse Fs\n"),
-    ?assertMatch({_, _}, binary:match(Output, <<"> type Fs.Entry\ntype Fs.Kind\n">>)),
+    ?assertMatch({_, _}, binary:match(Output, <<"> type Fs.Entry\nabstract type Fs.FileMsg\n"
+                                                "type Fs.Kind\n">>)),
     ?assertMatch({_, _}, binary:match(Output, <<"\nFs.list(path : Path, ms : Int) :"
                                                 " Either(Io.Error, List(Fs.Entry))\n">>)),
     ?assertEqual(nomatch, binary:match(Output, <<"\nlist(path">>)).
@@ -3872,17 +3873,18 @@ pattern_let() ->
     ?assertMatch({_, _}, binary:match(Output, <<"a `let` pattern must be irrefutable">>)),
     ?assertMatch({_, _}, binary:match(Output, <<"the types of e, f are not determined">>)).
 
-%% report §11.2 *Inputs*, Appendix E.21, G.1, G.7: where a later input or
-%% `:forget` ends the process of an input that bound a name, the session
-%% says each listener, socket, running program, table and process started to
-%% end with it that the process owned, by its site alone, with the names the
-%% input bound: a listener another name still holds ends as its input's name
-%% is bound again, a table at `:forget`, and at `:forget *` the process
-%% `Proxy.start` started, a table, a running program, a socket and its
-%% listener; a name still in scope keeps its input's process. Written with
-%% the code (the log's *The Input's Process*); it does not cover the shell
-%% at a terminal, which says a line as line mode does, nor a session's end,
-%% which says nothing of what ends
+%% report §11.2 *Inputs*, Appendix E.17, E.21, G.1, G.7: where a later
+%% input or `:forget` ends the process of an input that bound a name, the
+%% session says each listener, socket, running program, open file, table
+%% and process started to end with it that the process owned, by its site
+%% alone, with the names the input bound: a listener another name still
+%% holds ends as its input's name is bound again, a table at `:forget`, and
+%% at `:forget *` the process `Proxy.start` started, a table, a running
+%% program, a socket and its listener, and an open file; a name still in
+%% scope keeps its input's process. Written with the code (the log's *The
+%% Input's Process*), the open file's with the code; it does not cover the
+%% shell at a terminal, which says a line as line mode does, nor a
+%% session's end, which says nothing of what ends
 owned_said_test_() ->
     ern_harness:counted_test({waits, 1}, fun owned_said/0).
 
@@ -3903,6 +3905,7 @@ owned_said() ->
                      "let l3 <- Tcp.listen(\"127.0.0.1\", 0)\n"
                      "let #(c, d) <- Either.map(Either.andThen(Tcp.port(l3), fn(port) ="
                      " Tcp.connect(\"127.0.0.1\", port, 1000)), fn(c) = #(1, c))\n"
+                     "let f <- Fs.open(Path(\"/proc/cpuinfo\"), 1000)\n"
                      ":forget *\n"),
     ?assertMatch({_, _}, binary:match(Output, <<"> l : Int\nTcp.listen ended with l\n"
                                                 "> t : Ets.Table(Int, Int)\n"
@@ -3920,7 +3923,8 @@ owned_said() ->
                              <<"Ets.new ended with a, b">>,
                              <<"Os.start ended with p">>,
                              <<"Tcp.listen ended with l3">>,
-                             <<"Tcp.connect ended with c, d">>]),
+                             <<"Tcp.connect ended with c, d">>,
+                             <<"Fs.open ended with f">>]),
                  Ended).
 
 %% report §11.2 *Inputs*, §5.5: a `let` with `<-` at the prompt takes its

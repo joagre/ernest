@@ -1438,6 +1438,59 @@ export fn main() : Unit = {
     ?assertEqual([{1, {0, ["Io.Other(\"error:system_limit\")"]}}, {2, {0, ["started"]}}],
                  [{Free, lines_said(Run())} || {Free, Run} <- Runs]).
 
+%% report §12.5, Appendix E.17: an open at a table of processes with no
+%% room for the file system's own process for the request, or with room
+%% for it but not for the open file's, answers
+%% `Left(Other("error:system_limit"))`, and with room for both it opens.
+%% Written with the code
+open_at_a_full_table_test_() ->
+    ern_harness:nodes_test({waits, 4}, fun open_at_a_full_table/1).
+
+open_at_a_full_table(Base) ->
+    Source = filename:join(Base, "src"),
+    ok = filelib:ensure_path(Source),
+    ok = file:write_file(filename:join(Source, "full_open.ern"), <<"
+foreign fn systemInfo(item : Foreign.Term) : Int = \"erlang:system_info/1\"
+
+// The processes the table has room for.
+fn room() : Int =
+    systemInfo(Foreign.atom(\"process_limit\")) - systemInfo(Foreign.atom(\"process_count\"))
+
+// Count processes spawned, each waiting for ever.
+fn filled(count : Int) : Unit =
+    if count > 0 then {
+        let _ = spawn(fn() = waited());
+        filled(count - 1)
+    } else
+        Unit
+
+// A process that waits for nothing that comes.
+fn waited() : Unit receiving Int = receive { _ -> Unit }
+
+// The table filled but for the run's argument's count, then an open.
+export fn main() : Unit = {
+    filled(room() - Optional.withDefault(Optional.andThen(List.get(Os.arguments, 0),
+                                                          String.toInt), 0));
+    match Fs.open(Path(\"/proc/cpuinfo\"), 5000) {
+        Right(_) -> Io.println(\"opened\")
+      | Left(error) -> Io.println(Io.show(error))
+    }
+}
+">>),
+    0 = ern_harness:built(["--build-root", filename:join(Base, "build"), Source]),
+    Program = filename:join([Base, "build", "full_open.erc"]),
+    Runs = [begin
+                Node = ern_harness:made(Base, "free" ++ integer_to_list(Free), none),
+                ern_harness:edit(Node, fun(Conf) ->
+                                           Conf#{<<"limits">> => #{<<"processes">> => 1024}}
+                                       end),
+                {Free, begun([?ERN, " run --config-dir ", Node, " ", Program, " ",
+                              integer_to_list(Free), " 2>&1"])}
+            end || Free <- [0, 1, 2]],
+    Limited = {0, ["Io.Other(\"error:system_limit\")"]},
+    ?assertEqual([{0, Limited}, {1, Limited}, {2, {0, ["opened"]}}],
+                 [{Free, lines_said(Run())} || {Free, Run} <- Runs]).
+
 %% report Appendix E.21, §10, §12.5: a subscriber to faults is given each
 %% report at a full table of processes, through its subscription's courier,
 %% made with the subscription: a process under `restarting` that fills the

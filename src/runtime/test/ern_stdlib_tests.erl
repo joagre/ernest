@@ -1453,7 +1453,7 @@ fs_empty_path_test() ->
         Free = InDir("free"),
         Fs = ern_named:functions('ern@fs'),
         Calls = [fun() -> Fs(read)(Empty, 1000) end,
-                 fun() -> Fs(readRange)(Empty, 0, 1, 1000) end,
+                 fun() -> Fs(open)(Empty, 1000) end,
                  fun() -> Fs(write)(Empty, <<"x">>, 1000) end,
                  fun() -> Fs(append)(Empty, <<"x">>, 1000) end,
                  fun() -> Fs(list)(Empty, 1000) end,
@@ -1481,6 +1481,37 @@ fs_empty_path_test() ->
         ?assertEqual({ok, <<"hi">>}, file:read_file(filename:join(Dir, "plain")))
     end).
 
+%% report Appendix E.0 shape rule 8, E.17: a wait given 0, or less, has
+%% run out as it begins, the host given nothing: `write`, `remove` and
+%% `rename` given 0 or -1 answer `Left(Timeout)` while the file system's
+%% process is held, which is asked nothing, and change nothing. A
+%% regression test: the request was made, and a write given 0 wrote its
+%% file while it answered `Left(Timeout)`
+fs_given_no_time_test() ->
+    Self = self(),
+    scratch("ern_no_time_", fun(Dir) ->
+        ok = file:write_file(filename:join(Dir, "kept"), <<"k">>),
+        InDir = fun(Name) -> {'Path', unicode:characters_to_binary(filename:join(Dir, Name))} end,
+        Fs = ern_named:functions('ern@fs'),
+        [Write, Remove, Rename] = [Fs(Name) || Name <- [write, remove, rename]],
+        ?assertEqual(ok, ern_rt:run_main(
+                           fun() ->
+                               System = ern_rt:system_process(fs),
+                               true = erlang:suspend_process(System),
+                               Answers = [Write(InDir("written"), <<"x">>, Ms)
+                                          || Ms <- [0, -1]]
+                                   ++ [Remove(InDir("kept"), Ms) || Ms <- [0, -1]]
+                                   ++ [Rename(InDir("kept"), InDir("renamed"), Ms)
+                                       || Ms <- [0, -1]],
+                               {message_queue_len, Queued} =
+                                   erlang:process_info(System, message_queue_len),
+                               true = erlang:resume_process(System),
+                               Self ! {fs, {Answers, Queued}}
+                           end, <<"fs_given_no_time_test">>, #{})),
+        ?assertEqual([{lists:duplicate(6, {'Left', 'Timeout'}), 0}], ern_helpers:taken(fs)),
+        ?assertEqual({ok, ["kept"]}, file:list_dir(Dir))
+    end).
+
 %% report Appendix E.17, E.1: a path whose segment before its last names a
 %% regular file leads to nothing, and every function answers NotFound for
 %% it, where the host says "not a directory"; `list` of a regular file,
@@ -1497,7 +1528,7 @@ fs_path_through_file_test() ->
                            fun() ->
                                Self ! {fs, Fs(stat)(Through, 1000)},
                                Self ! {fs, Fs(read)(Through, 1000)},
-                               Self ! {fs, Fs(readRange)(Through, 0, 1, 1000)},
+                               Self ! {fs, Fs(open)(Through, 1000)},
                                Self ! {fs, Fs(write)(Through, <<"x">>, 1000)},
                                Self ! {fs, Fs(append)(Through, <<"x">>, 1000)},
                                Self ! {fs, Fs(list)(Through, 1000)},
@@ -1741,35 +1772,6 @@ fs_make_dir_test() ->
                            end, <<"fs_make_dir_test">>, #{})),
         ?assertEqual([{'Right', 'Unit'}, {'Left', 'Exists'}, {'Left', 'Exists'},
                       {'Left', 'Exists'}, {'Left', 'Exists'}, {'Right', <<"n">>}],
-                     ern_helpers:taken(fs))
-    end).
-
-%% report Appendix E.17: `readRange` reads a part of a file, fewer bytes at
-%% its end and none past it, a regular file only, and an offset or a count
-%% below 0 is none (§7.4, a regression test of the rule, before which one
-%% was refused in words). Written with the code; the counts and
-%% the offset past what the host can hold are a regression test, since the
-%% host made room for the count first and answered `Other("not enough
-%% memory")` or `Other("invalid argument")`
-fs_read_range_test() ->
-    Self = self(),
-    scratch("ern_range_", fun(Dir) ->
-        ok = file:write_file(filename:join(Dir, "abc.txt"), <<"abcdef">>),
-        File = {'Path', unicode:characters_to_binary(filename:join(Dir, "abc.txt"))},
-        Directory = {'Path', unicode:characters_to_binary(Dir)},
-        Fs = ern_named:functions('ern@fs'),
-        ?assertEqual(ok, ern_rt:run_main(
-                           fun() ->
-                               [Self ! {fs, Fs(readRange)(File, Offset, Count, 1000)}
-                                || {Offset, Count} <- [{0, 2}, {4, 9}, {6, 1}, {9, 1}, {1, 0},
-                                                       {-1, 2}, {1, -1}, {2, 1 bsl 62},
-                                                       {3, 1 bsl 80}, {1 bsl 80, 1}]],
-                               Self ! {fs, Fs(readRange)(Directory, 0, 1, 1000)}
-                           end, <<"fs_read_range_test">>, #{})),
-        ?assertEqual([{'Right', <<"ab">>}, {'Right', <<"ef">>}, {'Right', <<>>}, {'Right', <<>>},
-                      {'Right', <<>>}, {'Right', <<"ab">>}, {'Right', <<>>},
-                      {'Right', <<"cdef">>}, {'Right', <<"def">>}, {'Right', <<>>},
-                      {'Left', 'NotAFile'}],
                      ern_helpers:taken(fs))
     end).
 

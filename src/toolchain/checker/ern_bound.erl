@@ -25,11 +25,13 @@
 -include_lib("checker/include/ern_types.hrl").
 -include_lib("shared/include/ern_diagnostic.hrl").
 
-%% Report §3.11, Appendix E.18, E.23: the message types of the runtime's
-%% processes for a socket, a listener and a running program.
+%% Report §3.11, Appendix E.17, E.18, E.23: the message types of the
+%% runtime's processes for a socket, a listener, a running program and an
+%% open file.
 -define(SOCKET_MSG, {tcon, ['Tcp', 'SocketMsg'], []}).
 -define(LISTENER_MSG, {tcon, ['Tcp', 'ListenerMsg'], []}).
 -define(PROGRAM_MSG, {tcon, ['Os', 'ProgramMsg'], []}).
+-define(FILE_MSG, {tcon, ['Fs', 'FileMsg'], []}).
 
 %% Report §3.11: false where a value of the type crosses to another node,
 %% and else what binds it there, as a phrase: a function, a value of a
@@ -56,8 +58,9 @@ bound_leaf({tcon, ['Clock', 'Alarm'], []}, _, _) ->
     "an alarm";
 bound_leaf({tcon, QualifiedName, _} = Type, _, Env) ->
     case resource_message(Type) of
-        %% report §3.11, Appendix E.18, E.23: the message types of a
-        %% socket, a listener and a running program are bound themselves
+        %% report §3.11, Appendix E.17, E.18, E.23: the message types of a
+        %% socket, a listener, a running program and an open file are bound
+        %% themselves
         {Phrase, _} ->
             Phrase;
         none ->
@@ -75,22 +78,24 @@ bound_leaf(_, _, _) ->
 holding(_, false) -> false;
 holding(Prefix, Inner) -> Prefix ++ Inner.
 
-%% Report §3.11, Appendix E.18, E.23: the message types of the runtime's
-%% processes for a socket, a listener and a running program, whose
-%% addresses are resources, each as a refusal names it, its address as
-%% binds/2 names it and what the process that offers it in its place
-%% holds; none for any other type. A library's resource is a foreign type,
-%% bound as one.
+%% Report §3.11, Appendix E.17, E.18, E.23: the message types of the
+%% runtime's processes for a socket, a listener, a running program and an
+%% open file, whose addresses are resources, each as a refusal names it,
+%% its address as binds/2 names it and what the process that offers it in
+%% its place holds; none for any other type. A library's resource is a
+%% foreign type, bound as one.
 resource(?SOCKET_MSG) ->
     {"the message type of a socket", "the address of a socket", "socket"};
 resource(?LISTENER_MSG) ->
     {"the message type of a listener", "the address of a listener", "listener"};
 resource(?PROGRAM_MSG) ->
     {"the message type of a running program", "the address of a running program", "program"};
+resource(?FILE_MSG) ->
+    {"the message type of an open file", "the address of an open file", "open file"};
 resource(_) ->
     none.
 
-%% Report §3.11, §11.5: one of the three message types, as a refusal names
+%% Report §3.11, §11.5: one of the four message types, as a refusal names
 %% it, and what the process that offers it in its place holds; none for
 %% any other type.
 -spec resource_message(ern_types:type()) -> {string(), string()} | none.
@@ -101,7 +106,7 @@ resource_message(Type) ->
     end.
 
 %% Report §3.11, §11.5: a bound type as a refusal writes it, Text, with
-%% what binds it, Why: one of the three message types is named as itself.
+%% what binds it, Why: one of the four message types is named as itself.
 bound_text(Type, Text, Why) ->
     case resource_message(Type) of
         {Phrase, _} -> Text ++ ", " ++ Phrase ++ ", which is bound to its node";

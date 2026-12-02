@@ -5,7 +5,7 @@
 
 -export([evaluated/0, interrupt_waited/1, constant_bound/0, kept_table/0, closed_table/0,
          kept_proxy/0, ended_proxy/0, ran_program/0, closed_listener/0, kept_listener/0,
-         exited_program/0, closed_connection/1, queued_input/2]).
+         kept_file/1, exited_program/0, closed_connection/1, queued_input/2]).
 
 -include_lib("eunit/include/eunit.hrl").
 -include_lib("runtime/include/ern_rt.hrl").
@@ -874,6 +874,35 @@ evaluator_ends_with_what_it_owns_test() ->
     end,
     ?assertEqual({true, normal}, ern_waits:wait(ended)).
 
+%% report Appendix E.28, E.17: a load's evaluator that owns an open file a
+%% binding opened lives on, an open file being never spent, watching it,
+%% and ends normally once it is closed. Written with the code
+evaluator_lives_with_its_open_file_test() ->
+    Self = self(),
+    ern_helpers:tmp("ern_kept_file_", fun(Dir) ->
+        Path = filename:join(Dir, "f"),
+        ok = file:write_file(Path, <<"abc">>),
+        Units = [unit_calling('ern@zz_file_kept', kept_file, [Path])],
+        try
+            ok = ern_rt:run_main(
+                   fun() ->
+                       true = register(ern_rt_tests_main, erlang:self()),
+                       {evaluated, Evaluator} = ern_rt:evaluate(['ern@zz_file_kept'],
+                                                                <<"S.load:1">>, none),
+                       File = ern_waits:wait(file),
+                       MonitorRef = erlang:monitor(process, Evaluator),
+                       ok = ern_waits:watching(Evaluator, File),
+                       Lives = erlang:is_process_alive(Evaluator),
+                       'Unit' = (ern_named:function('ern@fs', close))(File),
+                       receive {'DOWN', MonitorRef, process, _, ExitReason} -> ok end,
+                       Self ! {ended, {Lives, ExitReason}}
+                   end, <<"main">>, ern_helpers:quiet())
+        after
+            [begin code:purge(Unit), code:delete(Unit) end || Unit <- Units]
+        end,
+        ?assertEqual({true, normal}, ern_waits:wait(ended))
+    end).
+
 %% report Appendix E.28, E.23, E.18: a load's evaluator that owns a running
 %% program whose program has exited, or a socket whose connection has
 %% closed, owns nothing that keeps it alive, and ends; each then ends as
@@ -1074,6 +1103,16 @@ closed_listener() ->
 kept_listener() ->
     {'Right', Listener} = (ern_named:function('ern@tcp', listen))(<<"127.0.0.1">>, 0),
     ern_rt_tests_main ! {listener, Listener},
+    ok.
+
+%% The binding of evaluator_lives_with_its_open_file_test's unit: the file
+%% at Path opened, which the evaluator owns, told to the test's main
+%% process.
+-spec kept_file(file:filename()) -> ok.
+kept_file(Path) ->
+    {'Right', File} =
+        (ern_named:function('ern@fs', open))({'Path', unicode:characters_to_binary(Path)}, 5000),
+    ern_rt_tests_main ! {file, File},
     ok.
 
 %% The bindings of evaluator_ends_once_what_it_owns_is_spent_test's units,

@@ -4,14 +4,14 @@ What each file here is, and which is current. The plan's MVP 4.5, item 186, and 
 
 | File | What it is | Status |
 |---|---|---|
-| [`proposal.md`](proposal.md) | the proposal: an open file is a process, opened for reading by `Fs.open`, read by `Fs.readAt` and `Fs.statOpen`, and ended by `Fs.close` or with its owner | current; written 2026-12-02, each of its points decided with the user that day, read cold once and mended, read against its owners, and called ready by the user that day; in the report since that day, which owns it now, and not yet built |
+| [`proposal.md`](proposal.md) | the proposal: an open file is a process, opened for reading by `Fs.open`, read by `Fs.readAt` and `Fs.statOpen`, and ended by `Fs.close` or with its owner | current; written 2026-12-02, each of its points decided with the user that day, read cold once and mended, read against its owners, and called ready by the user that day; in the report since that day, which owns it now, and built that day (the log's *The Open File, Built*); the directory goes when the plan's item 186 closes |
 | `probes/host.erl` | what the host answers of a file kept open: a read after a rename over its path, after a removal and after a write in place, a read by another process, the opener's death, the open file's entry, and a replaced file's device and inode | OTP alone: `erlc host.erl && erl -noshell -pa . -run host main DIR`, `DIR` a directory to write in, once on each file system |
 | `probes/cost.erl` | a 20 MB file read in pieces of 64 KiB by its path, through a process that holds it open, and by the host's read alone; an open and a close; what 1,000 open files hold | OTP alone: `erlc cost.erl && erl -noshell -pa . -run cost main DIR` |
 | `probes/append.erl` | a line of 100 bytes appended by its path, as `Fs.append` writes one, and written through a file kept open | OTP alone: `erlc append.erl && erl -noshell -pa . -run append main DIR` |
 | `probes/held.erl` | what the cold reading showed, run again: a replaced file's device and inode while it is held open, the open file's size after writes in place, a count far past a file's end, and a regular file with no size | OTP alone: `erlc held.erl && erl -noshell -pa . -run held main DIR`, once on each file system |
 | `probes/stuck.erl` | a process killed while the host reads for it, a named pipe standing in for a device that does not answer | OTP alone: `erlc stuck.erl && erl -noshell -pa . -run stuck main DIR` |
 
-The user called it ready on 2026-12-02, and the report's sentences were written from it and read cold that day. The build is next, as the plan's item 186 orders the steps.
+The user called it ready on 2026-12-02, and the report's sentences were written from it, read cold and built that day. What is left is the release's, as the plan's item 186 says.
 
 ## Read against its owners
 

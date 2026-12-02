@@ -779,6 +779,8 @@ bound_type_test() ->
                  Binds({tcon, ['Address'], [{tcon, ['Tcp', 'ListenerMsg'], []}]})),
     ?assertEqual("the address of a running program",
                  Binds({tcon, ['Address'], [{tcon, ['Os', 'ProgramMsg'], []}]})),
+    ?assertEqual("the address of an open file",
+                 Binds({tcon, ['Address'], [{tcon, ['Fs', 'FileMsg'], []}]})),
     ?assertEqual("an alarm", Binds({tcon, ['Clock', 'Alarm'], []})),
     ?assertEqual("an address whose message type holds a function",
                  Binds({tcon, ['Address'], [Function]})),
@@ -882,12 +884,13 @@ alarm_bound_test() ->
     ?assertEqual(ok, ok("fn same(alarm : Clock.Alarm, other : Clock.Alarm) : Bool ="
                         " alarm == other\n")).
 
-%% report §3.11, Appendix E.18, E.23: the message types of a socket, a
-%% listener and a running program are bound themselves, so a service at
-%% one, a spawn on a peer of a function that takes one and a value that
-%% holds one are refused, the first two naming the type as itself. A
-%% regression test: a service at Tcp.SocketMsg built, and on two nodes one
-%% found the other's socket and wrote to it
+%% report §3.11, Appendix E.17, E.18, E.23: the message types of a socket,
+%% a listener, a running program and an open file are bound themselves, so
+%% a service at one, a spawn on a peer of a function that takes one and a
+%% value that holds one are refused, the first two naming the type as
+%% itself. A regression test: a service at Tcp.SocketMsg built, and on two
+%% nodes one found the other's socket and wrote to it; the open file's,
+%% written with the code
 resource_message_types_bound_test() ->
     Refusal = fun(Source) ->
                   {error, [#diagnostic{message = Message, help = Help} | _]} = with_peer(Source),
@@ -906,6 +909,12 @@ resource_message_types_bound_test() ->
                  Refusal("let l : Peer.Service(Tcp.ListenerMsg) = Peer.service(\"l\")\n")),
     ?assertEqual(Service("Os.ProgramMsg", "a running program", "program"),
                  Refusal("let p : Peer.Service(Os.ProgramMsg) = Peer.service(\"p\")\n")),
+    ?assertEqual(Service("Fs.FileMsg", "an open file", "open file"),
+                 Refusal("let f : Peer.Service(Fs.FileMsg) = Peer.service(\"f\")\n")),
+    ?assertMatch({"the function Peer.spawn starts captures f, whose type Address(Fs.FileMsg)"
+                  " is bound to its node, since it holds the address of an open file", _},
+                 Refusal("fn hand(name : String, f : Address(Fs.FileMsg)) ="
+                         " Peer.spawn(name, fn() = Fs.close(f), 100)\n")),
     ?assertMatch({"Peer.service names a service at Wrap, which is bound to its node, since it"
                   " holds the address of a socket", _},
                  Refusal("type Wrap = Wrap(Address(Tcp.SocketMsg))\n"

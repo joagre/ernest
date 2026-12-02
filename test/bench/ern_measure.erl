@@ -746,7 +746,10 @@ fs_scenarios(Dir, Bytes) ->
     Holding = fun(Needs) -> fun() -> fs_made(Dir, Needs, Bytes) end end,
     Fs = ern_named:functions('ern@fs'),
     FsRead = Fs(read),
-    FsReadRange = Fs(readRange),
+    FsOpen = Fs(open),
+    FsReadAt = Fs(readAt),
+    FsStatOpen = Fs(statOpen),
+    FsClose = Fs(close),
     FsWrite = Fs(write),
     FsAppend = Fs(append),
     FsList = Fs(list),
@@ -766,17 +769,30 @@ fs_scenarios(Dir, Bytes) ->
     [{<<"Fs.read">>,
       {made(Holding([file]), fun({_, P}) -> fun() -> FsRead(P("file"), 5000) end end),
        made(Holding([file]), fun({In, _}) -> fun() -> file:read_file(In("file"), [raw]) end end)}},
-     {<<"Fs.readRange">>,
+     %% an open file opened and closed, beside the host's raw file
+     {<<"Fs.open">>,
       {made(Holding([file]),
-            fun({_, P}) -> fun() -> FsReadRange(P("file"), 0, ?SIZE, 5000) end end),
+            fun({_, P}) ->
+                    fun() -> {'Right', File} = FsOpen(P("file"), 5000), FsClose(File) end
+            end),
        made(Holding([file]),
             fun({In, _}) ->
                     fun() ->
                             {ok, Fd} = file:open(In("file"), [read, raw, binary]),
-                            {ok, _} = file:pread(Fd, 0, ?SIZE),
                             file:close(Fd)
                     end
             end)}},
+     {<<"Fs.close">>, {within, <<"Fs.open">>}},
+     %% a read of an open file, beside the host's read of its raw file
+     {<<"Fs.readAt">>,
+      {made(fs_opened(Holding, FsOpen),
+            fun(File) -> fun() -> FsReadAt(File, 0, ?SIZE, 5000) end end),
+       made(fs_opened_raw(Holding),
+            fun(Fd) -> fun() -> {ok, _} = file:pread(Fd, 0, ?SIZE) end end)}},
+     {<<"Fs.statOpen">>,
+      {made(fs_opened(Holding, FsOpen), fun(File) -> fun() -> FsStatOpen(File, 5000) end end),
+       made(fs_opened_raw(Holding),
+            fun(Fd) -> fun() -> file:read_file_info(Fd, [raw, {time, posix}]) end end)}},
      {<<"Fs.write">>,
       {made(Holding([]), fun({_, P}) -> fun() -> FsWrite(P("written"), Bytes, 5000) end end),
        made(Holding([]),
@@ -919,6 +935,23 @@ fs_scenarios(Dir, Bytes) ->
                             file:close(Fd)
                     end
             end)}}].
+
+%% The file of a directory Holding makes, opened by `Fs.open`, which the
+%% measurement's process owns, and by the host's raw open, whose file is
+%% that process's.
+fs_opened(Holding, FsOpen) ->
+    fun() ->
+            {_, P} = (Holding([file]))(),
+            {'Right', File} = FsOpen(P("file"), 5000),
+            File
+    end.
+
+fs_opened_raw(Holding) ->
+    fun() ->
+            {In, _} = (Holding([file]))(),
+            {ok, Fd} = file:open(In("file"), [read, raw, binary]),
+            Fd
+    end.
 
 %% A directory of its own under Dir, holding each of Needs: `file`, Bytes;
 %% `dir`, a directory of SIZE empty files; `link`, a link to the file. The

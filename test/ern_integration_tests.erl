@@ -533,18 +533,18 @@ out_of_memory() ->
     ?assertNot(filelib:is_regular(Dir ++ "/erl_crash.dump")).
 
 %% report §12, Appendix E.17, E.18, E.23, G.6, G.8: at the operating
-%% system's limit of open files, which `ulimit -n` makes small, each
-%% request that would open a file answers the host's refusal,
-%% `Left(Other("too many open files"))`: `Tcp.listen`, `Tcp.connect`,
-%% `Tcp.accept` with a connection waiting, `Fs.read`, `Fs.list`,
-%% `Os.start`, `Os.startTerminal` and `Os.run`; a library's host module
-%% and a shim's, called first at the limit, answer, `Base64`'s loaded with
-%% its unit and `Json`'s with the runtime; a fault is reported, its time
-%% and its trace, with nothing of the host's beside it, and its `Down`
-%% delivered; a run's first `Tcp.listenTls` answers the host's reason,
-%% which names a file of its own as not found (E.18); and once three
-%% listeners are closed and ended, the waiting connection is accepted and
-%% TLS starts.
+%% system's limit of open files, which `ulimit -n` makes small, each request
+%% that would open a file answers the host's refusal, `Left(Other("too many
+%% open files"))`: `Tcp.listen`, `Tcp.connect`, `Tcp.accept` with a
+%% connection waiting, `Fs.read`, `Fs.list`, `Fs.open`, `Os.start`,
+%% `Os.startTerminal` and `Os.run`, the open's written with the code; a
+%% library's host module and a shim's, called first at the limit, answer,
+%% `Base64`'s loaded with its unit and `Json`'s with the runtime; a fault is
+%% reported, its time and its trace, with nothing of the host's beside it,
+%% and its `Down` delivered; a run's first `Tcp.listenTls` answers the
+%% host's reason, which names a file of its own as not found (E.18); and
+%% once three listeners are closed and ended, the waiting connection is
+%% accepted and TLS starts.
 %%
 %% A regression test, written after the fix: the accept neither answered
 %% nor ended, `Os.start` faulted as its helper's failure, and a fault's
@@ -573,7 +573,8 @@ fn filled(listeners : List(Address(Tcp.ListenerMsg))) : List(Address(Tcp.Listene
         }
     }
 
-// What an open answered, its socket or its listener left out.
+// What an open answered, its socket, its listener or its open file left
+// out.
 fn opened(answer : Either(Io.Error, Address(m))) : Either(Io.Error, Unit) =
     Either.map(answer, fn(_) = Unit)
 
@@ -595,6 +596,7 @@ fn knocked(door : Address(Tcp.ListenerMsg), port : Int) : Unit receiving Down = 
     Io.println(\"read: \" <> Io.show(Either.map(Fs.read(Path.join([\"limit.ern\"]), 5000),
                                                fn(_) = Unit)));
     Io.println(\"list: \" <> Io.show(Either.map(Fs.list(Path.join([\".\"]), 5000), fn(_) = Unit)));
+    Io.println(\"open: \" <> Io.show(opened(Fs.open(Path.join([\"limit.ern\"]), 5000))));
     let cat = Os.command(\"cat\", []);
     Io.println(\"start: \" <> Io.show(opened(Os.start(cat))));
     let size = Terminal.Size(rows = 24, columns = 80);
@@ -634,6 +636,7 @@ export fn main() : Unit receiving Down =
     ?assertEqual(["client: Right(Unit)", "listen: " ++ Refused,
                   "connect: Left(" ++ Refused ++ ")", "accept: Left(" ++ Refused ++ ")",
                   "read: Left(" ++ Refused ++ ")", "list: Left(" ++ Refused ++ ")",
+                  "open: Left(" ++ Refused ++ ")",
                   "start: Left(" ++ Refused ++ ")", "startTerminal: Left(" ++ Refused ++ ")",
                   "run: Left(" ++ Refused ++ ")", "encode: AQID", "parse: Right(\"[1]\")",
                   "listenTls: Left(Io.Other(\"{ssl,{\\\"no such file or directory\\\","

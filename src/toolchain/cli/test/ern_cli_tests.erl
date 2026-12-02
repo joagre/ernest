@@ -3173,6 +3173,14 @@ deadlock_line_of_a_program_test() ->
                            "    };\n"),
     ?assertEqual(<<"    1 process of Os.start waits\n">>, Lines).
 
+%% report §12.4, §8.6, Appendix E.17: an open file is among the processes
+%% a deadlock lists, its line its count and its site with no frame, and
+%% counts as a socket does: the look reads a deadlock beside it. Written
+%% with the code
+deadlock_line_of_an_open_file_test() ->
+    Lines = deadlock_lines("opened", "    let _ = Fs.open(Path(\"/proc/cpuinfo\"), 5000);\n"),
+    ?assertEqual(<<"    1 process of Fs.open waits\n">>, Lines).
+
 %% The lines of the deadlock a program's `main` ends in once Opening has
 %% run, its entry process waiting in a `receive` for what no one sends,
 %% the trace's frame left out.

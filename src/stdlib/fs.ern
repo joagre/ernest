@@ -1,7 +1,7 @@
 /// Files and directories.
 ///
-/// Every function asks the runtime's file system process and waits for its
-/// answer, so every function has one shape:
+/// Every function waits for the runtime's answer, and every function but
+/// `close` has one shape:
 ///
 /// - It answers `Right` with what it read or did, or `Left` with an
 ///   `Io.Error` that says why not, `Left(Io.NotFound)` for a file that is
@@ -16,7 +16,20 @@
 /// apart. A relative path names a file under `Os.workingDirectory`, the
 /// directory the program was started in.
 ///
-/// `read`, `readRange`, `write` and `copy` work on regular files. For a
+/// `read` reads a whole file. A part of a file, or a file too large to hold
+/// whole, is read through `open`, which answers the address of an open file,
+/// a process that holds the file open: `readAt` reads a part of it by its
+/// offset, `statOpen` describes it, and `close` ends it. An open file reads
+/// the file it opened, whatever its path names later, as the file is at each
+/// read. It belongs to the process that opened it, and is killed when that
+/// process dies; any process that holds its address may read it and close
+/// it.
+///
+/// An open file holds one of the files the operating system lets the
+/// program hold open until it ends. A process that lives long closes each
+/// file it opens, on each path out of its use, a `Left` among them.
+///
+/// `read`, `open`, `write` and `copy` work on regular files. For a
 /// directory, a named pipe, a device or a socket they answer
 /// `Left(Io.NotAFile)`, and so does `list` for anything but a directory.
 /// A path that leads through a regular file, `index.html/x`, leads to
@@ -53,10 +66,26 @@
 /// // => Left(Io.NotFound)
 /// ```
 ///
+/// A file read a part at a time through an open file, closed on each path:
+///
+/// ```ernest
+/// {
+///     let _ <- Fs.write(Path("alphabet.txt"), String.toUtf8("abcdef"), 5000);
+///     let file <- Fs.open(Path("alphabet.txt"), 5000);
+///     let first = Fs.readAt(file, 0, 4, 5000);
+///     let rest = Fs.readAt(file, 4, 4, 5000);
+///     Fs.close(file);
+///     let head <- first;
+///     let tail <- rest;
+///     Right(head <> tail)
+/// }
+/// // => Right(<<97, 98, 99, 100, 101, 102>>)
+/// ```
+///
 /// ## See also
 ///
 /// `Path` for building and reading a path, `Bytes` and `String.toUtf8` for
-/// what a file holds.
+/// what a file holds, `monitor` for learning that an open file has ended.
 ///
 /// since 0.1.0
 
@@ -100,10 +129,33 @@ export type Kind = File | Directory | Link | Other
 export type Entry =
     Entry(path : Path, modified : Int, size : Int, kind : Kind, mode : Int, user : Int)
 
+/// What an open file's process takes. Its constructors are hidden, so a
+/// program uses `Fs.readAt`, `Fs.statOpen` and `Fs.close` on it (report
+/// Appendix E.17).
+///
+/// ### Examples
+///
+/// An open file's address, which `readAt`, `statOpen` and `close` take:
+///
+/// ```ernest
+/// {
+///     let _ <- Fs.write(Path("held.txt"), <<>>, 5000);
+///     let file <- Fs.open(Path("held.txt"), 5000);
+///     Fs.close(file);
+///     Right(Unit)
+/// }
+/// // => Right(Unit)
+/// ```
+///
+/// since 0.13.0
+export abstract type FileMsg =
+    ReadAt(offset : Int, count : Int, reply : Reply(Either(Io.Error, Bytes)))
+  | StatOpen(Reply(Either(Io.Error, Entry)))
+
 // What the file system takes.
 type Msg =
     Read(path : Path, reply : Reply(Either(Io.Error, Bytes)))
-  | ReadRange(path : Path, offset : Int, count : Int, reply : Reply(Either(Io.Error, Bytes)))
+  | Open(path : Path, ms : Int, owner : Process, reply : Reply(Either(Io.Error, Address(FileMsg))))
   | Write(path : Path, bytes : Bytes, reply : Reply(Either(Io.Error, Unit)))
   | Append(path : Path, bytes : Bytes, reply : Reply(Either(Io.Error, Unit)))
   | ListEntries(path : Path, reply : Reply(Either(Io.Error, List(Entry))))
@@ -130,34 +182,136 @@ foreign fn system(name : Foreign.Term) : Address(Msg) =
 
 /// The whole file, as its bytes. A file that is not there is
 /// `Left(Io.NotFound)`. Text is decoded with `String.fromUtf8`, and a file
-/// too large to hold whole is read a part at a time with `readRange`.
+/// too large to hold whole is read a part at a time through `open`.
 export fn read(path : Path, ms : Int) : Either(Io.Error, Bytes) =
     asked(fn(reply) = Read(=path, =reply), ms)
 
-/// Up to `count` bytes of the file, starting `offset` bytes from its
-/// start. Near the end of the file the answer holds fewer, and past the end
-/// it is empty. Only the part asked for is held, which is how a file too
-/// large to hold whole is read, a part at a time. An offset or a count
-/// below 0 counts as 0.
+/// Opens for reading the regular file the path names now, and answers the
+/// address of an open file, a process that holds the file, which `readAt`
+/// and `statOpen` read and `close` ends. A path that names anything else,
+/// a directory, a named pipe, a device or a socket, answers
+/// `Left(NotAFile)`.
+///
+/// The open file belongs to the calling process, and is killed when that
+/// process dies; no function gives it to another. It holds the file open
+/// until it ends, one of the files the operating system lets the program
+/// hold open (report §12). An `open` that answered `Left(Timeout)` holds
+/// nothing.
+///
+/// ### Examples
+///
+/// ```ernest
+/// Either.map(Fs.open(Path("."), 5000), fn(_) = Unit)
+/// // => Left(Io.NotAFile)
+/// ```
+///
+/// since 0.13.0
+export fn open(path : Path, ms : Int) : Either(Io.Error, Address(FileMsg)) = {
+    let owner = Process.current();
+    timed(ms,
+          fn() =
+              Optional.withDefault(callLimited(reference,
+                                               fn(reply) = Open(=path, =ms, =owner, =reply)),
+                                   Left(Io.Timeout)))
+}
+
+/// Up to `count` bytes of the open file, from `offset` bytes from its
+/// start: fewer at the end of the file and none past it, however large
+/// either is. An offset or a count below 0 counts as 0.
+///
+/// It reads the file `open` opened, whatever its path names now, as the
+/// file is at this read: a file renamed over or removed is read as the
+/// file it was, and one written in place is read with what was written.
+/// Where the host can no longer reach the file, one on another machine
+/// removed there, it answers the host's error, and the open file lives on.
+///
+/// An open file makes its reads and its `statOpen`s one at a time, in the
+/// order they came, and the milliseconds run while one waits behind
+/// another. One that answered `Left(Timeout)`, and one whose caller has
+/// ended, are still made, each in its turn. It answers `Left(Closed)` once
+/// the open file has ended, however it ended.
 ///
 /// ### Examples
 ///
 /// ```ernest
 /// {
-///     let _ <- Fs.write(Path("alphabet.txt"), String.toUtf8("abcdef"), 5000);
-///     let middle <- Fs.readRange(Path("alphabet.txt"), 1, 3, 5000);
-///     let end <- Fs.readRange(Path("alphabet.txt"), 4, 9, 5000);
-///     Right(#(middle, end))
+///     let _ <- Fs.write(Path("letters.txt"), String.toUtf8("abcdef"), 5000);
+///     let file <- Fs.open(Path("letters.txt"), 5000);
+///     let middle = Fs.readAt(file, 1, 3, 5000);
+///     let end = Fs.readAt(file, 4, 9, 5000);
+///     let past = Fs.readAt(file, 9, 3, 5000);
+///     Fs.close(file);
+///     Right(#(middle, end, past))
 /// }
-/// // => Right(#(<<98, 99, 100>>, <<101, 102>>))
+/// // => Right(#(Right(<<98, 99, 100>>), Right(<<101, 102>>), Right(<<>>)))
 /// ```
-export fn readRange(path : Path, offset : Int, count : Int, ms : Int) : Either(Io.Error, Bytes) =
-    asked(fn(reply) = ReadRange(=path, =offset, =count, =reply), ms)
+///
+/// since 0.13.0
+export fn readAt(file : Address(FileMsg),
+                 offset : Int,
+                 count : Int,
+                 ms : Int) : Either(Io.Error, Bytes) =
+    timed(ms, fn() = callTimed(file, fn(reply) = ReadAt(=offset, =count, =reply), ms))
+
+/// The open file's entry as it is now, as `stat` describes a file, its path
+/// the one `open` was given. The file may hold more or fewer bytes than the
+/// entry's `size` at a later read, and a file of the host's that states no
+/// size, `/proc/cpuinfo`, has `size` 0 and bytes to read, so a loop that
+/// reads up to the size ends on a read of no bytes too. It answers
+/// `Left(Closed)` once the open file has ended, however it ended.
+///
+/// ### Examples
+///
+/// A file renamed over the path after the open, which the open file does
+/// not read:
+///
+/// ```ernest
+/// {
+///     let _ <- Fs.write(Path("report.txt"), String.toUtf8("old"), 5000);
+///     let file <- Fs.open(Path("report.txt"), 5000);
+///     let _ = Fs.write(Path("report.new"), String.toUtf8("newer"), 5000);
+///     let _ = Fs.rename(Path("report.new"), Path("report.txt"), 5000);
+///     let entry = Fs.statOpen(file, 5000);
+///     let bytes = Fs.readAt(file, 0, 10, 5000);
+///     Fs.close(file);
+///     Right(#(Either.map(entry, fn(opened) = #(opened.path, opened.size)),
+///             Either.map(bytes, String.fromUtf8)))
+/// }
+/// // => Right(#(Right(#(Path("report.txt"), 3)), Right(Some("old"))))
+/// ```
+///
+/// since 0.13.0
+export fn statOpen(file : Address(FileMsg), ms : Int) : Either(Io.Error, Entry) =
+    timed(ms, fn() = callTimed(file, StatOpen, ms))
+
+/// Ends the open file, and returns once it has ended, behind no read, and
+/// at once where it had ended already, where it does nothing. A read
+/// waiting on it answers `Left(Closed)`, and so does each `readAt` and
+/// `statOpen` after. The operating system's file is closed as the open
+/// file ends or a moment after, or, where the host is making a read for it
+/// then, once that read returns, and `close` does not wait for it.
+///
+/// ### Examples
+///
+/// ```ernest
+/// {
+///     let _ <- Fs.write(Path("shut.txt"), String.toUtf8("x"), 5000);
+///     let file <- Fs.open(Path("shut.txt"), 5000);
+///     Fs.close(file);
+///     Fs.close(file);
+///     Fs.readAt(file, 0, 1, 5000)
+/// }
+/// // => Left(Io.Closed)
+/// ```
+///
+/// since 0.13.0
+export fn close(file : Address(FileMsg)) : Unit =
+    closeUntilEnded(file)
 
 /// Writes the bytes as the whole of the file. A file that is not there is
-/// created, and one that is there loses what it held. The directory must be
-/// there, and `makeDir` makes it; where it is not, the answer is
-/// `Left(Io.NotFound)`.
+/// created, and one that is there is written over and loses what it held.
+/// The directory must be there, and `makeDir` makes it; where it is not,
+/// the answer is `Left(Io.NotFound)`.
 export fn write(path : Path, bytes : Bytes, ms : Int) : Either(Io.Error, Unit) =
     asked(fn(reply) = Write(=path, =bytes, =reply), ms)
 
@@ -264,7 +418,7 @@ export fn rename(source : Path, destination : Path, ms : Int) : Either(Io.Error,
     asked(fn(reply) = Rename(=source, =destination, =reply), ms)
 
 /// Copies the regular file at the first path to the second. A file already
-/// at the second path is replaced and keeps its permission bits. A new one
+/// at the second path is written over and keeps its permission bits. A new one
 /// takes the first file's, less the bits the program's file mode mask
 /// takes away. A file copied onto itself, by the same path or by another,
 /// keeps its content.
@@ -464,4 +618,31 @@ export fn sync(path : Path, ms : Int) : Either(Io.Error, Unit) =
 // Report Appendix E.17: the request asked of the file system's process,
 // and `Left(Timeout)` where it does not answer within the milliseconds.
 fn asked(request : (Reply(Either(Io.Error, a))) -> Msg, ms : Int) : Either(Io.Error, a) =
-    Optional.withDefault(Address.call(reference, request, ms), Left(Io.Timeout))
+    timed(ms, fn() = Optional.withDefault(Address.call(reference, request, ms), Left(Io.Timeout)))
+
+// Report Appendix E.0 shape rule 8, E.17: a wait given 0, or less, has run
+// out as it begins, and answers `Left(Timeout)` before any other answer,
+// the host given nothing; any other makes the call.
+fn timed(ms : Int, call : () -> Either(Io.Error, a)) : Either(Io.Error, a) =
+    if ms <= 0 then Left(Io.Timeout) else call()
+
+// Report Appendix E.17, E.21: a call without a time of its own, whose
+// request carries the time its callee answers within, and whose wait
+// `Process.status` reads as limited; `None` where its callee had ended.
+foreign fn callLimited(address : Address(m), request : (Reply(a)) -> m) : Optional(a) =
+    "ern_rt:call_limited/2"
+
+// Report Appendix E.17, E.21: a call of an open file with a time of its own,
+// above 0, whose wait `Process.status` reads as limited: its answer,
+// `Left(Timeout)` once the milliseconds pass, or `Left(Closed)` where the
+// open file had ended or ends before it answers.
+foreign fn callTimed(file : Address(FileMsg),
+                     request : (Reply(Either(Io.Error, a))) -> FileMsg,
+                     ms : Int) : Either(Io.Error, a) =
+    "ern_rt:call_timed/3"
+
+// Report Appendix E.17, E.21: the open file ended by `close`, and `Unit` once
+// it has ended, at once where it had ended already; the wait `Process.status`
+// reads as not limited.
+foreign fn closeUntilEnded(file : Address(FileMsg)) : Unit =
+    "ern_rt:close_until_ended/1"

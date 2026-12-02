@@ -43,8 +43,9 @@
 -export([send/2, faulted/3, fault_ended/1, kept/1, acting_for/1, launch_reaper/0, process_of/1,
          held/4, is_never_given/1, is_started/1, is_address/1, spawn/2, caller_site/0,
          spawn_monitored/3, spawn_root/2, spawn_monitored_root/3, self/0,
-         current/0, adapted/2, call/3, call/4, call_forever/2, call_forever/3, call_limited/2,
-         call_unlimited/2, call_until_ended/2, finished_by/2, compute/4, answer/2, refuse/2,
+         current/0, adapted/2, call/3, call/4, call_timed/3, call_forever/2, call_forever/3,
+         call_limited/2, call_unlimited/2, call_until_ended/2, close_until_ended/1, finished_by/2,
+         compute/4, answer/2, refuse/2,
          reply_process/1, is_reply/1,
          monitor/2, monitor_service/2, demonitor/1, kill/1, killed/2,
          peer_restarted/1, waiting/1, left_waiting/1, wait_for_deliveries/0, started_by/1,
@@ -53,7 +54,8 @@
          writes_through/1, faults/1, termination/1, optional/1,
          expected/2, is_ernest/1, checker_for/3, source_begin/0, source_begin/1, source_end/0,
          end_source/2,
-         opened/3, forget_opened/1, spent/1, timed/0, untimed/0, at_receive/0, peer_wait/1,
+         opened/3, opened_file/2, forget_opened/1, spent/1, timed/0, untimed/0, at_receive/0,
+         peer_wait/1,
          peer_waited/0,
          deadline/1, deadline/2, remaining/1, sleep/1,
          now/0, monotonic/0, monotonic_micros/0, entered_foreign/0, left_foreign/0,
@@ -159,6 +161,10 @@
 %% process that does their writes, under this key, which Process.status
 %% reads (writes_through/1).
 -define(WRITER, '$ern_writer').
+
+%% Report Appendix E.17: an open file's site, with no line, by which a
+%% kill knows it (opened_file/2, killing/2).
+-define(OPEN_FILE_SITE, <<"Fs.open">>).
 
 %% What Process.status asks the host of a process for its memory, in this order
 %% (held_bytes/1).
@@ -864,11 +870,43 @@ call(Address, Request, Ms, Check) ->
     case Answer of
         %% report §6.9: a restart asked for is taken at a call's wait
         '$ern_restart' -> restart_now();
+        {ended, _} -> 'None';
         _ -> Answer
     end.
 
-%% Report §6.6: the answer, or None after the deadline, or at once when the
-%% callee ends or restarts before it answers.
+%% Report Appendix E.17, E.21: a call private to Fs, which `readAt` and
+%% `statOpen` make of an open file, with a time of its own, Ms, above 0,
+%% whose wait Process.status reads as limited: its answer, an Either;
+%% `Left(Timeout)` once the milliseconds pass; or `Left(Closed)` where its
+%% callee had ended, its monitor's Down then `noproc`, or ends before it
+%% answers, however it ends. The request is left with the callee, which
+%% makes it in its turn. Report §3.11: an open file is of the caller's
+%% node; one that ended with the program ends its caller with it, as
+%% callForever's callee does.
+-spec call_timed(address(), fun((reply()) -> term()), integer()) -> term().
+call_timed(Address, Request, Ms) ->
+    Since = monotonic(),
+    Deadline = deadline(Since, Ms),
+    {Callee, Reply} = watched(Address),
+    Call = #call{callee = Callee, reply = Reply, since = Since, limited = true},
+    Answer = noted_call(Address, Request, Call,
+                        fun() ->
+                            timed(),
+                            try waited_answer(Reply, Deadline, none) after untimed() end
+                        end),
+    case Answer of
+        {'Some', Answered} -> Answered;
+        'None' -> {'Left', 'Timeout'};
+        {ended, ExitReason} -> timed_ended(reason(ExitReason));
+        '$ern_restart' -> restart_now()
+    end.
+
+timed_ended('ProgramEnd') -> end_with_program();
+timed_ended(_) -> {'Left', 'Closed'}.
+
+%% Report §6.6: the answer, or None after the deadline or at once when the
+%% callee restarts before it answers, or how the callee ended where it ends
+%% before it answers.
 waited_answer(Reply, Deadline, Check) ->
     receive
         {Reply, answered, Value} -> {'Some', Value};
@@ -876,7 +914,7 @@ waited_answer(Reply, Deadline, Check) ->
         {Reply, Value} -> {'Some', foreign_answer(Check, Value)};
         {Reply, restarted, _} -> closed(), 'None';
         {Reply, fault, Cause} -> fault(Cause);
-        {'DOWN', Reply, process, _, _} -> closed(), 'None';
+        {'DOWN', Reply, process, _, CalleeExitReason} -> closed(), {ended, CalleeExitReason};
         '$ern_restart' -> '$ern_restart';
         %% report §8.4, §6.5: a foreign message's fault, or one met on a
         %% message's way, taken at a call's wait
@@ -975,6 +1013,35 @@ call_until_ended(Address, Request) ->
     {Callee, Reply} = watched(Address),
     Call = #call{callee = Callee, reply = Reply, since = Since, limited = false},
     Answer = noted_call(Address, Request, Call, fun() -> until_ended(Reply) end),
+    case Answer of
+        {ended, 'ProgramEnd'} -> end_with_program();
+        {ended, _} -> ?UNIT;
+        {thrown, Fault} -> throw(Fault);
+        restart -> restart_now()
+    end.
+
+%% Report Appendix E.17, E.21, §8.6: the call private to Fs that `close`
+%% makes. It ends the open file at Address from outside, by an exit signal
+%% the open file does not trap, which ends it as a return does, `Returned`
+%% for a monitor (reason/1), so that the close waits behind no read the
+%% host is making for it; and it answers `Unit` once the open file has
+%% ended, however it ends, and at once where it had ended already, its
+%% monitor's Down then `noproc`. It waits as call_until_ended/2 does, noted
+%% as a call on the open file and read by Process.status as a call without
+%% a limit. Report §3.11: an open file is of the caller's node; one that
+%% ended with the program ends its caller with it.
+-spec close_until_ended(address()) -> 'Unit'.
+close_until_ended(Address) ->
+    Since = monotonic(),
+    {Callee, Reply} = watched(Address),
+    Call = #call{callee = Callee, reply = Reply, since = Since, limited = false},
+    Answer = try
+                 pending(Call),
+                 exit(Callee, {ern, closed}),
+                 until_ended(Reply)
+             after
+                 settled(Reply)
+             end,
     case Answer of
         {ended, 'ProgramEnd'} -> end_with_program();
         {ended, _} -> ?UNIT;
@@ -1414,13 +1481,14 @@ is_reply(_) -> false.
 
 %% Every monitor is the reaper's: it holds the wrap and delivers the cause,
 %% at once if the process is already dead. A process the runtime did not
-%% start, a system process, a socket or a running program, is monitored from
-%% there too, so a monitor costs no process of its own (report §6.9). The
-%% monitor is made when the reaper says so, so that a process killed just
-%% after it is seen to die rather than found already ended. Report §6.5,
-%% §6.9: the monitor is the caller's, or that of the process a process of
-%% the runtime's own acts for (current/0), which the wrap delivers to and
-%% whose restart and end cancel it; the calling process is told it is made.
+%% start, a system process, a socket, a running program or an open file, is
+%% monitored from there too, so a monitor costs no process of its own
+%% (report §6.9). The monitor is made when the reaper says so, so that a
+%% process killed just after it is seen to die rather than found already
+%% ended. Report §6.5, §6.9: the monitor is the caller's, or that of the
+%% process a process of the runtime's own acts for (current/0), which the
+%% wrap delivers to and whose restart and end cancel it; the calling
+%% process is told it is made.
 -spec monitor(pid(), fun((term()) -> term())) -> 'Unit'.
 monitor(Process, Wrap) ->
     ask_monitor(Process, #monitor{wrap = Wrap}).
@@ -1548,7 +1616,21 @@ killer_loop() ->
 %% as its own end of the call drops them (uncalled/2), and then ended; the
 %% suspension ends once the exit is on its way, which Pid takes before it
 %% runs again.
+%%
+%% Report Appendix E.17, §6.9: an open file makes no call, and the host
+%% suspends no process while it makes a read of the host's for it, which
+%% may never return, so an open file is ended at once, unsuspended, and is
+%% dead to every process from then on.
 killing(Pid, How) ->
+    case ets_lookup(?PROCESSES, Pid) of
+        [#process_row{site = ?OPEN_FILE_SITE}] ->
+            exit(Pid, How),
+            ok;
+        _ ->
+            suspended_kill(Pid, How)
+    end.
+
+suspended_kill(Pid, How) ->
     try erlang:suspend_process(Pid) of
         true ->
             case erlang:process_info(Pid, [{dictionary, ?CALL} | stack_asked(How)]) of
@@ -1801,10 +1883,10 @@ rowed(Pid, From, Ref, Site, SpawnMonitors, Chain, Reaper) ->
     lists:foldl(fun({Caller, Monitor}, Acc) -> monitor_asked(Pid, Caller, From, Monitor, Acc) end,
                 Reaper, SpawnMonitors).
 
-%% Report Appendix E.18, E.23: a listener, a socket or a running program,
-%% which its system process starts, is a process of the program's as one
-%% spawned is, monitored here and listed, its root its owner's, the
-%% process that opened it.
+%% Report Appendix E.17, E.18, E.23: a listener, a socket, a running
+%% program or an open file, which its system process starts, is a process
+%% of the program's as one spawned is, monitored here and listed, its root
+%% its owner's, the process that opened it.
 adopted(Pid, Site, Owner, From, Ref) ->
     _ = erlang:monitor(process, Pid),
     ets:insert(?PROCESSES, #process_row{pid = Pid, site = Site, spawn_order = next_spawn_order(),
@@ -3298,16 +3380,16 @@ nothing_delivers() ->
         andalso quiet_system().
 
 %% Report §8.6, §6.3, §6.6, §8.4: each process and each checker asked, the
-%% second read, whether it still waits as the first read found it and
-%% waits as Ernest waits: in a function of Ernest's own code (is_ernest/1),
-%% with nothing under the look's keys that can still deliver, no deadline,
-%% no foreign code, no call to a system process, a listener, a socket or a
-%% running program (calling_the_system/2), whose processes are read once
-%% for the look, and no call to a foreign process, which the call's monitor
-%% makes one that may deliver (calling_the_foreign/1); a key read here held
-%% between the two reads, since the process has not run since the first. A
-%% function of the host's on top is a receive inside foreign code. The
-%% first that cannot be a deadlock's answers for the look.
+%% second read, whether it still waits as the first read found it and waits
+%% as Ernest waits: in a function of Ernest's own code (is_ernest/1), with
+%% nothing under the look's keys that can still deliver, no deadline, no
+%% foreign code, no call to a system process, a listener, a socket, a
+%% running program or an open file (calling_the_system/2), whose processes
+%% are read once for the look, and no call to a foreign process, which the
+%% call's monitor makes one that may deliver (calling_the_foreign/1); a key
+%% read here held between the two reads, since the process has not run since
+%% the first. A function of the host's on top is a receive inside foreign
+%% code. The first that cannot be a deadlock's answers for the look.
 still(First) ->
     still(First, system_pids() ++ opened()).
 
@@ -3340,10 +3422,11 @@ still([{Pid, _, Reductions} | First], Held) ->
 is_ernest(Module) ->
     erlang:function_exported(Module, '$code', 0) orelse is_map_key(Module, ern_code:own_modules()).
 
-%% A call waiting on a system process, a listener, a socket or a running
-%% program, Held, is a pending I/O from before its request is sent, as the
-%% caller's CALL key is (pending/1): signals from two senders are not
-%% ordered, so a request still in transit is not seen at its receiver.
+%% A call waiting on a system process, a listener, a socket, a running
+%% program or an open file, Held, is a pending I/O from before its request,
+%% or a close's exit signal (close_until_ended/1), is sent, as the caller's
+%% CALL key is (pending/1): signals from two senders are not ordered, so a
+%% request still in transit is not seen at its receiver.
 calling_the_system(undefined, _Held) ->
     false;
 calling_the_system(#call{callee = Callee}, Held) ->
@@ -3520,15 +3603,15 @@ sources() ->
         1
     end.
 
-%% Report §8.6, Appendix E.18, E.23: a listener, a socket or a running
-%% program, which a system module's functions open, is checked as a system
-%% process is, a request in its mailbox being a message in flight. It is
-%% recorded by the process that starts it, before its address is given out,
-%% and forgotten with its sources when it ends, which the process it is
-%% linked to learns. Report Appendix E.21: it is a process of the program's
-%% too, listed by Process.live, known to Process.status and reported by
-%% Process.subscribeFaults, under Site, the function that opened it, and
-%% started by Owner, the process that asked for it (started_by/1).
+%% Report §8.6, Appendix E.17, E.18, E.23: a listener, a socket, a running
+%% program or an open file, which a system module's functions open, is
+%% checked as a system process is, a request in its mailbox being a message
+%% in flight. It is recorded by the process that starts it, before its
+%% address is given out, and forgotten with its sources when it ends, which
+%% the process it is linked to learns. Report Appendix E.21: it is a process
+%% of the program's too, listed by Process.live, known to Process.status and
+%% reported by Process.subscribeFaults, under Site, the function that opened
+%% it, and started by Owner, the process that asked for it (started_by/1).
 -spec opened(pid(), binary(), pid()) -> ok.
 opened(Pid, Site, Owner) ->
     try ets:insert(?HELD, {{opened, Pid}}) catch _:_ -> true end,
@@ -3540,6 +3623,11 @@ opened(Pid, Site, Owner) ->
             Reaper ! {adopt, Pid, Site, Owner, erlang:self(), Ref},
             receive {Ref, adopted} -> ok end
     end.
+
+%% Report Appendix E.17: an open file, opened under its site (opened/3).
+-spec opened_file(pid(), pid()) -> ok.
+opened_file(Pid, Owner) ->
+    opened(Pid, ?OPEN_FILE_SITE, Owner).
 
 -spec forget_opened(pid()) -> ok.
 forget_opened(Pid) ->
@@ -3571,8 +3659,8 @@ spent(Owner) ->
 opened() ->
     try [Pid || [Pid] <- ets:match(?HELD, {{opened, '$1'}})] catch _:_ -> [] end.
 
-%% Whether Pid is a listener, a socket or a running program a system
-%% module opened (opened/3).
+%% Whether Pid is a listener, a socket, a running program or an open file
+%% a system module opened (opened/3).
 is_opened(Pid) ->
     try ets:member(?HELD, {opened, Pid}) catch error:badarg -> false end.
 
@@ -5831,11 +5919,11 @@ ended_from_outside(Site, ExitReason) ->
                   end}.
 
 %% Report Appendix E.28: whether the evaluator owns what a binding opened: a
-%% listener, a socket or a running program, each of which watches its owner
-%% from before its address is given out, and stops when it is given to
-%% another (Appendix E.18, E.23), a process it started to end with it
-%% (E.21), or a table it made that it still owns (Appendix D): what
-%% `Process.owned` and `Ets.ownedCount` answer of it (owned/1,
+%% listener, a socket, a running program or an open file, each of which
+%% watches its owner from before its address is given out, and stops when it
+%% is given to another (Appendix E.17, E.18, E.23), a process it started to
+%% end with it (E.21), or a table it made that it still owns (Appendix D):
+%% what `Process.owned` and `Ets.ownedCount` answer of it (owned/1,
 %% owned_tables/1), but a running program whose program has exited and a
 %% socket whose connection has closed, which are spent (spent/1). What
 %% watches it and what it keeps are its own, and what is spent the runtime's
@@ -5851,9 +5939,10 @@ kept_alive_by(Pid) ->
 
 %% Report Appendix E.28: an evaluator that owns what a binding opened,
 %% which lives on until each process it owns has ended or is spent, a
-%% listener, a socket, a running program or a proxy's, and ends then as
-%% one that owned nothing ends; one that owns a table lives until the
-%% program's end or until it is killed, since nothing tells a table's end.
+%% listener, a socket, a running program, an open file or a proxy's, and
+%% ends then as one that owned nothing ends; one that owns a table lives
+%% until the program's end or until it is killed, since nothing tells a
+%% table's end.
 %%
 %% Watched holds a monitor of each process it has owned, by its reference.
 %% At each end among them, and as one tells it it is spent, it reads what
@@ -5932,10 +6021,10 @@ owned_listed(Key, Item, Holds) ->
         end,
     ok.
 
-%% Report Appendix E.21, E.18, E.23: the processes that end with Pid:
-%% each listener, socket and running program it owns, which watches its
-%% owner from before its address is given out until it is given to another
-%% (opened/3), and each process it started to end with it
+%% Report Appendix E.21, E.17, E.18, E.23: the processes that end with Pid:
+%% each listener, socket, running program and open file it owns, which
+%% watches its owner from before its address is given out until it is given
+%% to another (opened/3), and each process it started to end with it
 %% (ends_with_caller/1); none once it has ended, and none for a process of
 %% another node. What watches it and what it keeps are its own state, read
 %% here, and no other process's.
