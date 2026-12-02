@@ -28,7 +28,7 @@ Nothing durable lives in a message. A line stands in its issue on Ernest's track
 
 ## The archive
 
-Ernest's session runs `make release` when its checkout is still: the last commit made, the tree clean. It packs the working tree as it stands into the archive, `ern-<version>.tar.gz` under the build directory. Ernest's session tells the application's the archive's path and the commit, and the application's session installs it under a prefix of its own, beside the published release's. A new archive is made after each round of verdicts, with no public release between.
+Ernest's session runs `make release` when its checkout is still: the last commit made, the tree clean. It packs the working tree as it stands into the archive, `ern-<version>.tar.gz` under the build directory, which `make test-full`'s test of the release writes again. So the session copies it to `build/archives/`, named for its commit, `ern-0.13.0+afc9f833.tar.gz`, a path no test writes. Ernest's session tells the application's that copy's path and the commit, and the application's session installs it under a prefix of its own, beside the published release's. A new archive is made after each round of verdicts, with no public release between.
 
 Such an archive says what it was made from: `ern --version` prints the version, `+` and the commit, `0.9.0+f3fcc49d`, and its pages link into the repository at that commit (§11.7). The application's session checks the installed `ern --version` against the commit it was told; a `.dirty` after the commit means the tree was not still, and the archive is made again.
 
