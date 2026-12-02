@@ -119,19 +119,21 @@ It is built in the milestone's one release with item 179.
   written 2026-12-02 (the log's *A Package Installed Once, Proposed*), with a
   recommendation for each decision below.
 
-  Decided with the user on 2026-12-02: an installed package stands in the toolchain's
-  tree, `build/packages/<name>`, beside the libraries, tied to the `ern` that built it
-  by its place (the log's *An Installed Package Stands in the Tree*). A job installs
-  it, `ern install dir`, from a package's directory, and `ern uninstall name` removes
-  it (the log's *`ern install` and `ern uninstall`*). An install that replaces a
-  package another installed package's manifest names is refused, naming that one (the
-  log's *An Install Refuses What Would Leave a Dependent Stale*). A new `ern` keeps
-  none: `make install` removes the packages with the old tree and names each (the
-  log's *The Packages Go With the Tree*).
+  Decided with the user on 2026-12-02, each by its entry of the log:
+  - an installed package stands in the toolchain's tree, `build/packages/<name>`, beside
+    the libraries, tied to the `ern` that built it by its place (*An Installed Package
+    Stands in the Tree*);
+  - a job installs it, `ern install dir`, from a package's directory, and `ern uninstall
+    name` removes it (*`ern install` and `ern uninstall`*);
+  - an install that replaces a package another installed package's manifest names is
+    refused, naming that one (*An Install Refuses What Would Leave a Dependent Stale*);
+  - a new `ern` keeps none: `make install` removes the packages with the old tree and
+    names each (*The Packages Go With the Tree*);
+  - a job that reads a manifest finds no installed package, so the manifest wins whole
+    and not name by name, and a project with a manifest names each package it uses, as
+    today (*A Manifest Finds No Installed Package*).
 
   To decide with the user, in the proposal's order, each read against its owner:
-  - how a named package and an installed one of the same name stand, the manifest's
-    winning;
   - what an installed package costs a node, which reads every module of its load path at
     its start (§8.7);
   - how the argument of *A Libs Flag Instead of the Environment* is met;

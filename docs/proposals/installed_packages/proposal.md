@@ -1,6 +1,6 @@
 # A package installed once
 
-Status: written 2026-12-02 from the report, the code and one measurement. Decided with the user that day: the form (the log's *A Package Installed Once*) decision 1 (*An Installed Package Stands in the Tree*), decision 2 (*`ern install` and `ern uninstall`*) decision 3 (*An Install Refuses What Would Leave a Dependent Stale*) and decision 4 (*The Packages Go With the Tree*). **Decisions 5 to 8 are not decided**, and each has a recommendation below. The plan's MVP 4.5, item 197.
+Status: written 2026-12-02 from the report, the code and one measurement. Decided with the user that day: the form (the log's *A Package Installed Once*) decision 1 (*An Installed Package Stands in the Tree*), decision 2 (*`ern install` and `ern uninstall`*) decision 3 (*An Install Refuses What Would Leave a Dependent Stale*) decision 4 (*The Packages Go With the Tree*) and decision 5 (*A Manifest Finds No Installed Package*). **Decisions 6 to 8 are not decided**, and each has a recommendation below. The plan's MVP 4.5, item 197.
 
 ## The need
 
@@ -78,7 +78,7 @@ In a checkout, `build/packages` is a directory `make clean` removes. A toolchain
 
 ### 5. A manifest and an installed package
 
-**A job that reads a manifest finds no installed package.** So the manifest wins whole, and not name by name.
+Decided 2026-12-02. **A job that reads a manifest finds no installed package.** So the manifest wins whole, and not name by name.
 
 - A manifest holds an entry for every package its modules use (§11.9), and a build is what the text says on any machine (the log's *A Package and Its Manifest*). Were an installed package found there too, a package's author with `http` installed would leave the entry out and never see it, and the package would build on no other machine.
 - A mix has a hole. An installed `mid` was compiled against the installed `leaf`. A manifest that names another `leaf` and uses `Mid` runs `mid` against a `leaf` it was not built with, which the load refuses only where an interface differs.
