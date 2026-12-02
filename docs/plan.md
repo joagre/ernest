@@ -115,7 +115,7 @@ before whatever is in hand then. An item that closes moves to *Closed*.
 
 | | Item | Where it stands | What it waits for |
 |---|---|---|---|
-| 1 | 197, a package installed once | its report's sentences written, the refusal of a compiled module at a named package's namespace, the installation's package, and `ern install` and `ern uninstall` built | nothing: ernest-template asked for `make install` and `make uninstall` is its next step |
+| 1 | 197, a package installed once | its report's sentences written, the refusal of a compiled module at a named package's namespace, the installation's package, and `ern install` and `ern uninstall` built | nothing: `tools/install.sh` keeping the packages across a new `ern` is its next step |
 | 2 | 185, the shell's cap read | not begun | its date, around 2027-01-28 |
 | 3 | 183, `ern doc --man` writes its pages under `man3/` | not begun | nothing |
 | 4 | 182, a type's example and its module's told apart by `ern test` | not begun | nothing: it opens with a name decided with the user |
@@ -130,8 +130,8 @@ before whatever is in hand then. An item that closes moves to *Closed*.
 | 9 | 2, what a purge needs | the forms kept compact built, what could still be built measured, its proposal maturing with a recommendation | the milestone's end, where it is decided with the user |
 | 10 | the release | | the round built, item 179 in it, and so item 197 |
 
-**What is next is item 197**, the first that waits for nothing: ernest-template asked for
-`make install` and `make uninstall` in a library.
+**What is next is item 197**, the first that waits for nothing: `tools/install.sh` keeps
+the packages across a new `ern`.
 Items 183 and 182 follow it, and the round after them. The round was placed to wait for
 the launch's first weeks, and the user says when it opens.
 
@@ -171,13 +171,12 @@ user meets the gap now, and item 179 would make every first hour meet it.
   at a Named Package's Namespace, Built*). The installation's package is the default root
   package of the five jobs, built (*The Installation's Package, Built*). `ern install`, in
   its three forms, and `ern uninstall` are built, with the lock and what is put back
-  (*`ern install` and `ern uninstall`, Built*).
+  (*`ern install` and `ern uninstall`, Built*). ernest-template is asked for `make install`
+  and `make uninstall` in a library, its issue 20, with an archive of `f7e46774`, so that
+  its session builds them against it and its tag is out the day the release is (*The
+  Template Asked for a Library's Install*).
 
   The steps, in their order, each closed before the next opens:
-  - **ernest-template** is asked on its tracker for `make install` and `make uninstall`
-    in a library, with an archive of the commit that builds `ern install`, so that its
-    session builds them against it and its tag is out the day the release is (the log's
-    *The Template and ernest-epx on the Release's Day*).
   - **The installation**: `tools/install.sh` keeps the packages across a new `ern` and
     removes each package's build, and `docs/design/install.md` and
     `docs/development.md` say so.
