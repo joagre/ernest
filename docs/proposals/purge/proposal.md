@@ -1,6 +1,6 @@
 # Letting go of code no one uses
 
-Status: the reading and what it proposes, 2026-11-29. Its first proposal, the forms kept encoded, each definition alone, was decided with the user and built that day, and the numbers here are written for it. A let-go waits, decided with the user that day, and nothing of it is built. The plan's MVP 4.5, item 2.
+Status: the reading and what it proposes, 2026-11-29. Its first proposal, the forms kept encoded, each definition alone, was decided with the user and built that day, and the numbers here are written for it. A let-go waits, decided with the user that day, and nothing of it is built. Added 2026-12-02: how long a node lasts, when old content gets a new name, what a version shares with the one before, and where `http` remade differs. The plan's MVP 4.5, item 2.
 
 ## The question
 
@@ -26,6 +26,38 @@ Measured by `freed.erl` and `residue.erl`, in bytes. A unit's code, what its loa
 - So such a unit now costs its code and its row, 22 KB for `word_frequency` and 638 KB for `http`. A let-go that keeps the stripped binary returns 23 to 29% of it: 5 KB, 22 KB, 108 KB and 165 KB for the four. It returned 5 to 7% while the forms were a term.
 - Against that, a let-go needs the runtime's error handler in every process that runs a program's code (9), names held for units let go (10), the 23 presence checks changed (11) and the rows kept (13), and a purge costs over a microsecond for each process alive (3). Whether 23 to 29% is worth that is not decided.
 
+## How long a node lasts
+
+Arithmetic on the table above. No node was run so.
+
+| Unit | A version costs, code and row | A version an hour adds, a day | 65,536 versions |
+|---|---|---|---|
+| `word_frequency` | 21,549 | 0.5 MB | 1.4 GB |
+| `lease_broker` | 77,786 | 1.9 MB | 5.1 GB |
+| `markdown` | 425,422 | 10.2 MB | 27.9 GB |
+| `http` | 637,972 | 15.3 MB | 41.8 GB |
+
+- A unit takes one module name, and the host has 65,536, less those it and the build hold. At a version an hour they last 7 years, and at one a minute 45 days.
+- Module names end before atoms. The same content under a new name adds one atom, its name: 200 names added the 99 atoms beyond their own that 40 added (`residue.erl`). A version that names new functions adds theirs.
+- So memory ends a node before a table of the host's does, unless its modules are small and its machine large.
+- A load of a module makes a version of it, its forms unchanged, where a module it uses was placed as a version (`ern_code:placement/4`). So a reload may cost more units than the one that changed. Read from the code.
+
+## When old content gets a new name
+
+Read from the code. A node gives no new name to content it holds:
+
+- A module loaded again with the same forms, linked to the same units, makes no unit, and a change taken back finds the first unit (`placement/4`, `made_beside/3`).
+- A peer is asked only for the definitions the node lacks by hash (`ern_exchange:reached/3`), so what it holds does not arrive again.
+- A shell input that is let go gives its module's name to a later input (`ern_shell:given_input/1`).
+
+Three cases are left:
+
+- The same forms linked to other units make a version. Its code is other code, since it calls other units.
+- A definition that a build's unit holds and does not export arrives once, into a unit that exports it (`linkable/1`).
+- Two exchanges in flight whose reaches share a definition each bring it, since the node says what it lacks for each before the other's unit loads. Not run.
+
+So a unit's content comes back only after the unit was let go, and nothing is let go today but a shell's input and a test's run.
+
 ## What the probes show
 
 1. **A purged module comes back on its call** (`reload/`). After delete and purge, a fun of the module reaches `undefined_lambda/3`. A handler that loads the same binary and applies the fun gets its result. A binary with another md5 gives `badfun`. The same source compiled with `debug_info` has the same md5, and runs.
@@ -42,7 +74,7 @@ Measured by `freed.erl` and `residue.erl`, in bytes. A unit's code, what its loa
    | the same forms as a term, as the code table's ETS row held them until 2026-11-29 | 9,418,096 |
 
 5. **A reload's time** (`unit_costs.erl`). A load of the stripped binary at the first call takes 0.3 to 6.6 ms, median 0.9. A remake from the forms by the back end, with its load, takes 8 ms to 2.2 s; the largest library, `http`, takes 2.2 s.
-6. **A remake's md5** (`remade_md5.erl`). Remade from its recorded forms by `ern_compile:from_compiled/5` under its own name, a unit keeps the build's md5 in 23 of the 24 programs, libraries and shell modules the probe remade. `http` differs in `Code` and `FunT`, for a reason not found, and the probe could not remake the shell's main module. In the standard library a unit keeps its md5 in 3 of 27: the build emits a standard module's foreign calls through `ern_boundary:shim_raised/6` (`#unit{standard = true}`), and a remake does not set that mark. Two remakes in one host were always identical.
+6. **A remake's md5** (`remade_md5.erl`). Remade from its recorded forms by `ern_compile:from_compiled/5` under its own name, a unit keeps the build's md5 in 23 of the 24 programs, libraries and shell modules the probe remade. `http` differs in `Code` and `FunT`, and the probe could not remake the shell's main module. `remade_diff.erl` shows where: the 615 functions have the same names in the same order, `FunT` differs only in each entry's digest, which is 27 bits of the module's md5, and three funs of two definitions, `$225` and `$238`, hold their captured variables in another order, and nothing else differs. What in the back end's forms gives the host's compiler another order there is not found. In the standard library a unit keeps its md5 in 3 of 27: the build emits a standard module's foreign calls through `ern_boundary:shim_raised/6` (`#unit{standard = true}`), and a remake does not set that mark. No load remakes a standard module: both callers of `from_compiled/5` leave the mark unset, but no module may take a standard namespace (§4.2), `Code.load` admits only a file this build wrote against the standard library the node holds (`ern_code_load:found/2`), and the node holds that library's modules as they are. This is read from the code. Two remakes in one host were always identical.
 
 ## What the code shows
 
@@ -97,8 +129,18 @@ The times are medians of 31. The compile is the back end's of the whole unit fro
 
 **The whole chunk, not built.** The `.erc`'s chunk kept as it is takes 0.4 times these bytes, returns 76 to 84%, and is the simplest row. A request then decodes the whole unit, twice an exchange: 1.0 to 1.6 ms for `lease_broker`, 11 ms for `http`, 6 to 8 ms for the bench's module of 436 definitions, nine tenths of it the host building the term. A reload makes such a unit, and each peer's first spawn of the new code is served from it. That spawn, 3 to 8 ms today, would take up to twice as long from a program of `lease_broker`'s size and three times from the bench's large module.
 
+## What a version shares with the one before
+
+Not measured. A reload that changes one definition makes a unit that holds every other definition again, its code and its forms.
+
+- **The forms.** The row is 36 to 46% of what a unit no file holds costs. Forms kept once by hash, for every version that holds them, would return up to that of each later version, against a let-go's 23 to 29%, with no handler, no purge and no name held.
+- **Not the same bytes today.** A definition's form is encoded with its form with the source's lines, as one binary (`ern_code:encoded/1`), and an edit moves the lines of every definition under it. The form alone is what the hash is taken of.
+- **Two measures decide it**, over real histories of reloads, before a let-go is weighed: the share of definition hashes unchanged from a version to the next, and a definition's lines beside its form, in bytes, which is what each version would still keep of it.
+- **The code.** Sharing it needs a grain finer than the unit, each definition a module of the host's. That spends module names, the table that ends first: the code bench's module of 436 definitions would take 436 where it takes one. It is not proposed.
+
 ## What this does not propose
 
+- **An arrival named by its content**, the name made from its definitions' hashes and what it links to, so that the same content keeps its name and its md5. *When old content gets a new name* shows nothing to reuse a name for while the unit is held, and a let-go as this proposal has it brings a unit back under its own name, from its own binary.
 - **A reload from the forms.** It takes up to 2.2 s at the call, and gives an arrival no md5 (5, 8).
 - **A request to OTP.** The log's *A Purge Needs Sight* drafted two: a count of funs per module kept by the emulator, and `check_process_code/3` counting funs again when asked. The reload works without either, and the gain asks for neither.
 - **A token of the runtime's own in each fun.**
@@ -106,6 +148,7 @@ The times are medians of 31. The compile is the back end's of the whole unit fro
 
 ## What a later let-go would answer
 
+- First, the two measures of *What a version shares with the one before*, since forms shared may return more than a let-go does, for less.
 - What a reload loads: the stripped binary, a fifth of the code and the same md5 by construction, or the forms, which cost nothing more but give no md5 for an arrival and take up to seconds.
 - How every process that runs a program's code carries the handler: the three kinds in 9 among them, and foreign code's processes.
 - When a unit is let go, given 3 and 14.

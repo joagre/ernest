@@ -4,7 +4,7 @@ What each file here is, and which is current. The plan's MVP 4.5, item 2.
 
 | File | What it is | Status |
 |---|---|---|
-| [`proposal.md`](proposal.md) | what the probes and the code show of letting go of a unit and loading it again at its next call, what it proposes and does not, the design of the forms kept encoded, and what a later let-go would answer | current; the forms kept encoded built, its numbers written for them, a let-go waiting |
+| [`proposal.md`](proposal.md) | what the probes and the code show of letting go of a unit and loading it again at its next call, what it proposes and does not, the design of the forms kept encoded, how long a node lasts, when old content gets a new name, what a version shares with the one before, and what a later let-go would answer | current; the forms kept encoded built, its numbers written for them, a let-go waiting |
 | `probes/reload/` | a fun of a deleted and purged module reaching `undefined_lambda/3`, loaded again and run; another md5 gives `badfun` | OTP alone: from `probes/reload/`, `mkdir -p ebin && erlc -o ebin src/eh.erl src/probe.erl && erl -noshell -pa ebin -run probe run` |
 | `probes/twoversion/` | Erlang's two-version limit: the third load kills a process still in the first | OTP alone: its header says how |
 | `probes/old_code.erl` | a delete while a process runs the code, a reload beside the old code, and the second delete refused | OTP alone: `erlc old_code.erl reloader.erl && erl -noshell -run old_code main` |
@@ -15,3 +15,4 @@ What each file here is, and which is current. The plan's MVP 4.5, item 2.
 | `probes/reloader.erl` | the error handler `old_code` and `unit_costs` run under | |
 | `probes/unit_costs.erl` | each unit's sizes, and a reload's and a remake's times | the toolchain built: its header says how |
 | `probes/remade_md5.erl` | a unit remade from its forms, its md5 against the build's | the toolchain built: its header says how |
+| `probes/remade_diff.erl` | where such a unit differs from the build's: its functions' names and order, its `FunT` but for each entry's digest, and the funs whose instructions differ | the toolchain built: its header says how |
