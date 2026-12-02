@@ -1,6 +1,6 @@
 # A file read through one open
 
-Status: probes run and the proposal written, 2026-12-02. **Decided** with the user that day: the mechanism, an open file as a process. Four points wait, each marked: that it is read and not written, that it has no `give`, that `readRange` stays, and the names. The plan's MVP 4.5, item 186, and issue 30 of Ernest's tracker.
+Status: probes run and the proposal written, 2026-12-02. **Decided** with the user that day: the mechanism, an open file as a process, and that it is read and not written. Three points wait, each marked: that it has no `give`, that `readRange` stays, and the names. The plan's MVP 4.5, item 186, and issue 30 of Ernest's tracker.
 
 ## The question
 
@@ -50,9 +50,9 @@ A server opens the file, reads its entry for the response's length and date, rea
 7. **`close` takes no milliseconds.** It answers once the open file has ended, which waits on the runtime's own process and never on the file's device (E.0 shape rule 8). The host closes the file as the process ends, or, where the host is still making a read, when that read returns.
 8. **`open`, `readOpen` and `statOpen` take milliseconds**, as every request of a file does. A read that answered `Left(Timeout)` is still made by the host, and a later read waits behind it. An `open` that answered `Left(Timeout)` holds nothing: a file the host opens after it is closed at once.
 
-Four things are left out, each on purpose. Points 9, 10 and 12 wait for the user, and so do the listing's names.
+Four things are left out, each on purpose. Points 10 and 12 wait for the user, and so do the listing's names.
 
-9. **An open file is read, and not written.** `write`, `append` and `sync` stay the path's. No program has shown a write that a path gets wrong, and an append by its path follows a log that is rotated, which an open file would not.
+9. **An open file is read, and not written.** Decided. `write`, `append` and `sync` stay the path's. A program writes files of its own, which no stranger renames over between two appends, so no program has shown a write that a path gets wrong. An append by its path follows a log that is rotated, which an open file would not. On the host alone a line of 100 bytes appended by its path costs 7 to 9 µs, and about 1 µs through a file kept open, and nothing is built only to go faster. `Fs` writes at no offset, which an open file that writes would give, and no program has asked for it. A file opened for writing would be a function and a message type of its own.
 10. **There is no `give`.** A socket is accepted once and a program started once, so each needs a way to change its owner. A file is opened by the process that reads it.
 11. **There is no read with a position.** One function reads from any place, and a second that reads on from the last would add a state that two readers share.
 12. **`readRange` stays as it is**: one range by a path, in one call, with nothing to close. It promises nothing across calls, which E.17 says.

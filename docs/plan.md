@@ -181,7 +181,7 @@ Item 185 is taken on its date, before whatever item is in hand then.
 
 ### Then what a running program meets
 
-Item 186's proposal is written, its mechanism decided, and four points wait for the user. Item 4 is taken when ernest-httpd's proposal comes.
+Item 186's proposal is written, two of its points decided, and three wait for the user. Item 4 is taken when ernest-httpd's proposal comes.
 
 - **186. A file read through one open**, issue 30 of Ernest's tracker, found 2026-11-30
   by ernest-httpd's session (the log's *A File Read in Ranges Is Read by Its Path*). Each
@@ -196,9 +196,9 @@ Item 186's proposal is written, its mechanism decided, and four points wait for 
   or with its owner. It sets aside a fold over a file's pieces, a read that refuses a file
   that changed, and a hard link of the program's own.
 
-  The mechanism is decided with the user, as proposed (the log's *An Open File Is a
-  Process*). To decide with the user: that an open file is read and not written; that it
-  has no `give`; that `readRange` stays; and the names.
+  Decided with the user, as proposed: the mechanism (the log's *An Open File Is a
+  Process*), and that an open file is read and not written (*An Open File Is Read*). To
+  decide with the user: that it has no `give`; that `readRange` stays; and the names.
   When it is ready it is read against each owner its directory's README lists, then the
   report's sentences are written and read cold, §3.11 among them, and the code after.
 - **4. Whether `Tcp` hands a listener over**, feedback 261, added with the user on 2026-11-17
