@@ -95,16 +95,35 @@ decided with the user.
 **The items stand in the order they are taken**, decided with the user on 2026-11-28 (the
 log's *MVP 4.5's Order*), each pair of items read for whether one needs what the other
 shows, builds or decides, and whether both write one sentence. Item 2 moved to the top on
-2026-11-29 (*Item 2 First*), items 191 to 193 before it on 2026-12-01 (*String
-Interpolation, Admitted*), items 195 and 196 that day (*The Formatter Writes What
-Keeps the Program* and *Http's Errors in Words*), and item 197 to the top on
-2026-12-02 (*A Package Installed Once* and *Item 197 First*).
+2026-11-29 (*Item 2 First*), and item 197 above it on 2026-12-02 (*A Package Installed
+Once* and *Item 197 First*).
+
+**The order, and what each item waits for.** The item taken next is the first below that
+waits for nothing. One that waits is passed, and is taken when what it waits for comes,
+before whatever is in hand then. An item that closes moves to *Closed*.
+
+| | Item | Where it stands | What it waits for |
+|---|---|---|---|
+| 1 | 197, a package installed once | its proposal decided and read against its owners | one cold reading, its first user's reading, and the user's word that it is ready |
+| 2 | 2, what a purge needs | the reading made, the forms kept compact built, a let-go proposed | two measures, and the user's word on the let-go |
+| 3 | 185, the shell's cap read | not begun | its date, around 2027-01-28 |
+| 4 | 186, a file read through one open | built | the milestone's release, which closes it |
+| 5 | 4, whether `Tcp` hands a listener over | not begun | ernest-httpd's proposal for new code while it serves |
+| 6 | the round, items 176 and 177, an area at a time, each with the items under it in the order they stand | not begun | the user's word that it opens |
+| 6a | Processes, with items 174 and 113 | | |
+| 6b | The language's rules, with items 169, 170, 171 and 181 | | |
+| 6c | The library, with items 175 and 179 | | item 179 for item 197 as well |
+| 6d | The toolchain, the shell and the documents, with items 1, 172, 173, 182 and 183 | | |
+| 7 | 167, the map's square | its report to OTP written, to be filed on 2026-12-28 (`docs/otp_bugs.md`) | OTP's answer to report 28 |
+| 8 | the release | | the round built |
+
+**What is next is the round**, since each item above it waits. It was placed to wait for
+the launch's first weeks, and the user says when it opens.
 
 ### First, a package installed once
 
 Item 197 was placed first on 2026-12-02 with the user (the log's *Item 197 First*): a first
-user meets the gap now, and item 179 would make every first hour meet it. Its proposal is
-written and decided, and its build is not planned yet, the items after it going on.
+user meets the gap now, and item 179 would make every first hour meet it.
 
 - **197. A package installed once**, a proposal, decided with the user on 2026-12-02 (the
   log's *A Package Installed Once*). The first user's case: a package's author runs
@@ -140,9 +159,8 @@ written and decided, and its build is not planned yet, the items after it going 
 
 ### Then what a purge needs
 
-Item 2 comes after item 197. It was placed first on 2026-11-29 with the user (the log's
-*Item 2 First*), and its let-go has waited since that day (*A Let-Go Waits*), the items
-after it taken meanwhile.
+Item 2 was placed first on 2026-11-29 with the user (the log's *Item 2 First*), and its
+let-go has waited since that day (*A Let-Go Waits*).
 
 - **2. What a purge needs**, a proposal first, added with the user on 2026-11-16 (the
   log's *A Purge Needs Sight*) and widened on 2026-11-29 (*A Purged Unit Comes Back on Its
@@ -182,8 +200,6 @@ after it taken meanwhile.
 
 ### Then what asks little of the user
 
-Item 185 is taken on its date, before whatever item is in hand then.
-
 - **185. The shell's cap read**, moved from ernest-httpd's plan by item 184 (the log's
   *The Site's Deployment Built*, and that repository's log's *The shell's cap at 40*),
   taken around 2027-01-28. The server's journal is read as `httpd` through the rule of
@@ -194,8 +210,6 @@ Item 185 is taken on its date, before whatever item is in hand then.
   machine's size, which the user decides that day, 8 GB or 4.
 
 ### Then what a running program meets
-
-Item 186 is built, and closes with the release that carries it. Item 4 is taken when ernest-httpd's proposal comes.
 
 - **186. A file read through one open**, issue 30 of Ernest's tracker, found 2026-11-30
   by ernest-httpd's session (the log's *A File Read in Ranges Is Read by Its Path*). Each
@@ -244,7 +258,7 @@ Item 186 is built, and closes with the release that carries it. Item 4 is taken 
 
 Items 176 and 177 are one round, decided by area, each area with the numbered items that
 write its sentences, which stand under it below. A line whose verdict writes another area's
-sentences moves there as its area opens. The round waits for the launch's first weeks, since
+sentences moves there as its area opens. The round was placed after the launch, since
 a name, a help's text or a second way is decided better with a stranger's first hours as
 evidence (the log's *The First Hour Before the Tag*).
 
