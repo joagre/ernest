@@ -125,11 +125,11 @@ It is built in the milestone's one release with item 179.
   it, `ern install dir`, from a package's directory, and `ern uninstall name` removes
   it (the log's *`ern install` and `ern uninstall`*). An install that replaces a
   package another installed package's manifest names is refused, naming that one (the
-  log's *An Install Refuses What Would Leave a Dependent Stale*).
+  log's *An Install Refuses What Would Leave a Dependent Stale*). A new `ern` keeps
+  none: `make install` removes the packages with the old tree and names each (the
+  log's *The Packages Go With the Tree*).
 
   To decide with the user, in the proposal's order, each read against its owner:
-  - what a new `ern` does to the packages built by the one before, which it refuses at
-    load;
   - how a named package and an installed one of the same name stand, the manifest's
     winning;
   - what an installed package costs a node, which reads every module of its load path at

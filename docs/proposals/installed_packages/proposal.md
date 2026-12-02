@@ -1,6 +1,6 @@
 # A package installed once
 
-Status: written 2026-12-02 from the report, the code and one measurement. Decided with the user that day: the form (the log's *A Package Installed Once*) decision 1 (*An Installed Package Stands in the Tree*), decision 2 (*`ern install` and `ern uninstall`*) and decision 3 (*An Install Refuses What Would Leave a Dependent Stale*). **Decisions 4 to 8 are not decided**, and each has a recommendation below. The plan's MVP 4.5, item 197.
+Status: written 2026-12-02 from the report, the code and one measurement. Decided with the user that day: the form (the log's *A Package Installed Once*) decision 1 (*An Installed Package Stands in the Tree*), decision 2 (*`ern install` and `ern uninstall`*) decision 3 (*An Install Refuses What Would Leave a Dependent Stale*) and decision 4 (*The Packages Go With the Tree*). **Decisions 5 to 8 are not decided**, and each has a recommendation below. The plan's MVP 4.5, item 197.
 
 ## The need
 
@@ -68,7 +68,7 @@ Set aside: the installation keeps each package's `src` and builds the dependents
 
 ### 4. A new `ern`
 
-**The packages go with the installation they stand in.** `make install` over an installation removes the old tree first, as it does today (`tools/install.sh`), and now says each package that went: `removed with the old installation: epx 0.3.0, http 0.1.0; install each again`. `make uninstall` removes them with the tree.
+Decided 2026-12-02. **The packages go with the installation they stand in.** `make install` over an installation removes the old tree first, as it does today (`tools/install.sh`), and now says each package that went: `removed with the old installation: epx 0.3.0, http 0.1.0; install each again`. `make uninstall` removes them with the tree.
 
 A new `ern` would refuse each at load, `compiled by another build of ern` (§11.2), and a node reads every module of its load path at its start, so a stale package left in place would refuse every node. Removing them leaves the state whole: a program that uses `Http` is then told `no module Http` at its build, by its line.
 
