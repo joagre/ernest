@@ -124,11 +124,11 @@ It is built in the milestone's one release with item 179.
 
   The proposal is
   [`proposals/installed_packages/proposal.md`](proposals/installed_packages/proposal.md),
-  rewritten on that direction and not ready. To decide with the user, each with the
+  rewritten on that direction and not ready. Decided with the user that day: `ern
+  install`, given a package's directory or its archive, which the package's `make
+  install` calls, a hand over the manifest, `ern unpack` and the build (the log's
+  *`ern install`, a Hand Over the Manifest*). To decide with the user, each with the
   proposal's recommendation:
-  - `ern install dir`, and the same given an archive, which the package's `make install`
-    calls: a hand over the manifest, `ern unpack` and the build, and no mechanism of
-    its own;
   - a program's own module at an installed package's namespace refused, as a project's
     is at a named package's;
   - a failed install puts back what stood there;

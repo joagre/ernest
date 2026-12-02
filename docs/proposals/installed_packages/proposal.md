@@ -1,6 +1,6 @@
 # A package installed once
 
-Status: rewritten 2026-12-02. The direction is decided with the user that day: one mechanism, the manifest, with one held by the installation (the log's *Two Mechanisms, Doubted* and *The Installation Holds a Manifest*). **The rest is not decided**, and *What is to decide* lists it. The first form, an installed package with a mechanism of its own, stands at `c40a6f55` and in the log's eight entries of that day. The plan's MVP 4.5, item 197.
+Status: rewritten 2026-12-02. The direction is decided with the user that day: one mechanism, the manifest, with one held by the installation (the log's *Two Mechanisms, Doubted* and *The Installation Holds a Manifest*). Decided since: `ern install`, now, over a directory and an archive (*`ern install`, a Hand Over the Manifest*). **The rest is not decided**, and *What is to decide* lists it. The first form, an installed package with a mechanism of its own, stands at `c40a6f55` and in the log's eight entries of that day. The plan's MVP 4.5, item 197.
 
 ## The need
 
@@ -16,7 +16,7 @@ Today a package reaches a program only by a manifest in the program's directory 
 
 Such a job builds none of the installation's packages. It reads their builds as they stand, as `ern doc` reads a project's (§11.9). They are built when they are installed.
 
-**`ern install dir` enters a package into the installation's**, and the package's own `make install` calls it. It is a hand over what §11.9 has, and no mechanism of its own:
+**`ern install dir` enters a package into the installation's**, and the package's own `make install` calls it. It is a hand over what §11.9 has, and no mechanism of its own. `dir` is a package as §11.9 has one, with `ebin` and `priv` at its top; how a checkout becomes that is its Makefile's, as ernest-template's `make release` stages one.
 
 1. It takes the package's name from the one namespace at the top of its `src`, and its version from its `VERSION`.
 2. It copies `package.conf`, `VERSION`, `src`, `ebin` and `priv` to the installation's `lib` at that name, where `ern unpack` would put them, and holds the `ebin` to `ern unpack`'s tests.
@@ -72,7 +72,7 @@ On the main machine, medians of fifteen runs, interleaved.
 
 Each has the form above as its recommendation.
 
-1. **`ern install` at all, now.** Without it a package enters the installation by hand: an entry, the archive, `ern unpack` and a build, in the installation's directory. The first user's `make install` needs the job, since a Makefile writes no JSON.
+1. Decided 2026-12-02: `ern install`, now, over a directory and an archive.
 2. **A program's own module at an installed package's namespace is refused**, as a project's is at a named package's (§11.9): `util.ern: Util is the package util's, which /usr/local/lib/ernest/build/package/package.conf names`. The first form let it hide the package, as it hides a library. Installing `util` can then stop a program elsewhere from building, with that line.
 3. **A failed install puts back what stood there.** Without it, an install whose dependent no longer compiles leaves the installation with a package no job loads and every node's start refuses, until the next install mends it, as in a project.
 4. **No job removes a package.**
@@ -90,3 +90,4 @@ No sentence of §3 to §9 changes: §4.2 and §8.7 speak of a named package alre
 - `--package-dir` for `ern build`. The default makes it unneeded for this.
 - A package entered by a link to its checkout, as a project's `lib/epx` may be one.
 - A network, and a digest the user gives.
+- A job that fetches what a package names, or chooses a version. A package that names another is refused until that one is installed, by the build's rule (§11.9).
