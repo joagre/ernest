@@ -124,15 +124,21 @@ It is built in the milestone's one release with item 179.
 
   The proposal is
   [`proposals/installed_packages/proposal.md`](proposals/installed_packages/proposal.md),
-  rewritten on that direction and not ready. Decided with the user that day: `ern
-  install`, given a package's directory or its archive, which the package's `make
-  install` calls, a hand over the manifest, `ern unpack` and the build (the log's
-  *`ern install`, a Hand Over the Manifest*); and a program's own module at an
-  installed package's namespace refused, as a project's is at a named package's, with
-  the build's and the run's texts mended (*A Package's Namespace Is the Package's,
-  Installed Too*); and a failed install puts back what stood there, so that one that
-  completes leaves the installation whole (*An Install That Fails Changes Nothing*).
-  To decide with the user: whether a job removes a package.
+  rewritten on that direction. Decided with the user that day, each by its entry of the
+  log:
+  - `ern install`, given a package's directory or its archive, which the package's `make
+    install` calls, a hand over the manifest, `ern unpack` and the build (*`ern install`,
+    a Hand Over the Manifest*);
+  - a program's own module at an installed package's namespace refused, as a project's
+    is at a named package's, with the build's and the run's texts mended (*A Package's
+    Namespace Is the Package's, Installed Too*);
+  - a failed install puts back what stood there, so that one that completes leaves the
+    installation whole (*An Install That Fails Changes Nothing*);
+  - `ern uninstall name`, the two jobs alone writing the installation's package (*A Job
+    Removes, and No Hand Writes the Installation's Manifest*).
+
+  Next: the proposal is read against each owner it lists, and the user says whether it
+  is ready. Then the report's sentences, and the code after them.
 
   What stands of the first form: the place is the toolchain's tree; `make install` of a
   new `ern` removes the packages with the old tree and names each; a node reads their

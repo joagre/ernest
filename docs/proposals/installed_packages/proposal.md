@@ -1,6 +1,6 @@
 # A package installed once
 
-Status: rewritten 2026-12-02. The direction is decided with the user that day: one mechanism, the manifest, with one held by the installation (the log's *Two Mechanisms, Doubted* and *The Installation Holds a Manifest*). Decided since: `ern install`, now, over a directory and an archive (*`ern install`, a Hand Over the Manifest*), and a program's own module at an installed package's namespace refused (*A Package's Namespace Is the Package's, Installed Too*), and a failed install puts back what stood there (*An Install That Fails Changes Nothing*). **The rest is not decided**, and *What is to decide* lists it. The first form, an installed package with a mechanism of its own, stands at `c40a6f55` and in the log's eight entries of that day. The plan's MVP 4.5, item 197.
+Status: rewritten 2026-12-02 and decided with the user that day, the direction and then four points, each by the entry of the log that *What was decided* names. **It is not ready**: it is read against each owner it touches first, which *To read before it is ready* lists, and the user says when. The first form, an installed package with a mechanism of its own, stands at `c40a6f55` and in the log's eight entries of that day. The plan's MVP 4.5, item 197.
 
 ## The need
 
@@ -27,6 +27,10 @@ Such a job builds none of the installation's packages. It reads their builds as 
 **`ern install name-version.tar.gz` enters a package from its archive.** It copies the archive to the installation's `lib`, writes the entry with the archive's SHA-256, and unpacks it as `ern unpack` does, then steps 4 and 5. So `ern` alone opens an archive, by one set of rules, and the text says what was installed.
 
 It says nothing but its refusals. Under `--verbose` it writes what `ern build` writes, and `installed epx 0.3.0 as /usr/local/lib/ernest/build/package/lib/epx`.
+
+**`ern uninstall name` takes a package out**: its directory, its archive and its entry. It then builds, and where a rule is broken it puts them back, and nothing is removed: `ern uninstall: package.conf: mid 1.0.0 needs leaf from 1.0.0, and no entry names leaf`. It is `ern install`'s steps 4 and 5 with nothing in the package's place.
+
+**The two jobs alone write the installation's package.** No one edits its `package.conf` by hand, since every job outside a project reads it.
 
 ## What the first user does
 
@@ -64,26 +68,42 @@ On the main machine, medians of fifteen runs, interleaved.
 ## What goes
 
 - An installed package as a thing of its own, found and hidden as a library of Appendix G is. It is a named package.
-- `ern uninstall`. A package is removed as from a project: its entry and its directory, by hand.
+- `ern uninstall` as the first form had it, with a refusal of its own. It is the install run with nothing in the package's place.
 - The refusal of an install that replaces what another package uses. The other is compiled again.
 - `tar` before an install.
 
-## What is to decide
+## What was decided
 
-Each has the form above as its recommendation.
+The direction: the log's *Two Mechanisms, Doubted* and *The Installation Holds a Manifest*. Then four points.
 
-1. Decided 2026-12-02: `ern install`, now, over a directory and an archive.
-2. Decided 2026-12-02: a program's own module at an installed package's namespace is refused, as a project's is at a named package's (§11.9), where the first form let it hide the package. Two texts are mended with it, for a project too. The build's says what to write: `util.ern: Util is the package util's, which /usr/local/lib/ernest/build/package/package.conf names; give util another name`. The run's names the file passed over, where it says `no module Big, which Main uses, on the load path` today with `big.erc` beside it. A directory that keeps its own module gives it another name, or holds a manifest of its own.
-3. Decided 2026-12-02: a failed install puts back what stood there, the directory and the entry, and builds again, so an install that completes leaves the installation whole, whether it succeeded or was refused. Two limits are stated with it. While an install runs, a job started elsewhere may be refused for a moment, between the package standing there and its dependents being compiled. An install that is killed leaves what it had written, and the next `ern install` builds again.
-4. **No job removes a package.**
+1. `ern install`, now, over a directory and an archive (*`ern install`, a Hand Over the Manifest*).
+2. *A Package's Namespace Is the Package's, Installed Too*: a program's own module at an installed package's namespace is refused, as a project's is at a named package's (§11.9), where the first form let it hide the package. Two texts are mended with it, for a project too. The build's says what to write: `util.ern: Util is the package util's, which /usr/local/lib/ernest/build/package/package.conf names; give util another name`. The run's names the file passed over, where it says `no module Big, which Main uses, on the load path` today with `big.erc` beside it. A directory that keeps its own module gives it another name, or holds a manifest of its own.
+3. *An Install That Fails Changes Nothing*: a failed install puts back what stood there, the directory and the entry, and builds again, so an install that completes leaves the installation whole, whether it succeeded or was refused. Two limits are stated with it. While an install runs, a job started elsewhere may be refused for a moment, between the package standing there and its dependents being compiled. An install that is killed leaves what it had written, and the next `ern install` builds again.
+4. *A Job Removes, and No Hand Writes the Installation's Manifest*: `ern uninstall name`, and the two jobs alone write the installation's package. A removal by hand was run: the directory removed with its entry left refuses every job that reads that manifest, a program that uses no package among them, and so does one comma lost in the JSON. One more text is mended: where the installation's package names a package that is not under its `lib`, the refusal ends `; ern install puts it there`, where a project's ends `; ern unpack puts it there`.
 
 ## What the report gains
 
-- §11: `ern install` in the jobs' list, and the installation's package in the sentence on what a job reads from the directory it is started in.
-- §11.9: the installation's package, the default, that such a job builds none of its packages, and `ern install`.
+- §11: `ern install` and `ern uninstall` in the jobs' list, and the installation's package in the sentence on what a job reads from the directory it is started in.
+- §11.9: the installation's package, the default, that such a job builds none of its packages, the two jobs, and the three texts mended.
 - Appendix F: *root package* gains the installation's.
 
 No sentence of §3 to §9 changes: §4.2 and §8.7 speak of a named package already.
+
+## To read before it is ready
+
+Each owner the proposal touches, and what the reading must settle there.
+
+- §11's opening: the jobs' list, the sentence on what a job reads from the directory it is started in, and the sentence on whom a job trusts.
+- §11.1: the source root's and the build root's defaults, which name the root package's `src` and `build`, and `--verbose`'s lines.
+- §11.2: the load path, a bare node's, `--package-dir`, and the shell's `--source-root`.
+- §11.7 and §11.8: the two jobs' options and exit statuses.
+- §11.9, whole. Three cases it must settle: a job started in a project and given a path outside it, which reads no manifest today; `ern unpack` started where there is no manifest, which is refused today and should stay so; and the test of a directory every user may write, which the installation's is not held to.
+- §8.7 and §4.2, to confirm that no sentence changes.
+- Appendix F, *root package* and *named package*.
+- `docs/design/install.md` and `tools/install.sh`: the layout gains `build/package`, and `make install` names the packages it removes with the old tree.
+- `docs/development.md`: a checkout's `build/package`, which `make clean` removes and a toolchain built again refuses at load.
+- The guide's section on packages, `release/README.md` and the first hour.
+- The plan's item 179, and ernest-template's `make install`, asked on its tracker once this is built.
 
 ## Not proposed
 
