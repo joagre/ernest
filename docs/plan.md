@@ -181,7 +181,7 @@ Item 185 is taken on its date, before whatever item is in hand then.
 
 ### Then what a running program meets
 
-Item 186's proposal comes first. Item 4 is taken when ernest-httpd's proposal comes.
+Item 186's proposal is written and waits for the user's decisions. Item 4 is taken when ernest-httpd's proposal comes.
 
 - **186. A file read through one open**, issue 30 of Ernest's tracker, found 2026-11-30
   by ernest-httpd's session (the log's *A File Read in Ranges Is Read by Its Path*). Each
@@ -189,9 +189,17 @@ Item 186's proposal comes first. Item 4 is taken when ernest-httpd's proposal co
   another is renamed over it is the old file's first ranges and the new one's later: a
   server that sends a large file a piece at a time sends a body of mixed bytes at a deploy.
 
-  A design of its own, in a proposal. The lean: an open file is a process, as a socket and a started program are, read-only at first, owned and ended
-  with its owner. Weighed in it: a fold over a file's pieces, a read that only refuses a
-  file that changed, and whether an open file writes and syncs.
+  The proposal is [`proposals/open_file/proposal.md`](proposals/open_file/proposal.md),
+  written on 2026-12-02 from probes of the host (the log's *A File Kept Open, Probed and
+  Proposed*): an open file is a process, as a socket and a running program are, opened for
+  reading by `Fs.open`, read by `Fs.readOpen` and `Fs.statOpen`, and ended by `Fs.close`
+  or with its owner. It sets aside a fold over a file's pieces, a read that refuses a file
+  that changed, and a hard link of the program's own.
+
+  To decide with the user, nothing of it being decided: the mechanism; that an open file
+  is read and not written; that it has no `give`; that `readRange` stays; and the names.
+  When it is ready it is read against each owner its directory's README lists, then the
+  report's sentences are written and read cold, §3.11 among them, and the code after.
 - **4. Whether `Tcp` hands a listener over**, feedback 261, added with the user on 2026-11-17
   (the log's *The Server's Answers*, its paragraph *A listener handed over*): a listener
   given to another process, or a listen beside a live one, so that a program takes new code
