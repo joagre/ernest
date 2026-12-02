@@ -1,6 +1,6 @@
 # A package installed once
 
-Status: written 2026-12-02 from the report, the code and one measurement. Decided with the user that day: the form (the log's *A Package Installed Once*) decision 1 (*An Installed Package Stands in the Tree*) and decision 2 (*`ern install` and `ern uninstall`*). **Decisions 3 to 8 are not decided**, and each has a recommendation below. The plan's MVP 4.5, item 197.
+Status: written 2026-12-02 from the report, the code and one measurement. Decided with the user that day: the form (the log's *A Package Installed Once*) decision 1 (*An Installed Package Stands in the Tree*), decision 2 (*`ern install` and `ern uninstall`*) and decision 3 (*An Install Refuses What Would Leave a Dependent Stale*). **Decisions 4 to 8 are not decided**, and each has a recommendation below. The plan's MVP 4.5, item 197.
 
 ## The need
 
@@ -58,7 +58,7 @@ No job lists the installed packages. `--verbose` names each one a job put on its
 
 ### 3. An install that replaces what another installed package uses
 
-**Refused, naming it**: `ern install: mid 0.4.0 uses leaf 1.2.0; uninstall mid, and install it again after leaf`.
+Decided 2026-12-02. **Refused, naming it**: `ern install: mid 0.4.0 uses leaf 1.2.0; uninstall mid, and install it again after leaf`.
 
 It is refused whenever an installed package's manifest names the one replaced, and not only where an interface changed. A module compiled against another interface is refused at load (§11.2), and that test covers no body. But a dependent's forms name each definition by its hash, so §11.1 compiles a dependent again when a body it references changed, and an installed package has no source to compile from.
 
