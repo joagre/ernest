@@ -166,6 +166,14 @@ after it taken meanwhile.
   host's counts of module names, export entries, function entries and atoms, which never
   fall (§11.2).
 
+  Two measures come before the let-go is weighed (the log's *No Name Made From an Arrival's
+  Content*): the share of definition hashes unchanged from a version to the next, over real
+  histories of reloads, and a definition's lines beside its form, in bytes. Forms kept once
+  by hash may return more than a let-go does, with none of its machinery, and the proposal's
+  *What a version shares with the one before* holds what is known. An arrival named by its
+  content is not proposed. The proposal says how long a node lasts and why a remake has
+  another md5 than the build's (*A Remake's md5 Follows the Locals' Names*).
+
   Two decisions for the user stand with it: whether the contradiction in the documentation
   of `erlang:check_process_code/3` is filed as a report of `docs/otp_bugs.md`, and whether
   a token of the runtime's own is weighed.
