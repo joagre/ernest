@@ -2273,6 +2273,94 @@ private_constructor_named_by_a_dependent_test() ->
     ?assertMatch({error, [#diagnostic{message = "unknown constructor Plain.Kept"}]},
                  Refused("fn f() : Int = { let _ = Plain.Kept(1); 1 }\n")).
 
+%% report §3.5, §5.6, §11.5: outside the module that keeps a type private,
+%% whose value its exported function's mailbox brings, the type's fields
+%% have no selectors and no path reaches it. A selection, resolved at once
+%% or later, in a hole and along a chain, and a path are each refused at the
+%% selector or the path, the type printed with its arguments, with the help
+%% that exports it, whether or not the type has the field and whatever its
+%% constructors; the shell's completion is given none of its fields. Inside
+%% its module the selection and the path stand. A regression test: each
+%% ended the compiler with an internal error, `{undeclared_type,
+%% "Plain.Msg"}`
+private_type_fields_outside_its_module_test() ->
+    {ok, _, Interface, _} =
+        ern_typecheck:check_string(['Plain'],
+                                   "type Msg = Tick(count : Int, label : String)\n"
+                                   "type Pair(a) = Pair(first : a)\n"
+                                   "type Two = One(n : Int) | Other(n : Int)\n"
+                                   "type Holder = Holder(msg : Msg)\n"
+                                   "export fn arm() : Unit receiving Msg =\n"
+                                   "    send(self(), Tick(count = 1, label = \"x\"))\n"
+                                   "export fn pairs() : Unit receiving Pair(Int) =\n"
+                                   "    receive { _ -> Unit }\n"
+                                   "export fn twos() : Unit receiving Two = receive { _ -> Unit }\n"
+                                   "export fn bumped() : Int = {\n"
+                                   "    let h = Holder(msg = Tick(count = 1, label = \"x\"));\n"
+                                   "    Holder(..h, msg.count = 2).msg.count\n"
+                                   "}\n"),
+    Source = fun(Arm, Body) ->
+                 "type Box(a) = Box(inner : a)\n"
+                 "fn apply(f, x) = f(x)\n"
+                 "fn f() = {\n"
+                 "    Plain." ++ Arm ++ "();\n"
+                 "    receive { m -> { let box = Box(inner = m); " ++ Body ++ " } }\n"
+                 "}\n"
+             end,
+    %% the column of the selector, or of the path, the body beginning at 48
+    Refused = fun(Arm, Body) ->
+                  {ok, Module} = ern_parser:parse_string(Source(Arm, Body)),
+                  {error, [#diagnostic{span = {5, Column, _}, message = Message,
+                                       help = Help}]} =
+                      ern_typecheck:check(['M'], Module, [Interface]),
+                  {Column, {Message, Help}}
+              end,
+    Private = fun(Type, Name) ->
+                  {Type ++ " is a type Plain keeps private, and its fields are its module's alone",
+                   "`export type " ++ Name ++ "` in Plain exports it"}
+              end,
+    [?assertEqual({Body, {At, Private("Plain.Msg", "Msg")}}, {Body, Refused("arm", Body)})
+     || {Body, At} <- [{"m.count", 50}, {"m.nope", 50}, {"\"\\{m.count}\"", 53},
+                       {"apply(fn(v) = v.count, m)", 64}, {"box.inner.count", 58},
+                       {"Box(..box, inner.count = 7)", 59}, {"Box(..box, inner.nope = 7)", 59}]],
+    ?assertEqual({50, Private("Plain.Pair(Int)", "Pair")}, Refused("pairs", "m.first")),
+    ?assertEqual({50, Private("Plain.Two", "Two")}, Refused("twos", "m.n")),
+    ?assertEqual({59, Private("Plain.Two", "Two")}, Refused("twos", "Box(..box, inner.n = 1)")),
+    {ok, Arming} = ern_parser:parse_string("fn f() = Plain.arm()\n"),
+    {ok, _, _, Env} = ern_typecheck:check(['M'], Arming, [Interface]),
+    ?assertEqual([], ern_typecheck:fields({tcon, ['Plain', 'Msg'], []}, Env)).
+
+%% report §5.6, §3.5, §4.4: outside its module a path reaches no abstract
+%% type, and is refused at the path as a selection of the type's field is,
+%% before the type's constructors are counted and whether or not it has the
+%% field; inside its module the path stands. A regression test: the path
+%% was refused as the abstract type's constructor, and for a type of two
+%% constructors by their count
+abstract_type_path_outside_its_module_test() ->
+    {ok, _, Geo, _} =
+        ern_typecheck:check_string(['Geo'],
+                                   "export abstract type Seed = Seed(value : Int)\n"
+                                   "export abstract type Two = One(n : Int) | Other(n : Int)\n"
+                                   "export type Holder = Holder(seed : Seed, two : Two)\n"
+                                   "export fn bumped(h : Holder) : Holder =\n"
+                                   "    Holder(..h, seed.value = 2)\n"),
+    Refused = fun(Path) ->
+                  {ok, Module} = ern_parser:parse_string(
+                                   "fn f(h : Geo.Holder) : Geo.Holder = Geo.Holder(..h, " ++ Path
+                                   ++ " = 2)\n"),
+                  {error, [#diagnostic{span = {1, Column, _}, message = Message,
+                                       help = undefined}]} =
+                      ern_typecheck:check(['M'], Module, [Geo]),
+                  {Column, Message}
+              end,
+    Abstract = fun(Type) -> Type ++ " is abstract, and its fields are its module's alone" end,
+    ?assertEqual({53, Abstract("Geo.Seed")}, Refused("seed.value")),
+    ?assertEqual({53, Abstract("Geo.Seed")}, Refused("seed.nope")),
+    ?assertEqual({53, Abstract("Geo.Two")}, Refused("two.n")),
+    ?assertEqual(Abstract("Random.Seed"),
+                 refusal("type Holder = Holder(seed : Random.Seed)\n"
+                         "fn f(h : Holder) : Holder = Holder(..h, seed.value = 1)\n")).
+
 %% report §4.7, §3.10: a foreign function's type variable written `a=` in
 %% its parameters carries the equality constraint, as one a body compares
 %% does; it is written once, and nowhere but a foreign function's

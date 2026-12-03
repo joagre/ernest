@@ -4386,7 +4386,8 @@ update_set({FieldName, [{_, _, _, FirstSpan} | _] = Members}, Names, FieldTypes,
                                                             <- Members]}}}.
 
 %% Report §5.6, §11.5: the one constructor of the type a path reaches
-%% through the field, as the construction writes it.
+%% through the field, as the construction writes it; outside its module a
+%% path reaches no abstract type and no private one (reached_type/4).
 reached_constructor(FieldName, [{_, Path, _, FirstSpan} | _], Names, FieldTypes, Local,
                     #env{type_state = TypeState} = Env) ->
     Written = path_text([FieldName | Path]),
@@ -4394,7 +4395,7 @@ reached_constructor(FieldName, [{_, Path, _, FirstSpan} | _], Names, FieldTypes,
     Shown = ern_types:format(FieldType, TypeState),
     case FieldType of
         {tcon, QualifiedName, _} ->
-            case lookup_type(QualifiedName, Env) of
+            case reached_type(FirstSpan, QualifiedName, Shown, Env) of
                 #type_info{constructors = [#constructor_info{qualified_name = Constructor}]} ->
                     {constructor_namespace(Constructor, Env), lists:last(Constructor)};
                 #type_info{constructors = []} ->
@@ -4925,7 +4926,8 @@ select_result(Span, Field, Operand, OperandType, Env) ->
 
 %% Report §3.5, §11.2: the fields a value of the type selects, each with
 %% its type, by the rule selection itself follows: those every constructor
-%% has, and none of an abstract type outside its module. The shell's
+%% has, none of an abstract type outside its module, and none of a private
+%% type of another module, which no name in scope reaches. The shell's
 %% completion asks it.
 -spec fields(ern_types:type(), env()) -> [{atom(), ern_types:type()}].
 fields(Type, #env{type_state = TypeState, types = Types} = Env) ->
@@ -4950,30 +4952,47 @@ selected(Field, Type, Env) ->
     end.
 
 %% Report §3.5: the selector f exists where every constructor of the type
-%% has a named field f, of one type; an abstract type's fields are its
-%% module's (§4.4).
-resolve_select(Span, Field, OperandType,
-               #env{type_state = TypeState, types = Types, local_types = LocalTypes} = Env) ->
+%% has a named field f, of one type, of a type whose fields the module may
+%% name (reached_type/4).
+resolve_select(Span, Field, OperandType, #env{type_state = TypeState} = Env) ->
     Type = ern_types:resolve(OperandType, TypeState),
     FieldText = atom_to_list(Field),
     Shown = ern_types:format(Type, TypeState),
     case Type of
         {tcon, QualifiedName, _} ->
-            IsOwn = maps:get(lists:last(QualifiedName), LocalTypes, undefined) =:= QualifiedName,
-            case maps:get(QualifiedName, Types, undefined) of
-                #type_info{abstract = true} when not IsOwn ->
-                    fail(Span, Shown ++ " is abstract, and its fields are its module's alone");
+            case reached_type(Span, QualifiedName, Shown, Env) of
                 #type_info{constructors = [_ | _] = Constructors} ->
                     selected_field_type(Span, Field, Type, Constructors, Env);
                 #type_info{} ->
-                    fail(Span, Shown ++ " has no field " ++ FieldText);
-                undefined ->
-                    %% report §11.1: a type no interface declares is the
-                    %% toolchain's own defect, not a type without fields
-                    erlang:error({undeclared_type, ern_namespace:text(QualifiedName)})
+                    fail(Span, Shown ++ " has no field " ++ FieldText)
             end;
         _ ->
             fail(Span, Shown ++ " has no field " ++ FieldText)
+    end.
+
+%% Report §3.5, §5.6, §11.5: the declaration of the type whose fields a
+%% selector or a path reaches, Shown as the message prints it. Outside its
+%% module an abstract type's fields are its module's alone (§4.4), and so
+%% are a private type's, which another module's interface carries and no
+%% name resolves to (§4.2): each is refused before its constructors are
+%% read, whether or not it has the field.
+reached_type(Span, QualifiedName, Shown,
+             #env{types = Types, local_types = LocalTypes, private_types = PrivateTypes}) ->
+    IsOwn = maps:get(lists:last(QualifiedName), LocalTypes, undefined) =:= QualifiedName,
+    case {Types, PrivateTypes} of
+        {#{QualifiedName := #type_info{abstract = true}}, _} when not IsOwn ->
+            fail(Span, Shown ++ " is abstract, and its fields are its module's alone");
+        {#{QualifiedName := TypeInfo}, _} ->
+            TypeInfo;
+        {_, #{QualifiedName := _}} ->
+            Module = lists:droplast(QualifiedName),
+            fail(Span, Shown ++ " is a type " ++ ern_namespace:text(Module)
+                       ++ " keeps private, and its fields are its module's alone", [],
+                 export_help("type", QualifiedName, Module));
+        _ ->
+            %% report §11.1: a type no interface declares is the
+            %% toolchain's own defect, not a type without fields
+            erlang:error({undeclared_type, ern_namespace:text(QualifiedName)})
     end.
 
 selected_field_type(Span, Field, Type, Constructors, Env) ->

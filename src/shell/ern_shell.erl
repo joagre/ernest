@@ -1833,7 +1833,7 @@ fields_of(Namespace, ConstructorName, Segments) ->
 
 %% Report §5.6, §11.2: the constructor a path's segments reach from one,
 %% each segment a named field whose type has one constructor; none where
-%% a segment is no such field.
+%% a segment is no such field, or where the path may not reach its type.
 along_path({ok, ConstructorInfo}, [], _Session) ->
     {ok, ConstructorInfo};
 along_path({ok, #constructor_info{fields = {named, Fields},
@@ -1851,14 +1851,19 @@ along_path({ok, #constructor_info{fields = {named, Fields},
 along_path(_, _, _) ->
     none.
 
-%% The one constructor of a type in scope, or none.
+%% The one constructor of a type in scope that a path may reach, or none.
+%% Report §5.6: an abstract type is reached outside its module by no path,
+%% and every input is a module of its own; a private type of another
+%% module is in no interface's types (§4.2, §11.1).
 one_constructor(QualifiedName, #session{interfaces = Interfaces}) ->
     Found = [TypeInfo || #interface{types = #{QualifiedName := TypeInfo}} <- Interfaces]
         ++ [TypeInfo || TypeInfo <- [ern_typecheck:lookup_type(QualifiedName, prelude())],
                         TypeInfo =/= undefined],
     case Found of
-        [#type_info{constructors = [ConstructorInfo]} | _] -> {ok, ConstructorInfo};
-        _ -> none
+        [#type_info{constructors = [ConstructorInfo], abstract = false} | _] ->
+            {ok, ConstructorInfo};
+        _ ->
+            none
     end.
 
 %% Report §11.2: every name completion may reach — the session's, the

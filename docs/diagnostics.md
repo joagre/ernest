@@ -1,6 +1,6 @@
 # The diagnostics
 
-Errors the lexer, the parser, the checker and the build give, each with one small program that gives it, or two files where the error needs a second, and what `ern build` prints for it, laid out as report §11.5 says; an error only the shell gives is shown in a session. `test/ern_guide_tests.erl` holds each output to the compiler's, and `make diagnostics` writes the outputs anew from the compiler, after a change to a message that is meant. A program's control character is written as its picture, `␇` for U+0007, and a byte that begins no UTF-8 character as `�`, as the output shows them; the test writes the character, and the byte 0xFF.
+Errors the lexer, the parser, the checker and the build give, each with one small program that gives it, or two files where the error needs a second, and what `ern build` prints for it, laid out as report §11.5 says; an error only the shell gives is shown in a session, and so is one that needs a second module compiled first, which `ern build` given one file does not compile (report §11.1). `test/ern_guide_tests.erl` holds each output to the compiler's, and `make diagnostics` writes the outputs anew from the compiler, after a change to a message that is meant. A program's control character is written as its picture, `␇` for U+0007, and a byte that begins no UTF-8 character as `�`, as the output shows them; the test writes the character, and the byte 0xFF.
 
 ## The lexer (report §2)
 
@@ -2338,6 +2338,29 @@ example.ern:1:33: Random.Seed is abstract, and its fields are its module's alone
   |                                 ^^^^^
 ```
 
+### A field of a type another module keeps private (§3.5, §11.5)
+
+```ernest
+// plain.ern
+type Msg = Add(amount : Int)
+
+export fn arm() : Unit receiving Msg =
+    send(self(), Add(amount = 1))
+```
+
+```console
+$ ern build plain.ern
+$ ern shell plain.erc
+Ernest 0.13.0, session 1. :help for help.
+> let message = { Plain.arm(); receive { message -> message } }
+message : Plain.Msg
+> message.amount
+input 2:1:9: Plain.Msg is a type Plain keeps private, and its fields are its module's alone
+1 | message.amount
+  |         ^^^^^^
+  | = help: `export type Msg` in Plain exports it
+```
+
 ### A field of a value whose type is not determined (§4.8)
 
 ```ernest-rejected
@@ -2766,6 +2789,48 @@ example.ern:4:17: `size.x` reaches Int, which has no fields
 3 | fn grown(h : Holder) : Holder =
 4 |     Holder(..h, size.x = 1)
   |                 ^^^^^^^^^^
+```
+
+### A path through another module's abstract type (§5.6, §4.4)
+
+```ernest-rejected
+type Holder = Holder(seed : Random.Seed)
+
+fn reseeded(h : Holder) : Holder =
+    Holder(..h, seed.value = 1)
+```
+
+```console
+$ ern build example.ern
+example.ern:4:17: Random.Seed is abstract, and its fields are its module's alone
+3 | fn reseeded(h : Holder) : Holder =
+4 |     Holder(..h, seed.value = 1)
+  |                 ^^^^^^^^^^^^^^
+```
+
+### A path through a type another module keeps private (§5.6, §11.5)
+
+```ernest
+// plain.ern
+type Msg = Add(amount : Int)
+
+export fn arm() : Unit receiving Msg =
+    send(self(), Add(amount = 1))
+```
+
+```console
+$ ern build plain.ern
+$ ern shell plain.erc
+Ernest 0.13.0, session 1. :help for help.
+> let message = { Plain.arm(); receive { message -> message } }
+message : Plain.Msg
+> type Box(a) = Box(inner : a)
+type Box
+> Box(..Box(inner = message), inner.amount = 2)
+input 3:1:29: Plain.Msg is a type Plain keeps private, and its fields are its module's alone
+1 | Box(..Box(inner = message), inner.amount = 2)
+  |                             ^^^^^^^^^^^^^^^^
+  | = help: `export type Msg` in Plain exports it
 ```
 
 ### A path that updates what a field updates (§5.6)

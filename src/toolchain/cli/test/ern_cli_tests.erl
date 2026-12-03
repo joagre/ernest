@@ -2793,6 +2793,45 @@ abstract_outside_its_module_test() ->
               "export fn g() : Int = Main.one.n\n",
               <<"Main.Box is abstract, and its fields are its module's alone">>}]].
 
+%% report §3.5, §5.6, §11.5: a field selected of a value whose type another
+%% module keeps private, which that module's exported function receives,
+%% and a record update's path through it, are refused at the selector and
+%% at the path with the help that exports the type, that module compiled
+%% from source by the same build or compiled before on the load path. A
+%% regression test: the build ended with an internal error,
+%% `{undeclared_type,"Epx.Msg"}`
+private_fields_outside_its_module_test() ->
+    Dir = tmp(),
+    Epx = "type Msg = Tick(count : Int)\n"
+          "export fn arm() : Unit receiving Msg = send(self(), Tick(count = 1))\n",
+    Main = "type Box(a) = Box(inner : a)\n"
+           "export fn main() = {\n"
+           "    Epx.arm();\n"
+           "    receive {\n"
+           "        m -> {\n"
+           "            Io.println(Int.toString(m.count));\n"
+           "            Io.println(Io.show(Box(..Box(inner = m), inner.count = 7)))\n"
+           "        }\n"
+           "    }\n"
+           "}\n",
+    write(Dir, "src/epx.ern", Epx),
+    write(Dir, "src/main.ern", Main),
+    write(Dir, "lib/epx.ern", Epx),
+    write(Dir, "app/main.ern", Main),
+    ?assertEqual(0, ern(["build", "--build-root", Dir ++ "/lib-build", Dir ++ "/lib"])),
+    Refused = <<" Epx.Msg is a type Epx keeps private, and its fields are its module's alone\n">>,
+    Help = <<"  | = help: `export type Msg` in Epx exports it\n">>,
+    [begin
+         {1, Said} = said(["build" | Args]),
+         ?assertEqual({Args, [<<":6:39:">>, <<":7:54:">>]},
+                      {Args, [binary:part(Said, Start - 6, 6)
+                              || {Start, _} <- binary:matches(Said, Refused)]}),
+         ?assertEqual({Args, 2}, {Args, length(binary:matches(Said, Help))})
+     end
+     || Args <- [["--build-root", Dir ++ "/build", Dir ++ "/src"],
+                 ["--build-root", Dir ++ "/app-build", "--load-path", Dir ++ "/lib-build",
+                  Dir ++ "/app"]]].
+
 %% report §4.2: type names that differ only in case are distinct, and a
 %% type whose name differs only in case from a child module's segment does
 %% not take that module's namespace: `STACK` in main.ern beside

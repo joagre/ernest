@@ -3297,6 +3297,48 @@ private_mailbox_type() ->
                                                 "1 | let q : Address(Plain.Msg) = p\n"
                                                 "  |                 ^^^^^^^^^\n">>)).
 
+%% report §3.5, §5.6, §11.5, §11.2: at the prompt, a field selected of a
+%% value whose type a loaded module keeps private, and a record update's
+%% path through it, are refused at the selector and at the path, in an
+%% input and under `:type`, in a hole, in a lambda and along a chain, with
+%% the help that exports the type, the session going on; a type an earlier
+%% input declared keeps its selector and its path, also after a later input
+%% declares the type again. A regression test: the selection faulted the
+%% shell's check, `{undeclared_type,"Epx.Msg"}`
+private_fields_at_the_prompt_test_() ->
+    ern_harness:counted_test({waits, 1}, fun private_fields_at_the_prompt/0).
+
+private_fields_at_the_prompt() ->
+    Dir = ern_helpers:tmp("ern_private_fields_"),
+    ok = file:write_file(filename:join(Dir, "epx.ern"),
+                         ["type Msg = Tick(count : Int, label : String)\n",
+                          "export fn arm() : Unit receiving Msg =\n",
+                          "    send(self(), Tick(count = 1, label = \"x\"))\n"]),
+    {0, Output} =
+        source_root_session(Dir, [":load Epx\n", "let m = { Epx.arm(); receive { m -> m } }\n",
+                                  "m.count\n", ":type m.count\n", "m.nope\n",
+                                  "\"\\{m.count}\"\n", "List.map([m], fn(v) = v.count)\n",
+                                  "type Box(a) = Box(inner : a)\n", "let box = Box(inner = m)\n",
+                                  "box.inner.count\n", "Box(..box, inner.count = 7)\n",
+                                  "type T = T(x : Int)\n", "let t = T(x = 1)\n", "t.x\n",
+                                  "type H = H(t : T)\n", "let h = H(=t)\n", "H(..h, t.x = 2)\n",
+                                  "type T = T(x : Int, y : Int)\n", "t.x + 1\n",
+                                  "H(..h, t.x = 3)\n"]),
+    Refused = <<" Epx.Msg is a type Epx keeps private, and its fields are its module's alone\n">>,
+    ?assertEqual([<<"3:1:3:">>, <<"4:1:3:">>, <<"5:1:3:">>, <<"6:1:6:">>, <<"7:1:25:">>,
+                  <<"10:1:11:">>, <<"11:1:12:">>],
+                 [lists:last(binary:split(binary:part(Output, 0, Start), <<"input ">>, [global]))
+                  || {Start, _} <- binary:matches(Output, Refused)]),
+    Help = <<"  | = help: `export type Msg` in Epx exports it\n">>,
+    ?assertMatch({_, _}, binary:match(Output, <<"1 | m.count\n"
+                                                "  |   ^^^^^\n", Help/binary>>)),
+    ?assertMatch({_, _}, binary:match(Output, <<"1 | Box(..box, inner.count = 7)\n"
+                                                "  |            ^^^^^^^^^^^^^^^\n",
+                                                Help/binary>>)),
+    [?assertMatch({Said, {_, _}}, {Said, binary:match(Output, Said)})
+     || Said <- [<<"> 1 : Int\n">>, <<"> H(t = T(x = 2)) : H\n">>, <<"> 2 : Int\n">>,
+                 <<"> H(t = T(x = 3)) : H\n">>]].
+
 %% report §11.5, §11.2, §11.1: a function or a binding a module keeps
 %% private is refused as private at the prompt, `a function` or `a binding`,
 %% of a module `:load` compiled and of one the shell's runner loaded from
@@ -6718,6 +6760,7 @@ output_appends() ->
 front_end_test_() ->
     {inorder, [{"signature", fun signature/0},
                {"fields by module", fun fields_by_module/0},
+               {"path fields reached", fun path_fields_reached/0},
                {"browse an effect parameter", fun browse_effect_parameter/0},
                {"not a name", fun not_a_name/0},
                {"load words segment", fun load_words_segment/0}]}.
@@ -8087,6 +8130,27 @@ fields_by_module() ->
                     %% an unqualified `Round` is neither module's, and has
                     %% no fields
                     ?assertEqual('Expression', ern_shell:slot(<<"Round(">>))
+                end).
+
+%% report §11.2, §5.6: after the `.` of a path in a record update, the
+%% fields offered are those of the type the path has reached, and none of a
+%% type the path may not reach: an abstract type outside its module, and a
+%% private type of another module, which a path reaches through a field
+%% whose type is a variable, and so offers none of. A regression test: the
+%% abstract type's fields were offered
+path_fields_reached() ->
+    Dir = ern_helpers:tmp("ern_path_fields_"),
+    ok = file:write_file(filename:join(Dir, "lib.ern"),
+                         "export abstract type Seed = Seed(value : Int)\n"
+                         "export type Stats = Stats(hits : Int)\n"
+                         "export type Holder = Holder(seed : Seed, stats : Stats)\n"
+                         "export type Box(a) = Box(inner : a)\n"),
+    with_loaded(Dir, [<<"Lib">>],
+                fun(_) ->
+                    ?assertMatch({'Fields', [{'Name', <<"hits">>, _, _}]},
+                                 ern_shell:slot(<<"Lib.Holder(..h, stats.">>)),
+                    ?assertEqual({'Fields', []}, ern_shell:slot(<<"Lib.Holder(..h, seed.">>)),
+                    ?assertEqual({'Fields', []}, ern_shell:slot(<<"Lib.Box(..b, inner.">>))
                 end).
 
 %% report §11.2, §3.9: `:browse` prints a type whose parameter is no value
