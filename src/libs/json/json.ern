@@ -496,7 +496,9 @@ fn isHexDigit(byte : Int) : Bool =
 /// `"` and `\` as `\"` and `\\`; a line feed, a carriage return, a tab, a
 /// backspace and a form feed as `\n`, `\r`, `\t`, `\b` and `\f`; every
 /// other character below U+0020 as `\u` and four uppercase hexadecimal
-/// digits; and every other character as itself, U+007F and `/` among them.
+/// digits; and every other character as itself, U+007F to U+009F, a
+/// bidirectional control, a line or a paragraph separator (report §2.1) and
+/// `/` among them.
 ///
 /// ### Examples
 ///
@@ -505,11 +507,11 @@ fn isHexDigit(byte : Int) : Bool =
 /// // => "[1,null]\n"
 /// ```
 ///
-/// A text's characters, U+0000 escaped and U+007F not:
+/// A text's characters, U+0000 escaped and U+007F and U+202E not:
 ///
 /// ```ernest
-/// Json.format(Json.Text("a\u{0}\u{7f}\t/"))
-/// // => "\"a\\u0000\u{7F}\\t/\"\n"
+/// Json.format(Json.Text("a\u{0}\u{7f}\u{202E}\t/"))
+/// // => "\"a\\u0000\u{7F}\u{202E}\\t/\"\n"
 /// ```
 export foreign fn format(value : Value) : String =
     "ern_json:format/1"

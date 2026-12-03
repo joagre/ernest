@@ -1321,7 +1321,7 @@ An error says what the host found and where: `UnexpectedEnd` is a text that ends
 
 `format` lays a value out over lines as the host's `json:format` does, two spaces to a level, and ends it with a line feed; it writes an object's members in the order of their names' code points, an order of the library's own, which the host's leaves to its caller. `encode` writes a value on one line as the host's `json:encode` does, with no white space between its parts and no line feed after it, an object's members in `format`'s order. `parse` reads what `format` and `encode` write as the value it was written from.
 
-In a text `format` and `encode` write `"` and `\` as `\"` and `\\`; a line feed, a carriage return, a tab, a backspace and a form feed as `\n`, `\r`, `\t`, `\b` and `\f`; every other character below U+0020 as `\u` and four uppercase hexadecimal digits; and every other character as itself, U+007F and `/` among them.
+In a text `format` and `encode` write `"` and `\` as `\"` and `\\`; a line feed, a carriage return, a tab, a backspace and a form feed as `\n`, `\r`, `\t`, `\b` and `\f`; every other character below U+0020 as `\u` and four uppercase hexadecimal digits; and every other character as itself, U+007F to U+009F, a bidirectional control, a line or a paragraph separator (§2.1) and `/` among them.
 
 ```
 type Value = Null | Boolean(Bool) | Integer(Int) | Real(Float) | Text(String)
