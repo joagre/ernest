@@ -128,7 +128,7 @@ before whatever is in hand then. An item that closes moves to *Closed*.
 | 7 | 186, a file read through one open | built | the milestone's release, which closes it |
 | 8 | 4, whether `Tcp` hands a listener over | not begun | ernest-httpd's proposal for new code while it serves |
 | 9 | the round, items 176 and 177, an area at a time, each with the items under it in the order they stand | open since 2026-12-03, in its first area | |
-| 9a | Processes, with items 174 and 113 | its families decided; item 174 built, waiting on the release; item 113 next | |
+| 9a | Processes, with item 174 | its families decided; item 174 built, waiting on the release; item 113 closed | |
 | 9b | The language's rules, with items 169, 170, 171 and 181 | | |
 | 9c | The library, with item 175 | | |
 | 9d | The toolchain, the shell and the documents, with items 1, 172 and 173 | | |
@@ -137,8 +137,8 @@ before whatever is in hand then. An item that closes moves to *Closed*.
 | 12 | the release | | item 179 and the round built |
 
 **The round is in hand**, opened on the user's word of 2026-12-03 (the log's *The Round
-Opens, and Its Processes Family*), and item 113 is taken next, a decision with the
-user. Items 179, 199, 198, 183, 182, 186 and 174 wait on the release, item
+Opens, and Its Processes Family*). Its Processes area is done, and the language's
+rules are taken next, item 169 first, a decision with the user. Items 179, 199, 198, 183, 182, 186 and 174 wait on the release, item
 185 on its date and item 4 on ernest-httpd's proposal.
 
 ### First, `Http` as a package
@@ -439,7 +439,7 @@ evidence (the log's *The First Hour Before the Tag*).
 #### Processes
 
 Item 176's *processes and calls* and item 177's *processes, monitors and waits* are
-decided. What is left:
+decided, and item 113 is closed. What is left:
 
 - **174. A call's wait is marked**, from the findings' *H54*, decided with the user and
   built on 2026-12-03 (the log's *A Call's Wait Is Marked, Decided*, *A Waiting Fault's
@@ -450,16 +450,6 @@ decided. What is left:
   for the child's next wait. What is left is the release's: its note says that a fault
   which stood in a mailbox is met at a `receive` alone, so that a process that comes to no
   `receive` meets none.
-- **113. A process for each address that crossed**, feedback 265, found 2026-11-18 by the
-  cold reading of item 111's sentences (the log's *A Checker Acts for the Target*). §8.4
-  keeps one check for each distinct address that has crossed, until the process the address
-  names ends, and an adapted address is distinct by its function and by what it captured.
-  A server that gives foreign code a fresh adapted address for each request keeps a process
-  for each while it lives, which §10 states. To decide with the user: whether a check ends
-  sooner, and at what.
-
-  Weighed with it: since item 112 a check of a process on a node that never connects again
-  stands until the program ends (the log's *A Check Stands Through a Loss*).
 
 #### The language's rules
 
@@ -603,6 +593,12 @@ matures until the milestone's end.
 
 ### Closed
 
+- **113. A process for each address that crossed**, feedback 265, closed 2026-12-03 (the
+  log's *A Check Lasts as Long as Its Target*). A check of what foreign code sends lasts
+  until the process its address names ends, as §8.4 has it, and nothing ends it sooner.
+  The guide's §8.5 says what an address given to foreign code costs and the two ways to
+  give one that ends: one address with what tells the requests apart in the message, or
+  a process of the request's own.
 - **197. A package installed once**, closed 2026-12-02 (the log's entries of that day from
   *A Package Installed Once* to *The Documents of a Package Installed Once*). A package
   installed once by `ern install` is used in any directory with no manifest, no `lib` and

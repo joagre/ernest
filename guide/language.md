@@ -3070,6 +3070,8 @@ The `=` in `k=` says the keys need equality, since `ets` compares them: a table 
 
 The foreign side promises the declared types. A return value of the wrong shape faults the calling process when the function returns, the whole value checked, and a function in it when that function is called; an Erlang exception becomes a fault of the calling process; and a message of the wrong type that foreign code sends to an address the program gave it faults its receiver on delivery.
 
+An address given to foreign code costs a process that checks what foreign code sends to it, one for each address, kept until the process the address names ends (report §8.4, §10). An adapted address is an address of its own for each function and each value its function captured. A server that gives foreign code a fresh `adapted(self(), convert)` for every request therefore keeps a process for each request while the server lives. Give foreign code one address and let the message carry what tells the requests apart, or the address of a process of the request's own, whose check ends with it.
+
 A `foreign fn` declared `receiving M` may deliver into the calling process's mailbox, and is trusted to deliver values of `M` alone; one declared without `receiving` is trusted neither to receive from that mailbox nor to deliver into it; and nothing checks either promise (report §4.7).
 
 In the other direction, an Ernest process's end is an Erlang exit reason, `normal`, `{ern, fault, Cause, Trace}` for every fault, its cause and its trace as text, `{ern, killed}` and `{ern, program_end}` among them, which Erlang code that monitors it reads; report §12.2 lists them all.
