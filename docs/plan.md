@@ -128,7 +128,7 @@ before whatever is in hand then. An item that closes moves to *Closed*.
 | 7 | 186, a file read through one open | built | the milestone's release, which closes it |
 | 8 | 4, whether `Tcp` hands a listener over | not begun | ernest-httpd's proposal for new code while it serves |
 | 9 | the round, items 176 and 177, an area at a time, each with the items under it in the order they stand | open since 2026-12-03, in its first area | |
-| 9a | Processes, with items 174 and 113 | its families decided; item 174 decided, its build next; item 113 not begun | |
+| 9a | Processes, with items 174 and 113 | its families decided; item 174 decided and read cold, its build next; item 113 not begun | |
 | 9b | The language's rules, with items 169, 170, 171 and 181 | | |
 | 9c | The library, with item 175 | | |
 | 9d | The toolchain, the shell and the documents, with items 1, 172 and 173 | | |
@@ -137,8 +137,8 @@ before whatever is in hand then. An item that closes moves to *Closed*.
 | 12 | the release | | item 179 and the round built |
 
 **The round is in hand**, opened on the user's word of 2026-12-03 (the log's *The Round
-Opens, and Its Processes Family*), and item 174 is in hand, decided on 2026-12-03, its
-sentences read cold before its build. Items 179, 199, 198, 183, 182 and 186 wait on the release, item
+Opens, and Its Processes Family*), and item 174 is in hand, decided on 2026-12-03 and
+its sentences read cold, its build next. Items 179, 199, 198, 183, 182 and 186 wait on the release, item
 185 on its date and item 4 on ernest-httpd's proposal.
 
 ### First, `Http` as a package
@@ -442,12 +442,15 @@ Item 176's *processes and calls* and item 177's *processes, monitors and waits* 
 decided. What is left:
 
 - **174. A call's wait is marked**, from the findings' *H54*, decided with the user on
-  2026-12-03 (the log's *A Call's Wait Is Marked, Decided*), its sentences read cold before
-  its build:
+  2026-12-03 (the log's *A Call's Wait Is Marked, Decided*), its sentences read cold that
+  day and its build next:
   - A fault that stands in a mailbox is met at the `receive` that reaches it, and no
-    longer at a call's wait, a sleep or a load's wait (§6.5, §6.9, §7.4, §8.4, E.15, E.21,
-    E.28, `docs/soundness.md`). The known issue of a check's fault sent straight to its
-    target goes, being what §6.5 now says.
+    longer at a call's wait, a sleep or a load's wait, a wrap's fault among them, so a
+    process that comes to no `receive` meets none (§6.3, §6.5, §6.8, §6.9, §7.3, §7.4,
+    §8.4, §8.6, E.15, E.21, E.28, `docs/soundness.md`; the log's *A Waiting Fault's
+    Sentences, Read Cold*).
+  - A fault given the process kept for an adapted address goes straight to its target,
+    as a check's does (§6.5), and the known issue of the check's fault goes.
   - A restart's ask carries a count and a number, so that every call's wait, a compute's
     among them, and the sleep are marked (§10, §12.9; `ern_rt.erl`,
     `docs/design/runtime.md`). A load's wait and the return of a process's outermost
