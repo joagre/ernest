@@ -527,13 +527,15 @@ left is item 201. Items 200, 169, 170 and 171 wait on the release.
   form's version is 4.
 - **201. A field selected of a type another module keeps private**, found 2026-12-03 by
   the cold reading of item 181's proposal (the log's *A Module Private to Its Namespace,
-  Proposed*). An exported function may receive its module's private message
-  type (§4.2), so a module that calls it receives such a value, and `m.count` on it ends
-  the compiler with an internal error, `{undeclared_type,"Epx.Msg"}`, status 70; without
-  the selection the program builds and runs. §3.5 gives an abstract type's fields no
-  selectors outside its module and says nothing of a type a module keeps private. To
-  decide with the user: the sentence of §3.5 and the refusal's text. The program is the
-  session's kept probe `mvp45_item181/select_private/`.
+  Proposed*). An exported function may receive its module's private message type (§4.2),
+  so a module that calls it receives such a value. `m.count` on it ends the compiler with
+  an internal error, `{undeclared_type,"Epx.Msg"}`, status 70, and so does a record
+  update's path through it, `Box(..box, inner.count = 7)`; a constructor of the type in a
+  pattern is refused as §11.5 says, and without the field the program builds and runs.
+  §3.5 gives an abstract type's fields no selectors outside its module and says nothing
+  of a type a module keeps private. To decide with the user: the sentence of §3.5, with
+  §5.6's path, and the refusal's text. The programs are the session's kept probes
+  `mvp45_item181/select_private/` and `update_path/`.
 
 #### The library
 
