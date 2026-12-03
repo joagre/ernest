@@ -459,16 +459,18 @@ decided, and item 113 is closed. What is left:
 
 Item 176's *the language's rules*, item 177's *the type rules*, and:
 
-- **169. One list of generalized values**, from MVP 4.4's item 4, the findings' *W23* (the
-  log's *The Language's Rules*). A top-level `let` is generalized where its initializer is
-  a value (§4.6), and a `let` in a block only where it binds a lambda (§3.9), so `let one
-  = List.take` serves two types at top level and one in a block. To decide with the user:
-  §4.6's values for a block's `let` too, with what §4.8 calls a definition, a cold reading
-  and the argument's paragraph. With it, the release review's *P1 10*: the help `annotate
-  the value where it is bound` names no value, where what is annotated is the lambda's
-  parameter. And the round's cold reader's sixth: a negated number literal is a constant
-  and no value (§4.6), so `let t = #(fn(x) = x, -1)` is refused where `1` in its place is
-  generalized.
+- **169. A block's `let` keeps one type**, from MVP 4.4's item 4, the findings' *W23*,
+  decided with the user on 2026-12-03 (the log's *A Block's `let` Keeps One Type*): the
+  rule of §3.9 and §4.6 stays. Neither one list of generalized values for a top-level
+  `let` and a block's is taken, nor the release review's *P1 10*, no block `let`
+  generalized. What is left, each built:
+  - a negated number literal is a value (§4.6), the round's cold reader's sixth, so that
+    a top-level `let t = #(fn(x) = x, -1)` is generalized as it is with `1`, its
+    sentence read cold first;
+  - the help of a requirement that no signature can name (§4.9), the release review's
+    *P1 10*: `annotate the value where it is bound` names no value, and names the
+    parameter to annotate where a parameter of the `let`-bound lambda holds the
+    variable.
 - **170. A prelude type's members written with their prefix**, from the findings' *P1 18,
   K 27*. `int.ern` declares `fn Int.+` and, unprefixed, `fn compare` and `fn negate`,
   which costs an exception sentence in §4.2, in §4.8 and in Appendix F. The standard
