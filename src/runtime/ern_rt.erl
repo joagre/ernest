@@ -50,7 +50,8 @@
          monitor/2, monitor_service/2, demonitor/1, kill/1, killed/2,
          peer_restarted/1, waiting/1, left_waiting/1, wait_for_deliveries/0, started_by/1,
          processes/0, own/1, own_input/1,
-         screen/2, drop_screens/1, root_of/1, capture_writes/0, captured/1, status/1,
+         screen/2, drop_screens/1, root_of/1, capture_writes/0, captured/1, log_stamp/0,
+         status/1,
          writes_through/1, faults/1, termination/1, optional/1,
          expected/2, is_ernest/1, checker_for/3, source_begin/0, source_begin/1, source_end/0,
          end_source/2,
@@ -2840,6 +2841,23 @@ captured({'Writes', Collector}) ->
         {'DOWN', Alias, process, _, _} ->
             fault(<<"the capture's collector has ended">>)
     end.
+
+%% Report Appendix E.1, E.24, §11.2: what a line of `Io.log` begins with:
+%% the time now where the job's own lines carry one and no capture of the
+%% caller's chain runs, and nothing otherwise, so that a captured line is
+%% one text wherever standard error goes. The caller is the process its
+%% write's reply names (current/0), whose chain the stream reads.
+%%
+%% The check is made here and the stream finds the capture again as it
+%% writes (is_taken/3). For the caller that began the capture the two
+%% agree: the capture ends by the caller's own act, or at its end or
+%% restart, after which the line goes where it would have gone as the
+%% capture took it; for another process of the chain, a capture begun or
+%% ended between them is a race of which capture takes the line anyway.
+-spec log_stamp() -> binary().
+log_stamp() ->
+    Stamped = ern_job_line:is_stamped() andalso capture_of(chain_head(current())) =:= none,
+    iolist_to_binary(ern_job_line:stamp(Stamped)).
 
 collect(Monitor, Key, Taken) ->
     receive

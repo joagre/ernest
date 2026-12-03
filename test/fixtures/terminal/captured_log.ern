@@ -1,0 +1,13 @@
+//
+// A program whose test captures a line of Io.log, for the terminal tests
+// and the integration tests: the line captured has no time, wherever
+// standard error goes (report Appendix E.1, E.24, §11.2).
+//
+
+export fn main() : Unit =
+    Io.log("a line by log")
+
+let captures = Test.Case(name = "captures a log line", run = fn() = {
+    let #(_, captured) = Test.capture(fn() = Io.log("a line by log"));
+    Test.equal(String.fromUtf8(captured.stderr), Some("a line by log\n"))
+})

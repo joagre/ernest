@@ -218,10 +218,12 @@ export fn read() : Optional(Bytes) =
 /// Writes the string to standard error and a line feed after it, in one
 /// write, as `printlnError` does, with the time first where the job's own
 /// lines carry one: where standard error is neither a terminal nor a
-/// service manager's journal (report §11.2). The time is the call's, in UTC
-/// as RFC 3339 writes it, written once before the text whatever line feeds
-/// it holds. A server writes its own lines with it, which then stand among
-/// the node's.
+/// service manager's journal (report §11.2). It writes no time while a
+/// `Test.capture` of the caller's chain runs (report Appendix E.24), so
+/// that a captured line is one text wherever standard error goes. The time
+/// is the call's, in UTC as RFC 3339 writes it, written once before the
+/// text whatever line feeds it holds. A server writes its own lines with
+/// it, which then stand among the node's.
 ///
 /// ### Examples
 ///
@@ -239,10 +241,11 @@ export fn log(text : String) : Unit = {
     writeTo(stderr, String.toUtf8("\{prefix}\{text}\n"))
 }
 
-// Report §11.2: what the job's own lines begin with, the time now or
-// nothing, as the runtime decides it for them.
+// Report §11.2, Appendix E.1, E.24: what a line of log begins with, the
+// time now where the job's own lines carry one and no capture of the
+// caller's chain runs, and nothing otherwise, as the runtime decides it.
 foreign fn stamp() : String =
-    "ern_job_line:stamp/0"
+    "ern_rt:log_stamp/0"
 
 /// Writes the bytes to standard output, as they are.
 ///

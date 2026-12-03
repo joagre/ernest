@@ -248,7 +248,7 @@ Output to standard output and standard error, and input from standard input, thr
 
 `Other(text)` holds the host's description of its reason, `"address already in use"`; where the host has no description, it holds the reason as the host writes it; and where the host writes a term for a file it refuses, it holds the file's name and what is wrong on one line, in Ernest's words for a reason the host names and else as the host writes it, but for a file of the host's own, which it holds as the host writes it (E.18). A request of `Fs`, `Tcp`, `Os` or `Terminal` that the host's table of processes leaves no room to serve holds `"error:system_limit"`, the host's class and reason (§12.5). On a peer, `Other(text)` is the `Reason` of a compute's process that ended before it answered, and a peer's reason for a reach it could not compile or load (§8.7).
 
-`log(text)` writes `text` and a line feed to standard error in one write, as `printlnError` does, with the time first where the job's own lines carry one (§11.2): `2026-09-27T14:22:11.836Z a shell started`. The time is written once, before the text, whatever line feeds the text holds. It writes no level and no name, and standard output has no such form.
+`log(text)` writes `text` and a line feed to standard error in one write, as `printlnError` does, with the time first where the job's own lines carry one (§11.2) and no capture of its caller's chain runs (E.24): `2026-09-27T14:22:11.836Z a shell started`. The time is written once, before the text, whatever line feeds the text holds. It writes no level and no name, and standard output has no such form.
 
 `errorText(error)` is the error in words, which stand after a program's own: `not found`, `permission denied`, `connection refused`, `closed`, `timed out`, `not a terminal`, `the wrong kind of file`, `already exists`, `not UTF-8`, `invalid argument`, `not listed`, `unreachable`, `not offered` and `offered at another type`, for the fourteen constructors that hold no text, in their order below. For `NotLoaded(text)` and `Other(text)` it is `text`.
 
@@ -268,7 +268,7 @@ Io.write : (Bytes) -> Unit // the bytes to standard output, as they are
 Io.writeError : (Bytes) -> Unit // the bytes to standard error, as they are
 Io.debug : (a) -> a needs a.show // prints Io.show's text and a line feed to standard error, then returns the value
 Io.errorText : (Error) -> String // the error in words, NotUtf8 without its bytes
-Io.log : (String) -> Unit // the text and "\n" to standard error, the time first where the job's lines carry one (§11.2)
+Io.log : (String) -> Unit // the text and "\n" to standard error, the time first where the job's lines carry one and no capture runs (§11.2, E.24)
 ```
 
 `Io.show` writes each value as its literal or construction is written: a negative number with `-` before it, `-1`, a `Char` as `'a'`, `Bytes` as `<<104, 105>>`, a named constructor with its fields in their declared order (§3.5), `Main.Snap(dir = "x", seen = 2)`. A `Map` prints as `Map.fromList` of its pairs, a `Set` as `Set.fromList` of its elements, in an order the values fix: ascending where the keys or the elements are `Int`, `Float`, `Char`, `String`, or `Bool`. A function prints as `<function>`, and a `Reply` as `<reply>`.

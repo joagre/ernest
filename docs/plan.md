@@ -121,7 +121,7 @@ before whatever is in hand then. An item that closes moves to *Closed*.
 |---|---|---|---|
 | 1 | 179, `Http` becomes a package | Ernest's side built, and the package built in ernest-http, at its `f951160`, unpushed | the milestone's release, for step 4 and the check of the package's archive |
 | 2 | 199, a foreign value's text | built | the milestone's release, which closes it |
-| 3 | 198, a log line captured with no time | not begun | nothing |
+| 3 | 198, a log line captured with no time | built | the milestone's release, which closes it |
 | 4 | 185, the shell's cap read | not begun | its date, around 2027-01-28 |
 | 5 | 183, `ern doc --man` writes its pages under `man3/` | not begun | nothing |
 | 6 | 182, a type's example and its module's told apart by `ern test` | not begun | nothing: it opens with a name decided with the user |
@@ -136,8 +136,8 @@ before whatever is in hand then. An item that closes moves to *Closed*.
 | 11 | 2, what a purge needs | the forms kept compact built, what could still be built measured, its proposal maturing with a recommendation | the milestone's end, where it is decided with the user |
 | 12 | the release | | item 179 and the round built |
 
-**What is next is item 198**, the first that waits for nothing, items 179 and 199
-waiting on the release. Items 183 and 182 follow it, and the round after them. The round was placed to wait for the launch's first weeks, and the user
+**What is next is item 183**, the first that waits for nothing, items 179, 199 and 198
+waiting on the release. Item 182 follows it, and the round after them. The round was placed to wait for the launch's first weeks, and the user
 says when it opens.
 
 ### First, `Http` as a package
@@ -247,12 +247,13 @@ of the host's.
 
 - **198. A log line captured with no time**, issue 43 of Ernest's tracker, ernest-httpd's,
   taken with the user on 2026-12-02 (the log's *A Log Line Captured With No Time*).
-  `Io.log` writes the time first where the job's lines carry one (E.1, §11.2), and
-  `Test.capture` answers what was written (E.24), so a test of a log line passes at a
-  terminal and fails where `ern test`'s standard error is a file or a pipe, as in CI.
-  Under `Test.capture`, `Io.log` writes no time: E.1's sentence on `log` gains the
-  clause, the runtime's stamp asks whether the caller's chain is captured, and a test
-  holds each kind of standard error. ernest-httpd's session is told once it is built.
+  `Io.log` wrote the time first where the job's lines carry one (E.1, §11.2), and
+  `Test.capture` answers what was written (E.24), so a test of a log line passed at a
+  terminal and failed where `ern test`'s standard error is a file or a pipe, as in CI.
+  Built on 2026-12-03 (*A Log Line Captured With No Time, Built*): under `Test.capture`,
+  `Io.log` writes no time (E.1), and ernest-httpd's session was told that day. What is
+  left is the release's: its note says that a captured log line has no time, and issue 43
+  is answered when the release is out.
 - **185. The shell's cap read**, moved from ernest-httpd's plan by item 184 (the log's
   *The Site's Deployment Built*, and that repository's log's *The shell's cap at 40*),
   taken around 2027-01-28. The server's journal is read as `httpd` through the rule of

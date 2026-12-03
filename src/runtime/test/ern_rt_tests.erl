@@ -1363,6 +1363,37 @@ capture_with_an_ended_collector_faults_test() ->
                        ern_rt:captured(Writes)
                    end, <<"main">>, ern_helpers:quiet())).
 
+%% report Appendix E.1, E.24, §11.2: where the job's lines carry their
+%% time, a line of Io.log begins with none while a capture of its caller's
+%% chain runs, for the capture's caller and for a process the caller
+%% spawned, and with the time before the capture and after it. Written
+%% with the code
+log_stamp_inside_a_capture_test() ->
+    Stamped = ern_job_line:is_stamped(),
+    ern_job_line:set_stamped(true),
+    try
+        Self = self(),
+        ok = ern_rt:run_main(
+               fun() ->
+                   Before = ern_rt:log_stamp(),
+                   Writes = ern_rt:capture_writes(),
+                   Caller = ern_rt:log_stamp(),
+                   EntryProcess = erlang:self(),
+                   _ = ern_rt:spawn(fun() -> EntryProcess ! {spawned, ern_rt:log_stamp()} end,
+                                    <<"M.main:4">>),
+                   Spawned = receive {spawned, Stamp} -> Stamp end,
+                   _ = ern_rt:captured(Writes),
+                   Self ! {stamps, {Before, Caller, Spawned, ern_rt:log_stamp()}}
+               end, <<"M.main">>, ern_helpers:quiet()),
+        {Before, Caller, Spawned, After} = ern_waits:wait(stamps),
+        Time = "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\\.[0-9]{3}Z $",
+        ?assertMatch({match, _}, re:run(Before, Time)),
+        ?assertEqual({<<>>, <<>>}, {Caller, Spawned}),
+        ?assertMatch({match, _}, re:run(After, Time))
+    after
+        ern_job_line:set_stamped(Stamped)
+    end.
+
 
 %% report §6.6, §6.9, §8.6: a call ends with the key, the monitor and the
 %% alias it made, and the timed wait it marked, however it ends: its message's

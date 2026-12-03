@@ -2201,6 +2201,34 @@ logged() ->
     ?assertMatch({ok, <<"one\nplain\ntwo\nlines\nLogged.main faulted: division by zero\n",
                         _/binary>>}, file:read_file(ErrorFile)).
 
+%% report Appendix E.1, E.24, §11.2: a line of Io.log that a test captures
+%% has no time, so that `ern test` of a program whose test holds the line
+%% to its text passes where standard error is a file, a pipe or a journal,
+%% as JOURNAL_STREAM names it, as at a terminal, which ern_terminal_tests
+%% shows; nothing reaches standard error. A regression test: in a file and
+%% in a pipe the captured line began with its time, and the test failed
+captured_log_test_() ->
+    ern_harness:counted_test({waits, 4}, fun captured_log/0).
+
+captured_log() ->
+    Dir = "build/captured_log",
+    0 = build("--source-root fixtures/terminal --build-root " ++ Dir
+              ++ " fixtures/terminal/captured_log.ern"),
+    Test = "../bin/ern test " ++ Dir ++ "/captured_log.erc",
+    Passed = <<"captures a log line: passed\n1 case, 0 failed\n">>,
+    ErrorFile = Dir ++ "/err",
+    ?assertEqual({0, Passed}, sh(Test ++ " 2> " ++ ErrorFile)),
+    ?assertEqual({ok, <<>>}, file:read_file(ErrorFile)),
+    %% the run's status is written into the pipe, since the shell's own
+    %% would be cat's
+    ?assertEqual({0, <<Passed/binary, "status 0\n">>},
+                 sh("sh -c '{ " ++ Test ++ " 2>&1; echo status $?; } | cat'")),
+    {ok, #file_info{major_device = Device, inode = Inode}} = file:read_file_info(ErrorFile),
+    ?assertEqual({0, Passed},
+                 sh("env JOURNAL_STREAM=" ++ integer_to_list(Device) ++ ":"
+                    ++ integer_to_list(Inode) ++ " " ++ Test ++ " 2> " ++ ErrorFile)),
+    ?assertEqual({ok, <<>>}, file:read_file(ErrorFile)).
+
 %% report §8.6, §11.2: the host's termination and hangup end `ern run` by the
 %% signal itself once its output is flushed, so that the process that started
 %% it sees a signal's end, as a service manager counts a stop it asked for. A

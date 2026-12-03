@@ -137,6 +137,18 @@ logged_at_a_terminal() ->
     {0, Screen} = pty("../bin/ern run build/terminal/logged.erc", [{expect, "lines"}]),
     ?assertEqual([<<"one">>, <<"plain">>, <<"two">>, <<"lines">>], lines(Screen)).
 
+%% report Appendix E.1, E.24, §11.2: at a terminal a line of Io.log that a
+%% test captures is bare, and `ern test` of a program whose test holds it
+%% to its text passes, as it does where standard error is a file, a pipe
+%% or a journal, which ern_integration_tests shows
+captured_log_at_a_terminal_test_() ->
+    ern_harness:counted_test({waits, 3}, fun captured_log_at_a_terminal/0).
+
+captured_log_at_a_terminal() ->
+    ok = build("fixtures/terminal/captured_log.ern", "fixtures/terminal"),
+    {0, Screen} = pty("../bin/ern test build/terminal/captured_log.erc", [{expect, "1 case"}]),
+    ?assertEqual([<<"captures a log line: passed">>, <<"1 case, 0 failed">>], lines(Screen)).
+
 %% report §12.1: a key is read as UTF-8 whatever the host's locale, and the
 %% terminal's interrupt arrives as `Interrupt` to a program that reads
 %% keys. A regression test: the interrupt's signal was turned back on for

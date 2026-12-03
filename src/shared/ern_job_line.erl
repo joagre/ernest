@@ -5,8 +5,7 @@
 %% nodes and the shell, which write such lines.
 -module(ern_job_line).
 
--export([set_error_device/1, error_line/1, set_stamped/1, is_stamped/0, stamp/0, stamp/1,
-         stamp/2]).
+-export([set_error_device/1, error_line/1, set_stamped/1, is_stamped/0, stamp/1, stamp/2]).
 
 %% Report §12.5, §11.2: the job's own standard error, the device the job
 %% writes its own lines on, put as the job starts.
@@ -35,16 +34,11 @@ set_stamped(Stamped) ->
 is_stamped() ->
     persistent_term:get({?MODULE, stamped}, false).
 
-%% Report Appendix E.1, §11.2: what a line of `Io.log` begins with, as the
-%% job's own lines begin, the time now.
--spec stamp() -> binary().
-stamp() ->
-    iolist_to_binary(stamp(is_stamped())).
-
-%% Report §11.2, §12.5: what a line on standard error begins with, a fault's
-%% or a node's: its time, in UTC as RFC 3339 writes it, where the lines are
-%% stamped, and nothing where they are not; the time now, or a fault's,
-%% the moment it was met (Appendix E.21).
+%% Report §11.2, §12.5: what a line on standard error begins with, a fault's,
+%% a node's or one of `Io.log` (ern_rt:log_stamp/0, Appendix E.1): its time,
+%% in UTC as RFC 3339 writes it, where the lines are stamped, and nothing
+%% where they are not; the time now, or a fault's, the moment it was met
+%% (Appendix E.21).
 -spec stamp(boolean()) -> iolist().
 stamp(Stamped) ->
     stamp(Stamped, erlang:system_time(millisecond)).
