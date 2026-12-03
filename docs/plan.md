@@ -149,7 +149,7 @@ before whatever is in hand then. An item that closes moves to *Closed*.
 | 9 | the round, items 176 and 177, an area at a time, each with the items under it in the order they stand | open since 2026-12-03, in its first area | |
 | 9a | Processes, with item 174 | its families decided; item 174 built, waiting on the release; item 113 closed | |
 | 9b | The language's rules, with items 200, 169, 170, 171 and 201 | its families and principle 2's text decided; items 200, 169, 170 and 171 built, waiting on the release; item 181 closed; item 201 built, waiting on the release | |
-| 9c | The library, with items 175, 202 and 204 | | |
+| 9c | The library, with items 175, 202, 204 and 205 | item 202 decided and being built | |
 | 9d | The toolchain, the shell and the documents, with items 1, 172, 173 and 203 | | |
 | 10 | 167, the map's square | its report to OTP written, to be filed on 2026-12-28 (`docs/otp_bugs.md`) | OTP's answer to report 28 |
 | 11 | 2, what a purge needs | the forms kept compact built, what could still be built measured, its proposal maturing with a recommendation | the milestone's end, where it is decided with the user |
@@ -594,14 +594,23 @@ Item 176's *the library's functions* and *the system's modules and the terminal*
   the five readers need, a paragraph's first line in one and each line's kind in another,
   before a type that every `match` over a block pays for.
 - **202. A `Forever` form answers as its twin**, issue 46 of Ernest's tracker,
-  ernest-http's, decided with the user on 2026-12-03 (the log's *The Release's Ask, Five
-  Issues Read*). Closing a listener answers a waiting `Tcp.acceptForever` with
-  `Left(Closed)` where the listener holds the call, and faults it where the call waits in
-  the mailbox or comes after the close, as between two connections; `Tcp.accept` answers
-  `Left(Closed)` each time. `Tcp.acceptForever`, `Tcp.readForever` and `Os.readForever`
-  are to answer as `accept` and `read` do, but for `Left(Timeout)`. It reverses one clause
-  of *What a Library Function Answers* of 2026-11-23. §6.6, §8.6, E.18, E.23 and the
-  guide's §8.8 follow, the sentences read cold before the code.
+  ernest-http's, decided with the user on 2026-12-03 and being built (the log's *The
+  Release's Ask, Five Issues Read* and *A `Forever` Form Answers as Its Twin, Read Cold*).
+  `Tcp.acceptForever`, `Tcp.readForever` and `Os.readForever` answer as `accept` and
+  `read` do, but for `Left(Timeout)`: `Left(Closed)` on a listener, a socket or a program
+  that has ended or ends, where each faulted its caller unless its callee held the call
+  (E.18, E.23). The cause `callee was closed` leaves §6.6, §7.4 loses its example, and
+  §8.6 says that a process runs on until the end ends it. It reverses one clause of *What
+  a Library Function Answers* of 2026-11-23.
+- **205. A restarted caller's accept takes the next connection**, found 2026-12-03 by the
+  cold reading of item 202's sentences. A supervisor's child that waits in
+  `Tcp.acceptForever` and is restarted with a sibling leaves its accept at the listener,
+  which takes the next connection for it: that client's read timed out, in 2 runs of 2,
+  and the two after it were served. E.18 says what an accept and a read do whose caller
+  has ended, and a restart is no death (§6.9). By the code a `readForever` loses a piece
+  the same way, which was read and not run. To decide with the user: E.18's sentence,
+  and the listener's and the socket's drop of what a restarted caller left. The programs
+  are the session's kept probe `mvp45_item205/`.
 - **204. Whether a socket's buffer grows as it is read**, from the known issues, taken up
   on 2026-12-03 (the log's *The Known Issues Read Before the Release*).
   `ern_tcp_tests:buffers_as_read_test` holds E.18's sentence that a socket's buffer for

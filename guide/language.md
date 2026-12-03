@@ -977,7 +977,6 @@ The call returns `Some(v)` for an answer and `None` for none. `None` does not ca
 
 - it was killed;
 - it returned without answering;
-- it was a socket or a listener that the program closed (§8.8);
 - it was restarted with a sibling (§6.6);
 - it had ended already;
 - its node ended in order, with its program;
@@ -3172,7 +3171,7 @@ A `Bytes` value is read with the `Bytes` module: `Bytes.size`, `Bytes.get` for o
 
 ### 8.8 Sockets
 
-A server is a listener and a process for each connection. `Tcp.listen(host, port)` answers a listener, and `Tcp.accept(listener, ms)` the next connection, a socket, or `Left(Io.Timeout)` when none came within `ms` milliseconds. A server that accepts for as long as it runs has no time to give: `Tcp.acceptForever(listener)` waits without a limit.
+A server is a listener and a process for each connection. `Tcp.listen(host, port)` answers a listener, and `Tcp.accept(listener, ms)` the next connection, a socket, or `Left(Io.Timeout)` when none came within `ms` milliseconds. A server that accepts for as long as it runs has no time to give: `Tcp.acceptForever(listener)` waits without a limit, and answers `Left(Io.Closed)` once the listener has ended, before the call or while it waits.
 
 A socket is read by pulling. `Tcp.read(socket, ms)` answers what has arrived, at least one byte, `Left(Io.Timeout)` when nothing did, and `Left(Io.Closed)` once the connection has closed; nothing the socket receives comes to a mailbox. `Tcp.readForever(socket)` reads without a limit, for a reader that reads for as long as the connection lives. A process waits on one thing at a time, so one that must wait on its socket and on its mailbox gives the socket to a reader of its own, as §5.5 teaches.
 

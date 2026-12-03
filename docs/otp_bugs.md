@@ -101,7 +101,7 @@ Blocking `SIGTERM` in the parent before it starts `erl` does not help: the emula
 
 ## 3. The compiler's validator refuses what its type pass made, through `rem`
 
-Filed 2026-11-15 as [erlang/otp#12205](https://github.com/erlang/otp/issues/12205). Closed on 2026-11-16 as fixed in OTP's `master`, for OTP 30, and not in OTP 29: "The fix is too complex to backport to OTP 29." The report stays until Ernest requires a release that holds the fix. The answer was acknowledged with a thumbs-up on 2026-11-17. Found on 2026-10-05; the log's *OTP's Compiler, Worked Around*.
+Filed 2026-11-15 as [erlang/otp#12205](https://github.com/erlang/otp/issues/12205). Closed on 2026-11-16 as fixed in OTP's `master`, for OTP 30, and not in OTP 29: "The fix is too complex to backport to OTP 29." The report stays until Ernest requires a release that holds the fix. The answer was acknowledged with a thumbs-up on 2026-11-17. A contributor's fix for OTP 29, [#12326](https://github.com/erlang/otp/pull/12326), against `maint`, is open on 2026-12-03: a change to `beam_bounds` alone, its writer having shown the report's program to fail on OTP 27 and 28 too. Found on 2026-10-05; the log's *OTP's Compiler, Worked Around*.
 
 **Title:** Internal consistency check failed: bad_arg_type after `rem` in a recursive call
 
@@ -173,7 +173,7 @@ exception error: no function clause matching beam_types:join([])
 
 ## 4. `string`'s searches match from inside a grapheme cluster
 
-Filed 2026-11-15 as [erlang/otp#12206](https://github.com/erlang/otp/issues/12206). Found on 2026-10-05; the log's *String Stands on the Host*.
+Filed 2026-11-15 as [erlang/otp#12206](https://github.com/erlang/otp/issues/12206). OTP's own fix, [#12312](https://github.com/erlang/otp/pull/12312), against `master`, is open on 2026-12-03, and names this report and 21: `string`'s searches match on a grapheme cluster's boundaries alone, and by its own word `"\n"` no longer matches the `"\n"` of `"\r\n"`. Found on 2026-10-05; the log's *String Stands on the Host*.
 
 **Title:** string:find/split/replace/trim can match inside a grapheme cluster
 
@@ -772,7 +772,7 @@ OTP 29, erts 17.1.1, kernel 11.0.4, on Linux x86_64.
 
 ## 15. `ssl` raises a failed match, or answers `{dtls_upgrade, notsup}`, when the process table is full
 
-Filed 2026-11-15 as [erlang/otp#12217](https://github.com/erlang/otp/issues/12217). Found on 2026-11-08 (the log's *The Carrier's Acceptor at a Full Table*), the raises on 2026-11-09 (the log's *A Program's TLS at a Full Table*); a node's acceptor reads the handshake's answer as the full table (`ern_tls_dist`), and a program's TLS reads the raise so and answers the full table as a value (`ern_tcp`, the log's *The Shell at a Full Table*).
+Filed 2026-11-15 as [erlang/otp#12217](https://github.com/erlang/otp/issues/12217), labeled `stalled` by OTP on 2026-12-01. Found on 2026-11-08 (the log's *The Carrier's Acceptor at a Full Table*), the raises on 2026-11-09 (the log's *A Program's TLS at a Full Table*); a node's acceptor reads the handshake's answer as the full table (`ern_tls_dist`), and a program's TLS reads the raise so and answers the full table as a value (`ern_tcp`, the log's *The Shell at a Full Table*).
 
 **Title:** ssl:connect/4, ssl:listen/2 and ssl:transport_accept/2 raise badmatch, and ssl:handshake/3 answers {error,{dtls_upgrade,notsup}}, when the process table is full
 
@@ -1020,7 +1020,7 @@ OTP 29, erts 17.1.1, on Linux x86_64.
 
 ## 21. `string:prefix/2` disagrees with `string:to_graphemes/1` on where a prefix may end
 
-Filed 2026-11-15 as [erlang/otp#12223](https://github.com/erlang/otp/issues/12223). Found on 2026-11-10 by the release review's bench (the log's *The Release Review Before 0.10.0*); Ernest keeps `String.stripPrefix` in Ernest over its own graphemes (E.5).
+Filed 2026-11-15 as [erlang/otp#12223](https://github.com/erlang/otp/issues/12223). OTP's own fix, [#12312](https://github.com/erlang/otp/pull/12312), against `master`, is open on 2026-12-03, with report 4's. Found on 2026-11-10 by the release review's bench (the log's *The Release Review Before 0.10.0*); Ernest keeps `String.stripPrefix` in Ernest over its own graphemes (E.5).
 
 **Title:** string:prefix/2 answers nomatch for a prefix that is a whole grapheme cluster, and matches a prefix that ends inside one
 
