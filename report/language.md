@@ -553,7 +553,9 @@ An operator whose operand type is not determined, a field read on a value whose 
 
 Where the type that is not determined is the type of the messages a `receive` takes, or a part of it, the `receive` is labeled ``this `receive` takes the message``, the first line names the function the `receive` stands in, and the help gives that function its mailbox type with `receiving` and, for a field read on the whole message, names a constructor's pattern.
 
-A member named by an operator has the type `(T, T) -> R` for its type `T`, `T.compare` the type `(T, T) -> Ordering`, and `T.negate` the type `(T) -> R`; each receives nothing. For a type with parameters, `T` is the type applied to any arguments, the same in each place: `Vec.+` of a type `Vec(a)` has the type `(Vec(a), Vec(a)) -> R`. A member of another shape is an error at its declaration. An operator on a type that declares no member for it, `%` on `Float` or `<>` on `Int`, is a type error.
+A member named by an operator has the type `(T, T) -> R` for its type `T`, `T.compare` the type `(T, T) -> Ordering`, and `T.negate` the type `(T) -> R`; each receives nothing. For a type with parameters, `T` is the type applied to the arguments its declaration writes, the same in each place: `Vec.+` of a type `Vec(a)` has the type `(Vec(a), Vec(a)) -> R`. A member of another shape is an error at its declaration. An operator on a type that declares no member for it, `%` on `Float` or `<>` on `Int`, is a type error.
+
+A member whose declaration writes arguments of its own, `fn Vec.+(left : Vec(Int), right : Vec(Int)) : Vec(Int)`, is used at a type its own fits, and an argument the use leaves open is the member's. A use at any other type is a type error that names the type of the use and the member's type: `Vec.+ does not fit two operands of Vec(Float)`, and `Vec.negate does not fit an operand of Vec(Float)`.
 
 `!` is negation on `Bool`, the prefix operator beside the logical operators `&&` and `||`; an operation the language writes as an operator has no function form (§4.5). `==`, `!=`, `<`, `<=`, `>`, `>=`, `&&`, and `||` cannot be defined per type: equality is structural and ordering goes through `compare` (§3.10); `&&` and `||` short-circuit on `Bool`. `::` is cons (§3.3); `|>` is a syntactic form (§5.7). The operators are the closed set of §2.6, and every other operation is a function.
 
@@ -571,7 +573,9 @@ A call writes nothing for a requirement. The requirement is supplied once the en
 
 `show` is supplied only at a type known whole, but for the variables a requirement in force names `show` for (Appendix E.1). A member with a requirement of its own, a derived `Pair.compare` (§3.5), is supplied with its own requirement met at its type by the same rule: at `Pair(Int, String)` with `Int.compare` and `String.compare`, and at `Pair(a, b)` with the enclosing requirement's.
 
-Each of the errors below is reported at the call, or at the name where it is taken as a value. A call at a type whose member has another result type is an error naming both, `total needs Vec.+ : (Vec, Vec) -> Vec, and Vec.+ answers Float`, with the help ``a requirement names `+` at one type, (a, a) -> a; a function that takes the operation as a parameter takes this one``. A known type without the member is an error naming both: `OrderedSet.fromList needs Map(Int, Int).compare, and Map(Int, Int) has no compare`. A type variable the enclosing declaration's requirement does not name is an error naming both, `OrderedSet.fromList needs a.compare, which unique does not declare`, with the help line ``add `needs a.compare` to unique's signature``.
+Each of the errors below is reported at the call, or at the name where it is taken as a value. A call at a type whose member has another result type is an error naming both, `total needs Vec.+ : (Vec, Vec) -> Vec, and Vec.+ answers Float`, with the help ``a requirement names `+` at one type, (a, a) -> a; a function that takes the operation as a parameter takes this one``. A call at a type the member's own does not fit (§4.8) is an error naming both, whatever the member answers: `total needs Vec(Float).+ : (Vec(Float), Vec(Float)) -> Vec(Float), and the member's type is (Vec(Int), Vec(Int)) -> Vec(Int)`.
+
+A known type without the member is an error naming both: `OrderedSet.fromList needs Map(Int, Int).compare, and Map(Int, Int) has no compare`. A type variable the enclosing declaration's requirement does not name is an error naming both, `OrderedSet.fromList needs a.compare, which unique does not declare`, with the help line ``add `needs a.compare` to unique's signature``.
 
 A declaration with a requirement taken as a value is the function with its members supplied by the same rule: `List.foldLeft(list, empty, put)` under `needs a.compare` passes `put` with that `compare`.
 
@@ -628,6 +632,7 @@ AtomPat   = "_" | ident | literal | "-" ( int | float )
           | { typename "." } conname [ "(" ( Pattern | FieldPats ) ")" ]
           | "#(" Pattern "," Pattern { "," Pattern } ")"
           | "[" [ Pattern { "," Pattern } ] "]"
+          | "(" Pattern ")"
           | BitPat .
 BitPat    = "<<" [ BitSegP { "," BitSegP } ] ">>" .
 BitSegP   = Pattern [ ":" BitSpec { "-" BitSpec } ] .
@@ -733,7 +738,9 @@ A pattern decomposes a value and binds its parts; the same patterns appear in `l
 
 A constructor pattern, `Some(p)` or `Snapshot(seen = s)`, matches that constructor and decomposes its fields; field patterns may omit fields. A field pattern that binds a variable of the field's name may be written `=seen`, a pun, for `seen = seen`. A nullary constructor is written bare: `None`. A single-positional constructor takes one pattern: `Some(p)`. A constructor with named fields takes its field patterns in parentheses, and may omit them all: `Circle()` matches any `Circle`. Any other form is a type error: `None()`, `Some`, `Some()`, and a bare `Circle`; so is a pun in a single-positional constructor's pattern, `Some(=x)`, `Some has one positional field`, with the help ``write `Some(x)` ``.
 
-A tuple `#(p, q)`, a list `[p, q]`, and `p :: q` decompose a tuple, a list, and a cons. Patterns nest to any depth. `p as c` binds `c` to the whole value that `p` matches. `as` binds looser than `::`: `x :: rest as all` names the whole list. `or` stands between a clause's whole patterns (§5.9), and `as` names what one of them matches, so each alternative names the value itself: `Some(1) as x or Some(2) as x`. An `or` inside a pattern is reported at the alternatives it joins, ``an `or` stands between a clause's whole patterns``. In a clause the help line writes the clause's alternatives out whole: ``write the clause's alternatives out: `#(Paste, _) or #(Load, _)` `` for `#(Paste or Load, _)`.
+A tuple `#(p, q)`, a list `[p, q]`, and `p :: q` decompose a tuple, a list, and a cons. Patterns nest to any depth. `p as c` binds `c` to the whole value that `p` matches. `as` binds looser than `::`: `x :: rest as all` names the whole list. A pattern in parentheses is that pattern: `(Some(v) as head) :: rest` names a cons's head, and `(x :: xs) :: rest` takes it apart.
+
+`or` stands between a clause's whole patterns (§5.9), and `as` names what one of them matches, so each alternative names the value itself: `Some(1) as x or Some(2) as x`. An `or` inside a pattern is reported at the alternatives it joins, ``an `or` stands between a clause's whole patterns``. In a clause the help line writes the clause's alternatives out whole: ``write the clause's alternatives out: `#(Paste, _) or #(Load, _)` `` for `#(Paste or Load, _)`.
 
 A constructor pattern that holds more than one pattern naming no field, `V(p, q)`, is refused at the pattern, and the text follows the constructor's fields. Of a constructor with named fields it is refused as `Down(p)` is, `Down has named fields`, with the help ``write `Down(process = ..., reason = ..., site = ...)` ``, the fields in declared order. Of a single-positional constructor it is `Some has one positional field`. Where that field's declared type is a type variable or a tuple, the help writes the tuple, ``match a tuple, `Some(#(..., ...))` ``, with an `...` for each pattern written or for each element of the declared tuple; elsewhere it is ``write `Meters(_)` to match any Meters``. Of a nullary constructor it is refused as `None()` is, `None takes no fields`. A constructor the pattern may not name is refused as it is in any pattern.
 
@@ -1349,6 +1356,7 @@ AtomPat     = "_" | ident | literal | "-" ( int | float )
             | { typename "." } conname [ "(" ( Pattern | FieldPats ) ")" ]
             | "#(" Pattern "," Pattern { "," Pattern } ")"
             | "[" [ Pattern { "," Pattern } ] "]"
+            | "(" Pattern ")"
             | BitPat .
 BitPat      = "<<" [ BitSegP { "," BitSegP } ] ">>" .
 BitSegP     = Pattern [ ":" BitSpec { "-" BitSpec } ] .
@@ -1361,7 +1369,7 @@ FieldPats   = [ FieldPat { "," FieldPat } ] .
 FieldPat    = ident "=" Pattern | "=" ident .
 ```
 
-`binop`, `userop`, and `literal` are defined in §2, along with the other lexical categories; `binop` precedence follows the table there. Every nonterminal is decided by its first token, or by the later token this paragraph names: `let` begins a binding, `fn` a declaration or lambda (an identifier or type name after `fn` makes it a declaration, `(` a lambda), `{` a block, `[` a list, `#(` a tuple, `(` a call or parenthesized expression, `<<` a bitstring.
+`binop`, `userop`, and `literal` are defined in §2, along with the other lexical categories; `binop` precedence follows the table there. Every nonterminal is decided by its first token, or by the later token this paragraph names: `let` begins a binding, `fn` a declaration or lambda (an identifier or type name after `fn` makes it a declaration, `(` a lambda), `{` a block, `[` a list, `#(` a tuple, `(` a call or a parenthesized expression or pattern, `<<` a bitstring.
 
 After a primary, `.` and an `ident` select a field (§3.5): a lowercase first segment is a value, so `s.upper` selects, while an uppercase one begins a `QName`, `Net.Http.parse`. An `ident`, `.` and `compare` or `negate`, `a.compare`, parse as a selection, which selects nothing where §3.5 says. The expression after `..` in `Fields` names a namespace where §5.6 says so, and the parser reads one form. In a qualified name, of a value in `QName`, of a type in `TypeAtom`, or of a constructor in `AtomPat`, after each uppercase token the next token decides: `.` continues the qualification, and otherwise the segment is final. In `QName` a final `ident` names a function or a value, and a `conname` a constructor.
 

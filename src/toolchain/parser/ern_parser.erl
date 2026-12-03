@@ -1268,7 +1268,7 @@ primary([{'(', {Line, Column, _, _}} | Rest]) ->
     %% report §11.5: a parenthesized expression spans its parentheses, so a
     %% diagnostic underlines it whole; parentheses make no node
     {Expr, Rest1} = expr(Rest),
-    Rest2 = expect_after_expression(Rest1, ')'),
+    Rest2 = close_parenthesized(Rest1, expression),
     {_, _, _, End} = ern_lexer:position(hd(Rest2)),
     {setelement(2, Expr, {Line, Column, End}), Rest2};
 primary([{'_', Position} | _]) ->
@@ -1605,10 +1605,11 @@ spread_each([]) ->
 spread_each([Part | Parts]) ->
     [[Spread | Others] || Spread <- spread(Part), Others <- spread_each(Parts)].
 
-%% Report §11.5: a pattern as a help writes it whole, a literal as Ernest
-%% writes its value (§2.5), a field that binds its own name as a pun, and
-%% a size as an expression's help text; the checker's help to annotate a
-%% parameter that is a pattern writes it so too (§4.8, §4.9).
+%% Report §11.5: a pattern as a help writes it whole, with the parentheses
+%% it needs and no others (enclosed/2), a literal as Ernest writes its
+%% value (§2.5), a field that binds its own name as a pun, and a size as
+%% an expression's help text; the checker's help to annotate a parameter
+%% that is a pattern writes it so too (§4.8, §4.9).
 -spec pattern_text(tuple()) -> string().
 pattern_text(#p_wildcard{}) ->
     "_";
@@ -1637,11 +1638,21 @@ pattern_text(#p_tuple{elements = Elements}) ->
 pattern_text(#p_list{elements = Elements}) ->
     "[" ++ texts(fun pattern_text/1, Elements) ++ "]";
 pattern_text(#p_cons{head = Head, tail = Tail}) ->
-    pattern_text(Head) ++ " :: " ++ pattern_text(Tail);
+    enclosed(Head, [p_cons, p_as]) ++ " :: " ++ enclosed(Tail, [p_as]);
 pattern_text(#p_as{pattern = Pattern, name = Name}) ->
-    pattern_text(Pattern) ++ " as " ++ atom_to_list(Name);
+    enclosed(Pattern, [p_as]) ++ " as " ++ atom_to_list(Name);
 pattern_text(#p_bitstring{segments = Segments}) ->
     "<<" ++ texts(fun bit_segment_text/1, Segments) ++ ">>".
+
+%% Report §5.10, §11.5: a part of a cons or an `as` written with the
+%% parentheses it needs and no others: `::` groups to the right and binds
+%% tighter than `as`, so a cons's head that is a cons or an `as`, its tail
+%% that is an `as`, and an `as` named again stand in them.
+enclosed(Pattern, Kinds) ->
+    case lists:member(element(1, Pattern), Kinds) of
+        true -> "(" ++ pattern_text(Pattern) ++ ")";
+        false -> pattern_text(Pattern)
+    end.
 
 field_text(#field_pattern{name = Name, pattern = #p_var{name = Name}}) ->
     "=" ++ atom_to_list(Name);
@@ -1696,6 +1707,20 @@ atompat([{typename, Position, _} | _] = Tokens) ->
     end;
 atompat([{Open, _} | _] = Tokens) when Open =:= '#('; Open =:= '['; Open =:= '<<' ->
     bracketed(Tokens, fun nested_pattern/1, fun pattern_node/3, fun expect_after_items/2);
+atompat([{'(', _}, {')', Position} | _]) ->
+    %% report §3.1, §11.5: `()` is no pattern, and the help says how Unit's
+    %% one value is written, as where an expression stands
+    wanted(pattern, Position, "expected a pattern instead of `)`",
+           "Unit's one value is written `Unit`");
+atompat([{'(', {Line, Column, _, _}} | Rest]) ->
+    %% report §5.10, §11.5: a pattern in parentheses is that pattern, and
+    %% spans its parentheses as a parenthesized expression does, so that
+    %% the formatter finds them; parentheses make no node. An `or` inside
+    %% is held, and refused where the whole pattern stands (no_or_inside/2)
+    {Pattern, Rest1} = nested_pattern(Rest),
+    Rest2 = close_parenthesized(Rest1, pattern),
+    {_, _, _, End} = ern_lexer:position(hd(Rest2)),
+    {setelement(2, Pattern, {Line, Column, End}), Rest2};
 atompat([Token | _]) ->
     wanted(pattern, ern_lexer:position(Token), instead("expected a pattern", Token)).
 
@@ -1908,6 +1933,16 @@ expect_after_expression([{Symbol, _} | Rest], Symbol, _EqualsHelp) ->
     Rest;
 expect_after_expression([Token | _], Symbol, EqualsHelp) ->
     instead_after_expression("`" ++ atom_to_list(Symbol) ++ "`", Token, EqualsHelp).
+
+%% Report §3.2, §11.5: the `)` that closes an expression or a pattern in
+%% parentheses. A `,` there writes a tuple as another language writes one,
+%% and has the help that writes Ernest's.
+close_parenthesized([{',', _} = Token | _], _Kind) ->
+    expected_instead("`)`", Token, "a tuple is written `#(a, b)`");
+close_parenthesized(Tokens, expression) ->
+    expect_after_expression(Tokens, ')');
+close_parenthesized(Tokens, pattern) ->
+    expect(Tokens, ')').
 
 %% What the parser expected instead of Token after an expression, with the
 %% help Token has there.

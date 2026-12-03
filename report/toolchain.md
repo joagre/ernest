@@ -592,7 +592,7 @@ Other errors are placed and told as follows.
 - A call of a selected field, `operations.intersection(...)`, names the field as written where a message would say `the callee`.
 - An error in a hole is reported inside the string, at the hole's name or its selector, and a hole that holds anything else or does not close at its `\{` (§2.5).
 - A `<-` where the parser expects a delimiter has a help line that names `a < -1` (§2.6). A `++` whose second `+` stands where the parser expects an expression has one that names `<>` (§4.8).
-- A `fn` where the parser expects a type has a help line that names the form a function type is written in, `(Int) -> Int` (§3.4). A `()` where the parser expects an expression has one that names `Unit` (§3.1).
+- A `fn` where the parser expects a type has a help line that names the form a function type is written in, `(Int) -> Int` (§3.4). A `()` where the parser expects an expression or a pattern has one that names `Unit` (§3.1). A `,` after an expression or a pattern in parentheses has the help ``a tuple is written `#(a, b)` `` (§3.2).
 - An `=` after an expression has a help line that says there is no assignment and names `let` and `==` (§5.4, §4.8). After an argument of a function's call it has one that says an argument is given by its position, and names `==` (§5.2). After a constructor's argument, and where a clause's `->` is expected, it has none.
 - An `after` that the parser refuses where an expression has ended has a help line that gives the place of a `receive`'s `after` clause (§6.3). Any other refused `after`, one where a name or a pattern is expected among them, has none, but an `after` clause that stands alone, whose help is §6.3's, and one that a pattern clause follows, which has the help `move it after the pattern clauses`. The name `import` where the parser expects a declaration, at the start of an input at the prompt, or before a type name, has one that says there is no `import` (§4.2).
 - A `->` after a function's parameters is refused with ``a function's result type follows `:` and its body `=`, not `->` ``, whatever follows it, and its help line writes both, `fn(x) : Int = x + 1` (§4.5, §5.3).
@@ -608,7 +608,7 @@ A diagnostic prints the name of a type, a function, a binding or a constructor p
 - a session's type that a later input declares again, and a type of a module's previous version, as §11.2 says;
 - the name that §4.2's error of a name written longer than its shortest resolving form is about, whole, from the root, a prelude name as `Prelude.x`.
 
-Code that a diagnostic writes, in its message or in its help, writes each name in its shortest resolving form where the error stands (§4.2), a type's among them: an annotation a help writes, the form a message asks for, `write Util.Circle(radius = ...)`, a fill as §5.6 quotes one, and the patterns of a `match` that does not cover its type. A name no form reaches there is printed as a diagnostic prints a name (above). An error whose own sentence states its names otherwise prints them so.
+Code that a diagnostic writes, in its message or in its help, writes each name in its shortest resolving form where the error stands (§4.2), a type's among them: an annotation a help writes, the form a message asks for, `write Util.Circle(radius = ...)`, a fill as §5.6 quotes one, and the patterns of a `match` that does not cover its type. A pattern it writes has the parentheses it needs and no others (§5.10). A name no form reaches there is printed as a diagnostic prints a name (above). An error whose own sentence states its names otherwise prints them so.
 
 A type variable is printed under its annotation's name; an unnamed one is `a`, `b`, ... for a value variable and `e`, `e1`, ... for an effect variable, avoiding the names in use and those a pattern the message shows binds.
 
@@ -628,7 +628,7 @@ The layout indents by steps of four spaces, and fits a line within 100 columns w
 
 - **A line stands a step in from the line on which the innermost construct open around it began**: a bracket, a brace, an expression an operator carries on, or a body after a `=`, `->`, `then` or `else` that ends a line.
 
-  A line that opens with a closing bracket or brace, or with `else`, stands at its construct's line. An item standing after its bracket counts as beginning a line there, and so does an expression standing after its opening parenthesis.
+  A line that opens with a closing bracket or brace, or with `else`, stands at its construct's line. An item standing after its bracket counts as beginning a line there, and so does an expression or a pattern standing after its opening parenthesis.
 
   A further clause, and a further line of a type's alternatives, opens with its bar two columns left of the step.
 

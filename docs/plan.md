@@ -129,7 +129,7 @@ before whatever is in hand then. An item that closes moves to *Closed*.
 | 8 | 4, whether `Tcp` hands a listener over | not begun | ernest-httpd's proposal for new code while it serves |
 | 9 | the round, items 176 and 177, an area at a time, each with the items under it in the order they stand | open since 2026-12-03, in its first area | |
 | 9a | Processes, with item 174 | its families decided; item 174 built, waiting on the release; item 113 closed | |
-| 9b | The language's rules, with items 200, 169, 170, 171 and 181 | its families decided; item 169 built, waiting on the release; item 200 next, then principle 2's text | |
+| 9b | The language's rules, with items 200, 169, 170, 171 and 181 | its families decided; items 200 and 169 built, waiting on the release; principle 2's text next | |
 | 9c | The library, with item 175 | | |
 | 9d | The toolchain, the shell and the documents, with items 1, 172 and 173 | | |
 | 10 | 167, the map's square | its report to OTP written, to be filed on 2026-12-28 (`docs/otp_bugs.md`) | OTP's answer to report 28 |
@@ -138,10 +138,10 @@ before whatever is in hand then. An item that closes moves to *Closed*.
 
 **The round is in hand**, opened on the user's word of 2026-12-03 (the log's *The Round
 Opens, and Its Processes Family*). Its Processes area is done, and the language's
-rules are in hand: their families are decided (*The Round's Language Rules Family*), and
-item 200 is built next, then principle 2's standing text, a decision with the user, then
-items 170, 171 and 181. Items 179, 199, 198, 183, 182, 186, 174 and 169 wait on the
-release, item 185 on its date and item 4 on ernest-httpd's proposal.
+rules are in hand: their families are decided (*The Round's Language Rules Family*) and
+item 200 is built. Principle 2's standing text is next, decided with the user and to be
+written, then items 170, 171 and 181. Items 179, 199, 198, 183, 182, 186, 174, 169 and
+200 wait on the release, item 185 on its date and item 4 on ernest-httpd's proposal.
 
 ### First, `Http` as a package
 
@@ -470,17 +470,19 @@ decided, and item 113 is closed. What is left:
 #### The language's rules
 
 Item 176's *the language's rules* and item 177's *the type rules* are decided. What is
-left, in the order it is taken: item 200; principle 2's standing text, which item 177
-holds, a decision with the user on a candidate read cold; and items 170, 171 and 181.
-Item 169 waits on the release.
+left, in the order it is taken: principle 2's standing text, which item 177 holds; and
+items 170, 171 and 181. Items 200 and 169 wait on the release.
 
-- **200. A pattern in parentheses**, feedback 314, decided with the user on 2026-12-03
-  (the log's *The Round's Language Rules Family*). `as` names a part in a tuple, a list
-  and a constructor and not a cons's head, `(Some(v) as head) :: rest` being refused, so a
-  program builds again what the pattern held. Appendix A's `AtomPat` gains
-  `"(" Pattern ")"`, and §5.10 says that a pattern in parentheses is that pattern. The
-  sentences are read cold before the parser changes, and `make test-grammar` holds the
-  grammar to the parser, so the report and the code go in one commit.
+- **200. A pattern in parentheses**, feedback 314, decided with the user and built on
+  2026-12-03 (the log's *The Round's Language Rules Family* and *A Pattern in
+  Parentheses*). Appendix A's `AtomPat` has `"(" Pattern ")"`, and a pattern in
+  parentheses is that pattern (§5.10): `(Some(v) as head) :: rest` names a cons's head.
+  With it, §4.8 and §4.9 say what a member whose declaration writes arguments of its own
+  is used at, the release review's *K 3*.
+
+  What is left is the release's, two lines of its note among the changes: a pattern may
+  stand in parentheses; and `()` where a pattern stands and a `,` after an expression or
+  a pattern in parentheses, `(a, b)`, have a help that writes `Unit` and the tuple.
 - **169. A block's `let` keeps one type**, from MVP 4.4's item 4, the findings' *W23*,
   decided with the user and built on 2026-12-03 (the log's *A Block's `let` Keeps One
   Type*, *A Negated Number Literal Is a Value* and *The Help Names the Parameter to
@@ -516,7 +518,10 @@ Item 169 waits on the release.
   that share a name, since the page heads both `Main.Stack.compare`. `ern doc` heads a
   member by its use form, and the rule goes with its error. The key a member's page is
   looked up by is decided with it, and `ern_docs` takes a member's type from the checker
-  (the findings' *C3 Clarity 3*).
+  (the findings' *C3 Clarity 3*). A member whose declaration writes arguments of its own,
+  `Vec.+` at `Vec(Int)`, has a page that names its parameters without their types and so
+  does not say where it applies, read cold on 2026-12-03 (the log's *A Pattern in
+  Parentheses*); its page is decided with the heading.
 - **181. A declaration that a package's modules see and its users do not**, a proposal
   first, issue 13 of Ernest's tracker, ernest-epx's, placed 2026-11-29 (the log's *The
   Applications' Eighteen Issues, Read*). A declaration is exported to every program or

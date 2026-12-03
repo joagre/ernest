@@ -708,45 +708,60 @@ after_clause(#after_clause{timeout = Timeout, body = Body}, Code) ->
     {[token('after'), space(), expr(Timeout, Code), space(), token('->')], expr(Body, Code),
      ending(Body, Code) =:= block}.
 
-%% Patterns, which have no parentheses
+%% Patterns. Report §5.10, §11.6: a pattern's parentheses stay as written,
+%% and, as an expression's, make no node, so the second pass finds them.
 
-pattern(#p_wildcard{}, _) ->
+pattern(Pattern, Code) -> {node, Pattern, bare_pattern(Pattern, Code)}.
+
+bare_pattern(#p_wildcard{}, _) ->
     token();
-pattern(#p_var{}, _) ->
+bare_pattern(#p_var{}, _) ->
     token();
-pattern(#p_literal{} = Literal, Code) ->
-    case ern_lexer:symbol(element(first_index(Literal, Code), Code#code.tokens)) of
+bare_pattern(#p_literal{} = Literal, Code) ->
+    case ern_lexer:symbol(element(bare_first_index(Literal, Code), Code#code.tokens)) of
         '-' -> [token('-'), token()];
         _ -> token()
     end;
-pattern(#p_constructor{namespace = Namespace, args = none}, _) ->
+bare_pattern(#p_constructor{namespace = Namespace, args = none}, _) ->
     [namespace(Namespace), token()];
-pattern(#p_constructor{namespace = Namespace, args = {named, []}}, _) ->
+bare_pattern(#p_constructor{namespace = Namespace, args = {named, []}}, _) ->
     [namespace(Namespace), token(), token('('), token(')')];
-pattern(#p_constructor{namespace = Namespace, args = {named, FieldPatterns}}, Code) ->
+bare_pattern(#p_constructor{namespace = Namespace, args = {named, FieldPatterns}}, Code) ->
     [namespace(Namespace), token(),
      bracket(token('('), [field_pattern(FieldPattern, Code) || FieldPattern <- FieldPatterns],
              ')')];
-pattern(#p_constructor{namespace = Namespace, args = {positional, Pattern}}, Code) ->
+bare_pattern(#p_constructor{namespace = Namespace, args = {positional, Pattern}}, Code) ->
     [namespace(Namespace), token(), bracket(token('('), [pattern(Pattern, Code)], ')')];
 %% report §5.10: several patterns naming no field, which the checker
 %% refuses, are laid out as written
-pattern(#p_constructor{namespace = Namespace, args = {positionals, Patterns}}, Code) ->
+bare_pattern(#p_constructor{namespace = Namespace, args = {positionals, Patterns}}, Code) ->
     [namespace(Namespace), token(),
      bracket(token('('), [pattern(Pattern, Code) || Pattern <- Patterns], ')')];
-pattern(#p_tuple{elements = Elements}, Code) ->
+bare_pattern(#p_tuple{elements = Elements}, Code) ->
     bracket(token('#('), [pattern(Element, Code) || Element <- Elements], ')');
-pattern(#p_list{elements = Elements}, Code) ->
+bare_pattern(#p_list{elements = Elements}, Code) ->
     bracket(token('['), [pattern(Element, Code) || Element <- Elements], ']');
-pattern(#p_cons{head = Head, tail = Tail}, Code) ->
+bare_pattern(#p_cons{head = Head, tail = Tail}, Code) ->
     [pattern(Head, Code), space(), token('::'), space(), pattern(Tail, Code)];
-pattern(#p_as{pattern = Pattern}, Code) ->
+bare_pattern(#p_as{pattern = Pattern}, Code) ->
     [pattern(Pattern, Code), space(), token(as), space(), token()];
-pattern(#p_or{alternatives = Alternatives}, Code) ->
+bare_pattern(#p_or{alternatives = Alternatives}, Code) ->
     lists:join([space(), token('or'), space()],
                [pattern(Alternative, Code) || Alternative <- Alternatives]);
-pattern(#p_bitstring{segments = Segments}, Code) ->
+bare_pattern(#p_bitstring{segments = Segments}, Code) ->
     bracket(token('<<'), [segment(Segment, Code, fun pattern/2) || Segment <- Segments], '>>').
+
+%% A node's first token inside the parentheses its span holds.
+bare_first_index(Node, Code) ->
+    inside(first_index(Node, Code), last_index(Node, Code), Code).
+
+inside(First, Last, Code) ->
+    IsOwn = ern_lexer:symbol(element(First, Code#code.tokens)) =:= '('
+        andalso maps:get(First, Code#code.pairs) =:= Last,
+    case IsOwn of
+        true -> inside(First + 1, Last - 1, Code);
+        false -> First
+    end.
 
 %% Report §5.10: a pun, `=seen`, is written tight, as in a construction,
 %% and so is a field that binds a variable of its own name (long_pair/3).

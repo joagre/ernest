@@ -123,6 +123,36 @@ parenthesized_operand_test() ->
     fixed(["fn f(a, e) =", "    (a.b - 1) - e"]),
     fixed(["fn f(a) =", "    (a) - (a - 1) - a"]).
 
+%% report §11.6, §5.10: a pattern's parentheses stay as written, nested
+%% ones too, in a parameter, a `let`, a clause, a field, a segment and at
+%% either side of `::`, the spaces inside them taken out, and a pattern
+%% standing after its opening parenthesis begins a line there
+parenthesized_pattern_test() ->
+    fixed(["fn f((x) : Int, (#(a, (b)))) = {",
+           "    let ((c)) = x;",
+           "    match a {",
+           "        (Some(v) as head) :: rest -> head",
+           "      | (x :: xs) :: (-1) :: _ -> x",
+           "      | x :: (rest as all) -> x",
+           "      | <<(n):size(8)>> -> n",
+           "      | Snapshot(seen = (seen), other = ((-1))) -> seen",
+           "    }",
+           "}"]),
+    ?assertEqual([<<"fn f(xs) =">>,
+                  <<"    match xs {">>,
+                  <<"        (x :: (y)) :: _ -> x">>,
+                  <<"    }">>],
+                 laid(["fn f(xs) = match xs { (  x :: ( y ) ) :: _ -> x }"])),
+    ?assertEqual([<<"fn f(xs) =">>,
+                  <<"    match xs {">>,
+                  <<"        (Snapshot(directoryOfTheProgram = d,">>,
+                  <<"                  seenSoFarInTheRun = s,">>,
+                  <<"                  otherFieldOfTheSnapshot = o) as snapshot) :: _ -> d">>,
+                  <<"    }">>],
+                 laid(["fn f(xs) = match xs { (Snapshot(directoryOfTheProgram = d,"
+                       " seenSoFarInTheRun = s, otherFieldOfTheSnapshot = o) as snapshot)"
+                       " :: _ -> d }"])).
+
 %% report §11.6: a function's head ends at `=` and its body begins on the
 %% next line, one step in; a block's brace ends the head's line
 head_test() ->
@@ -849,6 +879,7 @@ long_pair_test() ->
 %% with `as`, another name, a path and a positional field stay as written
 long_pair_stays_test() ->
     fixed(["fn f(seen) =", "    Snapshot(seen = (seen))"]),
+    fixed(["fn f(s) =", "    match s {", "        Snapshot(seen = (seen)) -> seen", "    }"]),
     fixed(["fn f() =", "    Snapshot(seen = Mod.seen)"]),
     fixed(["fn f(s) =", "    match s {", "        Snapshot(seen = seen as all) -> all", "    }"]),
     fixed(["fn f(seen) =", "    Snapshot(seen = other)"]),

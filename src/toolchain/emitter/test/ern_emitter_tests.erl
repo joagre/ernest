@@ -1796,6 +1796,28 @@ match_guard_faults_test() ->
         "}\n"),
     ?assertMatch({fault, <<"division by zero">>, _}, Result).
 
+%% report §5.10: a pattern in parentheses matches and binds as the pattern
+%% inside, at either side of `::`, inside `as`, in a field, a segment, a
+%% parameter and a block's `let`
+parenthesized_pattern_test() ->
+    {ok, Output} = ern_program:run(
+        "type S = S(seen : Int)\n"
+        "fn first(items : List(Optional(Int))) : Optional(Int) =\n"
+        "    match items { (Some(v) as head) :: _ -> head | _ -> None }\n"
+        "fn heads(items : List(List(Int))) : Int =\n"
+        "    match items { (x :: _) :: (rest as all) -> x + List.size(all) | _ -> 0 }\n"
+        "fn seen(s : S) : Int = match s { S(seen = (seen)) -> seen }\n"
+        "fn byte(b : Bytes) : Int = match b { <<(x):size(8), _:bytes>> -> x | _ -> 0 }\n"
+        "fn add((a) : Int, (#(b, (c))) : #(Int, Int)) : Int = { let (d) = a + b; d + c }\n"
+        "export fn main() : Unit = {\n"
+        "    Io.println(Io.show(first([Some(1), None])));\n"
+        "    Io.println(Io.show(heads([[4, 5], []])));\n"
+        "    Io.println(Io.show(seen(S(seen = 3))));\n"
+        "    Io.println(Io.show(byte(<<7, 8>>)));\n"
+        "    Io.println(Io.show(add(1, #(2, 3))))\n"
+        "}\n"),
+    ?assertEqual(<<"Some(1)\n5\n3\n7\n6\n">>, Output).
+
 %% report §5.9: a clause with alternatives runs one body for whichever
 %% alternative matched, with that alternative's variables; a guard applies to
 %% every alternative, as an Erlang guard or as an expression; a faulting guard

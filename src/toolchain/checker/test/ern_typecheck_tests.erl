@@ -7364,6 +7364,88 @@ pattern_parameter_help_test() ->
                                   "    let build = fn(#(xs, n)) = OrderedSet.fromList(xs);\n"
                                   "    0\n}")).
 
+%% report §5.10, §5.9, §6.3: a pattern in parentheses is the pattern inside
+%% to the checker, at either side of `::`, inside `as`, in a field, a
+%% segment, a `receive`'s clause and a block's `let`: it binds and is typed
+%% as that pattern, covers and is covered as it, and the missing pattern
+%% of a list of lists is written with the parentheses it needs
+parenthesized_pattern_checked_test() ->
+    ?assertEqual(ok, ok("fn first(items : List(Optional(Int))) : Optional(Int) =\n"
+                        "    match items { (Some(v) as head) :: rest -> head | _ -> None }\n")),
+    ?assertEqual(ok, ok("fn heads(items : List(List(Int))) : Int =\n"
+                        "    match items { (x :: _) :: _ -> x | ([]) :: _ -> 0 | [] -> 0 }\n")),
+    ?assertEqual("match on List(List(Int)) is not exhaustive; missing (_ :: _) :: _",
+                 refusal("fn f(items : List(List(Int))) : Int =\n"
+                         "    match items { [] -> 0 | ([]) :: _ -> 1 }\n")),
+    ?assertEqual("this clause can never match",
+                 refusal("fn f(x : Optional(Int)) : Int = match x { (_) -> 0 | (Some(1)) -> 1 }")),
+    ?assertEqual("the pattern does not fit the value: expected Int, found String",
+                 refusal("fn f(x : Int) : Int = match x { (\"s\") -> 0 | _ -> 1 }")),
+    ?assertEqual(ok, ok("type S = S(seen : Int)\n"
+                        "fn f(s : S) : Int = match s { S(seen = (seen)) -> seen }\n")),
+    ?assertEqual("(Bytes) -> Int",
+                 type_of("export fn byte(b) =\n"
+                         "    match b { <<(x) : size(8), _ : bytes>> -> x | _ -> 0 }\n", byte)),
+    ?assertEqual("() -> Int receiving List(Int)",
+                 type_of("export fn f() : Int receiving List(Int) ="
+                         " receive { (x :: _) -> x | [] -> 0 }\n", f)),
+    ?assertEqual(ok, ok("fn f(p : #(Int, Int)) : Int = { let (#(a, (b))) = p; a + b }\n")).
+
+%% report §3.9, §4.6, §4.8, §4.9, §11.5: a name in parentheses is a name: a
+%% block's `let` of a lambda to one is generalized, and a parameter written
+%% so is named by the help that annotates it, a `fn`'s and a lambda's
+parenthesized_name_test() ->
+    ?assertEqual(ok, ok("fn f() = { let (id) = fn(x) = x; #(id(1), id(\"a\")) }")),
+    ?assertEqual({"the operand type of `+` is not determined",
+                  "annotate the parameter, `n : ...`"},
+                 refusal_and_help("fn twice((n)) = n + n")),
+    ?assertEqual("(Int) -> Int", type_of("export fn twice((n) : Int) = n + n", twice)),
+    ?assertEqual("annotate the parameter, `xs : List(...)`",
+                 element(2, refusal_and_help("fn f(list : List(Int)) : Int = {\n"
+                                             "    let build = fn((xs)) = OrderedSet.fromList(xs);\n"
+                                             "    OrderedSet.size(build(list))\n}"))),
+    ?assertEqual({"the operand type of `+` is not determined",
+                  "annotate the parameter, `#(x, y) as p : ...`"},
+                 refusal_and_help("fn f(((#((x), y)) as p)) = x + y")).
+
+%% report §4.8, §4.9: a member whose declaration writes arguments of its
+%% own is used at a type its own fits, an argument the use leaves open
+%% being the member's; at any other type, a known one or a variable of the
+%% signature, the operator is refused naming the type of the use and the
+%% member's type, and a requirement supplied at it names both, whatever
+%% the member answers. Written after the code, with the report's sentences
+own_argument_member_test() ->
+    Vec = "type Vec(a) = Vec(x : a, y : a)\n"
+          "fn Vec.+(left : Vec(Int), right : Vec(Int)) : Vec(Int) =\n"
+          "    Vec(x = left.x + right.x, y = left.y + right.y)\n",
+    ?assertEqual(ok, ok(Vec ++ "fn f() : Vec(Int) = Vec(x = 1, y = 2) + Vec(x = 3, y = 4)\n")),
+    ?assertEqual("Vec.+ does not fit two operands of Vec(Float): expected (Vec(Float),"
+                 " Vec(Float)) -> a, found (Vec(Int), Vec(Int)) -> Vec(Int)",
+                 refusal(Vec ++ "fn f() = Vec(x = 1.0, y = 2.0) + Vec(x = 3.0, y = 4.0)\n")),
+    ?assertEqual("Vec.+ does not fit two operands of Vec(a): expected (Vec(a), Vec(a)) -> b,"
+                 " found (Vec(Int), Vec(Int)) -> Vec(Int)",
+                 refusal(Vec ++ "fn twice(v : Vec(a)) : Vec(a) = v + v\n")),
+    ?assertEqual("Vec.negate does not fit an operand of Vec(Float): expected (Vec(Float)) -> a,"
+                 " found (Vec(Int)) -> Vec(Int)",
+                 refusal("type Vec(a) = Vec(x : a, y : a)\n"
+                         "fn Vec.negate(v : Vec(Int)) : Vec(Int) = Vec(x = -v.x, y = -v.y)\n"
+                         "fn f() = -Vec(x = 1.0, y = 2.0)\n")),
+    ?assertEqual(ok, ok("type Box(a) = Box(List(a))\n"
+                        "fn Box.<>(Box(left) : Box(Int), Box(right) : Box(Int)) : Box(Int) =\n"
+                        "    Box(left <> right)\n"
+                        "fn f() : Box(Int) = { let empty = Box([]); empty <> empty }\n")),
+    Total = "fn total(items : List(a), zero : a) : a needs a.+ =\n"
+            "    List.foldLeft(items, zero, fn(sum, item) = sum + item)\n"
+            "fn f() = total([Vec(x = 1.0, y = 2.0)], Vec(x = 0.0, y = 0.0))\n",
+    ?assertEqual("total needs Vec(Float).+ : (Vec(Float), Vec(Float)) -> Vec(Float), and the"
+                 " member's type is (Vec(Int), Vec(Int)) -> Vec(Int)",
+                 refusal(Vec ++ Total)),
+    ?assertEqual("total needs Vec(Float).+ : (Vec(Float), Vec(Float)) -> Vec(Float), and the"
+                 " member's type is (Vec(Int), Vec(Int)) -> Float",
+                 refusal("type Vec(a) = Vec(x : a, y : a)\n"
+                         "fn Vec.+(left : Vec(Int), right : Vec(Int)) : Float =\n"
+                         "    Int.toFloat(left.x + right.x)\n" ++ Total)).
+
 %% report §3.5: a field whose type has no compare is an error at the
 %% declaration, the section's own example among them, and a type derives no
 %% compare it declares; written after the code

@@ -6582,6 +6582,7 @@ doc_test() ->
                  "export fn Box.compare(Box(xs) : Box(a), Box(ys) : Box(a)) : Ordering =\n"
                  "    compare(List.size(xs), List.size(ys))\n"
                  "export fn same(a, b) = a == b\n"
+                 "export fn wrapped((n) : Int) : Int = n\n"
                  "/// Documented but private.\n"
                  "fn twice(n : Int) : Int = 2 * n\n"
                  "fn hidden(n : Int) : Int = n\n"),
@@ -6602,6 +6603,8 @@ doc_test() ->
     Expect(<<"## Shapes.Box.compare\n\n```ernest\n"
              "compare(_, _) : Ordering\n```\n\nBy size.\n\n---\n">>),
     Expect(<<"## Shapes.same\n\n```ernest\nShapes.same(a : a=, b : a=) : Bool\n```\n">>),
+    %% report §11.4, §5.10: a parameter in parentheses is the name inside
+    Expect(<<"## Shapes.wrapped\n\n```ernest\nShapes.wrapped(n : Int) : Int\n```\n">>),
     %% report §11.4: a private declaration is marked
     Expect(<<"## Shapes.twice\n\n```ernest\nShapes.twice(n : Int) : Int\n```\n\n"
              "*Private to the module.*\n\nDocumented but private.\n">>),

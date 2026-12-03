@@ -5,7 +5,8 @@
 %% type it infers; declarations carry doc and the export flag. The parser
 %% builds these untyped.
 %%
-%% Three rewrites happen in the parser: parentheses produce no node,
+%% Three rewrites happen in the parser: parentheses produce no node, the
+%% expression, type or pattern inside spanning them (report §11.5),
 %% `x |> f(a)` becomes the call `f(x, a)` (report §5.7), marked as a pipe's,
 %% and a pun, `=seen`, becomes `seen = seen` (report §5.6, §5.10).
 

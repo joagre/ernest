@@ -683,6 +683,105 @@ compound_patterns_test() ->
                  pattern_of("'-' :: '>' :: r")),
     ?assertMatch(#p_as{pattern = #p_cons{}, name = all}, pattern_of("x :: rest as all")).
 
+%% report §5.10, Appendix A's AtomPat: a pattern in parentheses is that
+%% pattern, at either side of `::`, inside `as`, in a constructor's field,
+%% a tuple, a list and a segment, nested ones too; parentheses make no
+%% node, as an expression's make none
+parenthesized_patterns_test() ->
+    ?assertMatch(#p_cons{head = #p_as{pattern = #p_constructor{name = 'Some'}, name = head},
+                         tail = #p_var{name = rest}},
+                 pattern_of("(Some(v) as head) :: rest")),
+    ?assertMatch(#p_cons{head = #p_cons{head = #p_var{name = x}, tail = #p_var{name = xs}},
+                         tail = #p_var{name = rest}},
+                 pattern_of("(x :: xs) :: rest")),
+    ?assertMatch(#p_cons{head = #p_var{name = x}, tail = #p_as{pattern = #p_var{name = rest}}},
+                 pattern_of("x :: (rest as r)")),
+    ?assertMatch(#p_as{pattern = #p_as{pattern = #p_var{name = x}, name = a}, name = b},
+                 pattern_of("(x as a) as b")),
+    ?assertMatch(#p_var{name = x}, pattern_of("((x))")),
+    ?assertMatch(#p_literal{value = -1}, pattern_of("(-1)")),
+    ?assertMatch(#p_constructor{args = {named, [#field_pattern{name = seen,
+                                                               pattern = #p_var{name = seen}}]}},
+                 pattern_of("Snapshot(seen = (seen))")),
+    ?assertMatch(#p_constructor{args = {positional, #p_var{name = v}}}, pattern_of("Some((v))")),
+    ?assertMatch(#p_tuple{elements = [#p_var{name = a}, #p_wildcard{}]}, pattern_of("#((a), (_))")),
+    ?assertMatch(#p_list{elements = [#p_cons{}]}, pattern_of("[(x :: _)]")),
+    ?assertMatch(#p_bitstring{segments = [#bit_segment{value = #p_var{name = x},
+                                                       specs = [{size, _}]}]},
+                 pattern_of("<<(x) : size(8)>>")).
+
+%% report §5.10, Appendix A's Param and Binding: a parameter, a block's
+%% `let` and a `receive`'s clause take a pattern in parentheses too, a
+%% parameter's annotation after its `)`
+parenthesized_pattern_sites_test() ->
+    ?assertMatch([#fn_declaration{params = [#param{pattern = #p_var{name = plan},
+                                                   annotation = #t_named{name = 'Plan'}},
+                                            #param{pattern = #p_tuple{}}]}],
+                 declarations("fn f((plan) : Plan, (#(a, b))) = a")),
+    ?assertMatch(#e_lambda{params = [#param{pattern = #p_var{name = x}}]},
+                 expression("fn((x)) = x")),
+    ?assertMatch(#e_block{statements = [#binding{pattern = #p_var{name = id},
+                                                 expr = #e_lambda{}}, _]},
+                 expression("{ let (id) = fn(x) = x; id }")),
+    ?assertMatch(#e_receive{clauses = [#clause{pattern = #p_cons{head = #p_as{}}}]},
+                 expression("receive { (Some(v) as m) :: _ -> v }")).
+
+%% report §11.5: a pattern in parentheses spans its parentheses, nested
+%% ones too, as an expression in parentheses does
+parenthesized_pattern_span_test() ->
+    ?assertMatch(#p_var{span = {1, 11, {1, 16}}}, pattern_of("((x))")),
+    ?assertMatch(#p_cons{head = #p_as{span = {1, 11, {1, 28}}}},
+                 pattern_of("(Some(v) as head) :: rest")).
+
+%% report §5.10, §11.5: what parentheses do not make a pattern: an `or`
+%% inside them is refused as one inside any pattern is, with the clause's
+%% alternatives written out; an annotation stands after a parameter's `)`;
+%% a pun is a field's; and `-` takes a number
+refused_parenthesized_patterns_test() ->
+    ?assertEqual({"an `or` stands between a clause's whole patterns",
+                  "write the clause's alternatives out: `A :: rest or B :: rest`"},
+                 expression_refusal_and_help("match x { (A or B) :: rest -> 0 }")),
+    ?assertEqual({"an `or` stands between a clause's whole patterns", undefined},
+                 refusal_and_help("fn f(xs) = { let x :: (y or z) = xs; x }")),
+    ?assertEqual("expected `)` instead of `:`", refusal("fn f((x : Int)) = x")),
+    ?assertEqual("expected `)` instead of `:`",
+                 expression_refusal("match x { (y : Int) -> 0 }")),
+    ?assertEqual("expected a pattern instead of `=`",
+                 expression_refusal("match s { Snapshot((=seen)) -> 0 }")),
+    ?assertEqual("expected a number after `-` in a pattern instead of `(`",
+                 expression_refusal("match x { -(1) -> 0 }")).
+
+%% report §11.5, §3.1, §3.2: `()` where a pattern stands names Unit's one
+%% value, as where an expression stands, and a `,` after an expression or
+%% a pattern in parentheses names how a tuple is written
+parenthesized_pattern_helps_test() ->
+    Unit = "Unit's one value is written `Unit`",
+    ?assertEqual({"expected a pattern instead of `)`", Unit},
+                 expression_refusal_and_help("match x { () -> 0 }")),
+    ?assertEqual({"expected a pattern instead of `)`", Unit},
+                 expression_refusal_and_help("{ let () = Unit; 0 }")),
+    ?assertEqual({"expected a pattern instead of `)`", Unit}, refusal_and_help("fn f(()) = 0")),
+    Tuple = {"expected `)` instead of `,`", "a tuple is written `#(a, b)`"},
+    ?assertEqual(Tuple, refusal_and_help("fn sum((a, b) : #(Int, Int)) : Int = a + b")),
+    ?assertEqual(Tuple, expression_refusal_and_help("match p { (a, b) -> a }")),
+    ?assertEqual(Tuple, expression_refusal_and_help("{ let pair = (1, 2); pair }")),
+    ?assertEqual(Tuple, expression_refusal_and_help("f((1, 2))")),
+    ?assertMatch({error, #diagnostic{span = {1, 16, _}}},
+                 ern_parser:parse_expr("{ let pair = (1, 2); pair }")).
+
+%% report §11.5, §5.10: a pattern a help writes has the parentheses it
+%% needs and no others: around a cons's head that is a cons or an `as`,
+%% its tail that is an `as`, and an `as` named again
+pattern_text_parentheses_test() ->
+    Text = fun(Pattern) -> ern_parser:pattern_text(pattern_of(Pattern)) end,
+    ?assertEqual("(Some(1) as x) :: rest", Text("(Some(1) as x) :: rest")),
+    ?assertEqual("(_ :: _) :: _", Text("(_ :: _) :: _")),
+    ?assertEqual("x :: (rest as r)", Text("x :: (rest as r)")),
+    ?assertEqual("(x as a) as b", Text("((x as a)) as b")),
+    ?assertEqual("x :: y :: rest as all", Text("((x) :: (y :: (rest))) as all")),
+    ?assertEqual("#(a, b as c)", Text("#((a), (b as c))")),
+    ?assertEqual("Some(x :: xs)", Text("Some((x :: xs))")).
+
 %%
 %% Types
 %%

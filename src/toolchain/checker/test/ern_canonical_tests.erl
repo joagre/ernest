@@ -370,6 +370,17 @@ local_names_and_layout_test() ->
     ?assertNotEqual(hash("fn f(x : Int) : Int = { let y = x + 1; y }", f),
                     hash("fn f(x : Int) : Int = { let y = x + 1; x }", f)).
 
+%% report Appendix H, §5.10: Appendix H has no term for parentheses, so a
+%% pattern in parentheses hashes as the pattern inside, a parameter, a
+%% `let`, a clause and their parts alike
+parenthesized_pattern_hash_test() ->
+    Head = "fn f(xs : List(Optional(Int)), #(a, b) : #(Int, Int)) : Int =",
+    ?assertEqual(hash(Head ++ " { let c = a; match xs { Some(v) :: _ -> v + b | _ -> c } }",
+                      f),
+                 hash("fn f((xs) : List(Optional(Int)), (#((a), b)) : #(Int, Int)) : Int ="
+                      " { let (c) = a; match xs { ((Some(v))) :: (_) -> v + b | (_) -> c } }",
+                      f)).
+
 %% report Appendix H, §2.5: an interpolation is the `<>` chain the checker
 %% makes of it, joined left to right, each text run a string literal and
 %% each hole its value, or the call of its type's `toString` on it, so a

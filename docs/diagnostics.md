@@ -768,6 +768,24 @@ example.ern:1:28: expected an expression instead of `)`
   | = help: Unit's one value is written `Unit`
 ```
 
+### A tuple written in parentheses (§3.2)
+
+```ernest-rejected
+fn f() : Int = {
+    let pair = (1, 2);
+    0
+}
+```
+
+```console
+$ ern build example.ern
+example.ern:2:18: expected `)` instead of `,`
+1 | fn f() : Int = {
+2 |     let pair = (1, 2);
+  |                  ^
+  | = help: a tuple is written `#(a, b)`
+```
+
 ### An empty block (§5.4)
 
 ```ernest-rejected
@@ -995,6 +1013,24 @@ example.ern:3:9: expected a pattern instead of `)`
 2 |     match x {
 3 |         ) -> 1
   |         ^
+```
+
+### Empty parentheses where a pattern stands (§3.1)
+
+```ernest-rejected
+fn f(x : Unit) : Int =
+    match x {
+        () -> 1
+    }
+```
+
+```console
+$ ern build example.ern
+example.ern:3:10: expected a pattern instead of `)`
+2 |     match x {
+3 |         () -> 1
+  |          ^
+  | = help: Unit's one value is written `Unit`
 ```
 
 ### A hole in a pattern (§5.10, §2.5)
@@ -3300,6 +3336,29 @@ example.ern:10:5: total needs Vec.+ : (Vec, Vec) -> Vec, and Vec.+ answers Float
 10 |     total([Vec(1.0)], Vec(0.0))
    |     ^^^^^
    | = help: a requirement names `+` at one type, (a, a) -> a; a function that takes the operation as a parameter takes this one
+```
+
+### A requirement at a type the member's own does not fit (§4.9)
+
+```ernest-rejected
+type Vec(a) = Vec(x : a, y : a)
+
+fn Vec.+(left : Vec(Int), right : Vec(Int)) : Vec(Int) =
+    Vec(x = left.x + right.x, y = left.y + right.y)
+
+fn total(list : List(a), zero : a) : a needs a.+ =
+    List.foldLeft(list, zero, fn(sum, x) = sum + x)
+
+fn f() : Vec(Float) =
+    total([Vec(x = 1.0, y = 2.0)], Vec(x = 0.0, y = 0.0))
+```
+
+```console
+$ ern build example.ern
+example.ern:10:5: total needs Vec(Float).+ : (Vec(Float), Vec(Float)) -> Vec(Float), and the member's type is (Vec(Int), Vec(Int)) -> Vec(Int)
+ 9 | fn f() : Vec(Float) =
+10 |     total([Vec(x = 1.0, y = 2.0)], Vec(x = 0.0, y = 0.0))
+   |     ^^^^^
 ```
 
 ### A requirement that names no member (§4.9)

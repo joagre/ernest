@@ -493,7 +493,7 @@ fn step(move : Move) : Int =
 
 The same works in `receive`, the `match` over a process's messages (§4.1). `Some(x) or None -> x` is a type error, since `None` binds no `x` (report §5.9).
 
-`as` binds the whole value beside its parts: `Some(x) as present` binds `x` to the payload and `present` to the whole `Optional`.
+`as` binds the whole value beside its parts: `Some(x) as present` binds `x` to the payload and `present` to the whole `Optional`. A pattern may stand in parentheses, which is how `as` names a list's first element: `(Some(x) as first) :: rest`.
 
 To compare a value with a variable already bound, use a guard, `when` and a condition after the pattern:
 
