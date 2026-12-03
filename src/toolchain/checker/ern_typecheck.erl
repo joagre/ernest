@@ -105,17 +105,26 @@
               generalizing = false, provided = [], inferring = [], requirement = [], failed = [],
               signature = [], definition, private_types = #{}, private_values = #{},
               back_end = #{}, foreign = #{}, declaring = #{}, uses = #{}, binder = none,
-              definition_type, shortest = [], parameters = #{}, let_locals = #{}, function,
-              spawned_call = none, exported = []}).
+              definition_type, shortest = [], parameters = #{}, let_locals = #{},
+              lambda_parameters = [], function, spawned_call = none, exported = []}).
 %% exported: the qualified names of the types and values the module's own
 %% declarations export, among which the nearest name of its own namespace
 %% is chosen (nearest_help/4, report §11.5)
 %%
-%% parameters: the schemes the parameters in scope were bound at, by name, so
-%% that a local of a name is told a parameter where its binding is still
-%% the parameter's (local_kind/2, report §11.5); let_locals: the same of the
-%% locals a block's `let` binds by their name alone, `let line = ...`, so
-%% that a local a pattern binds is told from one of them (report §4.8)
+%% parameters: by each name the parameters in scope bind, the scheme it was
+%% bound at and its parameter's pattern, so that a local of a name is told
+%% a parameter where its binding is still the parameter's, and the help to
+%% annotate it writes the parameter whole (local_kind/2, report §4.8,
+%% §11.5); let_locals: the schemes of the locals a block's `let` binds by
+%% their name alone, `let line = ...`, so that a local a pattern binds is
+%% told from one of them (report §4.8)
+%%
+%% lambda_parameters: the parameters of the lambdas the expression being
+%% checked stands in, the nearest lambda's first, each its pattern, its
+%% type and the schemes its names were bound at, {Pattern, Type, Binders};
+%% while a use's requirement is supplied, the pattern and the type of each
+%% in scope at the use, which its #pending_member{} carries (supplied/2,
+%% open_help/3, report §4.9)
 %%
 %% function: the function the body being checked stands in, as a message
 %% names it: a `fn`'s name, the local a lambda is bound to, or `the lambda`
@@ -173,7 +182,7 @@
                 #env.effect_origin, #env.declared_none, #env.receiving_use, #env.inferring,
                 #env.requirement, #env.signature, #env.definition, #env.binder,
                 #env.generalizing, #env.definition_type, #env.parameters, #env.let_locals,
-                #env.function]).
+                #env.lambda_parameters, #env.function]).
 
 %% What fixes the mailbox where an expression stands, which an effect error
 %% names (report §11.5): what receives nothing or has the mailbox, "f",
@@ -2713,11 +2722,14 @@ bind_params(Params, Env, AnnotationVariables) ->
     {Typed, {Env1, AnnotationVariables1}} =
         lists:mapfoldl(fun bind_param/2, {Env, AnnotationVariables}, Params),
     {TypedParams, Types} = lists:unzip(Typed),
-    Names = [Name || #param{pattern = Pattern} <- Params,
-                     {Name, _, _} <- ern_ast:pattern_binders(Pattern)],
-    Bound = maps:with(Names, Env1#env.locals),
+    Bound = #{Name => {maps:get(Name, Env1#env.locals), Pattern}
+              || #param{pattern = Pattern} <- Params, Name <- binder_names(Pattern)},
     {TypedParams, Types, Env1#env{parameters = maps:merge(Env1#env.parameters, Bound)},
      AnnotationVariables1}.
+
+%% The names a parameter's pattern binds, in their order.
+binder_names(Pattern) ->
+    [Name || {Name, _, _} <- ern_ast:pattern_binders(Pattern)].
 
 %% Report §4.5: each name appears at most once among a function's
 %% parameters, a lambda's and a foreign fn's alike, as a variable does in
@@ -3303,12 +3315,18 @@ undetermined(Span, Message, Read, OperandType, Local,
 %% Report §11.5: the help that asks for an annotation names the kind of
 %% the local and writes the form, so that its name does not read as a
 %% word: `annotate the parameter, `a : ...``.
-annotate_help({parameter, Name}) ->
-    "annotate the parameter, `" ++ atom_to_list(Name) ++ " : ...`";
+annotate_help({parameter, Pattern}) ->
+    parameter_help(Pattern, "...");
 annotate_help({local, Name}) ->
     "annotate the local, `let " ++ atom_to_list(Name) ++ " : ... = ...`";
 annotate_help(undefined) ->
     "annotate the value where it is bound".
+
+%% Report §4.8, §4.9: the help that annotates a parameter, written as its
+%% name or, a parameter that is a pattern, as its pattern, since a name a
+%% pattern binds takes no annotation (Appendix A), its type written as Form.
+parameter_help(Pattern, Form) ->
+    "annotate the parameter, `" ++ ern_parser:pattern_text(Pattern) ++ " : " ++ Form ++ "`".
 
 %% The local whose annotation would fix an operand's type, with its kind:
 %% the variable at the root of a chain of selections, `line` of
@@ -3328,14 +3346,15 @@ operands_local(Operands, Env) ->
     end.
 
 %% A local is a parameter where its binding is the one a parameter made,
-%% and a `let`'s where it is the one a `let` made by its name (report
-%% §4.8); one a pattern binds, a clause's or a `let`'s of a pattern, takes
-%% the plain request, since no annotation stands at its name, and so does a
-%% name no program spells, which a path's update binds (§5.6).
+%% with the parameter's pattern, and a `let`'s where it is the one a `let`
+%% made by its name (report §4.8); one a pattern binds, a clause's or a
+%% `let`'s of a pattern, takes the plain request, since no annotation
+%% stands at its name, and so does a name no program spells, which a path's
+%% update binds (§5.6).
 local_kind(Name, #env{locals = Locals, parameters = Parameters, let_locals = LetLocals}) ->
     case {atom_to_list(Name), Locals, Parameters, LetLocals} of
         {[$$ | _], _, _, _} -> undefined;
-        {_, #{Name := Scheme}, #{Name := Scheme}, _} -> {parameter, Name};
+        {_, #{Name := Scheme}, #{Name := {Scheme, Pattern}}, _} -> {parameter, Pattern};
         {_, #{Name := Scheme}, _, #{Name := Scheme}} -> {local, Name};
         _ -> undefined
     end.
@@ -3731,14 +3750,22 @@ operator_member_name(Operator) ->
 %% Report §4.8, §4.9: the member an arithmetic or ordering operator, or
 %% prefix `-`, resolves to, read at the definition's end, where its operand
 %% type is known; the runtime's own operation needs none.
-operator_member(Span, Operator, OperandType) ->
+operator_member(Span, Operator, OperandType, Env) ->
     case lists:member(Operator, [negate | ?USEROPS ++ ?ORDER]) of
         true ->
             #pending_member{span = Span, type = OperandType,
-                            member = operator_member_name(Operator), need = {operator, Operator}};
+                            member = operator_member_name(Operator), need = {operator, Operator},
+                            parameters = in_scope_parameters(Env)};
         false ->
             undefined
     end.
+
+%% Report §4.9: the pattern and the type of each parameter of the lambdas
+%% around a use that a name it binds still stands for there, the nearest
+%% lambda's first, which the definition's end no longer holds.
+in_scope_parameters(#env{lambda_parameters = Parameters, locals = Locals}) ->
+    InScope = fun({Name, Scheme}) -> maps:get(Name, Locals, undefined) =:= Scheme end,
+    [{Pattern, Type} || {Pattern, Type, Binders} <- Parameters, lists:any(InScope, Binders)].
 
 %%
 %% Holes (report §2.5)
@@ -4477,12 +4504,19 @@ signature_variable(Type, #env{signature = Signature, type_state = TypeState}) ->
 %% The definition with each #pending_member{} its uses left replaced by what
 %% supplies it (report §4.9): every one is resolved where it stands, since
 %% a local fn's were resolved at its own end.
-supplied(#pending_member{span = Span, type = Type, member = Member, need = Need}, Env) ->
+supplied(#pending_member{span = Span, type = Type, member = Member, need = Need,
+                         parameters = Parameters}, Env) ->
     %% report §11.5: a member at a type a failed definition left open is
     %% that definition's error, and the module, which fails, is not emitted
     case ern_types:is_unknown(Type, Env#env.type_state) of
-        true -> {undefined, Env};
-        false -> supply(Span, Type, Member, Need, undefined, Env)
+        true ->
+            {undefined, Env};
+        false ->
+            %% report §4.9: the lambdas' parameters in scope at the use, which
+            %% the help of a variable no requirement can name reads
+            {Supply, Env1} = supply(Span, Type, Member, Need, undefined,
+                                    Env#env{lambda_parameters = Parameters}),
+            {Supply, Env1#env{lambda_parameters = Env#env.lambda_parameters}}
     end;
 supplied(#e_interpolation{} = Interpolation, Env) ->
     {Chain, Env1} = interpolation_chain(Interpolation, Env),
@@ -4799,22 +4833,25 @@ holder_text(Variable, Need, Outer, TypeState) ->
     end.
 
 %% Report §11.5, §4.9: the help for a type variable no requirement names,
-%% by whether the definition's type holds it: a type variable a signature
-%% could name, which takes the requirement there; or a type nothing fixes,
-%% which an annotation where the value is bound fixes, the open parts of
-%% the type that needs the member written `...`.
-open_help(Variable, Outer, #env{definition_type = DefinitionType,
+%% by what holds it: the definition's type, a type variable a signature
+%% could name, which takes the requirement there; a lambda's parameter in
+%% scope at the use, the nearest lambda's first, which an annotation of the
+%% parameter fixes; or else a type nothing fixes, which an annotation where
+%% the value is bound fixes. Each form writes the type's open parts `...`.
+open_help(Variable, Outer, #env{definition_type = DefinitionType, lambda_parameters = Parameters,
                                 type_state = TypeState} = Env) ->
     {tvar, Id} = ern_types:resolve(Variable, TypeState),
-    Held = DefinitionType =/= undefined
-        andalso lists:member(Id, ern_types:free_variables(DefinitionType, TypeState)),
-    case {Held, Outer} of
-        {true, _} ->
+    Holds = fun(Type) -> lists:member(Id, ern_types:free_variables(Type, TypeState)) end,
+    Held = DefinitionType =/= undefined andalso Holds(DefinitionType),
+    case {Held, [Parameter || {_, Type} = Parameter <- Parameters, Holds(Type)], Outer} of
+        {true, _, _} ->
             "annotate it with a type variable of " ++ declaration_text(Env)
                 ++ "'s signature, and add the requirement there";
-        {false, undefined} ->
+        {false, [{Pattern, Type} | _], _} ->
+            parameter_help(Pattern, ern_types:format_annotation(Type, TypeState));
+        {false, [], undefined} ->
             "annotate the value where it is bound";
-        {false, {OuterType, _}} ->
+        {false, [], {OuterType, _}} ->
             "annotate the value where it is bound, `let value : "
                 ++ ern_types:format_annotation(OuterType, TypeState) ++ " = ...`"
     end.
@@ -5285,7 +5322,8 @@ infer(#e_var{span = Span, namespace = Namespace, name = Name} = Expr, Env) ->
                {ok, Shown} -> {shown, Shown};
                none -> {value, callee_name(Expr), Type}
            end,
-    Supplies = [#pending_member{span = Span, type = Instance, member = Member, need = Need}
+    Supplies = [#pending_member{span = Span, type = Instance, member = Member, need = Need,
+                                parameters = in_scope_parameters(Env1)}
                 || {Instance, Member} <- Requirement]
         ++ shown(Span, Referent, Type, Env1),
     %% report §6.2, §3.11, Appendix E.21: the mailbox type a spawn's or a
@@ -5411,7 +5449,7 @@ infer(#e_negation{span = Span, expr = Operand} = Expr, Env) ->
     {TypedOperand, OperandType, Env1} = infer(Operand, Env),
     {Closed, Env2} = operator_result(Span, negate, [TypedOperand], OperandType, Env1),
     {Type, TypeState} = open_effect(Closed, Env2#env.type_state),
-    Member = operator_member(Span, negate, OperandType),
+    Member = operator_member(Span, negate, OperandType, Env2),
     {Expr#e_negation{expr = TypedOperand, member = Member, type = Type}, Type,
      Env2#env{type_state = TypeState}};
 infer(#e_binop{span = Span, operator = Operator, left = Left, right = Right} = Expr, Env) ->
@@ -5420,7 +5458,7 @@ infer(#e_binop{span = Span, operator = Operator, left = Left, right = Right} = E
     {Closed, Env3} = binop_type(Span, Operator, TypedLeft, LeftType, TypedRight, RightType,
                                 Env2),
     {Type, TypeState} = open_effect(Closed, Env3#env.type_state),
-    Member = operator_member(Span, Operator, LeftType),
+    Member = operator_member(Span, Operator, LeftType, Env3),
     {Expr#e_binop{left = TypedLeft, right = TypedRight, member = Member, type = Type}, Type,
      Env3#env{type_state = TypeState}};
 infer(#e_lambda{} = Expr, Env) ->
@@ -5472,6 +5510,11 @@ lambda(#e_lambda{span = LambdaSpan, params = Params, result_type = ResultAnnotat
                    {LambdaSpan, Bound} -> atom_to_list(Bound);
                    _ -> "the lambda"
                end,
+    %% report §4.9: a parameter the help of a variable no requirement can
+    %% name may name, the nearest lambda's first
+    Parameters = [{Pattern, ParamType,
+                   [{Name, maps:get(Name, Env1#env.locals)} || Name <- binder_names(Pattern)]}
+                  || {#param{pattern = Pattern}, ParamType} <- lists:zip(Params, ParamTypes)],
     Env2 = with_rigid(New ++ Env1#env.rigid,
                       Env1#env{type_state = ern_types:value_positions_marked(Type, TypeState),
                                effect = EffectType, standing = [],
@@ -5485,7 +5528,8 @@ lambda(#e_lambda{span = LambdaSpan, params = Params, result_type = ResultAnnotat
                                effect_origin = effect_origin("the lambda", ResultAnnotation,
                                                              Effect, ResultType, EffectType,
                                                              TypeState),
-                               function = Function}),
+                               function = Function,
+                               lambda_parameters = Parameters ++ Env1#env.lambda_parameters}),
     Rule = result_rule(ResultAnnotation, "the lambda body does not have the declared type"),
     ResultOrigin = result_origin(ResultAnnotation, ResultType, Env2),
     {TypedBody, _BodyType, Env3} = check_expr(Body, ResultType, Rule, ResultOrigin, Env2),
@@ -5511,6 +5555,7 @@ lambda(#e_lambda{span = LambdaSpan, params = Params, result_type = ResultAnnotat
                          receiving_use = Env#env.receiving_use,
                          annotation_variables = Env#env.annotation_variables,
                          effect_origin = Env#env.effect_origin, parameters = Env#env.parameters,
+                         lambda_parameters = Env#env.lambda_parameters,
                          function = Env#env.function, generalizing = false})}.
 
 %% Report §4.5, §3.9: the type a lambda has as it ends. One whose effect

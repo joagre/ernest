@@ -7017,11 +7017,11 @@ requirement_reach_test() ->
                         "        OrderedSet.toList(OrderedSet.fromList(xs));\n"
                         "    sorted(list)\n}")),
     %% report §11.5: the variable is build's own, which f's type does not
-    %% hold, so that an annotation fixes it and no requirement of f's can
-    %% name it (the log's *One Name for Every Order*)
+    %% hold, so that an annotation of build's parameter fixes it and no
+    %% requirement of f's can name it (the log's *One Name for Every Order*)
     ?assertEqual({"OrderedSet.fromList needs a.compare, at the a of List(a), a type variable"
                   " no requirement can name",
-                  "annotate the value where it is bound"},
+                  "annotate the parameter, `xs : List(...)`"},
                  refusal_and_help("fn f(list : List(Int)) : Int = {\n"
                                   "    let build = fn(xs) = OrderedSet.fromList(xs);\n"
                                   "    OrderedSet.size(build(list))\n}")).
@@ -7227,6 +7227,142 @@ open_comparison_help_test() ->
     ?assertEqual(ok, ok("fn f() : Bool = {\n"
                         "    let e : Either(String, Int) = Right(2);\n"
                         "    e < Right(1)\n}")).
+
+%% report §4.9, §11.5: where the type of a lambda's parameter in scope at
+%% the use holds the variable no requirement can name, the help names that
+%% parameter, the nearest lambda's first and the first of its parameters,
+%% and writes its type with `...` for the open parts, whether the variable
+%% reaches the use through the parameter or through a local, and whether
+%% the lambda is bound by a `let` or passed; where none holds it, the value
+%% is annotated where it is bound. The helps of a variable the definition's
+%% type holds, of a top-level `let` and of an input at the prompt stand.
+%% Written with the code
+lambda_parameter_help_test() ->
+    Line = fun(Needer, At) ->
+                   Needer ++ " needs a.compare, " ++ At ++ "a type variable no requirement can name"
+           end,
+    List = "at the a of List(a), ",
+    ?assertEqual({Line("OrderedSet.fromList", List), "annotate the parameter, `xs : List(...)`"},
+                 refusal_and_help("fn f(list : List(Int)) : Int = {\n"
+                                  "    let build = fn(xs) = OrderedSet.fromList(xs);\n"
+                                  "    OrderedSet.size(build(list))\n}")),
+    ?assertEqual({Line("largest", "at "), "annotate the parameter, `p : ...`"},
+                 refusal_and_help("fn largest(x : a, y : a) : a needs a.compare ="
+                                  " if x < y then y else x\n"
+                                  "fn f() : Int = {\n"
+                                  "    let pick = fn(p, q) = largest(p, q);\n"
+                                  "    pick(1, 2)\n}")),
+    ?assertEqual({Line("compare", "at "), "annotate the parameter, `x : ...`"},
+                 refusal_and_help("fn f() : Ordering = {\n"
+                                  "    let order = fn(x, y) = compare(x, y);\n"
+                                  "    order(1, 2)\n}")),
+    ?assertEqual({Line("OrderedSet.fromList", List), "annotate the parameter, `xs : List(...)`"},
+                 refusal_and_help("fn f(list : List(Int)) : Int = {\n"
+                                  "    let build = fn(xs) = {\n"
+                                  "        let ys = List.reverse(xs);\n"
+                                  "        OrderedSet.fromList(ys)\n"
+                                  "    };\n"
+                                  "    OrderedSet.size(build(list))\n}")),
+    ?assertEqual({Line("OrderedSet.fromList", List), "annotate the parameter, `xs : List(...)`"},
+                 refusal_and_help("fn g(list : List(List(Int))) : Int = {\n"
+                                  "    let f = fn(xss) = List.map(xss, fn(xs) ="
+                                  " OrderedSet.fromList(xs));\n"
+                                  "    List.size(f(list))\n}")),
+    ?assertEqual({Line("`<`", List), "annotate the parameter, `xs : List(...)`"},
+                 refusal_and_help("fn f() : Bool = {\n"
+                                  "    let lt = fn(xs) = xs < [];\n"
+                                  "    lt([1])\n}")),
+    ?assertEqual({Line("OrderedSet.fromList", List), "annotate the parameter, `xs : List(...)`"},
+                 refusal_and_help("fn f() : Int = {\n"
+                                  "    let xss = [];\n"
+                                  "    List.size(List.map(xss, fn(xs) ="
+                                  " OrderedSet.fromList(xs)))\n}")),
+    ?assertEqual({Line("OrderedSet.fromList", List), "annotate the value where it is bound"},
+                 refusal_and_help("fn f() : Int = {\n"
+                                  "    let build = fn() = OrderedSet.fromList([]);\n"
+                                  "    OrderedSet.size(build())\n}")),
+    Held = "annotate it with a type variable of build's signature, and add the requirement"
+           " there",
+    ?assertEqual({Line("OrderedSet.fromList", List), Held},
+                 refusal_and_help("fn build(xs) = OrderedSet.fromList(xs)")),
+    ?assertEqual({Line("OrderedSet.fromList", List), Held},
+                 refusal_and_help("fn f(list : List(Int)) : Int = {\n"
+                                  "    fn build(xs) = OrderedSet.fromList(xs);\n"
+                                  "    OrderedSet.size(build(list))\n}")),
+    ?assertEqual({"OrderedSet.fromList needs a.compare, which a top-level `let` cannot declare",
+                  "declare a `fn` with `needs a.compare`"},
+                 refusal_and_help("let build = fn(xs) = OrderedSet.fromList(xs)")),
+    %% report §11.2: an input at the prompt, which the shell checks as the
+    %% body of `fn '$input'()`
+    {ok, [Input]} = ern_parser:parse_string("fn input() = fn(xs) = OrderedSet.fromList(xs)"),
+    Prompt = Line("OrderedSet.fromList", List),
+    ?assertMatch({error, [#diagnostic{message = Prompt,
+                                      help = "apply it at a known type, or declare a `fn` with"
+                                             " the requirement"}]},
+                 ern_typecheck:check(['$Input1'], [Input#fn_declaration{name = '$input'}], [],
+                                     #{}, ern_typecheck:prelude_env())).
+
+%% report §4.8, §4.9, §11.5: the help that annotates a parameter that is a
+%% pattern, of a `fn` or of a lambda, writes the whole parameter as the
+%% program wrote it, since a name a pattern binds takes no annotation:
+%% §4.8's form stays `...`, for an operator's operand, a field read and a
+%% hole, and §4.9's writes the parameter's type with `...` for its open
+%% parts. A constructor's pattern, its fields named or punned, a nested
+%% tuple, a wildcard and an `as` are written as written, and each program
+%% annotated so builds. A regression test, written with the fix: §4.8's
+%% help wrote `a : ...` for `fn add(#(a, b)) = a + b`, which no parameter
+%% takes
+pattern_parameter_help_test() ->
+    Operand = "the operand type of `+` is not determined",
+    Parameter = fun(Form) -> "annotate the parameter, `" ++ Form ++ "`" end,
+    ?assertEqual({Operand, Parameter("#(a, b) : ...")},
+                 refusal_and_help("fn add(#(a, b)) = a + b")),
+    ?assertEqual(ok, ok("fn add(#(a, b) : #(Int, Int)) = a + b")),
+    P = "type P = P(x : Int, y : Int)\n",
+    ?assertEqual({Operand, Parameter("#(p, n) : ...")},
+                 refusal_and_help(P ++ "fn sum(pairs) = List.map(pairs, fn(#(p, n)) = p.x + n)")),
+    ?assertEqual({"the type whose field x is read is not determined",
+                  Parameter("#(p, n) : ...")},
+                 refusal_and_help(P ++ "fn firsts(pairs) = List.map(pairs, fn(#(p, n)) = p.x)")),
+    ?assertEqual(ok, ok(P ++ "fn sum(pairs) = List.map(pairs, fn(#(p, n) : #(P, Int)) = p.x + n)")),
+    Box = "type Box(a) = Box(a)\n",
+    ?assertEqual({Operand, Parameter("Box(v) : ...")},
+                 refusal_and_help(Box ++ "fn twice(Box(v)) = v + v")),
+    ?assertEqual(ok, ok(Box ++ "fn twice(Box(v) : Box(Int)) = v + v")),
+    Pt = "type Pt(a) = Pt(x : a, y : a)\n",
+    ?assertEqual({Operand, Parameter("Pt(x = a, y = b) : ...")},
+                 refusal_and_help(Pt ++ "fn sum(Pt(x = a, y = b)) = a + b")),
+    ?assertEqual({Operand, Parameter("Pt(=x, =y) : ...")},
+                 refusal_and_help(Pt ++ "fn sum(Pt(=x, =y)) = x + y")),
+    ?assertEqual(ok, ok(Pt ++ "fn sum(Pt(=x, =y) : Pt(Int)) = x + y")),
+    ?assertEqual({Operand, Parameter("#(#(a, b), c) : ...")},
+                 refusal_and_help("fn add(#(#(a, b), c)) = a + c")),
+    ?assertEqual(ok, ok("fn add(#(#(a, b), c) : #(#(Int, Int), Int)) = a + c")),
+    ?assertEqual({Operand, Parameter("#(a, _) : ...")},
+                 refusal_and_help("fn add(#(a, _)) = a + a")),
+    ?assertEqual({Operand, Parameter("#(a, b) as pair : ...")},
+                 refusal_and_help("fn add(#(a, b) as pair) = a + b")),
+    ?assertEqual(ok, ok("fn add(#(a, b) as pair : #(Int, Int)) = a + b")),
+    ?assertEqual({"the type of `\\{a}` is not determined", Parameter("#(a, b) : ...")},
+                 refusal_and_help("fn label(#(a, b)) = \"\\{a}\"")),
+    %% report §4.9: the requirement's help, the parameter's type written
+    Build = fun(Param) ->
+                    "fn f() : Int = {\n"
+                    "    let build = fn(" ++ Param ++ ") ="
+                    " OrderedSet.size(OrderedSet.fromList(xs)) + n;\n"
+                    "    build(#([1], 2))\n}"
+            end,
+    Line = "OrderedSet.fromList needs a.compare, at the a of List(a), a type variable no"
+           " requirement can name",
+    ?assertEqual({Line, Parameter("#(xs, n) : #(List(...), Int)")},
+                 refusal_and_help(Build("#(xs, n)"))),
+    ?assertEqual(ok, ok(Build("#(xs, n) : #(List(Int), Int)"))),
+    ?assertEqual({Line, Parameter("#(xs, n) as pair : #(List(...), Int)")},
+                 refusal_and_help(Build("#(xs, n) as pair"))),
+    ?assertEqual({Line, Parameter("#(xs, n) : #(List(...), ...)")},
+                 refusal_and_help("fn f() : Int = {\n"
+                                  "    let build = fn(#(xs, n)) = OrderedSet.fromList(xs);\n"
+                                  "    0\n}")).
 
 %% report §3.5: a field whose type has no compare is an error at the
 %% declaration, the section's own example among them, and a type derives no

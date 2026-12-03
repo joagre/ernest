@@ -2832,6 +2832,20 @@ example.ern:1:14: the operand type of `+` is not determined
   | = help: annotate the parameter, `a : ...`
 ```
 
+### An operator on a name a parameter's pattern binds (§4.8)
+
+```ernest-rejected
+fn add(#(a, b)) = a + b
+```
+
+```console
+$ ern build example.ern
+example.ern:1:19: the operand type of `+` is not determined
+1 | fn add(#(a, b)) = a + b
+  |                   ^^^^^
+  | = help: annotate the parameter, `#(a, b) : ...`
+```
+
 ### An operator whose result is used at another type (§4.8)
 
 ```ernest-rejected
@@ -3162,6 +3176,24 @@ example.ern:1:21: `<` needs a.compare, at the a of Either(a, Int), a type variab
 1 | fn later() : Bool = Right(2) < Right(1)
   |                     ^^^^^^^^^^^^^^^^^^^
   | = help: annotate the value where it is bound, `let value : Either(..., Int) = ...`
+```
+
+### A requirement in a `let`-bound lambda (§4.9, §4.6)
+
+```ernest-rejected
+fn distinct(list : List(Int)) : Int = {
+    let build = fn(xs) = OrderedSet.fromList(xs);
+    OrderedSet.size(build(list))
+}
+```
+
+```console
+$ ern build example.ern
+example.ern:2:26: OrderedSet.fromList needs a.compare, at the a of List(a), a type variable no requirement can name
+1 | fn distinct(list : List(Int)) : Int = {
+2 |     let build = fn(xs) = OrderedSet.fromList(xs);
+  |                          ^^^^^^^^^^^^^^^^^^^
+  | = help: annotate the parameter, `xs : List(...)`
 ```
 
 ### A requirement's member named in a body (§4.9, §4.5)

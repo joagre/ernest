@@ -9,7 +9,7 @@
 -module(ern_parser).
 
 -export([parse/1, parse_string/1, parse_string/2, parse_expr/1, parse_expr/2, parse_statement/1,
-         parse_statement/2, parse_type/1, fenced/1, line_count/1]).
+         parse_statement/2, parse_type/1, fenced/1, line_count/1, pattern_text/1]).
 
 -include_lib("parser/include/ern_ast.hrl").
 -include_lib("parser/include/ern_fence.hrl").
@@ -1607,7 +1607,9 @@ spread_each([Part | Parts]) ->
 
 %% Report §11.5: a pattern as a help writes it whole, a literal as Ernest
 %% writes its value (§2.5), a field that binds its own name as a pun, and
-%% a size as an expression's help text.
+%% a size as an expression's help text; the checker's help to annotate a
+%% parameter that is a pattern writes it so too (§4.8, §4.9).
+-spec pattern_text(tuple()) -> string().
 pattern_text(#p_wildcard{}) ->
     "_";
 pattern_text(#p_var{name = Name}) ->

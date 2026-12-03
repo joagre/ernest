@@ -69,9 +69,13 @@
 -record(service_type, {type}).
 %% a service's message type, known whole, whose hash the service carries
 %% beside its name (report §8.7, Appendix E.27, Appendix H)
--record(pending_member, {span, type, member, need}).
+-record(pending_member, {span, type, member, need, parameters = []}).
 %% before the enclosing definition ends: the member at the type, and what
-%% needs it, for the error that names it (report §11.5)
+%% needs it, for the error that names it (report §11.5); parameters: the
+%% parameters of the lambdas in scope at the use, the nearest lambda's
+%% first, each its pattern and its type, {Pattern, Type}, of which the help
+%% of a variable no requirement can name writes the first whose type holds
+%% it (report §4.9)
 
 %% What the checker knows about a declared type, from this module or a
 %% compiled interface.

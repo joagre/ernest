@@ -460,23 +460,20 @@ decided, and item 113 is closed. What is left:
 Item 176's *the language's rules*, item 177's *the type rules*, and:
 
 - **169. A block's `let` keeps one type**, from MVP 4.4's item 4, the findings' *W23*,
-  decided with the user on 2026-12-03 (the log's *A Block's `let` Keeps One Type*): the
-  rule of §3.9 and §4.6 stays. Neither one list of generalized values for a top-level
-  `let` and a block's is taken, nor the release review's *P1 10*, no block `let`
-  generalized.
+  decided with the user and built on 2026-12-03 (the log's *A Block's `let` Keeps One
+  Type*, *A Negated Number Literal Is a Value* and *The Help Names the Parameter to
+  Annotate*). The rule of §3.9 and §4.6 stays: neither one list of generalized values
+  for a top-level `let` and a block's is taken, nor the release review's *P1 10*, no
+  block `let` generalized. A negated number literal is a value (§4.6), and the help of a
+  requirement that no signature can name (§4.9) names the lambda's parameter to
+  annotate, a parameter that is a pattern written as its pattern there and in §4.8's
+  help.
 
-  A negated number literal is a value (§4.6), the round's cold reader's sixth, read cold
-  and built on 2026-12-03 (the log's *A Negated Number Literal Is a Value*). What is
-  left of it is the release's, a line of its note among what a program changes: a
-  top-level `let` that holds a negated number literal beside a function is generalized,
-  `let t = #(fn(x) = x, -1)`, where it was refused or had its function's effect written
-  as none.
-
-  What is left to build:
-  - the help of a requirement that no signature can name (§4.9), the release review's
-    *P1 10*: `annotate the value where it is bound` names no value, and names the
-    parameter to annotate where a parameter of the `let`-bound lambda holds the
-    variable.
+  What is left is the release's, two lines of its note among the changes: a top-level
+  `let` that holds a negated number literal beside a function is generalized, `let t =
+  #(fn(x) = x, -1)`, where it was refused or had its function's effect written as none;
+  and a help that names a parameter writes one that is a pattern whole,
+  `` `#(a, b) : ...` ``, where it wrote a name inside it, which no program can annotate.
 - **170. A prelude type's members written with their prefix**, from the findings' *P1 18,
   K 27*. `int.ern` declares `fn Int.+` and, unprefixed, `fn compare` and `fn negate`,
   which costs an exception sentence in §4.2, in §4.8 and in Appendix F. The standard
