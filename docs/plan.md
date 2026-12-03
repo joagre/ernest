@@ -203,6 +203,9 @@ beside Ernest's, and it is the release's longest way.
   4. The release's: its note says that `Http` became the package `http` and what a
      program writes, and ernest-http releases on it, before ernest-httpd.
 
+  What ernest-http's session met of Ernest: issue 45, a reader over `Tcp` tested one piece
+  to each read, dropped on 2026-12-03 (*A Reader Over Tcp Is Tested Through Its Read*).
+
 ### Then a foreign value's text
 
 Item 199 left the round on 2026-12-03 for the place after item 179 (the log's *A Foreign
