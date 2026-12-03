@@ -119,7 +119,7 @@ before whatever is in hand then. An item that closes moves to *Closed*.
 
 | | Item | Where it stands | What it waits for |
 |---|---|---|---|
-| 1 | 179, `Http` becomes a package | Ernest's side built and the library moved into ernest-http, both pushed, and Ernest's archive made | ernest-http's session, started on the user's word |
+| 1 | 179, `Http` becomes a package | Ernest's side built and the library moved into ernest-http, whose session is at work since 2026-12-03 | the package, built by ernest-http's session, and the milestone's release for step 4 |
 | 2 | 199, a foreign value's text | not begun | nothing: it opens with a design decided with the user |
 | 3 | 198, a log line captured with no time | not begun | nothing |
 | 4 | 185, the shell's cap read | not begun | its date, around 2027-01-28 |
@@ -136,9 +136,10 @@ before whatever is in hand then. An item that closes moves to *Closed*.
 | 11 | 2, what a purge needs | the forms kept compact built, what could still be built measured, its proposal maturing with a recommendation | the milestone's end, where it is decided with the user |
 | 12 | the release | | item 179 and the round built |
 
-**What is next is item 179**: ernest-http's session started on Ernest's archive, on the
-user's word. Item 199 follows it, then items 198, 183 and 182, and the round after them.
-The round was placed to wait for the launch's first weeks, and the user says when it opens.
+**What is next is item 199**, the first that waits for nothing, item 179 waiting on
+ernest-http's session, at work since 2026-12-03. Items 198, 183 and 182 follow it, and the
+round after them. The round was placed to wait for the launch's first weeks, and the user
+says when it opens.
 
 ### First, `Http` as a package
 
