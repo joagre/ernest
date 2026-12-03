@@ -129,7 +129,7 @@ before whatever is in hand then. An item that closes moves to *Closed*.
 | 8 | 4, whether `Tcp` hands a listener over | not begun | ernest-httpd's proposal for new code while it serves |
 | 9 | the round, items 176 and 177, an area at a time, each with the items under it in the order they stand | open since 2026-12-03, in its first area | |
 | 9a | Processes, with item 174 | its families decided; item 174 built, waiting on the release; item 113 closed | |
-| 9b | The language's rules, with items 200, 169, 170, 171, 181 and 201 | its families and principle 2's text decided; items 200, 169, 170 and 171 built, waiting on the release; item 181's proposal written, its decision the user's; item 201 after it | |
+| 9b | The language's rules, with items 200, 169, 170, 171 and 201 | its families and principle 2's text decided; items 200, 169, 170 and 171 built, waiting on the release; item 181 closed; item 201 next, its sentence and its text to decide | |
 | 9c | The library, with item 175 | | |
 | 9d | The toolchain, the shell and the documents, with items 1, 172 and 173 | | |
 | 10 | 167, the map's square | its report to OTP written, to be filed on 2026-12-28 (`docs/otp_bugs.md`) | OTP's answer to report 28 |
@@ -140,8 +140,8 @@ before whatever is in hand then. An item that closes moves to *Closed*.
 Opens, and Its Processes Family*). Its Processes area is done, and the language's rules
 are in hand: their families are decided (*The Round's Language Rules Family*), items 200,
 169, 170 and 171 are built, and principle 2's text is decided (*Principle 2 in Three
-Cases*). Item 181's proposal is written and its decision waits for the user (*A Module
-Private to Its Namespace, Proposed*), and item 201 comes after it. Items 179, 199, 198, 183, 182, 186, 174, 169, 200, 170 and 171
+Cases*). Item 181 is closed, the rule as it is (*Two Visibilities Stand*), and item 201
+is next. Items 179, 199, 198, 183, 182, 186, 174, 169, 200, 170 and 171
 wait on the release, item 185 on its date and item 4 on ernest-httpd's proposal.
 
 ### First, `Http` as a package
@@ -370,8 +370,8 @@ evidence (the log's *The First Hour Before the Tag*).
   348, 350, 353 and 354, and 282 of the toolchain's with 348. Sixteen are dropped, 283
   with a line of the known issues; 314 is item 200; 278 is a comment in `io.ern`; and 354
   is a block before the close, which `fs.ern`'s examples take. Entry 286 keeps its number
-  for the layout of a long function type and joins the toolchain's, and 308 is item
-  181's.
+  for the layout of a long function type and joins the toolchain's, and 308 was item
+  181's and is dropped with it (*Two Visibilities Stand*).
 
   A line that a later release review files as `felt` while the round runs joins its
   family.
@@ -469,7 +469,7 @@ decided, and item 113 is closed. What is left:
 #### The language's rules
 
 Item 176's *the language's rules* and item 177's *the type rules* are decided. What is
-left is item 181's decision and item 201. Items 200, 169, 170 and 171 wait on the release.
+left is item 201. Items 200, 169, 170 and 171 wait on the release.
 
 - **200. A pattern in parentheses**, feedback 314, decided with the user and built on
   2026-12-03 (the log's *The Round's Language Rules Family* and *A Pattern in
@@ -525,30 +525,9 @@ left is item 181's decision and item 201. Items 200, 169, 170 and 171 wait on th
   example's case and `:doc` name it by its form, `compare(Int, Int)`, where they named
   `Int.compare`, `:browse` names each run of members by their operands' type, and the
   form's version is 4.
-- **181. A declaration that a package's modules see and its users do not**, a proposal
-  first, issue 13 of Ernest's tracker, ernest-epx's, placed 2026-11-29 (the log's *The
-  Applications' Eighteen Issues, Read*). A declaration is exported to every program or
-  private to its module (§4.2), so ernest-epx's three modules each hold a copy of five
-  checks. To decide with the user: a third visibility, which principle 5 counts as a
-  concept, or the rule as it is, with what a library of several modules then writes.
-
-  The standard library shows it too, feedback 308, decided with this item since
-  2026-12-03: `system` stands six times, `callLimited` is declared word for word in
-  `fs.ern`, `tcp.ern` and `os.ern`, and `callUnlimited` and `closed` in two of them (the
-  log's *A Call's Wait Is Marked, Decided*). *Two Visibilities Are Enough* of 2026-09-25
-  and the drop of entry 135 on 2026-10-21 (*The Window's Three Asks*) are the earlier
-  decisions the proposal reads first.
-
-  The proposal is [`proposals/private_modules/`](proposals/private_modules/README.md),
-  written 2026-12-03 (the log's *A Module Private to Its Namespace, Proposed*). It weighs
-  five forms and writes one out, a module private by its place, `Epx.Private`, which a
-  cold reading found to need about ten sentences of the report and to hold for a named
-  package alone.
-
-  **The decision that waits**: the rule as it is, or that form. Recommended: the rule as
-  it is, issue 13 and feedback 308 dropped, principle 5 deciding.
 - **201. A field selected of a type another module keeps private**, found 2026-12-03 by
-  item 181's cold reading. An exported function may receive its module's private message
+  the cold reading of item 181's proposal (the log's *A Module Private to Its Namespace,
+  Proposed*). An exported function may receive its module's private message
   type (§4.2), so a module that calls it receives such a value, and `m.count` on it ends
   the compiler with an internal error, `{undeclared_type,"Epx.Msg"}`, status 70; without
   the selection the program builds and runs. §3.5 gives an abstract type's fields no
@@ -659,6 +638,13 @@ matures until the milestone's end.
 
 ### Closed
 
+- **181. A declaration that a package's modules see and its users do not**, issue 13 of
+  Ernest's tracker, ernest-epx's, and feedback 308, closed 2026-12-03 (the log's *A Module
+  Private to Its Namespace, Proposed* and *Two Visibilities Stand*). Not built: a
+  declaration stays exported to every program or private to its module (§4.2). A package
+  of several modules copies what its modules share, or exports it from a module of its
+  own, which it keeps from 1.0.0 (§11.9). The proposal that weighed five forms is
+  [`proposals/private_modules/`](proposals/private_modules/README.md).
 - **113. A process for each address that crossed**, feedback 265, closed 2026-12-03 (the
   log's *A Check Lasts as Long as Its Target*). A check of what foreign code sends lasts
   until the process its address names ends, as §8.4 has it, and nothing ends it sooner.
