@@ -109,8 +109,9 @@ shows, builds or decides, and whether both write one sentence. Item 2 moved to t
 Once* and *Item 197 First*), items 183 and 182 out of the round that day (*Items 183 and
 182 Before the Round*), item 2 to the milestone's end that day (*Item 2 Matures to the
 Milestone's End*), item 198 after item 197 that day (*A Log Line Captured With No
-Time*), and item 179 out of the round to between them that day (*Item 179 Before the
-Round*).
+Time*), item 179 out of the round to between them that day (*Item 179 Before the
+Round*), and item 199, made from the round's entry 329, after item 179 on 2026-12-03 (*A
+Foreign Value's Text Before the Round*).
 
 **The order, and what each item waits for.** The item taken next is the first below that
 waits for nothing. One that waits is passed, and is taken when what it waits for comes,
@@ -119,25 +120,26 @@ before whatever is in hand then. An item that closes moves to *Closed*.
 | | Item | Where it stands | What it waits for |
 |---|---|---|---|
 | 1 | 179, `Http` becomes a package | Ernest's side built, the library to be moved into ernest-http | nothing |
-| 2 | 198, a log line captured with no time | not begun | nothing |
-| 3 | 185, the shell's cap read | not begun | its date, around 2027-01-28 |
-| 4 | 183, `ern doc --man` writes its pages under `man3/` | not begun | nothing |
-| 5 | 182, a type's example and its module's told apart by `ern test` | not begun | nothing: it opens with a name decided with the user |
-| 6 | 186, a file read through one open | built | the milestone's release, which closes it |
-| 7 | 4, whether `Tcp` hands a listener over | not begun | ernest-httpd's proposal for new code while it serves |
-| 8 | the round, items 176 and 177, an area at a time, each with the items under it in the order they stand | not begun | the user's word that it opens |
-| 8a | Processes, with items 174 and 113 | | |
-| 8b | The language's rules, with items 169, 170, 171 and 181 | | |
-| 8c | The library, with item 175 | | |
-| 8d | The toolchain, the shell and the documents, with items 1, 172 and 173 | | |
-| 9 | 167, the map's square | its report to OTP written, to be filed on 2026-12-28 (`docs/otp_bugs.md`) | OTP's answer to report 28 |
-| 10 | 2, what a purge needs | the forms kept compact built, what could still be built measured, its proposal maturing with a recommendation | the milestone's end, where it is decided with the user |
-| 11 | the release | | item 179 and the round built |
+| 2 | 199, a foreign value's text | not begun | nothing: it opens with a design decided with the user |
+| 3 | 198, a log line captured with no time | not begun | nothing |
+| 4 | 185, the shell's cap read | not begun | its date, around 2027-01-28 |
+| 5 | 183, `ern doc --man` writes its pages under `man3/` | not begun | nothing |
+| 6 | 182, a type's example and its module's told apart by `ern test` | not begun | nothing: it opens with a name decided with the user |
+| 7 | 186, a file read through one open | built | the milestone's release, which closes it |
+| 8 | 4, whether `Tcp` hands a listener over | not begun | ernest-httpd's proposal for new code while it serves |
+| 9 | the round, items 176 and 177, an area at a time, each with the items under it in the order they stand | not begun | the user's word that it opens |
+| 9a | Processes, with items 174 and 113 | | |
+| 9b | The language's rules, with items 169, 170, 171 and 181 | | |
+| 9c | The library, with item 175 | | |
+| 9d | The toolchain, the shell and the documents, with items 1, 172 and 173 | | |
+| 10 | 167, the map's square | its report to OTP written, to be filed on 2026-12-28 (`docs/otp_bugs.md`) | OTP's answer to report 28 |
+| 11 | 2, what a purge needs | the forms kept compact built, what could still be built measured, its proposal maturing with a recommendation | the milestone's end, where it is decided with the user |
+| 12 | the release | | item 179 and the round built |
 
 **What is next is item 179**, the first that waits for nothing: the library moved into
 ernest-http, made from ernest-template, and that repository's session started on an archive
-of Ernest's. Items 198, 183 and 182 follow it, and the round after them. The round was
-placed to wait for the launch's first weeks, and the user says when it opens.
+of Ernest's. Item 199 follows it, then items 198, 183 and 182, and the round after them.
+The round was placed to wait for the launch's first weeks, and the user says when it opens.
 
 ### First, `Http` as a package
 
@@ -198,6 +200,24 @@ beside Ernest's, and it is the release's longest way.
      the load path and the citations of G.11 and of Ernest's log written again.
   4. The release's: its note says that `Http` became the package `http` and what a
      program writes, and ernest-http releases on it, before ernest-httpd.
+
+### Then a foreign value's text
+
+Item 199 left the round on 2026-12-03 for the place after item 179 (the log's *A Foreign
+Value's Text Before the Round*): a first user meets it in the first minute with a library
+of the host's.
+
+- **199. A foreign value's text**, entry 329 of
+  [`language_feedback.md`](language_feedback.md) and issue 14 of Ernest's tracker,
+  ernest-epx's, taken out of item 176's round with the user on 2026-12-03 (*A Foreign
+  Value's Text Before the Round*). `Io.show` writes a value of a foreign type as
+  `<foreign>` (E.1), so a value that a library of the host's answers shows nothing at a
+  prompt: the release review's Erlang programmer met it at `erlang:memory/0`, ernest-epx
+  at a pixmap, and the first user at a matrix of his own package, `<foreign> :
+  Matrix.Matrix`. It opens with a design decided with the user: what a foreign value is
+  written as, set against E.1's rule of 2026-10-01 (*A Value Shows Itself at a Known
+  Type*). Issue 14's other half, a reader of a tuple, stays not taken (*The Applications'
+  Eighteen Issues, Read*).
 
 ### Then what asks little of the user
 
@@ -286,7 +306,7 @@ evidence (the log's *The First Hour Before the Tag*).
 - **176. The full review's feedback, decided**, from MVP 4.4's item 5, placed 2026-11-26
   (the log's *The Feedback Held by an Item*): the 36 entries of
   [`language_feedback.md`](language_feedback.md) that the full review and the builds
-  around it left once MVP 4.18's item 10 had decided six, the 21 the release review before 0.11.0 added, entries 321 to 341,
+  around it left once MVP 4.18's item 10 had decided six, 20 of the 21 the release review before 0.11.0 added, entries 321 to 341 but 329, which item 199 took,
   entries 342 and 343, which a build of 2026-11-28 added, entries 344 to 346, which
   the release review before 0.12.0 added, entries 347 to 350, which the build of
   `libs/regex` added, entries 351 and 352, which item 189 added, entry 353, which
@@ -306,14 +326,13 @@ evidence (the log's *The First Hour Before the Tag*).
     and 349;
   - the system's modules and the terminal: 271, 285, 290, 291, 293, 299, 311 and 319;
   - the toolchain: 282, 284, 302, 315 and 316;
-  - the release reviews', 321 to 341 and 344 to 346, each placed in one of the five as the
-    round starts.
+  - the release reviews', 321 to 328, 330 to 341 and 344 to 346, each placed in one of the
+    five as the round starts.
 
   A line that a later release review files as `felt` before this item starts joins them.
 
-  Two issues of Ernest's tracker stand with their entries since 2026-11-29 (the log's *The
-  Applications' Eighteen Issues, Read*): issue 7, ernest-httpd's, with entry 288, a test of
-  an ASCII letter; and issue 14, ernest-epx's, with entry 329, a foreign term's text.
+  Issue 7 of Ernest's tracker, ernest-httpd's, stands with its entry since 2026-11-29 (the
+  log's *The Applications' Eighteen Issues, Read*): entry 288, a test of an ASCII letter.
 - **177. The release review's questions, decided**, from MVP 4.4's item 5, placed
   2026-11-26 (the log's *The Release Review Before 0.11.0, Decided*): the 54 `decide`
   lines of the review before 0.11.0 that are questions where the report is true, a recut,
