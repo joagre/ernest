@@ -99,6 +99,8 @@ The grammar is Wirth-style EBNF. `=` defines, juxtaposition concatenates, `|` se
 
 Source text is Unicode in UTF-8; a leading byte-order mark (U+FEFF) is stripped. A source that is not UTF-8 is an error at its first byte that begins no character, before any other. Whitespace is space (U+0020), tab (U+0009), line feed (U+000A), and carriage return (U+000D); it separates tokens. A blank line has one meaning more: it decides what a doc block documents (§2.2). Any other control character, U+0000 to U+001F and U+007F to U+009F, is an error wherever it stands, in a comment and a doc block as elsewhere, and so is a bidirectional control, U+061C, U+200E, U+200F, U+202A to U+202E and U+2066 to U+2069, and a line or a paragraph separator, U+2028 and U+2029. A string, an interpolation or a character literal writes each as an escape, `"a\u{202E}b"`.
 
+Outside a comment, a doc block and a literal, a character that begins no token is an error, `§`, and so is a `#` that no `(` follows.
+
 ### 2.2 Comments
 
 `//` to end of line and `/* ... */`, which nests, are removed by the lexer and take part in no grammar rule. A block comment's text is not tokenized: the `*/` that closes its outermost `/*` ends it, inside quotes or not. A line ends at a line feed.
@@ -308,6 +310,8 @@ Recursive and mutually recursive types are allowed; polymorphic recursion is not
 Within a recursive group of types, a type of the group is named in the group's fields at the parameters of the type declared, each in its place, and at nothing else, so the types of a group take the same parameters: `type Tree(a) = Leaf(a) | Node(Forest(a))` with `type Forest(a) = Trees(List(Tree(a)))` is allowed, and with `type Forest = Trees(List(Tree(Int)))` refused. `type Nest(a) = Flat(a) | Deeper(Nest(List(a)))` is refused at its declaration, and so is `type Flip(a, b) = End(a) | Turn(Flip(b, a))`; `Deeper(List(Nest(a)))` is allowed. Every type variable in a constructor's fields is a parameter of the type.
 
 A recursive call's argument at another type than the definition's own is reported as not fitting the callee at its own type, with a help line naming the fix: a second function for the call at another type. A type of a recursive group named in its fields at other than the declaring type's parameters is reported at that name, with a help line naming the fix: the type named at those parameters, `Nest(a)`, and, where the type it was named at takes one argument, that type holding it, `List(Nest(a))`.
+
+Where the type named and the type declaring it take different numbers of parameters, that error, and the error of a type of the group named in the group's fields with another number of arguments than it takes, has instead the help that names the declaration of the one that takes fewer, with its own parameters and after them the other's from the first it lacks: ``the types of a group take the same parameters: declare `type Forest(a)` ``.
 
 **Effect polymorphism.** The mailbox type of a function type may be a type variable, an *effect variable*, generalized with the others: `fn apply(f, x) = f(x)` has type `((a) -> b receiving e, a) -> b receiving e`. At a call site an effect variable binds to a mailbox type or to none: `apply(fn(x) = self(), 5)` binds `e` to the caller's mailbox type, `apply(fn(x) = x + 1, 5)` binds `e` to none. None is the absence of `receiving`; it is not a type. A mailbox type bound this way becomes the caller's.
 

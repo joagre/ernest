@@ -1203,7 +1203,7 @@ The calling process is inside foreign code (§8.6) only while the load reads and
 
 `hashes(path)` answers the definitions the compiled module at `path` holds, each as its qualified name and its hash, a `String` of the digest in lower-case hexadecimal, in the module's order, `Left(Invalid)` for a file that is no `.erc` of this `ern`, or `Left(NotFound)` for a path with no file. A file whose code alone the host will not load answers its definitions all the same, which its forms give (§11).
 
-`running(f)` is a primitive, called where it is named (§3.11): `f` names a top-level `fn` declaration of any arity whose result type is `Unit`, `receiving m` or without, and `running(f)` answers the addresses, of type `Address(m)`, of the processes on this node whose stack holds a frame of the definition `f` reaches (Appendix H), or of a definition of `f`'s qualified name whose mailbox type is `f`'s, by the type's hash, on whichever version of its module the node holds, at the moment of the call, a snapshot, as every list of processes is (Appendix E.21).
+`running(f)` is a primitive, called where it is named (§3.11): `f` names a top-level `fn` declaration of any arity whose result type is `Unit` or a type variable that stands nowhere else in its type, `receiving m` or without, and `running(f)` answers the addresses, of type `Address(m)`, of the processes on this node whose stack holds a frame of the definition `f` reaches (Appendix H), or of a definition of `f`'s qualified name whose mailbox type is `f`'s, by the type's hash, on whichever version of its module the node holds, at the moment of the call, a snapshot, as every list of processes is (Appendix E.21).
 
 A fix in `f`'s body or in a function it calls leaves the processes of its earlier definitions found while its mailbox type stands, and one that changes the mailbox type leaves them out.
 
@@ -1214,7 +1214,7 @@ All three are primitives: `load` and `hashes` read the toolchain's files through
 ```
 Code.load : (Path) -> Either(Io.Error, Unit) // the compiled module and each module it depends on loaded, their bindings without a value evaluated
 Code.hashes : (Path) -> Either(Io.Error, List(#(String, String))) // each definition's qualified name and hash, in the module's order
-Code.running : (a) -> List(Address(m)) // a primitive, called where it is named (§3.11): the addresses of the processes on the definition f reaches or on one of f's name and mailbox type, its argument the name of a top-level `fn` of any arity whose result is Unit, receiving m, or without, m its mailbox type, Never where it receives nothing or is process-only
+Code.running : (a) -> List(Address(m)) // a primitive, called where it is named (§3.11): the addresses of the processes on the definition f reaches or on one of f's name and mailbox type, its argument the name of a top-level `fn` of any arity whose result is Unit or a variable that stands nowhere else in its type, receiving m, or without, m its mailbox type, Never where it receives nothing or is process-only
 ```
 
 ## Appendix G. Libraries

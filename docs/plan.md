@@ -150,20 +150,19 @@ before whatever is in hand then. An item that closes moves to *Closed*.
 | 9a | Processes, with item 174 | its families decided; item 174 built, waiting on the release; item 113 closed | |
 | 9b | The language's rules, with items 200, 169, 170, 171 and 201 | its families and principle 2's text decided; items 200, 169, 170 and 171 built, waiting on the release; item 181 closed; item 201 built, waiting on the release | |
 | 9c | The library, with items 175, 202, 204, 205, 206 and 207 | its families decided; items 202, 206 and 207 built, waiting on the release | |
-| 9d | The toolchain, the shell and the documents, with items 1, 172, 173 and 203 | | |
+| 9d | The toolchain, the shell and the documents, with items 208, 1, 172, 173 and 203 | its family of an error's help decided, before the library's area closed, for issues 16 and 19; item 208 decided and being built | |
 | 10 | 167, the map's square | its report to OTP written, to be filed on 2026-12-28 (`docs/otp_bugs.md`) | OTP's answer to report 28 |
 | 11 | 2, what a purge needs | the forms kept compact built, what could still be built measured, its proposal maturing with a recommendation | the milestone's end, where it is decided with the user |
 | 12 | the release | | item 179 and the round built, and every issue of the tracker answered |
 
 **Every issue of Ernest's tracker is answered before the release**, the user's word of
 2026-12-03 (the log's *The Release's Ask, Five Issues Read*): built for it, or closed with
-its verdict. Three are neither yet, each in the round: issue 20 is item 175; and issues
-16 and 19 stand in item 177's family of an error's help. Issue 48 is closed
-with its verdict (*The Round's System Modules Family*). Issues 22 and 38 are `Http`'s,
-built in ernest-http, and close when the release is out, each with a comment that the
-library and the fix are ernest-http's. Every other open issue is built and closes when
-the release is out. The three are taken in this order: issues 16 and 19 with their
-family, and item 175.
+its verdict. One is neither yet: issue 20, item 175, which is taken next. Issues 16 and
+19 are item 208's, decided with their family (*The Round's Error Help Family*). Issue 48
+is closed with its verdict (*The Round's System Modules Family*). Issues 22 and 38 are
+`Http`'s, built in ernest-http, and close when the release is out, each with a comment
+that the library and the fix are ernest-http's. Every other open issue is built and
+closes when the release is out.
 
 **The round is in hand**, opened on the user's word of 2026-12-03 (the log's *The Round
 Opens, and Its Processes Family*). Its Processes area and the language's rules are done:
@@ -171,8 +170,8 @@ their families and principle 2's text are decided (*The Round's Language Rules F
 *Principle 2 in Three Cases*), items 200, 169, 170, 171 and 201 are built, and item 181
 is closed (*Two Visibilities Stand*). The library's area is in hand: its two families are
 decided (*The Round's Library Functions Family*, *The Round's System Modules Family*), and
-items 202, 206 and 207 are built. Issues 16 and 19 with their family, an error's help,
-are next. Items 179, 199, 198, 183, 182, 186, 174, 169, 200, 170, 171, 201, 202, 206
+items 202, 206 and 207 are built. The toolchain's family of an error's help is decided
+(*The Round's Error Help Family*), item 208; item 175 is next. Items 179, 199, 198, 183, 182, 186, 174, 169, 200, 170, 171, 201, 202, 206
 and 207 wait on the release, item 185 on its date and item 4 on ernest-httpd's proposal.
 
 ### First, `Http` as a package
@@ -426,17 +425,6 @@ evidence (the log's *The First Hour Before the Tag*).
     a foreign call into a module whose file the host refuses faults with `the host cannot
     load m.beam`, and the host's reason, which the job has, is written nowhere, the
     emulator's report left out by `ern_cli`'s `said_otherwise/2` (§12.3, §11);
-  - an error's help, *C1 3*, *P1 21*, *P1 3*, *K 2*, and two issues of Ernest's tracker,
-    ernest-epx's: issue 16, `..` in a record or a list pattern, with `[x | _]`,
-    `Point(x = 1, _)` and `[x, ..rest]`, which get no help either; and issue 19, the names
-    a module exports that begin with the one written, which needs a bound (the log's *The
-    Applications' Eighteen Issues, Read*); and the help of `compare` or `<` on a type of
-    another module of the program that has no `compare`, which names the type's module where
-    the build compiles it from source (the log's *A Member's Help Filed With the Helps*);
-  - an error's help again, the help of a member its module keeps private: it writes
-    `export fn Money.+` for one declared `foreign fn Money.+`, from the known issues since
-    2026-12-03, and `export fn Msg.compare` for a `compare` the type derives, where `export
-    type Msg` is what exports it, shown by item 201's build;
   - the report's recuts, *P1 20*, *P1 14*, *P1 18*, *P3 14*, *P2 21*, *P2 22*, *P2 23*,
     *P2 35*, *P3 Rules that buy little*, *P1 16, K 9, K Kept*;
   - which page owns a fact, *U1 12*, *N 18*, *U1 20, N Leftovers*, *N 23, M27, M28, M29,
@@ -456,6 +444,12 @@ evidence (the log's *The First Hour Before the Tag*).
   *P1 11* and *P1 12*, each dropped, and two of the parts 0.11.0 left open, *K 3*, a
   sentence of §4.8, and *K 5*, item 170's.
 
+  Decided on 2026-12-03 (the log's *The Round's Error Help Family*): an error's help,
+  *C1 3*, *P1 21*, *P1 3*, *K 2*, issues 16 and 19 of Ernest's tracker, the help of
+  `compare` on a type of another module, and the two helps of a private member, with the
+  review before 0.12.0's *U 9*, *M 15*, *N 9, M 13, L 3*, *P 10*, *C1 6* and the round's
+  *18*: item 208, but *M 15*, a line of the known issues, and `pub` and `Nil`, dropped.
+
   With them, the parts that ten lines made for 0.11.0 left open: the text of `ern test`'s
   refusal of a copy (*P3 1*) and of the advice to compile a module first (*N 6*); the message
   that names `Foreign.Term` for an alarm (*K 6*); whether `Markdown.render` escapes a control
@@ -470,11 +464,6 @@ evidence (the log's *The First Hour Before the Tag*).
   And the lines the review before 0.12.0 filed, decided with the user on 2026-11-29 (the log's
   entries of that day, from *The Release Review Before 0.12.0, Its Readers* to *The Round Read
   Cold*), each named as that review's:
-  - an error's help, *U 9*, *M 15*'s refusal on the dialing side, *N 9, M 13, L 3*, about thirty
-    first slips with the readers' three tables as their evidence, *P 10* with `open`, *C1 6*,
-    the round's *18*, `spawn(loop(0))` where no effect error stands, and a string's prefix
-    written as a pattern, `"inc " <> rest`, which is refused with no help (feedback 330,
-    dropped 2026-12-03);
   - an error's help and what a job says, *N Mistakes A*, *L 12*, *M 14*, *N 17* twice, *M 20*,
     *N Mistakes C*;
   - the report's recuts, *P 11, K 14, K Kept*, *P Copies, K 19, K Kept*, *P 8, P Copies*, *P
@@ -664,6 +653,28 @@ Item 176's *the library's functions* and *the system's modules and the terminal*
 #### The toolchain, the shell and the documents
 
 Item 176's *the toolchain*, item 177's other families and the parts 0.11.0 left open, and:
+
+- **208. A help for a first slip**, item 177's family of an error's help with issues 16
+  and 19 of Ernest's tracker, ernest-epx's, decided with the user on 2026-12-03 (the log's
+  *The Round's Error Help Family*). A help is given where the refused token, where it
+  stands, means one thing that Ernest writes otherwise, or two that one text names, and a
+  reader met it. §11.5's helps of a token stand in one table, first row that fits, which
+  gains Erlang's spellings, the words that got ``a call is written `f(x)` ``, `open`, a
+  default parameter, an `=` after a selection, and issue 16's `..`, `_` and `|` in a
+  pattern, with the parser's helps the report held nowhere. Being built.
+
+  The checker's and the shell's helps gain a capital variable, a module in lowercase, `Ok`
+  and `Error`, `Int.toString`, a request without its `Reply`, a call of a `Reply`, a call
+  short of arguments, a misspelled namespace, `spawn(loop(0))` where the call answers
+  `Unit`, `quit` at the prompt, a lone `#` before `{`, issue 19's names that begin with
+  the one written, and the three member helps. §3.9 gains a recursive group's help at
+  another count of parameters, §11.5 the help of a function's effect inside another type,
+  §2.1 the error of a character that begins no token, and E.28 a result that is a
+  variable standing nowhere else. The equality mark is refused at the mark in the four
+  places §4.7 already names.
+
+  One decision waits on the user: `spawn(tick(0))`, where `tick` neither returns nor
+  receives, builds and runs `tick` in the caller, and no error stands for a help to join.
 
 - **1. `:trace f`**, a proposal first: each call of `f` on the node and each return printed at the
   operator's prompt, the values by their descriptors (§11.2), with a bound a busy node needs, as
