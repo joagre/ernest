@@ -445,11 +445,15 @@ decided, and item 113 is closed. What is left:
   built on 2026-12-03 (the log's *A Call's Wait Is Marked, Decided*, *A Waiting Fault's
   Sentences, Read Cold* and *A Call's Wait Is Marked, Built*). A fault that stands in a
   mailbox is met at the `receive` that reaches it and at no other wait (§6.3), and a
-  call's wait and a sleep's cost the same whatever waits in the mailbox (§10, §12.9). An
-  ask that a nested `restarting` function's restart emptied, which hung a group, is left
-  for the child's next wait. What is left is the release's: its note says that a fault
-  which stood in a mailbox is met at a `receive` alone, so that a process that comes to no
-  `receive` meets none.
+  call's wait and a sleep's cost the same whatever waits in the mailbox (§10, §12.9).
+
+  What is left is the release's, three lines of its note. Among what a program changes:
+  a fault that stood in a mailbox was met at a sleep, a call's wait or a load's and is
+  met at a `receive` alone, so a process that comes to no `receive` meets none, a
+  `monitor` whose wrap faults among its uses. Among the changes: a call's wait and a
+  sleep's no longer grow with the messages waiting; and a supervised child whose function
+  runs a `restarting` of its own no longer loses its supervisor's ask at that function's
+  fault, which hung its group.
 
 #### The language's rules
 

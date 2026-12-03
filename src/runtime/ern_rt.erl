@@ -499,6 +499,9 @@ faulted(Pid, Thrown, ExitReason) when node(Pid) =:= node() ->
     end,
     ok;
 faulted(Pid, Thrown, _) ->
+    %% report §3.9, §6.5: none is a process kept for an adapted address,
+    %% whose function receives nothing, so that nothing is sent to its
+    %% address, and a fault given it is made on its own node
     Pid ! {'$ern_fault', Thrown},
     ok.
 
