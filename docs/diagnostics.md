@@ -2608,6 +2608,23 @@ example.ern:3:41: `Ops(..Set)` lacks min: Set has no min
   |                                         ^^^
 ```
 
+### A fill of a field that names a member (§5.6, §4.5)
+
+```ernest-rejected
+type Ops(a) = Ops(compare : (a, a) -> Ordering, toString : (a) -> String)
+
+let ops : Ops(Int) = Ops(..Int)
+```
+
+```console
+$ ern build example.ern
+example.ern:3:28: `Ops(..Int)` lacks compare: Int.compare is a member, which a fill does not take
+2 |
+3 | let ops : Ops(Int) = Ops(..Int)
+  |                            ^^^
+  | = help: add `=compare` beside `..Int`
+```
+
 ### A fill from `Prelude.` (§5.6, §4.2)
 
 ```ernest-rejected

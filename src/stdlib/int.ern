@@ -68,7 +68,7 @@ export fn Int.%(dividend : Int, divisor : Int) : Int =
 /// -(2 + 3)
 /// // => -5
 /// ```
-export fn negate(int : Int) : Int =
+export fn Int.negate(int : Int) : Int =
     -int
 
 /// `dividend / divisor`, truncated toward zero, or `None` where `divisor` is 0.
@@ -88,7 +88,7 @@ export fn rem(dividend : Int, divisor : Int) : Optional(Int) =
 /// compare(1, 2)
 /// // => Less
 /// ```
-export fn compare(left : Int, right : Int) : Ordering =
+export fn Int.compare(left : Int, right : Int) : Ordering =
     if left < right then Less else if left > right then Greater else Equal
 
 /// The absolute value: `abs(-3)` is `3`.

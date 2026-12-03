@@ -633,10 +633,11 @@ operator_member_shape_test() ->
     %% an inferred signature is read as it is inferred
     ?assertEqual(ok, ok(Vec ++ "export fn Vec.negate(Vec(a)) = Vec(-a)\n")).
 
-%% report §4.8, §9.6: in the module of a built-in type, the module's own
-%% operators, compare, and negate are the type's members, of the same
-%% shapes. A regression test for the standard library's modules, which
-%% conform; it does not cover a foreign fn member.
+%% report §4.8, §9.6: the standard library module of a prelude type
+%% declares the type's members with its name, of the same shapes as a
+%% user type's, each under the module's namespace. A regression test for
+%% the standard library's modules, which conform; it does not cover a
+%% foreign fn member.
 builtin_member_shape_test() ->
     Check = fun(Text) ->
                 case ern_typecheck:check_string(['Int'], Text) of
@@ -644,13 +645,55 @@ builtin_member_shape_test() ->
                     {error, [#diagnostic{message = Message} | _]} -> Message
                 end
             end,
-    ?assertEqual(ok, Check("export fn compare(a : Int, b : Int) : Ordering = Equal\n")),
+    ?assertEqual(ok, Check("export fn Int.compare(a : Int, b : Int) : Ordering = Equal\n")),
     ?assertEqual("Int.compare must have the type (Int, Int) -> Ordering, not (Int, Int) -> Int",
-                 Check("export fn compare(a : Int, b : Int) : Int = 0\n")),
+                 Check("export fn Int.compare(a : Int, b : Int) : Int = 0\n")),
     ?assertEqual("Int.negate must have the type (Int) -> Int, not (Int, Int) -> Int",
-                 Check("export fn negate(a : Int, b : Int) : Int = a\n")),
+                 Check("export fn Int.negate(a : Int, b : Int) : Int = a\n")),
     ?assertEqual("Int.+ must have the type (Int, Int) -> Int, not (Int, Float) -> Int",
-                 Check("export fn Int.+(a : Int, b : Float) : Int = a\n")).
+                 Check("export fn Int.+(a : Int, b : Float) : Int = a\n")),
+    {ok, _, #interface{values = Values}, _} =
+        ern_typecheck:check_string(['Int'], "export fn Int.compare(a : Int, b : Int) : Ordering ="
+                                            " Equal\nexport fn Int.negate(a : Int) : Int = a\n"),
+    ?assertEqual([['Int', compare], ['Int', negate]], lists:sort(maps:keys(Values))).
+
+%% report §4.8, §4.2: in a prelude type's module the member `fn Int.compare`
+%% is no name a body writes, as any member is: `compare` there is the
+%% prelude's, which hides nothing, and `Int.compare` names the member. A
+%% `compare` declared unprefixed is an ordinary function of the module,
+%% with no member's shape, which hides the prelude's there; one exported
+%% would be Int.compare to every other module and is refused at its
+%% declaration, and beside the member it declares Int.compare twice
+prelude_type_member_test() ->
+    Check = fun(Text) ->
+                case ern_typecheck:check_string(['Int'], Text) of
+                    {ok, _, _, _} -> ok;
+                    {error, [#diagnostic{message = Message, help = Help} | _]} -> {Message, Help}
+                end
+            end,
+    Member = "export fn Int.compare(a : Int, b : Int) : Ordering = Equal\n",
+    ?assertEqual(ok, Check(Member ++ "export fn f(a : String, b : String) : Ordering ="
+                                     " compare(a, b)\n")),
+    ?assertEqual({"Prelude.compare is written only where the module hides the prelude's compare",
+                  "write `compare`"},
+                 Check(Member ++ "export fn g(a : Int, b : Int) : Ordering ="
+                                 " Prelude.compare(a, b)\n")),
+    ?assertEqual({"`Int.compare` names a member, which an expression reaches through `compare`",
+                  "write `compare(a, b)`"},
+                 Check(Member ++ "export fn g(a : Int, b : Int) : Ordering = Int.compare(a, b)\n")),
+    ?assertEqual(ok, Check("fn compare(a : Int) : Int = a\n"
+                           "export fn f(a : Int) : Int = compare(a)\n")),
+    ?assertEqual({"the argument does not fit compare: expected Int, found String", undefined},
+                 Check("fn compare(a : Int, b : Int) : Ordering = Equal\n"
+                       "export fn f(a : String, b : String) : Ordering = compare(a, b)\n")),
+    ?assertEqual({"Int.compare is a member of the type Int in the prelude",
+                  "declare the member as `fn Int.compare`, or rename this module's compare"},
+                 Check("export fn compare(a : Int, b : Int) : Ordering = Equal\n")),
+    ?assertEqual({"Int.negate is a member of the type Int in the prelude",
+                  "declare the member as `fn Int.negate`, or rename this module's negate"},
+                 Check("export let negate = 1\n")),
+    ?assertEqual({"value compare is declared twice", undefined},
+                 Check(Member ++ "fn compare(a : Int, b : Int) : Ordering = Less\n")).
 
 %% report §4.8, §3.9: an operator's member is checked when first demanded,
 %% so a helper both the member and another definition use keeps its
@@ -7543,6 +7586,58 @@ fill_beside_a_constructor_test() ->
     ?assertEqual({"`Prelude.Set` names no namespace: `Prelude.` reaches one of the prelude's"
                   " names", "write the namespace after `..` as it is, `..Set`"},
                  refusal_and_help(Ops ++ "let hashed : Ops(Set(Int), Int) = Ops(..Prelude.Set)\n")).
+
+%% report §5.6, §4.5: a fill takes no member, so a field whose name in the
+%% namespace names one, as `Int.compare` and `Coin.compare` written in an
+%% expression do, is refused at the namespace, which the message and the
+%% help write as the source does, the help giving the field beside it: the
+%% pun for `compare`, and a lambda over prefix `-` for `negate`. Given
+%% beside the namespace, the field builds; a field of no declaration in the
+%% namespace keeps its text
+fill_takes_no_member_test() ->
+    Ops = "type Ops(a) = Ops(compare : (a, a) -> Ordering, toString : (a) -> String)\n",
+    Coin = "type Coin = Coin(Int)\n"
+           "fn Coin.compare(left : Coin, right : Coin) : Ordering = Equal\n"
+           "fn coinText(coin : Coin) : String = \"coin\"\n",
+    Taken = fun(Fill, Member) ->
+                "`" ++ Fill ++ "` lacks " ++ lists:last(string:split(Member, ".", trailing))
+                    ++ ": " ++ Member ++ " is a member, which a fill does not take"
+            end,
+    ?assertEqual({Taken("Ops(..Int)", "Int.compare"), "add `=compare` beside `..Int`"},
+                 refusal_and_help(Ops ++ "let ops : Ops(Int) = Ops(..Int)\n")),
+    ?assertMatch({error, [#diagnostic{span = {2, 28, {2, 31}}}]},
+                 check(Ops ++ "let ops : Ops(Int) = Ops(..Int)\n")),
+    ?assertEqual({Taken("Ops(..Coin)", "Coin.compare"), "add `=compare` beside `..Coin`"},
+                 refusal_and_help(Ops ++ Coin ++ "let ops : Ops(Coin) = Ops(..Coin)\n")),
+    ?assertEqual({Taken("Neg(..Int)", "Int.negate"), "add `negate = fn(x) = -x` beside `..Int`"},
+                 refusal_and_help("type Neg(a) = Neg(negate : (a) -> a)\n"
+                                  "let neg : Neg(Int) = Neg(..Int)\n")),
+    ?assertEqual(ok, ok(Ops ++ Coin ++ "let ops : Ops(Int) = Ops(..Int, =compare)\n"
+                        "let all : Ops(Int) = Ops(..Int, =compare, toString = Int.toString)\n"
+                        "let coins : Ops(Coin) = Ops(..Coin, =compare, toString = coinText)\n")),
+    ?assertEqual({"`Ops(..Set)` lacks compare: Set has no compare", undefined},
+                 refusal_and_help(Ops ++ "let ops : Ops(Set(Int)) = Ops(..Set)\n")),
+    %% another module's type, its namespace qualified
+    {ok, _, Shapes, _} =
+        ern_typecheck:check_string(['Shapes'],
+                                   "export type Stack = Stack(List(Int))\n"
+                                   "export fn Stack.compare(left : Stack, right : Stack) :"
+                                   " Ordering = Equal\n"),
+    {ok, Main} = ern_parser:parse_string(Ops ++ "let ops : Ops(Shapes.Stack) ="
+                                                " Ops(..Shapes.Stack)\n"),
+    ?assertMatch({error, [#diagnostic{help = "add `=compare` beside `..Shapes.Stack`"}]},
+                 ern_typecheck:check(['Main'], Main, [Shapes])),
+    {error, [#diagnostic{message = Message}]} = ern_typecheck:check(['Main'], Main, [Shapes]),
+    ?assertEqual(Taken("Ops(..Shapes.Stack)", "Shapes.Stack.compare"), Message),
+    %% a namespace written relative, `Util.Vec` in App.Main for App.Util's
+    %% Vec: the quote and the help as written, the member as §11.5 names
+    %% another module's, from the root
+    ?assertEqual({Taken("Ops(..Util.Vec)", "App.Util.Vec.compare"),
+                  "add `=compare` beside `..Util.Vec`"},
+                 nested_refusal("export type Vec = Vec(Int)\n"
+                                "export fn Vec.compare(left : Vec, right : Vec) : Ordering ="
+                                " Equal\n",
+                                Ops ++ "let ops : Ops(Util.Vec) = Ops(..Util.Vec)\n")).
 
 %% report §11.5: a selected field called is named as written where its
 %% argument does not fit; written after the code

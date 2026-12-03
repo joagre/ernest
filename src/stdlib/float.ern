@@ -81,7 +81,7 @@ export fn Float./(dividend : Float, divisor : Float) : Float =
 /// -(1.0 + 0.5)
 /// // => -1.5
 /// ```
-export fn negate(float : Float) : Float =
+export fn Float.negate(float : Float) : Float =
     -float
 
 /// Compares two floats by size, the order `<` and the other comparisons use.
@@ -92,7 +92,7 @@ export fn negate(float : Float) : Float =
 /// compare(2.0, 1.0)
 /// // => Greater
 /// ```
-export fn compare(left : Float, right : Float) : Ordering =
+export fn Float.compare(left : Float, right : Float) : Ordering =
     if left < right then Less else if left > right then Greater else Equal
 
 /// The absolute value: `abs(-1.5)` is `1.5`.

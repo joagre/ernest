@@ -30,5 +30,5 @@ export fn toString(bool : Bool) : String =
 /// ```
 ///
 /// since 0.11.0
-export fn compare(left : Bool, right : Bool) : Ordering =
+export fn Bool.compare(left : Bool, right : Bool) : Ordering =
     if left < right then Less else if left > right then Greater else Equal

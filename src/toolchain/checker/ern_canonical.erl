@@ -312,10 +312,19 @@ declared(_, _) ->
     [].
 
 %% Report §4.2, §4.5: a declaration's qualified name, a member's under its
-%% type's name, by which the forms and the build key it.
+%% type's name, by which the forms, the build and the checker key it; in a
+%% prelude type's module, which shares the type's namespace, a member's
+%% type's name is the module's, `Int.compare` for `fn Int.compare` (§4.8).
 -spec qualified([atom()], atom(), atom()) -> [atom()].
-qualified(Namespace, undefined, Name) -> Namespace ++ [Name];
-qualified(Namespace, MemberOf, Name) -> Namespace ++ [MemberOf, Name].
+qualified(Namespace, undefined, Name) ->
+    Namespace ++ [Name];
+qualified([MemberOf] = Namespace, MemberOf, Name) ->
+    case ern_prelude:is_type_module(Namespace) of
+        true -> Namespace ++ [Name];
+        false -> Namespace ++ [MemberOf, Name]
+    end;
+qualified(Namespace, MemberOf, Name) ->
+    Namespace ++ [MemberOf, Name].
 
 %% A definition's form with its own module's references open, and the
 %% walk that made it, which holds the other modules' definitions it

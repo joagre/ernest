@@ -129,7 +129,7 @@ before whatever is in hand then. An item that closes moves to *Closed*.
 | 8 | 4, whether `Tcp` hands a listener over | not begun | ernest-httpd's proposal for new code while it serves |
 | 9 | the round, items 176 and 177, an area at a time, each with the items under it in the order they stand | open since 2026-12-03, in its first area | |
 | 9a | Processes, with item 174 | its families decided; item 174 built, waiting on the release; item 113 closed | |
-| 9b | The language's rules, with items 200, 169, 170, 171 and 181 | its families and principle 2's text decided; items 200 and 169 built, waiting on the release; item 170 next | |
+| 9b | The language's rules, with items 200, 169, 170, 171 and 181 | its families and principle 2's text decided; items 200, 169 and 170 built, waiting on the release; item 171 next | |
 | 9c | The library, with item 175 | | |
 | 9d | The toolchain, the shell and the documents, with items 1, 172 and 173 | | |
 | 10 | 167, the map's square | its report to OTP written, to be filed on 2026-12-28 (`docs/otp_bugs.md`) | OTP's answer to report 28 |
@@ -139,9 +139,10 @@ before whatever is in hand then. An item that closes moves to *Closed*.
 **The round is in hand**, opened on the user's word of 2026-12-03 (the log's *The Round
 Opens, and Its Processes Family*). Its Processes area is done, and the language's
 rules are in hand: their families are decided (*The Round's Language Rules Family*) and
-item 200 is built, and principle 2's text is decided (*Principle 2 in Three Cases*). Item
-170 is next, then items 171 and 181. Items 179, 199, 198, 183, 182, 186, 174, 169 and
-200 wait on the release, item 185 on its date and item 4 on ernest-httpd's proposal.
+items 200, 169 and 170 are built, and principle 2's text is decided (*Principle 2 in Three
+Cases*). Item 171 is next, then item 181. Items 179, 199, 198, 183, 182, 186, 174, 169,
+200 and 170 wait on the release, item 185 on its date and item 4 on ernest-httpd's
+proposal.
 
 ### First, `Http` as a package
 
@@ -467,7 +468,7 @@ decided, and item 113 is closed. What is left:
 #### The language's rules
 
 Item 176's *the language's rules* and item 177's *the type rules* are decided. What is
-left, in the order it is taken: items 170, 171 and 181. Items 200 and 169 wait on the release.
+left, in the order it is taken: items 171 and 181. Items 200, 169 and 170 wait on the release.
 
 - **200. A pattern in parentheses**, feedback 314, decided with the user and built on
   2026-12-03 (the log's *The Round's Language Rules Family* and *A Pattern in
@@ -495,20 +496,17 @@ left, in the order it is taken: items 170, 171 and 181. Items 200 and 169 wait o
   and a help that names a parameter writes one that is a pattern whole,
   `` `#(a, b) : ...` ``, where it wrote a name inside it, which no program can annotate.
 - **170. A prelude type's members written with their prefix**, from the findings' *P1 18,
-  K 27*. `int.ern` declares `fn Int.+` and, unprefixed, `fn compare` and `fn negate`,
-  which costs an exception sentence in §4.2, in §4.8 and in Appendix F. The standard
-  library writes `fn Int.compare` and `fn Int.negate`, and the three sentences go. No
-  program meets the rule.
+  K 27*, with the release review's *K 5* and feedback 312, built on 2026-12-03 (the log's
+  *A Prelude Type's Members Written With Their Prefix*). The standard library module of a
+  prelude type declares each member with the type's name, `export fn Int.compare` (§4.8),
+  and the exception's sentences go, two of §4.2 and one of §4.8. A fill takes no field
+  from a member (§5.6), and both refusals have one text. Feedback 312 is dropped: the five
+  bodies of `compare` stay.
 
-  Feedback 312 is decided with it: the `compare` of `Bool`, `Char`, `Float`, `Int` and
-  `String` is one body written five times, in the lines this item rewrites.
-
-  The fill of a field named as a member is built with it, the release review's *K 5*,
-  decided with the user on 2026-12-03 (the log's *The Round's Language Rules Family*).
-  `Ops(..Rank)` with a field `compare` is refused with `Rank has no compare` of a type
-  that declares it, and `Ops(..Int)` with a text that names `Int.compare` and the help
-  `` write `compare` ``. §5.6 says that a fill takes no member, and both refusals get one
-  true text, whose help writes the pun, `=compare`.
+  What is left is the release's, one line of its note among the changes: a fill of a
+  field named as a member, `Ops(..Int)` or `Ops(..Coin)` with a field `compare`, is
+  refused with one text whose help adds `=compare` beside the namespace, where it was told
+  to write `compare` or that the type had no `compare`.
 - **171. A member's heading in `ern doc`**, from the findings' *P1 17, PL1 L21*. §4.2
   refuses a member of an exported type and an exported value of the module of its name
   that share a name, since the page heads both `Main.Stack.compare`. `ern doc` heads a
@@ -518,6 +516,15 @@ left, in the order it is taken: items 170, 171 and 181. Items 200 and 169 wait o
   `Vec.+` at `Vec(Int)`, has a page that names its parameters without their types and so
   does not say where it applies, read cold on 2026-12-03 (the log's *A Pattern in
   Parentheses*); its page is decided with the heading.
+
+  A defect is fixed with it, found by item 170's build on 2026-12-03 (the log's *A
+  Prelude Type's Members Written With Their Prefix*): a `compare` that the module of a
+  type's name exports, where the type declares none, is taken as the type's member,
+  `shapes/stack.ern`'s for the `Stack` of `shapes.ern`, where §4.2 finds a member only in
+  the module that declares the type. The two share a qualified name, as the clash this
+  item removes does. The checker's refusal of a value that a prelude type's module
+  exports under a member's name, `Int.compare is a member of the type Int in the
+  prelude`, stands on the same rule and goes or stays with it.
 - **181. A declaration that a package's modules see and its users do not**, a proposal
   first, issue 13 of Ernest's tracker, ernest-epx's, placed 2026-11-29 (the log's *The
   Applications' Eighteen Issues, Read*). A declaration is exported to every program or

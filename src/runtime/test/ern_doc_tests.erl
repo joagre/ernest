@@ -192,7 +192,7 @@ doc_rules_test_() ->
     Libraries = [hd(Namespace) || {Namespace, File, _} <- Modules,
                                   lists:prefix("src/libs/", File)],
     [{atom_to_list(hd(Namespace)),
-      [{"since", fun() -> since(File, Declarations) end},
+      [{"since", fun() -> since(Namespace, File, Declarations) end},
        {"documented", fun() -> documented(Declarations) end},
        {"coverage", fun() -> coverage(Namespace, Declarations) end},
        {"see also", fun() -> see_also(Declarations, Libraries) end}]}
@@ -204,12 +204,15 @@ doc_rules_test_() ->
 %% shipped it, the first tag that holds it, a declaration without a line of
 %% its own saying its module's; one no tag holds says a release after the
 %% last tag, its next patch, minor or major. A tag holds a declaration of
-%% that kind and name. A regression test (the log's *The Full Review's
-%% Questions, One by One*)
-since(File, Declarations) ->
+%% that kind and qualified name (held/2). A regression test (the log's
+%% *The Full Review's Questions, One by One*)
+since(Namespace, File, Declarations) ->
     Tags = tags(),
     ?assertNotEqual([], Tags),
-    Shipped = [{Version, shipped(Tag, File)} || {Version, Tag} <- Tags],
+    Shipped = [{Version, case shipped(Tag, File) of
+                             none -> none;
+                             Keys -> [held(Namespace, Key) || Key <- Keys]
+                         end} || {Version, Tag} <- Tags],
     ModuleDocs = [Text || #module_doc{text = Text} <- Declarations],
     ?assertMatch([_], ModuleDocs),
     ModuleSince = since_of(hd(ModuleDocs)),
@@ -218,7 +221,7 @@ since(File, Declarations) ->
     ?assertEqual([], [{module, ModuleSince} || not is_release(ModuleSince, First, Tags)]),
     Wrong = [{Key, Since} || Declaration <- Declarations,
                              export_of(Declaration) =:= true,
-                             Key <- [declaration_key(Declaration)],
+                             Key <- [held(Namespace, declaration_key(Declaration))],
                              Since <- [own_since(Declaration, ModuleSince)],
                              not is_release(Since, [Version || {Version, Keys} <- Shipped,
                                                                Keys =/= none,
@@ -341,6 +344,20 @@ released("test/fixtures/programs/template.ern") -> "examples/template.ern";
 released("src/" ++ Relative) -> Relative;
 released(Relative) -> Relative.
 
+%% A declaration's kind and its name, a function's as its qualified name
+%% has it past its module's, so that a tag holds one whatever its
+%% spelling: in int.ern `fn Int.compare` and a tag's `fn compare` are both
+%% `compare`, the module sharing the type's namespace (report §4.8).
+held(Namespace, {"fn", Written}) ->
+    {MemberOf, Name} = case string:split(Written, ".") of
+                           [Plain] -> {undefined, Plain};
+                           [Type, Member] -> {list_to_atom(Type), Member}
+                       end,
+    Qualified = ern_canonical:qualified(Namespace, MemberOf, list_to_atom(Name)),
+    {"fn", ern_namespace:text(lists:nthtail(length(Namespace), Qualified))};
+held(_, Key) ->
+    Key.
+
 declaration_key(#fn_declaration{} = Declaration) -> {"fn", hd(declaration_names(Declaration))};
 declaration_key(#foreign_fn_declaration{} = Declaration) ->
     {"fn", hd(declaration_names(Declaration))};
@@ -386,35 +403,20 @@ documented(Declarations) ->
 
 %% Appendix E.0 shape rule 6: a module's page holds examples, and every
 %% exported function is called by one, the module's or its own; a member,
-%% which an operator, prefix `-` or `compare` reaches and no example names
-%% (report §4.5), is not looked for
+%% `fn Int.compare`, which an operator, prefix `-` or `compare` reaches and
+%% no example names (report §4.5, §4.8), is not looked for
 coverage(Namespace, Declarations) ->
     Examples = iolist_to_binary([Block || Doc <- docs(Declarations), Block <- fences(Doc)]),
     ?assertNotEqual(<<>>, Examples),
     Prefix = ern_namespace:text(Namespace),
-    IsMember = fun(MemberOf, Name) ->
-                       MemberOf =/= undefined orelse is_operator(Name)
-                           orelse (lists:member(Name, [compare, negate])
-                                   andalso lists:member(hd(Namespace),
-                                                        ern_prelude:member_types()))
-               end,
-    Fns = [local_name(MemberOf, Name)
-           || #fn_declaration{export = true, member_of = MemberOf, name = Name} <- Declarations,
-              not IsMember(MemberOf, Name)]
-        ++ [local_name(MemberOf, Name)
-            || #foreign_fn_declaration{export = true, member_of = MemberOf,
-                                       name = Name} <- Declarations,
-               not IsMember(MemberOf, Name)],
+    Fns = [atom_to_list(Name) || #fn_declaration{export = true, member_of = undefined,
+                                                 name = Name} <- Declarations]
+        ++ [atom_to_list(Name) || #foreign_fn_declaration{export = true, member_of = undefined,
+                                                          name = Name} <- Declarations],
     %% a module exports something: `Test`, Appendix E.24, declares types alone
     Types = [Name || #type_declaration{export = true, name = Name} <- Declarations],
     ?assertNotEqual([], Fns ++ Types),
     ?assertEqual([], uncalled([[Prefix, ".", Function] || Function <- Fns], Examples)).
-
-%% Whether a declaration's name is an operator's, which begins with no
-%% lower-case letter, and not a function's.
-is_operator(Name) ->
-    [First | _] = atom_to_list(Name),
-    not (First >= $a andalso First =< $z).
 
 %% Appendix E.0 shape rule 6: every backticked name under `See also` is a
 %% declaration of the module, a prelude or standard library namespace or

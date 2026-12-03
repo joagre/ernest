@@ -50,7 +50,7 @@
 /// ```
 ///
 /// since 0.5.0
-export fn compare(left : Optional(a), right : Optional(a)) : Ordering needs a.compare =
+export fn Optional.compare(left : Optional(a), right : Optional(a)) : Ordering needs a.compare =
     match #(left, right) {
         #(None, None) -> Equal
       | #(None, Some(_)) -> Less

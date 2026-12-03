@@ -104,7 +104,7 @@ export fn isEmpty(text : String) : Bool =
 /// compare("a", "b")
 /// // => Less
 /// ```
-export fn compare(left : String, right : String) : Ordering =
+export fn String.compare(left : String, right : String) : Ordering =
     if left < right then Less else if left > right then Greater else Equal
 
 /// `true` when `part` stands somewhere in `text`, as whole graphemes. An empty

@@ -75,10 +75,10 @@ member_page_test() ->
     ?assertEqual(<<"## M.Point.negate\n\n```ernest\n-point : Point\n```\n\n">>,
                  unicode:characters_to_binary(Alone)).
 
-%% report §11.4: a prelude type's module declares the type's members
-%% unprefixed or under the type's name, `Int`'s `compare` and `Int.+`, and
-%% its page lists them after its functions in their order, each in its form.
-%% Written with the layout
+%% report §11.4, §4.8: a prelude type's module declares the type's members
+%% under the type's name, `Int.compare` and `Int.+`, and its page heads
+%% each by its qualified name and lists them after its functions in their
+%% order, each in its form. Written with the layout
 prelude_type_members_test() ->
     {ok, Beam} = file:read_file(filename:join(ern_prelude:stdlib_directory(), "int.erc")),
     Page = unicode:characters_to_binary(ern_page:page(Beam, "int.ern")),

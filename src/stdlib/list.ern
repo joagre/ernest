@@ -71,7 +71,7 @@ export fn List.<>(list : List(a), other : List(a)) : List(a) =
 /// ```
 ///
 /// since 0.5.0
-export fn compare(left : List(a), right : List(a)) : Ordering needs a.compare =
+export fn List.compare(left : List(a), right : List(a)) : Ordering needs a.compare =
     match #(left, right) {
         #([], []) ->
             Equal

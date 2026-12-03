@@ -111,7 +111,7 @@ A requirement (§4.9) is held in these places:
 
 `derived_members/2` makes each `derives compare` an `fn T.compare` declaration before the values are checked, each field compared by a call of the prelude's `compare`, which at the field's type is that type's (`derived_compare/5`, §3.5). `filled/7` reads `Ops(..Set)` as a construction, and `updated_through_paths/7` a path in a record update as bindings and constructions (§5.6). A hole's type is checked as an operator's operand is, at once or when the definition ends, and `supplied/2` makes the interpolation its `<>` chain, so that nothing after the checker meets one, each hole through its type's `toString`, which `to_string/2` names by its qualified name with no module given, so that a hole resolves alike in every build (§2.5, Appendix H).
 
-A block's local `fn`s (§5.4), an initializer (§4.6, `is_value_form/1`) and a built-in type's operators (`builtin_operators/2`, §4.8) are checked in the same module.
+A block's local `fn`s (§5.4), an initializer (§4.6, `is_value_form/1`) and the members a prelude type's module declares with the type's name, `fn Int.compare` in `int.ern` (`member_of_type/2`, §4.8), are checked in the same module.
 
 The environment is opaque outside the module. The compiler and the shell read it through functions of its own: `type_state/1`, `resolve_type/2`, `lookup_type/2`, `lookup_constructor/4`, `node_type/1`, `foreign_implementation/1`, `declared_scheme/3`, `fields/2` and `let_order/1` (§8.5) among them.
 

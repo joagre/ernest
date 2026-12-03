@@ -326,16 +326,16 @@ check_resolved(Namespace, Declarations, Interfaces, Shortest, TooLong, IsNamespa
 check(Namespace, Parsed, Interfaces, SessionScope, Prelude) ->
     checked(Namespace, Parsed, Interfaces, SessionScope, Prelude, Namespace, undefined).
 
-checked(Namespace, Parsed, Interfaces, SessionScope, Prelude, Shortest, Forms) ->
-    Declarations = builtin_operators(Namespace, Parsed),
+checked(Namespace, Declarations, Interfaces, SessionScope, Prelude, Shortest, Forms) ->
     Seeded = (seeded(Interfaces, Prelude))#env{namespace = Namespace, shortest = Shortest},
     %% report §11.5: the code a diagnostic writes takes its forms from the
     %% start, an unknown type's help in a declaration's among it
     Env = Seeded#env{session_scope = SessionScope, exported = exported(Declarations, Seeded),
                      type_state = ern_types:set_forms(Forms, Seeded#env.type_state)},
     try
-        one_clause(Parsed),
-        declared_twice(Declarations),
+        one_clause(Declarations),
+        declared_twice(Declarations, Env),
+        prelude_member_clash(Declarations, Env),
         no_alias(Declarations, Env),
         one_positional_field(Declarations),
         host_names(Declarations),
@@ -391,8 +391,7 @@ hidden_notes(Declarations, Diagnostics, Seeded) ->
     ConstructorNames = [Name || #type_declaration{constructors = Constructors}
                                     <- declared_types(Declarations),
                                 #constructor{name = Name} <- Constructors],
-    Values = [Name || Declaration <- Declarations, Name <- top_value_name(Declaration),
-                      not is_unprefixed_member(Name, Seeded)],
+    Values = [Name || Declaration <- Declarations, Name <- top_value_name(Declaration)],
     Hidden = [{type, Name} || Name <- Types, lists:member([Name], PreludeTypes)]
         ++ [{constructor, Name} || Name <- ConstructorNames,
                                    lists:member([Name], PreludeConstructors)]
@@ -467,17 +466,57 @@ one_clause([]) ->
     ok.
 
 %% Report §4.2, §11.5: a type, a constructor or a value a module declares
-%% twice is an error at the second, with the first labeled.
-declared_twice(Declarations) ->
-    Named = [{{Kind, Key}, Span} || Declaration <- Declarations,
-                                    {Kind, Key, Span} <- declaration_names(Declaration)],
+%% twice is an error at the second, named as it writes it, with the first
+%% labeled. A value is keyed by its qualified name, so that in a prelude
+%% type's module `fn Int.compare` and `fn compare`, both Int.compare, are
+%% one value declared twice (§4.8).
+declared_twice(Declarations, Env) ->
+    Named = [{{Kind, declared_key(Kind, Key, Env)}, {Span, Key}}
+             || Declaration <- Declarations, {Kind, Key, Span} <- declaration_names(Declaration)],
     case repeated(Named) of
         none ->
             ok;
-        {{Kind, Key}, First, Second} ->
+        {{Kind, _}, {First, _}, {Second, Key}} ->
             fail(Second, atom_to_list(Kind) ++ " " ++ key_text(Key) ++ " is declared twice",
                  [{ern_diagnostic:span(First), "first declared here"}], undefined)
     end.
+
+declared_key(value, {MemberOf, Name}, Env) -> value_qualified_name(Env, MemberOf, Name);
+declared_key(_, Key, _) -> Key.
+
+%% Report §4.2, §4.8, §9.6: in the module of a prelude type, an exported
+%% value that is no member, a `fn`, a `foreign fn` or a top-level `let`,
+%% named as a member the type has is that member's qualified name, `compare`
+%% in int.ern being Int.compare, and is an error at its declaration, as an
+%% exported value of the module of a type's name is (ern_build's
+%% member_clash/2), so that no other module takes it for the member.
+prelude_member_clash(Declarations, #env{namespace = [TypeName]}) ->
+    case [{Span, Name} || Declaration <- Declarations,
+                          {Span, Name} <- exported_plain_value(Declaration),
+                          ern_prelude:is_member([TypeName, Name])] of
+        [] ->
+            ok;
+        [{Span, Name} | _] ->
+            Type = atom_to_list(TypeName),
+            Plain = atom_to_list(Name),
+            fail(Span, Type ++ "." ++ Plain ++ " is a member of the type " ++ Type
+                       ++ " in the prelude", [],
+                 "declare the member as `fn " ++ Type ++ "." ++ Plain ++ "`, or rename this"
+                 " module's " ++ Plain)
+    end;
+prelude_member_clash(_, _) ->
+    ok.
+
+exported_plain_value(#fn_declaration{span = Span, export = true, member_of = undefined,
+                                     name = Name}) ->
+    [{Span, Name}];
+exported_plain_value(#foreign_fn_declaration{span = Span, export = true, member_of = undefined,
+                                             name = Name}) ->
+    [{Span, Name}];
+exported_plain_value(#let_declaration{span = Span, export = true, name = Name}) ->
+    [{Span, Name}];
+exported_plain_value(_) ->
+    [].
 
 %% Report §3.1: there are no type aliases, so a type whose one constructor
 %% is named as a type in scope other than its own, `type Word = String`, is
@@ -633,32 +672,6 @@ declaration_names(_) ->
 
 key_text({MemberOf, Name}) -> local_name(MemberOf, Name);
 key_text(Name) -> atom_to_list(Name).
-
-%% Report §4.8: in the standard library module of a built-in type with
-%% members, an operator declared as that type's, `fn Float.+` in float.ern,
-%% is the module's own `+`, as a self-qualified name is (§4.2). A prelude
-%% type without members takes no namespace, and a module named after one,
-%% `never.ern`, is a program's own.
-builtin_operators([TypeName], Declarations) ->
-    case lists:member(TypeName, ern_prelude:member_types()) of
-        true -> [own_operator(TypeName, Declaration) || Declaration <- Declarations];
-        false -> Declarations
-    end;
-builtin_operators(_, Declarations) ->
-    Declarations.
-
-own_operator(TypeName, #fn_declaration{member_of = TypeName, name = Name} = Declaration) ->
-    case is_operator(Name) of
-        true -> Declaration#fn_declaration{member_of = undefined};
-        false -> Declaration
-    end;
-own_operator(TypeName, #foreign_fn_declaration{member_of = TypeName, name = Name} = Declaration) ->
-    case is_operator(Name) of
-        true -> Declaration#foreign_fn_declaration{member_of = undefined};
-        false -> Declaration
-    end;
-own_operator(_, Declaration) ->
-    Declaration.
 
 -spec check_string([atom()], unicode:chardata()) ->
           {ok, [tuple()], #interface{}, env()} | {error, [ern_diagnostic:diagnostic()]}.
@@ -1397,7 +1410,7 @@ type_declaration_of(#abstract_declaration{declaration = TypeDeclaration}) -> [Ty
 type_declaration_of(_) -> [].
 
 %% Report §4.2: `Prelude.X` names the prelude's X, so no type is Prelude,
-%% refused at the name. A type declared twice is declared_twice/1's to
+%% refused at the name. A type declared twice is declared_twice/2's to
 %% refuse, before any is.
 not_prelude(Span, 'Prelude') ->
     fail(Span, "Prelude names the prelude, and a type may not take it");
@@ -1523,7 +1536,7 @@ check_values(Declarations, Env1) ->
     Graph = reference_graph(Checked, Env3),
     Diagnostics = let_cycles(Checked, Graph) ++ Env3#env.diagnostics,
     %% restore declaration order for the typed output, a key naming one
-    %% declaration (declared_twice/1)
+    %% declaration (declared_twice/2)
     ByKey = maps:from_list([{declaration_key(Declaration), Declaration}
                             || Declaration <- Checked]),
     Typed = [maps:get(declaration_key(Declaration), ByKey, Declaration)
@@ -1615,16 +1628,15 @@ declaration_key(#let_declaration{name = Name}) -> {undefined, Name};
 declaration_key(#foreign_fn_declaration{member_of = MemberOf, name = Name}) -> {MemberOf, Name};
 declaration_key(Declaration) -> {other, ern_ast:span(Declaration)}.
 
-value_qualified_name(#env{namespace = Namespace}, undefined, Name) -> Namespace ++ [Name];
-value_qualified_name(#env{namespace = Namespace}, MemberOf, Name) -> Namespace ++ [MemberOf, Name].
+%% A declaration's qualified name, as the forms and the build key it.
+value_qualified_name(#env{namespace = Namespace}, MemberOf, Name) ->
+    ern_canonical:qualified(Namespace, MemberOf, Name).
 
 register_value_name(Declaration, #env{local_values = LocalValues} = Env) ->
     {MemberOf, Name} = declaration_key(Declaration),
     Key = local_key(MemberOf, Name),
-    %% report §11.2: at the prompt, a member of a type the session declares;
-    %% report §11.5: one of no such type is refused at its name
-    Declared = MemberOf =:= undefined orelse maps:is_key(MemberOf, Env#env.local_types)
-                   orelse session_name(types, MemberOf, Env) =/= error,
+    %% report §11.5: a member of no type it may name is refused at its name
+    Declared = MemberOf =:= undefined orelse member_of_type(MemberOf, Env) =/= error,
     Declared orelse fail(name_span(Declaration),
                          atom_to_list(MemberOf) ++ " is not a type declared in this module"),
     QualifiedName = value_qualified_name(Env, MemberOf, Name),
@@ -1637,12 +1649,6 @@ register_value_name(Declaration, #env{local_values = LocalValues} = Env) ->
                   _ -> Env#env.foreign
               end,
     Env#env{local_values = LocalValues#{Key => QualifiedName}, lets = Lets, foreign = Foreign}.
-
-is_operator(Name) ->
-    case atom_to_list(Name) of
-        [First | _] when First >= $a, First =< $z; First =:= $_ -> false;
-        _ -> true
-    end.
 
 local_key(undefined, Name) -> Name;
 local_key(MemberOf, Name) -> {MemberOf, Name}.
@@ -1748,13 +1754,8 @@ references_in(#e_var{supplies = [_ | _] = Supplies} = Variable, Env, Acc, Bound)
                   Bound);
 references_in(#e_var{namespace = [], name = Name}, _Env, Acc, Bound) when is_map_key(Name, Bound) ->
     Acc;
-references_in(#e_var{namespace = [], name = Name}, Env, Acc, _Bound) ->
-    %% report §4.2: a prelude type's compare, in its module, is no name a
-    %% body writes
-    case is_unprefixed_member(Name, Env) of
-        true -> Acc;
-        false -> [{undefined, Name} | Acc]
-    end;
+references_in(#e_var{namespace = [], name = Name}, _Env, Acc, _Bound) ->
+    [{undefined, Name} | Acc];
 references_in(#e_var{namespace = Namespace, name = Name}, #env{namespace = Namespace}, Acc, _Bound)
   when Namespace =/= [] ->
     %% the module's own qualified name (report §4.2), which a local binding
@@ -2101,8 +2102,7 @@ constructed_values({named, FieldSets}) ->
 %% Report §4.8: a member named by an operator has the type (T, T) -> R for
 %% its type T, T.compare the type (T, T) -> Ordering, and T.negate the type
 %% (T) -> R, each receiving nothing. T is the member's type with any type arguments, the
-%% same in both parameters. In the module of a built-in type, the module's
-%% own operators, compare, and negate are the type's (§4.8, §9.6).
+%% same in both parameters, a prelude type's in its module (§4.8, §9.6).
 member_shape(Declaration, #scheme{type = {tfn, Params, Effect, ResultType}} = Scheme, Env) ->
     case member_type(Declaration, Env) of
         none ->
@@ -2169,19 +2169,12 @@ shape_span(Declaration, Params, MemberOfType, Arity, Receives, TypeState) ->
 
 %% The type and the member a declaration names by an operator, compare, or
 %% negate, or none.
-member_type(Declaration, #env{namespace = Namespace} = Env)
+member_type(Declaration, Env)
   when is_record(Declaration, fn_declaration); is_record(Declaration, foreign_fn_declaration) ->
     {MemberOf, Name} = declaration_key(Declaration),
-    IsOperatorMember = lists:member(Name, [compare, negate | ?USEROPS]),
-    IsBuiltin = case Namespace of
-                    [TypeName] -> lists:member(TypeName, ern_prelude:member_types());
-                    _ -> false
-                end,
-    case {IsOperatorMember, MemberOf} of
-        {false, _} -> none;
-        {true, undefined} when IsBuiltin -> {Namespace, Name};
-        {true, undefined} -> none;
-        {true, _} -> {member_of_qualified_name(MemberOf, Env), Name}
+    case MemberOf =/= undefined andalso lists:member(Name, [compare, negate | ?USEROPS]) of
+        true -> {member_of_qualified_name(MemberOf, Env), Name};
+        false -> none
     end;
 member_type(_, _) ->
     none.
@@ -2209,12 +2202,25 @@ early_compare_shape(Declaration, ResultAnnotation, {tfn, Params, _, ResultType},
             ok
     end.
 
-%% Report §11.2: the type a member names, the module's own or, at the
-%% prompt, one the session declared.
-member_of_qualified_name(MemberOf, #env{local_types = LocalTypes} = Env) ->
-    case LocalTypes of
-        #{MemberOf := QualifiedName} -> QualifiedName;
-        _ -> {ok, QualifiedName} = session_name(types, MemberOf, Env), QualifiedName
+%% The type a member's declaration names, which register_value_name/2 has
+%% found.
+member_of_qualified_name(MemberOf, Env) ->
+    {ok, QualifiedName} = member_of_type(MemberOf, Env),
+    QualifiedName.
+
+%% Report §4.8, §11.2: the type a member's declaration names, by its
+%% qualified name: the module's own, at the prompt one the session
+%% declared, and in the standard library module of a prelude type that
+%% type, `Float` of `fn Float.+` in float.ern; error for any other.
+member_of_type(MemberOf, #env{namespace = Namespace, local_types = LocalTypes} = Env) ->
+    case {LocalTypes, session_name(types, MemberOf, Env)} of
+        {#{MemberOf := QualifiedName}, _} -> {ok, QualifiedName};
+        {_, {ok, QualifiedName}} -> {ok, QualifiedName};
+        _ ->
+            case Namespace =:= [MemberOf] andalso ern_prelude:is_type_module(Namespace) of
+                true -> {ok, Namespace};
+                false -> error
+            end
     end.
 
 %% The type TypeQualifiedName over fresh variables, for its parameters.
@@ -4116,13 +4122,12 @@ derived_doc() ->
       " field from left to right, each by its type's `compare`.">>.
 
 %% The namespace the derived compare writes the prelude's `compare` in: a
-%% module's own `compare` hides it, but in a prelude type's module, where
-%% the name is the type's member (§4.2).
+%% module's own `compare` hides it, and a member, `fn T.compare`, does not
+%% (§4.2).
 prelude_compare(Declarations, Env) ->
     Declared = lists:member(compare, lists:append([top_value_name(Declaration)
                                                    || Declaration <- Declarations])),
-    hidden_namespace((Declared andalso not is_unprefixed_member(compare, Env))
-                     orelse session_name(values, compare, Env) =/= error).
+    hidden_namespace(Declared orelse session_name(values, compare, Env) =/= error).
 
 %% Of two values of one constructor, their fields compared; of two
 %% constructors, the one declared first is less.
@@ -4293,16 +4298,36 @@ filled(#e_constructor{span = Span, name = Name,
     Given = [Field || #field_set{name = Field} <- FieldSets],
     Missing = [Field || Field <- Names, not lists:member(Field, Given)],
     {Filled, Env1} = lists:mapfoldl(fun(Field, Acc) ->
-                                        fill_field(BaseSpan, Written, Namespace, Field, Acc)
+                                        fill_field(BaseSpan, {Written, WrittenBase}, Namespace,
+                                                   Field, Acc)
                                     end, Env, Missing),
     infer_named(Expr#e_constructor{base = undefined}, Names, FieldTypes, Constructed, undefined,
                 FieldSets ++ Filled, #fill{written = Written, namespace = Namespace,
                                            filled = Missing, binder = Binder}, Env1).
 
 %% A field filled from the namespace, which must declare its name; one
-%% under `Ernest` is refused as the toolchain's own (report §4.2).
-fill_field(Span, Written, Namespace, Field, Env) ->
+%% under `Ernest` is refused as the toolchain's own (report §4.2). Report
+%% §5.6: a fill takes no member, which no use site names (§4.5), and a
+%% field whose name in the namespace names one is refused saying so, the
+%% member named by its type's name as §11.5 prints it and the help giving
+%% the field beside the namespace as the source writes it: `compare` as the
+%% pun, which the use site's `compare` reaches the member through, and
+%% `negate` as the lambda over prefix `-`.
+fill_field(Span, {Written, WrittenBase}, Namespace, Field, Env) ->
     ernest_qualified(Span, "name", Namespace, Field, Env),
+    case is_member_name(Namespace, Field, Env) of
+        true ->
+            Given = case Field of
+                        compare -> "=compare";
+                        negate -> "negate = fn(x) = -x"
+                    end,
+            Member = member_text({tcon, Namespace, []}, Field, Env#env.type_state),
+            fail(Span, Written ++ " lacks " ++ atom_to_list(Field) ++ ": " ++ Member
+                       ++ " is a member, which a fill does not take", [],
+                 "add `" ++ Given ++ "` beside `.." ++ WrittenBase ++ "`");
+        false ->
+            ok
+    end,
     Declared = try lookup_value(Span, Namespace, Field, Env) of
                    {_, _, Env1} -> {ok, Env1}
                catch
@@ -7740,11 +7765,12 @@ written_member(_, _) ->
     none.
 
 %% Report §4.2, §4.5: whether Namespace.Name names a member, `Prelude.`
-%% before it or not: one of a type the module or the session declares,
-%% `Stack.compare`, `M.Stack.compare` in M; one of another module's type,
-%% `M.Stack.compare`, which M declares and the module M.Stack does not; or
-%% one of a prelude type, which its module declares unprefixed,
-%% `Int.compare`. The shell's `:type` asks it of a name (§11.2).
+%% before it or not: one the module or the session declares, `Stack.compare`
+%% and `M.Stack.compare` in M, `Int.compare` in int.ern; one of another
+%% module's type, `M.Stack.compare`, which M declares and the module M.Stack
+%% does not; or, outside its module, one of a prelude type that §9.6 lists,
+%% `Int.compare`, which that module declares, the module's own declarations
+%% deciding there. The shell's `:type` asks it of a name (§11.2).
 -spec is_member_name([atom()], atom(), env()) -> boolean().
 is_member_name([], _Name, _Env) ->
     false;
@@ -7757,23 +7783,14 @@ is_member_name(Namespace, Name, #env{namespace = OwnNamespace, local_values = Lo
     IsOwn = (Namespace =:= [MemberOf] orelse is_own_type_namespace(Namespace, OwnNamespace))
         andalso (is_map_key({MemberOf, Name}, LocalValues)
                  orelse session_name(values, {MemberOf, Name}, Env) =/= error),
-    IsUnprefixed = (Name =:= compare orelse Name =:= negate)
-        andalso is_prelude_type_module(Namespace),
     IsOwn orelse (is_map_key(QualifiedName, Globals)
-                  andalso (maps:get(QualifiedName, Declaring, Namespace) =/= Namespace
-                           orelse IsUnprefixed)).
-
-%% Report §4.2: whether Namespace is the module of a prelude type with
-%% members, the standard library's, which declares its compare and negate
-%% unprefixed; a prelude type without members takes no namespace.
-is_prelude_type_module([TypeName]) -> lists:member(TypeName, ern_prelude:member_types());
-is_prelude_type_module(_) -> false.
-
-%% Report §4.2, §4.5: in the module of a prelude type, its compare and
-%% negate are members, declared unprefixed, and no name a body writes: the
-%% unqualified name there is the prelude's, or none.
-is_unprefixed_member(Name, #env{namespace = Namespace}) ->
-    (Name =:= compare orelse Name =:= negate) andalso is_prelude_type_module(Namespace).
+                  andalso case maps:get(QualifiedName, Declaring, Namespace) of
+                              Namespace ->
+                                  Namespace =/= OwnNamespace
+                                      andalso ern_prelude:is_member(QualifiedName);
+                              _ ->
+                                  true
+                          end).
 
 reaching(compare) -> "`compare`";
 reaching(negate) -> "prefix `-`".
@@ -7812,10 +7829,7 @@ lookup_value(Span, [], Name, #env{locals = Locals, local_values = LocalValues} =
         {#{Name := Scheme}, _} ->
             {Scheme, var, Env};
         {_, #{Name := QualifiedName}} ->
-            case is_unprefixed_member(Name, Env) of
-                true -> lookup_outside(Span, Name, Env);
-                false -> local_global(QualifiedName, Env)
-            end;
+            local_global(QualifiedName, Env);
         _ ->
             lookup_outside(Span, Name, Env)
     end;
@@ -7888,8 +7902,7 @@ own_shortest(_, _) ->
 %% value's by a binding, a declaration of the module's or the session's,
 %% and a type's and a constructor's by a declaration.
 is_prelude_hidden("name", Name, #env{locals = Locals, local_values = LocalValues} = Env) ->
-    is_map_key(Name, Locals)
-        orelse (is_map_key(Name, LocalValues) andalso not is_unprefixed_member(Name, Env))
+    is_map_key(Name, Locals) orelse is_map_key(Name, LocalValues)
         orelse session_name(values, Name, Env) =/= error;
 is_prelude_hidden("type", Name, #env{local_types = LocalTypes} = Env) ->
     is_map_key(Name, LocalTypes) orelse session_name(types, Name, Env) =/= error;

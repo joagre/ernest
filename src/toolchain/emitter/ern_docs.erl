@@ -48,8 +48,8 @@ build(Namespace, Declarations, Env, SourceName) ->
 
 doc_entry(Declaration, Namespace, Env) ->
     {Line, _, _} = ern_diagnostic:span(ern_ast:span(Declaration)),
-    Member = member(Declaration, Namespace),
-    {doc_key(Declaration), erl_anno:new(Line),
+    Member = member(Declaration),
+    {doc_key(Declaration, Namespace), erl_anno:new(Line),
      doc_signature(Declaration, Member, ern_namespace:text(Namespace) ++ ".", Env),
      case doc_of(Declaration) of
          undefined -> none;
@@ -60,52 +60,46 @@ doc_entry(Declaration, Namespace, Env) ->
          false -> (doc_meta(Declaration, Member))#{private => true}
      end}.
 
-%% Report §4.5, §11.4: the type a declaration of the module Namespace is a
-%% member of, and the member, `{'Point', compare}` for `fn Point.compare`;
-%% in a prelude type's module, which declares that type's members
-%% unprefixed, `Int`'s `+` or `List`'s `compare`, that type; none for any
-%% other declaration.
-member(#fn_declaration{member_of = MemberOf, name = Name}, Namespace) ->
-    member(MemberOf, Name, Namespace);
-member(#foreign_fn_declaration{member_of = MemberOf, name = Name}, Namespace) ->
-    member(MemberOf, Name, Namespace);
-member(_, _) ->
+%% Report §4.5, §11.4: the type a declaration is a member of, and the
+%% member, `{'Point', compare}` for `fn Point.compare` and `{'Int', '+'}`
+%% for `fn Int.+` in int.ern; none for any other declaration.
+member(#fn_declaration{member_of = MemberOf, name = Name}) when MemberOf =/= undefined ->
+    {MemberOf, Name};
+member(#foreign_fn_declaration{member_of = MemberOf, name = Name}) when MemberOf =/= undefined ->
+    {MemberOf, Name};
+member(_) ->
     none.
 
-member(undefined, Name, [Type]) ->
-    case lists:member(Name, [compare, negate | ?USEROPS])
-         andalso lists:member(Type, ern_prelude:member_types()) of
-        true -> {Type, Name};
-        false -> none
-    end;
-member(undefined, _, _) ->
-    none;
-member(MemberOf, Name, _) ->
-    {MemberOf, Name}.
-
 %% A type declaration is a type entry; everything else is a function entry,
-%% under its Ernest name, a member's its type's and its own joined by `.`,
-%% and the arity of its unit's function, a requirement's members after its
-%% parameters (report §4.9). The unit names its functions by their
-%% position (§11.1); the documentation names them as the program does. The
-%% names the host gives every module, `module_info` and `record_info`, get
-%% a `$`, as no Ernest name can spell, so that the host's own documentation
-%% tools, which read the chunk, do not take one for the host's function.
-doc_key(#type_declaration{name = Name, params = Params}) -> {type, Name, length(Params)};
-doc_key(#abstract_declaration{declaration = #type_declaration{name = Name, params = Params}}) ->
+%% under its Ernest name, its qualified name past the module's namespace,
+%% a member's its type's and its own joined by `.` and, in a prelude type's
+%% module, which shares the type's namespace, its own alone, `compare` for
+%% `fn Int.compare` (§4.8); and the arity of its unit's function, a
+%% requirement's members after its parameters (report §4.9). The unit names
+%% its functions by their position (§11.1); the documentation names them as
+%% the program does. The names the host gives every module, `module_info`
+%% and `record_info`, get a `$`, as no Ernest name can spell, so that the
+%% host's own documentation tools, which read the chunk, do not take one
+%% for the host's function.
+doc_key(#type_declaration{name = Name, params = Params}, _) -> {type, Name, length(Params)};
+doc_key(#abstract_declaration{declaration = #type_declaration{name = Name, params = Params}}, _) ->
     {type, Name, length(Params)};
-doc_key(#foreign_type_declaration{name = Name, params = Params}) -> {type, Name, length(Params)};
+doc_key(#foreign_type_declaration{name = Name, params = Params}, _) ->
+    {type, Name, length(Params)};
 doc_key(#fn_declaration{member_of = MemberOf, name = Name, params = Params,
-                        requirement = Requirement}) ->
-    {function, ernest_name(MemberOf, Name), length(Params) + length(Requirement)};
+                        requirement = Requirement}, Namespace) ->
+    {function, ernest_name(Namespace, MemberOf, Name), length(Params) + length(Requirement)};
 doc_key(#foreign_fn_declaration{member_of = MemberOf, name = Name, params = Params,
-                                scheme = #scheme{requirement = Requirement}}) ->
-    {function, ernest_name(MemberOf, Name), length(Params) + length(Requirement)};
-doc_key(#let_declaration{name = Name}) ->
-    {function, ernest_name(undefined, Name), 0}.
+                                scheme = #scheme{requirement = Requirement}}, Namespace) ->
+    {function, ernest_name(Namespace, MemberOf, Name), length(Params) + length(Requirement)};
+doc_key(#let_declaration{name = Name}, Namespace) ->
+    {function, ernest_name(Namespace, undefined, Name), 0}.
 
-ernest_name(undefined, Name) -> function_atom(Name);
-ernest_name(MemberOf, Name) -> list_to_atom(atom_to_list(MemberOf) ++ "." ++ atom_to_list(Name)).
+ernest_name(Namespace, MemberOf, Name) ->
+    case lists:nthtail(length(Namespace), ern_canonical:qualified(Namespace, MemberOf, Name)) of
+        [Plain] -> function_atom(Plain);
+        [Type, Member] -> list_to_atom(atom_to_list(Type) ++ "." ++ atom_to_list(Member))
+    end.
 
 function_atom(module_info) -> 'module_info$';
 function_atom(record_info) -> 'record_info$';

@@ -8,7 +8,8 @@
 -module(ern_prelude).
 
 -export([equality_params/1, builtin_types/0, is_builtin/1, declared_types/0, values/0,
-         signature/1, parameters/1, member_types/0, is_member/1, is_runtime_ordered/1, docs/0,
+         signature/1, parameters/1, member_types/0, is_type_module/1, is_member/1,
+         is_runtime_ordered/1, docs/0,
          stdlib_interfaces/0, stdlib_files/0, stdlib_directory/0, set_stdlib_directory/1]).
 
 -include_lib("checker/include/ern_types.hrl").
@@ -706,6 +707,13 @@ parameters(QualifiedName) ->
 member_types() ->
     lists:usort([hd(QualifiedName) || {QualifiedName, _, _, _} <- values(),
                                       length(QualifiedName) > 1]).
+
+%% Report §4.2, §4.8: whether Namespace is the standard library module of
+%% one of those types, whose namespace it shares and whose members it
+%% declares with the type's name, `fn Float.+` in float.ern.
+-spec is_type_module([atom()]) -> boolean().
+is_type_module([TypeName]) -> lists:member(TypeName, member_types());
+is_type_module(_) -> false.
 
 %% Report §4.2, §4.5: whether a qualified name is a member a prelude type
 %% has, its compare, its negate or an operator, which its module declares

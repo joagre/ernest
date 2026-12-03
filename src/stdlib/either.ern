@@ -60,7 +60,8 @@
 /// ```
 ///
 /// since 0.5.0
-export fn compare(left : Either(e, a), right : Either(e, a)) : Ordering needs e.compare, a.compare =
+export fn Either.compare(left : Either(e, a),
+                         right : Either(e, a)) : Ordering needs e.compare, a.compare =
     match #(left, right) {
         #(Left(cause), Left(other)) -> compare(cause, other)
       | #(Left(_), Right(_)) -> Less
