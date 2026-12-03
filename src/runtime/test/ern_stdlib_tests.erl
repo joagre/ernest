@@ -2363,36 +2363,40 @@ sleep_receives_nothing_test() ->
         "}\n"),
     ?assertEqual(<<"5\ntrue\nwrapped\nrang\n3\n">>, Output).
 
-%% report §3.9, §6.5, §6.6, §6.9, §8.6, Appendix E.15: a sleep is a wait of
-%% the process that runs it, as `Address.call`'s is: a fault met in an
-%% adapted address's function on its way to the process reaches the
-%% process at that wait, as it reaches one waiting in a call, and a restart
-%% a supervisor asks for reaches a sibling there, which runs its function
-%% again. Each sleeps past the host's longest wait, 2^32 - 1 ms, which a
-%% sleep waits as any other time (§6.3), and what reaches it does not wait
-%% for the time. A regression test, written after the code; it does not
-%% cover a restart a supervisor of another node asks for
+%% report §3.9, §6.3, §6.5, §6.6, §6.9, §8.6, Appendix E.15: a sleep takes no
+%% message. A fault that an adapted address's function gives a process
+%% while it waits for a call's answer stands in its mailbox through that
+%% wait and through the sleep after it, and the process faults at the
+%% `receive` that reaches it; the fault is sent before the call is
+%% answered, by the process that answers it. A restart a supervisor asks
+%% for reaches a sibling that sleeps, which runs its function again. The
+%% sibling sleeps past the host's longest wait, 2^32 - 1 ms, which a sleep
+%% waits as any other time (§6.3), and the restart does not wait for the
+%% time. A regression test, written after the code, and again as the fault
+%% left every wait but a `receive`'s; it does not cover a restart a
+%% supervisor of another node asks for
 sleep_meets_a_fault_and_a_restart_test() ->
     {ok, Faulted} = ern_program:run(
-        "type Msg = Died(what : String, down : Down)\n"
-        "fn idle() : Unit = Clock.sleep(5000000000)\n"
-        "fn calling(callee : Address(Reply(Int))) : Unit = {\n"
-        "    let _ = Address.callForever(callee, fn(reply) = reply);\n"
-        "    Unit\n"
+        "type Msg = Ready(Reply(Unit)) | Slept | Died(Down)\n"
+        "fn napping(main : Address(Msg)) : Unit receiving Int = {\n"
+        "    Address.callForever(main, Ready);\n"
+        "    Clock.sleep(1);\n"
+        "    send(main, Slept);\n"
+        "    receive { _ -> Unit }\n"
         "}\n"
         "export fn main() : Unit receiving Msg = {\n"
-        "    let silent : Address(Reply(Int)) = spawn(fn() = receive { _ -> idle() });\n"
-        "    let waiting = spawnMonitored(idle, fn(d) = Died(what = \"sleep\", down = d));\n"
-        "    let called = spawnMonitored(fn() = calling(silent),"
-        " fn(d) = Died(what = \"call\", down = d));\n"
-        "    send(adapted(waiting, fn(n : Int) = 10 / n), 0);\n"
-        "    send(adapted(called, fn(n : Int) = 10 / n), 0);\n"
-        "    List.forEach([1, 2], fn(_) = receive {\n"
-        "        Died(what = name, down = d) -> Io.println(name <> \" \" <> Io.show(d.reason))\n"
-        "    })\n"
+        "    let me = self();\n"
+        "    let napper = spawnMonitored(fn() = napping(me), Died);\n"
+        "    receive {\n"
+        "        Ready(reply) -> {\n"
+        "            send(adapted(napper, fn(n : Int) = 10 / n), 0);\n"
+        "            answer(reply, Unit)\n"
+        "        }\n"
+        "    };\n"
+        "    receive { Slept -> Io.println(\"slept\") };\n"
+        "    receive { Died(d) -> Io.println(Io.show(d.reason)) }\n"
         "}\n"),
-    ?assertEqual([<<"call Fault(\"division by zero\")">>, <<"sleep Fault(\"division by zero\")">>],
-                 lists:sort(binary:split(Faulted, <<"\n">>, [global, trim]))),
+    ?assertEqual(<<"slept\nFault(\"division by zero\")\n">>, Faulted),
     {ok, Restarted} = ern_program:run(
         "type Msg = Began(String) | Boom\n"
         "let sup : Address(Supervisor.GroupMsg) = spawn(Supervisor.group(Supervisor.OneForAll,"
@@ -2414,6 +2418,34 @@ sleep_meets_a_fault_and_a_restart_test() ->
         " <> String.join(List.sort(again), \" \"))\n"
         "}\n"),
     ?assertEqual(<<"a b, a b\n">>, Restarted).
+
+%% report §6.8, §6.3, §6.9, Appendix E.15: a process whose function
+%% receives `Never`, with a `monitor` whose wrap faults, sleeps and calls
+%% on, its sleep and its wait for the call's answer meeting no fault, and
+%% faults with the wrap's cause where it calls a function whose mailbox
+%% type is a variable and which receives. The monitor is of a process that
+%% has ended, so its Down, and the wrap's fault, come at once. Written with
+%% the code
+never_receiving_meets_a_fault_at_a_receive_test() ->
+    {ok, Output} = ern_program:run(
+        "type Msg = Gone(Down) | Ended(Down) | Ask(Reply(Int))\n"
+        "fn drained() = receive { _ -> Unit }\n"
+        "fn quiet(victim : Process, main : Address(Msg)) : Unit receiving Never = {\n"
+        "    monitor(victim, fn(_) = fault(\"the wrap faulted\"));\n"
+        "    Clock.sleep(1);\n"
+        "    let n = Address.callForever(main, Ask);\n"
+        "    Io.println(\"slept and called: \" <> Int.toString(n));\n"
+        "    drained()\n"
+        "}\n"
+        "export fn main() : Unit receiving Msg = {\n"
+        "    let victim = Process.fromAddress(spawnMonitored(fn() = Unit, Gone));\n"
+        "    receive { Gone(_) -> Unit };\n"
+        "    let me = self();\n"
+        "    let _ = spawnMonitored(fn() = quiet(victim, me), Ended);\n"
+        "    receive { Ask(reply) -> answer(reply, 7) };\n"
+        "    receive { Ended(down) -> Io.println(Io.show(down.reason)) }\n"
+        "}\n"),
+    ?assertEqual(<<"slept and called: 7\nFault(\"the wrap faulted\")\n">>, Output).
 
 %% report §3.9, §6.5, Appendix E.15: an adapted address's function that
 %% sleeps, and so receives nothing, is applied on delivery by the process

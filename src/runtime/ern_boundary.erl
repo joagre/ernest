@@ -670,9 +670,9 @@ checker_loop(Behind, Heard, Descriptor, Bound, Cause) ->
                 %% report §8.4: the fault takes the message's place, but
                 %% that it goes straight to the receiver and can pass a
                 %% message that takes §6.5's one step more, and the
-                %% receiver faults at the wait that reaches it, as at a
-                %% fault of its own, which `restarting` restarts (§6.9),
-                %% its trace the receiver's stack there (§7.3)
+                %% receiver faults at the `receive` that reaches it, as at
+                %% a fault of its own, which `restarting` restarts (§6.9),
+                %% its trace the receiver's stack there (§6.3, §7.3)
                 %%
                 %% Report §8.4, §6.5: a receiver that is a resource's
                 %% process, or a foreign process the runtime did not start,

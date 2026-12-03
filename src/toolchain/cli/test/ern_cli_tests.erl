@@ -6489,11 +6489,11 @@ worker_faults_test() ->
                  lists:sort(binary:split(untraced(captured()), <<"\n">>,
                                          [global, trim]))).
 
-%% report §6.9, §11.2: a restarting function called in a monitor's
-%% wrap, which the runtime applies for the process the wrap delivers to,
-%% faults with `Fault("restart in a function the runtime applies")`, the
-%% fault of that process, which meets it at its next wait, and whose report
-%% shows it with the wrap's line. Written with the code
+%% report §6.9, §11.2: a restarting function called in a monitor's wrap,
+%% which the runtime applies for the process the wrap delivers to, faults
+%% with `Fault("restart in a function the runtime applies")`, the fault of
+%% that process, which meets it at the `receive` that reaches it, and whose
+%% report shows it with the wrap's line. Written with the code
 restart_in_a_wrap_test() ->
     Dir = tmp(),
     File = write(Dir, "wrapped.ern",

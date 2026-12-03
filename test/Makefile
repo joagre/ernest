@@ -303,8 +303,8 @@ service: measured $(ALONE)
 # spawn_monitored.txt and monitor.txt.
 # restarting: entering restarting beside the host's try,
 # ern_restarting_costs, in build/bench/restarting.txt.
-# burst: four bursts against their size, ern_burst_costs, in
-# build/bench/burst.txt.
+# burst: four bursts against their size, and a call's wait and a sleep's
+# against the messages waiting, ern_burst_costs, in build/bench/burst.txt.
 # foreign: the pieces of a foreign call, and the host's call, the foreign
 # fn and the look's key by one process, by eight at once and by one on each
 # of the host's schedulers, ern_foreign_costs, in build/bench/foreign.txt.

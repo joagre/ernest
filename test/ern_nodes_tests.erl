@@ -1011,16 +1011,16 @@ export fn main() : Unit receiving Down = {
 %% report §7.4, §12.5, §7.3: at a full table of processes, which a node's
 %% `limits` makes small, the process that took a request lives on: the
 %% reaper's spawn, and the clock's delivery of an alarm, whose recipient
-%% faults at its wait, fault with `Fault("error:system_limit")`, and the
-%% per-request processes of `Fs`, `Tcp` and `Os` answer
-%% `Left(Other("error:system_limit"))`. A probe takes each step at the
-%% full table, asking the entry process for it, and where it faults
-%% `restarting` runs it again in the same process, so that the table stays
-%% full; each kind is asked twice, the process that took it answering
-%% again. Report §10, §12.9: a `kill` is a message to a process of the
-%% runtime's own, there from the run's start, and needs no room, so a kill
-%% at the full table makes room, and once the killed process has ended,
-%% which a call on it shows, a spawn takes its place.
+%% faults at its `receive`, fault with `Fault("error:system_limit")`, and
+%% the per-request processes of `Fs`, `Tcp` and `Os` answer
+%% `Left(Other("error:system_limit"))`. A probe takes each step at the full
+%% table, asking the entry process for it, and where it faults `restarting`
+%% runs it again in the same process, so that the table stays full; each
+%% kind is asked twice, the process that took it answering again. Report
+%% §10, §12.9: a `kill` is a message to a process of the runtime's own,
+%% there from the run's start, and needs no room, so a kill at the full
+%% table makes room, and once the killed process has ended, which a call on
+%% it shows, a spawn takes its place.
 %%
 %% Report §8.6, §11.2: a program that fills its table and faults ends with
 %% its fault reported, its end telling its subscriber of
@@ -1499,8 +1499,8 @@ export fn main() : Unit = {
 %%
 %% A regression test, written after the code, whose delivery of each report
 %% was a process of its own, which the full table refused, faulting the
-%% subscriber at its wait. It does not cover a wrap that does not finish,
-%% which delays its subscriber's reports alone
+%% subscriber. It does not cover a wrap that does not finish, which delays
+%% its subscriber's reports alone
 fault_reports_at_a_full_table_test_() ->
     ern_harness:nodes_test({waits, 2}, fun fault_reports_at_a_full_table/1).
 
@@ -8521,12 +8521,12 @@ refused_build_load(Base) ->
 %% report §6.5, §8.4, §6.9, §8.7: a fault in an adapted address's function,
 %% applied where the address was made as a message from another node
 %% arrives, takes the message's place in the target's mailbox: the
-%% restarting target faults at its wait, is reported restarted with the
-%% cause, and its new run takes the next message; the sender goes on, its
-%% target's three restarts within a minute the scenario's and no bound. A
-%% regression test, written after the fix (the log's *MVP 3.1 Read*): the
-%% fault killed the target by an exit signal, so it ended without a restart,
-%% and the next message was lost
+%% restarting target faults at the `receive` that reaches it, is reported
+%% restarted with the cause, and its new run takes the next message; the
+%% sender goes on, its target's three restarts within a minute the
+%% scenario's and no bound. A regression test, written after the fix
+%% (the log's *MVP 3.1 Read*): the fault killed the target by an exit
+%% signal, so it ended without a restart, and the next message was lost
 adapted_fault_test_() ->
     ern_harness:nodes_test({waits, 11}, fun adapted_fault/1).
 
@@ -8628,15 +8628,15 @@ adapted_fault(Base) ->
 
 %% report §6.9, §6.5: a monitor made in an adapted address's function that
 %% the node that made the address applies for a sender on b, over a target
-%% on b, is the monitor of the process kept for the address, and a fault in
-%% its wrap is that process's, which meets it at its next wait, in the
-%% function; that is a fault in the function, and so the target's, which
-%% takes it as a message and faults with the wrap's cause, its node writing
-%% the fault's line. The function waits in a call never answered as the
-%% victim it monitors is stopped. Written before the fix, on which it
-%% failed (the log's *A Wrap's Fault Met in the Function Is the Target's*):
-%% the fault was sent to the kept process as an exit signal, which ended it,
-%% and the target was never told
+%% on b, is the monitor of the process kept for the address. A fault in its
+%% wrap, given that process while the function waits in a call never
+%% answered, goes straight to the target, as a fault in the function does:
+%% the target takes it as a message and faults with the wrap's cause, its
+%% node writing the fault's line, and the program on a ends with no fault.
+%% Written before the fix, on which it failed (the log's *A Wrap's Fault Met
+%% in the Function Is the Target's*): the fault was sent to the kept process
+%% as an exit signal, which ended it, and the target was never told; and
+%% again as the kept process's fault went straight to its target
 kept_wrap_fault_test_() ->
     ern_harness:nodes_test({waits, 7}, fun kept_wrap_fault/1).
 
@@ -8693,7 +8693,7 @@ export fn main() : Unit receiving MainMsg = {
 }
 
 // Report §6.9, §6.5: the monitor is the kept process's, and its wrap's
-// fault is met at the call's wait, a fault in the function.
+// fault goes to the target while the function waits in the call.
 fn watching(main : Address(MainMsg), victim : Process) : (Int) -> TargetMsg =
     fn(n : Int) = {
         monitor(victim, fn(_) = fault(\"the wrap faulted\"));
@@ -8721,28 +8721,28 @@ fn serve() : Unit receiving TargetMsg =
 
 %% report §6.5, §6.9: a monitor made in an adapted address's function that
 %% the node that made the address applies for a sender on b, over a target
-%% on b, is the monitor of the process kept for the address. Where the
-%% function has returned before its wrap's fault is met, the process meets
-%% it at its wait for its next message, and the fault is the target's as a
-%% fault in the function is, taking no message's place: the target takes the
-%% message the function was applied to and then faults with the wrap's
-%% cause, its node writing the fault's line with the wrap's trace.
+%% on b, is the monitor of the process kept for the address, and a fault in
+%% its wrap goes from the wrap's delivery straight to the target, taking no
+%% message's place, before the function returns: the target faults with
+%% the wrap's cause, its node writing the fault's line with the wrap's
+%% trace, and never takes the message the function answers after it.
 %%
 %% The order is held without a time: the function monitors a process that
 %% has ended, whose Down is delivered at once, and waits in foreign code,
 %% which is no wait of Ernest's, until the delivery that applies the wrap
-%% has ended. The host orders what one process sends another, so the fault
-%% that delivery sent the kept process is in its mailbox by then, and the
-%% function returns before the worker can tell the process to stop. Written
-%% before the fix, on which it failed (the log's *A Wrap's Fault After the
-%% Function Is the Target's*): the process's loop between messages did not
-%% read the fault, which went with the process at the worker's stop
+%% has ended, the fault sent to the target by then. What the function
+%% answers then follows the fault over the one connection from a to b.
+%% Written before the fix, on which it failed (the log's *A Wrap's Fault
+%% After the Function Is the Target's*): the process's loop between
+%% messages did not read the fault, which went with the process at the
+%% worker's stop; and again as the kept process's fault went straight to
+%% its target
 kept_wrap_fault_after_return_test_() ->
     ern_harness:nodes_test({waits, 7}, fun kept_wrap_fault_after_return/1).
 
 kept_wrap_fault_after_return(Base) ->
     target_faulted(Base, kept_returned(filename:join(Base, "build")),
-                   "the target took 1\nthe target ended: Fault(\"the wrap faulted\")\n",
+                   "the target ended: Fault(\"the wrap faulted\")\n",
                    "the process of KeptReturned.main:18 faulted: the wrap faulted, spawned"
                    " by the peer a\n    KeptReturned.watching:41\n").
 
@@ -8751,7 +8751,7 @@ kept_wrap_fault_after_return(Base) ->
 %% to an adapted address over the target made here, whose function monitors
 %% a process that has ended with a wrap that faults, waits in the host
 %% module ern_kept_held until the wrap's delivery has ended, and returns;
-%% the program says what the target took and how it ended. Built in Root
+%% the program says what the target took, if anything, and how it ended. Built in Root
 %% with the host module beside it: one step. Answers its compiled form.
 kept_returned(Root) ->
     ok = filelib:ensure_path(Root),
@@ -8770,7 +8770,7 @@ told(Holder) ->
     'Unit'.
 
 %% In the function: until the wrap's delivery has ended, after the fault it
-%% sent this process.
+%% sent the target.
 until_delivered() ->
     receive {wrapped, Delivery} -> ok end,
     MonitorRef = erlang:monitor(process, Delivery),
@@ -8810,8 +8810,8 @@ export fn main() : Unit receiving MainMsg = {
 
 // Report §6.9, §6.5: the monitor is the kept process's, of a process that
 // has ended, so its Down is delivered at once; the function waits in
-// foreign code until the wrap's delivery has ended, and returns with the
-// wrap's fault in the kept process's mailbox.
+// foreign code until the wrap's delivery has ended, and returns once the
+// wrap's fault has gone to the target.
 fn watching(victim : Process) : (Int) -> TargetMsg =
     fn(n : Int) = {
         let holder = holder();
@@ -8823,14 +8823,15 @@ fn watching(victim : Process) : (Int) -> TargetMsg =
         Got(n)
     }
 
-fn heard() : Unit receiving MainMsg = {
+fn heard() : Unit receiving MainMsg =
     receive {
-        Took(n) -> Io.println(\"the target took \" <> Int.toString(n))
-    };
-    receive {
-        Ended(Down(=reason)) -> Io.println(\"the target ended: \" <> Io.show(reason))
+        Took(n) -> {
+            Io.println(\"the target took \" <> Int.toString(n));
+            heard()
+        }
+      | Ended(Down(=reason)) ->
+            Io.println(\"the target ended: \" <> Io.show(reason))
     }
-}
 
 fn serve(main : Address(MainMsg)) : Unit receiving TargetMsg =
     receive {

@@ -338,7 +338,9 @@ make bench      # what each of a few operations costs in Ernest beside the same 
                 # monitors of processes that end, callers of one process that end,
                 # deliveries in flight to one process, started and delivered, and a
                 # process's alarms firing at once, each element's time beside the smallest
-                # burst's, in burst.txt; then what each piece of a foreign call adds to the
+                # burst's, and 1,000 calls and 1,000 sleeps of no time with no messages and
+                # with 80,000 waiting, in a process and in a restarting function of it, in
+                # burst.txt; then what each piece of a foreign call adds to the
                 # host's call, by the type of its result, a model of a foreign fn a piece
                 # at a time, each operation alone, and the host's call, the foreign fn and
                 # the look's key by one process, by eight at once and by one on each of the

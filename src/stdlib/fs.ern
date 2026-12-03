@@ -617,7 +617,10 @@ export fn sync(path : Path, ms : Int) : Either(Io.Error, Unit) =
     asked(fn(reply) = Sync(=path, =reply), ms)
 
 // Report Appendix E.17: the request asked of the file system's process,
-// and `Left(Timeout)` where it does not answer within the milliseconds.
+// and `Left(Timeout)` where it does not answer within the milliseconds. The
+// caller holds the time, by `Address.call`: the file system's process never
+// ends, and the host's file operation it makes cannot be stopped from
+// inside it, so it could hold no time of its own.
 fn asked(request : (Reply(Either(Io.Error, a))) -> Msg, ms : Int) : Either(Io.Error, a) =
     timed(ms, fn() = Optional.withDefault(Address.call(reference, request, ms), Left(Io.Timeout)))
 
@@ -629,14 +632,18 @@ fn timed(ms : Int, call : () -> Either(Io.Error, a)) : Either(Io.Error, a) =
 
 // Report Appendix E.17, E.21: a call without a time of its own, whose
 // request carries the time its callee answers within, and whose wait
-// `Process.status` reads as limited; `None` where its callee had ended.
+// `Process.status` reads as limited; `None` where its callee had ended. The
+// callee holds the time, by the time in the request, since an answer it
+// gives at its time must not be lost to a caller that stopped waiting.
 foreign fn callLimited(address : Address(m), request : (Reply(a)) -> m) : Optional(a) =
     "ern_rt:call_limited/2"
 
 // Report Appendix E.17, E.21: a call of an open file with a time of its own,
 // above 0, whose wait `Process.status` reads as limited: its answer,
 // `Left(Timeout)` once the milliseconds pass, or `Left(Closed)` where the
-// open file had ended or ends before it answers.
+// open file had ended or ends before it answers. The caller holds the time,
+// as `asked` does, and the open file can end, so `Left(Closed)` is told
+// from `Left(Timeout)`, which `Address.call`'s one `None` cannot do.
 foreign fn callTimed(file : Address(FileMsg),
                      request : (Reply(Either(Io.Error, a))) -> FileMsg,
                      ms : Int) : Either(Io.Error, a) =

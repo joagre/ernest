@@ -159,11 +159,19 @@ load_deadlock_test() ->
 %% waits for the evaluator ends as where a binding faults: the evaluator
 %% and every process the evaluation started killed and nothing loaded, so
 %% that the same load evaluates the bindings again. The binding kills its
-%% caller, and then a process its caller monitors through a wrap that
-%% faults, and holds the evaluation for ever. A regression test, written
-%% after the code: the evaluator and what it started ran on past a killed
-%% caller, and the program deadlocked waiting for them; a restart asked for
-%% at the wait is load_caller_restarts_test's
+%% caller and holds the evaluation for ever.
+%%
+%% Report §6.3, §6.9, §8.6, Appendix E.28: a fault that stands in the
+%% caller's mailbox does not end the load. The second load's binding kills
+%% a process its caller monitors through a wrap that faults, and holds the
+%% evaluation for ever: the caller waits on, until the runtime finds the
+%% deadlock and faults the evaluator in its place, and then meets the
+%% wrap's fault at the `receive` after the load.
+%%
+%% A regression test, written after the code: the evaluator and what it
+%% started ran on past a killed caller, and the program deadlocked waiting
+%% for them; and again as the fault left every wait but a `receive`'s. A
+%% restart asked for at the wait is load_caller_restarts_test's
 load_caller_ends_test() ->
     Dir = tmp(),
     Lib = filename:join(Dir, "lib"),
@@ -207,12 +215,13 @@ load_caller_ends_test() ->
                  "    ended();\n"
                  "    undone();\n"
                  "    let _ = spawnMonitored(\n"
-                 "        fn() = {\n"
+                 "        fn() : Unit receiving Int = {\n"
                  "            let watched : Address(Int) ="
                  " spawn(fn() : Unit receiving Int = receive { _ -> Unit });\n"
                  "            monitor(Process.fromAddress(watched),"
                  " fn(_) = fault(\"the watched process ended\"));\n"
-                 "            shown()\n"
+                 "            shown();\n"
+                 "            receive { _ -> Unit }\n"
                  "        },\n"
                  "        Ended\n"
                  "    );\n"
@@ -239,6 +248,7 @@ load_caller_ends_test() ->
                   <<"Killed">>,
                   <<"1">>,
                   <<"Cut's bindings evaluated">>,
+                  <<"Left(Io.Other(\"Plug.Cut.cut:21 faulted: deadlock\"))">>,
                   <<"Fault(\"the watched process ended\")">>,
                   <<"1">>,
                   <<"Cut's bindings evaluated">>,

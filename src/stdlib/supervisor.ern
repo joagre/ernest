@@ -15,10 +15,11 @@
 /// siblings has restarted or ended, so a call to it after its fault is answered
 /// by the group restarted whole.
 ///
-/// **When a sibling restarts.** A sibling restarts at its next wait, a
-/// `receive` or a call waiting for its answer, and runs on until then; a
-/// sibling that never waits never restarts. It keeps its address, and its
-/// mailbox is emptied, as every restart empties it (report §6.9).
+/// **When a sibling restarts.** A sibling restarts at its next wait, in a
+/// `receive`, in `Clock.sleep`, for a call's answer or for a load's, and runs
+/// on until then; a sibling that never waits never restarts. It keeps its
+/// address, and its mailbox is emptied, as every restart empties it (report
+/// §6.9).
 ///
 /// **The limit.** A group whose children fault more often than `limit` allows
 /// faults itself. A supervisor that is itself a child of another group then

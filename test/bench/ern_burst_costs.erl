@@ -10,16 +10,23 @@
 %% and the clock's bookkeeping once grew with the burst (the log's *The Rows
 %% That Grew*), and nothing had measured a burst against its size.
 %%
-%% Measured, in burst.txt, each burst at three sizes, in nanoseconds an
-%% element, beside the smallest size's as a ratio, so that a cost that
-%% grows faster than the burst shows as a ratio that rises with the size:
-%% one process's monitors of processes that then end, until it has
-%% received every Down; callers that each monitor one process and then
-%% end, until the reaper has let every monitor go; deliveries of Downs in
-%% flight to one process, each wrap waiting for a word, started until
-%% every wrap waits, then delivered once each is given its word, until
-%% every Down is received; and one process's alarms at one time, which
-%% fire as the clock is set to it, until every alarm has fired.
+%% Measured, in burst.txt, each of four bursts at three sizes, in
+%% nanoseconds an element, beside the smallest size's as a ratio, so that a
+%% cost that grows faster than the burst shows as a ratio that rises with
+%% the size: one process's monitors of processes that then end, until it has
+%% received every Down; callers that each monitor one process and then end,
+%% until the reaper has let every monitor go; deliveries of Downs in flight
+%% to one process, each wrap waiting for a word, started until every wrap
+%% waits, then delivered once each is given its word, until every Down is
+%% received; and one process's alarms at one time, which fire as the clock
+%% is set to it, until every alarm has fired.
+%%
+%% Report §10, §12.9: a call's wait and a sleep's read none of the
+%% messages that wait in the caller's mailbox but a restart asked for, so
+%% 1,000 calls of a process that answers at once and 1,000 sleeps of no
+%% time cost the same with none waiting and with 80,000, in a process that
+%% runs no restarting function and in one that does, whose waits a restart
+%% can be asked of (ern_rt's asked_before/0).
 %%
 %% Each row is the median of seven runs, with their range, each run
 %% measuring every burst at every size once, in turn, so that what drifts
@@ -29,9 +36,12 @@
 
 -export([main/1]).
 
-%% The runs of each row, and the sizes of each burst.
+%% The runs of each row, and the sizes of each burst; and the messages
+%% waiting beside each wait, and the waits measured at each.
 -define(RUNS, 7).
 -define(COUNTS, [1000, 5000, 25000]).
+-define(WAITING, [0, 80000]).
+-define(WAITS, 1000).
 %% A spawn site, as the compiler supplies one (report §6.9).
 -define(SITE, <<"Burst.costs:1">>).
 %% The farthest the clock arms a host's timer for at once, in milliseconds
@@ -48,32 +58,38 @@ main([Directory]) ->
              [ern_costs:table(Title,
                               [{row(Count, Elements),
                                 [maps:get({Title, Count}, Run) || Run <- Runs]}
-                               || Count <- ?COUNTS],
+                               || Count <- Counts],
                               ratio)
-              || {Titles, Elements, _} <- Bursts, Title <- Titles]),
+              || {Titles, Elements, _, Counts} <- Bursts, Title <- Titles]),
     io:format("~ts", [Text]),
     ok = file:write_file(filename:join(Directory, "burst.txt"), Text),
     halt(0).
 
-%% Each burst: the title of each of its times, what it counts, and its
-%% measure in a launch, which gives each time and the count it is of.
+%% Each burst: the title of each of its times, what it counts, its measure
+%% in a launch, which gives each time and the count of what it timed, and
+%% its sizes.
 bursts() ->
     [{["one process monitoring processes that end, ns a process"],
-      "processes", ern_costs:launched(fun monitored_ends/1)},
+      "processes", ern_costs:launched(fun monitored_ends/1), ?COUNTS},
      {["callers of one process that end, ns a caller"],
-      "callers", ern_costs:launched(fun callers_ending/1)},
+      "callers", ern_costs:launched(fun callers_ending/1), ?COUNTS},
      {["deliveries in flight to one process, started, ns a delivery",
        "deliveries in flight to one process, delivered, ns a delivery"],
-      "deliveries", ern_costs:launched(fun deliveries/1)},
+      "deliveries", ern_costs:launched(fun deliveries/1), ?COUNTS},
      {["one process's alarms firing at once, ns an alarm"],
-      "alarms", fun alarms/1}].
+      "alarms", fun alarms/1, ?COUNTS},
+     {["1,000 calls, ns a call", "1,000 calls in a restarting function, ns a call"],
+      "messages waiting", ern_costs:launched(fun calls_waiting/1), ?WAITING},
+     {["1,000 sleeps of 0 ms, ns a sleep",
+       "1,000 sleeps of 0 ms in a restarting function, ns a sleep"],
+      "messages waiting", ern_costs:launched(fun sleeps_waiting/1), ?WAITING}].
 
 %% One run: every burst at each size, in turn, each of its times in
 %% nanoseconds an element, by its title and size.
 run(Bursts) ->
-    maps:from_list([{{Title, Count}, Nanoseconds / Count}
-                    || {Titles, _, Measure} <- Bursts, Count <- ?COUNTS,
-                       {Title, {Nanoseconds, _}} <- lists:zip(Titles, Measure(Count))]).
+    maps:from_list([{{Title, Count}, Nanoseconds / Timed}
+                    || {Titles, _, Measure, Counts} <- Bursts, Count <- Counts,
+                       {Title, {Nanoseconds, Timed}} <- lists:zip(Titles, Measure(Count))]).
 
 row(Count, Elements) ->
     io_lib:format("~B ~s", [Count, Elements]).
@@ -183,6 +199,63 @@ alarms_firing(Time, Count) ->
                                       end),
     ern_rt:untimed(),
     [Measured].
+
+%% Report §10, §12.9, §6.6: ?WAITS calls of a process that answers at once,
+%% with Waiting messages in the caller's mailbox, in the entry process and
+%% then in a restarting function of it, the messages taken out after each.
+calls_waiting(Waiting) ->
+    ern_rt:timed(),
+    Callee = ern_rt:spawn(fun answering/0, ?SITE),
+    Calls = fun() ->
+                filled(Waiting),
+                Measured = ern_costs:timed(?WAITS, ern_costs:looped(fun(_) -> asked(Callee) end)),
+                emptied(),
+                Measured
+            end,
+    Plain = Calls(),
+    Restarting = (ern_rt:restarting('Unlimited', Calls))(),
+    Callee ! stop,
+    ern_rt:untimed(),
+    [Plain, Restarting].
+
+%% A call as the compiler writes `Address.call`'s, answered with `Unit`.
+asked(Callee) ->
+    {'Some', 'Unit'} = ern_rt:call(Callee, fun(Reply) -> {ask, Reply} end, 60000, none).
+
+answering() ->
+    receive
+        {ask, Reply} -> ern_rt:answer(Reply, 'Unit'), answering();
+        stop -> 'Unit'
+    end.
+
+%% Appendix E.15, report §10, §12.9: ?WAITS sleeps of no time, with
+%% Waiting messages in the sleeper's mailbox, in the entry process and then
+%% in a restarting function of it.
+sleeps_waiting(Waiting) ->
+    ern_rt:timed(),
+    Sleep = ern_costs:looped(fun(_) -> ern_rt:sleep(0) end),
+    Sleeps = fun() ->
+                 filled(Waiting),
+                 Measured = ern_costs:timed(?WAITS, Sleep),
+                 emptied(),
+                 Measured
+             end,
+    Plain = Sleeps(),
+    Restarting = (ern_rt:restarting('Unlimited', Sleeps))(),
+    ern_rt:untimed(),
+    [Plain, Restarting].
+
+%% Count messages in the calling process's mailbox, and then none. The
+%% process is collected once they are there, so that the collection the
+%% messages bring the heap, which is the host's and no wait's, falls before
+%% the waits are timed.
+filled(Count) ->
+    [self() ! {waiting, Order} || Order <- lists:seq(1, Count)],
+    true = erlang:garbage_collect(),
+    ok.
+
+emptied() ->
+    receive {waiting, _} -> emptied() after 0 -> ok end.
 
 %% Count processes the runtime started, each waiting for its word to
 %% return.

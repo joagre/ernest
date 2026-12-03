@@ -188,7 +188,9 @@ foreign fn system(name : Foreign.Term) : Address(Msg) =
 // Report Appendix E.18, E.21: a call without a time of its own, whose
 // request carries the time its callee answers within, and whose wait
 // `Process.status` reads as limited; `None` where its callee had ended, or
-// ends before it answers, however it ends.
+// ends before it answers, however it ends. The callee holds the time, by
+// the time in the request, since an answer it gives at its time must not
+// be lost to a caller that stopped waiting.
 foreign fn callLimited(address : Address(m), request : (Reply(a)) -> m) : Optional(a) =
     "ern_rt:call_limited/2"
 

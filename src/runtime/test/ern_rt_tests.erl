@@ -2424,13 +2424,13 @@ live_leaves_out_the_ended_test() ->
 %% report §6.9, §12.9: a restarting function called where the runtime
 %% applies a function for another process faults with its cause before
 %% anything of a restart begins: in a monitor's wrap, the fault of the
-%% process the wrap delivers to, met at its next wait; in an adapted
-%% address's function that the process kept for the address applies on
-%% delivery, the target's; and so where the target is on another node and
-%% the kept process acts for none, as the function itself sees, that target
-%% being out of reach here (§6.5). An adapted address's function that a
-%% send applies runs in the sender, and restarts there. Written with the
-%% code
+%% process the wrap delivers to, met at the `receive` that reaches it
+%% (§6.3); in an adapted address's function that the process kept for the
+%% address applies on delivery, the target's; and so where the target is on
+%% another node and the kept process acts for none, as the function itself
+%% sees, that target being out of reach here (§6.5). An adapted address's
+%% function that a send applies runs in the sender, and restarts there.
+%% Written with the code
 restart_where_the_runtime_applies_test() ->
     Self = self(),
     Far = ern_helpers:far_process(),
@@ -2469,7 +2469,8 @@ restart_where_the_runtime_applies_test() ->
 
 %% report §6.9, §10, §12.9, Appendix E.15: a restarting function called in
 %% any wrap the process of a delivery applies faults so, an alarm's as a
-%% monitor's, the fault the recipient's, met at its next wait. A
+%% monitor's, the fault the recipient's, met at the `receive` that reaches
+%% it (§6.3). A
 %% regression test, written after the report named every such wrap (the
 %% log's *The Release Review Before 0.7.0*, *The round*): the code applied
 %% the rule to each delivery already (counted_link/3)
@@ -2945,7 +2946,8 @@ retyped_address_bad_message_test() ->
 
 %% report §6.5, §8.4, §6.9: a fault in the function of an adapted address
 %% over such an address is the fault of the process the address names,
-%% which a restarting one meets at its wait and is restarted for, and the
+%% which a restarting one meets at the `receive` that reaches it and is
+%% restarted for, and the
 %% check in front of that process lives on, so that what foreign code sends
 %% it afterwards reaches the process's next run
 retyped_address_fault_in_function_test() ->
@@ -3100,7 +3102,8 @@ note_address() ->
     address_at(note_message(), <<"QMsg">>).
 
 %% report §6.5, §7.4: a fault in the function is the target's, which faults
-%% at its wait, and the process that sent the message goes on
+%% at the `receive` that reaches it, and the process that sent the message
+%% goes on
 adapted_fault_test() ->
     Self = self(),
     ok = ern_rt:run_main(
@@ -3118,7 +3121,8 @@ adapted_fault_test() ->
 
 %% report §6.5, §8.4, §6.9: a fault in an adapted address's function takes
 %% the message's place in the target's mailbox, and a restarting target
-%% faults at its wait, is reported restarted with the cause, and its new
+%% faults at the `receive` that reaches it, is reported restarted with the
+%% cause, and its new
 %% run takes the next message; the sender goes on. A regression test,
 %% written after the fix: the fault killed the target by an exit signal,
 %% which the restart never saw, so the target ended without a restart and
@@ -4195,9 +4199,10 @@ subscribe(Tty) ->
 %% outermost's; once the outermost returns, the process is not restarting,
 %% the alias has gone and no restart can be asked of it. A regression
 %% test, written after the code (the log's *The Rows That Grew*, the
-%% process's own question read from its dictionary), and again as the
-%% alias left its row for the dictionary; it does not cover a request to
-%% restart that comes as the function returns, which nothing here orders
+%% process's own question read from its dictionary), again as the alias
+%% left its row for the dictionary, and again as the count of asks joined
+%% it there; it does not cover a request to restart that comes as the
+%% function returns, which nothing here orders
 restarting_marks_its_process_test() ->
     Self = self(),
     ok = ern_rt:run_main(
@@ -4205,8 +4210,10 @@ restarting_marks_its_process_test() ->
                Pid = erlang:self(),
                Marks = fun() ->
                            Alias = case erlang:process_info(Pid, {dictionary, '$ern_start'}) of
-                                       {_, {_, Reference}} -> is_reference(Reference);
-                                       _ -> false
+                                       {_, {restartable, _, Reference, _, _}} ->
+                                           is_reference(Reference);
+                                       _ ->
+                                           false
                                    end,
                            {ern_rt:is_restarting(), Alias, ern_rt:start_cause()}
                        end,
@@ -4347,6 +4354,429 @@ started() ->
     ern_rt:timed(),
     receive {started, Cause} -> ern_rt:untimed(), Cause end.
 
+%% report §6.3, §8.4, §6.5, §6.6, Appendix E.15, E.28: a fault that stands
+%% in a process's mailbox is met at no sleep, no call's wait and no load's
+%% wait, and is met at the `receive` that reaches it, after the message
+%% before it, which a clause matches. The fault is a bad message's, which
+%% the check in front of the process makes as foreign code sends it
+%% (§8.4). It and the message before it stand in the mailbox while the
+%% process waits in a wait of the test's, which takes neither, and the
+%% process sleeps, calls and loads once both stand. Written with the code
+fault_met_at_a_receive_alone_test() ->
+    Self = self(),
+    Unit = unit_calling('ern@zz_fault_stands', constant_bound),
+    try
+        ok = ern_rt:run_main(
+               fun() ->
+                   EntryProcess = erlang:self(),
+                   Callee = ern_rt:spawn(fun answering/0, <<"M.callee:2">>),
+                   Ask = fun(Reply) -> {ask, Reply} end,
+                   Run = fun() ->
+                             receive go -> ok end,
+                             'Unit' = ern_rt:sleep(1),
+                             Called = ern_rt:call(Callee, Ask, 60000),
+                             Forever = ern_rt:call_forever(Callee, Ask),
+                             {evaluated, _} = ern_rt:evaluate([Unit], <<"M.load:4">>, none),
+                             EntryProcess ! {went_on, {Called, Forever}},
+                             Took = receive
+                                        {'$ern_fault', Fault} -> erlang:throw(Fault);
+                                        {first, Number} -> Number
+                                    end,
+                             EntryProcess ! {took, Took},
+                             waiting()
+                         end,
+                   Target = ern_rt:spawn_monitored(Run, fun(Down) -> {ended, Down} end,
+                                                   <<"M.target:3">>),
+                   Pid = ern_rt:process_of(Target),
+                   ok = ern_waits:waiting(Pid),
+                   ern_rt:send(Target, {first, 1}),
+                   Int = {address, int, <<"message does not match Int">>, <<"the hash of Int">>},
+                   ern_boundary:expose(Int, Target) ! <<"no Int">>,
+                   ok = ern_waits:queued(Pid, 2),
+                   Pid ! go,
+                   WentOn = receive {went_on, Answers} -> Answers end,
+                   Took = receive {took, Number} -> Number end,
+                   Ended = receive {ended, {'Down', _, Reason, _}} -> Reason end,
+                   ern_rt:kill(Callee),
+                   Self ! {met, {WentOn, Took, Ended}}
+               end, <<"main">>, ern_helpers:quiet())
+    after
+        code:purge(Unit),
+        code:delete(Unit)
+    end,
+    ?assertEqual({{{'Some', 'Unit'}, 'Unit'}, 1, {'Fault', <<"message does not match Int">>}},
+                 ern_waits:wait(met)).
+
+%% A callee that answers each call `Unit`.
+answering() ->
+    receive {ask, Reply} -> ern_rt:answer(Reply, 'Unit') end,
+    answering().
+
+%% report §6.9, Appendix E.22, E.15, §6.6: a child asked to restart while
+%% it waits in a call that is never answered, while it sleeps, and while it
+%% runs towards either, restarts at once and once: its new run, `Asked`,
+%% waits again with the ask's priority message taken and counted, and no
+%% second restart comes. A child runs towards its wait from a wait of the
+%% test's, which takes no ask, so that the ask comes before the call or the
+%% sleep notes the reference it is taken by. Written with the code
+restart_reaches_every_wait_test() ->
+    Self = self(),
+    Cases = [{Wait, When} || Wait <- [call, sleep], When <- [waiting, towards]],
+    ok = ern_rt:run_main(
+           fun() ->
+               EntryProcess = erlang:self(),
+               Silent = ern_rt:spawn(fun() -> receive never -> ok end end, <<"M.silent:1">>),
+               Self ! {restarts, [restarted(EntryProcess, Silent, Case) || Case <- Cases]},
+               ern_rt:kill(Silent)
+           end, <<"main">>, ern_helpers:quiet()),
+    ?assertEqual([{Case, ['First', 'Asked'], {1, 1}, []} || Case <- Cases],
+                 ern_waits:wait(restarts)).
+
+%% The restarts of restart_reaches_every_wait_test's child in one case: its
+%% starts' causes, its count of asks and of priority messages taken once it
+%% waits again, and the starts after that, which the host orders before
+%% its end.
+restarted(EntryProcess, Silent, {Wait, When} = Case) ->
+    Waited = fun() ->
+                 case Wait of
+                     call -> ern_rt:call_forever(Silent, fun(Reply) -> {ask, Reply} end);
+                     sleep -> ern_rt:sleep(600000)
+                 end
+             end,
+    Run = fun() ->
+              Cause = ern_rt:start_cause(),
+              EntryProcess ! {started, Cause},
+              case {Cause, When} of
+                  {'First', towards} -> receive go -> ok end;
+                  _ -> ok
+              end,
+              Waited()
+          end,
+    Child = ern_rt:spawn(ern_rt:restarting('Unlimited', Run), <<"M.child:2">>),
+    Pid = ern_rt:process_of(Child),
+    HostRef = erlang:monitor(process, Pid),
+    First = started(),
+    ok = waits(Wait, When, Pid),
+    true = ern_rt:ask_restart(Pid),
+    When =:= towards andalso (Pid ! go),
+    Again = started(),
+    ok = waits(Wait, waiting, Pid),
+    Counted = counted(Pid),
+    ern_rt:kill(Child),
+    receive {'DOWN', HostRef, process, _, _} -> ok end,
+    {Case, [First, Again], Counted, [More || {started, More} <- flush()]}.
+
+%% Until Pid waits where Wait waits, or, When it runs towards that wait,
+%% in the test's wait before it.
+waits(call, waiting, Pid) -> ern_waits:calling(Pid);
+waits(_, _, Pid) -> ern_waits:waiting(Pid).
+
+%% Report §6.9: the asks made of Pid's outermost restarting function and the
+%% priority messages Pid has taken, read of its dictionary (?START).
+counted(Pid) ->
+    {_, {restartable, _, _, Asks, Taken}} = erlang:process_info(Pid, {dictionary, '$ern_start'}),
+    {atomics:get(Asks, 1), Taken}.
+
+%% report §6.9, §6.3: a restart empties a fault that stands in the mailbox
+%% with the rest. A child with a message and a bad message's fault standing
+%% in its mailbox (§8.4) sleeps and is asked to restart; its new run,
+%% `Asked`, takes at its receive the message sent after the restart, and
+%% meets no fault. Written with the code
+restart_empties_a_standing_fault_test() ->
+    Self = self(),
+    ok = ern_rt:run_main(
+           fun() ->
+               EntryProcess = erlang:self(),
+               Run = fun() ->
+                         Cause = ern_rt:start_cause(),
+                         EntryProcess ! {started, Cause},
+                         case Cause of
+                             'First' ->
+                                 receive go -> ok end,
+                                 ern_rt:sleep(600000);
+                             _ ->
+                                 Took = receive
+                                            {'$ern_fault', Fault} -> erlang:throw(Fault);
+                                            {message, Number} -> Number
+                                        end,
+                                 EntryProcess ! {took, Took},
+                                 waiting()
+                         end
+                     end,
+               Child = ern_rt:spawn_monitored(ern_rt:restarting('Unlimited', Run),
+                                              fun(Down) -> {ended, Down} end, <<"M.child:2">>),
+               Pid = ern_rt:process_of(Child),
+               'First' = started(),
+               ok = ern_waits:waiting(Pid),
+               ern_rt:send(Child, {message, 1}),
+               Int = {address, int, <<"message does not match Int">>, <<"the hash of Int">>},
+               ern_boundary:expose(Int, Child) ! <<"no Int">>,
+               ok = ern_waits:queued(Pid, 2),
+               Pid ! go,
+               true = ern_rt:ask_restart(Pid),
+               Again = started(),
+               ern_rt:send(Child, {message, 2}),
+               Took = receive {took, Number} -> Number end,
+               ern_rt:kill(Child),
+               Ended = receive {ended, {'Down', _, Reason, _}} -> Reason end,
+               Self ! {emptied, {Again, Took, Ended}}
+           end, <<"main">>, ern_helpers:quiet()),
+    ?assertEqual({'Asked', 2, 'Killed'}, ern_waits:wait(emptied)).
+
+%% report §6.9, Appendix E.22: an ask is taken once, whatever takes it. One
+%% taken by its priority message at a receive, as the compiler writes one,
+%% is not taken again at a later call's wait; one taken through a call's
+%% reply, its priority message emptied with the mailbox and counted, is not
+%% taken again at a later receive. The child's runs wait in turn at a
+%% receive and in a call never answered. Written with the code
+ask_taken_once_test() ->
+    Self = self(),
+    ok = ern_rt:run_main(
+           fun() ->
+               EntryProcess = erlang:self(),
+               Silent = ern_rt:spawn(fun() -> receive never -> ok end end, <<"M.silent:1">>),
+               Runs = atomics:new(1, []),
+               Run = fun() ->
+                         EntryProcess ! {started, ern_rt:start_cause()},
+                         case atomics:add_get(Runs, 1, 1) rem 2 of
+                             1 ->
+                                 %% the clause the emitter gives every receive
+                                 receive
+                                     '$ern_restart' -> ern_rt:restart_now();
+                                     never -> ok
+                                 end;
+                             0 ->
+                                 ern_rt:call_forever(Silent, fun(Reply) -> {ask, Reply} end)
+                         end
+                     end,
+               Child = ern_rt:spawn(ern_rt:restarting('Unlimited', Run), <<"M.child:2">>),
+               Pid = ern_rt:process_of(Child),
+               HostRef = erlang:monitor(process, Pid),
+               First = started(),
+               ok = ern_waits:waiting(Pid),
+               true = ern_rt:ask_restart(Pid),
+               Second = started(),
+               ok = ern_waits:calling(Pid),
+               AtCall = counted(Pid),
+               true = ern_rt:ask_restart(Pid),
+               Third = started(),
+               ok = ern_waits:waiting(Pid),
+               AtReceive = counted(Pid),
+               ern_rt:kill(Child),
+               receive {'DOWN', HostRef, process, _, _} -> ok end,
+               Self ! {once, {[First, Second, Third], AtCall, AtReceive,
+                              [More || {started, More} <- flush()]}},
+               ern_rt:kill(Silent)
+           end, <<"main">>, ern_helpers:quiet()),
+    ?assertEqual({['First', 'Asked', 'Asked'], {1, 1}, {2, 2}, []}, ern_waits:wait(once)).
+
+%% report §6.9, Appendix E.22: an ask made of a process's outermost
+%% restarting function restarts no later one. A process that returns from
+%% one and enters another between an asker's reads of it waits on in the
+%% second's call as the ask reaches the call's reply, and takes the call's
+%% answer, its start the first. No wait stops ask_restart/1 between its
+%% reads, so the test makes its steps by hand around the return, in its
+%% order: the priority message to the first function's alias, the ask
+%% counted beside it, and the ask's number sent through the reply of the
+%% call the process waits in then, the test's own. Written with the code
+ask_reaches_no_later_outermost_function_test() ->
+    Self = self(),
+    ok = ern_rt:run_main(
+           fun() ->
+               EntryProcess = erlang:self(),
+               Earlier = ern_rt:restarting('Unlimited',
+                                           fun() ->
+                                               EntryProcess ! earlier,
+                                               receive go -> ok end
+                                           end),
+               Later = ern_rt:restarting('Unlimited',
+                                         fun() ->
+                                             Answer = ern_rt:call_forever(
+                                                        EntryProcess,
+                                                        fun(Reply) -> {ask, Reply} end),
+                                             EntryProcess ! {answered, Answer,
+                                                             ern_rt:start_cause()}
+                                         end),
+               Child = ern_rt:spawn(fun() -> Earlier(), Later() end, <<"M.child:2">>),
+               Pid = ern_rt:process_of(Child),
+               receive earlier -> ok end,
+               {_, {restartable, _, Alias, Asks, _}} =
+                   erlang:process_info(Pid, {dictionary, '$ern_start'}),
+               Pid ! go,
+               {Reply, _} = Asked = receive {ask, Asking} -> Asking end,
+               erlang:send(Alias, '$ern_restart', [priority]),
+               Number = atomics:add_get(Asks, 1, 1),
+               Reply ! {Reply, restart, Alias, Number},
+               ern_rt:answer(Asked, done),
+               Answered = receive {answered, Answer, Cause} -> {Answer, Cause} end,
+               Self ! {later, Answered}
+           end, <<"main">>, ern_helpers:quiet()),
+    ?assertEqual({done, 'First'}, ern_waits:wait(later)).
+
+%% report §6.9, Appendix E.22: a restart asked for runs a process's
+%% outermost restarting function again, not one nested in it, though the
+%% inner one restarts by a fault while the ask stands: the inner restart
+%% leaves the ask's priority message in the mailbox, uncounted, and the
+%% inner function's next run takes it at its receive. The ask is made while
+%% the inner function waits in a wait of the test's, which takes no ask, and
+%% the inner function then faults. The outermost function runs again once,
+%% `Asked`, with the asks counted and the priority messages taken equal.
+%% Written with the fix, and failed without it: the inner restart took the
+%% ask's message with the mailbox and counted it, and the outermost function
+%% never ran again
+inner_restart_leaves_an_ask_test() ->
+    Self = self(),
+    ok = ern_rt:run_main(
+           fun() ->
+               EntryProcess = erlang:self(),
+               InnerRuns = atomics:new(1, []),
+               Inner = fun() ->
+                           case atomics:add_get(InnerRuns, 1, 1) of
+                               1 ->
+                                   receive fault -> ern_rt:fault(<<"the inner fault">>) end;
+                               _ ->
+                                   %% the clause the emitter gives every receive
+                                   receive
+                                       '$ern_restart' -> ern_rt:restart_now();
+                                       never -> ok
+                                   end
+                           end
+                       end,
+               Run = fun() ->
+                         Cause = ern_rt:start_cause(),
+                         EntryProcess ! {started, Cause},
+                         case Cause of
+                             'First' -> (ern_rt:restarting('Unlimited', Inner))();
+                             _ -> waiting()
+                         end
+                     end,
+               Child = ern_rt:spawn(ern_rt:restarting('Unlimited', Run), <<"M.child:2">>),
+               Pid = ern_rt:process_of(Child),
+               HostRef = erlang:monitor(process, Pid),
+               First = started(),
+               ok = ern_waits:waiting(Pid),
+               true = ern_rt:ask_restart(Pid),
+               Pid ! fault,
+               Again = started(),
+               ok = ern_waits:waiting(Pid),
+               Counted = counted(Pid),
+               ern_rt:kill(Child),
+               receive {'DOWN', HostRef, process, _, _} -> ok end,
+               Self ! {outermost, {[First, Again], Counted, flush()}}
+           end, <<"main">>, ern_helpers:quiet()),
+    ?assertEqual({['First', 'Asked'], {1, 1}, []}, ern_waits:wait(outermost)).
+
+%% report §6.9, Appendix E.22, §10, §12.9: every restart asked for that
+%% stands as a process's outermost restarting function returns is taken with
+%% the return, so that none restarts a later one. Two asks reach the first
+%% function while it waits in a wait of the test's, which takes none, and it
+%% then returns; the later function's receive, as the compiler writes one
+%% with no time to wait, finds no ask, and the later function runs once, its
+%% start the first. Written with the fix, and failed without it: the return
+%% took one priority message, and the other restarted the later function
+return_takes_every_ask_test() ->
+    Self = self(),
+    ok = ern_rt:run_main(
+           fun() ->
+               EntryProcess = erlang:self(),
+               Earlier = ern_rt:restarting('Unlimited',
+                                           fun() ->
+                                               EntryProcess ! earlier,
+                                               receive go -> ok end
+                                           end),
+               Later = ern_rt:restarting('Unlimited',
+                                         fun() ->
+                                             EntryProcess ! {later, ern_rt:start_cause()},
+                                             receive
+                                                 '$ern_restart' -> ern_rt:restart_now()
+                                             after 0 ->
+                                                 EntryProcess ! done
+                                             end
+                                         end),
+               Child = ern_rt:spawn(fun() -> Earlier(), Later() end, <<"M.child:2">>),
+               Pid = ern_rt:process_of(Child),
+               HostRef = erlang:monitor(process, Pid),
+               receive earlier -> ok end,
+               true = ern_rt:ask_restart(Pid),
+               true = ern_rt:ask_restart(Pid),
+               Pid ! go,
+               receive {'DOWN', HostRef, process, _, _} -> ok end,
+               Self ! {returned, flush()}
+           end, <<"main">>, ern_helpers:quiet()),
+    ?assertEqual([{later, 'First'}, done], ern_waits:wait(returned)).
+
+%% report §6.9, Appendix E.22, §6.6, Appendix E.15: asks made one after
+%% another of a child that calls, sleeps, receives and faults at random,
+%% each made once a start of the child has taken the one before, are each
+%% taken by one restart. None is lost: a start follows each whose count of
+%% priority messages taken reaches it. None is taken twice: each start
+%% that was asked for has taken a priority message more than the start
+%% before it. Written with the code
+asks_taken_once_each_test_() ->
+    {timeout, 120, fun asks_taken_once_each/0}.
+
+asks_taken_once_each() ->
+    Self = self(),
+    Count = 10000,
+    ok = ern_rt:run_main(
+           fun() ->
+               EntryProcess = erlang:self(),
+               Echo = ern_rt:spawn(fun answering/0, <<"M.echo:1">>),
+               Silent = ern_rt:spawn(fun() -> receive never -> ok end end, <<"M.silent:2">>),
+               Run = fun() ->
+                         {restartable, Cause, _, _, Taken} = erlang:get('$ern_start'),
+                         EntryProcess ! {started, Cause, Taken},
+                         at_random(Echo, Silent)
+                     end,
+               Child = ern_rt:spawn(ern_rt:restarting('Unlimited', Run), <<"M.child:3">>),
+               Starts = asked_in_turn(ern_rt:process_of(Child), 1, Count, until_taken(0, [])),
+               ern_rt:kill(Child),
+               [ern_rt:kill(Process) || Process <- [Echo, Silent]],
+               Self ! {starts, Starts}
+           end, <<"main">>, ern_helpers:quiet()),
+    Starts = ern_waits:wait(starts),
+    Twice = [{Before, Start} || {Before, {'Asked', Taken} = Start} <- pairs(Starts),
+                                Taken =< element(2, Before)],
+    ?assertEqual({[], Count}, {Twice, element(2, lists:last(Starts))}).
+
+%% The child's work, at random: a call answered, a call never answered, a
+%% sleep, a receive as the compiler writes one, which waits for a restart
+%% alone, and a fault.
+at_random(Echo, Silent) ->
+    Ask = fun(Reply) -> {ask, Reply} end,
+    _ = case rand:uniform(100) of
+            Roll when Roll =< 60 -> {'Some', 'Unit'} = ern_rt:call(Echo, Ask, 60000);
+            Roll when Roll =< 70 -> ern_rt:call_forever(Silent, Ask);
+            Roll when Roll =< 85 -> ern_rt:sleep(rand:uniform(2) - 1);
+            Roll when Roll =< 97 ->
+                receive
+                    '$ern_restart' -> ern_rt:restart_now();
+                    {'$ern_fault', Fault} -> erlang:throw(Fault)
+                end;
+            _ -> ern_rt:fault(<<"at random">>)
+        end,
+    at_random(Echo, Silent).
+
+%% The starts of the child of asks_taken_once_each_test from its Ith ask to
+%% its Countth, each ask made once a start has taken the one before it.
+asked_in_turn(_, I, Count, Starts) when I > Count ->
+    lists:reverse(Starts);
+asked_in_turn(Pid, I, Count, Starts) ->
+    true = ern_rt:ask_restart(Pid),
+    asked_in_turn(Pid, I + 1, Count, until_taken(I, Starts)).
+
+%% Starts, with the child's starts up to the first whose priority messages
+%% taken reach I, each its cause and that count.
+until_taken(I, Starts) ->
+    receive
+        {started, Cause, Taken} when Taken >= I -> [{Cause, Taken} | Starts];
+        {started, Cause, Taken} -> until_taken(I, [{Cause, Taken} | Starts])
+    end.
+
+%% Each element of a list with the one after it.
+pairs([First, Second | Rest]) -> [{First, Second} | pairs([Second | Rest])];
+pairs(_) -> [].
+
 %% report §6.9: a restart asks the system processes that hold what the
 %% process asked for at once, and one that has died holds up no restart. A
 %% regression test: a restart waited on each in turn, with no monitor, and
@@ -4475,11 +4905,11 @@ cancel_after_the_clock_is_set() ->
 %% report §6.5: a fault in an adapted address's function is the target's,
 %% and a target the runtime did not start, a foreign process, which has no
 %% wait of Ernest's, is sent it as an exit signal, which ends one that does
-%% not trap exits, while a process the runtime started takes it at its next
-%% wait. A regression test, written
-%% after the code: every target was sent the fault as a message, which a
-%% foreign process ignored and lived on; it does not cover a foreign target
-%% on another node, which takes the message
+%% not trap exits, while a process the runtime started takes it at the
+%% `receive` that reaches it. A regression test, written after the code:
+%% every target was sent the fault as a message, which a foreign process
+%% ignored and lived on; it does not cover a foreign target on another node,
+%% which takes the message
 fault_ends_a_foreign_target_test() ->
     Self = self(),
     ok = ern_rt:run_main(

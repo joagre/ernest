@@ -709,13 +709,15 @@ close_listener_takes_a_restart_test() ->
            end, <<"main">>, ern_helpers:quiet()),
     ?assertEqual({{'Asked', false}, {'Left', 'Closed'}}, ern_waits:wait(restarted)).
 
-%% Report §8.4, §6.5, Appendix E.18: a bad message foreign code sends
-%% through a check to a process that waits in `closeListener` faults it at
-%% that wait, as at a call's; the listener, asked to close, still closes,
-%% and the accept it holds answers `Left(Closed)`. The accept's worker is
-%% held in the host's accept, so that the close waits and cannot end the
-%% wait first. Written after the code, a test of a path call_until_ended/2
-%% takes from callForever's
+%% Report §8.4, §6.5, §6.3, Appendix E.18: a bad message foreign code sends
+%% through a check to a process that waits in `closeListener` stands in its
+%% mailbox, and the wait goes on: the listener, asked to close, closes, the
+%% accept it holds answers `Left(Closed)`, the close returns, and the
+%% process faults at the `receive` that reaches the fault after it. The
+%% accept's worker is held in the host's accept, so that the close waits
+%% while the fault comes. Written after the code, a test of a path
+%% call_until_ended/2 takes from callForever's, and again as the fault left
+%% every wait but a `receive`'s
 close_listener_takes_a_foreign_fault_test() ->
     Self = self(),
     ok = ern_rt:run_main(
@@ -724,18 +726,34 @@ close_listener_takes_a_foreign_fault_test() ->
                EntryProcess = self(),
                {_, Worker} = held_accept(Listener, EntryProcess),
                true = erlang:suspend_process(Worker),
-               Closer = ern_rt:spawn_monitored(fun() -> close_listener(Listener) end,
-                                               fun(Down) -> {closer, Down} end, <<"closer">>),
-               ok = ern_waits:calling(ern_rt:process_of(Closer)),
+               Closing = fun() ->
+                             EntryProcess ! {closed, close_listener(Listener)},
+                             waiting()
+                         end,
+               Closer = ern_rt:spawn_monitored(Closing, fun(Down) -> {closer, Down} end,
+                                               <<"closer">>),
+               Pid = ern_rt:process_of(Closer),
+               ok = ern_waits:calling(Pid),
                Int = {address, int, <<"message does not match Int">>, <<"the hash of Int">>},
                ern_boundary:expose(Int, Closer) ! <<"no Int">>,
-               Faulted = receive {closer, {'Down', _, Reason, _}} -> Reason end,
+               ok = ern_waits:queued(Pid, 1),
+               Waits = ern_waits:calling(Pid),
                true = erlang:resume_process(Worker),
+               Closed = receive {closed, Unit} -> Unit end,
+               Faulted = receive {closer, {'Down', _, Reason, _}} -> Reason end,
                ok = ended_by(Listener, fun() -> ok end),
-               Self ! {faulted, {Faulted, accepted()}}
+               Self ! {faulted, {Waits, Closed, Faulted, accepted()}}
            end, <<"main">>, ern_helpers:quiet()),
-    ?assertEqual({{'Fault', <<"message does not match Int">>}, {'Left', 'Closed'}},
+    ?assertEqual({ok, 'Unit', {'Fault', <<"message does not match Int">>}, {'Left', 'Closed'}},
                  ern_waits:wait(faulted)).
+
+%% A wait for nothing, as the compiler writes a receive: a fault that took
+%% a message's place is taken first, and raised here (report §8.4, §7.3).
+waiting() ->
+    receive
+        {'$ern_fault', Fault} -> erlang:throw(Fault);
+        never -> ok
+    end.
 
 %% An `acceptForever` on Listener by a process of the run's, whose answer it
 %% tells Tell as `accepted` and whose end it tells as `acceptor`, and the

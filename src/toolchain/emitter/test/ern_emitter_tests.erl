@@ -1089,11 +1089,11 @@ trace_leaves_the_runtime_out_test() ->
 %% in a clause's body stands above the receive it is in, a frame of the
 %% host's stack.
 %%
-%% A fault taken at the wait names the receive's line, with an `after` and
-%% without, and not its first clause's, which stands on the line after. A
-%% regression test, written after the code: a timed receive's frame was
-%% taken for a helper's and its line lost before it, and a fault at a wait
-%% had no line; the untimed receive's own line written with the call
+%% A fault taken at the receive names the receive's line, with an `after`
+%% and without, and not its first clause's, which stands on the line after.
+%% A regression test, written after the code: a timed receive's frame was
+%% taken for a helper's and its line lost before it, and a fault at a
+%% receive had no line; the untimed receive's own line written with the call
 %% before it, where its frame named the last call before the wait or its
 %% function's head
 trace_through_a_wait_test() ->
@@ -3533,13 +3533,13 @@ foreign_messages_test() ->
         "}\n"),
     ?assertMatch({fault, <<"reply does not match Int">>, _}, Result2).
 
-%% report §8.4, Appendix E.21: a bad message foreign code sends to a
-%% process the runtime started faults it at the wait that reaches it, and
-%% the fault's trace is its own stack there, the receive's own line, its
-%% clause on the line after. A regression test, written after the code:
-%% only a fault laid in the mailbox by hand held the trace
+%% report §8.4, Appendix E.21: a bad message foreign code sends to a process
+%% the runtime started faults it at the `receive` that reaches it, and the
+%% fault's trace is its own stack there, the receive's own line, its clause
+%% on the line after. A regression test, written after the code: only a
+%% fault laid in the mailbox by hand held the trace
 %% (trace_through_a_wait_test/0), and not one the check sends; it does not
-%% cover a wait for a call's answer, nor a receiver on another node
+%% cover a receiver on another node
 bad_message_trace_is_the_receivers_test() ->
     ?assertMatch({{fault, <<"message does not match M.Msg">>, <<"M.main:6\n">>}, _},
                  ern_program:run(
@@ -4802,15 +4802,16 @@ process_functions_test() ->
         "}\n"),
     ?assertEqual(<<"killed\ndivision by zero\ntick\n">>, Output).
 
-%% report §6.9, §6.5, §4.5: a wrap may call a function written `: T`
-%% that calls `self` or `monitor` without showing the address, and what it
-%% asks of the runtime is the process it delivers to: `kill(Process.fromAddress(self()))` kills
-%% that process, whose monitor sees Killed, and a monitor made there
-%% delivers to that process, whose wrap's fault is the process's own at its
-%% next wait, after the delivery that made the monitor has ended. A
-%% regression test, written after the code: the helpers' `: T` was
-%% refused, and in a wrap `self()` answered the delivery, so the kill ended
-%% the delivery and the Down vanished, and the monitor was the delivery's
+%% report §6.9, §6.5, §4.5: a wrap may call a function written `: T` that
+%% calls `self` or `monitor` without showing the address, and what it asks
+%% of the runtime is the process it delivers to:
+%% `kill(Process.fromAddress(self()))` kills that process, whose monitor
+%% sees Killed, and a monitor made there delivers to that process, whose
+%% wrap's fault is the process's own at the `receive` that reaches it, after
+%% the delivery that made the monitor has ended. A regression test, written
+%% after the code: the helpers' `: T` was refused, and in a wrap `self()`
+%% answered the delivery, so the kill ended the delivery and the Down
+%% vanished, and the monitor was the delivery's
 wrap_asks_for_its_recipient_test() ->
     {ok, Output} = ern_program:run(
         "type Msg = Died(Down) | Ready\n"
@@ -5395,22 +5396,24 @@ never_given_address_test() ->
                      "    Io.println(Bool.toString(Process.fromAddress(handle())\n"
                      "                             == Process.fromAddress(self())))\n")).
 
-%% report §8.4, §6.9: a foreign message that does not match takes its place
-%% in the receiver's mailbox as a fault, which lands at the wait that
-%% reaches it, in a `receive` or for a call's answer, as a fault of the
-%% receiver's own, so that `restarting` restarts it until its limit. A
-%% regression test: the fault came as an exit signal, which ended the
-%% process whatever wrapped it, at its first run
+%% report §8.4, §6.9, §6.3, §6.6: a foreign message that does not match
+%% takes its place in the receiver's mailbox as a fault, which lands at the
+%% `receive` that reaches it as a fault of the receiver's own, so that
+%% `restarting` restarts it until its limit; a call's wait meets no such
+%% fault, and the receive after the call's answer does. A regression test:
+%% the fault came as an exit signal, which ended the process whatever
+%% wrapped it, at its first run; and again as the fault left the call's
+%% wait
 foreign_fault_restarts_test() ->
     Common = "type Msg = Ended(Down)\n"
              "type Hold = Hold(reply : Reply(Int))\n"
              "foreign fn retyped(addresses : List(Address(Int))) : Address(String) =\n"
              "    \"erlang:hd/1\"\n"
-             "fn holder(held : List(Reply(Int))) : Unit receiving Hold =\n"
-             "    receive { Hold(reply = r) -> holder(r :: held) }\n",
+             "fn holder() : Unit receiving Hold =\n"
+             "    receive { Hold(reply = r) -> { answer(r, 5); holder() } }\n",
     Main = fun(Run) ->
                    "export fn main() : Unit receiving Msg = {\n"
-                   "    let h = spawn(fn() = holder([]));\n"
+                   "    let h = spawn(fn() = holder());\n"
                    "    let limit = RestartLimit(restarts = 2, within = 60000);\n"
                    "    let _ = spawnMonitored(restarting(limit, fn() = " ++ Run ++ "), Ended);\n"
                    "    receive { Ended(Down(reason = r)) -> Io.println(Io.show(r)) }\n"
@@ -5425,14 +5428,15 @@ foreign_fault_restarts_test() ->
                                  "    send(retyped([self()]), \"x\");\n"
                                  "    receive { n -> Io.println(Int.toString(n)) }\n"
                                  "}\n" ++ Main("wait(h)"))),
-    %% at a call's wait, which nothing else would end
-    ?assertEqual({ok, Expected},
+    %% past a call's wait, at the receive after it
+    ?assertEqual({ok, <<"run\n5\nrun\n5\nrun\n5\nFault(\"message does not match Int\")\n">>},
                  ern_program:run(Common ++
                                  "fn ask(h : Address(Hold)) : Unit receiving Int = {\n"
                                  "    Io.println(\"run\");\n"
                                  "    send(retyped([self()]), \"x\");\n"
                                  "    Io.println(Int.toString(Address.callForever(h,"
-                                 " fn(r) = Hold(reply = r))))\n"
+                                 " fn(r) = Hold(reply = r))));\n"
+                                 "    receive { n -> Io.println(Int.toString(n)) }\n"
                                  "}\n" ++ Main("ask(h)"))).
 
 %% report §8.4, §6.5, Appendix E.21: an adapted address that crossed into
@@ -5466,7 +5470,7 @@ checker_kill_ends_the_target_test() ->
 
 %% report §8.4, §6.9: a restarting function called in the function a
 %% checker applies faults before anything of a restart begins, and the
-%% target meets the fault at its next wait
+%% target meets the fault at the `receive` that reaches it
 checker_refuses_a_restart_test() ->
     ?assertEqual({ok, <<"Fault(\"restart in a function the runtime applies\")\n">>},
                  ern_program:run(checked_target("Unit",

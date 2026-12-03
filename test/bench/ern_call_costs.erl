@@ -17,13 +17,15 @@
 %%
 %% While it waits, call/4 marks the caller as in a timed receive, a key in
 %% its dictionary (timed/0, untimed/0, §8.6). It takes the answer among
-%% the forms a wait takes, a restart and a fault's among them, the answer
-%% of foreign code checked (waited_answer/3, §8.4), where an Ernest
-%% callee's answer is not. It waits against a deadline in slices of the
-%% host's longest wait, in a try that takes the mark away and one that
-%% settles (?SLICE, remaining/1), and the wait is a closure, which
-%% noted_call/4, shared by each of the runtime's calls, runs once it has
-%% made the request, noted the call and sent the request.
+%% the forms a wait takes, a restart's ask among them, the answer of
+%% foreign code checked (waited_answer/3, §8.4), where an Ernest callee's
+%% answer is not. It waits against a deadline in slices of the host's
+%% longest wait, in a try that takes the mark away and settles (?SLICE,
+%% remaining/1). Once it has made the request, noted the call and sent the
+%% request (noted/3), it reads whether a restarting function was asked to
+%% restart meanwhile, one read of its dictionary where none runs
+%% (asked_before/0, §6.9), and waits by direct calls, every clause on the
+%% reply, a wait the host marks (§10, §12.9).
 %%
 %% Measured, in call.txt: for each of the shapes, the host's call, the
 %% model of `Address.call` a piece added on each row until it is call/4's
@@ -130,7 +132,7 @@ rows(Unit, Callers, Callees) ->
               fun answered/2},
              {"+ the wait against a deadline, sliced, in tries, as call/4's", Ernest,
               fun waited/2},
-             {"+ the wait a closure, which a function that notes and settles the call runs",
+             {"+ the read of a restart asked for once the call is noted, as call/4's",
               Ernest, fun noted/2},
              {"Address.call of an Ernest counter", Counter,
               fun(Callee, _) -> Get(Callee) end},
@@ -316,8 +318,7 @@ answered(Address, Request) ->
                  {Reply, restarted, _} -> 'None';
                  {Reply, fault, Cause} -> ern_rt:fault(Cause);
                  {'DOWN', Reply, process, _, _} -> 'None';
-                 '$ern_restart' -> '$ern_restart';
-                 {'$ern_fault', Fault} -> throw(Fault)
+                 {Reply, restart, _, _} -> '$ern_restart'
              after ?MS -> 'None'
              end,
     ern_rt:untimed(),
@@ -328,7 +329,7 @@ answered(Address, Request) ->
 %% + the wait as waited_answer/3 makes it: against a deadline taken as
 %% the call begins, in slices of at most the host's longest wait, the mark
 %% taken away in a try's after and the call settled in another's, the
-%% restart asked for taken: call/4 but its closure.
+%% restart asked for taken: call/4 but its read of the asks.
 waited(Address, Request) ->
     Since = ern_rt:monotonic(),
     Deadline = ern_rt:deadline(Since, ?MS),
@@ -349,34 +350,29 @@ waited(Address, Request) ->
         _ -> valued(Answer)
     end.
 
-%% + the wait a closure, which a function that makes the request, notes
-%% the call, sends the request and settles the call runs, as call/4 gives
-%% noted_call/4 its wait: call/4 whole.
+%% + the read of the asks counted once the call is noted, which a
+%% process that runs no restarting function makes of its dictionary:
+%% call/4 whole.
 noted(Address, Request) ->
     Since = ern_rt:monotonic(),
     Deadline = ern_rt:deadline(Since, ?MS),
     Callee = ern_rt:process_of(Address),
     Reply = erlang:monitor(process, Callee, [{alias, demonitor}]),
-    Answer = noted_call(Address, Request, Callee, Reply, Since,
-                        fun() ->
-                            ern_rt:timed(),
-                            try waited_answer(Reply, Deadline) after ern_rt:untimed() end
-                        end),
+    Answer = try
+                 Message = Request({Reply, self()}),
+                 pending(Callee, Reply, Since),
+                 ern_rt:send(Address, Message),
+                 undefined = get('$ern_start'),
+                 ern_rt:timed(),
+                 waited_answer(Reply, Deadline)
+             after
+                 ern_rt:untimed(),
+                 uncalled(),
+                 flushed(Reply)
+             end,
     case Answer of
         '$ern_restart' -> ern_rt:restart_now();
         _ -> valued(Answer)
-    end.
-
-%% ern_rt's noted_call/4 for a callee of this node.
-noted_call(Address, Request, Callee, Reply, Since, Wait) ->
-    try
-        Message = Request({Reply, self()}),
-        pending(Callee, Reply, Since),
-        ern_rt:send(Address, Message),
-        Wait()
-    after
-        uncalled(),
-        flushed(Reply)
     end.
 
 waited_answer(Reply, Deadline) ->
@@ -387,8 +383,7 @@ waited_answer(Reply, Deadline) ->
         {Reply, restarted, _} -> 'None';
         {Reply, fault, Cause} -> ern_rt:fault(Cause);
         {'DOWN', Reply, process, _, _} -> 'None';
-        '$ern_restart' -> '$ern_restart';
-        {'$ern_fault', Fault} -> throw(Fault)
+        {Reply, restart, _, _} -> '$ern_restart'
     after ern_rt:remaining(Deadline) ->
         case ern_rt:remaining(Deadline) of
             0 -> 'None';
@@ -426,7 +421,8 @@ flushed(Reply) ->
 flushed_answers(Reply) ->
     receive
         {Reply, _} -> flushed_answers(Reply);
-        {Reply, _, _} -> flushed_answers(Reply)
+        {Reply, _, _} -> flushed_answers(Reply);
+        {Reply, _, _, _} -> flushed_answers(Reply)
     after 0 ->
         ok
     end.

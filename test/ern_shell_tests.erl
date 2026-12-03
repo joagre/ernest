@@ -5806,10 +5806,10 @@ commands_mirror_test() ->
     ?assertEqual(lists:sort(lists:append(Named)), lists:sort(lists:append(Listed))).
 
 %% report §11.2, Appendix E.21, §6.5: the shell is a subscriber of
-%% Process.subscribeFaults. An input that faults at its wait, an adapted
-%% address's function having faulted on the message it waits for, answers
-%% with the fault rather than waiting for a `Done` that never comes; a
-%% restart is reported as one, and the end after it; `:faults` keeps both,
+%% Process.subscribeFaults. An input that faults at its `receive`, an
+%% adapted address's function having faulted on the message it waits for,
+%% answers with the fault rather than waiting for a `Done` that never comes;
+%% a restart is reported as one, and the end after it; `:faults` keeps both,
 %% each line its time first as `ern run` stamps a line (the log's *The
 %% Review's Decisions*, written with the time); a binding `:load` evaluates
 %% is reported by `:load` alone. A regression test for the move off the

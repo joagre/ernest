@@ -22,8 +22,9 @@
 %% checks the second only, as §8.4 says; a Reply foreign code gave back is
 %% {foreign_reply, Reply, Descriptor, Bound}, answered in the second form
 %% with the answer exposed. Beside an answer, a call's wait takes {Alias,
-%% restarted, How} from a callee that restarts, and {Alias, fault, Cause}
-%% from a system process that refuses.
+%% restarted, How} from a callee that restarts, {Alias, fault, Cause} from a
+%% system process that refuses, and {Alias, restart, Asked, Number}, a
+%% restart a supervisor asks of the caller (ask_restart/1).
 %%
 %% Every process body runs under run/1, which turns an exception into an
 %% exit reason that Down reports as a Fault. All spawns go through the
@@ -87,15 +88,15 @@
 -compile({no_auto_import, [spawn/2, self/0, monitor/2, demonitor/1, now/0]}).
 
 %% Report §8.6: each receive that can wait, by its kind (docs/code_style.md).
--receives({foreign_wait, [computed_answer/3, exit_program/1, refused/1, captures_ended/1,
+-receives({foreign_wait, [computed_answer/2, exit_program/1, refused/1, captures_ended/1,
                           restart_taken/1, end_with_program/0, waited_deliveries/1,
                           waited_reports/0, tell_service_monitors/0,
                           say/2, waited_settler/2]}).
--receives({ernest_wait, [waited_answer/3, forever_answer/2, until_ended/1, finished/1,
-                         waited_end/4, evaluated_lives/1, sleep_until/1]}).
+-receives({ernest_wait, [waited_answer/3, forever_answer/2, until_ended/2, finisher_ended/1,
+                         waited_end/4, evaluated_lives/1, slept/1, sleep_until/2]}).
 -receives({answered_at_once, [spawn_with_monitors/4, faults/1, ask_monitor/2, demonitor/1,
                               spawned/7, kill_all/1, opened/3, asked_of_run/1, unwatched/2,
-                              evaluator_ended/2, captured/1, checker_for/3]}).
+                              evaluator_ended/2, captured/1, checker_for/3, asked_before/0]}).
 -receives({own_process, [said_later/0, wait_for_later/0, kept_loop/2, reaper_loop/2, settler/4,
                          killer_loop/0, wait_for_ends/1, ended_program/0, counted_link/3,
                          delivery_ended/1, fault_courier/0, courier_ended/1,
@@ -118,18 +119,21 @@
 %%
 %% Report §6.6, §6.9, §8.7: CALL is the call's record in the caller too,
 %% which its end of the call reads (uncalled/0), Process.status reads
-%% (status/1), a kill reads before it kills (killed/2), and a deadlock's
-%% report reads for the callee (waiting/1, §12.4); a process makes one call
-%% at a time, since a call that a request or an adapted address's function
-%% makes ends before the call it is made for is noted (call/4).
+%% (status/1), a kill reads before it kills (killed/2), a deadlock's report
+%% reads for the callee (waiting/1, §12.4), and a supervisor's ask reads for
+%% the reference the wait takes the ask by (ask_restart/1); a process makes
+%% one call at a time, since a call that a request or an adapted address's
+%% function makes ends before the call it is made for is noted (call/4).
 -define(FOREIGN, '$ern_foreign').
 -define(TIMED, '$ern_timed').
 -define(CALL, '$ern_call').
 -define(LOAD, '$ern_load').
 %% Report §6.6, Appendix E.21: a call's mark under its caller's CALL key:
-%% the callee, a process or, for a compute, the peer's gateway; the reply;
-%% the moment the call was made, where §6.6 starts its clock, as
-%% Clock.monotonic counts it; and whether a time ends its wait, the
+%% the callee, a process or, for a compute, the peer's gateway; the reply,
+%% the reference its wait takes the answer and a restart's ask by, which a
+%% close's wait for its callee's finisher replaces with its own
+%% (finished/2); the moment the call was made, where §6.6 starts its clock,
+%% as Clock.monotonic counts it; and whether a time ends its wait, the
 %% caller's or one the request gives the callee (call_limited/2).
 -record(call, {callee, reply, since, limited}).
 %% Appendix E.21, E.27: while a process waits for a peer's answer to a
@@ -137,12 +141,26 @@
 %% moment its wait began, which Process.status reads (peer_wait/1).
 -define(PEER_WAIT, '$ern_peer_wait').
 %% Report §6.9, Appendix E.22: while a restarting function runs, its
-%% outermost's start cause and the alias a supervisor asks it to restart
-%% through, {Cause, Alias}, kept in the process's own dictionary, which the
-%% process reads (start_cause/0, is_restarting/0) and a supervisor reads of
-%% it, a process_info at its ask (ask_restart/1), so that no row is written
-%% for a reader that asks seldom (restartable/0).
+%% outermost's #restartable{}, kept in the process's own dictionary, which
+%% the process reads (start_cause/0, is_restarting/0, asked_before/0) and a
+%% supervisor reads of it, a process_info at its ask (ask_restart/1), so
+%% that no row is written for a reader that asks seldom (restartable/0).
 -define(START, '$ern_start').
+%% Report §6.9, Appendix E.22, §10, §12.9: what a supervisor asks a
+%% process to restart by, the process's outermost restarting function's:
+%% why it began, `'First'`, `'AfterFault'` or `'Asked'`; the priority alias
+%% each ask's message goes to; the count of the asks, one cell of the
+%% host's atomics, which an asker adds to and the process reads; and the
+%% priority messages the process has taken, each counted once, at a
+%% receive, at a load's wait or at a wait that finds an ask counted
+%% (restart_now/0), and as the outermost function's restart empties the
+%% mailbox (emptied/1).
+-record(restartable, {cause, alias, asks, taken = 0}).
+%% Report §6.9, Appendix E.15: while a process that runs a restarting
+%% function sleeps, the alias its sleep takes a restart's ask by, which a
+%% supervisor's ask reads beside the CALL key (ask_restart/1). A sleep is
+%% no call: Process.status, a kill and the look read nothing of it.
+-define(SLEEP, '$ern_sleep').
 %% Report Appendix G.1, E.28, §11.2: in every process that made a table, the
 %% tables it made, newest first, which it owns until it ends or a table is
 %% closed, so that what it owns is known without reading every table of the
@@ -296,8 +314,8 @@
 %% restart is refused there (restarting/2).
 -define(ACTING, '$ern_acting').
 %% Report §6.5, §6.9: the mark of a process kept for an adapted address
-%% (kept/1), which has no row and waits in the address's function, so that a
-%% fault sent to it is taken there as a program's process takes one
+%% (kept/1), which has no row: the address's target, to which a fault sent
+%% to the kept process goes straight, while the address's function runs on
 %% (faulted/3).
 -define(KEPT, '$ern_kept').
 
@@ -386,9 +404,9 @@ send(Address, Message) ->
 %% function, not a process of its own, so sending applies the function here
 %% and the message goes straight into the target's mailbox. A fault in the
 %% function is the target's, on one node and across nodes alike: it takes
-%% the message's place in the target's mailbox, but that it goes straight
-%% to the target and can pass a message that takes the one step more on
-%% another node, and the target faults at the wait that reaches it, as at
+%% the message's place in the target's mailbox, but that it goes straight to
+%% the target and can pass a message that takes the one step more on another
+%% node, and the target faults at the receive that reaches it (§6.3), as at
 %% a bad message's fault (§8.4), which `restarting` restarts (§6.9); a
 %% target with no wait of Ernest's takes it otherwise: a resource's process
 %% ends at it as at a kill (fault_ended/1), and a foreign process of this
@@ -436,7 +454,7 @@ adapted_way(Address, Message) ->
 sent(dropped) ->
     ok;
 %% report §6.5: a fault met on the message's way, its trace and its moment
-%% where it was met, which a process that takes it at its next wait keeps
+%% where it was met, which a process that meets it at a receive keeps
 sent({fault, Pid, #fault{cause = Cause, trace = Trace} = Fault}) ->
     faulted(Pid, {ern, Fault}, {ern, fault, Cause, Trace});
 %% report §6.5, §12.6: a message to an adapted address made on another node
@@ -451,24 +469,33 @@ sent({{foreign, Pid, _, Descriptor, Bound}, Message}) ->
 sent({Pid, Message}) ->
     Pid ! Message.
 
-%% Report §6.5, §8.4: a fault sent to Pid, a fault in an adapted address's
-%% function or a bad message's. A process of this node the runtime started
-%% takes Thrown at its next wait, which raises it there as at a fault of its
-%% own: one the program spawned, with a row, and one kept for an adapted
-%% address, which has none (is_kept/1). A resource's process, with a row
-%% but no wait of Ernest's, ends at Thrown in its own loop as at a kill
-%% (fault_ended/1). One the runtime did not start, with no row and no wait
-%% of Ernest's, is sent ExitReason, the host's term of a fault's end
-%% (§12.2), as an exit signal from the process that sends the fault. A
-%% process of another node takes Thrown as a message, which one the
-%% runtime started there raises at its next wait, or, a resource's
-%% process, ends at.
+%% Report §6.5, §8.4, §6.3: a fault sent to Pid, a fault in an adapted
+%% address's function, a wrap's, a delivery's or a bad message's. A process
+%% of this node the program spawned, with a row, takes Thrown as a message,
+%% which stands in its mailbox until a receive reaches it and raises it
+%% there as at a fault of its own; no other wait takes it. A resource's
+%% process, with a row but no wait of Ernest's, ends at Thrown in its own
+%% loop as at a kill (fault_ended/1). A process of another node takes
+%% Thrown as a message, which one the runtime started there raises at the
+%% receive that reaches it, or, a resource's process, ends at.
+%%
+%% A process of this node with no row: one kept for an adapted address
+%% passes the fault on, the address's target's, sent from here with the
+%% trace and the moment it was met with, and the address's function runs
+%% on (kept_target/1); one the runtime did not start, with no wait of
+%% Ernest's, is sent ExitReason, the host's term of a fault's end (§12.2),
+%% as an exit signal from the process that sends the fault.
 -spec faulted(pid(), {ern, #fault{}} | {ern, fault, binary()},
               {ern, fault, binary(), binary()}) -> ok.
 faulted(Pid, Thrown, ExitReason) when node(Pid) =:= node() ->
-    case ets_lookup(?PROCESSES, Pid) =/= [] orelse is_kept(Pid) of
-        true -> Pid ! {'$ern_fault', Thrown};
-        false -> exit(Pid, ExitReason)
+    case ets_lookup(?PROCESSES, Pid) =/= [] of
+        true ->
+            Pid ! {'$ern_fault', Thrown};
+        false ->
+            case kept_target(Pid) of
+                none -> exit(Pid, ExitReason);
+                Target -> sent({fault, Target, met(throw, Thrown, [])})
+            end
     end,
     ok;
 faulted(Pid, Thrown, _) ->
@@ -490,12 +517,16 @@ fault_ended(Thrown) ->
         false -> ended_with(erlang:self(), met(throw, Thrown, []))
     end.
 
-%% Report §6.5, §6.9: whether Pid, a process of this node with no row, is
-%% one kept for an adapted address, which marks itself so as it starts
-%% (kept/1), the host reading that one key of its dictionary; one that has
-%% ended is none.
-is_kept(Pid) ->
-    erlang:process_info(Pid, {dictionary, ?KEPT}) =:= {{dictionary, ?KEPT}, true}.
+%% Report §6.5, §6.9: the target of Pid, a process of this node with no
+%% row, where it is one kept for an adapted address, which marks itself so
+%% with its address's target as it starts (kept/1), the host reading that
+%% one key of its dictionary; none for any other, and for one that has
+%% ended.
+kept_target(Pid) ->
+    case erlang:process_info(Pid, {dictionary, ?KEPT}) of
+        {_, Target} when is_pid(Target) -> Target;
+        _ -> none
+    end.
 
 %% Report §6.5, §12.6: the process this node keeps for an adapted address it
 %% made and a peer that sends to it, started by the gateway's worker for
@@ -519,12 +550,11 @@ is_kept(Pid) ->
 %% does not end it (abandoned/1).
 %%
 %% Report §6.9, §6.5: where the target is on another node, a monitor the
-%% function makes is the kept process's own, and a fault in its wrap, sent
-%% to the kept process as to a program's process (faulted/3), is met at the
-%% process's next wait in the function, a fault in the function and so the
-%% target's (adapted_way/2), or, where the function has returned first, at
-%% its wait for the next message, where it is the target's too and takes
-%% no message's place (kept_loop/2).
+%% function makes is the kept process's own, and a fault in its wrap, or a
+%% delivery's the runtime had no room for (§7.4), sent to the kept process
+%% (faulted/3), goes straight to the target as a fault in the function
+%% does, and takes no message's place; the function runs on, and no order
+%% is promised between the fault and the function's result.
 %%
 %% None is kept where no run is in progress to apply the function in,
 %% between two runs of `ern test` over a directory, in one host, and before
@@ -556,8 +586,9 @@ kept({adapted, _, _, _, Launch} = Address) ->
             none;
         true ->
             try reaper_held(Reaper, fun() ->
-                                        _ = erlang:put(?KEPT, true),
-                                        acting_for(process_of(Address)),
+                                        Target = process_of(Address),
+                                        _ = erlang:put(?KEPT, Target),
+                                        acting_for(Target),
                                         kept_loop(Address, Worker)
                                     end)
             catch
@@ -588,20 +619,11 @@ reaper_held(Reaper, Work) ->
                      end
                  end).
 
-%% Report §6.5, §6.9, §7.4: the wait for the next message is a wait of the
-%% kept process's too, where a fault it was given once the function had
-%% returned, a fault in the wrap of a monitor the function made among them,
-%% is met and is the target's as a fault in the function is, sent as
-%% adapted_way/2's is, with the trace and the moment it was met with; it
-%% takes no message's place, and the process goes on.
 kept_loop(Address, Worker) ->
     receive
         {apply, Message} ->
             deliver(Address, Message),
             Worker ! {applied, erlang:self()},
-            kept_loop(Address, Worker);
-        {'$ern_fault', Thrown} ->
-            sent({fault, process_of(Address), met(throw, Thrown, [])}),
             kept_loop(Address, Worker);
         stop ->
             ok
@@ -853,6 +875,13 @@ call(Address, Request, Ms) ->
 
 %% Report §6.6, §8.4: a program's call, whose answer from foreign code is
 %% checked by Check.
+%%
+%% Report §10, §12.9: a call's wait reads none of the messages that wait in
+%% the caller's mailbox as it begins. The host's receive skips them where
+%% the reference every clause carries is made in the function that waits,
+%% and the wait is reached by direct calls of this module's, never through
+%% a fun: so each call makes its monitor itself, its reply's alias, and
+%% calls its wait directly, and the settling's flush is skipped so too.
 -spec call(address(), fun((reply()) -> term()), integer(), check()) ->
           'None' | {'Some', term()}.
 call(Address, Request, Ms, Check) ->
@@ -861,16 +890,19 @@ call(Address, Request, Ms, Check) ->
     %% E.21)
     Since = monotonic(),
     Deadline = deadline(Since, Ms),
-    {Callee, Reply} = watched(Address),
+    Callee = process_of(Address),
+    Reply = erlang:monitor(process, Callee, [{alias, demonitor}]),
     Call = #call{callee = Callee, reply = Reply, since = Since, limited = true},
-    Answer = noted_call(Address, Request, Call,
-                        fun() ->
-                            timed(),
-                            try waited_answer(Reply, Deadline, Check) after untimed() end
-                        end),
+    Answer = try
+                 noted(Address, Request, Call),
+                 timed(),
+                 waited_answer(Reply, Deadline, Check)
+             after
+                 untimed(),
+                 settled(Reply)
+             end,
     case Answer of
-        %% report §6.9: a restart asked for is taken at a call's wait
-        '$ern_restart' -> restart_now();
+        '$ern_restart' -> restart_asked();
         {ended, _} -> 'None';
         _ -> Answer
     end.
@@ -888,18 +920,22 @@ call(Address, Request, Ms, Check) ->
 call_timed(Address, Request, Ms) ->
     Since = monotonic(),
     Deadline = deadline(Since, Ms),
-    {Callee, Reply} = watched(Address),
+    Callee = process_of(Address),
+    Reply = erlang:monitor(process, Callee, [{alias, demonitor}]),
     Call = #call{callee = Callee, reply = Reply, since = Since, limited = true},
-    Answer = noted_call(Address, Request, Call,
-                        fun() ->
-                            timed(),
-                            try waited_answer(Reply, Deadline, none) after untimed() end
-                        end),
+    Answer = try
+                 noted(Address, Request, Call),
+                 timed(),
+                 waited_answer(Reply, Deadline, none)
+             after
+                 untimed(),
+                 settled(Reply)
+             end,
     case Answer of
         {'Some', Answered} -> Answered;
         'None' -> {'Left', 'Timeout'};
         {ended, ExitReason} -> timed_ended(reason(ExitReason));
-        '$ern_restart' -> restart_now()
+        '$ern_restart' -> restart_asked()
     end.
 
 timed_ended('ProgramEnd') -> end_with_program();
@@ -907,7 +943,9 @@ timed_ended(_) -> {'Left', 'Closed'}.
 
 %% Report §6.6: the answer, or None after the deadline or at once when the
 %% callee restarts before it answers, or how the callee ended where it ends
-%% before it answers.
+%% before it answers. Report §6.9: a restart asked of the caller, through
+%% the reply (asked/2). Report §6.3: a fault that stands in the mailbox is
+%% no message of the reply's, and the wait does not meet it.
 waited_answer(Reply, Deadline, Check) ->
     receive
         {Reply, answered, Value} -> {'Some', Value};
@@ -915,11 +953,12 @@ waited_answer(Reply, Deadline, Check) ->
         {Reply, Value} -> {'Some', foreign_answer(Check, Value)};
         {Reply, restarted, _} -> closed(), 'None';
         {Reply, fault, Cause} -> fault(Cause);
-        {'DOWN', Reply, process, _, CalleeExitReason} -> closed(), {ended, CalleeExitReason};
-        '$ern_restart' -> '$ern_restart';
-        %% report §8.4, §6.5: a foreign message's fault, or one met on a
-        %% message's way, taken at a call's wait
-        {'$ern_fault', Fault} -> throw(Fault)
+        {Reply, restart, Asked, Number} ->
+            case asked(Asked, Number) of
+                true -> '$ern_restart';
+                false -> waited_answer(Reply, Deadline, Check)
+            end;
+        {'DOWN', Reply, process, _, CalleeExitReason} -> closed(), {ended, CalleeExitReason}
     after remaining(Deadline) ->
         case remaining(Deadline) of
             0 -> 'None';
@@ -940,21 +979,26 @@ call_forever(Address, Request) ->
 -spec call_forever(address(), fun((reply()) -> term()), check()) -> term().
 call_forever(Address, Request, Check) ->
     Since = monotonic(),
-    {Callee, Reply} = watched(Address),
+    Callee = process_of(Address),
+    Reply = erlang:monitor(process, Callee, [{alias, demonitor}]),
     Site = callee_site(Callee),
     Call = #call{callee = Callee, reply = Reply, since = Since, limited = false},
-    Answer = noted_call(Address, Request, Call, fun() -> forever_answer(Reply, Check) end),
+    Answer = try
+                 noted(Address, Request, Call),
+                 forever_answer(Reply, Check)
+             after
+                 settled(Reply)
+             end,
     case Answer of
         {answered, Answered} -> Answered;
         {fault, Cause} -> fault(Cause);
-        {thrown, Fault} -> throw(Fault);
         {restarted, asked} -> callee_ended(<<"callee was restarted">>, Site);
         {restarted, {fault, Cause}} -> callee_fault(Callee, Cause, Site);
         %% report §6.6, Appendix E.18: a socket or a listener the program
         %% closed ended as a function returns, and its caller learns why
         {ended, {ern, closed}} -> callee_ended(<<"callee was closed">>, Site);
         {ended, ExitReason} -> ended(Callee, Site, reason(ExitReason));
-        restart -> restart_now()
+        restart -> restart_asked()
     end.
 
 %% Report Appendix E.18, E.23, E.21: a call private to Tcp and Os, a call
@@ -982,16 +1026,21 @@ call_unlimited(Address, Request) ->
 %% it, as callForever's callee does.
 until_answered(Address, Request, Limited) ->
     Since = monotonic(),
-    {Callee, Reply} = watched(Address),
+    Callee = process_of(Address),
+    Reply = erlang:monitor(process, Callee, [{alias, demonitor}]),
     Call = #call{callee = Callee, reply = Reply, since = Since, limited = Limited},
-    Answer = noted_call(Address, Request, Call, fun() -> forever_answer(Reply, none) end),
+    Answer = try
+                 noted(Address, Request, Call),
+                 forever_answer(Reply, none)
+             after
+                 settled(Reply)
+             end,
     case Answer of
         {answered, Answered} -> {'Some', Answered};
         {fault, Cause} -> fault(Cause);
-        {thrown, Fault} -> throw(Fault);
         {ended, ExitReason} -> ended_answer(reason(ExitReason));
         {restarted, _} -> 'None';
-        restart -> restart_now()
+        restart -> restart_asked()
     end.
 
 ended_answer('ProgramEnd') -> end_with_program();
@@ -1011,14 +1060,19 @@ ended_answer(_) -> 'None'.
 -spec call_until_ended(address(), fun((reply()) -> term())) -> 'Unit'.
 call_until_ended(Address, Request) ->
     Since = monotonic(),
-    {Callee, Reply} = watched(Address),
+    Callee = process_of(Address),
+    Reply = erlang:monitor(process, Callee, [{alias, demonitor}]),
     Call = #call{callee = Callee, reply = Reply, since = Since, limited = false},
-    Answer = noted_call(Address, Request, Call, fun() -> until_ended(Reply) end),
+    Answer = try
+                 noted(Address, Request, Call),
+                 until_ended(Reply, Call)
+             after
+                 settled(Reply)
+             end,
     case Answer of
         {ended, 'ProgramEnd'} -> end_with_program();
         {ended, _} -> ?UNIT;
-        {thrown, Fault} -> throw(Fault);
-        restart -> restart_now()
+        restart -> restart_asked()
     end.
 
 %% Report Appendix E.17, E.21, §8.6: the call private to Fs that `close`
@@ -1034,35 +1088,38 @@ call_until_ended(Address, Request) ->
 -spec close_until_ended(address()) -> 'Unit'.
 close_until_ended(Address) ->
     Since = monotonic(),
-    {Callee, Reply} = watched(Address),
+    Callee = process_of(Address),
+    Reply = erlang:monitor(process, Callee, [{alias, demonitor}]),
     Call = #call{callee = Callee, reply = Reply, since = Since, limited = false},
     Answer = try
                  pending(Call),
                  exit(Callee, {ern, closed}),
-                 until_ended(Reply)
+                 asked_before(),
+                 until_ended(Reply, Call)
              after
                  settled(Reply)
              end,
     case Answer of
         {ended, 'ProgramEnd'} -> end_with_program();
         {ended, _} -> ?UNIT;
-        {thrown, Fault} -> throw(Fault);
-        restart -> restart_now()
+        restart -> restart_asked()
     end.
 
-%% The wait of call_until_ended/2, on its callee's end or its word that a
-%% process it made finishes the end.
-until_ended(Reply) ->
+%% The wait of call_until_ended/2 and close_until_ended/1, Call noted, on
+%% its callee's end or its word that a process it made finishes the end;
+%% or report §6.9, a restart asked of the caller (asked/2).
+until_ended(Reply, Call) ->
     receive
         {'DOWN', Reply, process, _, CalleeExitReason} ->
             closed(),
             {ended, reason(CalleeExitReason)};
-        {Reply, finished_by, Finisher} -> finished(Finisher);
-        %% report §6.9: a restart asked for is taken at a call's wait
-        '$ern_restart' -> restart;
-        %% report §8.4, §6.5: a foreign message's fault, or one met on a
-        %% message's way, taken there too
-        {'$ern_fault', ForeignFault} -> {thrown, ForeignFault}
+        {Reply, finished_by, Finisher} ->
+            finished(Finisher, Call);
+        {Reply, restart, Asked, Number} ->
+            case asked(Asked, Number) of
+                true -> restart;
+                false -> until_ended(Reply, Call)
+            end
     end.
 
 %% Report Appendix E.18, E.21, §8.6: the wait for Finisher, which finishes
@@ -1071,19 +1128,31 @@ until_ended(Reply) ->
 %% and is let go with the call (settled/1). The call stays noted on the
 %% callee: Process.status reads it as a call on the callee, and the look,
 %% once the reaper has taken the callee's end, as a call on a process with
-%% no row, which may deliver (calling_the_foreign/1). A restart asked for
-%% and a foreign message's fault are taken here, as at the callee's wait.
-finished(Finisher) ->
-    MonitorRef = erlang:monitor(process, Finisher),
+%% no row, which may deliver (calling_the_foreign/1).
+%%
+%% Report §6.9, §10: the reply's alias goes with the callee's Down, so the
+%% wait takes a restart's ask by its own monitor's, which the call's mark
+%% names from then on, read again for an ask counted meanwhile.
+finished(Finisher, Call) ->
+    Finishing = erlang:monitor(process, Finisher, [{alias, demonitor}]),
+    try
+        _ = erlang:put(?CALL, Call#call{reply = Finishing}),
+        asked_before(),
+        finisher_ended(Finishing)
+    after
+        erlang:demonitor(Finishing, [flush]),
+        flushed(Finishing)
+    end.
+
+finisher_ended(Finishing) ->
     receive
-        {'DOWN', MonitorRef, process, _, _} ->
+        {'DOWN', Finishing, process, _, _} ->
             {ended, normal};
-        '$ern_restart' ->
-            erlang:demonitor(MonitorRef, [flush]),
-            restart;
-        {'$ern_fault', ForeignFault} ->
-            erlang:demonitor(MonitorRef, [flush]),
-            {thrown, ForeignFault}
+        {Finishing, restart, Asked, Number} ->
+            case asked(Asked, Number) of
+                true -> restart;
+                false -> finisher_ended(Finishing)
+            end
     end.
 
 %% Report Appendix E.18: the callee of a call_until_ended/2 tells its caller,
@@ -1094,7 +1163,8 @@ finished_by({Alias, _}, Finisher) ->
     Alias ! {Alias, finished_by, Finisher},
     ?UNIT.
 
-%% The wait of call_forever/3, on the answer or the callee's end.
+%% The wait of call_forever/3 and until_answered/3, on the answer or the
+%% callee's end; or report §6.9, a restart asked of the caller (asked/2).
 forever_answer(Reply, Check) ->
     receive
         {Reply, answered, Value} -> {answered, Value};
@@ -1105,32 +1175,29 @@ forever_answer(Reply, Check) ->
             {restarted, How};
         %% report §12.1: a system process faults the caller it answers
         {Reply, fault, SystemCause} -> {fault, SystemCause};
+        {Reply, restart, Asked, Number} ->
+            case asked(Asked, Number) of
+                true -> restart;
+                false -> forever_answer(Reply, Check)
+            end;
         {'DOWN', Reply, process, _, CalleeExitReason} ->
             closed(),
-            {ended, CalleeExitReason};
-        %% report §6.9: a restart asked for is taken at a call's wait
-        '$ern_restart' -> restart;
-        %% report §8.4, §6.5: a foreign message's fault, or one met on a
-        %% message's way, taken there too
-        {'$ern_fault', ForeignFault} -> {thrown, ForeignFault}
+            {ended, CalleeExitReason}
     end.
 
-%% Report §6.6: a call, Call, to the process behind Address, watched as
-%% the call's reply (watched/1): its request made, and the adapted
-%% address's functions applied, before the call is noted, so that a call
-%% either makes, printing among them, ends first (§6.5); the request sent,
-%% and Wait's answer waited for; and the call settled however it ends, a
-%% fault of the message's function or of the callee among the ways, which
-%% a process restarted in place outlives (§6.9).
-noted_call(Address, Request, #call{reply = Reply} = Call, Wait) ->
-    try
-        Way = adapted_way(Address, Request({Reply, current()})),
-        pending(Call),
-        sent(Way),
-        Wait()
-    after
-        settled(Reply)
-    end.
+%% Report §6.6: a call, Call, to the process behind Address, whose reply
+%% the caller made as the alias of its monitor of that process: its request
+%% made, and the adapted address's functions applied, before the call is
+%% noted, so that a call either makes, printing among them, ends first
+%% (§6.5); the request sent; and report §6.9, an ask counted before the
+%% call was noted, taken (asked_before/0). The caller then waits, and settles
+%% the call however it ends, a fault of the message's function or of the
+%% callee among the ways, which a process restarted in place outlives.
+noted(Address, Request, #call{reply = Reply} = Call) ->
+    Way = adapted_way(Address, Request({Reply, current()})),
+    pending(Call),
+    sent(Way),
+    asked_before().
 
 %% Report §6.9: the spawn site of a process the runtime started, as its
 %% Down names it, and the empty text for any other, a process of another
@@ -1201,19 +1268,14 @@ end_with_program() ->
     entered_foreign(),
     receive after infinity -> ok end.
 
-%% A call's monitor of the process behind the address, whose alias is the
-%% reply's (watched/1); and, once the request is made, the call noted
-%% against that process (pending/1): the caller's CALL key put first, so
-%% that whatever row or note the call has, a kill finds by it (killed/2);
-%% then the callee's row, by which a restart of a callee of this node ends
-%% the call, and by which the reaper finds the call of a caller the host
-%% ends (left_call/1); and report §12.6: for a process of another node, a
-%% note to its gateway, which that node keeps beside its own row of the
-%% callee, sent before the request so that it arrives first.
-watched(Address) ->
-    Callee = process_of(Address),
-    {Callee, erlang:monitor(process, Callee, [{alias, demonitor}])}.
-
+%% Once the request is made, the call noted against its callee: the
+%% caller's CALL key put first, so that whatever row or note the call has,
+%% a kill finds by it (killed/2); then the callee's row, by which a restart
+%% of a callee of this node ends the call, and by which the reaper finds
+%% the call of a caller the host ends (left_call/1); and report §12.6: for a
+%% process of another node, a note to its gateway, which that node keeps
+%% beside its own row of the callee, sent before the request so that it
+%% arrives first.
 pending(#call{callee = Callee, reply = Reply} = Call) ->
     called(Call),
     case node(Callee) =:= node() of
@@ -1232,7 +1294,7 @@ called(#call{callee = Callee, reply = Reply} = Call) ->
 
 %% The call is over: its records go (uncalled/0), its monitor and with it
 %% the alias go, and every answer that came before them, after a restart's
-%% word, say, is not left in the caller's mailbox.
+%% word, say, or a restart's ask, is not left in the caller's mailbox.
 settled(Reply) ->
     uncalled(),
     erlang:demonitor(Reply, [flush]),
@@ -1298,11 +1360,15 @@ gateway_of(Callee) -> {ern_gateway, node(Callee)}.
 %% is a call's: the caller's CALL key and its row, its callee the peer's
 %% gateway, so that the call's second note follows where its time runs out,
 %% where it is asked to restart, where it is killed while it waits
-%% (killed/2), and where the host ends it (left_call/1); an alias, which
-%% takes one answer and drops a late one; and a watch of the peer's gateway,
-%% as a find keeps one, whose end is a loss, which drops the peer's notes,
-%% so that no second note follows it. The frame, which Frame makes of the
-%% alias, is the call's first note.
+%% (killed/2), and where the host ends it (left_call/1); and a watch of the
+%% peer's gateway, as a find keeps one, whose end is a loss, which drops
+%% the peer's notes, so that no second note follows it. The frame, which
+%% Frame makes of the watch's alias, is the call's first note.
+%%
+%% Report §10, §12.9: the alias is the watch's, so that the wait is marked
+%% as a call's is (call/4), one reference in every clause. It takes one
+%% answer: the caller lets it go as the wait ends, and a late answer is
+%% dropped. A restart's ask through it is told from an answer by its shape.
 %%
 %% The answer is the value, the caller's fault with the cause, the trace
 %% and the callee that crossed, the peer's name beside them and the
@@ -1313,14 +1379,20 @@ gateway_of(Callee) -> {ern_gateway, node(Callee)}.
           {'Right', term()} | {'Left', term()}.
 compute(Node, Frame, Deadline, {Peer, Site}) ->
     Gateway = {ern_gateway, Node},
-    MonitorRef = erlang:monitor(process, Gateway),
-    Alias = erlang:alias([reply]),
+    Alias = erlang:monitor(process, Gateway, [{alias, demonitor}]),
     called(#call{callee = Gateway, reply = Alias, since = monotonic(), limited = true}),
     erlang:send(Gateway, {ern_frame, erlang:self(), Frame(Alias)}),
     %% report §8.6: a peer's answer is none the look sees coming
     entered_foreign(),
-    Answer = try computed_answer(Alias, MonitorRef, Deadline) after left_foreign() end,
-    erlang:demonitor(MonitorRef, [flush]),
+    Answer = try
+                 asked_before(),
+                 computed_answer(Alias, Deadline)
+             after
+                 left_foreign(),
+                 erlang:demonitor(Alias, [flush]),
+                 flushed(Alias),
+                 uncalled()
+             end,
     case Answer of
         {'Right', _} = Value -> Value;
         {'Left', _} = Failure -> Failure;
@@ -1328,29 +1400,29 @@ compute(Node, Frame, Deadline, {Peer, Site}) ->
             throw({ern, #fault{cause = Cause, trace = <<Trace/binary, Site/binary, "\n">>,
                                callee = Callee, peer = Peer}});
         {ended, Reason} -> {'Left', {'Other', ern_show:show(?REASON, Reason)}};
-        {thrown, Fault} -> throw(Fault);
-        '$ern_restart' -> restart_now()
+        '$ern_restart' -> restart_asked()
     end.
 
 %% The compute's answer through the alias, which lets the caller's key go
 %% with no second note, the peer having let its note go; a loss, after
-%% which none comes; a restart asked for or a foreign message's fault,
-%% taken at a call's wait, which end the compute with its second note; or
-%% the time run out, after which an answer that came first is taken, and
-%% otherwise the second note sent.
-computed_answer(Alias, MonitorRef, Deadline) ->
+%% which none comes; or the time run out, after which an answer that came
+%% first is taken, and otherwise the second note sent. Report §6.9: a
+%% restart asked of the caller (asked/2), which ends the compute with its
+%% second note as any other end of the wait does that leaves the caller's
+%% key (compute/4).
+computed_answer(Alias, Deadline) ->
     receive
-        {Alias, _, _} = Message -> answer_taken(Message);
-        {'DOWN', MonitorRef, process, _, _} ->
+        {Alias, restart, Asked, Number} ->
+            case asked(Asked, Number) of
+                true -> '$ern_restart';
+                false -> computed_answer(Alias, Deadline)
+            end;
+        {Alias, _, _} = Message ->
             erlang:unalias(Alias),
+            answer_taken(Message);
+        {'DOWN', Alias, process, _, _} ->
             closed(),
-            {'Left', 'Unreachable'};
-        '$ern_restart' ->
-            over(Alias),
-            '$ern_restart';
-        {'$ern_fault', Fault} ->
-            over(Alias),
-            {thrown, Fault}
+            {'Left', 'Unreachable'}
     after remaining(Deadline) ->
         case remaining(Deadline) of
             0 ->
@@ -1362,7 +1434,7 @@ computed_answer(Alias, MonitorRef, Deadline) ->
                     {'Left', 'Timeout'}
                 end;
             _ ->
-                computed_answer(Alias, MonitorRef, Deadline)
+                computed_answer(Alias, Deadline)
         end
     end.
 
@@ -1411,12 +1483,6 @@ is_callee(_) -> false.
 is_text(Text) ->
     is_binary(Text) andalso ern_fs:is_utf8(Text).
 
-%% The compute given up before its answer: the alias goes, and the second
-%% note tells the peer.
-over(Alias) ->
-    erlang:unalias(Alias),
-    uncalled().
-
 %% Report §12.6: the calling process's call over where its callee's node has
 %% already let its note go: by an answer given there, by the restart it
 %% told, or by the callee's end or the connection's, so that no second note
@@ -1429,10 +1495,13 @@ closed() ->
     end,
     erlang:erase(?CALL).
 
+%% What came through Reply's alias before it went, an answer, a callee's
+%% word or a restart's ask, taken.
 flushed(Reply) ->
     receive
         {Reply, _} -> flushed(Reply);
-        {Reply, _, _} -> flushed(Reply)
+        {Reply, _, _} -> flushed(Reply);
+        {Reply, _, _, _} -> flushed(Reply)
     after 0 ->
         ok
     end.
@@ -2502,8 +2571,9 @@ wrapped(Caller, Wrap, {'Down', Pid, Reason, _} = Down) ->
 %% Report §7.3, §7.4, §12.5: where the host's table of processes is full,
 %% the delivery cannot be made, and the fault is met on the message's way:
 %% the recipient faults with the host's class and reason,
-%% `Fault("error:system_limit")`, at the wait that reaches it, as at a
-%% fault in an adapted address's function (§6.5), its starter living on.
+%% `Fault("error:system_limit")`, at the `receive` that reaches it, as at
+%% a fault in an adapted address's function (§6.3, §6.5), its starter
+%% living on.
 %% The delivery is then none.
 counted_link(Address, Work) ->
     counted_link(Address, Work, none).
@@ -3745,28 +3815,63 @@ deadline(Since, Ms) ->
 remaining(Deadline) ->
     min(?SLICE, max(0, Deadline - monotonic())).
 
-%% Appendix E.15: Clock.sleep, the one wait for a time alone (§6.3, §6.8):
-%% the receive the compiler emits for an `after` (ern_emitter's waiting/4)
-%% with no clause of the program's, so that it takes no message of the
-%% mailbox's type and leaves the mailbox as it was. Report §6.9, §6.5,
-%% §8.4: a restart asked for and a fault that stands in the mailbox reach
-%% it as they reach a receive, the fault raised here as the compiler's
-%% receive raises it. Report §8.6: it holds TIMED while it waits, as a
-%% call's wait does (call/4).
+%% Appendix E.15: Clock.sleep, the one wait for a time alone (§6.3, §6.8),
+%% which takes no message and leaves the mailbox as it was; a fault that
+%% stands in the mailbox does not reach it (§6.3). Report §8.6: it holds
+%% TIMED while it waits, as a call's wait does (call/4).
+%%
+%% Report §6.9, §10, §12.9: in a process that runs no restarting function
+%% no restart can be asked, and the sleep reads no message. In one that
+%% does, a restart asked for reaches it as it reaches a receive: the sleep
+%% makes an alias of its own, notes it under the SLEEP key, takes an ask
+%% counted before (asked_before/0), and waits for an ask through the alias,
+%% a wait the host marks as a call's (call/4), so that it reads none of the
+%% messages that wait as it begins.
 -spec sleep(integer()) -> 'Unit'.
 sleep(Ms) ->
     Deadline = deadline(Ms),
     timed(),
-    try sleep_until(Deadline) after untimed() end.
+    try
+        case erlang:get(?START) of
+            undefined -> slept(Deadline);
+            _ -> asked_sleep(Deadline)
+        end
+    after
+        untimed()
+    end.
 
-sleep_until(Deadline) ->
+slept(Deadline) ->
     receive
-        '$ern_restart' -> restart_now();
-        {'$ern_fault', Fault} -> throw(Fault)
     after remaining(Deadline) ->
         case remaining(Deadline) of
             0 -> ?UNIT;
-            _ -> sleep_until(Deadline)
+            _ -> slept(Deadline)
+        end
+    end.
+
+asked_sleep(Deadline) ->
+    Alias = erlang:alias(),
+    try
+        _ = erlang:put(?SLEEP, Alias),
+        asked_before(),
+        sleep_until(Alias, Deadline)
+    after
+        erlang:erase(?SLEEP),
+        erlang:unalias(Alias),
+        flushed(Alias)
+    end.
+
+sleep_until(Alias, Deadline) ->
+    receive
+        {Alias, restart, Asked, Number} ->
+            case asked(Asked, Number) of
+                true -> restart_asked();
+                false -> sleep_until(Alias, Deadline)
+            end
+    after remaining(Deadline) ->
+        case remaining(Deadline) of
+            0 -> ?UNIT;
+            _ -> sleep_until(Alias, Deadline)
         end
     end.
 
@@ -5099,7 +5204,8 @@ counted(Sites) -> [integer_to_list(length(Sites)), " subscribers"].
 %% that holds it sees it end (held_ended/3), so that a subscriber that
 %% restarts at each telling is told by a teller each time.
 tell(Runner, Launch, Subscriber, Told) ->
-    {Callee, Reply} = watched(Subscriber),
+    Callee = process_of(Subscriber),
+    Reply = erlang:monitor(process, Callee, [{alias, demonitor}]),
     Ended = make_ref(),
     monitor(Subscriber, fun(_Down) -> Ended end),
     pending(#call{callee = Callee, reply = Reply, since = monotonic(), limited = false}),
@@ -5684,8 +5790,8 @@ site() ->
 %% Site, How}`, How `{faulted, Cause, Trace}`, the trace empty for one
 %% ended from outside with none, or `killed`; the row of its screen
 %% goes where the load is withdrawn (withdraw_load/2). A caller that meets a
-%% fault or a restart asked for at its wait undoes this evaluation first, as
-%% a binding's fault undoes it, and then faults or restarts (§6.5, §6.9).
+%% restart asked for at its wait undoes this evaluation first, as a
+%% binding's fault undoes it, and then restarts (§6.9).
 %%
 %% Report §11.2: Interrupt, a shell's, is the message in the caller's
 %% mailbox that kills the evaluator as `kill` kills a process, so that its
@@ -5830,9 +5936,8 @@ evaluator_ended(Evaluator, Tag) ->
     killed(Evaluator, {ern, killed}),
     receive {Tag, _, _} -> ok end.
 
-%% Report §6.5, §6.9: the fault or the restart the caller met at its wait,
-%% met once the load is undone.
-resumed({interrupted, {fault, Fault}}) -> throw(Fault);
+%% Report §6.9: the restart the caller met at its wait, its priority
+%% message taken there, met once the load is undone.
 resumed({interrupted, restart}) -> restart_now();
 resumed(Settled) -> Settled.
 
@@ -5880,8 +5985,10 @@ evaluation_waited(Evaluator, Ref, Interrupt, Phase) ->
 %% `evaluated` for one that ended with its work, and the end of one whose
 %% binding faulted, once its monitor tells the end; or the end of an
 %% evaluator ended from outside, its site and its reason. A restart asked
-%% of the caller, and a fault met on a message's way to it, are taken at
-%% this wait as at a call's, and interrupt the load (§6.9, §6.5).
+%% of the caller is taken at this wait as at a call's, and interrupts the
+%% load (§6.9); a fault that stands in the caller's mailbox does not reach
+%% it (§6.3). Report §10, §12.9: the wait reads the messages that wait as
+%% it begins, once a load.
 waited_evaluation(Evaluator, Ref, Interrupt, Phase) ->
     _ = erlang:put(?LOAD, {Evaluator, monotonic()}),
     try
@@ -5919,9 +6026,7 @@ waited_end(Evaluator, Ref, Interrupt, Phase) ->
         {Ref, Site, ExitReason} ->
             ended_from_outside(Site, ExitReason);
         '$ern_restart' ->
-            {interrupted, restart};
-        {'$ern_fault', Fault} ->
-            {interrupted, {fault, Fault}}
+            {interrupted, restart}
     end.
 
 %% The end of an evaluator ended from outside, at the site of the binding
@@ -6138,10 +6243,10 @@ is_initialized(Unit) ->
 %% Report §6.9: called in a process of the runtime's own that applies
 %% a function for another (acting_for/1), a wrap's delivery, the terminal's
 %% courier, the process kept for an adapted address or a checker (§8.4),
-%% it faults before anything of the restart begins, a fault the process the
-%% function delivers to meets at its next wait, as it meets any fault there
-%% (§6.5). An adapted address's function that a send applies runs in the
-%% sender, which it restarts.
+%% it faults before anything of the restart begins, a fault of the process
+%% the function delivers to, which meets it as it meets any such fault
+%% (§6.3, §6.5). An adapted address's function that a send applies runs in
+%% the sender, which it restarts.
 -spec restarting({'RestartLimit', integer(), integer()} | 'Unlimited', fun(() -> term())) ->
           fun(() -> term()).
 restarting(Limit, F) ->
@@ -6162,16 +6267,18 @@ restarting(Limit, F) ->
 
 %% Report §6.9, Appendix E.22: a restarting process can be asked to restart,
 %% by a priority message to an alias of its own, taken before its other
-%% messages at its next wait. The outermost restarting function of the
-%% process is the one asked, and the one whose start start_cause/0 tells;
-%% one nested in it is neither. The outermost puts its start cause and the
-%% alias in the process's own dictionary (?START), where the process reads
-%% whether a restarting function runs and a supervisor finds the alias
-%% (ask_restart/1).
+%% messages at a receive or a load's wait, and by an ask that reaches a
+%% call's wait or a sleep (ask_restart/1). The outermost restarting
+%% function of the process is the one asked, and the one whose start
+%% start_cause/0 tells; one nested in it is neither. The outermost puts its
+%% #restartable{} in the process's own dictionary (?START), where the
+%% process reads whether a restarting function runs and a supervisor finds
+%% what it asks by.
 restartable() ->
     case get(?START) of
         undefined ->
-            _ = put(?START, {'First', erlang:alias([priority])}),
+            _ = put(?START, #restartable{cause = 'First', alias = erlang:alias([priority]),
+                                         asks = atomics:new(1, [])}),
             outer;
         _ ->
             inner
@@ -6179,34 +6286,94 @@ restartable() ->
 
 %% The outermost restarting function begins again, for Cause.
 started_again(Cause) ->
-    {_, Alias} = get(?START),
-    _ = put(?START, {Cause, Alias}),
+    Restartable = get(?START),
+    _ = put(?START, Restartable#restartable{cause = Cause}),
     ok.
 
 %% The outermost restarting function has ended: the process is no longer
-%% asked to restart.
+%% asked to restart, its alias gone, so that no ask reaches it after. Report
+%% §10, §12.9: each request that came as the function returned is taken, so
+%% that no later outermost function's receive takes it as its own, by reads
+%% of the mailbox for its priority message alone, and not by the count,
+%% since an ask sent as it returns may not be counted yet. A priority
+%% message stands before every ordinary one, so the read that finds none
+%% more is the one read of the whole mailbox.
 unrestartable() ->
-    {_, Alias} = erase(?START),
+    #restartable{alias = Alias} = erase(?START),
     erlang:unalias(Alias),
-    %% a request that came as the function returned is not taken later
-    receive '$ern_restart' -> ok after 0 -> ok end.
+    unasked().
 
-%% Report §6.9: the clause every wait has for a restart asked for.
+unasked() ->
+    receive '$ern_restart' -> unasked() after 0 -> ok end.
+
+%% Report §6.9: the clause every receive has for a restart asked for, its
+%% priority message taken, which the process counts (#restartable{}).
 -spec restart_now() -> no_return().
 restart_now() ->
+    taken(),
     throw('$ern_restart').
+
+%% Report §6.9: a restart asked through a wait's reference (asked/2), which
+%% counts nothing: its priority message came before it, and the outermost
+%% function's restart, which this begins, counts that as it empties the
+%% mailbox (emptied/1).
+-spec restart_asked() -> no_return().
+restart_asked() ->
+    throw('$ern_restart').
+
+%% Report §6.9, §10, §12.9: a call's wait and a sleep, their reference noted
+%% where an asker reads it, take an ask counted before (ask_restart/1):
+%% where the asks counted pass the priority messages taken, one is sent and
+%% not yet taken, and the wait takes it, by a receive of that message
+%% alone, which priority places first, and restarts. A process that runs
+%% no restarting function reads its dictionary once.
+asked_before() ->
+    case erlang:get(?START) of
+        undefined ->
+            ok;
+        #restartable{asks = Asks, taken = Taken} ->
+            case atomics:get(Asks, 1) > Taken of
+                true -> receive '$ern_restart' -> restart_now() end;
+                false -> ok
+            end
+    end.
+
+%% Report §6.9: whether an ask a wait took through its reference restarts:
+%% one asked of the outermost restarting function the process runs now,
+%% Asked its alias, and not of one it has returned from; whose Number passes
+%% the priority messages taken, since one at or below it was met by the
+%% restart that took its priority message, and the wait goes on.
+asked(Asked, Number) ->
+    case erlang:get(?START) of
+        #restartable{alias = Asked, taken = Taken} -> Number > Taken;
+        _ -> false
+    end.
 
 %% Appendix E.22: the supervisor's request that a child restart, and
 %% whether it was made; a process that has ended, or has not yet begun to
 %% run what restarts, is not asked, and the supervisor waits for none such.
-%% The alias is read of the child's dictionary (restartable/0), a question
-%% the supervisor asks only as a group restarts. A child runs on its
-%% supervisor's node (§8.7).
+%% What it asks by is read of the child's dictionary (restartable/0), a
+%% question the supervisor asks only as a group restarts. A child runs on
+%% its supervisor's node (§8.7).
+%%
+%% Report §6.9, §10, §12.9: the ask is the priority message, then one more
+%% ask counted, then, where the child waits in a call or a sleep, the ask's
+%% number sent through the reference its wait takes it by, in that order.
+%% A wait the child noted before the read here is reached through its
+%% reference; one noted after it reads the count after it, which the add
+%% passed, and takes the priority message the send placed first
+%% (asked_before/0).
 -spec ask_restart(pid()) -> boolean().
 ask_restart(Pid) when node(Pid) =:= node() ->
     case erlang:process_info(Pid, {dictionary, ?START}) of
-        {_, {_, Alias}} ->
+        {_, #restartable{alias = Alias, asks = Asks}} ->
             erlang:send(Alias, '$ern_restart', [priority]),
+            Number = atomics:add_get(Asks, 1, 1),
+            case erlang:process_info(Pid, [{dictionary, ?CALL}, {dictionary, ?SLEEP}]) of
+                [{_, #call{reply = Reply}}, _] -> Reply ! {Reply, restart, Alias, Number};
+                [_, {_, Sleep}] when is_reference(Sleep) -> Sleep ! {Sleep, restart, Alias, Number};
+                _ -> ok
+            end,
             true;
         _ ->
             false
@@ -6218,7 +6385,7 @@ ask_restart(Pid) when node(Pid) =:= node() ->
 start_cause() ->
     case get(?START) of
         undefined -> 'First';
-        {Cause, _} -> Cause
+        #restartable{cause = Cause} -> Cause
     end.
 
 %% Appendix E.22: whether a restarting function already runs in the calling
@@ -6255,7 +6422,7 @@ restarts(F, Allowed, Times, Level) ->
             %% no limit, and is not reported; the calls waiting on the
             %% process end as at a fault
             started_again('Asked'),
-            fresh_run(Begun),
+            fresh_run(Begun, Level),
             restarted(asked),
             tell_service_monitors(),
             restarts(F, Allowed, Times, Level);
@@ -6271,7 +6438,7 @@ restarts(F, Allowed, Times, Level) ->
                     %% report §11.2: a fault after which the process
                     %% restarts is reported as one
                     launch_reaper() ! {report, erlang:self(), site(), Fault},
-                    fresh_run(Begun),
+                    fresh_run(Begun, Level),
                     restarted({fault, Fault#fault.cause}),
                     tell_service_monitors(),
                     Level =:= outer andalso started_again('AfterFault'),
@@ -6290,8 +6457,9 @@ restarts(F, Allowed, Times, Level) ->
 %% way to it: its alarms by the clock and its keys by the terminal, each
 %% with the deliveries it started to the process, and then its monitors and
 %% its subscriptions to faults and to the program's end by the reaper, with
-%% the deliveries to it whoever started them; then its mailbox is emptied,
-%% before the calls waiting on it are told they have ended (restarted/1),
+%% the deliveries to it whoever started them; then its mailbox is emptied
+%% (emptied/1), before the calls waiting on it are told they have ended
+%% (restarted/1),
 %% so that the request of an ended call is not taken by the new run, and
 %% before its service monitors are told (tell_service_monitors/0), so that
 %% what a watcher sends once it has its Restarted is the new run's.
@@ -6304,7 +6472,7 @@ restarts(F, Allowed, Times, Level) ->
 %% teller is asked: a delivery a teller starts once the reaper has answered
 %% finds the subscription it was to tell gone, and delivers nothing to the
 %% new run (told_run/4).
-fresh_run(Begun) ->
+fresh_run(Begun, Level) ->
     %% report §8.6: an answer on its way from a system process is no
     %% message the look sees in flight, and a delivery waited for is a
     %% source until it ends
@@ -6313,7 +6481,7 @@ fresh_run(Begun) ->
         captures_ended(Begun),
         restart_taken([system_process(clock), system_process(terminal)] ++ gateways()),
         restart_taken([launch_reaper()]),
-        emptied()
+        emptied(Level)
     after
         left_foreign()
     end.
@@ -6391,10 +6559,36 @@ watching_nodes() ->
     {monitored_by, Monitoring} = erlang:process_info(erlang:self(), monitored_by),
     lists:usort([node(Pid) || Pid <- Monitoring, is_pid(Pid), node(Pid) =/= node()]).
 
-emptied() ->
+%% Report §6.9, Appendix E.22: the mailbox emptied as a restart begins. The
+%% outermost restarting function's restart takes each priority message of a
+%% restart asked for with the rest, counted as taken (#restartable{}), since
+%% it meets that ask: one taken through a wait's reference (restart_asked/0),
+%% or one the process faulted before it took. A restart of one nested in it
+%% leaves each where it stands, uncounted, since the restart asked for runs
+%% the outermost function again, not the inner one: the next wait takes it,
+%% a receive and a load's wait by its message and a call's wait and a sleep
+%% by the count (asked_before/0).
+emptied(outer) ->
     receive
-        _ -> emptied()
+        '$ern_restart' -> taken(), emptied(outer);
+        _ -> emptied(outer)
     after 0 -> ok
+    end;
+emptied(inner) ->
+    receive
+        Message when Message =/= '$ern_restart' -> emptied(inner)
+    after 0 -> ok
+    end.
+
+%% One more priority message taken by the process, a restart asked of the
+%% outermost restarting function it runs.
+taken() ->
+    case get(?START) of
+        #restartable{taken = Taken} = Restartable ->
+            _ = put(?START, Restartable#restartable{taken = Taken + 1}),
+            ok;
+        undefined ->
+            ok
     end.
 
 %% Report §8.7: a node's gateway, by the name it registers (ern_gateway),

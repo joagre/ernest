@@ -4,6 +4,8 @@
 
 -include_lib("eunit/include/eunit.hrl").
 
+-export([until_asked/0]).
+
 -define(LIMIT, "RestartLimit(restarts = 3, within = 5000)").
 
 %% A program whose children are each a counter that a restart sets back
@@ -845,6 +847,79 @@ restart_reaches_the_outer_function_test() ->
         "    Io.println(Int.toString(starts(first, 2)))\n"
         "}\n"),
     ?assertEqual(<<"2\n">>, Output).
+
+%% report §6.9, Appendix E.22: a restart asked for runs the child's own
+%% function again where a restarting function inside it restarts by a fault
+%% first, the ask standing: under OneForAll, a's fault asks b to restart
+%% while b's inner function is held in foreign code, which takes no ask, and
+%% b's inner function then faults. The inner restart leaves the ask, b's
+%% function runs again, and the group restarts whole: each child answers
+%% from a fresh run. Written with the fix, and failed without it: the inner
+%% restart took the ask with b's mailbox, b's function never ran again, a
+%% waited for it for ever, and the run ended in a deadlock
+inner_restart_leaves_the_supervisors_ask_test() ->
+    {ok, Output} = ern_program:run(
+        "type Msg = Ask(reply : Reply(Int)) | Boom | Crash(held : Address(MainMsg))\n"
+        "type MainMsg = Started | Held\n"
+        "fn count(n : Int) : Unit receiving Msg = receive {\n"
+        "    Ask(reply = r) -> { answer(r, n); count(n + 1) }\n"
+        "  | Boom -> { let z = List.size([]); let _ = 1 / z; Unit }\n"
+        "  | Crash(=held) -> {\n"
+        "        send(held, Held);\n"
+        "        let _ = untilAsked();\n"
+        "        let z = List.size([]);\n"
+        "        let _ = 1 / z;\n"
+        "        Unit\n"
+        "    }\n"
+        "}\n"
+        "fn askUntil(c : Address(Msg)) : Int =\n"
+        "    match Address.call(c, fn(r) = Ask(reply = r), 1000) {\n"
+        "        Some(n) -> n\n"
+        "      | None -> askUntil(c)\n"
+        "    }\n"
+        "foreign fn untilAsked() : Foreign.Term = \"ern_supervisor_tests:until_asked/0\"\n"
+        "export fn main() : Unit receiving MainMsg = {\n"
+        "    let me = self();\n"
+        "    let sup = spawn(Supervisor.group(Supervisor.OneForAll, Unlimited));\n"
+        "    let a = spawn(Supervisor.child(sup, fn() = count(0)));\n"
+        "    let b = spawn(Supervisor.child(sup, fn() = {\n"
+        "        send(me, Started);\n"
+        "        restarting(RestartLimit(restarts = 5, within = 5000), fn() = count(0))()\n"
+        "    }));\n"
+        "    receive { Started -> Unit };\n"
+        "    let _ = askUntil(a); let _ = askUntil(b);\n"
+        "    send(b, Crash(held = me));\n"
+        "    receive { Held -> Unit };\n"
+        "    send(a, Boom);\n"
+        "    receive { Started -> Unit };\n"
+        "    Io.println(Int.toString(askUntil(a)) <> \" \" <> Int.toString(askUntil(b)))\n"
+        "}\n"),
+    ?assertEqual(<<"0 0\n">>, Output).
+
+%% Report §6.9, Appendix E.22: until a restart asked for stands in the
+%% calling process's mailbox, its priority message left there, for a
+%% child's function held where no wait of Ernest's takes it. A process of
+%% the host's reads the caller's mailbox at first and again each time the
+%% host traces a message put in it, and tells the caller once the message
+%% stands; the caller waits for that word alone.
+-spec until_asked() -> ok.
+until_asked() ->
+    Caller = self(),
+    Watcher = spawn_link(fun() -> told_asked(Caller) end),
+    receive {Watcher, asked} -> ok end.
+
+told_asked(Caller) ->
+    erlang:trace(Caller, true, ['receive']),
+    asked_of(Caller),
+    erlang:trace(Caller, false, ['receive']),
+    Caller ! {self(), asked}.
+
+asked_of(Caller) ->
+    {messages, Messages} = erlang:process_info(Caller, messages),
+    case lists:member('$ern_restart', Messages) of
+        true -> ok;
+        false -> receive {trace, Caller, 'receive', _} -> asked_of(Caller) end
+    end.
 
 %% Appendix E.22, report §6.9: a child's fault is counted by its supervisor
 %% before the child runs again, so a limit of two restarts lets the child
