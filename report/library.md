@@ -214,7 +214,7 @@ Eleven *shape rules* give a function its shape. The shape rules hold in every li
 
      Then come an `Errors` section when it faults, and none otherwise (shape rule 4), which says what the caller did and the cause the fault carries; an `Examples` section with one example for an exported `type`, an abstract type's examples covering its members; `See also` when there is something to see.
 
-     A declaration has the module's `since` unless its doc block ends with one of its own. The name and the type are the heading and the code block `ern doc` renders (§11.4).
+     A declaration has the module's `since` unless its doc block ends with one of its own. The name and the type are the heading and the code block `ern doc` renders (§11.4), a member's heading its form.
    - **Examples.** Every exported function but an operator is called by at least one example on the module's page, in the module's examples or its own, and an example that would repeat another is left out.
 
      An example shows the ordinary call, and an edge the text states where a line shows it. An example is an expression, which declarations may stand before, as in a module, where the call needs one, a `fn` that `Code.running` names (Appendix E.28); the page shows the block as written.

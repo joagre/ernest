@@ -129,7 +129,7 @@ before whatever is in hand then. An item that closes moves to *Closed*.
 | 8 | 4, whether `Tcp` hands a listener over | not begun | ernest-httpd's proposal for new code while it serves |
 | 9 | the round, items 176 and 177, an area at a time, each with the items under it in the order they stand | open since 2026-12-03, in its first area | |
 | 9a | Processes, with item 174 | its families decided; item 174 built, waiting on the release; item 113 closed | |
-| 9b | The language's rules, with items 200, 169, 170, 171 and 181 | its families and principle 2's text decided; items 200, 169 and 170 built, waiting on the release; item 171 next | |
+| 9b | The language's rules, with items 200, 169, 170, 171 and 181 | its families and principle 2's text decided; items 200, 169 and 170 built, waiting on the release; item 171 decided, being built | |
 | 9c | The library, with item 175 | | |
 | 9d | The toolchain, the shell and the documents, with items 1, 172 and 173 | | |
 | 10 | 167, the map's square | its report to OTP written, to be filed on 2026-12-28 (`docs/otp_bugs.md`) | OTP's answer to report 28 |
@@ -140,7 +140,7 @@ before whatever is in hand then. An item that closes moves to *Closed*.
 Opens, and Its Processes Family*). Its Processes area is done, and the language's
 rules are in hand: their families are decided (*The Round's Language Rules Family*) and
 items 200, 169 and 170 are built, and principle 2's text is decided (*Principle 2 in Three
-Cases*). Item 171 is next, then item 181. Items 179, 199, 198, 183, 182, 186, 174, 169,
+Cases*). Item 171 is decided and being built (*A Member Headed by Its Form*), then item 181. Items 179, 199, 198, 183, 182, 186, 174, 169,
 200 and 170 wait on the release, item 185 on its date and item 4 on ernest-httpd's
 proposal.
 
@@ -507,24 +507,18 @@ left, in the order it is taken: items 171 and 181. Items 200, 169 and 170 wait o
   field named as a member, `Ops(..Int)` or `Ops(..Coin)` with a field `compare`, is
   refused with one text whose help adds `=compare` beside the namespace, where it was told
   to write `compare` or that the type had no `compare`.
-- **171. A member's heading in `ern doc`**, from the findings' *P1 17, PL1 L21*. §4.2
-  refuses a member of an exported type and an exported value of the module of its name
-  that share a name, since the page heads both `Main.Stack.compare`. `ern doc` heads a
-  member by its use form, and the rule goes with its error. The key a member's page is
-  looked up by is decided with it, and `ern_docs` takes a member's type from the checker
-  (the findings' *C3 Clarity 3*). A member whose declaration writes arguments of its own,
-  `Vec.+` at `Vec(Int)`, has a page that names its parameters without their types and so
-  does not say where it applies, read cold on 2026-12-03 (the log's *A Pattern in
-  Parentheses*); its page is decided with the heading.
+- **171. A member's heading in `ern doc`**, from the findings' *P1 17, PL1 L21* and *C3
+  Clarity 3*, decided with the user on 2026-12-03 (the log's *A Member Headed by Its
+  Form*). §4.2's rule against a member and a value of the module of the type's name
+  sharing a name goes with its error and its prelude case. A member is headed by the form
+  a program writes at its type, `Geo.Vec(Int) + Geo.Vec(Int)` (§11.4), which names its
+  example's case, its `:doc` and its `:browse` line (§11.2). A member's qualified name in
+  a form is its module's namespace and its unit's name, and the form's version is 4
+  (Appendix H). Its documentation key is its type's name and its own in every module. The
+  defect item 170's build found, a `compare` of the module of a type's name taken as the
+  type's member, is fixed with it.
 
-  A defect is fixed with it, found by item 170's build on 2026-12-03 (the log's *A
-  Prelude Type's Members Written With Their Prefix*): a `compare` that the module of a
-  type's name exports, where the type declares none, is taken as the type's member,
-  `shapes/stack.ern`'s for the `Stack` of `shapes.ern`, where §4.2 finds a member only in
-  the module that declares the type. The two share a qualified name, as the clash this
-  item removes does. The checker's refusal of a value that a prelude type's module
-  exports under a member's name, `Int.compare is a member of the type Int in the
-  prelude`, stands on the same rule and goes or stays with it.
+  Being built.
 - **181. A declaration that a package's modules see and its users do not**, a proposal
   first, issue 13 of Ernest's tracker, ernest-epx's, placed 2026-11-29 (the log's *The
   Applications' Eighteen Issues, Read*). A declaration is exported to every program or
