@@ -129,7 +129,7 @@ before whatever is in hand then. An item that closes moves to *Closed*.
 | 8 | 4, whether `Tcp` hands a listener over | not begun | ernest-httpd's proposal for new code while it serves |
 | 9 | the round, items 176 and 177, an area at a time, each with the items under it in the order they stand | open since 2026-12-03, in its first area | |
 | 9a | Processes, with item 174 | its families decided; item 174 built, waiting on the release; item 113 closed | |
-| 9b | The language's rules, with items 169, 170, 171 and 181 | | |
+| 9b | The language's rules, with items 200, 169, 170, 171 and 181 | its families decided; item 169 built, waiting on the release; item 200 next, then principle 2's text | |
 | 9c | The library, with item 175 | | |
 | 9d | The toolchain, the shell and the documents, with items 1, 172 and 173 | | |
 | 10 | 167, the map's square | its report to OTP written, to be filed on 2026-12-28 (`docs/otp_bugs.md`) | OTP's answer to report 28 |
@@ -138,8 +138,10 @@ before whatever is in hand then. An item that closes moves to *Closed*.
 
 **The round is in hand**, opened on the user's word of 2026-12-03 (the log's *The Round
 Opens, and Its Processes Family*). Its Processes area is done, and the language's
-rules are taken next, item 169 first, a decision with the user. Items 179, 199, 198, 183, 182, 186 and 174 wait on the release, item
-185 on its date and item 4 on ernest-httpd's proposal.
+rules are in hand: their families are decided (*The Round's Language Rules Family*), and
+item 200 is built next, then principle 2's standing text, a decision with the user, then
+items 170, 171 and 181. Items 179, 199, 198, 183, 182, 186, 174 and 169 wait on the
+release, item 185 on its date and item 4 on ernest-httpd's proposal.
 
 ### First, `Http` as a package
 
@@ -352,17 +354,23 @@ evidence (the log's *The First Hour Before the Tag*).
 
   The families, which the round's areas below take, the release reviews' entries and
   the builds' placed among them as the round opened:
-  - the language's rules: 278, 283, 286, 292, 295, 304, 308, 314, 317, 324, 330, 332,
-    333, 334, 337, 345, 348, 350, 353 and 354;
   - the library's functions: 275, 277, 279, 280, 288, 298, 306, 307, 310, 321, 331, 336,
     338 to 343, 347, 349, 351 and 352;
   - the system's modules and the terminal: 271, 285, 290, 291, 293, 299, 311, 319, 335,
     346 and 355;
-  - the toolchain: 282, 284, 302, 315, 316 and 344.
+  - the toolchain: 284, 286, 302, 315, 316 and 344.
 
   Decided on 2026-12-03 (the log's *The Round Opens, and Its Processes Family*):
   processes and calls, entries 287, 296, 300, 303, 318, 322, 323 and 325 to 328, nine
   dropped and two written into the guide, and entry 334 moved to the language's rules.
+
+  Decided on 2026-12-03 (the log's *The Round's Language Rules Family*): the language's
+  rules, entries 278, 283, 292, 295, 304, 314, 317, 324, 330, 332, 333, 334, 337, 345,
+  348, 350, 353 and 354, and 282 of the toolchain's with 348. Sixteen are dropped, 283
+  with a line of the known issues; 314 is item 200; 278 is a comment in `io.ern`; and 354
+  is a block before the close, which `fs.ern`'s examples take. Entry 286 keeps its number
+  for the layout of a long function type and joins the toolchain's, and 308 is item
+  181's.
 
   A line that a later release review files as `felt` while the round runs joins its
   family.
@@ -392,7 +400,6 @@ evidence (the log's *The First Hour Before the Tag*).
     L26, U2 18, N Leftovers*, *U2 17*, *U2 15*, *M12*;
   - the library's names, *P2 31*, *P2 33*, *P2 32*, *U1 15*, *N Names*, *N Names*, *N
     Names, E3 L1*, *N 29*;
-  - the type rules, *P1 11*, *P1 12*;
   - what the guides show, *N 17*, *L27*, *L6*;
   - the library's promises, *P2 27*, *E1 C3*;
   - Appendix H, *P3 12*;
@@ -402,9 +409,12 @@ evidence (the log's *The First Hour Before the Tag*).
   Decided on 2026-12-03 (the log's *The Round Opens, and Its Processes Family*):
   processes, monitors and waits, *P1 8*, *P1 9*, *P2 30* and *P2 34*, each dropped.
 
+  Decided on 2026-12-03 (the log's *The Round's Language Rules Family*): the type rules,
+  *P1 11* and *P1 12*, each dropped, and two of the parts 0.11.0 left open, *K 3*, a
+  sentence of §4.8, and *K 5*, item 170's.
+
   With them, the parts that ten lines made for 0.11.0 left open: the text of `ern test`'s
-  refusal of a copy (*P3 1*) and of the advice to compile a module first (*N 6*); the rule for a
-  field named as a member (*K 5*) and for a member declared at one instance (*K 3*); the message
+  refusal of a copy (*P3 1*) and of the advice to compile a module first (*N 6*); the message
   that names `Foreign.Term` for an alarm (*K 6*); whether `Markdown.render` escapes a control
   character (*S 2*); whether `Fs.makeTempDir` removes a directory another wrote into (*S 4*) and
   the two checks become one (*S 5*); and whether an interface's values are checked as it is read
@@ -422,7 +432,9 @@ evidence (the log's *The First Hour Before the Tag*).
   Cold*), each named as that review's:
   - an error's help, *U 9*, *M 15*'s refusal on the dialing side, *N 9, M 13, L 3*, about thirty
     first slips with the readers' three tables as their evidence, *P 10* with `open`, *C1 6*,
-    and the round's *18*, `spawn(loop(0))` where no effect error stands;
+    the round's *18*, `spawn(loop(0))` where no effect error stands, and a string's prefix
+    written as a pattern, `"inc " <> rest`, which is refused with no help (feedback 330,
+    dropped 2026-12-03);
   - an error's help and what a job says, *N Mistakes A*, *L 12*, *M 14*, *N 17* twice, *M 20*,
     *N Mistakes C*;
   - the report's recuts, *P 11, K 14, K Kept*, *P Copies, K 19, K Kept*, *P 8, P Copies*, *P
@@ -457,8 +469,18 @@ decided, and item 113 is closed. What is left:
 
 #### The language's rules
 
-Item 176's *the language's rules*, item 177's *the type rules*, and:
+Item 176's *the language's rules* and item 177's *the type rules* are decided. What is
+left, in the order it is taken: item 200; principle 2's standing text, which item 177
+holds, a decision with the user on a candidate read cold; and items 170, 171 and 181.
+Item 169 waits on the release.
 
+- **200. A pattern in parentheses**, feedback 314, decided with the user on 2026-12-03
+  (the log's *The Round's Language Rules Family*). `as` names a part in a tuple, a list
+  and a constructor and not a cons's head, `(Some(v) as head) :: rest` being refused, so a
+  program builds again what the pattern held. Appendix A's `AtomPat` gains
+  `"(" Pattern ")"`, and §5.10 says that a pattern in parentheses is that pattern. The
+  sentences are read cold before the parser changes, and `make test-grammar` holds the
+  grammar to the parser, so the report and the code go in one commit.
 - **169. A block's `let` keeps one type**, from MVP 4.4's item 4, the findings' *W23*,
   decided with the user and built on 2026-12-03 (the log's *A Block's `let` Keeps One
   Type*, *A Negated Number Literal Is a Value* and *The Help Names the Parameter to
@@ -482,6 +504,13 @@ Item 176's *the language's rules*, item 177's *the type rules*, and:
 
   Feedback 312 is decided with it: the `compare` of `Bool`, `Char`, `Float`, `Int` and
   `String` is one body written five times, in the lines this item rewrites.
+
+  The fill of a field named as a member is built with it, the release review's *K 5*,
+  decided with the user on 2026-12-03 (the log's *The Round's Language Rules Family*).
+  `Ops(..Rank)` with a field `compare` is refused with `Rank has no compare` of a type
+  that declares it, and `Ops(..Int)` with a text that names `Int.compare` and the help
+  `` write `compare` ``. §5.6 says that a fill takes no member, and both refusals get one
+  true text, whose help writes the pun, `=compare`.
 - **171. A member's heading in `ern doc`**, from the findings' *P1 17, PL1 L21*. §4.2
   refuses a member of an exported type and an exported value of the module of its name
   that share a name, since the page heads both `Main.Stack.compare`. `ern doc` heads a
@@ -495,9 +524,12 @@ Item 176's *the language's rules*, item 177's *the type rules*, and:
   checks. To decide with the user: a third visibility, which principle 5 counts as a
   concept, or the rule as it is, with what a library of several modules then writes.
 
-  The standard library shows it too: `callLimited` is declared word for word in `fs.ern`,
-  `tcp.ern` and `os.ern`, and `callUnlimited` and `closed` in two of them (the log's *A
-  Call's Wait Is Marked, Decided*).
+  The standard library shows it too, feedback 308, decided with this item since
+  2026-12-03: `system` stands six times, `callLimited` is declared word for word in
+  `fs.ern`, `tcp.ern` and `os.ern`, and `callUnlimited` and `closed` in two of them (the
+  log's *A Call's Wait Is Marked, Decided*). *Two Visibilities Are Enough* of 2026-09-25
+  and the drop of entry 135 on 2026-10-21 (*The Window's Three Asks*) are the earlier
+  decisions the proposal reads first.
 
 #### The library
 

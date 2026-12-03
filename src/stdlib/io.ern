@@ -304,6 +304,9 @@ export fn writeError(bytes : Bytes) : Unit =
 /// // => "Some(Io.Timeout)"
 /// ```
 export foreign fn show(value : a) : String =
+    // The compiler calls `ern_io:show/2` at every site, the value and then
+    // the descriptor of its type, as a function with a requirement takes
+    // its members (report §9.4); nothing calls the function named here.
     "ern_io:show/1"
 
 /// Writes the value to standard error as `show` writes it, with a line feed,

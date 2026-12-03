@@ -67,17 +67,20 @@
 /// ```
 ///
 /// A file read a part at a time through an open file, closed on each path:
+/// the reads stand in a block of their own, which a `Left` ends, and the
+/// close follows the block.
 ///
 /// ```ernest
 /// {
 ///     let _ <- Fs.write(Path("alphabet.txt"), String.toUtf8("abcdef"), 5000);
 ///     let file <- Fs.open(Path("alphabet.txt"), 5000);
-///     let first = Fs.readAt(file, 0, 4, 5000);
-///     let rest = Fs.readAt(file, 4, 4, 5000);
+///     let whole = {
+///         let head <- Fs.readAt(file, 0, 4, 5000);
+///         let tail <- Fs.readAt(file, 4, 4, 5000);
+///         Right(head <> tail)
+///     };
 ///     Fs.close(file);
-///     let head <- first;
-///     let tail <- rest;
-///     Right(head <> tail)
+///     whole
 /// }
 /// // => Right(<<97, 98, 99, 100, 101, 102>>)
 /// ```
@@ -238,13 +241,16 @@ export fn open(path : Path, ms : Int) : Either(Io.Error, Address(FileMsg)) = {
 /// {
 ///     let _ <- Fs.write(Path("letters.txt"), String.toUtf8("abcdef"), 5000);
 ///     let file <- Fs.open(Path("letters.txt"), 5000);
-///     let middle = Fs.readAt(file, 1, 3, 5000);
-///     let end = Fs.readAt(file, 4, 9, 5000);
-///     let past = Fs.readAt(file, 9, 3, 5000);
+///     let parts = {
+///         let middle <- Fs.readAt(file, 1, 3, 5000);
+///         let end <- Fs.readAt(file, 4, 9, 5000);
+///         let past <- Fs.readAt(file, 9, 3, 5000);
+///         Right(#(middle, end, past))
+///     };
 ///     Fs.close(file);
-///     Right(#(middle, end, past))
+///     parts
 /// }
-/// // => Right(#(Right(<<98, 99, 100>>), Right(<<101, 102>>), Right(<<>>)))
+/// // => Right(#(<<98, 99, 100>>, <<101, 102>>, <<>>))
 /// ```
 ///
 /// since 0.13.0
@@ -270,15 +276,17 @@ export fn readAt(file : Address(FileMsg),
 /// {
 ///     let _ <- Fs.write(Path("report.txt"), String.toUtf8("old"), 5000);
 ///     let file <- Fs.open(Path("report.txt"), 5000);
-///     let _ = Fs.write(Path("report.new"), String.toUtf8("newer"), 5000);
-///     let _ = Fs.rename(Path("report.new"), Path("report.txt"), 5000);
-///     let entry = Fs.statOpen(file, 5000);
-///     let bytes = Fs.readAt(file, 0, 10, 5000);
+///     let seen = {
+///         let _ <- Fs.write(Path("report.new"), String.toUtf8("newer"), 5000);
+///         let _ <- Fs.rename(Path("report.new"), Path("report.txt"), 5000);
+///         let entry <- Fs.statOpen(file, 5000);
+///         let bytes <- Fs.readAt(file, 0, 10, 5000);
+///         Right(#(entry.path, entry.size, String.fromUtf8(bytes)))
+///     };
 ///     Fs.close(file);
-///     Right(#(Either.map(entry, fn(opened) = #(opened.path, opened.size)),
-///             Either.map(bytes, String.fromUtf8)))
+///     seen
 /// }
-/// // => Right(#(Right(#(Path("report.txt"), 3)), Right(Some("old"))))
+/// // => Right(#(Path("report.txt"), 3, Some("old")))
 /// ```
 ///
 /// since 0.13.0
