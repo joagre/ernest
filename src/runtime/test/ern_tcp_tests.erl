@@ -236,7 +236,7 @@ closed_listener_exit_term_test() ->
 %% the close has ended it. The socket is held still until both the close
 %% and the read wait in its mailbox. A regression test of the rule, before
 %% which a read the close met faulted with `callee was closed` and one
-%% after with `callee had ended`, as a callForever does (§6.6)
+%% after with `callee had ended`, as a callForever then did (§6.6)
 socket_lives_until_closed_test() ->
     {ok, Listen} = gen_tcp:listen(0, [binary, {active, false}, {ip, loopback}]),
     {ok, Port} = inet:port(Listen),
@@ -480,52 +480,49 @@ close_listener_answers_a_taken_connection_test() ->
     ?assertEqual('Right', ern_waits:wait(accepted)),
     ?assertEqual({'Right', <<"x">>}, ern_waits:wait(read)).
 
-%% Appendix E.18, report §6.6: an `acceptForever` a killed listener holds
-%% waiting faults with `callee was killed`, as a call does whose callee is
-%% killed, and is never answered `Left(Closed)` by its worker. Each listener is killed once the
-%% accept's worker waits in the host's accept. Written first: the listener
-%% closed its host socket before it ended, and the worker answered
-%% `Left(Closed)` in 10 rounds of 10
-killed_listener_faults_a_held_accept_test_() ->
+%% Appendix E.18: an `acceptForever` a killed listener holds waiting
+%% answers `Left(Closed)`, as an `accept` does, and its caller runs on.
+%% Each listener is killed once the accept's worker waits in the host's
+%% accept. A regression test of the rule, before which it faulted with
+%% `callee was killed`, as a callForever does (§6.6)
+killed_listener_closes_a_held_accept_test_() ->
     {timeout, 60,
      fun() ->
-         ?assertEqual(#{{fault, <<"callee was killed">>} => ?KILL_ROUNDS},
-                      held_rounds(kill, ?KILL_ROUNDS))
+         ?assertEqual(#{{'Left', 'Closed'} => ?KILL_ROUNDS}, held_rounds(kill, ?KILL_ROUNDS))
      end}.
 
-%% Appendix E.18, report §6.6, §6.9: the same of a listener whose owner
-%% dies, which kills it. Written first: the worker answered `Left(Closed)`
-%% in 10 rounds of 10
-orphaned_listener_faults_a_held_accept_test_() ->
+%% Appendix E.18, report §6.9: the same of a listener whose owner dies,
+%% which kills it. A regression test of the rule, before which it faulted
+%% with `callee was killed`
+orphaned_listener_closes_a_held_accept_test_() ->
     {timeout, 60,
      fun() ->
-         ?assertEqual(#{{fault, <<"callee was killed">>} => ?KILL_ROUNDS},
-                      held_rounds(owner, ?KILL_ROUNDS))
+         ?assertEqual(#{{'Left', 'Closed'} => ?KILL_ROUNDS}, held_rounds(owner, ?KILL_ROUNDS))
      end}.
 
 %% The kill over TLS, whose worker waits in the host's accept as one over
-%% TCP does. Written after the code: on the listener that closed its host
-%% socket before it ended, the worker answered `Left(Closed)` in 10 rounds
-%% of 10
-killed_tls_listener_faults_a_held_accept_test_() ->
+%% TCP does. A regression test of the rule, before which it faulted with
+%% `callee was killed`
+killed_tls_listener_closes_a_held_accept_test_() ->
     {timeout, 60,
      fun() ->
-         ?assertEqual(#{{fault, <<"callee was killed">>} => ?KILL_ROUNDS},
+         ?assertEqual(#{{'Left', 'Closed'} => ?KILL_ROUNDS},
                       held_rounds(kill, pki(), ?KILL_ROUNDS))
      end}.
 
-%% Appendix E.18, report §6.9, §6.6: a listener the host ends by an exit no
+%% Appendix E.18, report §6.9: a listener the host ends by an exit no
 %% process traps, as foreign code may, ends with its host socket open,
 %% which the host closes as it dies, and the host's accept of each worker
 %% then answers `closed`. The worker answers nothing, since the listener's
-%% end has begun, and the accept's caller faults with the host's term of
-%% the end, `killed`. Two accepts are held: one by a process of the run's,
-%% whose fault is read, and one by a host process outside the run, which
-%% watches its worker and reads, once the worker has ended, whether it was
-%% answered, the answer and the worker's end coming from one sender, so in
-%% order. Written after the code: on the listener that closed its host
-%% socket before it ended, the second worker answered `Left(Closed)`
-untrappable_kill_faults_a_held_accept_test() ->
+%% end has begun, and the accept's caller meets the end, `Left(Closed)`.
+%% Two accepts are held: one by a process of the run's, whose answer is
+%% read, and one by a host process outside the run, which watches its
+%% worker and reads, once the worker has ended, whether it was answered,
+%% the answer and the worker's end coming from one sender, so in order.
+%% Written after the code, on whose listener that closed its host socket
+%% first the second worker answered `Left(Closed)`; a regression test of
+%% E.18's rule too, before which the first faulted with `killed` (§6.6)
+untrappable_kill_closes_a_held_accept_test() ->
     Self = self(),
     ok = ern_rt:run_main(
            fun() ->
@@ -537,7 +534,7 @@ untrappable_kill_faults_a_held_accept_test() ->
                Answered = receive {answered, A} -> A end,
                Self ! {killed, {accepted(), Answered}}
            end, <<"main">>, ern_helpers:quiet()),
-    ?assertEqual({{fault, <<"killed">>}, none}, ern_waits:wait(killed)).
+    ?assertEqual({{'Left', 'Closed'}, none}, ern_waits:wait(killed)).
 
 %% An `acceptForever` on Listener by a process of the host's, outside the
 %% run, which watches the worker the listener answers it by, once the worker
@@ -603,12 +600,14 @@ owned_listener(owner, Keys) ->
 
 %% Appendix E.18: a kill of a listener whose close waits for an accept it
 %% holds, or its owner's death then, ends it at once, and the close
-%% answers then, the accept's worker still held; the accept's caller faults
-%% with `callee was killed`, its worker let go only once the listener has
-%% ended. Written with the code, a test of a place E.18 is silent on; the
-%% close that was a send returned before it could be seen waiting
+%% answers then, the accept's worker still held; the accept answers
+%% `Left(Closed)`, its worker let go only once the listener has ended.
+%% Written with the code, a test of a place E.18 is silent on; the close
+%% that was a send returned before it could be seen waiting. A regression
+%% test of E.18's rule too, before which the accept faulted with `callee
+%% was killed`
 ended_while_closing_test() ->
-    [?assertEqual({{'Unit', true}, {fault, <<"callee was killed">>}}, ended_while_closing(How))
+    [?assertEqual({{'Unit', true}, {'Left', 'Closed'}}, ended_while_closing(How))
      || How <- [kill, owner]].
 
 ended_while_closing(How) ->
@@ -634,13 +633,14 @@ ended_while_closing(How) ->
            end, <<"main">>, ern_helpers:quiet()),
     ern_waits:wait(ended).
 
-%% Report §6.5, §6.6, Appendix E.18: a fault in an adapted address's
-%% function over a listener whose close waits for an accept it holds ends
-%% it at once, as a kill does then: the close answers, the accept's worker
-%% still held, and the accept's caller faults with the fault's cause.
-%% Written after the code
+%% Report §6.5, Appendix E.18: a fault in an adapted address's function
+%% over a listener whose close waits for an accept it holds ends it at
+%% once, as a kill does then: the close answers, the accept's worker still
+%% held, and the accept answers `Left(Closed)`. Written after the code; a
+%% regression test of E.18's rule, before which the accept faulted with
+%% the fault's cause, as a callForever does (§6.6)
 fault_while_closing_test() ->
-    ?assertEqual({{'Unit', true}, {fault, <<"boom">>}}, ended_while_closing(fault)).
+    ?assertEqual({{'Unit', true}, {'Left', 'Closed'}}, ended_while_closing(fault)).
 
 %% Report Appendix E.18, §8.6: a program whose last act is `closeListener`
 %% ends, and the runtime, which looks for a deadlock twice while the close
@@ -914,8 +914,8 @@ closed(Listener) ->
 %% close ends it answers `Left(Closed)`, as an accept after the close does.
 %% The listener is held still until both the close and the accept wait in
 %% its mailbox. A regression test of the rule, before which the first
-%% faulted with `callee was closed`, as a callForever does (§6.6), and the
-%% second with `callee had ended`
+%% faulted with `callee was closed`, as a callForever then did (§6.6), and
+%% the second with `callee had ended`
 accept_meets_the_close_test() ->
     Self = self(),
     ok = ern_rt:run_main(
@@ -998,65 +998,96 @@ close_answers_the_waits_without_a_time_test() ->
     ?assertEqual({'Left', 'Closed'}, ern_waits:wait(accept)),
     ?assertEqual({'Left', 'Closed'}, ern_waits:wait(read)).
 
-%% Appendix E.18, report §6.6: a `readForever` waiting on a socket that is
-%% killed faults with `callee was killed`, as a call does whose callee is
-%% killed. The kill comes once the socket watches the read's caller.
-%% Written after the code
-killed_socket_faults_a_waiting_read_forever_test() ->
+%% Appendix E.18: a `readForever` waiting on a socket that is killed
+%% answers `Left(Closed)`, as a `read` does, and its caller runs on and
+%% returns. The kill comes once the socket watches the read's caller. A
+%% regression test of the rule, before which it faulted with `callee was
+%% killed`, as a callForever does (§6.6)
+killed_socket_closes_a_waiting_read_forever_test() ->
+    ?assertEqual({{'Left', 'Closed'}, 'Returned'},
+                 read_forever_ended_by(fun(Socket) -> ern_rt:kill(ern_rt:process_of(Socket)) end)).
+
+%% Appendix E.18, report §6.5: a `readForever` waiting on a socket a fault
+%% ends answers `Left(Closed)` too. The fault comes once the socket watches
+%% the read's caller. A regression test of the rule, before which it
+%% faulted with the fault's cause, as a callForever does (§6.6)
+fault_closes_a_waiting_read_forever_test() ->
+    ?assertEqual({{'Left', 'Closed'}, 'Returned'}, read_forever_ended_by(fun faulted/1)).
+
+%% Appendix E.18, report §6.9: a `readForever` waiting on a socket whose
+%% owner dies, which kills it, answers `Left(Closed)` too. The owner, a
+%% process of its own, connects and waits, and ends once the socket
+%% watches the read's caller. A regression test of the rule, before which
+%% it faulted with `callee was killed`
+orphaned_socket_closes_a_waiting_read_forever_test() ->
+    ?assertEqual({{'Left', 'Closed'}, 'Returned'},
+                 read_forever_ended_by(owner, fun(Owner) -> Owner ! done end)).
+
+%% What a `readForever` on a socket answered, and how its caller ended,
+%% where End ends the socket once the socket watches the read's caller:
+%% End is given the socket, or, for a socket opened by an owner of its
+%% own, the owner.
+read_forever_ended_by(End) ->
+    read_forever_ended_by(self, End).
+
+read_forever_ended_by(Opener, End) ->
     {ok, Listen} = gen_tcp:listen(0, [binary, {active, false}, {ip, loopback}]),
     {ok, FarPort} = inet:port(Listen),
     FarEnd = spawn(fun() -> {ok, _} = gen_tcp:accept(Listen), receive done -> ok end end),
     Self = self(),
     ok = ern_rt:run_main(
            fun() ->
-               {'Right', Socket} = connect(FarPort, 2000),
-               Reader = ern_rt:spawn_monitored(fun() -> read_forever(Socket) end,
-                                               fun(Down) -> {ended, Down} end, <<"reader">>),
+               {Socket, Ended} = opened_by(Opener, fun() -> connect(FarPort, 2000) end),
+               EntryProcess = self(),
+               Reader = ern_rt:spawn_monitored(
+                          fun() -> EntryProcess ! {read, read_forever(Socket)} end,
+                          fun(Down) -> {ended, Down} end, <<"reader">>),
                ok = ern_waits:watching(ern_rt:process_of(Socket), ern_rt:process_of(Reader)),
-               ern_rt:kill(ern_rt:process_of(Socket)),
-               Self ! {ended, receive {ended, {'Down', _, Reason, _}} -> Reason end}
+               End(Ended),
+               Self ! {ended, answered_before(ended)}
            end, <<"main">>, ern_helpers:quiet()),
     FarEnd ! done,
     gen_tcp:close(Listen),
-    ?assertEqual({'Fault', <<"callee was killed">>}, ern_waits:wait(ended)).
+    ern_waits:wait(ended).
 
-%% Appendix E.18, report §6.5, §6.6: a `readForever` waiting on a socket a
-%% fault ends faults with the fault's cause, as a call does whose callee a
-%% fault ends. The fault comes once the socket watches the read's caller.
-%% Written after the code
-fault_faults_a_waiting_read_forever_test() ->
-    {ok, Listen} = gen_tcp:listen(0, [binary, {active, false}, {ip, loopback}]),
-    {ok, FarPort} = inet:port(Listen),
-    FarEnd = spawn(fun() -> {ok, _} = gen_tcp:accept(Listen), receive done -> ok end end),
-    Self = self(),
-    ok = ern_rt:run_main(
-           fun() ->
-               {'Right', Socket} = connect(FarPort, 2000),
-               Reader = ern_rt:spawn_monitored(fun() -> read_forever(Socket) end,
-                                               fun(Down) -> {ended, Down} end, <<"reader">>),
-               ok = ern_waits:watching(ern_rt:process_of(Socket), ern_rt:process_of(Reader)),
-               faulted(Socket),
-               Self ! {ended, receive {ended, {'Down', _, Reason, _}} -> Reason end}
-           end, <<"main">>, ern_helpers:quiet()),
-    FarEnd ! done,
-    gen_tcp:close(Listen),
-    ?assertEqual({'Fault', <<"boom">>}, ern_waits:wait(ended)).
+%% What the process whose end is told by Tag answered as `read`, which it
+%% sends before it ends, or `none`, and how it ended.
+answered_before(Tag) ->
+    receive
+        {Tag, {'Down', _, Reason, _}} ->
+            {receive {read, Answer} -> Answer after 0 -> none end, Reason}
+    end.
 
-%% report §6.5, §6.6, §7.3, Appendix E.18: a fault in an adapted address's
+%% What Open opened, by the calling process or by an owner of its own that
+%% waits for `done`, and what ends it: the socket itself, or the owner.
+opened_by(self, Open) ->
+    {'Right', Opened} = Open(),
+    {Opened, Opened};
+opened_by(owner, Open) ->
+    EntryProcess = self(),
+    Owner = erlang:spawn(fun() ->
+                             EntryProcess ! {owned, Open()},
+                             receive done -> ok end
+                         end),
+    {'Right', Opened} = receive {owned, Answer} -> Answer end,
+    {Opened, Owner}.
+
+%% report §6.5, §7.3, Appendix E.18: a fault in an adapted address's
 %% function over a listener ends the listener, which has no wait of
 %% Ernest's, as a kill ends it, with the reason `Fault(cause)`: its monitor
 %% is told so with its site, the fault is reported with the trace of where
-%% it was met, an `acceptForever` waiting on it faults with the fault's
-%% cause, the listener's site beside it, and a later call answers
-%% `Left(Closed)`. The accept is made through an address adapted over the
-%% listener whose function sends the fault first, so that the accept waits
-%% in the listener's mailbox behind the fault, the call's monitor made
-%% before either. Written before the fix, on which it failed (the log's *A
-%% Resource Ends at a Fault*): the listener's loop did not read the fault,
-%% and the listener lived on
+%% it was met, an `acceptForever` waiting on it answers `Left(Closed)`, its
+%% caller returning, and so does a later call. The accept
+%% is made through an address adapted over the listener whose function
+%% sends the fault first, so that the accept waits in the listener's
+%% mailbox behind the fault, the call's monitor made before either.
+%% Written before the fix, on which it failed (the log's *A Resource Ends
+%% at a Fault*): the listener's loop did not read the fault, and the
+%% listener lived on. A regression test of E.18's rule too, before which
+%% the accept faulted with the fault's cause (§6.6)
 fault_ends_a_listener_test() ->
     {ok, Output} = ern_program:run(['M'],
-        "type Msg = Ended(Down) | Waiter(Down)\n"
+        "type Msg = Ended(Down) | Waiter(Down) | Accepted(String)\n"
         "fn boom(n : Int) : Tcp.ListenerMsg = fault(\"boom \" <> Int.toString(n))\n"
         "fn faultFirst(listener : Address(Tcp.ListenerMsg)) :"
         " (Tcp.ListenerMsg) -> Tcp.ListenerMsg =\n"
@@ -1075,9 +1106,10 @@ fault_ends_a_listener_test() ->
         "      | Right(listener) -> {\n"
         "            monitor(Process.fromAddress(listener), Ended);\n"
         "            let front = adapted(listener, faultFirst(listener));\n"
+        "            let me = self();\n"
         "            let _ = spawnMonitored(fn() = {\n"
-        "                let _ = Tcp.acceptForever(front);\n"
-        "                Unit\n"
+        "                let accepted = Tcp.acceptForever(front);\n"
+        "                send(me, Accepted(said(accepted)))\n"
         "            }, Waiter);\n"
         "            receive {\n"
         "                Ended(Down(=reason, =site)) ->\n"
@@ -1086,20 +1118,24 @@ fault_ends_a_listener_test() ->
         "            receive {\n"
         "                Waiter(Down(=reason)) -> Io.println(Io.show(reason))\n"
         "            };\n"
+        "            receive {\n"
+        "                Accepted(answer) -> Io.println(answer)\n"
+        "            };\n"
         "            Io.println(said(Tcp.port(listener)));\n"
         "            Io.println(said(Tcp.accept(listener, 1000)))\n"
         "        }\n"
         "    }\n", #{faults => ern_helpers:reporter()}),
-    ?assertEqual(<<"Fault(\"boom 1\") Tcp.listen\nFault(\"boom 1\")\n"
-                   "Left(Io.Closed)\nLeft(Io.Closed)\n">>, Output),
+    ?assertEqual(<<"Fault(\"boom 1\") Tcp.listen\nReturned\n"
+                   "Left(Io.Closed)\nLeft(Io.Closed)\nLeft(Io.Closed)\n">>, Output),
     Reports = ern_helpers:reported(),
     [{'FaultReport', _, <<"Tcp.listen">>, <<"boom 1">>, false, Trace, _, 'None', 'None', _}] =
         [Report || {'FaultReport', _, <<"Tcp.listen">>, _, _, _, _, _, _, _} = Report <- Reports],
-    ?assertEqual(<<"M.boom:2\nM.faultFirst:5\nM.main:20\n">>, Trace),
-    ?assertMatch([{'FaultReport', _, <<"M.main:19">>, <<"boom 1">>, false, <<"M.main:20\n">>, _,
-                   {'Some', {'Faulted', <<"Tcp.listen">>}}, 'None', _}],
-                 [Report || {'FaultReport', _, <<"M.", _/binary>>, _, _, _, _, _, _, _} = Report
-                                <- Reports]).
+    %% the trace holds the library's frame, the request made inside it
+    ?assertMatch([<<"M.boom:2">>, <<"M.faultFirst:5">>, <<"Tcp.acceptForever:", _/binary>>,
+                  <<"M.main:21">>, <<>>],
+                 binary:split(Trace, <<"\n">>, [global])),
+    ?assertEqual([], [Report || {'FaultReport', _, <<"M.", _/binary>>, _, _, _, _, _, _, _} = Report
+                                    <- Reports]).
 
 %% report §6.5, §7.3, Appendix E.18: a fault in an adapted address's
 %% function over a socket ends the socket as a kill ends it, with the reason
@@ -1256,12 +1292,14 @@ bad_message_ends_a_socket_test() ->
                    false, <<>>, _, 'None', 'None', _}],
                  ern_helpers:reported()).
 
-%% report §6.6, Appendix E.18: an `acceptForever` and a `readForever` fault
-%% as `accept` and `read` do on a listener or a socket that has ended: with
-%% `callee was closed` where the close ends it while the call waits in its
-%% mailbox, and with `callee had ended` where it had ended before. Each is
-%% held still until both the close and the call wait in its mailbox.
-%% Written with the requests
+%% Appendix E.18: an `acceptForever` and a `readForever` answer as `accept`
+%% and `read` do on a listener or a socket that has ended, `Left(Closed)`,
+%% where the close ends it while the call waits in its mailbox, not yet
+%% taken, and where it had ended before; each caller returns. Each is held
+%% still until both the close and the call wait in its mailbox. A
+%% regression test of the rule, before which the first faulted with
+%% `callee was closed` and the second with `callee had ended`, as a
+%% callForever then did (§6.6)
 waits_without_a_time_meet_the_close_test() ->
     {ok, Listen} = gen_tcp:listen(0, [binary, {active, false}, {ip, loopback}]),
     {ok, FarPort} = inet:port(Listen),
@@ -1276,24 +1314,84 @@ waits_without_a_time_meet_the_close_test() ->
            end, <<"main">>, ern_helpers:quiet()),
     FarEnd ! done,
     gen_tcp:close(Listen),
-    [?assertMatch({{'Down', _, {'Fault', <<"callee was closed">>}, _},
-                   {'Down', _, {'Fault', <<"callee had ended">>}, _}}, ern_waits:wait(Tag))
-     || Tag <- [listener, socket]].
+    Met = {{{'Left', 'Closed'}, 'Returned'}, {{'Left', 'Closed'}, 'Returned'}},
+    [?assertEqual(Met, ern_waits:wait(Tag)) || Tag <- [listener, socket]].
 
-%% How a caller of Call on Address ends where the close Close sends ends it
-%% while the call waits in its mailbox, and how a caller after it ends.
+%% Appendix E.18: a server's acceptor whose next accept comes after the
+%% program closed its listener, met once by `accept` and once by
+%% `acceptForever`, the program as a user filed it: each answers
+%% `Left(Closed)`, each acceptor returns, and nothing is reported. A
+%% regression test of the rule, before which the `acceptForever` faulted
+%% with `callee had ended`, as a callForever does (§6.6)
+accept_forever_after_the_close_test() ->
+    {ok, Output} = ern_program:run(['Stop'],
+        "// A server's acceptor, whose listener the program closes, met by each accept.\n"
+        "type Start = Start\n"
+        "\n"
+        "export fn main() : Unit receiving Down = {\n"
+        "    Io.println(\"accept:        \" <> afterClose(fn(listener) ="
+        " Tcp.accept(listener, 1000)));\n"
+        "    Io.println(\"acceptForever: \" <> afterClose(Tcp.acceptForever))\n"
+        "}\n"
+        "\n"
+        "// The listener closed, then an acceptor's next accept, and how the acceptor ended.\n"
+        "fn afterClose(accept : (Address(Tcp.ListenerMsg)) -> Either(Io.Error,\n"
+        "                                                            "
+        "Address(Tcp.SocketMsg))) : String receiving Down =\n"
+        "    match Tcp.listen(\"127.0.0.1\", 0) {\n"
+        "        Right(listener) -> {\n"
+        "            let acceptor = spawn(fn() = acceptAfterStart(listener, accept));\n"
+        "            monitor(Process.fromAddress(acceptor), fn(down) = down);\n"
+        "            Tcp.closeListener(listener);\n"
+        "            send(acceptor, Start);\n"
+        "            receive {\n"
+        "                Down(=reason) -> Io.show(reason)\n"
+        "            }\n"
+        "        }\n"
+        "      | Left(error) ->\n"
+        "            \"cannot listen: \" <> Io.errorText(error)\n"
+        "    }\n"
+        "\n"
+        "fn acceptAfterStart(listener : Address(Tcp.ListenerMsg),\n"
+        "                    accept : (Address(Tcp.ListenerMsg)) -> Either(Io.Error,\n"
+        "                                                                  "
+        "Address(Tcp.SocketMsg))) : Unit receiving Start =\n"
+        "    receive {\n"
+        "        Start ->\n"
+        "            match accept(listener) {\n"
+        "                Right(_) -> Io.println(\"  a connection\")\n"
+        "              | Left(error) -> Io.println(\"  Left(\" <> Io.show(error) <> \")\")\n"
+        "            }\n"
+        "    }\n", #{faults => ern_helpers:reporter()}),
+    ?assertEqual(<<"  Left(Io.Closed)\naccept:        Returned\n"
+                   "  Left(Io.Closed)\nacceptForever: Returned\n">>, Output),
+    ?assertEqual([], ern_helpers:reported()).
+
+%% What a caller of Call on Address answered, and how it ended, where the
+%% close Close sends ends Address while the call waits in its mailbox, and
+%% the same of a caller after the close; `none` for a caller that answered
+%% nothing.
 met_the_close(Address, Close, Call) ->
     Pid = ern_rt:process_of(Address),
     erlang:suspend_process(Pid),
     Close(Address),
-    Caller = ern_rt:spawn_monitored(fun() -> Call(Address) end, fun(Down) -> {down, Down} end,
-                                    <<"caller">>),
+    EntryProcess = self(),
+    Caller = ern_rt:spawn_monitored(fun() -> EntryProcess ! {met, Call(Address)} end,
+                                    fun(Down) -> {down, Down} end, <<"caller">>),
     ok = ern_waits:calling(ern_rt:process_of(Caller)),
     erlang:resume_process(Pid),
-    First = receive {down, Down} -> Down end,
-    _ = ern_rt:spawn_monitored(fun() -> Call(Address) end, fun(Later) -> {later, Later} end,
-                               <<"caller">>),
-    {First, receive {later, Later} -> Later end}.
+    First = called(down),
+    _ = ern_rt:spawn_monitored(fun() -> EntryProcess ! {met, Call(Address)} end,
+                               fun(Later) -> {later, Later} end, <<"caller">>),
+    {First, called(later)}.
+
+%% What the caller whose end is told by Tag answered, which it says before
+%% it ends, and how it ended.
+called(Tag) ->
+    receive
+        {Tag, {'Down', _, Reason, _}} ->
+            {receive {met, Answer} -> Answer after 0 -> none end, Reason}
+    end.
 
 %% Appendix E.18: an `acceptForever` whose caller has ended takes its
 %% connection, whose socket is killed at once, as an `accept`'s is: the
@@ -2032,11 +2130,12 @@ listener_ends_with_its_owner_test() ->
 %% Appendix E.18: on a socket and a listener killed with their owner, a
 %% function that answers an `Either` answers `Left(Closed)`, a read, a
 %% write, `remote` and `local` of the socket and `port` and an accept of
-%% the listener, and a read, a write and an accept given no time answer
-%% `Left(Timeout)`, as they do before the end (E.0 shape rule 8);
-%% `readForever` and `acceptForever` fault with `callee had ended`, as
-%% `Address.callForever` does (§6.6). A regression test of the rule, before
-%% which each faulted so
+%% the listener, `readForever` and `acceptForever` among them, and a read,
+%% a write and an accept given no time answer `Left(Timeout)`, as they do
+%% before the end (E.0 shape rule 8). A regression test of the rule, before
+%% which each faulted with `callee had ended`, as `Address.callForever`
+%% does (§6.6), and the two without a time until the rule that answers
+%% them as their twins
 ended_with_their_owner_test() ->
     {ok, Listen} = gen_tcp:listen(0, [binary, {active, false}, {ip, loopback}]),
     {ok, FarPort} = inet:port(Listen),
@@ -2060,21 +2159,15 @@ ended_with_their_owner_test() ->
                Answers = [read(Socket, 1000), write(Socket, <<"x">>, 1000), remote(Socket),
                           local(Socket), port(Listener), accept(Listener, 1000)],
                GivenNoTime = [read(Socket, 0), write(Socket, <<"x">>, 0), accept(Listener, 0)],
-               Downs = [begin
-                            _ = ern_rt:spawn_monitored(Wait, fun(Down) -> {forever, Down} end,
-                                                       <<"forever">>),
-                            receive {forever, Down} -> Down end
-                        end || Wait <- [fun() -> read_forever(Socket) end,
-                                        fun() -> accept_forever(Listener) end]],
-               Self ! {ended, {Answers, GivenNoTime, Downs}}
+               Forever = [read_forever(Socket), accept_forever(Listener)],
+               Self ! {ended, {Answers, GivenNoTime, Forever}}
            end, <<"main">>, ern_helpers:quiet()),
     FarEnd ! done,
     gen_tcp:close(Listen),
-    {Answers, GivenNoTime, Downs} = ern_waits:wait(ended),
+    {Answers, GivenNoTime, Forever} = ern_waits:wait(ended),
     ?assertEqual(lists:duplicate(6, {'Left', 'Closed'}), Answers),
     ?assertEqual(lists:duplicate(3, {'Left', 'Timeout'}), GivenNoTime),
-    ?assertMatch([{'Down', _, {'Fault', <<"callee had ended">>}, _},
-                  {'Down', _, {'Fault', <<"callee had ended">>}, _}], Downs).
+    ?assertEqual(lists:duplicate(2, {'Left', 'Closed'}), Forever).
 
 %% report Appendix E.18: a socket closed or killed while the far end takes
 %% nothing lets go of its host's socket once 5 seconds pass with nothing
@@ -2595,78 +2688,6 @@ hosts_holders(Size, Before) ->
     [Pid || Pid <- erlang:processes() -- Before,
             erlang:process_info(Pid, initial_call) =:= {initial_call, {proc_lib, init_p, 5}},
             ern_waits:references(Pid, Size) =:= true].
-
-%% report §8.6: a process that faults once the entry process has died,
-%% where no subscriber waits, at what the program's end ended, dies with
-%% the reason ProgramEnd as every live process does, and no fault of it is
-%% reported (§11.2). A regression test: an accept waiting on a listener
-%% its owner, the entry process, took with it as it returned, faulted with
-%% `callee had ended` and was reported before the program's end stopped
-%% it, as examples/shout.ern showed now and then. A hundred acceptors, in
-%% five runs, widen the old window until it is met; a fault the program's
-%% end did not cause, come in the same instant, is not covered
-fault_at_the_programs_end_not_reported_test_() ->
-    {timeout, 60, fun fault_at_the_programs_end_not_reported/0}.
-
-fault_at_the_programs_end_not_reported() ->
-    [program_ended_under_accepts() || _ <- lists:seq(1, 5)],
-    ?assertEqual([], ern_helpers:reported()).
-
-%% A program whose entry process returns while a hundred processes wait in
-%% an accept on its listeners.
-program_ended_under_accepts() ->
-    ok = ern_rt:run_main(
-           fun() ->
-               Acceptors = [begin
-                                {'Right', Listener} = listen(0),
-                                ern_rt:spawn(fun() -> accept(Listener, 60000) end,
-                                             <<"acceptor">>)
-                            end || _ <- lists:seq(1, 100)],
-               %% each acceptor waits in its accept before main returns
-               [ok = ern_waits:waiting(ern_rt:process_of(Acceptor)) || Acceptor <- Acceptors]
-           end, <<"main">>, #{faults => ern_helpers:reporter()}).
-
-%% report §8.6, §6.9: a restarting process that faults once the entry
-%% process has died, where no subscriber waits, does not restart: it dies
-%% with the reason ProgramEnd as every live process does, and no fault of
-%% it is reported (§11.2). A regression test, written after the code: an
-%% accept under `restarting` on a listener its owner, the entry process,
-%% took with it as it returned, faulted, was reported as `faulted,
-%% restarted` and ran again, faulting and restarting until the program's
-%% end stopped it. A hundred acceptors in five runs, as above; each run of
-%% an acceptor's function is counted, so that a restart shows though its
-%% report did not reach the reporter
-restarting_at_the_programs_end_not_restarted_test_() ->
-    {timeout, 60, fun restarting_at_the_programs_end_not_restarted/0}.
-
-restarting_at_the_programs_end_not_restarted() ->
-    [program_ended_under_restarting_accepts() || _ <- lists:seq(1, 5)],
-    ?assertEqual([], ern_helpers:reported()),
-    ?assertEqual(5 * 100, runs(0)).
-
-%% A program whose entry process returns while a hundred processes, each
-%% under `restarting(Unlimited, ...)`, wait in an accept on its listeners;
-%% each run of an acceptor's function sends `ran`.
-program_ended_under_restarting_accepts() ->
-    Self = self(),
-    ok = ern_rt:run_main(
-           fun() ->
-               Acceptors = [begin
-                                {'Right', Listener} = listen(0),
-                                Accept = fun() ->
-                                             Self ! ran,
-                                             accept(Listener, 60000)
-                                         end,
-                                ern_rt:spawn(ern_rt:restarting('Unlimited', Accept),
-                                             <<"acceptor">>)
-                            end || _ <- lists:seq(1, 100)],
-               %% each acceptor waits in its accept before main returns
-               [ok = ern_waits:waiting(ern_rt:process_of(Acceptor)) || Acceptor <- Acceptors]
-           end, <<"main">>, #{faults => ern_helpers:reporter()}).
-
-%% The runs the acceptors' functions began, counted from Count.
-runs(Count) ->
-    receive ran -> runs(Count + 1) after 0 -> Count end.
 
 %% report §8.6, §6.5, §11.2: a fault sent a listener once the end's wait is
 %% over ends it with the reason ProgramEnd, as a process that faults then
@@ -5299,14 +5320,13 @@ write(Socket, Bytes, Ms) ->
 read(Socket, Ms) ->
     (ern_named:loaded('ern@tcp', read))(Socket, Ms).
 
-%% Report Appendix E.18: an accept and a read without a time, as
-%% `Tcp.acceptForever` and `Tcp.readForever` ask them.
+%% Report Appendix E.18: an accept and a read without a time,
+%% `Tcp.acceptForever` and `Tcp.readForever` themselves.
 accept_forever(Listener) ->
-    Owner = self(),
-    ern_rt:call_forever(Listener, fun(Reply) -> {'AcceptForever', Owner, Reply} end).
+    (ern_named:loaded('ern@tcp', acceptForever))(Listener).
 
 read_forever(Socket) ->
-    ern_rt:call_forever(Socket, fun(Reply) -> {'ReadForever', Reply} end).
+    (ern_named:loaded('ern@tcp', readForever))(Socket).
 
 remote(Socket) ->
     (ern_named:loaded('ern@tcp', remote))(Socket).

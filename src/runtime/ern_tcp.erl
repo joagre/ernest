@@ -720,13 +720,13 @@ failed(Transport, Error) ->
 %% timed one's is, and the socket it opens has its own site, the function
 %% that opened it.
 %%
-%% Report Appendix E.18, §6.6: a kill, a fault, the owner's death and the
+%% Report Appendix E.18, §8.6: a kill, a fault, the owner's death and the
 %% program's end end the listener at once, with its host's socket open,
 %% which the host closes as the listener dies, each accept it holds left
-%% unanswered (accept_closed/2), so that its caller faults as a call does
-%% whose callee ends so, `callee was killed` at a kill and the fault's cause
-%% at a fault. Report §6.5, §8.4: a fault sent to the listener, which has no
-%% wait of Ernest's, ends it as a kill does, with the fault's end
+%% unanswered (accept_closed/2), so that its caller meets the listener's
+%% end as a call of it does, `Left(Closed)`, and at the program's end ends
+%% with the program. Report §6.5, §8.4: a fault sent to the listener, which
+%% has no wait of Ernest's, ends it as a kill does, with the fault's end
 %% (ern_rt:fault_ended/1).
 listener_loop(#listener{transport = Transport, socket = Socket, monitor_ref = MonitorRef,
                         workers = Workers} = Listener) ->
@@ -790,8 +790,7 @@ close_listener(#listener{transport = Transport, socket = Socket} = Listener) ->
 %% program ends meanwhile, a worker that finds it ended so answering nothing
 %% (accept_closed/2). A request that comes meanwhile stays in its mailbox,
 %% and is answered at the end as one that comes as a close ends a listener
-%% is, `Left(Closed)`, or its caller faulted with `callee was closed` for
-%% an acceptForever (§6.6); a second close answers then.
+%% is, `Left(Closed)`; a second close answers then.
 listener_closed(#listener{workers = Workers}) when map_size(Workers) =:= 0 ->
     exit({ern, closed});
 listener_closed(#listener{monitor_ref = MonitorRef, workers = Workers} = Listener) ->
@@ -844,8 +843,9 @@ answer_accept(_, Reply, Answer) ->
 %% has met its listener's host socket closed (accepted/1). It answers
 %% `Left(Closed)` where the listener lives, and nothing where the
 %% listener's end has begun, so that its caller meets that end as a call
-%% does whose callee ended so: an accept answers `Left(Closed)`, and an
-%% acceptForever faults. The host answers whether the listener lives once, and
+%% does whose callee ended so: an accept and an acceptForever answer
+%% `Left(Closed)`, and at the program's end the caller ends with the
+%% program. The host answers whether the listener lives once, and
 %% for a process whose end has begun answers once that end is done
 %% (erlang:is_process_alive/1). The answer is right however the socket
 %% closed:
@@ -1039,7 +1039,8 @@ socket_loop(#connection{transport = Transport, socket = Socket, writer = Writer,
                 none -> ok;
                 Closer -> ern_rt:finished_by(Closing, Closer)
             end,
-            %% report Appendix E.18: a call after the close faults its caller
+            %% report Appendix E.18, §12.2: a call after the close answers
+            %% as one on an ended socket does
             exit({ern, closed});
         %% the writer's exit, or the host's socket's when the far end has
         %% closed it, which end nothing

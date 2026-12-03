@@ -589,14 +589,12 @@ export fn read(program : Address(ProgramMsg), ms : Int) : Either(Io.Error, Outpu
 /// `read` answers it without a time: it waits without a limit. A read whose
 /// caller has ended before it is answered is dropped, and what it would have
 /// taken is the next read's. Each read after the one that answered the exit
-/// status answers it again. It answers no `Left`.
+/// status answers it again. It answers `Left(Closed)` once the program's
+/// process has ended, however it ended, before the read or while it waits.
 ///
 /// ### Errors
 ///
-/// Faults where the runtime's helper fails, as `start` does. Faults where the
-/// program's process has ended, killed or with its owner, as
-/// `Address.callForever` does: with the cause `callee had ended`, or `callee
-/// was killed` where it was killed as the call was made.
+/// Faults where the runtime's helper fails, as `start` does.
 ///
 /// ### Examples
 ///
@@ -616,7 +614,7 @@ export fn read(program : Address(ProgramMsg), ms : Int) : Either(Io.Error, Outpu
 ///
 /// since 0.11.0
 export fn readForever(program : Address(ProgramMsg)) : Either(Io.Error, Output) =
-    Address.callForever(program, ReadForever)
+    closed(callUnlimited(program, ReadForever))
 
 /// Gives `bytes` to the program as its input, after what it was given before.
 /// It answers `Right(Unit)` once the program has taken them, waiting while the

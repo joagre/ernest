@@ -26,17 +26,20 @@ export fn main() : Unit =
             Io.println(Io.show(error))
     }
 
-fn serve(listener : Address(Tcp.ListenerMsg)) : Unit = {
+// Report Appendix E.18: serves until the listener has ended, as it does
+// with its owner, the entry process.
+fn serve(listener : Address(Tcp.ListenerMsg)) : Unit =
     match Tcp.acceptForever(listener) {
         Right(socket) -> {
             let echoer = spawn(fn() = echo(socket));
-            Tcp.give(socket, Process.fromAddress(echoer))
+            Tcp.give(socket, Process.fromAddress(echoer));
+            serve(listener)
         }
-      | Left(_) ->
+      | Left(Io.Closed) ->
             Unit
-    };
-    serve(listener)
-}
+      | Left(_) ->
+            serve(listener)
+    }
 
 fn echo(socket : Address(Tcp.SocketMsg)) : Unit = {
     let _ = match Tcp.read(socket, 1000) {

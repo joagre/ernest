@@ -1425,7 +1425,7 @@ Regular expressions over the host's `re`. The pattern language is PCRE2's as the
 
 `replace(text, pattern, f)` is the text with every match, an empty one among them, replaced by what `f` answers for it. `f` is called once for each match, in the text's order, and its answer is written as it stands.
 
-`split(text, pattern)` is the parts of the text between its matches, in order, and no group's capture among them. An empty part is kept, at the end too, and a text with no match is one part, `""` among them. An empty match splits only where the part before it is not empty: `x*` splits `"ab"` into `"a"`, `"b"` and `""`.
+`split(text, pattern)` is the parts of the text between its matches, in order, and no group's capture among them. An empty part is kept, at the end too, and a text with no match is one part, `""` among them. An empty match splits only where the part before it is not empty: `x*` splits `"ab"` into `"a"`, `"b"` and `""`. The parts and `findAll`'s matches stand in turn only where no match is empty.
 
 The host bounds a match by the positions it may record to go back to, 10,000,000, counted anew from each place in the text a match is tried from. A function whose match passes the bound faults its caller with `Fault("the match passed the host's limit")` (§7.4), where the host answers no match. A group or an alternation under a repeat records a position each round: `(a|b)*c` meets the bound on a text of 5,000,000 characters, having held up to 2.5 GB. A class or a dot under a repeat records none. The bound limits no match's time. A pattern sets a lower one, `(*LIMIT_MATCH=n)`, and the library passes none of its own.
 

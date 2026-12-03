@@ -337,6 +337,75 @@ waits_without_a_time_not_limited_test() ->
                             {'Calling', {'Some', CatPid}, false, _}, _}}],
                  Statuses).
 
+%% report §8.6, Appendix E.18, E.23: until it is ended a process runs on:
+%% Tcp's acceptForever and readForever and Os's readForever, on a listener,
+%% a socket and a running program the entry process owned, which its death
+%% ends, answer `Left(Closed)`, and each caller says so and returns, though
+%% no subscriber waits and the end's wait is over. The end's flush, which
+%% comes before the end ends the program's processes, waits for each
+%% caller's end, which a host process watches, and to which each caller
+%% says its answer first; the acceptor is let go once it calls, and each
+%% reader once its callee watches it. A regression test of the rule, before
+%% which each faulted with `callee was killed`, as a callForever does
+%% (§6.6), and died with the reason ProgramEnd unreported
+waits_without_a_time_closed_at_the_end_test() ->
+    Tcp = ern_named:functions('ern@tcp'),
+    Os = ern_named:functions('ern@os'),
+    {ok, Listen} = gen_tcp:listen(0, [binary, {active, false}, {ip, loopback}]),
+    {ok, FarPort} = inet:port(Listen),
+    FarEnd = spawn(fun() -> {ok, _} = gen_tcp:accept(Listen), receive done -> ok end end),
+    Self = self(),
+    Flush = fun() -> Self ! {ends, [watched_end() || _ <- [accept, tcp, os]]} end,
+    ok = ern_rt:run_main(
+           fun() ->
+               {'Right', Listener} = (Tcp(listen))(<<"127.0.0.1">>, 0),
+               {'Right', Socket} = (Tcp(connect))(<<"127.0.0.1">>, FarPort, 5000),
+               {'Right', Cat} = (Os(start))(command(<<"cat">>)),
+               Waits = [{accept, fun() -> (Tcp(acceptForever))(Listener) end},
+                        {tcp, fun() -> (Tcp(readForever))(Socket) end},
+                        {os, fun() -> (Os(readForever))(Cat) end}],
+               [Acceptor | Readers] =
+                   [ern_rt:spawn(fun() ->
+                                     Watcher = receive {watcher, W} -> W end,
+                                     Watcher ! {answered, Wait()}
+                                 end, <<"M.wait:1">>)
+                    || {_, Wait} <- Waits],
+               [Pid ! {watcher, watched(Self, Name, Pid)}
+                || {{Name, _}, Waiter} <- lists:zip(Waits, [Acceptor | Readers]),
+                   Pid <- [ern_rt:process_of(Waiter)]],
+               ok = ern_waits:calling(ern_rt:process_of(Acceptor)),
+               [ok = ern_waits:watching(ern_rt:process_of(Callee), ern_rt:process_of(Reader))
+                || {Reader, Callee} <- lists:zip(Readers, [Socket, Cat])]
+           end, <<"M.main">>,
+           ern_helpers:quiet(#{faults => ern_helpers:reporter(), flush => Flush})),
+    FarEnd ! done,
+    gen_tcp:close(Listen),
+    Closed = {{'Left', 'Closed'}, normal},
+    ?assertEqual([{accept, Closed}, {os, Closed}, {tcp, Closed}],
+                 lists:sort(ern_waits:wait(ends))),
+    ?assertEqual([], ern_helpers:reported()).
+
+%% A host process, once it watches Pid, which tells Tell the end of Pid, as
+%% Name, with what Pid said it answered, `{answered, Answer}`, before it
+%% ended, or `none`: the two come from Pid, so in order.
+watched(Tell, Name, Pid) ->
+    Watching = erlang:self(),
+    Watcher = erlang:spawn(fun() ->
+                               MonitorRef = erlang:monitor(process, Pid),
+                               Watching ! watching,
+                               receive
+                                   {'DOWN', MonitorRef, process, Pid, ExitReason} ->
+                                       Answer = receive {answered, A} -> A after 0 -> none end,
+                                       Tell ! {watched_end, Name, {Answer, ExitReason}}
+                               end
+                           end),
+    receive watching -> Watcher end.
+
+%% The next end a host process watched/3 started tells, `alive` where none
+%% comes within 5 seconds.
+watched_end() ->
+    receive {watched_end, Name, ExitReason} -> {Name, ExitReason} after 5000 -> alive end.
+
 %% report Appendix E.21, §10: a process's memory is the host's count with
 %% the binaries it references, in its mailbox as in its heap, each whole
 %% however small the part it uses and for each reference, and a process that
@@ -2554,6 +2623,57 @@ main_fault_test() ->
                                      1 div zero()
                                  end, <<"main">>, ern_helpers:quiet())),
     ?assertEqual({ern, program_end}, ern_waits:wait(waiter_ended)).
+
+%% report §8.6, §11.2: a process that faults once the entry process has
+%% died, where no subscriber waits, and before the end ends it, dies with
+%% the reason ProgramEnd as every live process does, and its fault is not
+%% reported. The fault is a callForever's on the entry process, `callee
+%% returned without answering`, which comes only once the entry has died.
+%% A regression test: such a fault was reported before the program's end
+%% stopped its process; an accept on a listener its owner, the entry
+%% process, took with it held this until such an accept answered
+%% `Left(Closed)` (Appendix E.18)
+fault_at_the_programs_end_not_reported_test() ->
+    ?assertEqual({{ern, program_end}, [], 1}, faulted_at_the_end(fun(Run) -> Run end)).
+
+%% report §8.6, §6.9, §11.2: a restarting process that faults so does not
+%% restart: it dies with the reason ProgramEnd, and no fault of it is
+%% reported; its function's runs are counted, so that a restart shows
+%% though its report did not reach the reporter. One restart is allowed, so
+%% that a process that restarts ends with its second fault. A regression
+%% test: such a process was reported as `faulted, restarted` and ran again
+%% until the program's end stopped it
+restarting_at_the_programs_end_not_restarted_test() ->
+    Restarting = fun(Run) -> ern_rt:restarting({'RestartLimit', 1, 60000}, Run) end,
+    ?assertEqual({{ern, program_end}, [], 1}, faulted_at_the_end(Restarting)).
+
+%% How a process of the run's ended, what was reported, and how many runs
+%% its function began, where the process, spawned from Spawned of its
+%% function, waits in a callForever on the entry process as the entry
+%% returns, no subscriber waiting. The end's flush, which comes once the
+%% end's wait is over and before the end ends the program's processes,
+%% waits for the process's end, which a host process watches.
+faulted_at_the_end(Spawned) ->
+    Self = self(),
+    Flush = fun() -> Self ! {ended, watched_end()} end,
+    ok = ern_rt:run_main(
+           fun() ->
+               EntryProcess = ern_rt:self(),
+               Run = fun() ->
+                         Self ! ran,
+                         ern_rt:call_forever(EntryProcess, fun(Reply) -> {never, Reply} end)
+                     end,
+               Caller = ern_rt:spawn(Spawned(Run), <<"M.caller:1">>),
+               _ = watched(Self, caller, ern_rt:process_of(Caller)),
+               ok = ern_waits:calling(ern_rt:process_of(Caller))
+           end, <<"M.main">>,
+           ern_helpers:quiet(#{faults => ern_helpers:reporter(), flush => Flush})),
+    {caller, {none, ExitReason}} = ern_waits:wait(ended),
+    {ExitReason, ern_helpers:reported(), runs(0)}.
+
+%% The runs a function began, each told as `ran`, counted from Count.
+runs(Count) ->
+    receive ran -> runs(Count + 1) after 0 -> Count end.
 
 %% report §8.2, Appendix E.15: the clock fires an alarm, carrying the time
 %% it fired, which Clock.now reads
@@ -5253,6 +5373,92 @@ call_ends_with_callee() ->
                                    "    Unit\n"
                                    "}\n"),
     ?assertEqual(<<"None\nNone\n">>, Output).
+
+%% report §6.6, §6.9, §12.2: a callForever on a listener and on an open
+%% file that the program closes while the call waits faults its caller
+%% with `callee returned without answering`, the callee named by its site,
+%% `Tcp.listen` and `Fs.open`, and a monitor of the closed process reads
+%% `Returned`. The request is one the resource's own module made, captured
+%% through an adapted address's function, and sent again: its reply is the
+%% earlier call's, so the call is never answered. The close comes once the
+%% call's monitor is made, which the function of the address it is made
+%% through tells as the request passes. A regression test: such a caller
+%% faulted with `callee was closed`, a cause §6.6 does not give
+closed_callee_returned_test() ->
+    ern_helpers:tmp("ern_closed_callee_", fun(Dir) ->
+        Path = filename:join(Dir, "f"),
+        ok = file:write_file(Path, <<"abc">>),
+        {ok, Output} = ern_program:run(['M'],
+            "type Msg = Listener(Tcp.ListenerMsg) | File(Fs.FileMsg) | Calling | Caller(Down)\n"
+            "         | Callee(Down)\n"
+            "\n"
+            "export fn main() : Unit receiving Msg = {\n"
+            "    let keeper = self();\n"
+            "    match Tcp.listen(\"127.0.0.1\", 0) {\n"
+            "        Right(listener) -> {\n"
+            "            let _ = Tcp.port(adapted(listener, fn(request) = {\n"
+            "                send(keeper, Listener(request));\n"
+            "                request\n"
+            "            }));\n"
+            "            let request = receive {\n"
+            "                Listener(request) -> request\n"
+            "            };\n"
+            "            calledAsClosed(listener, request, fn() = Tcp.closeListener(listener))\n"
+            "        }\n"
+            "      | Left(error) -> Io.println(Io.errorText(error))\n"
+            "    };\n"
+            "    match Fs.open(Path(\"" ++ Path ++ "\"), 1000) {\n"
+            "        Right(file) -> {\n"
+            "            let _ = Fs.readAt(adapted(file, fn(request) = {\n"
+            "                send(keeper, File(request));\n"
+            "                request\n"
+            "            }), 0, 1, 1000);\n"
+            "            let request = receive {\n"
+            "                File(request) -> request\n"
+            "            };\n"
+            "            calledAsClosed(file, request, fn() = Fs.close(file))\n"
+            "        }\n"
+            "      | Left(error) -> Io.println(Io.errorText(error))\n"
+            "    }\n"
+            "}\n"
+            "\n"
+            "// A caller that sends request to callee again, the callee closed by close\n"
+            "// as it waits, and how the caller and the callee ended.\n"
+            "fn calledAsClosed(callee : Address(m), request : m, close : () -> Unit) : Unit\n"
+            "    receiving Msg = {\n"
+            "    let keeper = self();\n"
+            "    let calling = adapted(callee, fn(message) = {\n"
+            "        send(keeper, Calling);\n"
+            "        message\n"
+            "    });\n"
+            "    let caller = spawn(fn() = {\n"
+            "        let never : Int = Address.callForever(calling, fn(_) = request);\n"
+            "        Io.println(Int.toString(never))\n"
+            "    });\n"
+            "    monitor(Process.fromAddress(caller), Caller);\n"
+            "    monitor(Process.fromAddress(callee), Callee);\n"
+            "    receive {\n"
+            "        Calling -> Unit\n"
+            "    };\n"
+            "    close();\n"
+            "    receive {\n"
+            "        Caller(Down(=reason)) -> Io.println(Io.show(reason))\n"
+            "    };\n"
+            "    receive {\n"
+            "        Callee(Down(=reason, =site)) -> Io.println(Io.show(reason) <> \" \" <> site)\n"
+            "    }\n"
+            "}\n", #{faults => ern_helpers:reporter()}),
+        ?assertEqual(<<"Fault(\"callee returned without answering\")\nReturned Tcp.listen\n"
+                       "Fault(\"callee returned without answering\")\nReturned Fs.open\n">>,
+                     Output),
+        ?assertMatch([{'FaultReport', _, <<"M.calledAsClosed:", _/binary>>,
+                       <<"callee returned without answering">>, false, _, _,
+                       {'Some', {'Ended', <<"Tcp.listen">>}}, 'None', _},
+                      {'FaultReport', _, <<"M.calledAsClosed:", _/binary>>,
+                       <<"callee returned without answering">>, false, _, _,
+                       {'Some', {'Ended', <<"Fs.open">>}}, 'None', _}],
+                     ern_helpers:reported())
+    end).
 
 %% report §10: processes are scheduled preemptively, so one that computes
 %% for ever does not keep another from running; and Int has arbitrary

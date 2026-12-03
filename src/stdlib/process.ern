@@ -150,11 +150,11 @@ export type FaultReport =
 /// ### Examples
 ///
 /// ```ernest
-/// match Process.Ended(site = "Tcp.acceptForever") {
+/// match Process.Ended(site = "Ledger.start:6") {
 ///     Process.Faulted(=site) -> "the fault of the callee \{site}"
 ///   | Process.Ended(=site) -> "the callee \{site}"
 /// }
-/// // => "the callee Tcp.acceptForever"
+/// // => "the callee Ledger.start:6"
 /// ```
 ///
 /// since 0.11.0

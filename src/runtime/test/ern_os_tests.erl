@@ -1700,27 +1700,63 @@ read_forever_answers_what_comes_later_test() ->
     Exited = {'Right', {'Exited', 0}},
     ?assertEqual([{'Right', {'Stdout', <<"x\n">>}}, Exited, Exited, Exited], ern_waits:wait(reads)).
 
-%% report Appendix E.23, §6.6: a `readForever` on a program whose process
-%% has ended faults as `Address.callForever` does on an ended process: one
-%% that waits as the program is killed with `callee was killed`, and one
-%% after with `callee had ended`. The kill comes once the program's process
-%% watches the reader. Written with the request
-read_forever_on_an_ended_program_faults_test() ->
+%% report Appendix E.23: a `readForever` on a program whose process has
+%% ended answers `Left(Closed)`, as a `read` does, one that waits as the
+%% program is killed and one after, and each reader returns. The kill comes
+%% once the program's process watches the reader. A regression test of the
+%% rule, before which the first faulted with `callee was killed` and the
+%% second with `callee had ended`, as a callForever does (§6.6)
+read_forever_on_an_ended_program_closed_test() ->
     Self = self(),
     ok = ern_rt:run_main(
            fun() ->
                {'Right', Cat} = start(<<"cat">>, []),
-               Reader = ern_rt:spawn_monitored(fun() -> read_forever(Cat) end,
-                                               fun(Down) -> {reader, Down} end, <<"reader">>),
+               EntryProcess = self(),
+               Reader = ern_rt:spawn_monitored(
+                          fun() -> EntryProcess ! {read, read_forever(Cat)} end,
+                          fun(Down) -> {reader, Down} end, <<"reader">>),
                ok = ern_waits:watching(Cat, ern_rt:process_of(Reader)),
                ern_rt:kill(Cat),
-               receive {reader, Down} -> Self ! {waiting, Down} end,
-               _ = ern_rt:spawn_monitored(fun() -> read_forever(Cat) end,
+               Self ! {waiting, answered_before(reader)},
+               _ = ern_rt:spawn_monitored(fun() -> EntryProcess ! {read, read_forever(Cat)} end,
                                          fun(Later) -> {later, Later} end, <<"reader">>),
-               receive {later, Later} -> Self ! {later, Later} end
+               Self ! {later, answered_before(later)}
            end, <<"main">>, ern_helpers:quiet()),
-    ?assertMatch({'Down', _, {'Fault', <<"callee was killed">>}, _}, ern_waits:wait(waiting)),
-    ?assertMatch({'Down', _, {'Fault', <<"callee had ended">>}, _}, ern_waits:wait(later)).
+    ?assertEqual({{'Left', 'Closed'}, 'Returned'}, ern_waits:wait(waiting)),
+    ?assertEqual({{'Left', 'Closed'}, 'Returned'}, ern_waits:wait(later)).
+
+%% What the reader whose end is told by Tag answered as `read`, which it
+%% sends before it ends, or `none`, and how it ended.
+answered_before(Tag) ->
+    receive
+        {Tag, {'Down', _, Reason, _}} ->
+            {receive {read, Answer} -> Answer after 0 -> none end, Reason}
+    end.
+
+%% report Appendix E.23, §6.9: a `readForever` that waits on a program whose
+%% owner dies, which kills it, answers `Left(Closed)`, and its reader
+%% returns. The owner, a process of its own, starts the program and waits,
+%% and ends once the program's process watches the reader. A regression
+%% test of the rule, before which it faulted with `callee was killed`, as
+%% a callForever does (§6.6)
+orphaned_program_closes_a_waiting_read_forever_test() ->
+    Self = self(),
+    ok = ern_rt:run_main(
+           fun() ->
+               EntryProcess = self(),
+               Owner = erlang:spawn(fun() ->
+                                        EntryProcess ! {started, start(<<"cat">>, [])},
+                                        receive done -> ok end
+                                    end),
+               {'Right', Cat} = receive {started, Started} -> Started end,
+               Reader = ern_rt:spawn_monitored(
+                          fun() -> EntryProcess ! {read, read_forever(Cat)} end,
+                          fun(Down) -> {reader, Down} end, <<"reader">>),
+               ok = ern_waits:watching(Cat, ern_rt:process_of(Reader)),
+               Owner ! done,
+               Self ! {waiting, answered_before(reader)}
+           end, <<"main">>, ern_helpers:quiet()),
+    ?assertEqual({{'Left', 'Closed'}, 'Returned'}, ern_waits:wait(waiting)).
 
 %% report §6.5, §7.3, Appendix E.23: a fault in an adapted address's
 %% function over a running program ends the program's process, which has no
@@ -1833,27 +1869,28 @@ bad_message_ends_a_program_test() ->
                    false, <<>>, _, 'None', 'None', _}],
                  ern_helpers:reported()).
 
-%% report Appendix E.23, §6.5, §6.6: a `readForever` that waits on a program
-%% a fault ends faults as `Address.callForever` does on a callee a fault
-%% ends, with the fault's cause, and its report names the callee's fault.
-%% The fault comes once the program's process watches the reader. Written
-%% after the code
-fault_faults_a_waiting_read_forever_test() ->
+%% report Appendix E.23, §6.5: a `readForever` that waits on a program a
+%% fault ends answers `Left(Closed)`, its reader returns, and only the
+%% program's fault is reported. The fault comes once the program's process
+%% watches the reader. A regression test of the rule, before which the
+%% read faulted with the fault's cause, as a callForever does on a callee
+%% a fault ends (§6.6), its report naming the callee's fault
+fault_closes_a_waiting_read_forever_test() ->
     Self = self(),
     ok = ern_rt:run_main(
            fun() ->
                {'Right', Cat} = start(<<"cat">>, []),
-               Reader = ern_rt:spawn_monitored(fun() -> read_forever(Cat) end,
-                                               fun(Down) -> {reader, Down} end, <<"reader">>),
+               EntryProcess = self(),
+               Reader = ern_rt:spawn_monitored(
+                          fun() -> EntryProcess ! {read, read_forever(Cat)} end,
+                          fun(Down) -> {reader, Down} end, <<"reader">>),
                ok = ern_waits:watching(Cat, ern_rt:process_of(Reader)),
                ern_rt:send(ern_rt:adapted(Cat, fun(_) -> ern_rt:fault(<<"boom">>) end), 1),
-               receive {reader, Down} -> Self ! {waiting, Down} end
+               Self ! {waiting, answered_before(reader)}
            end, <<"main">>, ern_helpers:quiet(#{faults => ern_helpers:reporter()})),
-    ?assertMatch({'Down', _, {'Fault', <<"boom">>}, <<"reader">>}, ern_waits:wait(waiting)),
-    ?assertMatch([{'FaultReport', _, <<"reader">>, <<"boom">>, false, _, _,
-                   {'Some', {'Faulted', <<"Os.start">>}}, 'None', _}],
-                 [Report || {'FaultReport', _, <<"reader">>, _, _, _, _, _, _, _} = Report
-                                <- ern_helpers:reported()]).
+    ?assertEqual({{'Left', 'Closed'}, 'Returned'}, ern_waits:wait(waiting)),
+    ?assertMatch([{'FaultReport', _, <<"Os.start">>, <<"boom">>, false, _, _, 'None', 'None', _}],
+                 ern_helpers:reported()).
 
 %% report Appendix E.23: a `readForever` whose caller has ended before it is
 %% answered is dropped as a `read` is, and what it would have taken is the
@@ -2295,9 +2332,9 @@ inheriting(Program, Arguments) ->
 read(Program, Ms) ->
     (ern_named:loaded('ern@os', read))(Program, Ms).
 
-%% Report Appendix E.23: a read without a time, as `Os.readForever` asks it.
+%% Report Appendix E.23: a read without a time, `Os.readForever` itself.
 read_forever(Program) ->
-    ern_rt:call_forever(Program, fun(Reply) -> {'ReadForever', Reply} end).
+    (ern_named:loaded('ern@os', readForever))(Program).
 
 write(Program, Bytes, Ms) ->
     (ern_named:loaded('ern@os', write))(Program, Bytes, Ms).

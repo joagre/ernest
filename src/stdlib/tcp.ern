@@ -26,8 +26,8 @@
 /// `Left(Closed)`. The socket ends only with `close` or its owner's death, and
 /// a listener with `closeListener` or its owner's death. A read waiting when
 /// `close` ends the socket answers `Left(Closed)`, and so does every call after
-/// the end that answers an `Either`, but `acceptForever` and `readForever`,
-/// which fault. `close` returns once the bytes written, and over TLS the record
+/// the end that answers an `Either`, `acceptForever` and `readForever` among
+/// them. `close` returns once the bytes written, and over TLS the record
 /// that ends the connection, are with the kernel, or the bytes are dropped,
 /// so a program that writes, closes and ends cuts nothing off, and what the
 /// far end sent that it never read is dropped, as `close` says.
@@ -333,17 +333,11 @@ export fn accept(listener : Address(ListenerMsg),
 
 /// Waits without a limit for the next connection to the listener, and answers
 /// its socket, which belongs to the caller, as `accept` does without a time. It
-/// answers `Left(Closed)` where the listener is closed while it waits. An
-/// accept whose caller has ended takes its connection, whose socket is killed
-/// at once. On a listener over TLS the socket is answered before its
-/// handshake, which its first read or write waits for.
-///
-/// ### Errors
-///
-/// Faults where the listener has ended, as `Address.callForever` does: with the
-/// cause `callee had ended`, `callee was closed` where `closeListener` ended
-/// it as the call was made, or `callee was killed` where it is killed or its
-/// owner dies while the accept waits.
+/// answers `Left(Closed)` where the listener has ended, however it ended, or
+/// ends while it waits. An accept whose caller has ended takes its
+/// connection, whose socket is killed at once. On a listener over TLS the
+/// socket is answered before its handshake, which its first read or write
+/// waits for.
 ///
 /// ### Examples
 ///
@@ -362,10 +356,21 @@ export fn accept(listener : Address(ListenerMsg),
 /// // => Right(Unit)
 /// ```
 ///
+/// A listener closed before the accept:
+///
+/// ```ernest
+/// {
+///     let listener <- Tcp.listen("127.0.0.1", 0);
+///     Tcp.closeListener(listener);
+///     Either.map(Tcp.acceptForever(listener), Tcp.close)
+/// }
+/// // => Left(Io.Closed)
+/// ```
+///
 /// since 0.11.0
 export fn acceptForever(listener : Address(ListenerMsg)) : Either(Io.Error, Address(SocketMsg)) = {
     let owner = Process.current();
-    Address.callForever(listener, fn(reply) = AcceptForever(=owner, =reply))
+    closed(callUnlimited(listener, fn(reply) = AcceptForever(=owner, =reply)))
 }
 
 /// Connects to `port` on `host`, within `ms` milliseconds, and answers the
@@ -531,16 +536,11 @@ export fn read(socket : Address(SocketMsg), ms : Int) : Either(Io.Error, Bytes) 
 /// Waits without a limit for bytes from the connection, and answers what has
 /// arrived, at least one byte, as `read` does without a time. It answers
 /// `Left(Closed)` once the connection has closed and all that came before is
-/// read. A read whose caller has ended before it is answered is dropped, and
-/// what arrives waits for the next read. On a socket over TLS that `accept` or
-/// `acceptForever` answered, it waits for the handshake without a limit.
-///
-/// ### Errors
-///
-/// Faults where the socket has ended, as `Address.callForever` does: with the
-/// cause `callee had ended`, `callee was closed` where `close` ended it as the
-/// call was made, or `callee was killed` where it is killed or its owner dies
-/// while the read waits.
+/// read, or once the socket has ended, however it ended, before the read or
+/// while it waits. A read whose caller has ended before it is answered is
+/// dropped, and what arrives waits for the next read. On a socket over TLS
+/// that `accept` or `acceptForever` answered, it waits for the handshake
+/// without a limit.
 ///
 /// ### Examples
 ///
@@ -565,7 +565,7 @@ export fn read(socket : Address(SocketMsg), ms : Int) : Either(Io.Error, Bytes) 
 ///
 /// since 0.11.0
 export fn readForever(socket : Address(SocketMsg)) : Either(Io.Error, Bytes) =
-    Address.callForever(socket, ReadForever)
+    closed(callUnlimited(socket, ReadForever))
 
 /// Writes `bytes` to the connection by the host's send, and answers
 /// `Right(Unit)` when the host's send answers, at most `ms` milliseconds. The

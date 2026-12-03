@@ -458,8 +458,6 @@ values() ->
       - with that process's own cause, where it faulted;
       - `callee was killed`, where `kill` or its owner's death ended it;
       - `callee returned without answering`, where its function returned;
-      - `callee was closed`, where the program closed it, a socket or a
-        listener;
       - `callee was restarted`, where a supervisor asked it to restart;
       - `callee had ended`, where it had ended before the call;
       - `callee ended with its program`, where it is a process of another

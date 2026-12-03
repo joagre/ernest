@@ -149,7 +149,7 @@ before whatever is in hand then. An item that closes moves to *Closed*.
 | 9 | the round, items 176 and 177, an area at a time, each with the items under it in the order they stand | open since 2026-12-03, in its first area | |
 | 9a | Processes, with item 174 | its families decided; item 174 built, waiting on the release; item 113 closed | |
 | 9b | The language's rules, with items 200, 169, 170, 171 and 201 | its families and principle 2's text decided; items 200, 169, 170 and 171 built, waiting on the release; item 181 closed; item 201 built, waiting on the release | |
-| 9c | The library, with items 175, 202, 204 and 205 | item 202 decided and being built | |
+| 9c | The library, with items 175, 202, 204, 205 and 206 | its families decided; item 202 built, waiting on the release; item 206 next | |
 | 9d | The toolchain, the shell and the documents, with items 1, 172, 173 and 203 | | |
 | 10 | 167, the map's square | its report to OTP written, to be filed on 2026-12-28 (`docs/otp_bugs.md`) | OTP's answer to report 28 |
 | 11 | 2, what a purge needs | the forms kept compact built, what could still be built measured, its proposal maturing with a recommendation | the milestone's end, where it is decided with the user |
@@ -157,20 +157,22 @@ before whatever is in hand then. An item that closes moves to *Closed*.
 
 **Every issue of Ernest's tracker is answered before the release**, the user's word of
 2026-12-03 (the log's *The Release's Ask, Five Issues Read*): built for it, or closed with
-its verdict. Six are neither yet, each in the round: issue 46 is item 202; issues 7 and 48
-stand with entries 288 and 285 in item 176's families of the library; issue 20 is item
-175; and issues 16 and 19 stand in item 177's family of an error's help. Issues 22 and 38
+its verdict. Five are neither yet, each in the round: issue 46 is item 202; issue 7 is
+item 206; issue 20 is item 175; and issues 16 and 19 stand in item 177's family of an
+error's help. Issue 48 is closed with its verdict (*The Round's System Modules Family*). Issues 22 and 38
 are `Http`'s, built in ernest-http, and close when the release is out, each with a
 comment that the library and the fix are ernest-http's. Every other open issue is built
-and closes when the release is out. The six are taken in this order: item 202, issues 7
-and 48 with their families, issues 16 and 19 with theirs, and item 175.
+and closes when the release is out. The five are taken in this order: item 202, item 206, issues 16 and 19 with their
+family, and item 175.
 
 **The round is in hand**, opened on the user's word of 2026-12-03 (the log's *The Round
 Opens, and Its Processes Family*). Its Processes area is done, and the language's rules
 are in hand: their families are decided (*The Round's Language Rules Family*), items 200,
 169, 170 and 171 are built, and principle 2's text is decided (*Principle 2 in Three
 Cases*). Item 181 is closed, the rule as it is (*Two Visibilities Stand*), and item 201
-is built; the library's area is next, with item 202. Items 179, 199, 198, 183, 182, 186, 174, 169, 200, 170, 171 and 201
+is built. The library's area is in hand: its two families are decided (*The Round's Library
+Functions Family*, *The Round's System Modules Family*), item 202 is built and item 206 is
+next. Items 179, 199, 198, 183, 182, 186, 174, 169, 200, 170, 171, 201 and 202
 wait on the release, item 185 on its date and item 4 on ernest-httpd's proposal.
 
 ### First, `Http` as a package
@@ -382,13 +384,8 @@ evidence (the log's *The First Hour Before the Tag*).
   is a change to the report, built as an item of this milestone; a line of
   [`known_issues.md`](known_issues.md); or a line of the log that drops the entry.
 
-  The families, which the round's areas below take, the release reviews' entries and
-  the builds' placed among them as the round opened:
-  - the library's functions: 275, 277, 279, 280, 288, 298, 306, 307, 310, 321, 331, 336,
-    338 to 343, 347, 349, 351 and 352;
-  - the system's modules and the terminal: 271, 285, 290, 291, 293, 299, 311, 319, 335,
-    346 and 355;
-  - the toolchain: 284, 286, 302, 315, 316 and 344.
+  The family left, which the round's toolchain area takes: the toolchain, entries 284,
+  286, 302, 315, 316 and 344.
 
   Decided on 2026-12-03 (the log's *The Round Opens, and Its Processes Family*):
   processes and calls, entries 287, 296, 300, 303, 318, 322, 323 and 325 to 328, nine
@@ -402,14 +399,18 @@ evidence (the log's *The First Hour Before the Tag*).
   for the layout of a long function type and joins the toolchain's, and 308 was item
   181's and is dropped with it (*Two Visibilities Stand*).
 
+  Decided on 2026-12-03 (the log's *The Round's Library Functions Family*): the library's
+  functions, entries 275, 277, 279, 280, 288, 298, 306, 307, 310, 321, 331, 336, 338 to
+  343, 347, 349, 351 and 352. Entries 275, 288 and 341 are item 206, entry 351 is a
+  sentence of G.13, and 18 are dropped.
+
+  Decided on 2026-12-03 (the log's *The Round's System Modules Family*): the system's
+  modules and the terminal, entries 271, 285, 290, 291, 293, 299, 311, 319, 335, 346 and
+  355. None is built: entries 285 and 311 are lines of the known issues, nine are
+  dropped, and issue 48 of the tracker closes with entry 285's verdict.
+
   A line that a later release review files as `felt` while the round runs joins its
   family.
-
-  Issue 7 of Ernest's tracker, ernest-httpd's, stands with its entry since 2026-11-29 (the
-  log's *The Applications' Eighteen Issues, Read*): entry 288, a test of an ASCII letter.
-  Issue 48, ernest-httpd's, stands with entry 285 since 2026-12-03 (*The Release's Ask,
-  Five Issues Read*): a handshake that fails at the certificate, answered with the host's
-  state and source line.
 - **177. The release review's questions, decided**, from MVP 4.4's item 5, placed
   2026-11-26 (the log's *The Release Review Before 0.11.0, Decided*): the 54 `decide`
   lines of the review before 0.11.0 that are questions where the report is true, a recut,
@@ -594,14 +595,25 @@ Item 176's *the library's functions* and *the system's modules and the terminal*
   the five readers need, a paragraph's first line in one and each line's kind in another,
   before a type that every `match` over a block pays for.
 - **202. A `Forever` form answers as its twin**, issue 46 of Ernest's tracker,
-  ernest-http's, decided with the user on 2026-12-03 and being built (the log's *The
-  Release's Ask, Five Issues Read* and *A `Forever` Form Answers as Its Twin, Read Cold*).
-  `Tcp.acceptForever`, `Tcp.readForever` and `Os.readForever` answer as `accept` and
-  `read` do, but for `Left(Timeout)`: `Left(Closed)` on a listener, a socket or a program
-  that has ended or ends, where each faulted its caller unless its callee held the call
-  (E.18, E.23). The cause `callee was closed` leaves §6.6, §7.4 loses its example, and
-  §8.6 says that a process runs on until the end ends it. It reverses one clause of *What
-  a Library Function Answers* of 2026-11-23.
+  ernest-http's, decided with the user and built on 2026-12-03 (the log's *The Release's
+  Ask, Five Issues Read*, *A `Forever` Form Answers as Its Twin, Read Cold* and *A
+  `Forever` Form Answers as Its Twin, Built*). `Tcp.acceptForever`, `Tcp.readForever` and
+  `Os.readForever` answer as `accept` and `read` do, but for `Left(Timeout)`:
+  `Left(Closed)` on a listener, a socket or a program that has ended or ends, where each
+  faulted its caller unless its callee held the call (E.18, E.23). The cause `callee was
+  closed` is gone from §6.6 and from the runtime, §7.4 loses its example, and §8.6 says
+  that a process runs on until the end ends it. It reverses one clause of *What a Library
+  Function Answers* of 2026-11-23.
+
+  What is left is the release's, three lines of its note. Among what a program written
+  for the last release changes: the three functions answer `Left(Closed)` on a listener,
+  a socket or a program that had ended or ends while they wait, however it ended, where
+  they faulted with `callee was killed`, `callee had ended`, `callee was closed` or the
+  callee's fault (E.18, E.23), so a loop that calls one again at each `Left` now spins
+  where the fault ended it. Among the changes: a process waiting in one of them when the
+  entry process returns is answered and runs on until the program's end ends it (§8.6);
+  and a caller of `Address.callForever` on a socket, a listener or an open file that the
+  program closes while it waits faults with `callee returned without answering` (§6.6).
 - **205. A restarted caller's accept takes the next connection**, found 2026-12-03 by the
   cold reading of item 202's sentences. A supervisor's child that waits in
   `Tcp.acceptForever` and is restarted with a sibling leaves its accept at the listener,
@@ -611,6 +623,22 @@ Item 176's *the library's functions* and *the system's modules and the terminal*
   the same way, which was read and not run. To decide with the user: E.18's sentence,
   and the listener's and the socket's drop of what a restarted caller left. The programs
   are the session's kept probe `mvp45_item205/`.
+- **206. Three functions of the library's, and an example**, entries 275, 288 and 341 of
+  item 176 and issue 7 of Ernest's tracker, ernest-httpd's, decided with the user on
+  2026-12-03 (the log's *The Round's Library Functions Family*) and built after item 202.
+  `String.lines` splits by the bytes, over a function of the host's (E.5).
+  `Char.isAsciiLetter` is the letters `A` to `Z` and `a` to `z` alone (E.6), and the
+  sites that read an ASCII grammar's letter with `Char.isAlpha` take it: a tag's first
+  letter in `libs/markdown` and an Ernest name's in the shell's completion.
+  `String.endsWith` and `String.stripSuffix` count the suffix back from the text's end,
+  and their pages lose the sentence of their cost. `examples/wc.ern` counts a line that
+  ends with a carriage return and a line feed.
+
+  The report's sentences are written first, in the build's own first commit, since the
+  tests hold the report's listings and its lists of primitives to the code: E.5 names
+  `lines` among the functions with one of the host's beneath them and has the last
+  grapheme serve `stripSuffix` beside `trimEnd`, and E.6 gains the function's sentence
+  and its line of the listing.
 - **204. Whether a socket's buffer grows as it is read**, from the known issues, taken up
   on 2026-12-03 (the log's *The Known Issues Read Before the Release*).
   `ern_tcp_tests:buffers_as_read_test` holds E.18's sentence that a socket's buffer for

@@ -997,9 +997,6 @@ call_forever(Address, Request, Check) ->
         {fault, Cause} -> fault(Cause);
         {restarted, asked} -> callee_ended(<<"callee was restarted">>, Site);
         {restarted, {fault, Cause}} -> callee_fault(Callee, Cause, Site);
-        %% report §6.6, Appendix E.18: a socket or a listener the program
-        %% closed ended as a function returns, and its caller learns why
-        {ended, {ern, closed}} -> callee_ended(<<"callee was closed">>, Site);
         {ended, ExitReason} -> ended(Callee, Site, reason(ExitReason));
         restart -> restart_asked()
     end.
@@ -1231,7 +1228,7 @@ callee_fault(_Callee, Cause, Site) ->
 
 %% Report §6.6, §11.2, Appendix E.21: a caller's fault whose cause says how
 %% its callee ended, the callee's site beside it as a Down gives it,
-%% `Ended` of it, `, the callee Tcp.acceptForever`, and none where the site
+%% `Ended` of it, `, the callee Ledger.start:6`, and none where the site
 %% is empty, as a callee's of another node is (§6.9); its trace the
 %% caller's stack (met/3).
 -spec callee_ended(binary(), binary()) -> no_return().
@@ -1745,8 +1742,8 @@ called_on(Trace, Call) ->
 
 -spec reason(term()) -> term().
 reason(normal) -> 'Returned';
-%% report §6.9, Appendix E.18: a socket or a listener the program closed
-%% returned, for a monitor; its caller faults with its own cause
+%% report §6.9, §6.6, Appendix E.17, E.18: a socket, a listener or an open
+%% file the program closed returned, for a monitor and for a callForever
 reason({ern, closed}) -> 'Returned';
 reason({ern, killed}) -> 'Killed';
 reason({ern, program_end}) -> 'ProgramEnd';
