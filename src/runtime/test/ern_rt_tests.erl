@@ -2801,6 +2801,22 @@ map_of_marks_is_no_set_test() ->
                      "Io.println(Int.toString(Set.size(notSet([Foreign.term(#(1, 2)),"
                      " Foreign.term(#(3, \"x\"))]))))\n")).
 
+%% report §11.2, §12.3: a term of the host's that a cause or an
+%% `Other(text)` holds is written as `~0tp` writes it, a binary of UTF-8
+%% as its text, a term of ASCII alone as before; with a limit, the host
+%% cuts a long term and ends what it cuts with `...`. A regression test:
+%% `~0p` wrote each byte of the UTF-8 as a character, `<<"Ã¥Ã¤Ã¶">>`
+host_term_test() ->
+    Text = <<"{<<\"åäö\"/utf8>>}"/utf8>>,
+    ?assertEqual({Text, Text},
+                 {ern_rt:host_term({<<"åäö"/utf8>>}), ern_rt:host_term({<<"åäö"/utf8>>}, 80)}),
+    Ascii = <<"{ok,[1,2],#{a => <<\"x\">>}}">>,
+    ?assertEqual({Ascii, Ascii}, {ern_rt:host_term({ok, [1, 2], #{a => <<"x">>}}),
+                                  ern_rt:host_term({ok, [1, 2], #{a => <<"x">>}}, 80)}),
+    ?assertEqual(<<"[1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,"
+                   "28|...]">>,
+                 ern_rt:host_term(lists:seq(1, 60), 80)).
+
 %% report §8.4, Appendix E.21: an address of the program's that foreign
 %% code gives back at another type than it crossed at is foreign, and
 %% `Process.fromAddress` of it is the process the address names, through

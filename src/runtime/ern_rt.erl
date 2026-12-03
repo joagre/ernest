@@ -3931,12 +3931,13 @@ host_cause(Class, Error) ->
     <<(atom_to_binary(Class))/binary, ":", (host_term(Error))/binary>>.
 
 %% Report §11.2, §7.4, §12.3, Appendix E.1: a term of the host's as a cause
-%% or an `Other(text)` holds it, the host's reason among them: as the host
-%% writes it, on one line, which a fault's line then escapes. Every cause
-%% and every `Other` that writes a host's term writes it here.
+%% or an `Other(text)` holds it, the host's reason among them: as `~0tp`
+%% writes it, on one line, a binary of UTF-8 as its text, which a fault's
+%% line then escapes (ern_show:controls/2). Every cause and every `Other`
+%% that writes a host's term writes it here.
 -spec host_term(term()) -> binary().
 host_term(Term) ->
-    format("~0p", [Term]).
+    format("~0tp", [Term]).
 
 %% Report §12.3: a term of the host's as host_term/1 writes it, the host
 %% bounding its length by Limit, which ends what it cuts with `...` and may
@@ -3944,7 +3945,7 @@ host_term(Term) ->
 %% written whole.
 -spec host_term(term(), pos_integer()) -> binary().
 host_term(Term, Limit) ->
-    unicode:characters_to_binary(io_lib:format("~0p", [Term], [{chars_limit, Limit}])).
+    unicode:characters_to_binary(io_lib:format("~0tp", [Term], [{chars_limit, Limit}])).
 
 %% Report §7.4, §9.6: a fault with the cause given, every fault the
 %% runtime raises and the prelude's `fault` taken as a value, whose trace

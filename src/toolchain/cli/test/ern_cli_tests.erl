@@ -6489,6 +6489,21 @@ foreign_return_cause_test() ->
                   <<"    Abs.main:2">>],
                  binary:split(captured(), <<"\n">>, [global, trim])).
 
+%% report §12.3, §11.2: a return's cause writes the host's term as the host
+%% writes one in a cause, `~0tp`, so that a string of the program's
+%% outside ASCII reads as its text. A regression test: the term was written
+%% with `~0p`, `{<<"Ã¥Ã¤Ã¶">>}`
+foreign_return_cause_text_test() ->
+    Dir = tmp(),
+    File = write(Dir, "tuple.ern",
+                 <<"foreign fn tuple(items : List(String)) : Int = \"erlang:list_to_tuple/1\"\n"
+                   "export fn main() : Unit = Io.println(Int.toString(tuple([\"åäö\"])))\n"/utf8>>),
+    ?assertEqual(0, ern(["build", "--source-root", Dir, File])),
+    ?assertEqual(1, ern_err(["run", filename:join(Dir, "tuple.erc")])),
+    ?assertMatch([<<"Tuple.main faulted: the return of foreign function erlang:list_to_tuple/1"
+                    " does not match Int: is {<<\"åäö\"/utf8>>}"/utf8>> | _],
+                 binary:split(captured(), <<"\n">>, [global, trim])).
+
 %%
 %% ern doc, report §11.4
 %%
