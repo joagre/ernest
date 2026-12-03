@@ -393,7 +393,9 @@ evidence (the log's *The First Hour Before the Tag*).
     ernest-epx's: issue 16, `..` in a record or a list pattern, with `[x | _]`,
     `Point(x = 1, _)` and `[x, ..rest]`, which get no help either; and issue 19, the names
     a module exports that begin with the one written, which needs a bound (the log's *The
-    Applications' Eighteen Issues, Read*);
+    Applications' Eighteen Issues, Read*); and the help of `compare` or `<` on a type of
+    another module of the program that has no `compare`, which names the type's module where
+    the build compiles it from source (the log's *A Member's Help Filed With the Helps*);
   - the report's recuts, *P1 20*, *P1 14*, *P1 18*, *P3 14*, *P2 21*, *P2 22*, *P2 23*,
     *P2 35*, *P3 Rules that buy little*, *P1 16, K 9, K Kept*;
   - which page owns a fact, *U1 12*, *N 18*, *U1 20, N Leftovers*, *N 23, M27, M28, M29,
@@ -435,9 +437,8 @@ evidence (the log's *The First Hour Before the Tag*).
   - an error's help and what a job says, *N Mistakes A*, *L 12*, *M 14*, *N 17* twice, *M 20*,
     *N Mistakes C*;
   - the report's recuts, *P 11, K 14, K Kept*, *P Copies, K 19, K Kept*, *P 8, P Copies*, *P
-    Copies* on §4.8's help, §4.2's member of an exported type beside an exported value of its
-    name's module, "operator" in two senses, and the round's *4*, "form" and "primitive" for one
-    thing;
+    Copies* on §4.8's help, "operator" in two senses, and the round's *4*, "form" and
+    "primitive" for one thing;
   - the library's names, the ten *N Names* and *N 19*;
   - which page owns a fact, *N Kept, M Things kept, N 6*;
   - the guides' recuts, *M 8*, *N 10*, *N 12*, *N 15*, *N Kept*;
