@@ -2066,10 +2066,14 @@ non_data(Type, Env) ->
              end, Type, Env).
 
 %% Report §4.6: a value, which a top-level `let` generalizes: a literal, a
-%% name, a lambda, whose body is its own, or a constructor applied to
-%% values, the empty list, a list and a tuple among them; any other
-%% initializer is or holds a call.
+%% negated number literal, a name, a lambda, whose body is its own, a tuple
+%% or a list of values, a list built with `::` from values, or a
+%% constructor applied to values, a record update of a value and a fill
+%% among them (§5.6). The parser keeps no parentheses, so a value in them
+%% is that value. Any other initializer is or holds a call.
 is_value_form(#e_literal{}) -> true;
+is_value_form(#e_negation{expr = #e_literal{kind = Kind}}) when Kind =:= int; Kind =:= float ->
+    true;
 is_value_form(#e_var{}) -> true;
 is_value_form(#e_lambda{}) -> true;
 is_value_form(#e_constructor{base = Base, args = Args}) ->
@@ -5952,7 +5956,7 @@ unordered(Span, Type, Env) ->
 %% An operand: a variable of the pattern or of the enclosing function, a
 %% top-level `let`, which the `receive` reads before it waits, a field
 %% selected from one of these or from such a selection, `s.at`,
-%% `s.lot.at`, which cannot fault (§3.5), a literal, a negative numeric
+%% `s.lot.at`, which cannot fault (§3.5), a literal, a negative number
 %% literal, or a nullary constructor.
 guard_operand(#e_literal{}, _) -> ok;
 guard_operand(#e_negation{expr = #e_literal{kind = Kind}}, _) when Kind =:= int; Kind =:= float ->

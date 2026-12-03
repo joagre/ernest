@@ -389,7 +389,7 @@ receive_patterns_test() ->
                          " receive { n -> Unit | after \"x\" -> Unit }\n")).
 
 %% report Appendix A, §5.9: `match` and `receive` are primaries, so each
-%% stands as an operand and is typed there, and a pattern's numeric literal
+%% stands as an operand and is typed there, and a pattern's number literal
 %% may be negative. Written after the code
 match_and_receive_as_operands_test() ->
     ?assertEqual("(Int, Optional(Int)) -> Bool",
@@ -4151,6 +4151,43 @@ generalization_by_the_value_rule_test() ->
                  refusal(Applier ++ "let h = makeApplier()\n"
                                     "fn g() : Int receiving Int = h(fn() = receive { n -> n })\n")).
 
+%% report §4.6: a negated number literal is a value, so a top-level `let`
+%% that holds one beside a lambda is generalized as with the literal alone:
+%% its function is used at Int and at String, a type whose constructor
+%% holds a function keeps its variable, and the lambda's effect variable is
+%% the caller's mailbox type. An Int's, a Float's and a hexadecimal one's
+%% are values, and so is one in parentheses, around the literal or the
+%% negation. A negated name, a constant's among them, a negated negation,
+%% `!` and an arithmetic operator stay no value
+negated_number_literal_is_a_value_test() ->
+    Used = fun(Negated) ->
+               "let t = #(fn(x) = x, " ++ Negated ++ ")\nfn first(#(f, _)) = f\n"
+               "fn u() = #(first(t)(1), first(t)(\"s\"))\n"
+           end,
+    [?assertEqual({Negated, ok}, {Negated, ok(Used(Negated))})
+     || Negated <- ["1", "-1", "-1.5", "-0x10", "-(1)", "(-1)"]],
+    ?assertEqual("#((a) -> a, Int)", type_of("export let t = #(fn(x) = x, -1)\n", t)),
+    Holds = "export type T(a) = A | B((a) -> a)\n",
+    ?assertEqual("#(Int, M.T(a))", type_of(Holds ++ "export let pos = #(1, A)\n", pos)),
+    ?assertEqual("#(Int, M.T(a))", type_of(Holds ++ "export let neg = #(-1, A)\n", neg)),
+    Asked = fun(Literal) ->
+                "fn ask() : Int receiving Int = receive { n -> n }\nfn second(#(_, f)) = f\n"
+                "let pair = #(" ++ Literal ++ ", fn(f) = f() + 1)\n"
+                "fn via() : Int receiving Int = second(pair)(ask)\n"
+            end,
+    ?assertEqual(ok, ok(Asked("1"))),
+    ?assertEqual(ok, ok(Asked("-1"))),
+    Refused = fun(Type) ->
+                  "the type of t, #((a) -> a, " ++ Type ++ "), is not determined, and a top-level"
+                  " `let` whose initializer is no value is not generalized where its type holds"
+                  " a function"
+              end,
+    [?assertEqual({Initializer, Refused(Type)},
+                  {Initializer, refusal("let one = 1\nlet t = #(fn(x) = x, " ++ Initializer
+                                        ++ ")\n")})
+     || {Initializer, Type} <- [{"-one", "Int"}, {"-(-1)", "Int"}, {"!true", "Bool"},
+                                {"2 * 60", "Int"}]].
+
 %% report §6.8, §6.2, §8.1, §11.5: a `receive` whose mailbox type the
 %% definition's end makes Never is refused at the receive, as one in a body
 %% declared `receiving Never` is: in a spawned function whose mailbox
@@ -6427,7 +6464,7 @@ deferred_operator_keeps_its_members_equality_test() ->
 %% Bitstrings (report §5.11)
 %%
 
-%% report §5.11: a numeric literal that does not fit a segment of constant
+%% report §5.11: a number literal that does not fit a segment of constant
 %% width is a compile-time error, in a construction and in a pattern; one
 %% that fits, and a computed value, are not refused. A regression test: a
 %% literal faulted at construction and never matched
@@ -6557,7 +6594,7 @@ receive_guard_test() ->
 
 %% report §6.3, §5.9: each form of a guard expression: `true`, `false`, a
 %% Bool operand, `!` before a guard expression, and a comparison whose
-%% operands are negative numeric literals and nullary constructors as well
+%% operands are negative number literals and nullary constructors as well
 %% as variables and literals; a guard that is `false` alone is a guard
 %% expression, its clause not read for redundancy (§5.9)
 receive_guard_forms_test() ->

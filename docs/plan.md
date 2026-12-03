@@ -463,10 +463,16 @@ Item 176's *the language's rules*, item 177's *the type rules*, and:
   decided with the user on 2026-12-03 (the log's *A Block's `let` Keeps One Type*): the
   rule of §3.9 and §4.6 stays. Neither one list of generalized values for a top-level
   `let` and a block's is taken, nor the release review's *P1 10*, no block `let`
-  generalized. What is left, each built:
-  - a negated number literal is a value (§4.6), the round's cold reader's sixth, so that
-    a top-level `let t = #(fn(x) = x, -1)` is generalized as it is with `1`, its
-    sentence read cold first;
+  generalized.
+
+  A negated number literal is a value (§4.6), the round's cold reader's sixth, read cold
+  and built on 2026-12-03 (the log's *A Negated Number Literal Is a Value*). What is
+  left of it is the release's, a line of its note among what a program changes: a
+  top-level `let` that holds a negated number literal beside a function is generalized,
+  `let t = #(fn(x) = x, -1)`, where it was refused or had its function's effect written
+  as none.
+
+  What is left to build:
   - the help of a requirement that no signature can name (§4.9), the release review's
     *P1 10*: `annotate the value where it is bound` names no value, and names the
     parameter to annotate where a parameter of the `let`-bound lambda holds the
