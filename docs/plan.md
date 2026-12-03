@@ -119,7 +119,7 @@ before whatever is in hand then. An item that closes moves to *Closed*.
 
 | | Item | Where it stands | What it waits for |
 |---|---|---|---|
-| 1 | 179, `Http` becomes a package | Ernest's side built, the library to be moved into ernest-http | nothing |
+| 1 | 179, `Http` becomes a package | Ernest's side built and the library moved into ernest-http, both pushed, and Ernest's archive made | ernest-http's session, started on the user's word |
 | 2 | 199, a foreign value's text | not begun | nothing: it opens with a design decided with the user |
 | 3 | 198, a log line captured with no time | not begun | nothing |
 | 4 | 185, the shell's cap read | not begun | its date, around 2027-01-28 |
@@ -136,9 +136,8 @@ before whatever is in hand then. An item that closes moves to *Closed*.
 | 11 | 2, what a purge needs | the forms kept compact built, what could still be built measured, its proposal maturing with a recommendation | the milestone's end, where it is decided with the user |
 | 12 | the release | | item 179 and the round built |
 
-**What is next is item 179**, the first that waits for nothing: the library moved into
-ernest-http, made from ernest-template, and that repository's session started on an archive
-of Ernest's. Item 199 follows it, then items 198, 183 and 182, and the round after them.
+**What is next is item 179**: ernest-http's session started on Ernest's archive, on the
+user's word. Item 199 follows it, then items 198, 183 and 182, and the round after them.
 The round was placed to wait for the launch's first weeks, and the user says when it opens.
 
 ### First, `Http` as a package
@@ -193,11 +192,13 @@ beside Ernest's, and it is the release's longest way.
   2. ernest-http made from the template on GitHub, by the user or on the user's word, and
      one commit there by Ernest's session: `http.ern`, its shim and its EUnit test as they
      stood before step 1, G.11's text, the two examples and the pictures, unchanged, at
-     the template's layout. It is pushed on the user's word.
-  3. An archive of Ernest at step 1's commit, and ernest-http's session started on it on
-     the user's word: it takes the template's first step and makes the library a package,
-     the three EUnit tests over Ernest's own test helpers, the doc block's paragraph on
-     the load path and the citations of G.11 and of Ernest's log written again.
+     the template's layout. It is pushed on the user's word. Made and pushed on
+     2026-12-03, ernest-http's `a05f183` (*The Library Moved Into ernest-http*).
+  3. An archive of Ernest that holds step 1, `build/archives/ern-0.13.0+4164329d.tar.gz`
+     since 2026-12-03, and ernest-http's session started on it on the user's word: it
+     takes the template's first step and makes the library a package, the three EUnit
+     tests over Ernest's own test helpers, the doc block's paragraph on the load path and
+     the citations of G.11 and of Ernest's log written again.
   4. The release's: its note says that `Http` became the package `http` and what a
      program writes, and ernest-http releases on it, before ernest-httpd.
 
