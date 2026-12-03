@@ -411,9 +411,10 @@ make doc        # write every page as CommonMark: the standard library's and the
                 # prelude's to build/stdlib/ and each library's to build/libs/<name>/,
                 # each with index.md, and the indexes over them, build/man/README.md
                 # and build/man/libs/README.md, which the site is generated from
-make manual     # the manual pages alone, which make also writes: each module's beside
-                # its .erc, as build/stdlib/Ernest.List.3ern, and ern(1) as
-                # build/man/ern.1, which man -l shows
+make manual     # the manual pages alone, which make also writes: each module's in its
+                # build root's man3, as build/stdlib/man3/Ernest.List.3ern, which
+                # man -M build/stdlib shows, and ern(1) as build/man/ern.1, which
+                # man -l shows
 make install    # install under PREFIX, /usr/local by default, within DESTDIR if one
                 # is given (docs/design/install.md)
 make uninstall  # remove the installation under the same PREFIX and DESTDIR

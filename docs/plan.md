@@ -123,7 +123,7 @@ before whatever is in hand then. An item that closes moves to *Closed*.
 | 2 | 199, a foreign value's text | built | the milestone's release, which closes it |
 | 3 | 198, a log line captured with no time | built | the milestone's release, which closes it |
 | 4 | 185, the shell's cap read | not begun | its date, around 2027-01-28 |
-| 5 | 183, `ern doc --man` writes its pages under `man3/` | not begun | nothing |
+| 5 | 183, `ern doc --man` writes its pages under `man3/` | built | the milestone's release, which closes it |
 | 6 | 182, a type's example and its module's told apart by `ern test` | not begun | nothing: it opens with a name decided with the user |
 | 7 | 186, a file read through one open | built | the milestone's release, which closes it |
 | 8 | 4, whether `Tcp` hands a listener over | not begun | ernest-httpd's proposal for new code while it serves |
@@ -136,8 +136,9 @@ before whatever is in hand then. An item that closes moves to *Closed*.
 | 11 | 2, what a purge needs | the forms kept compact built, what could still be built measured, its proposal maturing with a recommendation | the milestone's end, where it is decided with the user |
 | 12 | the release | | item 179 and the round built |
 
-**What is next is item 183**, the first that waits for nothing, items 179, 199 and 198
-waiting on the release. Item 182 follows it, and the round after them. The round was placed to wait for the launch's first weeks, and the user
+**What is next is item 182**, the first that waits for nothing, items 179, 199, 198 and
+183 waiting on the release. It opens with its name decided with the user, and the round
+follows it. The round was placed to wait for the launch's first weeks, and the user
 says when it opens.
 
 ### First, `Http` as a package
@@ -264,11 +265,12 @@ of the host's.
   machine's size, which the user decides that day, 8 GB or 4.
 - **183. `ern doc --man` writes its pages under `man3/`**, issue 18 of Ernest's tracker,
   ernest-epx's, taken with the user on 2026-11-29 (the log's *The Applications' Eighteen
-  Issues, Read*). A page stands in the directory its module's `.erc` has (§11.4), where
-  `man -M` finds none, and Ernest's installation, the template and ernest-epx each copy
-  the pages into one `man3/`. The pages are written under `doc-root`'s `man3/`, one
-  directory, §11.4's sentence and what it says of a page written again follow, and the
-  Makefile's copy goes. The template's session is told once it is built.
+  Issues, Read*). A page stood in the directory its module's `.erc` has, where `man -M`
+  found none, and Ernest's installation, the template and ernest-epx each copied the
+  pages into one `man3/`. Built on 2026-12-03 (*The Manual Pages Under `man3`,
+  Built*): every page stands in `doc-root`'s `man3` (§11.4), and the template's session
+  was told that day. What is left is the release's: its note says where the pages stand,
+  and issue 18 is answered when the release is out.
 - **182. A type's example and its module's told apart by `ern test`**, issue 17 of
   Ernest's tracker, ernest-epx's, taken with the user on 2026-11-29 (the log's *The
   Applications' Eighteen Issues, Read*). Where a module declares a type and a module of

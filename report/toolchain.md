@@ -541,7 +541,7 @@ A declaration's heading is level two, so a heading inside its doc block, or a co
 
 **Manual pages.** `--man` writes a manual page instead, in the roff of man(7), which `man` reads. The page is laid out by `libs/markdown`, one of the libraries Appendix G lists, which reads the document above as CommonMark and writes it as below. Its code runs as a program's does, its top-level bindings and the standard library's evaluated first (§8.5). The page is named `Ernest.` and the module's name as a caller writes it, in section `3ern`: `Ernest.Net.Http(3ern)`, and the prelude's `Ernest.Prelude(3ern)`. The prefix names the manual's section and no namespace of §4.2's; the shell's modules, which no program calls, have no page.
 
-`ern doc --man src-dir` writes each page under `doc-root`, in the directory its module's `.erc` has under `build-root`, in a file named as `man` finds it, `Ernest.Net.Http.3ern`, and writes no index.
+`ern doc --man src-dir` writes every page into one directory, `man3` under `doc-root`, where `man -M doc-root` finds it, in a file named as `man` finds it, `man3/Ernest.Net.Http.3ern`, and writes no index.
 
 Without `--man`, a module `Index` at the directory's root is refused before anything is written, its document's name being the listing's: `ern doc: src/index.ern: the module Index's document would be index.md, which lists the modules; ern doc --man writes its page`.
 

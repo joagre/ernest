@@ -934,9 +934,10 @@ namespace_of(Source, SourceRoot) ->
 %% BuildRoot among them, and whose it is, the module's namespace or
 %% `prelude`: under DocRoot, in CommonMark at the place `ern build` writes
 %% its .erc under BuildRoot, with `.md` for `.erc`, or a manual page in
-%% that directory in a file named as `man` finds it,
-%% `Ernest.Net.Http.3ern`. The standard library's own source root also has
-%% the prelude's page, at the top of DocRoot, first in the index.
+%% `man3` in a file named as `man` finds it, `man3/Ernest.Net.Http.3ern`.
+%% The standard library's own source root also has the prelude's page,
+%% `prelude.md` at the top of DocRoot, first in the index, or
+%% `man3/Ernest.Prelude.3ern`.
 pages(markdown, Modules, IsStdlib, BuildRoot, DocRoot) ->
     [{filename:join(DocRoot, "prelude.md"), fun(_) -> ern_page:prelude_page() end, [], prelude}
      || IsStdlib]
@@ -950,7 +951,7 @@ pages(man, Modules, IsStdlib, BuildRoot, DocRoot) ->
       fun(Compiled) -> ern_page:manual(maps:get(Namespace, Compiled), ern_build:shown(File)) end,
       module_modified(Module, BuildRoot), Namespace}
      || #build_module{namespace = Namespace, file = File} = Module <- Modules]
-        ++ [{filename:join(DocRoot, "Ernest.Prelude.3ern"),
+        ++ [{man_page(DocRoot, ['Prelude']),
              fun(_) -> ern_page:prelude_manual() end, [], prelude}
             || IsStdlib].
 
@@ -1029,11 +1030,11 @@ write_index(Kind, Namespaces, IsStdlib, DocRoot) ->
         _ -> ern_build:write_output(Index, Text)
     end.
 
-%% A module's manual page, under DocRoot in the directory its .erc has
-%% under the build root.
+%% Report §11.4: a module's manual page, in the one directory of every
+%% page, `man3` under DocRoot, where `man -M DocRoot` finds it, named by
+%% the module's whole name, so that no two are alike.
 man_page(DocRoot, Namespace) ->
-    Directory = filename:dirname(filename:join(DocRoot, ern_namespace:module_path(Namespace))),
-    filename:join(Directory, "Ernest." ++ ern_namespace:text(Namespace) ++ ".3ern").
+    filename:join([DocRoot, "man3", "Ernest." ++ ern_namespace:text(Namespace) ++ ".3ern"]).
 
 %% Each page written to its file whole, as UTF-8, and said by Say.
 write_pages(Pages, Say) ->

@@ -76,7 +76,7 @@ stage() {
     ln -s ../lib/ernest/bin/ern "$stage/bin/ern"
     echo bin/ern > "$tree/installed"
     shared build/man/ern.1 share/man/man1/ern.1
-    for f in build/stdlib/*.3ern build/libs/*/*.3ern; do
+    for f in build/stdlib/man3/*.3ern build/libs/*/man3/*.3ern; do
         shared "$f" "share/man/man3/$(basename "$f")"
     done
     for f in LICENSE THIRD_PARTY_LICENSES ACKNOWLEDGMENTS.md CHANGES.md \
@@ -282,7 +282,7 @@ release() {
     escript tools/strip.escript "$dir/$name/lib/ernest/build/toolchain/builder/ebin"
     pages "$dir/$name"
     text=$("$dir/$name/lib/ernest/bin/ern" --version | sed 's/^ern //')
-    bin/ern run build/tools/manual.erc report/toolchain.md "$text" build/stdlib \
+    bin/ern run build/tools/manual.erc report/toolchain.md "$text" build/stdlib/man3 \
         > "$dir/$name/share/man/man1/ern.1"
     rm "$dir/$name/lib/ernest/build/runtime/priv/ern_exec"
     cp src/runtime/c_src/ern_exec.c tools/install.sh "$dir/$name/"
@@ -315,7 +315,7 @@ pages() {
         (cd "$own" && bin/ern doc --man --source-root "$source" --build-root "$root" \
              --doc-root "$written/$root" "$source" > /dev/null)
     done
-    for f in "$written"/build/stdlib/*.3ern "$written"/build/libs/*/*.3ern; do
+    for f in "$written"/build/stdlib/man3/*.3ern "$written"/build/libs/*/man3/*.3ern; do
         cp "$f" "$1/share/man/man3/$(basename "$f")"
     done
     rm -rf "$written" "$own/src"

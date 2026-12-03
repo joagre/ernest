@@ -6679,17 +6679,20 @@ crafted_module_test() ->
     ?assertEqual(1, ern_err(["doc", Erc])),
     ?assertMatch({_, _}, said_text(<<"compiled by another build of ern">>)).
 
-%% report §11.4: `ern doc --man src-dir` writes each page beside its
-%% module's .erc, in a file named as `man` finds it, and no index
+%% report §11.4: `ern doc --man src-dir` writes every page into `man3`
+%% under the doc root, the build root without `--doc-root`, a module's in a
+%% subdirectory as one's at the root, in a file named as `man` finds it, and
+%% no index. Written before the code, which wrote each page beside its
+%% module's .erc, where `man -M` finds none
 doc_man_dir_test() ->
     Dir = pair(tmp()),
     BuildRoot = filename:join(Dir, "build"),
     ?assertEqual(0, ern(["doc", "--man", "--build-root", BuildRoot,
                          filename:join(Dir, "src")])),
-    ?assert(filelib:is_regular(filename:join(BuildRoot, "net/Ernest.Net.Http.3ern"))),
-    ?assert(filelib:is_regular(filename:join(BuildRoot, "Ernest.Main.3ern"))),
-    ?assertEqual([], filelib:wildcard(filename:join(BuildRoot, "*.md"))),
-    {ok, Page} = file:read_file(filename:join(BuildRoot, "net/Ernest.Net.Http.3ern")),
+    ?assertEqual([filename:join(BuildRoot, "man3/Ernest.Main.3ern"),
+                  filename:join(BuildRoot, "man3/Ernest.Net.Http.3ern")],
+                 lists:sort(filelib:wildcard(filename:join(BuildRoot, "**/*.*")))),
+    {ok, Page} = file:read_file(filename:join(BuildRoot, "man3/Ernest.Net.Http.3ern")),
     ?assertMatch({_, _}, binary:match(Page, <<".TH \"Ernest.Net.Http\" \"3ern\"">>)).
 
 %% report §11.4: over a directory, without `--man`, a module `Index` at
@@ -6708,10 +6711,10 @@ doc_index_module_test() ->
                      said(["doc", "--build-root", "build", "src"])),
         ?assertNot(filelib:is_file("build")),
         ?assertEqual({0, <<>>}, said(["doc", "--man", "--build-root", "build", "src"])),
-        ?assert(filelib:is_regular("build/Ernest.Index.3ern")),
-        ?assert(filelib:is_regular("build/net/Ernest.Net.Index.3ern")),
+        ?assert(filelib:is_regular("build/man3/Ernest.Index.3ern")),
+        ?assert(filelib:is_regular("build/man3/Ernest.Net.Index.3ern")),
         ok = file:delete("src/index.ern"),
-        ?assertEqual({0, <<"removed build/Ernest.Index.3ern\n">>},
+        ?assertEqual({0, <<"removed build/man3/Ernest.Index.3ern\n">>},
                      said(["doc", "--build-root", "build", "src"])),
         ?assert(filelib:is_regular("build/net/index.md")),
         ?assertEqual({ok, <<"# Modules\n\n- [Net.Index](net/index.md)\n">>},
@@ -6719,8 +6722,9 @@ doc_index_module_test() ->
     end).
 
 %% report §11.4, §11.7: `--doc-root` names where the documents, the pages
-%% of `--man` and index.md go, each at the place its module's .erc has under
-%% the build root, which keeps nothing of them; a module whose .erc there is
+%% of `--man` and index.md go, a document at the place its module's .erc
+%% has under the build root and every page in `man3`, and the build root
+%% keeps nothing of them; a module whose .erc there is
 %% current is read from it, and `--verbose` says the doc root after the
 %% build root. Written before the option
 doc_root_test() ->
@@ -6734,8 +6738,8 @@ doc_root_test() ->
                                         "--doc-root", "docs", "src"])),
         ?assertEqual({0, <<>>}, said(["doc", "--man", "--build-root", "build",
                                       "--doc-root", "docs", "src"])),
-        ?assertEqual(["docs/Ernest.Main.3ern", "docs/index.md", "docs/main.md",
-                      "docs/net/Ernest.Net.Http.3ern", "docs/net/http.md"],
+        ?assertEqual(["docs/index.md", "docs/main.md", "docs/man3/Ernest.Main.3ern",
+                      "docs/man3/Ernest.Net.Http.3ern", "docs/net/http.md"],
                      lists:sort(filelib:wildcard("docs/**/*.*"))),
         ?assertEqual(["build/main.erc", "build/net/http.erc"],
                      lists:sort(filelib:wildcard("build/**/*.*"))),
@@ -6761,11 +6765,68 @@ doc_root_sweeps_test() ->
         ?assertEqual({0, <<>>}, said(["doc", "--build-root", "build", "src"])),
         ok = file:delete("src/net/extra.ern"),
         ?assertEqual({0, <<"removed docs/net/extra.md\n"
-                           "removed docs/net/Ernest.Net.Extra.3ern\n">>},
+                           "removed docs/man3/Ernest.Net.Extra.3ern\n">>},
                      Document([])),
         ?assert(filelib:is_regular("build/net/extra.md")),
         ?assertEqual({ok, <<"# Modules\n\n- [Main](main.md)\n- [Net.Http](net/http.md)\n">>},
                      file:read_file("docs/index.md"))
+    end).
+
+%% report §11.4: a run of `ern doc --man` over a directory under the source
+%% root removes from `man3` the page of a module under that directory whose
+%% source is gone, and keeps the page of a module outside it, `Net`'s,
+%% whose source stood beside the directory, among them; a run over the
+%% source root takes every module
+doc_man_sweeps_subtree_test() ->
+    in_directory(tmp(), fun() ->
+        Sources = ["src/net.ern", "src/net/extra.ern", "src/net/http.ern", "src/other.ern"],
+        [write(".", Source, "export fn one() : Int =\n    1\n") || Source <- Sources],
+        ?assertEqual({0, <<>>}, said(["doc", "--man", "--build-root", "build", "src"])),
+        [ok = file:delete(Source) || Source <- Sources, Source =/= "src/net/http.ern"],
+        ?assertEqual({0, <<"removed build/man3/Ernest.Net.Extra.3ern\n">>},
+                     said(["doc", "--man", "--source-root", "src", "--build-root", "build",
+                           "src/net"])),
+        ?assertEqual(["build/man3/Ernest.Net.3ern", "build/man3/Ernest.Net.Http.3ern",
+                      "build/man3/Ernest.Other.3ern"],
+                     lists:sort(filelib:wildcard("build/**/*.*"))),
+        ?assertEqual({0, <<"removed build/man3/Ernest.Net.3ern\n"
+                           "removed build/man3/Ernest.Other.3ern\n">>},
+                     said(["doc", "--man", "--build-root", "build", "src"])),
+        ?assertEqual(["build/man3/Ernest.Net.Http.3ern"], filelib:wildcard("build/**/*.*"))
+    end).
+
+%% report §11.4: `man3` is removed where the sweep empties it, as any
+%% directory the removals leave empty is, and the doc root never is
+doc_man_sweep_empties_man3_test() ->
+    in_directory(tmp(), fun() ->
+        write(".", "src/old.ern", "export fn one() : Int =\n    1\n"),
+        ?assertEqual({0, <<>>}, said(["doc", "--man", "--build-root", "build", "src"])),
+        ok = file:delete("src/old.ern"),
+        ?assertEqual({0, <<"removed build/man3/Ernest.Old.3ern\n">>},
+                     said(["doc", "--man", "--build-root", "build", "src"])),
+        ?assertNot(filelib:is_file("build/man3")),
+        ?assert(filelib:is_dir("build"))
+    end).
+
+%% report §11.4: a page where an earlier `ern doc --man` wrote it, beside
+%% its module's .erc, stands at no module's place, so a run neither removes
+%% nor moves it, whether its module's source stands or is gone, and writes
+%% the module's page in `man3`
+doc_man_keeps_earlier_places_test() ->
+    in_directory(pair(tmp()), fun() ->
+        Page = fun(Name) ->
+                   [".\\\" Generated by ern 0.12.0 from src.\n.TH \"Ernest.", Name,
+                    "\" \"3ern\" \"\" \"Ernest 0.12.0\" \"Ernest Manual\"\n"]
+               end,
+        Earlier = [{"build/net/Ernest.Net.Http.3ern", Page("Net.Http")},
+                   {"build/Ernest.Gone.3ern", Page("Gone")}],
+        [write(".", File, Text) || {File, Text} <- Earlier],
+        ?assertEqual({0, <<>>}, said(["doc", "--man", "--build-root", "build", "src"])),
+        ?assertEqual(["build/Ernest.Gone.3ern", "build/man3/Ernest.Main.3ern",
+                      "build/man3/Ernest.Net.Http.3ern", "build/net/Ernest.Net.Http.3ern"],
+                     lists:sort(filelib:wildcard("build/**/*.3ern"))),
+        [?assertEqual({ok, iolist_to_binary(Text)}, file:read_file(File))
+         || {File, Text} <- Earlier]
     end).
 
 %% report §11.4, §11: `--doc-root` is taken as `--build-root` is: with a
@@ -6812,17 +6873,17 @@ doc_sweeps_pages_test() ->
     ?assertEqual([], filelib:wildcard(filename:join(BuildRoot, "**/*.erc"))),
     Notes = write(BuildRoot, "net/notes.md", "# Ernest module Net.Gone\n"),
     ?assert(filelib:is_regular(filename:join(BuildRoot, "net/extra.md"))),
-    ?assert(filelib:is_regular(filename:join(BuildRoot, "Ernest.Top.3ern"))),
+    ?assert(filelib:is_regular(filename:join(BuildRoot, "man3/Ernest.Top.3ern"))),
     ok = file:delete(Extra),
     ok = file:delete(Top),
     Document([]),
     Document(["--man"]),
-    ?assertNot(filelib:is_regular(filename:join(BuildRoot, "Ernest.Top.3ern"))),
+    ?assertNot(filelib:is_regular(filename:join(BuildRoot, "man3/Ernest.Top.3ern"))),
     ?assertNot(filelib:is_regular(filename:join(BuildRoot, "top.md"))),
     ?assertNot(filelib:is_regular(filename:join(BuildRoot, "net/extra.md"))),
-    ?assertNot(filelib:is_regular(filename:join(BuildRoot, "net/Ernest.Net.Extra.3ern"))),
+    ?assertNot(filelib:is_regular(filename:join(BuildRoot, "man3/Ernest.Net.Extra.3ern"))),
     ?assert(filelib:is_regular(filename:join(BuildRoot, "net/http.md"))),
-    ?assert(filelib:is_regular(filename:join(BuildRoot, "net/Ernest.Net.Http.3ern"))),
+    ?assert(filelib:is_regular(filename:join(BuildRoot, "man3/Ernest.Net.Http.3ern"))),
     ?assert(filelib:is_regular(Notes)),
     {ok, Index} = file:read_file(filename:join(BuildRoot, "index.md")),
     ?assertEqual(nomatch, binary:match(Index, <<"Extra">>)).
@@ -6844,7 +6905,7 @@ removals_said_test() ->
         ?assertEqual({0, <<"removed build/old.erc\n">>},
                      said(["build", "--build-root", "build", "src"])),
         ?assertEqual({0, <<>>}, said(["build", "--build-root", "build", "src"])),
-        ?assertEqual({0, <<"removed build/old.md\nremoved build/Ernest.Old.3ern\n">>},
+        ?assertEqual({0, <<"removed build/old.md\nremoved build/man3/Ernest.Old.3ern\n">>},
                      said(["doc", "--build-root", "build", "src"])),
         ?assertEqual({0, <<>>}, said(["doc", "--man", "--build-root", "build", "src"]))
     end).
@@ -6868,12 +6929,12 @@ doc_sweeps_both_kinds_test() ->
                                       standard_error_of(["doc", "--verbose", "--build-root",
                                                          "build", "src"])
                                   end),
-    ?assertNot(filelib:is_regular(filename:join(BuildRoot, "net/Ernest.Net.Extra.3ern"))),
+    ?assertNot(filelib:is_regular(filename:join(BuildRoot, "man3/Ernest.Net.Extra.3ern"))),
     ?assertNot(filelib:is_regular(filename:join(BuildRoot, "net/extra.md"))),
     Lines = unicode:characters_to_binary(Said),
     [?assertMatch({_, _}, binary:match(Lines, Line))
      || Line <- [<<"removed build/net/extra.md\n">>,
-                 <<"removed build/net/Ernest.Net.Extra.3ern\n">>]],
+                 <<"removed build/man3/Ernest.Net.Extra.3ern\n">>]],
     %% a module whose source is gone since the last CommonMark run, swept
     %% by a run of --man, leaves the index too
     Gone = write(Dir, "src/net/gone.ern", "export fn three() : Int =\n    3\n"),
@@ -6942,8 +7003,9 @@ doc_writes_outdated_pages_test() ->
                                         SourceRoot]))
                end,
     Http = [filename:join(BuildRoot, "net/http.md"),
-            filename:join(BuildRoot, "net/Ernest.Net.Http.3ern")],
-    Main = [filename:join(BuildRoot, "main.md"), filename:join(BuildRoot, "Ernest.Main.3ern")],
+            filename:join(BuildRoot, "man3/Ernest.Net.Http.3ern")],
+    Main = [filename:join(BuildRoot, "main.md"),
+            filename:join(BuildRoot, "man3/Ernest.Main.3ern")],
     Index = filename:join(BuildRoot, "index.md"),
     Ahead = os:system_time(second) + 3600,
     Document(),
@@ -7104,7 +7166,7 @@ doc_compiles_nothing_where_current_test() ->
     ok = file:write_file(Source, "export fn main( : Unit = ()\n"),
     Past = os:system_time(second) - 3600,
     set_modified(Source, Past),
-    Pages = [filename:join(BuildRoot, Name) || Name <- ["main.md", "Ernest.Main.3ern"]],
+    Pages = [filename:join(BuildRoot, Name) || Name <- ["main.md", "man3/Ernest.Main.3ern"]],
     Written = [modified(File) || File <- Pages],
     ?assertEqual(0, Document([])),
     ?assertEqual(0, Document(["--man"])),
@@ -7160,8 +7222,8 @@ doc_beside_a_failed_module_test() ->
          ?assertEqual([], Standing(Left)),
          ?assertEqual({ok, Listed}, file:read_file(Index))
      end || {Args, Written, Left} <- [{[], "good.md", ["bad.md", "user.md"]},
-                                      {["--man"], "Ernest.Good.3ern",
-                                       ["Ernest.Bad.3ern", "Ernest.User.3ern"]}]].
+                                      {["--man"], "man3/Ernest.Good.3ern",
+                                       ["man3/Ernest.Bad.3ern", "man3/Ernest.User.3ern"]}]].
 
 %% report §11.4: a run beside a module that does not compile writes the
 %% other module's outdated document or page again, and leaves as it is the
@@ -7183,7 +7245,8 @@ doc_leaves_a_failed_modules_page_test() ->
     Listed = <<"# Modules\n\n- [Bad](bad.md)\n- [Good](good.md)\n- [User](user.md)\n">>,
     ?assertEqual({ok, Listed}, file:read_file(Index)),
     Pages = fun(Name, Module) -> [filename:join(BuildRoot, Name ++ ".md"),
-                                  filename:join(BuildRoot, "Ernest." ++ Module ++ ".3ern")] end,
+                                  filename:join(BuildRoot,
+                                                "man3/Ernest." ++ Module ++ ".3ern")] end,
     ok = file:write_file(Good, ["/// Good things, as the source says now.\n\n",
                                 "export fn one() : Int =\n    1\n"]),
     ok = file:write_file(Bad, broken_bad_module()),
@@ -7218,13 +7281,14 @@ doc_sweeps_after_no_failure_test() ->
                end,
     ?assertEqual(0, Document([])),
     ?assertEqual(0, Document(["--man"])),
-    GonePages = [filename:join(BuildRoot, "gone.md"), filename:join(BuildRoot, "Ernest.Gone.3ern")],
+    GonePages = [filename:join(BuildRoot, "gone.md"),
+                 filename:join(BuildRoot, "man3/Ernest.Gone.3ern")],
     Index = filename:join(BuildRoot, "index.md"),
     ok = file:delete(Gone),
     ok = file:write_file(Bad, broken_bad_module()),
     Past = os:system_time(second) - 3600,
     [set_modified(File, Past)
-     || Name <- ["bad.md", "Ernest.Bad.3ern", "user.md", "Ernest.User.3ern"],
+     || Name <- ["bad.md", "man3/Ernest.Bad.3ern", "user.md", "man3/Ernest.User.3ern"],
         File <- [filename:join(BuildRoot, Name)]],
     [set_modified(File, Past + 1) || File <- [Bad, User]],
     ?assertEqual(1, Document([])),
@@ -7287,7 +7351,7 @@ doc_writes_pages_older_than_markdown_test() ->
                    ?assertEqual(0, ern(["doc" | Args]
                                        ++ ["--build-root", BuildRoot, SourceRoot]))
                end,
-    Page = filename:join(BuildRoot, "Ernest.Main.3ern"),
+    Page = filename:join(BuildRoot, "man3/Ernest.Main.3ern"),
     Markdown = filename:join(BuildRoot, "main.md"),
     Document([]),
     Document(["--man"]),
@@ -7320,7 +7384,7 @@ prelude_pages_follow_code() ->
     set_modified(Prelude, modified(code:which(ern_cli)) - 1),
     Document([]),
     ?assertMatch({ok, <<"# Ernest prelude\n", _/binary>>}, file:read_file(Prelude)),
-    Manual = write(BuildRoot, "Ernest.Prelude.3ern", "kept\n"),
+    Manual = write(BuildRoot, "man3/Ernest.Prelude.3ern", "kept\n"),
     set_modified(Manual, Ahead),
     with_markdown_modified(Ahead + 1, tmp(), fun() -> Document(["--man"]) end),
     ?assertMatch({ok, <<".\\\" Generated by ern ", _/binary>>}, file:read_file(Manual)).
@@ -7351,7 +7415,7 @@ doc_man_utf8_test_() ->
          ?assertEqual(0, ern(["doc", "--man", "--build-root", BuildRoot,
                               "src/stdlib"])),
          Pages = filelib:wildcard(filename:join(BuildRoot, "**/*.3ern")),
-         ?assert(lists:member(filename:join(BuildRoot, "Ernest.Prelude.3ern"), Pages)),
+         ?assert(lists:member(filename:join(BuildRoot, "man3/Ernest.Prelude.3ern"), Pages)),
          [?assertMatch({Page, true}, {Page, is_list(unicode:characters_to_list(Bytes))})
           || Page <- Pages, {ok, Bytes} <- [file:read_file(Page)]]
      end}.

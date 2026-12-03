@@ -2679,28 +2679,40 @@ outputs(Dir, Extension) ->
     end.
 
 %% Report §11.4: remove every document and every manual page `ern doc`
-%% wrote under DocRoot, in the mirror of the documented subtree, whose
-%% module is not among Kept, whichever kind the run writes, each said by
-%% Say, with the flag or without, and each directory the removals leave
-%% empty. A page names its module in its title and stands at the module's
-%% place; a file that does not is no page of `ern doc`'s, and is kept.
+%% wrote under DocRoot whose module is not among Kept, whichever kind the
+%% run writes, each said by Say, with the flag or without, and each
+%% directory the removals leave empty. A document is swept in the mirror of
+%% the documented subtree, and a page in `man3`, the one directory of every
+%% page, where its module's source would lie under Dir. A page names its
+%% module in its title and stands at the module's place; a file that does
+%% not is no page of `ern doc`'s, and is kept.
 -spec sweep_pages(file:filename(), file:filename(), file:filename(), [[atom()]],
                   fun((iodata()) -> ok)) -> ok.
 sweep_pages(Dir, SourceRoot, DocRoot, Kept, Say) ->
     Mirror = absolute(filename:join(DocRoot, relative(Dir, SourceRoot))),
+    Manual = absolute(filename:join(DocRoot, "man3")),
     Names = [[atom_to_list(Segment) || Segment <- Namespace] || Namespace <- Kept],
-    lists:foreach(fun(Page) ->
+    Under = fun(Segments) ->
+                Source = filename:join(SourceRoot, ern_namespace:path(Segments) ++ ".ern"),
+                relative(Source, Dir) =/= outside
+            end,
+    Gone = [{Page, Mirror} || Page <- outputs(Mirror, ".md"),
+                              {ok, Segments} <- [page_of(markdown, Page, DocRoot)],
+                              not lists:member(Segments, Names)]
+        ++ [{Page, Manual} || Page <- outputs(Manual, ".3ern"),
+                              {ok, Segments} <- [page_of(man, Page, DocRoot)],
+                              Under(Segments), not lists:member(Segments, Names)],
+    lists:foreach(fun({Page, Top}) ->
                       ok = delete(Page),
                       Say(["removed ", shown(Page)]),
-                      remove_emptied(filename:dirname(Page), Mirror, DocRoot)
-                  end, [Page || {Kind, Extension} <- [{markdown, ".md"}, {man, ".3ern"}],
-                                Page <- outputs(Mirror, Extension),
-                                {ok, Segments} <- [page_of(Kind, Page, DocRoot)],
-                                not lists:member(Segments, Names)]).
+                      remove_emptied(filename:dirname(Page), Top, DocRoot)
+                  end, Gone).
 
 %% The segments of the module a page documents, by its title, where the
-%% page stands at that module's place. A title is no module's name until
-%% the place agrees, so it is read as text.
+%% page stands at that module's place: a document's in the mirror of the
+%% source, `net/http.md`, and a manual page's in `man3`,
+%% `man3/Ernest.Net.Http.3ern`. A title is no module's name until the place
+%% agrees, so it is read as text.
 page_of(Kind, Page, DocRoot) ->
     Title = case {Kind, binary:split(read(Page), <<"\n">>, [global])} of
                 {markdown, [<<"# Ernest module ", NamespaceText/binary>> | _]} ->
@@ -2714,13 +2726,9 @@ page_of(Kind, Page, DocRoot) ->
         none -> none;
         _ ->
             Segments = string:split(Title, ".", all),
-            Path = ern_namespace:path(Segments),
-            %% a top-level module's page stands in the root itself, with no
-            %% `./` before it, which the page's own path has none of
-            Place = case {Kind, filename:dirname(Path)} of
-                        {markdown, _} -> Path ++ ".md";
-                        {man, "."} -> "Ernest." ++ Title ++ ".3ern";
-                        {man, Directory} -> filename:join(Directory, "Ernest." ++ Title ++ ".3ern")
+            Place = case Kind of
+                        markdown -> ern_namespace:path(Segments) ++ ".md";
+                        man -> filename:join("man3", "Ernest." ++ Title ++ ".3ern")
                     end,
             case relative(Page, DocRoot) =:= Place of
                 true -> {ok, Segments};

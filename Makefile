@@ -178,8 +178,8 @@ $(LIBS:%=pages-%): pages-%:
 	@bin/ern doc --source-root src/libs/$* --build-root build/libs/$* src/libs/$*
 
 # The manual pages (report §11, §11.4): the prelude's and every standard
-# library module's, beside the modules' .erc in build/stdlib, each
-# library's beside its own in build/libs, and ern(1), §11 of the report,
+# library module's, in build/stdlib/man3, each library's in the man3 of
+# its own build/libs/<name>, and ern(1), §11 of the report,
 # which tools/manual.ern writes into build/man with the standard library's
 # pages in its SEE ALSO. make writes them, so that make install, which a
 # user may run as another, only copies. What they are made from is built
@@ -190,8 +190,8 @@ $(LIBS:%=pages-%): pages-%:
 # or the one there is older than what it is made from (report §11.4), and
 # make writes ern(1) likewise by its prerequisites, so that a make with
 # nothing to do writes none. ern(1) is made by a make of its own, which
-# takes the names of the pages in build/stdlib after `ern doc` has written
-# them. A page is written whole or not at all.
+# takes the names of the pages in build/stdlib/man3 after `ern doc` has
+# written them. A page is written whole or not at all.
 MANUALS = manual-stdlib $(LIBS:%=manual-%)
 manual:
 	@$(MAKE) -s $(SIDE_BY_SIDE) -O libs shell tools $(MANUALS)
@@ -205,25 +205,25 @@ $(LIBS:%=manual-%): manual-%: lib-% lib-markdown
 
 # ern(1) is made from the report's §11, the version text, as `ern
 # --version` writes it and `ern doc --man` takes it (report §11.4, §11.7),
-# the program tools/manual.ern and the names of the pages in build/stdlib,
-# which its SEE ALSO names. As `ern doc` makes a page (report §11.4), it is made too
-# from the compiled libs/markdown, which lays it out, and from the
-# toolchain's own code, the beams `beams` makes.
+# the program tools/manual.ern and the names of the pages in
+# build/stdlib/man3, which its SEE ALSO names. As `ern doc` makes a page
+# (report §11.4), it is made too from the compiled libs/markdown, which
+# lays it out, and from the toolchain's own code, the beams `beams` makes.
 #
 # build/man/ern.1.pages holds the pages' names, sorted, one a line, and no
 # installation copies it. FORCE is no file, so the list's rule runs at
 # every make that reaches ern(1), and it writes the list only where its
 # text would differ from the one there. So a page added or removed writes
-# ern(1) again, and a document written beside the pages does not.
+# ern(1) again, and a document written in build/stdlib does not.
 build/man/ern.1.pages: FORCE
-	@mkdir -p build/man && LC_ALL=C ls build/stdlib | sed -n '/\.3ern$$/p' > $@.new && \
+	@mkdir -p build/man && LC_ALL=C ls build/stdlib/man3 | sed -n '/\.3ern$$/p' > $@.new && \
 	  if cmp -s $@.new $@; then rm $@.new; else mv $@.new $@; fi
 FORCE:
 
 build/man/ern.1: report/toolchain.md VERSION build/tools/manual.erc build/man/ern.1.pages \
 	  build/libs/markdown/markdown.erc $(ROOT_BEAMS) $(SHIM_BEAMS)
 	@bin/ern run --verbose build/tools/manual.erc \
-	  report/toolchain.md "$$(bin/ern --version | sed 's/^ern //')" build/stdlib > $@.new
+	  report/toolchain.md "$$(bin/ern --version | sed 's/^ern //')" build/stdlib/man3 > $@.new
 	@mv $@.new $@
 
 # The installation (docs/design/install.md): the toolchain's tree under
@@ -464,7 +464,7 @@ test-library: all $(SHIM_TESTS)
 # programs with the signals and the streams;
 # test-programs runs them one after another, as the full run does.
 # test-manual and test-install both write the manual pages under
-# build/stdlib, `ern doc --man` there and make install's `make manual`, so
+# build/stdlib/man3, `ern doc --man` there and make install's `make manual`, so
 # test-install runs after test-manual, always: alone it pays the pages'
 # test, about 5 s, for a rule with no case.
 PROGRAM_PARTS = test-nodes test-manual test-install test-deployment test-tour test-integration
