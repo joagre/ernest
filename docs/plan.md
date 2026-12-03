@@ -97,10 +97,29 @@ The README's quotes of the server's errors, `Io.Denied` at a port below 1024 and
 smoke`'s `failed:` lines, follow the words of the release installed, which writes an
 `Io.Error` by `Io.errorText` from the release after 0.3.0.
 
-**A decision the deploy may meet**: the site's largest file is bound at
-335,544 bytes by the configuration's caps, and `report/language.html` was 325,177 at
-0.12.0; where the site passes it, fewer connections a listener or a bound above 256 MiB,
-decided with the user.
+**The site's largest file is bound at 419,430 bytes**, decided with the user on 2026-12-03
+(the log's *What the Release Waits For Beside Its Review*): the two `tls` listeners take
+64 connections each where they took 80, so that 128 connections of five times the file
+stay within 256 MiB (`site/deploy/README.md`). `report/language.html` was 325,177 at
+0.12.0 against the 335,544 the 80 allowed, and about 334,700 by the report's growth
+since. The file is measured with `make site` once the round's last sentence is in, and
+the machine's `node/config.json` takes the number at the release's deploy.
+
+**Before the tag, beside the review** (`docs/reviews/release.md`), the user's word of
+2026-12-03:
+- a candidate archive of the release's commit is tried by the four sessions beside
+  Ernest's, each running its own tests on it and filing what it meets, since `Http` leaves
+  the toolchain, the form's version is 4, a fault is met at a `receive` alone and a
+  member's name changed, and no reader finds what a program meets;
+- nodes of the candidate exchange code and calls across a network, on the two machines
+  kept for that, since the form's version and a call's wait changed and no step of the
+  review runs two machines;
+- the fresh clone's `make test-full` passes with no test run again: item 204 reads the
+  socket buffer's test, and the terminal's test that failed once (the known issues) is
+  read where it fails in the clone;
+- the release's note is gathered from the lines the items of this milestone hold for it;
+- and on the release's day each built issue of the tracker is closed by a comment that
+  names the release, issues 22 and 38 with ernest-http named.
 
 **The items stand in the order they are taken**, decided with the user on 2026-11-28 (the
 log's *MVP 4.5's Order*), each pair of items read for whether one needs what the other
@@ -129,19 +148,29 @@ before whatever is in hand then. An item that closes moves to *Closed*.
 | 8 | 4, whether `Tcp` hands a listener over | not begun | ernest-httpd's proposal for new code while it serves |
 | 9 | the round, items 176 and 177, an area at a time, each with the items under it in the order they stand | open since 2026-12-03, in its first area | |
 | 9a | Processes, with item 174 | its families decided; item 174 built, waiting on the release; item 113 closed | |
-| 9b | The language's rules, with items 200, 169, 170, 171 and 201 | its families and principle 2's text decided; items 200, 169, 170 and 171 built, waiting on the release; item 181 closed; item 201 decided and being built | |
-| 9c | The library, with item 175 | | |
-| 9d | The toolchain, the shell and the documents, with items 1, 172 and 173 | | |
+| 9b | The language's rules, with items 200, 169, 170, 171 and 201 | its families and principle 2's text decided; items 200, 169, 170 and 171 built, waiting on the release; item 181 closed; item 201 built, waiting on the release | |
+| 9c | The library, with items 175, 202 and 204 | | |
+| 9d | The toolchain, the shell and the documents, with items 1, 172, 173 and 203 | | |
 | 10 | 167, the map's square | its report to OTP written, to be filed on 2026-12-28 (`docs/otp_bugs.md`) | OTP's answer to report 28 |
 | 11 | 2, what a purge needs | the forms kept compact built, what could still be built measured, its proposal maturing with a recommendation | the milestone's end, where it is decided with the user |
-| 12 | the release | | item 179 and the round built |
+| 12 | the release | | item 179 and the round built, and every issue of the tracker answered |
+
+**Every issue of Ernest's tracker is answered before the release**, the user's word of
+2026-12-03 (the log's *The Release's Ask, Five Issues Read*): built for it, or closed with
+its verdict. Six are neither yet, each in the round: issue 46 is item 202; issues 7 and 48
+stand with entries 288 and 285 in item 176's families of the library; issue 20 is item
+175; and issues 16 and 19 stand in item 177's family of an error's help. Issues 22 and 38
+are `Http`'s, built in ernest-http, and close when the release is out, each with a
+comment that the library and the fix are ernest-http's. Every other open issue is built
+and closes when the release is out. The six are taken in this order: item 202, issues 7
+and 48 with their families, issues 16 and 19 with theirs, and item 175.
 
 **The round is in hand**, opened on the user's word of 2026-12-03 (the log's *The Round
 Opens, and Its Processes Family*). Its Processes area is done, and the language's rules
 are in hand: their families are decided (*The Round's Language Rules Family*), items 200,
 169, 170 and 171 are built, and principle 2's text is decided (*Principle 2 in Three
 Cases*). Item 181 is closed, the rule as it is (*Two Visibilities Stand*), and item 201
-is decided and being built. Items 179, 199, 198, 183, 182, 186, 174, 169, 200, 170 and 171
+is built; the library's area is next, with item 202. Items 179, 199, 198, 183, 182, 186, 174, 169, 200, 170, 171 and 201
 wait on the release, item 185 on its date and item 4 on ernest-httpd's proposal.
 
 ### First, `Http` as a package
@@ -378,6 +407,9 @@ evidence (the log's *The First Hour Before the Tag*).
 
   Issue 7 of Ernest's tracker, ernest-httpd's, stands with its entry since 2026-11-29 (the
   log's *The Applications' Eighteen Issues, Read*): entry 288, a test of an ASCII letter.
+  Issue 48, ernest-httpd's, stands with entry 285 since 2026-12-03 (*The Release's Ask,
+  Five Issues Read*): a handshake that fails at the certificate, answered with the host's
+  state and source line.
 - **177. The release review's questions, decided**, from MVP 4.4's item 5, placed
   2026-11-26 (the log's *The Release Review Before 0.11.0, Decided*): the 54 `decide`
   lines of the review before 0.11.0 that are questions where the report is true, a recut,
@@ -389,7 +421,10 @@ evidence (the log's *The First Hour Before the Tag*).
   after its word is searched across the report, the code and the shell
   (`docs/reviews/release.md`):
   - a job's says and refusals, *P3 5*, *P3 8*, *P3 9*, *P3 15*, *P3 10*, *E2 3*, *P3 16*,
-    *C5 clarity 12*;
+    *C5 clarity 12*, and from the known issues since 2026-12-03 the release review's *P 2*:
+    a foreign call into a module whose file the host refuses faults with `the host cannot
+    load m.beam`, and the host's reason, which the job has, is written nowhere, the
+    emulator's report left out by `ern_cli`'s `said_otherwise/2` (§12.3, §11);
   - an error's help, *C1 3*, *P1 21*, *P1 3*, *K 2*, and two issues of Ernest's tracker,
     ernest-epx's: issue 16, `..` in a record or a list pattern, with `[x | _]`,
     `Point(x = 1, _)` and `[x, ..rest]`, which get no help either; and issue 19, the names
@@ -397,6 +432,10 @@ evidence (the log's *The First Hour Before the Tag*).
     Applications' Eighteen Issues, Read*); and the help of `compare` or `<` on a type of
     another module of the program that has no `compare`, which names the type's module where
     the build compiles it from source (the log's *A Member's Help Filed With the Helps*);
+  - an error's help again, the help of a member its module keeps private: it writes
+    `export fn Money.+` for one declared `foreign fn Money.+`, from the known issues since
+    2026-12-03, and `export fn Msg.compare` for a `compare` the type derives, where `export
+    type Msg` is what exports it, shown by item 201's build;
   - the report's recuts, *P1 20*, *P1 14*, *P1 18*, *P3 14*, *P2 21*, *P2 22*, *P2 23*,
     *P2 35*, *P3 Rules that buy little*, *P1 16, K 9, K Kept*;
   - which page owns a fact, *U1 12*, *N 18*, *U1 20, N Leftovers*, *N 23, M27, M28, M29,
@@ -468,8 +507,8 @@ decided, and item 113 is closed. What is left:
 
 #### The language's rules
 
-Item 176's *the language's rules* and item 177's *the type rules* are decided. What is
-left is item 201's build. Items 200, 169, 170 and 171 wait on the release.
+Item 176's *the language's rules* and item 177's *the type rules* are decided. Nothing
+is left of the area. Items 201, 200, 169, 170 and 171 wait on the release.
 
 - **200. A pattern in parentheses**, feedback 314, decided with the user and built on
   2026-12-03 (the log's *The Round's Language Rules Family* and *A Pattern in
@@ -526,15 +565,21 @@ left is item 201's build. Items 200, 169, 170 and 171 wait on the release.
   `Int.compare`, `:browse` names each run of members by their operands' type, and the
   form's version is 4.
 - **201. A field selected of a type another module keeps private**, found 2026-12-03 by
-  the cold reading of item 181's proposal, decided with the user that day and being built
-  (the log's *A Module Private to Its Namespace, Proposed* and *A Private Type's Fields
-  Outside Its Module*). An exported function may receive its module's private message
-  type (§4.2), so a module that calls it receives such a value, and `m.count` on it, and a
-  record update's path through it, each ended the compiler with an internal error.
-  Outside the module that keeps a type private, its fields have no selectors (§3.5), and
-  a path reaches neither such a type nor an abstract one (§5.6); both are refused with
-  one text (§11.5). The programs are the session's kept probes
-  `mvp45_item181/select_private/` and `update_path/`.
+  the cold reading of item 181's proposal, decided with the user and built that day (the
+  log's *A Module Private to Its Namespace, Proposed*, *A Private Type's Fields Outside
+  Its Module* and *A Private Type's Fields Outside Its Module, Built*). An exported
+  function may receive its module's private message type (§4.2), so a module that calls
+  it receives such a value, and `m.count` on it, and a record update's path through it,
+  each ended the compiler with an internal error. Outside the module that keeps a type
+  private, its fields have no selectors (§3.5), and a path reaches neither such a type
+  nor an abstract one (§5.6); both are refused with one text (§11.5).
+
+  What is left is the release's, two lines of its note among the changes: a field
+  selected of a value whose type another module keeps private, and a record update's
+  path through one, are refused, `Epx.Msg is a type Epx keeps private, and its fields
+  are its module's alone`, where each ended the compiler; and a path through another
+  module's abstract type says `Random.Seed is abstract, and its fields are its module's
+  alone`, where it named the type's constructor or counted its constructors.
 
 #### The library
 
@@ -548,6 +593,24 @@ Item 176's *the library's functions* and *the system's modules and the terminal*
   line reads Markdown itself, and they differ over a fence. The design is read from what
   the five readers need, a paragraph's first line in one and each line's kind in another,
   before a type that every `match` over a block pays for.
+- **202. A `Forever` form answers as its twin**, issue 46 of Ernest's tracker,
+  ernest-http's, decided with the user on 2026-12-03 (the log's *The Release's Ask, Five
+  Issues Read*). Closing a listener answers a waiting `Tcp.acceptForever` with
+  `Left(Closed)` where the listener holds the call, and faults it where the call waits in
+  the mailbox or comes after the close, as between two connections; `Tcp.accept` answers
+  `Left(Closed)` each time. `Tcp.acceptForever`, `Tcp.readForever` and `Os.readForever`
+  are to answer as `accept` and `read` do, but for `Left(Timeout)`. It reverses one clause
+  of *What a Library Function Answers* of 2026-11-23. §6.6, §8.6, E.18, E.23 and the
+  guide's §8.8 follow, the sentences read cold before the code.
+- **204. Whether a socket's buffer grows as it is read**, from the known issues, taken up
+  on 2026-12-03 (the log's *The Known Issues Read Before the Release*).
+  `ern_tcp_tests:buffers_as_read_test` holds E.18's sentence that a socket's buffer for
+  receiving grows as it is read. It failed under `make test`'s load on 2026-12-02 and
+  under `make test-full` at a load of 30 on 2026-12-03, the run after passing each time:
+  after 32 MB were read the host's `recbuf` still held `net.ipv4.tcp_rmem`'s second
+  number, 131,072. One diagnosis, before the release: either the kernel grows the buffer
+  only at some rate of reading and the sentence promises more than the host gives, or
+  the test fails under load alone.
 
 #### The toolchain, the shell and the documents
 
@@ -577,6 +640,19 @@ Item 176's *the toolchain*, item 177's other families and the parts 0.11.0 left 
 
   Item 177's *P3 12*, a binding's form holding its name, changes the same layout and is
   decided with it.
+  Decided with it, from the known issues since 2026-12-03: the form's version and the
+  protocol's version in the cookie decide nothing that `ern`'s major and minor do not,
+  since a patch moves neither and a release that changes a frame or the form is a minor
+  (§8.7, §12.5, Appendix H), read 2026-11-23 by the full review (the log's *The
+  Toolchain's Jobs*, *The Ten of the Cold Reading*).
+- **203. A doc root that two source roots share**, from the known issues, taken up on
+  2026-12-03 (the log's *The Known Issues Read Before the Release*). A run of `ern doc`
+  removes each document and page of a module under the directory documented whose source
+  is gone (§11.4), and for the manual pages that is every `Ernest.*` page of `man3` whose
+  module the run did not take: a run over one project removes another's pages from a
+  directory of `man`'s path that both were given as their doc root. Read from
+  `ern_build:sweep_pages/5` by item 183's build. To decide with the user: §11.4 says that
+  a doc root is one source root's, or the sweep takes a project's own pages alone.
 
 ### Last
 
@@ -644,8 +720,8 @@ matures until the milestone's end.
   Private to Its Namespace, Proposed* and *Two Visibilities Stand*). Not built: a
   declaration stays exported to every program or private to its module (§4.2). A package
   of several modules copies what its modules share, or exports it from a module of its
-  own, which it keeps from 1.0.0 (§11.9). The proposal that weighed five forms is
-  [`proposals/private_modules/`](proposals/private_modules/README.md).
+  own, which it keeps from 1.0.0 (§11.9). The proposal that weighed five forms was swept
+  that day and stands at `5c5f20ed` (*The Private Modules Proposal Swept*).
 - **113. A process for each address that crossed**, feedback 265, closed 2026-12-03 (the
   log's *A Check Lasts as Long as Its Target*). A check of what foreign code sends lasts
   until the process its address names ends, as §8.4 has it, and nothing ends it sooner.

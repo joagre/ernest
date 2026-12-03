@@ -104,7 +104,7 @@ dev$ tar -C build/site -czf site-TAG.tar.gz .
 dev$ scp site-TAG.tar.gz httpd@ernest-lang.org:
 httpd$ mkdir -p ernest-httpd/site ernest-httpd/acme ernest-httpd/log
 httpd$ mkdir site-TAG && tar -xzf site-TAG.tar.gz -C site-TAG
-httpd$ find site-TAG -type f -size +335544c
+httpd$ find site-TAG -type f -size +419430c
 httpd$ cp -R site-TAG/. ernest-httpd/site/
 ```
 
@@ -141,7 +141,7 @@ httpd$ chmod 0600 ernest-httpd/node/privkey.pem
 
 The certificate is the server's own until certbot's first replaces it, in step 9: the server listens on 443 only with a certificate, and certbot's webroot asks the server, on 80, for the challenge. A key that others may read, or that its user may not, is refused at the server's start, in step 8, and so is a certificate the server's user cannot read. A key that is not the certificate's is not refused: the server listens and every TLS handshake fails, saying nothing, so the key is the one made with the certificate.
 
-`limits.connections` is 80, counted by listener, and `limits.connections-per-address` 16, so that the two `tls` listeners' 160 connections whose clients read nothing, each holding five times the site's largest file over TLS, stay within 256 MiB while that file is at most 335,544 bytes, 256 MiB divided by 800; a site that gains a larger file sizes the two again by that rule. `timeouts.idle` is 15000, so that an idle connection gives back what it holds soon.
+`limits.connections` is 64, counted by listener, and `limits.connections-per-address` 16, so that the two `tls` listeners' 128 connections whose clients read nothing, each holding five times the site's largest file over TLS, stay within 256 MiB while that file is at most 419,430 bytes, 256 MiB divided by 640; a site that gains a larger file sizes the two again by that rule. `timeouts.idle` is 15000, so that an idle connection gives back what it holds soon.
 
 ## 7. The shell
 

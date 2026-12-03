@@ -17,7 +17,7 @@
   "timeouts": { "head": 10000, "idle": 15000, "write": 30000, "file": 5000 },
   "limits": {
     "request-line": 8192, "headers": 16384,
-    "connections": 80, "connections-per-address": 16
+    "connections": 64, "connections-per-address": 16
   },
   "content-types": {},
   "headers": {
