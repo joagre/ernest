@@ -3475,10 +3475,10 @@ fault_after_its_case_fails_the_run_test() ->
 %% report §11.2, Appendix E.0 shape rule 6: `ern test` runs the module's
 %% doc examples after its tests, each a case named by the declaration it
 %% documents and its number among that declaration's, the module's own by
-%% the module's name: one whose `// => v` holds passes, one whose value
-%% shows otherwise fails with `expected v, got w`, and one that does not
-%% compile fails with the diagnostic's message; the status is 1. A module
-%% whose examples all hold passes, status 0. A regression test, written
+%% `module` and the module's name: one whose `// => v` holds passes, one
+%% whose value shows otherwise fails with `expected v, got w`, and one that
+%% does not compile fails with the diagnostic's message; the status is 1. A
+%% module whose examples all hold passes, status 0. A regression test, written
 %% after the code; it does not cover an example of a constructor or a
 %% field, which counts as its type's, nor a run on a node
 doc_examples_run_test() ->
@@ -3513,7 +3513,7 @@ doc_examples_run_test() ->
     ?assertEqual(1, ern(["test", Dir ++ "/build/adds.erc"])),
     ?assertEqual(<<"one: passed\n"
                    "two: passed\n"
-                   "Adds example 1: passed\n"
+                   "module Adds example 1: passed\n"
                    "Adds.f example 1: failed: expected 3, got 4\n"
                    "Adds.f example 2: failed: unknown name Adds.twice\n"
                    "5 cases, 2 failed\n">>,
@@ -3559,10 +3559,11 @@ failure_says_where_test() ->
     ?assertEqual(<<"lists: failed: expected [1, 2, 4], got [1, 2, 3], differing at character 8\n"
                    "texts: failed: expected \"abc\", got \"ab\", differing at character 4\n"
                    "numbers: failed: expected 4, got 3\n"
-                   "Marks example 1: failed: expected \"abxd\", got \"abcd\", "
+                   "module Marks example 1: failed: expected \"abxd\", got \"abcd\", "
                    "differing at character 4\n"
-                   "Marks example 2: failed: expected 123, got 12, differing at character 3\n"
-                   "Marks example 3: failed: expected 4, got 3\n"
+                   "module Marks example 2: failed: expected 123, got 12, "
+                   "differing at character 3\n"
+                   "module Marks example 3: failed: expected 4, got 3\n"
                    "6 cases, 6 failed\n">>,
                  captured()).
 
@@ -3725,7 +3726,7 @@ doc_example_directory_test() ->
 doc_example_directory_mode_test() ->
     Temporary = filename:join(tmp(), "temporary"),
     ok = file:make_dir(Temporary),
-    Example = #example{test_case = {'Case', <<"Modes example 1">>, fun() -> 'Passed' end},
+    Example = #example{test_case = {'Case', <<"module Modes example 1">>, fun() -> 'Passed' end},
                        frames = fun(Trace) -> Trace end},
     ModeOf = fun(_) ->
                  {ok, Working} = file:get_cwd(),
@@ -3863,7 +3864,7 @@ example_names_the_module_qualified_test() ->
           "fn added(a : Int) : Int = a\n"),
     ?assertEqual(0, ern(["build", "--build-root", Dir ++ "/build", Dir ++ "/src"])),
     ?assertEqual(1, ern(["test", Dir ++ "/build/checks.erc"])),
-    ?assertEqual(<<"Checks example 1: failed: unknown name add; write `Checks.add`\n"
+    ?assertEqual(<<"module Checks example 1: failed: unknown name add; write `Checks.add`\n"
                    "Checks.add example 1: failed: unknown name add; write `Checks.add`\n"
                    "Checks.add example 2: passed\n"
                    "Checks.add example 3: failed: unknown name added\n"
@@ -4252,13 +4253,13 @@ doc_example_fences_test() ->
     ?assertEqual(0, ern(["build", "--build-root", Dir ++ "/build", Dir ++ "/src"])),
     ?assertEqual(1, ern(["test", Dir ++ "/build"])),
     ?assertEqual(<<"Fence\n"
-                   "Fence example 1: failed: expected 5, got 4\n"
-                   "Fence example 2: failed: expected 7, got 6\n"
-                   "Fence example 3: passed\n"
+                   "module Fence example 1: failed: expected 5, got 4\n"
+                   "module Fence example 2: failed: expected 7, got 6\n"
+                   "module Fence example 3: passed\n"
                    "Tilde\n"
-                   "Tilde example 1: failed: expected 7, got 6\n"
-                   "Tilde example 2: failed: expected 8, got 6\n"
-                   "Tilde example 3: failed: expected 9, got 6\n"
+                   "module Tilde example 1: failed: expected 7, got 6\n"
+                   "module Tilde example 2: failed: expected 8, got 6\n"
+                   "module Tilde example 3: failed: expected 9, got 6\n"
                    "6 cases, 5 failed\n">>,
                  captured()).
 
@@ -4321,6 +4322,64 @@ doc_example_frames_test() ->
                    "    Frames.twice example 1:15\n"
                    "Frames.pair example 1: passed\n"
                    "3 cases, 2 failed\n">>,
+                 captured()).
+
+%% report §11.2: the module's own doc examples are named `module` and the
+%% module's name, so where a module declares a type and a module of the
+%% type's name stands beside it, each with an example, the type's case is
+%% `Shapes.Circle example 1` and the module's
+%% `module Shapes.Circle example 1`; and a frame of a module's own example
+%% in a trace names its case so, `module Halves example 1:4`. A regression
+%% test: both cases were named `Shapes.Circle example 1`, issue 17
+module_example_named_module_test() ->
+    Dir = tmp(),
+    write(Dir, "src/shapes.ern",
+          "/// A shape.\n"
+          "///\n"
+          "/// ```ernest\n"
+          "/// 1 + 1\n"
+          "/// // => 2\n"
+          "/// ```\n"
+          "export type Circle = Circle(radius : Int)\n"),
+    write(Dir, "src/shapes/circle.ern",
+          "/// The circle's own functions.\n"
+          "///\n"
+          "/// ```ernest\n"
+          "/// 2 + 2\n"
+          "/// // => 4\n"
+          "/// ```\n"
+          "\n"
+          "/// The area, rounded down.\n"
+          "export fn area(circle : Shapes.Circle) : Int =\n"
+          "    3 * circle.radius * circle.radius\n"),
+    ?assertEqual(0, ern(["build", "--build-root", Dir ++ "/build", Dir ++ "/src"])),
+    ?assertEqual(0, ern(["test", Dir ++ "/build"])),
+    Shapes = <<"Shapes\n"
+               "Shapes.Circle example 1: passed\n"
+               "Shapes.Circle\n"
+               "module Shapes.Circle example 1: passed\n"
+               "2 cases, 0 failed\n">>,
+    ?assertEqual(Shapes, captured()),
+    write(Dir, "faults/halves.ern",
+          "/// Halves.\n"
+          "///\n"
+          "/// ```ernest\n"
+          "/// fn split(n : Int) : Int = n / 0\n"
+          "///\n"
+          "/// split(4)\n"
+          "/// // => 2\n"
+          "/// ```\n"
+          "\n"
+          "/// Half of `n`.\n"
+          "export fn half(n : Int) : Int = n / 2\n"),
+    ?assertEqual(0, ern(["build", "--build-root", Dir ++ "/faults_build", Dir ++ "/faults"])),
+    ?assertEqual(1, ern(["test", Dir ++ "/faults_build/halves.erc"])),
+    ?assertEqual(<<Shapes/binary,
+                   "module Halves example 1: faulted: division by zero\n"
+                   "    erlang:'div'/2\n"
+                   "    module Halves example 1:4\n"
+                   "    module Halves example 1:6\n"
+                   "1 case, 1 failed\n">>,
                  captured()).
 
 %% report §11.2: nothing a doc example leaves reaches the next, since each
@@ -8000,7 +8059,7 @@ verbose_run_test() ->
     ?assertEqual({"", 0}, standard_error_of(["test", "--verbose", Bool])),
     %% the library's module has no tests, and its doc examples run
     ?assertMatch(<<"/33\ncounted: passed\n1 case, 0 failed\nChecked\ncounted: passed\n"
-                   "1 case, 0 failed\nBool example 1: passed\n", _/binary>>,
+                   "1 case, 0 failed\nmodule Bool example 1: passed\n", _/binary>>,
                  captured()).
 
 %% report §11.2, §8.6: under --verbose alone, `ern run` says how many

@@ -124,7 +124,7 @@ before whatever is in hand then. An item that closes moves to *Closed*.
 | 3 | 198, a log line captured with no time | built | the milestone's release, which closes it |
 | 4 | 185, the shell's cap read | not begun | its date, around 2027-01-28 |
 | 5 | 183, `ern doc --man` writes its pages under `man3/` | built | the milestone's release, which closes it |
-| 6 | 182, a type's example and its module's told apart by `ern test` | not begun | nothing: it opens with a name decided with the user |
+| 6 | 182, a type's example and its module's told apart by `ern test` | built | the milestone's release, which closes it |
 | 7 | 186, a file read through one open | built | the milestone's release, which closes it |
 | 8 | 4, whether `Tcp` hands a listener over | not begun | ernest-httpd's proposal for new code while it serves |
 | 9 | the round, items 176 and 177, an area at a time, each with the items under it in the order they stand | not begun | the user's word that it opens |
@@ -136,10 +136,10 @@ before whatever is in hand then. An item that closes moves to *Closed*.
 | 11 | 2, what a purge needs | the forms kept compact built, what could still be built measured, its proposal maturing with a recommendation | the milestone's end, where it is decided with the user |
 | 12 | the release | | item 179 and the round built |
 
-**What is next is item 182**, the first that waits for nothing, items 179, 199, 198 and
-183 waiting on the release. It opens with its name decided with the user, and the round
-follows it. The round was placed to wait for the launch's first weeks, and the user
-says when it opens.
+**No item waits for nothing.** Items 179, 199, 198, 183, 182 and 186 wait on the
+release, item 185 on its date, item 4 on ernest-httpd's proposal, and the round, which
+comes next, on the user's word that it opens. The round was placed to wait for the
+launch's first weeks.
 
 ### First, `Http` as a package
 
@@ -274,9 +274,12 @@ of the host's.
 - **182. A type's example and its module's told apart by `ern test`**, issue 17 of
   Ernest's tracker, ernest-epx's, taken with the user on 2026-11-29 (the log's *The
   Applications' Eighteen Issues, Read*). Where a module declares a type and a module of
-  the type's name stands beside it, each with an example, both cases are
-  `Shapes.Circle example 1` (§11.2), and a failure's line read alone names either. The
-  case's name is decided with the user, and §11.2's sentence follows.
+  the type's name stands beside it, each with an example, both cases were
+  `Shapes.Circle example 1`, and a failure's line read alone named either. Decided with
+  the user and built on 2026-12-03 (*A Module's Own Example Is Named `module`*): a
+  module's own example is `module Shapes.Circle example 1` (§11.2). What is left is the
+  release's: its note says that a module's own example is named `module`, and issue 17
+  is answered when the release is out.
 
 ### Then what a running program meets
 

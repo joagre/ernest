@@ -62,8 +62,9 @@
 %%
 %% Report §11.2: an example is named by the declaration it documents and
 %% its number among that declaration's, `List.take example 2`, the
-%% module's own as `List example 1`; the fenced `ernest` blocks of a type's
-%% constructors and fields are the type's, after its own.
+%% module's own as `module List example 1` (documented/2); the fenced
+%% `ernest` blocks of a type's constructors and fields are the type's,
+%% after its own.
 %%
 %% A module an example names is found on LoadPath, the documented module's
 %% root first, and loaded by Load, as the run loads a module the documented
@@ -191,12 +192,15 @@ unload(Units) ->
 %% writes them (report §11.1, §11.4), each with where its examples are
 %% compiled: outside the module, or inside it for what the module keeps
 %% private, a declaration or an abstract type's constructors (report
-%% §11.2, §4.4).
+%% §11.2, §4.4). Report §11.2: the module's own is named `module` and the
+%% module's name, `module Shapes.Circle`, so that its examples' cases are
+%% not named as those of the type of its name that the module above it
+%% declares, `Shapes.Circle`.
 documented(Namespace, Beam) ->
     Module = ern_namespace:text(Namespace),
     case ern_docs:read(Beam) of
         {ok, {docs_v1, _, _, _, ModuleDoc, _, Entries}} ->
-            [{Module, [{outside, Doc} || Doc <- texts([ModuleDoc])]}
+            [{["module ", Module], [{outside, Doc} || Doc <- texts([ModuleDoc])]}
              | [{[Module, ".", atom_to_binary(Name)],
                  [{where(Meta), Text} || Text <- texts([Doc])] ++ item_docs(Meta)}
                 || {{_Kind, Name, _Arity}, _, _, Doc, Meta} <- Entries]];
