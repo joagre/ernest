@@ -119,7 +119,7 @@ before whatever is in hand then. An item that closes moves to *Closed*.
 
 | | Item | Where it stands | What it waits for |
 |---|---|---|---|
-| 1 | 179, `Http` becomes a package | Ernest's side built and the library moved into ernest-http, whose session is at work since 2026-12-03 | ernest-http's message that it is done, then the milestone's release for step 4 |
+| 1 | 179, `Http` becomes a package | Ernest's side built, and the package built in ernest-http, at its `61bf645`, unpushed | the milestone's release, for step 4 and the check of the package's archive |
 | 2 | 199, a foreign value's text | not begun | nothing: it opens with a design decided with the user |
 | 3 | 198, a log line captured with no time | not begun | nothing |
 | 4 | 185, the shell's cap read | not begun | its date, around 2027-01-28 |
@@ -137,7 +137,7 @@ before whatever is in hand then. An item that closes moves to *Closed*.
 | 12 | the release | | item 179 and the round built |
 
 **What is next is item 199**, the first that waits for nothing, item 179 waiting on
-ernest-http's session, at work since 2026-12-03. Items 198, 183 and 182 follow it, and the
+the release. Items 198, 183 and 182 follow it, and the
 round after them. The round was placed to wait for the launch's first weeks, and the user
 says when it opens.
 
@@ -199,17 +199,20 @@ beside Ernest's, and it is the release's longest way.
      since 2026-12-03, and ernest-http's session started on it on the user's word: it
      takes the template's first step and makes the library a package, the three EUnit
      tests over Ernest's own test helpers, the doc block's paragraph on the load path and
-     the citations of G.11 and of Ernest's log written again.
+     the citations of G.11 and of Ernest's log written again. Built on 2026-12-03, at its
+     `61bf645`, which waits unpushed for 0.13.0: a clone's `make test` passes against
+     that archive's installation.
   4. The release's: its note says that `Http` became the package `http` and what a
      program writes, and ernest-http releases on it, before ernest-httpd.
 
-  **When ernest-http's session says by message that it is done**, the package built and
-  its release ready on 0.13.0, the user's word of 2026-12-03 for that message: Ernest's
-  session reads its repository, installs its archive by `ern install` into a scratch
-  installation of Ernest's newest archive, builds and runs its two examples there as its
-  README says, and reads the guide's `Tcp` section and `examples/README.md` against it.
-  What it meets is a line of the log or an issue on that tracker; item 179 then waits for
-  step 4 alone.
+  **Once 0.13.0 is published**, ernest-http's session makes its archive on it, since
+  ernest-template's `make release` refuses an `ern` made before the tag, and says so
+  by message, decided with the user on 2026-12-03 (the log's *ernest-http's
+  Archive Is Tried After the Release*): Ernest's session installs the archive by `ern
+  install` into a scratch installation of the release, and builds and runs its two
+  examples there as its README says. `examples/README.md`'s "a fetch over HTTPS" then
+  follows what ernest-http pushes, whose fetch at `61bf645` speaks HTTP without TLS.
+  What Ernest's session meets is a line of the log or an issue on that tracker.
 
   What ernest-http's session met of Ernest: issue 45, a reader over `Tcp` tested one piece
   to each read, dropped on 2026-12-03 (*A Reader Over Tcp Is Tested Through Its Read*).
