@@ -119,7 +119,7 @@ before whatever is in hand then. An item that closes moves to *Closed*.
 
 | | Item | Where it stands | What it waits for |
 |---|---|---|---|
-| 1 | 179, `Http` becomes a package | Ernest's side built and the library moved into ernest-http, whose session is at work since 2026-12-03 | the package, built by ernest-http's session, and the milestone's release for step 4 |
+| 1 | 179, `Http` becomes a package | Ernest's side built and the library moved into ernest-http, whose session is at work since 2026-12-03 | ernest-http's message that it is done, then the milestone's release for step 4 |
 | 2 | 199, a foreign value's text | not begun | nothing: it opens with a design decided with the user |
 | 3 | 198, a log line captured with no time | not begun | nothing |
 | 4 | 185, the shell's cap read | not begun | its date, around 2027-01-28 |
@@ -202,6 +202,14 @@ beside Ernest's, and it is the release's longest way.
      the citations of G.11 and of Ernest's log written again.
   4. The release's: its note says that `Http` became the package `http` and what a
      program writes, and ernest-http releases on it, before ernest-httpd.
+
+  **When ernest-http's session says by message that it is done**, the package built and
+  its release ready on 0.13.0, the user's word of 2026-12-03 for that message: Ernest's
+  session reads its repository, installs its archive by `ern install` into a scratch
+  installation of Ernest's newest archive, builds and runs its two examples there as its
+  README says, and reads the guide's `Tcp` section and `examples/README.md` against it.
+  What it meets is a line of the log or an issue on that tracker; item 179 then waits for
+  step 4 alone.
 
   What ernest-http's session met of Ernest: issue 45, a reader over `Tcp` tested one piece
   to each read, dropped on 2026-12-03 (*A Reader Over Tcp Is Tested Through Its Read*).
