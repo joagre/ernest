@@ -859,6 +859,8 @@ A `Reply(Int)` is where an answer goes. The process that asks gets one from `Add
 
 **What receives.** A function whose type has `receiving M` involves the mailbox of the process it runs in, whose type is `M`: it takes a message in a `receive`; it answers the process's own address, as `self` does, an `Address(M)`; it asks for a message to be delivered into the mailbox, as `monitor` does; or it calls a function that does one of these (report §6.1). The exception is a function that calls `self` and keeps the address to itself, which receives nothing: `fn stop() = kill(Process.fromAddress(self()))`, which ends the process that calls it (§5.2, §5.3), is a `() -> Unit`, since nothing fixes the address's message type and it stands in neither `stop`'s parameters nor its result (report §3.9). Where something fixes it, the function receives: `fn ping() = send(self(), 5)` is a `() -> Unit receiving Int`, and `fn ping() : Unit = send(self(), 5)` is refused.
 
+A `receive` moved into a helper therefore changes the type of each function that calls it, up to `main` or the function a `spawn` runs; a wait that leaves its callers' types as they were runs in a process of its own (§4.5).
+
 An effect variable that also appears inside `Address`, the type of an address to a process whose mailbox is `m`, as in `self : () -> Address(m) receiving m`, stands for a mailbox type only, since an address needs one (§3.4). The `Address(m)` shows it, and a printed type marks nothing more.
 
 **A process that receives nothing.** A process with no `receive` has nothing in it that says what its mailbox takes. `spawn`'s type ties its function to the address it returns: the function is a `() -> Unit receiving n`, and the address an `Address(n)`. A function that receives nothing fits wherever one with a mailbox type is expected, so it is spawned as any other, and the definition the spawn is written in fixes `n`:
@@ -1716,10 +1718,18 @@ fn outcome(parser : Address(ParserMsg), text : String) : String =
       | None -> "no answer"
     }
 
+fn doubled(parser : Address(ParserMsg), text : String) : Either(String, Int) = {
+    let answered = Address.call(parser, fn(reply) = Parse(=text, =reply), 1000);
+    let parsed <- Either.fromOptional(answered, "no answer");
+    let number <- parsed;
+    Right(2 * number)
+}
+
 export fn main() : Unit = {
     let parser = spawn(fn() = parsing());
     Io.println(outcome(parser, "42"));
-    Io.println(outcome(parser, "forty-two"))
+    Io.println(outcome(parser, "forty-two"));
+    Io.println(Io.show(doubled(parser, "21")))
 }
 ```
 
@@ -1727,9 +1737,12 @@ export fn main() : Unit = {
 $ ern run ask.erc
 parsed 42
 refused: forty-two is not a number
+Right(42)
 ```
 
 The parser refuses the text and goes on serving. A refusal is an answer, not a failure of the parser.
+
+A caller that answers an `Either` itself chains both failures with `<-` (§6.1): `doubled` names the call's `None` as a `Left`, and its two binds stop at the first `Left`, the call's or the parser's.
 
 ### 6.3 A fault
 

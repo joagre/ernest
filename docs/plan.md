@@ -127,8 +127,8 @@ before whatever is in hand then. An item that closes moves to *Closed*.
 | 6 | 182, a type's example and its module's told apart by `ern test` | built | the milestone's release, which closes it |
 | 7 | 186, a file read through one open | built | the milestone's release, which closes it |
 | 8 | 4, whether `Tcp` hands a listener over | not begun | ernest-httpd's proposal for new code while it serves |
-| 9 | the round, items 176 and 177, an area at a time, each with the items under it in the order they stand | not begun | the user's word that it opens |
-| 9a | Processes, with items 174 and 113 | | |
+| 9 | the round, items 176 and 177, an area at a time, each with the items under it in the order they stand | open since 2026-12-03, in its first area | |
+| 9a | Processes, with items 174 and 113 | its families decided, items 174 and 113 not begun | |
 | 9b | The language's rules, with items 169, 170, 171 and 181 | | |
 | 9c | The library, with item 175 | | |
 | 9d | The toolchain, the shell and the documents, with items 1, 172 and 173 | | |
@@ -136,10 +136,10 @@ before whatever is in hand then. An item that closes moves to *Closed*.
 | 11 | 2, what a purge needs | the forms kept compact built, what could still be built measured, its proposal maturing with a recommendation | the milestone's end, where it is decided with the user |
 | 12 | the release | | item 179 and the round built |
 
-**No item waits for nothing.** Items 179, 199, 198, 183, 182 and 186 wait on the
-release, item 185 on its date, item 4 on ernest-httpd's proposal, and the round, which
-comes next, on the user's word that it opens. The round was placed to wait for the
-launch's first weeks.
+**The round is in hand**, opened on the user's word of 2026-12-03 (the log's *The Round
+Opens, and Its Processes Family*), and item 174 is taken next, its first step a design
+session with the user. Items 179, 199, 198, 183, 182 and 186 wait on the release, item
+185 on its date and item 4 on ernest-httpd's proposal.
 
 ### First, `Http` as a package
 
@@ -340,8 +340,9 @@ evidence (the log's *The First Hour Before the Tag*).
   entries 342 and 343, which a build of 2026-11-28 added, entries 344 to 346, which
   the release review before 0.12.0 added, entries 347 to 350, which the build of
   `libs/regex` added, entries 351 and 352, which item 189 added, entry 353, which
-  item 194 added, and entry 354, which item 186's build added, each a question
-  where the report is true. Nothing is built before its verdict.
+  item 194 added, entry 354, which item 186's build added, and entry 355, which item
+  197's build added, each a question where the report is true. Nothing is built before
+  its verdict.
 
   They are decided by family, as the review's `decide` round was. The session searches the
   log for each entry and runs its program, and writes a verdict for each line against §0
@@ -349,17 +350,22 @@ evidence (the log's *The First Hour Before the Tag*).
   is a change to the report, built as an item of this milestone; a line of
   [`known_issues.md`](known_issues.md); or a line of the log that drops the entry.
 
-  The families, which the round's areas below take:
-  - the language's rules: 278, 283, 286, 292, 295, 304, 308, 314, 317, 348 and 350;
-  - processes and calls: 287, 296, 300, 303 and 318;
-  - the library's functions: 275, 277, 279, 280, 288, 298, 306, 307, 310, 342, 343, 347
-    and 349;
-  - the system's modules and the terminal: 271, 285, 290, 291, 293, 299, 311 and 319;
-  - the toolchain: 282, 284, 302, 315 and 316;
-  - the release reviews', 321 to 328, 330 to 341 and 344 to 346, each placed in one of the
-    five as the round starts.
+  The families, which the round's areas below take, the release reviews' entries and
+  the builds' placed among them as the round opened:
+  - the language's rules: 278, 283, 286, 292, 295, 304, 308, 314, 317, 324, 330, 332,
+    333, 334, 337, 345, 348, 350, 353 and 354;
+  - the library's functions: 275, 277, 279, 280, 288, 298, 306, 307, 310, 321, 331, 336,
+    338 to 343, 347, 349, 351 and 352;
+  - the system's modules and the terminal: 271, 285, 290, 291, 293, 299, 311, 319, 335,
+    346 and 355;
+  - the toolchain: 282, 284, 302, 315, 316 and 344.
 
-  A line that a later release review files as `felt` before this item starts joins them.
+  Decided on 2026-12-03 (the log's *The Round Opens, and Its Processes Family*):
+  processes and calls, entries 287, 296, 300, 303, 318, 322, 323 and 325 to 328, nine
+  dropped and two written into the guide, and entry 334 moved to the language's rules.
+
+  A line that a later release review files as `felt` while the round runs joins its
+  family.
 
   Issue 7 of Ernest's tracker, ernest-httpd's, stands with its entry since 2026-11-29 (the
   log's *The Applications' Eighteen Issues, Read*): entry 288, a test of an ASCII letter.
@@ -388,11 +394,13 @@ evidence (the log's *The First Hour Before the Tag*).
     Names, E3 L1*, *N 29*;
   - the type rules, *P1 11*, *P1 12*;
   - what the guides show, *N 17*, *L27*, *L6*;
-  - processes, monitors and waits, *P1 8*, *P1 9*, *P2 30*, *P2 34*;
   - the library's promises, *P2 27*, *E1 C3*;
   - Appendix H, *P3 12*;
   - a second way, *P1 4*, *U1 17*, *P3 11*;
   - alone, *E3 C7*, *N 7*.
+
+  Decided on 2026-12-03 (the log's *The Round Opens, and Its Processes Family*):
+  processes, monitors and waits, *P1 8*, *P1 9*, *P2 30* and *P2 34*, each dropped.
 
   With them, the parts that ten lines made for 0.11.0 left open: the text of `ern test`'s
   refusal of a copy (*P3 1*) and of the advice to compile a module first (*N 6*); the rule for a
@@ -430,7 +438,8 @@ evidence (the log's *The First Hour Before the Tag*).
 
 #### Processes
 
-Item 176's *processes and calls*, item 177's *processes, monitors and waits*, and:
+Item 176's *processes and calls* and item 177's *processes, monitors and waits* are
+decided. What is left:
 
 - **174. A call's wait under a backlog**, a decision, from the findings' *H54*, decided
   2026-11-26 (the log's *The Applications' Lines Decided*). Its first step is a design
