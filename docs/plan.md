@@ -129,7 +129,7 @@ before whatever is in hand then. An item that closes moves to *Closed*.
 | 8 | 4, whether `Tcp` hands a listener over | not begun | ernest-httpd's proposal for new code while it serves |
 | 9 | the round, items 176 and 177, an area at a time, each with the items under it in the order they stand | open since 2026-12-03, in its first area | |
 | 9a | Processes, with item 174 | its families decided; item 174 built, waiting on the release; item 113 closed | |
-| 9b | The language's rules, with items 200, 169, 170, 171 and 201 | its families and principle 2's text decided; items 200, 169, 170 and 171 built, waiting on the release; item 181 closed; item 201 next, its sentence and its text to decide | |
+| 9b | The language's rules, with items 200, 169, 170, 171 and 201 | its families and principle 2's text decided; items 200, 169, 170 and 171 built, waiting on the release; item 181 closed; item 201 decided and being built | |
 | 9c | The library, with item 175 | | |
 | 9d | The toolchain, the shell and the documents, with items 1, 172 and 173 | | |
 | 10 | 167, the map's square | its report to OTP written, to be filed on 2026-12-28 (`docs/otp_bugs.md`) | OTP's answer to report 28 |
@@ -141,7 +141,7 @@ Opens, and Its Processes Family*). Its Processes area is done, and the language'
 are in hand: their families are decided (*The Round's Language Rules Family*), items 200,
 169, 170 and 171 are built, and principle 2's text is decided (*Principle 2 in Three
 Cases*). Item 181 is closed, the rule as it is (*Two Visibilities Stand*), and item 201
-is next. Items 179, 199, 198, 183, 182, 186, 174, 169, 200, 170 and 171
+is decided and being built. Items 179, 199, 198, 183, 182, 186, 174, 169, 200, 170 and 171
 wait on the release, item 185 on its date and item 4 on ernest-httpd's proposal.
 
 ### First, `Http` as a package
@@ -469,7 +469,7 @@ decided, and item 113 is closed. What is left:
 #### The language's rules
 
 Item 176's *the language's rules* and item 177's *the type rules* are decided. What is
-left is item 201. Items 200, 169, 170 and 171 wait on the release.
+left is item 201's build. Items 200, 169, 170 and 171 wait on the release.
 
 - **200. A pattern in parentheses**, feedback 314, decided with the user and built on
   2026-12-03 (the log's *The Round's Language Rules Family* and *A Pattern in
@@ -526,15 +526,14 @@ left is item 201. Items 200, 169, 170 and 171 wait on the release.
   `Int.compare`, `:browse` names each run of members by their operands' type, and the
   form's version is 4.
 - **201. A field selected of a type another module keeps private**, found 2026-12-03 by
-  the cold reading of item 181's proposal (the log's *A Module Private to Its Namespace,
-  Proposed*). An exported function may receive its module's private message type (§4.2),
-  so a module that calls it receives such a value. `m.count` on it ends the compiler with
-  an internal error, `{undeclared_type,"Epx.Msg"}`, status 70, and so does a record
-  update's path through it, `Box(..box, inner.count = 7)`; a constructor of the type in a
-  pattern is refused as §11.5 says, and without the field the program builds and runs.
-  §3.5 gives an abstract type's fields no selectors outside its module and says nothing
-  of a type a module keeps private. To decide with the user: the sentence of §3.5, with
-  §5.6's path, and the refusal's text. The programs are the session's kept probes
+  the cold reading of item 181's proposal, decided with the user that day and being built
+  (the log's *A Module Private to Its Namespace, Proposed* and *A Private Type's Fields
+  Outside Its Module*). An exported function may receive its module's private message
+  type (§4.2), so a module that calls it receives such a value, and `m.count` on it, and a
+  record update's path through it, each ended the compiler with an internal error.
+  Outside the module that keeps a type private, its fields have no selectors (§3.5), and
+  a path reaches neither such a type nor an abstract one (§5.6); both are refused with
+  one text (§11.5). The programs are the session's kept probes
   `mvp45_item181/select_private/` and `update_path/`.
 
 #### The library
