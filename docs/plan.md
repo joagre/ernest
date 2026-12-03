@@ -211,7 +211,10 @@ beside Ernest's, and it is the release's longest way.
   Archive Is Tried After the Release*): Ernest's session installs the archive by `ern
   install` into a scratch installation of the release, and builds and runs its two
   examples there as its README says. `examples/README.md`'s "a fetch over HTTPS" then
-  follows what ernest-http pushes, whose fetch at `61bf645` speaks HTTP without TLS.
+  follows what ernest-http pushes, whose fetch at `61bf645` speaks HTTP without TLS:
+  its session was asked on 2026-12-03, the user's word, that each example keeps the way
+  it was run before beside the one `make test` runs (*ernest-http's Examples Asked to
+  Keep Their First Way*), and says by message what it does.
   What Ernest's session meets is a line of the log or an issue on that tracker.
 
   What ernest-http's session met of Ernest: issue 45, a reader over `Tcp` tested one piece
