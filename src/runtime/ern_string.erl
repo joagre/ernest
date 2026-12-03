@@ -2,15 +2,16 @@
 %% Unicode operations, each returning what the declared type says; the rest
 %% of String is Ernest over them, so every search matches whole graphemes.
 %% One stands on a host function whose answer no Ernest value is,
-%% `binary_to_integer/2`'s raise, and one on a decoder whose answer no
-%% Ernest type describes.
+%% `binary_to_integer/2`'s raise, one on a decoder whose answer no Ernest
+%% type describes, and one on `binary:split/3` with an option no Ernest
+%% value writes.
 %% A String is a UTF-8 binary (report §12.2), so toUtf8 is the value itself
 %% and comparison is Erlang's on binaries, which is by code point.
 -module(ern_string).
 
 -export([graphemes/1, index_of/2, last_index_of/2, around/2, slice/3, drop/2, last_grapheme/1,
-         to_lower/1, to_upper/1, to_integer/2, to_float/1, to_list/1, from_list/1, from_utf8/1,
-         decoded/1, to_utf8/1]).
+         line_parts/1, to_lower/1, to_upper/1, to_integer/2, to_float/1, to_list/1, from_list/1,
+         from_utf8/1, decoded/1, to_utf8/1]).
 
 %% Appendix E.5: the graphemes in order, as `string:to_graphemes/1` splits
 %% them, extended grapheme clusters by the host's Unicode data, the same
@@ -170,6 +171,14 @@ ascii_byte(Text, Offset) ->
 split_off(Text, Last) ->
     Size = byte_size(Text) - byte_size(unicode:characters_to_binary([Last])),
     {'Some', {binary:part(Text, 0, Size), binary:part(Text, Size, byte_size(Text) - Size)}}.
+
+%% Appendix E.5: the parts between the line ends, beneath `lines`, split by
+%% the bytes. A line feed is a grapheme of its own but after a carriage
+%% return, with which it is one, so the host's split, which takes the
+%% longer pattern where both begin at one byte, ends a part where a whole
+%% grapheme does, as a split of the graphemes would.
+-spec line_parts(binary()) -> [binary()].
+line_parts(Text) -> binary:split(Text, [<<"\r\n">>, <<"\n">>], [global]).
 
 -spec to_lower(binary()) -> binary().
 to_lower(Text) -> unicode:characters_to_binary(string:lowercase(Text)).

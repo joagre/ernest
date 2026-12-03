@@ -544,12 +544,11 @@ fn escaped(grid : Grid, sequence : Bytes) : #(Grid, Bytes) =
 
 fn controlled(grid : Grid, parameters : Parameters, sequence : Bytes) : #(Grid, Bytes) =
     match parameters.rest {
-        <<final:utf8, rest:bytes>> when isLetter(final) -> #(moved(grid, parameters, final), rest)
-      | _ -> #(grid, sequence)
+        <<final:utf8, rest:bytes>> when Char.isAsciiLetter(final) ->
+            #(moved(grid, parameters, final), rest)
+      | _ ->
+            #(grid, sequence)
     }
-
-fn isLetter(char : Char) : Bool =
-    char >= 'A' && char <= 'Z' || char >= 'a' && char <= 'z'
 
 // ECMA-48's sequences as the shell writes them: `H` places the cursor at a
 // row and a column counted from 1, `A`, `B`, `C` and `D` move it up, down,

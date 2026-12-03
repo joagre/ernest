@@ -73,9 +73,11 @@ compiles(Build, Name) ->
 %% standard error and the status is 1; with no file it says how it is
 %% called and the status is 2. A regression test, written with the example.
 %% A last line with no line feed counts for no line, as `wc` counts it: a
-%% regression test, written after the fix, which counted it
+%% regression test, written after the fix, which counted it. A line that
+%% ends with a carriage return and a line feed counts too: a regression
+%% test, which counted none (report Appendix E.5)
 wc_test_() ->
-    ern_harness:counted_test({waits, 5}, fun wc/0).
+    ern_harness:counted_test({waits, 6}, fun wc/0).
 
 wc() ->
     0 = build(?BUILD ++ "../examples/wc.ern"),
@@ -87,7 +89,10 @@ wc() ->
                     " fixtures/input/two_lines.txt")),
     ?assertEqual({2, <<"usage: wc file...\n">>}, sh("../bin/ern run build/wc.erc")),
     ?assertEqual({0, <<"1 3 13 fixtures/input/unended.txt\n1 3 13 total\n">>},
-                 sh("../bin/ern run build/wc.erc fixtures/input/unended.txt")).
+                 sh("../bin/ern run build/wc.erc fixtures/input/unended.txt")),
+    ok = file:write_file("build/crlf_lines.txt", <<"a\r\nb\r\n">>),
+    ?assertEqual({0, <<"2 2 6 build/crlf_lines.txt\n2 2 6 total\n">>},
+                 sh("../bin/ern run build/wc.erc build/crlf_lines.txt")).
 
 %% report §12.1, E.16: without a terminal snake has no keys, so it says so
 %% and ends with status 1 before it draws. A regression test: it drew a

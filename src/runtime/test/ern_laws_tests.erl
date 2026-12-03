@@ -395,7 +395,7 @@ string_laws_test_() ->
            fun string_graphemes/1},
           {"indexOf, lastIndexOf, contains as whole graphemes", fun text_and_part/1,
            fun string_index_of/1},
-          {"startsWith and endsWith as whole graphemes", fun text_and_part/1,
+          {"startsWith, endsWith and stripSuffix as whole graphemes", fun text_and_part/1,
            fun string_starts_ends/1},
           {"split at each occurrence, join gives the string back", fun text_and_part/1,
            fun string_split/1},
@@ -462,7 +462,12 @@ string_starts_ends({Whole, Part}) ->
         andalso lists:member(byte_size(Part), Bounds),
     Ends = binary:longest_common_suffix([Whole, Part]) =:= byte_size(Part)
         andalso lists:member(byte_size(Whole) - byte_size(Part), Bounds),
-    String(startsWith)(Whole, Part) =:= Starts andalso String(endsWith)(Whole, Part) =:= Ends.
+    Stripped = case Ends of
+                   true -> {'Some', binary:part(Whole, 0, byte_size(Whole) - byte_size(Part))};
+                   false -> 'None'
+               end,
+    String(startsWith)(Whole, Part) =:= Starts andalso String(endsWith)(Whole, Part) =:= Ends
+        andalso String(stripSuffix)(Whole, Part) =:= Stripped.
 
 string_split({Whole, Separator}) ->
     String = ern_named:functions('ern@string'),
@@ -611,6 +616,8 @@ char_laws_test_() ->
           {"fromCodePoint: None outside U+0000 to U+10FFFF and for a surrogate",
            fun code_point/1, fun char_from_code_point/1},
           {"isAsciiDigit: 0 to 9 alone, each a digit", fun one_char/1, fun char_ascii_digit/1},
+          {"isAsciiLetter: A to Z and a to z alone, each a letter", fun one_char/1,
+           fun char_ascii_letter/1},
           {"digitValue: 0 to 9, then a letter of either case, under a base of 2 to 36",
            fun char_and_base/1, fun char_digit_value/1},
           {"the classes: a letter of a case a letter, a digit a number and a separator a space,"
@@ -636,6 +643,11 @@ char_ascii_digit(CodePoint) ->
     Char = ern_named:functions('ern@char'),
     Ascii = CodePoint >= $0 andalso CodePoint =< $9,
     Char(isAsciiDigit)(CodePoint) =:= Ascii andalso (not Ascii orelse Char(isDigit)(CodePoint)).
+
+char_ascii_letter(CodePoint) ->
+    Char = ern_named:functions('ern@char'),
+    Ascii = CodePoint >= $A andalso CodePoint =< $Z orelse CodePoint >= $a andalso CodePoint =< $z,
+    Char(isAsciiLetter)(CodePoint) =:= Ascii andalso (not Ascii orelse Char(isAlpha)(CodePoint)).
 
 char_digit_value({CodePoint, Base}) ->
     Char = ern_named:functions('ern@char'),

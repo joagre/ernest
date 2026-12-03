@@ -7,8 +7,9 @@
 ///
 /// The predicates, `isAlpha`, `isDigit`, `isSpace` and the rest, read Unicode's
 /// properties of the character, so they hold for the letters and digits of
-/// every script. `isAsciiDigit` holds for `0` to `9` alone. `<` on two `Char`s
-/// compares their code points.
+/// every script. `isAsciiDigit` holds for `0` to `9` alone, and `isAsciiLetter`
+/// for `A` to `Z` and `a` to `z`. `<` on two `Char`s compares their code
+/// points.
 ///
 /// ## Examples
 ///
@@ -80,8 +81,22 @@ fn placeValue(char : Char) : Optional(Int) =
         None
 
 /// `true` for a letter of any script, Unicode's category L.
+/// `isAsciiLetter` holds for `A` to `Z` and `a` to `z` alone.
 export foreign fn isAlpha(char : Char) : Bool =
     "ern_char:is_alpha/1"
+
+/// `true` for one of the letters `A` to `Z` and `a` to `z`.
+///
+/// ### Examples
+///
+/// ```ernest
+/// #(Char.isAsciiLetter('a'), Char.isAsciiLetter('Å'), Char.isAlpha('Å'))
+/// // => #(true, false, true)
+/// ```
+///
+/// since 0.13.0
+export fn isAsciiLetter(char : Char) : Bool =
+    char >= 'A' && char <= 'Z' || char >= 'a' && char <= 'z'
 
 /// `true` for whitespace, Unicode's White_Space property: a space, a tab, a
 /// line end, and the wider spaces of other scripts.

@@ -677,7 +677,7 @@ fn isTagAlone(line : String) : Bool = {
     match List.reverse(kept) {
         '<' :: first :: rest -> {
             let #(tag, beyond) = List.splitWhile(rest, fn(char) = char != '>');
-            (Char.isAlpha(first) || first == '/')
+            (Char.isAsciiLetter(first) || first == '/')
                 && beyond == ['>']
                 && !List.any(tag, fn(char) = char == ':' || char == '@')
         }
@@ -702,7 +702,7 @@ fn closingMark(line : String) : Optional(String) =
     else if String.startsWith(line, "<![CDATA[") then
         Some("]]>")
     else match String.toList(line) {
-        '<' :: '!' :: letter :: _ when Char.isAlpha(letter) -> Some(">")
+        '<' :: '!' :: letter :: _ when Char.isAsciiLetter(letter) -> Some(">")
       | _ -> None
     }
 
@@ -1983,6 +1983,17 @@ let notHtml =
               run = fn() =
                   Test.equal(parse("<![x y\n\n<!-x"),
                              [Paragraph([Text("<![x y")]), Paragraph([Text("<!-x")])]))
+
+// report Appendix G.2: a regression test: a tag's first letter and a
+// declaration's were a letter of any script, where CommonMark has an ASCII
+// letter, so `<Ωx>` alone on its line and `<!Ω` began an HTML block
+let asciiTagLetters =
+    Test.Case(name = "a tag and a declaration begin with an ASCII letter",
+              run = fn() =
+                  Test.equal(parse("<Ωx>\n\n<!Ω y\n\nz"),
+                             [Paragraph([Text("<Ωx>")]),
+                              Paragraph([Text("<!Ω y")]),
+                              Paragraph([Text("z")])]))
 
 // report Appendix G.2: a regression test: a tag that began a line made the
 // line a Raw block, and ended the paragraph before it

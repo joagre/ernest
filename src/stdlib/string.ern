@@ -170,8 +170,9 @@ export fn startsWith(text : String, prefix : String) : Bool =
     slice(text, 0, size(prefix)) == prefix
 
 /// `true` when `text` ends with `suffix`, as whole graphemes. Every string ends
-/// with the empty string. It takes time linear in the text's size where the
-/// text ends with the suffix.
+/// with the empty string. It reads back from the text's end, for each grapheme
+/// of the suffix as far as the nearest ASCII character before it, or to the
+/// text's start where there is none.
 export fn endsWith(text : String, suffix : String) : Bool =
     Optional.isSome(stripSuffix(text, suffix))
 
@@ -200,8 +201,9 @@ export fn stripPrefix(text : String, prefix : String) : Optional(String) =
         None
 
 /// The text before `suffix`, or `None` where `text` does not end with it, as
-/// whole graphemes. Every string ends with the empty string. It takes time
-/// linear in the text's size where the text ends with the suffix.
+/// whole graphemes. Every string ends with the empty string. It reads back
+/// from the text's end, for each grapheme of the suffix as far as the nearest
+/// ASCII character before it, or to the text's start where there is none.
 ///
 /// ### Examples
 ///
@@ -212,17 +214,20 @@ export fn stripPrefix(text : String, prefix : String) : Optional(String) =
 ///
 /// since 0.10.0
 export fn stripSuffix(text : String, suffix : String) : Optional(String) =
-    if Bytes.endsWith(toUtf8(text), toUtf8(suffix)) then {
-        // Report Appendix E.5: the text without as many graphemes at its
-        // end as the suffix holds is what precedes the suffix's bytes where
-        // the suffix begins where a grapheme of the text does
-        let before = slice(text, 0, size(text) - size(suffix));
-        if Bytes.size(toUtf8(before)) + Bytes.size(toUtf8(suffix)) == Bytes.size(toUtf8(text)) then
-            Some(before)
-        else
-            None
-    } else
-        None
+    // Report Appendix E.5: the suffix's graphemes, counted back from its
+    // end, are the text's last ones where the suffix begins where a
+    // grapheme of the text does; the bytes are compared before the text's
+    // last grapheme is found
+    match lastGrapheme(suffix) {
+        None ->
+            Some(text)
+      | Some(#(suffixRest, last)) ->
+            if Bytes.endsWith(toUtf8(text), toUtf8(last)) then match lastGrapheme(text) {
+                Some(#(rest, textLast)) when textLast == last -> stripSuffix(rest, suffixRest)
+              | _ -> None
+            } else
+                None
+    }
 
 /// `text` with each occurrence of `old` replaced by `new`. Occurrences are
 /// found from the left and do not overlap, so `replace("aaa", "aa", "b")` is
@@ -428,12 +433,18 @@ export fn lines(text : String) : List(String) =
     if isEmpty(text) then
         []
     else {
-        let parts = List.flatMap(split(text, "\r\n"), fn(part) = split(part, "\n"));
+        let parts = lineParts(text);
         match List.last(parts) {
             Some("") -> List.dropLast(parts, 1)
           | _ -> parts
         }
     }
+
+// Report Appendix E.5: the parts between the line ends, a function of the
+// host's that splits the bytes, since a line feed outside a carriage
+// return's is a grapheme of its own (E.0 rule 1).
+foreign fn lineParts(text : String) : List(String) =
+    "ern_string:line_parts/1"
 
 /// The words of `text`: the parts between runs of whitespace, whitespace as
 /// `trim` has it, none of them empty. A grapheme is never split, so a combining

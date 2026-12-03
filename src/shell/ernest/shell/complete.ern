@@ -393,15 +393,17 @@ export fn wordAt(line : String, cursor : Int) : String = {
     word(String.slice(line, 0, cursor)) <> String.fromList(onward)
 }
 
+// Report §2.3: a name's letters and digits are ASCII.
 fn inName(grapheme : String) : Bool =
     match String.toList(grapheme) {
         ['.'] or ['_'] -> true
-      | [char] -> Char.isAlpha(char) || Char.isDigit(char)
+      | [char] -> Char.isAsciiLetter(char) || Char.isAsciiDigit(char)
       | _ -> false
     }
 
 /// The word being completed: the qualified name the cursor stands at the
-/// end of. A name is letters, digits, `_`, and the `.` between segments.
+/// end of. A name is ASCII letters and digits, `_`, and the `.` between
+/// segments.
 export fn word(before : String) : String = {
     let size = String.size(before);
     let wordIndex = wordStart(before, size);
@@ -587,6 +589,12 @@ let noneAtAll =
 let words =
     Test.Case(name = "a word ends where a name cannot go on",
               run = fn() = Test.equal(word("1 + List.ma"), "List.ma"))
+
+// Report §2.3: a regression test: a letter of any script went on a name,
+// so the word after one took it in.
+let asciiWords =
+    Test.Case(name = "a word begins after a letter no name holds",
+              run = fn() = Test.equal(#(word("éList.ma"), wordAt("Ωx.y", 2)), #("List.ma", "x.y")))
 
 let applying =
     Test.Case(name = "a completion replaces the word and moves the cursor", run = fn() = {

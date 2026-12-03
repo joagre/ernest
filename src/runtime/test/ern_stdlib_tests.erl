@@ -453,6 +453,89 @@ string_strip_test() ->
     ?assertEqual('None', Suffix(<<"xe\x{301}"/utf8>>, <<"\x{301}"/utf8>>)),
     ?assertEqual('None', Suffix(<<"a\r\n">>, <<"\n">>)).
 
+%% report Appendix E.5: `lines` splits the bytes over a function of the
+%% host's, and `stripSuffix` counts its suffix back from the text's end
+%% over the private last grapheme, and each answers as it did when `lines`
+%% split the graphemes and `stripSuffix` sliced the text from its start,
+%% the old definitions written here over `split`, `slice` and `size`: for
+%% the cases named, and for every text of up to three pieces from places
+%% text is hard, with each of its tails by code point and a few strings
+%% beside as the suffix. Written with the change (the log's *The Round's
+%% Library Functions Family*)
+string_lines_and_strip_suffix_as_before_test() ->
+    String = ern_named:functions('ern@string'),
+    {Lines, Strip, Ends} = {String(lines), String(stripSuffix), String(endsWith)},
+    Old = #{split => String(split), slice => String(slice), size => String(size)},
+    Named = [<<"a\nb\n">>, <<"a\r\nb">>, <<"a\n\n">>, <<"\n">>, <<"\r\r\n">>, <<"a\r">>,
+             <<"\r\n\r\n">>, <<"é\x{301}\nx"/utf8>>, <<>>, <<"\n\x{301}x\r\n\x{301}"/utf8>>],
+    ?assertEqual([<<"a">>, <<>>], Lines(<<"a\n\n">>)),
+    ?assertEqual([<<"\r">>], Lines(<<"\r\r\n">>)),
+    Pieces = [<<"a">>, <<" ">>, <<"\r">>, <<"\n">>, <<"\x{301}"/utf8>>, <<"é"/utf8>>,
+              <<"\x{1F1F8}"/utf8>>, <<"\x{1F1EA}"/utf8>>, <<"\x{1100}"/utf8>>,
+              <<"\x{1161}"/utf8>>, <<"\x{11A8}"/utf8>>, <<"\x{600}"/utf8>>,
+              <<"\x{200D}"/utf8>>, <<"\x{1F468}"/utf8>>, <<"\x{915}"/utf8>>, <<"\x{94D}"/utf8>>],
+    Texts = Named ++ [iolist_to_binary(Chosen)
+                      || Count <- [1, 2, 3], Chosen <- chosen(Pieces, Count)],
+    [?assertEqual({Text, old_lines(Old, Text)}, {Text, Lines(Text)}) || Text <- Texts],
+    NamedSuffixes =
+        [{<<"e\x{301}"/utf8>>, <<"\x{301}"/utf8>>},
+         {<<"a\r\n">>, <<"\n">>},
+         {<<"\x{1F1F8}\x{1F1EA}\x{1F1F8}\x{1F1EA}"/utf8>>, <<"\x{1F1F8}\x{1F1EA}"/utf8>>},
+         {<<"\x{1F1F8}\x{1F1EA}\x{1F1F8}\x{1F1EA}"/utf8>>, <<"\x{1F1EA}\x{1F1F8}\x{1F1EA}"/utf8>>},
+         {<<"\x{1100}\x{1161}\x{11A8}"/utf8>>, <<"\x{11A8}"/utf8>>},
+         {<<"\x{1100}\x{1161}\x{11A8}"/utf8>>, <<"\x{1100}\x{1161}\x{11A8}"/utf8>>},
+         {<<"中文字"/utf8>>, <<"文字"/utf8>>},
+         {<<"中文字"/utf8>>, <<"字字"/utf8>>},
+         {<<"page">>, <<"page.md">>},
+         {<<"page.md">>, <<"page.md">>},
+         {<<"page.md">>, <<>>},
+         {<<>>, <<>>}],
+    ?assertEqual({'Some', <<"中"/utf8>>}, Strip(<<"中文字"/utf8>>, <<"文字"/utf8>>)),
+    ?assertEqual('None', Strip(<<"\x{1100}\x{1161}\x{11A8}"/utf8>>, <<"\x{11A8}"/utf8>>)),
+    Pairs = NamedSuffixes
+        ++ [{Text, Suffix} || Text <- Texts,
+                              Suffix <- tails(Text) ++ [<<"\n">>, <<"\x{301}"/utf8>>, <<"aa">>,
+                                                        <<"\x{1F1F8}\x{1F1EA}"/utf8>>]],
+    [?assertEqual({Text, Suffix, old_strip_suffix(Old, Text, Suffix)},
+                  {Text, Suffix, Strip(Text, Suffix)})
+     || {Text, Suffix} <- Pairs],
+    [?assertEqual(Strip(Text, Suffix) =/= 'None', Ends(Text, Suffix)) || {Text, Suffix} <- Pairs].
+
+%% Every list of Count of the pieces, a piece chosen again among them.
+chosen(_, 0) -> [[]];
+chosen(Pieces, Count) -> [[Piece | Rest] || Piece <- Pieces, Rest <- chosen(Pieces, Count - 1)].
+
+%% The text after each of its code points, the whole and the empty among
+%% them.
+tails(Text) ->
+    Chars = unicode:characters_to_list(Text),
+    [unicode:characters_to_binary(lists:nthtail(Count, Chars))
+     || Count <- lists:seq(0, length(Chars))].
+
+%% `lines` as it was written over the graphemes' split.
+old_lines(_, <<>>) ->
+    [];
+old_lines(#{split := Split}, Text) ->
+    Parts = lists:append([Split(Part, <<"\n">>) || Part <- Split(Text, <<"\r\n">>)]),
+    case lists:last(Parts) of
+        <<>> -> lists:droplast(Parts);
+        _ -> Parts
+    end.
+
+%% `stripSuffix` as it was written, the text sliced from its start to as
+%% many graphemes before its end as the suffix holds.
+old_strip_suffix(#{slice := Slice, size := Size}, Text, Suffix) ->
+    case binary:longest_common_suffix([Text, Suffix]) =:= byte_size(Suffix) of
+        true ->
+            Before = Slice(Text, 0, Size(Text) - Size(Suffix)),
+            case byte_size(Before) + byte_size(Suffix) =:= byte_size(Text) of
+                true -> {'Some', Before};
+                false -> 'None'
+            end;
+        false ->
+            'None'
+    end.
+
 %% report Appendix E.5: a search finds no carriage return in a carriage
 %% return and a line feed, and a code point is found through `toList`
 string_code_point_test() ->
@@ -649,6 +732,14 @@ char_test() ->
     ?assertEqual(true, Char(isAsciiDigit)($7)),
     ?assertEqual(false, Char(isAsciiDigit)(16#663)),
     ?assertEqual(false, Char(isAsciiDigit)($a)),
+    %% the letters A to Z and a to z, and no other script's
+    ?assertEqual(true, Char(isAsciiLetter)($A)),
+    ?assertEqual(true, Char(isAsciiLetter)($z)),
+    ?assertEqual(false, Char(isAsciiLetter)($[)),
+    ?assertEqual(false, Char(isAsciiLetter)($`)),
+    ?assertEqual(false, Char(isAsciiLetter)($7)),
+    ?assertEqual(false, Char(isAsciiLetter)(16#C5)),
+    ?assertEqual(false, Char(isAsciiLetter)(16#212A)),
     ?assertEqual(true, Char(isAlpha)($z)),
     ?assertEqual(true, Char(isAlpha)(16#4E2D)),
     ?assertEqual(false, Char(isAlpha)($1)),

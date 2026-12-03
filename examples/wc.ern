@@ -82,9 +82,11 @@ fn errorText(error : Io.Error) : String =
     }
 
 // The lines counted as `wc` counts them, by their line feeds, so that a
-// last line with none counts for none.
+// last line with none counts for none. A line feed is found among the
+// `Char`s, since a search of the text finds none inside a carriage return
+// and a line feed, which are one grapheme (report Appendix E.5).
 fn measured(text : String, size : Int) : Counts =
-    Counts(lines = List.size(String.split(text, "\n")) - 1,
+    Counts(lines = List.size(List.filter(String.toList(text), fn(char) = char == '\n')),
            words = List.size(String.words(text)),
            bytes = size)
 
