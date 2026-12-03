@@ -212,7 +212,7 @@ An Erlang module that a `foreign fn` names (§8.4) is the host's own, a module o
 
 The module's initializers (§8.5) run first, in the entry process, which then runs the tests; a service binding among them starts its service and offers it as under `ern run` (§6.5, §8.7). It prints each test's line as the test ends: the test's name with `passed`, with `failed` and the text of `Test.Failed`, with `faulted` and the cause, followed by what follows a cause in `ern run`'s line (below), or with `killed` where the test's process is killed.
 
-`ern test` runs the module's doc examples too (Appendix E.0 shape rule 6), after its tests, each as a case named by the declaration it documents and the example's number among that declaration's, `List.take example 2`, a member's by its heading (§11.4), `List(a) <> List(a) example 1`, and the module's own as `module List example 1`.
+`ern test` runs the module's doc examples too (Appendix E.0 shape rule 6), after its tests, each as a case named by the declaration it documents and the example's number among that declaration's, `List.take example 2`, a member's by its heading (§11.4), `List(a) <> List(a) example 1`, and the module's own as `module List example 1`. The module's own run first, then each declaration's in the order the module writes the declarations.
 
 An example's declarations are the longest run of its first paragraphs, its lines between empty lines, short of its last paragraph, that parses as a module's declarations, and the paragraphs after them are its body; where no run parses so, the whole example is its body.
 
@@ -429,7 +429,7 @@ Where nothing is typed, the candidates are the names the session declares, the m
 
 `Shift-Tab` on a name, the whole name the cursor stands in, shows the first line of its documentation's code block, its first section's where it has two, its first sentence (§11.4), and the version it appeared in, and its documentation (§11.4) when pressed again.
 
-A name's documentation is its declaration's section of §11.4's page, headed by the name as the session writes it, a member's by its form (§11.4), and showing its declaration in the session's names, a function's as the page shows it. A constructor's documentation is its type's. A module's is the head of its page: the title, the version, and the module's doc block. A name that is both a type and a module has both, the type's section first. A member's name, `Int.+` or `Main.Stack.compare`, has the member's section, and the section of the value of that name after it where the module of the type's name exports one. A namespace that is neither lists what it holds, each name with its type. A name bound by a `let` at the prompt has its name and type alone. `:doc` shows the same documentation.
+A name's documentation is its declaration's section of §11.4's page, headed by the name as the session writes it, a member's by its form (§11.4), and showing its declaration in the session's names, a function's as the page shows it. A constructor's documentation is its type's. A module's is the head of its page: the title, the version, and the module's doc block. A name that is both a type and a module has both, the type's section first. A member's name, `Int.+` or `Main.Stack.compare`, has the member's section, after the section of the value of that name where the module of the type's name exports one. A namespace that is neither lists what it holds, each name with its type. A name bound by a `let` at the prompt has its name and type alone. `:doc` shows the same documentation.
 
 #### 11.2.12 Rendering
 

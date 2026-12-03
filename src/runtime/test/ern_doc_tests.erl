@@ -345,18 +345,33 @@ released("src/" ++ Relative) -> Relative;
 released(Relative) -> Relative.
 
 %% A declaration's kind and its name, a function's as its qualified name
-%% has it past its module's, so that a tag holds one whatever its
-%% spelling: in int.ern `fn Int.compare` and a tag's `fn compare` are both
-%% `compare`, the module sharing the type's namespace (report §4.8).
+%% has it past its module's, a member's its type's name and its own
+%% (Appendix H), so that a tag holds one whatever its spelling: a tag's
+%% `fn compare` in int.ern, written when a prelude type's module declared
+%% its members without the type's name, is `fn Int.compare`, which the
+%% module now writes (report §4.8).
 held(Namespace, {"fn", Written}) ->
     {MemberOf, Name} = case string:split(Written, ".") of
-                           [Plain] -> {undefined, Plain};
+                           [Plain] -> {written_member(Namespace, Plain), Plain};
                            [Type, Member] -> {list_to_atom(Type), Member}
                        end,
     Qualified = ern_canonical:qualified(Namespace, MemberOf, list_to_atom(Name)),
     {"fn", ern_namespace:text(lists:nthtail(length(Namespace), Qualified))};
 held(_, Key) ->
     Key.
+
+%% The type a plain name of a member's form is a member of in a prelude
+%% type's module, as the releases before the type's name wrote them;
+%% undefined for any other name.
+written_member([TypeName] = Namespace, Plain) ->
+    IsMember = lists:member(Plain, ["compare", "negate"])
+        orelse not lists:member(hd(Plain), lists:seq($a, $z) ++ lists:seq($A, $Z) ++ "_"),
+    case IsMember andalso ern_prelude:is_type_module(Namespace) of
+        true -> TypeName;
+        false -> undefined
+    end;
+written_member(_, _) ->
+    undefined.
 
 declaration_key(#fn_declaration{} = Declaration) -> {"fn", hd(declaration_names(Declaration))};
 declaration_key(#foreign_fn_declaration{} = Declaration) ->

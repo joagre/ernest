@@ -8,7 +8,7 @@
 -module(ern_prelude).
 
 -export([equality_params/1, builtin_types/0, is_builtin/1, declared_types/0, values/0,
-         signature/1, parameters/1, member_types/0, is_type_module/1, is_member/1,
+         signature/1, parameters/1, member_types/0, is_type_module/1,
          is_runtime_ordered/1, docs/0,
          stdlib_interfaces/0, stdlib_files/0, stdlib_directory/0, set_stdlib_directory/1]).
 
@@ -609,31 +609,31 @@ values() ->
       ```
       """/utf8>>},
      %% §9.6 operations required by the language, documented by their modules
-     {['Int', '+'], "(Int, Int) -> Int", none, module},
-     {['Int', '-'], "(Int, Int) -> Int", none, module},
-     {['Int', '*'], "(Int, Int) -> Int", none, module},
-     {['Int', '/'], "(Int, Int) -> Int", none, module},
-     {['Int', '%'], "(Int, Int) -> Int", none, module},
-     {['Int', negate], "(Int) -> Int", none, module},
-     {['Float', '+'], "(Float, Float) -> Float", none, module},
-     {['Float', '-'], "(Float, Float) -> Float", none, module},
-     {['Float', '*'], "(Float, Float) -> Float", none, module},
-     {['Float', '/'], "(Float, Float) -> Float", none, module},
-     {['Float', negate], "(Float) -> Float", none, module},
-     {['String', '<>'], "(String, String) -> String", none, module},
-     {['List', '<>'], "(List(a), List(a)) -> List(a)", none, module},
-     {['Bytes', '<>'], "(Bytes, Bytes) -> Bytes", none, module},
-     {['Path', '<>'], "(Path, Path) -> Path", none, module},
-     {['Int', compare], "(Int, Int) -> Ordering", none, module},
-     {['Float', compare], "(Float, Float) -> Ordering", none, module},
-     {['String', compare], "(String, String) -> Ordering", none, module},
-     {['Char', compare], "(Char, Char) -> Ordering", none, module},
-     {['Bool', compare], "(Bool, Bool) -> Ordering", none, module},
-     {['List', compare], "(List(a), List(a)) -> Ordering needs a.compare", none, module},
-     {['Optional', compare], "(Optional(a), Optional(a)) -> Ordering needs a.compare",
+     {['Int', 'Int.+'], "(Int, Int) -> Int", none, module},
+     {['Int', 'Int.-'], "(Int, Int) -> Int", none, module},
+     {['Int', 'Int.*'], "(Int, Int) -> Int", none, module},
+     {['Int', 'Int./'], "(Int, Int) -> Int", none, module},
+     {['Int', 'Int.%'], "(Int, Int) -> Int", none, module},
+     {['Int', 'Int.negate'], "(Int) -> Int", none, module},
+     {['Float', 'Float.+'], "(Float, Float) -> Float", none, module},
+     {['Float', 'Float.-'], "(Float, Float) -> Float", none, module},
+     {['Float', 'Float.*'], "(Float, Float) -> Float", none, module},
+     {['Float', 'Float./'], "(Float, Float) -> Float", none, module},
+     {['Float', 'Float.negate'], "(Float) -> Float", none, module},
+     {['String', 'String.<>'], "(String, String) -> String", none, module},
+     {['List', 'List.<>'], "(List(a), List(a)) -> List(a)", none, module},
+     {['Bytes', 'Bytes.<>'], "(Bytes, Bytes) -> Bytes", none, module},
+     {['Path', 'Path.<>'], "(Path, Path) -> Path", none, module},
+     {['Int', 'Int.compare'], "(Int, Int) -> Ordering", none, module},
+     {['Float', 'Float.compare'], "(Float, Float) -> Ordering", none, module},
+     {['String', 'String.compare'], "(String, String) -> Ordering", none, module},
+     {['Char', 'Char.compare'], "(Char, Char) -> Ordering", none, module},
+     {['Bool', 'Bool.compare'], "(Bool, Bool) -> Ordering", none, module},
+     {['List', 'List.compare'], "(List(a), List(a)) -> Ordering needs a.compare", none, module},
+     {['Optional', 'Optional.compare'], "(Optional(a), Optional(a)) -> Ordering needs a.compare",
       none, module},
-     {['Either', compare], "(Either(e, a), Either(e, a)) -> Ordering needs e.compare, a.compare",
-      none, module},
+     {['Either', 'Either.compare'],
+      "(Either(e, a), Either(e, a)) -> Ordering needs e.compare, a.compare", none, module},
      {[fault], "(String) -> a", [cause],
       <<"""
       Ends the calling process with `cause`. It has every type, so it stands
@@ -714,16 +714,6 @@ member_types() ->
 -spec is_type_module([atom()]) -> boolean().
 is_type_module([TypeName]) -> lists:member(TypeName, member_types());
 is_type_module(_) -> false.
-
-%% Report §4.2, §4.5: whether a qualified name is a member a prelude type
-%% has, its compare, its negate or an operator, which its module declares
-%% and no expression names: `Int.compare`, and not `Address.compare`.
--spec is_member([atom()]) -> boolean().
-is_member([_, Name] = QualifiedName) ->
-    lists:member(Name, [compare, negate | ?USEROPS])
-        andalso lists:keymember(QualifiedName, 1, values());
-is_member(_) ->
-    false.
 
 %% Report §9.6, §6.3: whether `<`, `<=`, `>` and `>=` on the prelude type
 %% of no argument named TypeName are the runtime's own ordering, with which

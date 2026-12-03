@@ -3,7 +3,7 @@
 %% read: how it is built from a checked module, and how it is read back.
 -module(ern_docs).
 
--export([chunk_name/0, read/1, build/4, member_form/4]).
+-export([chunk_name/0, read/1, build/4, member_form/4, member_heading/3]).
 
 -include_lib("parser/include/ern_ast.hrl").
 -include_lib("checker/include/ern_types.hrl").
@@ -34,8 +34,9 @@ read(Beam) ->
 %% member's its form (member_form/4), its doc block verbatim, and, for a
 %% type, its constructors and their fields in the metadata, an abstract
 %% type's marked private, for a function its parameters' names, and for a
-%% member its type's name and its own, so a reader of the chunk needs no
-%% markdown. SourceName is the source file's name.
+%% member its type as its first operand has it, its name and its heading
+%% (member_heading/3), so a reader of the chunk needs no markdown.
+%% SourceName is the source file's name.
 -spec build([atom()], [tuple()], ern_typecheck:env(), binary()) -> tuple().
 build(Namespace, Declarations, Env, SourceName) ->
     ModuleDoc = case [Text || #module_doc{text = Text} <- Declarations] of
@@ -48,58 +49,47 @@ build(Namespace, Declarations, Env, SourceName) ->
 
 doc_entry(Declaration, Namespace, Env) ->
     {Line, _, _} = ern_diagnostic:span(ern_ast:span(Declaration)),
-    Member = member(Declaration),
-    {doc_key(Declaration, Namespace), erl_anno:new(Line),
+    {Key, Member} = doc_key(Declaration, Env),
+    {Key, erl_anno:new(Line),
      doc_signature(Declaration, Member, ern_namespace:text(Namespace) ++ ".", Env),
      case doc_of(Declaration) of
          undefined -> none;
          Doc -> #{<<"en">> => Doc}
      end,
      case doc_exported(Declaration) of
-         true -> doc_meta(Declaration, Member);
-         false -> (doc_meta(Declaration, Member))#{private => true}
+         true -> doc_meta(Declaration, Member, Env);
+         false -> (doc_meta(Declaration, Member, Env))#{private => true}
      end}.
 
-%% Report §4.5, §11.4: the type a declaration is a member of, and the
-%% member, `{'Point', compare}` for `fn Point.compare` and `{'Int', '+'}`
-%% for `fn Int.+` in int.ern; none for any other declaration.
-member(#fn_declaration{member_of = MemberOf, name = Name}) when MemberOf =/= undefined ->
-    {MemberOf, Name};
-member(#foreign_fn_declaration{member_of = MemberOf, name = Name}) when MemberOf =/= undefined ->
-    {MemberOf, Name};
-member(_) ->
-    none.
-
 %% A type declaration is a type entry; everything else is a function entry,
-%% under its Ernest name, its qualified name past the module's namespace,
-%% a member's its type's and its own joined by `.` and, in a prelude type's
-%% module, which shares the type's namespace, its own alone, `compare` for
-%% `fn Int.compare` (§4.8); and the arity of its unit's function, a
-%% requirement's members after its parameters (report §4.9). The unit names
-%% its functions by their position (§11.1); the documentation names them as
-%% the program does. The names the host gives every module, `module_info`
-%% and `record_info`, get a `$`, as no Ernest name can spell, so that the
-%% host's own documentation tools, which read the chunk, do not take one
-%% for the host's function.
-doc_key(#type_declaration{name = Name, params = Params}, _) -> {type, Name, length(Params)};
+%% under its Ernest name, its qualified name as the checker keys it past
+%% the module's namespace, a member's its type's name and its own joined by
+%% `.`, `Int.compare` for `fn Int.compare` in int.ern too (Appendix H); and
+%% the arity of its unit's function, a requirement's members after its
+%% parameters (report §4.9); with the member the checker takes the
+%% declaration for, its type's qualified name and its own, or none. The
+%% unit names its functions by their position (§11.1); the documentation
+%% names them as the program does. The names the host gives every module,
+%% `module_info` and `record_info`, get a `$`, as no Ernest name can spell,
+%% so that the host's own documentation tools, which read the chunk, do
+%% not take one for the host's function.
+doc_key(#type_declaration{name = Name, params = Params}, _) ->
+    {{type, Name, length(Params)}, none};
 doc_key(#abstract_declaration{declaration = #type_declaration{name = Name, params = Params}}, _) ->
-    {type, Name, length(Params)};
+    {{type, Name, length(Params)}, none};
 doc_key(#foreign_type_declaration{name = Name, params = Params}, _) ->
-    {type, Name, length(Params)};
-doc_key(#fn_declaration{member_of = MemberOf, name = Name, params = Params,
-                        requirement = Requirement}, Namespace) ->
-    {function, ernest_name(Namespace, MemberOf, Name), length(Params) + length(Requirement)};
-doc_key(#foreign_fn_declaration{member_of = MemberOf, name = Name, params = Params,
-                                scheme = #scheme{requirement = Requirement}}, Namespace) ->
-    {function, ernest_name(Namespace, MemberOf, Name), length(Params) + length(Requirement)};
-doc_key(#let_declaration{name = Name}, Namespace) ->
-    {function, ernest_name(Namespace, undefined, Name), 0}.
+    {{type, Name, length(Params)}, none};
+doc_key(#fn_declaration{params = Params, requirement = Requirement} = Declaration, Env) ->
+    function_key(Declaration, length(Params) + length(Requirement), Env);
+doc_key(#foreign_fn_declaration{params = Params, scheme = #scheme{requirement = Requirement}}
+            = Declaration, Env) ->
+    function_key(Declaration, length(Params) + length(Requirement), Env);
+doc_key(#let_declaration{} = Declaration, Env) ->
+    function_key(Declaration, 0, Env).
 
-ernest_name(Namespace, MemberOf, Name) ->
-    case lists:nthtail(length(Namespace), ern_canonical:qualified(Namespace, MemberOf, Name)) of
-        [Plain] -> function_atom(Plain);
-        [Type, Member] -> list_to_atom(atom_to_list(Type) ++ "." ++ atom_to_list(Member))
-    end.
+function_key(Declaration, Arity, Env) ->
+    {QualifiedName, Member} = ern_typecheck:declared_member(Declaration, Env),
+    {{function, function_atom(lists:last(QualifiedName)), Arity}, Member}.
 
 function_atom(module_info) -> 'module_info$';
 function_atom(record_info) -> 'record_info$';
@@ -107,7 +97,8 @@ function_atom(Name) -> Name.
 
 doc_signature(#fn_declaration{params = Params, scheme = Scheme}, {_, Member}, _, Env) ->
     member_signature(Member, Params, Scheme, Env);
-doc_signature(#foreign_fn_declaration{params = Params, scheme = Scheme}, {_, Member}, _, Env) ->
+doc_signature(#foreign_fn_declaration{params = Params, scheme = Scheme}, {_, Member}, _,
+              Env) ->
     member_signature(Member, Params, Scheme, Env);
 doc_signature(Declaration, none, Prefix, Env) ->
     [unicode:characters_to_binary(Line)
@@ -136,28 +127,51 @@ member_form(Member, Params, #scheme{type = {tfn, [First | _], _, Result}} = Sche
     {Type, lists:flatten([Applied, " : ", ern_types:format_scheme(Scheme#scheme{type = Result},
                                                                   TypeState)])}.
 
+%% Report §11.4, §11.2: a member's heading, the form a program writes at
+%% its type with each operand written as its type, its variables named as
+%% the declaration names them, `Int + Int`, `compare(List(a), List(a))`,
+%% `-Int`, each name printed under TypeState: a page's as a caller writes
+%% it, from the root, `Geo.Vec(Int) + Geo.Vec(Int)`, and `:doc`'s as the
+%% session writes it.
+-spec member_heading(atom(), #scheme{}, ern_types:type_state()) -> string().
+member_heading(Member, #scheme{type = {tfn, Operands, _, _}} = Scheme, TypeState) ->
+    Texts = [ern_types:format_scheme(Scheme#scheme{type = Operand, requirement = []}, TypeState)
+             || Operand <- Operands],
+    lists:flatten(case {Member, Texts} of
+                      {compare, [Left, Right]} -> ["compare(", Left, ", ", Right, ")"];
+                      {negate, [Operand]} -> ["-", Operand];
+                      {Operator, [Left, Right]} -> [Left, " ", atom_to_list(Operator), " ", Right]
+                  end).
+
 %% The parameter list as the module writes it, for the shell's completion,
 %% and a type's documented parts, for a reader that renders them itself;
 %% `private` marks a declaration the module does not export (report §11.4),
 %% and the constructors of an abstract type, which its module keeps
 %% (§4.4), whose doc blocks `ern test` runs the examples of (§11.2) and a
 %% page leaves out.
-doc_meta(#fn_declaration{params = Params}, Member) -> member_meta(param_names(Params), Member);
-doc_meta(#foreign_fn_declaration{params = Params}, Member) ->
-    member_meta(param_names(Params), Member);
-doc_meta(#type_declaration{constructors = Constructors}, none) ->
+doc_meta(#fn_declaration{params = Params, scheme = Scheme}, Member, Env) ->
+    member_meta(param_names(Params), Member, Scheme, Env);
+doc_meta(#foreign_fn_declaration{params = Params, scheme = Scheme}, Member, Env) ->
+    member_meta(param_names(Params), Member, Scheme, Env);
+doc_meta(#type_declaration{constructors = Constructors}, none, _) ->
     #{items => [constructor_item(Constructor) || Constructor <- Constructors]};
 doc_meta(#abstract_declaration{declaration = #type_declaration{constructors = Constructors}},
-         none) ->
+         none, _) ->
     #{items => [(constructor_item(Constructor))#{private => true}
                 || Constructor <- Constructors]};
-doc_meta(_, none) -> #{}.
+doc_meta(_, none, _) -> #{}.
 
-%% A function's parameters' names, and a member's type and name, which a
-%% page orders the members by (report §11.4).
-member_meta(Names, none) -> #{params => Names};
-member_meta(Names, {Type, Member}) ->
-    #{params => Names, member => #{type => Type, name => Member}}.
+%% A function's parameters' names, and a member's type's name, which a page
+%% groups the members by, its name, which orders them, and its heading as a
+%% caller writes it, from the root (report §11.4).
+member_meta(Names, none, _, _) ->
+    #{params => Names};
+member_meta(Names, {TypeQualifiedName, Member}, Scheme, Env) ->
+    Heading = member_heading(Member, Scheme,
+                             ern_types:from_root(none, ern_typecheck:type_state(Env))),
+    #{params => Names,
+      member => #{type => lists:last(TypeQualifiedName), name => Member,
+                  heading => unicode:characters_to_binary(Heading)}}.
 
 %% A parameter's name as written; one that is not a plain variable shows
 %% as `_`, since the shell completes names and has no source to quote.

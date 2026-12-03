@@ -729,7 +729,7 @@ functions_named_by_position_test() ->
     %% '$init'/0 calls an initializer by the unit's name, which exports it
     ?assert(erlang:function_exported(Unit, '$3.init', 0)),
     ?assertEqual({'$4', 1}, ern_code:function(Unit, ['Numbered', twice])),
-    ?assertEqual({'$2', 2}, ern_code:function(Unit, ['Numbered', 'Box', compare])),
+    ?assertEqual({'$2', 2}, ern_code:function(Unit, ['Numbered', 'Box.compare'])),
     ?assertEqual({'$3', 0}, ern_code:function(Unit, ['Numbered', base])),
     ?assertEqual({'$6', 1}, ern_code:function(Unit, ['Numbered', backwards])),
     ?assertEqual(none, ern_code:function(Unit, ['Numbered', 'Box'])),
@@ -1353,8 +1353,10 @@ docs_chunk_keys_and_types_test() ->
 %% report §11.4, §4.5: the Docs chunk writes a member's form as its
 %% signature, the member applied to its parameters' names, a pattern's as
 %% `_`, its result and its requirement after them, and keeps its type and
-%% its name beside its parameters, by which a page orders it; a function
-%% keeps its head. Written with the form
+%% its name beside its parameters, by which a page orders it, and its
+%% heading, the form with each operand written as its type from the root,
+%% by which a page heads it; a function keeps its head. Written with the
+%% form
 docs_chunk_member_form_test() ->
     Namespace = ['Stacks'],
     Source = <<"export type Stack(a) = Stack(items : List(a))\n"
@@ -1371,12 +1373,17 @@ docs_chunk_member_form_test() ->
     {ok, {docs_v1, _, _, _, _, _, Entries}} = ern_docs:read(Beam),
     Functions = [{Name, Signature, Meta}
                  || {{function, Name, _}, _, Signature, _, Meta} <- Entries],
+    Member = fun(Type, Name, Heading) -> #{type => Type, name => Name, heading => Heading} end,
     ?assertEqual([{'Stack.compare', [<<"compare(left, right) : Ordering needs a.compare">>],
-                   #{params => [left, right], member => #{type => 'Stack', name => compare}}},
+                   #{params => [left, right],
+                     member => Member('Stack', compare,
+                                      <<"compare(Stacks.Stack(a), Stacks.Stack(a))">>)}},
                   {'Stack.<>', [<<"_ <> other : Stack(a)">>],
-                   #{params => ['_', other], member => #{type => 'Stack', name => '<>'}}},
+                   #{params => ['_', other],
+                     member => Member('Stack', '<>', <<"Stacks.Stack(a) <> Stacks.Stack(a)">>)}},
                   {'Point.negate', [<<"-point : Point">>],
-                   #{params => [point], member => #{type => 'Point', name => negate}}},
+                   #{params => [point],
+                     member => Member('Point', negate, <<"-Stacks.Point">>)}},
                   {size, [<<"Stacks.size(stack : Stack(a)) : Int">>], #{params => [stack]}}],
                  Functions).
 
@@ -4768,9 +4775,11 @@ prelude_targets_test() ->
 %% operation, with no function to call: Int's arithmetic and negate, the
 %% `<>` of String, List and Bytes, and `compare`, which applies its supply
 %% (report §3.10, §9.6).
-is_inline(['Int', compare]) -> false;
+is_inline(['Int', 'Int.compare']) -> false;
 is_inline(['Int', _]) -> true;
-is_inline([TypeName, '<>']) -> lists:member(TypeName, ['String', 'List', 'Bytes']);
+is_inline([TypeName, _] = QualifiedName) when TypeName =:= 'String'; TypeName =:= 'List';
+                                              TypeName =:= 'Bytes' ->
+    QualifiedName =:= ern_canonical:member_qualified([TypeName], '<>');
 is_inline([compare]) -> true;
 is_inline(_) -> false.
 

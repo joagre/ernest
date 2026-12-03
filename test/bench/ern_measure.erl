@@ -108,8 +108,10 @@ effect_kind({tvar, Id}, Quantified) ->
     end;
 effect_kind(_, _) -> process.
 
+%% A value's qualified name as a report prints it, a prelude type's member
+%% as `List.<>` (Appendix H).
 display(QualifiedName) ->
-    lists:join(".", [atom_to_list(Part) || Part <- QualifiedName]).
+    lists:join(".", [atom_to_list(Part) || Part <- ern_canonical:printed(QualifiedName)]).
 
 %% The standard library's interfaces and the libraries', each library's
 %% module loaded from its .erc and its shim on the code path, as a program's
@@ -440,7 +442,7 @@ small(_, _) -> false.
 matched('ern@crypto', bitXor) -> true;
 matched(_, _) -> false.
 
-member(compare) -> ern_named:function('ern@int', compare);
+member(compare) -> ern_named:function('ern@int', ['Int', compare]);
 member(show) -> any.
 
 %% The functions whose cost is their integer's length, measured on one of
@@ -471,10 +473,10 @@ value({tcon, ['Set'], [Element]}, Size, Types) ->
     (ern_named:function('ern@set', fromList))(elements(Element, Size, Types));
 value({tcon, ['OrderedSet', 'Set'], [Element]}, Size, Types) ->
     FromList = ern_named:function('ern@ordered_set', fromList),
-    FromList(elements(Element, Size, Types), ern_named:function('ern@int', compare));
+    FromList(elements(Element, Size, Types), ern_named:function('ern@int', ['Int', compare]));
 value({tcon, ['OrderedMap', 'Map'], [Key, Element]}, Size, Types) ->
     FromList = ern_named:function('ern@ordered_map', fromList),
-    FromList(pairs(Key, Element, Size, Types), ern_named:function('ern@int', compare));
+    FromList(pairs(Key, Element, Size, Types), ern_named:function('ern@int', ['Int', compare]));
 value({tcon, ['Random', 'Seed'], []}, _, _) -> (ern_named:function('ern@random', seed))(1);
 value({tcon, ['Foreign', 'Term'], []}, Size, _) -> lists:seq(1, Size);
 value({ttuple, Elements}, Size, Types) ->

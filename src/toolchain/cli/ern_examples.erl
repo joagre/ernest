@@ -61,8 +61,9 @@
 %% which unload/1 takes out once they have run.
 %%
 %% Report §11.2: an example is named by the declaration it documents and
-%% its number among that declaration's, `List.take example 2`, the
-%% module's own as `module List example 1` (documented/2); the fenced
+%% its number among that declaration's, `List.take example 2`, a member's
+%% by its heading, `List(a) <> List(a) example 1`, the module's own as
+%% `module List example 1` (documented/2); the fenced
 %% `ernest` blocks of a type's constructors and fields are the type's,
 %% after its own.
 %%
@@ -195,18 +196,22 @@ unload(Units) ->
 %% §11.2, §4.4). Report §11.2: the module's own is named `module` and the
 %% module's name, `module Shapes.Circle`, so that its examples' cases are
 %% not named as those of the type of its name that the module above it
-%% declares, `Shapes.Circle`.
+%% declares, `Shapes.Circle`; a member by its heading (§11.4), `List(a) <>
+%% List(a)`, which its documentation holds (ern_docs:member_heading/3).
 documented(Namespace, Beam) ->
     Module = ern_namespace:text(Namespace),
     case ern_docs:read(Beam) of
         {ok, {docs_v1, _, _, _, ModuleDoc, _, Entries}} ->
             [{["module ", Module], [{outside, Doc} || Doc <- texts([ModuleDoc])]}
-             | [{[Module, ".", atom_to_binary(Name)],
+             | [{entry_name(Module, Name, Meta),
                  [{where(Meta), Text} || Text <- texts([Doc])] ++ item_docs(Meta)}
                 || {{_Kind, Name, _Arity}, _, _, Doc, Meta} <- Entries]];
         {error, _} ->
             []
     end.
+
+entry_name(_Module, _Name, #{member := #{heading := Heading}}) -> Heading;
+entry_name(Module, Name, _Meta) -> [Module, ".", atom_to_binary(Name)].
 
 where(#{private := true}) -> inside;
 where(_) -> outside.
@@ -538,7 +543,7 @@ checked(Text, #example_module{namespace = Namespace, interfaces = Interfaces} = 
 %% among them.
 named(Declarations, #example_module{namespace = Namespace, uses = Uses, waiting = Waiting},
       {Find, Load, _LoadPath}) ->
-    Named = Find(Declarations) -- [Namespace],
+    Named = Find(Namespace, Declarations),
     try lists:foldl(fun(Module, Acc) -> Load(Module, Waiting, Acc) end, Uses, Named) of
         Loaded -> {ok, Loaded, interfaces(Loaded -- Uses)}
     catch

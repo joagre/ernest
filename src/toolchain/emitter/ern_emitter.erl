@@ -58,7 +58,8 @@
 %% made, its namespace the module's and its name the unit's (§11.1); own:
 %% the unit's definitions and foreign functions (#own{}); definition: the
 %% definition being compiled, {Position, Hash, QualifiedName}; declaration:
-%% its Ernest name, [Name] or [MemberOf, Name], which a spawn site names;
+%% its Ernest name, [Name] or a member's ['MemberOf.Name'], which a spawn
+%% site names;
 %% restrictions: each type variable of the definition its schemes
 %% quantify, by its number, with its restrictions, by which a check's
 %% cause prints it (§11.5).
@@ -1909,7 +1910,8 @@ supply_form({shown, Type, Abstract}, #emit_context{members = Members} = Context)
         [] -> {erl_syntax:abstract(Descriptor), Context};
         _ -> {holes_filled(Descriptor, Context), Context}
     end;
-supply_form({known, {named, [_, Member]} = Reference, []}, Context) ->
+supply_form({known, {named, [_, _] = QualifiedName} = Reference, []}, Context) ->
+    {_, Member} = ern_canonical:member_of(QualifiedName),
     member_value(Reference, Member, Context);
 %% report §3.10: a tuple's compare, the language's: its components compared
 %% in turn by their supplies, the first that is not Equal deciding
@@ -2077,18 +2079,19 @@ prelude_value(_, QualifiedName, _, Context) ->
     {Function, Arity} = primitive(QualifiedName),
     {remote_fun(ern_rt, Function, Arity), Context}.
 
-%% Report §9.6, §4.8, §4.9: a prelude type's member supplied as a value:
-%% Int's arithmetic and negate, and `<>`, inline as the operators are, and
-%% any other its type's module's function, of the member's arity.
-member_value({named, ['Int', negate]}, negate, Context) ->
+%% Report §9.6, §4.8, §4.9: a prelude type's member supplied as a value, by
+%% its qualified name (ern_canonical:member_qualified/2): Int's arithmetic
+%% and negate, and `<>`, inline as the operators are, and any other its
+%% type's module's function, of the member's arity.
+member_value({named, ['Int', _]}, negate, Context) ->
     {[Operand], Context1} = fresh_variables(1, "Operand", Context),
     Negated = erl_syntax:prefix_expr(erl_syntax:operator('-'), erl_syntax:variable(Operand)),
     {lambda([Operand], Negated), Context1};
-member_value({named, ['Int', Operator]}, Operator, Context)
+member_value({named, ['Int', _]}, Operator, Context)
   when Operator =:= '+'; Operator =:= '-'; Operator =:= '*'; Operator =:= '/';
        Operator =:= '%' ->
     operator_value(Operator, ['Int'], Context);
-member_value({named, [TypeName, '<>']}, '<>', Context) ->
+member_value({named, [TypeName, _]}, '<>', Context) ->
     operator_value('<>', [TypeName], Context);
 member_value(Reference, Member, Context) ->
     {member_fun(Reference, member_arity(Member), Context), Context}.
@@ -2152,7 +2155,9 @@ site(Source, #emit_context{unit = #unit{site_namespace = SiteNamespace,
                            declaration = Declaration}) ->
     case {site_name(Declaration, Unit), Source} of
         {_, none} ->
-            string_binary(ern_namespace:site_text(SiteNamespace ++ Declaration, none));
+            string_binary(ern_namespace:site_text(ern_canonical:printed(SiteNamespace
+                                                                        ++ Declaration),
+                                                  none));
         {input, {Line, _, _}} ->
             call_remote(ern_shell, input_site, [erl_syntax:atom(ErlangModule),
                                                 erl_syntax:integer(Line)]);
@@ -2164,14 +2169,15 @@ site(Source, #emit_context{unit = #unit{site_namespace = SiteNamespace,
 %% Declaration by, which its `.erc` records beside the declaration's form
 %% so that a peer it is shipped to writes them alike (§12.7): the
 %% qualified name under the unit's site namespace, a reload's version's
-%% `Counter$2.worker`, a session's input's `$Session2.start`; and an
+%% `Counter$2.worker`, a session's input's `$Session2.start`, a member's as
+%% a name prints it, `Int.compare` (ern_canonical:printed/1); and an
 %% input's expression, whose name the shell gives as the spawn runs,
 %% `input`.
 -spec site_name([atom() | binary()], #unit{}) -> [atom() | binary()] | input.
 site_name(['$input'], #unit{session_input = true}) ->
     input;
 site_name(Declaration, #unit{site_namespace = SiteNamespace}) ->
-    SiteNamespace ++ Declaration.
+    ern_canonical:printed(SiteNamespace ++ Declaration).
 
 %% Report §8.7, Appendix H: a service's message type's hash, of its
 %% canonical form.
@@ -2203,7 +2209,7 @@ binop('<>', {tcon, ['List'], _}, Left, Right, _) ->
 %% Report §9.6: `<>` on a prelude type whose module provides it in Ernest,
 %% `Path.<>`, a call of that module's, and a local call within it
 binop('<>', {tcon, [Name], _}, Left, Right, Context) ->
-    member_call({named, [Name, '<>']}, [Left, Right], Context);
+    member_call({named, ern_canonical:member_qualified([Name], '<>')}, [Left, Right], Context);
 binop('==', _, Left, Right, _) -> erl_syntax:infix_expr(Left, erl_syntax:operator('=:='), Right);
 binop('!=', _, Left, Right, _) -> erl_syntax:infix_expr(Left, erl_syntax:operator('=/='), Right);
 binop('&&', _, Left, Right, _) ->
@@ -2243,8 +2249,10 @@ negate(_, Form) -> erl_syntax:prefix_expr(erl_syntax:operator('-'), Form).
 member_applied({required, {variable, Number}, Member}, Args, Context) ->
     Function = erl_syntax:variable(member_variable(Number, Member, Context)),
     {erl_syntax:application(Function, Args), Context};
-member_applied({known, {named, [TypeName, compare]}, []} = Supply, [Left, Right], Context) ->
-    case ern_prelude:is_runtime_ordered(TypeName) of
+member_applied({known, {named, [TypeName, _] = QualifiedName}, []} = Supply, [Left, Right],
+               Context) ->
+    case ern_canonical:member_of(QualifiedName) =:= {[TypeName], compare}
+             andalso ern_prelude:is_runtime_ordered(TypeName) of
         true -> host_compare({tcon, [TypeName], []}, Left, Right, Context);
         false -> known_applied(Supply, [Left, Right], Context)
     end;

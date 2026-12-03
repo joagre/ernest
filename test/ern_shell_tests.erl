@@ -1053,6 +1053,79 @@ shared_namespace() ->
     ?assertMatch({_, _}, binary:match(Bytes, <<"Main.Stack.push : (Main.Stack, Int)">>)),
     ?assertMatch({_, _}, binary:match(Bytes, <<"Main.Stack.size : (Main.Stack) -> Int">>)).
 
+%% report §11.2, §11.4, §4.2: a member's name has the member's section,
+%% headed by its form, after the section of the value of that name where
+%% the module of the type's name exports one, and `Shift-Tab`'s brief is
+%% the first section's, the value's, the page pressed again both; a
+%% member's name with no such value has the member's section alone; and
+%% `:browse` lists the members after the functions, in their page's order,
+%% each run of members whose operands have one type under a line naming
+%% that type. Written with the rule
+member_beside_module_value_doc_test_() ->
+    ern_harness:counted_test({waits, 6}, fun member_beside_module_value_doc/0).
+
+member_beside_module_value_doc() ->
+    SourceRoot = ern_helpers:tmp("ern_root_"),
+    ok = filelib:ensure_path(filename:join(SourceRoot, "main")),
+    ok = file:write_file(filename:join(SourceRoot, "main.ern"),
+                         "export type Stack = Stack(items : List(Int))\n"
+                         "\n"
+                         "/// By size.\n"
+                         "export fn Stack.compare(left : Stack, right : Stack) : Ordering =\n"
+                         "    compare(List.size(left.items), List.size(right.items))\n"
+                         "\n"
+                         "/// Both stacks' items.\n"
+                         "export fn Stack.<>(left : Stack, right : Stack) : Stack =\n"
+                         "    Stack(items = left.items <> right.items)\n"
+                         "\n"
+                         "export type Pair = Pair(Int)\n"
+                         "\n"
+                         "export fn Pair.compare(left : Pair, right : Pair) : Ordering = Equal\n"
+                         "\n"
+                         "export fn empty() : Stack = Stack(items = [])\n"),
+    ok = file:write_file(filename:join([SourceRoot, "main", "stack.ern"]),
+                         "/// The module's own order.\n"
+                         "export fn compare(left : Main.Stack, right : Main.Stack) : Ordering ="
+                         " Greater\n"),
+    {0, Output} = source_root_session(SourceRoot, [":load Main.Stack\n",
+                                                   ":doc Main.Stack.compare\n",
+                                                   ":doc Main.Stack.<>\n",
+                                                   ":browse Main\n"]),
+    Value = <<"> Main.Stack.compare\n\n"
+              "    Main.Stack.compare(left : Main.Stack, right : Main.Stack) : Ordering\n\n"
+              "The module's own order.\n">>,
+    Member = <<"compare(Main.Stack, Main.Stack)\n\n"
+               "    compare(left, right) : Ordering\n\n"
+               "By size.\n">>,
+    {ValueAt, _} = binary:match(Output, Value),
+    {MemberAt, _} = binary:match(Output, Member),
+    ?assert(ValueAt < MemberAt),
+    ?assertMatch({_, _}, binary:match(Output, <<"> Main.Stack <> Main.Stack\n\n"
+                                                "    left <> right : Main.Stack\n\n"
+                                                "Both stacks' items.\n">>)),
+    ?assertMatch({_, _}, binary:match(Output, <<"\nMain.empty() : Main.Stack\n"
+                                                "Main.Stack\n"
+                                                "    compare(left, right) : Ordering\n"
+                                                "    left <> right : Main.Stack\n"
+                                                "Main.Pair\n"
+                                                "    compare(left, right) : Ordering\n">>)),
+    ShiftTab = "1b5b5a",
+    Bytes = pty(alone(filename:absname("../bin/ern") ++ " shell --source-root " ++ SourceRoot),
+                [{expect, "> "},
+                 {send, hex(":load Main.Stack\r")},
+                 {expect, "Main.Stack, compiled"},
+                 {send, hex("Main.Stack.compare") ++ ShiftTab},
+                 {expect, "The module's own order."},
+                 {send, ShiftTab},                        % again: the page
+                 {expect, "By size."},
+                 {send, "03"},
+                 {send, "04"}],
+                {60, 100}),
+    [Brief, Page] = binary:split(Bytes, <<"The module's own order.">>),
+    ?assertMatch({_, _}, binary:match(Brief, <<"Main.Stack.compare(left : Main.Stack,">>)),
+    ?assertEqual(nomatch, binary:match(Brief, <<"compare(left, right)">>)),
+    ?assertMatch({_, _}, binary:match(Page, <<"compare(Main.Stack, Main.Stack)">>)).
+
 %% report §11.2: a `let` with a pattern whose line ends unfinished takes
 %% the next line, as any input does. A regression test: `let #(a, b) =` ran
 %% alone, with the parser's error, and its next line as an input of its own
@@ -5981,12 +6054,13 @@ held_another_help() ->
     ?assertEqual(nomatch, binary:match(Output, <<"puts it in scope">>)).
 
 %% report §11.2, §11.4, §4.5: `:doc` of a member of a module's type shows it
-%% as the module's page shows it, in the form a program writes, its
-%% parameters named. A regression test, written after the code: the member's
-%% parameters were sought in the compiled module of `Shape.Point`, which is
-%% none, and its declaration was shown by its type alone; and the member was
-%% shown as a call of its qualified name, which the language refuses. It
-%% does not cover `Shift-Tab`, which reads the same page
+%% as the module's page shows it, headed by its form with each operand
+%% written as its type, in the form a program writes, its parameters named.
+%% A regression test, written after the code: the member's parameters were
+%% sought in the compiled module of `Shape.Point`, which is none, and its
+%% declaration was shown by its type alone; and the member was shown as a
+%% call of its qualified name, which the language refuses. It does not
+%% cover `Shift-Tab`, which reads the same page
 member_doc_test_() ->
     ern_harness:counted_test({waits, 1}, fun member_doc/0).
 
@@ -5998,7 +6072,7 @@ member_doc() ->
                           "export fn Point.compare(left : Point, right : Point) : Ordering =\n",
                           "    compare(left.x, right.x)\n"]),
     {0, Output} = source_root_session(Dir, ":load Shape\n:doc Shape.Point.compare\n"),
-    ?assertMatch({_, _}, binary:match(Output, <<"> Shape.Point.compare\n\n"
+    ?assertMatch({_, _}, binary:match(Output, <<"> compare(Shape.Point, Shape.Point)\n\n"
                                                 "    compare(left, right) : Ordering\n\n"
                                                 "Orders two points by x.">>)).
 
@@ -6056,9 +6130,9 @@ shown_bytes() ->
 %% function, a type, and a value, and still finds an operation
 %% in its type's module. A regression test: the prelude had none, and `:doc
 %% monitor` said "no documentation". Report §11.4: a member's page shows it
-%% in the form a program writes, under its qualified name; a regression
-%% test: the page showed a call of `Int.compare`, which the language
-%% refuses
+%% in the form a program writes, headed by its form with each operand
+%% written as its type; a regression test: the page showed a call of
+%% `Int.compare`, which the language refuses
 prelude_doc_test_() ->
     ern_harness:counted_test({waits, 1}, fun prelude_doc/0).
 
@@ -6069,7 +6143,7 @@ prelude_doc() ->
     ?assertMatch({_, _},
                  binary:match(Output, <<"type Down = Down(process : Process, reason : Reason">>)),
     ?assertMatch({_, _}, binary:match(Output, <<"> restarting\n">>)),
-    ?assertMatch({_, _}, binary:match(Output, <<"> Int.compare\n\n"
+    ?assertMatch({_, _}, binary:match(Output, <<"> compare(Int, Int)\n\n"
                                                 "    compare(left, right) : Ordering\n">>)),
     ?assertEqual(nomatch, binary:match(Output, <<"Int.compare(">>)),
     ?assertEqual(nomatch, binary:match(Output, <<"no documentation">>)).

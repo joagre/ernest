@@ -129,7 +129,7 @@ before whatever is in hand then. An item that closes moves to *Closed*.
 | 8 | 4, whether `Tcp` hands a listener over | not begun | ernest-httpd's proposal for new code while it serves |
 | 9 | the round, items 176 and 177, an area at a time, each with the items under it in the order they stand | open since 2026-12-03, in its first area | |
 | 9a | Processes, with item 174 | its families decided; item 174 built, waiting on the release; item 113 closed | |
-| 9b | The language's rules, with items 200, 169, 170, 171 and 181 | its families and principle 2's text decided; items 200, 169 and 170 built, waiting on the release; item 171 decided, being built | |
+| 9b | The language's rules, with items 200, 169, 170, 171 and 181 | its families and principle 2's text decided; items 200, 169, 170 and 171 built, waiting on the release; item 181 next | |
 | 9c | The library, with item 175 | | |
 | 9d | The toolchain, the shell and the documents, with items 1, 172 and 173 | | |
 | 10 | 167, the map's square | its report to OTP written, to be filed on 2026-12-28 (`docs/otp_bugs.md`) | OTP's answer to report 28 |
@@ -137,12 +137,11 @@ before whatever is in hand then. An item that closes moves to *Closed*.
 | 12 | the release | | item 179 and the round built |
 
 **The round is in hand**, opened on the user's word of 2026-12-03 (the log's *The Round
-Opens, and Its Processes Family*). Its Processes area is done, and the language's
-rules are in hand: their families are decided (*The Round's Language Rules Family*) and
-items 200, 169 and 170 are built, and principle 2's text is decided (*Principle 2 in Three
-Cases*). Item 171 is decided and being built (*A Member Headed by Its Form*), then item 181. Items 179, 199, 198, 183, 182, 186, 174, 169,
-200 and 170 wait on the release, item 185 on its date and item 4 on ernest-httpd's
-proposal.
+Opens, and Its Processes Family*). Its Processes area is done, and the language's rules
+are in hand: their families are decided (*The Round's Language Rules Family*), items 200,
+169, 170 and 171 are built, and principle 2's text is decided (*Principle 2 in Three
+Cases*). Item 181 is next. Items 179, 199, 198, 183, 182, 186, 174, 169, 200, 170 and 171
+wait on the release, item 185 on its date and item 4 on ernest-httpd's proposal.
 
 ### First, `Http` as a package
 
@@ -468,7 +467,7 @@ decided, and item 113 is closed. What is left:
 #### The language's rules
 
 Item 176's *the language's rules* and item 177's *the type rules* are decided. What is
-left, in the order it is taken: items 171 and 181. Items 200, 169 and 170 wait on the release.
+left is item 181. Items 200, 169, 170 and 171 wait on the release.
 
 - **200. A pattern in parentheses**, feedback 314, decided with the user and built on
   2026-12-03 (the log's *The Round's Language Rules Family* and *A Pattern in
@@ -508,17 +507,22 @@ left, in the order it is taken: items 171 and 181. Items 200, 169 and 170 wait o
   refused with one text whose help adds `=compare` beside the namespace, where it was told
   to write `compare` or that the type had no `compare`.
 - **171. A member's heading in `ern doc`**, from the findings' *P1 17, PL1 L21* and *C3
-  Clarity 3*, decided with the user on 2026-12-03 (the log's *A Member Headed by Its
-  Form*). §4.2's rule against a member and a value of the module of the type's name
-  sharing a name goes with its error and its prelude case. A member is headed by the form
-  a program writes at its type, `Geo.Vec(Int) + Geo.Vec(Int)` (§11.4), which names its
-  example's case, its `:doc` and its `:browse` line (§11.2). A member's qualified name in
-  a form is its module's namespace and its unit's name, and the form's version is 4
-  (Appendix H). Its documentation key is its type's name and its own in every module. The
-  defect item 170's build found, a `compare` of the module of a type's name taken as the
-  type's member, is fixed with it.
+  Clarity 3*, decided with the user and built on 2026-12-03 (the log's *A Member Headed by
+  Its Form* and *A Member Headed by Its Form, Built*). §4.2's rule against a member and a
+  value of the module of the type's name sharing a name goes with its error. A member is
+  headed by the form a program writes at its type, `Geo.Vec(Int) + Geo.Vec(Int)` (§11.4),
+  which names its example's case, its `:doc` and its `:browse` line (§11.2). A member's
+  qualified name in a form is no value's (Appendix H). The defect item 170's build found
+  is fixed with it.
 
-  Being built.
+  What is left is the release's, three lines of its note. Among what a program changes: a
+  `compare` that the module of a type's name exports is no longer taken as the order of a
+  type that declares none, so `compare` and `<` on that type are refused where they ran
+  that function. Among the changes: the module of a type's name may declare a `compare` or
+  a `negate` beside the type's member, which was refused; and a member's page, its doc
+  example's case and `:doc` name it by its form, `compare(Int, Int)`, where they named
+  `Int.compare`, `:browse` names each run of members by their operands' type, and the
+  form's version is 4.
 - **181. A declaration that a package's modules see and its users do not**, a proposal
   first, issue 13 of Ernest's tracker, ernest-epx's, placed 2026-11-29 (the log's *The
   Applications' Eighteen Issues, Read*). A declaration is exported to every program or

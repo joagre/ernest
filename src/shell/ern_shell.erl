@@ -1887,7 +1887,7 @@ names(#session{interfaces = Interfaces, scope = Scope} = Session) ->
     PreludeNames = [name('Value', Text, Text ++ " : " ++ ern_types:format_scheme(Scheme,
                                                                                 PreludeState))
                     || {QualifiedName, Scheme} <- ern_typecheck:prelude_values(Prelude),
-                       not ern_prelude:is_member(QualifiedName),
+                       ern_canonical:member_of(QualifiedName) =:= none,
                        Text <- [ern_namespace:text(QualifiedName)]]
         ++ [name('Type', Text, "type " ++ Text)
             || QualifiedName <- PreludeTypes,
@@ -1980,7 +1980,7 @@ module_names(#interface{namespace = Namespace, types = Types, values = Values}, 
         ++ [name('Value', Text, Text ++ " : " ++ ern_types:format_scheme(Scheme, TypeState))
             || {QualifiedName, Scheme} <- maps:to_list(Values),
                length(QualifiedName) =:= length(Namespace) + 1,
-               not ern_prelude:is_member(QualifiedName),
+               ern_canonical:member_of(QualifiedName) =:= none,
                Text <- [ern_namespace:text(QualifiedName)]]
         ++ lists:append([type_names(QualifiedName, TypeInfo, TypeState)
                          || {QualifiedName, TypeInfo} <- maps:to_list(Types)]).
@@ -2132,7 +2132,7 @@ prelude_listing(Session) ->
     Values = ern_typecheck:prelude_values(Env) ++ Shown,
     [unicode:characters_to_binary(["type ", ern_namespace:text(QualifiedName)])
      || [_] = QualifiedName <- lists:sort(Types)]
-        ++ value_lines(Values, #{}, prelude_parameters(Session, Values), TypeState).
+        ++ value_lines(Values, prelude_parameters(Session, Values), prelude_position(), TypeState).
 
 %% Report §11.2, §9: the prelude's functions under a namespace no module
 %% of the session's or the standard library's has, `Address.call` and
@@ -2142,30 +2142,46 @@ prelude_namespace_listing(Namespace, Session) ->
     Env = prelude(),
     Values = [Value || {QualifiedName, _} = Value <- ern_typecheck:prelude_values(Env),
                        lists:droplast(QualifiedName) =:= Namespace],
-    value_lines(Values, #{}, prelude_parameters(Session, Values), ern_typecheck:type_state(Env)).
+    value_lines(Values, prelude_parameters(Session, Values), prelude_position(),
+                ern_typecheck:type_state(Env)).
 
 %% Report §11.2, §11.4, §11.5: values as `:browse` lists them, each by its
 %% qualified name: a function as its page's code block writes it, each
 %% parameter's name beside its type and its requirement after its result,
 %% where Parameters names its parameters, and any other value with its
-%% type; then, after the functions, each type's members, Types being the
-%% types the listed module declares, under a line naming the type as the
-%% members' first parameter writes it, `Optional(a)`, each indented by
-%% four spaces in the form a program writes at the type, in its page's
-%% order (ern_docs:member_form/4, ern_page:member_order/1).
-value_lines(Values, Types, Parameters, TypeState) ->
-    Listed = [{QualifiedName, Scheme, listed_member(QualifiedName, Types)}
+%% type; then, after the functions, the members in their page's order, the
+%% types in the order of their first members, Position giving each
+%% member's place, each by the first line of its code block, indented by
+%% four spaces, and each run of members whose operands have one type under
+%% a line naming that type as the shell prints it, `Optional(a)`
+%% (ern_docs:member_form/4, ern_page:member_order/1).
+value_lines(Values, Parameters, Position, TypeState) ->
+    Listed = [{QualifiedName, Scheme, ern_canonical:member_of(QualifiedName)}
               || {QualifiedName, Scheme} <- lists:sort(Values)],
     Functions = [unicode:characters_to_binary(
                    value_line(QualifiedName, Scheme, Parameters(QualifiedName), TypeState))
                  || {QualifiedName, Scheme, none} <- Listed],
-    Members = [{Type, ern_page:member_order(atom_to_list(Member)),
+    Members = [{Type, Position(QualifiedName), Member,
                 member_form(Member, Parameters(QualifiedName), Scheme, TypeState)}
                || {QualifiedName, Scheme, {Type, Member}} <- Listed],
-    Functions ++ lists:append([member_lines(lists:sort([{Order, Form}
-                                                        || {Of, Order, Form} <- Members,
-                                                           Of =:= Type]))
-                               || Type <- lists:usort([Type || {Type, _, _} <- Members])]).
+    First = lists:foldl(fun({Type, At, _, _}, Acc) ->
+                                Acc#{Type => min(At, maps:get(Type, Acc, At))}
+                        end, #{}, Members),
+    Ordered = [Form || {_, Form} <- lists:sort([{{maps:get(Type, First), Type,
+                                                   ern_page:member_order(atom_to_list(Member))},
+                                                  Form}
+                                                 || {Type, _, Member, Form} <- Members])],
+    Functions ++ member_lines(Ordered, none).
+
+%% Each member's line, under a line naming its operands' type where it
+%% differs from the line before's.
+member_lines([], _) ->
+    [];
+member_lines([{Type, Form} | Rest], Type) ->
+    [unicode:characters_to_binary(["    ", Form]) | member_lines(Rest, Type)];
+member_lines([{Type, Form} | Rest], _) ->
+    [unicode:characters_to_binary(Type), unicode:characters_to_binary(["    ", Form])
+     | member_lines(Rest, Type)].
 
 value_line(QualifiedName, #scheme{type = {tfn, _, _, _}} = Scheme, Params, TypeState)
   when is_list(Params) ->
@@ -2187,29 +2203,12 @@ member_form(Member, none, Scheme, TypeState) ->
 member_form(Member, Params, Scheme, TypeState) ->
     ern_docs:member_form(Member, Params, Scheme, TypeState).
 
-member_lines([{_, {Type, _}} | _] = Ordered) ->
-    [unicode:characters_to_binary(Type)
-     | [unicode:characters_to_binary(["    ", Form]) || {_, {_, Form}} <- Ordered]].
-
-%% Report §4.5: the type a listed value is a member of, by its qualified
-%% name, and the member: of a type of Types, the listed module's,
-%% `Shape.Point.compare`, or of a prelude type, which its module declares,
-%% `Int.+`; none for any other value.
-listed_member(QualifiedName, Types) ->
-    Name = lists:last(QualifiedName),
-    Type = lists:droplast(QualifiedName),
-    case lists:member(Name, [compare, negate | ?USEROPS])
-         andalso (is_map_key(Type, Types) orelse ern_prelude:is_member(QualifiedName)) of
-        true -> {Type, Name};
-        false -> none
-    end.
-
 %% Report §11.2: the parameters' names of the prelude's listed values, as
 %% the module of a type's operation documents them, each module's
 %% documentation read once, and else as the prelude names them
 %% (ern_prelude:parameters/1).
 prelude_parameters(Session, Values) ->
-    Modules = maps:from_list([{Namespace, module_parameters(Session, Namespace)}
+    Modules = maps:from_list([{Namespace, module_entries(Session, Namespace)}
                               || Namespace <- lists:usort([lists:droplast(QualifiedName)
                                                            || {[_, _ | _] = QualifiedName, _}
                                                                   <- Values])]),
@@ -2217,21 +2216,33 @@ prelude_parameters(Session, Values) ->
             ern_prelude:parameters(QualifiedName);
        (QualifiedName) ->
             Documented = maps:get(lists:droplast(QualifiedName), Modules),
-            maps:get(atom_to_binary(lists:last(QualifiedName)), Documented,
-                     ern_prelude:parameters(QualifiedName))
+            case maps:get(atom_to_binary(lists:last(QualifiedName)), Documented, none) of
+                {Params, _} -> Params;
+                none -> ern_prelude:parameters(QualifiedName)
+            end
     end.
 
-%% The parameters' names each function of the module of Namespace has in
-%% its documentation, by the entry's name, `map` or `Point.compare`; none
-%% where the session can name no compiled module there.
-module_parameters(Session, Namespace) ->
+%% Report §11.2: the place of each of the prelude's values, its table's
+%% order, which its members are listed in.
+prelude_position() ->
+    Positions = maps:from_list([{QualifiedName, Position}
+                                || {Position, {QualifiedName, _, _, _}}
+                                       <- lists:enumerate(ern_prelude:values())]),
+    fun(QualifiedName) -> maps:get(QualifiedName, Positions, 0) end.
+
+%% The parameters' names and the line of each function of the module of
+%% Namespace its documentation has, by the entry's name, `map` or
+%% `Point.compare`; none where the session can name no compiled module
+%% there.
+module_entries(Session, Namespace) ->
     case beam_of(Session, Namespace) of
         none ->
             #{};
         Beam ->
             {ok, {docs_v1, _, _, _, _, _, Entries}} = ern_docs:read(Beam),
-            maps:from_list([{atom_to_binary(Key), Params}
-                            || {{function, Key, _}, _, _, _, #{params := Params}} <- Entries])
+            maps:from_list([{atom_to_binary(Key), {Params, erl_anno:line(Anno)}}
+                            || {{function, Key, _}, Anno, _, _, #{params := Params}}
+                                   <- Entries])
     end.
 
 %% Report §11.5: each name and each type as the session writes it, the
@@ -2248,7 +2259,8 @@ browse(Text, Namespace, #session{interfaces = Interfaces} = Session) ->
                     {'Right', Lines}
             end;
         Found ->
-            #interface{types = InterfaceTypes, values = InterfaceValues} = Last = lists:last(Found),
+            #interface{types = InterfaceTypes, values = InterfaceValues} = Last =
+                lists:last(Found),
             ScopeState = ern_typecheck:scope_state(checked_interfaces(Session) ++ [Last],
                                                    prelude()),
             TypeState = session_printing(Session, ScopeState),
@@ -2256,14 +2268,19 @@ browse(Text, Namespace, #session{interfaces = Interfaces} = Session) ->
                                                    ern_namespace:text(QualifiedName)])
                      || {QualifiedName, TypeInfo} <- lists:sort(maps:to_list(InterfaceTypes))],
             %% report §11.2: each value's parameters as its module's
-            %% documentation names them, read once
-            Documented = module_parameters(Session, Namespace),
-            Parameters = fun(QualifiedName) ->
-                                 Written = lists:nthtail(length(Namespace), QualifiedName),
-                                 maps:get(entry_name(Written), Documented, none)
-                         end,
-            {'Right', Types ++ value_lines(maps:to_list(InterfaceValues), InterfaceTypes,
-                                           Parameters, TypeState)}
+            %% documentation names them, and its place there, read once
+            Documented = module_entries(Session, Namespace),
+            Entry = fun(QualifiedName) ->
+                            Written = lists:nthtail(length(Namespace), QualifiedName),
+                            maps:get(entry_name(Written), Documented, {none, 0})
+                    end,
+            {'Right', Types ++ value_lines(maps:to_list(InterfaceValues),
+                                           fun(QualifiedName) ->
+                                                   element(1, Entry(QualifiedName))
+                                           end,
+                                           fun(QualifiedName) ->
+                                                   element(2, Entry(QualifiedName))
+                                           end, TypeState)}
     end.
 
 %% A type the session declares, as its declaration writes it.
@@ -2506,36 +2523,38 @@ declaring(Session, Segments) ->
     end.
 
 %% Report §4.2: the documentation entry a qualified name is in a module the
-%% session can name, the compiled module and the entry's name, or none. A
-%% member of a module's type comes first, `Point.compare` in the module
-%% `Shape` for `Shape.Point.compare`, as a qualified name is the member
-%% where the type has one; then the module's value, `map` in `List` for
-%% `List.map`. `:doc`, `Shift-Tab`'s brief and a signature's parameters
-%% each find a module's declaration here.
-declared_entry(Session, Segments) when length(Segments) >= 2 ->
-    Namespace = lists:droplast(Segments),
-    %% the namespace of the module that declares the type, `Shape`
-    TypeNamespace = lists:droplast(Namespace),
-    Member = [{TypeNamespace, lists:nthtail(length(Segments) - 2, Segments)}
-              || TypeNamespace =/= []],
-    first_entry(Session, Member ++ [{Namespace, [lists:last(Segments)]}]);
-declared_entry(_, _) ->
-    none.
-
-%% The first of the places, each a module's namespace and the name an entry
-%% of it would be written, whose module has the entry.
-first_entry(_, []) ->
-    none;
-first_entry(Session, [{Namespace, Written} | Rest]) ->
-    Name = entry_name(Written),
-    case beam_of(Session, Namespace) of
-        none -> first_entry(Session, Rest);
-        Beam ->
-            case ern_page:declaration(Beam, Name, entry) of
-                {ok, _} -> {Beam, Name};
-                none -> first_entry(Session, Rest)
-            end
+%% session can name, the compiled module and the entry's name, or none: the
+%% first of declared_entries/2's. `Shift-Tab`'s brief and a signature's
+%% parameters each find a module's declaration here.
+declared_entry(Session, Segments) ->
+    case declared_entries(Session, Segments) of
+        [{Beam, Name, _} | _] -> {Beam, Name};
+        [] -> none
     end.
+
+%% Report §4.2, §11.2: the documentation entries a qualified name has in the
+%% modules the session can name, each the compiled module, the entry's name
+%% and what it is: the module's value first, `map` in `List` for
+%% `List.map`, then the member of a type of its name, `Point.compare` in
+%% the module `Shape` for `Shape.Point.compare` and `Int.+` in `Int` for
+%% `Int.+`, the member's name as its documentation keys it (Appendix H),
+%% written as text, so that a name typed makes none the host keeps.
+declared_entries(Session, Segments) when length(Segments) >= 2 ->
+    Namespace = lists:droplast(Segments),
+    Name = lists:last(Segments),
+    MemberName = [lists:last(Namespace), Name],
+    Member = case Namespace of
+                 [_] -> [{Namespace, MemberName, {member, Name}}
+                         || ern_prelude:is_type_module(Namespace)];
+                 _ -> [{lists:droplast(Namespace), MemberName, {member, Name}}]
+             end,
+    [{Beam, EntryName, What}
+     || {Module, Written, What} <- [{Namespace, [Name], value} | Member],
+        EntryName <- [entry_name(Written)],
+        Beam <- [beam_of(Session, Module)], Beam =/= none,
+        ern_page:declaration(Beam, EntryName, entry) =/= none];
+declared_entries(_, _) ->
+    [].
 
 prelude_entry(Segments) ->
     case prelude_doc(Segments) of
@@ -2778,7 +2797,7 @@ session_beam(#session{scope = Scope, beams = Beams}, Namespace, Name) ->
           end,
     case maps:get(Key, maps:get(values, Scope, #{}), none) of
         none -> not_session;
-        QualifiedName -> declaring_beam(QualifiedName, Namespace ++ [Name], Beams)
+        QualifiedName -> declaring_beam(QualifiedName, Beams)
     end.
 
 %% The session's own names first, then a module's, then the prelude's,
@@ -2853,7 +2872,7 @@ constructor_doc(#session{scope = Scope, beams = Beams} = Session, [Name]) ->
             case constructor_type(QualifiedName, Session) of
                 {ok, TypeQualifiedName} ->
                     TypeName = lists:last(TypeQualifiedName),
-                    Beam = declaring_beam(TypeQualifiedName, [TypeName], Beams),
+                    Beam = declaring_beam(TypeQualifiedName, Beams),
                     {ok, ern_page:session_declaration(Beam, entry_name([TypeName]), entry)};
                 none ->
                     none
@@ -2909,87 +2928,111 @@ session_doc(#session{scope = Scope, beams = Beams} = Session, Segments) ->
             none;
         {none, QualifiedName} ->
             TypeName = lists:last(QualifiedName),
-            Beam = declaring_beam(QualifiedName, [TypeName], Beams),
+            Beam = declaring_beam(QualifiedName, Beams),
             {ok, ern_page:session_declaration(Beam, entry_name([TypeName]), entry)};
         {QualifiedName, _} ->
-            Line = session_line(Key, QualifiedName, Session),
-            Beam = declaring_beam(QualifiedName, Segments, Beams),
-            {ok, ern_page:session_declaration(Beam, entry_name(Segments), [Line])}
+            Beam = declaring_beam(QualifiedName, Beams),
+            {ok, ern_page:session_declaration(Beam, entry_name(Segments),
+                                              session_shown(Key, QualifiedName, Session))}
     end.
 
 %% Report §11.2, §11.4: a function the session declares is shown as a
 %% module's page shows it, its declaration as a caller names it, in the
-%% session's names; a `let`'s name has its type.
-session_line(Key, QualifiedName, Session) ->
+%% session's names, a member under its heading, its form; a `let`'s name
+%% has its type.
+session_shown(Key, QualifiedName, Session) ->
     TypeState = session_type_state(Session),
     {Namespace, Name} = case Key of
                             {MemberOf, Member} -> {[MemberOf], Member};
                             _ -> {[], Key}
                         end,
-    IsMember = Namespace =/= [] andalso lists:member(Name, [compare, negate | ?USEROPS]),
     case {scheme(QualifiedName, Session), parameters(Session, Namespace, Name)} of
         %% report §11.4: a member the session declares, `fn Coin.+`, in its
         %% form
-        {{ok, Scheme}, Params} when IsMember ->
+        {{ok, Scheme}, Params} when Namespace =/= [] ->
             {_, Form} = member_form(Name, Params, Scheme, TypeState),
-            Form;
+            {ern_docs:member_heading(Name, Scheme, TypeState), [Form]};
         {{ok, Scheme}, Params} when is_list(Params) ->
             {Head, Marked, Rest} = ern_types:format_call(Scheme, Params, length(Params),
                                                          TypeState),
-            unicode:characters_to_list([name_text(Key), Head, Marked, Rest]);
+            [unicode:characters_to_list([name_text(Key), Head, Marked, Rest])];
         _ ->
-            scheme_line(name_text(Key), QualifiedName, Session, TypeState)
+            [scheme_line(name_text(Key), QualifiedName, Session, TypeState)]
     end.
 
-%% The input that declared the name: the qualified name without the
-%% segments the name itself is written with.
-declaring_beam(QualifiedName, Segments, Beams) ->
-    Namespace = lists:sublist(QualifiedName, length(QualifiedName) - length(Segments)),
-    maps:get(Namespace, Beams, none).
+%% The input that declared a name, by its qualified name (Appendix H).
+declaring_beam(QualifiedName, Beams) ->
+    maps:get(lists:droplast(QualifiedName), Beams, none).
 
 %% The name a documentation entry is under, as it is written: `map`, a
 %% member as `Point.compare`, and a prelude name as `Address.call`.
 entry_name(Segments) ->
     unicode:characters_to_binary(ern_namespace:text(Segments)).
 
-%% A module's declaration on the load path, a member of its type,
-%% `Shape.Point.compare`, or its value, `List.map`, found as
-%% declared_entry/2 finds it. Report §11.2: a value's declaration shows the
-%% type the shell prints, `Fs.Entry` and not the page's `Entry`, and a
-%% type's its own.
+%% A module's declarations on the load path a qualified name names, found
+%% as declared_entries/2 finds them: its value, `List.map`, and then the
+%% member of a type of its name, `Shape.Point.compare` (report §11.2).
+%% Report §11.2: a value's declaration shows the type the shell prints,
+%% `Fs.Entry` and not the page's `Entry`, a member's its form in the
+%% session's names under its heading, and a type's its own.
 module_doc(Session, Segments) ->
-    case declared_entry(Session, Segments) of
-        {Beam, EntryName} ->
-            ern_page:declaration(Beam, EntryName, module_signature(Session, Segments));
-        none ->
-            none
+    case [Section || {Beam, EntryName, What} <- declared_entries(Session, Segments),
+                     {ok, Section} <- [ern_page:declaration(Beam, EntryName,
+                                                            module_signature(Session, Segments,
+                                                                             What))]] of
+        [] -> none;
+        Sections -> {ok, lists:join("\n", Sections)}
     end.
 
 %% The signature a module's value is shown with, its parameters as its
-%% documentation names them and its type as `:type` prints it, a member's
-%% in its form (report §11.4); a type's entry keeps its own.
-module_signature(Session, QualifiedName) ->
+%% documentation names them and its type as `:type` prints it; a member's
+%% heading and its form (report §11.4), as the session writes them; a
+%% type's entry keeps its own.
+module_signature(Session, QualifiedName, value) ->
     Text = unicode:characters_to_binary(ern_namespace:text(QualifiedName)),
     case declared_scheme(Session, Text) of
         {ok, Scheme, Env} ->
             TypeState = ern_typecheck:type_state(Env),
-            Namespace = lists:droplast(QualifiedName),
-            Name = lists:last(QualifiedName),
-            Params = parameters(Session, Namespace, Name),
-            Line = case ern_typecheck:is_member_name(Namespace, Name, Env) of
+            Params = parameters(Session, lists:droplast(QualifiedName), lists:last(QualifiedName)),
+            Line = case is_list(Params) of
                        true ->
-                           {_, Form} = member_form(Name, Params, Scheme, TypeState),
-                           Form;
-                       false when is_list(Params) ->
                            {Head, Marked, Rest} =
                                ern_types:format_call(Scheme, Params, length(Params), TypeState),
                            [Text, Head, Marked, Rest];
-                       _ ->
+                       false ->
                            [Text, " : ", ern_types:format_scheme(Scheme, TypeState)]
                    end,
             [unicode:characters_to_list(Line)];
         none ->
             entry
+    end;
+module_signature(Session, QualifiedName, {member, Member}) ->
+    MemberQualifiedName = ern_canonical:member_qualified(lists:droplast(QualifiedName), Member),
+    case member_scheme(MemberQualifiedName, Session) of
+        {ok, Scheme} ->
+            TypeState = session_type_state(Session),
+            Params = member_parameters(Session, MemberQualifiedName),
+            {_, Form} = member_form(Member, Params, Scheme, TypeState),
+            {ern_docs:member_heading(Member, Scheme, TypeState), [Form]};
+        none ->
+            entry
+    end.
+
+%% The scheme of a member by its qualified name, from the interfaces in
+%% scope, the latest of a module's.
+member_scheme(QualifiedName, #session{interfaces = Interfaces}) ->
+    case [Scheme || #interface{values = Values} <- ern_prelude:stdlib_interfaces() ++ Interfaces,
+                    #{QualifiedName := Scheme} <- [Values]] of
+        [] -> none;
+        Schemes -> {ok, lists:last(Schemes)}
+    end.
+
+%% The parameters' names a member's documentation entry carries, in the
+%% module that declares it; none where no entry carries them.
+member_parameters(Session, QualifiedName) ->
+    case beam_of(Session, lists:droplast(QualifiedName)) of
+        none -> none;
+        Beam -> entry_parameters(Beam, entry_name([lists:last(QualifiedName)]))
     end.
 
 %% The compiled module behind a namespace the session can name, as bytes:
@@ -5819,9 +5862,9 @@ needs_named(Namespace, Term) ->
 %% type it is a member of, its MemberOf (report §4.2), anything else under
 %% its own name.
 value_key(Namespace, QualifiedName) ->
-    case lists:nthtail(length(Namespace), QualifiedName) of
-        [Name] -> Name;
-        [MemberOf, Name] -> {MemberOf, Name}
+    case ern_canonical:member_of(QualifiedName) of
+        {TypeQualifiedName, Member} -> {lists:last(TypeQualifiedName), Member};
+        none -> lists:last(lists:nthtail(length(Namespace), QualifiedName))
     end.
 
 %% The getter the emitter emits for a module's own value (§8.5). A binding
@@ -5920,7 +5963,8 @@ line(Declaration, Namespace, #interface{values = Values}, Env) ->
     case kind(Declaration) of
         value ->
             {MemberOf, Name} = declared_name(Declaration),
-            Scheme = maps:get(Namespace ++ MemberOf ++ [Name], Values),
+            Scheme = maps:get(ern_canonical:qualified(Namespace, member_of(MemberOf), Name),
+                              Values),
             Text = ern_types:format_scheme(Scheme, ern_typecheck:type_state(Env)),
             unicode:characters_to_binary([local_name(MemberOf, Name), " : ", Text]);
         Keyword ->
@@ -5938,3 +5982,6 @@ declared_name(#foreign_type_declaration{name = Name}) -> {[], Name}.
 
 local_name([], Name) -> atom_to_list(Name);
 local_name([MemberOf], Name) -> [atom_to_list(MemberOf), ".", atom_to_list(Name)].
+
+member_of([]) -> undefined;
+member_of([MemberOf]) -> MemberOf.

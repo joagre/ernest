@@ -607,7 +607,7 @@ references_in(_) ->
 %% and `Bytes` is the runtime's own operation, and calls none.
 appended_in({operator, '<>', Left, Right, {runtime, {applied, {named, [Name]}, _}}})
   when Name =/= 'String', Name =/= 'List', Name =/= 'Bytes' ->
-    [{named, [Name, '<>']} | appended_in([Left, Right])];
+    [{named, ern_canonical:member_qualified([Name], '<>')} | appended_in([Left, Right])];
 appended_in(Term) when is_tuple(Term) ->
     appended_in(tuple_to_list(Term));
 appended_in(Terms) when is_list(Terms) ->

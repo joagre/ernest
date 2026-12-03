@@ -7,7 +7,8 @@
 -export([function/2, loaded/2, main/1, functions/1]).
 
 %% The function of Unit that holds the declaration Name of its module,
-%% `sort`, or [MemberOf, Name] for a member, as a fun. The standard library
+%% `sort`, or [MemberOf, Name] for a member, `['Int', compare]`, which the
+%% unit names by its qualified name (Appendix H), as a fun. The standard library
 %% is loaded first, as a run's start loads it, since a test calls it from a
 %% process of its own, which loads no unit at its first call
 %% (ern_rt:stdlib_modules/0). Report §8.6: the scan of the library and the
@@ -29,11 +30,11 @@ function(Unit, Name) ->
 loaded(Unit, Name) ->
     true = erlang:module_loaded(Unit),
     [Namespace] = [Namespace || {Namespace, {calls, _}} <- Unit:'$code'()],
-    Parts = case Name of
-                [_ | _] -> Name;
-                _ -> [Name]
-            end,
-    {Function, Arity} = ern_code:function(Unit, Namespace ++ Parts),
+    QualifiedName = case Name of
+                        [MemberOf, Member] -> ern_canonical:qualified(Namespace, MemberOf, Member);
+                        _ -> Namespace ++ [Name]
+                    end,
+    {Function, Arity} = ern_code:function(Unit, QualifiedName),
     erlang:make_fun(Unit, Function, Arity).
 
 %% The entry point `main` of Unit, as a fun of no argument.

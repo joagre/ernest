@@ -2183,30 +2183,6 @@ example.ern:3:8: f is exported and its type names Box, which this module keeps p
   | = help: export Box, or export it as `export abstract type Box` so that its constructors stay private
 ```
 
-### A value of a type's namespace that is a member's name (§4.2, §11.5)
-
-```ernest
-// main.ern
-export type Stack = Stack(items : List(Int))
-
-export fn Stack.compare(left : Stack, right : Stack) : Ordering =
-    compare(List.size(left.items), List.size(right.items))
-```
-
-```ernest-rejected
-// main/stack.ern
-export fn compare(left : Int, right : Int) : Ordering = Equal
-```
-
-```console
-$ ern build main/stack.ern
-main/stack.ern:2:8: Main.Stack.compare is a member of the type Stack in the module Main
-1 | // main/stack.ern
-2 | export fn compare(left : Int, right : Int) : Ordering = Equal
-  |        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-  | = help: this module's compare is Main.Stack.compare too; rename it
-```
-
 ### A module's own name written qualified where nothing hides it (§4.2)
 
 ```ernest-rejected

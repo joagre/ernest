@@ -87,17 +87,17 @@ literal_bytes_test() ->
 %% form, of the encoding or of the version changes it
 literal_hashes_test() ->
     Expected = [{"fn f() : Int = 42",
-                 "3c2bee05de0d5f908ecf002f7f9986a2b4da922ce6e4d5a557b0ffd0b3f210e1"},
+                 "bd60e7e7dff0abd0639bb829b1f04f68505aacd4569eef05b60c6ffb0a61913f"},
                 {"fn f() : Float = 1.5",
-                 "5fedb9428cee6eefb00f41b52294a688cf0bb914225270991e6b79728794d84c"},
+                 "881d38108fc5c98627301f3d37f773fe3999f7731f643efafd81aae03883dca8"},
                 {"fn f() : String = \"hé\"",
-                 "60883393be70a2bfce2e82e921e2cb7fcf1e6e74b48ba2d56c834bdefe25075b"},
+                 "9ba5327cade89c366ab2444f562cc23600d72423b9c4ec04de70599da85f2efe"},
                 {"fn f() : Char = 'é'",
-                 "785c609bdaa710c923f3d64699d5604a960c13a5a88b2a45dea496c907b4a5e6"}],
+                 "8c6c6a2130b5a79ffd7f0f3a56c41c58044a7f2415352fef6a5ffd16084aa83a"}],
     [?assertEqual({Text, list_to_binary(Hex)},
                   {Text, binary:encode_hex(hash(Text, f), lowercase)})
      || {Text, Hex} <- Expected],
-    ?assertEqual(3, ern_canonical:form_version()).
+    ?assertEqual(4, ern_canonical:form_version()).
 
 %% report Appendix H, §8.7: a type's definition, and a service's message type,
 %% hash to the values written here, computed once from the appendix's
@@ -107,11 +107,11 @@ literal_hashes_test() ->
 %% no type's hash was written out
 type_hashes_test() ->
     Shape = "type Shape = Circle(Float) | Rect(w : Float, h : Float)",
-    ?assertEqual(<<"0f873a1e2acce1c59259a473993602b8852ec8bcd37092ebd492132a7948cc35">>,
+    ?assertEqual(<<"3e2aec0d03f60be3792616189a31d74c770d01177865655965840c0d53ec99af">>,
                  binary:encode_hex(hash(Shape, 'Shape'), lowercase)),
     {#{services := Services}, _} =
         canonical("let k : Peer.Service(Optional(Int)) = Peer.service(\"k\")\n"),
-    ?assertEqual(<<"be44bb47f3f783a40806ffceb1c1f1beeffbf92c24085f2c374c34845e217de1">>,
+    ?assertEqual(<<"43646795a34000ad19500f161024c5c1ac8feee5680494928309c913152bc9b8">>,
                  binary:encode_hex(maps:get({tcon, ['Optional'], [{tcon, ['Int'], []}]}, Services),
                                    lowercase)).
 
@@ -125,7 +125,7 @@ function_form_test() ->
                 [{local, 1}],
                 {operator, '+', {var, {local, 1}, []}, {literal, int, 1}, {runtime, Int}}},
     ?assertEqual(Expected, form("fn inc(x : Int) : Int = x + 1", inc)),
-    ?assertEqual(sha({ernest_form, 3, Expected}), hash("fn inc(x : Int) : Int = x + 1", inc)).
+    ?assertEqual(sha({ernest_form, 4, Expected}), hash("fn inc(x : Int) : Int = x + 1", inc)).
 
 %% report Appendix H: a type's form, its qualified name, its arity, whether
 %% it derives compare, the compare its module declares, none here, and its
@@ -139,11 +139,11 @@ type_form_test() ->
                     {'Rect', {named, [{w, Float}, {h, Float}]}}],
     Expected = {type, ['T', 'Shape'], 0, false, none, Constructors},
     ?assertEqual(Expected, form(Text, 'Shape')),
-    ?assertEqual(sha({ernest_form, 3, Expected}), hash(Text, 'Shape')),
+    ?assertEqual(sha({ernest_form, 4, Expected}), hash(Text, 'Shape')),
     Derived = Text ++ " derives compare",
     ?assertEqual({type, ['T', 'Shape'], 0, true, {in_group, 2}, Constructors},
                  form(Derived, 'Shape')),
-    ?assertMatch(#definition{group = {_, 2}}, definition(Derived, ['Shape', compare])),
+    ?assertMatch(#definition{group = {_, 2}}, definition(Derived, 'Shape.compare')),
     %% the parameters are the variables 1 to its arity
     ?assertEqual({type, ['T', 'Pair'], 2, false, none,
                   [{'Pair', {positional, {tuple, [{variable, 1}, {variable, 2}]}}}]},
@@ -168,8 +168,8 @@ derived_compare_form_test() ->
               "              | order -> order\n"
               "            }\n"
               "    }\n",
-    ?assertEqual(form(Written, ['Shape', compare]),
-                 form(Type ++ " derives compare", ['Shape', compare])).
+    ?assertEqual(form(Written, 'Shape.compare'),
+                 form(Type ++ " derives compare", 'Shape.compare')).
 
 %% report Appendix H, §8.7, §3.10: a type's hash covers the compare its
 %% module declares for it, which gives its order, and no other member: a
@@ -194,7 +194,7 @@ type_compare_test() ->
     Negated = Coin("match #(a, b) { #(Coin(x), Coin(y)) -> compare(x, y) }",
                    "match c { Coin(n) -> Coin(0 - n) }"),
     #definition{form = TypeForm, group = {Group, 1}} = definition(First, 'Coin'),
-    #definition{group = {Group, 2}} = definition(First, ['Coin', compare]),
+    #definition{group = {Group, 2}} = definition(First, 'Coin.compare'),
     ?assertMatch({type, ['T', 'Coin'], 0, false, {in_group, 2}, _}, TypeForm),
     ?assertNotEqual(hash("type Coin = Coin(Int)\n", 'Coin'), hash(First, 'Coin')),
     Service = fun(Text) ->
@@ -208,7 +208,64 @@ type_compare_test() ->
     [?assertEqual(Measure(First), Measure(Negated))
      || Measure <- [fun(Text) -> hash(Text, 'Coin') end, Service,
                     fun(Text) -> hash(Text, worth) end]],
-    ?assertNotEqual(hash(First, ['Coin', negate]), hash(Negated, ['Coin', negate])).
+    ?assertNotEqual(hash(First, 'Coin.negate'), hash(Negated, 'Coin.negate')).
+
+%% report Appendix H, §4.2, §11.5: a member's qualified name is its module's
+%% namespace and its name as the unit lists it, its type's name and its own
+%% joined by `.`, never collapsed, a prelude type's in its module too; a
+%% value's is its module's namespace and its name, so that `compare` of the
+%% module of the type's name is no member. A member prints as its type's
+%% name and its own. Written with the qualified name
+member_qualified_name_test() ->
+    Members = [{['Net', 'Http', 'Request'], compare, ['Net', 'Http', 'Request.compare']},
+               {['Main', 'Stack'], compare, ['Main', 'Stack.compare']},
+               {['Int'], compare, ['Int', 'Int.compare']},
+               {['Int'], '+', ['Int', 'Int.+']}],
+    [?assertEqual({Type, Member, QualifiedName},
+                  {Type, Member, ern_canonical:member_qualified(Type, Member)})
+     || {Type, Member, QualifiedName} <- Members],
+    [?assertEqual({Type, Member}, ern_canonical:member_of(QualifiedName))
+     || {Type, Member, QualifiedName} <- Members],
+    ?assertEqual(['Main', 'Stack.compare'], ern_canonical:qualified(['Main'], 'Stack', compare)),
+    ?assertEqual(['Main', 'Stack', compare], ern_canonical:qualified(['Main', 'Stack'], undefined,
+                                                                     compare)),
+    ?assertEqual(none, ern_canonical:member_of(['Main', 'Stack', compare])),
+    ?assertEqual(none, ern_canonical:member_of(['Int', compare])),
+    ?assertEqual(["Int.compare", "Main.Stack.compare"],
+                 [ern_namespace:text(ern_canonical:printed(QualifiedName))
+                  || QualifiedName <- [['Int', 'Int.compare'], ['Main', 'Stack.compare']]]).
+
+%% report Appendix H, §4.2, §8.7: a foreign member of a type and a foreign
+%% `compare` of the module of the type's name, of one scheme, are two
+%% definitions, each named by its own qualified name, so a function that
+%% `compare` reaches the member in and one that calls `Main.Stack.compare`
+%% hash apart. A regression test: the member's qualified name was the
+%% value's, `['Main', 'Stack', compare]`, and the two references one
+foreign_member_beside_module_value_test() ->
+    {_, Main} = canonical(['Main'], "export type Stack = Stack(Int)\n"
+                                    "export foreign fn Stack.compare(left : Stack, right : Stack)"
+                                    " : Ordering = \"erlang:max/2\"\n", []),
+    {_, Stack} = canonical(['Main', 'Stack'],
+                           "export foreign fn compare(left : Main.Stack, right : Main.Stack)"
+                           " : Ordering = \"erlang:max/2\"\n", [Main]),
+    {#{definitions := Definitions}, _} =
+        canonical(['User'], "fn byMember(a : Main.Stack, b : Main.Stack) : Ordering ="
+                            " compare(a, b)\n"
+                            "fn byValue(a : Main.Stack, b : Main.Stack) : Ordering ="
+                            " Main.Stack.compare(a, b)\n", [Main, Stack]),
+    #definition{form = MemberForm, hash = MemberHash} = named(Definitions, byMember),
+    #definition{form = ValueForm, hash = ValueHash} = named(Definitions, byValue),
+    StackType = {applied, {hash, maps:get(['Main', 'Stack'], ern_interface:identities(Main))},
+                 []},
+    Scheme = {scheme, [], {arrow, [StackType, StackType], none, applied('Ordering')}, []},
+    ?assert(holds({foreign, ['Main', 'Stack.compare'], Scheme}, MemberForm)),
+    ?assert(holds({foreign, ['Main', 'Stack', compare], Scheme}, ValueForm)),
+    ?assertNot(holds({foreign, ['Main', 'Stack', compare], Scheme}, MemberForm)),
+    ?assertNotEqual(MemberHash, ValueHash),
+    ?assertEqual([foreign, foreign],
+                 [maps:get(QualifiedName, ern_interface:identities(Interface))
+                  || {QualifiedName, Interface} <- [{['Main', 'Stack.compare'], Main},
+                                                    {['Main', 'Stack', compare], Stack}]]).
 
 %% report Appendix H, §8.7: a mutually recursive group is hashed as one, its
 %% forms in source order, a reference within it its position, and each
@@ -228,14 +285,14 @@ group_form_test() ->
              end,
     Even = Member(even, true, 2),
     Odd = Member(odd, false, 1),
-    GroupHash = sha({ernest_form, 3, {group, [Even, Odd]}}),
+    GroupHash = sha({ernest_form, 4, {group, [Even, Odd]}}),
     #definition{hash = EvenHash, form = EvenForm, group = EvenGroup} = definition(Text, even),
     #definition{hash = OddHash, form = OddForm, group = OddGroup} = definition(Text, odd),
     ?assertEqual({Even, Odd}, {EvenForm, OddForm}),
     ?assertEqual({GroupHash, 1}, EvenGroup),
     ?assertEqual({GroupHash, 2}, OddGroup),
-    ?assertEqual(sha({ernest_member, 3, GroupHash, 1}), EvenHash),
-    ?assertEqual(sha({ernest_member, 3, GroupHash, 2}), OddHash),
+    ?assertEqual(sha({ernest_member, 4, GroupHash, 1}), EvenHash),
+    ?assertEqual(sha({ernest_member, 4, GroupHash, 2}), OddHash),
     %% a function that names itself alone is no group: itself is position 1
     #definition{form = Count, group = none} =
         definition("fn count(n : Int) : Int = if n == 0 then 0 else count(n - 1)", count),
@@ -694,7 +751,7 @@ local_requirement_test() ->
 %% report Appendix H, §8.7: a service's message type stands in the form of
 %% the definition that makes the service as `{service, Type}`, so that a
 %% change to the type changes that definition's hash; the type's hash, which
-%% the service carries, is that of `{ernest_type, 3, Type}`, a declared type
+%% the service carries, is that of `{ernest_type, 4, Type}`, a declared type
 %% of the program by its hash and a built-in one by its name. A regression
 %% test, written after the code
 service_type_hash_test() ->
@@ -708,9 +765,9 @@ service_type_hash_test() ->
     MsgHash = hash(First, 'Msg'),
     Msg = {applied, {hash, MsgHash}, []},
     ?assert(holds({var, {named, ['Peer', service]}, [{service, Msg}]}, form(First, one))),
-    ?assertEqual(sha({ernest_type, 3, Msg}), maps:get({tcon, ['T', 'Msg'], []}, Services)),
+    ?assertEqual(sha({ernest_type, 4, Msg}), maps:get({tcon, ['T', 'Msg'], []}, Services)),
     Optional = {applied, {named, ['Optional']}, [Msg]},
-    ?assertEqual(sha({ernest_type, 3, Optional}),
+    ?assertEqual(sha({ernest_type, 4, Optional}),
                  maps:get({tcon, ['Optional'], [{tcon, ['T', 'Msg'], []}]}, Services)),
     Second = Text("Add(Int) | Sub(Int)"),
     ?assertNotEqual(hash(First, one), hash(Second, one)),
@@ -735,8 +792,8 @@ mailbox_hash_test() ->
                   {function, _, Scheme, _, _} = form(Text, Name),
                   ern_canonical:mailbox_hash(Scheme)
               end,
-    Never = sha({ernest_type, 3, applied('Never')}),
-    ?assertEqual(sha({ernest_type, 3, {applied, {hash, hash(Text, 'Msg')}, []}}), Mailbox(stop)),
+    Never = sha({ernest_type, 4, applied('Never')}),
+    ?assertEqual(sha({ernest_type, 4, {applied, {hash, hash(Text, 'Msg')}, []}}), Mailbox(stop)),
     ?assertEqual([Never, Never, Never], [Mailbox(Name) || Name <- [pure, skip, never]]),
     ?assertEqual(none, Mailbox(listed)).
 
@@ -783,9 +840,9 @@ reach_test() ->
     {#{reaches := OrderedReaches, definitions := OrderedDefinitions}, _} =
         canonical(['C'], Ordered, []),
     #definition{hash = ZeroHash, group = {ZeroGroup, _}} = named(OrderedDefinitions, zero),
-    #definition{group = {ZeroGroup, _}} = named(OrderedDefinitions, ['T', compare]),
+    #definition{group = {ZeroGroup, _}} = named(OrderedDefinitions, 'T.compare'),
     Zero = {[{['C', zero], ZeroHash}], []},
-    ?assertEqual(Zero, maps:get(['C', 'T', compare], OrderedReaches)),
+    ?assertEqual(Zero, maps:get(['C', 'T.compare'], OrderedReaches)),
     ?assertEqual(Zero, maps:get(['C', ordered], OrderedReaches)).
 
 %% report §11.1: the chunk of the canonical forms is written compressed, and
@@ -795,7 +852,7 @@ compressed_chunk_test() ->
     {ok, Bytes} = file:read_file(filename:join(ern_prelude:stdlib_directory(), "list.erc")),
     {ok, {_, [{_, Chunk}]}} = beam_lib:chunks(Bytes, [binary_to_list(ern_canonical:chunk_name())]),
     ?assertMatch(<<131, 80, _/binary>>, Chunk),
-    {3, #recorded{definitions = Written} = Recorded} = binary_to_term(Chunk),
+    {4, #recorded{definitions = Written} = Recorded} = binary_to_term(Chunk),
     ?assertEqual({ok, Recorded}, ern_canonical:read(Bytes)),
     ?assert(length(Written) > 10).
 

@@ -90,14 +90,15 @@ list_test() ->
     %% foldLeft's does. A regression test: the element came first
     ?assertEqual(<<"ab">>, List(foldRight)([<<"a">>, <<"b">>], <<>>,
                                           fun(Acc, X) -> <<X/binary, Acc/binary>> end)),
-    ?assertEqual([1, 2, 3], List(sort)([3, 1, 2], ern_named:function('ern@int', compare))),
+    ?assertEqual([1, 2, 3], List(sort)([3, 1, 2], ern_named:function('ern@int', ['Int', compare]))),
     %% report Appendix E.2: sort is stable, and orders a long list as
     %% Erlang's does
-    ByFirst = fun({A, _}, {B, _}) -> (ern_named:function('ern@int', compare))(A, B) end,
+    ByFirst = fun({A, _}, {B, _}) -> (ern_named:function('ern@int', ['Int', compare]))(A, B) end,
     ?assertEqual([{1, a}, {1, b}, {2, c}],
                  List(sort)([{1, a}, {2, c}, {1, b}], ByFirst)),
     Many = [(N * 7919) rem 1009 || N <- lists:seq(1, 2000)],
-    ?assertEqual(lists:sort(Many), List(sort)(Many, ern_named:function('ern@int', compare))),
+    ?assertEqual(lists:sort(Many),
+                 List(sort)(Many, ern_named:function('ern@int', ['Int', compare]))),
     %% report Appendix E.2, E.0 rule 2: removeAt takes the index get takes,
     %% and leaves the list as it was where there is no element there. A
     %% regression test: it took an element and removed its first occurrence
@@ -159,7 +160,7 @@ map_fold_test() ->
 %% picks the tuple. Written after the code
 minimum_and_maximum_by_test() ->
     List = ern_named:functions('ern@list'),
-    Compare = ern_named:function('ern@int', compare),
+    Compare = ern_named:function('ern@int', ['Int', compare]),
     Itself = fun(X) -> X end,
     ?assertEqual({'None', 'None'},
                  {List(minimumBy)([], Itself, Compare), List(maximumBy)([], Itself, Compare)}),
@@ -181,7 +182,7 @@ minimum_and_maximum_by_test() ->
 %% the code
 minimum_and_maximum_test() ->
     List = ern_named:functions('ern@list'),
-    Compare = ern_named:function('ern@int', compare),
+    Compare = ern_named:function('ern@int', ['Int', compare]),
     ?assertEqual({'None', 'None'}, {List(minimum)([], Compare), List(maximum)([], Compare)}),
     ?assertEqual({{'Some', 7}, {'Some', 7}},
                  {List(minimum)([7], Compare), List(maximum)([7], Compare)}),
@@ -337,7 +338,7 @@ string_graphemes_test() ->
                  String(trimEnd)(<<"\x{915}\x{94D}\x{937} \x{A0}"/utf8>>)),
     ?assertEqual(<<"SS">>, String(toUpper)(<<"ß"/utf8>>)),
     ?assertEqual(<<"σασ"/utf8>>, String(toLower)(<<"ΣΑΣ"/utf8>>)),
-    ?assertEqual('Less', String(compare)(<<"z">>, <<"é"/utf8>>)).
+    ?assertEqual('Less', String(['String', compare])(<<"z">>, <<"é"/utf8>>)).
 
 %% report Appendix E.5: a search matches whole graphemes, beginning where
 %% the string's own graphemes begin as well as ending where they end, so
@@ -625,8 +626,8 @@ string_test() ->
     ?assertEqual('None', String(toInt)(<<"-">>)),
     ?assertEqual({'Some', -255}, String(toIntBase)(<<"-ff">>, 16)),
     ?assertEqual([<<"a">>], String(split)(<<"a">>, <<>>)),
-    ?assertEqual('Less', String(compare)(<<"a">>, <<"b">>)),
-    ?assertEqual('Equal', String(compare)(<<"a">>, <<"a">>)).
+    ?assertEqual('Less', String(['String', compare])(<<"a">>, <<"b">>)),
+    ?assertEqual('Equal', String(['String', compare])(<<"a">>, <<"a">>)).
 
 %% report Appendix E.5, §2.5: String.toFloat reads the float literal form
 %% without `_` grouping; an exponent below the smallest Float gives 0.0, one
@@ -719,7 +720,7 @@ char_test() ->
     ?assertEqual('None', Char(fromCodePoint)(-1)),
     ?assertEqual(<<"é"/utf8>>, Char(toString)(16#E9)),
     ?assertEqual(16#E9, Char(toCodePoint)(16#E9)),
-    ?assertEqual('Greater', Char(compare)($b, $a)).
+    ?assertEqual('Greater', Char(['Char', compare])($b, $a)).
 
 %% report Appendix E.20
 bytes_test() ->
@@ -742,7 +743,7 @@ bytes_test() ->
     ?assertEqual([104, 105], Bytes(toList)(<<"hi">>)),
     ?assertEqual({'Some', <<104, 105>>}, Bytes(fromList)([104, 105])),
     ?assertEqual('None', Bytes(fromList)([256])),
-    ?assertEqual(<<1, 2>>, Bytes('<>')(<<1>>, <<2>>)).
+    ?assertEqual(<<1, 2>>, Bytes(['Bytes', '<>'])(<<1>>, <<2>>)).
 
 %% report Appendix E.20: the text functions over octets, at their edges: an
 %% empty second is at 0 for `indexOf` and at the end for `lastIndexOf`, is
@@ -846,7 +847,7 @@ clock_to_string_test() ->
 %% report Appendix E.7, §9.6, §3.10: `false` before `true`
 bool_test() ->
     ?assertEqual(<<"true">>, (ern_named:function('ern@bool', toString))(true)),
-    Compare = ern_named:function('ern@bool', compare),
+    Compare = ern_named:function('ern@bool', ['Bool', compare]),
     ?assertEqual(['Less', 'Equal', 'Greater'],
                  [Compare(false, true), Compare(true, true), Compare(true, false)]).
 
@@ -876,8 +877,8 @@ int_test() ->
     ?assertEqual({'Some', -2}, Int('div')(-7, 3)),
     ?assertEqual({'Some', -1}, Int('rem')(-7, 3)),
     ?assertEqual('None', Int('div')(1, 0)),
-    ?assertEqual('Less', Int(compare)(1, 2)),
-    ?assertEqual(-1, Int(negate)(1)),
+    ?assertEqual('Less', Int(['Int', compare])(1, 2)),
+    ?assertEqual(-1, Int(['Int', negate])(1)),
     ?assertEqual({'Some', 1024}, Int(pow)(2, 10)),
     ?assertEqual({'Some', 1}, Int(pow)(7, 0)),
     ?assertEqual({'Some', -8}, Int(pow)(-2, 3)),
@@ -920,14 +921,15 @@ float_operations() ->
     Float = ern_named:functions('ern@float'),
     %% E.0 rule 3: a constant of the type, the host's own nearest Float
     ?assertEqual(math:pi(), Float(pi)()),
-    ?assertEqual(3.5, Float('+')(Float('*')(1.5, 2.0), 0.5)),
-    ?assertEqual(-1.0, Float('-')(1.0, 2.0)),
-    ?assertEqual(0.5, Float('/')(1.0, 2.0)),
+    ?assertEqual(3.5, Float(['Float', '+'])(Float(['Float', '*'])(1.5, 2.0), 0.5)),
+    ?assertEqual(-1.0, Float(['Float', '-'])(1.0, 2.0)),
+    ?assertEqual(0.5, Float(['Float', '/'])(1.0, 2.0)),
     %% report §3.1: the host's own operation, whose badarith the runtime
     %% reads as the float fault
-    ?assertEqual(<<"float arithmetic error">>, fault_cause(fun() -> Float('/')(1.0, 0.0) end)),
     ?assertEqual(<<"float arithmetic error">>,
-                 fault_cause(fun() -> Float('*')(1.0e308, 10.0) end)),
+                 fault_cause(fun() -> Float(['Float', '/'])(1.0, 0.0) end)),
+    ?assertEqual(<<"float arithmetic error">>,
+                 fault_cause(fun() -> Float(['Float', '*'])(1.0e308, 10.0) end)),
     %% report Appendix E.9, E.0 rule 2: div is `/` answered as an Optional,
     %% None where `/` faults, a zero divisor or a quotient past the range,
     %% and no negative zero (§3.1). A regression test
@@ -951,8 +953,8 @@ float_operations() ->
     ?assertEqual(3, Float(round)(2.7)),
     ?assertEqual(-3, Float(floor)(-2.5)),
     ?assertEqual(-2, Float(ceil)(-2.5)),
-    ?assertEqual('Greater', Float(compare)(2.0, 1.0)),
-    ?assertEqual(-1.0, Float(negate)(1.0)),
+    ?assertEqual('Greater', Float(['Float', compare])(2.0, 1.0)),
+    ?assertEqual(-1.0, Float(['Float', negate])(1.0)),
     ?assertEqual(-2, Float(truncate)(-2.7)),
     ?assertEqual({'Some', 3.0}, Float(sqrt)(9.0)),
     ?assertEqual('None', Float(sqrt)(-1.0)),
@@ -995,7 +997,7 @@ float_has_one_zero_test() ->
     {'Some', Power} = Float(pow)(-1.0e-200, 3.0),
     ?assert(Small =:= +0.0),
     ?assert(Power =:= +0.0),
-    ?assertEqual('Equal', Float(compare)(Small, 0.0)).
+    ?assertEqual('Equal', Float(['Float', compare])(Small, 0.0)).
 
 %% report Appendix E.9, §3.1: `Float.atan2` is 0.0 at the origin, the
 %% host's answer, and `-0.0` written is that point too. A regression test,
@@ -1004,7 +1006,7 @@ float_has_one_zero_test() ->
 float_atan2_origin_test() ->
     Float = ern_named:functions('ern@float'),
     ?assert(Float(atan2)(0.0, 0.0) =:= +0.0),
-    ?assert(Float(atan2)(0.0, Float(negate)(0.0)) =:= +0.0).
+    ?assert(Float(atan2)(0.0, Float(['Float', negate])(0.0)) =:= +0.0).
 
 %% report Appendix E.10
 optional_test() ->
@@ -2099,10 +2101,11 @@ path_edges_test() ->
         ?assertEqual({'Some', <<"b">>}, Path(name)(AsPath(<<"a/b/">>))),
         ?assertEqual([<<"a">>, <<"b">>], Path(split)(AsPath(<<"a//b/">>))),
         ?assertEqual({'Some', AsPath(<<"a">>)}, Path(parent)(AsPath(<<"a/b/">>))),
-        ?assertEqual(AsPath(<<"/var">>), Path('<>')(AsPath(<<"/etc">>), AsPath(<<"/var">>))),
+        ?assertEqual(AsPath(<<"/var">>),
+                     Path(['Path', '<>'])(AsPath(<<"/etc">>), AsPath(<<"/var">>))),
         ?assertEqual(AsPath(<<"/etc/hosts">>),
-                     Path('<>')(AsPath(<<"/etc/">>), AsPath(<<"hosts">>))),
-        ?assertEqual(AsPath(<<"b">>), Path('<>')(AsPath(<<"">>), AsPath(<<"b">>))),
+                     Path(['Path', '<>'])(AsPath(<<"/etc/">>), AsPath(<<"hosts">>))),
+        ?assertEqual(AsPath(<<"b">>), Path(['Path', '<>'])(AsPath(<<"">>), AsPath(<<"b">>))),
         ?assertEqual([<<"/">>], Path(split)(AsPath(<<"/">>))),
         %% report Appendix E.14: a segment is written as given, one that holds a
         %% separator read as the segments it holds, and `under` refuses the path
@@ -2151,7 +2154,7 @@ path_edges_test() ->
         ?assertEqual(AsPath(<<"a/..">>), Path(withoutExtension)(AsPath(<<"a/..">>))),
         ?assertEqual(AsPath(<<"a/..">>), Path(withExtension)(AsPath(<<"a/..">>), <<"md">>)),
         ?assertEqual(AsPath(<<"a//b.md">>), Path(withExtension)(AsPath(<<"a//b.txt">>), <<"md">>)),
-        ?assertEqual(AsPath(<<"a/b/c">>), Path('<>')(AsPath(<<"a//b">>), AsPath(<<"c">>)))
+        ?assertEqual(AsPath(<<"a/b/c">>), Path(['Path', '<>'])(AsPath(<<"a//b">>), AsPath(<<"c">>)))
     end).
 
 %% report Appendix E.14: `from`'s edge cases, which the laws draw seldom or
@@ -2215,9 +2218,12 @@ columns_test() ->
 path_test() ->
     in_run(fun() ->
         Path = ern_named:functions('ern@path'),
-        ?assertEqual({'Path', <<"a/b">>}, Path('<>')({'Path', <<"a">>}, {'Path', <<"b">>})),
-        ?assertEqual({'Path', <<"a/b">>}, Path('<>')({'Path', <<"a/">>}, {'Path', <<"b">>})),
-        ?assertEqual({'Path', <<"/b">>}, Path('<>')({'Path', <<"a">>}, {'Path', <<"/b">>})),
+        ?assertEqual({'Path', <<"a/b">>},
+                     Path(['Path', '<>'])({'Path', <<"a">>}, {'Path', <<"b">>})),
+        ?assertEqual({'Path', <<"a/b">>},
+                     Path(['Path', '<>'])({'Path', <<"a/">>}, {'Path', <<"b">>})),
+        ?assertEqual({'Path', <<"/b">>},
+                     Path(['Path', '<>'])({'Path', <<"a">>}, {'Path', <<"/b">>})),
         %% report Appendix E.14: join is split's inverse, a root first staying
         %% one; a regression test of the rule, before which join took two paths,
         %% which `<>` now does
@@ -2260,7 +2266,7 @@ scratch(Prefix, Test) ->
 %% there; written after the code
 ordered_set_test() ->
     Set = ern_named:functions('ern@ordered_set'),
-    Compare = ern_named:function('ern@int', compare),
+    Compare = ern_named:function('ern@int', ['Int', compare]),
     Small = Set(fromList)([3, 1, 3], Compare),
     ?assertEqual([1, 3], Set(toList)(Small)),
     ?assertEqual({2, false, true},
@@ -2290,7 +2296,7 @@ ordered_set_test() ->
                   Set(find)(Small, fun(X) -> X > 1 end)}),
     %% two elements the order calls Equal are one, the first kept
     ByKey = fun({Key, _}, {OtherKey, _}) ->
-                    (ern_named:function('ern@int', compare))(Key, OtherKey)
+                    (ern_named:function('ern@int', ['Int', compare]))(Key, OtherKey)
             end,
     Kept = Set(fromList)([{1, first}, {1, second}], ByKey),
     ?assertEqual([{1, first}], Set(toList)(Kept)),
@@ -2302,7 +2308,7 @@ ordered_set_test() ->
 %% the code
 ordered_map_test() ->
     Map = ern_named:functions('ern@ordered_map'),
-    Compare = ern_named:function('ern@int', compare),
+    Compare = ern_named:function('ern@int', ['Int', compare]),
     Ages = Map(fromList)([{2, b}, {1, a}, {2, c}], Compare),
     ?assertEqual([{1, a}, {2, c}], Map(toList)(Ages)),
     ?assertEqual({[1, 2], [a, c]}, {Map(keys)(Ages), Map(values)(Ages)}),

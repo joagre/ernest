@@ -245,7 +245,7 @@ unit_load_fills_table_test() ->
         ?assertEqual(#held_function{unit = Unit, function = '$3', arity = 1, reach = {[], []}},
                      ern_code:spawnable({hash, hash(['Tablefill', twice], Definitions)})),
         ?assertEqual(#held_function{unit = Unit, function = '$2', arity = 2, reach = {[], []}},
-                     ern_code:spawnable({hash, hash(['Tablefill', 'Box', compare], Definitions)})),
+                     ern_code:spawnable({hash, hash(['Tablefill', 'Box.compare'], Definitions)})),
         ?assertEqual(#held_function{unit = Unit, function = '$4', arity = 1, reach = {[], []}},
                      ern_code:spawnable({hash, hash(['Tablefill', hidden], Definitions)})),
         ?assertEqual(none, ern_code:spawnable({hash, hash(['Tablefill', 'Box'], Definitions)})),

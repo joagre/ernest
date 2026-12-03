@@ -35,14 +35,15 @@ since_line_test() ->
     ?assertMatch({_, _}, binary:match(unicode:characters_to_binary(Minutes),
                                       <<"*Since 0.3.0.*">>)).
 
-%% report §11.4, §4.5: a member is headed by its qualified name, and its
-%% code block's line is the form a program writes at its type, its
-%% parameters named without their types, its result and its requirement
-%% after them; the members follow the module's other declarations, each
-%% type's together, the types in the order of their first members, a type's
+%% report §11.4, §4.5: a member is headed by the form a program writes at
+%% its type, each operand written as its type as a caller writes it, from
+%% the root, and its code block's line is the form with its parameters
+%% named without their types, its result and its requirement after them;
+%% the members follow the module's other declarations, each type's
+%% together, the types in the order of their first members, a type's
 %% `compare` first, then its infix operators by their text, then its
 %% `negate`; and `:doc` shows a member alone in the same form. Written with
-%% the layout
+%% the layout, and the heading with the form
 member_page_test() ->
     Source = "export type Stack(a) = Stack(items : List(a))\n\n"
              "export fn Stack.<>(stack : Stack(a), other : Stack(a)) : Stack(a) =\n"
@@ -59,39 +60,63 @@ member_page_test() ->
     {ok, Typed, Interface, Env} = ern_typecheck:check_string(['M'], Source),
     {ok, _, Beam} = ern_compile:compile(['M'], Typed, Interface, Env),
     Page = unicode:characters_to_binary(ern_page:page(Beam, "m.ern")),
-    Headings = [Line || Line <- binary:split(Page, <<"\n">>, [global]),
-                        binary:match(Line, <<"## ">>) =:= {0, 3}],
     ?assertEqual([<<"## M.Stack">>, <<"## M.Point">>, <<"## M.size">>,
-                  <<"## M.Stack.compare">>, <<"## M.Stack.<>">>,
-                  <<"## M.Point.compare">>, <<"## M.Point.negate">>], Headings),
+                  <<"## compare(M.Stack(a), M.Stack(a))">>, <<"## M.Stack(a) <> M.Stack(a)">>,
+                  <<"## compare(M.Point, M.Point)">>, <<"## -M.Point">>], headings(Page)),
     [?assertMatch({_, _}, binary:match(Page, Form))
-     || Form <- [<<"## M.Stack.compare\n\n```ernest\ncompare(left, right) : Ordering needs"
-                   " a.compare\n```\n\nOrders stacks.">>,
+     || Form <- [<<"## compare(M.Stack(a), M.Stack(a))\n\n```ernest\ncompare(left, right) :"
+                   " Ordering needs a.compare\n```\n\nOrders stacks.">>,
                  <<"```ernest\nstack <> other : Stack(a)\n```">>,
                  <<"```ernest\ncompare(left, right) : Ordering\n```">>,
                  <<"```ernest\n-point : Point\n```">>,
                  <<"```ernest\nM.size(stack : Stack(a)) : Int\n```">>]],
     {ok, Alone} = ern_page:declaration(Beam, <<"Point.negate">>, entry),
-    ?assertEqual(<<"## M.Point.negate\n\n```ernest\n-point : Point\n```\n\n">>,
+    ?assertEqual(<<"## -M.Point\n\n```ernest\n-point : Point\n```\n\n">>,
                  unicode:characters_to_binary(Alone)).
+
+%% report §11.4: a member of a type at an instance of it, a `+` that
+%% `geo.ern` declares on `Vec(Int)`, is headed by its operands' own type,
+%% the module's name before it, and its code block's line keeps the
+%% module's names. Written with the heading
+member_at_instance_test() ->
+    Source = "export type Vec(a) = Vec(x : a, y : a)\n\n"
+             "export fn Vec.+(left : Vec(Int), right : Vec(Int)) : Vec(Int) =\n"
+             "    Vec(x = left.x + right.x, y = left.y + right.y)\n",
+    {ok, Typed, Interface, Env} = ern_typecheck:check_string(['Geo'], Source),
+    {ok, _, Beam} = ern_compile:compile(['Geo'], Typed, Interface, Env),
+    Page = unicode:characters_to_binary(ern_page:page(Beam, "geo.ern")),
+    ?assertEqual([<<"## Geo.Vec">>, <<"## Geo.Vec(Int) + Geo.Vec(Int)">>], headings(Page)),
+    ?assertMatch({_, _}, binary:match(Page, <<"## Geo.Vec(Int) + Geo.Vec(Int)\n\n```ernest\n"
+                                              "left + right : Vec(Int)\n```">>)).
 
 %% report §11.4, §4.8: a prelude type's module declares the type's members
 %% under the type's name, `Int.compare` and `Int.+`, and its page heads
-%% each by its qualified name and lists them after its functions in their
-%% order, each in its form. Written with the layout
+%% each by its form at the type, the prelude's type written plain, and
+%% lists them after its functions in their order, each in its form; the
+%% documentation keys each by the type's name and its own, `Int.compare`,
+%% as every module keys a member (Appendix H). Written with the layout
 prelude_type_members_test() ->
     {ok, Beam} = file:read_file(filename:join(ern_prelude:stdlib_directory(), "int.erc")),
     Page = unicode:characters_to_binary(ern_page:page(Beam, "int.ern")),
-    Headings = [Line || Line <- binary:split(Page, <<"\n">>, [global]),
-                        binary:match(Line, <<"## Int.">>) =:= {0, 7}],
-    ?assertEqual([<<"## Int.compare">>, <<"## Int.%">>, <<"## Int.*">>, <<"## Int.+">>,
-                  <<"## Int.-">>, <<"## Int./">>, <<"## Int.negate">>],
+    Headings = headings(Page),
+    ?assertEqual([<<"## compare(Int, Int)">>, <<"## Int % Int">>, <<"## Int * Int">>,
+                  <<"## Int + Int">>, <<"## Int - Int">>, <<"## Int / Int">>, <<"## -Int">>],
                  lists:nthtail(length(Headings) - 7, Headings)),
     [?assertMatch({_, _}, binary:match(Page, Form))
      || Form <- [<<"```ernest\ncompare(left, right) : Ordering\n```">>,
                  <<"```ernest\nleft + right : Int\n```">>,
                  <<"```ernest\ndividend / divisor : Int\n```">>,
-                 <<"```ernest\n-int : Int\n```">>]].
+                 <<"```ernest\n-int : Int\n```">>]],
+    {ok, {docs_v1, _, _, _, _, _, Entries}} = ern_docs:read(Beam),
+    Keys = [Key || {{function, Key, _}, _, _, _, _} <- Entries],
+    ?assert(lists:member('Int.compare', Keys)),
+    ?assert(lists:member('Int.+', Keys)),
+    ?assertNot(lists:member(compare, Keys)).
+
+%% A page's headings of level two, in order.
+headings(Page) ->
+    [Line || Line <- binary:split(Page, <<"\n">>, [global]),
+             binary:match(Line, <<"## ">>) =:= {0, 3}].
 
 beam() ->
     {ok, Beam} = file:read_file(filename:join(ern_prelude:stdlib_directory(), "string.erc")),

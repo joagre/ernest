@@ -159,7 +159,7 @@ list_reverse(Items) ->
 list_sort(Pairs) ->
     List = ern_named:functions('ern@list'),
     Int = ern_named:functions('ern@int'),
-    ByKey = fun({Key, _}, {Other, _}) -> Int(compare)(Key, Other) end,
+    ByKey = fun({Key, _}, {Other, _}) -> Int(['Int', compare])(Key, Other) end,
     Stable = lists:sort(fun({Key, _}, {Other, _}) -> Key =< Other end, Pairs),
     List(sort)(Pairs, ByKey) =:= Stable.
 
@@ -168,7 +168,7 @@ list_sort(Pairs) ->
 list_extremes(Pairs) ->
     List = ern_named:functions('ern@list'),
     Int = ern_named:functions('ern@int'),
-    ByKey = fun({Key, _}, {Other, _}) -> Int(compare)(Key, Other) end,
+    ByKey = fun({Key, _}, {Other, _}) -> Int(['Int', compare])(Key, Other) end,
     Keys = [Key || {Key, _} <- Pairs],
     Expected = case Pairs of
                    [] -> {'None', 'None'};
@@ -220,7 +220,7 @@ list_tries({Items, Pivot}) ->
 
 list_append({First, Second}) ->
     List = ern_named:functions('ern@list'),
-    List('<>')(First, Second) =:= First ++ Second.
+    List(['List', '<>'])(First, Second) =:= First ++ Second.
 
 %%
 %% Map
@@ -596,8 +596,8 @@ string_from_utf8(Octets) ->
 string_compare({First, Second}) ->
     String = ern_named:functions('ern@string'),
     Order = ordering(unicode:characters_to_list(First), unicode:characters_to_list(Second)),
-    String(compare)(First, Second) =:= Order
-        andalso String('<>')(First, Second) =:= <<First/binary, Second/binary>>.
+    String(['String', compare])(First, Second) =:= Order
+        andalso String(['String', '<>'])(First, Second) =:= <<First/binary, Second/binary>>.
 
 %%
 %% Char
@@ -679,7 +679,7 @@ char_ascii_cases(CodePoint) ->
 
 char_compare({First, Second}) ->
     Char = ern_named:functions('ern@char'),
-    Char(compare)(First, Second) =:= ordering(First, Second).
+    Char(['Char', compare])(First, Second) =:= ordering(First, Second).
 
 %%
 %% Int
@@ -707,8 +707,8 @@ int_order({First, Second}) ->
     Int(abs)(First) =:= abs(First)
         andalso Int(min)(First, Second) =:= min(First, Second)
         andalso Int(max)(First, Second) =:= max(First, Second)
-        andalso Int(negate)(First) =:= -First
-        andalso Int(compare)(First, Second) =:= ordering(First, Second).
+        andalso Int(['Int', negate])(First) =:= -First
+        andalso Int(['Int', compare])(First, Second) =:= ordering(First, Second).
 
 int_division({_, 0}) ->
     Int = ern_named:functions('ern@int'),
@@ -719,8 +719,8 @@ int_division({First, Second}) ->
     {'Some', Remainder} = Int('rem')(First, Second),
     Quotient * Second + Remainder =:= First andalso abs(Remainder) < abs(Second)
         andalso (Remainder =:= 0 orelse (Remainder > 0) =:= (First > 0))
-        andalso Quotient =:= Int('/')(First, Second)
-        andalso Remainder =:= Int('%')(First, Second).
+        andalso Quotient =:= Int(['Int', '/'])(First, Second)
+        andalso Remainder =:= Int(['Int', '%'])(First, Second).
 
 int_bits({First, Second}) ->
     Int = ern_named:functions('ern@int'),
@@ -802,8 +802,8 @@ float_order({First, Second}) ->
     Float(abs)(First) =:= abs(First)
         andalso Float(min)(First, Second) == min(First, Second)
         andalso Float(max)(First, Second) == max(First, Second)
-        andalso Float(negate)(First) == -First
-        andalso Float(compare)(First, Second) =:= ordering(First, Second).
+        andalso Float(['Float', negate])(First) == -First
+        andalso Float(['Float', compare])(First, Second) =:= ordering(First, Second).
 
 float_roundings(Real) ->
     Float = ern_named:functions('ern@float'),
@@ -921,7 +921,7 @@ path_empty(Segments) ->
         andalso Path(withExtension)(Empty, <<"md">>) =:= Empty
         andalso Path(withoutExtension)(Empty) =:= Empty
         andalso Path(under)(PathText, Empty) =:= 'None'
-        andalso Path('<>')(PathText, Empty) =:= PathText
+        andalso Path(['Path', '<>'])(PathText, Empty) =:= PathText
         andalso Path(from)(Empty, PathText) =:= 'None' andalso Path(from)(Empty, Empty) =:= 'None'
         andalso Path(from)(PathText, Empty) =:= Path(under)(Empty, PathText).
 
@@ -973,7 +973,7 @@ path_joined({First, Second}) ->
                    <<"/">> -> Path(join)(Second);
                    _ -> Path(join)(First ++ Second)
                end,
-    Path('<>')(Path(join)(First), Path(join)(Second)) =:= Expected.
+    Path(['Path', '<>'])(Path(join)(First), Path(join)(Second)) =:= Expected.
 
 %% The second under the first where it is relative and each of its segments
 %% names an entry, and None where it is absolute or has a `.` or `..`.
@@ -985,7 +985,7 @@ path_under({First, Second}) ->
         orelse lists:any(fun(Segment) -> lists:member(Segment, [<<".">>, <<"..">>]) end, Second),
     Expected = case Steps of
                    true -> 'None';
-                   false -> {'Some', Path('<>')(Root, PathText)}
+                   false -> {'Some', Path(['Path', '<>'])(Root, PathText)}
                end,
     Path(under)(Root, PathText) =:= Expected.
 
@@ -1099,7 +1099,7 @@ bytes_split({Octets, Separator, New}) ->
 bytes_repeat({First, Second, Count}) ->
     Bytes = ern_named:functions('ern@bytes'),
     Bytes(repeat)(First, Count) =:= binary:copy(First, max(Count, 0))
-        andalso Bytes('<>')(First, Second) =:= <<First/binary, Second/binary>>.
+        andalso Bytes(['Bytes', '<>'])(First, Second) =:= <<First/binary, Second/binary>>.
 
 bytes_hex(Octets) ->
     Bytes = ern_named:functions('ern@bytes'),
@@ -1131,7 +1131,7 @@ ordered_set_laws_test_() ->
 ordered_set_contents(List) ->
     OrderedSet = ern_named:functions('ern@ordered_set'),
     Int = ern_named:functions('ern@int'),
-    Set = OrderedSet(fromList)(List, Int(compare)),
+    Set = OrderedSet(fromList)(List, Int(['Int', compare])),
     Ordered = lists:usort(List),
     OrderedSet(toList)(Set) =:= Ordered
         andalso OrderedSet(size)(Set) =:= length(Ordered)
@@ -1142,7 +1142,7 @@ ordered_set_contents(List) ->
 ordered_set_equal(Pairs) ->
     OrderedSet = ern_named:functions('ern@ordered_set'),
     Int = ern_named:functions('ern@int'),
-    ByKey = fun({Key, _}, {Other, _}) -> Int(compare)(Key, Other) end,
+    ByKey = fun({Key, _}, {Other, _}) -> Int(['Int', compare])(Key, Other) end,
     Set = OrderedSet(fromList)(Pairs, ByKey),
     Kept = first_occurrences(fun({Key, _}) -> Key end, Pairs),
     Again = fun({Key, _}) -> OrderedSet(put)(Set, {Key, again}, ByKey) =:= Set end,
@@ -1151,7 +1151,7 @@ ordered_set_equal(Pairs) ->
 ordered_set_put_remove({List, X}) ->
     OrderedSet = ern_named:functions('ern@ordered_set'),
     Int = ern_named:functions('ern@int'),
-    Compare = Int(compare),
+    Compare = Int(['Int', compare]),
     Set = OrderedSet(fromList)(List, Compare),
     OrderedSet(contains)(Set, X, Compare) =:= lists:member(X, List)
         andalso OrderedSet(toList)(OrderedSet(put)(Set, X, Compare)) =:= lists:usort([X | List])
@@ -1161,7 +1161,7 @@ ordered_set_put_remove({List, X}) ->
 ordered_set_operations({Left, Right}) ->
     OrderedSet = ern_named:functions('ern@ordered_set'),
     Int = ern_named:functions('ern@int'),
-    Compare = Int(compare),
+    Compare = Int(['Int', compare]),
     First = OrderedSet(fromList)(Left, Compare),
     Second = OrderedSet(fromList)(Right, Compare),
     {LeftSet, RightSet} = {lists:usort(Left), lists:usort(Right)},
@@ -1177,7 +1177,7 @@ ordered_set_operations({Left, Right}) ->
 ordered_set_traversals({List, Pivot}) ->
     OrderedSet = ern_named:functions('ern@ordered_set'),
     Int = ern_named:functions('ern@int'),
-    Compare = Int(compare),
+    Compare = Int(['Int', compare]),
     Set = OrderedSet(fromList)(List, Compare),
     Ordered = lists:usort(List),
     Keep = above(Pivot),
@@ -1222,7 +1222,7 @@ ordered_map_laws_test_() ->
 ordered_map_held_key({Pairs, Given, Value}) ->
     OrderedMap = ern_named:functions('ern@ordered_map'),
     Int = ern_named:functions('ern@int'),
-    ByKey = fun({Left, _}, {Right, _}) -> Int(compare)(Left, Right) end,
+    ByKey = fun({Left, _}, {Right, _}) -> Int(['Int', compare])(Left, Right) end,
     Map = OrderedMap(fromList)(Pairs, ByKey),
     Model = held_model(Pairs),
     Put = OrderedMap(put)(Map, Given, Value, ByKey),
@@ -1249,7 +1249,7 @@ held_model(Pairs) ->
 ordered_map_contents(Pairs) ->
     OrderedMap = ern_named:functions('ern@ordered_map'),
     Int = ern_named:functions('ern@int'),
-    Map = OrderedMap(fromList)(Pairs, Int(compare)),
+    Map = OrderedMap(fromList)(Pairs, Int(['Int', compare])),
     Expected = entries_model(Pairs),
     OrderedMap(toList)(Map) =:= Expected
         andalso OrderedMap(keys)(Map) =:= [Key || {Key, _} <- Expected]
@@ -1262,7 +1262,7 @@ ordered_map_contents(Pairs) ->
 ordered_map_put({Pairs, Key, Value}) ->
     OrderedMap = ern_named:functions('ern@ordered_map'),
     Int = ern_named:functions('ern@int'),
-    Compare = Int(compare),
+    Compare = Int(['Int', compare]),
     Map = OrderedMap(fromList)(Pairs, Compare),
     Old = case lists:keyfind(Key, 1, entries_model(Pairs)) of
               {Key, Held} -> {'Some', Held};
@@ -1280,7 +1280,7 @@ ordered_map_put({Pairs, Key, Value}) ->
 ordered_map_merge({Left, Right}) ->
     OrderedMap = ern_named:functions('ern@ordered_map'),
     Int = ern_named:functions('ern@int'),
-    Compare = Int(compare),
+    Compare = Int(['Int', compare]),
     First = OrderedMap(fromList)(Left, Compare),
     Second = OrderedMap(fromList)(Right, Compare),
     {Mine, Theirs} = {maps:from_list(Left), maps:from_list(Right)},
@@ -1295,7 +1295,7 @@ ordered_map_merge({Left, Right}) ->
 ordered_map_traversals({Pairs, Pivot}) ->
     OrderedMap = ern_named:functions('ern@ordered_map'),
     Int = ern_named:functions('ern@int'),
-    Map = OrderedMap(fromList)(Pairs, Int(compare)),
+    Map = OrderedMap(fromList)(Pairs, Int(['Int', compare])),
     Expected = entries_model(Pairs),
     Keep = fun(Key, _) -> Key > Pivot end,
     Kept = [{Key, Value} || {Key, Value} <- Expected, Key > Pivot],

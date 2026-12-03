@@ -2307,45 +2307,93 @@ parent_calls_its_child_test() ->
     ?assertEqual(0, ern(["run", Dir ++ "/build/epx.erc"])),
     ?assertEqual(<<"Epx.Window(id = 42)\n">>, captured()).
 
-%% report §4.2, §11.5: a value the module of a type's name exports under
-%% the name of a member of the exported type, a function or a top-level
-%% `let`, is an error at the value's declaration, naming the type and its
-%% module, in directory mode, where the parent is the build's, and in
-%% single-file mode, the parent compiled from another source root and on
-%% the load path; the parent is built. A regression test, written after the
-%% code: the `let` built, and `Main.Stack.compare` was the member, and the
-%% single-file build was refused for its parent's source, moved away, while
-%% the test found the message the directory's build had printed; it does
-%% not cover a `foreign fn`
-member_clash_test() ->
+%% report §4.2, §4.5, Appendix H: a `compare` or a `negate` that the module
+%% of a type's name declares, a function or a top-level `let`, is that
+%% module's and no member of the type, which keeps its own: `compare` and
+%% `<` on `Main.Stack` reach the member that `main.ern` declares, and
+%% `Main.Stack.compare`, `Main.Stack.negate` and the fill `Ops(..Main.Stack)`
+%% (§5.6) are `main/stack.ern`'s, in directory mode and in single-file
+%% mode, the parent compiled from another source root and on the load
+%% path. Written with the rule
+module_value_beside_member_test() ->
     Dir = tmp(),
     write(Dir, "src/main.ern", stack_parent()),
     Child = "export fn push(stack : Main.Stack, item : Int) : Main.Stack =\n"
             "    Main.Stack(items = item :: stack.items)\n"
-            "\n",
-    Function = Child ++ "export fn compare(left : Int, right : Int) : Ordering =\n"
-                        "    if left < right then Less else Equal\n",
-    write(Dir, "src/main/stack.ern", Function),
-    ?assertEqual(1, build_err(["--build-root", Dir ++ "/build", Dir ++ "/src"])),
-    Message = <<"main/stack.ern:4:8: Main.Stack.compare is a member of the type Stack in the"
-                " module Main\n">>,
-    ?assertMatch([_], binary:matches(captured(), Message)),
-    ?assert(filelib:is_regular(Dir ++ "/build/main.erc")),
+            "\n"
+            "export fn compare(left : Main.Stack, right : Main.Stack) : Ordering = Greater\n"
+            "\n"
+            "export let negate = 5\n",
+    write(Dir, "src/main/stack.ern", Child),
+    write(Dir, "src/user.ern",
+          "type Ops(a) = Ops(compare : (a, a) -> Ordering)\n"
+          "\n"
+          "export fn main() : Unit = {\n"
+          "    let one = Main.Stack.push(Main.empty(), 1);\n"
+          "    let two = Main.Stack.push(one, 2);\n"
+          "    let ops : Ops(Main.Stack) = Ops(..Main.Stack);\n"
+          "    Io.println(Io.show(compare(one, two)));\n"
+          "    Io.println(Io.show(one < two));\n"
+          "    Io.println(Io.show(Main.Stack.compare(one, two)));\n"
+          "    Io.println(Io.show(ops.compare(one, two)));\n"
+          "    Io.println(Int.toString(Main.Stack.negate))\n"
+          "}\n"),
+    ?assertEqual(0, ern(["build", "--build-root", Dir ++ "/build", Dir ++ "/src"])),
+    ?assertEqual(0, ern(["run", Dir ++ "/build/user.erc"])),
+    ?assertEqual(<<"Less\ntrue\nGreater\nGreater\n5\n">>, captured()),
     Alone = tmp(),
-    write(Alone, "src/main/stack.ern", Function),
-    ?assertEqual(1, build_err(["--source-root", Alone ++ "/src", "--build-root", Alone ++ "/build",
-                               "--load-path", Dir ++ "/build", Alone ++ "/src/main/stack.ern"])),
-    ?assertMatch([_, _], binary:matches(captured(), Message)),
-    write(Dir, "src/main/stack.ern", Child ++ "export let compare = 5\n"),
+    write(Alone, "src/main/stack.ern", Child),
+    ?assertEqual(0, ern(["build", "--source-root", Alone ++ "/src", "--build-root",
+                         Alone ++ "/build", "--load-path", Dir ++ "/build",
+                         Alone ++ "/src/main/stack.ern"])),
+    ?assert(filelib:is_regular(Alone ++ "/build/main/stack.erc")).
+
+%% report §4.2, §4.5, §11.1: in the module that declares a type, `Stack.compare`
+%% names the module of the type's name's `compare` where that module exports
+%% one, which the module then depends on; a cycle through it is refused as
+%% any cycle is; and where the module exports none it is the member's name,
+%% refused as one, and no dependency. Written with the rule
+own_type_name_beside_module_test() ->
+    Dir = tmp(),
+    Main = fun(Body) ->
+                   "export type Stack = Stack(items : List(Int))\n"
+                   "\n"
+                   "export fn Stack.compare(left : Stack, right : Stack) : Ordering = Equal\n"
+                   "\n"
+                   "export fn main() : Unit = Io.println(Io.show(" ++ Body ++ "))\n"
+           end,
+    write(Dir, "src/main.ern", Main("Stack.compare(1, 2)")),
+    write(Dir, "src/main/stack.ern",
+          "export fn compare(left : Int, right : Int) : Ordering = Greater\n"),
+    ?assertEqual(0, ern(["build", "--build-root", Dir ++ "/build", Dir ++ "/src"])),
+    ?assertEqual(0, ern(["run", Dir ++ "/build/main.erc"])),
+    ?assertEqual(<<"Greater\n">>, captured()),
+    write(Dir, "src/main/stack.ern",
+          "export fn compare(left : Main.Stack, right : Main.Stack) : Ordering = Greater\n"),
+    write(Dir, "src/main.ern", Main("Stack.compare(Stack(items = []), Stack(items = []))")),
     ?assertEqual(1, build_err(["--build-root", Dir ++ "/build", Dir ++ "/src"])),
-    Output = captured(),
-    ?assertMatch([_, _, _], binary:matches(Output, Message)),
-    ?assertMatch({_, _}, binary:match(Output, <<"4 | export let compare = 5\n">>)),
-    %% the help says the value is that name too: a regression test, written
-    %% after the code, of the help's text alone
-    ?assertMatch({_, _}, binary:match(Output, <<"help: this module's compare is"
-                                                " Main.Stack.compare too; rename it\n">>)),
-    ?assertNot(filelib:is_regular(Dir ++ "/build/main/stack.erc")).
+    ?assertMatch({_, _}, said_text(<<"ern build: module cycle: Main, Main.Stack\n">>)),
+    write(Dir, "src/main/stack.ern", "export fn one() : Int = 1\n"),
+    ?assertEqual(1, build_err(["--build-root", Dir ++ "/build", Dir ++ "/src"])),
+    ?assertMatch({_, _}, said_text(<<"main.ern:5:46: `Main.Stack.compare` names a member, which"
+                                     " an expression reaches through `compare`\n">>)).
+
+%% report §4.2, §4.5: a `compare` that the module of a type's name exports,
+%% where the type declares none, is that module's function and no member of
+%% the type, so `compare` on the type is refused as on any type without
+%% one. A regression test: the module's `compare` was taken for the type's
+%% member, and the program ran it
+module_compare_is_no_member_test() ->
+    Dir = tmp(),
+    write(Dir, "src/shapes.ern", "export type Stack = Stack(List(Int))\n"),
+    write(Dir, "src/shapes/stack.ern",
+          "export fn compare(left : Shapes.Stack, right : Shapes.Stack) : Ordering = Less\n"),
+    write(Dir, "src/main.ern",
+          "export fn main() : Unit =\n"
+          "    Io.println(Io.show(compare(Shapes.Stack([]), Shapes.Stack([1]))))\n"),
+    ?assertEqual(1, build_err(["--build-root", Dir ++ "/build", Dir ++ "/src"])),
+    ?assertMatch({_, _}, said_text(<<"main.ern:2:24: compare needs Shapes.Stack.compare, and"
+                                     " Shapes.Stack has no compare\n">>)).
 
 %% report §4.2, §4.9, §11.5: a call of a function of the module of a type's
 %% name whose requirement the caller does not declare is the module's
@@ -4380,6 +4428,38 @@ module_example_named_module_test() ->
                    "    module Halves example 1:4\n"
                    "    module Halves example 1:6\n"
                    "1 case, 1 failed\n">>,
+                 captured()).
+
+%% report §11.2, §11.4: a member's doc example is named by the member's
+%% heading, its form with each operand written as its type as a caller
+%% writes it, beside a function's by its qualified name, each in the order
+%% the module writes them. Written with the rule
+member_example_named_by_heading_test() ->
+    Dir = tmp(),
+    write(Dir, "src/geo.ern",
+          "export type Box(a) = Box(List(a))\n"
+          "\n"
+          "/// Joins two boxes.\n"
+          "///\n"
+          "/// ```ernest\n"
+          "/// Geo.size(Geo.Box([1]) <> Geo.Box([2]))\n"
+          "/// // => 2\n"
+          "/// ```\n"
+          "export fn Box.<>(Box(xs) : Box(a), Box(ys) : Box(a)) : Box(a) = Box(xs <> ys)\n"
+          "\n"
+          "/// The items.\n"
+          "///\n"
+          "/// ```ernest\n"
+          "/// Geo.size(Geo.Box([1, 2, 3]))\n"
+          "/// // => 3\n"
+          "/// ```\n"
+          "export fn size(Box(xs) : Box(a)) : Int = List.size(xs)\n"),
+    ?assertEqual(0, ern(["build", "--build-root", Dir ++ "/build", Dir ++ "/src"])),
+    ?assertEqual(0, ern(["test", Dir ++ "/build"])),
+    ?assertEqual(<<"Geo\n"
+                   "Geo.Box(a) <> Geo.Box(a) example 1: passed\n"
+                   "Geo.size example 1: passed\n"
+                   "2 cases, 0 failed\n">>,
                  captured()).
 
 %% report §11.2: nothing a doc example leaves reaches the next, since each
@@ -6597,10 +6677,11 @@ doc_test() ->
     %% as a pattern as `_` beside its type
     Expect(<<"## Shapes.put\n\n```ernest\nShapes.put(x : a, _ : Box(a)) : Box(a)\n```\n\n"
              "Put x in the box.\n">>),
-    %% report §4.2, §11.4: a member is shown in the form a program writes
-    %% at its type, a parameter written as a pattern as `_`, after the
-    %% module's other declarations
-    Expect(<<"## Shapes.Box.compare\n\n```ernest\n"
+    %% report §4.2, §11.4: a member is headed by its form with each operand
+    %% written as its type, a caller's names, and shown in the form a
+    %% program writes at its type, a parameter written as a pattern as `_`,
+    %% after the module's other declarations
+    Expect(<<"## compare(Shapes.Box(a), Shapes.Box(a))\n\n```ernest\n"
              "compare(_, _) : Ordering\n```\n\nBy size.\n\n---\n">>),
     Expect(<<"## Shapes.same\n\n```ernest\nShapes.same(a : a=, b : a=) : Bool\n```\n">>),
     %% report §11.4, §5.10: a parameter in parentheses is the name inside
@@ -7509,6 +7590,11 @@ docs_chunk_test() ->
     %% under its Erlang name on the code path
     ErlangModule = ern_namespace:erlang_module(['Shapes']),
     ok = file:write_file(filename:join(BuildRoot, atom_to_list(ErlangModule) ++ ".beam"), Beam),
+    %% a unit of the name that an earlier test in this host loaded from its
+    %% `.erc`, `ern test`'s, taken out first
+    _ = code:purge(ErlangModule),
+    _ = code:delete(ErlangModule),
+    _ = code:purge(ErlangModule),
     true = code:add_patha(BuildRoot),
     {module, ErlangModule} = code:ensure_loaded(ErlangModule),
     ?assertMatch({ok, {docs_v1, _, ernest, _, _, _, _}}, code:get_doc(ErlangModule)),
@@ -9509,16 +9595,15 @@ walk_unreadable_directory_test() ->
                  end).
 
 %% Under the working directory, the module `src/main/stack.ern`, and a
-%% named pipe at its parent's source, `src/main.ern`, which the check of
-%% its members against the parent's type would read (§11.1).
+%% named pipe at its parent's source, `src/main.ern`.
 member_source_unopened() ->
     write(".", "src/main/stack.ern", "export fn one() : Int =\n    1\n"),
     "" = os:cmd("mkfifo src/main.ern").
 
 %% report §11, §11.1: a directory's `.ern` that reaches a named pipe is a
 %% file the job cannot read, its own only error, and fails that file alone:
-%% a module beneath it, whose members are checked against its type, is
-%% built, and the pipe is opened by neither `ern build` nor `ern doc`
+%% a module beneath it is built, and the pipe is opened by neither `ern
+%% build` nor `ern doc`
 member_source_unopened_tree_test() ->
     in_directory(tmp(),
                  fun() ->
@@ -9535,16 +9620,15 @@ pipe_at(Path) ->
     ok = file:delete(Path),
     "" = os:cmd("mkfifo " ++ Path).
 
-%% report §11, §11.1: a job that looks for a module's source passes over a
-%% `.ern` that reaches a named pipe, as though nothing stood there, so
-%% single-file mode checks a module's members against no type of its
-%% parent's there: `src/main/stack.ern`, whose `compare` clashes with the
-%% member `Stack.compare` of `src/main.ern`, is refused while the parent is
-%% a regular file and built once it is a pipe, by `ern build` and `ern doc`
-%% alike, with the parent's `.erc` in the build root and without it, and
-%% the pipe is not opened. A regression test, written after the code; it
-%% does not cover a device or a socket, nor directory mode, which is
-%% member_source_unopened_tree_test's
+%% report §11, §11.1, §4.2: a job that looks for a module's source passes
+%% over a `.ern` that reaches a named pipe, as though nothing stood there,
+%% so in single-file mode `Main.Stack.compare` reads what the module of the
+%% type's name exports from no source there, its `.erc` compiled from the
+%% regular file being stale, and is the member's name, refused as one; while
+%% the source is the regular file it is the module's `compare`, by `ern
+%% build` and `ern doc` alike. The pipe is not opened. A regression test,
+%% written after the code; it does not cover a device or a socket, nor
+%% directory mode, which is member_source_unopened_tree_test's
 member_source_unopened_file_test() ->
     in_directory(tmp(),
                  fun() ->
@@ -9552,42 +9636,20 @@ member_source_unopened_file_test() ->
                      write(".", "src/main/stack.ern",
                            "export fn compare(left : Int, right : Int) : Ordering =\n"
                            "    if left < right then Less else Equal\n"),
-                     Child = "src/main/stack.ern",
-                     Clash = <<"src/main/stack.ern:1:8: Main.Stack.compare is a member of the"
-                               " type Stack in the module Main\n">>,
-                     Doc = iolist_to_binary(["# Ernest module Main.Stack\n\n"
-                                             "## Main.Stack.compare\n\n"
-                                             "```ernest\n"
-                                             "Main.Stack.compare(left : Int, right : Int) :"
-                                             " Ordering\n"
-                                             "```\n\n"
-                                             "---\n\n"
-                                             "Generated by ern ", ern_release:version_text(),
-                                             " from src/main/stack.ern.\n"]),
-                     Refused = fun() ->
-                                   [?assertMatch({1, <<Clash:(byte_size(Clash))/binary, _/binary>>},
-                                                 said([Job, "--source-root", "src", Child]))
-                                    || Job <- ["build", "doc"]]
-                               end,
-                     PassedOver = fun() ->
-                                      ?assertEqual({0, <<>>},
-                                                   said(["build", "--source-root", "src", Child])),
-                                      ?assertEqual({0, Doc},
-                                                   said(["doc", "--source-root", "src", Child]))
-                                  end,
-                     Refused(),
-                     pipe_at("src/main.ern"),
-                     PassedOver(),
-                     ?assert(filelib:is_regular("src/main/stack.erc")),
-                     ?assertNot(filelib:is_file("src/main.erc")),
-                     ok = file:delete("src/main.ern"),
-                     write(".", "src/main.ern", stack_parent()),
-                     ?assertEqual({0, <<>>},
-                                  said(["build", "--source-root", "src", "src/main.ern"])),
-                     Refused(),
-                     pipe_at("src/main.ern"),
-                     ?assert(filelib:is_regular("src/main.erc")),
-                     PassedOver()
+                     write(".", "src/user.ern",
+                           "export fn main() : Unit =\n"
+                           "    Io.println(Io.show(Main.Stack.compare(1, 2)))\n"),
+                     User = "src/user.ern",
+                     [?assertEqual({0, <<>>}, said(["build", "--source-root", "src", File]))
+                      || File <- ["src/main.ern", "src/main/stack.ern", User]],
+                     ?assertEqual({0, <<"Less\n">>}, said(["run", "src/user.erc"])),
+                     ?assertMatch({0, _}, said(["doc", "--source-root", "src", User])),
+                     pipe_at("src/main/stack.ern"),
+                     Member = <<"src/user.ern:2:24: `Main.Stack.compare` names a member, which an"
+                                " expression reaches through `compare`\n">>,
+                     [?assertMatch({1, <<Member:(byte_size(Member))/binary, _/binary>>},
+                                   said([Job, "--source-root", "src", User]))
+                      || Job <- ["build", "doc"]]
                  end).
 
 %% report §11, §11.1: a job that looks for a module's source passes over a

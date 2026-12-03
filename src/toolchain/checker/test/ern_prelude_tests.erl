@@ -27,13 +27,13 @@ report_signatures_are_the_tables_test() ->
     %% ern_doc_tests' listings_are_the_interfaces_test (report §3.9, §11.5);
     %% a module's section writes its own types unqualified (§4.2)
     TypeState = ern_typecheck:type_state(ern_typecheck:prelude_env()),
-    Compiled = [{ern_namespace:text(QualifiedName), printed(QualifiedName, Scheme, TypeState)}
+    Compiled = [{text(QualifiedName), printed(QualifiedName, Scheme, TypeState)}
                 || #interface{values = Values} <- ern_prelude:stdlib_interfaces(),
                    {QualifiedName, Scheme} <- maps:to_list(Values)],
     %% a §9.6 operation is in the table, which types it before any module is
     %% installed, and in its module's interface: it counts once when the two
     %% agree, twice and so unequal to the report when they do not
-    Tables = lists:usort([{ern_namespace:text(QualifiedName), normalize(Text)}
+    Tables = lists:usort([{text(QualifiedName), normalize(Text)}
                           || {QualifiedName, Text, _, _} <- ern_prelude:values()]
                          ++ Compiled),
     same(Report, Tables).
@@ -53,10 +53,10 @@ marked_prelude_test() ->
     Env = ern_typecheck:prelude_env(),
     TypeState = ern_typecheck:type_state(Env),
     Schemes = maps:from_list(
-                [{ern_namespace:text(QualifiedName), Scheme}
+                [{text(QualifiedName), Scheme}
                  || #interface{values = Values} <- ern_prelude:stdlib_interfaces(),
                     {QualifiedName, Scheme} <- maps:to_list(Values)]
-                ++ [{ern_namespace:text(QualifiedName), Scheme}
+                ++ [{text(QualifiedName), Scheme}
                     || {QualifiedName, Scheme} <- ern_typecheck:prelude_values(Env)]),
     Listed = lists:append([written_signature(Line) || Line <- Lines]),
     ?assert(length(Listed) > 30),
@@ -305,6 +305,11 @@ libraries_test() ->
                            || TypeInfo <- maps:values(Types)]))
       end, Sections).
 
+%% A qualified name as the report writes it, a prelude type's member
+%% `Int.compare` (report §11.5).
+text(QualifiedName) ->
+    ern_namespace:text(ern_canonical:printed(QualifiedName)).
+
 %% A value's type as the report writes it: without the marks of the
 %% inferred restrictions, and its own module's types unqualified.
 printed(QualifiedName, Scheme, TypeState) ->
@@ -437,17 +442,6 @@ builtin_types_test() ->
                 [Name, ParamsText] <- [captures(Line, "^([A-Z]\\w*)(\\([^)]*\\)|) ")]],
     same(lists:sort(Base ++ Named),
          lists:sort([{Name, Arity} || {Name, Arity, _} <- ern_prelude:builtin_types()])).
-
-%% report §4.2, §4.5: a member a prelude type has is one its module
-%% declares and no expression names, and a name of a member's form that a
-%% type lacks is none. A regression test, written after the code, where
-%% every such name of a type whose namespace the prelude fills was one; it
-%% does not cover the shell's listings, which read it
-is_member_test() ->
-    ?assertEqual([true, true, true, false, false, false],
-                 [ern_prelude:is_member(Name)
-                  || Name <- [['Int', compare], ['List', '<>'], ['Float', negate],
-                              ['Address', compare], ['Reply', '+'], ['Int', '<>']]]).
 
 %% report §11.1: the standard library's interfaces are its files' own at
 %% every call, though the host holds those it last decoded: a file whose

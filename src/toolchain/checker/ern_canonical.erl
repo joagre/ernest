@@ -41,7 +41,8 @@
 
 -export([form_version/0, chunk_name/0, bytes/1, hashed/1, type_hash/1,
          mailbox_hash/1, module/4, module/5,
-         interface/2, qualified/3, declared_type/4, stripped/1, session_source/2,
+         interface/2, qualified/3, member_qualified/2, member_of/1, printed/1,
+         declared_type/4, stripped/1, session_source/2,
          recorded_source/1, lambdas/2,
          unit_reaches/2, scheme_arity/1, references/1, verified/2, is_verified/1, encode/1,
          read/1]).
@@ -52,7 +53,7 @@
 -include_lib("checker/include/ern_types.hrl").
 -include_lib("checker/include/ern_canonical.hrl").
 
--define(FORM_VERSION, 3).
+-define(FORM_VERSION, 4).
 -define(CHUNK, <<"ErnC">>).
 %% Appendix H: the form of the prelude's type Never.
 -define(NEVER_FORM, {applied, {named, ['Never']}, []}).
@@ -311,20 +312,70 @@ declared(Namespace, #foreign_type_declaration{name = Name}) ->
 declared(_, _) ->
     [].
 
-%% Report §4.2, §4.5: a declaration's qualified name, a member's under its
-%% type's name, by which the forms, the build and the checker key it; in a
-%% prelude type's module, which shares the type's namespace, a member's
-%% type's name is the module's, `Int.compare` for `fn Int.compare` (§4.8).
+%% Report §4.2, §4.5, Appendix H: a declaration's qualified name, by which
+%% the forms, the interfaces, the build and the checker key it: a value's
+%% its module's namespace and its name, and a member's its module's
+%% namespace and its name as the unit lists it (member_name/2),
+%% `['Main', 'Stack.compare']`, in a prelude type's module too, `['Int',
+%% 'Int.compare']`, so that no member's is a value's, a `compare` of the
+%% module of the type's name among them (§4.2).
 -spec qualified([atom()], atom(), atom()) -> [atom()].
 qualified(Namespace, undefined, Name) ->
     Namespace ++ [Name];
-qualified([MemberOf] = Namespace, MemberOf, Name) ->
-    case ern_prelude:is_type_module(Namespace) of
-        true -> Namespace ++ [Name];
-        false -> Namespace ++ [MemberOf, Name]
-    end;
 qualified(Namespace, MemberOf, Name) ->
-    Namespace ++ [MemberOf, Name].
+    Namespace ++ [member_name(MemberOf, Name)].
+
+%% Report §11.1: a member's name, as the unit lists it and its
+%% documentation keys it, its type's name and its own joined by `.`,
+%% `'Vec.+'`, which no value's name spells.
+member_name(MemberOf, Name) ->
+    list_to_atom(atom_to_list(MemberOf) ++ "." ++ atom_to_list(Name)).
+
+%% Report §4.2, §4.8, Appendix H: the qualified name of the member Member of
+%% the type TypeQualifiedName, as the module that declares the type
+%% declares it: a prelude type's in its standard library module, `['Int',
+%% 'Int.compare']` for Int, and any other's in its type's module,
+%% `['Main', 'Stack.compare']` for Main.Stack.
+-spec member_qualified([atom()], atom()) -> [atom()].
+member_qualified([TypeName], Member) ->
+    [TypeName, member_name(TypeName, Member)];
+member_qualified(TypeQualifiedName, Member) ->
+    qualified(lists:droplast(TypeQualifiedName), lists:last(TypeQualifiedName), Member).
+
+%% The type and the member a member's qualified name names, `{['Int'],
+%% compare}` for `['Int', 'Int.compare']` and `{['Main', 'Stack'],
+%% compare}` for `['Main', 'Stack.compare']`, the inverse of
+%% member_qualified/2; none for a value's, whose name holds no `.`.
+-spec member_of([atom()]) -> {[atom()], atom()} | none.
+member_of([_ | _] = QualifiedName) ->
+    Namespace = lists:droplast(QualifiedName),
+    case string:split(atom_to_list(lists:last(QualifiedName)), ".") of
+        [TypeText, [_ | _] = MemberText] when TypeText =/= [] ->
+            TypeName = list_to_atom(TypeText),
+            TypeQualifiedName = case Namespace =:= [TypeName]
+                                     andalso ern_prelude:is_type_module(Namespace) of
+                                    true -> Namespace;
+                                    false -> Namespace ++ [TypeName]
+                                end,
+            {TypeQualifiedName, list_to_atom(MemberText)};
+        _ ->
+            none
+    end;
+member_of(_) ->
+    none.
+
+%% Report §6.9, §11.5: a qualified name as a name prints it, a prelude
+%% type's member as its type's name and its own, `Int.compare` for `['Int',
+%% 'Int.compare']`; any other's segments print it as they stand,
+%% `Main.Stack.compare` for `['Main', 'Stack.compare']`.
+-spec printed([atom() | binary()]) -> [atom() | binary()].
+printed([TypeName, Name] = QualifiedName) when is_atom(TypeName), is_atom(Name) ->
+    case member_of(QualifiedName) of
+        {[TypeName], Member} -> [TypeName, Member];
+        _ -> QualifiedName
+    end;
+printed(QualifiedName) ->
+    QualifiedName.
 
 %% A definition's form with its own module's references open, and the
 %% walk that made it, which holds the other modules' definitions it
@@ -351,7 +402,7 @@ opened(#type_declaration{name = Name, derives = Derives},
     Walk1 = lists:foldl(fun(Param, Acc) -> element(2, variable(Param, Acc)) end, Walk, Params),
     %% report §3.10, §8.7: the order the module declares for it, which
     %% references the type in turn, so that the two are one group
-    Compare = Namespace ++ [Name, compare],
+    Compare = qualified(Namespace, Name, compare),
     {CompareForm, Walk2} = case Own of
                                #{Compare := _} -> declaration_reference(Namespace, Compare, Walk1);
                                _ -> {none, Walk1}
@@ -907,13 +958,14 @@ value_reference(#remote_declaration{namespace = Namespace, member_of = MemberOf,
     declaration_reference(Namespace, qualified(Namespace, MemberOf, Name), Walk).
 
 %% A member a supply or an operator resolves to, as the function that
-%% declares it (§4.8): a prelude type's by name, any other's as a
-%% declaration of the module that declares it.
+%% declares it (§4.8), by its qualified name (member_qualified/2): a
+%% prelude type's by name, any other's as a declaration of the module that
+%% declares it.
 member_reference([_] = TypeQualifiedName, Member, Walk) ->
-    {{named, TypeQualifiedName ++ [Member]}, Walk};
+    {{named, member_qualified(TypeQualifiedName, Member)}, Walk};
 member_reference(TypeQualifiedName, Member, #walk{env = Env} = Walk) ->
     QualifiedName = ern_typecheck:session_member(TypeQualifiedName, Member, Env),
-    declaration_reference(lists:droplast(lists:droplast(QualifiedName)), QualifiedName, Walk).
+    declaration_reference(lists:droplast(QualifiedName), QualifiedName, Walk).
 
 %% A declaration of the module Namespace by its qualified name.
 declaration_reference(Namespace, QualifiedName, #walk{standard = Standard, env = Env} = Walk) ->

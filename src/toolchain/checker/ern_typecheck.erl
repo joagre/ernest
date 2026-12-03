@@ -25,8 +25,8 @@
          prelude_constructors/1, held_prelude_env/0, prelude_env/0, seeded/2, without_interface/2,
          with_interfaces/2, lookup_type/2, identity/2, position/2, reach/2, ground_term/2, shim/2,
          global_scheme/2,
-         is_provided/2, described_type/2, let_order/1, settled/2, foreign_implementation/1,
-         spawned_position/1, to_string_scheme/1,
+         is_provided/2, described_type/2, let_order/1, settled/2, declared_member/2,
+         foreign_implementation/1, spawned_position/1, to_string_scheme/1,
          constructor_code/2, fields/2, declared_scheme/3, declared_referent/3, is_running_never/2,
          declaration_type/2, is_top_let/2, is_foreign/2, declaration_scheme/2, declared_fields/3,
          found_in/3, is_member_name/3, prelude_one_text/2, session_member/3, lookup_constructor/4,
@@ -104,7 +104,7 @@
               groups = #{}, typed = [], diagnostics = [], let_order = [],
               generalizing = false, provided = [], inferring = [], requirement = [], failed = [],
               signature = [], definition, private_types = #{}, private_values = #{},
-              back_end = #{}, foreign = #{}, declaring = #{}, uses = #{}, binder = none,
+              back_end = #{}, foreign = #{}, uses = #{}, binder = none,
               definition_type, shortest = [], parameters = #{}, let_locals = #{},
               lambda_parameters = [], function, spawned_call = none, exported = []}).
 %% exported: the qualified names of the types and values the module's own
@@ -142,11 +142,6 @@
 %% with the initializer's span, or none: a fill that is the whole
 %% initializer asks for that name's annotation (filled/7, report §5.6)
 %%
-%% declaring: the namespace of the module that declares each value of the
-%% modules given, by qualified name, which their interfaces hold, so that
-%% `M.T.f` is told M's member of its type T from the module M.T's f
-%% (qualified_referent/3, report §4.2, §11.2), and a function's position
-%% is read in its unit (position/2, §11.1)
 %% foreign: the module's own foreign declarations, by qualified name,
 %% which have no hash and are no definition (report Appendix H, §3.11)
 %% private_types: the private types of the modules given that their
@@ -160,11 +155,11 @@
 %% which their interfaces hold: the hash the canonical form names a
 %% definition by (identity/2, report Appendix H), a function's reach that a
 %% dependent's reaches take in (reach/2, §8.7, §11.1), the position its
-%% code calls a function by, in the unit of the module `declaring` names
-%% (position/2, §11.1), the value of a binding whose initializer is a
-%% ground term (ground_term/2, §11.1), and the host's function a foreign
-%% declaration of the standard library's names (shim/2, §11.1); the
-%% checker reads none
+%% code calls a function by, in the unit of the module that declares it,
+%% its qualified name's namespace (position/2, §11.1), the value of a
+%% binding whose initializer is a ground term (ground_term/2, §11.1), and
+%% the host's function a foreign declaration of the standard library's
+%% names (shim/2, §11.1); the checker reads none
 %%
 %% uses: the uses of each definition under inference, by its placeholder's
 %% variable, newest first, each with whether its result type was still
@@ -328,17 +323,18 @@ check(Namespace, Parsed, Interfaces, SessionScope, Prelude) ->
 
 checked(Namespace, Declarations, Interfaces, SessionScope, Prelude, Shortest, Forms) ->
     Seeded = (seeded(Interfaces, Prelude))#env{namespace = Namespace, shortest = Shortest},
-    %% report §11.5: the code a diagnostic writes takes its forms from the
-    %% start, an unknown type's help in a declaration's among it
-    Env = Seeded#env{session_scope = SessionScope, exported = exported(Declarations, Seeded),
-                     type_state = ern_types:set_forms(Forms, Seeded#env.type_state)},
     try
+        %% Appendix H: a member's qualified name names its member by its
+        %% Erlang name, which host_names/1 has checked first
+        host_names(Declarations),
+        %% report §11.5: the code a diagnostic writes takes its forms from
+        %% the start, an unknown type's help in a declaration's among it
+        Env = Seeded#env{session_scope = SessionScope, exported = exported(Declarations, Seeded),
+                         type_state = ern_types:set_forms(Forms, Seeded#env.type_state)},
         one_clause(Declarations),
         declared_twice(Declarations, Env),
-        prelude_member_clash(Declarations, Env),
         no_alias(Declarations, Env),
         one_positional_field(Declarations),
-        host_names(Declarations),
         {Env1, TypeDiagnostics, Unconstructed} = declare_types(Declarations, Env),
         %% report §11.2: a session type prints unqualified, except one a
         %% later input has shadowed, which prints as the input that declared it
@@ -467,9 +463,9 @@ one_clause([]) ->
 
 %% Report §4.2, §11.5: a type, a constructor or a value a module declares
 %% twice is an error at the second, named as it writes it, with the first
-%% labeled. A value is keyed by its qualified name, so that in a prelude
-%% type's module `fn Int.compare` and `fn compare`, both Int.compare, are
-%% one value declared twice (§4.8).
+%% labeled. A value is keyed by its qualified name, which no member's is
+%% (Appendix H), so that in a prelude type's module `fn Int.compare` and
+%% `fn compare` are two (§4.2, §4.8).
 declared_twice(Declarations, Env) ->
     Named = [{{Kind, declared_key(Kind, Key, Env)}, {Span, Key}}
              || Declaration <- Declarations, {Kind, Key, Span} <- declaration_names(Declaration)],
@@ -483,40 +479,6 @@ declared_twice(Declarations, Env) ->
 
 declared_key(value, {MemberOf, Name}, Env) -> value_qualified_name(Env, MemberOf, Name);
 declared_key(_, Key, _) -> Key.
-
-%% Report §4.2, §4.8, §9.6: in the module of a prelude type, an exported
-%% value that is no member, a `fn`, a `foreign fn` or a top-level `let`,
-%% named as a member the type has is that member's qualified name, `compare`
-%% in int.ern being Int.compare, and is an error at its declaration, as an
-%% exported value of the module of a type's name is (ern_build's
-%% member_clash/2), so that no other module takes it for the member.
-prelude_member_clash(Declarations, #env{namespace = [TypeName]}) ->
-    case [{Span, Name} || Declaration <- Declarations,
-                          {Span, Name} <- exported_plain_value(Declaration),
-                          ern_prelude:is_member([TypeName, Name])] of
-        [] ->
-            ok;
-        [{Span, Name} | _] ->
-            Type = atom_to_list(TypeName),
-            Plain = atom_to_list(Name),
-            fail(Span, Type ++ "." ++ Plain ++ " is a member of the type " ++ Type
-                       ++ " in the prelude", [],
-                 "declare the member as `fn " ++ Type ++ "." ++ Plain ++ "`, or rename this"
-                 " module's " ++ Plain)
-    end;
-prelude_member_clash(_, _) ->
-    ok.
-
-exported_plain_value(#fn_declaration{span = Span, export = true, member_of = undefined,
-                                     name = Name}) ->
-    [{Span, Name}];
-exported_plain_value(#foreign_fn_declaration{span = Span, export = true, member_of = undefined,
-                                             name = Name}) ->
-    [{Span, Name}];
-exported_plain_value(#let_declaration{span = Span, export = true, name = Name}) ->
-    [{Span, Name}];
-exported_plain_value(_) ->
-    [].
 
 %% Report §3.1: there are no type aliases, so a type whose one constructor
 %% is named as a type in scope other than its own, `type Word = String`, is
@@ -813,8 +775,7 @@ without_interface(#interface{types = InterfaceTypes, values = Values, lets = Let
             private_types = maps:without(maps:keys(PrivateTypes), Env#env.private_types),
             private_values = maps:without(maps:keys(PrivateValues), Env#env.private_values),
             back_end = maps:without(Names ++ maps:keys(BackEnd), Env#env.back_end),
-            lets = maps:without(Names ++ Lets, Env#env.lets),
-            declaring = maps:without(Names, Env#env.declaring)}.
+            lets = maps:without(Names ++ Lets, Env#env.lets)}.
 
 %% Report §11.1: every type the interfaces given name, in a value's scheme
 %% or a constructor's, has a declaration among them or the prelude's, or is
@@ -867,10 +828,10 @@ mark_abstract(Declarations, #env{local_types = LocalTypes, types = Types} = Env)
 with_interfaces(Interfaces, Env) ->
     lists:foldl(fun add_interface/2, Env, Interfaces).
 
-add_interface(Interface, #env{types = Types, globals = Globals} = Env) ->
-    #interface{namespace = Namespace, types = InterfaceTypes, values = Values, lets = Lets,
-               private_types = PrivateTypes, back_end = BackEnd,
-               private_values = PrivateValues} = without_shadowed(Interface, Env),
+add_interface(#interface{namespace = Namespace, types = InterfaceTypes, values = Values,
+                         lets = Lets, private_types = PrivateTypes, back_end = BackEnd,
+                         private_values = PrivateValues},
+              #env{types = Types, globals = Globals} = Env) ->
     Constructors = maps:fold(fun(_, #type_info{constructors = TypeConstructors}, Acc) ->
                                  add_constructors(TypeConstructors, Acc)
                              end, Env#env.constructors, InterfaceTypes),
@@ -884,9 +845,7 @@ add_interface(Interface, #env{types = Types, globals = Globals} = Env) ->
             %% module given, a reload's version among them, holds no fact
             %% it held before that the interface does not carry now
             back_end = maps:merge(maps:without(maps:keys(Values), Env#env.back_end),
-                                  honored(Namespace, BackEnd, Env)),
-            declaring = maps:merge(Env#env.declaring,
-                                   maps:from_keys(maps:keys(Values), Namespace))}.
+                                  honored(Namespace, BackEnd, Env))}.
 
 %% Report §11.1, §4.2: an interface's back-end facts, with their shims
 %% where it is the standard library's, a namespace no other module may
@@ -901,21 +860,6 @@ honored(Namespace, BackEnd, Env) ->
         true -> BackEnd;
         false -> maps:map(fun(_, Facts) -> Facts#back_end{shim = none} end, BackEnd)
     end.
-
-%% Report §4.2: the interface without the values a member of its parent's
-%% type takes the place of: the member of M's type T, which an operator
-%% reaches, keeps `M.T.f` among the globals, so a value of the module M.T
-%% of a member's name, which the build refuses where it reads M (ern_build)
-%% and a build of M.T alone that found no M does not, never takes the
-%% member's place, whichever interface comes first.
-without_shadowed(#interface{namespace = Namespace, values = Values, lets = Lets,
-                            back_end = BackEnd} = Interface,
-                 #env{declaring = Declaring}) ->
-    Parent = lists:droplast(Namespace),
-    Shadowed = [QualifiedName || QualifiedName := _ <- Values,
-                                 maps:get(QualifiedName, Declaring, none) =:= Parent],
-    Interface#interface{values = maps:without(Shadowed, Values), lets = Lets -- Shadowed,
-                        back_end = maps:without(Shadowed, BackEnd)}.
 
 add_type(#env{types = Types, constructors = Known} = Env,
          #type_info{qualified_name = QualifiedName, constructors = Constructors} = TypeInfo) ->
@@ -1075,14 +1019,15 @@ identity(QualifiedName, Env) ->
     (facts(QualifiedName, Env))#back_end.identity.
 
 %% Report §11.1: the namespace of the module that declares another module's
-%% function, a definition's or a foreign function's, and its position in that
-%% module's unit, which its interface holds; undefined where the modules
-%% given declare none of that name.
+%% function, a definition's or a foreign function's, its qualified name's
+%% (Appendix H), and its position in that module's unit, which its
+%% interface holds; undefined where the modules given declare none of that
+%% name.
 -spec position([atom()], env()) -> {[atom()], pos_integer()} | undefined.
-position(QualifiedName, #env{declaring = Declaring} = Env) ->
+position(QualifiedName, Env) ->
     case (facts(QualifiedName, Env))#back_end.position of
         undefined -> undefined;
-        Number -> {maps:get(QualifiedName, Declaring), Number}
+        Number -> {lists:droplast(QualifiedName), Number}
     end.
 
 %% Report §8.7, §11.1: the reach of another module's function, the bindings
@@ -2166,6 +2111,16 @@ shape_span(Declaration, Params, MemberOfType, Arity, Receives, TypeState) ->
         {[], true} -> ern_ast:span(Effect);
         {[], false} -> ern_ast:span(Declaration)
     end.
+
+%% Report §4.5, §11.4, Appendix H: a function's or a `let`'s qualified name,
+%% as the forms and the interface key it, and the member it declares, its
+%% type's qualified name and its own, `{['Int'], compare}` for `fn
+%% Int.compare` in int.ern, or none, which `ern doc` keys and heads its
+%% entry by (ern_docs).
+-spec declared_member(tuple(), env()) -> {[atom()], {[atom()], atom()} | none}.
+declared_member(Declaration, Env) ->
+    {MemberOf, Name} = declaration_key(Declaration),
+    {value_qualified_name(Env, MemberOf, Name), member_type(Declaration, Env)}.
 
 %% The type and the member a declaration names by an operator, compare, or
 %% negate, or none.
@@ -5187,7 +5142,7 @@ head_span(Declaration) ->
 %% with the help that exports it; a type without the member passes, to be
 %% refused as having none.
 private_member(Span, QualifiedName, Member, #env{private_values = PrivateValues}) ->
-    MemberQualifiedName = QualifiedName ++ [Member],
+    MemberQualifiedName = ern_canonical:member_qualified(QualifiedName, Member),
     case PrivateValues of
         #{MemberQualifiedName := {function, Module}} ->
             fail(Span, ern_namespace:text(MemberQualifiedName) ++ " is a member "
@@ -7765,32 +7720,31 @@ written_member(_, _) ->
     none.
 
 %% Report §4.2, §4.5: whether Namespace.Name names a member, `Prelude.`
-%% before it or not: one the module or the session declares, `Stack.compare`
-%% and `M.Stack.compare` in M, `Int.compare` in int.ern; one of another
-%% module's type, `M.Stack.compare`, which M declares and the module M.Stack
-%% does not; or, outside its module, one of a prelude type that §9.6 lists,
-%% `Int.compare`, which that module declares, the module's own declarations
-%% deciding there. The shell's `:type` asks it of a name (§11.2).
+%% before it or not, where it names no value: a value of the module its
+%% namespace names, `M.Stack.compare` of the module M.Stack, and the
+%% module's own, `Int.compare` in an int.ern that declares a `compare`,
+%% are that value. A member is one the module or the session declares,
+%% `Stack.compare` and `M.Stack.compare` in M, `Int.compare` in int.ern;
+%% one of another module's type, `M.Stack.compare`, which M declares; or,
+%% outside its module, one of a prelude type that §9.6 lists,
+%% `Int.compare`, which that module declares. The shell's `:type` and
+%% `:doc` ask it of a name (§11.2).
 -spec is_member_name([atom()], atom(), env()) -> boolean().
 is_member_name([], _Name, _Env) ->
     false;
 is_member_name(['Prelude' | [_ | _] = Namespace], Name, Env) ->
     is_member_name(Namespace, Name, Env);
 is_member_name(Namespace, Name, #env{namespace = OwnNamespace, local_values = LocalValues,
-                                     globals = Globals, declaring = Declaring} = Env) ->
+                                     globals = Globals} = Env) ->
     MemberOf = lists:last(Namespace),
-    QualifiedName = Namespace ++ [Name],
+    IsValue = is_map_key(Namespace ++ [Name], Globals)
+        orelse (Namespace =:= OwnNamespace andalso is_map_key(Name, LocalValues)),
     IsOwn = (Namespace =:= [MemberOf] orelse is_own_type_namespace(Namespace, OwnNamespace))
         andalso (is_map_key({MemberOf, Name}, LocalValues)
                  orelse session_name(values, {MemberOf, Name}, Env) =/= error),
-    IsOwn orelse (is_map_key(QualifiedName, Globals)
-                  andalso case maps:get(QualifiedName, Declaring, Namespace) of
-                              Namespace ->
-                                  Namespace =/= OwnNamespace
-                                      andalso ern_prelude:is_member(QualifiedName);
-                              _ ->
-                                  true
-                          end).
+    not IsValue
+        andalso (IsOwn orelse (Namespace =/= OwnNamespace
+                               andalso is_map_key(session_member(Namespace, Name, Env), Globals))).
 
 reaching(compare) -> "`compare`";
 reaching(negate) -> "prefix `-`".
@@ -7953,21 +7907,23 @@ session_constructor(Span, QualifiedName, #env{constructors = Constructors, types
             ConstructorInfo
     end.
 
-%% Report §4.8, §11.2: the qualified name of the member an operator on the
-%% type QualifiedName resolves to; at the prompt, a member of the session's
-%% latest type of its name may have been declared by a later input than the
-%% type.
+%% Report §4.8, §11.2, Appendix H: the qualified name of the member an
+%% operator on the type QualifiedName resolves to, as the module that
+%% declares the type declares it (ern_canonical:member_qualified/2); at
+%% the prompt, a member of the session's latest type of its name may have
+%% been declared by a later input than the type.
 -spec session_member([atom()], atom(), env()) -> [atom()].
 session_member(QualifiedName, Member, Env) ->
     Name = lists:last(QualifiedName),
+    Declared = ern_canonical:member_qualified(QualifiedName, Member),
     case session_name(types, Name, Env) of
         {ok, QualifiedName} ->
             case session_name(values, {Name, Member}, Env) of
                 {ok, MemberQualifiedName} -> MemberQualifiedName;
-                error -> QualifiedName ++ [Member]
+                error -> Declared
             end;
         _ ->
-            QualifiedName ++ [Member]
+            Declared
     end.
 
 %% Report §11.2: what the session declared under this unqualified name.
@@ -8012,14 +7968,11 @@ selection_operand(#e_var{namespace = [], name = Name} = Operand, show, Env) ->
 selection_operand(Operand, _Field, Env) ->
     infer(Operand, Env).
 
-%% This module's own declaration, QualifiedName being its namespace, the
-%% type it is a member of, and the name.
-local_global(QualifiedName, #env{namespace = Namespace} = Env) ->
+%% This module's own value, a name the module declares; no expression names
+%% a member (§4.5).
+local_global(QualifiedName, Env) ->
     Env1 = demand(QualifiedName, Env),
-    Referent = case lists:nthtail(length(Namespace), QualifiedName) of
-                   [Name] -> #own_declaration{member_of = undefined, name = Name};
-                   [MemberOf, Name] -> #own_declaration{member_of = MemberOf, name = Name}
-               end,
+    Referent = #own_declaration{member_of = undefined, name = lists:last(QualifiedName)},
     {maps:get(QualifiedName, Env1#env.globals), Referent, Env1}.
 
 %% Report §11.2: a declaration of an earlier input, another module.
@@ -8061,23 +8014,13 @@ unknown_value(Span, QualifiedName, #env{private_values = PrivateValues} = Env) -
             unknown(Span, "name", QualifiedName, Env)
     end.
 
-%% Report §4.2, §11.2: the declaration a qualified name of another module
-%% names, by the module its interface says declares it: `M.T.f` is the
-%% member of the type T where the module M declares it, a type of M's or,
-%% at the prompt, a type the session declares whose member a later input
-%% declared, and the module M.T's f where M.T declares it. A member and a
-%% value of M.T of one name never both stand among the globals, the member
-%% keeping its place (without_shadowed/2).
-qualified_referent(Namespace, Name, #env{namespace = OwnNamespace} = Env) ->
-    Declaring = maps:get(Namespace ++ [Name], Env#env.declaring),
-    MemberOf = case Declaring =:= Namespace of
-                   true -> undefined;
-                   false -> lists:last(Namespace)
-               end,
-    case Declaring =:= OwnNamespace of
-        true -> #own_declaration{member_of = MemberOf, name = Name};
-        false -> #remote_declaration{namespace = Declaring, member_of = MemberOf, name = Name}
-    end.
+%% Report §4.2, §11.2: the declaration a qualified name names, the value
+%% Name of the module Namespace, `M.T.f` the module M.T's f, a member's
+%% qualified name being no value's (Appendix H).
+qualified_referent(Namespace, Name, #env{namespace = Namespace}) ->
+    #own_declaration{member_of = undefined, name = Name};
+qualified_referent(Namespace, Name, _Env) ->
+    #remote_declaration{namespace = Namespace, member_of = undefined, name = Name}.
 
 %% A constructor as a name written at Span, `C` or `M.C`, names it (report
 %% §4.2, §4.4): the error for one unknown or not visible here is thrown.
@@ -8640,14 +8583,15 @@ nearest_help(What, Namespace, Name, Env) ->
 %% The names of What's kind Namespace exports: the module's own, whose
 %% names are those its declarations export, a later one among them, and
 %% the prelude's, which are keyed by their name alone.
-candidates("name", Own, #env{namespace = Own, exported = Exported, types = Types} = Env) ->
-    [Name || QualifiedName <- Exported, lists:droplast(QualifiedName) =:= Own,
-             not is_map_key(QualifiedName, Types), Name <- [lists:last(QualifiedName)],
-             not is_member_name(Own, Name, Env)];
-candidates("name", Namespace, #env{globals = Globals} = Env) ->
+candidates("name", Own, #env{namespace = Own, exported = Exported, types = Types}) ->
+    [lists:last(QualifiedName) || QualifiedName <- Exported, lists:droplast(QualifiedName) =:= Own,
+                                  not is_map_key(QualifiedName, Types),
+                                  ern_canonical:member_of(QualifiedName) =:= none];
+candidates("name", Namespace, #env{globals = Globals}) ->
     Keyed = keyed_namespace(Namespace),
-    [Name || QualifiedName := _ <- Globals, lists:droplast(QualifiedName) =:= Keyed,
-             Name <- [lists:last(QualifiedName)], not is_member_name(Keyed, Name, Env)];
+    [lists:last(QualifiedName) || QualifiedName := _ <- Globals,
+                                  lists:droplast(QualifiedName) =:= Keyed,
+                                  ern_canonical:member_of(QualifiedName) =:= none];
 candidates("type", Namespace, #env{types = Types} = Env) ->
     Keyed = keyed_namespace(Namespace),
     [lists:last(QualifiedName) || QualifiedName := _ <- Types,

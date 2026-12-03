@@ -1154,9 +1154,9 @@ compile_order(Modules, SourceRoot, DependencyRoots) ->
 
 %% Every module parsed, and each that does not parse with its errors, as a
 %% build reports them (report §11.5). Every source is parsed before any
-%% module is checked against its parent, so that the check reads the
-%% members a module of the build exports from its parse, and parses a
-%% parent's source no more for each of its children (report §4.2). The
+%% module's dependencies are found, so that a qualified name `M.T.f` reads
+%% what a module of the build exports from its parse, and parses a source
+%% no more for each module that names it (exports/4, report §4.2). The
 %% shell's load parses its sources so (report §11.2).
 -spec parse_all([#build_module{}], file:filename(), load_path()) ->
           {[#build_module{}], [{[atom()], file:filename() | {refused, string()},
@@ -1273,9 +1273,8 @@ module_cycle(Cycle) ->
     Names = [ern_namespace:text(Namespace) || Namespace <- lists:sort(Cycle)],
     lists:flatten(["module cycle: ", lists:join(", ", Names)]).
 
-%% One module parsed alone, the values it exports checked against the
-%% members of its parent's type of its name (member_clash/2), its parent
-%% read as it stands.
+%% One module parsed alone, each module its qualified names name read as
+%% it stands (exports/4).
 parse_module(Module, SourceRoot, DependencyRoots) ->
     parsed_module(Module, source_parsed(Module), SourceRoot, {DependencyRoots, #{}}).
 
@@ -1288,9 +1287,8 @@ source_parsed(#build_module{file = File}) ->
         throw:{cli_error, _} = Refused -> Refused
     end.
 
-%% A module with its declarations and its dependencies, its exported
-%% functions checked against the members of its parent's type of its name,
-%% the parent's declarations read from Declared, which holds the build's
+%% A module with its declarations and its dependencies, what a module its
+%% qualified names name exports read from Declared, which holds the build's
 %% parsed modules by file, where the build parses it.
 parsed_module(#build_module{namespace = Namespace, file = File} = Module, Source, SourceRoot,
               {DependencyRoots, Declared}) ->
@@ -1301,13 +1299,9 @@ parsed_module(#build_module{namespace = Namespace, file = File} = Module, Source
             #build_module{declarations = Declarations} = Resolved =
                 resolved_module(Module, Parsed,
                                 namespace_test(hd(Namespace), SourceRoot, DependencyRoots)),
-            TypeMembers = fun(Parent, Type) ->
-                              type_members(Parent, Type, SourceRoot, DependencyRoots, Declared)
-                          end,
-            member_clash(Resolved, TypeMembers),
-            %% a module naming itself qualified (report §4.2) depends on nothing by it
-            Dependencies = dependencies(Declarations, SourceRoot, DependencyRoots, TypeMembers)
-                -- [Namespace],
+            Exports = fun(Named) -> exports(Named, SourceRoot, DependencyRoots, Declared) end,
+            Dependencies = dependencies(Namespace, Declarations, SourceRoot, DependencyRoots,
+                                        Exports),
             Resolved#build_module{dependencies = Dependencies};
         {error, Diagnostic} -> throw({errors, File, [Diagnostic]});
         {cli_error, _} = Refused -> throw(Refused)
@@ -1402,70 +1396,26 @@ is_source_directory(Dir) ->
         undefined -> filelib:is_dir(Dir)
     end.
 
-%% Report §4.2, §11.5: the module of a type's name shares the type's
-%% namespace, and a value it exports under the name of a member of the
-%% type, which its parent exports, a function or a top-level `let`, is an
-%% error at the value's declaration, since `M.T.f` would name both.
-member_clash(#build_module{namespace = [_, _ | _] = Namespace, file = File,
-                           declarations = Declarations}, TypeMembers) ->
-    Parent = lists:droplast(Namespace),
-    Type = lists:last(Namespace),
-    ParentMembers = TypeMembers(Parent, Type),
-    case [{Span, Name} || {Span, Name} <- exported_values(Declarations),
-                          lists:member(Name, ParentMembers)] of
-        [] ->
-            ok;
-        [{Span, Name} | _] ->
-            %% report §11.5: the module that declares the type, by its
-            %% name, which a source or a .erc may hold
-            QualifiedName = ern_namespace:text(Namespace ++ [Name]),
-            Message = QualifiedName ++ " is a member of the type " ++ atom_to_list(Type)
-                ++ " in the module " ++ ern_namespace:text(Parent),
-            %% the help says the value is that name too, and names the fix
-            Help = "this module's " ++ atom_to_list(Name) ++ " is " ++ QualifiedName
-                ++ " too; rename it",
-            throw({errors, File, [#diagnostic{span = ern_diagnostic:span(Span),
-                                              message = Message, help = Help}]})
-    end;
-member_clash(_, _) ->
-    ok.
-
-%% A module's exported values, a `fn`, a `foreign fn` and a top-level
-%% `let`, that are no type's member, each with its declaration's span, in
-%% the order the module declares them.
-exported_values(Declarations) ->
-    lists:append([exported_value(Declaration) || Declaration <- Declarations]).
-
-exported_value(#fn_declaration{span = Span, export = true, member_of = undefined, name = Name}) ->
-    [{Span, Name}];
-exported_value(#foreign_fn_declaration{span = Span, export = true, member_of = undefined,
-                                       name = Name}) ->
-    [{Span, Name}];
-exported_value(#let_declaration{span = Span, export = true, name = Name}) ->
-    [{Span, Name}];
-exported_value(_) ->
-    [].
-
-%% Report §4.2, §11.2: the names of the members the module Parent exports of
-%% its exported type Type, as its interface holds them under Parent.Type:
-%% from the build's parse where Parent is a module of the build, from its
-%% source under the source root where it is there, and else from its
-%% compiled form on the load path, LoadPath, found as a dependency is; none
-%% where no root holds the module. Report §11.9: a named package's module
-%% has no source here, and is read from its build.
-type_members(Parent, Type, SourceRoot, LoadPath, Declared) ->
-    Path = ern_namespace:module_path(Parent),
+%% Report §4.2, §11.2: what the module Namespace exports, the names of its
+%% values and its exported types' members, each `{Type, Name}`: from the
+%% build's parse where it is a module of the build, from its source under
+%% the source root where it is there, and else from its compiled form on the
+%% load path, LoadPath, found as a dependency is; none where no root holds
+%% it. Report §11.9: a named package's module has no source here, and is
+%% read from its build.
+exports(Namespace, SourceRoot, LoadPath, Declared) ->
+    Path = ern_namespace:module_path(Namespace),
     case looked_in(Path, SourceRoot, LoadPath) of
         {none, _} ->
-            interface_members(Parent, Type, LoadPath, SourceRoot);
+            interface_exports(Namespace, LoadPath, SourceRoot);
         _ ->
             File = absolute(filename:join(SourceRoot, Path ++ ".ern")),
             case Declared of
-                #{File := Declarations} -> exported_members(Declarations, Type);
+                #{File := Declarations} -> exported_names(Declarations);
                 _ ->
                     case source_declarations(File) of
-                        {ok, Declarations} -> exported_members(Declarations, Type);
-                        none -> interface_members(Parent, Type, LoadPath, SourceRoot)
+                        {ok, Declarations} -> exported_names(Declarations);
+                        none -> interface_exports(Namespace, LoadPath, SourceRoot)
                     end
             end
     end.
@@ -1483,21 +1433,22 @@ source_declarations(File) ->
             none
     end.
 
-%% Report §3.5, §4.2: the members of the exported type Type a module's
-%% declarations export: each declared `export`, and a derived `compare`.
-exported_members(Declarations, Type) ->
-    case [Derives || Declaration <- Declarations,
-                     {true, Name, Derives} <- [exported_type(Declaration)], Name =:= Type] of
-        [] ->
-            [];
-        [Derives | _] ->
-            [compare || Derives =/= undefined]
-                ++ [Name || #fn_declaration{export = true, member_of = MemberOf, name = Name}
-                                <- Declarations, MemberOf =:= Type]
-                ++ [Name || #foreign_fn_declaration{export = true, member_of = MemberOf,
-                                                    name = Name} <- Declarations,
-                            MemberOf =:= Type]
-    end.
+%% Report §3.5, §4.2: what a module's declarations export: each value, a
+%% `fn`, a `foreign fn` or a top-level `let`, declared `export`, and each
+%% member of an exported type declared `export`, a derived `compare` among
+%% them.
+exported_names(Declarations) ->
+    Types = [{Name, Derives} || Declaration <- Declarations,
+                                {true, Name, Derives} <- [exported_type(Declaration)]],
+    Values = [Name || #fn_declaration{export = true, member_of = undefined, name = Name}
+                          <- Declarations]
+        ++ [Name || #foreign_fn_declaration{export = true, member_of = undefined, name = Name}
+                        <- Declarations]
+        ++ [Name || #let_declaration{export = true, name = Name} <- Declarations],
+    Members = [{Type, compare} || {Type, Derives} <- Types, Derives =/= undefined]
+        ++ [{MemberOf, Name} || {MemberOf, Name} <- declared_members(Declarations, true),
+                                lists:keymember(MemberOf, 1, Types)],
+    {Values, Members}.
 
 %% A type declaration's export, its name and its `derives`.
 exported_type(#type_declaration{export = Export, name = Name, derives = Derives}) ->
@@ -1511,38 +1462,66 @@ exported_type(#foreign_type_declaration{export = Export, name = Name}) ->
 exported_type(_) ->
     {false, none, undefined}.
 
-%% The same, from the interface of the module's compiled form; none where
-%% no root holds it, it does not read, or it is stale. Where SourceRoot is
-%% none, as for a doc example, the compiled form is taken as it stands, as
-%% a run takes it (report §11.2).
-interface_members(Parent, Type, DependencyRoots, SourceRoot) ->
-    case compiled_found(Parent, DependencyRoots, SourceRoot) of
+%% The members a module's declarations declare, `T.name` as {T, name}:
+%% those declared `export` where Exported is true, and else every one, a
+%% derived `compare` among them.
+declared_members(Declarations, true) ->
+    [{MemberOf, Name}
+     || #fn_declaration{export = true, member_of = MemberOf, name = Name} <- Declarations,
+        MemberOf =/= undefined]
+        ++ [{MemberOf, Name}
+            || #foreign_fn_declaration{export = true, member_of = MemberOf, name = Name}
+                   <- Declarations,
+               MemberOf =/= undefined];
+declared_members(Declarations, false) ->
+    [{MemberOf, Name} || #fn_declaration{member_of = MemberOf, name = Name} <- Declarations,
+                         MemberOf =/= undefined]
+        ++ [{MemberOf, Name}
+            || #foreign_fn_declaration{member_of = MemberOf, name = Name} <- Declarations,
+               MemberOf =/= undefined]
+        ++ [{Name, compare} || Declaration <- Declarations,
+                               {_, Name, Derives} <- [exported_type(Declaration)],
+                               Derives =/= undefined].
+
+%% The same, from the interface of the module's compiled form, each member
+%% by its qualified name (Appendix H); none where no root holds it, it does
+%% not read, or it is stale. Where SourceRoot is none, as for a doc
+%% example, the compiled form is taken as it stands, as a run takes it
+%% (report §11.2).
+interface_exports(Namespace, DependencyRoots, SourceRoot) ->
+    case compiled_found(Namespace, DependencyRoots, SourceRoot) of
         {Dir, Erc} ->
             case read_erc(Erc) of
                 {ok, #{interface := #interface{types = Types, values = Values}} = Chunk} ->
-                    TypeName = Parent ++ [Type],
-                    Fresh = SourceRoot =:= none orelse gone(Chunk, Dir, SourceRoot) =:= false,
-                    [lists:last(QualifiedName) || Fresh, is_map_key(TypeName, Types),
-                                                  QualifiedName <- maps:keys(Values),
-                                                  lists:droplast(QualifiedName) =:= TypeName];
+                    case SourceRoot =:= none orelse gone(Chunk, Dir, SourceRoot) =:= false of
+                        true -> interface_names(Namespace, maps:keys(Values), Types);
+                        false -> {[], []}
+                    end;
                 {error, _} ->
-                    []
+                    {[], []}
             end;
         none ->
-            []
+            {[], []}
     end.
 
-%% The modules a source refers to: every qualified name that is not a
-%% member of one of this module's types and whose first segment is not a
-%% namespace of the prelude or the standard library, and whose longest
-%% prefix names a module: a source under the source root, or a compiled
-%% module under the build root or a --load-path root, LoadPath's, each
-%% looked for where §11.9 says (looked_in/3). Report §4.2: `T.name` is the
-%% module's own member where its type `T` declares one of that name, and
-%% the namespace T's `name` otherwise; and `M.T.name`, where the module M.T
-%% exists, is the module M's where TypeMembers says its exported type T has
-%% a member of that name, and M.T's otherwise.
-dependencies(Declarations, SourceRoot, LoadPath, TypeMembers) ->
+interface_names(Namespace, QualifiedNames, Types) ->
+    Values = [lists:last(QualifiedName)
+              || QualifiedName <- QualifiedNames, lists:droplast(QualifiedName) =:= Namespace,
+                 ern_canonical:member_of(QualifiedName) =:= none],
+    Members = [{lists:last(TypeQualifiedName), Member}
+               || QualifiedName <- QualifiedNames,
+                  {TypeQualifiedName, Member} <- [ern_canonical:member_of(QualifiedName)],
+                  lists:droplast(TypeQualifiedName) =:= Namespace,
+                  is_map_key(TypeQualifiedName, Types)],
+    {Values, Members}.
+
+%% The modules a source refers to: every qualified name whose first
+%% segment is not a namespace of the prelude or the standard library, and
+%% whose longest prefix names a module: a source under the source root, or
+%% a compiled module under the build root or a --load-path root, LoadPath's,
+%% each looked for where §11.9 says (looked_in/3), what each exports read
+%% by Exports (named_modules/5).
+dependencies(Namespace, Declarations, SourceRoot, LoadPath, Exports) ->
     %% in the standard library's root its own namespaces are dependencies,
     %% and in the shell's root `Ernest`'s; report §4.2: elsewhere a source
     %% names nothing under `Ernest`, which the checker says, and no
@@ -1553,7 +1532,7 @@ dependencies(Declarations, SourceRoot, LoadPath, TypeMembers) ->
                {false, false} -> ['Ernest' | given_namespaces()]
            end,
     IsModule = fun(Relative) -> is_module(Relative, SourceRoot, LoadPath) end,
-    named_modules(Declarations, Skip, IsModule, TypeMembers).
+    named_modules(Namespace, Declarations, Skip, IsModule, Exports).
 
 %% Whether a module stands at the path Relative where it is looked for: its
 %% source under the source root, or its compiled form under a root of the
@@ -1580,38 +1559,65 @@ is_failed(Relative, #load_path{named = Named}) ->
     end.
 
 %% Report §11.2: the function that answers the modules a doc example's
-%% declarations name, as dependencies/4 finds a module's where there is no
-%% source: a module is its compiled form under a root of LoadPath, and a
-%% type's members are read from its interface; the prelude's and the
-%% standard library's namespaces aside, which every check is given, and
-%% which are read once for every example it answers (ern_examples), and
-%% `Ernest`, under which an example names nothing (report §4.2).
--spec compiled_dependencies(load_path()) -> fun(([tuple()]) -> [[atom()]]).
+%% declarations name, as dependencies/5 finds a module's where there is no
+%% source: a module is its compiled form under a root of LoadPath, and what
+%% it exports is read from its interface; the prelude's and the standard
+%% library's namespaces aside, which every check is given, and which are
+%% read once for every example it answers (ern_examples), and `Ernest`,
+%% under which an example names nothing (report §4.2).
+-spec compiled_dependencies(load_path()) -> fun(([atom()], [tuple()]) -> [[atom()]]).
 compiled_dependencies(LoadPath) ->
     Skip = ['Ernest' | given_namespaces()],
     IsModule = fun(Relative) -> is_module(Relative, none, LoadPath) end,
-    TypeMembers = fun(Parent, Type) -> interface_members(Parent, Type, LoadPath, none) end,
-    fun(Declarations) -> named_modules(Declarations, Skip, IsModule, TypeMembers) end.
+    Exports = fun(Named) -> interface_exports(Named, LoadPath, none) end,
+    fun(Namespace, Declarations) ->
+        named_modules(Namespace, Declarations, Skip, IsModule, Exports)
+    end.
 
-%% The modules Declarations name, the namespaces Skip aside, each the
-%% longest prefix of a qualified name whose path IsModule answers is a
-%% module's, or the module M of `M.T.name` where TypeMembers says so, so
-%% that a member's name, which stands in no expression, is refused as the
-%% member's (report §4.5).
-named_modules(Declarations, Skip, IsModule, TypeMembers) ->
-    OwnMembers = local_members(Declarations),
+%% The modules the declarations of the module Namespace name, the
+%% namespaces Skip aside, each the longest prefix of a qualified name whose
+%% path IsModule answers is a module's; a module naming itself qualified
+%% (report §4.2) depends on nothing by it. Report §4.2, §4.5: `M.T.f`, where
+%% the module M.T stands and f is a name a member may have that an
+%% expression writes, `compare` or `negate`, is M.T's f where Exports says
+%% M.T exports one; else, where T is a type of the module's own with that
+%% member, `T.f` or `M.T.f` in M, it is the member's name and names no
+%% module; else, where M exports a type T with that member, it is that
+%% member's name and names M. A member's name stands in no expression, and
+%% the checker refuses it as the member's.
+named_modules(Namespace, Declarations, Skip, IsModule, Exports) ->
+    OwnMembers = [{Path, Name} || {Type, Name} <- declared_members(Declarations, false),
+                                  Path <- [[Type], Namespace ++ [Type]]],
     References = lists:usort([{Path, Name} || {Path, Name} <- references(Declarations),
-                                              Path =/= [], not lists:member(hd(Path), Skip),
-                                              not lists:member({Path, Name}, OwnMembers)]),
+                                              Path =/= [], not lists:member(hd(Path), Skip)]),
     Found = maps:from_list([{Path, Module}
                             || Path <- lists:usort([Path || {Path, _} <- References]),
                                {true, Module} <- [module_prefix(Path, IsModule)]]),
-    Shared = maps:from_list([{Path, TypeMembers(lists:droplast(Path), lists:last(Path))}
-                             || Path := Module <- Found, Module =:= Path, length(Path) >= 2]),
-    lists:usort([case lists:member(Name, maps:get(Path, Shared, [])) of
-                     true -> lists:droplast(Path);
+    Shared = [{Path, Name} || {Path, Name} <- References, Name =:= compare orelse Name =:= negate,
+                              maps:get(Path, Found, none) =:= Path],
+    Read = lists:usort([Module || {Path, _} <- Shared, Module <- [Path | parent(Path)]]),
+    Exported = maps:from_list([{Module, Exports(Module)} || Module <- Read]),
+    lists:usort([case lists:member({Path, Name}, Shared) of
+                     true -> named_module(Path, Name, Exported, OwnMembers);
                      false -> Module
-                 end || {Path, Name} <- References, #{Path := Module} <- [Found]]).
+                 end || {Path, Name} <- References, #{Path := Module} <- [Found]])
+        -- [none, Namespace].
+
+%% The module `M.T.f` names where the module M.T stands (named_modules/5),
+%% none where it is a member of the module's own type.
+named_module(Path, Name, Exported, OwnMembers) ->
+    {Values, _} = maps:get(Path, Exported),
+    {_, ParentMembers} = maps:get(lists:droplast(Path), Exported, {[], []}),
+    case {lists:member(Name, Values), lists:member({Path, Name}, OwnMembers),
+          parent(Path) =/= [] andalso lists:member({lists:last(Path), Name}, ParentMembers)} of
+        {true, _, _} -> Path;
+        {false, true, _} -> none;
+        {false, false, true} -> lists:droplast(Path);
+        {false, false, false} -> Path
+    end.
+
+parent([_]) -> [];
+parent(Path) -> [lists:droplast(Path)].
 
 %% Each qualified reference of a source, its namespace and its last name; only a
 %% value's lowercase name can name a type's member.
@@ -1635,14 +1641,6 @@ base_references(#e_constructor{namespace = Namespace, name = Name, args = none,
     [{Namespace ++ [Name], Name}];
 base_references(Base) ->
     references(Base).
-
-%% The members this module's types declare, `T.name` as {[T], name}.
-local_members(Declarations) ->
-    [{[MemberOf], Name} || #fn_declaration{member_of = MemberOf, name = Name} <- Declarations,
-                           MemberOf =/= undefined]
-        ++ [{[MemberOf], Name}
-            || #foreign_fn_declaration{member_of = MemberOf, name = Name} <- Declarations,
-               MemberOf =/= undefined].
 
 %% Report §11.1: the longest prefix of a qualified name that is a module,
 %% as IsModule answers for the prefix's path, `a/b/c` for A.B.C.
