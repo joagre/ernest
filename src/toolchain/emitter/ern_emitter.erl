@@ -2738,7 +2738,7 @@ described({applied, Reference, Args} = Type, Seen, {_, Abstract} = Scope, Contex
             case declared_type(Reference, Context) of
                 {_, foreign} ->
                     %% report §8.4, Appendix E.1: unchecked, as a type
-                    %% variable is, and shown as `<foreign>`
+                    %% variable is, and shown as the host writes its term
                     foreign;
                 {QualifiedName, {_, Constructors}} ->
                     Id = map_size(Seen) + 1,

@@ -2002,21 +2002,23 @@ abstract_shown_outside_its_module_test() ->
     ?assertEqual(1, build_err(["--build-root", Refused ++ "/build", Refused ++ "/src"])),
     ?assertMatch({_, _}, said_text(<<"Io.show needs a.show, which shown does not declare">>)).
 
-%% report Appendix E.1, §3.8: a value of a foreign type is shown as
-%% `<foreign>`, `Foreign.Term` and a type a module declares alike, inside
-%% another value too. A regression test: it was shown by its representation
-%% after the rule had said otherwise
-foreign_shown_as_foreign_test() ->
+%% report Appendix E.1, §3.8: a value of a foreign type is shown as the
+%% host writes its term, `Foreign.Term` and a type a module declares alike,
+%% inside another value too, and an Ernest value the term holds as the
+%% host's term for it (report §12.2), `Foreign.term(Some("x"))` as
+%% `{'Some',<<"x">>}`
+foreign_shown_as_host_term_test() ->
     Dir = tmp(),
     write(Dir, "src/main.ern",
           "foreign type Handle\n\n"
-          "foreign fn handle() : Handle = \"erlang:self/0\"\n\n"
-          "export fn main() : Unit =\n"
-          "    Io.println(Io.show(#(Foreign.term(1), [Foreign.atom(\"a\")], handle())))\n"),
+          "foreign fn handle(items : List(Int)) : Handle = \"erlang:list_to_tuple/1\"\n\n"
+          "export fn main() : Unit = {\n"
+          "    Io.println(Io.show(#(Foreign.term(1), [Foreign.atom(\"a\")], handle([1, 2]))));\n"
+          "    Io.println(Io.show(Foreign.term(Some(\"x\"))))\n"
+          "}\n"),
     ?assertEqual(0, ern(["build", "--build-root", Dir ++ "/build", Dir ++ "/src"])),
     ?assertEqual(0, ern(["run", Dir ++ "/build/main.erc"])),
-    ?assertEqual(<<"#(<foreign>, [<foreign>], <foreign>)\n">>,
-                 captured()).
+    ?assertEqual(<<"#(1, [a], {1,2})\n{'Some',<<\"x\">>}\n">>, captured()).
 
 %% report §4.2: `T.name` is the module T's `name`, a dotted name's first
 %% segment being a namespace, beside the module's own type `T`, whose

@@ -698,6 +698,25 @@ prompt_shows_as_io_show() ->
 pairs([First, Second | Rest]) -> [[First, Second] | pairs(Rest)];
 pairs([]) -> [].
 
+%% report §11.2, Appendix E.1: the prompt prints a value of a foreign type
+%% as the host writes its term, with its type, and an Ernest value the term
+%% holds as the host's term for it (report §12.2); the host cuts the term
+%% as `~0tP` does at the depth the session's length gives, and writes it
+%% whole where the length is 0, and the session's depth does not cut it
+foreign_at_the_prompt_test_() ->
+    ern_harness:counted_test({waits, 1}, fun foreign_at_the_prompt/0).
+
+foreign_at_the_prompt() ->
+    {0, Output} = line_session(["Foreign.term(#(1, Some(\"x\")))\n",
+                                ":set length 3\n", "Foreign.term([1, 2, 3, 4, 5])\n",
+                                ":set length 0\n", "Foreign.term([1, 2, 3, 4, 5])\n",
+                                ":set depth 1\n", "[Foreign.term(#(1, #(2, 3)))]\n"]),
+    [?assertMatch({_, _}, binary:match(Output, Text))
+     || Text <- [<<"> {1,{'Some',<<\"x\">>}} : Foreign.Term\n">>,
+                 <<"> [1,2|...] : Foreign.Term\n">>,
+                 <<"> [1,2,3,4,5] : Foreign.Term\n">>,
+                 <<"> [{1,{2,3}}] : List(Foreign.Term)\n">>]].
+
 %% report §11.2, §9: `:browse Address` lists the prelude's functions under
 %% `Address`, each with its type, as `:browse Prelude` lists them, though
 %% no module is named so; a name that names no module nor such a namespace

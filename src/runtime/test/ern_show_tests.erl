@@ -81,8 +81,48 @@ by_type_test() ->
     ?assertEqual(<<"Probe.Snap(dir = \"x\", seen = 2)">>,
                  ern_show:show(Snap, {'Snap', <<"x">>, 2})),
     ?assertEqual(<<"<abstract>">>,
-                 ern_show:show({abstract, {con, <<"Probe">>, []}}, {'Stack', []})),
-    ?assertEqual(<<"<foreign>">>, ern_show:show(foreign, 1)).
+                 ern_show:show({abstract, {con, <<"Probe">>, []}}, {'Stack', []})).
+
+%% report Appendix E.1: a value of a foreign type is written as the host
+%% writes its term on one line, `~0tp` of `io_lib:format/2`: a tuple with a
+%% binary, a UTF-8 binary as `<<"åäö"/utf8>>`, and a foreign value inside
+%% an Ernest value, which its type writes around it; an Ernest value the
+%% term holds is the host's term for it (report §12.2)
+foreign_term_test() ->
+    ?assertEqual(<<"{matrix,2,2,<<0,1,0,2>>}">>,
+                 ern_show:show(foreign, {matrix, 2, 2, <<0, 1, 0, 2>>})),
+    ?assertEqual(<<"<<\"åäö\"/utf8>>"/utf8>>, ern_show:show(foreign, <<"åäö"/utf8>>)),
+    %% the host's printable range is Latin-1, and text beyond it is its bytes
+    ?assertEqual(<<"<<230,151,165,230,156,172>>">>, ern_show:show(foreign, <<"日本"/utf8>>)),
+    ?assertEqual(<<"[{ok,<<\"x\">>}, 1]">>,
+                 ern_show:show({list, foreign}, [{ok, <<"x">>}, 1])),
+    ?assertEqual(<<"#(1, {ok,1})">>, ern_show:show({tuple, [int, foreign]}, {1, {ok, 1}})),
+    ?assertEqual(<<"{'Some',<<\"x\">>}">>, ern_show:show(foreign, {'Some', <<"x">>})).
+
+%% report Appendix E.1, §2.1, §2.5: a control character, a bidirectional
+%% control or a line or a paragraph separator that the host writes as
+%% itself in a foreign value's term is written as Ernest's escape for it:
+%% the host writes U+202E and U+2028 in an atom as themselves, which are
+%% written `\u{202E}` and `\u{2028}`. What the host escapes stays its
+%% escape, U+0085 in an atom `\205`, and so does a backslash it writes
+foreign_controls_test() ->
+    ?assertEqual(<<"'a\\u{202E}b'">>,
+                 ern_show:show(foreign, list_to_atom([$a, 16#202E, $b]))),
+    ?assertEqual(<<"'\\u{2028}\\205'">>,
+                 ern_show:show(foreign, list_to_atom([16#2028, 16#85]))),
+    ?assertEqual(<<"<<\"a\\nb\\\\c\">>">>, ern_show:show(foreign, <<"a\nb\\c">>)).
+
+%% report §11.2: with a length, a foreign value's term is cut by the host,
+%% as `~0tP` writes it at the depth the length gives, and with none it is
+%% written whole; the depth does not cut it
+foreign_cut_test() ->
+    Large = binary:copy(<<1>>, 200),
+    ?assertEqual(<<"<<1,1,1,1,...>>">>, ern_show:show(foreign, Large, unbounded, 5)),
+    ?assertEqual(iolist_to_binary(["<<", lists:join(",", lists:duplicate(200, "1")), ">>"]),
+                 ern_show:show(foreign, Large)),
+    Nested = [{a, {b, {c}}}],
+    ?assertEqual(<<"[{a,{...}}]">>, ern_show:show({list, foreign}, Nested, unbounded, 3)),
+    ?assertEqual(<<"[{a,{b,{c}}}]">>, ern_show:show({list, foreign}, Nested, 1, unbounded)).
 
 %% report Appendix E.1: a `Set` of `Bool` prints its elements ascending,
 %% `false` before `true`, by its descriptor, and a `Map` with `Bool` keys
@@ -195,13 +235,13 @@ listed(Peers, Test) ->
         ok = ern_peer:configure([], #{})
     end.
 
-%% report Appendix E.1: a foreign value reads by the representation, and as
-%% <foreign> where it reads as none of Ernest's forms; an improper list,
-%% which only foreign code can make, is one such
+%% report Appendix E.1: a value reads by the representation, and as the
+%% host writes its term where it reads as none of Ernest's forms; an
+%% improper list, which only foreign code can make, is one such
 representation_test() ->
     ?assertEqual(<<"97">>, ern_show:show(any, $a)),
     ?assertEqual(<<"[1, 2]">>, ern_show:show(any, [1, 2])),
-    ?assertEqual(<<"<foreign>">>, ern_show:show(any, [1 | 2])),
+    ?assertEqual(<<"[1|2]">>, ern_show:show(any, [1 | 2])),
     ?assertEqual(<<"#(ok, 1)">>, ern_show:show(any, {ok, 1})),
     ?assertEqual(<<"Ready(1)">>, ern_show:show(any, {'Ready', 1})),
     ?assertEqual(<<"false">>, ern_show:show(any, false)).

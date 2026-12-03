@@ -71,8 +71,8 @@
 /// since 0.13.0
 
 /// A compiled pattern, which `compile` answers. It stays on the node that
-/// compiled it (report §3.11), two compiled from one text are not equal,
-/// and `Io.show` writes it `<foreign>`.
+/// compiled it (report §3.11), and two compiled from one text are not
+/// equal.
 ///
 /// ### Examples
 ///
@@ -398,15 +398,13 @@ let compileErrors =
                               None])
               })
 
-// report Appendix G.13, §3.10, Appendix E.1
-let foreignPattern =
-    Test.Case(name = "two patterns compiled from one text are not equal, and show as <foreign>",
-              run = fn() = {
-                  let first = written("a+");
-                  let second = written("a+");
-                  Test.equal(#(first == second, first == first, Io.show(first)),
-                             #(false, true, "<foreign>"))
-              })
+// report Appendix G.13, §3.10
+let unequalPatterns =
+    Test.Case(name = "two patterns compiled from one text are not equal", run = fn() = {
+        let first = written("a+");
+        let second = written("a+");
+        Test.equal(#(first == second, first == first), #(false, true))
+    })
 
 // report Appendix G.13: the host's `unicode`, so that a dot matches the
 // two bytes of `é` as one character

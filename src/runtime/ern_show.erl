@@ -1,16 +1,20 @@
 %% Report Appendix E.1: a value as Ernest writes it, by the descriptor of
 %% its type (ern_boundary); where the type is a variable, the descriptor is
-%% `any` and the value is read by its runtime representation (§12.2).
+%% `any` and the value is read by its runtime representation (§12.2). A
+%% value of a foreign type, and a term that reads as none of Ernest's
+%% forms, is the host's term as the host writes it (host_term/2).
 %%
 %% Report §11.2: the shell prints to a depth and a length and shows what it
-%% cut as `...`; `Io.show` writes the value whole, which is show/2, the
-%% same printer with neither bound.
+%% cut as `...`, and the host cuts a foreign value's term at the length;
+%% `Io.show` writes the value whole, which is show/2, the same printer with
+%% neither bound.
 -module(ern_show).
 
 -export([show/2, show/4, controls/2, indented_trace/1]).
 
 %% The depth left, and how many elements of a list, map, or set are
-%% printed; `unbounded` is neither.
+%% printed, the length being also the depth the host cuts a foreign
+%% value's term at; `unbounded` is neither.
 -record(limits, {depth = unbounded, length = unbounded}).
 
 -spec show(ern_descriptor:descriptor(), term()) -> binary().
@@ -29,10 +33,11 @@ show(Descriptor, Value, Depth, Length) ->
 text(Text) when is_binary(Text) -> Text;
 text(Characters) -> unicode:characters_to_binary(Characters).
 
-%% Report §11.2: below the depth a value is `...`, whatever it is. A value
-%% written without nesting, a number or a string, is not below it: depth
-%% counts the brackets a reader would have to open, and a depth of 0 is
-%% where by_type/4 and represented/2 stop at the first bracket.
+%% Report §11.2: below the depth a value is `...`, whatever it is but a
+%% foreign type's, which the host cuts (host_term/2). A value written
+%% without nesting, a number or a string, is not below it: depth counts the
+%% brackets a reader would have to open, and a depth of 0 is where
+%% by_type/4 and represented/2 stop at the first bracket.
 deeper(#limits{depth = unbounded} = Limits) -> Limits;
 deeper(#limits{depth = Depth} = Limits) -> Limits#limits{depth = Depth - 1}.
 
@@ -50,8 +55,9 @@ parts(Items, Limits, Show) ->
     [Show(Item) || Item <- Kept] ++ ["..." || Cut].
 
 by_type(any, Value, _, Limits) -> represented(Value, Limits);
-%% report Appendix E.1: a foreign type's value is the host's own term
-by_type(foreign, _, _, _) -> "<foreign>";
+%% report Appendix E.1, §11.2: a foreign type's value is the host's own
+%% term, which the session's depth does not cut
+by_type(foreign, Value, _, Limits) -> host_term(Value, Limits);
 %% report Appendix E.1: a negative number with `-` before it, as the host
 %% writes one
 by_type(int, Value, _, _) -> integer_to_binary(Value);
@@ -153,13 +159,14 @@ represented(Function, _) when is_function(Function) -> "<function>";
 represented(Value, #limits{depth = 0}) when is_list(Value); is_tuple(Value); is_map(Value) ->
     "...";
 represented(List, Limits) when is_list(List) ->
-    %% a foreign value may be an improper list, which Ernest has no form for
+    %% a foreign value may be an improper list, which Ernest has no form
+    %% for, and is the host's term
     case proper(List) of
         true ->
             Show = fun(Item) -> represented(Item, deeper(Limits)) end,
             ["[", join(parts(List, Limits, Show)), "]"];
         false ->
-            "<foreign>"
+            host_term(List, Limits)
     end;
 %% an adapted address is the runtime's own term (report §6.5),
 %% and is written as every address is, by the process behind it
@@ -182,7 +189,21 @@ represented(Map, Limits) when is_map(Map) ->
                 represented(Item, deeper(Limits)), ")"]
            end,
     ["Map.fromList([", join(parts(lists:sort(maps:to_list(Map)), Limits, Pair)), "])"];
-represented(_, _) -> "<foreign>".
+%% a reference, a port or a bitstring that is no binary, none of them one
+%% of Ernest's forms
+represented(Value, Limits) -> host_term(Value, Limits).
+
+%% Report Appendix E.1: a term as the host writes it on one line, `~0tp`
+%% of `io_lib:format/2`, each control character, bidirectional control and
+%% line or paragraph separator the host writes as itself in Ernest's escape,
+%% as controls/2 writes a cause; report §11.2: where there is a length, as
+%% `~0tP` writes it at that depth, the host cutting what it leaves out.
+host_term(Value, #limits{length = unbounded}) ->
+    escaped(io_lib:format("~0tp", [Value]));
+host_term(Value, #limits{length = Length}) ->
+    escaped(io_lib:format("~0tP", [Value, Length])).
+
+escaped(Characters) -> [control(Char, line) || Char <- lists:flatten(Characters)].
 
 %% Report §12.2: a constructor's atom is its source spelling, capitalized;
 %% any other first atom, `true` among them, begins a tuple.

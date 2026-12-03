@@ -120,7 +120,7 @@ before whatever is in hand then. An item that closes moves to *Closed*.
 | | Item | Where it stands | What it waits for |
 |---|---|---|---|
 | 1 | 179, `Http` becomes a package | Ernest's side built, and the package built in ernest-http, at its `f951160`, unpushed | the milestone's release, for step 4 and the check of the package's archive |
-| 2 | 199, a foreign value's text | not begun | nothing: it opens with a design decided with the user |
+| 2 | 199, a foreign value's text | built | the milestone's release, which closes it |
 | 3 | 198, a log line captured with no time | not begun | nothing |
 | 4 | 185, the shell's cap read | not begun | its date, around 2027-01-28 |
 | 5 | 183, `ern doc --man` writes its pages under `man3/` | not begun | nothing |
@@ -136,9 +136,8 @@ before whatever is in hand then. An item that closes moves to *Closed*.
 | 11 | 2, what a purge needs | the forms kept compact built, what could still be built measured, its proposal maturing with a recommendation | the milestone's end, where it is decided with the user |
 | 12 | the release | | item 179 and the round built |
 
-**What is next is item 199**, the first that waits for nothing, item 179 waiting on
-the release. Items 198, 183 and 182 follow it, and the
-round after them. The round was placed to wait for the launch's first weeks, and the user
+**What is next is item 198**, the first that waits for nothing, items 179 and 199
+waiting on the release. Items 183 and 182 follow it, and the round after them. The round was placed to wait for the launch's first weeks, and the user
 says when it opens.
 
 ### First, `Http` as a package
@@ -229,17 +228,20 @@ Item 199 left the round on 2026-12-03 for the place after item 179 (the log's *A
 Value's Text Before the Round*): a first user meets it in the first minute with a library
 of the host's.
 
-- **199. A foreign value's text**, entry 329 of
-  [`language_feedback.md`](language_feedback.md) and issue 14 of Ernest's tracker,
+- **199. A foreign value's text**, feedback 329 and issue 14 of Ernest's tracker,
   ernest-epx's, taken out of item 176's round with the user on 2026-12-03 (*A Foreign
-  Value's Text Before the Round*). `Io.show` writes a value of a foreign type as
-  `<foreign>` (E.1), so a value that a library of the host's answers shows nothing at a
+  Value's Text Before the Round*). `Io.show` wrote a value of a foreign type as
+  `<foreign>`, so a value that a library of the host's answers showed nothing at a
   prompt: the release review's Erlang programmer met it at `erlang:memory/0`, ernest-epx
-  at a pixmap, and the first user at a matrix of his own package, `<foreign> :
-  Matrix.Matrix`. It opens with a design decided with the user: what a foreign value is
-  written as, set against E.1's rule of 2026-10-01 (*A Value Shows Itself at a Known
-  Type*). Issue 14's other half, a reader of a tuple, stays not taken (*The Applications'
-  Eighteen Issues, Read*).
+  at a pixmap, and the first user at a matrix of his own package.
+
+  Decided with the user that day and built (*A Foreign Value Is Written as the Host
+  Writes It*): the value is written as the host writes its term, on one line, and at the
+  prompt the host cuts it at the session's `length` (E.1, §11.2). Issue 14's other half,
+  a reader of a tuple, stays not taken (*The Applications' Eighteen Issues, Read*).
+
+  What is left is the release's: its note says that a foreign value is written as its
+  term, and issue 14 is answered when the release is out.
 
 ### Then what asks little of the user
 

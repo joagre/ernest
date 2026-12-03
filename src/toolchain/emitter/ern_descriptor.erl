@@ -103,7 +103,7 @@ descriptor({tcon, QualifiedName, Args} = Type, Seen, #scope{env = Env} = Scope) 
             case ern_typecheck:described_type(QualifiedName, Env) of
                 #type_info{foreign = true} ->
                     %% report §8.4, Appendix E.1: unchecked, as a type
-                    %% variable is, and shown as `<foreign>`
+                    %% variable is, and shown as the host writes its term
                     foreign;
                 #type_info{constructors = Constructors, abstract = Abstract} ->
                     Id = map_size(Seen) + 1,
