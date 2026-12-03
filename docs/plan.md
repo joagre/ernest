@@ -119,7 +119,7 @@ before whatever is in hand then. An item that closes moves to *Closed*.
 
 | | Item | Where it stands | What it waits for |
 |---|---|---|---|
-| 1 | 179, `Http` becomes a package | Ernest's side built, and the package built in ernest-http, at its `61bf645`, unpushed | the milestone's release, for step 4 and the check of the package's archive |
+| 1 | 179, `Http` becomes a package | Ernest's side built, and the package built in ernest-http, at its `f951160`, unpushed | the milestone's release, for step 4 and the check of the package's archive |
 | 2 | 199, a foreign value's text | not begun | nothing: it opens with a design decided with the user |
 | 3 | 198, a log line captured with no time | not begun | nothing |
 | 4 | 185, the shell's cap read | not begun | its date, around 2027-01-28 |
@@ -200,8 +200,8 @@ beside Ernest's, and it is the release's longest way.
      takes the template's first step and makes the library a package, the three EUnit
      tests over Ernest's own test helpers, the doc block's paragraph on the load path and
      the citations of G.11 and of Ernest's log written again. Built on 2026-12-03, at its
-     `61bf645`, which waits unpushed for 0.13.0: a clone's `make test` passes against
-     that archive's installation.
+     `61bf645`: a clone's `make test` passes against that archive's installation. Its
+     head since is `f951160`, the examples', which waits unpushed for 0.13.0.
   4. The release's: its note says that `Http` became the package `http` and what a
      program writes, and ernest-http releases on it, before ernest-httpd.
 
@@ -210,11 +210,14 @@ beside Ernest's, and it is the release's longest way.
   by message, decided with the user on 2026-12-03 (the log's *ernest-http's
   Archive Is Tried After the Release*): Ernest's session installs the archive by `ern
   install` into a scratch installation of the release, and builds and runs its two
-  examples there as its README says. `examples/README.md`'s "a fetch over HTTPS" then
-  follows what ernest-http pushes, whose fetch at `61bf645` speaks HTTP without TLS:
-  its session was asked on 2026-12-03, the user's word, that each example keeps the way
-  it was run before beside the one `make test` runs (*ernest-http's Examples Asked to
-  Keep Their First Way*), and says by message what it does.
+  examples there as its README says, each in both its ways.
+
+  With the one path argument an example runs itself, as `make test` runs it, and called
+  as before the server serves on port 8080 until stopped and the fetch takes a URL and
+  a file of certificates, over TLS for an `https://` one. Its session was asked for the
+  second way on 2026-12-03, the user's word (*ernest-http's Examples Asked to Keep Their
+  First Way*), and took it that day at its `f951160` (*ernest-http's Examples Keep Both
+  Ways*), so `examples/README.md`'s "a web server and a fetch over HTTPS" stands.
   What Ernest's session meets is a line of the log or an issue on that tracker.
 
   What ernest-http's session met of Ernest: issue 45, a reader over `Tcp` tested one piece
