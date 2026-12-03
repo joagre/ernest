@@ -45,7 +45,19 @@ Five principles. Principles 2 to 5 are constructive. Principle 1 overrides where
 
    No variants for the same thing, no two concepts that overlap. The standard library adds a second way only where Appendix E.0 names the pair.
 
-   A second spelling of what the language already writes enters only where the first would nest where the reader reads a sequence, break a string at each value in it, repeat a body, rebuild what a pattern already holds, or pair a record's field with the declaration of its name in one namespace or with the name in scope that gives or binds it; one that only shortens stays out. A form enters, too, where the reader of principle 1 predicts it, or where it promises what the first spelling cannot: a member no caller chooses, a monitor from the process's start.
+   A second spelling of what the language already writes may enter only in the three cases below, and one that only shortens stays out.
+
+   The first case: the best spelling the language has does one of five things, and the second spelling does not do it. Each thing is followed by the forms it has admitted:
+
+   - nests where the reader reads a sequence of steps or a path of fields: `|>`, `<-`, a record update's path;
+   - breaks a string at each value in it: a hole;
+   - repeats a body: `or`;
+   - rebuilds what a pattern already holds: `as`;
+   - writes a record's field and beside it the same name again, as the declaration of that name in one namespace, as the name in scope that gives the field its value, or as the variable a pattern binds to it: the fill, the pun.
+
+   The second case: the reader of principle 1 predicts the second spelling, as `e.f` and a number's literal forms.
+
+   The third case: the second spelling promises what the first cannot: a member no caller chooses, a monitor from the process's start.
 
 3. Nothing invisible.
 

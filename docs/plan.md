@@ -129,7 +129,7 @@ before whatever is in hand then. An item that closes moves to *Closed*.
 | 8 | 4, whether `Tcp` hands a listener over | not begun | ernest-httpd's proposal for new code while it serves |
 | 9 | the round, items 176 and 177, an area at a time, each with the items under it in the order they stand | open since 2026-12-03, in its first area | |
 | 9a | Processes, with item 174 | its families decided; item 174 built, waiting on the release; item 113 closed | |
-| 9b | The language's rules, with items 200, 169, 170, 171 and 181 | its families decided; items 200 and 169 built, waiting on the release; principle 2's text next | |
+| 9b | The language's rules, with items 200, 169, 170, 171 and 181 | its families and principle 2's text decided; items 200 and 169 built, waiting on the release; item 170 next | |
 | 9c | The library, with item 175 | | |
 | 9d | The toolchain, the shell and the documents, with items 1, 172 and 173 | | |
 | 10 | 167, the map's square | its report to OTP written, to be filed on 2026-12-28 (`docs/otp_bugs.md`) | OTP's answer to report 28 |
@@ -139,8 +139,8 @@ before whatever is in hand then. An item that closes moves to *Closed*.
 **The round is in hand**, opened on the user's word of 2026-12-03 (the log's *The Round
 Opens, and Its Processes Family*). Its Processes area is done, and the language's
 rules are in hand: their families are decided (*The Round's Language Rules Family*) and
-item 200 is built. Principle 2's standing text is next, decided with the user and to be
-written, then items 170, 171 and 181. Items 179, 199, 198, 183, 182, 186, 174, 169 and
+item 200 is built, and principle 2's text is decided (*Principle 2 in Three Cases*). Item
+170 is next, then items 171 and 181. Items 179, 199, 198, 183, 182, 186, 174, 169 and
 200 wait on the release, item 185 on its date and item 4 on ernest-httpd's proposal.
 
 ### First, `Http` as a package
@@ -420,12 +420,9 @@ evidence (the log's *The First Hour Before the Tag*).
   the two checks become one (*S 5*); and whether an interface's values are checked as it is read
   (*C2 D4*).
 
-  And principle 2's standing text, which four readers found unclear on 2026-12-01, none of it
-  decided then (the log's *The Interpolation Proposal Swept*): the fifth reason, the fill's
-  and the pun's, is where a reader loses the thread; "enters only where" is followed by "A form
-  enters, too"; no reader put the update's path under "nest where the reader reads a
-  sequence"; and the sentence never says that the second spelling cures what it names. They
-  are decided in the round's area of the language's rules.
+  Principle 2's standing text, which four readers found unclear on 2026-12-01, was decided
+  with the user on 2026-12-03 (the log's *Principle 2 in Three Cases*): §0 states three
+  cases, the first a list of five things with the forms each has admitted.
 
   And the lines the review before 0.12.0 filed, decided with the user on 2026-11-29 (the log's
   entries of that day, from *The Release Review Before 0.12.0, Its Readers* to *The Round Read
@@ -470,8 +467,7 @@ decided, and item 113 is closed. What is left:
 #### The language's rules
 
 Item 176's *the language's rules* and item 177's *the type rules* are decided. What is
-left, in the order it is taken: principle 2's standing text, which item 177 holds; and
-items 170, 171 and 181. Items 200 and 169 wait on the release.
+left, in the order it is taken: items 170, 171 and 181. Items 200 and 169 wait on the release.
 
 - **200. A pattern in parentheses**, feedback 314, decided with the user and built on
   2026-12-03 (the log's *The Round's Language Rules Family* and *A Pattern in
