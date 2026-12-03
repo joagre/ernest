@@ -128,7 +128,7 @@ before whatever is in hand then. An item that closes moves to *Closed*.
 | 7 | 186, a file read through one open | built | the milestone's release, which closes it |
 | 8 | 4, whether `Tcp` hands a listener over | not begun | ernest-httpd's proposal for new code while it serves |
 | 9 | the round, items 176 and 177, an area at a time, each with the items under it in the order they stand | open since 2026-12-03, in its first area | |
-| 9a | Processes, with items 174 and 113 | its families decided, items 174 and 113 not begun | |
+| 9a | Processes, with items 174 and 113 | its families decided; item 174 decided, its build next; item 113 not begun | |
 | 9b | The language's rules, with items 169, 170, 171 and 181 | | |
 | 9c | The library, with item 175 | | |
 | 9d | The toolchain, the shell and the documents, with items 1, 172 and 173 | | |
@@ -137,8 +137,8 @@ before whatever is in hand then. An item that closes moves to *Closed*.
 | 12 | the release | | item 179 and the round built |
 
 **The round is in hand**, opened on the user's word of 2026-12-03 (the log's *The Round
-Opens, and Its Processes Family*), and item 174 is taken next, its first step a design
-session with the user. Items 179, 199, 198, 183, 182 and 186 wait on the release, item
+Opens, and Its Processes Family*), and item 174 is in hand, decided on 2026-12-03, its
+sentences read cold before its build. Items 179, 199, 198, 183, 182 and 186 wait on the release, item
 185 on its date and item 4 on ernest-httpd's proposal.
 
 ### First, `Http` as a package
@@ -441,24 +441,24 @@ evidence (the log's *The First Hour Before the Tag*).
 Item 176's *processes and calls* and item 177's *processes, monitors and waits* are
 decided. What is left:
 
-- **174. A call's wait under a backlog**, a decision, from the findings' *H54*, decided
-  2026-11-26 (the log's *The Applications' Lines Decided*). Its first step is a design
-  session with the user, and nothing is built before it. A call's wait reads its caller's
-  whole mailbox, which §10 states: 1,000 calls to an echo process took 2, 66, 130, 254 and
-  501 ms with 0, 10,000, 20,000, 40,000 and 80,000 messages waiting, and `Os.resize` and
-  `Tcp.write` grow alike, where the host's own `gen:call` does not.
+- **174. A call's wait is marked**, from the findings' *H54*, decided with the user on
+  2026-12-03 (the log's *A Call's Wait Is Marked, Decided*), its sentences read cold before
+  its build:
+  - A fault that stands in a mailbox is met at the `receive` that reaches it, and no
+    longer at a call's wait, a sleep or a load's wait (§6.5, §6.9, §7.4, §8.4, E.15, E.21,
+    E.28, `docs/soundness.md`). The known issue of a check's fault sent straight to its
+    target goes, being what §6.5 now says.
+  - A restart's ask carries a count and a number, so that every call's wait, a compute's
+    among them, and the sleep are marked (§10, §12.9; `ern_rt.erl`,
+    `docs/design/runtime.md`). A load's wait and the return of a process's outermost
+    `restarting` function read the mailbox once, as §10 states.
+  - `fs.ern`, `tcp.ern` and `os.ern` say at each call with a limit who holds its time,
+    feedback 301's verdict.
 
-  The host marks a wait only where every clause carries the fresh reference, and Ernest's
-  has two that do not, a restart asked for and a fault delivered (`ern_rt.erl`'s
-  `waited_answer/3` and `forever_answer/2`). *The Rows That Grew* of 2026-10-20 holds the
-  one design known, an identity on every ask and a loop in every `receive`, and called
-  none plain. ernest-httpd's session met the cost in a flood of resizes, past its
-  backpressure. To decide: whether a plainer design exists, and whether the wait is
-  marked.
-
-  Feedback 301 is decided with it. A system module's call with a limit is written two
-  ways, and they are the two waits this design reads: `Fs` through `Address.call`, and
-  `Tcp` and `Os` through `ern_rt:call_limited/2`.
+  Its check: 1,000 calls and 1,000 sleeps cost at 80,000 messages waiting what they cost
+  at none, a row of `make bench`; a child asked to restart while it waits in a call, while
+  it sleeps and while it runs towards a call restarts at once and once; and a fault that
+  stands in a mailbox is met at no call, sleep or load.
 - **113. A process for each address that crossed**, feedback 265, found 2026-11-18 by the
   cold reading of item 111's sentences (the log's *A Checker Acts for the Target*). §8.4
   keeps one check for each distinct address that has crossed, until the process the address
@@ -504,6 +504,10 @@ Item 176's *the language's rules*, item 177's *the type rules*, and:
   private to its module (§4.2), so ernest-epx's three modules each hold a copy of five
   checks. To decide with the user: a third visibility, which principle 5 counts as a
   concept, or the rule as it is, with what a library of several modules then writes.
+
+  The standard library shows it too: `callLimited` is declared word for word in `fs.ern`,
+  `tcp.ern` and `os.ern`, and `callUnlimited` and `closed` in two of them (the log's *A
+  Call's Wait Is Marked, Decided*).
 
 #### The library
 
