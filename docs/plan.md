@@ -149,7 +149,7 @@ before whatever is in hand then. An item that closes moves to *Closed*.
 | 9 | the round, items 176 and 177, an area at a time, each with the items under it in the order they stand | open since 2026-12-03, in its first area | |
 | 9a | Processes, with item 174 | its families decided; item 174 built, waiting on the release; item 113 closed | |
 | 9b | The language's rules, with items 200, 169, 170, 171 and 201 | its families and principle 2's text decided; items 200, 169, 170 and 171 built, waiting on the release; item 181 closed; item 201 built, waiting on the release | |
-| 9c | The library, with items 175, 202, 204, 205, 206 and 207 | its families decided; items 202 and 206 built, waiting on the release; item 207 decided, being built | |
+| 9c | The library, with items 175, 202, 204, 205, 206 and 207 | its families decided; items 202, 206 and 207 built, waiting on the release | |
 | 9d | The toolchain, the shell and the documents, with items 1, 172, 173 and 203 | | |
 | 10 | 167, the map's square | its report to OTP written, to be filed on 2026-12-28 (`docs/otp_bugs.md`) | OTP's answer to report 28 |
 | 11 | 2, what a purge needs | the forms kept compact built, what could still be built measured, its proposal maturing with a recommendation | the milestone's end, where it is decided with the user |
@@ -157,24 +157,23 @@ before whatever is in hand then. An item that closes moves to *Closed*.
 
 **Every issue of Ernest's tracker is answered before the release**, the user's word of
 2026-12-03 (the log's *The Release's Ask, Five Issues Read*): built for it, or closed with
-its verdict. Four are neither yet, each in the round: issue 51 is item 207; issue 20 is
-item 175; and issues 16 and 19 stand in item 177's family of an error's help. Issue 48 is closed
+its verdict. Three are neither yet, each in the round: issue 20 is item 175; and issues
+16 and 19 stand in item 177's family of an error's help. Issue 48 is closed
 with its verdict (*The Round's System Modules Family*). Issues 22 and 38 are `Http`'s,
 built in ernest-http, and close when the release is out, each with a comment that the
 library and the fix are ernest-http's. Every other open issue is built and closes when
-the release is out. The four are taken in this order: item 207, issues 16 and 19 with
-their family, and item 175.
+the release is out. The three are taken in this order: issues 16 and 19 with their
+family, and item 175.
 
 **The round is in hand**, opened on the user's word of 2026-12-03 (the log's *The Round
-Opens, and Its Processes Family*). Its Processes area is done, and the language's rules
-are in hand: their families are decided (*The Round's Language Rules Family*), items 200,
-169, 170 and 171 are built, and principle 2's text is decided (*Principle 2 in Three
-Cases*). Item 181 is closed, the rule as it is (*Two Visibilities Stand*), and item 201
-is built. The library's area is in hand: its two families are decided (*The Round's Library
-Functions Family*, *The Round's System Modules Family*), items 202 and 206 are built,
-and item 207 is decided and being built. Items 179, 199, 198, 183, 182, 186, 174, 169, 200, 170,
-171, 201, 202 and 206 wait on the release, item 185 on its date and item 4 on
-ernest-httpd's proposal.
+Opens, and Its Processes Family*). Its Processes area and the language's rules are done:
+their families and principle 2's text are decided (*The Round's Language Rules Family*,
+*Principle 2 in Three Cases*), items 200, 169, 170, 171 and 201 are built, and item 181
+is closed (*Two Visibilities Stand*). The library's area is in hand: its two families are
+decided (*The Round's Library Functions Family*, *The Round's System Modules Family*), and
+items 202, 206 and 207 are built. Issues 16 and 19 with their family, an error's help,
+are next. Items 179, 199, 198, 183, 182, 186, 174, 169, 200, 170, 171, 201, 202, 206
+and 207 wait on the release, item 185 on its date and item 4 on ernest-httpd's proposal.
 
 ### First, `Http` as a package
 
@@ -642,11 +641,16 @@ Item 176's *the library's functions* and *the system's modules and the terminal*
   `lines` about the host's split, and `examples/wc.ern` counts a line that ends with a
   carriage return and a line feed.
 - **207. A handshake's text on one line**, issue 51 of Ernest's tracker, ernest-httpd's,
-  decided with the user on 2026-12-03 (the log's *A Handshake's Text on One Line*). A
-  handshake that fails answered `Other(text)` with the host's description and a line
-  feed inside it, so `Io.errorText` after a program's own words wrote two lines. A line
-  feed in the host's description, with the white space around it, is one space (E.1).
-  Being built.
+  decided with the user and built on 2026-12-03 (the log's *A Handshake's Text on One
+  Line* and *A Handshake's Text on One Line, Built*). A handshake that fails answered
+  `Other(text)` with the host's description and a line feed inside it, so `Io.errorText`
+  after a program's own words wrote two lines. A line feed in the host's description,
+  with the white space around it, is one space (E.1).
+
+  What is left is the release's, one line of its note among the changes: an
+  `Other(text)` that holds the host's description stands on one line, so a handshake
+  that fails reads `...Fatal - Bad Certificate selfsigned_peer` where the reason stood
+  on a second line; and issue 51 is answered when it is out.
 - **204. Whether a socket's buffer grows as it is read**, from the known issues, taken up
   on 2026-12-03 (the log's *The Known Issues Read Before the Release*).
   `ern_tcp_tests:buffers_as_read_test` holds E.18's sentence that a socket's buffer for

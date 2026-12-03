@@ -459,7 +459,8 @@ unmade(Process) ->
 %% that the end gives back the ones the program found. Where they cannot be
 %% read, or the mode cannot be set, the holder ends with the mode as it
 %% found it, and the subscription answers `Left(Other(text))`, `text`
-%% stty's words of why, or its status where it said none. No mode is set
+%% stty's words of why, a description of the host's and on one line as any
+%% is (ern_io:folded/1), or its status where it said none. No mode is set
 %% for keys that come from no terminal. The holder is waited for with no
 %% time of the runtime's own (hold/0).
 -spec raw_mode(port() | none) -> ok | {refused, {'Left', {'Other', binary()}}}.
@@ -476,7 +477,7 @@ raw_mode(Holder) ->
             Ended = <<"stty ended with status ", (integer_to_binary(Status))/binary>>,
             {refused, mode_unset(Ended)};
         {ended, Said, _} ->
-            {refused, mode_unset(string:trim(Said, trailing))}
+            {refused, mode_unset(ern_io:folded(string:trim(Said, trailing)))}
     end.
 
 %% Whether the holder holds the terminal, which it says once it has set the

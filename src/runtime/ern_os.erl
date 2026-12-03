@@ -889,11 +889,12 @@ die_with(Running, ExitReason) ->
 
 %% Report Appendix E.23: why the program's terminal could not be opened, by
 %% the error's name the helper sends, a reason of the host's for which the
-%% program is neither missing nor denied.
+%% program is neither missing nor denied, or the host's words on one line
+%% (ern_io:helper_error/1).
 no_terminal(Name) ->
     case ern_io:helper_reason(Name) of
         Error when is_atom(Error) -> ern_io:other(Error, fun file:format_error/1);
-        Words -> {'Other', Words}
+        Words -> {'Other', ern_io:folded(Words)}
     end.
 
 %% Report Appendix E.23, E.17: a working directory the helper could not

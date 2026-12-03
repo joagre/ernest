@@ -2865,37 +2865,25 @@ tls_verified_takes_a_wildcard_test() ->
     ?assertEqual('Right', ern_waits:wait(named)),
     ?assertMatch({'Left', {'Other', _}}, ern_waits:wait(outside)).
 
-%% report Appendix E.18: a client whose authority did not sign the server's
-%% certificate fails its handshake, `connectTls` answering
+%% report Appendix E.18, E.1: a client whose authority did not sign the
+%% server's certificate fails its handshake, `connectTls` answering
 %% `Left(Other(text))`; the server's socket, which `accept` answered before
 %% its handshake, answers its first read with the handshake's failure,
-%% `Left(Other(text))`, and the next `Left(Closed)`. Each text is the
-%% host's without the line feed that ends ssl's. The entry process waits
-%% for the client's answer before it returns, since the run's end kills
-%% the client's socket, and a connect still under way would fault with
-%% that instead. Written after the code, a regression test
+%% `Left(Other(text))`, and the next `Left(Closed)`. So for a certificate
+%% another authority signed, and for a self-signed one, whose failure the
+%% host describes over two lines, `...Fatal - Bad Certificate\n
+%% selfsigned_peer`. Each text is the host's without the line feed that
+%% ends ssl's, and on one line, a line feed within it and the white space
+%% around it one space (E.1). Written after the code, a regression test,
+%% the self-signed server's case before the code that folds its line feed
 tls_unknown_authority_test() ->
-    #{other_ca := OtherCa, server := Server} = pki(),
-    Self = self(),
-    ok = quietly(
-           fun() ->
-               {'Right', Listener} = listen_tls(0, Server),
-               {'Right', Port} = port(Listener),
-               EntryProcess = self(),
-               _ = spawn(fun() ->
-                             Self ! {client, connect_tls(<<"localhost">>, Port,
-                                                         verified(OtherCa), 5000)},
-                             EntryProcess ! client_answered
-                         end),
-               {'Right', Accepted} = accept(Listener, 5000),
-               Read = read(Accepted, 5000),
-               Self ! {reads, [Read, read(Accepted, 5000)]},
-               receive client_answered -> ok end
-           end),
-    {'Left', {'Other', ClientText}} = ern_waits:wait(client),
-    [{'Left', {'Other', ServerText}}, {'Left', 'Closed'}] = ern_waits:wait(reads),
-    ?assertEqual([false, false], [lists:member(binary:last(Text), " \t\r\n")
-                                  || Text <- [ClientText, ServerText]]).
+    #{other_ca := OtherCa, server := Server, self_signed := SelfSigned} = pki(),
+    Texts = lists:append([unknown_authority_texts(Certificate, OtherCa)
+                          || Certificate <- [Server, SelfSigned]]),
+    ?assertEqual([false, false, false, false],
+                 [lists:member(binary:last(Text), " \t\r\n") || Text <- Texts]),
+    ?assertEqual([nomatch, nomatch, nomatch, nomatch],
+                 [binary:match(Text, <<"\n">>) || Text <- Texts]).
 
 %% report Appendix E.18: a client that sends a TLS listener what is no TLS
 %% fails the handshake of the socket `accept` answered: the read and the
@@ -5103,6 +5091,33 @@ tls_host_socket(FarPort) ->
 accepting(Listener, Count) ->
     _ = [accept(Listener, 5000) || _ <- lists:seq(1, Count)],
     receive done -> ok end.
+
+%% The texts of a handshake that fails where a client verifies a listener's
+%% Certificate with Ca, which did not sign it: the client's answer and the
+%% first read's of the socket `accept` answered, the next read answering
+%% `Left(Closed)`. The entry process waits for the client's answer before
+%% it returns, since the run's end kills the client's socket, and a connect
+%% still under way would fault with that instead.
+unknown_authority_texts(Certificate, Ca) ->
+    Self = self(),
+    ok = quietly(
+           fun() ->
+               {'Right', Listener} = listen_tls(0, Certificate),
+               {'Right', Port} = port(Listener),
+               EntryProcess = self(),
+               _ = spawn(fun() ->
+                             Self ! {client, connect_tls(<<"localhost">>, Port,
+                                                         verified(Ca), 5000)},
+                             EntryProcess ! client_answered
+                         end),
+               {'Right', Accepted} = accept(Listener, 5000),
+               Read = read(Accepted, 5000),
+               Self ! {reads, [Read, read(Accepted, 5000)]},
+               receive client_answered -> ok end
+           end),
+    {'Left', {'Other', ClientText}} = ern_waits:wait(client),
+    [{'Left', {'Other', ServerText}}, {'Left', 'Closed'}] = ern_waits:wait(reads),
+    [ClientText, ServerText].
 
 %% Report Appendix E.18: the certificates a test over TLS uses, PEM files of
 %% a directory of its own made by the host's test data: an authority's,

@@ -1478,8 +1478,9 @@ is_lax_address(Text) ->
 %% its words for it are the term (file_error/2, docs/otp_bugs.md, 9). An
 %% alert's words end in a line feed, which ends the host's report of it
 %% and no part of the reason, so the white space that ends ssl's text is
-%% left out, and the rest kept as the host writes it, its line feeds
-%% within.
+%% left out; a line feed within it, `Bad Certificate\n selfsigned_peer`,
+%% is one space with the white space around it, as in every description of
+%% the host's (ern_io:folded/1).
 %%
 %% A reason ssl's own words do not name, and that is no atom, its
 %% format_error raises on (docs/otp_bugs.md, 16), so it is written as the
@@ -1496,7 +1497,7 @@ io_error(ssl, {options, {Option, File, Reason}})
     file_error(File, Reason);
 io_error(ssl, Error) ->
     try ssl:format_error(Error) of
-        Text -> {'Other', unicode:characters_to_binary(string:trim(Text, trailing))}
+        Text -> {'Other', ern_io:folded(unicode:characters_to_binary(string:trim(Text, trailing)))}
     catch
         error:badarg -> ern_io:other(Error, fun ssl:format_error/1)
     end.

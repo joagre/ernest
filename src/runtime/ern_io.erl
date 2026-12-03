@@ -6,7 +6,7 @@
 -module(ern_io).
 
 -export([show/1, show/2, host_error/2, helper_error/1, helper_reason/1,
-         path_error/2, other/2, limited/0]).
+         path_error/2, other/2, folded/1, limited/0]).
 
 -spec show(term()) -> binary().
 show(Value) -> show(Value, any).
@@ -38,12 +38,13 @@ host_error(Error, Describe) -> other(Error, Describe).
 %% by Erlang's name for it, described as the file module's errors are, and
 %% by the host's own words where Erlang has no name. A name is one of the
 %% helper's table (c_src/ern_exec.c, posix_name), which bounds the atoms
-%% made of them; the host's words have a space or a capital.
+%% made of them; the host's words have a space or a capital, and are its
+%% description, on one line (folded/1).
 -spec helper_error(binary()) -> term().
 helper_error(Name) ->
     case helper_reason(Name) of
         Error when is_atom(Error) -> host_error(Error, fun file:format_error/1);
-        Words -> {'Other', Words}
+        Words -> {'Other', folded(Words)}
     end.
 
 %% The reason an error the helper names stands for: Erlang's name for it,
@@ -73,16 +74,23 @@ path_error(Path, Error) when is_atom(Error) ->
 
 %% Report Appendix E.1: Io.Error's Other for a reason of the host's that no
 %% constructor names. It is the host's description, which Describe, the
-%% module's format_error, gives for a POSIX code, "address already in use";
-%% and the reason as the host prints it where there is none.
+%% module's format_error, gives for a POSIX code, "address already in use",
+%% on one line (folded/1); and the reason as the host prints it where there
+%% is none, which stands on one line already (report §11.2).
 -spec other(term(), fun((atom()) -> string())) -> {'Other', binary()}.
 other(Error, Describe) when is_atom(Error) ->
     case Describe(Error) of
         "unknown POSIX error" ++ _ -> printed(Error);
-        Text -> {'Other', unicode:characters_to_binary(Text)}
+        Text -> {'Other', folded(unicode:characters_to_binary(Text))}
     end;
 other(Error, _) ->
     printed(Error).
+
+%% Report Appendix E.1: the host's description on one line, a run of
+%% ASCII white space that holds a line feed one space, read as bytes.
+-spec folded(binary()) -> binary().
+folded(Text) ->
+    re:replace(Text, <<"[ \t\r\v\f]*\n[ \t\r\v\f\n]*">>, <<" ">>, [global, {return, binary}]).
 
 %% Report §12.5, Appendix E.1: Io.Error for a request of Fs, Tcp, Os or
 %% Terminal that the host's table of processes leaves no room to serve,
