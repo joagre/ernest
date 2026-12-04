@@ -69,7 +69,7 @@ waits for comes, before whatever is in hand then.
 
 | | Item | Where it stands | What it waits for |
 |---|---|---|---|
-| 1 | 179, `Http` becomes a package | Ernest's side built, and the package built in ernest-http, at its `f951160`, unpushed | the milestone's release, for step 4 of the item and the check of the package's archive |
+| 1 | 179, `Http` becomes a package | Ernest's side built, and the package built in ernest-http, its head unpushed | the milestone's release, for step 4 of the item and the check of the package's archive |
 | 2 | 199, 198, 183, 182 and 186 | built | the milestone's release, which closes them |
 | 3 | 4, whether `Tcp` hands a listener over | not begun | ernest-httpd's proposal for new code while it serves |
 | 4 | the round, items 176 and 177, an area at a time, each with the items under it in the order they stand | open since 2026-12-03, in its library area | |
@@ -85,7 +85,7 @@ waits for comes, before whatever is in hand then.
   Host Does the Work*, *Http Is a Package After the Launch*). Its home is ernest-http, made
   from ernest-template and developed by its own session, its version its own. Ernest's side
   is built (*`Http` Leaves the Toolchain, Built*), and the package at ernest-http's
-  `61bf645`, whose head since is `f951160`, the examples', which waits unpushed for 0.13.0.
+  `61bf645`, whose head since waits unpushed for 0.13.0.
   What is left is its step 4, the release's: ernest-http releases on it, before
   ernest-httpd.
 
@@ -353,8 +353,8 @@ tests run on the published release:
    gives them at that tag, as a copy takes any tag.
 3. ernest-http, which item 179 makes, readies its release on its floor, its archive first
    tried by Ernest's session as item 179 says, and releases before ernest-httpd, whose
-   manifest names `http` (*ernest-http Before ernest-httpd*). Its head, `f951160`, waits
-   unpushed until then.
+   manifest names `http` (*ernest-http Before ernest-httpd*). Its head waits unpushed
+   until then.
 4. ernest-httpd and ernest-epx release. ernest-httpd's session is told of the release's
    archive, `readRange` gone (item 186); ernest-epx's was told on 2026-12-02 that it
    releases on 0.13.0 (*ernest-epx Told of Its Release*).
