@@ -68,6 +68,7 @@ What changed:
 - A supervised child's `restarting` keeping its supervisor's ask: Appendix E.22.
 - `Http` leaving the toolchain's libraries for the package `http`: Appendix G, Appendix G.11.
 - `Markdown.located`, and a tag's first letter an ASCII letter: Appendix G.2.
+- `Markdown.text`, the inlines' plain text: Appendix G.2.
 - `Regex`, a library over the host's `re`, whose pattern matches code points: Appendix G.13.
 
 ### The guides

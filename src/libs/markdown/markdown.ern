@@ -1470,11 +1470,12 @@ fn pieceOf(inline : Inline, output : Output, around : List(Span), place : List(I
                    "**",
                    around,
                    fn(spans) = piecesOf(inner, output, spans, place))
-      | Link(=text, =url) ->
-            if plain(text) == url then
+      | Link(text = inner, =url) ->
+            if text(inner) == url then
                 [Piece(text = url, spans = around)]
             else
-                piecesOf(text, output, around, place) <> [Piece(text = " (\{url})", spans = around)]
+                piecesOf(inner, output, around, place)
+                    <> [Piece(text = " (\{url})", spans = around)]
       | Break ->
             [Piece(text = "\n", spans = around)]
     }
@@ -1499,17 +1500,6 @@ fn edged(spans : List(Span), inside : (List(Span)) -> List(Piece)) : List(Piece)
     let edge = Piece(text = "", =spans);
     edge :: inside(spans) <> [edge]
 }
-
-fn plain(inlines : List(Inline)) : String =
-    String.join(List.map(inlines, fn(inline) = match inline {
-                    Text(text) -> text
-                  | CodeSpan(code) -> code
-                  | Emphasis(inner) -> plain(inner)
-                  | Strong(inner) -> plain(inner)
-                  | Link(text = inner) -> plain(inner)
-                  | Break -> " "
-                }),
-                "")
 
 // A row's pieces as text, each run of pieces within one span written in
 // its style by `Ansi.styled`, outermost first, so that each row stands
@@ -1695,7 +1685,7 @@ fn header(manual : Manual) : List(String) = {
      ".ds AD l",
      ".ad l",
      ".SH NAME",
-     textLine(escaped(manual.name) <> " \\- " <> escaped(plain(manual.summary)))]
+     textLine(escaped(manual.name) <> " \\- " <> escaped(text(manual.summary)))]
 }
 
 fn roffed(block : Block) : List(String) =
@@ -1787,11 +1777,11 @@ fn roffSpan(inline : Inline, font : Font) : String =
             inFont(withItalic(font), font, roffSpans(inner, withItalic(font)))
       | Strong(inner) ->
             inFont(withBold(font), font, roffSpans(inner, withBold(font)))
-      | Link(=text, =url) ->
-            if plain(text) == url then
+      | Link(text = inner, =url) ->
+            if text(inner) == url then
                 escaped(url)
             else
-                roffSpans(text, font) <> " (" <> escaped(url) <> ")"
+                roffSpans(inner, font) <> " (" <> escaped(url) <> ")"
       | Break ->
             "\n"
     }
@@ -1902,6 +1892,36 @@ fn upToStop(inlines : List(Inline)) : List(Inline) =
       | inline :: rest ->
             inline :: upToStop(rest)
     }
+
+//
+// The inlines' text
+//
+
+/// The inlines' plain text: the characters of a text and of a code span as
+/// they stand, what emphasis and strong emphasis hold, a link's text without
+/// its URL, and a space for a hard line break.
+///
+/// ### Examples
+///
+/// ```ernest
+/// match Markdown.parse("# Run `ern`, *see* [the guide](guide.md)") {
+///     [Markdown.Heading(=text)] -> Markdown.text(text)
+///   | _ -> fault("the text is one heading")
+/// }
+/// // => "Run ern, see the guide"
+/// ```
+///
+/// since 0.13.0
+export fn text(inlines : List(Inline)) : String =
+    String.join(List.map(inlines, fn(inline) = match inline {
+                    Text(text) -> text
+                  | CodeSpan(code) -> code
+                  | Emphasis(inner) -> text(inner)
+                  | Strong(inner) -> text(inner)
+                  | Link(text = inner) -> text(inner)
+                  | Break -> " "
+                }),
+                "")
 
 //
 // The tests (report §9.3), run by `ern test` as every library's are.
@@ -2522,6 +2542,19 @@ let sentences =
                              #([Text("One.")],
                                [Text("One "), Emphasis([Text("a. b")]), Text(" c")],
                                [])))
+
+// report Appendix G.2: a code span's code as it stands, an image's
+// description, which `parse` reads as a link's text
+let inlinesText =
+    Test.Case(name = "the inlines' text is what they hold, a link's URL dropped, a break a space",
+              run = fn() =
+                  Test.equal(text(match parse("a `*b*` *c **d** e* **f *g* h** [i *j*](u) "
+                                                  <> "![k](p)\\\n"
+                                                  <> "l") {
+                                 [Paragraph(inlines)] -> inlines
+                               | _ -> []
+                             }),
+                             "a *b* c d e f g h i j k l"))
 
 // report Appendix G.2: a heading's number is its line's, a setext one's its
 // text's first line

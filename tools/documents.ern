@@ -114,7 +114,7 @@ fn sectionsIn(path : String) : List(Section) =
 // A section's title, its heading's text with each code span's code between
 // backticks.
 fn titleOf(section : Section) : String =
-    textOf(section.text, fn(code) = "`\{code}`")
+    backticked(section.text)
 
 // A section's place, `guide/language.md:120`.
 fn placeOf(path : String, section : Section) : String =
@@ -124,15 +124,16 @@ fn placeOf(path : String, section : Section) : String =
 fn headingOf(section : Section) : String =
     String.repeat("#", section.level) <> " " <> titleOf(section)
 
-// Inlines as text, each code span's code as `code` writes it, a link's
-// text and what emphasis holds among it, and a break a space.
-fn textOf(inlines : List(Markdown.Inline), code : (String) -> String) : String =
+// Inlines as a section's title and a glossary term are written, as
+// `Markdown.text` has them but each code span's code between backticks, by
+// which a term tells code from a word.
+fn backticked(inlines : List(Markdown.Inline)) : String =
     String.join(List.map(inlines, fn(inline) = match inline {
                     Markdown.Text(text) -> text
-                  | Markdown.CodeSpan(written) -> code(written)
-                  | Markdown.Emphasis(inner) -> textOf(inner, code)
-                  | Markdown.Strong(inner) -> textOf(inner, code)
-                  | Markdown.Link(=text) -> textOf(text, code)
+                  | Markdown.CodeSpan(code) -> "`\{code}`"
+                  | Markdown.Emphasis(inner) -> backticked(inner)
+                  | Markdown.Strong(inner) -> backticked(inner)
+                  | Markdown.Link(=text) -> backticked(text)
                   | Markdown.Break -> " "
                 }),
                 "")
@@ -147,7 +148,7 @@ fn wordsOf(block : Markdown.Block) : Int = {
       | Markdown.Table(=columns, =rows) -> cellsOf(columns, rows)
       | _ -> []
     };
-    let written = List.map(texts, fn(text) = textOf(text, fn(code) = code)) <> linesOf(block);
+    let written = List.map(texts, Markdown.text) <> linesOf(block);
     List.foldLeft(written, 0, fn(acc, text) = acc + List.size(String.words(text)))
 }
 
@@ -444,7 +445,7 @@ fn glossaryTerms() : List(Term) = {
     List.filterMap(List.flatMap(glossary, fn(section) = section.blocks),
                    fn(#(_, block)) = match block {
                        Markdown.Paragraph(Markdown.Strong(name) :: _) ->
-                           Some(termOf(textOf(name, fn(code) = "`\{code}`")))
+                           Some(termOf(backticked(name)))
                      | _ ->
                            None
                    })

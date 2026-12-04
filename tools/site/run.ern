@@ -225,7 +225,7 @@ export fn neighbored(list : List(a)) : List(#(Optional(a), a, Optional(a))) = {
 /// A page's description, the first sentence of its first paragraph, as
 /// `opening` gives it, as text.
 export fn described(source : String, blocks : List(Markdown.Block)) : Either(String, String) =
-    Either.map(opening(source, blocks), fn(sentence) = String.trim(Html.plain(sentence)))
+    Either.map(opening(source, blocks), fn(sentence) = String.trim(Markdown.text(sentence)))
 
 /// The first sentence of the blocks' first paragraph, a paragraph that is
 /// emphasis whole, a subtitle, a dedication or a `since` line, passed over,
@@ -252,7 +252,7 @@ fn firstProse(blocks : List(Markdown.Block)) : Optional(List(Markdown.Inline)) =
 // alone.
 fn unlabeled(inlines : List(Markdown.Inline)) : Optional(List(Markdown.Inline)) =
     match inlines {
-        Markdown.Strong(label) :: rest when String.endsWith(Html.plain(label), ".") ->
+        Markdown.Strong(label) :: rest when String.endsWith(Markdown.text(label), ".") ->
             match rest {
                 Markdown.Text(first) :: later ->
                     if String.trimStart(first) == "" then
@@ -281,7 +281,7 @@ fn ended(inlines : List(Markdown.Inline), following : String) : Optional(List(Ma
         [] ->
             None
       | inline :: rest ->
-            match endedIn(inline, Html.plain(rest) <> following) {
+            match endedIn(inline, Markdown.text(rest) <> following) {
                 Some(cut) -> Some([cut])
               | None -> Optional.map(ended(rest, following), fn(later) = inline :: later)
             }

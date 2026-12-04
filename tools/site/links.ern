@@ -150,7 +150,7 @@ fn headingAnchor(text : String) : Optional(CodeBlock.Anchor) =
 // The text of each top-level heading, as a GitHub anchor reads it.
 fn headings(blocks : List(Markdown.Block)) : List(String) =
     List.filterMap(blocks, fn(block) = match block {
-        Markdown.Heading(=text) -> Some(Html.plain(text))
+        Markdown.Heading(=text) -> Some(Markdown.text(text))
       | _ -> None
     })
 
@@ -274,7 +274,7 @@ export fn partsLinked(placed : List(CodeBlock.Placed),
                       parts : Map(String, Map(String, String))) : List(CodeBlock.Placed) = {
     let #(_, linked) = List.mapFold(placed, "", fn(section, each) = match each.block {
         Markdown.Heading(=text) ->
-            #(Optional.withDefault(number(Html.plain(text)), section), each)
+            #(Optional.withDefault(number(Markdown.text(text)), section), each)
       | block -> {
             let own = Optional.withDefault(Map.get(parts, section), Map.empty);
             #(section, CodeBlock.Placed(..each, block = blockParts(block, own, parts)))
@@ -323,7 +323,7 @@ fn inlinesParts(inlines : List(Markdown.Inline),
                     Markdown.Link(=text, =url) :: inlinesParts(List.drop(inlines, 1), own, parts)
             }
       | Markdown.Strong(named) :: rest ->
-            match Map.get(own, Html.plain(named)) {
+            match Map.get(own, Markdown.text(named)) {
                 Some(anchor) ->
                     Markdown.Link(text = [Markdown.Strong(named)],
                                   url = "#" <> Html.fragment(anchor))
@@ -348,7 +348,7 @@ fn partLed(url : String,
            parts : Map(String, Map(String, String))) : Optional(String) = {
     let #(page, section) <- String.splitOnce(url, "#");
     let own <- Map.get(parts, section);
-    let anchor <- Map.get(own, Html.plain(named));
+    let anchor <- Map.get(own, Markdown.text(named));
     let fragment = Html.fragment(anchor);
     Some("\{page}#\{fragment}")
 }
@@ -428,7 +428,7 @@ export fn linked(block : Markdown.Block, page : Page) : Either(String, Markdown.
 /// its own.
 export fn headingLinked(text : List(Markdown.Inline),
                         page : Page) : Either(String, List(Markdown.Inline)) =
-    match #(text, number(Html.plain(text))) {
+    match #(text, number(Markdown.text(text))) {
         #(Markdown.Text(first) :: rest, Some(found)) ->
             match String.stripPrefix(first, "Appendix \{found}") {
                 Some(following) ->
@@ -469,7 +469,7 @@ fn inlineLinked(previous : Optional(Markdown.Inline),
       | Markdown.Emphasis(inlines) when isLogCited(previous) ->
             Either.map(logEntry(page, inlines), fn(place) = [logLink(page, inline, place)])
       | Markdown.Emphasis(inlines) when page.source == "CHANGES.md"
-            && Map.contains(page.log, Html.plain(inlines)) ->
+            && Map.contains(page.log, Markdown.text(inlines)) ->
             Either.map(logEntry(page, inlines), fn(place) = [logLink(page, inline, place)])
       | Markdown.Emphasis(inlines) ->
             Either.map(inlinesLinked(inlines, page), fn(linked) = [Markdown.Emphasis(linked)])
@@ -729,7 +729,7 @@ export fn logEntries(log : String) : Either(String, Map(String, List(String))) =
 
 fn indexEntry(inline : Markdown.Inline) : Optional(#(String, String)) =
     match inline {
-        Markdown.Link(=text, =url) -> Some(#(Html.plain(text), url))
+        Markdown.Link(=text, =url) -> Some(#(Markdown.text(text), url))
       | _ -> None
     }
 
@@ -743,7 +743,7 @@ fn isLogCited(previous : Optional(Markdown.Inline)) : Bool =
 // The file and anchor of the log's entry a title names, or why there is
 // none: no entry of that title, or several.
 fn logEntry(page : Page, title : List(Markdown.Inline)) : Either(String, String) = {
-    let named = Html.plain(title);
+    let named = Markdown.text(title);
     match Map.get(page.log, named) {
         Some([place]) -> Right(place)
       | Some(_) -> Left("\{page.source} cites the log's *\{named}*, a title several entries hold")

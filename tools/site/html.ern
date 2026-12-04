@@ -89,18 +89,6 @@ fn unlinked(inlines : List(Markdown.Inline)) : List(Markdown.Inline) =
       | _ -> [inline]
     })
 
-/// The inlines as text, a code span's code among it, a break a space.
-export fn plain(inlines : List(Markdown.Inline)) : String =
-    String.join(List.map(inlines, fn(inline) = match inline {
-                    Markdown.Text(text) -> text
-                  | Markdown.CodeSpan(code) -> code
-                  | Markdown.Emphasis(inner) -> plain(inner)
-                  | Markdown.Strong(inner) -> plain(inner)
-                  | Markdown.Link(=text) -> plain(text)
-                  | Markdown.Break -> " "
-                }),
-                "")
-
 /// A heading's element, at its level, with its class, and with its anchor
 /// and a link to itself where it has one (docs/design/site.md
 /// *Anchors*).

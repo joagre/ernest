@@ -116,7 +116,7 @@ fn homeWritten(run : Run.Run) : Either(String, Unit) = {
     let placed = Links.anchored(source, CodeBlock.copied(blocks));
     let anchored = Map.fromList(List.filterMap(placed, fn(each) = match #(each.block, each.headed) {
         #(Markdown.Heading(=text), Some(CodeBlock.Headed(anchor = Some(found)))) ->
-            Some(#(Html.plain(text), found.id))
+            Some(#(Markdown.text(text), found.id))
       | _ ->
             None
     }));
@@ -172,7 +172,7 @@ fn claimsOf(source : String,
         _ :: Markdown.Items(=items) :: _ ->
             List.tryMap(items, fn(item) = match item {
                 [Markdown.Paragraph(Markdown.Strong(name) :: Markdown.Text(following) :: rest)] -> {
-                    let named = Html.plain(name);
+                    let named = Markdown.text(name);
                     let sentence = Markdown.Text(String.trimStart(following)) :: rest;
                     Right(#(Optional.withDefault(String.stripSuffix(named, "."), named),
                             Run.firstSentence(sentence)))
@@ -188,7 +188,7 @@ fn claimsOf(source : String,
 fn isClaimsLead(block : Markdown.Block) : Bool =
     match block {
         Markdown.Paragraph(inlines) ->
-            String.startsWith(Html.plain(inlines), "What Ernest adds is where the parts meet")
+            String.startsWith(Markdown.text(inlines), "What Ernest adds is where the parts meet")
       | _ ->
             false
     }

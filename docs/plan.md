@@ -75,7 +75,7 @@ waits for comes, before whatever is in hand then.
 | 4 | the round, items 176 and 177, an area at a time, each with the items under it in the order they stand | open since 2026-12-03, in its library area | |
 | 4a | Processes, with item 174 | its families decided; item 174 built | |
 | 4b | The language's rules, with items 200, 169, 170, 171 and 201 | its families and principle 2's text decided; the five items built | |
-| 4c | The library, with items 175, 202, 205, 213, 214, 206, 207, 210, 204 and 215 | its families decided; nine items built; item 215 decided and being built | |
+| 4c | The library, with items 175, 202, 205, 213, 214, 206, 207, 210, 204 and 215 | item 176's families decided; the ten items built; item 177's *the library's names* and *the library's promises* left | |
 | 4d | The toolchain, the shell and the documents, with items 208, 209, 211, 172, 173 and 203 | its family of an error's help decided, before the library's area closed, for issues 16 and 19; items 208, 209 and 211 built | |
 | 5 | the release | | *The release*'s step 1 |
 
@@ -247,13 +247,7 @@ Item 176's *the library's functions* and *the system's modules and the terminal*
   Points, Built*).
 - **204. Whether a socket's buffer grows as it is read** (the log's *A Socket's Buffer
   Grows With the Rate It Is Read, Built*).
-- **215. The inlines' text**, feedback 356, decided with the user on 2026-12-04 (the log's
-  *The Inlines' Text, and No `flatten`*), and built by one agent from G.2's sentences. The
-  library exports its private `plain` as `Markdown.text`, with its doc block, its example
-  and a test citing G.2. `Html.plain` in the site's generator and `tools/words.ern`'s
-  `textOf` give way to it, and `tools/documents.ern` keeps its own walker for a section's
-  title alone, which writes a code span between backticks. Its build writes its line of
-  `CHANGES.md`.
+- **215. The inlines' text**, feedback 356 (the log's *The Inlines' Text, Built*).
 
 #### The toolchain, the shell and the documents
 

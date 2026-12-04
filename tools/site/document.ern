@@ -90,7 +90,7 @@ fn documentWritten(run : Run.Run, document : Document) : Either(String, Unit) = 
     let description <- Run.described(source, List.map(own, fn(each) = each.block));
     Run.pageWritten(run,
                     Run.Output(=address,
-                               title = Run.titled(Html.plain(shownHeading)),
+                               title = Run.titled(Markdown.text(shownHeading)),
                                =description,
                                room = document.room,
                                =main,
@@ -127,7 +127,7 @@ fn sectionOf(source : String,
 
 fn isShownHeading(section : Optional(String), text : List(Markdown.Inline), level : Int) : Bool =
     match section {
-        Some(name) -> Html.plain(text) == name
+        Some(name) -> Markdown.text(text) == name
       | None -> level == 1
     }
 
@@ -190,7 +190,7 @@ export fn projectsWritten(run : Run.Run) : Either(String, Unit) = {
     let description <- Run.described(source, opening);
     Run.pageWritten(run,
                     Run.Output(=address,
-                               title = Run.titled(Html.plain(heading)),
+                               title = Run.titled(Markdown.text(heading)),
                                =description,
                                room = None,
                                =main,
@@ -204,7 +204,7 @@ fn projectOf(source : String, item : List(Markdown.Block)) : Either(String, Proj
         [Markdown.Paragraph(Markdown.Link(=text, =url) :: Markdown.Text(following) :: rest)] ->
             match String.stripPrefix(following, ": ") {
                 Some(first) ->
-                    Some(Project(name = Html.plain(text),
+                    Some(Project(name = Markdown.text(text),
                                  repository = url,
                                  purpose = Markdown.Text(first) :: rest))
               | _ ->

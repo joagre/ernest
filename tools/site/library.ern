@@ -163,7 +163,7 @@ fn moduleOf(root : Path, index : String, item : List(Markdown.Block)) : Either(S
             // site.md *The live shell*: a library's examples need `:load` in a
             // bare shell, which the panel's is
             let offered = if library == None then CodeBlock.Paste else CodeBlock.CopyAlone;
-            Right(Module(name = Html.plain(text),
+            Right(Module(name = Markdown.text(text),
                          =path,
                          =address,
                          =library,
@@ -192,7 +192,7 @@ fn sinceOf(blocks : List(Markdown.Block)) : #(List(Markdown.Inline), List(Markdo
     }
 
 fn isSince(inlines : List(Markdown.Inline)) : Bool =
-    String.startsWith(Html.plain(inlines), "Since ")
+    String.startsWith(Markdown.text(inlines), "Since ")
 
 // A module's page, and the purpose it opens with, which describes it.
 fn moduleWritten(run : Run.Run, module : Module) : Either(String, Row) = {
@@ -228,7 +228,7 @@ fn moduleWritten(run : Run.Run, module : Module) : Either(String, Row) = {
         Run.pageWritten(run,
                         Run.Output(address = module.address,
                                    title = "\{module.name} · Ernest library",
-                                   description = String.trim(Html.plain(purpose)),
+                                   description = String.trim(Markdown.text(purpose)),
                                    room = Some("Library"),
                                    =main,
                                    source = module.source));
@@ -245,7 +245,7 @@ fn generated(blocks : List(Markdown.Block)) : #(List(Markdown.Block), Optional(S
     match List.reverse(blocks) {
         Markdown.Paragraph(last) :: Markdown.Rule :: kept when isGenerated(last) -> {
             let stem =
-                Optional.andThen(String.splitOnce(Html.plain(last), " from "),
+                Optional.andThen(String.splitOnce(Markdown.text(last), " from "),
                                  fn(#(_, rest)) = String.stripSuffix(rest, ".ern."));
             #(List.reverse(kept), Optional.map(stem, fn(name) = "\{name}.ern"))
         }
@@ -312,7 +312,7 @@ fn declarationOf(each : CodeBlock.Placed,
                  following : Optional(CodeBlock.Placed)) : Optional(String) =
     match #(each.block, following) {
         #(Markdown.Heading(level = 2, =text),
-          Some(CodeBlock.Placed(given = CodeBlock.Signature))) -> Some(Html.plain(text))
+          Some(CodeBlock.Placed(given = CodeBlock.Signature))) -> Some(Markdown.text(text))
       | _ -> None
     }
 
@@ -362,7 +362,7 @@ fn indexWritten(run : Run.Run,
 // A group's contents page, its modules a line each.
 fn groupWritten(run : Run.Run, group : Group, rows : List(Row)) : Either(String, Unit) = {
     let list <- moduleList(run, rows);
-    contentsWritten(run, group.address, group.name, Html.plain(group.name), [], list)
+    contentsWritten(run, group.address, group.name, Markdown.text(group.name), [], list)
 }
 
 // Each library's contents page, its modules a line each, at its directory
@@ -418,7 +418,7 @@ fn contentsWritten(run : Run.Run,
                     #("entries_html", Template.Markup(entries))]);
     Run.pageWritten(run,
                     Run.Output(=address,
-                               title = Run.titled(Html.plain(heading)),
+                               title = Run.titled(Markdown.text(heading)),
                                =description,
                                room = Some("Library"),
                                main = toc,

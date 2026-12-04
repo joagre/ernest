@@ -117,7 +117,7 @@ fn tracked(pathspecs : List(String)) : List(String) =
 fn paragraphsOf(file : String, text : String, measure : Int) : List(Paragraph) =
     List.filterMap(Markdown.located(text), fn(#(line, block)) = match block {
         Markdown.Paragraph(inlines) -> {
-            let written = textOf(inlines);
+            let written = Markdown.text(inlines);
             let words = List.size(String.words(written));
             if words > measure then
                 Some(Paragraph(=file, =line, =words, first = beginning(written)))
@@ -127,19 +127,6 @@ fn paragraphsOf(file : String, text : String, measure : Int) : List(Paragraph) =
       | _ ->
             None
     })
-
-// The inlines' text: a code span's code, a link's text and what emphasis
-// holds among it, and a break a space.
-fn textOf(inlines : List(Markdown.Inline)) : String =
-    String.join(List.map(inlines, fn(inline) = match inline {
-                    Markdown.Text(text) -> text
-                  | Markdown.CodeSpan(code) -> code
-                  | Markdown.Emphasis(inner) -> textOf(inner)
-                  | Markdown.Strong(inner) -> textOf(inner)
-                  | Markdown.Link(=text) -> textOf(text)
-                  | Markdown.Break -> " "
-                }),
-                "")
 
 // The text's first bytes as the listing shows them, a character they cut
 // short left out.
