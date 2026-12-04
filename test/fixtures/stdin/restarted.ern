@@ -1,0 +1,46 @@
+//
+// A reader of standard input that a supervisor's group restarts with a
+// sibling, under `OneForAll`, as it waits for its first line, for
+// ern_integration_tests: every line after the restart is the new run's
+// (report §12.1, §6.9). It says `restarted` once the new run has begun.
+//
+
+type MainMsg = RunBegan | InputEnded
+
+export fn main() : Unit receiving MainMsg = {
+    let group =
+        spawn(Supervisor.group(Supervisor.OneForAll, RestartLimit(restarts = 3, within = 60000)));
+    let sibling = spawn(Supervisor.child(group, faulty));
+    let entry = self();
+    let _ = spawn(Supervisor.child(group, fn() = reader(entry)));
+    receive {
+        RunBegan -> send(sibling, Unit)
+    };
+    receive {
+        RunBegan -> Io.println("restarted")
+    };
+    receive {
+        InputEnded -> Unit
+    }
+}
+
+fn faulty() : Unit receiving Unit =
+    receive {
+        _ -> fault("the sibling faults once")
+    }
+
+fn reader(entry : Address(MainMsg)) : Unit = {
+    send(entry, RunBegan);
+    readAll();
+    send(entry, InputEnded)
+}
+
+fn readAll() : Unit =
+    match Io.readLine() {
+        Some(line) -> {
+            Io.println("read: \{line}");
+            readAll()
+        }
+      | None ->
+            Unit
+    }

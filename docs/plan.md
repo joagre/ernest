@@ -93,7 +93,7 @@ before whatever is in hand then. An item that closes moves to *Closed*.
 | 8 | the round, items 176 and 177, an area at a time, each with the items under it in the order they stand | open since 2026-12-03, in its first area | |
 | 8a | Processes, with item 174 | its families decided; item 174 built, waiting on the release; item 113 closed | |
 | 8b | The language's rules, with items 200, 169, 170, 171 and 201 | its families and principle 2's text decided; items 200, 169, 170 and 171 built, waiting on the release; item 181 closed; item 201 built, waiting on the release | |
-| 8c | The library, with items 175, 202, 204, 205, 206, 207, 210, 212, 213 and 214 | its families decided; items 175, 202, 205, 206, 207 and 210 built, waiting on the release; item 212 closed; item 213's sentences written, its build next | |
+| 8c | The library, with items 175, 202, 204, 205, 206, 207, 210, 212, 213 and 214 | its families decided; items 175, 202, 205, 206, 207, 210 and 213 built, waiting on the release; item 212 closed; item 214 next, to decide with the user | |
 | 8d | The toolchain, the shell and the documents, with items 208, 209, 211, 172, 173 and 203 | its family of an error's help decided, before the library's area closed, for issues 16 and 19; items 208, 209 and 211 built, waiting on the release | |
 | 9 | the release | | *The release*'s step 1 |
 
@@ -103,9 +103,8 @@ their families and principle 2's text are decided (*The Round's Language Rules F
 *Principle 2 in Three Cases*), items 200, 169, 170, 171 and 201 are built, and item 181
 is closed (*Two Visibilities Stand*). The library's area is in hand: its two families are
 decided (*The Round's Library Functions Family*, *The Round's System Modules Family*),
-items 175, 202, 205, 206, 207 and 210 are built (*A Wait a Restart Left Is Dropped,
-Built* the last), and item 213's sentences are written (*A Line Read for No One*), its
-build next. The toolchain's family of an error's help is
+items 175, 202, 205, 206, 207, 210 and 213 are built (*A Line Read for No One, Built*
+the last), and item 214 is next, to decide with the user. The toolchain's family of an error's help is
 decided (*The Round's Error Help Family*), and items 208, 209 and 211 are built.
 
 ### First, `Http` as a package
@@ -574,10 +573,21 @@ Item 176's *the library's functions* and *the system's modules and the terminal*
 
   It is an item of its own since `Io.readLine` reaches
   standard input by `Address.callForever`, which tells its callee nothing, and since an
-  ended reader loses the line too. Its sentences, E.23's three for a running program's
-  read, written on 2026-12-04 (*A Line Read for No One*); its build in the runtime is
-  next, by one agent. The programs are `l1.ern` and `l2.ern` of the kept probe
-  `mvp45_item205/`.
+  ended reader loses the line too. Its sentences are E.23's three for a running
+  program's read (*A Line Read for No One*).
+
+  Built on 2026-12-04 (*A Line Read for No One, Built*): `Io`'s reads stay
+  `callForever`, whose wait tells standard input's process alone of a restart, and
+  standard input watches each read's caller while its input is open and keeps what
+  arrived for the next read. Found and fixed with it: an end of input that came with
+  bytes in one opening stayed in standard input's mailbox, and on a terminal the next
+  read waited past it.
+
+  What is left is the release's, two lines of its note among the changes: a read of
+  standard input whose caller ended or restarted while it waited, a supervisor's child
+  restarted with a sibling among them, is dropped, where it took the next line or bytes
+  for no one; and an end of input that comes with the bytes before it is the next
+  read's, where on a terminal that read waited for more.
 - **214. `Os.run` whose caller restarts leaves its program**, found 2026-12-04 by the
   cold reading of item 205's sentences and run that day. E.23 has `run` leave no process
   behind. A supervisor's child restarted with a sibling while it waits in `Os.run` keeps

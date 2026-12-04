@@ -863,14 +863,15 @@ ets() ->
 %% report §12.1, Appendix E.1: standard input is UTF-8 whatever the
 %% host's locale, a line without its line feed or the carriage return
 %% before it, a last line without a line feed; a line that is not UTF-8
-%% faults; lines and bytes are one stream, and bytes go out as they are.
-%% Its steps: three builds and four runs.
+%% faults; lines and bytes are one stream, and bytes go out as they are;
+%% report §6.9 too: a read its reader's restart leaves is dropped. Its
+%% steps: four builds and five runs.
 stdin_test_() ->
-    ern_harness:counted_test({waits, 7}, fun stdin/0).
+    ern_harness:counted_test({waits, 9}, fun stdin/0).
 
 stdin() ->
     [0 = build("--source-root fixtures/stdin --build-root build/stdin fixtures/stdin/"
-               ++ Program ++ ".ern") || Program <- ["lines", "stream", "chunks"]],
+               ++ Program ++ ".ern") || Program <- ["lines", "stream", "chunks", "restarted"]],
     Launch = fun(Input, Program) ->
                  sh("printf '" ++ Input ++ "' | LANG=C ../bin/ern run build/stdin/"
                     ++ Program ++ ".erc")
@@ -903,7 +904,21 @@ stdin() ->
                     ++ " ../bin/ern run build/stdin/chunks.erc < " ++ In ++ " > " ++ Out
                     ++ " & p=$!; exec 3> " ++ In ++ " 4< " ++ Out ++ "; printf a >&3; "
                     "read first <&4; printf b >&3; exec 3>&-; echo \"$first\"; cat <&4; "
-                    "wait $p'")).
+                    "wait $p'")),
+    %% report §12.1, §6.9: a reader a supervisor's group restarts with a
+    %% sibling as it waits in the host's read for its first line reads every
+    %% line after the restart: the old run's read is dropped before the new
+    %% run begins, and the lines, written once the program has said its new
+    %% run began, are the new run's. The sibling's fault goes to a file, and
+    %% the run is one step of the harness's, as above. A regression test: the
+    %% old run's read took the first line for no one
+    {ReaderIn, ReaderOut} = {fifo("build/stdin/restarted_in"), fifo("build/stdin/restarted_out")},
+    ?assertEqual({0, <<"restarted\nread: a\nread: b\nread: c\n">>},
+                 sh("sh -c 'timeout -s KILL " ++ integer_to_list(ern_harness:wait_ms() div 1000)
+                    ++ " ../bin/ern run build/stdin/restarted.erc < " ++ ReaderIn ++ " > "
+                    ++ ReaderOut ++ " 2> build/stdin/restarted_err & p=$!; exec 3> " ++ ReaderIn
+                    ++ " 4< " ++ ReaderOut ++ "; read first <&4; printf \"a\\nb\\nc\\n\" >&3; "
+                    "exec 3>&-; echo \"$first\"; cat <&4; wait $p'")).
 
 %% report §11.2, Appendix E.23, E.17: as the host gives them, under a UTF-8
 %% locale and under C, whose names the host takes as bytes: `ern run`

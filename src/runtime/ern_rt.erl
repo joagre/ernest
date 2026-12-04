@@ -103,7 +103,8 @@
                          delivery_ended/1, fault_courier/0, courier_ended/1,
                          write_loop/2, stream_loop/2, is_captured/3, collect/3,
                          written_back/3, dropping/0, stdin_loop/2, input_taken/1,
-                         clock_loop/1, waited/4, told_how/3, entry_end/2, end_program/3,
+                         input_watched/3, clock_loop/1, waited/4, told_how/3, entry_end/2,
+                         end_program/3,
                          wait_for_collectors/0, sink_flushed/1, stop/1, stopped_in_order/1]}).
 
 -define(UNIT, 'Unit').
@@ -981,7 +982,10 @@ call_forever(Address, Request) ->
 %% code is checked by Check, the call that waits for its answer however
 %% long it takes. Report §6.6: the callee's site, as a Down names it
 %% (§6.9), is read as the call begins, while the callee's row stands, so
-%% that the fault of the callee's it carries names it.
+%% that the fault of the callee's it carries names it. Report §12.1, §6.9:
+%% a restart after the request was sent, at the wait or at the ask counted
+%% before it (asked_before/0), is told standard input's process, Io's
+%% reads of which are callForever's, and no other callee (left/3).
 -spec call_forever(address(), fun((reply()) -> term()), check()) -> term().
 call_forever(Address, Request, Check) ->
     Since = monotonic(),
@@ -992,6 +996,8 @@ call_forever(Address, Request, Check) ->
     Answer = try
                  noted(Address, Request, Call),
                  forever_answer(Reply, Check)
+             catch
+                 throw:'$ern_restart' -> restart
              after
                  settled(Reply)
              end,
@@ -1001,7 +1007,7 @@ call_forever(Address, Request, Check) ->
         {restarted, asked} -> callee_ended(<<"callee was restarted">>, Site);
         {restarted, {fault, Cause}} -> callee_fault(Callee, Cause, Site);
         {ended, ExitReason} -> ended(Callee, Site, reason(ExitReason));
-        restart -> restart_asked()
+        restart -> left(Callee, Reply, Callee =:= system_process(stdin))
     end.
 
 %% Report Appendix E.18, E.23, E.21: a call private to Tcp and Os, a call
@@ -1021,7 +1027,7 @@ call_unlimited(Address, Request) ->
 
 %% Report Appendix E.18, E.23, §6.9: the same call for a read and an
 %% accept, a request that takes what it is answered, whose callee is told
-%% where a restart ends the wait (left/2).
+%% where a restart ends the wait (left/3).
 -spec take_limited(address(), fun((reply()) -> term())) -> 'None' | {'Some', term()}.
 take_limited(Address, Request) ->
     until_answered(Address, Request, true, true).
@@ -1042,7 +1048,7 @@ take_unlimited(Address, Request) ->
 %% it, as callForever's callee does. Taking is whether the request takes
 %% what it is answered, and a restart after the request was sent, at the
 %% wait or at the ask counted before it (asked_before/0), is told its
-%% callee (left/2).
+%% callee (left/3).
 until_answered(Address, Request, Limited, Taking) ->
     Since = monotonic(),
     Callee = process_of(Address),
@@ -1061,29 +1067,30 @@ until_answered(Address, Request, Limited, Taking) ->
         {fault, Cause} -> fault(Cause);
         {ended, ExitReason} -> ended_answer(reason(ExitReason));
         {restarted, _} -> 'None';
-        restart when Taking -> left(Callee, Reply);
+        restart when Taking -> left(Callee, Reply, is_opened(Callee));
         restart -> restart_asked()
     end.
 
 ended_answer('ProgramEnd') -> end_with_program();
 ended_answer(_) -> 'None'.
 
-%% Report Appendix E.18, E.23, §6.9: a read or an accept whose caller
-%% restarts before it is answered is dropped before the new run begins:
-%% the callee is told by the request's reply, which it holds, in a message
-%% the host orders after the request and before anything the new run
-%% sends. The callee drops the request as one whose caller has ended, and
-%% a message that names no request it holds, one answered or timed out
+%% Report Appendix E.18, E.23, §12.1, §6.9: a read or an accept whose
+%% caller restarts before it is answered is dropped before the new run
+%% begins: the callee is told by the request's reply, which it holds, in a
+%% message the host orders after the request and before anything the new
+%% run sends. The callee drops the request as one whose caller has ended,
+%% and a message that names no request it holds, one answered or timed out
 %% first, or one an adapted address's function never sent, does nothing.
-%% Only a resource a system module opened is told, so that a process of
-%% the program's whose mailbox is of the library's message type takes no
-%% message outside it (§6.1).
--spec left(pid(), reference()) -> no_return().
-left(Callee, Reply) ->
-    case is_opened(Callee) of
-        true -> Callee ! {'$ern_left', {Reply, current()}};
-        false -> ok
-    end,
+%% The callee is told where Told: a resource a system module opened, of a
+%% read or an accept (until_answered/4), and standard input's process, all
+%% of whose requests are reads (call_forever/3), so that a process of the
+%% program's whose mailbox is of a library's message type takes no message
+%% outside it (§6.1).
+-spec left(pid(), reference(), boolean()) -> no_return().
+left(Callee, Reply, true) ->
+    Callee ! {'$ern_left', {Reply, current()}},
+    restart_asked();
+left(_Callee, _Reply, false) ->
     restart_asked().
 
 %% Report Appendix E.18, E.21, §8.6: the other call private to Tcp, which
@@ -4530,27 +4537,56 @@ end_with_fault(Cause) ->
 %% host's table of ports full, faults its asker with the host's class and
 %% reason, `Fault("error:system_limit")` (§12.5), this process living on
 %% with what it holds in both.
+%%
+%% Unread is what arrived that no read has taken, its bytes and whether
+%% the end of input came after them, which the next read meets. Report
+%% §12.1, §6.9: a read whose caller has ended or restarted before it is
+%% answered is dropped, and what arrived for it is unread.
 stdin_loop(Open) ->
     erlang:process_flag(trap_exit, true),
-    stdin_loop(Open, <<>>).
+    stdin_loop(Open, {<<>>, false}).
 
-stdin_loop(Open, Buffer) ->
+stdin_loop(Open, Unread) ->
     receive
-        %% report §12.1: a claim the terminal refuses faults the process that
-        %% asked, and nothing is read for it
         {'ReadLine', Reply} ->
-            case read_by(Reply) of
-                ok -> stdin_loop(Open, read_line(Reply, Open, Buffer));
-                {taken, Cause} -> refuse(Reply, Cause), stdin_loop(Open, Buffer)
-            end;
+            stdin_loop(Open, requested(Reply, Open, Unread, fun read_line/3));
         {'Read', Reply} ->
-            case read_by(Reply) of
-                ok -> stdin_loop(Open, read_bytes(Reply, Open, Buffer));
-                {taken, Cause} -> refuse(Reply, Cause), stdin_loop(Open, Buffer)
-            end;
+            stdin_loop(Open, requested(Reply, Open, Unread, fun read_bytes/3));
+        %% report §12.1, §6.9: a restart's word of a read answered before it
+        %% came, or dropped at its caller's end
+        {'$ern_left', _} ->
+            stdin_loop(Open, Unread);
         {'EXIT', _, _} ->
             %% an input closed after its answer came
-            stdin_loop(Open, Buffer)
+            stdin_loop(Open, Unread)
+    end.
+
+%% Report §12.1: a request read by Read, and what is unread after it. A
+%% claim the terminal refuses faults the process that asked, and nothing
+%% is read for it; report §6.9: a read whose caller has left it (is_left/1)
+%% is dropped, and nothing is read for it either.
+requested(Reply, Open, Unread, Read) ->
+    case read_by(Reply) of
+        {taken, Cause} ->
+            refuse(Reply, Cause),
+            Unread;
+        ok ->
+            case is_left(Reply) of
+                true -> Unread;
+                false -> Read(Reply, Open, Unread)
+            end
+    end.
+
+%% Report §12.1, §6.9: whether the caller Reply names has left its read
+%% before standard input takes it, so that the input is not opened for it:
+%% its restart's word stands behind the read (left/3), or it has ended. The
+%% caller is of this node, standard input's address being private to Io,
+%% whose functions read it where they run.
+is_left(Reply) ->
+    receive
+        {'$ern_left', Reply} -> true
+    after 0 ->
+        not erlang:is_process_alive(reply_process(Reply))
     end.
 
 %% Report §11.2, §12.1: a read asked by the process Reply names, the one a
@@ -4565,50 +4601,62 @@ read_by(Reply) ->
     end.
 
 %% Report §12.1: the next line answered, a source while it is read, and
-%% what is left after it.
-read_line(Reply, Open, Buffer) ->
+%% what is unread after it; report §6.9: a read dropped answers nothing.
+read_line(Reply, Open, Unread) ->
     source_begin(),
-    Rest = case line(Open, Buffer, 0) of
+    Rest = case line(Reply, Open, Unread, 0) of
                {eof, Left} -> answer(Reply, 'None'), Left;
                {{line, Line}, Left} -> answer_line(Reply, without_return(Line)), Left;
                {{last, Line}, Left} -> answer_line(Reply, Line), Left;
                {{error, Error}, Left} -> refuse(Reply, unreadable(Error)), Left;
-               {limited, Left} -> refused_limited(Reply), Left
+               {limited, Left} -> refused_limited(Reply), Left;
+               {dropped, Left} -> Left
            end,
     source_end(),
     Rest.
 
 %% Report §12.1: the bytes that have arrived answered, a source while they
-%% are read; none is left.
-read_bytes(Reply, Open, Buffer) ->
+%% are read, and what is unread after them: none, or the end that came
+%% after them. Report §6.9: a read dropped leaves what arrived for it
+%% unread.
+read_bytes(Reply, Open, Unread) ->
     source_begin(),
-    case Buffer of
-        <<>> -> bytes(Reply, read_input(Open));
-        _ -> answer(Reply, {'Some', Buffer})
-    end,
+    Rest = case Unread of
+               {<<>>, false} -> bytes(Reply, watched_input(Reply, Open));
+               {<<>>, true} -> answer(Reply, 'None'), {<<>>, false};
+               {Buffer, Ended} -> answer(Reply, {'Some', Buffer}), {<<>>, Ended}
+           end,
     source_end(),
-    <<>>.
+    Rest.
 
 %% Report §7.4, §12.5: a read whose input the host's full table of ports
 %% kept from being opened, its asker faulted.
 refused_limited(Reply) ->
     refuse(Reply, host_cause(error, system_limit)).
 
-%% The next line and the bytes after it: the bytes before the first line
-%% feed at or after Offset, reading more while there is none. A last line
-%% without a line feed is a line, `last`.
-line(Open, Buffer, Offset) ->
+%% The next line, for the read Reply names, and what is unread after it:
+%% the bytes before the first line feed at or after Offset, reading more
+%% while there is none and the end has not come. A last line without a
+%% line feed is a line, `last`, which meets the end.
+line(Reply, Open, {Buffer, Ended}, Offset) ->
     case binary:match(Buffer, <<"\n">>, [{scope, {Offset, byte_size(Buffer) - Offset}}]) of
         {Index, 1} ->
             <<Line:Index/binary, $\n, Rest/binary>> = Buffer,
-            {{line, Line}, Rest};
+            {{line, Line}, {Rest, Ended}};
+        nomatch when Ended, Buffer =:= <<>> ->
+            {eof, {<<>>, false}};
+        nomatch when Ended ->
+            {{last, Buffer}, {<<>>, false}};
         nomatch ->
-            case read_input(Open) of
-                {data, Bytes} -> line(Open, <<Buffer/binary, Bytes/binary>>, byte_size(Buffer));
-                eof when Buffer =:= <<>> -> {eof, <<>>};
-                eof -> {{last, Buffer}, <<>>};
-                {error, Error} -> {{error, Error}, Buffer};
-                limited -> {limited, Buffer}
+            case watched_input(Reply, Open) of
+                {arrived, Bytes, Ended1} ->
+                    line(Reply, Open, {<<Buffer/binary, Bytes/binary>>, Ended1}, byte_size(Buffer));
+                {dropped, Bytes, Ended1} ->
+                    {dropped, {<<Buffer/binary, Bytes/binary>>, Ended1}};
+                {error, Error} ->
+                    {{error, Error}, {Buffer, false}};
+                limited ->
+                    {limited, {Buffer, false}}
             end
     end.
 
@@ -4628,11 +4676,14 @@ answer_line(Reply, Text) ->
         false -> refuse(Reply, not_utf8())
     end.
 
-%% Report §12.1: what has arrived, at least one byte, or None at the end.
-bytes(Reply, {data, Bytes}) -> answer(Reply, {'Some', Bytes});
-bytes(Reply, eof) -> answer(Reply, 'None');
-bytes(Reply, {error, Error}) -> refuse(Reply, unreadable(Error));
-bytes(Reply, limited) -> refused_limited(Reply).
+%% Report §12.1: what has arrived, at least one byte, or None at the end,
+%% and what is unread after it; report §6.9: a read dropped leaves what
+%% arrived for it unread, and answers nothing.
+bytes(Reply, {arrived, <<>>, true}) -> answer(Reply, 'None'), {<<>>, false};
+bytes(Reply, {arrived, Bytes, Ended}) -> answer(Reply, {'Some', Bytes}), {<<>>, Ended};
+bytes(_Reply, {dropped, Bytes, Ended}) -> {Bytes, Ended};
+bytes(Reply, {error, Error}) -> refuse(Reply, unreadable(Error)), {<<>>, false};
+bytes(Reply, limited) -> refused_limited(Reply), {<<>>, false}.
 
 %% Report §12.1: the cause of a read of standard input that
 %% failed, Error the host's reason.
@@ -4722,6 +4773,51 @@ arrived(Input, Acc) ->
         {Input, {data, Bytes}} -> arrived(Input, <<Acc/binary, Bytes/binary>>)
     after 0 ->
         Acc
+    end.
+
+%% Report §12.1, §6.9: what arrived on the input, opened for one read of
+%% the caller Reply names, as read_input/1 answers it but for the end that
+%% came after the bytes, which is taken with them, {arrived, Bytes, Ended},
+%% an end alone being no bytes; or the read dropped, where the caller's end
+%% or its restart's word (left/3) comes first, {dropped, Bytes, Ended}, what
+%% the input delivered before it closed taken for the next read. The
+%% caller is watched while the input is open, and the watch goes with its
+%% messages, so that neither stays in this process's mailbox.
+watched_input(Reply, Open) ->
+    case input_opened(Open) of
+        limited ->
+            limited;
+        Input ->
+            MonitorRef = erlang:monitor(process, reply_process(Reply)),
+            Taken = input_watched(Input, Reply, MonitorRef),
+            erlang:demonitor(MonitorRef, [flush]),
+            Taken
+    end.
+
+input_watched(Input, Reply, MonitorRef) ->
+    receive
+        {Input, {data, Bytes}} -> input_closed(Input, arrived, Bytes);
+        {Input, eof} -> close_input(Input), {arrived, <<>>, true};
+        {Input, {error, Error}} -> close_input(Input), {error, Error};
+        {'EXIT', Input, Error} -> close_input(Input), {error, Error};
+        {'EXIT', _, ExitReason} -> close_input(Input), exit(ExitReason);
+        {'DOWN', MonitorRef, process, _, _} -> input_closed(Input, dropped, <<>>);
+        {'$ern_left', Reply} -> input_closed(Input, dropped, <<>>)
+    end.
+
+%% What the input delivered after Acc before it closed, taken: its bytes,
+%% and whether its end came after them; How is whether they are the read's
+%% or the next read's.
+input_closed(Input, How, Acc) ->
+    close_input(Input),
+    still_arrived(Input, How, Acc).
+
+still_arrived(Input, How, Acc) ->
+    receive
+        {Input, {data, Bytes}} -> still_arrived(Input, How, <<Acc/binary, Bytes/binary>>);
+        {Input, eof} -> {How, Acc, true}
+    after 0 ->
+        {How, Acc, false}
     end.
 
 close_input(Input) when is_port(Input) ->

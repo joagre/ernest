@@ -171,7 +171,9 @@ export fn printlnError(text : String) : Unit =
 /// of the input. A carriage return before the line feed is dropped too, and a
 /// last line without a line feed is a line. Standard input is read as UTF-8. A
 /// program reads lines or subscribes to keys with `Terminal`, not both (report
-/// §12.1).
+/// §12.1). A read whose caller has ended or restarted before it is answered is
+/// dropped, and what it would have taken is the next read's. A restart drops
+/// the read its process waits in before the new run begins.
 ///
 /// ### Errors
 ///
@@ -191,11 +193,17 @@ export fn printlnError(text : String) : Unit =
 /// }
 /// ```
 export fn readLine() : Optional(String) =
+    // Report §12.1, §6.9: where a restart ends the wait, the runtime tells
+    // standard input after the request and before the new run begins, and
+    // standard input drops the read as one whose caller has ended.
     Address.callForever(stdin, ReadLine)
 
 /// What has arrived on standard input, at least one byte, or `None` at the end
 /// of the input. Lines and bytes are read from one stream, so a read takes up
-/// where the line before it stopped (report §12.1).
+/// where the line before it stopped (report §12.1). A read whose caller has
+/// ended or restarted before it is answered is dropped, and what it would have
+/// taken is the next read's. A restart drops the read its process waits in
+/// before the new run begins.
 ///
 /// ### Errors
 ///

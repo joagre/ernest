@@ -115,6 +115,233 @@ stdin_last_line_test() ->
                                      <<"main">>, ern_helpers:quiet(#{stdin => Next}))),
     ?assertEqual([{'Some', <<"a">>}, {'Some', <<"b\r">>}, 'None'], ern_waits:wait(got)).
 
+%% Report §12.1, §6.9, Appendix E.22: a reader of standard input that a
+%% supervisor's group restarts with a sibling, under `OneForAll`, while it
+%% waits in `Io.readLine` or `Io.read`, reads every line and every byte
+%% after its restart: the old run's read is dropped before the new run
+%% begins, and what it would have taken is the next read's; standard input
+%% then holds no watch of the reader and nothing in its mailbox. A
+%% regression test: the old run's read took the first line or the first
+%% bytes for no one
+restarted_reader_reads_on_test_() ->
+    [{timeout, 30, fun() -> ?assertEqual({Expected, {[], 0}}, restarted_reads(Reads, Given)) end}
+     || {Reads, Given, Expected} <- [{fun io_lines/0, [<<"one\n">>, <<"two\n">>, <<"three\n">>],
+                                     [<<"one">>, <<"two">>, <<"three">>]},
+                                    {fun io_bytes/0, [<<"one">>, <<"two">>, <<"three">>],
+                                     [<<"one">>, <<"two">>, <<"three">>]}]].
+
+%% What Reads read in a supervised reader's run after its restart, each of
+%% Given brought by an opening of standard input, then its end; and what
+%% standard input watches and holds in its mailbox then. The restart is
+%% asked once standard input has opened its input for the first run's read.
+restarted_reads(Reads, Given) ->
+    Self = self(),
+    ok = ern_rt:run_main(
+           fun() ->
+               true = register(ern_rt_tests_asking, self()),
+               EntryProcess = self(),
+               Reader = fun() ->
+                            EntryProcess ! {run, erlang:self()},
+                            EntryProcess ! {reads, Reads()}
+                        end,
+               {_, Fault} = ern_helpers:supervised(Reader),
+               Pid = receive {run, First} -> First end,
+               Asked = asking(),
+               Fault(),
+               Pid = receive {run, Again} -> Again end,
+               given_in_turn(Given ++ [eof], Asked),
+               Read = receive {reads, Lines} -> Lines end,
+               Self ! {reads, {Read, stdin_left()}}
+           end, <<"main">>, ern_helpers:quiet(#{stdin => asked_input(),
+                                                faults => ern_helpers:reporter()})),
+    ern_waits:wait(reads).
+
+%% Report §12.1, §6.9: a reader of standard input killed while it waits in
+%% `Io.readLine` or `Io.read` loses nothing: its read is dropped, and the
+%% line or the bytes it would have taken are the next reader's; standard
+%% input then holds no watch of a reader and nothing in its mailbox. A
+%% regression test: the killed reader's read took them for no one
+killed_reader_loses_nothing_test_() ->
+    [{timeout, 30, fun() -> ?assertEqual({Expected, {[], 0}}, killed_reads(Reads, Given)) end}
+     || {Reads, Given, Expected} <- [{fun io_lines/0, [<<"one\n">>, <<"two\n">>],
+                                     [<<"one">>, <<"two">>]},
+                                    {fun io_bytes/0, [<<"one">>, <<"two">>],
+                                     [<<"one">>, <<"two">>]}]].
+
+%% What Reads read in a second reader, once a first was killed in its read,
+%% each of Given brought by an opening of standard input, then its end; and
+%% what standard input watches and holds in its mailbox then.
+killed_reads(Reads, Given) ->
+    Self = self(),
+    ok = ern_rt:run_main(
+           fun() ->
+               true = register(ern_rt_tests_asking, self()),
+               EntryProcess = self(),
+               First = ern_rt:spawn(Reads, <<"first">>),
+               Asked = asking(),
+               killed_and_ended(First),
+               _ = ern_rt:spawn(fun() -> EntryProcess ! {reads, Reads()} end, <<"second">>),
+               given_in_turn(Given ++ [eof], Asked),
+               Read = receive {reads, Lines} -> Lines end,
+               Self ! {reads, {Read, stdin_left()}}
+           end, <<"main">>, ern_helpers:quiet(#{stdin => asked_input()})),
+    ern_waits:wait(reads).
+
+%% Report §12.1, §6.9: the part of a line that had arrived before its
+%% reader was killed, as standard input waited for the rest, is the next
+%% reader's, whole. A regression test: the killed reader's read took the
+%% whole line for no one
+part_of_a_line_kept_test_() ->
+    {timeout, 30, fun part_of_a_line_kept/0}.
+
+part_of_a_line_kept() ->
+    Self = self(),
+    ok = ern_rt:run_main(
+           fun() ->
+               true = register(ern_rt_tests_asking, self()),
+               EntryProcess = self(),
+               First = ern_rt:spawn(fun io_lines/0, <<"first">>),
+               asking() ! {given, <<"par">>},
+               Asked = asking(),
+               killed_and_ended(First),
+               _ = ern_rt:spawn(fun() -> EntryProcess ! {reads, io_lines()} end, <<"second">>),
+               given_in_turn([<<"tial\n">>, eof], Asked),
+               Self ! {reads, receive {reads, Lines} -> Lines end}
+           end, <<"main">>, ern_helpers:quiet(#{stdin => asked_input()})),
+    ?assertEqual([<<"partial">>], ern_waits:wait(reads)).
+
+%% Report §12.1, §6.9: a read whose caller was killed, or restarted, while
+%% the read waited behind another reader's is dropped as standard input
+%% takes it, though what has arrived could answer it, and the input is not
+%% opened for it: the line it would have taken is the next read's. A
+%% regression test: the read took the line for no one
+read_left_behind_another_dropped_test_() ->
+    [{timeout, 30, fun() -> ?assertEqual({<<"one">>, [<<"two">>]}, left_behind(How)) end}
+     || How <- [killed, restarted]].
+
+%% What a reader read of two lines that arrived at once, and what a later
+%% reader read of what was left, the read of a reader that How left
+%% between them.
+left_behind(How) ->
+    Self = self(),
+    Line = ern_named:function('ern@io', readLine),
+    ok = ern_rt:run_main(
+           fun() ->
+               true = register(ern_rt_tests_asking, self()),
+               EntryProcess = self(),
+               _ = ern_rt:spawn(fun() -> EntryProcess ! {first, Line()} end, <<"first">>),
+               Asked = asking(),
+               Later = left_in_its_read(How, fun() -> EntryProcess ! {reads, io_lines()} end),
+               Asked ! {given, <<"one\ntwo\n">>},
+               {'Some', First} = receive {first, Answered} -> Answered end,
+               Later(),
+               asking() ! {given, eof},
+               Self ! {reads, {First, receive {reads, Lines} -> Lines end}}
+           end, <<"main">>, ern_helpers:quiet(#{stdin => asked_input(),
+                                                faults => ern_helpers:reporter()})),
+    ern_waits:wait(reads).
+
+%% A reader whose read of a line waits behind another's, left as How says
+%% before that read is answered, and what makes Reads read later: a second
+%% reader spawned, or the restarted reader's new run let go once the
+%% reader's read waits again.
+left_in_its_read(killed, Reads) ->
+    Reader = ern_rt:spawn(fun() -> (ern_named:function('ern@io', readLine))() end, <<"left">>),
+    ok = ern_waits:calling(ern_rt:process_of(Reader)),
+    killed_and_ended(Reader),
+    fun() -> ern_rt:spawn(Reads, <<"later">>) end;
+left_in_its_read(restarted, Reads) ->
+    EntryProcess = self(),
+    Reader = fun() ->
+                 EntryProcess ! {run, erlang:self()},
+                 case ern_rt:start_cause() of
+                     'First' -> (ern_named:function('ern@io', readLine))();
+                     _ -> receive go -> Reads() end
+                 end
+             end,
+    {_, Fault} = ern_helpers:supervised(Reader),
+    Pid = receive {run, First} -> First end,
+    ok = ern_waits:calling(Pid),
+    Fault(),
+    Pid = receive {run, Again} -> Again end,
+    fun() -> Pid ! go end.
+
+%% Report §12.1, §6.9: a restart's word that names a read answered before
+%% it came, as a caller that restarts after its answer has come sends it,
+%% does nothing: standard input reads on, and holds neither the word nor a
+%% watch of a reader. A regression test: the word stood in standard
+%% input's mailbox
+word_of_an_answered_read_test() ->
+    Self = self(),
+    Next = queued_input([<<"one\n">>, <<"two\n">>], fun() -> eof end),
+    ok = ern_rt:run_main(
+           fun() ->
+               Stdin = ern_rt:system_process(stdin),
+               Read = fun() ->
+                          ern_rt:call_forever(Stdin, fun(Reply) ->
+                                                         erlang:self() ! {asked_by, Reply},
+                                                         {'ReadLine', Reply}
+                                                     end)
+                      end,
+               One = Read(),
+               Reply = receive {asked_by, AskedBy} -> AskedBy end,
+               Stdin ! {'$ern_left', Reply},
+               Two = Read(),
+               Self ! {read, {[One, Two], stdin_left()}}
+           end, <<"main">>, ern_helpers:quiet(#{stdin => Next})),
+    ?assertEqual({[{'Some', <<"one">>}, {'Some', <<"two">>}], {[], 0}}, ern_waits:wait(read)).
+
+%% Every line `Io.readLine` reads until the end of standard input.
+io_lines() ->
+    case (ern_named:function('ern@io', readLine))() of
+        {'Some', Line} -> [Line | io_lines()];
+        'None' -> []
+    end.
+
+%% Every piece `Io.read` reads until the end of standard input.
+io_bytes() ->
+    case (ern_named:function('ern@io', read))() of
+        {'Some', Bytes} -> [Bytes | io_bytes()];
+        'None' -> []
+    end.
+
+%% A test's input, each opening of which tells the process registered as
+%% ern_rt_tests_asking that it asks, and brings what that process gives it
+%% then: a line, bytes or the end.
+asked_input() ->
+    fun() ->
+        ern_rt_tests_asking ! {asking, self()},
+        receive {given, Given} -> Given end
+    end.
+
+%% The next opening of the test's input that asks, or `timeout` where none
+%% has asked in five seconds, a limit that only a failing test meets.
+asking() ->
+    receive {asking, Opening} -> Opening after 5000 -> timeout end.
+
+%% Each of Given brought by an opening of the input in turn, the first by
+%% the next to ask or, where none asks within the limit only a failing test
+%% meets, by Asked, which asked before and still reads where its read is
+%% not dropped.
+given_in_turn([First | Rest], Asked) ->
+    Opening = receive {asking, Next} -> Next after 5000 -> Asked end,
+    Opening ! {given, First},
+    [asking() ! {given, Given} || Given <- Rest].
+
+%% Address killed, once it has ended.
+killed_and_ended(Address) ->
+    MonitorRef = erlang:monitor(process, ern_rt:process_of(Address)),
+    ern_rt:kill(Address),
+    receive {'DOWN', MonitorRef, process, _, _} -> ok end.
+
+%% What standard input's process watches and how many messages its mailbox
+%% holds.
+stdin_left() ->
+    Stdin = ern_rt:system_process(stdin),
+    [{monitors, Monitors}, {message_queue_len, Queued}] =
+        erlang:process_info(Stdin, [monitors, message_queue_len]),
+    {Monitors, Queued}.
+
 %% report Appendix E.21: a snapshot says what a live process is doing, a
 %% wait in a receive told from a wait for a call's answer, and nothing of
 %% one that has ended; the live processes are those the runtime started.
