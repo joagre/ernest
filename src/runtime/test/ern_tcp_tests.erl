@@ -4963,17 +4963,37 @@ reset_short(Said, Size) ->
     end.
 
 %% report Appendix E.18: on Linux the buffer for receiving starts at the
-%% second number of `net.ipv4.tcp_rmem` and grows as the socket is read, to
-%% the third at most, and a far end's buffer for sending grows to the third
-%% number of its `net.ipv4.tcp_wmem` at most: the host's `recbuf` of a
-%% socket is that second number before its first read and grows past it,
-%% to the third at most, as 32 megabytes are read, and a far end of the
-%% host's own that sends them has a `sndbuf` of the third number of
-%% `tcp_wmem` at most. Written with the sentence, which a probe found so
+%% second number of `net.ipv4.tcp_rmem` and the kernel grows it to match the
+%% rate at which the program reads, to the third at most, and a far end's
+%% buffer for sending grows to the third number of its `net.ipv4.tcp_wmem`
+%% at most: the host's `recbuf` of a socket is that second number before its
+%% first read and the third at most once 32 megabytes are read as fast as
+%% the reader can, and a far end of the host's own that sends them has a
+%% `sndbuf` of the third number of `tcp_wmem` at most. Whether the buffer
+%% grew is not held, since a reader the host's load slows keeps it at the
+%% second. Written with the sentences, after a probe found the host so
 buffers_as_read_test() ->
     [_, Start, Most] = kernel_numbers("tcp_rmem"),
     [_, _, SendMost] = kernel_numbers("tcp_wmem"),
-    Size = 1 bsl 25,
+    {Before, After, FarSent} = buffers_read(1 bsl 25, fun pieces/2),
+    ?assertEqual({Start, true, true}, {Before, After =< Most, FarSent =< SendMost}).
+
+%% report Appendix E.18: a program that reads slower than the far end writes
+%% can keep the buffer for receiving at the second number of
+%% `net.ipv4.tcp_rmem`: a socket that reads 4 megabytes a far end of the
+%% host's own sends, waiting a millisecond after each read, has a `recbuf`
+%% of that second number still once they are read. The millisecond is the
+%% slow reader the sentence names, which the case measures, and no wait for
+%% an event. Written with the sentence, after a probe found the host so
+buffers_of_a_slow_reader_test() ->
+    [_, Start, _] = kernel_numbers("tcp_rmem"),
+    {_, After, _} = buffers_read(1 bsl 22, fun slow_pieces/2),
+    ?assertEqual(Start, After).
+
+%% The host's `recbuf` of a socket before its first read and once Size bytes
+%% are read through Read in a run, and the `sndbuf` of a far end of the
+%% host's own that sends them.
+buffers_read(Size, Read) ->
     Self = self(),
     {ok, Listen} = gen_tcp:listen(0, [binary, {active, false}, {ip, loopback}]),
     {ok, Port} = inet:port(Listen),
@@ -4988,7 +5008,7 @@ buffers_as_read_test() ->
                {'Right', Socket} = connect(Port, 2000),
                HostSocket = host_socket(Socket),
                {ok, [{recbuf, Before}]} = inet:getopts(HostSocket, [recbuf]),
-               _ = pieces(Socket, Size),
+               _ = Read(Socket, Size),
                {ok, [{recbuf, After}]} = inet:getopts(HostSocket, [recbuf]),
                Self ! {recbuf, {Before, After}}
            end, <<"main">>, ern_helpers:quiet()),
@@ -4996,8 +5016,16 @@ buffers_as_read_test() ->
     FarEnd ! done,
     gen_tcp:close(Listen),
     {Before, After} = ern_waits:wait(recbuf),
-    ?assertEqual({Start, true, true}, {Before, After > Start andalso After =< Most,
-                                       FarSent =< SendMost}).
+    {Before, After, FarSent}.
+
+%% The reads of Socket until Count bytes are read, each followed by a wait
+%% of a millisecond.
+slow_pieces(_, Count) when Count =< 0 ->
+    ok;
+slow_pieces(Socket, Count) ->
+    {'Right', Piece} = read(Socket, 5000),
+    receive after 1 -> ok end,
+    slow_pieces(Socket, Count - byte_size(Piece)).
 
 %% The three numbers of the kernel's setting Name of TCP's buffers.
 kernel_numbers(Name) ->

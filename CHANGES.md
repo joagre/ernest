@@ -63,6 +63,7 @@ What changed:
 - `Fs.open`, `Fs.readAt`, `Fs.statOpen` and `Fs.close` in place of `Fs.readRange`, and `Fs.sync`: Appendix E.17.
 - The `Forever` forms answering `Left(Closed)`, a read or an accept whose caller ended or restarted dropped, and `Os.run` killing its program at its caller's restart: Appendix E.18, Appendix E.23.
 - `Tcp.listenTls` refusing a key that is not the certificate's, and what arrives unread as a socket ends: Appendix E.18.
+- A socket's buffer for receiving grown by the kernel to match the rate at which the program reads, and kept at its start by a program that reads slower than the far end writes, where it was said to grow as the socket is read: Appendix E.18.
 - `Process.owned` listing each resource once: Appendix E.21.
 - A supervised child's `restarting` keeping its supervisor's ask: Appendix E.22.
 - `Http` leaving the toolchain's libraries for the package `http`: Appendix G, Appendix G.11.

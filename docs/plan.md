@@ -75,7 +75,7 @@ waits for comes, before whatever is in hand then.
 | 4 | the round, items 176 and 177, an area at a time, each with the items under it in the order they stand | open since 2026-12-03, in its library area | |
 | 4a | Processes, with item 174 | its families decided; item 174 built | |
 | 4b | The language's rules, with items 200, 169, 170, 171 and 201 | its families and principle 2's text decided; the five items built | |
-| 4c | The library, with items 175, 202, 205, 213, 214, 206, 207, 210 and 204 | its families decided; items 175, 202, 205, 213, 214, 206, 207 and 210 built; item 204 and feedback 356 and 357 left | |
+| 4c | The library, with items 175, 202, 205, 213, 214, 206, 207, 210 and 204 | its families decided; the nine items built; feedback 356 and 357 left | |
 | 4d | The toolchain, the shell and the documents, with items 208, 209, 211, 172, 173 and 203 | its family of an error's help decided, before the library's area closed, for issues 16 and 19; items 208, 209 and 211 built | |
 | 5 | the release | | *The release*'s step 1 |
 
@@ -244,12 +244,8 @@ Item 176's *the library's functions* and *the system's modules and the terminal*
   Line, Built*).
 - **210. A pattern matches code points**, issue 52 (the log's *A Pattern Matches Code
   Points, Built*).
-- **204. Whether a socket's buffer grows as it is read**, from the known issues, decided
-  with the user on 2026-12-04 (the log's *A Socket's Buffer Grows With the Rate It Is
-  Read*): E.18 has the kernel grow the buffer to match the rate at which the program
-  reads, and a reader slower than its far end can keep the start. Built next by one agent:
-  `ern_tcp_tests:buffers_as_read_test` holds the start and the bounds, and a slow reader
-  keeping the start, and no longer that the buffer grows.
+- **204. Whether a socket's buffer grows as it is read** (the log's *A Socket's Buffer
+  Grows With the Rate It Is Read, Built*).
 
 #### The toolchain, the shell and the documents
 
@@ -320,9 +316,8 @@ Review*):
 - nodes of the release's commit exchange code and calls across a network, on the two
   machines kept for that, since the form's version and a call's wait changed and no step
   of the review runs two machines;
-- the fresh clone's `make test-full` passes with no test run again: item 204 reads the
-  socket buffer's test, and the terminal's test that failed once (the known issues) is
-  read where it fails in the clone;
+- the fresh clone's `make test-full` passes with no test run again: the terminal's test
+  that failed once (the known issues) is read where it fails in the clone;
 - the site's largest file is measured with `make site` once the round's last sentence is
   in, against its bound of 419,430 bytes: the two `tls` listeners take 64 connections each
   where they took 80, so that 128 connections of five times the file stay within 256 MiB
