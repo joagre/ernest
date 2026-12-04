@@ -475,18 +475,19 @@ make clones     # the code repeated, the Ernest of make sizes compared with itse
                 # literal of any literal, comments and Erlang's attributes left out: each
                 # clone of 100 Ernest tokens or 150 Erlang ones, the longest first, with
                 # its two stretches' paths and lines; for both reviews
-make lengths    # each section of the guide and the tour with its words, as make coverage
-                # counts the report's, a heading of the first or second level with the
-                # sections under it too; for the full review
-make citations  # each section of the report with the lines of the guide and the tour
-                # that cite it, then the sections none cites; for the full review
+make lengths    # each section of the guide and the tour with its words, those of its
+                # blocks' text as libs/markdown reads it, a heading of the first or second
+                # level with the sections under it too; for the full review
+make citations  # each section of the report with the blocks of the guide and the tour
+                # that cite it, each at its first line, then the sections none cites;
+                # for the full review
 make terms      # each term of the report's glossary, Appendix F, with its count in the
                 # rest of the report, in the guide and in the tour; for the full review
-make unchecked  # each fenced block of the report, the guide and the tour that no test's
+make unchecked  # each code block of the report, the guide and the tour that no test's
                 # record names, by its mark and its place, with the counts by mark, and
                 # each test that records the blocks it checks with its count; a test
-                # that checks a block records it as it runs, its document and its fence's
-                # line, in build/checked/<test>.txt, and the last run's record is read
+                # that checks a block records it as it runs, its document and its code's
+                # first line, in build/checked/<test>.txt, and the last run's record is read
                 # unless it is missing or older than its test's source or a document it
                 # covers, when the test's line says so and counts it as checking none,
                 # so the tests run first, each whole: a run of some of a test's cases

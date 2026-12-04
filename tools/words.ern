@@ -14,10 +14,11 @@
 // repository's root, in git's order, and one the working tree lacks ends
 // it, its line naming the file.
 //
-// A paragraph ends at a blank line, at a fence, at a list item, and where a
-// list item's lines stop being indented past the item; a heading, a table
-// row and an HTML line begin none that is counted. The log and the proposals
-// are left out.
+// A paragraph is one that `Markdown.located` answers, a list item's and a
+// block quote's among them, at its first line, and its words are those of
+// its text: a code span's code and a link's text are among them, a URL and
+// the markup are not. A heading, a table, a code block and an HTML block are
+// no paragraph. The log and the proposals are left out.
 //
 // A comment block is a run of comment lines, `%%` or `//`, a doc block's
 // `///` among them, which a blank comment line or a line of code ends, and
@@ -34,23 +35,6 @@ type Paragraph = Paragraph(file : String, line : Int, words : Int, first : Strin
 
 // A comment block past the count: where it begins and its words.
 type Block = Block(file : String, line : Int, words : Int)
-
-// Where the reading stands as a document's lines go by: the line's number;
-// whether it is inside a fence; the paragraph begun and not yet ended, by
-// its first line's number and text and its words, none while its words
-// are 0; whether that paragraph is no prose and is not counted, a
-// heading, a table row or an HTML line; whether it is a list item, and
-// the indentation of its first line; and the paragraphs found.
-type Reading =
-    Reading(line : Int,
-            fence : Bool,
-            start : Int,
-            first : String,
-            words : Int,
-            skip : Bool,
-            item : Bool,
-            indent : Int,
-            found : List(Paragraph))
 
 // Where the reading stands as a source's lines go by: the line's number,
 // the block begun and not yet ended, none while its words are 0, and the
@@ -130,101 +114,37 @@ fn tracked(pathspecs : List(String)) : List(String) =
 //
 
 // The paragraphs of the text past the measure, in order.
-fn paragraphsOf(file : String, text : String, measure : Int) : List(Paragraph) = {
-    let begun =
-        Reading(line = 0,
-                fence = false,
-                start = 0,
-                first = "",
-                words = 0,
-                skip = false,
-                item = false,
-                indent = 0,
-                found = []);
-    let last =
-        List.foldLeft(String.lines(text),
-                      begun,
-                      fn(reading, line) =
-                          read(file, measure, Reading(..reading, line = reading.line + 1), line));
-    List.reverse(ended(file, measure, last).found)
-}
+fn paragraphsOf(file : String, text : String, measure : Int) : List(Paragraph) =
+    List.filterMap(Markdown.located(text), fn(#(line, block)) = match block {
+        Markdown.Paragraph(inlines) -> {
+            let written = textOf(inlines);
+            let words = List.size(String.words(written));
+            if words > measure then
+                Some(Paragraph(=file, =line, =words, first = beginning(written)))
+            else
+                None
+        }
+      | _ ->
+            None
+    })
 
-fn read(file : String, measure : Int, reading : Reading, line : String) : Reading =
-    if isFence(line) then
-        Reading(..ended(file, measure, reading), fence = reading.fence == false)
-    else if reading.fence then
-        reading
-    else if String.isEmpty(String.trim(line)) then
-        ended(file, measure, reading)
-    else if isItem(line) then
-        counted(file, measure, Reading(..ended(file, measure, reading), item = true), line)
-    else
-        counted(file, measure, reading, line)
+// The inlines' text: a code span's code, a link's text and what emphasis
+// holds among it, and a break a space.
+fn textOf(inlines : List(Markdown.Inline)) : String =
+    String.join(List.map(inlines, fn(inline) = match inline {
+                    Markdown.Text(text) -> text
+                  | Markdown.CodeSpan(code) -> code
+                  | Markdown.Emphasis(inner) -> textOf(inner)
+                  | Markdown.Strong(inner) -> textOf(inner)
+                  | Markdown.Link(=text) -> textOf(text)
+                  | Markdown.Break -> " "
+                }),
+                "")
 
-// The line's words added to the paragraph, which it begins where none is
-// begun, or where it stands at or before a list item's indentation.
-fn counted(file : String, measure : Int, reading : Reading, line : String) : Reading = {
-    let indent = indentation(line);
-    let begun = if reading.words == 0 then
-        Reading(..reading, start = reading.line, first = line, =indent, skip = isUnmeasured(line))
-    else if reading.item && indent <= reading.indent then
-        Reading(..ended(file, measure, reading),
-                start = reading.line,
-                first = line,
-                =indent,
-                skip = isUnmeasured(line))
-    else
-        reading;
-    Reading(..begun, words = begun.words + List.size(String.words(line)))
-}
-
-// The paragraph ended: kept where it is past the measure.
-fn ended(file : String, measure : Int, reading : Reading) : Reading = {
-    let found = if reading.skip == false && reading.words > measure then
-        Paragraph(=file,
-                  line = reading.start,
-                  words = reading.words,
-                  first = beginning(reading.first))
-            :: reading.found
-    else
-        reading.found;
-    Reading(..reading, words = 0, item = false, =found)
-}
-
-fn isFence(line : String) : Bool = {
-    let trimmed = String.trimStart(line);
-    String.startsWith(trimmed, "```") || String.startsWith(trimmed, "~~~")
-}
-
-// A heading, a table row and an HTML line, which are no prose.
-fn isUnmeasured(line : String) : Bool =
-    String.startsWith(line, "#") || String.startsWith(line, "|") || String.startsWith(line, "<")
-
-// Whether the line begins a list item, its indentation aside.
-fn isItem(line : String) : Bool =
-    Regex.contains(String.trimStart(line), item)
-
-// A list item's start: "- ", "* ", or a number, a small letter or none, a
-// dot and a space, "1. " or "1a. ".
-let item : Regex.Pattern = match Regex.compile(`^(?:[-*] |\d+[a-z]?\. )`) {
-    Right(pattern) -> pattern
-  | Left(error) -> fault(error.message)
-}
-
-// A list item's start in a comment: "- ", "* ", or a number, a dot and a
-// space.
-let commentItem : Regex.Pattern = match Regex.compile(`^(?:[-*] |\d+\. )`) {
-    Right(pattern) -> pattern
-  | Left(error) -> fault(error.message)
-}
-
-fn indentation(line : String) : Int =
-    String.size(line) - String.size(String.trimStart(line))
-
-// The line's first bytes as the listing shows them, a character they cut
+// The text's first bytes as the listing shows them, a character they cut
 // short left out.
-fn beginning(line : String) : String = {
-    let #(text, _) = String.fromUtf8Piece(Bytes.slice(String.toUtf8(line), 0, shownBytes));
+fn beginning(written : String) : String = {
+    let #(text, _) = String.fromUtf8Piece(Bytes.slice(String.toUtf8(written), 0, shownBytes));
     text
 }
 
@@ -266,6 +186,13 @@ fn commentOf(line : String) : Optional(String) = {
           | text -> String.fromList(text)
         }
     })
+}
+
+// A list item's start in a comment: "- ", "* ", or a number, a dot and a
+// space.
+let commentItem : Regex.Pattern = match Regex.compile(`^(?:[-*] |\d+\. )`) {
+    Right(pattern) -> pattern
+  | Left(error) -> fault(error.message)
 }
 
 // The comment's words added to the block, which a blank comment line ends
@@ -314,38 +241,45 @@ let listsThePastMeasure = Test.Case(name = "lists a paragraph past the measure",
                [#(5, 151)])
 })
 
-/// A heading, a table row, a tag and fenced code are not measured, and nor is
-/// a heading that ends a list item by its indentation.
+/// A heading, a table, an HTML block and a code block are no paragraph, in a
+/// list item too.
 let leavesUnmeasured =
-    Test.Case(name = "leaves a heading, a table, a tag and a fence unmeasured", run = fn() = {
+    Test.Case(name = "leaves a heading, a table, an HTML block and code unmeasured", run = fn() = {
         let text =
             "# \{pastMeasure}\n\n"
-                <> "| \{pastMeasure}\n\n"
-                <> "<\{pastMeasure}\n\n"
+                <> "| \{pastMeasure} |\n"
+                <> "| - |\n\n"
+                <> "<div>\n"
+                <> "\{pastMeasure}\n"
+                <> "</div>\n\n"
                 <> "```\n"
                 <> "\{pastMeasure}\n"
                 <> "```\n\n"
+                <> "    \{pastMeasure}\n\n"
                 <> "- item\n"
-                <> "# \{pastMeasure}\n";
+                <> "  # \{pastMeasure}\n";
         Test.equal(paragraphsOf("f.md", text, 150), [])
     })
 
-/// A list item is a paragraph of its own, which ends at the next item and
-/// where its lines stop being indented past it; a numbered item may carry a
-/// letter.
-let readsItems = Test.Case(name = "reads a list item as a paragraph", run = fn() = {
-    let text = "- \{pastMeasure}\n- short\n  \{pastMeasure}\nplain after\n1a. \{pastMeasure}\n";
+/// A list item's paragraph is listed at its marker's line, a lazy line is
+/// its paragraph's, and a paragraph after a blank line in an item stands at
+/// its own line.
+let readsItems = Test.Case(name = "reads a list item's paragraphs", run = fn() = {
+    let text = "- \{pastMeasure}\n- short\n  \{pastMeasure}\nlazy\n\n  \{pastMeasure}\n";
     Test.equal(List.map(paragraphsOf("f.md", text, 150),
-                        fn(paragraph) = #(paragraph.file, paragraph.line)),
-               [#("f.md", 1), #("f.md", 2), #("f.md", 5)])
+                        fn(paragraph) = #(paragraph.file, paragraph.line, paragraph.words)),
+               [#("f.md", 1, 151), #("f.md", 2, 153), #("f.md", 6, 151)])
 })
 
-/// A paragraph is shown by its first 60 bytes, a character they cut short
-/// left out.
-let showsTheBeginning = Test.Case(name = "shows a paragraph's first bytes", run = fn() = {
+/// A paragraph's words are its text's, a code span's and a link's text
+/// among them, its markup and a link's URL not, and it is shown by its
+/// text's first 60 bytes, a character they cut short left out.
+let countsTheText = Test.Case(name = "counts and shows a paragraph's text", run = fn() = {
+    let marked = "Some *emphasis*, `code`, [a link](https://example.org/a) and **strong**\nwords.";
     let line = String.repeat("a", 59) <> "§ and more";
-    Test.equal(List.map(paragraphsOf("f.md", line, 2), shown),
-               ["f.md:1: 3 words  " <> String.repeat("a", 59)])
+    Test.equal(List.map(paragraphsOf("f.md", "\{marked}\n\n\{line}", 2), shown),
+               ["f.md:1: 8 words  Some emphasis, code, a link and strong words.",
+                "f.md:4: 3 words  " <> String.repeat("a", 59)])
 })
 
 /// A comment block past the measure is listed at its first line, in Ernest

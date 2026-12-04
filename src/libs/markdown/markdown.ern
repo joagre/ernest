@@ -3,8 +3,10 @@
 ///
 /// Use it to show a document a program holds. `parse` reads CommonMark 0.31
 /// text, the specification at commonmark.org, with GitHub's tables, into
-/// blocks; `render` lays the blocks out as rows for a terminal, and `roff`
-/// writes them as a manual page.
+/// blocks, and `located` answers its headings, paragraphs, code blocks,
+/// rules, HTML blocks and tables, each with the number of its first line, for
+/// a program that names a line; `render` lays the blocks out as rows for a
+/// terminal, and `roff` writes them as a manual page.
 /// The shell's `:doc` shows documentation with `render`, and `ern doc` writes
 /// manual pages with `roff`.
 ///
@@ -199,6 +201,12 @@ export type Output =
 export type Manual =
     Manual(name : String, section : String, summary : List(Inline), source : String, title : String)
 
+// A block read from the lines: the block, those it holds that hold no
+// block, each with the number of its first line, itself among them where it
+// holds none (report Appendix G.2), the number of the line after it, and the
+// lines from that one on.
+type Opened = Opened(block : Block, leaves : List(#(Int, Block)), next : Int, later : List(String))
+
 // A list item's marker: the number an ordered item carries, the character
 // that makes it, a bullet or the delimiter after the number, and the
 // columns up to the item's text.
@@ -232,73 +240,111 @@ type Run = Run(spaces : Bool, pieces : List(Piece))
 /// Markdown.parse("Run `ern`\n\n---")
 /// // => [Markdown.Paragraph([Markdown.Text("Run "), Markdown.CodeSpan("ern")]), Markdown.Rule]
 /// ```
-export fn parse(text : String) : List(Block) =
-    blocks(String.lines(lineFeeds(text)))
+export fn parse(text : String) : List(Block) = {
+    let #(found, _) = blocks(String.lines(lineFeeds(text)), 1);
+    found
+}
+
+/// Each heading, paragraph, code block, thematic break, HTML block and table
+/// of `text`, in order, those in a block quote or a list among them, with
+/// the number of its first line, counted from 1. A code block's first line
+/// is its code's, and one with no code has its opening fence's; its lines,
+/// and an HTML block's, stand on the lines that follow it in turn.
+///
+/// ### Examples
+///
+/// ```ernest
+/// List.map(Markdown.located("# Title\n\n- one\n\n  ```\n  code\n  ```"), fn(#(line, _)) = line)
+/// // => [1, 3, 6]
+/// ```
+///
+/// since 0.13.0
+export fn located(text : String) : List(#(Int, Block)) = {
+    let #(_, leaves) = blocks(String.lines(lineFeeds(text)), 1);
+    leaves
+}
 
 // Report §2.2 reads CommonMark 0.31, whose lines may end in a carriage return
 // too, alone or before the line feed.
 fn lineFeeds(text : String) : String =
     String.replace(String.replace(text, "\r\n", "\n"), "\r", "\n")
 
-fn blocks(lines : List(String)) : List(Block) =
+// The blocks of the lines, and those they hold that hold no block, each with
+// its line's number, `number` the first line's. A quote's and a list item's
+// lines are each a line of the text, so the blocks inside them are numbered
+// from their container's first line (report Appendix G.2).
+fn blocks(lines : List(String), number : Int) : #(List(Block), List(#(Int, Block))) =
     match lines {
         [] ->
-            []
+            #([], [])
       | line :: rest ->
             if isBlank(line) then
-                blocks(rest)
+                blocks(rest, number + 1)
             else {
-                let #(next, later) = block(line, rest);
-                next :: blocks(later)
+                let found = block(line, rest, number);
+                let #(more, moreLeaves) = blocks(found.later, found.next);
+                #(found.block :: more, found.leaves <> moreLeaves)
             }
     }
 
-// The block that begins at a line that is not blank, and the lines after it:
+// The block that begins at a line that is not blank, its number `number`:
 // the first kind of block that begins there, and a paragraph where none does.
-fn block(line : String, rest : List(String)) : #(Block, List(String)) =
-    if indent(line) >= 4 then indented(line :: rest, []) else opened(openers(), line, rest)
+fn block(line : String, rest : List(String), number : Int) : Opened =
+    if indent(line) >= 4 then
+        indented(line :: rest, number, [])
+    else
+        opened(openers(), line, rest, number)
 
-fn opened(openers : List((String, List(String)) -> Optional(#(Block, List(String)))),
+fn opened(openers : List((String, List(String), Int) -> Optional(Opened)),
           line : String,
-          rest : List(String)) : #(Block, List(String)) =
+          rest : List(String),
+          number : Int) : Opened =
     match openers {
         [] ->
-            paragraph(rest, [unindented(line)])
+            paragraph(rest, number, [unindented(line)])
       | opener :: more ->
-            match opener(line, rest) {
+            match opener(line, rest, number) {
                 Some(found) -> found
-              | None -> opened(more, line, rest)
+              | None -> opened(more, line, rest, number)
             }
     }
 
 // Each kind of block that may begin at a line, in the order they are tried;
 // a function rather than a `let`, which would be a cycle, since they reach
 // back to it (report §8.5).
-fn openers() : List((String, List(String)) -> Optional(#(Block, List(String)))) =
+fn openers() : List((String, List(String), Int) -> Optional(Opened)) =
     [headingStart, ruleStart, fenceStart, quoteStart, listStart, htmlStart, tableStart]
 
-fn headingStart(line : String, rest : List(String)) : Optional(#(Block, List(String))) =
-    Optional.map(atx(unindented(line)), fn(found) = #(found, rest))
+// A block that holds no block, at its first line's number.
+fn leaf(block : Block, number : Int, next : Int, later : List(String)) : Opened =
+    Opened(=block, leaves = [#(number, block)], =next, =later)
 
-fn ruleStart(line : String, rest : List(String)) : Optional(#(Block, List(String))) =
-    if isRule(unindented(line)) then Some(#(Rule, rest)) else None
+fn headingStart(line : String, rest : List(String), number : Int) : Optional(Opened) =
+    Optional.map(atx(unindented(line)), fn(found) = leaf(found, number, number + 1, rest))
 
-fn fenceStart(line : String, rest : List(String)) : Optional(#(Block, List(String))) =
+fn ruleStart(line : String, rest : List(String), number : Int) : Optional(Opened) =
+    if isRule(unindented(line)) then Some(leaf(Rule, number, number + 1, rest)) else None
+
+fn fenceStart(line : String, rest : List(String), number : Int) : Optional(Opened) =
     Optional.map(fenceOf(unindented(line)),
-                 fn(#(mark, size, info)) = fenced(mark, size, info, indent(line), rest, []))
+                 fn(#(mark, size, info)) = fenced(mark, size, info, indent(line), rest, number, []))
 
-fn quoteStart(line : String, rest : List(String)) : Optional(#(Block, List(String))) =
-    if String.startsWith(unindented(line), ">") then Some(quoted(line :: rest, [])) else None
+fn quoteStart(line : String, rest : List(String), number : Int) : Optional(Opened) =
+    if String.startsWith(unindented(line), ">") then
+        Some(quoted(line :: rest, number, []))
+    else
+        None
 
-fn listStart(line : String, rest : List(String)) : Optional(#(Block, List(String))) =
-    Optional.map(markerOf(unindented(line)), fn(marker) = listed(line :: rest, marker, []))
+fn listStart(line : String, rest : List(String), number : Int) : Optional(Opened) =
+    Optional.map(markerOf(unindented(line)),
+                 fn(marker) = listed(line :: rest, number, marker, [], []))
 
-fn htmlStart(line : String, rest : List(String)) : Optional(#(Block, List(String))) =
+fn htmlStart(line : String, rest : List(String), number : Int) : Optional(Opened) =
     if !isHtml(unindented(line)) then
         None
     else match closingMark(unindented(line)) {
-        Some(mark) -> Some(closedRaw(mark, line :: rest, []))
-      | None -> Some(raw(line :: rest, []))
+        Some(mark) -> Some(closedRaw(mark, line :: rest, number, []))
+      | None -> Some(raw(line :: rest, number, []))
     }
 
 // A tab stands for the spaces to the next multiple of four columns where
@@ -448,22 +494,45 @@ fn fenceOf(line : String) : Optional(#(Char, Int, String)) =
 
 // A fenced block runs to a closing fence of its character at least as
 // long as the opening one, or to the end of the document; its lines lose
-// the indentation the opening fence had.
+// the indentation the opening fence had. Its number is its code's first
+// line, the one after the fence at `number`, and the fence's where it has
+// no code (report Appendix G.2).
 fn fenced(mark : Char,
           size : Int,
           info : String,
           fenceIndent : Int,
           lines : List(String),
-          acc : List(String)) : #(Block, List(String)) =
+          number : Int,
+          acc : List(String)) : Opened =
     match lines {
         [] ->
-            #(Code(=info, lines = List.reverse(acc)), [])
+            fencedCode(info, number, acc, 0, [])
       | line :: rest ->
             if closes(line, mark, size) then
-                #(Code(=info, lines = List.reverse(acc)), rest)
+                fencedCode(info, number, acc, 1, rest)
             else
-                fenced(mark, size, info, fenceIndent, rest, dedented(line, fenceIndent) :: acc)
+                fenced(mark,
+                       size,
+                       info,
+                       fenceIndent,
+                       rest,
+                       number,
+                       dedented(line, fenceIndent) :: acc)
     }
+
+// A fenced block's code, read last first, its fence at `number` and a
+// closing fence's line after it where `closing` is 1.
+fn fencedCode(info : String,
+              number : Int,
+              acc : List(String),
+              closing : Int,
+              later : List(String)) : Opened = {
+    let first = if acc == [] then number else number + 1;
+    leaf(Code(=info, lines = List.reverse(acc)),
+         first,
+         number + 1 + List.size(acc) + closing,
+         later)
+}
 
 fn closes(line : String, mark : Char, size : Int) : Bool =
     indent(line) < 4
@@ -475,13 +544,16 @@ fn closes(line : String, mark : Char, size : Int) : Bool =
 
 // An indented block is its lines indented four columns or more, the blank
 // lines between them included and those after them left.
-fn indented(lines : List(String), acc : List(String)) : #(Block, List(String)) =
+fn indented(lines : List(String), number : Int, acc : List(String)) : Opened =
     match lines {
         line :: rest when isBlank(line) || indent(line) >= 4 ->
-            indented(rest, dedented(line, 4) :: acc)
+            indented(rest, number, dedented(line, 4) :: acc)
       | _ -> {
             let #(blanks, kept) = List.splitWhile(acc, isBlank);
-            #(Code(info = "", lines = List.reverse(kept)), List.map(blanks, fn(_) = "") <> lines)
+            leaf(Code(info = "", lines = List.reverse(kept)),
+                 number,
+                 number + List.size(kept),
+                 List.map(blanks, fn(_) = "") <> lines)
         }
     }
 
@@ -491,17 +563,20 @@ fn indented(lines : List(String), acc : List(String)) : #(Block, List(String)) =
 
 // A block quote is its lines that begin with `>`, without it and a space
 // after it, and the lines of a paragraph that continue it lazily.
-fn quoted(lines : List(String), acc : List(String)) : #(Block, List(String)) =
+fn quoted(lines : List(String), number : Int, acc : List(String)) : Opened =
     match lines {
         line :: rest when indent(line) < 4 && String.startsWith(unindented(line), ">") -> {
             let inside = String.drop(unindented(line), 1);
             quoted(rest,
+                   number,
                    (if String.startsWith(inside, " ") then dedented(inside, 1) else inside) :: acc)
         }
       | line :: rest when continues(line, acc) ->
-            quoted(rest, lazily(line) :: acc)
-      | _ ->
-            #(Quote(blocks(List.reverse(acc))), lines)
+            quoted(rest, number, lazily(line) :: acc)
+      | _ -> {
+            let #(inner, leaves) = blocks(List.reverse(acc), number);
+            Opened(block = Quote(inner), =leaves, next = number + List.size(acc), later = lines)
+        }
     }
 
 // A lazy line as the paragraph it continues holds it. A line of `=` or `-`
@@ -585,10 +660,14 @@ fn spaced(start : Optional(Int), mark : Char, size : Int, rest : List(Char)) : O
         Some(Marker(=start, =mark, width = size + count))
 }
 
-// A list is its items while each begins with a marker of the same kind.
+// A list is its items while each begins with a marker of the same kind,
+// `number` the number of the line the next item would begin at and
+// `leaves` the blocks that hold no block in the items read.
 fn listed(lines : List(String),
+          number : Int,
           first : Marker,
-          items : List(List(Block))) : #(Block, List(String)) =
+          items : List(List(Block)),
+          leaves : List(#(Int, Block))) : Opened =
     match lines {
         line :: rest ->
             match markerOf(unindented(line)) {
@@ -597,30 +676,41 @@ fn listed(lines : List(String),
                     let expanded = spacedPrefix(line);
                     let text = String.drop(expanded, column);
                     let #(body, later) = itemLines(rest, column, [text]);
-                    let more = items <> [blocks(body)];
+                    let #(item, itemLeaves) = blocks(body, number);
+                    let more = items <> [item];
+                    let moreLeaves = leaves <> itemLeaves;
+                    let following = number + List.size(body);
                     match later {
                         next :: _ when isBlank(next) -> {
-                            let #(_, beyond) = List.splitWhile(later, isBlank);
+                            let #(blanks, beyond) = List.splitWhile(later, isBlank);
                             match beyond {
                                 nextItem :: _ when startsItem(nextItem, first) ->
-                                    listed(beyond, first, more)
+                                    listed(beyond,
+                                           following + List.size(blanks),
+                                           first,
+                                           more,
+                                           moreLeaves)
                               | _ ->
-                                    #(listOf(first, more), later)
+                                    listOf(first, more, moreLeaves, following, later)
                             }
                         }
                       | _ ->
-                            listed(later, first, more)
+                            listed(later, following, first, more, moreLeaves)
                     }
                 }
               | _ ->
-                    #(listOf(first, items), lines)
+                    listOf(first, items, leaves, number, lines)
             }
       | [] ->
-            #(listOf(first, items), [])
+            listOf(first, items, leaves, number, [])
     }
 
-fn listOf(marker : Marker, items : List(List(Block))) : Block =
-    Items(start = marker.start, =items)
+fn listOf(marker : Marker,
+          items : List(List(Block)),
+          leaves : List(#(Int, Block)),
+          next : Int,
+          later : List(String)) : Opened =
+    Opened(block = Items(start = marker.start, =items), =leaves, =next, =later)
 
 // Two markers of one kind: both bullets or both numbers, of one character.
 fn sameKind(marker : Marker, first : Marker) : Bool =
@@ -686,10 +776,10 @@ fn isTagAlone(line : String) : Bool = {
     }
 }
 
-fn raw(lines : List(String), acc : List(String)) : #(Block, List(String)) =
+fn raw(lines : List(String), number : Int, acc : List(String)) : Opened =
     match lines {
-        line :: rest when !isBlank(line) -> raw(rest, line :: acc)
-      | _ -> #(Raw(List.reverse(acc)), lines)
+        line :: rest when !isBlank(line) -> raw(rest, number, line :: acc)
+      | _ -> leaf(Raw(List.reverse(acc)), number, number + List.size(acc), lines)
     }
 
 // The mark that closes a comment, a processing instruction, a CDATA
@@ -709,27 +799,30 @@ fn closingMark(line : String) : Optional(String) =
 // The lines to the one that holds the closing mark, the first among them,
 // so that `<!-- note -->` is a block of one line; to the end where none
 // does.
-fn closedRaw(mark : String, lines : List(String), acc : List(String)) : #(Block, List(String)) =
+fn closedRaw(mark : String, lines : List(String), number : Int, acc : List(String)) : Opened =
     match lines {
         [] ->
-            #(Raw(List.reverse(acc)), [])
+            leaf(Raw(List.reverse(acc)), number, number + List.size(acc), [])
       | line :: rest ->
             if String.contains(line, mark) then
-                #(Raw(List.reverse(line :: acc)), rest)
+                leaf(Raw(List.reverse(line :: acc)), number, number + List.size(acc) + 1, rest)
             else
-                closedRaw(mark, rest, line :: acc)
+                closedRaw(mark, rest, number, line :: acc)
     }
 
 // A paragraph runs to a blank line or a line that begins another block; a
-// line of `=` or `-` under it makes it a heading.
-fn paragraph(lines : List(String), acc : List(String)) : #(Block, List(String)) =
+// line of `=` or `-` under it makes it a heading, at its text's first line.
+fn paragraph(lines : List(String), number : Int, acc : List(String)) : Opened =
     match lines {
         line :: rest when indent(line) < 4 && underlineLevel(unindented(line)) > 0 ->
-            #(Heading(level = underlineLevel(unindented(line)), text = textOf(acc)), rest)
+            leaf(Heading(level = underlineLevel(unindented(line)), text = textOf(acc)),
+                 number,
+                 number + List.size(acc) + 1,
+                 rest)
       | line :: rest when !isBlank(line) && !interrupts(line) ->
-            paragraph(rest, unindented(line) :: acc)
+            paragraph(rest, number, unindented(line) :: acc)
       | _ ->
-            #(Paragraph(textOf(acc)), lines)
+            leaf(Paragraph(textOf(acc)), number, number + List.size(acc), lines)
     }
 
 fn textOf(lines : List(String)) : List(Inline) =
@@ -755,7 +848,7 @@ fn underlineLevel(line : String) : Int = {
 // before this one are tried first, followed by a delimiter row of as many
 // cells, both lines holding a `|`. It never begins inside a paragraph,
 // whose lines are read before an opener sees them (report Appendix G.2).
-fn tableStart(line : String, rest : List(String)) : Optional(#(Block, List(String))) =
+fn tableStart(line : String, rest : List(String), number : Int) : Optional(Opened) =
     match rest {
         next :: later when indent(next) < 4
             && String.contains(line, "|")
@@ -767,7 +860,7 @@ fn tableStart(line : String, rest : List(String)) : Optional(#(Block, List(Strin
                         List.map(List.zip(headings, alignments),
                                  fn(#(text, alignment)) = Column(text = inlines(text), =alignment));
                     let #(rows, beyond) = tableRows(later, List.size(columns), []);
-                    Some(#(Table(=columns, =rows), beyond))
+                    Some(leaf(Table(=columns, =rows), number, number + 2 + List.size(rows), beyond))
                 }
               | _ ->
                     None
@@ -2430,6 +2523,127 @@ let sentences =
                                [Text("One "), Emphasis([Text("a. b")]), Text(" c")],
                                [])))
 
+// report Appendix G.2: a heading's number is its line's, a setext one's its
+// text's first line
+let locatedHeadings =
+    Test.Case(name = "a heading is located at its first line",
+              run = fn() =
+                  Test.equal(located("\n# A\nOne\ntwo\n==="),
+                             [#(2, Heading(level = 1, text = [Text("A")])),
+                              #(3, Heading(level = 1, text = [Text("One two")]))]))
+
+// report Appendix G.2
+let locatedParagraphs =
+    Test.Case(name = "a paragraph is located at its first line",
+              run = fn() =
+                  Test.equal(located("a\nb\nc\n\n\nd"),
+                             [#(1, Paragraph([Text("a b c")])), #(6, Paragraph([Text("d")]))]))
+
+// report Appendix G.2: a fenced block's number is its code's first line, or
+// its fence's where it has no code, and an indented block's its first line
+let locatedCode =
+    Test.Case(name = "a code block is located at its code's first line",
+              run = fn() =
+                  Test.equal(located("```ern\ncode\n\nmore\n```\n```\n```\n\n    x\n\n    y\nz"),
+                             [#(2, Code(info = "ern", lines = ["code", "", "more"])),
+                              #(6, Code(info = "", lines = [])),
+                              #(9, Code(info = "", lines = ["x", "", "y"])),
+                              #(12, Paragraph([Text("z")]))]))
+
+// report Appendix G.2
+let locatedOthers =
+    Test.Case(name = "an HTML block, a table and a rule are located at their first lines",
+              run = fn() =
+                  Test.equal(located("<div>\n"
+                                         <> "x\n"
+                                         <> "</div>\n\n"
+                                         <> "<!-- a\n\n"
+                                         <> "b -->\n"
+                                         <> "| h |\n"
+                                         <> "| - |\n"
+                                         <> "| 1 |\n"
+                                         <> "***\n"
+                                         <> "end"),
+                             [#(1, Raw(["<div>", "x", "</div>"])),
+                              #(5, Raw(["<!-- a", "", "b -->"])),
+                              #(8,
+                                Table(columns = [Column(text = [Text("h")],
+                                                        alignment = LeftAligned)],
+                                      rows = [[[Text("1")]]])),
+                              #(11, Rule),
+                              #(12, Paragraph([Text("end")]))]))
+
+// report Appendix G.2: a block in a quote or a list item is located at its
+// own line, an item's first at its marker's
+let locatedInside =
+    Test.Case(name = "a block in a quote or a list item is located at its own line",
+              run = fn() =
+                  Test.equal(located("> # H\n"
+                                         <> "> a\n"
+                                         <> ">\n"
+                                         <> "> b\n\n"
+                                         <> "- one\n\n"
+                                         <> "  two\n"
+                                         <> "- three\n"
+                                         <> "  - nested\n\n"
+                                         <> "    more"),
+                             [#(1, Heading(level = 1, text = [Text("H")])),
+                              #(2, Paragraph([Text("a")])),
+                              #(4, Paragraph([Text("b")])),
+                              #(6, Paragraph([Text("one")])),
+                              #(8, Paragraph([Text("two")])),
+                              #(9, Paragraph([Text("three")])),
+                              #(10, Paragraph([Text("nested")])),
+                              #(12, Paragraph([Text("more")]))]))
+
+// report Appendix G.2: a lazy line is its paragraph's, which keeps its first
+// line
+let locatedLazily =
+    Test.Case(name = "a lazy line leaves its paragraph at its first line",
+              run = fn() =
+                  Test.equal(located("- a\nlazy\n\n> b\nlazier\n\nc"),
+                             [#(1, Paragraph([Text("a lazy")])),
+                              #(4, Paragraph([Text("b lazier")])),
+                              #(7, Paragraph([Text("c")]))]))
+
+// report Appendix G.2: a line ends in a line feed, a carriage return, or
+// both
+let locatedLineEnds =
+    Test.Case(name = "a line ending in a carriage return is counted as one",
+              run = fn() =
+                  Test.equal(located("a\r\nb\r\n\r\n# c\rd\r\re"),
+                             [#(1, Paragraph([Text("a b")])),
+                              #(4, Heading(level = 1, text = [Text("c")])),
+                              #(5, Paragraph([Text("d")])),
+                              #(7, Paragraph([Text("e")]))]))
+
+// report Appendix G.2: `located` answers the blocks of `parse`'s answer that
+// hold no block, in order
+let locatedLeaves =
+    Test.Case(name = "the blocks located are those parse holds that hold no block", run = fn() = {
+        let text =
+            "# T\n\n"
+                <> "> q\n"
+                <> ">\n"
+                <> "> - a\n"
+                <> ">\n"
+                <> ">   ```\n"
+                <> ">   c\n"
+                <> ">   ```\n\n"
+                <> "1. x\n"
+                <> "   > y\n"
+                <> "2. z\n\n"
+                <> "   | h |\n"
+                <> "   | - |\n\n"
+                <> "---\n"
+                <> "<div>\n"
+                <> "</div>";
+        let found = located(text);
+        Test.equal(#(List.map(found, fn(#(_, block)) = block),
+                     List.map(found, fn(#(number, _)) = number)),
+                   #(List.flatMap(parse(text), leavesOf), [1, 3, 5, 8, 11, 12, 13, 15, 18, 19]))
+    })
+
 fn hello() : Manual =
     Manual(name = "hello",
            section = "1",
@@ -2457,4 +2671,12 @@ fn isFilled(block : Block) : Bool =
             List.all(blocks, isFilled)
       | _ ->
             true
+    }
+
+// The blocks a block holds that hold no block, itself where it holds none.
+fn leavesOf(block : Block) : List(Block) =
+    match block {
+        Quote(blocks) -> List.flatMap(blocks, leavesOf)
+      | Items(=items) -> List.flatMap(items, fn(item) = List.flatMap(item, leavesOf))
+      | _ -> [block]
     }

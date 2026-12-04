@@ -1265,7 +1265,7 @@ A table's rows are its lines to a blank line or one that begins another block; a
 
 `firstSentence` is the first paragraph's text up to the first period a space follows outside emphasis, code spans, and links, or all of it where there is none, and empty where there is no paragraph.
 
-`located` answers each block that holds no block, a heading, a paragraph, a code block, a thematic break, an HTML block or a table, in the order the text holds them, those in a block quote or a list among them, each with the number of its first line, counted from 1. A code block's first line is its code's, and one with no code has its opening fence's. A code block's lines and an HTML block's stand on consecutive lines from it.
+`located` answers each heading, paragraph, code block, thematic break, HTML block and table, in the order the text holds them, those in a block quote or a list among them, each with the number of its first line, counted from 1. A code block's first line is its code's, and one with no code has its opening fence's. A code block's lines and an HTML block's stand on consecutive lines from it.
 
 ```
 type Inline = Text(String) | CodeSpan(String) | Emphasis(List(Inline)) | Strong(List(Inline))

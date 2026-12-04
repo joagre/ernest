@@ -54,7 +54,7 @@
 %% heading.
 %%
 %% Each block a test here checks is recorded as the test reads it, its
-%% document and its fence's line, for `make unchecked` to read
+%% document and its code's first line, for `make unchecked` to read
 %% (ern_helpers:record_checked/3).
 -module(ern_guide_tests).
 

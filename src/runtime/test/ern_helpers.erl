@@ -218,11 +218,12 @@ forged_certificate(Dir, Host) ->
 %% tools/documents.ern's listing `unchecked` reads. The record is a line a
 %% fact: first the run that wrote it, its host's number and the moment the
 %% host started; then a `checked` line for each block, its document's path
-%% from the repository's root and its line, and a `covers` line for each
-%% document Test chose blocks from. A run's first record replaces the
-%% earlier run's, so that the record is the last run's, and the test's
-%% processes write it one at a time. A line that opens no block fails the
-%% test that counted it.
+%% from the repository's root and the line after its fence, its code's
+%% first line, the line libs/markdown's `located` gives the block (report
+%% Appendix G.2), and a `covers` line for each document Test chose blocks
+%% from. A run's first record replaces the earlier run's, so that the
+%% record is the last run's, and the test's processes write it one at a
+%% time. A line that opens no block fails the test that counted it.
 -spec record_checked(module(), file:filename(), [pos_integer()]) -> ok.
 record_checked(Test, Document, Lines) ->
     {ok, Text} = file:read_file(Document),
@@ -231,7 +232,7 @@ record_checked(Test, Document, Lines) ->
     [lists:member(Line, Opening) orelse error({opens_no_block, Relative, Line})
      || Line <- Lines],
     Facts = [<<"covers ", Relative/binary>>
-             | [<<"checked ", Relative/binary, ":", (integer_to_binary(Line))/binary>>
+             | [<<"checked ", Relative/binary, ":", (integer_to_binary(Line + 1))/binary>>
                 || Line <- Lines]],
     Run = iolist_to_binary(["run ", os:getpid(), " ", integer_to_list(host_started())]),
     true = global:trans({{record_checked, Test}, self()},

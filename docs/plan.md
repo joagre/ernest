@@ -93,7 +93,7 @@ before whatever is in hand then. An item that closes moves to *Closed*.
 | 8 | the round, items 176 and 177, an area at a time, each with the items under it in the order they stand | open since 2026-12-03, in its first area | |
 | 8a | Processes, with item 174 | its families decided; item 174 built, waiting on the release; item 113 closed | |
 | 8b | The language's rules, with items 200, 169, 170, 171 and 201 | its families and principle 2's text decided; items 200, 169, 170 and 171 built, waiting on the release; item 181 closed; item 201 built, waiting on the release | |
-| 8c | The library, with items 175, 202, 204, 205, 206, 207, 210 and 212 | its families decided; items 202, 206, 207 and 210 built, waiting on the release; item 212 closed; item 175 decided, being built | |
+| 8c | The library, with items 175, 202, 204, 205, 206, 207, 210 and 212 | its families decided; items 175, 202, 206, 207 and 210 built, waiting on the release; item 212 closed | |
 | 8d | The toolchain, the shell and the documents, with items 208, 209, 211, 172, 173 and 203 | its family of an error's help decided, before the library's area closed, for issues 16 and 19; items 208, 209 and 211 built, waiting on the release | |
 | 9 | the release | | *The release*'s step 1 |
 
@@ -103,9 +103,8 @@ their families and principle 2's text are decided (*The Round's Language Rules F
 *Principle 2 in Three Cases*), items 200, 169, 170, 171 and 201 are built, and item 181
 is closed (*Two Visibilities Stand*). The library's area is in hand: its two families are
 decided (*The Round's Library Functions Family*, *The Round's System Modules Family*), and
-items 202, 206, 207 and 210 are built. The toolchain's family of an error's help is decided
-(*The Round's Error Help Family*), and items 208, 209 and 211 are built. Item 175 is decided
-and being built.
+items 175, 202, 206, 207 and 210 are built. The toolchain's family of an error's help is
+decided (*The Round's Error Help Family*), and items 208, 209 and 211 are built.
 
 ### First, `Http` as a package
 
@@ -505,13 +504,18 @@ Item 176's *the library's functions* and *the system's modules and the terminal*
 - **175. What `Markdown` gives a tool that reports a line**, feedback 320, from the
   findings' *T8*, and issue 20 of Ernest's tracker, ernest-template's, a design first
   (the log's *The Applications' Lines Decided* and *Issue 20, the Template's Markdown
-  Line*), decided with the user on 2026-12-04 (*What `Markdown` Gives a Tool That Reports
-  a Line*). No block of `Markdown.parse` carried its line, so each reader that reports a
-  line read Markdown itself, and they differed over a fence. `Markdown.located` answers
-  each block that holds no block, those in a quote or a list among them, in order, each
-  with the number of its first line, a code block's being its code's (G.2). `tools/words.ern`
-  and `tools/documents.ern` read by it; the template reads by it in its own session once
-  the release is out.
+  Line*), decided with the user and built on 2026-12-04 (*What `Markdown` Gives a Tool
+  That Reports a Line* and *What `Markdown` Gives a Tool That Reports a Line, Built*). No
+  block of `Markdown.parse` carried its line, so each reader that reports a line read
+  Markdown itself, and they differed over a fence. `Markdown.located` answers each
+  heading, paragraph, code block, thematic break, HTML block and table, those in a quote
+  or a list among them, in order, each with the number of its first line, a code block's
+  being its code's (G.2). `tools/words.ern` and `tools/documents.ern` read by it; the
+  template reads by it in its own session once the release is out.
+
+  What is left is the release's, one line of its note among the additions:
+  `Markdown.located` answers a document's blocks with the number of each one's first
+  line, for a program that reports a line; and issue 20 is answered when it is out.
 - **202. A `Forever` form answers as its twin**, issue 46 of Ernest's tracker,
   ernest-http's, decided with the user and built on 2026-12-03 (the log's *The Release's
   Ask, Five Issues Read*, *A `Forever` Form Answers as Its Twin, Read Cold* and *A
@@ -694,16 +698,17 @@ item 4 is decided, against E.0 alone where ernest-httpd has written no proposal 
 The tag waits besides for two things:
 - every issue of Ernest's tracker answered, the user's word of 2026-12-03 (the log's *The
   Release's Ask, Five Issues Read*): built for the release, or closed with its verdict.
-  One is neither yet: issue 20, item 175, decided and being built (*What `Markdown` Gives
-  a Tool That Reports a Line*). Issue 52 is item 210's (*A Pattern Matches Code Points*),
+  Issue 20 is item 175's (*What `Markdown` Gives a Tool That Reports a Line, Built*),
+  issue 52 is item 210's (*A Pattern Matches Code Points*),
   issues 16 and 19 are item 208's, decided with their family (*The Round's Error Help
   Family*), and issue 48 is closed with its verdict (*The Round's System Modules
   Family*). Issues 22 and 38 are `Http`'s, built in ernest-http. Every other open issue
   is built;
 - [`language_feedback.md`](language_feedback.md) empty at the tag, the user's word of
   2026-12-04 (*The Release With No Feedback Left*): each entry decided as a report
-  change, an item, a line of the known issues or a drop. Of its seven entries, six are
-  the toolchain area's family and 261 is item 4's; entries 313 and 320 left the file on
+  change, an item, a line of the known issues or a drop. Of its nine entries, six are
+  the toolchain area's family, 261 is item 4's, and 356 and 357, found by item 175's build,
+  are the library area's; entries 313 and 320 left the file on
   2026-12-04, decided as MVP 4.7's item 1 and as item 175. An entry a build of the round
   adds is decided in its area, and the release review's in a family of their own between
   the review and the tag.

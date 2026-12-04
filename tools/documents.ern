@@ -6,19 +6,22 @@
 // nothing: a listing, not a limit.
 //
 // `ern run documents.erc job` writes the job's listing on standard output, a
-// line a fact and its counts last. A section is a heading of the first to
-// the third level outside a fenced block, with its lines up to the next one.
+// line a fact and its counts last. Each reads a document's blocks as
+// `Markdown.located` answers them, each at its first line, a block's text
+// being its inlines' text, a code span's code and a link's text among it, a
+// code block's lines and an HTML block's. A section is a heading of the first
+// to the third level, with the blocks after it up to the next one.
 //
-// - `lengths`: each section of the guide and the tour with its words, every
-//   word of its lines but a fence's own, as `make coverage` counts the
-//   report's, and a heading of the first or second level with the words of
-//   the sections under it too.
+// - `lengths`: each section of the guide and the tour with its words, those
+//   of its blocks' text, and a heading of the first or second level with the
+//   words of the sections under it too.
 // - `citations`: each section of the report, `§3.9` or `Appendix E.17`, with
-//   the lines of the guide and the tour whose prose cites it, a `§` read as
-//   the documents' test reads it; then each section none cites.
+//   the blocks of the guide and the tour whose text cites it outside code, a
+//   `§` read as the documents' test reads it, each at its first line; then
+//   each section none cites.
 // - `terms`: each term of Appendix F with its count in the report, the
 //   glossary aside, in the guide and in the tour (*The terms*).
-// - `unchecked`: each fenced block no test's record names, by its mark and
+// - `unchecked`: each code block no test's record names, by its mark and
 //   its place, and each test that records the blocks it checks, with the
 //   count its record names or why it is read as naming none (*The
 //   blocks*).
@@ -29,16 +32,17 @@
 // The listing the command line asks for.
 type Job = Lengths | CitedSections | Terms | Unchecked | Edits
 
-// Where a line of a document stands: in prose, as a fence's own line, or
-// inside a fenced block.
-type Place = Prose | Fence | Fenced
+// A section: its heading's line, level and text, and the blocks after it up
+// to the next, each at its first line.
+type Section =
+    Section(line : Int,
+            level : Int,
+            text : List(Markdown.Inline),
+            blocks : List(#(Int, Markdown.Block)))
 
-// A line of a document: its number, counted from 1, its text and its place.
-type Line = Line(number : Int, text : String, place : Place)
-
-// A section: its heading's line, its level and its text after the marks, and
-// the lines after the heading up to the next.
-type Section = Section(heading : Line, level : Int, title : String, lines : List(Line))
+// A block's text: its prose, the runs of its text between its code, and its
+// code, its code spans or a code block's lines.
+type Written = Written(prose : List(String), code : List(String))
 
 let usage : String = "usage: documents lengths|citations|terms|unchecked|edits"
 
@@ -89,65 +93,121 @@ fn guideFiles() : List(String) =
 // The reading
 //
 
-// A document's lines, each with its place: a line that begins with three
-// backticks opens a fenced block or closes the one open, as the guide's
-// and the documents' tests read a fence.
-fn linesOf(text : String) : List(Line) = {
-    let #(_, lines) = List.mapFold(List.indexed(String.lines(text)), false, fn(fenced, each) = {
-        let #(index, line) = each;
-        if String.startsWith(line, "```") then
-            #(!fenced, Line(number = index + 1, text = line, place = Fence))
-        else
-            #(fenced,
-              Line(number = index + 1, text = line, place = if fenced then Fenced else Prose))
-    });
-    lines
-}
-
-// The sections of a document's lines; a line before the first heading is
+// The sections of a document's blocks; a block before the first heading is
 // in none.
-fn sectionsOf(lines : List(Line)) : List(Section) = {
-    let gathered = List.foldLeft(lines, [], fn(acc, line) = match #(levelOf(line), acc) {
-        #(Some(level), _) ->
-            Section(heading = line, =level, title = titleOf(line.text), lines = []) :: acc
-      | #(None, current :: rest) ->
-            Section(..current, lines = line :: current.lines) :: rest
-      | #(None, []) ->
+fn sectionsOf(located : List(#(Int, Markdown.Block))) : List(Section) = {
+    let gathered = List.foldLeft(located, [], fn(acc, #(line, block)) = match #(block, acc) {
+        #(Markdown.Heading(=level, =text), _) when level <= 3 ->
+            Section(=line, =level, =text, blocks = []) :: acc
+      | #(_, current :: rest) ->
+            Section(..current, blocks = #(line, block) :: current.blocks) :: rest
+      | #(_, []) ->
             []
     });
     List.reverse(List.map(gathered,
-                          fn(section) = Section(..section, lines = List.reverse(section.lines))))
-}
-
-// A heading's level, `## 3. Types` 2, from one to three; none for any other
-// line.
-fn levelOf(line : Line) : Optional(Int) =
-    if line.place != Prose then
-        None
-    else
-        Optional.map(Regex.find(line.text, headingMarks), fn(found) = String.size(found.text) - 1)
-
-// A heading's marks, one to three, and the space after them.
-let headingMarks : Regex.Pattern = match Regex.compile(`^#{1,3} `) {
-    Right(pattern) -> pattern
-  | Left(error) -> fault(error.message)
-}
-
-fn titleOf(heading : String) : String = {
-    let #(_, rest) = List.splitWhile(String.toList(heading), fn(char) = char == '#');
-    String.trimStart(String.fromList(rest))
+                          fn(section) = Section(..section, blocks = List.reverse(section.blocks))))
 }
 
 fn sectionsIn(path : String) : List(Section) =
-    sectionsOf(linesOf(Repository.contents("documents", path)))
+    sectionsOf(Markdown.located(Repository.contents("documents", path)))
+
+// A section's title, its heading's text with each code span's code between
+// backticks.
+fn titleOf(section : Section) : String =
+    textOf(section.text, fn(code) = "`\{code}`")
 
 // A section's place, `guide/language.md:120`.
 fn placeOf(path : String, section : Section) : String =
-    "\{path}:\{section.heading.number}"
+    "\{path}:\{section.line}"
 
-// A section's heading as the document writes it.
+// A section's heading as the document writes it, its marks and its title.
 fn headingOf(section : Section) : String =
-    section.heading.text
+    String.repeat("#", section.level) <> " " <> titleOf(section)
+
+// Inlines as text, each code span's code as `code` writes it, a link's
+// text and what emphasis holds among it, and a break a space.
+fn textOf(inlines : List(Markdown.Inline), code : (String) -> String) : String =
+    String.join(List.map(inlines, fn(inline) = match inline {
+                    Markdown.Text(text) -> text
+                  | Markdown.CodeSpan(written) -> code(written)
+                  | Markdown.Emphasis(inner) -> textOf(inner, code)
+                  | Markdown.Strong(inner) -> textOf(inner, code)
+                  | Markdown.Link(=text) -> textOf(text, code)
+                  | Markdown.Break -> " "
+                }),
+                "")
+
+// The words of a block's text: a heading's, a paragraph's and each table
+// cell's, a code span's code among it, and a code block's lines and an HTML
+// block's.
+fn wordsOf(block : Markdown.Block) : Int = {
+    let texts = match block {
+        Markdown.Heading(=text) -> [text]
+      | Markdown.Paragraph(text) -> [text]
+      | Markdown.Table(=columns, =rows) -> cellsOf(columns, rows)
+      | _ -> []
+    };
+    let written = List.map(texts, fn(text) = textOf(text, fn(code) = code)) <> linesOf(block);
+    List.foldLeft(written, 0, fn(acc, text) = acc + List.size(String.words(text)))
+}
+
+// A table's cells, its headings' and its rows', each its inlines.
+fn cellsOf(columns : List(Markdown.Column),
+           rows : List(List(List(Markdown.Inline)))) : List(List(Markdown.Inline)) =
+    List.map(columns, fn(column) = column.text) <> List.flatMap(rows, fn(row) = row)
+
+// A code block's lines or an HTML block's, as one text; none of another
+// block.
+fn linesOf(block : Markdown.Block) : List(String) =
+    match block {
+        Markdown.Code(=lines) -> [String.join(lines, "\n")]
+      | Markdown.Raw(lines) -> [String.join(lines, "\n")]
+      | _ -> []
+    }
+
+// A block's text: a code block's lines are code and an HTML block's prose,
+// and the inlines of a heading, a paragraph and a table's cells are read by
+// `inlinesWritten`.
+fn writtenOf(block : Markdown.Block) : Written =
+    match block {
+        Markdown.Heading(=text) -> inlinesWritten([text])
+      | Markdown.Paragraph(text) -> inlinesWritten([text])
+      | Markdown.Table(=columns, =rows) -> inlinesWritten(cellsOf(columns, rows))
+      | Markdown.Code(lines = _) -> Written(prose = [], code = linesOf(block))
+      | _ -> Written(prose = linesOf(block), code = [])
+    }
+
+// The text of runs of inlines: each code span's code, and the prose of each
+// run between them, emphasis's and a link's text among it and a break a
+// space, a run of inlines ending a run of prose.
+fn inlinesWritten(texts : List(List(Markdown.Inline))) : Written = {
+    let #(prose, code) =
+        List.foldLeft(texts,
+                      #([], []),
+                      fn(#(prose, code), text) = spansOf(text, "" :: prose, code));
+    Written(prose = List.reverse(prose), code = List.reverse(code))
+}
+
+// The runs of prose and the code spans, each last first, the run under way
+// at the head, with the inlines' text added.
+fn spansOf(inlines : List(Markdown.Inline),
+           prose : List(String),
+           code : List(String)) : #(List(String), List(String)) =
+    List.foldLeft(inlines, #(prose, code), fn(#(runs, spans), inline) = match inline {
+        Markdown.CodeSpan(written) -> #("" :: runs, written :: spans)
+      | Markdown.Emphasis(inner) -> spansOf(inner, runs, spans)
+      | Markdown.Strong(inner) -> spansOf(inner, runs, spans)
+      | Markdown.Link(=text) -> spansOf(text, runs, spans)
+      | Markdown.Text(text) -> #(continued(runs, text), spans)
+      | Markdown.Break -> #(continued(runs, " "), spans)
+    })
+
+// The runs of prose with the text added to the one under way.
+fn continued(runs : List(String), text : String) : List(String) =
+    match runs {
+        current :: rest -> (current <> text) :: rest
+      | [] -> [text]
+    }
 
 fn column(text : String, width : Int) : String =
     String.padStart(text, width, " ")
@@ -175,13 +235,9 @@ fn lengths() : List(String) = {
         <> ["", "\{sections} sections in \{documentCount} documents, \{all} words."]
 }
 
-// The words of a section's lines, a fence's own line aside, as `make
-// coverage` counts a section of the report's.
+// The words of a section's blocks, its heading's aside.
 fn words(section : Section) : Int =
-    List.foldLeft(section.lines, 0, fn(acc, line) = match line.place {
-        Fence -> acc
-      | _ -> acc + List.size(String.words(line.text))
-    })
+    List.foldLeft(section.blocks, 0, fn(acc, #(_, block)) = acc + wordsOf(block))
 
 // A section's line each: its words, and for a heading of the first or
 // second level the words of the sections under it with its own.
@@ -209,7 +265,9 @@ fn lengthRows(path : String, sections : List(#(Section, Int))) : List(String) =
 
 fn citations() : List(String) = {
     let sections = List.flatMap(reportFiles, fn(path) = List.filterMap(sectionsIn(path), cited));
-    let citing = List.flatMap(guideFiles() <> [tourFile], citingPlaces);
+    let citing =
+        List.flatMap(guideFiles() <> [tourFile],
+                     fn(path) = citingPlaces(path, Repository.contents("documents", path)));
     let places =
         List.foldLeft(citing,
                       Map.empty,
@@ -235,11 +293,10 @@ fn citations() : List(String) = {
 // A report section's key as a citation names it, `3.9`, `3`, `Appendix E`
 // or `E.17`, as the documents' test keys a heading; none for a heading
 // that numbers nothing or whose number is unused.
-fn cited(section : Section) : Optional(String) =
-    if section.level < 2 || String.endsWith(section.title, " Unused") then
-        None
-    else
-        numberOf(section.title)
+fn cited(section : Section) : Optional(String) = {
+    let title = titleOf(section);
+    if section.level < 2 || String.endsWith(title, " Unused") then None else numberOf(title)
+}
 
 fn numberOf(title : String) : Optional(String) =
     Optional.map(Regex.find(title, titleNumber), fn(found) = match found.groups {
@@ -287,20 +344,20 @@ fn grouped(places : List(String)) : String = {
                 "  ")
 }
 
-// Each citation of the report in a document's prose, its key with its
-// place, a line's each once.
-fn citingPlaces(path : String) : List(#(String, String)) =
-    List.flatMap(linesOf(Repository.contents("documents", path)), fn(line) = match line.place {
-        Prose -> List.map(citedOn(path, line.text), fn(key) = #(key, "\{path}:\{line.number}"))
-      | _ -> []
+// Each citation of the report in the prose of a document's blocks, its key
+// with its place, its block's first line, a block's each once.
+fn citingPlaces(path : String, text : String) : List(#(String, String)) =
+    List.flatMap(Markdown.located(text), fn(#(line, block)) = {
+        let keys = List.unique(List.flatMap(writtenOf(block).prose, fn(run) = citedOn(path, run)));
+        List.map(keys, fn(key) = #(key, "\{path}:\{line}"))
     })
 
-// The report's sections a line cites, as `Citations` reads them: a `§`
-// the report's by the words before it or the list it stands in, or bare
+// The report's sections a run of prose cites, as `Citations` reads them: a
+// `§` the report's by the words before it or the list it stands in, or bare
 // outside the language guide; an appendix, `Appendix E`, or one of its
 // sections, `Appendix E.17`; and `E.17`.
-fn citedOn(path : String, line : String) : List(String) =
-    List.unique(List.filterMap(Citations.pieces(line, Citations.bareOf(path)),
+fn citedOn(path : String, prose : String) : List(String) =
+    List.unique(List.filterMap(Citations.pieces(prose, Citations.bareOf(path)),
                                fn(piece) = match piece {
                                    Citations.Citation(document = Citations.Report, =section) ->
                                        Some(reportKey(section))
@@ -320,11 +377,12 @@ fn reportKey(section : String) : String =
 // The terms
 //
 // A term is a glossary entry's bold words. One in backticks, `spawn`, is
-// code, counted in code spans and fenced blocks, its tokens as written; any
-// other is prose, counted outside them, its tokens in any case and its last
-// with an `s` or an `es` after it too, `adapted addresses`. A token is a
-// run of letters, digits and `_`, so `request-reply` is two, and a term is
-// met where its tokens stand together on one line.
+// code, counted in code spans and code blocks, its tokens as written; any
+// other is prose, counted in the rest of a block's text, its tokens in any
+// case and its last with an `s` or an `es` after it too, `adapted
+// addresses`. A token is a run of letters, digits and `_`, so
+// `request-reply` is two, and a term is met where its tokens stand together
+// in one block's text, a code span ending a run of prose.
 //
 
 // A glossary entry: its words, whether they are code, and its tokens.
@@ -340,15 +398,17 @@ fn terms() : List(String) = {
                      fn(path) =
                          List.flatMap(sectionsIn(path),
                                       fn(section) =
-                                          if String.startsWith(section.title, "Appendix F.") then
+                                          if String.startsWith(titleOf(section), "Appendix F.") then
                                               []
                                           else
-                                              section.heading :: section.lines));
+                                              Markdown.Heading(level = section.level,
+                                                               text = section.text)
+                                                  :: List.map(section.blocks,
+                                                              fn(#(_, block)) = block)));
     let glossary = glossaryTerms();
-    let guide =
-        List.flatMap(guideFiles(), fn(path) = linesOf(Repository.contents("documents", path)));
-    let tour = linesOf(Repository.contents("documents", tourFile));
-    let counted = List.map([report, guide, tour], fn(lines) = countedIn(glossary, lines));
+    let guide = List.flatMap(guideFiles(), blocksIn);
+    let tour = blocksIn(tourFile);
+    let counted = List.map([report, guide, tour], fn(blocks) = countedIn(glossary, blocks));
     let rows =
         List.map(glossary, fn(term) = #(term, List.map(counted, fn(each) = countOf(each, term))));
     let unused =
@@ -371,17 +431,23 @@ fn terms() : List(String) = {
                 <> " the tour none of."]
 }
 
-// Appendix F's terms, in its order: each item's bold words.
+// A document's blocks, in order.
+fn blocksIn(path : String) : List(Markdown.Block) =
+    List.map(Markdown.located(Repository.contents("documents", path)), fn(#(_, block)) = block)
+
+// Appendix F's terms, in its order: the bold words each paragraph begins
+// with, an item's.
 fn glossaryTerms() : List(Term) = {
     let sections = sectionsIn("report/language.md");
     let glossary =
-        List.filter(sections, fn(section) = String.startsWith(section.title, "Appendix F."));
-    List.filterMap(List.flatMap(glossary, fn(section) = section.lines),
-                   fn(line) =
-                       Optional.andThen(String.stripPrefix(line.text, "- **"),
-                                        fn(rest) =
-                                            Optional.map(String.splitOnce(rest, "**"),
-                                                         fn(#(name, _)) = termOf(name))))
+        List.filter(sections, fn(section) = String.startsWith(titleOf(section), "Appendix F."));
+    List.filterMap(List.flatMap(glossary, fn(section) = section.blocks),
+                   fn(#(_, block)) = match block {
+                       Markdown.Paragraph(Markdown.Strong(name) :: _) ->
+                           Some(termOf(textOf(name, fn(code) = "`\{code}`")))
+                     | _ ->
+                           None
+                   })
 }
 
 fn termOf(name : String) : Term =
@@ -402,26 +468,9 @@ let token : Regex.Pattern = match Regex.compile(`[\p{L}0-9_]+`) {
   | Left(error) -> fault(error.message)
 }
 
-// A line's prose and its code: a fenced block's line is code, and a prose
-// line's code spans, between backticks, are code beside its prose.
-fn segmentsOf(line : Line) : #(List(String), List(String)) =
-    match line.place {
-        Fence ->
-            #([], [])
-      | Fenced ->
-            #([], [line.text])
-      | Prose -> {
-            let parts = List.indexed(String.split(line.text, "`"));
-            #(List.filterMap(parts,
-                             fn(#(index, part)) = if index % 2 == 0 then Some(part) else None),
-              List.filterMap(parts,
-                             fn(#(index, part)) = if index % 2 == 1 then Some(part) else None))
-        }
-    }
-
-// The runs of tokens that may be a term's, counted in a document's lines: a
+// The runs of tokens that may be a term's, counted in a document's blocks: a
 // run that begins with a term's first token, as long as the term's longest.
-fn countedIn(glossary : List(Term), lines : List(Line)) : Counted = {
+fn countedIn(glossary : List(Term), blocks : List(Markdown.Block)) : Counted = {
     let #(code, prose) = List.partition(glossary, fn(term) = term.code);
     let proseFirsts = Set.fromList(List.flatMap(prose, fn(term) = match term.tokens {
         [only] -> [only, "\{only}s", "\{only}es"]
@@ -429,8 +478,10 @@ fn countedIn(glossary : List(Term), lines : List(Line)) : Counted = {
       | [] -> []
     }));
     let codeFirsts = Set.fromList(List.filterMap(code, fn(term) = List.get(term.tokens, 0)));
-    List.foldLeft(lines, Counted(prose = Map.empty, code = Map.empty), fn(acc, line) = {
-        let #(proseParts, codeParts) = segmentsOf(line);
+    List.foldLeft(blocks, Counted(prose = Map.empty, code = Map.empty), fn(acc, block) = {
+        let written = writtenOf(block);
+        let proseParts = written.prose;
+        let codeParts = written.code;
         let proseRuns =
             List.foldLeft(proseParts,
                           acc.prose,
@@ -498,9 +549,10 @@ fn countOf(counted : Counted, term : Term) : Int = {
 // The blocks
 //
 // A test that checks a document's fenced blocks records each as it reads
-// it, its document's path and its fence's line, under build/checked/ in a
-// record named for the test (ern_helpers:record_checked/3), and a block is
-// checked where a record read names it. The tests are the test files git
+// it, its document's path and the line after its fence, its code's first
+// line, under build/checked/ in a record named for the test
+// (ern_helpers:record_checked/3), and a block is checked where a record
+// read names it at the line `Markdown.located` answers for it. The tests are the test files git
 // tracks that call the recorder, each named by its file. A record's first
 // line names the moment its run's host started, and the record is read
 // where neither its test's source nor a document it covers has changed
@@ -508,14 +560,14 @@ fn countOf(counted : Counted, term : Term) : Int = {
 // says so by the test's name.
 //
 
-// A fenced block: its document, its fence's line, its mark, the word after
-// the fence, and its lines.
+// A code block: its document, its first line, its mark, the info string
+// after its fence, empty for an indented one, and its lines.
 type Block = Block(file : String, line : Int, mark : String, code : List(String))
 
 // A test's record: the moment its run's host started, in milliseconds
 // since the epoch, the documents it covers, and the places of the blocks
-// it checked, each its document's path and its fence's line,
-// `guide/language.md:12`.
+// it checked, each its document's path and its code's first line,
+// `guide/language.md:13`.
 type Record = Record(started : Int, covers : List(String), places : Set(String))
 
 // A test's record as the listing reads it: the places it names, or why it
@@ -535,7 +587,8 @@ fn unchecked() : List(String) = {
     let files = reportFiles <> guideFiles() <> [tourFile];
     let blocks =
         List.flatMap(files,
-                     fn(path) = blocksOf(path, linesOf(Repository.contents("documents", path))));
+                     fn(path) =
+                         blocksOf(path, Markdown.located(Repository.contents("documents", path))));
     let readings =
         List.map(recordingTests(), fn(#(test, source)) = #(test, readingOf(test, source)));
     uncheckedRows(blocks, readings)
@@ -601,7 +654,7 @@ fn testRow(blocks : List(Block), test : String, reading : Reading) : String = {
 fn markOf(block : Block) : String =
     if block.mark == "" then "none" else block.mark
 
-// A block's place, its document's path and its fence's line, as a record
+// A block's place, its document's path and its first line, as a record
 // writes it.
 fn blockPlace(block : Block) : String =
     "\{block.file}:\{block.line}"
@@ -614,25 +667,12 @@ fn firstOf(block : Block) : String = {
     shown
 }
 
-// A document's fenced blocks, in order.
-fn blocksOf(path : String, lines : List(Line)) : List(Block) = {
-    let #(_, found) =
-        List.foldLeft(lines, #(None, []), fn(#(open, found), line) = match #(line.place, open) {
-            #(Fence, None) ->
-                #(Some(Block(file = path,
-                             line = line.number,
-                             mark = String.trim(String.drop(line.text, 3)),
-                             code = [])),
-                  found)
-          | #(Fence, Some(block)) ->
-                #(None, Block(..block, code = List.reverse(block.code)) :: found)
-          | #(Fenced, Some(block)) ->
-                #(Some(Block(..block, code = line.text :: block.code)), found)
-          | _ ->
-                #(open, found)
-        });
-    List.reverse(found)
-}
+// A document's code blocks, in order.
+fn blocksOf(path : String, located : List(#(Int, Markdown.Block))) : List(Block) =
+    List.filterMap(located, fn(#(line, block)) = match block {
+        Markdown.Code(=info, =lines) -> Some(Block(file = path, =line, mark = info, code = lines))
+      | _ -> None
+    })
 
 // Each test that records the blocks it checks, its name and its source:
 // each test file git tracks that calls the recorder, by its name.
@@ -698,7 +738,7 @@ fn modifiedOf(path : String) : Optional(Int) =
 // A record's text read, as the tests write it: its first line the run's,
 // `run 4102544 1795668628479`, the host's number and the moment it started,
 // and after it a line a fact, `covers guide/language.md` or `checked
-// guide/language.md:12`.
+// guide/language.md:13`.
 fn recordOf(text : String) : Optional(Record) =
     match String.lines(text) {
         first :: facts -> {
@@ -781,14 +821,14 @@ fn edits() : List(String) = {
 // that touched it.
 fn editsOf(path : String) : #(Int, List(#(Int, String))) = {
     let shown = ["show", "HEAD:\{path}"];
-    let lines =
-        linesOf(Repository.text("documents", "git show", Repository.gitBytes("documents", shown)));
-    let sections = sectionsOf(lines);
+    let text = Repository.text("documents", "git show", Repository.gitBytes("documents", shown));
+    let lineCount = List.size(String.lines(text));
+    let sections = sectionsOf(Markdown.located(text));
     let table =
-        Map.fromList(List.flatMap(List.indexed(sections),
-                                  fn(#(index, section)) =
-                                      List.map(section.heading :: section.lines,
-                                               fn(line) = #(line.number, index))));
+        Map.fromList(List.flatMap(List.indexed(rangesOf(sections, lineCount)),
+                                  fn(#(index, #(first, last))) =
+                                      List.map(List.range(first, last),
+                                               fn(line) = #(line, index))));
     let sectionAt = fn(line) = Optional.withDefault(Map.get(table, line), -1);
     let history =
         diffsOf(Repository.gitBytes("documents",
@@ -803,7 +843,7 @@ fn editsOf(path : String) : #(Int, List(#(Int, String))) = {
                                      path]));
     let #(_, counts) =
         List.foldLeft(history,
-                      #(List.range(1, List.size(lines)), Map.empty),
+                      #(List.range(1, lineCount), Map.empty),
                       fn(#(later, counts), diff) = {
                           let #(earlier, touched) = if diff.copied then
                               #([], List.filter(List.map(later, sectionAt), fn(index) = index >= 0))
@@ -823,6 +863,14 @@ fn editsOf(path : String) : #(Int, List(#(Int, String))) = {
                fn(#(index, section)) =
                    #(Optional.withDefault(Map.get(counts, index), 0),
                      placeOf(path, section) <> "  " <> headingOf(section))))
+}
+
+// The lines each section stands on, its first and its last, from its
+// heading's to the line before the next heading's, the last section's to
+// the document's end.
+fn rangesOf(sections : List(Section), lineCount : Int) : List(#(Int, Int)) = {
+    let firsts = List.map(sections, fn(section) = section.line);
+    List.zip(firsts, List.map(List.drop(firsts, 1), fn(next) = next - 1) <> [lineCount])
 }
 
 // Each commit's diff, newest first, from `git log -p -U0`'s lines, up to
@@ -917,15 +965,26 @@ fn hunkWalked(walk : Walk, hunk : Hunk, sectionAt : (Int) -> Int) : Walk = {
 // Tests
 //
 
-/// A heading inside a fenced block is none, and a section's words leave
-/// its fences' own lines out; a heading of the first or second level counts
-/// the sections under it too.
+/// A heading inside a code block is none, and a section's words are its
+/// blocks' text's, a code block's lines among them, and not its markup or a
+/// link's URL; a heading of the first or second level counts the sections
+/// under it too, and is shown with its code spans.
 let countsSectionWords = Test.Case(name = "counts a section's words", run = fn() = {
-    let text = "# T\nintro words here\n## 1. A\none two\n```\n# inside\n```\n### 1.1 B\nthree\n";
-    let sections = List.map(sectionsOf(linesOf(text)), fn(section) = #(section, words(section)));
+    let text =
+        "# T\n"
+            <> "intro *words* [here](https://example.org)\n"
+            <> "## 1. `A`\n"
+            <> "one two\n"
+            <> "```\n"
+            <> "# inside\n"
+            <> "```\n"
+            <> "### 1.1 B\n"
+            <> "three\n";
+    let sections =
+        List.map(sectionsOf(Markdown.located(text)), fn(section) = #(section, words(section)));
     Test.equal(lengthRows("f.md", sections),
                ["      3      8  f.md:1  # T",
-                "      4      5  f.md:3  ## 1. A",
+                "      4      5  f.md:3  ## 1. `A`",
                 "      1         f.md:8  ### 1.1 B"])
 })
 
@@ -954,26 +1013,38 @@ let readsCitations = Test.Case(name = "reads a line's citations of the report", 
                  ["3.9", "4.2", "5.1", "Appendix E", "E.17", "E.12"]))
 })
 
-/// A prose term is counted outside code, in any case and with its plural; a
-/// code term in code spans and fenced blocks alone.
+/// A citation is placed at its block's first line, a block's each once, and
+/// one in code is none.
+let placesCitations = Test.Case(name = "places a citation at its block's line", run = fn() = {
+    let text = "Intro\nsee §3.9 and `§4.1`\nand §3.9 again.\n\n```\n§5.1\n```\n> quoted *§6.2*";
+    Test.equal(citingPlaces("guide/why.md", text),
+               [#("3.9", "guide/why.md:1"), #("6.2", "guide/why.md:8")])
+})
+
+/// A prose term is counted outside code, in any case and with its plural,
+/// across a line's end and emphasis; a code term in code spans and code
+/// blocks alone.
 let countsTerms = Test.Case(name = "counts a term in prose and in code", run = fn() = {
     let glossary = [termOf("adapted address"), termOf("`as`")];
-    let lines =
-        linesOf("An Adapted address, two adapted addresses.\n"
-                    <> "`p as x` as prose\n"
-                    <> "```\n"
-                    <> "let y = p as q\n"
-                    <> "```\n");
-    let counted = countedIn(glossary, lines);
+    let blocks =
+        List.map(Markdown.located("An Adapted address, two *adapted*\n"
+                                      <> "addresses.\n"
+                                      <> "`p as x` as prose\n"
+                                      <> "```\n"
+                                      <> "let y = p as q\n"
+                                      <> "```\n"),
+                 fn(#(_, block)) = block);
+    let counted = countedIn(glossary, blocks);
     Test.equal(List.map(glossary, fn(term) = countOf(counted, term)), [2, 2])
 })
 
-/// A block a record read names is checked by its test and counted under
-/// it; a record older than a document it covers is read as naming none, by
-/// its test's name.
+/// A block a record read names at its code's first line is checked by its
+/// test and counted under it; a record older than a document it covers is
+/// read as naming none, by its test's name.
 let readsRecords = Test.Case(name = "reads the tests' records", run = fn() = {
-    let blocks = blocksOf("g.md", linesOf("```ernest\nx\n```\n```console\n$ ern shell\n```\n"));
-    let reading = fn(changed) = match recordOf("run 7 5000\nchecked g.md:1\ncovers g.md\n") {
+    let blocks =
+        blocksOf("g.md", Markdown.located("```ernest\nx\n```\n```console\n$ ern shell\n```\n"));
+    let reading = fn(changed) = match recordOf("run 7 5000\nchecked g.md:2\ncovers g.md\n") {
         Some(record) ->
             judged(record, "t.erl", fn(path) = Some(if path == "g.md" then changed else 0))
       | None ->
@@ -981,7 +1052,7 @@ let readsRecords = Test.Case(name = "reads the tests' records", run = fn() = {
     };
     Test.equal(uncheckedRows(blocks,
                              [#("fresh_tests", reading(4999)), #("stale_tests", reading(5000))]),
-               ["console         g.md:4                     $ ern shell",
+               ["console         g.md:5                     $ ern shell",
                 "",
                 "console            1 of 1 unchecked",
                 "ernest             0 of 1 unchecked",

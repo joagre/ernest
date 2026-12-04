@@ -226,10 +226,10 @@ readme_counter_is_the_tours_test() ->
                  iolist_to_binary(lists:join(<<"\n">>, Code))).
 
 %% docs/development.md *Building*, `make unchecked`: a test records a block
-%% it checks, its document's path from the repository's root and its
-%% fence's line, beneath the line of the run that wrote the record, and a
-%% line that opens no block, a closing fence's among them, fails the test
-%% that names it. A regression test, written with the records; the listing
+%% it checks, its document's path from the repository's root and the line
+%% after its fence, its code's first line, beneath the line of the run that
+%% wrote the record, and a line that opens no block, a closing fence's among
+%% them, fails the test that names it. A regression test, written with the records; the listing
 %% that reads them is tested in tools/documents.ern.
 records_blocks_test() ->
     Lines = binary:split(ern_repository:read("README.md"), <<"\n">>, [global]),
@@ -238,7 +238,7 @@ records_blocks_test() ->
     {ok, Record} = file:read_file(ern_helpers:record_of(?MODULE)),
     [Run | Facts] = binary:split(Record, <<"\n">>, [global, trim_all]),
     ?assertMatch({match, _}, re:run(Run, "^run [0-9]+ [0-9]+$")),
-    ?assertEqual([], [<<"checked README.md:", (integer_to_binary(Opening))/binary>>,
+    ?assertEqual([], [<<"checked README.md:", (integer_to_binary(Opening + 1))/binary>>,
                       <<"covers README.md">>] -- Facts),
     ?assertError({opens_no_block, <<"README.md">>, Closing}, recorded("README.md", [Closing])),
     ?assertError({opens_no_block, <<"README.md">>, 1}, recorded("README.md", [1])).
