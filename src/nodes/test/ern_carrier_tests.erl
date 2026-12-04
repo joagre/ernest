@@ -14,7 +14,7 @@ tmp() ->
 %% A configuration directory `ern config` made, read.
 configured() ->
     Dir = filename:join(tmp(), "node"),
-    _ = ern_node:create(Dir, "0.0.0.0:8654"),
+    _ = ern_node:create(Dir, "0.0.0.0:8654", fun(_) -> ok end),
     ern_node:read(Dir).
 
 certificate(#configuration{config_dir = Dir}) ->

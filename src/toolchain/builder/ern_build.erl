@@ -2372,7 +2372,7 @@ changed_cause(Erc, Source) ->
 
 -spec gone_since(file:filename(), file:filename()) -> string().
 gone_since(Erc, Source) ->
-    lists:flatten([shown(Erc), " was compiled from ", shown(Source), ", which no longer exists"]).
+    lists:flatten([shown(Erc), " was compiled from ", shown(Source), ", which is not there"]).
 
 %% Report §11.1, §4.1: a module not compiled that User uses, Dependency,
 %% whose source under the source root uses User again, itself or through
@@ -2483,7 +2483,7 @@ recorded_uses(Namespace, DependencyRoots, SourceRoot, Say) ->
     end.
 
 %% Report §11.1: a .erc under the root Dir is stale when the source it
-%% records, from Dir, lies under the source root and no longer exists; the
+%% records, from Dir, lies under the source root and is not there; the
 %% source is returned, and false for a .erc that is not.
 gone(#{source_path := Recorded}, Dir, SourceRoot) ->
     Source = absolute(filename:join(Dir, unicode:characters_to_list(Recorded))),

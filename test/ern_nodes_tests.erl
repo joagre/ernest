@@ -2264,13 +2264,13 @@ carrier_not_started(Base) ->
     Program = filename:join(Root, "prog.erc"),
     Out = filename:join(Base, "out"),
     {1, Said} = finished(?ERN ++ " run --config-dir " ++ A ++ " " ++ Program ++ " 2>&1 >" ++ Out),
-    Line = "the node's carrier did not start: its listen address 127.0.0.1:"
+    Line = "the node did not start: its listen address 127.0.0.1:"
         ++ integer_to_list(Port) ++ " is in use\n",
     ?assertEqual("ern run: " ++ Line, unstamped(Said)),
     ?assertEqual({ok, <<>>}, file:read_file(Out)),
     ?assertNot(filelib:is_file(filename:join(A, "ernest.pid"))),
     %% the line as the deployment guide quotes it
-    ern_deployment_tests:cataloged(Said, "7", "carrier did not start", []),
+    ern_deployment_tests:cataloged(Said, "7", "node did not start", []),
     %% a shell's own node so
     {1, Shell} = finished("HOME=" ++ Base ++ " " ++ ?ERN ++ " shell --config-dir " ++ A
                           ++ " < /dev/null 2>&1"),
@@ -2324,7 +2324,7 @@ carrier_not_started_tells(Base) ->
     ?assertEqual({ok, <<"told at the end\n">>}, file:read_file(Out)),
     ?assertEqual("the end waits for 1 subscriber: Prog.teller:21\n"
                  "the subscriber Prog.teller:21 answered\n"
-                 "ern run: the node's carrier did not start: its listen address 127.0.0.1:"
+                 "ern run: the node did not start: its listen address 127.0.0.1:"
                  ++ integer_to_list(Port) ++ " is in use\n", unstamped(Said)).
 
 %% report §8.6: a node detects no deadlock, since it can be reached from
@@ -7140,7 +7140,7 @@ bare_node_refused(Base) ->
     {1, Taken} = finished(?ERN ++ " run --config-dir " ++ D ++ " 2>&1"),
     ok = gen_tcp:close(Held),
     ern_harness:has(Taken,
-                    "ern run: the node's carrier did not start: its listen address 127.0.0.1:"
+                    "ern run: the node did not start: its listen address 127.0.0.1:"
                     ++ integer_to_list(Port) ++ " is in use\n"),
     ?assertEqual(nomatch, string:find(Taken, "faulted")),
     ?assertNot(filelib:is_file(filename:join(D, "ernest.pid"))).

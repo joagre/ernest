@@ -175,7 +175,8 @@ one_node(Base) ->
          {1, "", Exists} = job(Base, mapped(Config, [{"/etc/counter/b", Existing}])),
          ern_harness:has(Exists, "ern config: " ++ Line)
      end || {Existing, Line} <- [{Dir, "--listen is not taken for a directory that exists: ern"
-                                       " config changes nothing in b\n"},
+                                       " config changes nothing in b; edit listen in"
+                                       " b/ernest.conf\n"},
                                  {Empty, "empty exists and holds no private-key.pem\n"}]],
     %% its own key as a peer's, the one `ern config` prints
     {0, Own, ""} = job(Base, "config --config-dir " ++ Dir),
@@ -730,7 +731,10 @@ commands(["$ ern " ++ Words | Lines]) ->
 %% order, since what its processes print interleaves; and any other job
 %% waited for, its status 0, nothing on its standard error, and its
 %% standard output what the console shows, `ern config`'s key where the
-%% console leaves it out and the command makes a directory. Answers each
+%% console leaves it out and the command makes a directory. Such a command
+%% says the creation on standard error, `created n` (report §11.3), the
+%% directory named from Base, which the console shows before the key where
+%% it shows the key, naming the directory its command names. Answers each
 %% node left running, {Dir, Wait}.
 ran(Base, Commands) ->
     lists:append([command(Base, Command) || Command <- Commands]).
@@ -746,12 +750,36 @@ command(Base, {Words, Shown}) ->
             ?assertEqual(lists:sort(Shown), lists:sort(lines(Out))),
             [];
         {false, _} ->
-            {0, Out, ""} = job(Base, Words),
-            case {Words, Shown, string:find(Words, "--peer-dir ")} of
-                {"config " ++ _, [], nomatch} -> keyed(Out);
-                _ -> printed(Shown, Out)
+            {0, Out, Err} = job(Base, Words),
+            case {Words, string:find(Words, "--peer-dir ")} of
+                {"config " ++ _, nomatch} ->
+                    Dir = config_dir(Words),
+                    ?assertEqual("created " ++ from(Base, Dir) ++ "\n", Err),
+                    case Shown of
+                        [] ->
+                            keyed(Out);
+                        ["created " ++ Named | Key] ->
+                            ?assertEqual(filename:basename(Dir), filename:basename(Named)),
+                            printed(Key, Out)
+                    end;
+                _ ->
+                    ?assertEqual("", Err),
+                    printed(Shown, Out)
             end,
             []
+    end.
+
+%% The directory a job's words name with `--config-dir`.
+config_dir(Words) ->
+    {match, [Dir]} = re:run(Words, "--config-dir (\\S+)", [{capture, all_but_first, list}]),
+    Dir.
+
+%% Report §11.5: a path as a job started in Base names it, from Base where
+%% it lies under it.
+from(Base, Path) ->
+    case lists:prefix(Base ++ "/", Path) of
+        true -> lists:nthtail(length(Base) + 1, Path);
+        false -> Path
     end.
 
 %% The peers the directory's ernest.conf lists, {Name, Port}, the port its

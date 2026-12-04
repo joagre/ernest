@@ -5647,7 +5647,7 @@ load_answers_the_cause() ->
     ?assertMatch({_, _}, binary:match(Output, <<"> ", Nowhere/binary,
                                                 "A is not loaded, since it uses B, which failed\n"
                                                 "> ", Nowhere/binary, "> ">>)),
-    ?assertEqual(nomatch, binary:match(Output, <<"no longer exists">>)).
+    ?assertEqual(nomatch, binary:match(Output, <<"which is not there">>)).
 
 %% report §11.2, §11.5: where a source itself names a module found
 %% nowhere, its own diagnostic answers, which names the module, and not
@@ -9077,4 +9077,4 @@ raw(Command, Steps, Options) ->
 %% shell that is a node; it does not listen, so that the shells the tests
 %% start side by side take no port each other wants.
 node_dir(Dir) ->
-    _ = ern_node:create(Dir, none).
+    _ = ern_node:create(Dir, none, fun(_) -> ok end).

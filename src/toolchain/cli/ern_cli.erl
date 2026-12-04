@@ -292,6 +292,7 @@ job(Job, Spec, Positional, Args, Work, ErrorDevice) ->
                 named_directories(Job, Spec, Resolved),
                 Arguments = resolved_arguments(Job, Rest),
                 counted(Job, Resolved, Arguments),
+                file_options(Job, Spec, Resolved, Arguments),
                 Work(root_package(Job, Resolved, Arguments), Arguments ++ Program, ErrorDevice)
         end
     catch
@@ -351,6 +352,34 @@ counted(Job, Options, Arguments) ->
         _ ->
             ok
     end.
+
+%% Report §11, §11.4: `ern doc` given a file writes its document to
+%% standard output and nothing under the doc root, and given a `.erc` reads
+%% that file alone, so an option that would decide nothing there is
+%% refused, the first the command line gives, as a form of the command
+%% line is, before the root package is read. A path that names no file is
+%% left to the job, which refuses it with its own text.
+file_options("doc", Spec, Options, [Path]) ->
+    Erc = filename:extension(Path) =:= ".erc",
+    Refused = [Key || {Key, _} <- Options,
+                      Key =:= doc_root
+                          orelse Erc andalso lists:member(Key, [source_root, build_root,
+                                                                load_path])],
+    case Refused =/= [] andalso ern_build:path_kind(Path) of
+        regular ->
+            case hd(Refused) of
+                doc_root ->
+                    usage_fail("--doc-root is not taken with a file: its document goes to"
+                               " standard output");
+                Key ->
+                    usage_fail(long_name(Spec, Key) ++ " is not taken with a .erc: its document"
+                               " is read from the file alone")
+            end;
+        _ ->
+            ok
+    end;
+file_options(_Job, _Spec, _Options, _Arguments) ->
+    ok.
 
 %% Report §11, §11.9: the job's options, with its root package where it
 %% reads one: the directory `--package-dir` names, which holds a manifest,
@@ -498,7 +527,7 @@ resolved_path(Path) ->
 
 %% Report §11.7: an option that names a directory to read names one that is
 %% there, and one that is a directory; `ern config`'s `--config-dir` names
-%% the one it creates or reads the key of, which ern_node:create/2 judges,
+%% the one it creates or reads the key of, which ern_node:create/3 judges,
 %% but with `--peer-dir`, which writes into it; and `--peer-dir` names a
 %% configuration directory, which holds `ernest.conf` and its certificate.
 named_directories(Job, Spec, Options) ->
@@ -689,8 +718,8 @@ build_options() ->
 
 %% Report §11.4, §11.7: `ern doc` takes the build's options but
 %% `--emit-erl`, which is the build's alone; its `--build-root` is where a
-%% current `.erc` is read from, and its own `--doc-root` where the
-%% documents go, the build root where it is not given.
+%% current `.erc` is read from, and its own `--doc-root` where a
+%% directory's documents go, the build root where it is not given.
 doc_options() ->
     [{man, undefined, "man", undefined, "write manual pages in roff instead of CommonMark"}
      | lists:append(
@@ -700,7 +729,7 @@ doc_options() ->
                     "where a current .erc is read from; default: the source root, or the root"
                     " package's build where that is its src"},
                    {doc_root, undefined, "doc-root", string,
-                    "where the documents or the pages go; default: the build root"}];
+                    "where a directory's documents or pages go; default: the build root"}];
               _ ->
                   [Option]
           end || {Key, _, _, _, _} = Option <- build_options(), Key =/= emit_erl])].
@@ -1567,16 +1596,17 @@ node_dir(Options) ->
     end.
 
 %% Report §11.3: the configuration directory made, its `listen` the one
-%% --listen gives or none, or one that is there read, and the node's public
-%% key printed, which another node's configuration lists; or, given
-%% --peer-dir, the node of that directory listed among the directory's
-%% peers, and nothing printed.
-config(Options, [], _ErrorDevice) ->
+%% --listen gives or none, and the creation said on standard error, or one
+%% that is there read, and the node's public key printed, which another
+%% node's configuration lists; or, given --peer-dir, the node of that
+%% directory listed among the directory's peers, and nothing printed.
+config(Options, [], ErrorDevice) ->
     ConfigDir = node_dir(Options),
     case proplists:get_value(peer_dir, Options) of
         undefined ->
             Listen = proplists:get_value(listen, Options, none),
-            io:format("~ts", [ern_node:create(ConfigDir, Listen)]);
+            Public = ern_node:create(ConfigDir, Listen, ern_build:saying(ErrorDevice)),
+            io:format("~ts", [Public]);
         PeerDir ->
             proplists:is_defined(listen, Options)
                 andalso usage_fail("--listen and --peer-dir are not given together: --peer-dir"

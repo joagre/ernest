@@ -4031,7 +4031,7 @@ private_doc_example_test() ->
                                  " first"),
                  said(["test", Dir ++ "/build/doubles.erc"])),
     ok = file:delete(Dir ++ "/src/doubles.ern"),
-    ?assertEqual(refusal("test", Compiled ++ ", which no longer exists"),
+    ?assertEqual(refusal("test", Compiled ++ ", which is not there"),
                  said(["test", Dir ++ "/build/doubles.erc"])).
 
 %% report §11.2: under a directory, a module whose source has changed
@@ -6179,7 +6179,7 @@ stale_erc_is_no_module_test() ->
                                                   ++ BuildRoot
                                                   ++ "/net/http.erc was compiled from "
                                                   ++ Dir ++ "/src/net/http.ern,"
-                                                  " which no longer exists"))),
+                                                  " which is not there"))),
     ?assert(filelib:is_regular(BuildRoot ++ "/net/http.erc")).
 
 %% report §11.1: a module is recompiled when the path from the build root to
@@ -6914,6 +6914,41 @@ doc_from_compiled_test() ->
     ?assertEqual(<<FromSource/binary, FromSource/binary>>, captured()),
     ?assertMatch({_, _}, binary:match(FromSource, <<"## Shapes.twice">>)).
 
+%% report §11.4, §11: given a file, `ern doc` refuses `--doc-root`, its
+%% document going to standard output, and given a `.erc` it refuses
+%% `--source-root`, `--build-root` and `--load-path`, reading that file
+%% alone, each as a form of the command line, naming the help, and writes
+%% nothing; given a `.ern`, the three decide what the job reads, and are
+%% taken
+doc_file_options_test() ->
+    Dir = tmp(),
+    [Src, Build, Lib, Docs] = [filename:join(Dir, Name) || Name <- ["src", "build", "lib", "docs"]],
+    Store = write(Dir, "lib/store.ern", "export fn size() : Int = 3\n"),
+    Source = write(Dir, "src/shapes.ern", "/// Twice the store's size.\n"
+                                          "export fn twice() : Int = 2 * Store.size()\n"),
+    ?assertEqual(0, ern_err(["build", "--source-root", Lib, "--build-root", Lib, Store])),
+    Given = ["--source-root", Src, "--build-root", Build, "--load-path", Lib],
+    {0, Page} = said(["doc" | Given ++ [Source]]),
+    ?assertMatch({_, _}, binary:match(Page, <<"## Shapes.twice">>)),
+    ?assertEqual(0, ern_err(["build" | Given ++ [Source]])),
+    Erc = filename:join(Build, "shapes.erc"),
+    Help = "; ern doc --help describes the job",
+    [?assertEqual({Words, refusal("doc", "--doc-root is not taken with a file: its document goes"
+                                         " to standard output" ++ Help)},
+                  {Words, said(Words)})
+     || File <- [Source, Erc], Words <- [["doc", "--doc-root", Docs, File],
+                                         ["doc", "--man", "--doc-root", Docs, File]]],
+    [?assertEqual({Option, refusal("doc", Option ++ " is not taken with a .erc: its document is"
+                                          " read from the file alone" ++ Help)},
+                  {Option, said(["doc", Option, Value, Erc])})
+     || {Option, Value} <- [{"--source-root", Src}, {"--build-root", Build},
+                            {"--load-path", Lib}]],
+    %% the first the command line gives
+    ?assertEqual(refusal("doc", "--load-path is not taken with a .erc: its document is read from"
+                                " the file alone" ++ Help),
+                 said(["doc", "--load-path", Lib, "--doc-root", Docs, Erc])),
+    ?assertNot(filelib:is_file(Docs)).
+
 %% report §11.4: a file that is neither a source nor a compiled module is
 %% refused for both. A regression test: the refusal named .ern alone
 doc_neither_test() ->
@@ -7172,14 +7207,14 @@ doc_man_keeps_earlier_places_test() ->
     end).
 
 %% report §11.4, §11: `--doc-root` is taken as `--build-root` is: with a
-%% single file, whose document goes to standard output, it is said under
-%% `--verbose` and nothing is written there; a doc root that is not there
-%% is made; and one that is a file, or under one, is refused as a document
-%% is written there
+%% single file, whose document goes to standard output, it is refused,
+%% `--verbose` or not, and nothing is written there (doc_file_options_test);
+%% a doc root that is not there is made; and one that is a file, or under
+%% one, is refused as a document is written there
 doc_root_cases_test() ->
     in_directory(pair(tmp()), fun() ->
-        ?assertEqual({lines(["source root src", "build root src", "doc root docs",
-                             "compiled Net.Http from src/net/http.ern"]), 0},
+        ?assertEqual({"ern doc: --doc-root is not taken with a file: its document goes to"
+                      " standard output; ern doc --help describes the job\n", 1},
                      standard_error_of(["doc", "--verbose", "--source-root", "src",
                                         "--doc-root", "docs", "src/net/http.ern"])),
         ?assertNot(filelib:is_file("docs")),
@@ -7913,8 +7948,8 @@ source_root_default_said_test_() ->
                                         " directory"},
              {"build", "--build-root", "where the compiled tree goes; " ++ Build},
              {"doc", "--build-root", "where a current .erc is read from; " ++ Build},
-             {"doc", "--doc-root", "where the documents or the pages go; default: the build"
-                                   " root"}]].
+             {"doc", "--doc-root", "where a directory's documents or pages go; default: the"
+                                   " build root"}]].
 
 %% A job's help as it prints it, and its status.
 help_of(Job) ->
@@ -8068,7 +8103,7 @@ option_words_test() ->
 form_refusals_name_the_help_test() ->
     Dir = tmp(),
     Node = filename:join(Dir, "node"),
-    ?assertEqual(0, ern(["config", "--config-dir", Node])),
+    ?assertEqual(0, ern_err(["config", "--config-dir", Node])),
     Main = write(Dir, "main.ern", "export fn main() : Unit = Unit\n"),
     ?assertEqual(0, ern(["build", "--source-root", Dir, Main])),
     Erc = filename:join(Dir, "main.erc"),
@@ -8103,6 +8138,12 @@ form_refusals_name_the_help_test() ->
                {["build"], Help("build", "a file or a directory is required")},
                {["doc", "a.ern", "b.ern"],
                 Help("doc", "one file or directory is taken, and 2 were given")},
+               {["doc", "--doc-root", Dir, Main],
+                Help("doc", "--doc-root is not taken with a file: its document goes to standard"
+                            " output")},
+               {["doc", "--build-root", Dir, Erc],
+                Help("doc", "--build-root is not taken with a .erc: its document is read from"
+                            " the file alone")},
                {["test"], Help("test", "a .erc or a directory is required")},
                {["format"], Help("format", "a file, a directory or - is required")},
                {["format", "-", "x.ern"], Help("format", "- stands alone, for standard input")},
@@ -8264,7 +8305,7 @@ other_namespace_test() ->
                    " and build Geo.Shape from its source root\n">>,
                  <<"ern run: ", Shape/binary, " holds Src.Geo.Shape, not Geo.Shape; remove it,"
                    " and build Geo.Shape from its source root\n">>]],
-    ?assertEqual(nomatch, binary:match(Output, <<"no longer exists">>)).
+    ?assertEqual(nomatch, binary:match(Output, <<"which is not there">>)).
 
 %% report §11.1: a build given no source root names the root that the
 %% path of a `.erc` that holds another module and the namespace it holds
@@ -8595,16 +8636,19 @@ config_dir_required_test() ->
 %% service, a private key readable only by its owner and a certificate,
 %% created where --config-dir names it, its public key printed, and no
 %% `listen` where `--listen` gives none, a node that only dials, nor any
-%% public key, which is the private key's; a second `ern config` prints the
-%% key again and changes nothing. The `listen` left out is a regression
-%% test, written after the code (the log's *The Shell's Own Node*):
-%% `0.0.0.0:8654` was written for every directory
+%% public key, which is the private key's; the creation said on standard
+%% error, `created n`, the directory written as §11.5 writes a path; a
+%% second `ern config` prints the key again, says nothing on standard error
+%% and changes nothing. The `listen` left out is a regression test, written
+%% after the code (the log's *The Shell's Own Node*): `0.0.0.0:8654` was
+%% written for every directory
 create_config_dir_test() ->
     Dir = tmp() ++ "/.ernest",
-    ?assertEqual(0, ern(["config", "--config-dir", Dir])),
+    {0, Public, Created} = streams_of(["config", "--config-dir", Dir]),
+    ?assertEqual(unicode:characters_to_binary(["created ", ern_build:shown(Dir), "\n"]),
+                 Created),
     {ok, Conf} = file:read_file(Dir ++ "/ernest.conf"),
     ?assertEqual(#{<<"peers">> => [], <<"services">> => #{}}, json:decode(Conf)),
-    Public = captured(),
     ?assertMatch(<<"-----BEGIN PUBLIC KEY-----", _/binary>>, Public),
     %% laid out as Appendix C shows it, a key a line in its order; a
     %% regression test, it was one line with its keys sorted
@@ -8617,7 +8661,7 @@ create_config_dir_test() ->
     ?assertMatch([{'PrivateKeyInfo', _, not_encrypted}], public_key:pem_decode(Pem)),
     Before = [file:read_file(filename:join(Dir, File))
               || File <- ["ernest.conf", "private-key.pem", "certificate.pem"]],
-    ?assertEqual({0, Public}, said(["config", "--config-dir", Dir])),
+    ?assertEqual({0, Public, <<>>}, streams_of(["config", "--config-dir", Dir])),
     ?assertEqual(Before, [file:read_file(filename:join(Dir, File))
                           || File <- ["ernest.conf", "private-key.pem", "certificate.pem"]]).
 
@@ -8630,7 +8674,7 @@ create_config_dir_test() ->
 %% and bare_node_refused_test_
 bare_node_refusals_test() ->
     Dir = tmp() ++ "/.ernest",
-    ?assertEqual(0, ern(["config", "--config-dir", Dir])),
+    ?assertEqual(0, ern_err(["config", "--config-dir", Dir])),
     Conf = filename:join(Dir, "ernest.conf"),
     ?assertEqual(1, ern_err(["run", "--config-dir", Dir])),
     ?assertEqual(1, ern_err(["run", "--config-dir", Dir, "--main", "bar"])),
@@ -8657,7 +8701,7 @@ bare_node_refusals_test() ->
 %% node holds is ern_node_tests' signaled_test's
 signal_jobs_test() ->
     Dir = tmp() ++ "/.ernest",
-    ?assertEqual(0, ern(["config", "--config-dir", Dir])),
+    ?assertEqual(0, ern_err(["config", "--config-dir", Dir])),
     ?assertEqual(1, ern_err(["reload"])),
     ?assertEqual(1, ern_err(["stop", "--config-dir", Dir])),
     Ended = string:trim(os:cmd("sh -c 'echo $$'")),
@@ -8691,7 +8735,7 @@ signal_jobs_test() ->
 %% returns before the lock has gone
 signal_jobs_take_any_mode_test() ->
     Dir = tmp() ++ "/.ernest",
-    ?assertEqual(0, ern(["config", "--config-dir", Dir])),
+    ?assertEqual(0, ern_err(["config", "--config-dir", Dir])),
     PidFile = Dir ++ "/ernest.pid",
     Signal = fun(Job) -> ern_err([Job, "--config-dir", Dir]) end,
     Self = self(),
@@ -8761,7 +8805,7 @@ signal_jobs_take_any_mode_test() ->
 %% covered
 config_dir_is_its_owners_test() ->
     Dir = tmp() ++ "/.ernest",
-    ?assertEqual(0, ern(["config", "--config-dir", Dir])),
+    ?assertEqual(0, ern_err(["config", "--config-dir", Dir])),
     {ok, #file_info{mode = Mode}} = file:read_file_info(Dir),
     ?assertEqual(8#700, Mode band 8#777),
     Made = tmp() ++ "/made",
@@ -8780,13 +8824,11 @@ config_dir_is_its_owners_test() ->
 config_peer_test() ->
     Dir = tmp(),
     [A, Foo, Ops] = [filename:join(Dir, Name) || Name <- ["a", "foo", "ops"]],
-    [?assertEqual(0, ern_err(["config", "--config-dir" | Words]))
-     || Words <- [[A, "--listen", "0.0.0.0:8654"], [Foo, "--listen", "127.0.0.1:8655"],
-                  [A, "--peer-dir", Foo], [Foo, "--peer-dir", A]]],
-    Printed = captured(),
-    [KeyA, KeyFoo] = [<<Key/binary, "-----END PUBLIC KEY-----\n">>
-                      || Key <- binary:split(Printed, <<"-----END PUBLIC KEY-----\n">>,
-                                             [global, trim])],
+    [{0, KeyA, _}, {0, KeyFoo, _}] =
+        [streams_of(["config", "--config-dir" | Words])
+         || Words <- [[A, "--listen", "0.0.0.0:8654"], [Foo, "--listen", "127.0.0.1:8655"]]],
+    [?assertEqual({0, <<>>, <<>>}, streams_of(["config", "--config-dir" | Words]))
+     || Words <- [[A, "--peer-dir", Foo], [Foo, "--peer-dir", A]]],
     #{<<"listen">> := <<"0.0.0.0:8654">>, <<"services">> := #{}, <<"peers">> := [ListedFoo]} =
         Listing = conf_of(A),
     ?assertNot(is_map_key(<<"public-key">>, Listing)),
@@ -8814,7 +8856,7 @@ config_peer_test() ->
 %% any a node takes, port 0 among them; one a node refuses, an IPv4-mapped
 %% address among them, is refused before the directory is made, and
 %% `--listen` for a directory that exists, whose `listen` it would not
-%% change
+%% change, naming the file to edit
 config_listen_test() ->
     Dir = tmp(),
     Six = filename:join(Dir, "six"),
@@ -8835,7 +8877,7 @@ config_listen_test() ->
     Said = captured(),
     [?assertMatch({_, _}, binary:match(Said, list_to_binary("ern config: " ++ Line ++ "\n")))
      || Line <- ["--listen is not taken for a directory that exists: ern config changes"
-                 " nothing in " ++ Six
+                 " nothing in " ++ Six ++ "; edit listen in " ++ Six ++ "/ernest.conf"
                  | [Line || {_, Line} <- Refused]]],
     ?assertMatch(#{<<"listen">> := <<"[::]:0">>}, conf_of(Six)).
 
@@ -9870,8 +9912,8 @@ dependency_source_unopened_test() ->
                      ?assertEqual({0, <<>>}, Build("src/user.ern")),
                      pipe_at("src/util.ern"),
                      ?assertEqual(refusal("build", "no module Util, which User uses: src/util.erc"
-                                                   " was compiled from src/util.ern, which no"
-                                                   " longer exists"),
+                                                   " was compiled from src/util.ern, which is"
+                                                   " not there"),
                                   Build("src/user.ern"))
                  end).
 
@@ -9953,7 +9995,7 @@ example_source_unopened_test() ->
                                   said(["test", "src/doubles.erc"])),
                      pipe_at("src/doubles.ern"),
                      ?assertEqual(refusal("test", "src/doubles.erc was compiled from"
-                                                  " src/doubles.ern, which no longer exists"),
+                                                  " src/doubles.ern, which is not there"),
                                   said(["test", "src/doubles.erc"]))
                  end).
 

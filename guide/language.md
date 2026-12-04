@@ -2502,10 +2502,12 @@ A node reads every module of its load path at its start, the program's root and 
 
 ```console
 $ ern config --config-dir a
+created a
 -----BEGIN PUBLIC KEY-----
 MCowBQYDK2VwAyEAxPrYwmRdoys5yu9UJVah/ssQO8AeM8Sz8XSW+1BQOVg=
 -----END PUBLIC KEY-----
 $ ern config --config-dir foo --listen 127.0.0.1:8655
+created foo
 -----BEGIN PUBLIC KEY-----
 MCowBQYDK2VwAyEAbcsDUdMBCWTaHU5iYs2EHT4fDQzaUBer/dL+n5DPJrk=
 -----END PUBLIC KEY-----

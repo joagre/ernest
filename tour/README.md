@@ -81,14 +81,17 @@ The program does not change. In your own terminal, in your directory, seven comm
 
 ```console
 $ ern config --config-dir a
+created a
 -----BEGIN PUBLIC KEY-----
 MCowBQYDK2VwAyEA6UybIOO9Cx/+QIRHGqSce3mvI+1v/B3pmkxPHm+wLCk=
 -----END PUBLIC KEY-----
 $ ern config --config-dir foo --listen 127.0.0.1:8655
+created foo
 -----BEGIN PUBLIC KEY-----
 MCowBQYDK2VwAyEAt0us/x3+136OtVNkAwklPbf6lv1ZhqfVLwyncvrF3Qw=
 -----END PUBLIC KEY-----
 $ ern config --config-dir bar --listen 127.0.0.1:8656
+created bar
 -----BEGIN PUBLIC KEY-----
 MCowBQYDK2VwAyEANy/2jjlu+c2WNavTjSFQAoHBb9F3IXodXnpM//xyrdI=
 -----END PUBLIC KEY-----
@@ -592,6 +595,7 @@ Then on `foo`, which never had `countGuarded` or `move`, from a shell *attached*
 
 ```console
 $ ern config --config-dir ops
+created ops
 -----BEGIN PUBLIC KEY-----
 MCowBQYDK2VwAyEATN5sCXrynIquQLA6+WkGN5RrSe53fB6B1V7zAIIr7JI=
 -----END PUBLIC KEY-----

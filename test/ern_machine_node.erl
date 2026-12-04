@@ -34,8 +34,11 @@ configured(Machine, Dir, Name, Listen) ->
                                                    " config --config-dir ",
                                                    ern_machine:quoted(ConfigDir),
                                                    " && cat ", ern_machine:quoted(Conf)])),
-    %% the key printed, then the file
-    [Key, Text] = string:split(Said, "-----END PUBLIC KEY-----\n"),
+    %% the key printed, then the file, and the creation said on standard
+    %% error, which the machine's output holds where ssh put it
+    Printed = lists:flatten(lists:join("\n", [Line || Line <- string:split(Said, "\n", all),
+                                                      not lists:prefix("created ", Line)])),
+    [Key, Text] = string:split(Printed, "-----END PUBLIC KEY-----\n"),
     Configuration = decoded(Machine, Conf, Text),
     Node = #machine_node{name = Name, machine = Machine, config_dir = ConfigDir,
                          public_key = unicode:characters_to_binary(

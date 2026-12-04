@@ -524,9 +524,10 @@ work_on_a_peer(Base) ->
     [[{"run --config-dir a square.erc" = RunWords, RunShown},
       {"stop --config-dir foo" = StopWords, []}]] = node_consoles(<<"### 8.1 ">>),
     ListenFoo = ern_harness:address(ern_harness:free_port()),
-    [?assertMatch({0, _, ""}, ern_deployment_tests:job(Base, Words))
-     || Words <- ["config --config-dir a",
-                  "config --config-dir foo --listen " ++ binary_to_list(ListenFoo)]],
+    [?assertMatch({0, _, "created " ++ Dir}, ern_deployment_tests:job(Base, Words))
+     || {Words, Dir} <- [{"config --config-dir a", "a\n"},
+                         {"config --config-dir foo --listen " ++ binary_to_list(ListenFoo),
+                          "foo\n"}]],
     [?assertEqual({0, "", ""}, ern_deployment_tests:job(Base, Words))
      || Words <- ["config --config-dir a --peer-dir foo", "config --config-dir foo --peer-dir a"]],
     Foo = filename:join(Base, "foo"),
@@ -576,9 +577,10 @@ services_across_nodes(Base) ->
     Port = ern_harness:free_port(),
     Listen = ern_harness:address(Port),
     [Store, Desk] = [filename:join(Base, Name) || Name <- ["store", "desk"]],
-    [?assertMatch({0, _, ""}, ern_deployment_tests:job(Base, Words))
-     || Words <- ["config --config-dir store --listen " ++ binary_to_list(Listen),
-                  "config --config-dir desk"]],
+    [?assertMatch({0, _, "created " ++ Dir}, ern_deployment_tests:job(Base, Words))
+     || {Words, Dir} <- [{"config --config-dir store --listen " ++ binary_to_list(Listen),
+                          "store\n"},
+                         {"config --config-dir desk", "desk\n"}]],
     [?assertEqual({0, "", ""}, ern_deployment_tests:job(Base, Words))
      || Words <- ["config --config-dir desk --peer-dir store",
                   "config --config-dir store --peer-dir desk"]],

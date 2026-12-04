@@ -224,7 +224,7 @@ start(#configuration{public_key = PublicKey, listen = Listen}) ->
         {ok, _} ->
             allow([Key || #peer{public_key = Key} <- (configuration())#configuration.peers]);
         {error, Reason} ->
-            ern_rt:refused(iolist_to_binary(["the node's carrier did not start: ",
+            ern_rt:refused(iolist_to_binary(["the node did not start: ",
                                              not_started(Listen, Reason)]))
     end.
 

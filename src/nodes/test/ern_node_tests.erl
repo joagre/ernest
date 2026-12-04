@@ -15,8 +15,26 @@ tmp() ->
 %% that no two runs at once share one.
 made() ->
     Dir = filename:join(tmp(), "node"),
-    _ = ern_node:create(Dir, "127.0.0.1:0"),
+    _ = create(Dir, "127.0.0.1:0"),
     Dir.
+
+%% `ern config` without `--peer-dir`, saying nothing of a creation.
+create(Dir, Listen) ->
+    ern_node:create(Dir, Listen, fun(_) -> ok end).
+
+%% `ern config` without `--peer-dir`, its answer and the lines it said,
+%% which it says as it runs, in the test's own process.
+said_creating(Dir, Listen) ->
+    Self = self(),
+    Public = ern_node:create(Dir, Listen, fun(Line) -> Self ! {said, Line}, ok end),
+    {Public, said_lines()}.
+
+said_lines() ->
+    receive
+        {said, Line} -> [unicode:characters_to_list(Line) | said_lines()]
+    after 0 ->
+        []
+    end.
 
 %% The refusal `ern_node` throws, as the runner prints it.
 refusal(Fun) ->
@@ -55,7 +73,7 @@ conf(Dir, Text) ->
 
 %% The public key of the directory, as `ern config` prints it.
 public(Dir) ->
-    ern_node:create(Dir, none).
+    create(Dir, none).
 
 %% A peer's public key, another directory's.
 other_key() ->
@@ -85,10 +103,12 @@ ends(Message, Suffix) ->
 %% the node signs itself, its name a constant and its validity the longest,
 %% and `ernest.conf` with its `listen`, no peer and no service, and no
 %% public key, the two readable by all and writable by their owner alone,
-%% 0644 whatever the umask; it answers the key's public half
+%% 0644 whatever the umask; it answers the key's public half, and says the
+%% creation, `created n`, the directory written as §11.5 writes a path
 create_test() ->
     Dir = filename:join(tmp(), "node"),
-    Public = ern_node:create(Dir, "0.0.0.0:8654"),
+    {Public, Said} = said_creating(Dir, "0.0.0.0:8654"),
+    ?assertEqual(["created " ++ ern_build:shown(Dir)], Said),
     {ok, #file_info{mode = DirMode}} = file:read_file_info(Dir),
     ?assertEqual(8#700, DirMode band 8#777),
     {ok, #file_info{mode = KeyMode}} = file:read_file_info(filename:join(Dir, "private-key.pem")),
@@ -139,38 +159,39 @@ create_test() ->
                  ern_node:read(Dir)).
 
 %% report §11.3: `ern config` given a directory that exists and holds
-%% `private-key.pem` prints its public key and changes nothing, the key read
-%% as a node reads it; and refuses `--listen` there, one that holds no key,
-%% and anything at the path that is no directory, a link to nothing among
-%% it, each with its text and nothing made
+%% `private-key.pem` prints its public key, says nothing of a creation and
+%% changes nothing, the key read as a node reads it; and refuses `--listen`
+%% there, with the file to edit, one that holds no key, and anything at the
+%% path that is no directory, a link to nothing among it, each with its
+%% text and nothing made
 existing_directory_test() ->
     Dir = made(),
     Public = public(Dir),
     Before = holdings(Dir),
-    ?assertEqual(Public, ern_node:create(Dir, none)),
-    ?assertEqual(Public, ern_node:create(Dir ++ "/", none)),
+    ?assertEqual({Public, []}, said_creating(Dir, none)),
+    ?assertEqual({Public, []}, said_creating(Dir ++ "/", none)),
     ?assertEqual(Before, holdings(Dir)),
     ?assertEqual("--listen is not taken for a directory that exists: ern config changes nothing"
-                 " in " ++ Dir,
-                 refusal(fun() -> ern_node:create(Dir, "127.0.0.1:0") end)),
+                 " in " ++ Dir ++ "; edit listen in " ++ Dir ++ "/ernest.conf",
+                 refusal(fun() -> create(Dir, "127.0.0.1:0") end)),
     ?assertEqual(Before, holdings(Dir)),
     %% the key read as a node reads its own
     Key = filename:join(Dir, "private-key.pem"),
     ok = file:change_mode(Key, 8#640),
     ?assertEqual(Key ++ " may be read or written by others than its owner; chmod go-rw " ++ Key,
-                 refusal(fun() -> ern_node:create(Dir, none) end)),
+                 refusal(fun() -> create(Dir, none) end)),
     ok = file:change_mode(Key, 8#600),
     %% a directory without its key, the configuration directory's or any
     Empty = filename:join(tmp(), "empty"),
     ok = file:make_dir(Empty),
     ?assertEqual(Empty ++ " exists and holds no private-key.pem",
-                 refusal(fun() -> ern_node:create(Empty, none) end)),
+                 refusal(fun() -> create(Empty, none) end)),
     ?assertEqual(Empty ++ " exists and holds no private-key.pem",
-                 refusal(fun() -> ern_node:create(Empty, "127.0.0.1:0") end)),
+                 refusal(fun() -> create(Empty, "127.0.0.1:0") end)),
     ?assertEqual({ok, []}, file:list_dir(Empty)),
     ok = file:rename(Key, Key ++ ".kept"),
     ?assertEqual(Dir ++ " exists and holds no private-key.pem",
-                 refusal(fun() -> ern_node:create(Dir, none) end)),
+                 refusal(fun() -> create(Dir, none) end)),
     ok = file:rename(Key ++ ".kept", Key),
     %% a file, and a link that leads nowhere
     File = filename:join(tmp(), "file"),
@@ -178,7 +199,7 @@ existing_directory_test() ->
     Dangling = filename:join(tmp(), "dangling"),
     ok = file:make_symlink("nowhere", Dangling),
     [?assertEqual(Path ++ ": not a directory, which --config-dir names",
-                  refusal(fun() -> ern_node:create(Path, none) end))
+                  refusal(fun() -> create(Path, none) end))
      || Path <- [File, Dangling]],
     ?assertEqual({ok, <<>>}, file:read_file(File)),
     ?assertEqual({error, enoent}, file:read_file_info(filename:join(tmp(), "nowhere"))).
@@ -189,12 +210,12 @@ existing_directory_test() ->
 missing_parent_test() ->
     Base = tmp(),
     ?assertEqual(filename:join(Base, "no/such") ++ ": no such file or directory",
-                 refusal(fun() -> ern_node:create(filename:join(Base, "no/such/node"), none) end)),
+                 refusal(fun() -> create(filename:join(Base, "no/such/node"), none) end)),
     ?assertEqual({ok, []}, file:list_dir(Base)),
     File = filename:join(Base, "file"),
     ok = file:write_file(File, <<>>),
     ?assertEqual(File ++ ": not a directory",
-                 refusal(fun() -> ern_node:create(filename:join(File, "node"), none) end)).
+                 refusal(fun() -> create(filename:join(File, "node"), none) end)).
 
 %% report §8.7, §12.5, Appendix C: what ernest.conf may say, read whole: a
 %% listener of IPv6, peers with an address, a name, or none, services
@@ -547,7 +568,7 @@ certificate_made_test() ->
     %% address
     Dialing = fun(Name) ->
                   Path = filename:join(tmp(), Name),
-                  _ = ern_node:create(Path, none),
+                  _ = create(Path, none),
                   Path
               end,
     ok = file:delete(Certificate),
@@ -567,7 +588,7 @@ certificate_made_test() ->
 peer_certificate_test() ->
     Dir = made(),
     Peer = filename:join(tmp(), "peer"),
-    _ = ern_node:create(Peer, "0.0.0.0:8654"),
+    _ = create(Peer, "0.0.0.0:8654"),
     Certificate = filename:join(Peer, "certificate.pem"),
     ok = file:write_file(Certificate, named(Peer, "a.b")),
     Conf = filename:join(Dir, "ernest.conf"),
@@ -776,7 +797,7 @@ links_test() ->
     %% the configuration directory itself a link, into a directory every
     %% user may write
     Elsewhere = Open("elsewhere"),
-    _ = ern_node:create(filename:join(Elsewhere, "node"), "0.0.0.0:8654"),
+    _ = create(filename:join(Elsewhere, "node"), "0.0.0.0:8654"),
     Given = filename:join(Base, "given"),
     ok = file:make_symlink("elsewhere/node", Given),
     in_host(Given, fun() -> ok end).

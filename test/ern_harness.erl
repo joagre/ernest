@@ -200,7 +200,7 @@ made(Base, Name, Listen) ->
     _ = ern_node:create(Dir, case Listen of
                                  none -> none;
                                  Port -> binary_to_list(address(Port))
-                             end),
+                             end, fun(_) -> ok end),
     Dir.
 
 %% Report Appendix C: the `listen` or the `network-address` of a node at
@@ -225,7 +225,7 @@ configuration(Dir) ->
 %% exists.
 -spec public(file:filename()) -> binary().
 public(Dir) ->
-    ern_node:create(Dir, none).
+    ern_node:create(Dir, none, fun(_) -> ok end).
 
 %% Dir lists each of Peers, {Name, PeerDir, Port}, a port or none.
 -spec lists(file:filename(), [{string(), file:filename(), none | inet:port_number()}]) -> ok.

@@ -11,7 +11,7 @@
 %% file.
 -module(ern_node).
 
--export([create/2, public_pem/1, add_peer/2, start/1, start/2, stop/0, file/2, read/1, read/2,
+-export([create/3, public_pem/1, add_peer/2, start/1, start/2, stop/0, file/2, read/1, read/2,
          certificate_made/1, measures_changed/3, signaled/2, stopped/1, listen_text/1, family/1]).
 
 -include_lib("public_key/include/public_key.hrl").
@@ -45,13 +45,14 @@
 %% its own, and nothing changes, `--listen` refused there, since it would
 %% change nothing; one that holds no key is refused, and so is anything at
 %% Given that is no directory, as §11.7 refuses one. Else the directory is
-%% made (made/2). A name ending in `/` names the directory before it.
--spec create(file:filename(), string() | none) -> binary().
-create(Given, Listen) ->
+%% made (made/3), and Say given its line, `created n`. A name ending in `/`
+%% names the directory before it.
+-spec create(file:filename(), string() | none, fun((iodata()) -> ok)) -> binary().
+create(Given, Listen, Say) ->
     ConfigDir = filename:join([Given]),
     case file:read_link_info(ConfigDir) of
         {ok, _} -> standing(ConfigDir, Listen);
-        {error, _} -> made(ConfigDir, Listen)
+        {error, _} -> made(ConfigDir, Listen, Say)
     end.
 
 %% What stands at the directory's path: a directory, a link to one among
@@ -72,7 +73,8 @@ existing(ConfigDir, Listen) ->
     end,
     Listen =:= none
         orelse ern_build:fail("--listen is not taken for a directory that exists: ern config"
-                              " changes nothing in " ++ Shown),
+                              " changes nothing in " ++ Shown ++ "; edit listen in "
+                              ++ filename:join(Shown, ?CONF)),
     public_pem(public_der(own_key(ConfigDir))).
 
 %% Report §11.3, §11.7: what stands at `--config-dir`'s path and is no
@@ -90,8 +92,9 @@ no_directory(ConfigDir) ->
 %% gives, refused before the directory is made where a node would refuse
 %% it, and none where it gives none, a node that only dials (§12.5); and
 %% the directory is the one directory made, its parent there before it, so
-%% that a mistyped path makes no tree.
-made(ConfigDir, Listen) ->
+%% that a mistyped path makes no tree. Its files written, Say is given the
+%% creation, the directory named as §11.5 names a path.
+made(ConfigDir, Listen, Say) ->
     Listening = listening(Listen),
     Parent = filename:dirname(ConfigDir),
     %% report §11: a missing parent in the host's words
@@ -101,7 +104,10 @@ made(ConfigDir, Listen) ->
         {error, Error} -> ern_build:refused(Parent, Error)
     end,
     case ern_build:make_private_dir(ConfigDir) of
-        ok -> written(ConfigDir, Listening);
+        ok ->
+            Public = written(ConfigDir, Listening),
+            Say(["created ", ern_build:shown(ConfigDir)]),
+            Public;
         exists -> standing(ConfigDir, Listen);
         {error, Why} -> ern_build:fail(ConfigDir ++ ": " ++ Why)
     end.

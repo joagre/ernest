@@ -316,8 +316,9 @@ listed(Base, Ports, Commands, Conf) ->
                                {match, [Dir, Address]}
                                    <- [re:run(Words, "--config-dir (\\S+) --listen (\\S+)",
                                               [{capture, all_but_first, list}])]]),
-    Printed = maps:from_list([{Dir, join(Shown)}
-                              || {"config --config-dir " ++ Rest, [_, _, _] = Shown} <- Commands,
+    Printed = maps:from_list([{Dir, join(Key)}
+                              || {"config --config-dir " ++ Rest, [_ | [_, _, _] = Key]}
+                                     <- Commands,
                                  [Dir | _] <- [string:split(Rest, " ")]]),
     #{<<"peers">> := Peers} = Page = json:decode(join(Conf)),
     Peer = fun(#{<<"name">> := Name, <<"network-address">> := Address,
@@ -334,10 +335,14 @@ listed(Base, Ports, Commands, Conf) ->
                   maps:get(<<"peers">>, ern_harness:configuration(filename:join(Base, Name))))
      || Name := _ <- Ports].
 
-%% Report §11.3: a job that makes a directory, whose key it prints.
+%% Report §11.3: a job that makes a directory, whose key it prints, and
+%% which says the creation on its standard error, the directory named from
+%% Base.
 created(Base, Words) ->
     {Status, Out, Err} = ern_deployment_tests:job(Base, Words),
-    ?assertEqual({0, ""}, {Status, Err}),
+    "config --config-dir " ++ Rest = Words,
+    [Dir | _] = string:split(Rest, " "),
+    ?assertEqual({0, "created " ++ Dir ++ "\n"}, {Status, Err}),
     ern_deployment_tests:keyed(Out).
 
 %% Chapter 3: a reload that changes no type says the module compiled
@@ -510,17 +515,19 @@ commands([<<"$ ern ", Words/binary>> | Lines]) ->
 
 %% A command of the page's run from the reader's directory, Base, a
 %% `--listen` given its directory's port of Ports in place of the page's.
-%% One whose lines are a key, `ern config`'s that makes a directory, prints
-%% a key (report §11.3), the page's of the same form; `ern test` ends with
+%% One whose lines are a creation and a key, `ern config`'s that makes a
+%% directory, says the creation on its standard error and prints a key
+%% (report §11.3), the page's of the same form; `ern test` ends with
 %% status 1 where its count says a case failed (report §11.8); every other
 %% ends with status 0, and each prints the lines the page shows, none where
 %% it shows none, and nothing on its standard error.
 ran(Base, Ports, {Words, Shown}) ->
     {Status, Out, Err} = ern_deployment_tests:job(Base, listening(Words, Ports)),
     case Shown of
-        [<<"-----BEGIN PUBLIC KEY-----">>, _, <<"-----END PUBLIC KEY-----">>] ->
-            ern_deployment_tests:keyed(binary_to_list(join(Shown))),
-            ?assertEqual({Words, 0, ""}, {Words, Status, Err}),
+        [<<"created ", _/binary>> = Created | [<<"-----BEGIN PUBLIC KEY-----">>, _,
+                                               <<"-----END PUBLIC KEY-----">>] = Key] ->
+            ern_deployment_tests:keyed(binary_to_list(join(Key))),
+            ?assertEqual({Words, 0, binary_to_list(join([Created]))}, {Words, Status, Err}),
             ern_deployment_tests:keyed(Out);
         _ ->
             ?assertEqual({Words, status(Words, Shown), binary_to_list(join(Shown)), ""},
