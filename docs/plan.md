@@ -76,7 +76,7 @@ waits for comes, before whatever is in hand then.
 | 4a | Processes, with item 174 | its families decided; item 174 built | |
 | 4b | The language's rules, with items 200, 169, 170, 171 and 201 | its families and principle 2's text decided; the five items built | |
 | 4c | The library, with items 175, 202, 205, 213, 214, 206, 207, 210, 204, 215, 216 and 217 | its families decided; the twelve items built | |
-| 4d | The toolchain, the shell and the documents, with items 208, 209, 211, 218, 219, 220, 172, 173 and 203 | its families of an error's help and of item 176's toolchain entries decided; items 208, 209, 211, 218, 219 and 220 built; item 177's other families to decide, then items 172, 173 and 203 | |
+| 4d | The toolchain, the shell and the documents, with items 208, 209, 211, 218, 219, 220, 221 to 225, 172, 173 and 203 | its families of an error's help, of item 176's toolchain entries and of what a job says decided; items 208, 209, 211, 218, 219 and 220 built; items 221 to 225 to build in turn; item 177's other families to decide, then items 172, 173 and 203 | |
 | 5 | the release | | *The release*'s step 1 |
 
 ### First, `Http` as a package
@@ -159,11 +159,6 @@ evidence (the log's *The First Hour Before the Tag*). It opened on the user's wo
   They are decided by family as item 176's entries are, in one round with them, the names each
   after its word is searched across the report, the code and the shell
   (`docs/reviews/release.md`). The families left:
-  - a job's says and refusals, *P3 5*, *P3 8*, *P3 9*, *P3 15*, *P3 10*, *E2 3*, *P3 16*,
-    *C5 clarity 12*, and from the known issues since 2026-12-03 the release review's *P 2*:
-    a foreign call into a module whose file the host refuses faults with `the host cannot
-    load m.beam`, and the host's reason, which the job has, is written nowhere, the
-    emulator's report left out by `ern_cli`'s `said_otherwise/2` (§12.3, §11);
   - the report's recuts, *P1 20*, *P1 14*, *P1 18*, *P3 14*, *P2 21*, *P2 22*, *P2 23*,
     *P2 35*, *P3 Rules that buy little*, *P1 16, K 9, K Kept*;
   - which page owns a fact, *U1 12*, *N 18*, *U1 20, N Leftovers*, *N 23, M27, M28, M29,
@@ -173,18 +168,14 @@ evidence (the log's *The First Hour Before the Tag*). It opened on the user's wo
   - a second way, *P1 4*, *U1 17*, *P3 11*;
   - alone, *E3 C7*, *N 7*.
 
-  With them, the parts that ten lines made for 0.11.0 left open: the text of `ern test`'s
-  refusal of a copy (*P3 1*) and of the advice to compile a module first (*N 6*); the message
-  that names `Foreign.Term` for an alarm (*K 6*); whether `Markdown.render` escapes a control
-  character (*S 2*); whether `Fs.makeTempDir` removes a directory another wrote into (*S 4*) and
-  the two checks become one (*S 5*); and whether an interface's values are checked as it is read
-  (*C2 D4*).
+  With them, the parts that four lines made for 0.11.0 left open: whether `Markdown.render`
+  escapes a control character (*S 2*); whether `Fs.makeTempDir` removes a directory another
+  wrote into (*S 4*) and the two checks become one (*S 5*); and whether an interface's values
+  are checked as it is read (*C2 D4*).
 
   And the lines the review before 0.12.0 filed, decided with the user on 2026-11-29 (the log's
   entries of that day, from *The Release Review Before 0.12.0, Its Readers* to *The Round Read
   Cold*), each named as that review's:
-  - an error's help and what a job says, *N Mistakes A*, *L 12*, *M 14*, *N 17* twice, *M 20*,
-    *N Mistakes C*;
   - the report's recuts, *P 11, K 14, K Kept*, *P Copies, K 19, K Kept*, *P 8, P Copies*, *P
     Copies* on §4.8's help, "operator" in two senses, and the round's *4*, "form" and
     "primitive" for one thing;
@@ -197,8 +188,9 @@ evidence (the log's *The First Hour Before the Tag*). It opened on the user's wo
   Decided: processes, monitors and waits (*The Round Opens, and Its Processes Family*); the
   type rules, with *K 3* and *K 5* (*The Round's Language Rules Family*); an error's help,
   with issues 16 and 19 (*The Round's Error Help Family*); principle 2's standing text
-  (*Principle 2 in Three Cases*); and the library's names and promises, the two reviews'
-  lines both (*The Round's Library Names Family*).
+  (*Principle 2 in Three Cases*); the library's names and promises, the two reviews'
+  lines both (*The Round's Library Names Family*); and what a job says and refuses, the two
+  reviews' lines both (*The Round's Family of What a Job Says*).
 
 #### Processes
 
@@ -251,8 +243,10 @@ the area.
 
 #### The toolchain, the shell and the documents
 
-Item 176's *the toolchain* is decided, and its three items are built. Item 177's other
-families and the parts 0.11.0 left open are decided next, and then items 172, 173 and 203.
+Item 176's *the toolchain* is decided, and its three items are built. Item 177's *what a
+job says and refuses* is decided, and items 221 to 225 build it, one agent each, in turn.
+Item 177's other families and the parts 0.11.0 left open are decided next, and then items
+172, 173 and 203.
 
 - **208. A help for a first slip**, issues 16 and 19 (the log's *A Help for a First Slip,
   Built*).
@@ -266,6 +260,26 @@ families and the parts 0.11.0 left open are decided next, and then items 172, 17
   log's *`Test.equal` Where the Two Texts Are the Same, Built*).
 - **220. A parameter's `as` name in its signature**, feedback 358 (the log's *A
   Parameter's `as` Name in Its Signature, Built*).
+- **221. The command line's texts** (the log's *The Round's Family of What a Job Says*).
+  `ern config` says a creation, `created n` (§11.3), and its refusal of `--listen` for a
+  directory that exists ends `; edit listen in n/ernest.conf`. `ern doc` refuses `--doc-root`
+  given a file, and `--source-root`, `--build-root` and `--load-path` given a `.erc` (§11.4).
+  A source a `.erc` records that is gone is one `which is not there` (§11.1, §11.2). A node
+  whose carrier cannot start says `the node did not start` (§12.5), and the deployment
+  guide's table follows.
+- **222. The listing is `_index.md`** (the same entry). `ern doc` writes its listing of a
+  directory's modules as `_index.md`, and its refusal of a root module `Index` goes (§11.4).
+  The `Makefile`, the site's tools, the release's install script, `docs/development.md` and
+  `docs/design/site.md` follow.
+- **223. `ern unpack` says a link it removes** (the same entry), `removed the link lib/leaf`,
+  with `--verbose` or without (§11.9). The comment on the order of its lines follows §11.9's
+  new sentence.
+- **224. The host's report of a file it refuses, and a compute's trace** (the same entry).
+  A job writes the host's report of a module's file it refuses (§11, §12.3). The frame a
+  compute's caller adds joins a run of identical lines (Appendix E.21).
+- **225. `:browse` writes a type whole, and the form a session holds** (the same entry).
+  `:browse` writes a type as its page's code block writes it, under the session's name for
+  it (§11.2). `ern_shell:took/2` answers the compiled form the session holds.
 - **172. Whether a definition is still "lacked"**, from the findings' *PL1 L16, PL1 L24*.
   §12.7 has a unit export what its module exports, and a definition held in no exporting
   unit lacked, on one bench row of 19.5% from 2026-10-11, before the emitter's calls
