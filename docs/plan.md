@@ -734,8 +734,9 @@ Item 176's *the toolchain*, item 177's other families and the parts 0.11.0 left 
   operator's prompt, the values by their descriptors (§11.2), with a bound a busy node needs, as
   Erlang's `recon_trace` has one; the runtime has no tracing hook today, so the design decides
   how a function of a unit is traced by its position and what the bound is. Built on the node.
-  Its first proposal is [`proposals/trace/`](proposals/trace/proposal.md), written on
-  2026-12-04 with six points for the user to decide, and not yet read.
+  Its proposal is [`proposals/trace/`](proposals/trace/proposal.md), written on
+  2026-12-04, its six points decided with the user that day (the log's *The Trace's Six
+  Points*). It is read against each owner it touches before the user calls it ready.
 
   Feedback 313 is decided with it, a debugging print in a generic function, which edits
   every signature above it: the trace prints a call's values and touches no signature,
