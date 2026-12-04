@@ -549,7 +549,7 @@ Optional.andThen : (Optional(a), (a) -> Optional(b) receiving e) -> Optional(b) 
 
 ### Appendix E.11. `either.ern` (namespace `Either`)
 
-The module is Ernest (E.0 rule 1).
+The module is Ernest (E.0 rule 1). `Either` has no `Ok` and no `Error`: `Left(e)` is a failure and `Right(a)` a result (§7.1).
 
 ```
 Either.isLeft : (Either(e, a)) -> Bool
@@ -601,7 +601,7 @@ Random.nextFloat : (Seed) -> #(Seed, Float) // the seed after it, and a number u
 
 `<>` joins the segments of both, `split` then `join`: `Path("a//b") <> Path("c")` is `Path("a/b/c")`. An absolute second is the result, as it was written. `join` writes each segment as given, one separator between them, a root first staying a root: a segment that holds a separator, or is empty, is written as it is, and the path reads as the segments its text holds, so `join(["/x", "etc"])` is `Path("/x/etc")`, `join(["root", "/x"])` is `Path("root//x")`, `join(["/", "etc"])` is `Path("/etc")`, and `join(["", "x"])` is `Path("/x")`, absolute.
 
-The primitives are `isAbsolute` and the text between each occurrence of a separator or a `.`, the second private to the module (E.0 rule 1); the rest is Ernest over them and `String`. `under` and `from` read the path's text alone: a link under the root that leads out of it is the file system's (E.17).
+The primitive is the text between each occurrence of a separator or a `.`, private to the module (E.0 rule 1); the rest is Ernest over it, `String` and `Bytes`. `under` and `from` read the path's text alone: a link under the root that leads out of it is the file system's (E.17).
 
 ```
 Path.join : (List(String)) -> Path // the segments as a path, a root first staying a root and one separator between the others; the inverse of split for segments that are neither empty nor hold a separator
@@ -679,7 +679,7 @@ A function follows the symbolic links of the paths it is given, but for a path's
 
 `makeSymlink`, `makeHardLink` and `makeFile` answer `Left(Exists)` where the path they make names something, and `readLink` answers `Right(None)` for a path that names anything but a link and `Left(NotUtf8(target))` for a link whose target is not. `makeHardLink` makes a second name for a regular file: a second path that names anything else, a link among them, answers `Left(NotAFile)`. `makeDir` alone of the functions that make an entry answers `Right(Unit)` where its path names a directory: a directory that stands is what was asked for, and a file that stands holds what the caller did not write.
 
-`makeTempDir` makes a directory in the host's directory for temporary files, the one `TMPDIR` names where `Os.environment` reads it set and not empty (Appendix E.23), and `/tmp` where it does not. `makeTempDir` faults its caller where `TMPDIR` is not UTF-8, as `Os.environment` does (Appendix E.23). The directory's name is `ern-` and sixteen lowercase hexadecimal digits drawn at random, drawn again where an entry has that name. It is made as `makeDir` makes a directory, and its path, the temporary directory's path joined with its name, is answered once its mode is set to `0o700`, and it holds nothing then. It stays until the program removes it. A directory that another wrote into as it was made is left with its entry, and a new name is drawn.
+`makeTempDir` makes a directory in the host's directory for temporary files, the one `TMPDIR` names where `Os.getEnv` reads it set and not empty (Appendix E.23), and `/tmp` where it does not. `makeTempDir` faults its caller where `TMPDIR` is not UTF-8, as `Os.getEnv` does (Appendix E.23). The directory's name is `ern-` and sixteen lowercase hexadecimal digits drawn at random, drawn again where an entry has that name. It is made as `makeDir` makes a directory, and its path, the temporary directory's path joined with its name, is answered once its mode is set to `0o700`, and it holds nothing then. It stays until the program removes it. A directory that another wrote into as it was made is left with its entry, and a new name is drawn.
 
 `open(path, ms)` opens for reading the file the path names at that call and answers the address of an *open file*, a process that holds it. An open file is a process: its address can be sent like any other, and its process killed and monitored. It is bound to its node (§3.11). It is a foreign process (§8.4) but no system process, so `Process.live`, `Process.status` and `Process.subscribeFaults` include it. An `open` that answered `Left(Timeout)` holds nothing: a file the host opens after it is closed at once.
 
@@ -829,7 +829,7 @@ Tcp.ipAddress : (String) -> Optional(Bytes) // the bytes of the address the text
 
 A `Bytes` is a container read through `toList`, which gives each octet as an `Int` from 0 to 255: of the container operations it provides `size`, `isEmpty`, `contains`, `get`, `fromList`, and `toList`, and the rest go through `toList`. `<<...>>` builds and matches a `Bytes` at the bit level (§5.11), so there is no constructor here.
 
-The primitives are `size`, `toList` and `fromHex`, and functions of the host's beneath `fromList`, `toHex`, `indexOf`, `splitOnce`, `split`, `replace`, `repeat`, and `join`, private to the module (E.0 rule 1); the rest is written over them and with the bit syntax, `get` and `slice` among them. `fromHex` answers the host's raise as `None` (§10). `toHex` writes lower case, the case a digest is written in, where `Int.toStringBase` writes upper (E.8). Of the functions `String` has for text, `Bytes` has `slice`, `drop`, `indexOf`, `lastIndexOf`, `startsWith`, `endsWith`, `split`, `splitOnce`, `replace`, `join` and `repeat`, for octets, under the same names.
+The primitives are `size`, `toList` and `fromHex`, and functions of the host's beneath `fromList`, `toHex`, `indexOf`, `splitOnce`, `split`, `replace`, `repeat`, and `join`, private to the module (E.0 rule 1); the rest is written over them and with the bit syntax, `get` and `slice` among them. `fromHex` answers the host's raise as `None` (§10). `toHex` writes lower case, and `Int.toStringBase` upper (E.8). Of the functions `String` has for text, `Bytes` has `slice`, `drop`, `indexOf`, `lastIndexOf`, `startsWith`, `endsWith`, `split`, `splitOnce`, `replace`, `join` and `repeat`, for octets, under the same names.
 
 ```
 Bytes.size : (Bytes) -> Int // octets
@@ -861,7 +861,7 @@ A `Process` is the identity of a process (§6.5). It has equality and no orderin
 
 `status` is a snapshot of a live process, which may have changed when it is read. It answers `None` for a process that has ended (§6.9), for one on another node, for one the runtime did not start (§8.4), and for one of the runtime's own, which applies a wrap or an adapted function or evaluates a load's bindings (§6.5, §6.9, E.28).
 
-A process is `Calling` while it waits for a call's answer, for a load's evaluator (E.28), for a peer's answer to a compute, a find, a spawn or a utilization (E.27), or, as it restarts, for the wraps that tell its service monitors and for the other nodes' answers (§6.9, §8.7). Its `callee` is the process behind the address called, as `fromAddress` gives it, and is `None` where the wait is on a system process (§8.2), on a load's evaluator or on a peer's answer (E.27), and in a restart's wait.
+A process is `Calling` while it waits for a call's answer, for a load's evaluator (E.28), for a peer's answer to a compute, a find, a spawn or a utilization (E.27), or, as it restarts, for the wraps that tell its restart monitors and for the other nodes' answers (§6.9, §8.7). Its `callee` is the process behind the address called, as `fromAddress` gives it, and is `None` where the wait is on a system process (§8.2), on a load's evaluator or on a peer's answer (E.27), and in a restart's wait.
 
 `limited` is `true` where a time ends the wait: for `Address.call`, a wait on a peer, and each request of the library's that takes a time (E.0 shape rule 8), `Tcp.read`'s among them. It is `true` for a restart's wait too, though no time ends its wait for a wrap that does not finish (§6.9, §8.7). It is `false` for `Address.callForever`, a request of the library's that takes no time, `Io.readLine`'s among them, `Process.run` and a load. `since` is the moment the call was made, where §6.6 starts its clock, or the moment the wait for a load's evaluator or a peer's answer, or a restart's wait, began, in milliseconds as `Clock.monotonic` counts them (E.15).
 
@@ -944,13 +944,13 @@ Supervisor.child : (Address(GroupMsg), () -> Unit receiving m) -> () -> Unit rec
 
 ### Appendix E.23. `os.ern` (namespace `Os`)
 
-Over Os's system reference (§8.2). The primitives are `start`, `startTerminal` and `run`, which reach Os's process, `exit`, which ends the program through the host, `subscribeTermination`, which subscribes to the program's end, `arguments`, `user`, `workingDirectory` and `environment`, bound from what the host gives at start, and `read`, `readForever`, `write`, `resize`, `signal` and `closeInput`, which reach a running program's process through a call private to the module (E.0 rule 1). A call of `read` or `write` has no time of its own: its request carries the time its callee answers within, and `Process.status` reads its wait as limited (E.21); one of `readForever`, `resize`, `signal` or `closeInput` takes no time, and its wait is not limited. `give` is Ernest over the prelude's sends, and `command` a construction (§5.6).
+Over Os's system reference (§8.2). The primitives are `start`, `startTerminal` and `run`, which reach Os's process, `exit`, which ends the program through the host, `subscribeTermination`, which subscribes to the program's end, `arguments`, `user`, `workingDirectory` and `getEnv`, bound from what the host gives at start, and `read`, `readForever`, `write`, `resize`, `signal` and `closeInput`, which reach a running program's process through a call private to the module (E.0 rule 1). A call of `read` or `write` has no time of its own: its request carries the time its callee answers within, and `Process.status` reads its wait as limited (E.21); one of `readForever`, `resize`, `signal` or `closeInput` takes no time, and its wait is not limited. `give` is Ernest over the prelude's sends, and `command` a construction (§5.6).
 
 `command(program, arguments)` is the command of a program and its arguments alone: empty input, the inherited environment and `Os.workingDirectory`. A command with input, with another environment or in another directory updates it (§5.6): `Os.Command(..Os.command("sh", arguments), environment = Os.Inherited([#("LANG", "C")]))`.
 
 `arguments` is the list of the words after the module on `ern run`'s command line (§11.2), `workingDirectory` is the absolute path of the directory the program was started in, and `user` is the host's number for the user the program runs as, which an entry of `Fs` is compared with (E.17), each bound when the program starts. No segment of `workingDirectory` names a symbolic link, whichever path the program's directory was reached by. Nothing in Ernest changes the working directory. A relative path given to `Fs`, or as a command's `workingDirectory`, is resolved against it; a program's name is resolved against the command's `workingDirectory`. A working directory the host can no longer read as the program starts, one removed since, faults `workingDirectory`'s initializer with `Fault("the working directory cannot be read: r")`, `r` the host's reason, which ends the program before `main` runs (§8.5).
 
-`environment(name)` answers the value of the program's environment variable of that name, or `None` where the host has none. The program's environment is the one `ern` was started in (§11). It is read once, when the program starts, and a value is decoded when it is asked for: one that is not UTF-8 faults the caller with `Fault("the environment variable n is not UTF-8")`, `n` its name. The environment is of the program's start, as its arguments are, which are refused before anything runs where they are not UTF-8 (§11.2). A name that occurs twice keeps its first value.
+`getEnv(name)` answers the value of the program's environment variable of that name, or `None` where the host has none. The program's environment is the one `ern` was started in (§11). It is read once, when the program starts, and a value is decoded when it is asked for: one that is not UTF-8 faults the caller with `Fault("the environment variable n is not UTF-8")`, `n` its name. The environment is of the program's start, as its arguments are, which are refused before anything runs where they are not UTF-8 (§11.2). A name that occurs twice keeps its first value.
 
 `exit(status)` ends the program as §8.6 ends it, with that status, and does not return; a status outside 0 to 255 faults the caller with `Fault("an exit status is from 0 to 255")`. In a process a session started, in a plain shell as in an attached one (§11.2, §12.1), in any other process on a shell's own node but one of the shell's own, and under `ern test` it faults the caller instead, a status `n` from 0 to 255 with `Fault("exited with status n")`; from a process of the shell's own it ends the shell with that status, and from a session's own process on the node it attached to it faults as from the session's inputs (§11.2).
 
@@ -1008,7 +1008,7 @@ type Output = Stdout(Bytes) | Stderr(Bytes) | Exited(Int)
 type Finished = Finished(status : Int, stdout : Bytes, stderr : Bytes)
 abstract type ProgramMsg // what a running program takes
 Os.arguments : List(String)
-Os.environment : (String) -> Optional(String) // the variable's value, None where there is none
+Os.getEnv : (String) -> Optional(String) // the variable's value, None where there is none
 Os.workingDirectory : Path
 Os.user : Int // the host's number for the user the program runs as
 Os.exit : (Int) -> a
@@ -1413,9 +1413,9 @@ An authority's `host` is a registered name, an IPv4 address or an IPv6 literal, 
 
 `parseAuthority(text)` reads an authority alone, `host`, `host:port` or either with `userinfo@` before it, as RFC 9112's `CONNECT` target and RFC 9110's `Host` header write one, and answers `None` for another text. It is Ernest over `parse`, the relative reference `//` and the text, refused where it has a path, a query or a fragment.
 
-`decode(text)` is the octets the text percent-encodes: each `%` and two hexadecimal digits, in either case, the octet they write, and every other character its UTF-8 bytes; `None` for a `%` not followed by two hexadecimal digits. It is Ernest alone. A component is decoded after it is parted at its delimiters, as RFC 3986 §2.4 orders it: a path is parted at `/` and each segment decoded, in which `%2F` is the octet `/`, and a segment's text is `String.fromUtf8` of its octets (E.5). The decode of a segment of the path `parse` answers is never `None`, each `%` there beginning an encoding.
+`percentDecode(text)` is the octets the text percent-encodes: each `%` and two hexadecimal digits, in either case, the octet they write, and every other character its UTF-8 bytes; `None` for a `%` not followed by two hexadecimal digits. It is Ernest alone. A component is decoded after it is parted at its delimiters, as RFC 3986 §2.4 orders it: a path is parted at `/` and each segment decoded, in which `%2F` is the octet `/`, and a segment's text is `String.fromUtf8` of its octets (E.5). The `percentDecode` of a segment of the path `parse` answers is never `None`, each `%` there beginning an encoding.
 
-`encode(bytes)` is the text that percent-encodes the octets: the octet of an unreserved character, a letter, a digit, `-`, `.`, `_` or `~`, as the character, and every other as `%` and two upper-case hexadecimal digits, a form every component takes. `decode` reads it back as the octets. A component is encoded before it is joined to its delimiters, as it is decoded after it is parted. It is Ernest alone.
+`percentEncode(bytes)` is the text that percent-encodes the octets: the octet of an unreserved character, a letter, a digit, `-`, `.`, `_` or `~`, as the character, and every other as `%` and two upper-case hexadecimal digits, a form every component takes. `percentDecode` reads it back as the octets. A component is encoded before it is joined to its delimiters, as it is decoded after it is parted. It is Ernest alone.
 
 `toString(reference)` is the reference recomposed as RFC 3986 §5.3 has it: each component that is there, as it stands, with its delimiter, and a host that holds a `:` between `[` and `]`. A reference `parse` answered is written as a text `parse` reads as that reference. Where `parse` does not read the text back as the reference given, `toString` faults with `Fault("the reference has no text")`, the three references RFC 3986 §3.3 rules out among them: one with no authority whose path begins `//`, one with no scheme whose path does not begin `/` and holds a `:` in its first segment, and one with an authority whose path is not empty and does not begin `/`. It is Ernest alone.
 
@@ -1425,8 +1425,8 @@ type Reference = Reference(scheme : Optional(String), authority : Optional(Autho
 type Authority = Authority(userinfo : Optional(String), host : String, port : Optional(Int))
 Uri.parse : (String) -> Optional(Reference) // the components as written; None for a text that is no URI reference
 Uri.parseAuthority : (String) -> Optional(Authority) // host, host:port, or either after userinfo@; None for another text
-Uri.decode : (String) -> Optional(Bytes) // the percent-encoded octets; None for a % without two hexadecimal digits
-Uri.encode : (Bytes) -> String // each octet but an unreserved character's as % and two upper-case hexadecimal digits
+Uri.percentDecode : (String) -> Optional(Bytes) // the percent-encoded octets; None for a % without two hexadecimal digits
+Uri.percentEncode : (Bytes) -> String // each octet but an unreserved character's as % and two upper-case hexadecimal digits
 Uri.toString : (Reference) -> String // the reference recomposed, each component as it stands; a reference whose text `parse` does not read back as it faults with Fault("the reference has no text") (§7.4)
 ```
 

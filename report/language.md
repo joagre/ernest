@@ -927,13 +927,13 @@ A process dies when its function returns, when `kill` is called on it, on a faul
 
 `monitor(p, wrap)`, §9.5, places `wrap(d)` in the caller's mailbox when the process `p` dies; `d : Down` gives the process and the cause. `p` is a `Process` (§6.5), which `Process.fromAddress(a)` gives for an address `a`, and `kill` takes one too (Appendix E.21). `process` in `Down` is `p`. If `p` is already dead, the message is placed at once, with the reason `Unknown`. A `monitor` made while the process runs gets its reason, and a process started with `spawnMonitored` (§6.2) is monitored from its start. Each `monitor` call produces one message.
 
-`monitorService(p, wrap)`, §9.5, is a *service monitor*: a monitor that is told of a restart too. At each restart of `p` (below) it places `wrap(d)` in the caller's mailbox with the reason `Restarted` and stands; at `p`'s death it delivers as `monitor` does, and ends.
+`monitorRestarts(p, wrap)`, §9.5, is a *restart monitor*: a monitor that is told of a restart too. At each restart of `p` (below) it places `wrap(d)` in the caller's mailbox with the reason `Restarted` and stands; at `p`'s death it delivers as `monitor` does, and ends.
 
-A `Down` with `Restarted` comes to a service monitor alone, and reaches its watcher before anything the new run sends: the restarting process empties its mailbox, waits until each service monitor's `wrap` has placed its message, and then runs `f` again, so a wrap that does not finish holds up that restart. A wrap the runtime has no room to apply, whose watcher faults instead (§7.4), holds it up no longer, as a subscriber the end cannot tell does not hold up the end (§8.6). Where `p` dies while its restart waits, each delivery of `Restarted` not yet placed ends with it, so no `Restarted` follows the `Down` of `p`'s death.
+A `Down` with `Restarted` comes to a restart monitor alone, and reaches its watcher before anything the new run sends: the restarting process empties its mailbox, waits until each restart monitor's `wrap` has placed its message, and then runs `f` again, so a wrap that does not finish holds up that restart. A wrap the runtime has no room to apply, whose watcher faults instead (§7.4), holds it up no longer, as a subscriber the end cannot tell does not hold up the end (§8.6). Where `p` dies while its restart waits, each delivery of `Restarted` not yet placed ends with it, so no `Restarted` follows the `Down` of `p`'s death.
 
-A service monitor on a process of another node is told of its restarts too, by the runtime's own frames (§8.7), and of its death and of a loss as a monitor is; a restart of a process that a process of another node monitors or calls waits for that node's answer as it waits for a wrap, at the latest until a loss or that node's end (§8.7).
+A restart monitor on a process of another node is told of its restarts too, by the runtime's own frames (§8.7), and of its death and of a loss as a monitor is; a restart of a process that a process of another node monitors or calls waits for that node's answer as it waits for a wrap, at the latest until a loss or that node's end (§8.7).
 
-`demonitor(p)`, §9.5, ends every monitor the caller holds on `p`, whichever function of the process asked for them, service monitors among them; a `Down` already in the caller's mailbox stays, and none comes after. A `demonitor` on a process the caller does not monitor does nothing.
+`demonitor(p)`, §9.5, ends every monitor the caller holds on `p`, whichever function of the process asked for them, restart monitors among them; a `Down` already in the caller's mailbox stays, and none comes after. A `demonitor` on a process the caller does not monitor does nothing.
 
 A `Down` comes from the runtime and has no order with the messages the ended process sent (§6.4). The answer to a call (§6.6) is not overtaken by the callee's `Down`. Where two processes die, their `Down`s have no order with each other, whichever died first. The `Down` of a process of another node may wait on a third node (§8.7).
 
@@ -947,7 +947,7 @@ A monitor is the one link a program makes between two processes. A process the p
 
 `restarting(RestartLimit(restarts = n, within = t), f)`, §9.5, is a function that runs `f()` and, when `f` faults, runs `f()` again in the same process. The `f` run again is the one given, so a process that has moved to new code by a message of its type (§6.10) runs the code it started with at its next fault.
 
-The process keeps its address, and the new run begins with nothing of the old one that the process holds: what it spawned, opened or put in a table lives on. Its mailbox is emptied, the message being handled and a fault that stands in the mailbox (§6.3) lost with the rest, and every call waiting for an answer from it ends (§6.6), before its service monitors are told (above). What the process has asked the runtime for is canceled, with what is on its way to it, whenever it asked, before its first run or in any run: its alarms (Appendix E.15), its monitors, and its subscriptions to the terminal (§12.1), to faults (Appendix E.21) and to the program's end (Appendix E.23). A message that arrives while the process restarts is dropped or taken by the new run. A restart is not a death.
+The process keeps its address, and the new run begins with nothing of the old one that the process holds: what it spawned, opened or put in a table lives on. Its mailbox is emptied, the message being handled and a fault that stands in the mailbox (§6.3) lost with the rest, and every call waiting for an answer from it ends (§6.6), before its restart monitors are told (above). What the process has asked the runtime for is canceled, with what is on its way to it, whenever it asked, before its first run or in any run: its alarms (Appendix E.15), its monitors, and its subscriptions to the terminal (§12.1), to faults (Appendix E.21) and to the program's end (Appendix E.23). A message that arrives while the process restarts is dropped or taken by the new run. A restart is not a death.
 
 When `n` restarts have happened within the last `t` milliseconds, the next fault is not restarted; a window and a count are corrected as §7.4 says. A fault restarts the innermost restarting function the process runs, which counts it against its own limit; one that does not restart it gives it to the restarting function around it, and the process dies with its cause where there is none. A restarting function counts from when it is entered, so one entered again by the restart of the one around it counts afresh. `restarting(Unlimited, f)` runs `f()` again after every fault. `f` returning, a `kill`, and the program's end end the process as they end any other.
 
@@ -1151,7 +1151,7 @@ A connection is opened again when an operation needs it, never in the background
 
 A monitor does not outlive a loss: the loss gave its `Down`. A monitor made while the process's node is out of reach or not listed gives its `Down` with `Unreachable` once the dial has failed. A `send` or a `kill` to a process whose node is out of reach or not listed vanishes (§6.2).
 
-**A restart.** A restart (§6.9) is told by the restarting process's node to each other node with a process that monitors the restarting one when the restart reads them, after it has ended its calls (§6.9): a watcher's node, whose runtime holds the watcher's monitor, and a caller's whose call's end has not reached it (§6.6). Each node told delivers `Restarted` through the wraps of the service monitors it holds and answers once every delivery has ended, at once where it holds none; how the asking and the answer cross is §12.6's, and nothing of the wait reaches the new run. The restart waits for each answer as it waits for a wrap on its own node; a loss, or the node's end (**Its start and its end**), ends the wait.
+**A restart.** A restart (§6.9) is told by the restarting process's node to each other node with a process that monitors the restarting one when the restart reads them, after it has ended its calls (§6.9): a watcher's node, whose runtime holds the watcher's monitor, and a caller's whose call's end has not reached it (§6.6). Each node told delivers `Restarted` through the wraps of the restart monitors it holds and answers once every delivery has ended, at once where it holds none; how the asking and the answer cross is §12.6's, and nothing of the wait reaches the new run. The restart waits for each answer as it waits for a wrap on its own node; a loss, or the node's end (**Its start and its end**), ends the wait.
 
 A loss ends the wait on both sides: the restarting process goes on, and the node that lost the connection ends its deliveries of `Restarted` for the peer's processes not yet placed, as it ends the monitors they deliver for, so no `Down` follows the loss's (**A loss**).
 
@@ -1241,14 +1241,14 @@ type Ordering = Less | Equal | Greater
 
 type Down = Down(process : Process, reason : Reason, site : String)
 
-type Reason = Returned | Killed | ProgramEnd | Fault(String) | Unknown | Unreachable | Restarted // Restarted to a service monitor alone, §6.9
+type Reason = Returned | Killed | ProgramEnd | Fault(String) | Unknown | Unreachable | Restarted // Restarted to a restart monitor alone, §6.9
 
 type RestartLimit = RestartLimit(restarts : Int, within : Int) | Unlimited // within in milliseconds, §6.9
 
 type Path = Path(String) // in the runtime's syntax
 ```
 
-`Unreachable` is given by a monitor on a process of another node alone (§6.9, §8.7), and `Restarted` by a service monitor alone (§6.9); a `match` on a `Reason` covers each as any constructor (§5.9).
+`Unreachable` is given by a monitor on a process of another node alone (§6.9, §8.7), and `Restarted` by a restart monitor alone (§6.9); a `match` on a `Reason` covers each as any constructor (§5.9).
 
 ### 9.4 Built-in functions (§6, Appendix E.1)
 
@@ -1274,7 +1274,7 @@ Address.callForever : (Address(m), (Reply(a)) -> m) -> a
 answer              : (Reply(a), a) -> Unit
 restarting          : (RestartLimit, () -> Unit receiving n) -> () -> Unit receiving n
 monitor             : (Process, (Down) -> m) -> Unit receiving m
-monitorService      : (Process, (Down) -> m) -> Unit receiving m
+monitorRestarts     : (Process, (Down) -> m) -> Unit receiving m
 demonitor           : (Process) -> Unit
 kill                : (Process) -> Unit
 ```
@@ -1629,6 +1629,7 @@ Every technical term this report introduces, with a gloss and the section that d
 - **resource** — the address of a socket, a listener, a program the runtime started or an open file, or a `Clock.Alarm`; a library's is a foreign type. §3.11.
 - **restart** — `restarting`'s run of its function again after a fault, or when a `Supervisor` asks, in the same process with its address, its mailbox emptied. §6.9.
 - **restart limit** — `RestartLimit(restarts, within)`, how many faults a restarting function or a group takes within a time, or `Unlimited`. §6.9, Appendix E.22.
+- **restart monitor** — `monitorRestarts(p, wrap)`; a monitor that also sends `wrap(d)` with the reason `Restarted` at each restart of `p`, and stands until `p` dies. §6.9, §9.5.
 - **rigid** — of a type variable an annotation names, which means every type its inferred restrictions admit. §3.9.
 - **root package** — the package whose manifest a job reads: the directory `--package-dir` names, or without that option the directory the job is started in, where it holds a manifest and the job is given no file or directory, or one under it, and otherwise the installation's package. §11.9.
 - **runner** — what `ern run`, `ern test` and `ern shell` start: it starts the system processes and calls the entry point. §11.2.
@@ -1641,7 +1642,6 @@ Every technical term this report introduces, with a gloss and the section that d
 - **sequence** — a container with order and position, a list, whose vocabulary adds `reverse`, `take` and the rest. Appendix E.0.
 - **service** — a top-level binding that holds a process's address, §6.5; to the node's peers, a `Peer.Service(m)`, the service's name at its message type, under which its address is offered and found, §8.7, Appendix E.27.
 - **service binding** — the top-level binding that a service is, which grants the permission its address is to the modules that see it. §6.5.
-- **service monitor** — `monitorService(p, wrap)`; a monitor that also sends `wrap(d)` with the reason `Restarted` at each restart of `p`, and stands until `p` dies. §6.9, §9.5.
 - **session** — a shell's run on a node: its declarations, their scope and its inputs' processes; a node has many at once, each with a number. §11.2.
 - **session's own process** — a process the shell runs to serve a session, the session's, its reader's, its screen's, its local half's or an input's, which `Process.live` leaves out. §11.2, Appendix E.21.
 - **shape rule** — one of the rules that give a function its shape, in the standard library and in every library. Appendix E.0.

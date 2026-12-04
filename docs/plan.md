@@ -75,7 +75,7 @@ waits for comes, before whatever is in hand then.
 | 4 | the round, items 176 and 177, an area at a time, each with the items under it in the order they stand | open since 2026-12-03, in its library area | |
 | 4a | Processes, with item 174 | its families decided; item 174 built | |
 | 4b | The language's rules, with items 200, 169, 170, 171 and 201 | its families and principle 2's text decided; the five items built | |
-| 4c | The library, with items 175, 202, 205, 213, 214, 206, 207, 210, 204 and 215 | item 176's families decided; the ten items built; item 177's *the library's names* and *the library's promises* left | |
+| 4c | The library, with items 175, 202, 205, 213, 214, 206, 207, 210, 204, 215, 216 and 217 | item 176's and item 177's families decided; the first ten items built; items 216 and 217 to build, in turn | |
 | 4d | The toolchain, the shell and the documents, with items 208, 209, 211, 172, 173 and 203 | its family of an error's help decided, before the library's area closed, for issues 16 and 19; items 208, 209 and 211 built | |
 | 5 | the release | | *The release*'s step 1 |
 
@@ -169,10 +169,7 @@ evidence (the log's *The First Hour Before the Tag*). It opened on the user's wo
     *P2 35*, *P3 Rules that buy little*, *P1 16, K 9, K Kept*;
   - which page owns a fact, *U1 12*, *N 18*, *U1 20, N Leftovers*, *N 23, M27, M28, M29,
     L26, U2 18, N Leftovers*, *U2 17*, *U2 15*, *M12*;
-  - the library's names, *P2 31*, *P2 33*, *P2 32*, *U1 15*, *N Names*, *N Names*, *N
-    Names, E3 L1*, *N 29*;
   - what the guides show, *N 17*, *L27*, *L6*;
-  - the library's promises, *P2 27*, *E1 C3*;
   - Appendix H, *P3 12*;
   - a second way, *P1 4*, *U1 17*, *P3 11*;
   - alone, *E3 C7*, *N 7*.
@@ -192,7 +189,6 @@ evidence (the log's *The First Hour Before the Tag*). It opened on the user's wo
   - the report's recuts, *P 11, K 14, K Kept*, *P Copies, K 19, K Kept*, *P 8, P Copies*, *P
     Copies* on §4.8's help, "operator" in two senses, and the round's *4*, "form" and
     "primitive" for one thing;
-  - the library's names, the ten *N Names* and *N 19*;
   - which page owns a fact, *N Kept, M Things kept, N 6*;
   - the guides' recuts, *M 8*, *N 10*, *N 12*, *N 15*, *N Kept*;
   - what the guides show, *M 10*, *L 6*;
@@ -201,8 +197,9 @@ evidence (the log's *The First Hour Before the Tag*). It opened on the user's wo
 
   Decided: processes, monitors and waits (*The Round Opens, and Its Processes Family*); the
   type rules, with *K 3* and *K 5* (*The Round's Language Rules Family*); an error's help,
-  with issues 16 and 19 (*The Round's Error Help Family*); and principle 2's standing text
-  (*Principle 2 in Three Cases*).
+  with issues 16 and 19 (*The Round's Error Help Family*); principle 2's standing text
+  (*Principle 2 in Three Cases*); and the library's names and promises, the two reviews'
+  lines both (*The Round's Library Names Family*).
 
 #### Processes
 
@@ -227,8 +224,9 @@ is left of the area.
 
 #### The library
 
-Item 176's *the library's functions* and *the system's modules and the terminal*, item 177's
-*the library's names* and *the library's promises*, and:
+Item 176's *the library's functions* and *the system's modules and the terminal* and item
+177's *the library's names* and *the library's promises* are decided. What is left of the
+area is items 216 and 217, built in turn.
 
 - **175. What `Markdown` gives a tool that reports a line**, issue 20 (the log's *What
   `Markdown` Gives a Tool That Reports a Line, Built*).
@@ -248,6 +246,18 @@ Item 176's *the library's functions* and *the system's modules and the terminal*
 - **204. Whether a socket's buffer grows as it is read** (the log's *A Socket's Buffer
   Grows With the Rate It Is Read, Built*).
 - **215. The inlines' text**, feedback 356 (the log's *The Inlines' Text, Built*).
+- **216. The library's names**, decided with the user on 2026-12-04 (the log's *The Round's
+  Library Names Family*), built by one agent from the report at the commit that decided
+  them: `monitorService` is `monitorRestarts`, and a service monitor a restart monitor;
+  `Os.environment` is `Os.getEnv`; `Uri.encode` and `decode` are `percentEncode` and
+  `percentDecode`; `adapted`'s parameter is `convert`, and the prelude's comment on its
+  parameters' names says what holds; `Path.isAbsolute` is Ernest over `Bytes.startsWith`; and
+  each exported function of `OrderedMap` and `OrderedSet` names its parameters. The code, the
+  guides, the tour, the examples, the design notes and the known issues follow, and
+  CHANGES.md gains its lines.
+- **217. The helps of the library's names**, decided with item 216: §11.5's helps for an
+  unknown `String.take`, `Bytes.take`, `List.takeWhile`, `List.dropWhile` and `show`, built by
+  one agent once item 216 is committed.
 
 #### The toolchain, the shell and the documents
 
@@ -354,9 +364,10 @@ tests run on the published release:
 3. ernest-http, which item 179 makes, readies its release on its floor, its archive first
    tried by Ernest's session as item 179 says, and releases before ernest-httpd, whose
    manifest names `http` (*ernest-http Before ernest-httpd*). Its head waits unpushed
-   until then.
+   until then. Its session is told that `Uri.decode` is `Uri.percentDecode` (item 216).
 4. ernest-httpd and ernest-epx release. ernest-httpd's session is told of the release's
-   archive, `readRange` gone (item 186); ernest-epx's was told on 2026-12-02 that it
+   archive, `readRange` gone (item 186) and `Os.getEnv` and `Uri.percentDecode` in place of
+   `Os.environment` and `Uri.decode` (item 216); ernest-epx's was told on 2026-12-02 that it
    releases on 0.13.0 (*ernest-epx Told of Its Release*).
 
 **6. The deploy**, the first from `site/deploy/` (the log's *The Site's Deployment
