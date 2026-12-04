@@ -1424,7 +1424,7 @@ Regular expressions over the host's `re`. The pattern language is PCRE2's as the
 
 `compile(text)` answers the `Pattern`, or `Left(Error(message, at))` for a text that is no pattern: `message` is the host's, `missing closing parenthesis`, and `at` is the index of the grapheme the host points at, as E.5 counts, and the pattern's size where the host points past its end. A `Pattern` is a foreign type. It stays on its node (§3.11), and two compiled from one text are not equal (§3.10). A pattern a program writes is a top-level `let`, compiled once (§8.5).
 
-`contains(text, pattern)` is whether the pattern matches anywhere in the text. `find` answers the first match and `findAll` every match, in the text's order. A `Match` holds the `text` matched and its `groups`, one entry for each group of the pattern, in the pattern's order: `None` for a group that took no part in the match, and `[]` for a pattern with no group. An empty match is a match, and the next match is looked for a character on: `x*` finds three matches in `"aé"`, each empty.
+`contains(text, pattern)` is whether the pattern matches anywhere in the text. `find` answers the first match and `findAll` every match, in the text's order. A `Match` holds the `text` matched and its `groups`, one entry for each group of the pattern, in the pattern's order: `None` for a group that took no part in the match, and `[]` for a pattern with no group. An empty match is a match, and the next match is looked for a code point on: `x*` finds three matches in `"aé"`, each empty.
 
 `replace(text, pattern, f)` is the text with every match, an empty one among them, replaced by what `f` answers for it. `f` is called once for each match, in the text's order, and its answer is written as it stands.
 
@@ -1434,7 +1434,7 @@ The host bounds a match by the positions it may record to go back to, 10,000,000
 
 A pattern's own bound on a match's depth, `(*LIMIT_DEPTH=n)`, faults so too where it is passed. The host tells of no bound on a match's memory, `(*LIMIT_HEAP=n)`: where a pattern sets one and a match passes it, the functions answer as for no match, and where the match had run long the host ends the process, which a run reports as a fault with the host's term for its cause.
 
-A match or a group that begins or ends inside a character, as `\C` matches one byte, faults the caller of `find`, `findAll`, `replace` or `split` with `Fault("the pattern matched part of a character")`. `contains` cuts no text and answers `true` there.
+A match or a group that begins or ends inside a code point, as `\C` matches one byte, faults the caller of `find`, `findAll`, `replace` or `split` with `Fault("the pattern matched part of a character")`. `contains` cuts no text and answers `true` there.
 
 `compile` is a primitive over the host's `re:compile`, and whether a text has a match, its first match and its every match are primitives over the host's `re:run`, written in the host's language (E.0 rule 1). The rest is Ernest over them, `replace` and `split` among it, since the host's own two tell of no bound passed.
 

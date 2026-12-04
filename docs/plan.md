@@ -149,7 +149,7 @@ before whatever is in hand then. An item that closes moves to *Closed*.
 | 9 | the round, items 176 and 177, an area at a time, each with the items under it in the order they stand | open since 2026-12-03, in its first area | |
 | 9a | Processes, with item 174 | its families decided; item 174 built, waiting on the release; item 113 closed | |
 | 9b | The language's rules, with items 200, 169, 170, 171 and 201 | its families and principle 2's text decided; items 200, 169, 170 and 171 built, waiting on the release; item 181 closed; item 201 built, waiting on the release | |
-| 9c | The library, with items 175, 202, 204, 205, 206, 207, 210 and 212 | its families decided; items 202, 206 and 207 built, waiting on the release; item 210 decided | |
+| 9c | The library, with items 175, 202, 204, 205, 206, 207, 210 and 212 | its families decided; items 202, 206, 207 and 210 built, waiting on the release | |
 | 9d | The toolchain, the shell and the documents, with items 208, 209, 211, 1, 172, 173 and 203 | its family of an error's help decided, before the library's area closed, for issues 16 and 19; items 208 and 209 built, waiting on the release; item 211 waiting on its decision | |
 | 10 | 167, the map's square | its report to OTP written, to be filed on 2026-12-28 (`docs/otp_bugs.md`) | OTP's answer to report 28 |
 | 11 | 2, what a purge needs | the forms kept compact built, what could still be built measured, its proposal maturing with a recommendation | the milestone's end, where it is decided with the user |
@@ -177,9 +177,8 @@ their families and principle 2's text are decided (*The Round's Language Rules F
 *Principle 2 in Three Cases*), items 200, 169, 170, 171 and 201 are built, and item 181
 is closed (*Two Visibilities Stand*). The library's area is in hand: its two families are
 decided (*The Round's Library Functions Family*, *The Round's System Modules Family*), and
-items 202, 206 and 207 are built. The toolchain's family of an error's help is decided
-(*The Round's Error Help Family*), and items 208 and 209 are built. Items 210 and 175 are next, and item 211 waits on the
-user's decision.
+items 202, 206, 207 and 210 are built. The toolchain's family of an error's help is decided
+(*The Round's Error Help Family*), and items 208 and 209 are built. Item 175 is next, and item 211 waits on the user's decision.
 
 Items 179, 199, 198, 183, 182, 186, 174, 169, 200, 170, 171, 201, 202, 206, 207 and 208
 wait on the release, item 185 on its date and item 4 on ernest-httpd's proposal.
@@ -652,10 +651,17 @@ Item 176's *the library's functions* and *the system's modules and the terminal*
   that fails reads `...Fatal - Bad Certificate selfsigned_peer` where the reason stood
   on a second line; and issue 51 is answered when it is out.
 - **210. A pattern matches code points**, issue 52 of Ernest's tracker, ernest-template's,
-  decided with the user on 2026-12-04 (the log's *A Pattern Matches Code Points*).
-  `Regex.contains` found `e` in `"e\u{301}"`, where `String.contains` does not, and G.13
-  said only that a pattern matches characters. G.13 says that a pattern matches code
-  points, and a match may begin or end inside a grapheme; a test holds it. Being built.
+  decided with the user and built on 2026-12-04 (the log's *A Pattern Matches Code
+  Points* and *A Pattern Matches Code Points, Built*). `Regex.contains` found `e` in
+  `"e\u{301}"`, where `String.contains` does not, and G.13 said only that a pattern
+  matches characters. G.13 says that a pattern matches code points, and a match may
+  begin or end inside a grapheme; a case of the library's holds it, and the library's
+  page says it.
+
+  What is left is the release's, one line of its note among the changes: G.13 and
+  `Regex`'s page say that a pattern matches code points, so a match may begin or end
+  inside a grapheme, where `String`'s searches match whole graphemes; and issue 52 is
+  answered when it is out.
 - **204. Whether a socket's buffer grows as it is read**, from the known issues, taken up
   on 2026-12-03 (the log's *The Known Issues Read Before the Release*).
   `ern_tcp_tests:buffers_as_read_test` holds E.18's sentence that a socket's buffer for
