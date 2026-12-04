@@ -439,7 +439,7 @@ The shell shows documentation rendered for the terminal rather than as the Commo
 
 #### 11.2.13 Signatures
 
-Inside a call, where no name at the cursor is documented, it shows the callee's signature with its parameters as declared and the one at the cursor marked, in cyan where the shell colors and between asterisks where it does not; inside a constructor, its fields, the one whose value is at the cursor marked. The call is found wherever the input stands, in a `let`, a declaration, or a command's argument. A callee that is not a function has no signature, and nothing is shown.
+Inside a call, where no name at the cursor is documented, it shows the callee's signature with its parameters as declared, each named as §11.4 names it, and the one at the cursor marked, in cyan where the shell colors and between asterisks where it does not; inside a constructor, its fields, the one whose value is at the cursor marked. The call is found wherever the input stands, in a `let`, a declaration, or a command's argument. A callee that is not a function has no signature, and nothing is shown.
 
 What `Tab` and `Shift-Tab` show stands in the region under the input, and the next key takes it away. A line wider than the screen wraps. What is shown takes rows from an input that leaves it too few, and leaves the input at least half the rows under what programs have written; the input is then drawn as one taller than the screen is (**Editing**). The lines the screen has no room for are counted on its last row: `and 7 more`.
 

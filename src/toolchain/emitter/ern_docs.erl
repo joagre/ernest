@@ -3,7 +3,7 @@
 %% read: how it is built from a checked module, and how it is read back.
 -module(ern_docs).
 
--export([chunk_name/0, read/1, build/4, member_form/4, member_heading/3]).
+-export([chunk_name/0, read/1, build/4, member_form/4, member_heading/3, page_params/1]).
 
 -include_lib("parser/include/ern_ast.hrl").
 -include_lib("checker/include/ern_types.hrl").
@@ -105,12 +105,13 @@ doc_signature(Declaration, none, Prefix, Env) ->
      || Line <- string:split(signature(Declaration, Prefix, Env), "\n", all)].
 
 member_signature(Member, Params, Scheme, Env) ->
-    {_, Form} = member_form(Member, param_names(Params), Scheme, ern_typecheck:type_state(Env)),
+    {_, Form} = member_form(Member, ern_typecheck:param_names(Params), Scheme,
+                            ern_typecheck:type_state(Env)),
     [unicode:characters_to_binary(Form)].
 
 %% Report §11.4: a member's form, as a program writes it at its type, from
-%% its scheme and its parameters' names, `_` for a pattern: the member
-%% applied to the names, then its result type and its requirement,
+%% its scheme and its parameters' names (ern_typecheck:param_names/1): the
+%% member applied to the names, then its result type and its requirement,
 %% `compare(left, right) : Ordering needs a.compare`, `left + right : Int`,
 %% `-int : Int`; and its type as its first parameter has it, `Stack(a)`,
 %% which `:browse` names its members under (§11.2). The types are printed
@@ -143,6 +144,18 @@ member_heading(Member, #scheme{type = {tfn, Operands, _, _}} = Scheme, TypeState
                       {Operator, [Left, Right]} -> [Left, " ", atom_to_list(Operator), " ", Right]
                   end).
 
+%% Report §11.4, §11.2: a function's parameters' names as its page writes
+%% them beside their types, for ern_types:format_call/4, one written as a
+%% pattern with no `as` as `_`, `_ : Plan`, where format_call/4 writes a
+%% `_` as its type alone; the page's head, `:browse`, `:doc` and
+%% `Shift-Tab`'s signature write a function's parameters so.
+-spec page_params([atom()]) -> [atom() | {written, string()}].
+page_params(Names) ->
+    [case Named of
+         '_' -> {written, "_"};
+         _ -> Named
+     end || Named <- Names].
+
 %% The parameter list as the module writes it, for the shell's completion,
 %% and a type's documented parts, for a reader that renders them itself;
 %% `private` marks a declaration the module does not export (report §11.4),
@@ -150,9 +163,9 @@ member_heading(Member, #scheme{type = {tfn, Operands, _, _}} = Scheme, TypeState
 %% (§4.4), whose doc blocks `ern test` runs the examples of (§11.2) and a
 %% page leaves out.
 doc_meta(#fn_declaration{params = Params, scheme = Scheme}, Member, Env) ->
-    member_meta(param_names(Params), Member, Scheme, Env);
+    member_meta(ern_typecheck:param_names(Params), Member, Scheme, Env);
 doc_meta(#foreign_fn_declaration{params = Params, scheme = Scheme}, Member, Env) ->
-    member_meta(param_names(Params), Member, Scheme, Env);
+    member_meta(ern_typecheck:param_names(Params), Member, Scheme, Env);
 doc_meta(#type_declaration{constructors = Constructors}, none, _) ->
     #{items => [constructor_item(Constructor) || Constructor <- Constructors]};
 doc_meta(#abstract_declaration{declaration = #type_declaration{constructors = Constructors}},
@@ -172,12 +185,6 @@ member_meta(Names, {TypeQualifiedName, Member}, Scheme, Env) ->
     #{params => Names,
       member => #{type => lists:last(TypeQualifiedName), name => Member,
                   heading => unicode:characters_to_binary(Heading)}}.
-
-%% A parameter's name as written; one that is not a plain variable shows
-%% as `_`, since the shell completes names and has no source to quote.
-param_names(Params) ->
-    [case Pattern of #p_var{name = Name} -> Name; _ -> '_' end
-     || #param{pattern = Pattern} <- Params].
 
 constructor_item(#constructor{doc = Doc, name = Name, fields = Fields}) ->
     #{kind => constructor, name => Name, doc => doc_or_none(Doc),
@@ -240,13 +247,9 @@ signature(#foreign_type_declaration{name = Name, params = Params, equality = Equ
                        end || {Param, Written} <- lists:zip(Params, Equality)])]).
 
 %% Report §11.4: a function's head, `List.take(list : List(a), count : Int)
-%% : List(a)`, as `Shift-Tab` prints a signature, its parameters named, one
-%% written as a pattern as `_`, `_ : Plan`.
+%% : List(a)`, each parameter named beside its type (page_params/1).
 head(Prefix, Name, Params, Scheme, Env) ->
-    Names = [case Named of
-                 '_' -> {written, "_"};
-                 _ -> Named
-             end || Named <- param_names(Params)],
+    Names = page_params(ern_typecheck:param_names(Params)),
     {Head, Marked, Rest} = ern_types:format_call(Scheme, Names, length(Names),
                                                  ern_typecheck:type_state(Env)),
     text([Prefix, atom_to_list(Name), Head, Marked, Rest]).

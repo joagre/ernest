@@ -2251,11 +2251,9 @@ member_lines([{Type, Form} | Rest], _) ->
 
 value_line(QualifiedName, #scheme{type = {tfn, _, _, _}} = Scheme, Params, TypeState)
   when is_list(Params) ->
-    %% report §11.4: a parameter written as a pattern is `_ : Plan`
-    Written = [case Param of
-                   '_' -> {written, "_"};
-                   _ -> Param
-               end || Param <- Params],
+    %% report §11.4: a parameter written as a pattern with no `as` is
+    %% `_ : Plan`
+    Written = ern_docs:page_params(Params),
     {Head, Marked, Rest} = ern_types:format_call(Scheme, Written, length(Written), TypeState),
     [ern_namespace:text(QualifiedName), Head, Marked, Rest];
 value_line(QualifiedName, Scheme, _, TypeState) ->
@@ -2685,7 +2683,13 @@ call_signature(Namespace, Name, Argument) ->
     %% type is not a function's
     case scheme_of(Session, Text) of
         {ok, Scheme, Env} ->
-            Params = parameters(Session, Namespace, Name),
+            %% report §11.2, §11.4: each parameter named as the page names
+            %% it, `_ : Plan` for a pattern with no `as`; a value of a
+            %% function type, which no declaration names, has none
+            Params = case parameters(Session, Namespace, Name) of
+                         none -> none;
+                         Declared -> ern_docs:page_params(Declared)
+                     end,
             {Head, Marked, Rest} = ern_types:format_call(Scheme, Params, Argument,
                                                          ern_typecheck:type_state(Env)),
             {'Some', {unicode:characters_to_binary([Text, Head]),
@@ -3019,7 +3023,10 @@ session_shown(Key, QualifiedName, Session) ->
             {_, Form} = member_form(Name, Params, Scheme, TypeState),
             {ern_docs:member_heading(Name, Scheme, TypeState), [Form]};
         {{ok, Scheme}, Params} when is_list(Params) ->
-            {Head, Marked, Rest} = ern_types:format_call(Scheme, Params, length(Params),
+            %% report §11.4: a parameter written as a pattern with no `as`
+            %% is `_ : Plan`, as the page writes it
+            Written = ern_docs:page_params(Params),
+            {Head, Marked, Rest} = ern_types:format_call(Scheme, Written, length(Written),
                                                          TypeState),
             [unicode:characters_to_list([name_text(Key), Head, Marked, Rest])];
         _ ->
@@ -3062,8 +3069,12 @@ module_signature(Session, QualifiedName, value) ->
             Params = parameters(Session, lists:droplast(QualifiedName), lists:last(QualifiedName)),
             Line = case is_list(Params) of
                        true ->
+                           %% report §11.4: a parameter written as a pattern
+                           %% with no `as` is `_ : Plan`, as the page writes it
+                           Written = ern_docs:page_params(Params),
                            {Head, Marked, Rest} =
-                               ern_types:format_call(Scheme, Params, length(Params), TypeState),
+                               ern_types:format_call(Scheme, Written, length(Written),
+                                                     TypeState),
                            [Text, Head, Marked, Rest];
                        false ->
                            [Text, " : ", ern_types:format_scheme(Scheme, TypeState)]

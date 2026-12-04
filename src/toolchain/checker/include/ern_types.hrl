@@ -121,7 +121,7 @@
 %% reaches one; a derived `compare`'s kind is derived, since it is exported
 %% with its type (§11.5)
 %% params: the names each exported function's declaration gives its
-%% parameters, `_` for a pattern, #{qualified_name() => [atom()]}, by which
+%% parameters, as §11.4 names them, #{qualified_name() => [atom()]}, by which
 %% a dependent's call short of arguments names those it lacks (§11.5)
 %% lets: the qualified names among `values` that were declared with `let`,
 %% which the emitter calls through their getter (report §4.6, §8.5)

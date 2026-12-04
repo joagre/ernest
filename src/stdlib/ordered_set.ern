@@ -99,16 +99,12 @@ fn oneOfEach(sorted : List(a)) : List(a) needs a.compare =
 /// #(OrderedSet.size(OrderedSet.fromList([1, 1, 2])), OrderedSet.isEmpty(OrderedSet.empty))
 /// // => #(2, true)
 /// ```
-export fn size(set : Set(a)) : Int = {
-    let Set(list) = set;
+export fn size(Set(list) as set : Set(a)) : Int =
     List.size(list)
-}
 
 /// `true` for the set with no elements.
-export fn isEmpty(set : Set(a)) : Bool = {
-    let Set(list) = set;
+export fn isEmpty(Set(list) as set : Set(a)) : Bool =
     List.isEmpty(list)
-}
 
 /// `true` when an element the order calls `Equal` to `element` is in the set.
 ///
@@ -118,10 +114,8 @@ export fn isEmpty(set : Set(a)) : Bool = {
 /// OrderedSet.contains(OrderedSet.fromList([1, 3]), 3)
 /// // => true
 /// ```
-export fn contains(set : Set(a), element : a) : Bool needs a.compare = {
-    let Set(list) = set;
+export fn contains(Set(list) as set : Set(a), element : a) : Bool needs a.compare =
     has(list, element)
-}
 
 fn has(list : List(a), element : a) : Bool needs a.compare =
     match list {
@@ -144,10 +138,8 @@ fn has(list : List(a), element : a) : Bool needs a.compare =
 /// OrderedSet.toList(OrderedSet.put(OrderedSet.fromList([1, 3]), 2))
 /// // => [1, 2, 3]
 /// ```
-export fn put(set : Set(a), element : a) : Set(a) needs a.compare = {
-    let Set(list) = set;
+export fn put(Set(list) as set : Set(a), element : a) : Set(a) needs a.compare =
     Set(inserted(list, element))
-}
 
 fn inserted(list : List(a), element : a) : List(a) needs a.compare =
     match list {
@@ -170,10 +162,8 @@ fn inserted(list : List(a), element : a) : List(a) needs a.compare =
 /// OrderedSet.toList(OrderedSet.remove(OrderedSet.fromList([1, 2]), 1))
 /// // => [2]
 /// ```
-export fn remove(set : Set(a), element : a) : Set(a) needs a.compare = {
-    let Set(list) = set;
+export fn remove(Set(list) as set : Set(a), element : a) : Set(a) needs a.compare =
     Set(List.filter(list, fn(other) = compare(element, other) != Equal))
-}
 
 /// The set of `f`'s result for each element, met in order, in the order of the
 /// results' type. Two results that order calls `Equal` become one, so the
@@ -185,10 +175,9 @@ export fn remove(set : Set(a), element : a) : Set(a) needs a.compare = {
 /// OrderedSet.toList(OrderedSet.map(OrderedSet.fromList([2, 1]), fn(n) = n * 10))
 /// // => [10, 20]
 /// ```
-export fn map(set : Set(a), f : (a) -> b receiving e) : Set(b) receiving e needs b.compare = {
-    let Set(list) = set;
+export fn map(Set(list) as set : Set(a),
+              f : (a) -> b receiving e) : Set(b) receiving e needs b.compare =
     fromList(List.map(list, f))
-}
 
 /// The elements `keep` holds for, in order.
 ///
@@ -198,10 +187,8 @@ export fn map(set : Set(a), f : (a) -> b receiving e) : Set(b) receiving e needs
 /// OrderedSet.toList(OrderedSet.filter(OrderedSet.fromList([1, 2, 3]), fn(n) = n > 1))
 /// // => [2, 3]
 /// ```
-export fn filter(set : Set(a), keep : (a) -> Bool receiving e) : Set(a) receiving e = {
-    let Set(list) = set;
+export fn filter(Set(list) as set : Set(a), keep : (a) -> Bool receiving e) : Set(a) receiving e =
     Set(List.filter(list, keep))
-}
 
 /// The values of `f`'s `Some` results, as a set in the order of their type.
 ///
@@ -211,11 +198,9 @@ export fn filter(set : Set(a), keep : (a) -> Bool receiving e) : Set(a) receivin
 /// OrderedSet.toList(OrderedSet.filterMap(OrderedSet.fromList(["1", "x"]), String.toInt))
 /// // => [1]
 /// ```
-export fn filterMap(set : Set(a),
-                    f : (a) -> Optional(b) receiving e) : Set(b) receiving e needs b.compare = {
-    let Set(list) = set;
+export fn filterMap(Set(list) as set : Set(a),
+                    f : (a) -> Optional(b) receiving e) : Set(b) receiving e needs b.compare =
     fromList(List.filterMap(list, f))
-}
 
 /// The accumulator after `step` has seen each element in order, the accumulator
 /// first.
@@ -226,10 +211,10 @@ export fn filterMap(set : Set(a),
 /// OrderedSet.foldLeft(OrderedSet.fromList([1, 2]), 0, fn(sum, n) = sum + n)
 /// // => 3
 /// ```
-export fn foldLeft(set : Set(a), acc : b, step : (b, a) -> b receiving e) : b receiving e = {
-    let Set(list) = set;
+export fn foldLeft(Set(list) as set : Set(a),
+                   acc : b,
+                   step : (b, a) -> b receiving e) : b receiving e =
     List.foldLeft(list, acc, step)
-}
 
 /// Applies `f` to each element in order, for its effect.
 ///
@@ -241,10 +226,8 @@ export fn foldLeft(set : Set(a), acc : b, step : (b, a) -> b receiving e) : b re
 /// ```
 ///
 /// since 0.4.0
-export fn forEach(set : Set(a), f : (a) -> Unit receiving e) : Unit receiving e = {
-    let Set(list) = set;
+export fn forEach(Set(list) as set : Set(a), f : (a) -> Unit receiving e) : Unit receiving e =
     List.forEach(list, f)
-}
 
 /// `true` when `test` holds for some element.
 ///
@@ -255,17 +238,13 @@ export fn forEach(set : Set(a), f : (a) -> Unit receiving e) : Unit receiving e 
 ///   OrderedSet.all(OrderedSet.fromList([1]), fn(n) = n > 1))
 /// // => #(true, false)
 /// ```
-export fn any(set : Set(a), test : (a) -> Bool receiving e) : Bool receiving e = {
-    let Set(list) = set;
+export fn any(Set(list) as set : Set(a), test : (a) -> Bool receiving e) : Bool receiving e =
     List.any(list, test)
-}
 
 /// `true` when `test` holds for every element, and for the set with no
 /// elements.
-export fn all(set : Set(a), test : (a) -> Bool receiving e) : Bool receiving e = {
-    let Set(list) = set;
+export fn all(Set(list) as set : Set(a), test : (a) -> Bool receiving e) : Bool receiving e =
     List.all(list, test)
-}
 
 /// The first element in order that `test` holds for.
 ///
@@ -275,16 +254,13 @@ export fn all(set : Set(a), test : (a) -> Bool receiving e) : Bool receiving e =
 /// OrderedSet.find(OrderedSet.fromList([3, 1, 2]), fn(n) = n > 1)
 /// // => Some(2)
 /// ```
-export fn find(set : Set(a), test : (a) -> Bool receiving e) : Optional(a) receiving e = {
-    let Set(list) = set;
+export fn find(Set(list) as set : Set(a),
+               test : (a) -> Bool receiving e) : Optional(a) receiving e =
     List.find(list, test)
-}
 
 /// The elements, in order.
-export fn toList(set : Set(a)) : List(a) = {
-    let Set(list) = set;
+export fn toList(Set(list) as set : Set(a)) : List(a) =
     list
-}
 
 /// The first element in order, or `None` for the set with no elements. It is
 /// never `None` for a set that is not empty.
@@ -298,19 +274,15 @@ export fn toList(set : Set(a)) : List(a) = {
 /// ```
 ///
 /// since 0.11.0
-export fn minimum(set : Set(a)) : Optional(a) = {
-    let Set(list) = set;
+export fn minimum(Set(list) as set : Set(a)) : Optional(a) =
     List.get(list, 0)
-}
 
 /// The last element in order, or `None` for the set with no elements. It is
 /// never `None` for a set that is not empty. It takes time linear in the size.
 ///
 /// since 0.11.0
-export fn maximum(set : Set(a)) : Optional(a) = {
-    let Set(list) = set;
+export fn maximum(Set(list) as set : Set(a)) : Optional(a) =
     List.last(list)
-}
 
 /// The elements of both.
 ///
@@ -320,11 +292,8 @@ export fn maximum(set : Set(a)) : Optional(a) = {
 /// OrderedSet.toList(OrderedSet.union(OrderedSet.fromList([1]), OrderedSet.fromList([2])))
 /// // => [1, 2]
 /// ```
-export fn union(set : Set(a), other : Set(a)) : Set(a) needs a.compare = {
-    let Set(list) = set;
-    let Set(others) = other;
+export fn union(Set(list) as set : Set(a), Set(others) as other : Set(a)) : Set(a) needs a.compare =
     Set(merged(list, others))
-}
 
 fn merged(list : List(a), other : List(a)) : List(a) needs a.compare =
     match #(list, other) {
@@ -349,11 +318,9 @@ fn merged(list : List(a), other : List(a)) : List(a) needs a.compare =
 ///                                           OrderedSet.fromList([2, 3])))
 /// // => [2]
 /// ```
-export fn intersection(set : Set(a), other : Set(a)) : Set(a) needs a.compare = {
-    let Set(list) = set;
-    let Set(others) = other;
+export fn intersection(Set(list) as set : Set(a),
+                       Set(others) as other : Set(a)) : Set(a) needs a.compare =
     Set(shared(list, others))
-}
 
 fn shared(list : List(a), other : List(a)) : List(a) needs a.compare =
     match #(list, other) {
@@ -378,11 +345,9 @@ fn shared(list : List(a), other : List(a)) : List(a) needs a.compare =
 ///                                         OrderedSet.fromList([2, 3])))
 /// // => [1]
 /// ```
-export fn difference(set : Set(a), other : Set(a)) : Set(a) needs a.compare = {
-    let Set(list) = set;
-    let Set(others) = other;
+export fn difference(Set(list) as set : Set(a),
+                     Set(others) as other : Set(a)) : Set(a) needs a.compare =
     Set(remaining(list, others))
-}
 
 fn remaining(list : List(a), other : List(a)) : List(a) needs a.compare =
     match #(list, other) {
@@ -406,11 +371,9 @@ fn remaining(list : List(a), other : List(a)) : List(a) needs a.compare =
 /// OrderedSet.isSubset(OrderedSet.fromList([1]), OrderedSet.fromList([1, 2]))
 /// // => true
 /// ```
-export fn isSubset(set : Set(a), other : Set(a)) : Bool needs a.compare = {
-    let Set(list) = set;
-    let Set(others) = other;
+export fn isSubset(Set(list) as set : Set(a),
+                   Set(others) as other : Set(a)) : Bool needs a.compare =
     isWithin(list, others)
-}
 
 fn isWithin(list : List(a), other : List(a)) : Bool needs a.compare =
     match #(list, other) {

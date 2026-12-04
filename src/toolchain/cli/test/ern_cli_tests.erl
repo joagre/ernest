@@ -6874,6 +6874,25 @@ doc_test() ->
     ?assertEqual(1, ern(["doc", "--source-root", Dir,
                          write(Dir, "bad.ern", "export fn f() : Int = \"s\"\n")])).
 
+%% report §11.4, §5.10: a parameter written as a pattern is named by the
+%% name its `as` gives the whole, in parentheses or not, and by `_` where it
+%% has none, and a member's operand as a function's parameter is
+doc_as_parameter_test() ->
+    Dir = tmp(),
+    File = write(Dir, "bags.ern",
+                 "export type Bag = Bag(List(Int))\n"
+                 "export fn count(Bag(items) as bag : Bag) : Int = List.size(items)\n"
+                 "export fn total((Bag(items) as bag) : Bag, Bag(more) : Bag) : Int =\n"
+                 "    List.size(items) + List.size(more)\n"
+                 "export fn Bag.+(Bag(items) as left : Bag, Bag(more) : Bag) : Bag =\n"
+                 "    Bag(items <> more)\n"),
+    ?assertEqual(0, ern(["doc", "--source-root", Dir, File])),
+    Output = captured(),
+    Expect = fun(Text) -> ?assertMatch({_, _}, binary:match(Output, Text)) end,
+    Expect(<<"## Bags.count\n\n```ernest\nBags.count(bag : Bag) : Int\n```\n">>),
+    Expect(<<"## Bags.total\n\n```ernest\nBags.total(bag : Bag, _ : Bag) : Int\n```\n">>),
+    Expect(<<"## Bags.Bag + Bags.Bag\n\n```ernest\nleft + _ : Bag\n```\n">>).
+
 %% report §11.1, §11.4: the documentation comes from the compiled module,
 %% so `ern doc` on a .erc writes what it writes on its source, and asking a
 %% source for its page writes nothing

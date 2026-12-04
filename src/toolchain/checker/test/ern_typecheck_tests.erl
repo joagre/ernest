@@ -8442,6 +8442,45 @@ a_call_short_of_arguments_test() ->
                                "    fn add(a : Int, b : Int) : Int = a;\n"
                                "    match x { Some(add) -> add(1) | None -> 0 }\n}\n")).
 
+%% report §11.5, §11.4, §5.10: a call short of arguments names a parameter
+%% written as a pattern by the name its `as` gives the whole, in
+%% parentheses or not, the module's own, another module's and a local
+%% fn's; one with no `as` still keeps the help that there is no partial
+%% application
+a_call_short_of_an_as_parameter_test() ->
+    Help = fun(Text) -> (diagnostic(Text))#diagnostic.help end,
+    Lacks = fun(Params) -> "a call supplies all the arguments; this one lacks " ++ Params end,
+    Partial = "a call supplies all the arguments; there is no partial application",
+    ?assertEqual(Lacks("`pair : #(Int, Int)`"),
+                 Help("fn add(n : Int, #(a, b) as pair : #(Int, Int)) : Int = n + a\n"
+                      "fn f() : Int = add(1)\n")),
+    ?assertEqual(Lacks("`pair : #(Int, Int)`"),
+                 Help("fn add(n : Int, (#(a, b) as pair) : #(Int, Int)) : Int = n + a\n"
+                      "fn f() : Int = add(1)\n")),
+    ?assertEqual(Lacks("`pair : #(Int, Int)` and `n : Int`"),
+                 Help("fn add(#(a, b) as pair : #(Int, Int), n : Int) : Int = n + a\n"
+                      "fn f() : Int = add()\n")),
+    ?assertEqual(Partial, Help("fn add(n : Int, #(a, b) : #(Int, Int)) : Int = n + a\n"
+                               "fn f() : Int = add(1)\n")),
+    ?assertEqual(Lacks("`pair : #(Int, Int)`"),
+                 Help("fn f() : Int = {\n"
+                      "    fn add(n : Int, #(a, b) as pair : #(Int, Int)) : Int = n + a;\n"
+                      "    add(1)\n}\n")),
+    {ok, _, Interface, _} =
+        ern_typecheck:check_string(['A'], "export type Bag = Bag(List(Int))\n"
+                                          "export fn size(Bag(items) as bag : Bag) : Int ="
+                                          " List.size(items)\n"
+                                          "export fn first(Bag(items) : Bag) : Int = 0\n"),
+    Remote = fun(Text) ->
+                     {ok, Declarations} = ern_parser:parse_string(Text),
+                     {error, [#diagnostic{help = Found}]} =
+                         ern_typecheck:check(['M'], Declarations,
+                                             [ern_interface:written(Interface)]),
+                     Found
+             end,
+    ?assertEqual(Lacks("`bag : A.Bag`"), Remote("fn f() : Int = A.size()\n")),
+    ?assertEqual(Partial, Remote("fn f() : Int = A.first()\n")).
+
 %% report §11.5, §4.2: an unknown name before a field's selection, which
 %% with its first letter in uppercase makes a qualified name that names
 %% something, has the help that writes that name; one whose qualified name

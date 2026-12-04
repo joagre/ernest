@@ -91,7 +91,7 @@ export let emptyStack = Stack([])
 /// The stack with the shape on top.
 ///
 /// since 0.2.0
-export fn push(Stack(shapes) : Stack, shape : Shape) : Stack =
+export fn push(Stack(shapes) as stack : Stack, shape : Shape) : Stack =
     Stack(shape :: shapes)
 
 /// The top shape and the stack without it, or `None` when the stack is
@@ -106,7 +106,7 @@ export fn push(Stack(shapes) : Stack, shape : Shape) : Stack =
 /// ```
 ///
 /// since 0.2.0
-export fn pop(Stack(shapes) : Stack) : Optional(#(Shape, Stack)) =
+export fn pop(Stack(shapes) as stack : Stack) : Optional(#(Shape, Stack)) =
     match shapes {
         [] -> None
       | top :: rest -> Some(#(top, Stack(rest)))

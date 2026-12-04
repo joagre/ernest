@@ -222,6 +222,35 @@ browse_pattern_parameter() ->
      || Said <- [<<"\nBank.toCents(_ : Bank.Money) : Int\n">>,
                  <<"\nBank.scaled(_ : Bank.Money, factor : Int) : Bank.Money\n">>]].
 
+%% report §11.2, §11.4, §5.10: `:browse` and `:doc` write a parameter written
+%% as a pattern as its page's code block does, by the name its `as` gives
+%% the whole, `money : Bank.Money`, and `_ : Bank.Money` where it has none, a
+%% module's function and one the session declares alike. A regression test:
+%% `:doc` wrote the type alone, `Bank.scaled(Bank.Money, factor : Int)`
+doc_as_parameter_test_() ->
+    ern_harness:counted_test({waits, 1}, fun doc_as_parameter/0).
+
+doc_as_parameter() ->
+    Dir = ern_helpers:tmp("ern_doc_as_"),
+    ok = file:write_file(filename:join(Dir, "bank.ern"),
+                         "export type Money = Money(Int)\n"
+                         "export fn toCents(Money(cents) as money : Money) : Int = cents\n"
+                         "export fn scaled(Money(cents) : Money, factor : Int) : Money ="
+                         " Money(cents * factor)\n"),
+    {0, Output} = source_root_session(Dir, ":load Bank\n:browse Bank\n"
+                                           ":doc Bank.toCents\n:doc Bank.scaled\n"
+                                           "fn cents(Bank.Money(c) as money : Bank.Money)"
+                                           " : Int = c\n"
+                                           "fn times(Bank.Money(c) : Bank.Money, n : Int)"
+                                           " : Int = c * n\n"
+                                           ":doc cents\n:doc times\n"),
+    [?assertMatch({Said, {_, _}}, {Said, binary:match(Output, Said)})
+     || Said <- [<<"\nBank.toCents(money : Bank.Money) : Int\n">>,
+                 <<"\n    Bank.toCents(money : Bank.Money) : Int\n">>,
+                 <<"\n    Bank.scaled(_ : Bank.Money, factor : Int) : Bank.Money\n">>,
+                 <<"\n    cents(money : Bank.Money) : Int\n">>,
+                 <<"\n    times(_ : Bank.Money, n : Int) : Int\n">>]].
+
 %% report §11.2: a `let` of the name `it` or `declarations` binds that name
 %% as any `let` does. A regression test: the input's binding was the bare
 %% name, so `let it = 5` printed as an expression, `:type let it = 5` was
@@ -6886,10 +6915,10 @@ front_end_test_() ->
 
 %% report §11.2, Appendix E.0 shape rule 6: `Shift-Tab`'s two answers from the
 %% front end. Inside a call, the callee's signature with its parameters as
-%% declared, in three parts around the one at the cursor, which the shell
-%% colors; the prelude's too, its parameters named for their roles;
-%% nothing outside a call. On a name, its page and beside it the version
-%% it appeared in, its own or its module's
+%% declared, each named as §11.4 names it, in three parts around the one at
+%% the cursor, which the shell colors; the prelude's too, its parameters
+%% named for their roles; nothing outside a call. On a name, its page and
+%% beside it the version it appeared in, its own or its module's
 signature() ->
     ?assertEqual({'Some', {<<"List.map(list : List(a), ">>, <<"f : (a) -> b receiving e">>,
                            <<") : List(b) receiving e">>}},
@@ -6897,6 +6926,11 @@ signature() ->
     ?assertEqual({'Some', {<<"send(address : Address(a), ">>, <<"message : a">>,
                            <<") : Unit">>}},
                  ern_shell:signature(<<"send(a, ">>)),
+    %% report §11.4, §5.10: a parameter written as a pattern by its `as`
+    ?assertEqual({'Some', {<<"OrderedSet.union(set : OrderedSet.Set(a), ">>,
+                           <<"other : OrderedSet.Set(a)">>,
+                           <<") : OrderedSet.Set(a) needs a.compare">>}},
+                 ern_shell:signature(<<"OrderedSet.union(s, ">>)),
     ?assertEqual('None', ern_shell:signature(<<"1 + ">>)),
     %% a callee that is no function has no signature; a regression test,
     %% where a system reference's showed its type glued to its name
@@ -6904,7 +6938,23 @@ signature() ->
     {'Some', {MapPage, MapVersion}} = ern_shell:documentation(<<"List.map">>),
     ?assertMatch({_, _}, binary:match(MapPage, <<"## List.map">>)),
     ?assertEqual({'Some', <<"0.1.0">>}, MapVersion),
-    ?assertMatch({'Some', {_, {'Some', <<"0.1.0">>}}}, ern_shell:documentation(<<"send">>)).
+    ?assertMatch({'Some', {_, {'Some', <<"0.1.0">>}}}, ern_shell:documentation(<<"send">>)),
+    %% report §11.2, §11.4: a parameter written as a pattern with no `as` is
+    %% named `_` beside its type, as the page names it, and marked whole
+    Dir = ern_helpers:tmp("ern_signature_"),
+    ok = file:write_file(filename:join(Dir, "bank.ern"),
+                         "export type Money = Money(Int)\n"
+                         "export fn scaled(Money(cents) : Money, factor : Int) : Money ="
+                         " Money(cents * factor)\n"),
+    with_loaded(Dir, [<<"Bank">>],
+                fun(_) ->
+                    ?assertEqual({'Some', {<<"Bank.scaled(">>, <<"_ : Bank.Money">>,
+                                           <<", factor : Int) : Bank.Money">>}},
+                                 ern_shell:signature(<<"Bank.scaled(">>)),
+                    ?assertEqual({'Some', {<<"Bank.scaled(_ : Bank.Money, ">>,
+                                           <<"factor : Int">>, <<") : Bank.Money">>}},
+                                 ern_shell:signature(<<"Bank.scaled(m, ">>))
+                end).
 
 %% report §11.2: an input entered while another runs waits, and runs after
 %% it, in the order entered. A regression test: the session took such an

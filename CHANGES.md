@@ -24,6 +24,8 @@ A top-level `let` that holds a negated number literal beside a function is gener
 
 `ern test` names a module's own example `module Shapes.Circle example 1`, where it named it as the type's. `ern doc --man` writes every page in the doc root's `man3`, where `man -M` found none. A member's page, its doc example's case and `:doc` name it by its form, `compare(Int, Int)`, where they named `Int.compare`, and `:browse` names each run of members by their operands' type. `:browse`, `:doc` and `ern doc` name each parameter of `OrderedMap`'s and `OrderedSet`'s functions, where they wrote `_` for a map or a set, and `adapted`'s second parameter `convert`, where they named it `wrap`. At the prompt, the keys typed after a `C-c` that abandons a line stand on the new prompt.
 
+`ern doc`, `:browse`, `:doc` and `Shift-Tab`'s signature name a parameter written as a pattern by the name its `as` gives the whole, `Set(list) as set : Set(a)` as `set : Set(a)`, where they wrote `_` or its type alone, and a call short of such a parameter names it in its help, where it said that there is no partial application. `:doc` and `Shift-Tab`'s signature write a parameter written as a pattern with no `as` as `_ : Plan`, as its page does, where they wrote its type alone.
+
 `ern format` writes a head's result type on a line of its own, a step in, where it does not fit beside the parameters' closing parenthesis, so `ern format --check` names a module laid out by 0.12.0 that holds such a head.
 
 What changed:
@@ -51,6 +53,7 @@ What changed:
 - The fourteen characters escaped in a fault's cause, at the prompt and in a value quoted from `ernest.conf` or a manifest: §11.
 - A foreign value cut at the prompt, a module's own example named `module`, and what a line `C-c` abandons shows: §11.2.
 - Every manual page in the doc root's `man3`, and a member headed by its form: §11.4.
+- A parameter written as a pattern named by its `as` in a signature and in the help of a call short of it, and `:doc` and `Shift-Tab` writing one with no `as` as its page does: §11.2, §11.4, §11.5.
 - The helps of a first slip, of `String.take`, `Bytes.take`, `List.takeWhile`, `List.dropWhile` and a bare `show`, the lambda's help wherever the lambda fits, and the refusals of a field of a private type and of a fill of a member: §11.5.
 - `ern format` writing a field given or matched by its own name as a pun, and a head's result type on a line of its own where it does not fit beside its parameters: §11.6.
 - A package installed once by `ern install`, used in any directory with no manifest: §11.9.

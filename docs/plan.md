@@ -76,7 +76,7 @@ waits for comes, before whatever is in hand then.
 | 4a | Processes, with item 174 | its families decided; item 174 built | |
 | 4b | The language's rules, with items 200, 169, 170, 171 and 201 | its families and principle 2's text decided; the five items built | |
 | 4c | The library, with items 175, 202, 205, 213, 214, 206, 207, 210, 204, 215, 216 and 217 | its families decided; the twelve items built | |
-| 4d | The toolchain, the shell and the documents, with items 208, 209, 211, 218, 219, 220, 172, 173 and 203 | its families of an error's help and of item 176's toolchain entries decided; items 208, 209, 211, 218 and 219 built, and item 220 to build by one agent | |
+| 4d | The toolchain, the shell and the documents, with items 208, 209, 211, 218, 219, 220, 172, 173 and 203 | its families of an error's help and of item 176's toolchain entries decided; items 208, 209, 211, 218, 219 and 220 built; item 177's other families to decide, then items 172, 173 and 203 | |
 | 5 | the release | | *The release*'s step 1 |
 
 ### First, `Http` as a package
@@ -251,8 +251,8 @@ the area.
 
 #### The toolchain, the shell and the documents
 
-Item 176's *the toolchain* is decided. Item 177's other families and the parts 0.11.0
-left open are decided once item 220 is built, and then items 172, 173 and 203.
+Item 176's *the toolchain* is decided, and its three items are built. Item 177's other
+families and the parts 0.11.0 left open are decided next, and then items 172, 173 and 203.
 
 - **208. A help for a first slip**, issues 16 and 19 (the log's *A Help for a First Slip,
   Built*).
@@ -264,16 +264,8 @@ left open are decided once item 220 is built, and then items 172, 173 and 203.
   Result Type on a Line of Its Own, Built*).
 - **219. `Test.equal`'s failure where the two texts are the same**, feedback 344 (the
   log's *`Test.equal` Where the Two Texts Are the Same, Built*).
-- **220. A parameter's `as` name in its signature**, feedback 358 (the log's *The
-  Round's Toolchain Family*). §11.4 writes a parameter written as a pattern by the name
-  its `as` gives the whole, and §11.5's help of a call short of arguments names it so.
-  One agent builds it in the two `param_names/1`, the checker's and `ern_docs`'s, so
-  that `ern doc`, `:browse`, `:doc`, a signature at the cursor and the help agree.
-  `:doc` writes a parameter written as a pattern with no `as` as its page does, `_ :
-  Bag.Bag`, where it writes the type alone, `Bag.holds(Bag.Bag, number : Int)`, against
-  §11.2's "as the page shows it". `OrderedMap`'s and
-  `OrderedSet`'s 44 functions that open a block with `let Set(list) = set;` return to
-  their heads, `size(Set(list) as set : Set(a))`.
+- **220. A parameter's `as` name in its signature**, feedback 358 (the log's *A
+  Parameter's `as` Name in Its Signature, Built*).
 - **172. Whether a definition is still "lacked"**, from the findings' *PL1 L16, PL1 L24*.
   §12.7 has a unit export what its module exports, and a definition held in no exporting
   unit lacked, on one bench row of 19.5% from 2026-10-11, before the emitter's calls

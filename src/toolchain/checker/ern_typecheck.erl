@@ -31,7 +31,7 @@
          is_running_never/2,
          declaration_type/2, is_top_let/2, is_foreign/2, declaration_scheme/2, declared_fields/3,
          found_in/3, is_member_name/3, prelude_one_text/2, session_member/3, lookup_constructor/4,
-         constructor_info/2, is_value/2, resolve_type/2, node_type/1]).
+         constructor_info/2, param_names/1, is_value/2, resolve_type/2, node_type/1]).
 
 -export_type([env/0, session_scope/0]).
 
@@ -123,7 +123,7 @@
 %%
 %% declared_params: by each function's qualified name, the module's own and
 %% those the interfaces given export, the names its declaration gives its
-%% parameters, `_` for a pattern, which the help of a call short of
+%% parameters, as §11.4 names them, which the help of a call short of
 %% arguments names (arity_help/5, report §11.5); local_fn_params: by each
 %% local fn's name, the names its declaration gives its parameters and the
 %% scheme it is bound at, so that the help names them where the local's
@@ -7623,8 +7623,8 @@ infer_block(Statements, Span, Expect, Env) ->
                end || Statement <- Typed],
     {Schemed, Type, Env4}.
 
-%% Report §11.5: each local fn's parameters' names, `_` for a pattern, at
-%% the scheme it is bound at.
+%% Report §11.5: each local fn's parameters' names, as §11.4 names them
+%% (param_names/1), at the scheme it is bound at.
 local_fn_params(Fns, #env{locals = Locals} = Env) ->
     Env#env{local_fn_params = maps:merge(Env#env.local_fn_params,
                                          #{Name => {param_names(Params), maps:get(Name, Locals)}
@@ -9037,7 +9037,7 @@ interface_of(Declarations, #env{namespace = Namespace, types = Types, globals = 
                params = maps:with(maps:keys(ExportedValues), Env#env.declared_params)}.
 
 %% Report §11.5: the names the module's own functions' declarations give
-%% their parameters, by qualified name, `_` for a pattern.
+%% their parameters, by qualified name, as §11.4 names them (param_names/1).
 declared_params(Declarations, Env) ->
     maps:from_list([{value_qualified_name(Env, MemberOf, Name), param_names(Params)}
                     || Declaration <- Declarations,
@@ -9050,9 +9050,18 @@ function_params(#foreign_fn_declaration{member_of = MemberOf, name = Name, param
 function_params(_) ->
     none.
 
+%% Report §11.4, §5.10: a parameter's name as written, one written as a
+%% pattern by the name its `as` gives the whole, and `_` where it has none,
+%% which the help of a call short of arguments names (§11.5) and a page, a
+%% member's form and the documentation chunk write (ern_docs). Parentheses
+%% make no node, so `(Set(list) as set)` is the `as` itself.
+-spec param_names([#param{}]) -> [atom()].
 param_names(Params) ->
-    [case Pattern of #p_var{name = Name} -> Name; _ -> '_' end
-     || #param{pattern = Pattern} <- Params].
+    [case Pattern of
+         #p_var{name = Name} -> Name;
+         #p_as{name = Name} -> Name;
+         _ -> '_'
+     end || #param{pattern = Pattern} <- Params].
 
 %% Report §11.1, §11.5: a private function or binding, whose form the
 %% compiled form carries, by its qualified name and its kind, so that a

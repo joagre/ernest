@@ -916,9 +916,9 @@ scheme_state(#scheme{quantified = Quantified, names = Names},
 %% gives one, and the variables named once across the whole: the text
 %% before the parameter at the cursor, counted from 0, that parameter, and
 %% the text after it, so that whoever paints it can mark the middle part.
-%% Params are the declaration's parameters, `_` for a pattern, shown by its
-%% type alone, or `{written, Text}` for one named so beside its type, as a
-%% page writes a pattern (§11.4); or none for a function that has no
+%% Params are the declaration's parameters, `_` for a pattern with no `as`,
+%% shown by its type alone, or `{written, Text}` for one named so beside its
+%% type, as a page writes a pattern (§11.4); or none for a function that has no
 %% declaration of its own, a value of a function type.
 -spec format_call(#scheme{}, [atom() | {written, string()}] | none, non_neg_integer(),
                   type_state()) ->
