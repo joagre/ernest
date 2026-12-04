@@ -2144,7 +2144,7 @@ Given a directory, `ern test build` runs the tests of every module compiled unde
 
 ### 7.2 Abstract types
 
-An abstract type keeps its representation to its module: every definition in the module may name its constructor, and no other module can. A type's operations are functions of its module, so a stack is a module of its own, `stack.ern`, whose functions other modules call `Stack.push` and `Stack.pop`. Only a member is declared with the type's name before its own, one of the six operators, `+`, `-`, `*`, `/`, `%` and `<>`, `compare` or `negate`, as report §4.8's `fn Distance.+` is (report §3.6, §4.4). Outside its module a value of the type shows as `<abstract>`, in `Io.show`, at the prompt and in a failed `Test.equal` alike, so a test there compares through the module's functions.
+An abstract type keeps its representation to its module: every definition in the module may name its constructor, and no other module can. A type's operations are functions of its module, so a stack is a module of its own, `stack.ern`, whose functions other modules call `Stack.push` and `Stack.pop`. Only a member is declared with the type's name before its own, one of the six operators, `+`, `-`, `*`, `/`, `%` and `<>`, `compare` or `negate`, as report §4.8's `fn Distance.+` is (report §3.6, §4.4). Outside its module a value of the type shows as `<abstract>`, in `Io.show` and at the prompt, and a failed `Test.equal` of two such values says `expected <abstract>, got another value written the same`, so a test there compares through the module's functions.
 
 ```ernest
 // stack.ern  (namespace Stack)

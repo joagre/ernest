@@ -92,6 +92,11 @@ type Writes = Writes(Foreign.Term)
 /// string's quotes among them: the first that differs, or the one past the
 /// shorter text's end.
 ///
+/// Where the two texts are the same, as two values of an abstract type
+/// outside its module are both written `<abstract>` (report Appendix E.1),
+/// the failure says `another value written the same` in place of the actual
+/// value's text.
+///
 /// ### Examples
 ///
 /// ```ernest
@@ -109,6 +114,11 @@ type Writes = Writes(Foreign.Term)
 /// // => Test.Failed("expected \"abd\", got \"abc\", differing at character 4")
 /// ```
 ///
+/// ```ernest
+/// Test.equal(OrderedSet.fromList([1]), OrderedSet.fromList([2]))
+/// // => Test.Failed("expected <abstract>, got another value written the same")
+/// ```
+///
 /// since 0.3.0
 export fn equal(actual : a, expected : a) : Result needs a.show =
     if actual == expected then
@@ -116,8 +126,12 @@ export fn equal(actual : a, expected : a) : Result needs a.show =
     else {
         let expectedText = Io.show(expected);
         let actualText = Io.show(actual);
-        let difference = parting(expectedText, actualText);
-        Failed("expected \{expectedText}, got \{actualText}\{difference}")
+        if actualText == expectedText then
+            Failed("expected \{expectedText}, got another value written the same")
+        else {
+            let difference = parting(expectedText, actualText);
+            Failed("expected \{expectedText}, got \{actualText}\{difference}")
+        }
     }
 
 // Where two texts that begin alike part, as `equal` says it: the grapheme,

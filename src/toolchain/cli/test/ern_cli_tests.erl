@@ -3749,6 +3749,51 @@ failure_says_where_test() ->
                    "6 cases, 6 failed\n">>,
                  captured()).
 
+%% report Appendix E.24, E.1: a failed `Test.equal` whose two texts are the
+%% same, as two values of an abstract type outside its module write the
+%% same, alone, in a list or inside another type's value, says `got another
+%% value written the same`; where the texts differ it names both as before,
+%% and inside its module the value is written in full
+equal_written_the_same_test() ->
+    Dir = tmp(),
+    write(Dir, "src/lib/stack.ern",
+          "export abstract type Stack(a) = Stack(List(a))\n"
+          "\n"
+          "export fn fromList(list : List(a)) : Stack(a) = Stack(list)\n"
+          "\n"
+          "let inside =\n"
+          "    Test.Case(name = \"inside\", run = fn() = Test.equal(Stack([1]), Stack([2])))\n"),
+    write(Dir, "src/main.ern",
+          "fn stack(int : Int) : Lib.Stack.Stack(Int) = Lib.Stack.fromList([int])\n"
+          "\n"
+          "let alone = Test.Case(name = \"alone\", run = fn() = Test.equal(stack(1), stack(2)))\n"
+          "\n"
+          "let listed =\n"
+          "    Test.Case(name = \"listed\",\n"
+          "              run = fn() = Test.equal([stack(1), stack(3)], [stack(2), stack(4)]))\n"
+          "\n"
+          "let held =\n"
+          "    Test.Case(name = \"held\",\n"
+          "              run = fn() = Test.equal(Some(stack(1)), Some(stack(2))))\n"
+          "\n"
+          "let differing =\n"
+          "    Test.Case(name = \"differing\",\n"
+          "              run = fn() = Test.equal(#(stack(1), 1), #(stack(1), 2)))\n"),
+    ?assertEqual(0, ern(["build", "--build-root", Dir ++ "/build", Dir ++ "/src"])),
+    ?assertEqual(1, ern(["test", Dir ++ "/build/main.erc"])),
+    ?assertEqual(1, ern(["test", Dir ++ "/build/lib/stack.erc"])),
+    ?assertEqual(<<"alone: failed: expected <abstract>, got another value written the same\n"
+                   "listed: failed: expected [<abstract>, <abstract>], "
+                   "got another value written the same\n"
+                   "held: failed: expected Some(<abstract>), got another value written the same\n"
+                   "differing: failed: expected #(<abstract>, 2), got #(<abstract>, 1), "
+                   "differing at character 15\n"
+                   "4 cases, 4 failed\n"
+                   "inside: failed: expected Lib.Stack.Stack([2]), got Lib.Stack.Stack([1]), "
+                   "differing at character 18\n"
+                   "1 case, 1 failed\n">>,
+                 captured()).
+
 %% report §11.2, Appendix E.0 shape rule 6: a doc example that shows a
 %% value runs in a process whose mailbox type is that of the function it is
 %% compiled into, as a test runs: one that sets an alarm with a wrap and
