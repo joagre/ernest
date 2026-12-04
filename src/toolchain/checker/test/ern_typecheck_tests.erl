@@ -6102,8 +6102,9 @@ effect_placement_test() ->
     ?assertEqual("give the lambda its mailbox type, `receiving e`", Lambda#diagnostic.help).
 
 %% report §6.2, §11.5: a call written as a spawn's whole argument, which
-%% wants the function, has the help that writes the lambda, whatever its
-%% effect error; a call anywhere else keeps the mailbox type's help
+%% wants the function, has for its effect error the spawn's help that
+%% writes the lambda, where the lambda fits; a call in no place keeps the
+%% mailbox type's help
 spawned_call_help_test() ->
     Loop = "type Msg = Inc\n"
            "fn loop(n : Int) : Unit receiving Msg = receive { Inc -> loop(n + 1) }\n",
@@ -8447,7 +8448,7 @@ an_effect_inside_another_type_test() ->
 
 %% report §11.5, §6.2: a call written as a spawn's whole argument, where
 %% the call answers Unit, has for its mismatch the help that writes the
-%% lambda; one that answers another type has none
+%% lambda; one that answers Int, which the lambda does not fit, has none
 a_spawned_call_answering_unit_test() ->
     Spawned = fun(Result) ->
                   refusal_and_help("fn work(n : Int) : " ++ Result ++ " = n\n"
@@ -8775,6 +8776,123 @@ a_call_answering_unit_where_a_function_is_expected_test() ->
                   undefined},
                  refusal_and_help(Unit ++ "fn f() : Unit = {\n"
                                   "    let g : () -> Unit = unitLoop(0);\n    g()\n}\n")).
+
+%% report §11.5: a call given in one of §5.2's places that answers no
+%% function, where a function of no parameter is expected and the lambda
+%% that calls it fits, has for its mismatch the help that writes the
+%% lambda, whatever it answers, a type variable of an annotation among
+%% them; a call that answers a function has none
+a_call_answering_no_function_where_a_function_is_expected_test() ->
+    Compute = "fn compute(n : Int) : Int = n + 1\n"
+              "fn adder() : (Int) -> Int = fn(n : Int) = n + 1\n"
+              "fn identity(x : a) : a = x\n"
+              "type Job = Job(run : () -> Int, size : Int)\n",
+    ?assertEqual({"the argument does not fit Process.run: expected () -> a, found Int",
+                  "write `Process.run(fn() = compute(0))`"},
+                 refusal_and_help(Compute ++ "fn f() = Process.run(compute(0))\n")),
+    ?assertEqual({"the argument does not fit Test.faults: expected () -> a, found Int",
+                  "write `Test.faults(fn() = compute(1), ...)`"},
+                 refusal_and_help(Compute ++ "fn f() = Test.faults(compute(1), \"x\")\n")),
+    ?assertEqual({"the field run: expected () -> Int, found Int",
+                  "write `Job(run = fn() = compute(2), ...)`"},
+                 refusal_and_help(Compute ++ "fn f() = Job(run = compute(2), size = 1)\n")),
+    ?assertEqual({"the argument does not fit Process.run: expected () -> a, found b",
+                  "write `Process.run(fn() = identity(x))`"},
+                 refusal_and_help(Compute ++ "fn f(x : a) = Process.run(identity(x))\n")),
+    ?assertEqual({"the argument does not fit Process.run: a function of 1 argument where one of 0"
+                  " was expected (() -> a against (Int) -> Int)", undefined},
+                 refusal_and_help(Compute ++ "fn f() = Process.run(adder())\n")),
+    %% the helps followed build
+    ?assertEqual(ok, ok(Compute ++ "fn f(x : a) = {\n"
+                        "    let _ = Process.run(fn() = compute(0));\n"
+                        "    let _ = Test.faults(fn() = compute(1), \"x\");\n"
+                        "    let _ = Job(run = fn() = compute(2), size = 1);\n"
+                        "    Process.run(fn() = identity(x))\n}\n")).
+
+%% report §11.5: a call given in one of §5.2's places that answers no
+%% function, where a function of no parameter is expected and the lambda
+%% that calls it fits, has for its effect error the help that writes the
+%% lambda: in a body that receives nothing, in one of another mailbox type,
+%% in one whose mailbox type is an annotation's variable, and in a
+%% top-level `let`'s initializer in place of the help that names
+%% `Process.run`, a call that takes a wrap among them; as the whole `f` of
+%% `spawn` it is the spawn's own
+a_call_given_where_its_lambda_is_meant_test() ->
+    Serve = "fn serve(n : Int) : Unit receiving Int = receive { x -> serve(n + x) }\n",
+    Main = fun(Statement) ->
+                   refusal_and_help(Serve ++ "export fn main() : Unit = {\n    let _ = "
+                                    ++ Statement ++ ";\n    Unit\n}\n")
+           end,
+    Nothing = "serve needs a mailbox, and main receives nothing",
+    ?assertEqual({"serve needs mailbox Int, and the mailbox here is Never",
+                  "write `Process.run(fn() = serve(0))`"},
+                 refusal_and_help(Serve ++ "let served = Process.run(serve(0))\n")),
+    ?assertEqual({Nothing, "write `Process.run(fn() = serve(1))`"}, Main("Process.run(serve(1))")),
+    ?assertEqual({Nothing, "write `restarting(..., fn() = serve(1))`"},
+                 Main("spawn(restarting(RestartLimit(restarts = 3, within = 5000), serve(1)))")),
+    ?assertEqual({Nothing, "write `Peer.spawn(..., fn() = serve(7), ...)`"},
+                 Main("Peer.spawn(\"b\", serve(7), 1000)")),
+    ?assertEqual({Nothing, "write `Test.faults(fn() = serve(9), ...)`"},
+                 Main("Test.faults(serve(9), \"x\")")),
+    ?assertEqual({Nothing,
+                  "to start serve in a process of its own, write `spawn(fn() = serve(5))`"},
+                 Main("spawn(serve(5))")),
+    ?assertEqual({"serve needs mailbox Int, and the mailbox here is String",
+                  "write `Process.run(fn() = serve(1))`"},
+                 refusal_and_help(Serve ++ "fn other() : Unit receiving String = {\n"
+                                  "    let _ = Process.run(serve(1));\n    Unit\n}\n")),
+    ?assertEqual({"serve needs mailbox Int, and the mailbox here is e",
+                  "write `Process.run(fn() = serve(1))`"},
+                 refusal_and_help(Serve ++ "fn other(g : () -> Unit receiving e) : Unit"
+                                  " receiving e = {\n"
+                                  "    let _ = Process.run(serve(1));\n    g()\n}\n")),
+    ?assertEqual({"g needs a mailbox, and other receives nothing",
+                  "write `Process.run(fn() = g())`"},
+                 refusal_and_help("fn other(g : () -> Unit receiving e) : Unit = {\n"
+                                  "    let _ = Process.run(g());\n    Unit\n}\n")),
+    Died = "type Msg = Died(Down)\n",
+    ?assertEqual({"monitor needs mailbox Msg, and the mailbox here is Never",
+                  "write `Process.run(fn() = monitor(..., Died))`"},
+                 refusal_and_help(Died ++ "let watched = Process.run(monitor(Process.current(),"
+                                  " Died))\n")),
+    %% the helps followed build
+    ?assertEqual(ok, ok(Serve ++ Died ++ "let served = Process.run(fn() = serve(0))\n"
+                        "let watched = Process.run(fn() = monitor(Process.current(), Died))\n"
+                        "export fn main() : Unit = {\n"
+                        "    let _ = Process.run(fn() = serve(1));\n"
+                        "    let _ = spawn(restarting(RestartLimit(restarts = 3, within = 5000),"
+                        " fn() = serve(1)));\n"
+                        "    let _ = Peer.spawn(\"b\", fn() = serve(7), 1000);\n"
+                        "    let _ = Test.faults(fn() = serve(9), \"x\");\n    Unit\n}\n"
+                        "fn other(g : () -> Unit receiving e) : Unit receiving e = {\n"
+                        "    let _ = Process.run(fn() = serve(1));\n    g()\n}\n"
+                        "fn another(g : () -> Unit receiving e) : Unit = {\n"
+                        "    let _ = Process.run(fn() = g());\n    Unit\n}\n")).
+
+%% report §11.5: a call that the lambda does not fit, a call that answers a
+%% function and a call in no place keep their effect error's own help, at
+%% the whole `f` of `spawn` as anywhere
+a_call_given_where_its_lambda_is_not_meant_test() ->
+    Main = fun(Statement) ->
+                   refusal_and_help("type Msg = Inc\n"
+                                    "fn count(n : Int) : Int receiving Msg = receive { Inc -> n }\n"
+                                    "fn make(n : Int) : (() -> Unit) receiving Msg ="
+                                    " receive { Inc -> fn() = Unit }\n"
+                                    "fn takes(f : () -> Int) : Int = 1\n"
+                                    "export fn main() : Unit = {\n    let _ = " ++ Statement
+                                    ++ ";\n    Unit\n}\n")
+           end,
+    Own = fun(Name) ->
+                  {Name ++ " needs a mailbox, and main receives nothing",
+                   "give main its mailbox type, `receiving Msg`"}
+          end,
+    ?assertEqual(Own("count"), Main("spawn(count(0))")),
+    ?assertEqual(Own("make"), Main("spawn(make(0))")),
+    ?assertEqual(Own("make"), Main("Process.run(make(0))")),
+    ?assertEqual(Own("count"), Main("takes(count(0))")),
+    ?assertEqual(Own("count"), Main("count(0)")),
+    ?assertEqual(Own("count"), Main("spawn({ count(0) })")),
+    ?assertEqual(Own("count"), Main("Process.run(if true then count(0) else count(1))")).
 
 %% report §11.5: a message or a help writes a call as its callee and its
 %% arguments, none in parentheses and a pipe as the call it is: an argument

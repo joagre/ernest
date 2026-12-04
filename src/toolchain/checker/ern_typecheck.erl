@@ -59,7 +59,7 @@
 %% effect_origin: undefined or the #effect_origin{} of the mailbox here
 %% declared_none: whether the function whose body is inferred, a `fn` or a
 %% lambda, is written `: T` without `receiving`, over whose body a call of
-%% `self` or `monitor` leaves its variable free (report §4.5, use_effect/4)
+%% `self` or `monitor` leaves its variable free (report §4.5, use_effect/5)
 %% standing: the calls in the body of a function written `: T` whose
 %% effect variable stands in a value position of the callee's type,
 %% `self`'s and `monitor`'s, left free while the body is inferred, {Span,
@@ -107,7 +107,7 @@
               signature = [], definition, private_types = #{}, private_values = #{},
               back_end = #{}, foreign = #{}, uses = #{}, binder = none,
               definition_type, shortest = [], parameters = #{}, let_locals = #{},
-              lambda_parameters = [], function, spawned_call = none, exported = [],
+              lambda_parameters = [], function, exported = [],
               declared_params = #{}, local_fn_params = #{}, place = none, generalized = #{}}).
 %% place: report §5.2's place the call being checked stands in, a #place{},
 %% or none (never_returns/4, report §11.5)
@@ -146,9 +146,6 @@
 %%
 %% function: the function the body being checked stands in, as a message
 %% names it: a `fn`'s name, the local a lambda is bound to, or `the lambda`
-%% spawned_call: the span of a call written as a spawn's whole argument,
-%% and the spawn's text, while the argument is checked, or none, so that
-%% the call's effect error writes the lambda (use_effect/4, report §11.5)
 %% shortest: the shortest form of the module's own namespace from its own
 %% place (report §4.2), which a name of the module's that a binding hides is
 %% written qualified in, and in no longer form (own_shortest/2)
@@ -1986,7 +1983,7 @@ check_group(Group, Env) ->
     %% report §4.5: the members written `: T` after the others, so that a
     %% call in one of them reads its callee's effect variable as the
     %% callee's body left it, marked where that body calls `self` or
-    %% `monitor` (use_effect/4), in whatever order the group is written
+    %% `monitor` (use_effect/5), in whatever order the group is written
     WrittenNone = [Declaration || Declaration <- Group, is_written_none(Declaration)],
     {TypedAndPost, Env3} = lists:mapfoldl(Check, Env2, (Group -- WrittenNone) ++ WrittenNone),
     {Typed, Env4} = lists:mapfoldl(fun({TypedDeclaration, Post}, Acc) ->
@@ -3197,7 +3194,7 @@ needless_effect(_, _, _) ->
 %% end holds (Held), is refused: the variable would be none at every call,
 %% and the printed type already leaves it out. A body that calls `self` or
 %% `monitor` without showing the address is such a body, written `: T`
-%% alone (use_effect/4).
+%% alone (use_effect/5).
 needless(Declared, #t_var{span = EffectSpan, name = Written}, Type, Held, TypeState) ->
     case ern_types:substitute(Type, TypeState) of
         {tfn, Params, {tvar, Id}, Result} ->
@@ -5281,7 +5278,7 @@ user_operator(Span, Operator, OperandType, QualifiedName, Env) ->
                             Env1#env{type_state = TypeState3,
                                      pending = Pending ++ Env1#env.pending},
                             Rule ++ ern_types:format(OperandType, TypeState3), Declared),
-            Env3 = use_effect(Span, Name, Effect, Env2),
+            Env3 = use_effect(Span, Name, Effect, undefined, Env2),
             case Member of
                 compare ->
                     Env4 = unify_at(Span, {tcon, ['Ordering'], []}, Result, Env3,
@@ -5576,10 +5573,8 @@ infer(#e_call{span = Span, callee = Callee, args = Args} = Expr, #env{place = Pl
                         ArgPlace = #place{outcome = Outcome, expected = {type, ParamType},
                                           frame = {argument, TypedCallee, Args, Index, Spawned}},
                         {TypedArg, _, Acc1} =
-                            check_expr(Arg, ParamType, Rule, Origin,
-                                       placed(Arg, ArgPlace, Acc#env{spawned_call = Spawned})),
-                        {TypedArg, placed_argument(CalleeSpan, Arg, Index,
-                                                   Acc1#env{spawned_call = Acc#env.spawned_call})}
+                            check_expr(Arg, ParamType, Rule, Origin, placed(Arg, ArgPlace, Acc)),
+                        {TypedArg, placed_argument(CalleeSpan, Arg, Index, Acc1)}
                     end,
             {TypedArgs, Env2} = lists:mapfoldl(Check, Env1,
                                                lists:zip3(lists:seq(1, length(Args)), Args,
@@ -5587,7 +5582,10 @@ infer(#e_call{span = Span, callee = Callee, args = Args} = Expr, #env{place = Pl
             %% report §5.2, §11.5: a call that never returns, in a place,
             %% is refused before its effect error and E.28's
             never_returns(Place, Expr, {TypedCallee, Effect, ResultType, Origin}, Env2),
+            %% report §11.5: the call's effect error has the lambda's help
+            %% where the place gives it one
             Env3 = use_effect(Span, Name, Effect,
+                              answered_lambda_help(Place, Expr, Effect, ResultType, Env2),
                               running_mailbox(TypedCallee, TypedArgs, ResultType, Env2)),
             {Opened, TypeState1} = open_effect(ResultType, Env3#env.type_state),
             {Expr#e_call{callee = TypedCallee, args = TypedArgs, type = Opened}, Opened,
@@ -5601,7 +5599,7 @@ infer(#e_call{span = Span, callee = Callee, args = Args} = Expr, #env{place = Pl
             Env3 = unify_at(Span, CalleeType, {tfn, ArgTypes, Effect, ResultType},
                             Env2#env{type_state = TypeState1},
                             "the call of " ++ Name),
-            Env4 = use_effect(Span, Name, Effect, Env3),
+            Env4 = use_effect(Span, Name, Effect, undefined, Env3),
             {Expr#e_call{callee = TypedCallee, args = TypedArgs, type = ResultType}, ResultType,
              Env4#env{place = Place}};
         _ when Args =:= [], is_record(Callee, e_constructor) ->
@@ -5967,15 +5965,14 @@ leaf_rule(Rule, _Expr, _Expected, _Actual, _Env) ->
     Rule.
 
 %% Report §11.5, §6.2: a call in one of §5.2's places, where a function of
-%% no parameter is expected and the call answers Unit or Never, has the
-%% help that writes the lambda (lambda_mismatch_help/4); and a String
-%% expected of an expression of another type whose own module's `toString`
-%% makes it one, the help that writes that call (to_string_help/4). Expr is
-%% typed.
+%% no parameter is expected and the call answers no function, has the help
+%% that writes the lambda where it fits (lambda_mismatch_help/3); and a
+%% String expected of an expression of another type whose own module's
+%% `toString` makes it one, the help that writes that call
+%% (to_string_help/4). Expr is typed.
 leaf_help(Expr, Expected, Actual, #env{type_state = TypeState} = Env) ->
     case {ern_types:resolve(Expected, TypeState), ern_types:resolve(Actual, TypeState)} of
-        {{tfn, [], _, _}, Found} when Found =:= ?UNIT; Found =:= ?NEVER ->
-            lambda_mismatch_help(Expr, Expected, Actual, Env);
+        {{tfn, [], _, _}, _} -> lambda_mismatch_help(Expr, Actual, Env);
         {?STRING, {tcon, _, _}} -> to_string_help(Expr, Expected, Actual, Env);
         _ -> undefined
     end.
@@ -6155,13 +6152,13 @@ bound_scheme(#e_var{referent = Referent} = Callee, Env) ->
     end.
 
 %% Report §11.5: the help of §5.2's refusal of Call, a call of Callee that
-%% never returns by Kind, whose lambda would have the type Lambda: where a
-%% function of no parameter is expected and the lambda fits, but at a
-%% callee, the help that writes it (lambda_help/3). Of a call whose result
-%% is a variable, where a function of parameters is expected, the help that
-%% gives the function itself or a lambda; as the argument of `Code.running`
-%% (Appendix E.28), the one that gives the function itself; and elsewhere
-%% where no function is expected, the help that calls it in a branch.
+%% never returns by Kind, whose lambda would have the type Lambda: the
+%% lambda's help where its place gives one (lambda_place_help/4). Of a call
+%% whose result is a variable, where a function of parameters is expected,
+%% the help that gives the function itself or a lambda; as the argument of
+%% `Code.running` (Appendix E.28), the one that gives the function itself;
+%% and elsewhere where no function is expected, the help that calls it in a
+%% branch.
 %%
 %% No other refusal has a help: not one of a call whose result is Never,
 %% and not one where a function of no parameter is expected that the lambda
@@ -6170,22 +6167,48 @@ bound_scheme(#e_var{referent = Referent} = Callee, Env) ->
 refusal_help(Kind, #place{expected = Expected, frame = Frame} = Place, Call, {Callee, Lambda},
              Env) ->
     Arity = expected_arity(Expected, Env),
-    Fits = Frame =/= none andalso Arity =:= 0 andalso lambda_fits(Expected, Lambda, Env),
-    case {Fits, Kind, Frame} of
-        {true, _, _} ->
-            lambda_help(Place, Call, Env);
-        {false, variable, {argument, #e_var{referent = #remote_declaration{
-                                                          namespace = ['Code'],
-                                                          member_of = undefined,
-                                                          name = running}}, _, _, _}} ->
+    case {lambda_place_help(Place, Call, Lambda, Env), Kind, Frame} of
+        {undefined, variable, {argument, #e_var{referent = #remote_declaration{
+                                                              namespace = ['Code'],
+                                                              member_of = undefined,
+                                                              name = running}}, _, _, _}} ->
             "give the function itself, `" ++ ern_ast:help_text(Callee) ++ "`";
-        {false, variable, _} when is_integer(Arity), Arity > 0 ->
+        {undefined, variable, _} when is_integer(Arity), Arity > 0 ->
             "give the function itself, `" ++ ern_ast:help_text(Callee)
             ++ "`, or a lambda that calls it";
-        {false, variable, _} when Arity =:= none ->
+        {undefined, variable, _} when Arity =:= none ->
             "call it in a branch of its own, as a `match` or an `if` has";
-        _ ->
-            undefined
+        {Help, _, _} ->
+            Help
+    end.
+
+%% Report §11.5: the help that writes the lambda in the place of Call
+%% (lambda_help/3), where Call stands in one of §5.2's places but a callee
+%% and a field's value in an update that names a path, a function of no
+%% parameter is expected there, and the lambda that calls it, of the type
+%% Lambda, fits; undefined elsewhere. It is the help of §5.2's refusal
+%% (refusal_help/5), and, where the call answers no function, of a
+%% mismatch at the call and of the call's effect error
+%% (answered_lambda_help/5).
+lambda_place_help(#place{span = Placed, expected = Expected, frame = Frame} = Place,
+                  #e_call{span = Span} = Call, Lambda, Env) when Frame =/= none ->
+    case ern_diagnostic:span(Span) =:= Placed andalso expected_arity(Expected, Env) =:= 0
+         andalso lambda_fits(Expected, Lambda, Env) of
+        true -> lambda_help(Place, Call, Env);
+        false -> undefined
+    end;
+lambda_place_help(_Place, _Call, _Lambda, _Env) ->
+    undefined.
+
+%% Report §11.5: the lambda's help of Call, a call in Place whose callee
+%% receives by Effect and that answers Answer, for a mismatch at the call
+%% and for the call's effect error (lambda_place_help/4); undefined where
+%% the call answers a function, which was given where the lambda was not
+%% meant.
+answered_lambda_help(Place, Call, Effect, Answer, #env{type_state = TypeState} = Env) ->
+    case ern_types:resolve(Answer, TypeState) of
+        {tfn, _, _, _} -> undefined;
+        _ -> lambda_place_help(Place, Call, {tfn, [], Effect, Answer}, Env)
     end.
 
 %% The number of parameters of the function a place expects, none where it
@@ -6255,25 +6278,16 @@ lambda_help(#place{span = Placed, frame = Frame}, Call, Env) ->
             "write `[" ++ Others(Index, length(Elements)) ++ "]`"
     end.
 
-%% Report §11.5: a call in one of §5.2's places but a callee, where a
-%% function of no parameter is expected, which answers Unit or Never, has
-%% for its mismatch the help that writes the lambda, where the lambda fits
-%% (lambda_help/3); undefined for any other expression.
-lambda_mismatch_help(#e_call{span = Span, callee = Callee} = Call, Expected, Actual,
-                     #env{place = #place{span = Placed, frame = Frame} = Place,
-                          type_state = TypeState} = Env) when Frame =/= none ->
-    case ern_diagnostic:span(Span) =:= Placed andalso
-         {ern_types:resolve(Expected, TypeState), ern_types:resolve(Actual, TypeState),
-          ern_types:resolve(node_type(Callee), TypeState)} of
-        {{tfn, [], _, _}, Found, {tfn, _, Effect, _}} when Found =:= ?UNIT; Found =:= ?NEVER ->
-            case lambda_fits({type, Expected}, {tfn, [], Effect, Found}, Env) of
-                true -> lambda_help(Place, Call, Env);
-                false -> undefined
-            end;
-        _ ->
-            undefined
+%% Report §11.5: the help of a mismatch at Expr, of the type Actual, where
+%% it is a call in the place the check leaves in Env: the lambda's
+%% (answered_lambda_help/5); undefined for any other expression.
+lambda_mismatch_help(#e_call{callee = Callee} = Call, Actual,
+                     #env{place = Place, type_state = TypeState} = Env) ->
+    case ern_types:resolve(node_type(Callee), TypeState) of
+        {tfn, _, Effect, _} -> answered_lambda_help(Place, Call, Effect, Actual, Env);
+        _ -> undefined
     end;
-lambda_mismatch_help(_Expr, _Expected, _Actual, _Env) ->
+lambda_mismatch_help(_Expr, _Actual, _Env) ->
     undefined.
 
 %% Report §11.5: a call as §5.2's message and the helps of a call in a
@@ -6900,8 +6914,11 @@ placeholder_of(#e_var{referent = #own_declaration{member_of = MemberOf, name = N
 %% variable that stands in a value position of its type, `self`'s or
 %% `monitor`'s, and that no `receive` made process-only, stands free, since
 %% the function receives nothing where nothing in its body has the
-%% variable's type; the function's end reads it (read_standing/2).
-use_effect(Span, Name, Effect,
+%% variable's type; the function's end reads it (read_standing/2). Report
+%% §11.5: LambdaHelp, the help that writes the lambda in the call's place
+%% (answered_lambda_help/5), or undefined, is the help of an error here,
+%% in place of its own.
+use_effect(Span, Name, Effect, LambdaHelp,
            #env{type_state = TypeState, effect = Have, effect_origin = Origin,
                 declared_none = DeclaredNone, standing = Standing, rigid = Rigid} = Env) ->
     case ern_types:resolve(Effect, TypeState) of
@@ -6917,7 +6934,8 @@ use_effect(Span, Name, Effect,
                             case rigid_kept(Rigid, TypeState)
                                  andalso not rigid_kept(Rigid, TypeState1) of
                                 true ->
-                                    rigid_mailbox(Span, Name, Resolved, Have, Origin, TypeState);
+                                    rigid_mailbox(Span, Name, Resolved, Have, Origin,
+                                                  LambdaHelp, TypeState);
                                 false ->
                                     Called = call_recorded(Span, Resolved, Env),
                                     Called#env{type_state = TypeState1}
@@ -6927,27 +6945,14 @@ use_effect(Span, Name, Effect,
                                        ++ ern_types:format(Effect, TypeState)
                                        ++ ", and the mailbox here is "
                                        ++ ern_types:format(Have, TypeState),
-                                 labels(Origin), mismatch_help(Span, Name, Effect, Env));
+                                 labels(Origin), mismatch_help(Name, Effect, LambdaHelp, Env));
+                        {error, _Reason} when LambdaHelp =:= undefined ->
+                            needs_mailbox(Span, Name, Effect, Origin, TypeState);
                         {error, _Reason} ->
-                            case spawn_help(Span, Env) of
-                                undefined ->
-                                    needs_mailbox(Span, Name, Effect, Origin, TypeState);
-                                Help ->
-                                    needs_mailbox(Span, Name, Origin, Help)
-                            end
+                            needs_mailbox(Span, Name, Origin, LambdaHelp)
                     end
             end
     end.
-
-%% Report §6.2, §11.5: a call written as a spawn's whole argument has the
-%% help that writes the lambda, whatever its effect error.
-spawn_help(Span, #env{spawned_call = {Called, Help}}) ->
-    case ern_diagnostic:span(Span) of
-        Called -> Help;
-        _ -> undefined
-    end;
-spawn_help(_Span, _Env) ->
-    undefined.
 
 %% Report §11.5, Appendix E.21: of two mailbox types, a call of a function
 %% that receives in a top-level `let`'s initializer, whose mailbox is Never,
@@ -6955,19 +6960,21 @@ spawn_help(_Span, _Env) ->
 %% since no mailbox type can be given there; a call that takes a wrap, whose
 %% callee's mailbox variable stands in a value position of its type, as
 %% `monitor`'s does, has none, since the messages it makes would reach the
-%% process `Process.run` makes; and a call written as a spawn's whole
-%% argument has the spawn's (spawn_help/2).
-mismatch_help(Span, Name, Effect, #env{effect_origin = Origin, type_state = TypeState} = Env) ->
+%% process `Process.run` makes; and a call whose place has the lambda's
+%% help, LambdaHelp, has that help in place of either.
+mismatch_help(Name, Effect, undefined, #env{effect_origin = Origin, type_state = TypeState}) ->
     IsWrapped = case Effect of
                     {tvar, Id} -> ern_types:is_marked_in_value_position(Id, TypeState);
                     _ -> false
                 end,
-    case {spawn_help(Span, Env), Origin} of
-        {undefined, #effect_origin{what = top_let}} when not IsWrapped ->
+    case Origin of
+        #effect_origin{what = top_let} when not IsWrapped ->
             "run " ++ Name ++ " in a process of its own with `Process.run`";
-        {Help, _} ->
-            Help
-    end.
+        _ ->
+            undefined
+    end;
+mismatch_help(_Name, _Effect, LambdaHelp, _Env) ->
+    LambdaHelp.
 
 is_standing({tvar, Id}, TypeState) ->
     ern_types:is_marked_in_value_position(Id, TypeState)
@@ -7035,27 +7042,32 @@ needs_mailbox(Span, Name, Origin, Help) ->
 %% to the mailbox here, Have, is refused at the call, where the definition's
 %% end would see the variable bound and not where: none here is a function
 %% that receives nothing, and any other mailbox, a type or another
-%% annotation's variable, takes the callee's mailbox type in its place.
--spec rigid_mailbox(ern_diagnostic:span(), string(), term(), term(), term(), term()) ->
-          no_return().
-rigid_mailbox(Span, Name, Effect, Have, Origin, TypeState) ->
+%% annotation's variable, takes the callee's mailbox type in its place. A
+%% call whose place has the lambda's help, LambdaHelp, has that help in
+%% place of either (report §11.5).
+-spec rigid_mailbox(ern_diagnostic:span(), string(), term(), term(), term(),
+                    string() | undefined, term()) -> no_return().
+rigid_mailbox(Span, Name, Effect, Have, Origin, LambdaHelp, TypeState) ->
     Written = ern_types:format(Effect, ern_types:as_code(TypeState)),
     case ern_types:resolve(Have, TypeState) of
         none ->
-            needs_mailbox(Span, Name, Origin, help(Origin, {mailbox, Written}));
+            needs_mailbox(Span, Name, Origin,
+                          default(LambdaHelp, help(Origin, {mailbox, Written})));
         _ ->
             fail(Span, Name ++ " needs mailbox " ++ ern_types:format(Effect, TypeState)
                        ++ ", and the mailbox here is " ++ ern_types:format(Have, TypeState),
-                 labels(Origin), "declare " ++ what(Origin) ++ " `receiving " ++ Written ++ "`")
+                 labels(Origin),
+                 default(LambdaHelp, "declare " ++ what(Origin) ++ " `receiving " ++ Written
+                                     ++ "`"))
     end.
 
 %% Report §4.5, §3.9: as a function written `: T` ends, a `fn` or a
-%% lambda, each variable a call in its body left free (use_effect/4) is
+%% lambda, each variable a call in its body left free (use_effect/5) is
 %% read. One that a `receive` made process-only, that something fixed, that an
 %% enclosing definition holds, that stands in a value position of the
 %% signature, Type, a parameter or the result, or that a check waiting for
 %% the definition's end may yet fix, is a mailbox the function needs, and
-%% the call is refused in the words and at the place use_effect/4 refuses
+%% the call is refused in the words and at the place use_effect/5 refuses
 %% one at once.
 read_standing(Type, #env{standing = Standing, type_state = TypeState,
                          effect_origin = Origin} = Env) ->
@@ -7244,9 +7256,9 @@ check_field_set(#field_set{name = FieldName, expr = Value} = FieldSet, Expr, Nam
                 end;
             none -> {"the field " ++ atom_to_list(FieldName), TypedValue}
         end,
-    %% report §11.5: a call that answers Unit or Never where a function of
+    %% report §11.5: a call that answers no function where a function of
     %% no parameter is expected has the help that writes the lambda
-    Rule1 = case lambda_mismatch_help(TypedValue, FieldType, ValueType, Env1) of
+    Rule1 = case lambda_mismatch_help(TypedValue, ValueType, Env1) of
                 undefined -> Rule;
                 Help -> {help, Rule, Help}
             end,
