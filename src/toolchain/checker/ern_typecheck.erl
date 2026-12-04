@@ -8703,13 +8703,16 @@ lookup_outside(Span, Name, Env) ->
         {{ok, QualifiedName}, _} -> session_global(QualifiedName, Name, Env);
         {error, #{[Name] := Scheme}} -> {Scheme, {prelude, [Name]}, Env};
         {error, _} ->
-            %% report §4.9: a type variable names a type, and no value;
-            %% report §11.5: `not`, `return`, `catch` and `try` are another
-            %% language's words
-            Help = case is_map_key(Name, Env#env.annotation_variables) of
-                       true -> atom_to_list(Name) ++ " is a type variable of the signature,"
-                               " which names a type and no value";
-                       false -> ern_ast:word_help(Name)
+            %% report §11.5: a name with a help of its own has it
+            %% (named_help/2); report §4.9: a type variable names a type,
+            %% and no value; report §11.5: `not`, `return`, `catch` and
+            %% `try` are another language's words
+            Help = case {named_help("name", [Name]),
+                         is_map_key(Name, Env#env.annotation_variables)} of
+                       {undefined, true} -> atom_to_list(Name) ++ " is a type variable of the"
+                                            " signature, which names a type and no value";
+                       {undefined, false} -> ern_ast:word_help(Name);
+                       {Named, _} -> Named
                    end,
             unknown_name(Span, Name, Help)
     end.
@@ -8907,13 +8910,13 @@ unknown_constructor(Span, QualifiedName, #env{private_types = PrivateTypes} = En
 %% a `$`, a previous version's or the session's (§11.2), is written by no
 %% source.
 %%
-%% Report §11.5, §9.3, §2.3: `Ok` and `Error` are another language's
-%% constructors of a result, and their help stands in place of any other.
-%% One that stands where Site says a name was meant, the whole pattern of a
-%% block's `let`, a `<-` or a parameter, or a construction without
-%% arguments where a local of its name with its first letter in lowercase
-%% is in scope, has the help that writes that name, where it is no reserved
-%% word, in place of the help that writes a constructor qualified.
+%% Report §11.5, §2.3: a constructor with a help of its own name has that
+%% help (named_help/2). One that stands where Site says a name was meant,
+%% the whole pattern of a block's `let`, a `<-` or a parameter, or a
+%% construction without arguments where a local of its name with its first
+%% letter in lowercase is in scope, has the help that writes that name,
+%% where it is no reserved word, in place of the help that writes a
+%% constructor qualified.
 -spec unknown_plain_constructor(ern_diagnostic:span(), atom(),
                                 whole | {expression, term()} | pattern, env()) -> no_return().
 unknown_plain_constructor(Span, Name, Site, #env{constructors = Constructors, types = Types,
@@ -8933,17 +8936,39 @@ unknown_plain_constructor(Span, Name, Site, #env{constructors = Constructors, ty
                     {expression, none} -> is_local_named(Lowercase, Locals);
                     _ -> false
                 end,
-    Help = case {Name, Writable} of
-               {Either, _} when Either =:= 'Ok'; Either =:= 'Error' ->
-                   "Either's constructors are `Right` for a result and `Left` for an error";
-               _ when IsNamed ->
+    Help = case {named_help("constructor", [Name]), Writable} of
+               {undefined, _} when IsNamed ->
                    "a value's name begins with a lowercase letter, `" ++ Lowercase ++ "`";
-               {_, [QualifiedName]} ->
+               {undefined, [QualifiedName]} ->
                    "write `" ++ ern_namespace:text(QualifiedName) ++ "`";
-               _ ->
-                   undefined
+               {Named, _} ->
+                   Named
            end,
     fail(Span, Message, [], Help).
+
+%% Report §11.5: the help an unknown name of What's kind has by the name
+%% alone, QualifiedName as it resolved, in place of any other: another
+%% language's name for what Ernest writes otherwise; undefined for any
+%% other. `Ok` and `Error` are a result's constructors there (§9.3),
+%% `take` a text's or the bytes' first part (Appendix E.5, E.20),
+%% `takeWhile` and `dropWhile` a list's prefix or the rest (E.2), and a
+%% bare `show` a value as the language writes it (E.1). No program's
+%% module is `String`, `Bytes` or `List`, each a taken namespace (§4.2), so
+%% a name qualified by one is the standard library's.
+-spec named_help(string(), [atom()]) -> string() | undefined.
+named_help("constructor", [Either]) when Either =:= 'Ok'; Either =:= 'Error' ->
+    "Either's constructors are `Right` for a result and `Left` for an error";
+named_help("name", ['String', take]) ->
+    "String has no take: `String.slice(text, 0, count)` is the first count graphemes";
+named_help("name", ['Bytes', take]) ->
+    "Bytes has no take: `Bytes.slice(bytes, 0, count)` is the first count octets";
+named_help("name", ['List', Name]) when Name =:= takeWhile; Name =:= dropWhile ->
+    "List has no " ++ atom_to_list(Name)
+        ++ ": `List.splitWhile(list, test)` answers the prefix and the rest";
+named_help("name", [show]) ->
+    "a value as Ernest writes it is `Io.show`";
+named_help(_What, _QualifiedName) ->
+    undefined.
 
 %% Report §2.3: a type name with its first letter in lowercase, where that
 %% makes a name and no reserved word, `total` of `Total`; none where not.
@@ -9459,8 +9484,10 @@ unknown_name(Span, Name, Help) ->
 
 %% Report §11.2: a qualified name that names nothing in scope, its
 %% namespace kept for the shell, which names the `:load` that would put
-%% its module in scope. Report §11.5: the help that names the nearest name
-%% of What's kind its namespace exports is kept beside, for where no other
+%% its module in scope. Report §11.5: a name with a help of its own has it
+%% (named_help/2), which no job's or shell's help replaces, since each
+%% stands where no help does; the help that names the nearest name of
+%% What's kind its namespace exports is kept beside, for where no other
 %% help stands.
 -spec unknown(ern_diagnostic:position() | ern_diagnostic:span(), string(), [atom()], env()) ->
           no_return().
@@ -9469,6 +9496,7 @@ unknown(Span, What, QualifiedName, Env) ->
     throw({type_error,
            #diagnostic{span = ern_diagnostic:span(Span),
                        message = "unknown " ++ What ++ " " ++ ern_namespace:text(QualifiedName),
+                       help = named_help(What, QualifiedName),
                        unknown_namespace = Namespace,
                        nearest_help = nearest_help(What, Namespace, lists:last(QualifiedName),
                                                    Env)}}).

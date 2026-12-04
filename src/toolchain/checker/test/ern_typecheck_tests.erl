@@ -8294,6 +8294,58 @@ ok_and_error_test() ->
     ?assertEqual({"unknown constructor Okay", undefined},
                  refusal_and_help("fn f() : Int = Okay(1)\n")).
 
+%% report §11.5, Appendix E.5: an unknown name `String.take` has the help
+%% that writes `String.slice`, in place of any other
+string_take_test() ->
+    ?assertEqual({"unknown name String.take",
+                  "String has no take: `String.slice(text, 0, count)` is the first count"
+                  " graphemes"},
+                 refusal_and_help("fn f(text : String) : String = String.take(text, 2)\n")).
+
+%% report §11.5, Appendix E.20: an unknown name `Bytes.take` has the help
+%% that writes `Bytes.slice`, in place of any other
+bytes_take_test() ->
+    ?assertEqual({"unknown name Bytes.take",
+                  "Bytes has no take: `Bytes.slice(bytes, 0, count)` is the first count octets"},
+                 refusal_and_help("fn f(bytes : Bytes) : Bytes = Bytes.take(bytes, 2)\n")).
+
+%% report §11.5, Appendix E.2: an unknown name `List.takeWhile` has the
+%% help that writes `List.splitWhile`, in place of any other
+list_take_while_test() ->
+    ?assertEqual({"unknown name List.takeWhile",
+                  "List has no takeWhile: `List.splitWhile(list, test)` answers the prefix and"
+                  " the rest"},
+                 refusal_and_help("fn f(list : List(Int)) : List(Int) ="
+                                  " List.takeWhile(list, fn(x) = x < 2)\n")).
+
+%% report §11.5, Appendix E.2: an unknown name `List.dropWhile` has the
+%% help that writes `List.splitWhile`, in place of any other
+list_drop_while_test() ->
+    ?assertEqual({"unknown name List.dropWhile",
+                  "List has no dropWhile: `List.splitWhile(list, test)` answers the prefix and"
+                  " the rest"},
+                 refusal_and_help("fn f(list : List(Int)) : List(Int) ="
+                                  " List.dropWhile(list, fn(x) = x < 2)\n")).
+
+%% report §11.5, Appendix E.1: an unknown name `show`, unqualified, has the
+%% help that names `Io.show`, in place of any other, a type variable's of
+%% the signature among them
+a_bare_show_test() ->
+    Show = "a value as Ernest writes it is `Io.show`",
+    ?assertEqual({"unknown name show", Show},
+                 refusal_and_help("fn f(n : Int) : String = show(n)\n")),
+    ?assertEqual({"unknown name show", Show},
+                 refusal_and_help("fn f(x : show) : String = show\n")).
+
+%% report §11.5, §4.2: `Io.show`, a local `show` and the module's own
+%% `show` are names that name something, which the help of an unknown
+%% `show` leaves alone
+show_named_test() ->
+    ?assertEqual(ok, ok("fn f(n : Int) : String = Io.show(n)\n")),
+    ?assertEqual(ok, ok("fn f(show : (Int) -> String, n : Int) : String = show(n)\n")),
+    ?assertEqual(ok, ok("fn show(n : Int) : String = Int.toString(n)\n"
+                        "fn f(n : Int) : String = show(n)\n")).
+
 %% report §11.5, §6.6: a call of a `Reply` with one argument has the help
 %% that writes `answer`, the callee and the argument as written; one with
 %% none has none

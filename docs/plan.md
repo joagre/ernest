@@ -72,10 +72,10 @@ waits for comes, before whatever is in hand then.
 | 1 | 179, `Http` becomes a package | Ernest's side built, and the package built in ernest-http, its head unpushed | the milestone's release, for step 4 of the item and the check of the package's archive |
 | 2 | 199, 198, 183, 182 and 186 | built | the milestone's release, which closes them |
 | 3 | 4, whether `Tcp` hands a listener over | not begun | ernest-httpd's proposal for new code while it serves |
-| 4 | the round, items 176 and 177, an area at a time, each with the items under it in the order they stand | open since 2026-12-03, in its library area | |
+| 4 | the round, items 176 and 177, an area at a time, each with the items under it in the order they stand | open since 2026-12-03, in its toolchain area | |
 | 4a | Processes, with item 174 | its families decided; item 174 built | |
 | 4b | The language's rules, with items 200, 169, 170, 171 and 201 | its families and principle 2's text decided; the five items built | |
-| 4c | The library, with items 175, 202, 205, 213, 214, 206, 207, 210, 204, 215, 216 and 217 | item 176's and item 177's families decided; eleven items built; item 217 to build | |
+| 4c | The library, with items 175, 202, 205, 213, 214, 206, 207, 210, 204, 215, 216 and 217 | its families decided; the twelve items built | |
 | 4d | The toolchain, the shell and the documents, with items 208, 209, 211, 172, 173 and 203 | its family of an error's help decided, before the library's area closed, for issues 16 and 19; items 208, 209 and 211 built | |
 | 5 | the release | | *The release*'s step 1 |
 
@@ -225,8 +225,8 @@ is left of the area.
 #### The library
 
 Item 176's *the library's functions* and *the system's modules and the terminal* and item
-177's *the library's names* and *the library's promises* are decided. What is left of the
-area is item 217.
+177's *the library's names* and *the library's promises* are decided. Nothing is left of
+the area.
 
 - **175. What `Markdown` gives a tool that reports a line**, issue 20 (the log's *What
   `Markdown` Gives a Tool That Reports a Line, Built*).
@@ -247,9 +247,8 @@ area is item 217.
   Grows With the Rate It Is Read, Built*).
 - **215. The inlines' text**, feedback 356 (the log's *The Inlines' Text, Built*).
 - **216. The library's names** (the log's *The Library's Names, Built*).
-- **217. The helps of the library's names**, decided with item 216 (the log's *The Round's
-  Library Names Family*): §11.5's helps for an unknown `String.take`, `Bytes.take`,
-  `List.takeWhile`, `List.dropWhile` and `show`, built next by one agent.
+- **217. The helps of the library's names** (the log's *The Helps of the Library's Names,
+  Built*).
 
 #### The toolchain, the shell and the documents
 

@@ -6620,6 +6620,22 @@ quit_at_the_prompt() ->
     ?assertMatch({_, _}, binary:match(Output, <<"q is not a function; it has type Int\n"
                                                "1 | q()\n  | ^^^\n> ">>)).
 
+%% report §11.5, §11.2: at the prompt an unknown name `List.takeWhile` has
+%% the help that writes `List.splitWhile` in place of any other, the
+%% `:browse` that lists List's names among them
+take_while_at_the_prompt_test_() ->
+    ern_harness:counted_test({waits, 1}, fun take_while_at_the_prompt/0).
+
+take_while_at_the_prompt() ->
+    {0, Output} = line_session("List.takeWhile([1, 2], fn(x) = x < 2)\n"),
+    ?assertMatch({_, _}, binary:match(Output, <<"unknown name List.takeWhile\n"
+                                               "1 | List.takeWhile([1, 2], fn(x) = x < 2)\n"
+                                               "  | ^^^^^^^^^^^^^^\n"
+                                               "  | = help: List has no takeWhile:"
+                                               " `List.splitWhile(list, test)` answers the"
+                                               " prefix and the rest\n> ">>)),
+    ?assertEqual(nomatch, binary:match(Output, <<":browse">>)).
+
 %% report §11.2, §11.5: in line mode an input whose last token is a `.`
 %% runs at once, refused with the help of a closing `.`, and the next line
 %% is an input of its own; one that ends where the grammar expects more
