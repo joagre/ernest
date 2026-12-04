@@ -48,13 +48,14 @@ before 0.12.0 is the file's as it stood at `75347fe9`, the same way.
 
 ---
 
-## MVP 4.5 (`:trace f`, two requests to OTP, a decision on a listener, and what the line left), after the launch
+## MVP 4.5 (two requests to OTP, a decision on a listener, and what the line left), after the launch
 
 The shell's second round, decided with the user on 2026-09-30 (the log's *The Shell's Second
 Round*) and decided again on 2026-10-30 against the attached shell (the log's *The Shell's Second
 Round, Decided Again*), and following the launch since 2026-11-05 (the log's *MVP 4.3 Becomes
-MVP 4.5*): of its eight items one remains, item 1, three moved into MVP 4.0's shell, where
-the operator's prompt is, and four were dropped with their verdicts in the log.
+MVP 4.5*): of its eight items one remained, item 1, which moved to MVP 4.7 on 2026-12-04
+(the log's *The Trace After MVP 4.5*), three moved into MVP 4.0's shell, where the
+operator's prompt is, and four were dropped with their verdicts in the log.
 
 On 2026-11-19 the milestone took what the line left after the launch (the log's *The Line
 Before the Launch*), each item under the number it had in MVP 4.16, and others were found
@@ -150,7 +151,7 @@ before whatever is in hand then. An item that closes moves to *Closed*.
 | 9a | Processes, with item 174 | its families decided; item 174 built, waiting on the release; item 113 closed | |
 | 9b | The language's rules, with items 200, 169, 170, 171 and 201 | its families and principle 2's text decided; items 200, 169, 170 and 171 built, waiting on the release; item 181 closed; item 201 built, waiting on the release | |
 | 9c | The library, with items 175, 202, 204, 205, 206, 207, 210 and 212 | its families decided; items 202, 206, 207 and 210 built, waiting on the release; item 212 closed | |
-| 9d | The toolchain, the shell and the documents, with items 208, 209, 211, 1, 172, 173 and 203 | its family of an error's help decided, before the library's area closed, for issues 16 and 19; items 208, 209 and 211 built, waiting on the release | |
+| 9d | The toolchain, the shell and the documents, with items 208, 209, 211, 172, 173 and 203 | its family of an error's help decided, before the library's area closed, for issues 16 and 19; items 208, 209 and 211 built, waiting on the release | |
 | 10 | 167, the map's square | its report to OTP written, to be filed on 2026-12-28 (`docs/otp_bugs.md`) | OTP's answer to report 28 |
 | 11 | 2, what a purge needs | the forms kept compact built, what could still be built measured, its proposal maturing with a recommendation | the milestone's end, where it is decided with the user |
 | 12 | the release | | item 179 and the round built, every issue of the tracker answered, and `language_feedback.md` empty, the release review's entries decided before the tag |
@@ -166,8 +167,9 @@ closes when the release is out.
 
 **[`language_feedback.md`](language_feedback.md) is empty at the tag**, the user's word of
 2026-12-04 (the log's *The Release With No Feedback Left*): each entry decided as a
-report change, an item, a line of the known issues or a drop. Of its nine entries, six
-are the toolchain area's family, 320 is item 175's, 313 item 1's and 261 item 4's. An
+report change, an item, a line of the known issues or a drop. Of its eight entries, six
+are the toolchain area's family, 320 is item 175's and 261 item 4's; entry 313 left the
+file on 2026-12-04, decided as MVP 4.7's item 1. An
 entry a build of the round adds is decided in its area, and the release review's in a
 family of their own between the review and the tag.
 
@@ -730,18 +732,6 @@ Item 176's *the toolchain*, item 177's other families and the parts 0.11.0 left 
   its effect error and for a mismatch too, so `Process.run(serve(0))` reads
   ``write `Process.run(fn() = serve(0))` ``.
 
-- **1. `:trace f`**, a proposal first: each call of `f` on the node and each return printed at the
-  operator's prompt, the values by their descriptors (§11.2), with a bound a busy node needs, as
-  Erlang's `recon_trace` has one; the runtime has no tracing hook today, so the design decides
-  how a function of a unit is traced by its position and what the bound is. Built on the node.
-  Its proposal is [`proposals/trace/`](proposals/trace/proposal.md), written on
-  2026-12-04, its six points decided with the user that day (the log's *The Trace's Six
-  Points*). It is read against each owner it touches before the user calls it ready.
-
-  Feedback 313 is decided with it, a debugging print in a generic function, which edits
-  every signature above it: the trace prints a call's values and touches no signature,
-  and its design says what is printed for a value at a type variable (the log's *The
-  First Hour Decided*).
 - **172. Whether a definition is still "lacked"**, from the findings' *PL1 L16, PL1 L24*.
   §12.7 has a unit export what its module exports, and a definition held in no exporting
   unit lacked, on one bench row of 19.5% from 2026-10-11, before the emitter's calls
@@ -986,6 +976,30 @@ matures until the milestone's end.
   3.7 times for its host's side, an export applied, and reads the host's own within a third.
   `Os.closeInput` read 2.3 to 2.6 times for its scenario, `cat` beside the host's `true`,
   and reads as `Os.start` does.
+
+---
+
+## MVP 4.7 (`:trace f`), after MVP 4.5
+
+Moved out of MVP 4.5 with the user on 2026-12-04 (the log's *The Trace After MVP 4.5*):
+nothing waits for it, no one has asked for it, and it is the one new mechanism the
+round held, before a release that already changes much. Whether and when it is built is
+decided as this milestone opens, after MVP 4.5's item 2, since a node that lets go of a
+version changes what "every version the node holds" means.
+
+- **1. `:trace f`**: each call of `f` on the node and each return printed at the
+  operator's prompt, with a bound a busy node needs, as Erlang's `recon_trace` has one.
+  Its proposal is [`proposals/trace/`](proposals/trace/proposal.md), written on
+  2026-12-04, its six points decided with the user that day (the log's *The Trace's Six
+  Points*). It matures: it is read against each owner it touches before the user calls it
+  ready, and the build's five probes come first.
+
+  Feedback 313 is decided with it and left `language_feedback.md` that day: a debugging
+  print in a generic function edits every signature above it. No form of print in the
+  language asks nothing of a signature (the log's *The First Hour Decided*); the trace
+  is the tool, it writes a value at a type variable by its representation, and its design
+  has yet to say how the error a print meets, `Io.debug needs a.show, which firstOf does
+  not declare`, leads its reader to it.
 
 ---
 

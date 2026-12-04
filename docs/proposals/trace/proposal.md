@@ -1,6 +1,6 @@
 # Tracing a function's calls
 
-Status: its six open points were decided with the user on 2026-12-04 (the log's *The Trace's Six Points*). It is not yet ready: it is still to be read against each owner it touches, and the build's first probes may change it. The plan's MVP 4.5, item 1.
+Status: it matures. Its six open points were decided with the user on 2026-12-04 (the log's *The Trace's Six Points*), and that day the item moved out of MVP 4.5 (*The Trace After MVP 4.5*): whether and when it is built is decided as MVP 4.7 opens. It is not yet ready: it is still to be read against each owner it touches, and the build's first probes may change it. The plan's MVP 4.7, item 1.
 
 All runs are on OTP 29.1.3, ERTS 17.1.2. The probes are in [`probes/`](probes/), and the directory's README says what each shows.
 
@@ -101,7 +101,7 @@ the trace of Counter.serve ended at 100 lines
 - `docs/design/shell.md`: the trace's two processes, the host's session and what ends it.
 - `docs/known_issues.md`: a version a program loads with `Code.load` while a trace is on.
 - `guide/faq.md`, which says that there is no tracing.
-- `docs/language_feedback.md`: entry 313 closes.
+- §11.5: where the error of a print in a generic function, `Io.debug needs a.show, which firstOf does not declare`, leads its reader to the trace, which nothing says yet.
 
 ## What the build checks first
 
