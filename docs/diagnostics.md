@@ -3706,6 +3706,24 @@ example.ern:1:11: the call of g: a type that would contain itself (a against (a)
   |           ^^^^
 ```
 
+### A call that never returns, given as an argument (§5.2, §11.5)
+
+```ernest-rejected
+fn tick(n : Int) = tick(n + 1)
+
+fn f() = spawn(tick(0))
+```
+
+```console
+$ ern build example.ern
+example.ern:3:16: `tick(0)` never returns, so spawn is never called
+2 |
+3 | fn f() = spawn(tick(0))
+  |                ---- tick : (Int) -> a
+  |                ^^^^^^^
+  | = help: to start tick in a process of its own, write `spawn(fn() = tick(0))`
+```
+
 ### A lambda body that does not have the declared type (§5.3)
 
 ```ernest-rejected

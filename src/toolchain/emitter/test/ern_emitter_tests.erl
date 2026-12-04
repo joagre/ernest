@@ -4938,7 +4938,8 @@ work_makes_no_atoms() ->
 %% which the check does not look into; a function given to foreign code has
 %% the arguments it is called with checked. A regression test: the first was
 %% an unchecked cast, and the second let any value in;
-%% the foreign type's case was written after the code
+%% the foreign type's case was written after the code. The cast's call is
+%% bound first, since report §5.2 refuses it as an operand
 foreign_casts_and_callbacks_test() ->
     ResultOf = fun(Declaration, Body) ->
                    {Result, _} = ern_program:run(Declaration ++ "export fn main() : Unit = {\n"
@@ -4947,7 +4948,7 @@ foreign_casts_and_callbacks_test() ->
                end,
     ?assertEqual(return_cause("erlang:abs/1", "a", "is 1"),
                  cause_of(ResultOf("foreign fn cast(n : Int) : a =\n    \"erlang:abs/1\"\n",
-                                   "cast(1) + 1"))),
+                                   "{ let n : Int = cast(1); n + 1 }"))),
     ?assertEqual(ok, ResultOf("foreign fn none(xs : List(Int)) : List(a) =\n    \"erlang:tl/1\"\n",
                               "List.size(none([1]))")),
     ?assertEqual(ok, ResultOf("foreign type Handle(a)\n"

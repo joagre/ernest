@@ -7352,8 +7352,8 @@ open_comparison_help_test() ->
     ?assertEqual({"one needs a.compare, at a type variable no requirement can name",
                   "annotate the value where it is bound"},
                  refusal_and_help("fn one(x : t) : Int needs t.compare = 1\n"
-                                  "fn loop() : t = loop()\n"
-                                  "fn f() : Int = one(loop())")),
+                                  "fn first(xs : List(t)) : t = first(xs)\n"
+                                  "fn f() : Int = one(first([]))")),
     %% a name taken as a value is no call, and names no type
     ?assertEqual({"OrderedSet.fromList needs b.compare, at a type variable no requirement can"
                   " name",
@@ -8461,6 +8461,355 @@ a_spawned_call_answering_unit_test() ->
                                   "    Unit\n}\n")),
     ?assertEqual({"the argument does not fit spawn: expected () -> Unit receiving n, found Int",
                   undefined}, Spawned("Int")).
+
+%%
+%% A call that never returns, given in a place (report §5.2, §11.5)
+%%
+
+-define(TICK, "fn tick(n : Int) = tick(n + 1)\n").
+
+%% report §5.2: a call of a name whose type is generalized over its result,
+%% a type variable that stands nowhere else in that type, is refused as an
+%% argument of a call, whatever the parameter's type: of a declaration, the
+%% prelude's, a library's and a foreign one's, through a wrapper and an
+%% alias a block binds, a pipe's call and a call piped, and with the
+%% variable in a requirement, which is no part of the type (§4.9)
+a_call_that_never_returns_as_an_argument_test() ->
+    ?assertEqual("`tick(0)` never returns, so spawn is never called",
+                 refusal(?TICK "fn f() = spawn(tick(0))\n")),
+    ?assertEqual("`tick(0)` never returns, so Process.run is never called",
+                 refusal(?TICK "fn f() = Process.run(tick(0))\n")),
+    ?assertEqual("`tick(0)` never returns, so start is never called",
+                 refusal(?TICK "fn start(f : () -> Unit) = spawn(f)\n"
+                         "fn g() = start(tick(0))\n")),
+    ?assertEqual("`tick(0)` never returns, so t is never called",
+                 refusal(?TICK "fn f() = { let t = spawn; t(tick(0)) }\n")),
+    ?assertEqual("`fault(\"none\")` never returns, so Optional.withDefault is never called",
+                 refusal("fn f(o : Optional(Int)) : Int ="
+                         " Optional.withDefault(o, fault(\"none\"))\n")),
+    ?assertEqual("`Os.exit(1)` never returns, so Some is never made",
+                 refusal("fn f() = Some(Os.exit(1))\n")),
+    ?assertEqual("`stop(0)` never returns, so Some is never made",
+                 refusal("foreign fn stop(n : Int) : a = \"erlang:halt/1\"\n"
+                         "fn f() = Some(stop(0))\n")),
+    ?assertEqual("`tick(0)` never returns, so spawn is never called",
+                 refusal(?TICK "fn f() = spawn(0 |> tick)\n")),
+    ?assertEqual("`tick(0)` never returns, so Int.abs is never called",
+                 refusal(?TICK "fn f() : Int = tick(0) |> Int.abs\n")),
+    ?assertEqual("`spin()` never returns, so spawn is never called",
+                 refusal("fn spin() : t needs t.compare = spin()\nfn f() = spawn(spin())\n")).
+
+%% report §5.2, §11.5: it is refused as an argument of a constructor, a
+%% field's value, an element of a tuple, a list or a bitstring, a callee, an
+%% operand of an operator but the right one of `&&` and `||`, and the base
+%% of a construction or an update, and the message says what is never done
+a_call_that_never_returns_in_each_place_test() ->
+    Refusal = fun(Body) ->
+                      refusal(?TICK "type P = P(x : Int, y : Int)\n"
+                              "type Q = Q(p : P, z : Int)\n"
+                              "type H = H(start : (() -> Unit) -> Unit)\n"
+                              "fn twice() = fn(x : Int) = x\n"
+                              "fn f(n : Int, p : P, q : Q, h : H, valid : Bool) = " ++ Body
+                              ++ "\n")
+              end,
+    ?assertEqual("`tick(0)` never returns, so Some is never made", Refusal("Some(tick(0))")),
+    ?assertEqual("`tick(0)` never returns, so P is never made", Refusal("P(x = tick(0), y = 1)")),
+    ?assertEqual("`tick(0)` never returns, so P is never made", Refusal("P(..p, x = tick(0))")),
+    ?assertEqual("`tick(0)` never returns, so Q is never made", Refusal("Q(..q, p.x = tick(0))")),
+    ?assertEqual("`fault(\"x\")` never returns, so P is never made",
+                 Refusal("P(..fault(\"x\"), x = 1)")),
+    ?assertEqual("`tick(0)` never returns, so the tuple is never made",
+                 Refusal("#(1, tick(0))")),
+    ?assertEqual("`tick(0)` never returns, so the list is never made", Refusal("[tick(0)]")),
+    ?assertEqual("`tick(0)` never returns, so the bitstring is never made",
+                 Refusal("<<tick(0)>>")),
+    ?assertEqual("`tick(0)` never returns, so nothing is called", Refusal("tick(0)(5)")),
+    ?assertEqual("`tick(0)` never returns, so the callee is never called",
+                 Refusal("twice()(tick(0))")),
+    ?assertEqual("`tick(0)` never returns, so h.start is never called",
+                 Refusal("h.start(tick(0))")),
+    ?assertEqual("`tick(0)` never returns, so + is never applied", Refusal("n + tick(0)")),
+    ?assertEqual("`tick(0)` never returns, so + is never applied", Refusal("tick(0) + n")),
+    ?assertEqual("`tick(0)` never returns, so :: is never applied", Refusal("tick(0) :: []")),
+    ?assertEqual("`tick(0)` never returns, so - is never applied", Refusal("-tick(0)")),
+    ?assertEqual("`fault(\"x\")` never returns, so ! is never applied",
+                 Refusal("!fault(\"x\")")),
+    ?assertEqual("`fault(\"x\")` never returns, so && is never applied",
+                 Refusal("fault(\"x\") && valid")),
+    ?assertEqual("`fault(\"x\")` never returns, so || is never applied",
+                 Refusal("fault(\"x\") || valid")).
+
+%% report §5.2: a call of a generalized name whose result is Never is
+%% refused as one whose result is a variable is
+a_call_whose_result_is_never_test() ->
+    ?assertEqual({"`never(0)` never returns, so Some is never made", undefined},
+                 refusal_and_help("fn never(n : Int) : Never = never(n + 1)\n"
+                                  "fn f() = Some(never(0))\n")),
+    ?assertEqual("`stop(\"x\")` never returns, so Some is never made",
+                 refusal("fn f() = {\n    fn stop(s : String) : Never = stop(s);\n"
+                         "    Some(stop(\"x\"))\n}\n")).
+
+%% report §5.2, §3.9, §4.6: a top-level `let` of a name or a lambda, a
+%% local `fn` and a block's `let` of a lambda are generalized, and a call of
+%% each is refused; a block's `let` of a name is not, nor a local `fn` that
+%% a pattern's binding shadows, nor a parameter, nor a local whose result
+%% is the enclosing function's own variable
+a_call_of_a_generalized_local_test() ->
+    ?assertEqual("`die(\"x\")` never returns, so Some is never made",
+                 refusal("let die = fault\nfn f() = Some(die(\"x\"))\n")),
+    ?assertEqual("`die(\"x\")` never returns, so Some is never made",
+                 refusal("let die = fn(s : String) = fault(s)\nfn f() = Some(die(\"x\"))\n")),
+    ?assertEqual("`stop(\"x\")` never returns, so Some is never made",
+                 refusal("fn f() = {\n    fn stop(s : String) = stop(s);\n"
+                         "    Some(stop(\"x\"))\n}\n")),
+    ?assertEqual("`stop(\"x\")` never returns, so Some is never made",
+                 refusal("fn f() = {\n    let stop = fn(s : String) = fault(s);\n"
+                         "    Some(stop(\"x\"))\n}\n")),
+    ?assertEqual(ok, ok("fn f() = {\n    let stop = fault;\n    Some(stop(\"x\"))\n}\n")),
+    ?assertEqual(ok, ok("fn f(o : Optional((String) -> Int)) = {\n"
+                        "    fn stop(s : String) = stop(s);\n"
+                        "    match o { Some(stop) -> Some(stop(\"x\")) | None -> None }\n}\n")),
+    ?assertEqual(ok, ok("fn run(stop) = Some(stop(\"x\"))\n")),
+    ?assertEqual(ok, ok("fn run(stop : (String) -> Never) = Some(stop(\"x\"))\n")),
+    ?assertEqual(ok, ok("fn outer(x) = {\n    fn get() = x;\n    spawn(get())\n}\n")),
+    ?assertEqual(ok, ok("fn outer(x) = {\n    let get = fn() = x;\n    spawn(get())\n}\n")).
+
+%% report §5.2: a call whose result stands elsewhere in its type, its
+%% mailbox type among them, is not refused, nor a call of a name of the
+%% recursive group being inferred, nor one whose definition failed, where
+%% its signature leaves the result open (§11.5); nor a call in no place:
+%% the right operand of `&&` and `||`, a branch, a scrutinee, a condition, a
+%% `let`'s initializer, a lambda's body and a block's end
+a_call_that_never_returns_kept_test() ->
+    ?assertEqual(ok, ok("fn wait() = receive { x -> x }\nfn f() = spawn(wait())\n")),
+    ?assertEqual(ok, ok("fn forever(x : a) : a = forever(x)\nfn worker() : Unit = Unit\n"
+                        "fn f() = spawn(forever(worker))\n")),
+    ?assertEqual(ok, ok("fn handle(n : Int) = handle(n + 1)\n"
+                        "fn acceptor(n : Int) = {\n    let _ = spawn(acceptor(n + 1));\n"
+                        "    handle(n)\n}\n")),
+    ?assertEqual(ok, ok("fn loop(n : Int) : Never = {\n    let _ = Some(loop(n + 1));\n"
+                        "    loop(n)\n}\n")),
+    ?assertEqual(["unknown name helper"],
+                 refusals("fn failed(n : Int) = {\n    helper(n);\n    fault(\"x\")\n}\n"
+                          "fn f() = Some(failed(1))\n")),
+    ?assertEqual(ok, ok(?TICK "fn f(o : Optional(Int), x : Int, valid : Bool, c : Bool) = {\n"
+                        "    let a : Bool = valid && fault(\"bad\");\n"
+                        "    let b : Bool = valid || fault(\"bad\");\n"
+                        "    let d : Int = match o { Some(y) -> y | None -> fault(\"none\") };\n"
+                        "    let e : Int = if c then 1 else tick(0);\n"
+                        "    let g : Int = match tick(0) { 1 -> 1 | _ -> 2 };\n"
+                        "    let h : Bool = if tick(0) then true else false;\n"
+                        "    let i : Int = tick(0);\n"
+                        "    let j = Process.run(fn() = tick(0));\n"
+                        "    let k = spawn({ tick(0) });\n"
+                        "    let l = spawn(if c then tick(0) else tick(1));\n"
+                        "    Optional.withDefault(o, x)\n}\n")).
+
+%% report §3.7, §7.4: a call of `fault` stands at any type outside §5.2's
+%% places: a `match` arm, a `let`'s initializer, a lambda's body and the
+%% right operand of `||`
+a_fault_stands_at_any_type_outside_the_places_test() ->
+    ?assertEqual(ok, ok("fn f(o : Optional(Int)) : Int ="
+                        " match o { Some(x) -> x | None -> fault(\"none\") }\n")),
+    ?assertEqual(ok, ok("fn f() : String = { let s : String = fault(\"x\"); s }\n")),
+    ?assertEqual(ok, ok("fn f() : (Int) -> Bool = fn(n) = fault(\"x\")\n")),
+    ?assertEqual(ok, ok("fn f(valid : Bool) : Bool = valid || fault(\"bad\")\n")).
+
+%% report §11.5: the refusal stands at the call, the name in it labeled with
+%% its type, its requirement and its mailbox type written
+a_call_that_never_returns_is_placed_at_the_call_test() ->
+    Tick = diagnostic(?TICK "fn f() = spawn(tick(0))\n"),
+    ?assertEqual({2, 16, {2, 23}}, Tick#diagnostic.span),
+    ?assertEqual([{{2, 16, {2, 20}}, "tick : (Int) -> a"}], Tick#diagnostic.labels),
+    Exit = diagnostic("fn f() = Some(Os.exit(1))\n"),
+    ?assertEqual([{{1, 15, {1, 22}}, "Os.exit : (Int) -> a"}], Exit#diagnostic.labels),
+    Spin = diagnostic("fn spin() : t needs t.compare = spin()\nfn f() = spawn(spin())\n"),
+    ?assertEqual([{{2, 16, {2, 20}}, "spin : () -> t needs t.compare"}], Spin#diagnostic.labels),
+    Loop = diagnostic("fn loop(n : Int) = receive { x -> loop(n + x) }\n"
+                      "fn f() = spawn(loop(0))\n"),
+    ?assertEqual([{{2, 16, {2, 20}}, "loop : (Int) -> a receiving Int"}],
+                 Loop#diagnostic.labels).
+
+%% report §11.5: the refusal stands in place of the call's effect error, of
+%% an error that asks for an annotation of a type the call left open, of
+%% §3.11's and of E.28's refusals, and of a mismatch of the call's Never
+a_call_that_never_returns_replaces_other_errors_test() ->
+    ?assertEqual(["`loop(0)` never returns, so spawn is never called"],
+                 refusals("fn loop(n : Int) = receive { x -> loop(n + x) }\n"
+                          "export fn main() : Unit = { let _ = spawn(loop(0)); Unit }\n")),
+    ?assertEqual(["`spin()` never returns, so the list is never made"],
+                 refusals("fn spin() : t needs t.compare = spin()\n"
+                          "fn f() : Int = List.size([spin()])\n")),
+    ?assertEqual(["`tick(0)` never returns, so Peer.spawn is never called"],
+                 refusals(?TICK "fn f() = Peer.spawn(\"p\", tick(0), 100)\n")),
+    ?assertEqual(["`tick(0)` never returns, so Code.running is never called"],
+                 refusals(?TICK "fn f() = Code.running(tick(0))\n")),
+    ?assertEqual(["`never(0)` never returns, so spawn is never called"],
+                 refusals("fn never(n : Int) : Never = never(n + 1)\n"
+                          "fn f() = spawn(never(0))\n")).
+
+%% report §11.5: a call with an error in its own arguments or in their
+%% number has that error alone, and of a call's refused arguments the first
+%% stands alone
+a_call_that_never_returns_after_its_own_errors_test() ->
+    Arity = "fn arity(n : Int) = arity(n)\n",
+    ?assertEqual(["arity takes 1 argument, not 0"],
+                 refusals(Arity ++ "fn f() = spawn(arity())\n")),
+    ?assertEqual(["the argument does not fit arity: expected Int, found String"],
+                 refusals(Arity ++ "fn f() = spawn(arity(\"x\"))\n")),
+    ?assertEqual(["`tick(0)` never returns, so g is never called"],
+                 refusals(?TICK "fn g(a : Int, b : Int) = a\nfn f() = g(tick(0), tick(1))\n")).
+
+%% report §11.5: the refusal's help writes the lambda where a function of
+%% no parameter is expected and the lambda fits, but at a callee, the
+%% spawn's help at the whole `f` of `spawn` and `spawnMonitored`, an
+%% update's base that is a name as written and any other as `...`; gives
+%% the function itself or a lambda where a function of parameters is
+%% expected, and the function itself as the argument of `Code.running`;
+%% calls it in a branch where no function is expected; and has none at a
+%% callee of no argument, where a function of no parameter is expected that
+%% the lambda does not fit, nor at a field's value in an update that names
+%% a path
+a_call_that_never_returns_has_its_help_test() ->
+    Help = fun(Text) -> element(2, refusal_and_help(?TICK "type Box = Box(() -> Unit)\n"
+                                                    "type Job = Job(run : () -> Unit, size : Int)\n"
+                                                    ++ Text))
+           end,
+    ?assertEqual("to start tick in a process of its own, write `spawn(fn() = tick(0))`",
+                 Help("fn f() = spawn(tick(0))\n")),
+    ?assertEqual("to start tick in a process of its own, write"
+                 " `spawnMonitored(fn() = tick(0), ...)`",
+                 Help("type Watch = Gone(Down)\n"
+                      "fn f() : Unit receiving Watch = {\n"
+                      "    let _ = spawnMonitored(tick(0), Gone);\n    Unit\n}\n")),
+    ?assertEqual("write `Process.run(fn() = tick(0))`", Help("fn f() = Process.run(tick(0))\n")),
+    ?assertEqual("write `Peer.spawn(..., fn() = tick(0), ...)`",
+                 Help("fn f() = Peer.spawn(\"p\", tick(0), 100)\n")),
+    ?assertEqual("write `t(fn() = tick(0))`", Help("fn f() = { let t = spawn; t(tick(0)) }\n")),
+    ?assertEqual("write `Box(fn() = tick(0))`", Help("fn f() = Box(tick(0))\n")),
+    ?assertEqual("write `Job(..., run = fn() = tick(0))`",
+                 Help("fn f() = Job(size = 1, run = tick(0))\n")),
+    ?assertEqual("write `Job(..j, run = fn() = tick(0))`",
+                 Help("fn f(j : Job) = Job(..j, run = tick(0))\n")),
+    ?assertEqual("write `Job(..., run = fn() = tick(0))`",
+                 Help("fn f() = Job(..Job(run = fn() = Unit, size = 1), run = tick(0))\n")),
+    ?assertEqual("write `T(..String, run = fn() = tick(0))`",
+                 Help("type T = T(size : (String) -> Int, run : () -> Int)\n"
+                      "fn f() = T(..String, run = tick(0))\n")),
+    ?assertEqual("write `[..., fn() = tick(0)]`", Help("fn f() = [fn() = Unit, tick(0)]\n")),
+    ?assertEqual("give the function itself, `tick`, or a lambda that calls it",
+                 Help("fn f(xs : List(Int)) = List.map(xs, tick(0))\n")),
+    ?assertEqual("give the function itself, `loud`, or a lambda that calls it",
+                 Help("type Msg = Upgrade(next : (Int) -> Unit)\n"
+                      "fn loud(n : Int) = loud(n)\nfn f() = Upgrade(next = loud(0))\n")),
+    ?assertEqual("give the function itself, `tick`, or a lambda that calls it",
+                 Help("fn f() = tick(0)(5)\n")),
+    ?assertEqual("give the function itself, `tick`", Help("fn f() = Code.running(tick(0))\n")),
+    Branch = "call it in a branch of its own, as a `match` or an `if` has",
+    ?assertEqual(Branch, Help("fn f(o : Optional(Int)) : Int ="
+                              " Optional.withDefault(o, fault(\"none\"))\n")),
+    ?assertEqual(Branch, Help("fn f(n : Int) = n + tick(0)\n")),
+    ?assertEqual(undefined, Help("type Outer = Outer(inner : Job, z : Int)\n"
+                                 "fn f(o : Outer) = Outer(..o, z = tick(0), inner.size = 1)\n")),
+    ?assertEqual(undefined, Help("type Outer = Outer(inner : Job, z : Int)\n"
+                                 "fn f(o : Outer) = Outer(..o, z = 1, inner.run = tick(0))\n")),
+    ?assertEqual(undefined, Help("fn f() = tick(0)()\n")),
+    ?assertEqual(undefined, Help("type Msg = Go\n"
+                                 "fn loop(n : Int) = receive { Go -> loop(n + 1) }\n"
+                                 "fn f() = Job(run = loop(0), size = 1)\n")),
+    ?assertEqual(undefined, Help("fn loop(n : Int) = receive { x -> loop(n + x) }\n"
+                                 "fn takes(f : () -> Int) : Int = 1\n"
+                                 "fn f() = takes(loop(1))\n")).
+
+%% report §11.5: the refusal of a call whose result is Never has the help
+%% that writes the lambda, where the lambda fits, and no other
+a_call_whose_result_is_never_has_its_help_test() ->
+    Never = "fn never(n : Int) : Never = never(n + 1)\n",
+    ?assertEqual("write `Process.run(fn() = never(0))`",
+                 element(2, refusal_and_help(Never ++ "fn f() = Process.run(never(0))\n"))),
+    ?assertEqual(undefined, element(2, refusal_and_help(Never ++ "fn f() = spawn(never(0))\n"))),
+    ?assertEqual(undefined,
+                 element(2, refusal_and_help(Never ++ "fn f(xs : List(Int)) : List(Int) ="
+                                             " List.map(xs, never(0))\n"))),
+    ?assertEqual(undefined, element(2, refusal_and_help(Never ++ "fn f() = Some(never(0))\n"))),
+    ?assertEqual(undefined,
+                 element(2, refusal_and_help(Never ++ "fn f() = Code.running(never(0))\n"))).
+
+%% report §11.5: a call that answers Unit or Never, given in one of §5.2's
+%% places but a callee, where a function of no parameter is expected, has
+%% for its mismatch the help that writes the lambda, where the lambda fits;
+%% at a callee, outside the places, or where the lambda does not fit, it
+%% has none
+a_call_answering_unit_where_a_function_is_expected_test() ->
+    Unit = "fn unitLoop(n : Int) : Unit = unitLoop(n + 1)\n"
+           "type Box = Box(() -> Unit)\n"
+           "type Job = Job(run : () -> Unit, size : Int)\n",
+    ?assertEqual({"the argument does not fit Process.run: expected () -> a, found Unit",
+                  "write `Process.run(fn() = unitLoop(0))`"},
+                 refusal_and_help(Unit ++ "fn f() = Process.run(unitLoop(0))\n")),
+    ?assertEqual({"the argument does not fit Process.run: expected () -> a, found Never",
+                  "write `Process.run(fn() = loop(0))`"},
+                 refusal_and_help("fn loop(n : Int) : Never = {\n"
+                                  "    let _ = Process.run(loop(0));\n    loop(n)\n}\n")),
+    ?assertEqual({"the field run: expected () -> Unit, found Unit",
+                  "write `Job(run = fn() = unitLoop(0), ...)`"},
+                 refusal_and_help(Unit ++ "fn f() = Job(run = unitLoop(0), size = 1)\n")),
+    ?assertEqual({"the field of Box: expected () -> Unit, found Unit",
+                  "write `Box(fn() = unitLoop(0))`"},
+                 refusal_and_help(Unit ++ "fn f() = Box(unitLoop(0))\n")),
+    ?assertEqual({"list elements must have one type: expected () -> Unit, found Unit",
+                  "write `[..., fn() = unitLoop(0)]`"},
+                 refusal_and_help(Unit ++ "fn f() = [fn() = Unit, unitLoop(0)]\n")),
+    ?assertEqual({"the argument does not fit Process.run: expected () -> a, found Unit",
+                  "write `Process.run(fn() = Io.debug(Unit))`"},
+                 refusal_and_help("fn f() = Process.run(Unit |> Io.debug)\n")),
+    ?assertEqual({"the callee is not a function; it has type Unit", undefined},
+                 refusal_and_help(Unit ++ "fn f() = unitLoop(0)()\n")),
+    ?assertEqual({"the field run: expected () -> Unit, found Unit", undefined},
+                 refusal_and_help("type Msg = Go\n"
+                                  "type Job = Job(run : () -> Unit, size : Int)\n"
+                                  "fn loop(n : Int) : Unit receiving Msg ="
+                                  " receive { Go -> loop(n) }\n"
+                                  "fn f() = Job(run = loop(0), size = 1)\n")),
+    ?assertEqual({"the value does not have the declared type: expected () -> Unit, found Unit",
+                  undefined},
+                 refusal_and_help(Unit ++ "fn f() : Unit = {\n"
+                                  "    let g : () -> Unit = unitLoop(0);\n    g()\n}\n")).
+
+%% report §11.5: a message or a help writes a call as its callee and its
+%% arguments, none in parentheses and a pipe as the call it is: an argument
+%% that is a name, a constructor of no fields among them, a literal or
+%% `[]`, a `-` before it or not, as written, and any other as `...`
+a_call_as_a_message_writes_it_test() ->
+    Refusal = fun(Body) ->
+                      refusal(?TICK "fn apply(f : (Int) -> Int) = apply(f)\n"
+                              "fn tock(c : Char, x : Float, b : Bool, s : String) ="
+                              " tock(c, x, b, s)\n"
+                              "fn tack(o : Optional(Int), u : Unit, xs : List(Int),"
+                              " e : Io.Error) = tack(o, u, xs, e)\n"
+                              "fn f(n : Int) = " ++ Body ++ "\n")
+              end,
+    ?assertEqual("`tock('c', 1.5, true, \"a\\nb\")` never returns, so Some is never made",
+                 Refusal("Some(tock('c', 1.5, true, \"a\\nb\"))")),
+    ?assertEqual("`tick(-n)` never returns, so Some is never made", Refusal("Some(tick(-n))")),
+    ?assertEqual("`tick(-1)` never returns, so Some is never made", Refusal("Some(tick(-1))")),
+    ?assertEqual("`tick(...)` never returns, so Some is never made",
+                 Refusal("Some(tick(n + 1))")),
+    ?assertEqual("`apply(Int.abs)` never returns, so Some is never made",
+                 Refusal("Some(apply(Int.abs))")),
+    ?assertEqual("`tack(None, Unit, [], Io.Timeout)` never returns, so Some is never made",
+                 Refusal("Some(tack(None, Unit, [], Io.Timeout))")),
+    ?assertEqual("`tack(..., Unit, ..., Io.Timeout)` never returns, so Some is never made",
+                 Refusal("Some(tack(Some(1), Unit, [1], Io.Timeout))")),
+    ?assertEqual("`tock(..., -1.5, ..., \"s\")` never returns, so Some is never made",
+                 Refusal("Some(tock('c' |> Char.toUpper, -1.5, !true, \"s\"))")),
+    ?assertEqual("`tick(0)` never returns, so Some is never made", Refusal("Some((tick(0)))")),
+    ?assertEqual("`tick(n)` never returns, so Some is never made", Refusal("Some(n |> tick)")),
+    ?assertEqual("to start tick in a process of its own, write `spawn(fn() = tick(...))`",
+                 element(2, refusal_and_help(?TICK "fn f(n : Int) = spawn(tick(n + 1))\n"))),
+    ?assertEqual("to start loop in a process of its own, write `spawn(fn() = loop([]))`",
+                 element(2, refusal_and_help("fn loop(xs : List(Int)) = loop(xs)\n"
+                                             "fn f() = spawn(loop([]))\n"))).
 
 %% report §3.9: where a type of a recursive group named in the group's
 %% fields and the type declaring it take different numbers of parameters,

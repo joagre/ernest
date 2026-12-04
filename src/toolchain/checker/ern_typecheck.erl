@@ -108,7 +108,15 @@
               back_end = #{}, foreign = #{}, uses = #{}, binder = none,
               definition_type, shortest = [], parameters = #{}, let_locals = #{},
               lambda_parameters = [], function, spawned_call = none, exported = [],
-              declared_params = #{}, local_fn_params = #{}}).
+              declared_params = #{}, local_fn_params = #{}, place = none, generalized = #{}}).
+%% place: report §5.2's place the call being checked stands in, a #place{},
+%% or none (never_returns/4, report §11.5)
+%%
+%% generalized: by each name a block binds by a local fn or a `let` of a
+%% lambda, which it generalizes, the scheme it is bound at, so that a call
+%% of the name is told one report §5.2 knows never to return where its
+%% binding is still that one (§3.9, bound_scheme/2)
+%%
 %% exported: the qualified names of the types and values the module's own
 %% declarations export, among which the nearest name of its own namespace
 %% is chosen (nearest_help/4, report §11.5)
@@ -187,7 +195,8 @@
                 #env.effect_origin, #env.declared_none, #env.receiving_use, #env.inferring,
                 #env.requirement, #env.signature, #env.definition, #env.binder,
                 #env.generalizing, #env.definition_type, #env.parameters, #env.let_locals,
-                #env.lambda_parameters, #env.function, #env.local_fn_params]).
+                #env.lambda_parameters, #env.function, #env.local_fn_params, #env.place,
+                #env.generalized]).
 
 %% What fixes the mailbox where an expression stands, which an effect error
 %% names (report §11.5): what receives nothing or has the mailbox, "f",
@@ -246,10 +255,21 @@
 -record(local_fns, {placeholders, dependencies, checked = [], waiting = []}).
 
 %% A fill, `Ops(..OrderedSet)`, as its construction's fields are checked
-%% (report §5.6): the construction as written, the namespace after `..`,
-%% the fields it fills, and the local or the binding the record initializes,
-%% or none, whose annotation fixes the record's type.
--record(fill, {written, namespace, filled, binder}).
+%% (report §5.6): the construction as written, the namespace after `..` as
+%% written and as it resolves, the fields it fills, and the local or the
+%% binding the record initializes, or none, whose annotation fixes the
+%% record's type.
+-record(fill, {written, base, namespace, filled, binder}).
+
+%% A place of report §5.2, where a call that never returns is refused, as
+%% the expression around the call gives it (placed/3): the call's span;
+%% what is never done, the message's end, `so spawn is never called`; what
+%% is expected there, {type, Type}, {function, Arity} at a callee, unknown
+%% in an update that names a path, or undefined; and how the help writes
+%% the lambda in the call's place, its frame (lambda_help/3), or none where
+%% it writes none: where no function is expected, at a callee, and in an
+%% update that names a path (report §11.5).
+-record(place, {span, outcome, expected, frame = none}).
 
 %% A member's Erlang function name the host may not hold (report §11.1): the
 %% declaration's span, the type it belongs to, its name, and its kind as the
@@ -2976,9 +2996,10 @@ declaration_name(Declaration) ->
     {MemberOf, Name} = declaration_key(Declaration),
     local_name(MemberOf, Name).
 
-bind_locals(Bindings, #env{locals = Locals} = Env) ->
+bind_locals(Bindings, #env{locals = Locals, generalized = Generalized} = Env) ->
     Bind = fun({Name, Type}, Acc) -> Acc#{Name => ern_types:monomorphic(Type)} end,
-    Env#env{locals = lists:foldl(Bind, Locals, Bindings)}.
+    Env#env{locals = lists:foldl(Bind, Locals, Bindings),
+            generalized = maps:without([Name || {Name, _} <- Bindings], Generalized)}.
 
 %%
 %% Post checks per definition
@@ -3124,17 +3145,15 @@ spawned_mailbox(_, _) ->
 
 %% Report §6.2, §11.5: a call written as the whole of the argument of
 %% `spawn` or `spawnMonitored` that takes the function, which wants the
-%% function and not its call, with the help that writes the lambda.
+%% function and not its call, with the help that writes the lambda, the
+%% call as §11.5 writes it (call_text/1).
 spawned_call(#e_var{referent = {prelude, [Spawn]}} = Callee,
-             [#e_call{callee = Called, args = Args} = Call | Rest])
+             [#e_call{callee = Called} = Call | Rest])
   when Spawn =:= spawn, Rest =:= []; Spawn =:= spawnMonitored, length(Rest) =:= 1 ->
-    Name = ern_ast:help_text(Called),
-    Texts = [ern_ast:help_text(Arg) || Arg <- Args],
     Others = lists:append([", ..." || _ <- Rest]),
     {ern_diagnostic:span(ern_ast:span(Call)),
-     "to start " ++ Name ++ " in a process of its own, write `" ++ ern_ast:help_text(Callee)
-     ++ "(fn() = " ++ Name ++ "(" ++ lists:append(lists:join(", ", Texts)) ++ ")" ++ Others
-     ++ ")`"};
+     "to start " ++ ern_ast:help_text(Called) ++ " in a process of its own, write `"
+     ++ ern_ast:help_text(Callee) ++ "(fn() = " ++ call_text(Call) ++ Others ++ ")`"};
 spawned_call(_Callee, _Args) ->
     none.
 
@@ -4372,8 +4391,9 @@ filled(#e_constructor{span = Span, name = Name,
                                                    Field, Acc)
                                     end, Env, Missing),
     infer_named(Expr#e_constructor{base = undefined}, Names, FieldTypes, Constructed, undefined,
-                FieldSets ++ Filled, #fill{written = Written, namespace = Namespace,
-                                           filled = Missing, binder = Binder}, Env1).
+                FieldSets ++ Filled, #fill{written = Written, base = WrittenBase,
+                                           namespace = Namespace, filled = Missing,
+                                           binder = Binder}, Env1).
 
 %% A field filled from the namespace, which must declare its name; one
 %% under `Ernest` is refused as the toolchain's own (report §4.2). Report
@@ -4429,14 +4449,19 @@ updated_through_paths(#e_constructor{span = Span, name = Name} = Expr, Names, Fi
                                                ++ atom_to_list(FieldName))
                   end, FieldSets),
     no_path_covers_another(FieldSets),
-    {TypedBase, BaseType, Env1} = infer(Base, Env),
+    %% report §5.2: the base and each field's value are places; §11.5: a
+    %% field's value here has no help
+    Made = made_place(Expr),
+    {TypedBase, BaseType, Env1} = infer(Base, placed(Base, Made, Env)),
     Label = {constructor_name_span(Expr),
              "a constructor of " ++ ern_types:format(Constructed, Env1#env.type_state)},
     Env2 = unify_at(ern_ast:span(Base), Constructed, BaseType, Env1,
                     "the base of `..` must have the constructor's type", Label),
     BaseSpan = ern_ast:span(Base),
     Env3 = bind_locals([{'$base', BaseType}], Env2),
-    {Bound, Env4} = lists:mapfoldl(fun bound_value/2, Env3, lists:enumerate(FieldSets)),
+    {Bound, Env4} = lists:mapfoldl(fun(Indexed, Acc) ->
+                                       bound_value(Indexed, Made#place{expected = unknown}, Acc)
+                                   end, Env3, lists:enumerate(FieldSets)),
     Bindings = [binding('$base', BaseSpan, TypedBase, BaseType)
                 | [Binding || {_, {Binding, _}} <- Bound, Binding =/= none]],
     Sets = [{FieldName, Path, ValueName, SetSpan}
@@ -4449,22 +4474,22 @@ updated_through_paths(#e_constructor{span = Span, name = Name} = Expr, Names, Fi
                                                       || Group <- by_first_segment(Sets)]}},
     {TypedConstruction, _, Env5} = infer(Construction, Env4),
     {#e_block{span = Span, statements = Bindings ++ [TypedConstruction], type = Constructed},
-     Constructed, Env5#env{locals = Env#env.locals}}.
+     Constructed, Env5#env{locals = Env#env.locals, generalized = Env#env.generalized}}.
 
 %% A value bound to a name of its own, unless it is such a name already,
 %% as the values of an inner update are.
-bound_value({_, #field_set{expr = #e_var{namespace = [], name = Bound}} = FieldSet}, Env)
+bound_value({_, #field_set{expr = #e_var{namespace = [], name = Bound}} = FieldSet}, Place, Env)
   when is_atom(Bound) ->
     case atom_to_list(Bound) of
         [$$ | _] -> {{FieldSet, {none, Bound}}, Env};
-        _ -> fresh_bound_value(FieldSet, Env)
+        _ -> fresh_bound_value(FieldSet, Place, Env)
     end;
-bound_value({_, FieldSet}, Env) ->
-    fresh_bound_value(FieldSet, Env).
+bound_value({_, FieldSet}, Place, Env) ->
+    fresh_bound_value(FieldSet, Place, Env).
 
-fresh_bound_value(#field_set{span = SetSpan, expr = Value} = FieldSet, Env) ->
+fresh_bound_value(#field_set{span = SetSpan, expr = Value} = FieldSet, Place, Env) ->
     ValueName = list_to_atom("$value" ++ integer_to_list(map_size(Env#env.locals))),
-    {TypedValue, ValueType, Env1} = infer(Value, Env),
+    {TypedValue, ValueType, Env1} = infer(Value, placed(Value, Place, Env)),
     {{FieldSet, {binding(ValueName, SetSpan, TypedValue, ValueType), ValueName}},
      bind_locals([{ValueName, ValueType}], Env1)}.
 
@@ -5478,31 +5503,41 @@ infer(#e_var{span = Span, namespace = Namespace, name = Name} = Expr, Env) ->
 infer(#e_constructor{} = Expr, Env) ->
     constructed(Expr, undefined, Env);
 infer(#e_tuple{elements = Elements} = Expr, Env) ->
-    {TypedElements, Types, Env1} = infer_list(Elements, Env),
+    %% report §5.2: an element is a place
+    {TypedElements, Types, Env1} =
+        infer_list(Elements, #place{outcome = "so the tuple is never made"}, Env),
     Type = {ttuple, Types},
     {Expr#e_tuple{elements = TypedElements, type = Type}, Type, Env1};
 infer(#e_list{elements = Elements} = Expr, Env) ->
     {ElementType, TypeState} = ern_types:fresh(Env#env.type_state),
-    Check = fun(Element, {Acc, Origin}) ->
+    Check = fun({Index, Element}, {Acc, Origin}) ->
+                %% report §5.2: an element is a place
+                Place = #place{outcome = "so the list is never made",
+                               expected = {type, ElementType}, frame = {element, Elements, Index}},
                 {TypedElement, _, Acc1} = check_expr(Element, ElementType,
                                                      "list elements must have one type", Origin,
-                                                     Acc),
+                                                     placed(Element, Place, Acc)),
                 {TypedElement, {Acc1, first_origin(Origin, Element, ElementType, Acc1)}}
             end,
     {TypedElements, {Env1, _}} =
-        lists:mapfoldl(Check, {Env#env{type_state = TypeState}, undefined}, Elements),
+        lists:mapfoldl(Check, {Env#env{type_state = TypeState}, undefined},
+                       lists:enumerate(Elements)),
     Type = {tcon, ['List'], [ElementType]},
     {Expr#e_list{elements = TypedElements, type = Type}, Type, Env1};
 infer(#e_bitstring{span = Span, segments = Segments} = Expr, Env) ->
-    %% report §5.11
-    Check = fun(Segment, Acc) -> bit_segment(Segment, construct, Acc) end,
+    %% report §5.11; §5.2: an element is a place
+    Check = fun(#bit_segment{value = Value} = Segment, Acc) ->
+                Place = #place{outcome = "so the bitstring is never made"},
+                bit_segment(Segment, construct, placed(Value, Place, Acc))
+            end,
     {TypedSegments, Env1} = lists:mapfoldl(Check, Env, Segments),
     alignment(Span, TypedSegments, "the bitstring"),
     {Expr#e_bitstring{segments = TypedSegments, type = ?BYTES}, ?BYTES, Env1};
 infer(#e_block{span = Span, statements = Statements} = Expr, Env) ->
     {TypedStatements, Type, Env1} = infer_block(Statements, Span, undefined, Env),
     {Expr#e_block{statements = TypedStatements, type = Type}, Type,
-     Env1#env{locals = Env#env.locals, local_fn_params = Env#env.local_fn_params}};
+     Env1#env{locals = Env#env.locals, local_fn_params = Env#env.local_fn_params,
+              generalized = Env#env.generalized}};
 infer(#e_call{pipe = true,
               callee = #e_constructor{span = ConstructorSpan, args = ConstructorArgs}}, _Env)
   when ConstructorArgs =/= none ->
@@ -5510,10 +5545,14 @@ infer(#e_call{pipe = true,
     %% a function, which the pipe applies and does not fill
     fail(ConstructorSpan, "a construction is a value, not a call, and `|>` does not fill it", [],
          "put the piped value in the construction itself");
-infer(#e_call{span = Span, callee = Callee, args = Args} = Expr, Env) ->
+infer(#e_call{span = Span, callee = Callee, args = Args} = Expr, #env{place = Place} = Env) ->
     %% report §4.5: a member's name called, refused with the call to write
     no_member_written(Callee, {called, Args}, Env),
-    {Inferred, CalleeType, Env0} = infer(Callee, Env),
+    %% report §5.2: a callee is a place, where a call that never returns
+    %% is refused; §11.5: it has no lambda's help
+    {Inferred, CalleeType, Env0} =
+        infer(Callee, placed(Callee, #place{outcome = "so nothing is called",
+                                            expected = {function, length(Args)}}, Env)),
     TypedCallee = as_called(Inferred),
     Env1 = called(TypedCallee, Span, Env0),
     Name = callee_name(Callee),
@@ -5531,23 +5570,32 @@ infer(#e_call{span = Span, callee = Callee, args = Args} = Expr, Env) ->
             Rule = {named, argument_rule(Name, TypedCallee, Env1), Named},
             CalleeSpan = ern_diagnostic:span(ern_ast:span(Callee)),
             Spawned = spawned_call(TypedCallee, Args),
+            Outcome = "so " ++ Name ++ " is never called",
             Check = fun({Index, Arg, ParamType}, Acc) ->
+                        %% report §5.2: an argument is a place
+                        ArgPlace = #place{outcome = Outcome, expected = {type, ParamType},
+                                          frame = {argument, TypedCallee, Args, Index, Spawned}},
                         {TypedArg, _, Acc1} =
                             check_expr(Arg, ParamType, Rule, Origin,
-                                       Acc#env{spawned_call = Spawned}),
+                                       placed(Arg, ArgPlace, Acc#env{spawned_call = Spawned})),
                         {TypedArg, placed_argument(CalleeSpan, Arg, Index,
                                                    Acc1#env{spawned_call = Acc#env.spawned_call})}
                     end,
             {TypedArgs, Env2} = lists:mapfoldl(Check, Env1,
                                                lists:zip3(lists:seq(1, length(Args)), Args,
                                                           ParamTypes)),
+            %% report §5.2, §11.5: a call that never returns, in a place,
+            %% is refused before its effect error and E.28's
+            never_returns(Place, Expr, {TypedCallee, Effect, ResultType, Origin}, Env2),
             Env3 = use_effect(Span, Name, Effect,
                               running_mailbox(TypedCallee, TypedArgs, ResultType, Env2)),
             {Opened, TypeState1} = open_effect(ResultType, Env3#env.type_state),
             {Expr#e_call{callee = TypedCallee, args = TypedArgs, type = Opened}, Opened,
-             Env3#env{type_state = TypeState1}};
+             Env3#env{type_state = TypeState1, place = Place}};
         {tvar, _} ->
-            {TypedArgs, ArgTypes, Env2} = infer_list(Args, Env1),
+            %% report §5.2: an argument is a place
+            {TypedArgs, ArgTypes, Env2} =
+                infer_list(Args, #place{outcome = "so " ++ Name ++ " is never called"}, Env1),
             {ResultType, TypeState} = ern_types:fresh(Env2#env.type_state),
             {Effect, TypeState1} = ern_types:fresh(TypeState),
             Env3 = unify_at(Span, CalleeType, {tfn, ArgTypes, Effect, ResultType},
@@ -5555,7 +5603,7 @@ infer(#e_call{span = Span, callee = Callee, args = Args} = Expr, Env) ->
                             "the call of " ++ Name),
             Env4 = use_effect(Span, Name, Effect, Env3),
             {Expr#e_call{callee = TypedCallee, args = TypedArgs, type = ResultType}, ResultType,
-             Env4};
+             Env4#env{place = Place}};
         _ when Args =:= [], is_record(Callee, e_constructor) ->
             %% Appendix A: empty parentheses after a constructor are a call
             %% of its value, and one without fields is no function (report
@@ -5577,8 +5625,8 @@ infer(#e_call{span = Span, callee = Callee, args = Args} = Expr, Env) ->
     end;
 infer(#e_not{expr = Operand} = Expr, Env) ->
     %% report §4.8: `!` is Bool's, as `&&` and `||` are, its operand's
-    %% mismatch at the operand (§11.5)
-    {TypedOperand, OperandType, Env1} = infer(Operand, Env),
+    %% mismatch at the operand (§11.5); §5.2: the operand is a place
+    {TypedOperand, OperandType, Env1} = infer(Operand, operand_placed(Operand, '!', Env)),
     Env2 = unify_at(ern_ast:span(Operand), ?BOOL, OperandType, Env1, "the operand of `!`"),
     {Expr#e_not{expr = TypedOperand, type = ?BOOL}, ?BOOL, Env2};
 infer(#e_selection{span = Span, expr = Operand, field = Field, field_span = FieldSpan} = Expr,
@@ -5595,15 +5643,22 @@ infer(#e_selection{span = Span, expr = Operand, field = Field, field_span = Fiel
     {Type, TypeState} = open_effect(Closed, Env2#env.type_state),
     {Expr#e_selection{expr = TypedOperand, type = Type}, Type, Env2#env{type_state = TypeState}};
 infer(#e_negation{span = Span, expr = Operand} = Expr, Env) ->
-    {TypedOperand, OperandType, Env1} = infer(Operand, Env),
+    {TypedOperand, OperandType, Env1} = infer(Operand, operand_placed(Operand, '-', Env)),
     {Closed, Env2} = operator_result(Span, negate, [TypedOperand], OperandType, Env1),
     {Type, TypeState} = open_effect(Closed, Env2#env.type_state),
     Member = operator_member(Span, negate, OperandType, Env2),
     {Expr#e_negation{expr = TypedOperand, member = Member, type = Type}, Type,
      Env2#env{type_state = TypeState}};
 infer(#e_binop{span = Span, operator = Operator, left = Left, right = Right} = Expr, Env) ->
-    {TypedLeft, LeftType, Env1} = infer(Left, Env),
-    {TypedRight, RightType, Env2} = infer(Right, Env1),
+    %% report §5.2: an operand is a place, but the right one of `&&` and
+    %% `||`, which may go unevaluated
+    {TypedLeft, LeftType, Env1} = infer(Left, operand_placed(Left, Operator, Env)),
+    RightPlaced = case Operator of
+                      '&&' -> Env1#env{place = none};
+                      '||' -> Env1#env{place = none};
+                      _ -> operand_placed(Right, Operator, Env1)
+                  end,
+    {TypedRight, RightType, Env2} = infer(Right, RightPlaced),
     {Closed, Env3} = binop_type(Span, Operator, TypedLeft, LeftType, TypedRight, RightType,
                                 Env2),
     {Type, TypeState} = open_effect(Closed, Env3#env.type_state),
@@ -5699,7 +5754,8 @@ lambda(#e_lambda{span = LambdaSpan, params = Params, result_type = ResultAnnotat
     {Expr#e_lambda{params = TypedParams, body = TypedBody, type = Own}, Opened,
      Env3#env.receiving_use,
      with_rigid(Env#env.rigid,
-                Env3#env{type_state = TypeState1, locals = Env#env.locals, effect = Env#env.effect,
+                Env3#env{type_state = TypeState1, locals = Env#env.locals,
+                         generalized = Env#env.generalized, effect = Env#env.effect,
                          standing = Env#env.standing, declared_none = Env#env.declared_none,
                          receiving_use = Env#env.receiving_use,
                          annotation_variables = Env#env.annotation_variables,
@@ -5864,7 +5920,8 @@ check_expr(#e_receive{span = Span, clauses = Clauses, 'after' = After} = Expr, E
 check_expr(#e_block{span = Span, statements = Statements} = Expr, Expected, Rule, Origin, Env) ->
     {TypedStatements, Type, Env1} = infer_block(Statements, Span, {Expected, Rule, Origin}, Env),
     {Expr#e_block{statements = TypedStatements, type = Type}, Type,
-     Env1#env{locals = Env#env.locals, local_fn_params = Env#env.local_fn_params}};
+     Env1#env{locals = Env#env.locals, local_fn_params = Env#env.local_fn_params,
+              generalized = Env#env.generalized}};
 check_expr(Expr, Expected, undefined, _Origin, Env) ->
     %% the first branch where nothing fixed the type: the expectation is a
     %% fresh variable, which the branch fixes
@@ -5894,7 +5951,7 @@ check_expr(Expr, Expected, Rule, Origin, Env) ->
     {Typed, Type, Env1} = infer(Expr, Env),
     {Typed, Type,
      unify_at(ern_ast:span(Expr), Expected, Type, expecting(Type, Origin, Env1),
-              leaf_rule(Rule, Expr, Expected, Type, Env1), Origin)}.
+              leaf_rule(Rule, Typed, Expected, Type, Env1), Origin)}.
 
 %% Report §11.5: Rule with the help of a mismatch at the expression Expr,
 %% of type Actual where Expected is expected, that only the expression
@@ -5909,14 +5966,16 @@ leaf_rule(Text, Expr, Expected, Actual, Env) when is_list(Text) ->
 leaf_rule(Rule, _Expr, _Expected, _Actual, _Env) ->
     Rule.
 
-%% Report §11.5, §6.2: a call written as a spawn's whole argument, where a
-%% function is expected and the call answers Unit, has the help that writes
-%% the lambda (spawn_help/2); and a String expected of an expression of
-%% another type whose own module's `toString` makes it one, the help that
-%% writes that call (to_string_help/4).
+%% Report §11.5, §6.2: a call in one of §5.2's places, where a function of
+%% no parameter is expected and the call answers Unit or Never, has the
+%% help that writes the lambda (lambda_mismatch_help/4); and a String
+%% expected of an expression of another type whose own module's `toString`
+%% makes it one, the help that writes that call (to_string_help/4). Expr is
+%% typed.
 leaf_help(Expr, Expected, Actual, #env{type_state = TypeState} = Env) ->
     case {ern_types:resolve(Expected, TypeState), ern_types:resolve(Actual, TypeState)} of
-        {{tfn, _, _, _}, ?UNIT} -> spawn_help(ern_ast:span(Expr), Env);
+        {{tfn, [], _, _}, Found} when Found =:= ?UNIT; Found =:= ?NEVER ->
+            lambda_mismatch_help(Expr, Expected, Actual, Env);
         {?STRING, {tcon, _, _}} -> to_string_help(Expr, Expected, Actual, Env);
         _ -> undefined
     end.
@@ -5997,6 +6056,262 @@ discarding(Text) when is_list(Text) ->
     {help, Text, "`{ let _ = ...; Unit }` discards the value on purpose"};
 discarding(Rule) -> Rule.
 
+%%
+%% A call that never returns, given in a place (report §5.2, §11.5)
+%%
+
+%% Report §5.2: Env with Place the place of Expr, its span the call's,
+%% where Expr is a call, and with no place where it is anything else, since
+%% §5.2 refuses a call alone; the call's check reads it (never_returns/4).
+placed(#e_call{span = Span}, Place, Env) ->
+    Env#env{place = Place#place{span = ern_diagnostic:span(Span)}};
+placed(_Expr, _Place, Env) ->
+    Env#env{place = none}.
+
+%% Report §5.2: an operand of Operator, as written, is a place.
+operand_placed(Operand, Operator, Env) ->
+    placed(Operand, #place{outcome = "so " ++ atom_to_list(Operator) ++ " is never applied"},
+           Env).
+
+%% Report §5.2: a construction's argument, a field's value and the base of
+%% `..` are places, where a call refused makes nothing.
+made_place(Expr) ->
+    #place{outcome = {made, Expr}}.
+
+outcome_text(#place{outcome = {made, Expr}}, Env) ->
+    "so " ++ constructed_text(Expr, Env) ++ " is never made";
+outcome_text(#place{outcome = Outcome}, _Env) ->
+    Outcome.
+
+%% Report §5.2, §11.5: a call of a name that never returns, in a place, is
+%% refused at the call, the name labeled with its type, Origin; a call
+%% whose own arguments or their number are in error has that error, which
+%% its check met first. Its message writes the call (call_text/1) and what
+%% is never done, and its help what the place expects (refusal_help/5).
+never_returns(#place{span = Placed} = Place, #e_call{span = Span, callee = Callee} = Call,
+              {TypedCallee, Effect, ResultType, Origin}, Env) ->
+    case ern_diagnostic:span(Span) =:= Placed
+         andalso never_returning(TypedCallee, ResultType, Env) of
+        false ->
+            ok;
+        Kind ->
+            fail(Span, "`" ++ call_text(Call) ++ "` never returns, " ++ outcome_text(Place, Env),
+                 labels(Origin),
+                 refusal_help(Kind, Place, Call, {Callee, {tfn, [], Effect, ResultType}}, Env))
+    end;
+never_returns(none, _Call, _Typed, _Env) ->
+    ok.
+
+%% Report §5.2, §3.9: how a call of Callee, whose result at the call is
+%% ResultType, is known never to return: where Callee is a name that a
+%% `fn`, a local one among them, a `foreign fn`, a top-level `let` or a
+%% block's `let` of a lambda binds, written outside the group inferred with
+%% it, `variable` where its result is a type variable it is generalized
+%% over that stands nowhere else in its type, its mailbox type counted and
+%% its requirement no part of it (§4.9), as the prelude's `fault`'s is, and
+%% `never` where its result is Never; false for any other callee. A
+%% parameter, a pattern's binding and a block's `let` of no lambda bind
+%% none of them, and a name whose check failed is none where its signature
+%% leaves the result open (§11.5).
+never_returning(#e_var{} = Callee, ResultType, #env{type_state = TypeState} = Env) ->
+    case bound_scheme(Callee, Env) of
+        undefined ->
+            false;
+        #scheme{quantified = Quantified} = Scheme ->
+            case declaration_type(Scheme, TypeState) of
+                {tfn, Params, Effect, {tvar, Id}} ->
+                    Elsewhere = ern_types:free_variables(
+                                  {ttuple, [Part || Part <- [Effect | Params], Part =/= none]},
+                                  ern_types:new()),
+                    lists:keymember(Id, 1, Quantified)
+                        andalso not lists:member(Id, Elsewhere)
+                        andalso not ern_types:is_unknown(ResultType, TypeState)
+                        andalso variable;
+                {tfn, _, _, ?NEVER} ->
+                    never;
+                _ ->
+                    false
+            end
+    end;
+never_returning(_Callee, _ResultType, _Env) ->
+    false.
+
+%% Report §5.2, §3.9: the scheme of a name that §5.2's declarations bind,
+%% written outside the group inferred with it: a declaration's, the
+%% prelude's, or a local's that a block bound by a local `fn` or a `let` of
+%% a lambda and that its binding still is; undefined for any other name.
+bound_scheme(#e_var{referent = var, name = Name},
+             #env{locals = Locals, generalized = Generalized}) ->
+    case {Locals, Generalized} of
+        {#{Name := Scheme}, #{Name := Scheme}} -> Scheme;
+        _ -> undefined
+    end;
+bound_scheme(#e_var{referent = {prelude, QualifiedName}}, #env{globals = Globals}) ->
+    maps:get(QualifiedName, Globals, undefined);
+bound_scheme(#e_var{referent = Referent} = Callee, Env) ->
+    case is_under_inference(Callee, Env) of
+        true -> undefined;
+        false -> declaration_scheme(Referent, Env)
+    end.
+
+%% Report §11.5: the help of §5.2's refusal of Call, a call of Callee that
+%% never returns by Kind, whose lambda would have the type Lambda: where a
+%% function of no parameter is expected and the lambda fits, but at a
+%% callee, the help that writes it (lambda_help/3). Of a call whose result
+%% is a variable, where a function of parameters is expected, the help that
+%% gives the function itself or a lambda; as the argument of `Code.running`
+%% (Appendix E.28), the one that gives the function itself; and elsewhere
+%% where no function is expected, the help that calls it in a branch.
+%%
+%% No other refusal has a help: not one of a call whose result is Never,
+%% and not one where a function of no parameter is expected that the lambda
+%% does not fit, at a callee of no argument, or of a field's value in an
+%% update that names a path.
+refusal_help(Kind, #place{expected = Expected, frame = Frame} = Place, Call, {Callee, Lambda},
+             Env) ->
+    Arity = expected_arity(Expected, Env),
+    Fits = Frame =/= none andalso Arity =:= 0 andalso lambda_fits(Expected, Lambda, Env),
+    case {Fits, Kind, Frame} of
+        {true, _, _} ->
+            lambda_help(Place, Call, Env);
+        {false, variable, {argument, #e_var{referent = #remote_declaration{
+                                                          namespace = ['Code'],
+                                                          member_of = undefined,
+                                                          name = running}}, _, _, _}} ->
+            "give the function itself, `" ++ ern_ast:help_text(Callee) ++ "`";
+        {false, variable, _} when is_integer(Arity), Arity > 0 ->
+            "give the function itself, `" ++ ern_ast:help_text(Callee)
+            ++ "`, or a lambda that calls it";
+        {false, variable, _} when Arity =:= none ->
+            "call it in a branch of its own, as a `match` or an `if` has";
+        _ ->
+            undefined
+    end.
+
+%% The number of parameters of the function a place expects, none where it
+%% expects no function, and unknown where what it expects is not known.
+expected_arity({function, Arity}, _Env) ->
+    Arity;
+expected_arity({type, Type}, #env{type_state = TypeState}) ->
+    case ern_types:resolve(Type, TypeState) of
+        {tfn, Params, _, _} -> length(Params);
+        _ -> none
+    end;
+expected_arity(undefined, _Env) ->
+    none;
+expected_arity(unknown, _Env) ->
+    unknown.
+
+%% Report §11.5: whether a lambda of no parameter of the type Lambda, its
+%% body the call, fits the type a place expects, no annotation's variable
+%% bound by it (§3.9).
+lambda_fits({type, Expected}, {tfn, [], Effect, Result},
+            #env{type_state = TypeState, rigid = Rigid}) ->
+    {Opened, TypeState1} = case ern_types:resolve(Effect, TypeState) of
+                               none -> ern_types:fresh(TypeState);
+                               _ -> {Effect, TypeState}
+                           end,
+    case ern_types:unify(Expected, {tfn, [], Opened, Result}, TypeState1) of
+        {ok, TypeState2} -> rigid_kept(Rigid, TypeState2);
+        {error, _} -> false
+    end.
+
+%% Report §11.5: the help that writes the lambda in the call's place, the
+%% other arguments, fields or elements as `...`, `write
+%% `Process.run(fn() = tick(0))``, an update's base that is a name as
+%% written, `..j`, any other as `...`, and a fill as written; the spawn's
+%% own where the call is the whole `f` of `spawn` or `spawnMonitored`
+%% (spawned_call/2).
+lambda_help(#place{span = Placed, frame = Frame}, Call, Env) ->
+    Lambda = "fn() = " ++ call_text(Call),
+    Others = fun(Index, Total) ->
+                     lists:append(lists:join(", ", [case Each of
+                                                        Index -> Lambda;
+                                                        _ -> "..."
+                                                    end || Each <- lists:seq(1, Total)]))
+             end,
+    case Frame of
+        {argument, _, _, _, {Placed, SpawnHelp}} ->
+            SpawnHelp;
+        {argument, Callee, Args, Index, _} ->
+            "write `" ++ ern_ast:help_text(Callee) ++ "(" ++ Others(Index, length(Args)) ++ ")`";
+        {positional, ConstructorInfo} ->
+            "write `" ++ constructor_code(ConstructorInfo, Env) ++ "(" ++ Lambda ++ ")`";
+        {field, #e_constructor{span = Span, namespace = Namespace, name = Name, base = Base,
+                               args = {named, FieldSets}}, Fill} ->
+            Code = constructor_code(lookup_constructor(Span, Namespace, Name, Env), Env),
+            Before = case {Fill, Base} of
+                         {#fill{base = Filled}, _} -> [".." ++ Filled];
+                         {none, undefined} -> [];
+                         {none, #e_var{}} -> [".." ++ ern_ast:help_text(Base)];
+                         {none, _} -> ["..."]
+                     end,
+            Fields = [case ern_diagnostic:span(ern_ast:span(Value)) of
+                          Placed -> atom_to_list(FieldName) ++ " = " ++ Lambda;
+                          _ -> "..."
+                      end || #field_set{name = FieldName, expr = Value} <- FieldSets],
+            "write `" ++ Code ++ "(" ++ lists:append(lists:join(", ", Before ++ Fields)) ++ ")`";
+        {element, Elements, Index} ->
+            "write `[" ++ Others(Index, length(Elements)) ++ "]`"
+    end.
+
+%% Report §11.5: a call in one of §5.2's places but a callee, where a
+%% function of no parameter is expected, which answers Unit or Never, has
+%% for its mismatch the help that writes the lambda, where the lambda fits
+%% (lambda_help/3); undefined for any other expression.
+lambda_mismatch_help(#e_call{span = Span, callee = Callee} = Call, Expected, Actual,
+                     #env{place = #place{span = Placed, frame = Frame} = Place,
+                          type_state = TypeState} = Env) when Frame =/= none ->
+    case ern_diagnostic:span(Span) =:= Placed andalso
+         {ern_types:resolve(Expected, TypeState), ern_types:resolve(Actual, TypeState),
+          ern_types:resolve(node_type(Callee), TypeState)} of
+        {{tfn, [], _, _}, Found, {tfn, _, Effect, _}} when Found =:= ?UNIT; Found =:= ?NEVER ->
+            case lambda_fits({type, Expected}, {tfn, [], Effect, Found}, Env) of
+                true -> lambda_help(Place, Call, Env);
+                false -> undefined
+            end;
+        _ ->
+            undefined
+    end;
+lambda_mismatch_help(_Expr, _Expected, _Actual, _Env) ->
+    undefined.
+
+%% Report §11.5: a call as §5.2's message and the helps of a call in a
+%% place write it: its callee and its arguments, none in parentheses and a
+%% pipe written as the call it is; a callee that is a name or a field's
+%% selection as written, an argument that is a name, a constructor of no
+%% fields among them, a literal or `[]`, a `-` before it or not, as
+%% written, and any other as `...`.
+call_text(#e_call{callee = Callee, args = Args}) ->
+    ern_ast:help_text(Callee) ++ "("
+        ++ lists:append(lists:join(", ", [argument_text(Arg) || Arg <- Args])) ++ ")".
+
+argument_text(#e_negation{expr = #e_negation{}}) ->
+    "...";
+argument_text(#e_negation{expr = Operand}) ->
+    case argument_text(Operand) of
+        "..." -> "...";
+        Text -> "-" ++ Text
+    end;
+argument_text(#e_var{} = Name) ->
+    ern_ast:help_text(Name);
+argument_text(#e_constructor{written = Written, name = Name, base = undefined, args = none}) ->
+    ern_namespace:text(Written ++ [Name]);
+argument_text(#e_list{elements = []}) ->
+    "[]";
+argument_text(#e_literal{kind = int, value = Value}) ->
+    integer_to_list(Value);
+argument_text(#e_literal{kind = float, value = Value}) ->
+    ern_literal:float_text(Value);
+argument_text(#e_literal{kind = bool, value = Value}) ->
+    atom_to_list(Value);
+argument_text(#e_literal{kind = char, value = Value}) ->
+    unicode:characters_to_list(ern_literal:char_text(Value));
+argument_text(#e_literal{kind = string, value = Value}) ->
+    unicode:characters_to_list(ern_literal:string_text(Value));
+argument_text(_) ->
+    "...".
+
 %% Report §5.6, §11.5: a construction, Expected the type expected of it or
 %% undefined. A fill fills each field at the field's type, which the
 %% expected type, where it is of the construction's own type, fixes before
@@ -6017,8 +6332,11 @@ constructed(#e_constructor{span = Span, namespace = ConstructorNamespace, name =
             fail(Span, Text ++ " takes no fields");
         {positional, {positional, Arg}} ->
             {tfn, [FieldType], none, Constructed} = ConstructorType,
+            %% report §5.2: a constructor's argument is a place
+            Place = #place{outcome = "so " ++ Text ++ " is never made",
+                           expected = {type, FieldType}, frame = {positional, ConstructorInfo}},
             {TypedArg, _ArgType, Env2} = check_expr(Arg, FieldType, "the field of " ++ Text,
-                                                    undefined, Env1),
+                                                    undefined, placed(Arg, Place, Env1)),
             {Expr#e_constructor{args = {positional, TypedArg}, type = Constructed}, Constructed,
              Env2};
         {positional, none} ->
@@ -6378,9 +6696,11 @@ sibling(Rule, Origin, _SiblingRule, _First, _What, _Expected, _Env) ->
 default(undefined, Text) -> Text;
 default(Rule, _) -> Rule.
 
-infer_list(Exprs, Env) ->
+%% Each expression inferred in turn, each a place of report §5.2 (placed/3).
+infer_list(Exprs, Place, Env) ->
     {Typed, Env1} = lists:mapfoldl(fun(Expr, Acc) ->
-                                       {TypedExpr, ExprType, Acc1} = infer(Expr, Acc),
+                                       {TypedExpr, ExprType, Acc1} =
+                                           infer(Expr, placed(Expr, Place, Acc)),
                                        {{TypedExpr, ExprType}, Acc1}
                                    end, Env, Exprs),
     {TypedExprs, Types} = lists:unzip(Typed),
@@ -6890,7 +7210,8 @@ named_base(#e_constructor{span = Span}, undefined, Missing, _Constructed, Env) -
                    ++ lists:join(", ", [atom_to_list(Field) || Field <- Missing])),
     {undefined, Env};
 named_base(Expr, Base, _Missing, Constructed, Env) ->
-    {Typed, BaseType, BaseEnv} = infer(Base, Env),
+    %% report §5.2: the base is a place
+    {Typed, BaseType, BaseEnv} = infer(Base, placed(Base, made_place(Expr), Env)),
     Label = {constructor_name_span(Expr),
              "a constructor of " ++ ern_types:format(Constructed, BaseEnv#env.type_state)},
     {Typed, unify_at(ern_ast:span(Base), Constructed, BaseType, BaseEnv,
@@ -6902,7 +7223,9 @@ named_base(Expr, Base, _Missing, Constructed, Env) ->
 check_field_set(#field_set{name = FieldName, expr = Value} = FieldSet, Expr, Names, FieldTypes,
                 Fill, Env) ->
     FieldType = lists:nth(index_of(FieldName, Names), FieldTypes),
-    {TypedValue, ValueType, Use, Env1} = inferred(Value, Env),
+    %% report §5.2: a field's value is a place
+    Place = (made_place(Expr))#place{expected = {type, FieldType}, frame = {field, Expr, Fill}},
+    {TypedValue, ValueType, Use, Env1} = inferred(Value, placed(Value, Place, Env)),
     Declares = constructed_text(Expr, Env) ++ " declares " ++ atom_to_list(FieldName) ++ " : "
                ++ declared_field_text(Expr, index_of(FieldName, Names), Env1),
     {Rule, Given} =
@@ -6921,8 +7244,14 @@ check_field_set(#field_set{name = FieldName, expr = Value} = FieldSet, Expr, Nam
                 end;
             none -> {"the field " ++ atom_to_list(FieldName), TypedValue}
         end,
+    %% report §11.5: a call that answers Unit or Never where a function of
+    %% no parameter is expected has the help that writes the lambda
+    Rule1 = case lambda_mismatch_help(TypedValue, FieldType, ValueType, Env1) of
+                undefined -> Rule;
+                Help -> {help, Rule, Help}
+            end,
     {FieldSet#field_set{expr = Given},
-     unify_at(ern_ast:span(Value), FieldType, ValueType, Env1, Rule,
+     unify_at(ern_ast:span(Value), FieldType, ValueType, Env1, Rule1,
               receiving_origin({constructor_name_span(Expr), Declares}, Use,
                                {FieldType, TypedValue}, Env1#env.type_state))}.
 
@@ -7217,7 +7546,7 @@ check_clause(Kind, #clause{pattern = Pattern, guard = Guard, body = Body} = Clau
     {TypedGuard, Env4} = check_guard(Kind, Guard, Env3),
     {TypedBody, _, Env5} = check_expr(Body, Expected, Rule, Origin, Env4),
     {Clause#clause{pattern = TypedPattern, guard = TypedGuard, body = TypedBody},
-     Env5#env{locals = Env#env.locals}}.
+     Env5#env{locals = Env#env.locals, generalized = Env#env.generalized}}.
 
 %% Report §5.9: a guard receives nothing; a receive's is a guard
 %% expression (§6.3).
@@ -7336,6 +7665,7 @@ release(Env, #local_fns{waiting = Waiting, placeholders = Placeholders,
                              locals = maps:put(Name, Scheme, Acc#env.locals),
                              local_fn_params = maps:put(Name, {Params, Scheme},
                                                         Acc#env.local_fn_params),
+                             generalized = maps:put(Name, Scheme, Acc#env.generalized),
                              inferring = lists:delete({local, Name}, Acc#env.inferring)}
                  end,
     Env1 = lists:foldl(Generalize, Env, Ready),
@@ -7508,7 +7838,8 @@ let_binding(#binding{span = BindingSpan, pattern = Pattern, annotation = Annotat
                    #p_var{name = Name} = Pattern,
                    Ended#env{type_state = TypeState2, generalizing = false,
                              deferred = Env#env.deferred,
-                             locals = maps:put(Name, Scheme, Env3#env.locals)};
+                             locals = maps:put(Name, Scheme, Env3#env.locals),
+                             generalized = maps:put(Name, Scheme, Env3#env.generalized)};
                false ->
                    bind_locals(Bindings, Env3)
            end,
@@ -7921,7 +8252,8 @@ bit_pattern(#bit_segment{span = Span, value = SegmentValue, specs = Specs} = Seg
     lists:foreach(fun({size, SizeExpr}) -> size_shape(SizeExpr, Scoped1);
                      (_) -> ok
                   end, TypedSpecs),
-    Env1 = Scoped1#env{locals = Env#env.locals, effect = Env#env.effect,
+    Env1 = Scoped1#env{locals = Env#env.locals, generalized = Env#env.generalized,
+                       effect = Env#env.effect,
                        effect_origin = Env#env.effect_origin,
                        declared_none = Env#env.declared_none},
     {TypedValue, ValueType, ValueBindings, Env2} = infer_pattern(SegmentValue, Env1),
