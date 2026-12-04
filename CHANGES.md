@@ -56,6 +56,7 @@ What changed:
 - The host's report of a foreign function's module whose file it refuses written, which holds its reason, `module name in object code is p_real`, at the unit's load, at each call and as the call's cause is worded: §11, §12.3.
 - A source a `.erc` records that is gone written as one `which is not there`: §11.1, §11.2.
 - A foreign value cut at the prompt, a module's own example named `module`, and what a line `C-c` abandons shows: §11.2.
+- `:browse` writing each type as its page's code block writes it, whole, with its constructors and their fields, but for its own name, which is the session's: §11.2.
 - `ern config` saying a creation, `created n`, and its refusal of `--listen` for a directory that exists naming the file to edit: §11.3.
 - `ern doc` refusing `--doc-root` given a file, and `--source-root`, `--build-root` and `--load-path` given a `.erc`: §11.4, §11.7.
 - Every manual page in the doc root's `man3`, and a member headed by its form: §11.4.

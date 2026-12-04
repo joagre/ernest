@@ -192,17 +192,57 @@ doc_types_as_the_shell_prints() ->
 %% report §11.2, §11.4: `:browse` writes a function as its page's code
 %% block does, each parameter's name beside its type, in the session's
 %% names, each qualified where the page writes `Entry` and `list`, as
-%% `:doc` and `:type` write them
+%% `:doc` and `:type` write them; and a type as its page's code block
+%% does, whole, but for its own name, which is the session's
 browse_in_the_session_names_test_() ->
     ern_harness:counted_test({waits, 1}, fun browse_in_the_session_names/0).
 
 browse_in_the_session_names() ->
     {0, Output} = line_session(":browse Fs\n"),
-    ?assertMatch({_, _}, binary:match(Output, <<"> type Fs.Entry\nabstract type Fs.FileMsg\n"
-                                                "type Fs.Kind\n">>)),
+    ?assertMatch({_, _}, binary:match(Output, <<"> type Fs.Entry = Entry(path : Path,"
+                                                " modified : Int, size : Int, kind : Kind,"
+                                                " mode : Int, user : Int)\n"
+                                                "abstract type Fs.FileMsg\n"
+                                                "type Fs.Kind = File | Directory | Link"
+                                                " | Other\n">>)),
     ?assertMatch({_, _}, binary:match(Output, <<"\nFs.list(path : Path, ms : Int) :"
                                                 " Either(Io.Error, List(Fs.Entry))\n">>)),
     ?assertEqual(nomatch, binary:match(Output, <<"\nlist(path">>)).
+
+%% report §11.2, §11.4: `:browse` writes each type of a module as its
+%% page's code block writes it, whole, but for its own name, which is the
+%% session's: one of constructors with named and positional fields, one
+%% that derives compare, one its page lays out over two lines, an abstract
+%% type and a foreign type by their heads; and `:browse Prelude` the
+%% prelude's as its page writes them, `Optional` and `Down` whole and a
+%% built-in type by its head. A regression test: each type was its name
+%% alone, `type Shapes.Shape`
+browse_type_whole_test_() ->
+    ern_harness:counted_test({waits, 1}, fun browse_type_whole/0).
+
+browse_type_whole() ->
+    Dir = ern_helpers:tmp("ern_browse_whole_"),
+    ok = file:write_file(filename:join(Dir, "shapes.ern"),
+                         "export type Shape = Dot | Circle(Float) | Box(width : Float,"
+                         " height : Float)\n"
+                         "export type Point = Point(x : Int, y : Int) derives compare\n"
+                         "export type Drawing(a) = Drawing(shapes : List(Shape),"
+                         " origin : Point, label : a, scale : Float, hidden : Bool)\n"
+                         "export abstract type Stack(a) = Stack(List(a))\n"
+                         "export foreign type Handle(k=, v)\n"),
+    {0, Output} = source_root_session(Dir, ":load Shapes\n:browse Shapes\n:browse Prelude\n"),
+    [?assertMatch({Said, {_, _}}, {Said, binary:match(Output, Said)})
+     || Said <- [<<"> type Shapes.Drawing(a) =\n"
+                   "    Drawing(shapes : List(Shape), origin : Point, label : a, scale : Float,"
+                   " hidden : Bool)\n"
+                   "foreign type Shapes.Handle(k=, v)\n"
+                   "type Shapes.Point = Point(x : Int, y : Int) derives compare\n"
+                   "type Shapes.Shape = Dot | Circle(Float) | Box(width : Float,"
+                   " height : Float)\n"
+                   "abstract type Shapes.Stack(a)\n">>,
+                 <<"\ntype Down = Down(process : Process, reason : Reason, site : String)\n">>,
+                 <<"\ntype Map(k=, v)\n">>,
+                 <<"\ntype Optional(a) = None | Some(a)\n">>]].
 
 %% report §11.2, §11.4: `:browse` writes a parameter written as a pattern as
 %% its page's code block does, `_ : Money`, beside one written by its name.
@@ -662,7 +702,9 @@ prelude_shown() ->
                                                 " `List.size`\n">>)),
     ?assertEqual(nomatch, binary:match(Output, <<"List.size(list : List(a)) : Int">>)),
     [?assertMatch({_, _}, binary:match(Output, Text))
-     || Text <- [<<"type Reason\n">>, <<"spawn(f : () -> Unit receiving n) : Address(n)">>,
+     || Text <- [<<"\ntype Reason = Returned | Killed | ProgramEnd | Fault(String) | Unknown"
+                   " | Unreachable | Restarted\n">>,
+                 <<"spawn(f : () -> Unit receiving n) : Address(n)">>,
                  <<"Ernest prelude">>, <<"Starts a process that runs">>,
                  %% report §9.4, §9.6: every prelude function, `Io.show`
                  %% and `String.compare` among them; a regression test, the

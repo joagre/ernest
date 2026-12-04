@@ -24,7 +24,7 @@ bare node receiving
   | ^
 > Counter.start:11 receiving
 bare node receiving
-> type Counter.Msg
+> type Counter.Msg = Add(Int) | Get(Reply(Int))
 Counter.boom() : Unit receiving Unit
 Counter.main() : Unit receiving Unit
 Counter.start() : Address(Counter.Msg)

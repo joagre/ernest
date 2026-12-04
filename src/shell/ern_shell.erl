@@ -2141,8 +2141,9 @@ constructors(QualifiedName, ScopeConstructors, #session{interfaces = Interfaces}
              Name <- [lists:last(ConstructorQualifiedName)],
              maps:get(Name, ScopeConstructors, none) =:= ConstructorQualifiedName].
 
-%% Report §11.2, §4.2: the exports of a module in scope, its types and then
-%% its values, each with its type as §11.5 prints it; the prelude's, and
+%% Report §11.2, §4.2: the exports of a module in scope, its types, each
+%% as its page's code block writes it (page_lines/3), and then its values,
+%% each with its type as §11.5 prints it; the prelude's, and
 %% the prelude's functions under a namespace that is no module's, `Address`
 %% (§9).
 %%
@@ -2196,8 +2197,11 @@ prelude_listing(Session) ->
     %% the environment holds the standard library's types too, each under
     %% its module's name; the prelude's own are unqualified
     Values = ern_typecheck:prelude_values(Env) ++ Shown,
-    [unicode:characters_to_binary(["type ", ern_namespace:text(QualifiedName)])
-     || [_] = QualifiedName <- lists:sort(Types)]
+    %% report §11.2, §11.4: a type as the prelude's page writes it, whole,
+    %% its own name the prelude's and so plain
+    {docs_v1, _, ernest, _, _, _, Entries} = ern_prelude:docs(),
+    Pages = type_pages(Entries),
+    lists:append([maps:get(Name, Pages) || [Name] <- lists:sort(Types)])
         ++ value_lines(Values, prelude_parameters(Session, Values), prelude_position(), TypeState).
 
 %% Report §11.2, §9: the prelude's functions under a namespace no module
@@ -2299,15 +2303,27 @@ prelude_position() ->
 %% `Point.compare`; none where the session can name no compiled module
 %% there.
 module_entries(Session, Namespace) ->
+    function_entries(module_docs(Session, Namespace)).
+
+function_entries(Entries) ->
+    maps:from_list([{atom_to_binary(Key), {Params, erl_anno:line(Anno)}}
+                    || {{function, Key, _}, Anno, _, _, #{params := Params}} <- Entries]).
+
+%% The entries of the documentation of the module of Namespace; none where
+%% the session can name no compiled module there.
+module_docs(Session, Namespace) ->
     case beam_of(Session, Namespace) of
         none ->
-            #{};
+            [];
         Beam ->
             {ok, {docs_v1, _, _, _, _, _, Entries}} = ern_docs:read(Beam),
-            maps:from_list([{atom_to_binary(Key), {Params, erl_anno:line(Anno)}}
-                            || {{function, Key, _}, Anno, _, _, #{params := Params}}
-                                   <- Entries])
+            Entries
     end.
+
+%% Report §11.4: the lines of each type's code block on its page, by the
+%% type's name.
+type_pages(Entries) ->
+    maps:from_list([{Name, Signature} || {{type, Name, _}, _, Signature, _, _} <- Entries]).
 
 %% Report §11.5: each name and each type as the session writes it, the
 %% names qualified and another module's types too.
@@ -2328,12 +2344,15 @@ browse(Text, Namespace, #session{interfaces = Interfaces} = Session) ->
             ScopeState = ern_typecheck:scope_state(checked_interfaces(Session) ++ [Last],
                                                    prelude()),
             TypeState = session_printing(Session, ScopeState),
-            Types = [unicode:characters_to_binary([type_keyword(TypeInfo), "type ",
-                                                   ern_namespace:text(QualifiedName)])
-                     || {QualifiedName, TypeInfo} <- lists:sort(maps:to_list(InterfaceTypes))],
-            %% report §11.2: each value's parameters as its module's
-            %% documentation names them, and its place there, read once
-            Documented = module_entries(Session, Namespace),
+            %% report §11.2: each type's code block and each value's
+            %% parameters as its module's documentation writes them, and
+            %% the value's place there, read once
+            Entries = module_docs(Session, Namespace),
+            Pages = type_pages(Entries),
+            Types = lists:append([page_lines(QualifiedName, TypeInfo, Pages)
+                                  || {QualifiedName, TypeInfo}
+                                         <- lists:sort(maps:to_list(InterfaceTypes))]),
+            Documented = function_entries(Entries),
             Entry = fun(QualifiedName) ->
                             Written = lists:nthtail(length(Namespace), QualifiedName),
                             maps:get(entry_name(Written), Documented, {none, 0})
@@ -2345,6 +2364,22 @@ browse(Text, Namespace, #session{interfaces = Interfaces} = Session) ->
                                            fun(QualifiedName) ->
                                                    element(2, Entry(QualifiedName))
                                            end, TypeState)}
+    end.
+
+%% Report §11.2, §11.4: a module's type as its page's code block writes it,
+%% whole, its lines as Pages holds them, but for its own name, which is the
+%% session's; its head alone, `type Counter.Msg`, where the session reads no
+%% documentation of the module (module_docs/2).
+page_lines(QualifiedName, TypeInfo, Pages) ->
+    Head = [type_keyword(TypeInfo), "type "],
+    Plain = unicode:characters_to_binary([Head, atom_to_list(lists:last(QualifiedName))]),
+    Size = byte_size(Plain),
+    Named = unicode:characters_to_binary([Head, ern_namespace:text(QualifiedName)]),
+    case maps:find(lists:last(QualifiedName), Pages) of
+        {ok, [<<Plain:Size/binary, Rest/binary>> | Lines]} ->
+            [<<Named/binary, Rest/binary>> | Lines];
+        error ->
+            [Named]
     end.
 
 %% A type the session declares, as its declaration writes it.
@@ -3238,10 +3273,12 @@ beginnings(#session{interfaces = Interfaces, source_root = SourceRoot} = Session
                                       ern_build:beginnings([], SourceRoot, load_path(Session))
                                   end).
 
-%% Report §4.2: the file the session took for the module Root, where it has
-%% loaded one: its source under the source root, where it compiled it from
-%% there, and its compiled form on the load path otherwise; none where it
-%% has loaded none, or a library's own, its form in the library's build.
+%% Report §4.2: the file of the module Root, where the session has loaded
+%% one: its source under the source root, where it compiled it from there,
+%% and otherwise the first compiled form now on the roots (compiled_of/2),
+%% which is the one it loaded unless a form was written earlier on the load
+%% path since; none where it has loaded none, or a library's own, its form
+%% in the library's build.
 took(#session{interfaces = Interfaces, source_expected = Expected,
               source_root = SourceRoot} = Session, Root) ->
     case {lists:keymember(Root, #interface.namespace, Interfaces), is_map_key(Root, Expected)} of
