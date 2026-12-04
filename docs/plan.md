@@ -150,7 +150,7 @@ before whatever is in hand then. An item that closes moves to *Closed*.
 | 9a | Processes, with item 174 | its families decided; item 174 built, waiting on the release; item 113 closed | |
 | 9b | The language's rules, with items 200, 169, 170, 171 and 201 | its families and principle 2's text decided; items 200, 169, 170 and 171 built, waiting on the release; item 181 closed; item 201 built, waiting on the release | |
 | 9c | The library, with items 175, 202, 204, 205, 206, 207, 210 and 212 | its families decided; items 202, 206, 207 and 210 built, waiting on the release | |
-| 9d | The toolchain, the shell and the documents, with items 208, 209, 211, 1, 172, 173 and 203 | its family of an error's help decided, before the library's area closed, for issues 16 and 19; items 208 and 209 built, waiting on the release; item 211 waiting on its decision | |
+| 9d | The toolchain, the shell and the documents, with items 208, 209, 211, 1, 172, 173 and 203 | its family of an error's help decided, before the library's area closed, for issues 16 and 19; items 208 and 209 built, waiting on the release; item 211 decided | |
 | 10 | 167, the map's square | its report to OTP written, to be filed on 2026-12-28 (`docs/otp_bugs.md`) | OTP's answer to report 28 |
 | 11 | 2, what a purge needs | the forms kept compact built, what could still be built measured, its proposal maturing with a recommendation | the milestone's end, where it is decided with the user |
 | 12 | the release | | item 179 and the round built, every issue of the tracker answered, and `language_feedback.md` empty, the release review's entries decided before the tag |
@@ -178,7 +178,7 @@ their families and principle 2's text are decided (*The Round's Language Rules F
 is closed (*Two Visibilities Stand*). The library's area is in hand: its two families are
 decided (*The Round's Library Functions Family*, *The Round's System Modules Family*), and
 items 202, 206, 207 and 210 are built. The toolchain's family of an error's help is decided
-(*The Round's Error Help Family*), and items 208 and 209 are built. Item 175 is next, and item 211 waits on the user's decision.
+(*The Round's Error Help Family*), and items 208 and 209 are built. Items 211, 212 and 175 are next.
 
 Items 179, 199, 198, 183, 182, 186, 174, 169, 200, 170, 171, 201, 202, 206, 207 and 208
 wait on the release, item 185 on its date and item 4 on ernest-httpd's proposal.
@@ -726,16 +726,14 @@ Item 176's *the toolchain*, item 177's other families and the parts 0.11.0 left 
   field's value, so `spawn(tick(0))` is told to write `spawn(fn() = tick(0))`, and
   `Optional.withDefault(o, fault("none"))`, which faulted whatever `o` held, is refused.
 
-- **211. The lambda help at a call's effect error**, found by item 209's last cold
-  reading on 2026-12-04 (the log's *A Call That Never Returns, Given as an Argument,
-  Built*), a decision waiting on the user. A call given where a function of no parameter
-  is expected has the lambda help for a mismatch and for §5.2's refusal, and for its
-  effect error only as the `f` of `spawn`. So `let served = Process.run(serve(0))`,
-  `serve` receiving, is told ``run serve in a process of its own with `Process.run` ``,
-  which it did, and in `main` to give `main` a mailbox type; `restarting`, `Peer.spawn`
-  and `Test.faults` answer alike. The decision: whether the lambda help stands for the
-  call's effect error too, and for a mismatch whatever the call answers, wherever the
-  lambda fits and the call answers no function.
+- **211. The lambda help wherever the lambda fits**, found by item 209's last cold
+  reading and decided with the user on 2026-12-04 (the log's *The Lambda Help Wherever
+  the Lambda Fits*). `let served = Process.run(serve(0))`, `serve` receiving, was told
+  ``run serve in a process of its own with `Process.run` ``, which it did, and in `main`
+  to give `main` a mailbox type. §11.5 has one rule: a call given in one of §5.2's places
+  where a function of no parameter is expected and the lambda fits has the help that
+  writes the lambda, for §5.2's refusal, and, where the call answers no function, for a
+  mismatch at the call and for the call's effect error. Being built.
 
 - **1. `:trace f`**, a proposal first: each call of `f` on the node and each return printed at the
   operator's prompt, the values by their descriptors (§11.2), with a bound a busy node needs, as
