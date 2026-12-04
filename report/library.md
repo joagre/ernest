@@ -996,7 +996,7 @@ A helper killed from outside the run fails so. On Linux its program is then kill
 
 `subscribeTermination(wrap)` subscribes the calling process to the program's end as `Process.subscribeFaults` subscribes to faults (E.21): at the end the runtime delivers `wrap(reply)` to the process, and the end waits as §8.6 says. A subscription is held and ends as E.0 shape rule 2 says, and ends too at its own call of `exit` (§8.6); a process is told once in each run, a restarted run as a new one. The runtime keeps nothing for a process that is told; what it keeps it keeps itself.
 
-`run(command, ms)` starts the program, ends its input after `input`, and reads it to its end within `ms` milliseconds of the start: it answers the exit status and all the program wrote to its standard output and to its standard error, the `Left` that `start` or a read answered, or `Left(Timeout)` when the milliseconds pass, the program killed then; it kills the program's process once it has read `Exited`, and leaves no process behind.
+`run(command, ms)` starts the program, ends its input after `input`, and reads it to its end within `ms` milliseconds of the start: it answers the exit status and all the program wrote to its standard output and to its standard error, the `Left` that `start` or a read answered, or `Left(Timeout)` when the milliseconds pass, the program killed then; it kills the program's process once it has read `Exited`, or once its caller restarts while it waits, and leaves no process behind.
 
 ```
 type Command = Command(program : String, arguments : List(String), input : Bytes, environment : Environment, workingDirectory : Path)
