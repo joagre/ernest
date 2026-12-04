@@ -110,7 +110,7 @@ fn isList(block : Markdown.Block) : Bool =
     }
 
 // An item of /man/'s list that names a group's index, the group's name and
-// the index's path: build/stdlib/index.md, which `ern doc` writes, or
+// the index's path: build/stdlib/_index.md, which `ern doc` writes, or
 // build/man/libs/README.md.
 fn groupItem(source : String,
              item : List(Markdown.Block)) : Optional(#(List(Markdown.Inline), String)) =
@@ -125,7 +125,7 @@ fn groupItem(source : String,
     }
 
 fn isIndex(path : String) : Bool =
-    String.endsWith(path, "/index.md") || String.endsWith(path, "/README.md")
+    String.endsWith(path, "/_index.md") || String.endsWith(path, "/README.md")
 
 // A group read from its index: each module its list names, a module's
 // library after its link where it is a library's.
@@ -139,7 +139,7 @@ fn groupRead(root : Path, name : List(Markdown.Inline), path : String) : Either(
     let address <- Either.fromOptional(Links.address(path), "\{path} has no page of the site");
     let id = match List.last(List.dropLast(String.split(path, "/"), 1)) {
         Some(directory) -> directory
-      | None -> fault("a group's index is a path that ends in /index.md or /README.md")
+      | None -> fault("a group's index is a path that ends in /_index.md or /README.md")
     };
     Right(Group(=name, =id, =address, =modules))
 }

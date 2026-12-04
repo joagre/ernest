@@ -28,7 +28,7 @@ A top-level `let` that holds a negated number literal beside a function is gener
 
 `ern format` writes a head's result type on a line of its own, a step in, where it does not fit beside the parameters' closing parenthesis, so `ern format --check` names a module laid out by 0.12.0 that holds such a head.
 
-`ern config` that creates a directory says so on standard error, `created n`, where it wrote nothing there, so a script that reads its standard error reads that line. `ern doc` given a file refuses `--doc-root`, and given a `.erc` refuses `--source-root`, `--build-root` and `--load-path`, where it took each and did nothing with it, so a script that gives it one drops it.
+`ern config` that creates a directory says so on standard error, `created n`, where it wrote nothing there, so a script that reads its standard error reads that line. `ern doc` given a file refuses `--doc-root`, and given a `.erc` refuses `--source-root`, `--build-root` and `--load-path`, where it took each and did nothing with it, so a script that gives it one drops it. `ern doc` of a directory writes its listing of the modules as `_index.md`, where it wrote `index.md`, and documents a root module `Index` as `index.md`, where it refused it. A doc root an earlier release wrote keeps its `index.md` until it is removed, and a link or a script that names the listing names `_index.md`.
 
 What changed:
 
@@ -58,6 +58,7 @@ What changed:
 - `ern config` saying a creation, `created n`, and its refusal of `--listen` for a directory that exists naming the file to edit: §11.3.
 - `ern doc` refusing `--doc-root` given a file, and `--source-root`, `--build-root` and `--load-path` given a `.erc`: §11.4, §11.7.
 - Every manual page in the doc root's `man3`, and a member headed by its form: §11.4.
+- The listing of a directory's documents named `_index.md`, and a root module `Index` documented as any other: §11.4.
 - A parameter written as a pattern named by its `as` in a signature and in the help of a call short of it, and `:doc` and `Shift-Tab` writing one with no `as` as its page does: §11.2, §11.4, §11.5.
 - The helps of a first slip, of `String.take`, `Bytes.take`, `List.takeWhile`, `List.dropWhile` and a bare `show`, the lambda's help wherever the lambda fits, and the refusals of a field of a private type and of a fill of a member: §11.5.
 - `ern format` writing a field given or matched by its own name as a pun, and a head's result type on a line of its own where it does not fit beside its parameters: §11.6.

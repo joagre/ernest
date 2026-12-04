@@ -138,26 +138,26 @@ shell: lib-ansi lib-markdown lib-ets lib-crypto
 # Every page in CommonMark, which the site is generated from (docs/design/site.md
 # *The generation*): the pages `ern doc` writes, the prelude's and the
 # standard library's in build/stdlib and each library's in
-# build/libs/<name>, each with its index.md, and two indexes beside ern(1)
-# in build/man: libs/README.md, each library's pages as its index.md lists
+# build/libs/<name>, each with its _index.md, and two indexes beside ern(1)
+# in build/man: libs/README.md, each library's pages as its _index.md lists
 # them with the library after each, and README.md over the two groups,
 # which links the report's §11 for ern itself and names the release. The
 # indexes link the pages where `ern doc` wrote them, and each is written
-# only where its text would differ, as `ern doc` writes an index.md.
+# only where its text would differ, as `ern doc` writes its _index.md.
 doc: all
 	@$(MAKE) -s $(SIDE_BY_SIDE) -O $(PAGES)
 	@mkdir -p build/man/libs
 	@{ printf '# Libraries\n\n'; \
 	  for n in $(LIBS); do \
 	    sed -n "s|^- \[\(.*\)\](\(.*\))\$$|- [\1](../../libs/$$n/\2), \`libs/$$n\`|p" \
-	      build/libs/$$n/index.md; done; \
+	      build/libs/$$n/_index.md; done; \
 	} > build/man/libs/README.md.new
 	@v=$$(cat VERSION); { \
 	  printf '# The manual pages\n\n'; \
 	  printf 'A page holds a module'"'"'s doc block, then its declarations, each with its type '; \
 	  printf 'and its own doc block (report §11.4). Where Ernest is installed, `man Ernest.List` '; \
 	  printf 'shows a module'"'"'s page and `man ern` the toolchain'"'"'s.\n\n'; \
-	  printf -- '- [The prelude and the standard library](../stdlib/index.md)\n'; \
+	  printf -- '- [The prelude and the standard library](../stdlib/_index.md)\n'; \
 	  printf -- '- [The libraries under `src/libs/`](libs/README.md)\n'; \
 	  printf -- '- [`ern`, the toolchain and its shell](../../report/toolchain.md#11-toolchain), '; \
 	  printf 'the report'"'"'s §11, whose §11.2 gives the shell'"'"'s commands\n\n'; \
@@ -167,7 +167,7 @@ doc: all
 	  if cmp -s $$f.new $$f; then rm $$f.new; else mv $$f.new $$f; fi; done
 
 # The pages in CommonMark (report §11.4), each beside its module's .erc,
-# with index.md listing them: the prelude's and the standard library's in
+# with _index.md listing them: the prelude's and the standard library's in
 # build/stdlib, and each library's in build/libs/<name>. `ern doc` reads
 # each module from its .erc, which make has built, and compiles nothing.
 PAGES = pages-stdlib $(LIBS:%=pages-%)

@@ -559,20 +559,20 @@ start_lines_test() ->
 %% release (report §11.4, ern_release), and build/man/README.md the
 %% release they are written for; and every page and index but
 %% build/man/README.md is linked from one of the three indexes the site
-%% reads, build/man/README.md, build/stdlib/index.md and
-%% build/man/libs/README.md. A library's own index.md, which
+%% reads, build/man/README.md, build/stdlib/_index.md and
+%% build/man/libs/README.md. A library's own _index.md, which
 %% build/man/libs/README.md is assembled from, is no page of the site's.
 %% It does not cover a page of a module whose source is gone, which `ern
 %% doc` removes (report §11.4).
 pages_test() ->
     Version = string:trim(ern_repository:read("VERSION")),
     Top = "build/man/README.md",
-    Indexes = [Top, "build/stdlib/index.md", "build/man/libs/README.md"],
+    Indexes = [Top, "build/stdlib/_index.md", "build/man/libs/README.md"],
     Built = fun(Patterns) ->
                 [File || Pattern <- Patterns, File <- filelib:wildcard(Pattern, ?ROOT)]
             end,
     Pages = Built(["build/stdlib/*.md", "build/libs/*/*.md"])
-        -- Built(["build/stdlib/index.md", "build/libs/*/index.md"]),
+        -- Built(["build/stdlib/_index.md", "build/libs/*/_index.md"]),
     ?assert(length(Pages) > 25),
     Release = <<"The pages `ern doc` writes for Ernest ", Version/binary, ".">>,
     ?assertNotEqual(nomatch, binary:match(ern_repository:read(Top), Release)),

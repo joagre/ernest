@@ -1610,14 +1610,14 @@ doc_of_a_module_hiding_a_library_test() ->
 
 %% report §11.4: in a directory a module refused as hiding a library's
 %% fails that file alone, so the other module's document is written and
-%% index.md lists it; a document of the refused module that stands from
+%% _index.md lists it; a document of the refused module that stands from
 %% before is left as it is, and listed, and a link at its place is none
 %% and is not listed. Written with the code, before which `ern doc` of a
 %% directory wrote nothing where a module failed
 doc_beside_a_module_hiding_a_library_test() ->
     Dir = ansi_beside_markdown(),
     Documented = fun() -> in_directory(Dir, fun() -> ern_err(["doc", "."]) end) end,
-    Index = filename:join(Dir, "index.md"),
+    Index = filename:join(Dir, "_index.md"),
     ?assertEqual(1, Documented()),
     ?assert(filelib:is_regular(filename:join(Dir, "other.md"))),
     ?assertNot(filelib:is_regular(filename:join(Dir, "ansi.md"))),
@@ -7072,34 +7072,45 @@ doc_man_dir_test() ->
     {ok, Page} = file:read_file(filename:join(BuildRoot, "man3/Ernest.Net.Http.3ern")),
     ?assertMatch({_, _}, binary:match(Page, <<".TH \"Ernest.Net.Http\" \"3ern\"">>)).
 
-%% report §11.4: over a directory, without `--man`, a module `Index` at
-%% the directory's root is refused before anything is written, its
-%% document's name being the listing's; with `--man` its page is written as
-%% any other, and `Net.Index`, whose document is `net/index.md`, is refused
-%% nowhere. Written before the code: the module's document was written and
-%% the listing over it, with status 0
+%% report §11.4: over a directory a module `Index` at the directory's root
+%% is documented as any other, its document `index.md`, and `_index.md`, a
+%% name no module's path gives, lists it among the modules; a run that
+%% finds its source gone removes its document and lists it no more.
+%% Written with the code, which refused the module while the listing was
+%% index.md
 doc_index_module_test() ->
     in_directory(tmp(), fun() ->
         write(".", "src/index.ern", "export fn one() : Int =\n    1\n"),
         write(".", "src/net/index.ern", "export fn two() : Int =\n    2\n"),
-        ?assertEqual(refusal("doc", "src/index.ern: the module Index's document would be"
-                                    " index.md, which lists the modules; ern doc --man writes"
-                                    " its page"),
-                     said(["doc", "--build-root", "build", "src"])),
-        ?assertNot(filelib:is_file("build")),
-        ?assertEqual({0, <<>>}, said(["doc", "--man", "--build-root", "build", "src"])),
-        ?assert(filelib:is_regular("build/man3/Ernest.Index.3ern")),
-        ?assert(filelib:is_regular("build/man3/Ernest.Net.Index.3ern")),
+        ?assertEqual({0, <<>>}, said(["doc", "--build-root", "build", "src"])),
+        {ok, Document} = file:read_file("build/index.md"),
+        ?assertMatch(<<"# Ernest module Index\n", _/binary>>, Document),
+        ?assertMatch(<<"# Ernest module Net.Index\n", _/binary>>,
+                     element(2, file:read_file("build/net/index.md"))),
+        ?assertEqual({ok, <<"# Modules\n\n- [Index](index.md)\n- [Net.Index](net/index.md)\n">>},
+                     file:read_file("build/_index.md")),
         ok = file:delete("src/index.ern"),
-        ?assertEqual({0, <<"removed build/man3/Ernest.Index.3ern\n">>},
+        ?assertEqual({0, <<"removed build/index.md\n">>},
                      said(["doc", "--build-root", "build", "src"])),
-        ?assert(filelib:is_regular("build/net/index.md")),
         ?assertEqual({ok, <<"# Modules\n\n- [Net.Index](net/index.md)\n">>},
-                     file:read_file("build/index.md"))
+                     file:read_file("build/_index.md"))
+    end).
+
+%% report §11.4: a listing an earlier release wrote as index.md names no
+%% module in its title, so a run keeps it beside `_index.md`. Written with
+%% the code, which held it already
+doc_earlier_listing_kept_test() ->
+    in_directory(pair(tmp()), fun() ->
+        Earlier = <<"# Modules\n\n- [Main](main.md)\n">>,
+        write(".", "build/index.md", Earlier),
+        ?assertEqual({0, <<>>}, said(["doc", "--build-root", "build", "src"])),
+        ?assertEqual({ok, Earlier}, file:read_file("build/index.md")),
+        ?assertEqual({ok, <<"# Modules\n\n- [Main](main.md)\n- [Net.Http](net/http.md)\n">>},
+                     file:read_file("build/_index.md"))
     end).
 
 %% report §11.4, §11.7: `--doc-root` names where the documents, the pages
-%% of `--man` and index.md go, a document at the place its module's .erc
+%% of `--man` and _index.md go, a document at the place its module's .erc
 %% has under the build root and every page in `man3`, and the build root
 %% keeps nothing of them; a module whose .erc there is
 %% current is read from it, and `--verbose` says the doc root after the
@@ -7115,13 +7126,13 @@ doc_root_test() ->
                                         "--doc-root", "docs", "src"])),
         ?assertEqual({0, <<>>}, said(["doc", "--man", "--build-root", "build",
                                       "--doc-root", "docs", "src"])),
-        ?assertEqual(["docs/index.md", "docs/main.md", "docs/man3/Ernest.Main.3ern",
+        ?assertEqual(["docs/_index.md", "docs/main.md", "docs/man3/Ernest.Main.3ern",
                       "docs/man3/Ernest.Net.Http.3ern", "docs/net/http.md"],
                      lists:sort(filelib:wildcard("docs/**/*.*"))),
         ?assertEqual(["build/main.erc", "build/net/http.erc"],
                      lists:sort(filelib:wildcard("build/**/*.*"))),
         ?assertEqual({ok, <<"# Modules\n\n- [Main](main.md)\n- [Net.Http](net/http.md)\n">>},
-                     file:read_file("docs/index.md")),
+                     file:read_file("docs/_index.md")),
         %% without the option the documents go under the build root, as before
         ?assertEqual({0, <<>>}, said(["doc", "--build-root", "build", "src"])),
         ?assert(filelib:is_regular("build/net/http.md"))
@@ -7146,7 +7157,7 @@ doc_root_sweeps_test() ->
                      Document([])),
         ?assert(filelib:is_regular("build/net/extra.md")),
         ?assertEqual({ok, <<"# Modules\n\n- [Main](main.md)\n- [Net.Http](net/http.md)\n">>},
-                     file:read_file("docs/index.md"))
+                     file:read_file("docs/_index.md"))
     end).
 
 %% report §11.4: a run of `ern doc --man` over a directory under the source
@@ -7262,7 +7273,7 @@ doc_sweeps_pages_test() ->
     ?assert(filelib:is_regular(filename:join(BuildRoot, "net/http.md"))),
     ?assert(filelib:is_regular(filename:join(BuildRoot, "man3/Ernest.Net.Http.3ern"))),
     ?assert(filelib:is_regular(Notes)),
-    {ok, Index} = file:read_file(filename:join(BuildRoot, "index.md")),
+    {ok, Index} = file:read_file(filename:join(BuildRoot, "_index.md")),
     ?assertEqual(nomatch, binary:match(Index, <<"Extra">>)).
 
 %% report §11.1, §11.4: a build of a directory writes each stale `.erc` it
@@ -7289,7 +7300,7 @@ removals_said_test() ->
 
 %% report §11.4: a run of `ern doc` removes the documents and the pages
 %% of a module whose source is gone whichever kind it writes, a run of
-%% `--man` rewrites index.md where it is there so that it lists no module
+%% `--man` rewrites _index.md where it is there so that it lists no module
 %% gone, and `--verbose` says each module compiled or read and each
 %% document or page written or removed. A regression test, written after
 %% the code: each run swept its own kind alone, the index kept the
@@ -7316,12 +7327,12 @@ doc_sweeps_both_kinds_test() ->
     %% by a run of --man, leaves the index too
     Gone = write(Dir, "src/net/gone.ern", "export fn three() : Int =\n    3\n"),
     ?assertEqual(0, ern(["doc", "--build-root", BuildRoot, SourceRoot])),
-    {ok, Before} = file:read_file(filename:join(BuildRoot, "index.md")),
+    {ok, Before} = file:read_file(filename:join(BuildRoot, "_index.md")),
     ?assertMatch({_, _}, binary:match(Before, <<"Net.Gone">>)),
     ok = file:delete(Gone),
     ?assertEqual(0, ern(["doc", "--man", "--build-root", BuildRoot, SourceRoot])),
     ?assertNot(filelib:is_regular(filename:join(BuildRoot, "net/gone.md"))),
-    {ok, After} = file:read_file(filename:join(BuildRoot, "index.md")),
+    {ok, After} = file:read_file(filename:join(BuildRoot, "_index.md")),
     ?assertEqual(nomatch, binary:match(After, <<"Net.Gone">>)),
     ?assertMatch({_, _}, binary:match(After, <<"Net.Http">>)),
     %% a run that writes and compiles says so, of a source newer than its
@@ -7366,7 +7377,7 @@ loaded_from(File) ->
 
 %% report §11.4: `ern doc src-dir`, with --man or without, writes a
 %% module's page only where none is there or the one there is older than
-%% the module's source or its .erc in build-root, and index.md only where
+%% the module's source or its .erc in build-root, and _index.md only where
 %% its text would differ. A page is given a time ahead of all it is made
 %% from to be current; one left alone keeps that time, and a manual page
 %% left alone was laid out by no runtime.
@@ -7383,7 +7394,7 @@ doc_writes_outdated_pages_test() ->
             filename:join(BuildRoot, "man3/Ernest.Net.Http.3ern")],
     Main = [filename:join(BuildRoot, "main.md"),
             filename:join(BuildRoot, "man3/Ernest.Main.3ern")],
-    Index = filename:join(BuildRoot, "index.md"),
+    Index = filename:join(BuildRoot, "_index.md"),
     Ahead = os:system_time(second) + 3600,
     Document(),
     [set_modified(File, Ahead) || File <- [Index | Http ++ Main]],
@@ -7405,7 +7416,7 @@ doc_writes_outdated_pages_test() ->
     ?assert(lists:all(fun(File) -> modified(File) < Ahead end, Main)),
     ?assertEqual([Ahead + 1, Ahead + 1], [modified(File) || File <- Http]).
 
-%% report §11.4: index.md is written where its text would differ from the
+%% report §11.4: _index.md is written where its text would differ from the
 %% one there: a module added changes it, and a link at its place is no index
 %% and is replaced. A regression test, written after the code; not covered:
 %% an index its owner may not write, which is refused as a page is
@@ -7413,7 +7424,7 @@ doc_writes_index_where_it_differs_test() ->
     Dir = pair(tmp()),
     SourceRoot = filename:join(Dir, "src"),
     BuildRoot = filename:join(Dir, "build"),
-    Index = filename:join(BuildRoot, "index.md"),
+    Index = filename:join(BuildRoot, "_index.md"),
     Document = fun() ->
                    ?assertEqual(0, ern(["doc", "--build-root", BuildRoot, SourceRoot]))
                end,
@@ -7432,16 +7443,16 @@ doc_writes_index_where_it_differs_test() ->
     ?assertMatch({ok, #file_info{type = regular}}, file:read_link_info(Index)),
     ?assertEqual({ok, Text}, file:read_file(Index)).
 
-%% A build root under Dir, made, and its index.md's path in it. A job that
+%% A build root under Dir, made, and its _index.md's path in it. A job that
 %% opened a named pipe the tests below put there, which nothing writes,
 %% would wait on it forever, so its test fails at the time EUnit gives
 %% every test.
 index_of(Dir) ->
     BuildRoot = filename:join(Dir, "build"),
     ok = filelib:ensure_path(BuildRoot),
-    {BuildRoot, filename:join(BuildRoot, "index.md")}.
+    {BuildRoot, filename:join(BuildRoot, "_index.md")}.
 
-%% report §11, §11.4: a named pipe at index.md is no index: a run of `ern
+%% report §11, §11.4: a named pipe at _index.md is no index: a run of `ern
 %% doc` does not open it, and writes the index, a regular file, in its
 %% place. It does not cover a device or a socket
 doc_index_pipe_replaced_test() ->
@@ -7453,7 +7464,7 @@ doc_index_pipe_replaced_test() ->
     {ok, Text} = file:read_file(Index),
     ?assertMatch({_, _}, binary:match(Text, <<"- [Net.Http](net/http.md)\n">>)).
 
-%% report §11, §11.4: a link at index.md to a named pipe is no index: a run
+%% report §11, §11.4: a link at _index.md to a named pipe is no index: a run
 %% of `ern doc` does not follow it, writes the index, a regular file, in the
 %% link's place, and leaves the pipe it led to. It does not cover a link
 %% to a device or a socket, nor a link to a link
@@ -7468,7 +7479,7 @@ doc_index_link_to_pipe_replaced_test() ->
     ?assertMatch({ok, #file_info{type = other}}, file:read_link_info(Pipe)).
 
 %% report §11, §11.4: a run of `--man` writes no index, and a named pipe at
-%% index.md is none there: the run does not open it, and leaves it. It
+%% _index.md is none there: the run does not open it, and leaves it. It
 %% does not cover a device or a socket
 doc_man_index_pipe_left_test() ->
     Dir = pair(tmp()),
@@ -7478,7 +7489,7 @@ doc_man_index_pipe_left_test() ->
                          filename:join(Dir, "src")])),
     ?assertMatch({ok, #file_info{type = other}}, file:read_link_info(Index)).
 
-%% report §11.4: a run of `--man` writes no index, and a link at index.md is
+%% report §11.4: a run of `--man` writes no index, and a link at _index.md is
 %% none there, though it leads to a regular file that holds an index's text:
 %% the run leaves the link and the file it leads to as they were. The text
 %% lists a module gone, so that a run that read it would find it differ.
@@ -7572,7 +7583,7 @@ broken_bad_module() ->
 %% every failure is reported as the build reports it, the module that uses
 %% the one that failed named in a line of its own, and the status is 1. On
 %% a first run the module that failed has no document and no line in
-%% index.md, which lists each module whose document stands. Written with
+%% _index.md, which lists each module whose document stands. Written with
 %% the code, before which the job wrote nothing where a module failed
 doc_beside_a_failed_module_test() ->
     Dir = tmp(),
@@ -7585,7 +7596,7 @@ doc_beside_a_failed_module_test() ->
                                      end)
                end,
     Skipped = <<"ern doc: User is not compiled, since it uses Bad, which failed\n">>,
-    Index = filename:join(BuildRoot, "index.md"),
+    Index = filename:join(BuildRoot, "_index.md"),
     Listed = <<"# Modules\n\n- [Good](good.md)\n">>,
     Standing = fun(Names) -> [Name || Name <- Names,
                                       filelib:is_regular(filename:join(BuildRoot, Name))] end,
@@ -7605,7 +7616,7 @@ doc_beside_a_failed_module_test() ->
 %% report §11.4: a run beside a module that does not compile writes the
 %% other module's outdated document or page again, and leaves as it is the
 %% one an earlier run wrote of the module that failed and of the one that
-%% uses it, outdated as each is; index.md keeps their lines. The pages are
+%% uses it, outdated as each is; _index.md keeps their lines. The pages are
 %% given a time behind their sources, so that one left alone keeps it.
 %% Written with the code, before which the job wrote nothing where a module
 %% failed
@@ -7618,7 +7629,7 @@ doc_leaves_a_failed_modules_page_test() ->
                end,
     ?assertEqual(0, Document([])),
     ?assertEqual(0, Document(["--man"])),
-    Index = filename:join(BuildRoot, "index.md"),
+    Index = filename:join(BuildRoot, "_index.md"),
     Listed = <<"# Modules\n\n- [Bad](bad.md)\n- [Good](good.md)\n- [User](user.md)\n">>,
     ?assertEqual({ok, Listed}, file:read_file(Index)),
     Pages = fun(Name, Module) -> [filename:join(BuildRoot, Name ++ ".md"),
@@ -7642,7 +7653,7 @@ doc_leaves_a_failed_modules_page_test() ->
     ?assertEqual({ok, Listed}, file:read_file(Index)).
 
 %% report §11.4: a run in which a module failed removes no document or
-%% page of a module whose source is gone, and writes index.md without it;
+%% page of a module whose source is gone, and writes _index.md without it;
 %% once the module that failed is mended, a run of each kind removes them.
 %% The pages are given a time behind their sources, so that the broken
 %% module's are outdated. Written after the code, which held the condition
@@ -7660,7 +7671,7 @@ doc_sweeps_after_no_failure_test() ->
     ?assertEqual(0, Document(["--man"])),
     GonePages = [filename:join(BuildRoot, "gone.md"),
                  filename:join(BuildRoot, "man3/Ernest.Gone.3ern")],
-    Index = filename:join(BuildRoot, "index.md"),
+    Index = filename:join(BuildRoot, "_index.md"),
     ok = file:delete(Gone),
     ok = file:write_file(Bad, broken_bad_module()),
     Past = os:system_time(second) - 3600,
@@ -7846,7 +7857,7 @@ prelude_page_test_() ->
 prelude_page() ->
     Dir = tmp(),
     ?assertEqual(0, ern(["doc", "--build-root", Dir, "src/stdlib"])),
-    {ok, Index} = file:read_file(filename:join(Dir, "index.md")),
+    {ok, Index} = file:read_file(filename:join(Dir, "_index.md")),
     ?assertMatch(<<"# Modules\n\n- [Prelude](prelude.md)\n", _/binary>>, Index),
     {ok, Page} = file:read_file(filename:join(Dir, "prelude.md")),
     ?assertMatch(<<"# Ernest prelude\n\n*Since 0.1.0.*", _/binary>>, Page),
@@ -11498,7 +11509,7 @@ package_roots_doc() ->
     ?assertMatch({_, _}, binary:match(Page, <<"# Ernest module RoNet.Http\n">>)),
     ?assertEqual({0, <<>>}, said(["doc", "src"])),
     ?assert(filelib:is_regular("build/ro_net/http.md")),
-    ?assert(filelib:is_regular("build/index.md")),
+    ?assert(filelib:is_regular("build/_index.md")),
     ?assertEqual([], filelib:wildcard("src/**/*.md")).
 
 %% report §11.1, §11.9: in a root package, a path outside `src` takes the

@@ -895,7 +895,6 @@ doc_dir(Options, Path, ErrorDevice) ->
                true -> man;
                false -> markdown
            end,
-    no_index_module(Kind, Modules),
     %% report §11.4: --verbose says each module read or compiled, and each
     %% document or page written or removed
     Say = ern_build:verbose(Options, ErrorDevice),
@@ -931,19 +930,6 @@ doc_dir(Options, Path, ErrorDevice) ->
                                       ern_build:saying(ErrorDevice)),
     write_index(Kind, directory_namespaces(Sources, SourceRoot), IsStdlib, DocRoot),
     Status.
-
-%% Report §11.4: without --man, a module `Index` at the directory's root is
-%% refused before anything is written, since its document would be the
-%% listing's, index.md; `Net.Index`'s is `net/index.md`, and is none.
-no_index_module(man, _Modules) ->
-    ok;
-no_index_module(markdown, Modules) ->
-    case [File || #build_module{namespace = ['Index'], file = File} <- Modules] of
-        [] -> ok;
-        [File | _] ->
-            ern_build:fail(ern_build:path_text(File) ++ ": the module Index's document would be"
-                           " index.md, which lists the modules; ern doc --man writes its page")
-    end.
 
 %% Report §11.4, §11.1: the namespaces of the directory's modules, Sources,
 %% in order, each source whose path is a module's, one that failed among
@@ -1028,7 +1014,7 @@ write_outdated(man, Outdated, Compiled, ErrorDevice, Say) ->
     LaidOut = fun() -> [{Output, Make(Compiled)} || {Output, Make} <- Outdated] end,
     write_pages(in_runtime(LaidOut, ErrorDevice), Say).
 
-%% Report §11.4: index.md, listing each of the modules of Namespaces whose
+%% Report §11.4: _index.md, listing each of the modules of Namespaces whose
 %% document stands, the prelude first in the standard library's own build
 %% root, written where its text would differ from the one there and left
 %% as it is otherwise: a module that failed is listed where its document
@@ -1039,7 +1025,7 @@ write_outdated(man, Outdated, Compiled, ErrorDevice, Say) ->
 %% place it is not opened, and a run of `--man` leaves it, and any other
 %% run replaces it.
 write_index(Kind, Namespaces, IsStdlib, DocRoot) ->
-    Index = filename:join(DocRoot, "index.md"),
+    Index = filename:join(DocRoot, "_index.md"),
     Listed = [{Name, Document}
               || {Name, Document} <- [{"Prelude", "prelude.md"} || IsStdlib]
                      ++ [{ern_namespace:text(Namespace),

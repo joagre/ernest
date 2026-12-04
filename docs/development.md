@@ -160,7 +160,7 @@ build/             build products, not in git, an installation holding what it s
                    from make, with the manual pages, each library's shim beside its .erc;
                    the pages as CommonMark from make doc, the standard library's and
                    the prelude's in stdlib/ and each library's in libs/, each beside its
-                   .erc with an index.md, and in man/ an index over the two, README.md,
+                   .erc with an _index.md, and in man/ an index over the two, README.md,
                    with the libraries' in man/libs/README.md, which the site is
                    generated from; each root's test/ from the tests that compile it,
                    on no job's code path; release/ from make
@@ -411,7 +411,7 @@ make bench-pick # the push's experiment, the log's *The Numbers Across Machines*
                 # by hand, on the user's machines alone, and not part of make test-full
 make doc        # write every page as CommonMark: the standard library's and the
                 # prelude's to build/stdlib/ and each library's to build/libs/<name>/,
-                # each with index.md, and the indexes over them, build/man/README.md
+                # each with _index.md, and the indexes over them, build/man/README.md
                 # and build/man/libs/README.md, which the site is generated from
 make manual     # the manual pages alone, which make also writes: each module's in its
                 # build root's man3, as build/stdlib/man3/Ernest.List.3ern, which

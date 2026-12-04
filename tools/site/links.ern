@@ -63,7 +63,7 @@ fn shown(path : String) : Optional(Shown) =
       | "CHANGES.md" -> Some(Slugged("/releases/"))
       | "site/projects.md" -> Some(Slugged("/projects/"))
       | "build/man/README.md" -> Some(Whole("/man/"))
-      | "build/stdlib/index.md" -> Some(Whole("/man/stdlib/"))
+      | "build/stdlib/_index.md" -> Some(Whole("/man/stdlib/"))
       | "build/man/libs/README.md" -> Some(Whole("/man/libs/"))
       | _ -> Optional.map(manualPage(path), Whole)
     }
