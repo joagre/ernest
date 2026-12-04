@@ -149,7 +149,7 @@ before whatever is in hand then. An item that closes moves to *Closed*.
 | 9 | the round, items 176 and 177, an area at a time, each with the items under it in the order they stand | open since 2026-12-03, in its first area | |
 | 9a | Processes, with item 174 | its families decided; item 174 built, waiting on the release; item 113 closed | |
 | 9b | The language's rules, with items 200, 169, 170, 171 and 201 | its families and principle 2's text decided; items 200, 169, 170 and 171 built, waiting on the release; item 181 closed; item 201 built, waiting on the release | |
-| 9c | The library, with items 175, 202, 204, 205, 206, 207, 210 and 212 | its families decided; items 202, 206, 207 and 210 built, waiting on the release | |
+| 9c | The library, with items 175, 202, 204, 205, 206, 207, 210 and 212 | its families decided; items 202, 206, 207 and 210 built, waiting on the release; item 212 closed | |
 | 9d | The toolchain, the shell and the documents, with items 208, 209, 211, 1, 172, 173 and 203 | its family of an error's help decided, before the library's area closed, for issues 16 and 19; items 208, 209 and 211 built, waiting on the release | |
 | 10 | 167, the map's square | its report to OTP written, to be filed on 2026-12-28 (`docs/otp_bugs.md`) | OTP's answer to report 28 |
 | 11 | 2, what a purge needs | the forms kept compact built, what could still be built measured, its proposal maturing with a recommendation | the milestone's end, where it is decided with the user |
@@ -178,7 +178,7 @@ their families and principle 2's text are decided (*The Round's Language Rules F
 is closed (*Two Visibilities Stand*). The library's area is in hand: its two families are
 decided (*The Round's Library Functions Family*, *The Round's System Modules Family*), and
 items 202, 206, 207 and 210 are built. The toolchain's family of an error's help is decided
-(*The Round's Error Help Family*), and items 208, 209 and 211 are built. Items 212 and 175 are next.
+(*The Round's Error Help Family*), and items 208, 209 and 211 are built. Item 175 is next.
 
 Items 179, 199, 198, 183, 182, 186, 174, 169, 200, 170, 171, 201, 202, 206, 207 and 208
 wait on the release, item 185 on its date and item 4 on ernest-httpd's proposal.
@@ -672,16 +672,6 @@ Item 176's *the library's functions* and *the system's modules and the terminal*
   only at some rate of reading and the sentence promises more than the host gives, or
   the test fails under load alone.
 
-- **212. Whether a key's answer races the entry process's end**, from the known issues,
-  taken up on 2026-12-04 as its line there said it would be where the test failed again.
-  `ern_tty_tests:key_after_subscription_unreadable_test` holds §12.1's subscription to
-  keys on a standard input that cannot be read. Its `wait(answer)` ran out its time in
-  `make test` on 2026-12-04, at a load of 16, as it did in `make test-full` on 2026-12-02
-  and under a wave of builds on 2026-11-16, the run after passing each time. One
-  diagnosis, before the release: either the entry process can end before it sends the
-  test its answer, and the test or the runtime changes, or the test fails under load
-  alone.
-
 #### The toolchain, the shell and the documents
 
 Item 176's *the toolchain*, item 177's other families and the parts 0.11.0 left open, and:
@@ -744,6 +734,8 @@ Item 176's *the toolchain*, item 177's other families and the parts 0.11.0 left 
   operator's prompt, the values by their descriptors (§11.2), with a bound a busy node needs, as
   Erlang's `recon_trace` has one; the runtime has no tracing hook today, so the design decides
   how a function of a unit is traced by its position and what the bound is. Built on the node.
+  Its first proposal is [`proposals/trace/`](proposals/trace/proposal.md), written on
+  2026-12-04 with six points for the user to decide, and not yet read.
 
   Feedback 313 is decided with it, a debugging print in a generic function, which edits
   every signature above it: the trace prints a call's values and touches no signature,
@@ -839,6 +831,14 @@ matures until the milestone's end.
 
 ### Closed
 
+- **212. Whether a key's answer races the entry process's end**, from the known issues,
+  diagnosed and closed 2026-12-04 (the log's *Whether a Key's Answer Races the Entry
+  Process's End, Diagnosed*). `ern_tty_tests:key_after_subscription_unreadable_test`
+  failed now and then, its `wait(answer)` finding nothing. The entry process can be ended
+  by its fault before it has run on from the subscription's answer, an order the host
+  allows and no load is needed for, and §12.1 and §12.5 promise no other. The test
+  assumed the order; it holds now the fault and that the terminal's process answered the
+  subscription. The runtime is unchanged.
 - **181. A declaration that a package's modules see and its users do not**, issue 13 of
   Ernest's tracker, ernest-epx's, and feedback 308, closed 2026-12-03 (the log's *A Module
   Private to Its Namespace, Proposed* and *Two Visibilities Stand*). Not built: a

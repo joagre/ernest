@@ -1,0 +1,154 @@
+== functions of ern@tr: [{'$2',2},
+                         {'$3',2},
+                         {'$4',1},
+                         {'$6',3},
+                         {'$7',1},
+                         {'$8',2},
+                         {'$9',0},
+                         {'$spawned',2},
+                         {'$code',0},
+                         {'$4.1',2},
+                         {module_info,0},
+                         {module_info,1},
+                         {'-$9/0-fun-0-',0},
+                         {'-$4/1-fun-0-',1},
+                         {'-inlined-$spawned/2-',2}]
+== driver <10512.153.0>, looper <10512.154.0>
+
+== (a0) Tr.add '$2'/2, global pattern, return_trace
+   functions matched per pattern: [1]
+   (0 messages in 1200 ms at most)
+
+== (a) Tr.add '$2'/2, local, return_trace
+   functions matched per pattern: [1]
+   {trace,<10512.153.0>,call,{ern@tr,'$2',[51,1]}}
+   {trace,<10512.153.0>,return_from,{ern@tr,'$2',2},52}
+   {trace,<10512.153.0>,call,{ern@tr,'$2',[52,1]}}
+   {trace,<10512.153.0>,return_from,{ern@tr,'$2',2},53}
+   (4 messages in 2000 ms at most)
+
+== (a') Tr.add '$2'/2, local, exception_trace, arity and timestamp flags
+   functions matched per pattern: [1]
+   {trace_ts,<10512.153.0>,call,{ern@tr,'$2',2},{1796,351754,400799}}
+   {trace_ts,<10512.153.0>,return_from,
+             {ern@tr,'$2',2},
+             54,
+             {1796,351754,400819}}
+   (2 messages in 2000 ms at most)
+
+== (b) Tr.describe '$3'/2, local, return_trace
+   functions matched per pattern: [1]
+   {trace,<10512.153.0>,call,{ern@tr,'$3',[54,int]}}
+   {trace,<10512.153.0>,return_from,{ern@tr,'$3',2},<<"54">>}
+   {trace,<10512.153.0>,call,
+          {ern@tr,'$3',
+                  [{'Some',<<"s">>},
+                   {con,none,[{'None',[]},{'Some',[string]}]}]}}
+   {trace,<10512.153.0>,return_from,{ern@tr,'$3',2},<<"Some(\"s\")">>}
+   {trace,<10512.153.0>,call,{ern@tr,'$3',[55,int]}}
+   {trace,<10512.153.0>,return_from,{ern@tr,'$3',2},<<"55">>}
+   {trace,<10512.153.0>,call,
+          {ern@tr,'$3',
+                  [{'Some',<<"s">>},
+                   {con,none,[{'None',[]},{'Some',[string]}]}]}}
+   {trace,<10512.153.0>,return_from,{ern@tr,'$3',2},<<"Some(\"s\")">>}
+   (8 messages in 2000 ms at most)
+
+== (c) Tr.twice '$4'/1, its local fn '$4.1'/2 and its lambda, local, return_trace
+   functions matched per pattern: [1,1,1]
+   {trace,<10512.153.0>,call,{ern@tr,'$4',"8"}}
+   {trace,<10512.153.0>,call,{ern@tr,'$4.1',"88"}}
+   {trace,<10512.153.0>,return_from,{ern@tr,'$4.1',2},112}
+   {trace,<10512.153.0>,call,{ern@tr,'-$4/1-fun-0-',"p"}}
+   {trace,<10512.153.0>,return_from,{ern@tr,'-$4/1-fun-0-',1},224}
+   {trace,<10512.153.0>,return_from,{ern@tr,'$4',1},224}
+   (6 messages in 2000 ms at most)
+
+== (e) Tr.norm '$6'/3, local, return_trace
+   functions matched per pattern: [1]
+   {trace,<10512.153.0>,call,
+          {ern@tr,'$6',[{'Point',3,4},[<<"a">>,<<"b">>],{57,<<"r">>}]}}
+   {trace,<10512.153.0>,return_from,{ern@tr,'$6',3},84}
+   (2 messages in 2000 ms at most)
+
+== (d) Tr.loop '$7'/1, local, return_trace, looper
+   functions matched per pattern: [1]
+   {trace,<10512.154.0>,call,{ern@tr,'$7',";"}}
+   {trace,<10512.154.0>,call,{ern@tr,'$7',"<"}}
+   {trace,<10512.154.0>,call,{ern@tr,'$7',"="}}
+   (3 messages in 2000 ms at most)
+
+== (d) memory of the looper, Tr.loop receiving, 100000 ticks a step
+   before any trace                             [{stack_size,17},
+                                                 {heap_size,233},
+                                                 {total_heap_size,233},
+                                                 {memory,2816},
+                                                 {message_queue_len,0}]
+   after 100000 ticks, untraced                 [{stack_size,17},
+                                                 {heap_size,233},
+                                                 {total_heap_size,233},
+                                                 {memory,2816},
+                                                 {message_queue_len,0}]
+   armed with return_trace                      [{stack_size,17},
+                                                 {heap_size,233},
+                                                 {total_heap_size,233},
+                                                 {memory,2816},
+                                                 {message_queue_len,0}]
+   after 100000 ticks under return_trace        [{stack_size,400053},
+                                                 {heap_size,514838},
+                                                 {total_heap_size,636374},
+                                                 {memory,5091944},
+                                                 {message_queue_len,0}]
+   loop's count 200061, tracer {100009,{message_queue_len,0}}
+   after 200000 ticks under return_trace        [{stack_size,800130},
+                                                 {heap_size,1199557},
+                                                 {total_heap_size,1321093},
+                                                 {memory,10569696},
+                                                 {message_queue_len,0}]
+   loop's count 300069, tracer {200028,{message_queue_len,0}}
+   session destroyed                            [{stack_size,800129},
+                                                 {heap_size,1199557},
+                                                 {total_heap_size,1321093},
+                                                 {memory,10569696},
+                                                 {message_queue_len,0}]
+   after 100000 more ticks, session destroyed   [{stack_size,800129},
+                                                 {heap_size,1199557},
+                                                 {total_heap_size,1321093},
+                                                 {memory,10569696},
+                                                 {message_queue_len,0}]
+   after 100000 ticks, call trace alone         [{stack_size,800130},
+                                                 {heap_size,1439468},
+                                                 {total_heap_size,1561004},
+                                                 {memory,12488984},
+                                                 {message_queue_len,0}]
+   tracer {100028,{message_queue_len,0}}
+   after 100000 ticks, return_trace, silent     [{stack_size,800130},
+                                                 {heap_size,1439468},
+                                                 {total_heap_size,1561014},
+                                                 {memory,12489064},
+                                                 {message_queue_len,0}]
+   tracer {0,{message_queue_len,0}}
+== reload_check #{legacy =>
+                      {1,
+                       {all,[{traced,local},
+                             {match_spec,[]},
+                             {meta,false},
+                             {meta_match_spec,false},
+                             {call_memory,false},
+                             {call_time,false},
+                             {call_count,false}]},
+                       {all,false}},
+                  session =>
+                      {1,
+                       {all,[{traced,local},
+                             {match_spec,[{'_',[],[{return_trace}]}]},
+                             {meta,false},
+                             {meta_match_spec,false},
+                             {call_memory,false},
+                             {call_time,false},
+                             {call_count,false}]},
+                       {all,false},
+                       {all,false}}}
+== tracer_death_check #{after_tracee_called => {{flags,[]},{traced,local}},
+                        after_tracer_died => {{flags,[]},{traced,local}},
+                        before => {{flags,[call]},{traced,local}}}

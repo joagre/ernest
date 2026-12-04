@@ -1,0 +1,51 @@
+// A probe for tracing from the host: four kinds of function, called round
+// after round by a driver, so that a host beside the program can trace them.
+
+type LoopMsg = Tick | Report(Reply(Int))
+
+// (a) a top-level fn of two parameters
+export fn add(x : Int, y : Int) : Int = x + y
+
+// (b) a generic function with a requirement
+export fn describe(x : a) : String needs a.show = Io.show(x)
+
+// (c) a local fn and a lambda
+export fn twice(n : Int) : Int = {
+    fn inc(k : Int) : Int = k + n;
+    let double = fn(k : Int) = k * 2;
+    double(inc(n))
+}
+
+// a record, a list and a tuple as arguments
+export type Point = Point(x : Int, y : Int)
+
+export fn norm(p : Point, tags : List(String), pair : #(Int, String)) : Int =
+    match pair {
+        #(n, _) -> p.x * p.x + p.y * p.y + List.size(tags) + n
+    }
+
+// (d) a tail-recursive loop that receives
+fn loop(count : Int) : Unit receiving LoopMsg =
+    receive {
+        Tick -> loop(count + 1)
+      | Report(reply) -> {
+            answer(reply, count);
+            loop(count)
+        }
+    }
+
+fn driver(looper : Address(LoopMsg), round : Int) : Unit = {
+    let _ = add(round, 1);
+    let _ = describe(round);
+    let _ = describe(Some("s"));
+    let _ = twice(round);
+    let _ = norm(Point(x = 3, y = 4), ["a", "b"], #(round, "r"));
+    send(looper, Tick);
+    Clock.sleep(200);
+    driver(looper, round + 1)
+}
+
+export fn main() : Unit = {
+    let looper = spawn(fn() = loop(0));
+    driver(looper, 0)
+}

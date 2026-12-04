@@ -197,12 +197,18 @@ first_input_refused_test() ->
     ?assertEqual({'Some', <<"line">>}, wait(line)).
 
 %% report §12.1, §12.5: a key a full table of ports leaves no room to read
-%% after the subscription faults the entry process: the first input, opened
-%% at the subscription, gives its key, whose delivery races the end, and
-%% the next is refused. A regression test, written after the code, which
-%% the old code passed too; the terminal's harness cannot make the host
-%% refuse a read after the first, since the first gives its port back as it
-%% ends
+%% after the subscription faults the entry process: the subscription is
+%% granted, the first input, opened at the subscription, giving its key,
+%% whose delivery races the end, and the next is refused. A regression
+%% test, written after the code, which the old code passed too; the
+%% terminal's harness cannot make the host refuse a read after the first,
+%% since the first gives its port back as it ends.
+%%
+%% The fault can end the entry process before it has run on from its call
+%% with the answer in its mailbox, as the host may run the reader, the
+%% runner and the killer first, and the report orders no answer before the
+%% fault; so the answer is taken on its way, by a process of the test's own
+%% outside the run (answer_passed_on/2)
 key_after_subscription_unreadable_test() ->
     Self = self(),
     Open = fun() ->
@@ -219,11 +225,27 @@ key_after_subscription_unreadable_test() ->
                    fun() ->
                        Tty = erlang:spawn(fun() -> ern_tty:loop(Open, true) end),
                        Self ! {tty, Tty},
-                       Self ! {answer, subscribe(Tty)},
+                       _ = subscribe(answer_passed_on(Self, Tty)),
                        ern_waits:forever()
                    end, <<"main">>, #{stdout => fun(_) -> ok end})),
+    Answer = receive {answer, Answered} -> Answered end,
     exit(wait(tty), kill),
-    ?assertEqual({'Some', {'Right', 'Unit'}}, wait(answer)).
+    ?assertEqual({'Right', 'Unit'}, Answer).
+
+%% A process of the test's own, outside the run, which no end of the run
+%% ends: it passes a subscription on to Tty, tells Test Tty's answer, and
+%% then gives the answer to the subscriber, whose end may have come first.
+answer_passed_on(Test, Tty) ->
+    erlang:spawn(fun() ->
+                     receive
+                         {'Subscribe', Address, Reply} ->
+                             Passed = erlang:alias(),
+                             Tty ! {'Subscribe', Address, {Passed, erlang:self()}},
+                             Answer = receive {Passed, answered, Answered} -> Answered end,
+                             Test ! {answer, Answer},
+                             ern_rt:answer(Reply, Answer)
+                     end
+                 end).
 
 %% report §12.1: a terminal whose mode cannot be set, since the host has no
 %% stty, refuses the subscription naming why, and keys that come from no

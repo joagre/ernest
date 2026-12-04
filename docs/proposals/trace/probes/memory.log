@@ -1,0 +1,52 @@
+== looper <10512.154.0>, fresh host, never traced before
+
+== (d) memory of the looper, Tr.loop receiving, 100000 ticks a step
+   before any trace                             [{stack_size,5},
+                                                 {heap_size,233},
+                                                 {total_heap_size,233},
+                                                 {memory,2816},
+                                                 {message_queue_len,0}]
+   after 100000 ticks, untraced                 [{stack_size,5},
+                                                 {heap_size,233},
+                                                 {total_heap_size,233},
+                                                 {memory,2816},
+                                                 {message_queue_len,0}]
+   armed with return_trace                      [{stack_size,5},
+                                                 {heap_size,233},
+                                                 {total_heap_size,233},
+                                                 {memory,2816},
+                                                 {message_queue_len,0}]
+   after 100000 ticks under return_trace        [{stack_size,400049},
+                                                 {heap_size,514838},
+                                                 {total_heap_size,589951},
+                                                 {memory,4720560},
+                                                 {message_queue_len,0}]
+   loop's count 200023, tracer {100011,{message_queue_len,0}}
+   after 200000 ticks under return_trace        [{stack_size,800146},
+                                                 {heap_size,1199557},
+                                                 {total_heap_size,1274670},
+                                                 {memory,10198312},
+                                                 {message_queue_len,0}]
+   loop's count 300033, tracer {200035,{message_queue_len,0}}
+   session destroyed                            [{stack_size,800145},
+                                                 {heap_size,1199557},
+                                                 {total_heap_size,1274670},
+                                                 {memory,10198312},
+                                                 {message_queue_len,0}]
+   after 100000 more ticks, session destroyed   [{stack_size,800145},
+                                                 {heap_size,1199557},
+                                                 {total_heap_size,1274670},
+                                                 {memory,10198312},
+                                                 {message_queue_len,0}]
+   after 100000 ticks, call trace alone         [{stack_size,800146},
+                                                 {heap_size,1439468},
+                                                 {total_heap_size,1514581},
+                                                 {memory,12117600},
+                                                 {message_queue_len,0}]
+   tracer {100026,{message_queue_len,0}}
+   after 100000 ticks, return_trace, silent     [{stack_size,800146},
+                                                 {heap_size,1439468},
+                                                 {total_heap_size,1514591},
+                                                 {memory,12117768},
+                                                 {message_queue_len,1}]
+   tracer {0,{message_queue_len,0}}
