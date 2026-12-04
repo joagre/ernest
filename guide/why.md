@@ -379,6 +379,8 @@ color.ern:7:24: sorted needs Color.compare, and Color has no compare
   | = help: give Color a compare, `derives compare` on its declaration or `fn Color.compare`
 ```
 
+A requirement is written in each generic function between the one that needs it and the caller that knows the type. A `show` added for a print, `Io.debug(list)`, is therefore added to each signature above the print and taken away with it, and the compiler names the next signature at each build.
+
 A requirement names nothing outside that set, and a member is declared in its type's own module alone. At the prompt a requirement of a `hash` is refused, and so is a `negate` for `String`, a type the prompt does not declare:
 
 ```console

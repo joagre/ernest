@@ -182,8 +182,8 @@ decided (*The Round's Library Functions Family*, *The Round's System Modules Fam
 items 202, 206, 207 and 210 are built. The toolchain's family of an error's help is decided
 (*The Round's Error Help Family*), and items 208, 209 and 211 are built. Item 175 is next.
 
-Items 179, 199, 198, 183, 182, 186, 174, 169, 200, 170, 171, 201, 202, 206, 207 and 208
-wait on the release, item 185 on its date and item 4 on ernest-httpd's proposal.
+Items 179, 199, 198, 183, 182, 186, 174, 169, 200, 170, 171, 201, 202, 206, 207, 208,
+209, 210 and 211 wait on the release, item 185 on its date and item 4 on ernest-httpd's proposal.
 
 ### First, `Http` as a package
 
