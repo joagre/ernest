@@ -166,6 +166,10 @@ type Msg =
                   owner : Process,
                   reply : Reply(Either(Io.Error, Address(ProgramMsg))))
 
+// What the keeper of a program `run` runs takes: the caller's ask that it
+// say once it watches the caller, and the caller's restart or end.
+type KeeperMsg = Watching(Reply(Unit)) | CallerLeft(Down)
+
 // Report §8.2: the system reference, the runtime's address of Os's process,
 // bound at each start.
 let reference : Address(Msg) = system(Foreign.atom("os"))
@@ -759,8 +763,10 @@ export fn give(program : Address(ProgramMsg), owner : Process) : Unit =
 /// Runs the program to its end and answers its exit status and all it wrote: it
 /// starts the program, ends its input after `command.input`, and reads it until
 /// it has exited, within `ms` milliseconds of its start. Once it has read the
-/// exit status it kills the program's process, so that it leaves no process
-/// behind.
+/// exit status, or once its caller restarts while it waits (report §6.9), it
+/// kills the program's process, so that it leaves no process behind. While it
+/// waits, the program is owned by a process of the library's own, which
+/// `Process.live` lists.
 ///
 /// It answers `Left` where the program did not run to its end, as `start` and
 /// `read` answer it: `Left(NotFound)`, `Left(Denied)`, `Left(Invalid)` or
@@ -782,11 +788,33 @@ export fn give(program : Address(ProgramMsg), owner : Process) : Unit =
 export fn run(command : Command, ms : Int) : Either(Io.Error, Finished) =
     // Report Appendix E.23: a wait given 0 has run out as it begins, the
     // host given nothing (E.0 shape rule 8)
-    if ms <= 0 then Left(Io.Timeout) else runWithin(command, ms)
+    if ms <= 0 then
+        Left(Io.Timeout)
+    else {
+        let deadline = Clock.monotonic() + ms;
+        // Report Appendix E.23, §6.9: the program's owner is a keeper, a
+        // process that watches the caller and ends at its restart as at its
+        // end, whose death kills the program wherever the caller waits, in
+        // the start, the close of the input or a read. The program is
+        // started only once the keeper's watch stands, so that a restart
+        // before it is not missed: a keeper whose watch came after a
+        // restart of the caller starts nothing, and ends at the caller's
+        // next restart or end. The work is the caller's, so a fault in it
+        // is the caller's own.
+        let caller = Process.current();
+        let keeper = spawn(fn() = keep(caller));
+        Address.callForever(keeper, Watching);
+        let finished = runFor(command, Process.fromAddress(keeper), deadline);
+        // Report Appendix E.23: the keeper ended with the run, which leaves
+        // no process behind
+        kill(Process.fromAddress(keeper));
+        finished
+    }
 
-fn runWithin(command : Command, ms : Int) : Either(Io.Error, Finished) = {
-    let deadline = Clock.monotonic() + ms;
-    let program <- start(command);
+// The program started for `owner`, its input ended, and read to its end
+// within the deadline.
+fn runFor(command : Command, owner : Process, deadline : Int) : Either(Io.Error, Finished) = {
+    let program <- Address.callForever(reference, fn(reply) = Start(=command, =owner, =reply));
     closeInput(program);
     let finished = collect(program, deadline, [], []);
     // Report Appendix E.23: the program killed where the milliseconds
@@ -794,6 +822,23 @@ fn runWithin(command : Command, ms : Int) : Either(Io.Error, Finished) = {
     // the exit status was read
     kill(Process.fromAddress(program));
     finished
+}
+
+// Report §6.9: the keeper's watch of the caller, a service monitor, told of
+// a restart as of an end; the caller answered once it stands, and the
+// keeper's return at the caller's restart or end.
+fn keep(caller : Process) : Unit receiving KeeperMsg = {
+    monitorService(caller, CallerLeft);
+    receive {
+        Watching(reply) -> {
+            answer(reply, Unit);
+            receive {
+                CallerLeft(_) -> Unit
+            }
+        }
+      | CallerLeft(_) ->
+            Unit
+    }
 }
 
 // What the program wrote, read until its exit status, each read waiting

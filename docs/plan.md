@@ -75,7 +75,7 @@ waits for comes, before whatever is in hand then.
 | 4 | the round, items 176 and 177, an area at a time, each with the items under it in the order they stand | open since 2026-12-03, in its library area | |
 | 4a | Processes, with item 174 | its families decided; item 174 built | |
 | 4b | The language's rules, with items 200, 169, 170, 171 and 201 | its families and principle 2's text decided; the five items built | |
-| 4c | The library, with items 175, 202, 205, 213, 214, 206, 207, 210 and 204 | its families decided; items 175, 202, 205, 213, 206, 207 and 210 built; item 214 decided, its build next | |
+| 4c | The library, with items 175, 202, 205, 213, 214, 206, 207, 210 and 204 | its families decided; items 175, 202, 205, 213, 214, 206, 207 and 210 built; item 204 and feedback 356 and 357 left | |
 | 4d | The toolchain, the shell and the documents, with items 208, 209, 211, 172, 173 and 203 | its family of an error's help decided, before the library's area closed, for issues 16 and 19; items 208, 209 and 211 built | |
 | 5 | the release | | *The release*'s step 1 |
 
@@ -236,15 +236,8 @@ Item 176's *the library's functions* and *the system's modules and the terminal*
 - **205. A read or an accept its caller left** (the log's *A Wait a Restart Left Is
   Dropped, Built*).
 - **213. A line read for no one** (the log's *A Line Read for No One, Built*).
-- **214. `Os.run` whose caller restarts leaves its program**, found 2026-12-04 by the
-  cold reading of item 205's sentences and run that day. E.23 has `run` leave no process
-  behind. A supervisor's child restarted with a sibling while it waits in `Os.run` keeps
-  the program it ran, which runs on with no address held: the child owned two processes
-  before the restart and four after it, the old run's among them. It is older than item
-  205. Decided with the user on 2026-12-04 (the log's *`Os.run` Kills Its Program at a
-  Restart*): `run` kills the program's process once its caller restarts while it waits
-  (E.23), as `Process.run`'s process is killed (E.21). Built next, by one agent. The
-  program is `run1.ern` of the kept probe `mvp45_item205/`.
+- **214. `Os.run` whose caller restarts leaves its program** (the log's *`Os.run` Kills
+  Its Program at a Restart, Built*).
 - **206. Three functions of the library's, and an example**, issue 7 (the log's *Three
   Functions of the Library's, and an Example, Built*).
 - **207. A handshake's text on one line**, issue 51 (the log's *A Handshake's Text on One

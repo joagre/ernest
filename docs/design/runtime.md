@@ -244,7 +244,7 @@ The rows were read on 2026-11-21 against one measure, sound first and then the s
 
 The fourth column names the claim of [`docs/soundness.md`](../soundness.md) that is argued from the row, with the argument's sections, the paragraph of its section 5 or 7 that the row rests on, by its bold name, or the assumption the argument starts from. Such a row may get a simpler way to hold its claim, and never goes. The last column names the log's entries that weighed the row's simpler form.
 
-Rows 1 and 14 are [`code.md`](code.md)'s, and rows 2 to 4, 11, 12, 15, 25 and 36 are [`nodes.md`](nodes.md)'s. Row 37 is the library's, `supervisor.ern`. Row 27's promise is as it stands since `Tcp.close` waits.
+Rows 1 and 14 are [`code.md`](code.md)'s, and rows 2 to 4, 11, 12, 15, 25 and 36 are [`nodes.md`](nodes.md)'s. Row 37 is the library's, `supervisor.ern`, and row 38 `os.ern`. Row 27's promise is as it stands since `Tcp.close` waits.
 
 | | The mechanism | The promise it keeps | The claim it holds | The log's entries |
 |---|---|---|---|---|
@@ -285,6 +285,7 @@ Rows 1 and 14 are [`code.md`](code.md)'s, and rows 2 to 4, 11, 12, 15, 25 and 36
 | 35 | `Process.run`'s second process and the mark of an expected fault | `Process.run` answers a fault as a value, and `Test.faults` keeps its fault from every report (E.21, E.24) |  | *A Worker's Value or Its End Built* |
 | 36 | The launch's tag in an adapted address | An adapted address an earlier run made is dead, its function not applied (§8.7, §11.2) | a process's code stands while it runs (7) |  |
 | 37 | The supervisor's two processes | A group keeps its children across its supervisor's restart, and ends them in order at its death (E.22) |  | *A `Supervisor` in the Standard Library, and `fault`*, *The `Supervisor`'s Shape* |
+| 38 | `Os.run`'s keeper, the program's owner, which watches the caller by a service monitor | A program `Os.run` runs is killed at its caller's restart as at its end, and the run leaves no process behind (E.23, §6.9) |  | *`Os.run` Kills Its Program at a Restart* |
 
 The rows stand on five decisions of the language. Code runs on a peer that never held it. A resource of the library's is a process with an owner. Nothing is silent at the host's edge. A restart keeps its process's address. A function applied on a message's way may wait. A simpler Ernest would come from one of the five, and not from a mechanism.
 
