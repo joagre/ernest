@@ -223,7 +223,7 @@ kill_stops_in_reverse_order_test() ->
 %% Appendix E.22, §6.9: a supervisor that is a child restarts in place past
 %% its limit, its children restarted with it, their addresses kept. `a`,
 %% at whose fault the group gave up, restarts once, after its fault, and is
-%% not asked again; `b` restarts once, as the nested group asks. A service
+%% not asked again; `b` restarts once, as the nested group asks. A restart
 %% monitor is told of each restart before anything the new run takes, so
 %% `a`'s Restarted is heard before `a` is called, and the call reaches its
 %% new run. `a` runs again only once `b` has restarted, so once both have
@@ -246,8 +246,8 @@ nested_group_restarts_in_place_test() ->
         "fn ask(c : Address(Msg)) : Int = Address.callForever(c, fn(r) = Ask(reply = r))\n"
         "export fn main() : Unit receiving Down = {\n"
         "    let _ = ask(a); let _ = ask(b);\n"
-        "    monitorService(Process.fromAddress(a), fn(d) = d);\n"
-        "    monitorService(Process.fromAddress(b), fn(d) = d);\n"
+        "    monitorRestarts(Process.fromAddress(a), fn(d) = d);\n"
+        "    monitorRestarts(Process.fromAddress(b), fn(d) = d);\n"
         "    send(a, Boom);\n"
         "    // a's restart after its fault\n"
         "    let first = heard();\n"
@@ -489,7 +489,7 @@ group_no_process_runs_test() ->
 %% `reportOf` for a child's fault's report, and `askUntil` asks again where
 %% a restart ended the call, as `peekUntil` reads a count. `delivered`
 %% waits as supervised/4's does. `restartSeen` reads, without waiting, the
-%% Restarted of a child main watches with a service monitor, which is
+%% Restarted of a child main watches with a restart monitor, which is
 %% placed before the child's new run begins (report §6.9).
 %%
 %% `suspend` and `resume` hold a process and let it go, by the host's
@@ -599,7 +599,7 @@ child_waits_through_its_supervisors_restart_test() ->
 %% once the group is restarted in place, only once each other child has
 %% restarted or ended. Its sibling computes as the group gives up, and takes
 %% its restart at its next wait (report §6.9). Main watches the sibling with
-%% a service monitor, whose Restarted is placed before the sibling's new run
+%% a restart monitor, whose Restarted is placed before the sibling's new run
 %% begins, so it is in main's mailbox by the time the child answers. Written
 %% before the code: the group restarted in place let the child go as it
 %% asked the others, and the child answered while its sibling's old run
@@ -614,7 +614,7 @@ held_child_waits_for_its_siblings_test() ->
         "let b : Address(Msg) = spawn(Supervisor.child(sub, fn() = count(0)))\n"
         "export fn main() : Unit receiving Down = {\n"
         "    let _ = ask(a); let _ = ask(b);\n"
-        "    monitorService(Process.fromAddress(b), fn(d) = d);\n"
+        "    monitorRestarts(Process.fromAddress(b), fn(d) = d);\n"
         "    send(b, Crunch);\n"
         "    let _ = running(Process.fromAddress(b));\n"
         "    send(a, Boom);\n"
@@ -638,7 +638,7 @@ child_waits_through_a_siblings_fault_test() ->
         "let c : Address(Msg) = spawn(Supervisor.child(sup, fn() = count(0)))\n"
         "export fn main() : Unit receiving Down = {\n"
         "    let _ = ask(a); let _ = ask(b); let _ = ask(c);\n"
-        "    monitorService(Process.fromAddress(c), fn(d) = d);\n"
+        "    monitorRestarts(Process.fromAddress(c), fn(d) = d);\n"
         "    send(c, Crunch);\n"
         "    let _ = running(Process.fromAddress(c));\n"
         "    send(b, Crash);\n"
@@ -658,7 +658,7 @@ child_waits_through_a_siblings_fault_test() ->
 %% main reads as the tests before do.
 %%
 %% A regression test, written after the code. Not covered: the second
-%% Restarted a's service monitor would get, a call to a that the asked
+%% Restarted a's restart monitor would get, a call to a that the asked
 %% restart ends, and the strategies but OneForAll
 child_asked_before_its_fault_is_counted_waits_test() ->
     {ok, Output} = crunching(
@@ -669,7 +669,7 @@ child_asked_before_its_fault_is_counted_waits_test() ->
         "let c : Address(Msg) = spawn(Supervisor.child(sup, fn() = count(0)))\n"
         "export fn main() : Unit receiving Down = {\n"
         "    let _ = ask(a); let _ = ask(b); let _ = ask(c);\n"
-        "    monitorService(Process.fromAddress(c), fn(d) = d);\n"
+        "    monitorRestarts(Process.fromAddress(c), fn(d) = d);\n"
         "    send(c, Crunch);\n"
         "    let _ = running(Process.fromAddress(c));\n"
         "    let supervisor = Process.fromAddress(sup);\n"
@@ -703,7 +703,7 @@ child_waits_through_its_supervisors_restart_at_its_parents_ask_test() ->
         "let b : Address(Msg) = spawn(Supervisor.child(sub, fn() = count(0)))\n"
         "export fn main() : Unit receiving Down = {\n"
         "    let _ = ask(a); let _ = ask(b); let _ = ask(x);\n"
-        "    monitorService(Process.fromAddress(b), fn(d) = d);\n"
+        "    monitorRestarts(Process.fromAddress(b), fn(d) = d);\n"
         "    send(b, Crunch);\n"
         "    let _ = running(Process.fromAddress(b));\n"
         "    send(a, Boom);\n"

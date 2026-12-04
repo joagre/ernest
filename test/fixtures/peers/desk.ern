@@ -146,7 +146,7 @@ fn started(answer : Either(Io.Error, Address(m))) : String =
 
 // Report §8.7: what crosses, an address on a third node, an address of a
 // node not listed, a fault in an adapted address's function, a loss, which
-// a monitor and a service monitor (§6.9) are told of alike, and the store's
+// a monitor and a restart monitor (§6.9) are told of alike, and the store's
 // new start, which the test makes when the desk says so and tells the desk
 // of on its standard input.
 fn across() : Unit receiving Msg = {
@@ -167,7 +167,7 @@ fn across() : Unit receiving Msg = {
     send(Shared.found(Counter.strict), -1);
     ended("adapted");
     monitor(Process.fromAddress(counter), Died);
-    monitorService(Process.fromAddress(counter), Told);
+    monitorRestarts(Process.fromAddress(counter), Told);
     sever(Process.fromAddress(counter));
     ended("severed");
     told("severed service");
@@ -241,7 +241,7 @@ fn ended(what : String) : Unit receiving Msg =
         Died(down) -> printEnd(what, down)
     }
 
-// A service monitor's Down, and how it says the process ended.
+// A restart monitor's Down, and how it says the process ended.
 fn told(what : String) : Unit receiving Msg =
     receive {
         Told(down) -> printEnd(what, down)
@@ -327,7 +327,7 @@ fn calls() : Unit receiving Msg = {
 
 // Report §6.9, §8.7: the herald's restart on the store, which a watcher
 // here service-monitors and faults once, told before anything its new run
-// sends; its restart at a second fault, which a service monitor's wrap
+// sends; its restart at a second fault, which a restart monitor's wrap
 // here holds up until the connection is lost, the loss ending the store's
 // wait, so that the new run answers the call that follows the loss; and
 // its restart at a third fault, held so, and the herald killed while it
@@ -338,7 +338,7 @@ fn restartTold() : Unit receiving Msg = {
     ended("the watcher");
     let me = self();
     let gate = spawn(fn() = neverAnswers());
-    monitorService(Process.fromAddress(herald), fn(down) = holding(me, gate, down));
+    monitorRestarts(Process.fromAddress(herald), fn(down) = holding(me, gate, down));
     monitor(Process.fromAddress(herald), Died);
     send(herald, Herald.Crash);
     receive {
@@ -354,13 +354,13 @@ fn restartTold() : Unit receiving Msg = {
 
 // Report §6.9: "Where `p` dies while its restart waits, each delivery of
 // `Restarted` not yet placed ends with it": the herald's restart, which a
-// service monitor's wrap here holds up, and the herald killed while it
+// restart monitor's wrap here holds up, and the herald killed while it
 // waits. The watcher is told Killed, and no Restarted follows once the
 // wrap is let go and the process it ran in has ended.
 fn killedWhileHeld(herald : Address(Herald.Msg)) : Unit receiving Msg = {
     let me = self();
     let gate = spawn(fn() = answersOnRelease());
-    monitorService(Process.fromAddress(herald), fn(down) = holdingUntilReleased(me, gate, down));
+    monitorRestarts(Process.fromAddress(herald), fn(down) = holdingUntilReleased(me, gate, down));
     send(herald, Herald.Crash);
     let delivery = receive {
         Held(process) -> process
@@ -375,26 +375,26 @@ fn killedWhileHeld(herald : Address(Herald.Msg)) : Unit receiving Msg = {
     Io.println("after the kill: " <> followed())
 }
 
-// What a service monitor has told this process since, if anything.
+// What a restart monitor has told this process since, if anything.
 fn followed() : String receiving Msg =
     receive {
         Told(down) -> Io.show(down.reason)
       | after 0 -> "nothing"
     }
 
-// The herald watched by this process: its first run's word, a service
+// The herald watched by this process: its first run's word, a restart
 // monitor of it, and its crash, after which this process takes the
 // Restarted first and then the new run's word.
 fn watchesRestarts(herald : Address(Herald.Msg)) : Unit receiving Herald.WatcherMsg = {
     send(Shared.found(Herald.watcherSlot), Slot.Put(self()));
     Io.println("the first run: " <> taken());
-    monitorService(Process.fromAddress(herald), Herald.Told);
+    monitorRestarts(Process.fromAddress(herald), Herald.Told);
     send(herald, Herald.Crash);
     Io.println("first after the crash: " <> taken());
     Io.println("then: " <> taken())
 }
 
-// What the herald or the service monitor told this process next, or
+// What the herald or the restart monitor told this process next, or
 // nothing within the time for one wait.
 fn taken() : String receiving Herald.WatcherMsg =
     receive {
@@ -403,7 +403,7 @@ fn taken() : String receiving Herald.WatcherMsg =
       | after Harness.waitMs() -> "nothing"
     }
 
-// A service monitor's wrap that tells the desk it holds a restart and then
+// A restart monitor's wrap that tells the desk it holds a restart and then
 // waits on a call the gate never answers; any other Down it passes on.
 fn holding(me : Address(Msg), gate : Address(Reply(Msg)), down : Down) : Msg =
     match down.reason {
@@ -421,7 +421,7 @@ fn neverAnswers() : Unit receiving Reply(Msg) =
         _ -> neverAnswers()
     }
 
-// A service monitor's wrap that tells the desk the process it holds a
+// A restart monitor's wrap that tells the desk the process it holds a
 // restart in, and then waits on a call the gate answers once released;
 // any other Down it passes on.
 fn holdingUntilReleased(me : Address(Msg), gate : Address(GateMsg), down : Down) : Msg =

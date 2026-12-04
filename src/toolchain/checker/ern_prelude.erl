@@ -254,7 +254,7 @@ declared_types() ->
     /// // => Greater
     /// ```
     type Ordering = Less | Equal | Greater
-    /// What `monitor` delivers when a process ends, and `monitorService` when
+    /// What `monitor` delivers when a process ends, and `monitorRestarts` when
     /// it restarts too: which process it was, its reason, and where it was
     /// spawned, the top-level declaration and the line of the spawn,
     /// `Counter.main:19` (report §6.9).
@@ -281,7 +281,7 @@ declared_types() ->
     ///   known.
     /// - `Unreachable`: its node went out of reach, and it may live on; a
     ///   monitor on a process of another node alone gives it (report §8.7).
-    /// - `Restarted`: it restarted in place, and lives on; a service monitor
+    /// - `Restarted`: it restarted in place, and lives on; a restart monitor
     ///   alone gives it, at each restart (report §6.9).
     ///
     /// Only `Fault` counts as a fault: `ern run` reports it, and `restarting`
@@ -323,8 +323,8 @@ declared_types() ->
 
 %% Qualified name, type text, the parameters' names and the documentation,
 %% or none and `module` for an operation its type's module documents
-%% (report §9): the parameters are named for their roles as the report's §6
-%% names them, which their pages and `Shift-Tab` show (§11.4).
+%% (report §9): the parameters are named for their roles, as guide/style.md
+%% asks, which their pages and `Shift-Tab` show (§11.4).
 -spec values() -> [{[atom()], string(), [atom()] | none, binary() | module}].
 values() ->
     [%% §9.4 built-in functions
@@ -395,14 +395,14 @@ values() ->
       ```
       """/utf8>>},
      %% §9.5 process functions
-     {[adapted], "(Address(b), (a) -> b) -> Address(a)", [target, wrap],
+     {[adapted], "(Address(b), (a) -> b) -> Address(a)", [target, convert],
       <<"""
-      An adapted address of `target`, which turns each message with `wrap` and
-      delivers it to `target`. It is no process of its own.
+      An adapted address of `target`, which turns each message with `convert`
+      and delivers it to `target`. It is no process of its own.
 
       A process whose mailbox takes `Msg` hands out `adapted(self(), Wrap)` to take
       a message of another type as one of its own, wrapped in its constructor
-      `Wrap`. A fault in `wrap` ends the process behind `target`, not the
+      `Wrap`. A fault in `convert` ends the process behind `target`, not the
       sender (report §6.5).
 
       ### Examples
@@ -499,7 +499,7 @@ values() ->
       `f` held is gone (report §6.9).
 
       A restart is not a death: no `monitor` is told, and its `Down` comes only
-      when the process ends for good; a service monitor, `monitorService`, is
+      when the process ends for good; a restart monitor, `monitorRestarts`, is
       told of each restart too. `RestartLimit(restarts = n, within = t)`
       allows `n` restarts within `t` milliseconds, and `Unlimited` restarts
       after every fault.
@@ -533,7 +533,7 @@ values() ->
       `Process.fromAddress(a)` gives the process behind an address, and a
       process the caller starts itself is watched from its start with
       `spawnMonitored`. A restart in place is no end, and `monitor` is not told
-      of it; `monitorService` is.
+      of it; `monitorRestarts` is.
 
       ### Examples
 
@@ -544,7 +544,7 @@ values() ->
       }
       ```
       """/utf8>>},
-     {[monitorService], "(Process, (Down) -> m) -> Unit receiving m", [process, wrap],
+     {[monitorRestarts], "(Process, (Down) -> m) -> Unit receiving m", [process, wrap],
       <<"""
       Watches a process as `monitor` does, and is told of its restarts too:
       `wrap(d)` is put in the caller's mailbox at each restart of `process`,
@@ -554,7 +554,7 @@ values() ->
       process that keeps something for it, a lock it was granted, lets that
       go at `Restarted`. A process that has already ended is reported at once, with
       the reason `Unknown`, and each restart gives one message (report §6.9).
-      A service monitor of a process of another node is told of its restarts
+      A restart monitor of a process of another node is told of its restarts
       too, by the runtime's own frames, and of its end and of a loss as a
       monitor is (report §6.9, §8.7).
 
@@ -564,16 +564,16 @@ values() ->
       {
           let holder : Address(Int) =
               spawn(restarting(Unlimited, fn() = receive { _ -> Unit }));
-          monitorService(Process.fromAddress(holder), fn(d : Down) = d)
+          monitorRestarts(Process.fromAddress(holder), fn(d : Down) = d)
       }
       ```
 
-      since 0.5.0
+      since 0.13.0
       """/utf8>>},
      {[demonitor], "(Process) -> Unit", [process],
       <<"""
       Ends every watch the caller holds on `process`, those `monitor`,
-      `monitorService` and `spawnMonitored` made alike (report §6.9).
+      `monitorRestarts` and `spawnMonitored` made alike (report §6.9).
 
       A `Down` already in the caller's mailbox stays, and none comes after.
       On a process the caller does not watch it does nothing.

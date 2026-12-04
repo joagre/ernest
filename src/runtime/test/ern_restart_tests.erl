@@ -83,12 +83,12 @@ restart_limit_test() ->
     ?assertEqual({ok, <<"start\nended 1\n">>}, ern_program:run(Program("0"))),
     ?assertEqual({ok, <<"start\nended 1\n">>}, ern_program:run(Program("-2"))).
 
-%% report §6.9, §9.5: a service monitor, `monitorService` called and taken
+%% report §6.9, §9.5: a restart monitor, `monitorRestarts` called and taken
 %% as a value, is told of a restart with the reason `Restarted` and the
 %% process's spawn site, and stands until the process ends, which it is
 %% told as a monitor is; a `monitor` beside it is told of the end alone,
 %% so the restart gives two messages and the kill three
-service_monitor_test() ->
+restart_monitor_test() ->
     {ok, Output} = ern_program:run(
         "type Msg = Crash\n"
         "type MainMsg = Told(Down)\n"
@@ -104,9 +104,9 @@ service_monitor_test() ->
         "    }\n"
         "export fn main() : Unit receiving MainMsg = {\n"
         "    let s = spawn(restarting(Unlimited, loop));\n"
-        "    let watch = monitorService;\n"
+        "    let watch = monitorRestarts;\n"
         "    watch(Process.fromAddress(s), Told);\n"
-        "    monitorService(Process.fromAddress(s), Told);\n"
+        "    monitorRestarts(Process.fromAddress(s), Told);\n"
         "    monitor(Process.fromAddress(s), Told);\n"
         "    send(s, Crash);\n"
         "    told();\n"
@@ -119,13 +119,13 @@ service_monitor_test() ->
     ?assertEqual(<<"restarted M.main:14\nrestarted M.main:14\nKilled\nKilled\nKilled\n">>,
                  Output).
 
-%% report §6.9: a service monitor's Restarted reaches its watcher before
+%% report §6.9: a restart monitor's Restarted reaches its watcher before
 %% anything the new run sends, the restarting process waiting after its
 %% emptying until the wrap has placed it: a holder that takes a lock at the
 %% start of each run, restarted fifty times, is seen by its guard as
 %% Restarted then Take each time. Written with the ordering, after the
-%% service monitor's first build, whose Take overtook the Restarted
-service_monitor_told_before_the_new_run_test() ->
+%% restart monitor's first build, whose Take overtook the Restarted
+restart_monitor_told_before_the_new_run_test() ->
     {ok, Output} = ern_program:run(
         "type HolderMsg = Crash\n"
         "type GuardMsg = Take | Told(Down)\n"
@@ -156,7 +156,7 @@ service_monitor_told_before_the_new_run_test() ->
         "    receive {\n"
         "        Take -> Unit\n"
         "    };\n"
-        "    monitorService(Process.fromAddress(h), Told);\n"
+        "    monitorRestarts(Process.fromAddress(h), Told);\n"
         "    Io.println(Int.toString(crashes(h, 50, 0)) <> \" out of order\");\n"
         "    kill(Process.fromAddress(h))\n"
         "}\n"),
@@ -164,7 +164,7 @@ service_monitor_told_before_the_new_run_test() ->
 
 %% report §6.9: a watcher told Restarted that sends the restarted process a
 %% request at once reaches the new run: the restarting process empties its
-%% mailbox and ends the calls waiting on it before its service monitors'
+%% mailbox and ends the calls waiting on it before its restart monitors'
 %% wraps place their Restarted, and runs its function again after, so the
 %% watcher's call, made on each Restarted, is answered by the new run, each
 %% run counting from one, fifty restarts in a row. A regression test,
@@ -172,7 +172,7 @@ service_monitor_told_before_the_new_run_test() ->
 %% a request sent on it could be emptied with the old run's mailbox or its
 %% call ended with the old run's (the log's *A Restart Empties Before It
 %% Tells*). It does not cover a
-%% service monitor of another node's process, which a restart tells by a
+%% restart monitor of another node's process, which a restart tells by a
 %% frame (§8.7, §12.6), held by ern_nodes_tests' restart_told_test_
 restarted_watcher_reaches_the_new_run_test() ->
     {ok, Output} = ern_program:run(
@@ -196,7 +196,7 @@ restarted_watcher_reaches_the_new_run_test() ->
         "    }\n"
         "export fn main() : Unit receiving WatcherMsg = {\n"
         "    let h = spawn(restarting(Unlimited, fn() = holder(1)));\n"
-        "    monitorService(Process.fromAddress(h), Told);\n"
+        "    monitorRestarts(Process.fromAddress(h), Told);\n"
         "    Io.println(Int.toString(crashes(h, 50, 0)) <> \" not answered by the new run\");\n"
         "    kill(Process.fromAddress(h))\n"
         "}\n"),

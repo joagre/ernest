@@ -281,9 +281,9 @@ address(File) ->
     end.
 
 %% docs/design/site.md *The root*: a `<loc>` is the page's address with
-%% each segment percent-encoded by `Uri.encode`, here a library's page and
-%% its contents page under a name beyond ASCII, while the pages' links
-%% name the address as it stands, which the build's check finds.
+%% each segment percent-encoded by `Uri.percentEncode`, here a library's
+%% page and its contents page under a name beyond ASCII, while the pages'
+%% links name the address as it stands, which the build's check finds.
 encoded() ->
     Library = <<"build/libs/ångström/ångström.md"/utf8>>,
     Page = <<"# Ernest module Angstrom\n\nThe fixture's library of a name beyond ASCII.\n">>,

@@ -197,10 +197,10 @@ restart_waited_test() ->
                    Main = erlang:self(),
                    true = register(ern_gateway, Main),
                    Restarting = spawn(fun() -> receive stop -> ok end end),
-                   ern_rt:monitor_service(Restarting, fun(Down) ->
-                                                          Main ! {holding, erlang:self()},
-                                                          receive go -> Down end
-                                                      end),
+                   ern_rt:monitor_restarts(Restarting, fun(Down) ->
+                                                           Main ! {holding, erlang:self()},
+                                                           receive go -> Down end
+                                                       end),
                    Worker = spawn(fun() -> ern_gateway:work(?PEER, Main) end),
                    ern_rt:timed(),
                    Alias = make_ref(),

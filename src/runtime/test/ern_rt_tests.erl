@@ -2308,14 +2308,14 @@ monitors_by_caller_test() ->
            end, <<"main">>, ern_helpers:quiet()),
     ?assertEqual([first, other, second], ern_waits:wait(downs)).
 
-%% report §6.9, §9.5: a service monitor is told of each restart, its
+%% report §6.9, §9.5: a restart monitor is told of each restart, its
 %% Down's reason Restarted and its site the process's spawn site, and
 %% stands to the process's end, which it is told as a monitor is; a
-%% monitor of the same process is told of the end alone; a service monitor
+%% monitor of the same process is told of the end alone; a restart monitor
 %% made once the process has ended is told Unknown at once, with no site.
 %% Each restart is waited for until its new run has begun, since a message
 %% sent while a process restarts may be dropped
-service_monitor_test() ->
+restart_monitor_test() ->
     Self = self(),
     ok = ern_rt:run_main(
            fun() ->
@@ -2327,19 +2327,19 @@ service_monitor_test() ->
                      end,
                Holder = ern_rt:spawn(ern_rt:restarting('Unlimited', Run), <<"Main.main:3">>),
                receive {ready, Holder} -> ok end,
-               ern_rt:monitor_service(Holder, fun(Down) -> {service, Down} end),
+               ern_rt:monitor_restarts(Holder, fun(Down) -> {restarts, Down} end),
                ern_rt:monitor(Holder, fun(Down) -> {plain, Down} end),
                Restarts = [begin
                                Holder ! go,
                                receive {ready, Holder} -> ok end,
-                               receive {service, Down} -> Down end
+                               receive {restarts, Down} -> Down end
                            end || _ <- [1, 2]],
                ern_rt:kill(Holder),
-               Ended = receive {service, ServiceDown} -> ServiceDown end,
+               Ended = receive {restarts, RestartsDown} -> RestartsDown end,
                Plain = receive {plain, PlainDown} -> PlainDown end,
                ern_waits:delivered(EntryProcess),
                Left = flush(),
-               ern_rt:monitor_service(Holder, fun(Down) -> {late, Down} end),
+               ern_rt:monitor_restarts(Holder, fun(Down) -> {late, Down} end),
                Late = receive {late, LateDown} -> LateDown end,
                Self ! {downs, {Holder, Restarts, Ended, Plain, Left, Late}}
            end, <<"main">>, ern_helpers:quiet(#{faults => fun(_, _) -> ok end})),
@@ -2352,11 +2352,11 @@ service_monitor_test() ->
     ?assertEqual({'Down', Holder, 'Unknown', <<>>}, Late).
 
 %% report Appendix E.21, §6.9: a process whose restart waits for the wrap
-%% that tells its service monitor is Calling there, with no callee, its
+%% that tells its restart monitor is Calling there, with no callee, its
 %% wait limited, and the moment it began after the fault was asked for;
 %% the wrap waits for the test's word, so that the restart is held. A
 %% regression test, written after the code; it does not cover the wait for
-%% another node's answer, which the same mark covers (tell_service_monitors/0)
+%% another node's answer, which the same mark covers (tell_restart_monitors/0)
 restart_wait_status_test() ->
     Self = self(),
     ok = ern_rt:run_main(
@@ -2369,10 +2369,10 @@ restart_wait_status_test() ->
                      end,
                Holder = ern_rt:spawn(ern_rt:restarting('Unlimited', Run), <<"Main.main:3">>),
                receive {ready, Holder} -> ok end,
-               ern_rt:monitor_service(Holder, fun(Down) ->
-                                                  EntryProcess ! {wrapping, erlang:self()},
-                                                  receive release -> {service, Down} end
-                                              end),
+               ern_rt:monitor_restarts(Holder, fun(Down) ->
+                                                   EntryProcess ! {wrapping, erlang:self()},
+                                                   receive release -> {restarts, Down} end
+                                               end),
                Asked = ern_rt:monotonic(),
                Holder ! go,
                ern_rt:timed(),
@@ -2398,7 +2398,7 @@ restart_wait_status_test() ->
 %% report §6.9: "Where `p` dies while its restart waits, each delivery of
 %% `Restarted` not yet placed ends with it, so no `Restarted` follows the
 %% `Down` of `p`'s death": a process killed while its restart waits for the
-%% wrap that tells its service monitor of the restart gives the watcher
+%% wrap that tells its restart monitor of the restart gives the watcher
 %% `Killed`, and the delivery of `Restarted` ends, though its wrap would
 %% finish later. The wrap of `Restarted` is held until the watcher has its
 %% `Killed`, and then let go; the end of its delivery, which the test
@@ -2425,19 +2425,19 @@ restarted_ended_at_a_kill_test() ->
                receive {ready, Holder} -> ok end,
                Wrap = fun({'Down', _, 'Restarted', _} = Down) ->
                               EntryProcess ! {holding, erlang:self()},
-                              receive release -> {service, Down} end;
+                              receive release -> {restarts, Down} end;
                          (Down) ->
-                              {service, Down}
+                              {restarts, Down}
                       end,
-               ern_rt:monitor_service(Holder, Wrap),
+               ern_rt:monitor_restarts(Holder, Wrap),
                Holder ! go,
                Delivery = receive {holding, Holding} -> Holding end,
                DeliveryRef = erlang:monitor(process, Delivery),
                ern_rt:kill(Holder),
-               Killed = receive {service, Down} -> Down end,
+               Killed = receive {restarts, Down} -> Down end,
                Delivery ! release,
                receive {'DOWN', DeliveryRef, process, Delivery, _} -> ok end,
-               Left = [Later || {service, Later} <- flush()],
+               Left = [Later || {restarts, Later} <- flush()],
                Self ! {killed, {Holder, Killed, Left}}
            end, <<"main">>, ern_helpers:quiet(#{faults => fun(_, _) -> ok end})),
     {Holder, Killed, Left} = ern_waits:wait(killed),
@@ -2446,8 +2446,8 @@ restarted_ended_at_a_kill_test() ->
 
 %% report §6.9: "If `p` is already dead, the message is placed at once,
 %% with the reason `Unknown`", and "Each `monitor` call produces one
-%% message": a watcher whose service monitor's `Down` of a process's death
-%% is still in its wrap, and which then makes a new service monitor of the
+%% message": a watcher whose restart monitor's `Down` of a process's death
+%% is still in its wrap, and which then makes a new restart monitor of the
 %% dead process, gets that `Down` once its wrap finishes, and the new
 %% monitor's `Unknown` beside it. The new monitor gives the reaper a second
 %% end of the process, which ends no delivery of the first's.
@@ -2466,11 +2466,11 @@ monitor_after_a_death_test() ->
                                EntryProcess ! {holding, erlang:self()},
                                receive release -> {first, Down} end
                        end,
-               ern_rt:monitor_service(Ended, First),
+               ern_rt:monitor_restarts(Ended, First),
                ern_rt:kill(Ended),
                Delivery = receive {holding, Holding} -> Holding end,
                DeliveryRef = erlang:monitor(process, Delivery),
-               ern_rt:monitor_service(Ended, fun(Down) -> {second, Down} end),
+               ern_rt:monitor_restarts(Ended, fun(Down) -> {second, Down} end),
                Second = receive {second, Down} -> Down end,
                Delivery ! release,
                receive {'DOWN', DeliveryRef, process, Delivery, _} -> ok end,
@@ -2482,9 +2482,9 @@ monitor_after_a_death_test() ->
                  {Firsts, Second}).
 
 %% report §6.9, §9.5: a restart cancels the restarting process's own
-%% monitors, its service monitors among them, so a watcher that has
+%% monitors, its restart monitors among them, so a watcher that has
 %% restarted is told nothing of the restart of the process it watched
-service_monitor_canceled_test() ->
+restart_monitor_canceled_test() ->
     Self = self(),
     ok = ern_rt:run_main(
            fun() ->
@@ -2500,8 +2500,8 @@ service_monitor_canceled_test() ->
                               case get(runs) of
                                   undefined ->
                                       put(runs, 1),
-                                      ern_rt:monitor_service(Holder,
-                                                             fun(Down) -> {service, Down} end),
+                                      ern_rt:monitor_restarts(Holder,
+                                                              fun(Down) -> {restarts, Down} end),
                                       EntryProcess ! watching,
                                       receive go -> 1 div Zero end;
                                   1 ->
@@ -2586,7 +2586,7 @@ monitor_asked_as_restart_waits_test() ->
     ?assertEqual([], ern_waits:wait(left)).
 
 %% report §6.9, §9.5: demonitor ends every monitor the caller holds on a
-%% process, a service monitor beside a monitor, so the process's end tells
+%% process, a restart monitor beside a monitor, so the process's end tells
 %% the caller nothing of them, while a monitor made after the demonitor is
 %% told, which shows the end was taken; a Down already in the caller's
 %% mailbox stays; and a demonitor of a process the caller does not
@@ -2607,7 +2607,7 @@ demonitor_test() ->
                'Unit' = ern_rt:demonitor(Ended),
                Watched = Spawn(<<"Main.main:6">>),
                ern_rt:monitor(Watched, fun(Down) -> {plain, Down} end),
-               ern_rt:monitor_service(Watched, fun(Down) -> {service, Down} end),
+               ern_rt:monitor_restarts(Watched, fun(Down) -> {restarts, Down} end),
                'Unit' = ern_rt:demonitor(Watched),
                Unwatched = Spawn(<<"Main.main:9">>),
                'Unit' = ern_rt:demonitor(Unwatched),

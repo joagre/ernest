@@ -937,7 +937,7 @@ directory_error(Directory, Name) ->
 %% environment)` in declared field order: the user it runs as, which the
 %% host has no word for, and the environment byte for byte, since the host
 %% decodes a value that is not UTF-8 without a sign. Each value is its
-%% bytes, which Os.environment decodes when it is asked for.
+%% bytes, which Os.getEnv decodes when it is asked for.
 %% The mask the program creates files under comes in the same run, and is
 %% kept (umask/0).
 -spec host() -> {'Host', non_neg_integer(), #{binary() => binary()}}.

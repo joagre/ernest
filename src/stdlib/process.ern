@@ -342,7 +342,7 @@ export fn run(f : () -> a receiving m) : Either(Reason, a) = {
     let site = callerSite();
     let caller = current();
     let judge = spawn(fn() = {
-        monitorService(caller, CallerEnded);
+        monitorRestarts(caller, CallerEnded);
         receive {
             Run(reply) -> {
                 let home = self();

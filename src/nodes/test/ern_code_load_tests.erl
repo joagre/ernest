@@ -272,7 +272,7 @@ load_caller_ends_test() ->
 %% restart, which it does at once, since it waits (§6.9). A regression
 %% test, written after the code (the log's *The Release Review Before
 %% 0.7.0*, *The round*); not covered: a restart asked for by a supervisor
-%% that is itself a child, and one a service monitor's wrap holds up
+%% that is itself a child, and one a restart monitor's wrap holds up
 load_caller_restarts_test() ->
     Dir = tmp(),
     Lib = filename:join(Dir, "lib"),

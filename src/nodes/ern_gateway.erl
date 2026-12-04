@@ -464,7 +464,7 @@ framed(From, Body, #worker{node = Node, kept = Kept, addresses = Addresses} = St
     end.
 
 %% Report §8.7, *A restart*: a restart of the peer's process answered once
-%% each of Deliveries, which tell this node's service monitors of it, has
+%% each of Deliveries, which tell this node's restart monitors of it, has
 %% ended, each monitored here, so that the worker goes on with the next
 %% frame meanwhile and the wait needs no process of its own, which a full
 %% table of the host's could keep from being made.

@@ -15,7 +15,7 @@
 //   knows a caller by the request's reply: `Process.fromReply(reply)` is the
 //   caller's process, which a monitor takes and nothing can be sent to
 //   (report §6.6).
-// - `monitorService` watches a client and is told of each of its restarts,
+// - `monitorRestarts` watches a client and is told of each of its restarts,
 //   with the reason `Restarted`, and of its end (report §6.9). A client that
 //   holds nothing and waits for nothing is watched no more: `demonitor` ends
 //   the watch.
@@ -112,7 +112,7 @@
 //     ledger: ann 1
 //
 // visit, on bob's node, is told of his restart, and so is the broker on b:
-// a service monitor of a process of another node is told of its restarts
+// a restart monitor of a process of another node is told of its restarts
 // by the runtime's own frames, before anything the new run sends, and of
 // its end and of a loss as `Unreachable` (report §6.9, §8.7). The broker
 // takes bob's lease 2 back at his restart, so the ledger a reads once his
@@ -274,7 +274,7 @@ fn lending(leases : Leases) : Unit receiving BrokerMsg =
 // waits for one, so that the broker hears of its restart and of its end
 // (report §6.9).
 fn watch(leases : Leases, process : Process) : Unit receiving BrokerMsg =
-    if isWatched(leases, process) then Unit else monitorService(process, HolderWatched)
+    if isWatched(leases, process) then Unit else monitorRestarts(process, HolderWatched)
 
 fn isWatched(leases : Leases, process : Process) : Bool =
     List.any(leases.lent, fn(loan) = loan.process == process)
@@ -284,7 +284,7 @@ fn isWatched(leases : Leases, process : Process) : Bool =
 // no lease goes to a client the broker knows has ended or restarted. A
 // `Restarted` reaches the broker before anything the client's new run
 // sends, so what goes is the old run's alone. A restarted client lives on,
-// and a service monitor stands until its process ends, so the broker ends
+// and a restart monitor stands until its process ends, so the broker ends
 // it, the client holding nothing now (report §6.9).
 fn takeBack(leases : Leases, process : Process, reason : Reason) : Leases = {
     let #(held, kept) = List.partition(leases.lent, fn(loan) = loan.process == process);
@@ -354,7 +354,7 @@ fn started(broker : Address(BrokerMsg),
 fn client(broker : Address(BrokerMsg),
           name : String,
           main : Address(MainMsg)) : Unit receiving ClientMsg = {
-    monitorService(Process.fromAddress(broker), BrokerWatched);
+    monitorRestarts(Process.fromAddress(broker), BrokerWatched);
     holding(broker, name, main, [])
 }
 
@@ -408,7 +408,7 @@ export fn serve() : Unit receiving MainMsg = {
 }
 
 // Node a's entry point, run with --main: two clients of the broker on b,
-// and bob's restart, which a service monitor on bob's node and the
+// and bob's restart, which a restart monitor on bob's node and the
 // broker's on b are told of before his new run sends anything, so that
 // the ledger read once his new run has answered holds his lease no more
 // (report §6.9, §8.7).
@@ -418,7 +418,7 @@ export fn visit() : Unit receiving MainMsg =
             let me = self();
             let ann = started(far, "ann", me);
             let bob = started(far, "bob", me);
-            monitorService(Process.fromAddress(bob), Watched);
+            monitorRestarts(Process.fromAddress(bob), Watched);
             Io.println(tell(ann, Take));
             Io.println(tell(bob, Take));
             send(bob, Fail("bob's job failed"));
@@ -485,7 +485,7 @@ let brokerRestartVoids =
     Test.Case(name = "a restarted broker has every lease free, and its client none", run = fn() = {
         let me = self();
         let broker = spawn(restarting(limit, fn() = lending(allFree(2))));
-        monitorService(Process.fromAddress(broker), Watched);
+        monitorRestarts(Process.fromAddress(broker), Watched);
         let ann = started(broker, "ann", me);
         let took = tell(ann, Take);
         let _ = spawn(fn() = giveBackUnheld(broker, 2));

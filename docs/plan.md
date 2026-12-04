@@ -75,7 +75,7 @@ waits for comes, before whatever is in hand then.
 | 4 | the round, items 176 and 177, an area at a time, each with the items under it in the order they stand | open since 2026-12-03, in its library area | |
 | 4a | Processes, with item 174 | its families decided; item 174 built | |
 | 4b | The language's rules, with items 200, 169, 170, 171 and 201 | its families and principle 2's text decided; the five items built | |
-| 4c | The library, with items 175, 202, 205, 213, 214, 206, 207, 210, 204, 215, 216 and 217 | item 176's and item 177's families decided; the first ten items built; items 216 and 217 to build, in turn | |
+| 4c | The library, with items 175, 202, 205, 213, 214, 206, 207, 210, 204, 215, 216 and 217 | item 176's and item 177's families decided; eleven items built; item 217 to build | |
 | 4d | The toolchain, the shell and the documents, with items 208, 209, 211, 172, 173 and 203 | its family of an error's help decided, before the library's area closed, for issues 16 and 19; items 208, 209 and 211 built | |
 | 5 | the release | | *The release*'s step 1 |
 
@@ -145,11 +145,11 @@ evidence (the log's *The First Hour Before the Tag*). It opened on the user's wo
   [`known_issues.md`](known_issues.md); or a line of the log that drops the entry.
 
   The family left, which the round's toolchain area takes: the toolchain, entries 284,
-  286, 302, 315, 316 and 344. Decided: processes and calls (*The Round Opens, and Its
-  Processes Family*), the language's rules (*The Round's Language Rules Family*), the
-  library's functions (*The Round's Library Functions Family*), the system's modules
-  (*The Round's System Modules Family*) and the library area's last two entries (*The
-  Inlines' Text, and No `flatten`*). A line that a later release review files as `felt`
+  286, 302, 315, 316 and 344, and 358, which item 216's build added. Decided: processes
+  and calls (*The Round Opens, and Its Processes Family*), the language's rules (*The
+  Round's Language Rules Family*), the library's functions (*The Round's Library
+  Functions Family*), the system's modules (*The Round's System Modules Family*) and the
+  library area's last two entries (*The Inlines' Text, and No `flatten`*). A line that a later release review files as `felt`
   while the round runs joins its family.
 - **177. The release review's questions, decided**, placed 2026-11-26 (the log's *The
   Release Review Before 0.11.0, Decided*): the `decide` lines of the review before 0.11.0
@@ -226,7 +226,7 @@ is left of the area.
 
 Item 176's *the library's functions* and *the system's modules and the terminal* and item
 177's *the library's names* and *the library's promises* are decided. What is left of the
-area is items 216 and 217, built in turn.
+area is item 217.
 
 - **175. What `Markdown` gives a tool that reports a line**, issue 20 (the log's *What
   `Markdown` Gives a Tool That Reports a Line, Built*).
@@ -246,18 +246,10 @@ area is items 216 and 217, built in turn.
 - **204. Whether a socket's buffer grows as it is read** (the log's *A Socket's Buffer
   Grows With the Rate It Is Read, Built*).
 - **215. The inlines' text**, feedback 356 (the log's *The Inlines' Text, Built*).
-- **216. The library's names**, decided with the user on 2026-12-04 (the log's *The Round's
-  Library Names Family*), built by one agent from the report at the commit that decided
-  them: `monitorService` is `monitorRestarts`, and a service monitor a restart monitor;
-  `Os.environment` is `Os.getEnv`; `Uri.encode` and `decode` are `percentEncode` and
-  `percentDecode`; `adapted`'s parameter is `convert`, and the prelude's comment on its
-  parameters' names says what holds; `Path.isAbsolute` is Ernest over `Bytes.startsWith`; and
-  each exported function of `OrderedMap` and `OrderedSet` names its parameters. The code, the
-  guides, the tour, the examples, the design notes and the known issues follow, and
-  CHANGES.md gains its lines.
-- **217. The helps of the library's names**, decided with item 216: §11.5's helps for an
-  unknown `String.take`, `Bytes.take`, `List.takeWhile`, `List.dropWhile` and `show`, built by
-  one agent once item 216 is committed.
+- **216. The library's names** (the log's *The Library's Names, Built*).
+- **217. The helps of the library's names**, decided with item 216 (the log's *The Round's
+  Library Names Family*): §11.5's helps for an unknown `String.take`, `Bytes.take`,
+  `List.takeWhile`, `List.dropWhile` and `show`, built next by one agent.
 
 #### The toolchain, the shell and the documents
 
@@ -317,7 +309,7 @@ The tag waits besides for two things:
   Every other open issue is built;
 - [`language_feedback.md`](language_feedback.md) empty at the tag, the user's word of
   2026-12-04 (*The Release With No Feedback Left*): each entry decided as a report
-  change, an item, a line of the known issues or a drop. Of its seven entries, six are
+  change, an item, a line of the known issues or a drop. Of its eight entries, seven are
   the toolchain area's family and 261 is item 4's. An entry a build of the round adds is decided in its area, and
   the release review's in a family of their own between the review and the tag.
 

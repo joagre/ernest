@@ -49,7 +49,7 @@
          close_until_ended/1, finished_by/2,
          compute/4, answer/2, refuse/2,
          reply_process/1, is_reply/1,
-         monitor/2, monitor_service/2, demonitor/1, kill/1, killed/2,
+         monitor/2, monitor_restarts/2, demonitor/1, kill/1, killed/2,
          peer_restarted/1, waiting/1, left_waiting/1, wait_for_deliveries/0, started_by/1,
          processes/0, own/1, own_input/1,
          screen/2, drop_screens/1, root_of/1, capture_writes/0, captured/1, log_stamp/0,
@@ -91,7 +91,7 @@
 %% Report §8.6: each receive that can wait, by its kind (docs/code_style.md).
 -receives({foreign_wait, [computed_answer/2, exit_program/1, refused/1, captures_ended/1,
                           restart_taken/1, end_with_program/0, waited_deliveries/1,
-                          waited_reports/0, tell_service_monitors/0,
+                          waited_reports/0, tell_restart_monitors/0,
                           say/2, waited_settler/2]}).
 -receives({ernest_wait, [waited_answer/3, forever_answer/2, until_ended/2, finisher_ended/1,
                          waited_end/4, evaluated_lives/1, slept/1, sleep_until/2]}).
@@ -346,9 +346,9 @@
 %% made with the spawn so that no race can take the entry process's cause,
 %% {raw, Tag}, which sends {Tag, Site, ExitReason}; asker: the process of
 %% the runtime's own that asked for it for the process it acts for, or
-%% none (monitor_asked/5); service: whether it is a service monitor, which
+%% none (monitor_asked/5); restarts: whether it is a restart monitor, which
 %% a restart of the process tells too (delivered_restart/2).
--record(monitor, {wrap, asker = none, service = false}).
+-record(monitor, {wrap, asker = none, restarts = false}).
 
 %% The reaper's state. monitors: #{Pid => #{Caller => [#monitor{}]}}, the
 %% monitors of each process by the process that made them.
@@ -1610,13 +1610,13 @@ is_reply(_) -> false.
 monitor(Process, Wrap) ->
     ask_monitor(Process, #monitor{wrap = Wrap}).
 
-%% Report §6.9: the prelude's monitorService, a monitor the reaper keeps
+%% Report §6.9: the prelude's monitorRestarts, a monitor the reaper keeps
 %% marked, which a restart of the process tells as well as its end
 %% (delivered_restart/2); report §8.7: a restart of a process of another
 %% node too, which that node tells this one of (peer_restarted/1).
--spec monitor_service(pid(), fun((term()) -> term())) -> 'Unit'.
-monitor_service(Process, Wrap) ->
-    ask_monitor(Process, #monitor{wrap = Wrap, service = true}).
+-spec monitor_restarts(pid(), fun((term()) -> term())) -> 'Unit'.
+monitor_restarts(Process, Wrap) ->
+    ask_monitor(Process, #monitor{wrap = Wrap, restarts = true}).
 
 ask_monitor(Process, Monitor) ->
     Ref = make_ref(),
@@ -1852,7 +1852,7 @@ reaper_loop(Reaper, Wait) ->
             reaper_loop(peer_spawned(From, Ref, Unit, Bindings, computing(Function, Alias), Site,
                                      {compute, Peer, Caller, Alias}, Reaper));
         %% report §6.9, §8.7: a restart of a process of another node,
-        %% which its node tells this one, told to the service monitors held
+        %% which its node tells this one, told to the restart monitors held
         %% of it here (peer_restarted/1)
         {asked, From, Ref, {restarted, Pid}} ->
             From ! {Ref, delivered_restart(Pid, Reaper)},
@@ -1883,7 +1883,7 @@ reaper_loop(Reaper, Wait) ->
         {reports_flushed, From, Ref} ->
             reports_flushed(From, Ref),
             reaper_loop(Reaper);
-        {tell_service_monitors, Pid, Ref} ->
+        {tell_restart_monitors, Pid, Ref} ->
             Pid ! {Ref, told, delivered_restart(Pid, Reaper)},
             reaper_loop(Reaper);
         {end_program, From, Ref} ->
@@ -2119,7 +2119,7 @@ withdrawn(Pid, Caller, Asker, #reaper{monitors = Monitors, monitoring = Monitori
             Reaper
     end.
 
-%% Report §6.9: Caller's monitors of Pid ended, its service monitors and
+%% Report §6.9: Caller's monitors of Pid ended, its restart monitors and
 %% those asked for it among them, the host's monitor of a process the
 %% runtime did not start, of another node among them, demonitored where no
 %% other stands; and each Down of Pid on its way to Caller ended before it
@@ -2152,7 +2152,7 @@ demonitored(Pid, Caller, From, Ref, #reaper{monitors = Monitors, monitoring = Mo
 %% a delivery of the end's telling this read does not find finds its
 %% subscription gone (told_run/4). The process is answered, and once it has
 %% emptied its mailbox and ended the calls waiting on it, it asks for its
-%% service monitors to be told (tell_service_monitors/0). A subscription to
+%% restart monitors to be told (tell_restart_monitors/0). A subscription to
 %% the end its new run makes is a new one, which the end tells if it waits
 %% (told/3).
 new_run(Pid, Ref, Reaper) ->
@@ -2163,32 +2163,32 @@ new_run(Pid, Ref, Reaper) ->
     Pid ! {Ref, fresh},
     Reaper1.
 
-%% Report §6.9: each service monitor of a process that restarts told, the
+%% Report §6.9: each restart monitor of a process that restarts told, the
 %% reason Restarted and the site the process's spawn site, as at its end,
 %% and left standing, the delivery of each answered, which the process
-%% asks for once its mailbox is emptied (tell_service_monitors/0), its own
-%% monitors canceled before (new_run/3); a monitor that is no service
+%% asks for once its mailbox is emptied (tell_restart_monitors/0), its own
+%% monitors canceled before (new_run/3); a monitor that is no restart
 %% monitor is told nothing. Report §8.7: so too for a process of another
 %% node, which its node tells this one of (peer_restarted/1), its site
 %% empty, since a process's site is its node's record (§6.9). The answer is
 %% the deliveries made, none for one a full table kept from being made,
 %% whose watcher faults instead (counted_link/3).
 delivered_restart(Pid, #reaper{monitors = Monitors}) ->
-    case service_monitors_of(Pid, Monitors) of
+    case restart_monitors_of(Pid, Monitors) of
         [] ->
             [];
-        ServiceMonitors ->
+        RestartMonitors ->
             Site = case ets:lookup(?PROCESSES, Pid) of
                        [#process_row{site = SpawnSite}] -> SpawnSite;
                        [] -> <<>>
                    end,
             Down = {'Down', Pid, 'Restarted', Site},
-            [Delivery || {Caller, Wrap} <- ServiceMonitors,
+            [Delivery || {Caller, Wrap} <- RestartMonitors,
                          Delivery <- [wrapped(Caller, Wrap, Down)], is_pid(Delivery)]
     end.
 
 %% Report §6.9, §8.7: a restart of Pid, a process of another node, which
-%% Pid's node tells this one by a frame (ern_peer:frame/2): each service
+%% Pid's node tells this one by a frame (ern_peer:frame/2): each restart
 %% monitor the run in progress holds of it told, as at a restart of a
 %% process of this node (delivered_restart/2), and the deliveries made,
 %% which the gateway's worker that reads the frame waits for in its own
@@ -2248,7 +2248,7 @@ down(Pid, ExitReason, #reaper{monitors = Monitors, monitoring = Monitoring,
 %% no `Down` follows the loss's". At each end of Pid, a death on this node,
 %% the end of a process of another node that the host's monitor gives and a
 %% loss alike, each delivery of Restarted of Pid to a caller that holds a
-%% service monitor of it is ended, waited for, before the end's Down is
+%% restart monitor of it is ended, waited for, before the end's Down is
 %% given. A delivery that has placed its message has placed it before the
 %% end's delivery begins.
 %%
@@ -2259,14 +2259,14 @@ down(Pid, ExitReason, #reaper{monitors = Monitors, monitoring = Monitoring,
 %%
 %% The rows are read for each caller as one range, the caller's deliveries
 %% of Restarted of Pid (counted_link/3), so that a restart pays nothing for
-%% it, the end of a process that no service monitor stands of reads none,
+%% it, the end of a process that no restart monitor stands of reads none,
 %% and any other end reads its own deliveries of Restarted and no other.
 %% The worker that waits for these deliveries to answer the peer
 %% (peer_restarted/1) answers into nothing: its frame goes on no
 %% connection, or reaches a node whose restarting process has ended, and
 %% the alias it names was let go with the restart's wait.
 restarts_ended(Pid, Monitors) ->
-    Callers = lists:usort([Caller || {Caller, _} <- service_monitors_of(Pid, Monitors)]),
+    Callers = lists:usort([Caller || {Caller, _} <- restart_monitors_of(Pid, Monitors)]),
     lists:foreach(fun delivery_ended/1,
                   [Delivery || Caller <- Callers,
                                Delivery <- deliveries({{Caller, {Pid, restarted}, '_', '_'}})]).
@@ -2554,10 +2554,10 @@ monitors_of(Pid, Monitors) ->
     [{Caller, Wrap} || Caller := Stood <- maps:get(Pid, Monitors, #{}),
                        #monitor{wrap = Wrap} <- Stood].
 
-%% The service monitors of Pid, each {Caller, Wrap}.
-service_monitors_of(Pid, Monitors) ->
+%% The restart monitors of Pid, each {Caller, Wrap}.
+restart_monitors_of(Pid, Monitors) ->
     [{Caller, Wrap} || Caller := Stood <- maps:get(Pid, Monitors, #{}),
-                       #monitor{wrap = Wrap, service = true} <- Stood].
+                       #monitor{wrap = Wrap, restarts = true} <- Stood].
 
 %% The monitors of a caller that died, taken from the processes it
 %% monitored. A process the runtime did not start that no monitor stands of
@@ -3855,7 +3855,7 @@ at_receive() ->
 
 %% Appendix E.21, E.27: a wait for a peer's answer that is no call, a
 %% find's, a spawn's or a utilization's, or a restart's for its watchers
-%% (tell_service_monitors/0), begun at Since, put under the PEER_WAIT key
+%% (tell_restart_monitors/0), begun at Since, put under the PEER_WAIT key
 %% while it waits and taken away as it ends, so that Process.status reads
 %% it as a call with a limit and no callee.
 -spec peer_wait(integer()) -> ok.
@@ -6591,7 +6591,7 @@ restarts(F, Allowed, Times, Level) ->
             started_again('Asked'),
             fresh_run(Begun, Level),
             restarted(asked),
-            tell_service_monitors(),
+            tell_restart_monitors(),
             restarts(F, Allowed, Times, Level);
         throw:'$ern_restart' ->
             throw('$ern_restart');
@@ -6607,7 +6607,7 @@ restarts(F, Allowed, Times, Level) ->
                     launch_reaper() ! {report, erlang:self(), site(), Fault},
                     fresh_run(Begun, Level),
                     restarted({fault, Fault#fault.cause}),
-                    tell_service_monitors(),
+                    tell_restart_monitors(),
                     Level =:= outer andalso started_again('AfterFault'),
                     restarts(F, Allowed, Recent, Level);
                 false ->
@@ -6628,7 +6628,7 @@ restarts(F, Allowed, Times, Level) ->
 %% (emptied/1), before the calls waiting on it are told they have ended
 %% (restarted/1),
 %% so that the request of an ended call is not taken by the new run, and
-%% before its service monitors are told (tell_service_monitors/0), so that
+%% before its restart monitors are told (tell_restart_monitors/0), so that
 %% what a watcher sends once it has its Restarted is the new run's.
 %%
 %% The clock, the terminal and the gateway are asked at once, and the
@@ -6669,7 +6669,7 @@ restart_taken(Pids) ->
                       end
                   end, Asked).
 
-%% Report §6.9: the restarting process's service monitors told, once its
+%% Report §6.9: the restarting process's restart monitors told, once its
 %% mailbox is emptied and the calls waiting on it have ended: the reaper
 %% places each one's Restarted through a delivery of its own
 %% (delivered_restart/2), and the process waits until each has ended before
@@ -6689,10 +6689,10 @@ restart_taken(Pids) ->
 %% peer's answer is none the look sees coming. Report Appendix E.21: the
 %% wait is marked as a wait on a peer, which Process.status reads
 %% (peer_wait/1).
-tell_service_monitors() ->
+tell_restart_monitors() ->
     Reaper = launch_reaper(),
     ReaperRef = erlang:monitor(process, Reaper),
-    Reaper ! {tell_service_monitors, erlang:self(), ReaperRef},
+    Reaper ! {tell_restart_monitors, erlang:self(), ReaperRef},
     Asked = [ern_peer:restart_told(Node) || Node <- watching_nodes()],
     entered_foreign(),
     peer_wait(monotonic()),
@@ -7044,7 +7044,7 @@ program_utilization() ->
 %% runs it reads it, else `{absent, Binding}`, the first that has none; or a
 %% process started so for a compute, which runs the function for its caller,
 %% or `over` where its note has gone (is_noted/2); or the deliveries that
-%% tell this node's service monitors of a process of another node of its
+%% tell this node's restart monitors of a process of another node of its
 %% restart (peer_restarted/1).
 %%
 %% None is answered where no run is in progress: from the moment its end

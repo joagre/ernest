@@ -945,9 +945,9 @@ os() ->
                          "}\n"),
     ok = file:write_file(SourceRoot ++ "/env.ern",
                          "export fn main() : Unit = {\n"
-                         "    Io.println(Io.show(#(Os.environment(\"ERN_OK\"),\n"
-                         "                         Os.environment(\"ERN_NONE\"))));\n"
-                         "    Io.println(Io.show(Os.environment(\"ERN_BAD\")))\n"
+                         "    Io.println(Io.show(#(Os.getEnv(\"ERN_OK\"),\n"
+                         "                         Os.getEnv(\"ERN_NONE\"))));\n"
+                         "    Io.println(Io.show(Os.getEnv(\"ERN_BAD\")))\n"
                          "}\n"),
     ok = file:write_file(SourceRoot ++ "/temp.ern",
                          "export fn main() : Unit = Io.println(Io.show(Fs.makeTempDir(5000)))\n"),
@@ -976,7 +976,7 @@ os() ->
       end, ["C.UTF-8", "C"]).
 
 %% report Appendix E.23, §11: a program's environment is the one ern was
-%% started in, for Os.environment and for a program it starts: the host's
+%% started in, for Os.getEnv and for a program it starts: the host's
 %% flags the launcher clears and what the host's own start sets or changes
 %% reach it as given; and a started program has no signal ignored. A
 %% regression test: BINDIR, EMU, PROGNAME and ROOTDIR were the host's, the
@@ -998,7 +998,7 @@ given_environment() ->
            SourceRoot ++ "/given.ern",
            ["export fn main() : Unit = {\n"
             "    List.forEach(", Names, ", fn(name) =\n"
-            "        Io.println(Optional.withDefault(Os.environment(name), \"unset\")));\n"
+            "        Io.println(Optional.withDefault(Os.getEnv(name), \"unset\")));\n"
             "    let script = \"echo \\\"$PATH\\\"; echo \\\"$BINDIR\\\";"
             " echo \\\"${EMU-unset}\\\"; echo \\\"$ERL_LIBS\\\";"
             " echo \\\"$ERL_CRASH_DUMP_SECONDS\\\"; echo \\\"$ERL_OTP29_FLAGS\\\";"
@@ -1305,7 +1305,7 @@ pwd_is_the_shells() ->
     ok = filelib:ensure_path(Dir ++ "/src"),
     ok = file:write_file(Dir ++ "/src/pwd.ern",
                          "export fn main() : Unit =\n"
-                         "    Io.println(Optional.withDefault(Os.environment(\"PWD\"),"
+                         "    Io.println(Optional.withDefault(Os.getEnv(\"PWD\"),"
                          " \"unset\"))\n"),
     0 = build("--source-root " ++ Dir ++ "/src " ++ Dir ++ "/src"),
     Here = list_to_binary(filename:absname(Dir)),

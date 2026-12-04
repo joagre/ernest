@@ -7850,22 +7850,22 @@ monitor_takes_a_process_test() ->
     ?assertEqual("the argument does not fit monitor: expected Process, found Address(Int)",
                  refusal(Source ++ "fn f(a : Address(Int)) : Unit receiving M = monitor(a, Died)")).
 
-%% report §6.9, §9.5: monitorService has monitor's type, a Process and a
+%% report §6.9, §9.5: monitorRestarts has monitor's type, a Process and a
 %% wrap whose result is the caller's message, so an address is refused and
 %% a caller that receives nothing is too; and §9.3: Reason has the
 %% constructor Restarted, which a `match` on a Reason covers as any other
-monitor_service_types_test() ->
+monitor_restarts_types_test() ->
     Source = "type M = Told(Down)\n",
     ?assertEqual(ok, ok(Source ++ "fn f(a : Address(Int)) : Unit receiving M ="
-                        " monitorService(Process.fromAddress(a), Told)")),
+                        " monitorRestarts(Process.fromAddress(a), Told)")),
     ?assertEqual("(Process) -> Unit",
-                 type_of("export fn watch(p) = monitorService(p, fn(d) = fault(\"down\"))",
+                 type_of("export fn watch(p) = monitorRestarts(p, fn(d) = fault(\"down\"))",
                          watch)),
-    ?assertEqual("the argument does not fit monitorService: expected Process, found Address(Int)",
+    ?assertEqual("the argument does not fit monitorRestarts: expected Process, found Address(Int)",
                  refusal(Source ++ "fn f(a : Address(Int)) : Unit receiving M ="
-                         " monitorService(a, Told)")),
-    ?assertEqual("monitorService needs a mailbox, and f receives nothing",
-                 refusal("fn f(p : Process) : Unit = monitorService(p, fn(d) = 5)")),
+                         " monitorRestarts(a, Told)")),
+    ?assertEqual("monitorRestarts needs a mailbox, and f receives nothing",
+                 refusal("fn f(p : Process) : Unit = monitorRestarts(p, fn(d) = 5)")),
     Reasons = "fn f(r : Reason) : Int = match r {\n"
               "    Returned -> 1 | Killed -> 2 | ProgramEnd -> 3 | Fault(_) -> 4\n"
               "  | Unknown -> 5 | Unreachable -> 6",

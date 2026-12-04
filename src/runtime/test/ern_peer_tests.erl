@@ -305,7 +305,7 @@ no_run_test() ->
         ok = ern_peer:frame(self(), {spawn, Ref, Quiet, <<"M.f:1">>, false, ?MS}),
         ?assertEqual({answer, Ref, {failed, 'Unreachable'}},
                      receive {ern_frame, _, Body} -> Body end),
-        %% report §6.9, §8.7: a restart told while no run holds a service
+        %% report §6.9, §8.7: a restart told while no run holds a restart
         %% monitor is answered at once
         Restarted = make_ref(),
         ok = ern_peer:frame(self(), {restarted, Restarted}),
@@ -1079,16 +1079,16 @@ foreign_callee_test() ->
     ?assertEqual({ended, [], []}, receive {ended, _, _} = Ended -> Ended end).
 
 %% report §6.9, §8.7, §10: "Each node told delivers `Restarted` through the wraps of
-%% the service monitors it holds and answers once every delivery has
+%% the restart monitors it holds and answers once every delivery has
 %% ended, at once where it holds none": a peer's frame that its process
-%% restarted is told to each service monitor this node's run holds of that
+%% restarted is told to each restart monitor this node's run holds of that
 %% process, Restarted with an empty site, and to no monitor that is no
-%% service monitor, and is answered by the frame that its watchers have
+%% restart monitor, and is answered by the frame that its watchers have
 %% been told, carrying its alias, once the delivery has ended, a wrap that
 %% has not finished holding the answer back: the reading gives the
 %% deliveries and the answer to the gateway's worker, which waits for them
 %% (ern_gateway_tests's restart_waited_test). One of a process this node
-%% holds no service monitor of is answered at once, and the answer, read on
+%% holds no restart monitor of is answered at once, and the answer, read on
 %% the restarting node, goes to the alias it carries.
 %%
 %% Here a process of this host's stands in for the peer's, and the watcher
@@ -1104,9 +1104,9 @@ restarted_frame_test() ->
                Restarting = spawn(fun() -> receive stop -> ok end end),
                Holding = fun(Down) ->
                              Watcher ! {holding, erlang:self()},
-                             receive go -> {service, Down} end
+                             receive go -> {restarts, Down} end
                          end,
-               ern_rt:monitor_service(Restarting, Holding),
+               ern_rt:monitor_restarts(Restarting, Holding),
                ern_rt:monitor(Restarting, fun(Down) -> {plain, Down} end),
                Alias = make_ref(),
                {restart_waits, Deliveries, Answering} = ern_peer:frame(Restarting,
@@ -1118,7 +1118,7 @@ restarted_frame_test() ->
                Delivery ! go,
                receive {'DOWN', DeliveryRef, process, _, _} -> Answering() end,
                Answer = receive {ern_frame, _, Body} -> Body end,
-               Told = receive {service, Down} -> Down end,
+               Told = receive {restarts, Down} -> Down end,
                Unwatched = spawn(fun() -> receive stop -> ok end end),
                Other = make_ref(),
                ok = ern_peer:frame(Unwatched, {restarted, Other}),
@@ -1188,7 +1188,7 @@ restart_answer_after_the_end_test() ->
 %% for a wrap on its own node": a restart told to two nodes asks each
 %% before it waits for any, and waits until both have answered, whichever
 %% answers first. Here two asks of this host's stand-in gateway stand in for
-%% two watching nodes, as tell_service_monitors/0 asks each node
+%% two watching nodes, as tell_restart_monitors/0 asks each node
 %% watching_nodes/0 reads and then waits for each. A regression test,
 %% written after the code; it does not cover the reading of the nodes, which
 %% needs a process of another node to monitor the restarting one, nor more
@@ -1222,7 +1222,7 @@ restart_waits_for_each_node_test() ->
 %% node that lost the connection ends its deliveries of `Restarted` for the
 %% peer's processes not yet placed, as it ends the monitors they deliver
 %% for, so no `Down` follows the loss's": a restart of a peer's process told
-%% to a service monitor whose wrap has not finished, and then the loss of
+%% to a restart monitor whose wrap has not finished, and then the loss of
 %% that process's node, gives the watcher the loss's `Unreachable` and no
 %% `Restarted`, before or after it, the delivery of `Restarted` ended
 %% though its wrap would finish later.
@@ -1242,15 +1242,15 @@ restarted_ended_at_a_loss_test() ->
                Watcher = erlang:self(),
                true = register(ern_gateway, Watcher),
                Restarting = spawn(fun() -> receive stop -> ok end end),
-               ern_rt:monitor_service(Restarting, holding_restarted(Watcher)),
+               ern_rt:monitor_restarts(Restarting, holding_restarted(Watcher)),
                {restart_waits, [Delivery], _} = ern_peer:frame(Restarting,
                                                                  {restarted, make_ref()}),
                receive {holding, Delivery} -> ok end,
                ern_rt:launch_reaper() ! {'DOWN', make_ref(), process, Restarting, noconnection},
-               Lost = receive {service, Down} -> Down end,
+               Lost = receive {restarts, Down} -> Down end,
                Delivery ! go,
                ern_waits:delivered(Watcher),
-               Left = [Later || {service, Later} <- flushed()],
+               Left = [Later || {restarts, Later} <- flushed()],
                Restarting ! stop,
                Self ! {lost, {Lost, Left, erlang:is_process_alive(Delivery), Restarting}}
            end,
@@ -1260,9 +1260,9 @@ restarted_ended_at_a_loss_test() ->
 
 %% report §6.9: "Each `monitor` call produces one message"; report §8.7,
 %% *A restart*: a loss ends the deliveries of `Restarted` for the lost
-%% peer's processes, and no other. A watcher whose service monitor's
+%% peer's processes, and no other. A watcher whose restart monitor's
 %% `Unreachable` of a peer's process is still in its wrap, and which then
-%% makes a new service monitor of that process while its node is out of
+%% makes a new restart monitor of that process while its node is out of
 %% reach, gets that `Unreachable` once its wrap finishes, and the new
 %% monitor's beside it.
 %%
@@ -1283,12 +1283,12 @@ monitor_after_a_loss_test() ->
                                Watcher ! {holding, erlang:self()},
                                receive go -> {first, Down} end
                        end,
-               ern_rt:monitor_service(Lost, First),
+               ern_rt:monitor_restarts(Lost, First),
                Reaper = ern_rt:launch_reaper(),
                Reaper ! {'DOWN', make_ref(), process, Lost, noconnection},
                Delivery = receive {holding, Holding} -> Holding end,
                DeliveryRef = erlang:monitor(process, Delivery),
-               ern_rt:monitor_service(Lost, fun(Down) -> {second, Down} end),
+               ern_rt:monitor_restarts(Lost, fun(Down) -> {second, Down} end),
                Reaper ! {'DOWN', make_ref(), process, Lost, noconnection},
                Second = receive {second, Down} -> Down end,
                Delivery ! go,
@@ -1304,10 +1304,10 @@ monitor_after_a_loss_test() ->
 
 %% report §6.9: "Where `p` dies while its restart waits, each delivery of
 %% `Restarted` not yet placed ends with it, so no `Restarted` follows the
-%% `Down` of `p`'s death"; report §8.7, *A restart*: a service monitor of a
+%% `Down` of `p`'s death"; report §8.7, *A restart*: a restart monitor of a
 %% process of another node is told of its restarts by the runtime's frames,
 %% and of its death as a monitor is. A restart of a peer's process told to
-%% a service monitor whose wrap has not finished, and then that process
+%% a restart monitor whose wrap has not finished, and then that process
 %% killed, gives the watcher `Killed` and no `Restarted` after it, the
 %% delivery of `Restarted` ended though its wrap would finish later.
 %%
@@ -1327,31 +1327,31 @@ restarted_ended_at_a_kill_test() ->
                Watcher = erlang:self(),
                true = register(ern_gateway, Watcher),
                Restarting = spawn(fun() -> receive stop -> ok end end),
-               ern_rt:monitor_service(Restarting, holding_restarted(Watcher)),
+               ern_rt:monitor_restarts(Restarting, holding_restarted(Watcher)),
                {restart_waits, [Delivery], _} = ern_peer:frame(Restarting,
                                                                  {restarted, make_ref()}),
                receive {holding, Delivery} -> ok end,
                DeliveryRef = erlang:monitor(process, Delivery),
                ern_rt:kill(Restarting),
-               Killed = receive {service, Down} -> Down end,
+               Killed = receive {restarts, Down} -> Down end,
                Delivery ! go,
                receive {'DOWN', DeliveryRef, process, Delivery, _} -> ok end,
-               Left = [Later || {service, Later} <- flushed()],
+               Left = [Later || {restarts, Later} <- flushed()],
                Self ! {killed, {Killed, Left, Restarting}}
            end,
     ?assertEqual(ok, ern_rt:run_main(Main, <<"main">>, ern_helpers:quiet())),
     {Killed, Left, Restarting} = receive {killed, Got} -> Got end,
     ?assertEqual({{'Down', Restarting, 'Killed', <<>>}, []}, {Killed, Left}).
 
-%% Report §6.9, §8.7: the wrap of a service monitor whose `Restarted` is
+%% Report §6.9, §8.7: the wrap of a restart monitor whose `Restarted` is
 %% held in its delivery until the delivery is sent `go`, Watcher told of
 %% the delivery's process first; any other Down is wrapped at once.
 holding_restarted(Watcher) ->
     fun({'Down', _, 'Restarted', _} = Down) ->
             Watcher ! {holding, erlang:self()},
-            receive go -> {service, Down} end;
+            receive go -> {restarts, Down} end;
        (Down) ->
-            {service, Down}
+            {restarts, Down}
     end.
 
 %% Whether Pid's mailbox holds the end of a watch, a monitor's DOWN.

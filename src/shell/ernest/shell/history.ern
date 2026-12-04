@@ -19,7 +19,7 @@ let fileMs = 5000
 /// environment names no home or one that is no absolute path, which would
 /// put them under whatever directory the shell starts in (report §11.2).
 export let directory : Optional(Path) =
-    Optional.andThen(Os.environment("HOME"), fn(home) = match Path(home) {
+    Optional.andThen(Os.getEnv("HOME"), fn(home) = match Path(home) {
         path when Path.isAbsolute(path) -> Some(path <> Path(".ernest"))
       | _ -> None
     })

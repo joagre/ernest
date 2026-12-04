@@ -2882,7 +2882,7 @@ utilization_of_peer(Base) ->
 %% takes no send and gives a monitor Unreachable. A fault in an adapted
 %% address's function is its target's.
 %%
-%% A monitor does not outlive a loss, a service monitor told of it as a
+%% A monitor does not outlive a loss, a restart monitor told of it as a
 %% monitor is (§9.5), and the address does: a send after it reaches the
 %% same process. With its node ended and its port taking the dial and
 %% answering nothing, a send returns before the host gives the dial up, and
@@ -2975,9 +2975,9 @@ calls(Base) ->
                  "waits again: 1", "its connection lost: Returned", "after the loss: 0"]].
 
 %% report §6.9, §8.7: a restart of a process of another node is told to a
-%% service monitor here: the store's herald, which a watcher on the desk
+%% restart monitor here: the store's herald, which a watcher on the desk
 %% service-monitors and faults once, tells the watcher Restarted, its site
-%% empty, before anything its new run sends; and a restart that a service
+%% empty, before anything its new run sends; and a restart that a restart
 %% monitor's wrap on the desk holds up, waiting on a gate that never
 %% answers, is held until the desk ends the connection by a frame the
 %% store's gateway cannot read, the loss ending the store's wait, so that
@@ -4173,7 +4173,7 @@ let writes : Test.Case(Msg) = Test.Case(name = \"writes\", run = fn() = {
 })
 
 fn hold(test : Address(Msg)) : Unit receiving Msg =
-    match Optional.andThen(Os.environment(\"ERN_HOLD_PORT\"), String.toInt) {
+    match Optional.andThen(Os.getEnv(\"ERN_HOLD_PORT\"), String.toInt) {
         Some(port) -> held(Tcp.connect(\"127.0.0.1\", port, waitMs()), test)
       | None -> Io.printlnError(\"no port in ERN_HOLD_PORT\")
     }
@@ -4225,7 +4225,7 @@ two_modules(Root, First) ->
 // the port ERN_HOLD_PORT names, where one is named.
 
 let follows = Test.Case(name = \"follows\", run = fn() = {
-    match Optional.andThen(Os.environment(\"ERN_HOLD_PORT\"), String.toInt) {
+    match Optional.andThen(Os.getEnv(\"ERN_HOLD_PORT\"), String.toInt) {
         Some(port) -> {
             let _ = Tcp.connect(\"127.0.0.1\", port, waitMs());
             Unit
@@ -9236,7 +9236,7 @@ remote_counter(Base) ->
 %% nodes, as its first comment runs them. b runs serve, which offers the
 %% broker as its service and says where it listens, the port the host
 %% picked, at which a lists it once it has said so. a runs visit, whose two
-%% clients borrow from b's broker; bob restarts, which visit's service
+%% clients borrow from b's broker; bob restarts, which visit's restart
 %% monitor on bob's node is told of and so is the broker's on b, which
 %% takes his lease back, Restarted, before his new run sends anything, so
 %% that the ledger a reads once his new run has answered lists ann's lease
@@ -9246,7 +9246,7 @@ remote_counter(Base) ->
 %% Each node prints the lines its console block shows, a without its
 %% listening line, since it does not listen here, and b at its port. A
 %% regression test, written with the example; a loss, which the comment
-%% says a service monitor is told of, is across/1's
+%% says a restart monitor is told of, is across/1's
 lease_broker_test_() ->
     ern_harness:nodes_test({waits, 9}, fun lease_broker/1).
 

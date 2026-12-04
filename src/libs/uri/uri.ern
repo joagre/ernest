@@ -14,13 +14,13 @@
 /// scheme's default: both are the program's.
 ///
 /// **Decoding.** A component is decoded after it is parted at its
-/// delimiters, a path at `/` and each segment decoded with `decode`, so
-/// that `%2F` is an octet inside a segment and no delimiter. The octets
+/// delimiters, a path at `/` and each segment decoded with `percentDecode`,
+/// so that `%2F` is an octet inside a segment and no delimiter. The octets
 /// need not be UTF-8; `String.fromUtf8` reads them as text where they are.
 ///
-/// **Writing.** A component is encoded with `encode` before it is joined
-/// to its delimiters, and `toString` writes a reference's components as they
-/// stand, encoding none of them.
+/// **Writing.** A component is encoded with `percentEncode` before it is
+/// joined to its delimiters, and `toString` writes a reference's components
+/// as they stand, encoding none of them.
 ///
 /// ## Examples
 ///
@@ -41,7 +41,8 @@
 /// ```ernest
 /// {
 ///     let segments = String.split("/a%2Fb/caf%C3%A9", "/");
-///     List.map(segments, fn(segment) = Optional.andThen(Uri.decode(segment), String.fromUtf8))
+///     List.map(segments,
+///              fn(segment) = Optional.andThen(Uri.percentDecode(segment), String.fromUtf8))
 /// }
 /// // => [Some(""), Some("a/b"), Some("café")]
 /// ```
@@ -53,7 +54,7 @@
 ///                            authority = Some(Uri.Authority(userinfo = None,
 ///                                                           host = "example.com",
 ///                                                           port = None)),
-///                            path = "/" <> Uri.encode(String.toUtf8("a b")),
+///                            path = "/" <> Uri.percentEncode(String.toUtf8("a b")),
 ///                            query = None,
 ///                            fragment = None))
 /// // => "https://example.com/a%20b"
@@ -152,8 +153,9 @@ foreign fn components(text : String) : Optional(Reference) =
     "ern_uri:parse/1"
 
 // RFC 3986 §2.1: whether each `%` the bytes hold is followed by two
-// hexadecimal digits. The bytes are read and none is built, as `decode`
-// would build them, so that the check costs less than the host's parse.
+// hexadecimal digits. The bytes are read and none is built, as
+// `percentDecode` would build them, so that the check costs less than the
+// host's parse.
 fn isEncoded(bytes : Bytes) : Bool =
     match bytes {
         <<'%':utf8, high, low, rest:bytes>> ->
@@ -203,17 +205,17 @@ export fn parseAuthority(text : String) : Optional(Authority) =
 /// ### Examples
 ///
 /// ```ernest
-/// #(Uri.decode("a%2fb"), Optional.andThen(Uri.decode("caf%C3%A9"), String.fromUtf8))
+/// #(Uri.percentDecode("a%2fb"), Optional.andThen(Uri.percentDecode("caf%C3%A9"), String.fromUtf8))
 /// // => #(Some(<<97, 47, 98>>), Some("café"))
 /// ```
 ///
 /// ```ernest
-/// #(Uri.decode("%FF"), Uri.decode("100%"), Uri.decode("%zz"))
+/// #(Uri.percentDecode("%FF"), Uri.percentDecode("100%"), Uri.percentDecode("%zz"))
 /// // => #(Some(<<255>>), None, None)
 /// ```
 ///
-/// since 0.10.0
-export fn decode(text : String) : Optional(Bytes) =
+/// since 0.13.0
+export fn percentDecode(text : String) : Optional(Bytes) =
     match Bytes.split(String.toUtf8(text), <<'%':utf8>>) {
         first :: encoded -> decoded(encoded, first)
       | [] -> fault("a split answers one part at least")
@@ -259,19 +261,19 @@ fn digit(byte : Int) : Optional(Int) =
 /// character, a letter, a digit, `-`, `.`, `_` or `~`, as the character,
 /// and every other octet as `%` and two upper-case hexadecimal digits.
 ///
-/// The text is one every component may hold, and `decode` reads it back as
-/// `bytes`. A component is encoded before it is joined to its delimiters, so
-/// that a `/` inside a segment is `%2F`.
+/// The text is one every component may hold, and `percentDecode` reads it
+/// back as `bytes`. A component is encoded before it is joined to its
+/// delimiters, so that a `/` inside a segment is `%2F`.
 ///
 /// ### Examples
 ///
 /// ```ernest
-/// #(Uri.encode(String.toUtf8("a b/caf\u{e9}")), Uri.encode(<<0, 255>>))
+/// #(Uri.percentEncode(String.toUtf8("a b/caf\u{e9}")), Uri.percentEncode(<<0, 255>>))
 /// // => #("a%20b%2Fcaf%C3%A9", "%00%FF")
 /// ```
 ///
-/// since 0.11.0
-export fn encode(bytes : Bytes) : String =
+/// since 0.13.0
+export fn percentEncode(bytes : Bytes) : String =
     match String.fromUtf8(percentEncoded(bytes, <<>>)) {
         Some(text) -> text
       | None -> fault("a percent-encoding is ASCII")
@@ -625,10 +627,10 @@ let notAuthorities =
 
 // report Appendix G.12
 let decodedOctets =
-    Test.Case(name = "decode writes each % and two hexadecimal digits as the octet",
+    Test.Case(name = "percentDecode writes each % and two hexadecimal digits as the octet",
               run = fn() =
                   Test.equal(List.map(["", "a", "%41%2f%2F", "%c3%A9", "%ff%00", "caf\u{e9}"],
-                                      decode),
+                                      percentDecode),
                              [Some(<<>>),
                               Some(<<97>>),
                               Some(<<65, 47, 47>>),
@@ -637,19 +639,20 @@ let decodedOctets =
                               Some(<<99, 97, 102, 195, 169>>)]))
 
 // report Appendix G.12
-let brokenDecode =
-    Test.Case(name = "decode refuses a % not followed by two hexadecimal digits",
+let brokenPercentDecode =
+    Test.Case(name = "percentDecode refuses a % not followed by two hexadecimal digits",
               run = fn() =
                   Test.equal(List.filter(["%", "%2", "a%", "%zz", "%g0", "%2g", "%\u{e9}9"],
-                                         fn(text) = Optional.isSome(decode(text))),
+                                         fn(text) = Optional.isSome(percentDecode(text))),
                              []))
 
 // report Appendix G.12: every octet, written as % and its two digits.
-let everyOctet = Test.Case(name = "decode reads every octet's percent-encoding", run = fn() = {
-    let octets = List.range(0, 255);
-    let text = String.join(List.map(octets, fn(octet) = "%" <> Bytes.toHex(<<octet>>)), "");
-    Test.equal(decode(text), Bytes.fromList(octets))
-})
+let everyOctet =
+    Test.Case(name = "percentDecode reads every octet's percent-encoding", run = fn() = {
+        let octets = List.range(0, 255);
+        let text = String.join(List.map(octets, fn(octet) = "%" <> Bytes.toHex(<<octet>>)), "");
+        Test.equal(percentDecode(text), Bytes.fromList(octets))
+    })
 
 // report Appendix G.12, RFC 3986 §2.4: a path parted at `/` before each
 // segment is decoded, `%2F` an octet inside its segment, which `parse`
@@ -657,44 +660,41 @@ let everyOctet = Test.Case(name = "decode reads every octet's percent-encoding",
 let partedFirst =
     Test.Case(name = "a segment decoded after its path is parted holds its %2F",
               run = fn() =
-                  Test.equal(List.map(String.split("/a%2Fb/c", "/"), decode),
+                  Test.equal(List.map(String.split("/a%2Fb/c", "/"), percentDecode),
                              [Some(<<>>), Some(<<97, 47, 98>>), Some(<<99>>)]))
 
 // report Appendix G.12: each octet of an unreserved character, RFC 3986
 // §2.3, is the character, and every other `%` and its two upper-case
 // hexadecimal digits.
 let encodedOctets =
-    Test.Case(name = "encode writes an unreserved character as itself and every other octet as %",
+    Test.Case(name = "percentEncode writes an unreserved character as itself, any other octet as %",
               run = fn() = {
                   let octets = List.range(0, 255);
                   let #(kept, encoded) =
-                      List.partition(octets, fn(octet) = String.size(encode(<<octet>>)) == 1);
+                      List.partition(octets,
+                                     fn(octet) = String.size(percentEncode(<<octet>>)) == 1);
                   Test.equal(#(String.fromList(List.filterMap(kept, Char.fromCodePoint)),
                                List.all(encoded,
                                         fn(octet) =
-                                            encode(<<octet>>)
+                                            percentEncode(<<octet>>)
                                                 == "%"
                                                     <> String.toAsciiUpper(Bytes.toHex(<<octet>>))),
                                List.map([<<>>,
                                          String.toUtf8("a b/c?d#e%f"),
                                          String.toUtf8("caf\u{e9}")],
-                                        encode)),
+                                        percentEncode)),
                              #("-.0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ_abcdefghijklmnopqrstuvwxyz~",
                                true,
                                ["", "a%20b%2Fc%3Fd%23e%25f", "caf%C3%A9"]))
               })
 
-// report Appendix G.12: `decode` reads back what `encode` writes, every
-// octet among it.
-let encodeReadBack =
-    Test.Case(name = "decode reads what encode writes as the octets it was written from",
-              run = fn() = {
-                  let octets =
-                      List.foldLeft(List.range(0, 255),
-                                    <<>>,
-                                    fn(acc, octet) = <<acc:bytes, octet>>);
-                  Test.equal(decode(encode(octets)), Some(octets))
-              })
+// report Appendix G.12: `percentDecode` reads back what `percentEncode`
+// writes, every octet among it.
+let percentEncodeReadBack =
+    Test.Case(name = "percentDecode reads percentEncode's text back as its octets", run = fn() = {
+        let octets = List.foldLeft(List.range(0, 255), <<>>, fn(acc, octet) = <<acc:bytes, octet>>);
+        Test.equal(percentDecode(percentEncode(octets)), Some(octets))
+    })
 
 // report Appendix G.12, RFC 3986 §5.3: each component that is there, with
 // its delimiter, an IPv6 address in brackets.

@@ -268,17 +268,17 @@ fn sitemapWritten(out : Path, addresses : List(String)) : Either(String, Unit) =
 }
 
 // A page's URL under the site's origin, each segment of its address
-// percent-encoded by `Uri.encode`, every character but an unreserved one, so
-// that the URL is one RFC 3986 writes and holds no character XML escapes.
-// Every name the repository gives a page is unreserved, which the encoding
-// leaves as it is, as the page's links write it; were a name to hold a
-// character a segment may hold raw, `@`, `:` or a sub-delimiter, the
+// percent-encoded by `Uri.percentEncode`, every character but an unreserved
+// one, so that the URL is one RFC 3986 writes and holds no character XML
+// escapes. Every name the repository gives a page is unreserved, which the
+// encoding leaves as it is, as the page's links write it; were a name to
+// hold a character a segment may hold raw, `@`, `:` or a sub-delimiter, the
 // sitemap would list it encoded, which RFC 3986 reads as another URL than
 // the raw one its links name.
 fn urlOf(address : String) : String =
     Run.siteOrigin
         <> String.join(List.map(String.split(address, "/"),
-                                fn(segment) = Uri.encode(String.toUtf8(segment))),
+                                fn(segment) = Uri.percentEncode(String.toUtf8(segment))),
                        "/")
 
 // A file of text written whole, its lines each ended by a line feed, as a

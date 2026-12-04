@@ -1,13 +1,13 @@
 /// The host: the program's command line, its environment and exit status, and
 /// other programs run from it.
 ///
-/// Use `arguments`, `environment` and `workingDirectory` to read what the
-/// program was started with, `exit` to end it with a status, and
-/// `subscribeTermination` to be told before it ends. Use `run` to run another
-/// program to its end and read all it wrote, `start` with `read` or
-/// `readForever` and `write` to talk to one while it runs, `signal` to send it
-/// the termination, the hangup or the interrupt, and `startTerminal` for one
-/// that needs a terminal, a shell or an editor, whose size `resize` changes.
+/// Use `arguments`, `getEnv` and `workingDirectory` to read what the program
+/// was started with, `exit` to end it with a status, and `subscribeTermination`
+/// to be told before it ends. Use `run` to run another program to its end and
+/// read all it wrote, `start` with `read` or `readForever` and `write` to talk
+/// to one while it runs, `signal` to send it the termination, the hangup or the
+/// interrupt, and `startTerminal` for one that needs a terminal, a shell or an
+/// editor, whose size `resize` changes.
 ///
 /// **No shell.** A program is found as the host finds a command: a name without
 /// `/` is looked for in the directories of `PATH`, or in the host's default
@@ -248,11 +248,11 @@ foreign fn commandLine() : List(String) =
 /// The editor the user chose, or `vi` where none is set:
 ///
 /// ```ernest
-/// Optional.withDefault(Os.environment("EDITOR"), "vi")
+/// Optional.withDefault(Os.getEnv("EDITOR"), "vi")
 /// ```
 ///
-/// since 0.2.0
-export fn environment(name : String) : Optional(String) =
+/// since 0.13.0
+export fn getEnv(name : String) : Optional(String) =
     match Map.get(variables, name) {
         None ->
             None
@@ -824,11 +824,11 @@ fn runFor(command : Command, owner : Process, deadline : Int) : Either(Io.Error,
     finished
 }
 
-// Report §6.9: the keeper's watch of the caller, a service monitor, told of
+// Report §6.9: the keeper's watch of the caller, a restart monitor, told of
 // a restart as of an end; the caller answered once it stands, and the
 // keeper's return at the caller's restart or end.
 fn keep(caller : Process) : Unit receiving KeeperMsg = {
-    monitorService(caller, CallerLeft);
+    monitorRestarts(caller, CallerLeft);
     receive {
         Watching(reply) -> {
             answer(reply, Unit);

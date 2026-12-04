@@ -528,7 +528,7 @@ drop_utilization(Node) ->
 %% started this node carries out as its own kill (ern_rt:kill/1), one of
 %% any other process doing nothing: a process of the runtime's own, a
 %% foreign one, and one that has ended since the peer sent it. A restart of
-%% the peer's process that sent the frame is told to this node's service
+%% the peer's process that sent the frame is told to this node's restart
 %% monitors of it and answered once every delivery has ended, which the
 %% worker waits for, and that answer is handed to the restarting process of
 %% this node that waits for it.
@@ -604,9 +604,9 @@ frame(_From, {kill, Pid}) when is_pid(Pid), node(Pid) =:= node() ->
         false -> ok
     end;
 %% report §8.7, *A restart*: "Each node told delivers `Restarted` through
-%% the wraps of the service monitors it holds and answers once every
+%% the wraps of the restart monitors it holds and answers once every
 %% delivery has ended, at once where it holds none": the restart of From,
-%% the process that sent the frame, told to this node's service monitors
+%% the process that sent the frame, told to this node's restart monitors
 %% of it (ern_rt:peer_restarted/1), and answered through the alias it
 %% carries by a frame to its node's gateway, over the connection that
 %% stands, since a loss has ended the wait where none does; the worker

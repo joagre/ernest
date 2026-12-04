@@ -478,7 +478,7 @@ fn endWithLocal(state : State, down : Down) : Unit =
 
 // Report §11.2: the shell colors what it says at a terminal, where the
 // environment's `NO_COLOR` is unset or empty, as that convention asks.
-let colorAllowed = Optional.withDefault(Os.environment("NO_COLOR"), "") == ""
+let colorAllowed = Optional.withDefault(Os.getEnv("NO_COLOR"), "") == ""
 
 // Report §11.2: the inputs of the sessions before this one, the history
 // file's name where it takes what is typed, and what to say of it: a
@@ -489,7 +489,7 @@ let colorAllowed = Optional.withDefault(Os.environment("NO_COLOR"), "") == ""
 fn readHistory() : HistoryRead =
     match History.file {
         None -> {
-            let why = match Os.environment("HOME") {
+            let why = match Os.getEnv("HOME") {
                 None -> "HOME is not set"
               | Some(_) -> "HOME is no absolute path"
             };

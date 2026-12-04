@@ -88,7 +88,7 @@ fn unresolvedOf(file : String,
 // for a fragment that is no percent-encoding, which the browser's script
 // cannot decode.
 fn decoded(fragment : String) : Optional(String) =
-    Optional.andThen(Uri.decode(fragment), String.fromUtf8)
+    Optional.andThen(Uri.percentDecode(fragment), String.fromUtf8)
 
 fn said(file : String, link : String) : String = {
     let address = addressOf(file);

@@ -4,7 +4,7 @@ Each release's note, newest first, from 0.7.0 on, the next release's first while
 
 ## 0.13.0, unreleased
 
-A program written for 0.12.0 changes these things. Its modules are built again, since `ern run`, `ern test` and `Code.load` refuse a compiled form another build of `ern` wrote. `Http` is no longer a library of the toolchain's: it is the package `http`, which a program installs once as the package's README says, and its code is unchanged. `Fs.readRange` is gone: a file read in ranges is opened once by `Fs.open`, read by `Fs.readAt` and closed by `Fs.close`, so that a file renamed over it between two reads is not mixed into what is read.
+A program written for 0.12.0 changes these things. Its modules are built again, since `ern run`, `ern test` and `Code.load` refuse a compiled form another build of `ern` wrote. `Http` is no longer a library of the toolchain's: it is the package `http`, which a program installs once as the package's README says, and its code is unchanged. `Fs.readRange` is gone: a file read in ranges is opened once by `Fs.open`, read by `Fs.readAt` and closed by `Fs.close`, so that a file renamed over it between two reads is not mixed into what is read. `monitorService` is `monitorRestarts`, `Os.environment` is `Os.getEnv`, and `Uri.encode` and `Uri.decode` are `Uri.percentEncode` and `Uri.percentDecode`, each answering as it did.
 
 A fault that stood in a mailbox is met at a `receive` alone, where a sleep, a call's wait or a load's met it too, so a process that comes to no `receive` meets none, a `monitor` whose wrap faults among its uses. A `compare` that the module of a type's name exports is no longer taken as the order of a type that declares none, so `compare` and `<` on that type are refused where they ran that function.
 
@@ -22,7 +22,7 @@ A field selected of a value whose type another module keeps private, and a recor
 
 A top-level `let` that holds a negated number literal beside a function is generalized, `let t = #(fn(x) = x, -1)`, where it was refused or had its function's effect written as none, and a help that names a parameter writes one that is a pattern whole, `` `#(a, b) : ...` ``, where it wrote a name inside it. `()` where a pattern stands, and a `,` after an expression or a pattern in parentheses, `(a, b)`, have a help that writes `Unit` and the tuple.
 
-`ern test` names a module's own example `module Shapes.Circle example 1`, where it named it as the type's. `ern doc --man` writes every page in the doc root's `man3`, where `man -M` found none. A member's page, its doc example's case and `:doc` name it by its form, `compare(Int, Int)`, where they named `Int.compare`, and `:browse` names each run of members by their operands' type. At the prompt, the keys typed after a `C-c` that abandons a line stand on the new prompt.
+`ern test` names a module's own example `module Shapes.Circle example 1`, where it named it as the type's. `ern doc --man` writes every page in the doc root's `man3`, where `man -M` found none. A member's page, its doc example's case and `:doc` name it by its form, `compare(Int, Int)`, where they named `Int.compare`, and `:browse` names each run of members by their operands' type. `:browse`, `:doc` and `ern doc` name each parameter of `OrderedMap`'s and `OrderedSet`'s functions, where they wrote `_` for a map or a set, and `adapted`'s second parameter `convert`, where they named it `wrap`. At the prompt, the keys typed after a `C-c` that abandons a line stand on the new prompt.
 
 What changed:
 
@@ -42,6 +42,7 @@ What changed:
 - A call on a resource the program closes faulting with `callee returned without answering`: §6.6.
 - A process waiting in a `Forever` function as the entry process returns running on until the program's end: §8.6.
 - A node whose program has ended answering a peer at once: §8.7.
+- `monitorRestarts` and the restart monitor in place of `monitorService` and the service monitor: §6.9, §8.7, §9.3, §9.5, Appendix E.21.
 
 ### The toolchain and the shell
 
@@ -66,9 +67,11 @@ What changed:
 - A socket's buffer for receiving grown by the kernel to match the rate at which the program reads, and kept at its start by a program that reads slower than the far end writes, where it was said to grow as the socket is read: Appendix E.18.
 - `Process.owned` listing each resource once: Appendix E.21.
 - A supervised child's `restarting` keeping its supervisor's ask: Appendix E.22.
+- `Os.getEnv` in place of `Os.environment`: Appendix E.23.
 - `Http` leaving the toolchain's libraries for the package `http`: Appendix G, Appendix G.11.
 - `Markdown.located`, and a tag's first letter an ASCII letter: Appendix G.2.
 - `Markdown.text`, the inlines' plain text: Appendix G.2.
+- `Uri.percentEncode` and `Uri.percentDecode` in place of `Uri.encode` and `Uri.decode`: Appendix G.12.
 - `Regex`, a library over the host's `re`, whose pattern matches code points: Appendix G.13.
 
 ### The guides

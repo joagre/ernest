@@ -1707,7 +1707,7 @@ primitive([send]) -> {send, 2};
 primitive([answer]) -> {answer, 2};
 primitive([adapted]) -> {adapted, 2};
 primitive([monitor]) -> {monitor, 2};
-primitive([monitorService]) -> {monitor_service, 2};
+primitive([monitorRestarts]) -> {monitor_restarts, 2};
 primitive([demonitor]) -> {demonitor, 1};
 primitive([kill]) -> {kill, 1};
 primitive([spawn]) -> {spawn, 2};

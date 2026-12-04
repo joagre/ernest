@@ -176,7 +176,7 @@ hello, Grace
 
 `match` takes the first clause whose pattern fits the value: `[]` fits the empty list, and `names` fits any other and names it (§2.3). A block, `{ ...; ... }`, runs its statements in order (§2.2), `fn(name) = ...` is a function written in place (§3.2), and `<>` joins two strings (§2.1).
 
-`Os.exit(status)` ends the program with that exit status. A program whose `main` returns exits with 0, and one whose entry process faults exits with 1. A variable of the environment is asked for by its name: `Os.environment("HOME")` answers `Some(dir)` where the home directory is set, and `None` where it is not, the two values of `Optional` (§2.3). The directory the program was started in is `Os.workingDirectory`, and a relative path names a file under it.
+`Os.exit(status)` ends the program with that exit status. A program whose `main` returns exits with 0, and one whose entry process faults exits with 1. A variable of the environment is asked for by its name: `Os.getEnv("HOME")` answers `Some(dir)` where the home directory is set, and `None` where it is not, the two values of `Optional` (§2.3). The directory the program was started in is `Os.workingDirectory`, and a relative path names a file under it.
 
 `Io.readLine()` waits for a line of standard input and answers `Some(line)`, or `None` at its end. A program that reads its input to the end loops:
 
@@ -1342,8 +1342,8 @@ $ ern shell
 Ernest 0.13.0, session 1. :help for help.
 > :type monitor
 monitor : (Process, (Down) -> m) -> Unit receiving m
-> :type monitorService
-monitorService : (Process, (Down) -> m) -> Unit receiving m
+> :type monitorRestarts
+monitorRestarts : (Process, (Down) -> m) -> Unit receiving m
 > :type spawnMonitored
 spawnMonitored : (() -> Unit receiving n, (Down) -> m) -> Address(n) receiving m
 ```
@@ -1354,7 +1354,7 @@ type Down = Down(process : Process, reason : Reason, site : String)
 type Reason = Returned | Killed | ProgramEnd | Fault(String) | Unknown | Unreachable | Restarted
 ```
 
-`monitor(child, wrap)` puts `wrap(d)` in the watcher's mailbox when the process `child` dies, or at once if it is dead already, with the reason `Unknown`, since the runtime keeps nothing of a process that has ended. `child` is a `Process`: watching a process needs no permission to send to it, so a server watches the clients it holds no address to. A process a program starts is watched from its start with `spawnMonitored(f, wrap)`, `spawn` and `monitor` in one step, so that no end comes before the watch. `monitorService(child, wrap)` watches as `monitor` does and is told of each restart in place too, with the reason `Restarted` (§6.5). `demonitor(child)` ends every watch the caller holds on `child`; a `Down` already in its mailbox stays, and none comes after (report §6.9).
+`monitor(child, wrap)` puts `wrap(d)` in the watcher's mailbox when the process `child` dies, or at once if it is dead already, with the reason `Unknown`, since the runtime keeps nothing of a process that has ended. `child` is a `Process`: watching a process needs no permission to send to it, so a server watches the clients it holds no address to. A process a program starts is watched from its start with `spawnMonitored(f, wrap)`, `spawn` and `monitor` in one step, so that no end comes before the watch. `monitorRestarts(child, wrap)` watches as `monitor` does and is told of each restart in place too, with the reason `Restarted` (§6.5). `demonitor(child)` ends every watch the caller holds on `child`; a `Down` already in its mailbox stays, and none comes after (report §6.9).
 
 `wrap` is the monitor's *wrap*, the function that makes the watcher's message from the runtime's `Down`: in ping-pong, `PongDone` is a constructor of `MainMsg` that carries one. A `Down` says the process ended, not that it succeeded; its `process` says which, its `reason` says how, and its `site` says where it was spawned, the top-level declaration and the line of the spawn, `Counter.main:19`.
 
@@ -1886,13 +1886,13 @@ Some(3)
 
 `restarting(RestartLimit(restarts = 3, within = 5000), f)` is a function that runs `f`, and runs it again after a fault, in the same process, with the same address. The new run begins with an empty mailbox, and what the process asked the runtime for, an alarm, a monitor, a subscription, is canceled (report §6.9). Whoever holds the address keeps it, so nothing is handed out again after a restart. What the loop held is gone: the count starts at zero again, as `Some(3)` shows.
 
-After three restarts within five seconds, the next fault ends the process (report §6.9); `restarting(Unlimited, f)` runs `f` again after every fault. The binding then names an ended process for the rest of the run, an `Address.call` to it answering `None` at once, and the program goes on unless a process that monitors the service acts on its end, by ending the program or by starting a new service. A restart is not an end: no `monitor` hears of it, and the process's `Down` comes only when it ends for good; a service monitor hears of it, as the end of this section shows.
+After three restarts within five seconds, the next fault ends the process (report §6.9); `restarting(Unlimited, f)` runs `f` again after every fault. The binding then names an ended process for the rest of the run, an `Address.call` to it answering `None` at once, and the program goes on unless a process that monitors the service acts on its end, by ending the program or by starting a new service. A restart is not an end: no `monitor` hears of it, and the process's `Down` comes only when it ends for good; a restart monitor hears of it, as the end of this section shows.
 
 A client is not told of a restart, which ends a call waiting at it (§4.5): `Address.call` answers `None`, as the call waiting when the counter faulted does here, and `Address.callForever` would fault the caller with the same cause, `a negative amount` (§6.3, report §6.6). A caller that must outlive a service's faults calls with a limit. The second line, with the trace beneath it, is `ern run`'s report of the fault (§6.3).
 
 The path that calls `fault` (§6.3) does not answer `reply`: the fault ends the counter's run, and the call waiting on it with it. `start` is exported beside the binding so that a test can start a counter of its own instead of sharing the program's.
 
-A process that keeps something for another, a lease it lent or a lock it granted, must hear of the other's restart, since the new run holds nothing of the old one. `monitorService(process, wrap)` is a *service monitor*: a monitor that is told of each restart too, with the reason `Restarted`, and stands until the process ends or its node is lost (§8.2), each of which it is told of as `monitor` is (report §6.9):
+A process that keeps something for another, a lease it lent or a lock it granted, must hear of the other's restart, since the new run holds nothing of the old one. `monitorRestarts(process, wrap)` is a *restart monitor*: a monitor that is told of each restart too, with the reason `Restarted`, and stands until the process ends or its node is lost (§8.2), each of which it is told of as `monitor` is (report §6.9):
 
 ```ernest
 type MainMsg = Watched(Down)
@@ -1907,7 +1907,7 @@ fn hold(leases : List(Int)) : Unit receiving HolderMsg =
       | Use(=lease) -> if List.contains(leases, lease) then hold(leases) else fault("no such lease")
     }
 
-// What the holder was lent, taken back when the service monitor tells of
+// What the holder was lent, taken back when the restart monitor tells of
 // a restart, since the new run holds none of it, or of the end.
 fn takeBack(lent : List(Int)) : Unit receiving MainMsg =
     receive {
@@ -1916,7 +1916,7 @@ fn takeBack(lent : List(Int)) : Unit receiving MainMsg =
 
 export fn main() : Unit receiving MainMsg = {
     let holder = spawn(restarting(Unlimited, fn() = hold([])));
-    monitorService(Process.fromAddress(holder), Watched);
+    monitorRestarts(Process.fromAddress(holder), Watched);
     send(holder, Hold(lease = 1));
     send(holder, Hold(lease = 2));
     send(holder, Use(lease = 3));
@@ -1934,9 +1934,9 @@ Restarted, taken back: [1, 2]
 Killed, taken back: []
 ```
 
-`main` lends the holder two leases and asks it to use a third, which faults it. The service monitor tells `main` of the restart, and `main` takes back what the old run held. The monitor stands, so the `kill` is told too; a `monitor` in its place would have told only the `Killed`.
+`main` lends the holder two leases and asks it to use a third, which faults it. The restart monitor tells `main` of the restart, and `main` takes back what the old run held. The monitor stands, so the `kill` is told too; a `monitor` in its place would have told only the `Killed`.
 
-The `Restarted` reaches the watcher before anything the new run sends: the restart waits until each service monitor's wrap has placed its message, so a wrap that does not finish holds the restart up (report §6.9).
+The `Restarted` reaches the watcher before anything the new run sends: the restart waits until each restart monitor's wrap has placed its message, so a wrap that does not finish holds the restart up (report §6.9).
 
 ### 6.6 A supervisor
 
@@ -2607,7 +2607,7 @@ no foo: not listed
 
 What the function captures, and where it runs, is as for a compute: `me` crosses, and still names this process. A process spawned so that it never receives needs no annotation: nothing fixes its mailbox type, which is then `Never` (§4.1).
 
-A fault in it is the process's, not the caller's, so a caller that must know spawns with `Peer.spawnMonitored` and receives a `Down` (§5.2). One spawned `restarting` is watched through its restarts with `monitorService`, as §6.5's holder is (§8.2). Its `site` is empty for a process of another node; that node's standard error reports the fault with the site (report §6.9).
+A fault in it is the process's, not the caller's, so a caller that must know spawns with `Peer.spawnMonitored` and receives a `Down` (§5.2). One spawned `restarting` is watched through its restarts with `monitorRestarts`, as §6.5's holder is (§8.2). Its `site` is empty for a process of another node; that node's standard error reports the fault with the site (report §6.9).
 
 **Which peer.** `Peer.computeAnywhere(f, ms)` names no peer: the node picks one, and runs `f` there as `Peer.compute` runs it on the peer named (report §8.7, Appendix E.27):
 
@@ -2827,7 +2827,7 @@ A service has one holder on a node: the offer answers `Right(Unit)` where it too
 
 `Peer.find(service, ms)` asks the peers the desk's `ernest.conf` lists under `"counter"`, in that order, and answers the first address offered under the name at the service's message type; a peer out of reach, offering nothing, or offering the name at another type is passed over, and where none offers it the find answers the last failure met, or `Left(Io.Timeout)`. Where a service lives is the configuration's: `"services": {"counter": ["store"]}` on the desk, and no find names a node.
 
-The address found is used as any other: `send`, `Address.call`, `monitor` and `kill` reach the store's process as they reach one here, nothing checks a message on arrival, since the find compared the service's type, and the address is as good on a third node it is sent to (report §8.4, §8.7). `monitorService` reaches it too: a service monitor on a process of another node is told of each of its restarts, by the runtime's own frames, before anything the new run sends, and of its end and of a loss as `monitor` is (report §6.9, §8.7). [`examples/lease_broker.ern`](../examples/lease_broker.ern) runs its broker and its clients on two nodes so.
+The address found is used as any other: `send`, `Address.call`, `monitor` and `kill` reach the store's process as they reach one here, nothing checks a message on arrival, since the find compared the service's type, and the address is as good on a third node it is sent to (report §8.4, §8.7). `monitorRestarts` reaches it too: a restart monitor on a process of another node is told of each of its restarts, by the runtime's own frames, before anything the new run sends, and of its end and of a loss as `monitor` is (report §6.9, §8.7). [`examples/lease_broker.ern`](../examples/lease_broker.ern) runs its broker and its clients on two nodes so.
 
 **The end.** `ern stop` is termination, as a service manager's stop is ([*Running Ernest*, section 1.5](deployment.md#15-under-a-service-manager)), and the counter itself is told of it: `Os.subscribeTermination(Terminating)` subscribes the calling process, and at the end the runtime puts `Terminating(reply)` in its mailbox, waits until the reply is answered, and only then ends the program. Every end tells the subscribers, a return of `main`, an `Os.exit` and a termination alike, but the caller of the `Os.exit` that began it, which is neither told nor waited for (report §8.6).
 
@@ -2863,7 +2863,7 @@ Each node then ends what it held with the other and nothing else: every monitor 
 
 A restart of a process that a process of another node monitors or calls waits for that node's answer, at the latest until a loss or the peer's end (report §6.9, §8.7). A peer that falls silent so holds the restart up until it is given up, though the fault's line has said `restarted` at once.
 
-The address outlives the loss: once the nodes connect again, which the next operation that needs it does, the same address reaches the same process, for as long as it lives and its node has not been started again. A monitor does not outlive it: a program that goes on watching calls `monitor`, or `monitorService`, again, on the process the `Down` named, and while the peer stays out of reach the new monitor answers `Unreachable` once the dial has failed.
+The address outlives the loss: once the nodes connect again, which the next operation that needs it does, the same address reaches the same process, for as long as it lives and its node has not been started again. A monitor does not outlive it: a program that goes on watching calls `monitor`, or `monitorRestarts`, again, on the process the `Down` named, and while the peer stays out of reach the new monitor answers `Unreachable` once the dial has failed.
 
 `Unreachable` says the process may be alive, which a replacement would make two. Three rules keep that harmless: replace at `Unreachable` only work that may run twice; let a process spawned on a peer watch whoever it works for, and end when told `Unreachable`, which it is, since both nodes run the loss; and keep what must exist once on one named node, found there as a service, unavailable while that node is out of reach rather than started again elsewhere.
 
@@ -3491,7 +3491,7 @@ Ernest runs on the Erlang runtime, and a program in it is processes that send me
 - A process is a function that loops by a tail call and keeps its state in its arguments.
 - `receive` selects a message by pattern and leaves the others in the mailbox. `after` gives a timeout in milliseconds.
 - Messages from one sender arrive in the order they were sent.
-- `monitor` delivers a message when a process dies, whatever the reason, and `monitorService` at each restart in place too (§6.5). `kill` ends a process from outside.
+- `monitor` delivers a message when a process dies, whatever the reason, and `monitorRestarts` at each restart in place too (§6.5). `kill` ends a process from outside.
 - `Address.call` is `gen_server:call` with a timeout, which answers `None` for a timeout and for the callee's end alike, and `Address.callForever` is the call without one, whose fault carries the callee's cause, or how else the callee ended (§4.5).
 - The shell's `:load` is `c()` and `l()` as needed, compiling where the compiled form was not made from that source and loading the compiled form where it was; nothing loads by being named, since loading a module runs its top-level bindings, which Erlang's modules have none of.
 - Integers are exact and of arbitrary precision, to the limit Erlang's have. On `Int`, `/` is Erlang's `div` and `%` is `rem`.

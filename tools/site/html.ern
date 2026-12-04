@@ -115,11 +115,11 @@ export fn heading(level : Int, text : List(Markdown.Inline), headed : CodeBlock.
 }
 
 /// An anchor as a link's fragment writes it, `Int.%2B` for `Int.+`: its
-/// octets percent-encoded by `Uri.encode`, every character but an
+/// octets percent-encoded by `Uri.percentEncode`, every character but an
 /// unreserved one, so that the fragment is a URL's and a browser reads it
 /// back as the anchor (docs/design/site.md *Anchors*).
 export fn fragment(anchor : String) : String =
-    Uri.encode(String.toUtf8(anchor))
+    Uri.percentEncode(String.toUtf8(anchor))
 
 fn listOpening(start : Optional(Int)) : String =
     match start {

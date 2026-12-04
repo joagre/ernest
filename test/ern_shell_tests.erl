@@ -4231,7 +4231,7 @@ shell_os() ->
     ok = file:write_file(filename:join(Dir, "in"),
                          "Os.arguments\nOs.exit(2)\n"
                          "let _ = spawn(fn() = { let _ = spawn(fn() = Os.exit(4)); Unit })\n"
-                         "Os.environment(\"ERN_SEEN\")\n"),
+                         "Os.getEnv(\"ERN_SEEN\")\n"),
     {0, Output} = ern_pty:sh(
         "HOME=" ++ Dir ++ " ERN_SEEN=yes ../bin/ern shell < "
         ++ filename:join(Dir, "in")),

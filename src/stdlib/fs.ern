@@ -524,7 +524,7 @@ export fn makeFile(path : Path, bytes : Bytes, ms : Int) : Either(Io.Error, Unit
     asked(fn(reply) = MakeFile(=path, =bytes, =reply), ms)
 
 /// Makes a new directory of the program's own for temporary files, and
-/// answers its path. It is made in the directory `Os.environment("TMPDIR")`
+/// answers its path. It is made in the directory `Os.getEnv("TMPDIR")`
 /// names, or in `/tmp` where `TMPDIR` is not set or is empty. Its name is
 /// `ern-` and sixteen hexadecimal digits drawn at random, which no entry
 /// had, and its path is answered once its mode is `0o700`, its owner's
@@ -533,7 +533,7 @@ export fn makeFile(path : Path, bytes : Bytes, ms : Int) : Either(Io.Error, Unit
 ///
 /// ### Errors
 ///
-/// Faults where `TMPDIR` is not UTF-8, as `Os.environment` does, with the
+/// Faults where `TMPDIR` is not UTF-8, as `Os.getEnv` does, with the
 /// cause `the environment variable TMPDIR is not UTF-8`.
 ///
 /// ### Examples
@@ -550,7 +550,7 @@ export fn makeFile(path : Path, bytes : Bytes, ms : Int) : Either(Io.Error, Unit
 ///
 /// since 0.10.0
 export fn makeTempDir(ms : Int) : Either(Io.Error, Path) = {
-    let parent = match Os.environment("TMPDIR") {
+    let parent = match Os.getEnv("TMPDIR") {
         Some(dir) when dir != "" -> Path(dir)
       | _ -> Path("/tmp")
     };

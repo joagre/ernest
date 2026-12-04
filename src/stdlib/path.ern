@@ -239,9 +239,9 @@ fn extended(path : Path, suffix : String) : Path = {
 /// it: where `path` is absolute or empty, or has a `.` or `..` segment. Use it
 /// for a name that comes from outside the program, a file a peer sends, where
 /// `<>` would let it leave `root`; a request's path has each segment decoded by
-/// `Uri.decode` before it is placed here. It reads the text alone: a link under
-/// `root` may still lead out, which the file system decides. `from` is its
-/// inverse.
+/// `Uri.percentDecode` before it is placed here. It reads the text alone: a
+/// link under `root` may still lead out, which the file system decides. `from`
+/// is its inverse.
 ///
 /// ### Examples
 ///
@@ -304,13 +304,7 @@ fn isStep(segment : String) : Bool =
 /// // => #(true, false)
 /// ```
 export fn isAbsolute(path : Path) : Bool =
-    pathType(toString(path)) == absolute
-
-// The host's word for a path that begins at a root.
-let absolute : Foreign.Term = Foreign.atom("absolute")
-
-foreign fn pathType(text : String) : Foreign.Term =
-    "filename:pathtype/1"
+    Bytes.startsWith(String.toUtf8(toString(path)), String.toUtf8(separator))
 
 /// The path's text, as it was written.
 export fn toString(path : Path) : String =

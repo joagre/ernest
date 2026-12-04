@@ -2499,7 +2499,7 @@ returned(Ref, Outcome) ->
 %% to, the Reason (§9.3) its Down carries: `killed` where it was killed,
 %% and `faulted` with the cause, its controls escaped, where it faulted. A
 %% case's process is monitored on this node from its spawn and by no
-%% service monitor, so its Down is neither Unknown, Unreachable nor
+%% restart monitor, so its Down is neither Unknown, Unreachable nor
 %% Restarted (§6.9), and the program's end, which ends its runner with it,
 %% delivers no Down (ern_rt:run_main/3).
 ended('Killed') -> <<"killed">>;

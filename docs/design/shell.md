@@ -90,7 +90,7 @@ The front end's values reach the shell as handles of four foreign types, `Sessio
 
 `spawnInput` takes an address, `adapted(self(), Done)`, and not the wrap E.0 shape rule 8 gives a function that delivers later. Foreign code may pass a function value back but not call it (§12.2), so the shell wraps at its end and the front end only sends (the log's *Checkpoint 0, in Line Mode*).
 
-What any program reads, the shell reads as one: `NO_COLOR`, and `HOME` for the history, with `Os.environment`, which the local half reads, and what runs and what faulted through `Process` (E.21).
+What any program reads, the shell reads as one: `NO_COLOR`, and `HOME` for the history, with `Os.getEnv`, which the local half reads, and what runs and what faulted through `Process` (E.21).
 
 ### The front end's copy
 

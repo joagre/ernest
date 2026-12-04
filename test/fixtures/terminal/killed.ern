@@ -20,7 +20,7 @@ export fn main() : Unit receiving Msg =
 
 // The host killed, which ends the program before anything more it does.
 fn killed() : Unit =
-    match Os.environment("ERN_HOST") {
+    match Os.getEnv("ERN_HOST") {
         Some(host) -> {
             let command = Os.command("kill", ["-KILL", host]);
             Io.println(Io.show(Os.run(command, 30000)))
