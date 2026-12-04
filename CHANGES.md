@@ -28,7 +28,7 @@ A top-level `let` that holds a negated number literal beside a function is gener
 
 `ern format` writes a head's result type on a line of its own, a step in, where it does not fit beside the parameters' closing parenthesis, so `ern format --check` names a module laid out by 0.12.0 that holds such a head.
 
-`ern config` that creates a directory says so on standard error, `created n`, where it wrote nothing there, so a script that reads its standard error reads that line. `ern doc` given a file refuses `--doc-root`, and given a `.erc` refuses `--source-root`, `--build-root` and `--load-path`, where it took each and did nothing with it, so a script that gives it one drops it. `ern doc` of a directory writes its listing of the modules as `_index.md`, where it wrote `index.md`, and documents a root module `Index` as `index.md`, where it refused it. A doc root an earlier release wrote keeps its `index.md` until it is removed, and a link or a script that names the listing names `_index.md`.
+`ern config` that creates a directory says so on standard error, `created n`, and `ern unpack` that replaces a link at a package's name says `removed the link lib/epx` there, with `--verbose` or without, where each wrote nothing, so a script that reads its standard error reads that line. `ern doc` given a file refuses `--doc-root`, and given a `.erc` refuses `--source-root`, `--build-root` and `--load-path`, where it took each and did nothing with it, so a script that gives it one drops it. `ern doc` of a directory writes its listing of the modules as `_index.md`, where it wrote `index.md`, and documents a root module `Index` as `index.md`, where it refused it. A doc root an earlier release wrote keeps its `index.md` until it is removed, and a link or a script that names the listing names `_index.md`.
 
 What changed:
 
@@ -63,6 +63,7 @@ What changed:
 - The helps of a first slip, of `String.take`, `Bytes.take`, `List.takeWhile`, `List.dropWhile` and a bare `show`, the lambda's help wherever the lambda fits, and the refusals of a field of a private type and of a fill of a member: §11.5.
 - `ern format` writing a field given or matched by its own name as a pun, and a head's result type on a line of its own where it does not fit beside its parameters: §11.6.
 - A package installed once by `ern install`, used in any directory with no manifest: §11.9.
+- `ern unpack` saying a link it removes, `removed the link lib/epx`: §11.9.
 - A read of standard input whose caller ended or restarted dropped: §12.1.
 - A peer's name holding none of the fourteen characters, and a node whose carrier cannot start saying `the node did not start`: §12.5.
 - A member's qualified name in a form, and the form's version: Appendix H.

@@ -2,10 +2,11 @@
 /// manifest that does not stand under `lib` at its entry's version, by its
 /// `VERSION`, unpacked there from its archive in `lib`, which its entry's
 /// SHA-256 checks, in the manifest's order. The job says nothing but its
-/// refusals, each on standard error after `ern unpack: `, and its status is
-/// 1 where it refused anything; under `--verbose` it says on standard error
-/// each named package it unpacked, and each that stood at its entry's
-/// version.
+/// refusals, each on standard error after `ern unpack: `, a link at a
+/// package's name it removed and, under `--verbose`, each named package it
+/// unpacked and each that stood at its entry's version, each on standard
+/// error. It says its lines first and then its refusals, each in the
+/// manifest's order, and its status is 1 where it refused anything.
 ///
 /// It holds `lib/.unpack` locked while it works, and works in three passes
 /// over the entries: what stands at each name under `lib`, each archive read
@@ -34,9 +35,10 @@ let manifest = "package.conf"
 
 let lib = "lib"
 
-/// Report §11.9, §11.8: the job, its refusals said in the order they are
-/// made, and its status 1 where it made one. The lock is held by this
-/// process, and goes as it ends.
+/// Report §11.9, §11.8: the job, its refusals said after its lines, in the
+/// manifest's order, those of a write that failed last, and its status 1
+/// where it made one. The lock is held by this process, and goes as it
+/// ends.
 export fn main() : Unit = {
     let refusals = match locked() {
         Left(refusal) -> [refusal]
@@ -56,9 +58,11 @@ fn locked() : Either(String, Unit) =
       | _ -> Right(Unit)
     }
 
-// Report §11.9: the three passes, the refusals of the first two in the
-// entries' order, then those of the third. A refusal of one named package
-// stops no other.
+// Report §11.9: the three passes, the third saying its lines as it goes,
+// and their refusals, which the job says after those lines: the refusals
+// of the first two in the manifest's order, then those of a write that
+// failed in the third, in the manifest's order. A refusal of one named
+// package stops no other.
 fn passes(entries : List(Rules.Entry)) : List(String) = {
     let judged = List.map(entries, fn(entry) = judgedEntry(entry, standing(entry)));
     let held = List.map(judged, fn(one) = heldToOthers(one, judged));
@@ -242,20 +246,22 @@ fn ebinHeld(judged : Judged) : List(String) =
 
 // Report §11.9: an archive that passed every check, unpacked into
 // `lib/.<name>-<version>` once whatever a run left beside its name is
-// removed, and renamed to its name, a link there removed first. A write
-// that fails is refused with its path and the host's reason, and what the
-// job staged is removed. Under `--verbose` each named package unpacked is
-// said by its archive, `unpacked lib/leaf-1.2.0.tar.gz as lib/leaf`, and
-// each that stood at its entry's version so, `lib/epx stands at 0.2.1`.
+// removed, and renamed to its name, a link there removed first and said,
+// `removed the link lib/epx`, with `--verbose` or without. A write that
+// fails is refused with its path and the host's reason, and what the job
+// staged is removed. Under `--verbose` each named package unpacked is said
+// by its archive, after its link's line, `unpacked lib/leaf-1.2.0.tar.gz as
+// lib/leaf`, and each that stood at its entry's version so, `lib/epx stands
+// at 0.2.1`.
 fn unpackedOne(judged : Judged) : List(String) =
     match #(judged.standing, judged.archive, judged.refusals) {
         #(Absent, Some(archive), []) or #(Linked, Some(archive), []) ->
             match unpacking(judged.entry, judged.standing == Linked, archive.unpacked) {
                 Right(_) -> {
-                    say("unpacked "
-                            <> archivePath(judged.entry)
-                            <> " as "
-                            <> Path.toString(packagePath(judged.entry)));
+                    sayVerbose("unpacked "
+                                   <> archivePath(judged.entry)
+                                   <> " as "
+                                   <> Path.toString(packagePath(judged.entry)));
                     []
                 }
               | Left(refusals) ->
@@ -263,16 +269,21 @@ fn unpackedOne(judged : Judged) : List(String) =
             }
       | #(Stands, _, []) -> {
             let package = packagePath(judged.entry);
-            say("\{package} stands at \{judged.entry.version}");
+            sayVerbose("\{package} stands at \{judged.entry.version}");
             []
         }
       | _ ->
             []
     }
 
-// A line `--verbose` writes on standard error, and nothing without it.
+// Report §11.9, §11: a line of the job's on standard error, written as the
+// job writes a text.
 fn say(line : String) : Unit =
-    if isVerbose() then Io.printlnError(Shell.Refusal.controlFree(line)) else Unit
+    Io.printlnError(Shell.Refusal.controlFree(line))
+
+// A line `--verbose` writes on standard error, and nothing without it.
+fn sayVerbose(line : String) : Unit =
+    if isVerbose() then say(line) else Unit
 
 fn unpacking(entry : Rules.Entry,
              linked : Bool,
@@ -282,9 +293,11 @@ fn unpacking(entry : Rules.Entry,
     let _ <- Either.mapLeft(Rules.leftoversRemoved(Path(lib), entry.name), fn(refusal) = [refusal]);
     let _ <- Rules.staged(staging, unpacked, Rules.Masked);
     Rules.withdrawnUnless(staging, {
-        let _ <- if linked then
-            Rules.refusedAt(target, Fs.remove(target, Rules.fileMs))
-        else
+        let _ <- if linked then {
+            let _ <- Rules.refusedAt(target, Fs.remove(target, Rules.fileMs));
+            say("removed the link \{target}");
+            Right(Unit)
+        } else
             Right(Unit);
         Rules.refusedAt(staging, Fs.rename(staging, target, Rules.fileMs))
     })

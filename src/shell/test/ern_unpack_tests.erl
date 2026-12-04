@@ -348,10 +348,11 @@ beams_test() ->
 %%
 
 %% report §11.9: a link at the entry's name is removed and not followed once
-%% the archive has passed every check, and left by a refused archive; what an
-%% earlier run left beside the name is removed, a link among it removed and
-%% not followed, and nothing beside another name; nothing of a refused
-%% archive is unpacked, and its refusal stops no other package
+%% the archive has passed every check, and said, before the refusals of an
+%% entry before it, and left by a refused archive; what an earlier run left
+%% beside the name is removed, a link among it removed and not followed and
+%% not said, and nothing beside another name; nothing of a refused archive
+%% is unpacked, and its refusal stops no other package
 leaves_test() ->
     in_root(fun() ->
         ok = filelib:ensure_path("target/kept"),
@@ -366,8 +367,9 @@ leaves_test() ->
         put_archive("leaf", "1.2.0", Leaf),
         put_archive("mid", "0.4.0", Mid),
         manifest([{"mid", "0.4.0", none, digest(Mid)}, {"leaf", "1.2.0", none, digest(Leaf)}]),
-        ?assertEqual({1, lines(["lib/mid-0.4.0.tar.gz: mid-0.4.0/fifo is neither a directory nor"
-                                " a regular file"])},
+        ?assertEqual({1, iolist_to_binary(["removed the link lib/leaf\n",
+                                           lines(["lib/mid-0.4.0.tar.gz: mid-0.4.0/fifo is"
+                                                  " neither a directory nor a regular file"])])},
                      unpack()),
         ?assertMatch({ok, #file_info{type = directory}}, file:read_link_info("lib/leaf")),
         ?assertEqual(["VERSION", "package.conf"], names("lib/leaf")),
@@ -376,6 +378,87 @@ leaves_test() ->
         ?assertEqual([".leafy-1.0.0", ".unpack", "leaf", "leaf-1.2.0.tar.gz", "mid",
                       "mid-0.4.0.tar.gz"],
                      names("lib"))
+    end).
+
+%% report §11.9: a link at the entry's name to a checkout of another version
+%% is replaced, the checkout left as it was, and the job says so on standard
+%% error, without `--verbose` the line alone, and with it before the
+%% package's own line
+removed_link_test() ->
+    in_root(fun() ->
+        Archive = package_archive("leaf", "1.2.0", []),
+        put_archive("leaf", "1.2.0", Archive),
+        manifest([{"leaf", "1.2.0", none, digest(Archive)}]),
+        Checkout = linked_checkout("leaf", "1.1.0"),
+        ?assertEqual({0, <<"removed the link lib/leaf\n">>}, unpack()),
+        ?assertMatch({ok, #file_info{type = directory}}, file:read_link_info("lib/leaf")),
+        ?assertEqual(["VERSION", "package.conf"], names("lib/leaf")),
+        ?assertEqual({ok, <<"1.1.0\n">>}, file:read_file("checkout/VERSION")),
+        ok = file:del_dir_r("lib/leaf"),
+        ok = file:make_symlink(Checkout, "lib/leaf"),
+        ?assertEqual({0, <<"removed the link lib/leaf\n"
+                           "unpacked lib/leaf-1.2.0.tar.gz as lib/leaf\n">>},
+                     said(["unpack", "--verbose"])),
+        ?assertMatch({ok, #file_info{type = directory}}, file:read_link_info("lib/leaf"))
+    end).
+
+%% report §11.9: a link at the entry's name whose package stands at the
+%% entry's version stays, and the job says no link removed, with `--verbose`
+%% or without
+standing_link_test() ->
+    in_root(fun() ->
+        Archive = package_archive("leaf", "1.2.0", []),
+        put_archive("leaf", "1.2.0", Archive),
+        manifest([{"leaf", "1.2.0", none, digest(Archive)}]),
+        Checkout = linked_checkout("leaf", "1.2.0"),
+        ?assertEqual({0, <<>>}, unpack()),
+        ?assertEqual({0, <<"lib/leaf stands at 1.2.0\n">>}, said(["unpack", "--verbose"])),
+        ?assertEqual({ok, Checkout}, file:read_link("lib/leaf"))
+    end).
+
+%% report §11.9: a refused archive, here one whose SHA-256 is not the
+%% entry's, leaves the link at the entry's name, and the job says its
+%% refusal alone, with `--verbose` or without
+refused_link_test() ->
+    in_root(fun() ->
+        Archive = package_archive("leaf", "1.2.0", []),
+        Wrong = digest(<<"another">>),
+        put_archive("leaf", "1.2.0", Archive),
+        manifest([{"leaf", "1.2.0", none, Wrong}]),
+        Checkout = linked_checkout("leaf", "1.1.0"),
+        Refused = {1, lines(["lib/leaf-1.2.0.tar.gz: its sha256 is " ++ digest(Archive)
+                             ++ ", and the entry for leaf says " ++ Wrong])},
+        ?assertEqual(Refused, unpack()),
+        ?assertEqual(Refused, said(["unpack", "--verbose"])),
+        ?assertEqual({ok, Checkout}, file:read_link("lib/leaf")),
+        ?assertEqual(["VERSION", "package.conf"], names("checkout"))
+    end).
+
+%% report §11.9: the job says its lines first, in the manifest's order, and
+%% then its refusals; an entry refused for a directory of another version,
+%% first in the manifest, stops neither the package after it, unpacked over
+%% a link, nor the one that stands
+order_test() ->
+    in_root(fun() ->
+        whole("other", "0.2.0"),
+        Other = package_archive("other", "0.2.1", []),
+        put_archive("other", "0.2.1", Other),
+        Leaf = package_archive("leaf", "1.2.0", []),
+        put_archive("leaf", "1.2.0", Leaf),
+        linked_checkout("leaf", "1.1.0"),
+        whole("epx", "0.2.1"),
+        manifest([{"other", "0.2.1", none, digest(Other)},
+                  {"leaf", "1.2.0", none, digest(Leaf)},
+                  {"epx", "0.2.1", none, none}]),
+        ?assertEqual({1, iolist_to_binary(["removed the link lib/leaf\n"
+                                           "unpacked lib/leaf-1.2.0.tar.gz as lib/leaf\n"
+                                           "lib/epx stands at 0.2.1\n",
+                                           lines(["package.conf: the entry for other says 0.2.1,"
+                                                  " and lib/other holds 0.2.0; remove it, and ern"
+                                                  " unpack puts 0.2.1 there"])])},
+                     said(["unpack", "--verbose"])),
+        ?assertEqual(["VERSION", "package.conf"], names("lib/leaf")),
+        ?assertEqual({ok, <<"0.2.0\n">>}, file:read_file("lib/other/VERSION"))
     end).
 
 %% report §11.9: a root package with no `lib` has nothing to unpack, takes
@@ -533,6 +616,16 @@ given(Field, Value) -> [", \"", Field, "\": \"", Value, "\""].
 whole(Name, Version) ->
     write(["lib/", Name, "/package.conf"], manifest_text([])),
     write(["lib/", Name, "/VERSION"], [Version, "\n"]).
+
+%% A checkout of the package Name at Version, `checkout` in the working
+%% directory, linked at Name under `lib` by its absolute path, which is
+%% given.
+linked_checkout(Name, Version) ->
+    write("checkout/package.conf", manifest_text([])),
+    write("checkout/VERSION", [Version, "\n"]),
+    Checkout = filename:absname("checkout"),
+    ok = file:make_symlink(Checkout, ["lib/", Name]),
+    Checkout.
 
 write(Path, Bytes) ->
     ok = filelib:ensure_dir(Path),

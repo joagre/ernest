@@ -76,7 +76,7 @@ waits for comes, before whatever is in hand then.
 | 4a | Processes, with item 174 | its families decided; item 174 built | |
 | 4b | The language's rules, with items 200, 169, 170, 171 and 201 | its families and principle 2's text decided; the five items built | |
 | 4c | The library, with items 175, 202, 205, 213, 214, 206, 207, 210, 204, 215, 216 and 217 | its families decided; the twelve items built | |
-| 4d | The toolchain, the shell and the documents, with items 208, 209, 211, 218, 219, 220, 221 to 225, 172, 173 and 203 | its families of an error's help, of item 176's toolchain entries and of what a job says decided; items 208, 209, 211, 218, 219, 220, 221 and 222 built; items 223 to 225 to build in turn; item 177's other families to decide, then items 172, 173 and 203 | |
+| 4d | The toolchain, the shell and the documents, with items 208, 209, 211, 218, 219, 220, 221 to 225, 172, 173 and 203 | its families of an error's help, of item 176's toolchain entries and of what a job says decided; items 208, 209, 211, 218, 219, 220, 221, 222 and 223 built; items 224 and 225 to build in turn; item 177's other families to decide, then items 172, 173 and 203 | |
 | 5 | the release | | *The release*'s step 1 |
 
 ### First, `Http` as a package
@@ -244,8 +244,8 @@ the area.
 #### The toolchain, the shell and the documents
 
 Item 176's *the toolchain* is decided, and its three items are built. Item 177's *what a
-job says and refuses* is decided: items 221 and 222 are built, and items 223 to 225 build
-the rest, one agent each, in turn.
+job says and refuses* is decided: items 221, 222 and 223 are built, and items 224 and 225
+build the rest, one agent each, in turn.
 Item 177's other families and the parts 0.11.0 left open are decided next, and then items
 172, 173 and 203.
 
@@ -263,10 +263,10 @@ Item 177's other families and the parts 0.11.0 left open are decided next, and t
   Parameter's `as` Name in Its Signature, Built*).
 - **221. The command line's texts** (the log's *The Command Line's Texts, Built*).
 - **222. The listing is `_index.md`** (the log's *The Listing Is `_index.md`, Built*).
-- **223. `ern unpack` says a link it removes** (the log's *The Round's Family of What a Job
-  Says*), `removed the link lib/leaf`, with `--verbose` or without (§11.9). The comment on
-  the order of its lines follows §11.9's new sentence.
-- **224. The host's report of a file it refuses, and a compute's trace** (the same entry).
+- **223. `ern unpack` says a link it removes** (the log's *`ern unpack` Says a Link It
+  Removes, Built*).
+- **224. The host's report of a file it refuses, and a compute's trace** (the log's *The
+  Round's Family of What a Job Says*).
   A job writes the host's report of a module's file it refuses (§11, §12.3). The frame a
   compute's caller adds joins a run of identical lines (Appendix E.21).
 - **225. `:browse` writes a type whole, and the form a session holds** (the same entry).
