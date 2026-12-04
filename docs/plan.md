@@ -93,7 +93,7 @@ before whatever is in hand then. An item that closes moves to *Closed*.
 | 8 | the round, items 176 and 177, an area at a time, each with the items under it in the order they stand | open since 2026-12-03, in its first area | |
 | 8a | Processes, with item 174 | its families decided; item 174 built, waiting on the release; item 113 closed | |
 | 8b | The language's rules, with items 200, 169, 170, 171 and 201 | its families and principle 2's text decided; items 200, 169, 170 and 171 built, waiting on the release; item 181 closed; item 201 built, waiting on the release | |
-| 8c | The library, with items 175, 202, 204, 205, 206, 207, 210 and 212 | its families decided; items 175, 202, 206, 207 and 210 built, waiting on the release; item 212 closed | |
+| 8c | The library, with items 175, 202, 204, 205, 206, 207, 210, 212, 213 and 214 | its families decided; items 175, 202, 206, 207 and 210 built, waiting on the release; item 212 closed; item 205 decided, its build next | |
 | 8d | The toolchain, the shell and the documents, with items 208, 209, 211, 172, 173 and 203 | its family of an error's help decided, before the library's area closed, for issues 16 and 19; items 208, 209 and 211 built, waiting on the release | |
 | 9 | the release | | *The release*'s step 1 |
 
@@ -102,8 +102,9 @@ Opens, and Its Processes Family*). Its Processes area and the language's rules a
 their families and principle 2's text are decided (*The Round's Language Rules Family*,
 *Principle 2 in Three Cases*), items 200, 169, 170, 171 and 201 are built, and item 181
 is closed (*Two Visibilities Stand*). The library's area is in hand: its two families are
-decided (*The Round's Library Functions Family*, *The Round's System Modules Family*), and
-items 175, 202, 206, 207 and 210 are built. The toolchain's family of an error's help is
+decided (*The Round's Library Functions Family*, *The Round's System Modules Family*),
+items 175, 202, 206, 207 and 210 are built, and item 205 is decided and built next (*A
+Wait a Restart Left Is Dropped*). The toolchain's family of an error's help is
 decided (*The Round's Error Help Family*), and items 208, 209 and 211 are built.
 
 ### First, `Http` as a package
@@ -536,15 +537,61 @@ Item 176's *the library's functions* and *the system's modules and the terminal*
   entry process returns is answered and runs on until the program's end ends it (§8.6);
   and a caller of `Address.callForever` on a socket, a listener or an open file that the
   program closes while it waits faults with `callee returned without answering` (§6.6).
-- **205. A restarted caller's accept takes the next connection**, found 2026-12-03 by the
-  cold reading of item 202's sentences. A supervisor's child that waits in
-  `Tcp.acceptForever` and is restarted with a sibling leaves its accept at the listener,
-  which takes the next connection for it: that client's read timed out, in 2 runs of 2,
-  and the two after it were served. E.18 says what an accept and a read do whose caller
-  has ended, and a restart is no death (§6.9). By the code a `readForever` loses a piece
-  the same way, which was read and not run. To decide with the user: E.18's sentence,
-  and the listener's and the socket's drop of what a restarted caller left. The programs
-  are the session's kept probe `mvp45_item205/`.
+- **205. A read or an accept its caller left**, found 2026-12-03 by the cold reading of
+  item 202's sentences, decided with the user on 2026-12-04 (the log's *A Wait a Restart
+  Left Is Dropped*). A supervisor's child that waited in `Tcp.acceptForever` and was
+  restarted with a sibling left its accept at the listener, which took the next
+  connection for the old run, and a read left at a socket or at a program lost the next
+  piece the same way.
+
+  A read or an accept whose caller has ended or restarted before it
+  is answered is dropped as one that timed out, having taken nothing, an accept whose
+  caller has ended among them, and a restart drops the one its process waits in before
+  the new run begins (E.18, E.23). A connect whose caller restarts runs on, and a socket
+  opened for a caller that has restarted lives on with no address held (E.18).
+
+  To build, by one agent in the runtime. The wait of a read's or an accept's call that
+  takes a restart tells its callee, by a message sent after its request. A socket and a
+  program drop the read it names, as they drop one whose caller has ended. A listener
+  ends the worker of the accept it names, and of an accept whose caller has ended, which
+  it watches, and ends that worker's count as a source. No process is sent a message
+  that none of its receives takes. `docs/design/runtime.md` gains the mechanism.
+
+  The checks that close it, each a test that cites E.18 or E.23 and fails on the code
+  before: a supervised acceptor restarted with a sibling serves the first client after,
+  over TCP and over TLS, with a time and without; a supervised reader of a socket and
+  one of a program read every piece after their restart; an accept whose caller was
+  killed takes no connection, and the next accept serves the client; and a listener
+  closed while it holds a dropped accept ends. The session's kept probe
+  `mvp45_item205/` holds the programs, `t7.ern`, `r1.ern` and `o1.ern`. Then
+  `make test-full`.
+
+  The release's lines, two of its note. Among what a program changes: an accept whose
+  caller has ended takes no connection, where it took the next one and closed it.
+  Among the changes: a read or an accept whose caller restarted while it waited, a
+  supervisor's child restarted with a sibling among them, is dropped, where it took the
+  next piece or the next connection for no one.
+- **213. A line read for no one**, found 2026-12-04 by item 205's reading and decided
+  with it (the log's *A Wait a Restart Left Is Dropped*). Standard input reads the next
+  line for a reader that has ended or restarted before the line comes, and the line is
+  lost: a reader killed in `Io.readLine`, and one restarted with a sibling, each lost
+  the first of three lines. §12.1 gains E.18's rule: a read of standard input whose
+  caller has ended or restarted before it is answered is dropped, and its line or its
+  bytes wait for the next read.
+
+  It is an item of its own since `Io.readLine` reaches
+  standard input by `Address.callForever`, which tells its callee nothing, and since an
+  ended reader loses the line too. Not begun: its sentence of §12.1 first, then its
+  build in the runtime. The programs are `l1.ern` and `l2.ern` of the kept probe
+  `mvp45_item205/`.
+- **214. `Os.run` whose caller restarts leaves its program**, found 2026-12-04 by the
+  cold reading of item 205's sentences and run that day. E.23 has `run` leave no process
+  behind. A supervisor's child restarted with a sibling while it waits in `Os.run` keeps
+  the program it ran, which runs on with no address held: the child owned two processes
+  before the restart and four after it, the old run's among them. It is older than item
+  205. To decide with the user: E.23's sentence, or the program killed where the caller
+  restarts, as `Process.run`'s process is (E.21). The program is `run1.ern` of the kept
+  probe `mvp45_item205/`.
 - **206. Three functions of the library's, and an example**, entries 275, 288 and 341 of
   item 176 and issue 7 of Ernest's tracker, ernest-httpd's, decided with the user and
   built on 2026-12-03 (the log's *The Round's Library Functions Family* and *Three
