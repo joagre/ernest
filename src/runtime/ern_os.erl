@@ -437,13 +437,15 @@ starting(#program{helper = Helper} = Running, Directory, Reply) ->
 %% Report Appendix E.23: a read answers `Left(Timeout)` when its
 %% milliseconds pass, the program running on, and the piece asked for it is
 %% the next read's; a ReadForever is a read without a time, which waits
-%% with no deadline and no timer; a read whose caller has ended before it
-%% is answered is dropped, and the piece asked for it is the next read's
-%% the same way. The caller's end is known by its `DOWN`, and before a
-%% piece is answered by asking the host whether the caller lives
-%% (given/5). E.0 shape rule 8: a read given no time has run out as it
-%% begins, whatever has arrived, and takes nothing; a write given no time
-%% has too, and gives the program nothing.
+%% with no deadline and no timer; a read whose caller has ended or
+%% restarted (§6.9) before it is answered is dropped, and the piece asked
+%% for it is the next read's the same way. The caller's end is known by its
+%% `DOWN`, and before a piece is answered by asking the host whether the
+%% caller lives (given/5); its restart by the message the restart sends
+%% after the read (ern_rt:until_answered/4), which names the read by its
+%% reply (left_read/2). E.0 shape rule 8: a read given no time has run out
+%% as it begins, whatever has arrived, and takes nothing; a write given no
+%% time has too, and gives the program nothing.
 %%
 %% A write is answered when the helper says the program has taken its
 %% bytes, `a`, or dropped them, `d`, one for each input in order, each
@@ -560,6 +562,8 @@ running(#program{helper = Helper, writer = Writer, writes = Writes, timers = Tim
             die_with_owner(Running);
         {{read, Place}, _, process, _, _} ->
             running(Running, dropped(Place, Waiting), Owed, Kept);
+        {'$ern_left', Reply} ->
+            running(Running, left_read(Reply, Waiting), Owed, Kept);
         {timeout, _, {deadline, {write, Reply}, Deadline}} ->
             running(write_timed_out(Reply, Deadline, Running), Waiting, Owed, Kept);
         {timeout, _, {deadline, {read, Place}, Deadline}} ->
@@ -643,10 +647,11 @@ answered_read(#read{reply = Reply, monitor_ref = MonitorRef, timer = Timer}, Ans
     erlang:demonitor(MonitorRef),
     respond(Reply, Answer).
 
-%% Report Appendix E.23: a read whose caller has ended before it was
-%% answered is dropped, its timer let go and its caller no longer watched;
-%% a piece the helper was asked for it is the next read's (given/5,
-%% read/6). A caller's `DOWN` for a read no longer waiting does nothing.
+%% Report Appendix E.23, §6.9: a read whose caller has ended or restarted
+%% before it was answered is dropped, its timer let go and its caller no
+%% longer watched; a piece the helper was asked for it is the next read's
+%% (given/5, read/6). A caller's `DOWN` for a read no longer waiting does
+%% nothing.
 dropped(Place, Waiting) ->
     case gb_trees:take_any(Place, Waiting) of
         {#read{monitor_ref = MonitorRef, timer = Timer}, Rest} ->
@@ -656,6 +661,20 @@ dropped(Place, Waiting) ->
         error ->
             Waiting
     end.
+
+%% Report Appendix E.23, §6.9: the read of Reply, whose caller has
+%% restarted, dropped where it still waits, found among the reads that wait
+%% on the program, which a restart's message alone reads so; one answered
+%% or timed out first is gone, and nothing is dropped.
+left_read(Reply, Waiting) ->
+    left_read(Reply, gb_trees:next(gb_trees:iterator(Waiting)), Waiting).
+
+left_read(_, none, Waiting) ->
+    Waiting;
+left_read(Reply, {Place, #read{reply = Reply}, _}, Waiting) ->
+    dropped(Place, Waiting);
+left_read(Reply, {_, _, Iterator}, Waiting) ->
+    left_read(Reply, gb_trees:next(Iterator), Waiting).
 
 %% A read of an exited program, answered the oldest of what is kept, and the
 %% exit status, last, kept for the reads after it.
@@ -851,11 +870,14 @@ last_read(Reply, {failed, Answer} = Failed) ->
     Failed.
 
 %% Report §6.9, Appendix E.23: the program's owner from now on, watched in
-%% place of the one before; a process that has ended is watched as one
-%% that ends at once.
+%% place of the one before, which its row in the runtime's table names
+%% (Appendix E.21); a process that has ended is watched as one that ends at
+%% once.
 given_to(Owner, #program{monitor_ref = MonitorRef} = Running) ->
     erlang:demonitor(MonitorRef, [flush]),
-    Running#program{owner = Owner, monitor_ref = erlang:monitor(process, Owner)}.
+    Watched = erlang:monitor(process, Owner),
+    ern_rt:given_owner(Owner),
+    Running#program{owner = Owner, monitor_ref = Watched}.
 
 %% The program's writer ended and the helper's port closed, which ends the
 %% helper and kills the program if it runs: the writer first, so that it

@@ -93,7 +93,7 @@ before whatever is in hand then. An item that closes moves to *Closed*.
 | 8 | the round, items 176 and 177, an area at a time, each with the items under it in the order they stand | open since 2026-12-03, in its first area | |
 | 8a | Processes, with item 174 | its families decided; item 174 built, waiting on the release; item 113 closed | |
 | 8b | The language's rules, with items 200, 169, 170, 171 and 201 | its families and principle 2's text decided; items 200, 169, 170 and 171 built, waiting on the release; item 181 closed; item 201 built, waiting on the release | |
-| 8c | The library, with items 175, 202, 204, 205, 206, 207, 210, 212, 213 and 214 | its families decided; items 175, 202, 206, 207 and 210 built, waiting on the release; item 212 closed; item 205 decided, its build next | |
+| 8c | The library, with items 175, 202, 204, 205, 206, 207, 210, 212, 213 and 214 | its families decided; items 175, 202, 205, 206, 207 and 210 built, waiting on the release; item 212 closed; item 213 next | |
 | 8d | The toolchain, the shell and the documents, with items 208, 209, 211, 172, 173 and 203 | its family of an error's help decided, before the library's area closed, for issues 16 and 19; items 208, 209 and 211 built, waiting on the release | |
 | 9 | the release | | *The release*'s step 1 |
 
@@ -103,8 +103,8 @@ their families and principle 2's text are decided (*The Round's Language Rules F
 *Principle 2 in Three Cases*), items 200, 169, 170, 171 and 201 are built, and item 181
 is closed (*Two Visibilities Stand*). The library's area is in hand: its two families are
 decided (*The Round's Library Functions Family*, *The Round's System Modules Family*),
-items 175, 202, 206, 207 and 210 are built, and item 205 is decided and built next (*A
-Wait a Restart Left Is Dropped*). The toolchain's family of an error's help is
+items 175, 202, 205, 206, 207 and 210 are built (*A Wait a Restart Left Is Dropped,
+Built* the last), and item 213 is next. The toolchain's family of an error's help is
 decided (*The Round's Error Help Family*), and items 208, 209 and 211 are built.
 
 ### First, `Http` as a package
@@ -550,27 +550,19 @@ Item 176's *the library's functions* and *the system's modules and the terminal*
   the new run begins (E.18, E.23). A connect whose caller restarts runs on, and a socket
   opened for a caller that has restarted lives on with no address held (E.18).
 
-  To build, by one agent in the runtime. The wait of a read's or an accept's call that
-  takes a restart tells its callee, by a message sent after its request. A socket and a
-  program drop the read it names, as they drop one whose caller has ended. A listener
-  ends the worker of the accept it names, and of an accept whose caller has ended, which
-  it watches, and ends that worker's count as a source. No process is sent a message
-  that none of its receives takes. `docs/design/runtime.md` gains the mechanism.
+  Built on 2026-12-04 (*A Wait a Restart Left Is Dropped, Built*): the wait of a read's
+  or an accept's call that takes a restart tells its callee, a socket and a program drop
+  the read it names, and a listener, which watches each accept's caller, ends the
+  accept's worker. Found and fixed with it: `Process.owned` listed a resource that only
+  watched a process for its read or its accept, and listed one twice for its owner
+  waiting in its own read (E.21).
 
-  The checks that close it, each a test that cites E.18 or E.23 and fails on the code
-  before: a supervised acceptor restarted with a sibling serves the first client after,
-  over TCP and over TLS, with a time and without; a supervised reader of a socket and
-  one of a program read every piece after their restart; an accept whose caller was
-  killed takes no connection, and the next accept serves the client; and a listener
-  closed while it holds a dropped accept ends. The session's kept probe
-  `mvp45_item205/` holds the programs, `t7.ern`, `r1.ern` and `o1.ern`. Then
-  `make test-full`.
-
-  The release's lines, two of its note. Among what a program changes: an accept whose
-  caller has ended takes no connection, where it took the next one and closed it.
-  Among the changes: a read or an accept whose caller restarted while it waited, a
-  supervisor's child restarted with a sibling among them, is dropped, where it took the
-  next piece or the next connection for no one.
+  What is left is the release's, three lines of its note. Among what a program changes:
+  an accept whose caller has ended takes no connection, where it took the next one and
+  closed it. Among the changes: a read or an accept whose caller restarted while it
+  waited, a supervisor's child restarted with a sibling among them, is dropped, where it
+  took the next piece or the next connection for no one; and `Process.owned` lists each
+  resource once, and none that the process only reads or accepts on.
 - **213. A line read for no one**, found 2026-12-04 by item 205's reading and decided
   with it (the log's *A Wait a Restart Left Is Dropped*). Standard input reads the next
   line for a reader that has ended or restarted before the line comes, and the line is

@@ -199,6 +199,18 @@ foreign fn callLimited(address : Address(m), request : (Reply(a)) -> m) : Option
 foreign fn callUnlimited(address : Address(m), request : (Reply(a)) -> m) : Optional(a) =
     "ern_rt:call_unlimited/2"
 
+// Report Appendix E.18, E.21, §6.9: the same limited call for a read and an
+// accept, whose callee, where a restart ends the wait, is told after the
+// request and before the new run begins, and drops the request as one
+// whose caller has ended.
+foreign fn takeLimited(address : Address(m), request : (Reply(a)) -> m) : Optional(a) =
+    "ern_rt:take_limited/2"
+
+// Report Appendix E.18, E.21, §6.9: the same for a request that takes no
+// time, whose wait `Process.status` reads as not limited.
+foreign fn takeUnlimited(address : Address(m), request : (Reply(a)) -> m) : Optional(a) =
+    "ern_rt:take_unlimited/2"
+
 // Report Appendix E.18: the answer of a socket or a listener, or
 // `Left(Closed)` where it had ended or ended before it answered.
 fn closed(called : Optional(Either(Io.Error, a))) : Either(Io.Error, a) =
@@ -307,10 +319,10 @@ export fn port(listener : Address(ListenerMsg)) : Either(Io.Error, Int) =
 /// answers its socket, which belongs to the caller. It answers `Left(Timeout)`
 /// where none comes in time, having taken none, and `Left(Closed)` where the
 /// listener has ended, however it ended, or ends while it waits. An accept
-/// whose caller has ended takes its connection, whose socket is killed at
-/// once, as one given to a process that has ended is. On a listener over TLS
-/// the socket is answered before its handshake, which its first read or write
-/// waits for.
+/// whose caller has ended or restarted before it is answered is dropped the
+/// same way, having taken none, and a restart drops the accept its process
+/// waits in before the new run begins. On a listener over TLS the socket is
+/// answered before its handshake, which its first read or write waits for.
 ///
 /// ### Examples
 ///
@@ -328,16 +340,17 @@ export fn port(listener : Address(ListenerMsg)) : Either(Io.Error, Int) =
 export fn accept(listener : Address(ListenerMsg),
                  ms : Int) : Either(Io.Error, Address(SocketMsg)) = {
     let owner = Process.current();
-    timed(callLimited(listener, fn(reply) = Accept(=ms, =owner, =reply)), ms)
+    timed(takeLimited(listener, fn(reply) = Accept(=ms, =owner, =reply)), ms)
 }
 
 /// Waits without a limit for the next connection to the listener, and answers
 /// its socket, which belongs to the caller, as `accept` does without a time. It
 /// answers `Left(Closed)` where the listener has ended, however it ended, or
-/// ends while it waits. An accept whose caller has ended takes its
-/// connection, whose socket is killed at once. On a listener over TLS the
-/// socket is answered before its handshake, which its first read or write
-/// waits for.
+/// ends while it waits. An accept whose caller has ended or restarted before
+/// it is answered is dropped, having taken none, and a restart drops the
+/// accept its process waits in before the new run begins. On a listener over
+/// TLS the socket is answered before its handshake, which its first read or
+/// write waits for.
 ///
 /// ### Examples
 ///
@@ -370,7 +383,7 @@ export fn accept(listener : Address(ListenerMsg),
 /// since 0.11.0
 export fn acceptForever(listener : Address(ListenerMsg)) : Either(Io.Error, Address(SocketMsg)) = {
     let owner = Process.current();
-    closed(callUnlimited(listener, fn(reply) = AcceptForever(=owner, =reply)))
+    closed(takeUnlimited(listener, fn(reply) = AcceptForever(=owner, =reply)))
 }
 
 /// Connects to `port` on `host`, within `ms` milliseconds, and answers the
@@ -524,23 +537,25 @@ export fn connectTls(host : String,
 /// what has arrived, at least one byte. It answers `Left(Closed)` once the
 /// connection has closed and all that came before is read, or once the socket
 /// has ended, however it ended, and `Left(Timeout)` where nothing comes in
-/// time, having taken nothing. A read whose caller has ended before it is
-/// answered is dropped the same way, and what arrives waits for the next read.
-/// A reset by the far end is read as its close is. Where a write answers
-/// `Left(Closed)` first, what had arrived and the socket had not taken is
-/// lost, over TLS the piece the host takes ahead among it; the piece a read
+/// time, having taken nothing. A read whose caller has ended or restarted
+/// before it is answered is dropped the same way, and what arrives waits for
+/// the next read; a restart drops the read its process waits in before the new
+/// run begins. A reset by the far end is read as its close is. Where a write
+/// answers `Left(Closed)` first, what had arrived and the socket had not taken
+/// is lost, over TLS the piece the host takes ahead among it; the piece a read
 /// that timed out left is still read.
 export fn read(socket : Address(SocketMsg), ms : Int) : Either(Io.Error, Bytes) =
-    timed(callLimited(socket, fn(reply) = Read(=ms, =reply)), ms)
+    timed(takeLimited(socket, fn(reply) = Read(=ms, =reply)), ms)
 
 /// Waits without a limit for bytes from the connection, and answers what has
 /// arrived, at least one byte, as `read` does without a time. It answers
 /// `Left(Closed)` once the connection has closed and all that came before is
 /// read, or once the socket has ended, however it ended, before the read or
-/// while it waits. A read whose caller has ended before it is answered is
-/// dropped, and what arrives waits for the next read. On a socket over TLS
-/// that `accept` or `acceptForever` answered, it waits for the handshake
-/// without a limit.
+/// while it waits. A read whose caller has ended or restarted before it is
+/// answered is dropped, and what arrives waits for the next read; a restart
+/// drops the read its process waits in before the new run begins. On a socket
+/// over TLS that `accept` or `acceptForever` answered, it waits for the
+/// handshake without a limit.
 ///
 /// ### Examples
 ///
@@ -565,7 +580,7 @@ export fn read(socket : Address(SocketMsg), ms : Int) : Either(Io.Error, Bytes) 
 ///
 /// since 0.11.0
 export fn readForever(socket : Address(SocketMsg)) : Either(Io.Error, Bytes) =
-    closed(callUnlimited(socket, ReadForever))
+    closed(takeUnlimited(socket, ReadForever))
 
 /// Writes `bytes` to the connection by the host's send, and answers
 /// `Right(Unit)` when the host's send answers, at most `ms` milliseconds. The

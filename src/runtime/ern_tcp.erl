@@ -8,9 +8,9 @@
 %% nothing; an accept or a read without a time carries none, and waits
 %% with no deadline and no timer. Such a request, a connect, an accept, a
 %% read or a write, is a source (report §8.6), counted from its arrival
-%% until its answer, with a time or without. A listen waits on the host
-%% alone, and its caller's call to this process, which the reaper reads,
-%% covers it.
+%% until answered or dropped, with a time or without. A listen waits on the
+%% host alone, and its caller's call to this process, which the reaper
+%% reads, covers it.
 %%
 %% A listener and a socket over TLS are the same processes over the host's
 %% ssl, whose functions mirror gen_tcp's and inet's: the host's socket is
@@ -49,9 +49,13 @@
                          socket_loop/1, closer/1, lingering/6]}).
 
 %% A listener's process: the TCP process, its transport, the host's socket,
-%% its owner's monitor, and the worker of each accept it has taken and not
-%% yet seen end, by the worker's monitor.
--record(listener, {tcp, transport, socket, monitor_ref, workers = #{}}).
+%% its owner's monitor, and each accept it has taken and whose worker it
+%% has not yet seen end, by the accept's reply.
+-record(listener, {tcp, transport, socket, monitor_ref, accepts = #{}}).
+
+%% An accept a listener holds: its worker, and its caller's monitor,
+%% `dropped` once the accept is dropped and its worker killed.
+-record(accept, {worker, caller}).
 
 %% A socket's process: its transport, the host's socket, the writer that
 %% writes to it, its owner and the owner's monitor, the reads with no bytes
@@ -192,17 +196,22 @@ counted_request(Work, Reply) ->
     end.
 
 %% The same for an accept, its worker watched by the listener, whose close
-%% waits for each to end (listener_closed/1): Workers with it.
-watched_request(Work, Reply, Workers) ->
-    try erlang:spawn_monitor(fun() -> receive go -> Work() end end) of
-        {Worker, MonitorRef} ->
+%% waits for each to end (listener_closed/1), and its caller watched, so
+%% that an accept whose caller has ended is dropped (dropped_accept/2):
+%% Accepts with it, by its reply, which each monitor's `DOWN` carries.
+watched_request(Work, Reply, Accepts) ->
+    try erlang:spawn_opt(fun() -> receive go -> Work() end end,
+                         [{monitor, [{tag, {worker, Reply}}]}]) of
+        {Worker, _} ->
             ern_rt:source_begin(Worker),
+            Caller = erlang:monitor(process, ern_rt:reply_process(Reply),
+                                    [{tag, {caller, Reply}}]),
             Worker ! go,
-            Workers#{MonitorRef => Worker}
+            Accepts#{Reply => #accept{worker = Worker, caller = Caller}}
     catch
         error:system_limit ->
             ern_rt:answer(Reply, {'Left', ern_io:limited()}),
-            Workers
+            Accepts
     end.
 
 %% A listener or a socket, linked to the TCP process and recorded as opened
@@ -220,16 +229,29 @@ watched_request(Work, Reply, Workers) ->
 %% the program or with the TCP process, a socket closes its host's socket
 %% itself (close_socket/3), while a listener ends with its own open, which
 %% the host closes as the process it is connected to dies (listener_loop/1).
+%%
+%% Report Appendix E.18, §6.9: it watches its opener until it is given the
+%% host's socket, and ends where the opener ends first, the worker of an
+%% accept the listener drops as it opens the accept's socket, which the
+%% listener kills (dropped_accept/2): what Made made ends with it, and the
+%% host closes the host's socket with the process that held it last.
 opened(Tcp, Transport, Socket, Made, Loop, Site, Owner) ->
     Opener = erlang:self(),
     Pid = erlang:spawn(fun() ->
                            process_flag(trap_exit, true),
                            link(Tcp),
+                           OpenerRef = erlang:monitor(process, Opener),
                            MonitorRef = erlang:monitor(process, Owner),
                            try Made() of
                                Held ->
                                    Opener ! {erlang:self(), watching},
-                                   receive go -> Loop(MonitorRef, Held) end
+                                   receive
+                                       go ->
+                                           erlang:demonitor(OpenerRef, [flush]),
+                                           Loop(MonitorRef, Held);
+                                       {'DOWN', OpenerRef, process, _, _} ->
+                                           exit({ern, killed})
+                                   end
                            catch
                                error:system_limit -> Opener ! {erlang:self(), system_limit}
                            end
@@ -728,8 +750,13 @@ failed(Transport, Error) ->
 %% with the program. Report §6.5, §8.4: a fault sent to the listener, which
 %% has no wait of Ernest's, ends it as a kill does, with the fault's end
 %% (ern_rt:fault_ended/1).
+%%
+%% Report Appendix E.18, §6.9: an accept whose caller has ended or
+%% restarted before it is answered is dropped, by the caller's `DOWN` or by
+%% the message its restart sends (ern_rt:until_answered/4), and its worker
+%% killed, here and while the listener closes (dropped_accept/2).
 listener_loop(#listener{transport = Transport, socket = Socket, monitor_ref = MonitorRef,
-                        workers = Workers} = Listener) ->
+                        accepts = Accepts} = Listener) ->
     receive
         {'Accept', Ms, _, Reply} when Ms =< 0 ->
             ern_rt:answer(Reply, {'Left', 'Timeout'}),
@@ -745,9 +772,13 @@ listener_loop(#listener{transport = Transport, socket = Socket, monitor_ref = Mo
                                      {error, Error} -> {'Left', io_error(Transport, Error)}
                                  end),
             listener_loop(Listener);
-        %% an accept's worker has ended, its accept answered
-        {'DOWN', WorkerRef, process, _, _} when is_map_key(WorkerRef, Workers) ->
-            listener_loop(Listener#listener{workers = maps:remove(WorkerRef, Workers)});
+        %% an accept's worker has ended, its accept answered or dropped
+        {{worker, Reply}, _, process, _, _} ->
+            listener_loop(Listener#listener{accepts = worker_ended(Reply, Accepts)});
+        {{caller, Reply}, _, process, _, _} ->
+            listener_loop(Listener#listener{accepts = dropped_accept(Reply, Accepts)});
+        {'$ern_left', Reply} ->
+            listener_loop(Listener#listener{accepts = dropped_accept(Reply, Accepts)});
         %% report Appendix E.18: its owner has died, and it is killed
         {'DOWN', MonitorRef, process, _, _} ->
             exit({ern, killed});
@@ -767,10 +798,42 @@ listener_loop(#listener{transport = Transport, socket = Socket, monitor_ref = Mo
 
 %% The listener with an accept's worker started, which answers Reply.
 accepting(#listener{tcp = Tcp, transport = Transport, socket = Socket,
-                    workers = Workers} = Listener, Deadline, Site, Owner, Reply) ->
+                    accepts = Accepts} = Listener, Deadline, Site, Owner, Reply) ->
     Self = erlang:self(),
     Work = fun() -> accept(Tcp, Self, Transport, Socket, Deadline, Site, Owner, Reply) end,
-    Listener#listener{workers = watched_request(Work, Reply, Workers)}.
+    Listener#listener{accepts = watched_request(Work, Reply, Accepts)}.
+
+%% The accepts once the worker of Reply's has ended, its caller no longer
+%% watched, a `DOWN` on its way among it.
+worker_ended(Reply, Accepts) ->
+    case maps:take(Reply, Accepts) of
+        {#accept{caller = dropped}, Rest} -> Rest;
+        {#accept{caller = Caller}, Rest} -> erlang:demonitor(Caller, [flush]), Rest
+    end.
+
+%% Report Appendix E.18, §6.9: an accept whose caller has ended or
+%% restarted before it is answered is dropped as one that times out is,
+%% having taken nothing: its worker is killed, a kill in the host's accept
+%% taking no connection, and is no source from then on, its count
+%% ended at once, so that a listener that ends before the worker's `DOWN`
+%% leaves none (ern_rt:source_dropped/1). A connection the worker took as
+%% the drop came is closed with it, or, where the worker has opened its
+%% socket, the socket is its caller's, as one opened for that caller is
+%% (opened/7). The worker stays among the accepts until it has ended, so
+%% that a close waits for it. One answered first, or dropped already, is
+%% not dropped again.
+dropped_accept(Reply, Accepts) ->
+    case Accepts of
+        #{Reply := #accept{caller = dropped}} ->
+            Accepts;
+        #{Reply := #accept{worker = Worker, caller = Caller} = Accept} ->
+            erlang:demonitor(Caller, [flush]),
+            exit(Worker, kill),
+            ern_rt:source_dropped(Worker),
+            Accepts#{Reply := Accept#accept{caller = dropped}};
+        #{} ->
+            Accepts
+    end.
 
 %% Report Appendix E.18: `closeListener` answers each accept the listener
 %% holds `Left(Closed)`, and answers once the listener has ended and its
@@ -790,13 +853,18 @@ close_listener(#listener{transport = Transport, socket = Socket} = Listener) ->
 %% program ends meanwhile, a worker that finds it ended so answering nothing
 %% (accept_closed/2). A request that comes meanwhile stays in its mailbox,
 %% and is answered at the end as one that comes as a close ends a listener
-%% is, `Left(Closed)`; a second close answers then.
-listener_closed(#listener{workers = Workers}) when map_size(Workers) =:= 0 ->
+%% is, `Left(Closed)`; a second close answers then. An accept whose caller
+%% ends or restarts meanwhile is dropped, its worker killed (dropped_accept/2).
+listener_closed(#listener{accepts = Accepts}) when map_size(Accepts) =:= 0 ->
     exit({ern, closed});
-listener_closed(#listener{monitor_ref = MonitorRef, workers = Workers} = Listener) ->
+listener_closed(#listener{monitor_ref = MonitorRef, accepts = Accepts} = Listener) ->
     receive
-        {'DOWN', WorkerRef, process, _, _} when is_map_key(WorkerRef, Workers) ->
-            listener_closed(Listener#listener{workers = maps:remove(WorkerRef, Workers)});
+        {{worker, Reply}, _, process, _, _} ->
+            listener_closed(Listener#listener{accepts = worker_ended(Reply, Accepts)});
+        {{caller, Reply}, _, process, _, _} ->
+            listener_closed(Listener#listener{accepts = dropped_accept(Reply, Accepts)});
+        {'$ern_left', Reply} ->
+            listener_closed(Listener#listener{accepts = dropped_accept(Reply, Accepts)});
         {'DOWN', MonitorRef, process, _, _} ->
             exit({ern, killed});
         {'EXIT', _, normal} ->
@@ -1008,18 +1076,23 @@ socket_loop(#connection{transport = Transport, socket = Socket, writer = Writer,
         %% connection, and the reads waiting answer its failure
         {handshaken, Failure} ->
             socket_loop(closed(Failure, Connection));
-        %% report Appendix E.18: another process owns the socket from now on
+        %% report Appendix E.18: another process owns the socket from now
+        %% on, which its row in the runtime's table names (Appendix E.21)
         {'Give', Owner} ->
             erlang:demonitor(MonitorRef, [flush]),
-            socket_loop(Connection#connection{owner = Owner,
-                                              monitor_ref = erlang:monitor(process, Owner)});
+            Watched = erlang:monitor(process, Owner),
+            ern_rt:given_owner(Owner),
+            socket_loop(Connection#connection{owner = Owner, monitor_ref = Watched});
         %% report Appendix E.18: its owner has died, and it is killed
         {'DOWN', MonitorRef, process, _, _} ->
             die_with(Connection, {ern, killed});
-        %% report Appendix E.18: a read whose caller has ended before it
-        %% was answered
+        %% report Appendix E.18, §6.9: a read whose caller has ended or
+        %% restarted before it was answered, by the caller's `DOWN` or by
+        %% the message its restart sends (ern_rt:until_answered/4)
         {'DOWN', ReadRef, process, _, _} ->
             socket_loop(dropped(ReadRef, Connection));
+        {'$ern_left', Reply} ->
+            socket_loop(left_read(Reply, Connection));
         %% report Appendix E.18: `close` answers once the socket's bytes
         %% and, over TLS, the record that ends the connection are with the
         %% kernel, or the bytes are dropped: as the socket ends where it
@@ -1376,7 +1449,8 @@ read_timed_out(MonitorRef, #connection{waiting = Waiting} = Connection) ->
 %% the host's socket sends, so the host is asked first, of a caller of this
 %% node, since the socket's address is bound to it (report §3.11); a read
 %% whose caller has ended is dropped as its `DOWN` would drop it, and the
-%% bytes go to the next.
+%% bytes go to the next. Bytes that come before a restart's message are
+%% answered to the read its caller left, and are dropped with the answer.
 arrived(Bytes, #connection{waiting = Waiting, buffer = Buffer} = Connection) ->
     case Waiting of
         [#read{reply = Reply, monitor_ref = MonitorRef} = Read | Rest] ->
@@ -1399,16 +1473,25 @@ answered_read(#read{reply = Reply, monitor_ref = MonitorRef, timer = Timer}, Ans
     erlang:demonitor(MonitorRef, [flush]),
     ern_rt:end_source(Reply, Answer).
 
-%% Report Appendix E.18: a read whose caller has ended before it was
-%% answered is dropped as one that times out is: it has taken nothing, and
-%% bytes that arrive later wait for the next read. Its caller is no longer
-%% watched, a `DOWN` on its way among it.
+%% Report Appendix E.18, §6.9: a read whose caller has ended or restarted
+%% before it was answered is dropped as one that times out is: it has taken
+%% nothing, and bytes that arrive later wait for the next read. Its caller
+%% is no longer watched, a `DOWN` on its way among it.
 dropped(MonitorRef, #connection{waiting = Waiting} = Connection) ->
     {value, #read{timer = Timer}, Rest} = lists:keytake(MonitorRef, #read.monitor_ref, Waiting),
     ern_rt:let_go(Timer),
     erlang:demonitor(MonitorRef, [flush]),
     ern_rt:source_end(),
     Connection#connection{waiting = Rest}.
+
+%% Report Appendix E.18, §6.9: the read of Reply, whose caller has
+%% restarted, dropped where it still waits; one answered or timed out
+%% first is gone, and nothing is dropped.
+left_read(Reply, #connection{waiting = Waiting} = Connection) ->
+    case lists:keyfind(Reply, #read.reply, Waiting) of
+        #read{monitor_ref = MonitorRef} -> dropped(MonitorRef, Connection);
+        false -> Connection
+    end.
 
 %% A request's timer, a read's by its caller's monitor and a write's by its
 %% reply, armed again until its deadline has passed (report §6.3); a read

@@ -1913,6 +1913,146 @@ read_forever_of_an_ended_caller_dropped_test() ->
     ?assertEqual({{'Right', {'Stdout', <<"x\n">>}}, {'Right', {'Exited', 0}}},
                  ern_waits:wait(reads)).
 
+%% Report §6.9, Appendix E.23, E.22: a reader of a program that a
+%% supervisor's group restarts with a sibling, under `OneForAll`, while it
+%% waits in `readForever`, reads every piece the program writes after its
+%% restart: the old run's read is dropped before the new run begins, and
+%% what it would have taken is the next read's. Each line is written to
+%% `cat` once the reader has read the one before. A regression test: before
+%% the rule, the old run's read took the first piece for no one
+restarted_reader_reads_every_piece_test_() ->
+    {timeout, 30, fun restarted_reader_reads_every_piece/0}.
+
+restarted_reader_reads_every_piece() ->
+    Self = self(),
+    ok = ern_rt:run_main(
+           fun() ->
+               {'Right', Cat} = start(<<"cat">>, []),
+               EntryProcess = self(),
+               Reader = fun() ->
+                            EntryProcess ! {run, erlang:self()},
+                            reading_on(Cat, EntryProcess)
+                        end,
+               {_, Fault} = ern_helpers:supervised(Reader),
+               Pid = receive {run, First} -> First end,
+               ok = ern_waits:watching(Cat, Pid),
+               Fault(),
+               Pid = receive {run, Again} -> Again end,
+               %% the program's process has taken the old run's drop and the
+               %% new run's read
+               ok = ern_waits:calling(Pid),
+               ok = ern_waits:waiting(Cat),
+               Self ! {pieces, [written_and_read(Cat, Line)
+                                || Line <- [<<"one\n">>, <<"two\n">>, <<"three\n">>]]},
+               ern_rt:kill(Cat)
+           end, <<"main">>, ern_helpers:quiet(#{faults => ern_helpers:reporter()})),
+    ?assertEqual([<<"one\n">>, <<"two\n">>, <<"three\n">>], ern_waits:wait(pieces)).
+
+%% What the reader read once Line was written to Program.
+written_and_read(Program, Line) ->
+    {'Right', 'Unit'} = write(Program, Line, 5000),
+    ern_waits:wait(read).
+
+%% Appendix E.21: `Process.owned` lists a running program where the process
+%% owns it, once, and not where the process only waits in a read of it,
+%% which the program's process watches it for too; after a give, while the
+%% program runs and once it has exited, the new owner has it listed and the
+%% old one, waiting in a read of it where it runs, does not. A regression
+%% test: before each resource's row named its owner, every program that
+%% watched a process was listed as its, once for each monitor; the give
+%% after the exit, where no read waits, was listed so before too
+owned_lists_what_a_process_owns_test_() ->
+    [{timeout, 30, fun() -> {Owned, Expected} = owned_while_reading(Case),
+                            ?assertEqual(Expected, Owned)
+                   end}
+     || Case <- [read_of_another, read_of_its_own, given, given_once_exited]].
+
+%% What `Process.owned` answered, and what it is to answer, of the process
+%% Case has read a program: one the entry process owns, its own, or one it
+%% gave to a keeper, of which the keeper's answer too.
+owned_while_reading(Case) ->
+    Self = self(),
+    ok = ern_rt:run_main(
+           fun() ->
+               EntryProcess = self(),
+               Started = case Case of
+                             read_of_another -> {'Right', Cat} = start(<<"cat">>, []), Cat;
+                             _ -> none
+                         end,
+               Reader = ern_rt:spawn(fun() -> reading_in(Case, Started, EntryProcess) end,
+                                     <<"reader">>),
+               {Program, Keeper} = receive {reads, P, K} -> {P, K} end,
+               Case =:= given_once_exited orelse read_taken(Reader, Program),
+               Self ! {owned, owned_answers(Case, ern_rt:process_of(Reader), Program, Keeper)},
+               ern_rt:kill(Reader),
+               ern_rt:kill(Program)
+           end, <<"main">>, ern_helpers:quiet()),
+    ern_waits:wait(owned).
+
+%% True once the program's process has taken the reader's read, the reader
+%% in its call and the program's process waiting.
+read_taken(Reader, Program) ->
+    ok = ern_waits:calling(ern_rt:process_of(Reader)),
+    ok = ern_waits:waiting(Program),
+    true.
+
+%% The reader's read, of Started or of what it starts itself, the program
+%% it reads and its keeper, `none` but for a program given, told the entry
+%% process first. The program given once it has exited is read to its exit,
+%% given, and read once more, which its process answers after the give,
+%% and the entry process told after it.
+reading_in(read_of_another, Cat, EntryProcess) ->
+    EntryProcess ! {reads, Cat, none},
+    read_forever(Cat);
+reading_in(read_of_its_own, none, EntryProcess) ->
+    {'Right', Cat} = start(<<"cat">>, []),
+    EntryProcess ! {reads, Cat, none},
+    read_forever(Cat);
+reading_in(given, none, EntryProcess) ->
+    {'Right', Cat} = start(<<"cat">>, []),
+    Keeper = keeper(),
+    'Unit' = give(Cat, Keeper),
+    EntryProcess ! {reads, Cat, Keeper},
+    read_forever(Cat);
+reading_in(given_once_exited, none, EntryProcess) ->
+    {'Right', True} = start(<<"true">>, []),
+    {'Right', {'Exited', 0}} = read_forever(True),
+    Keeper = keeper(),
+    'Unit' = give(True, Keeper),
+    {'Right', {'Exited', 0}} = read_forever(True),
+    EntryProcess ! {reads, True, Keeper},
+    receive _ -> 'Unit' end.
+
+%% A process of the run's that waits until it is sent anything.
+keeper() ->
+    ern_rt:process_of(ern_rt:spawn(fun() -> receive _ -> 'Unit' end end, <<"keeper">>)).
+
+%% Report Appendix E.23: `Os.give` itself.
+give(Program, Owner) ->
+    (ern_named:function('ern@os', give))(Program, Owner).
+
+%% What `Process.owned` answered of the reader, and of the keeper for a
+%% program given, beside what it is to answer.
+owned_answers(Given, Reader, Program, Keeper) when Given =:= given;
+                                                   Given =:= given_once_exited ->
+    {{process_owned(Reader), process_owned(Keeper)}, {[], [Program]}};
+owned_answers(read_of_its_own, Reader, Program, none) ->
+    {process_owned(Reader), [Program]};
+owned_answers(read_of_another, Reader, _, none) ->
+    {process_owned(Reader), []}.
+
+%% Appendix E.21: `Process.owned` itself.
+process_owned(Pid) ->
+    (ern_named:function('ern@process', owned))(Pid).
+
+%% Each piece of standard output `readForever` reads of Program told to
+%% Tell, until another answer.
+reading_on(Program, Tell) ->
+    case read_forever(Program) of
+        {'Right', {'Stdout', Bytes}} -> Tell ! {read, Bytes}, reading_on(Program, Tell);
+        _ -> 'Unit'
+    end.
+
 %% report Appendix E.23: a piece that comes for a read whose caller has
 %% ended, before the program's process has the caller's `DOWN`, is kept for
 %% the next read, the host asked whether the caller lives before the piece

@@ -1393,35 +1393,362 @@ called(Tag) ->
             {receive {met, Answer} -> Answer after 0 -> none end, Reason}
     end.
 
-%% Appendix E.18: an `acceptForever` whose caller has ended takes its
-%% connection, whose socket is killed at once, as an `accept`'s is: the
-%% client finds its connection closed, and the next accept takes the next
-%% connection. The caller is killed once it calls. Written with the
-%% requests; an `accept` with a time, which takes the same way, is not
-%% covered
-accept_forever_of_an_ended_caller_test() ->
+%% Appendix E.18, report §8.6: an accept whose caller has ended before it is
+%% answered, an `acceptForever` and an `accept`, is dropped as one that
+%% times out is: it takes no connection, the next accept takes the client,
+%% and its worker, ended, is no source, so that the program is found
+%% deadlocked after. The caller is killed once its accept's worker waits
+%% in the host's accept, and the client connects once that worker has
+%% ended. A regression test: before the rule, the accept took the
+%% connection, whose socket was killed at once, and the next accept timed
+%% out
+accept_of_an_ended_caller_dropped_test_() ->
+    [{timeout, 30, fun() -> ended_callers_accept(Accept) end}
+     || Accept <- [fun accept_forever/1, fun(Listener) -> accept(Listener, 60000) end]].
+
+ended_callers_accept(Accept) ->
+    Self = self(),
+    Result = ern_rt:run_main(
+               fun() ->
+                   {'Right', Listener} = listen(0),
+                   {'Right', Port} = port(Listener),
+                   Start = fun() ->
+                               ern_rt:spawn_monitored(fun() -> Accept(Listener) end,
+                                                      fun(Down) -> {acceptor, Down} end,
+                                                      <<"acceptor">>)
+                           end,
+                   {Acceptor, Worker} = held_by_a_worker(Listener, Start),
+                   WorkerRef = erlang:monitor(process, Worker),
+                   ern_rt:kill(Acceptor),
+                   receive {acceptor, _} -> ok end,
+                   Ended = worker_ended(WorkerRef),
+                   %% waits in the host's code, the look's foreign code
+                   {ok, Client} = gen_tcp:connect("127.0.0.1", Port, [binary, {active, false}]),
+                   ok = gen_tcp:send(Client, <<"x">>),
+                   Read = case accept(Listener, 5000) of
+                              {'Right', Socket} -> read(Socket, 5000);
+                              Refused -> Refused
+                          end,
+                   Self ! {accepts, {Ended, Read}},
+                   ern_waits:forever()
+               end, <<"main">>, ern_helpers:quiet()),
+    ?assertEqual({ended, {'Right', <<"x">>}}, ern_waits:wait(accepts)),
+    ?assertMatch({fault, <<"deadlock">>, _}, Result).
+
+%% Whether the worker watched by WorkerRef has ended, `alive` where it has
+%% not in five seconds, a limit that only a failing test meets.
+worker_ended(WorkerRef) ->
+    receive {'DOWN', WorkerRef, process, _, _} -> ended after 5000 -> alive end.
+
+%% Report §6.9, Appendix E.18, E.22: an acceptor that a supervisor's group
+%% restarts with a sibling, under `OneForAll`, while it waits in
+%% `acceptForever` or in `accept`, over TCP and over TLS, serves the first
+%% client after its restart: the old run's accept is dropped before the new
+%% run begins, its worker ended having taken nothing. The client connects
+%% once that worker has ended. A regression test: before the rule, the old
+%% run's accept took the client for no one, and the client's read timed out
+restarted_acceptor_serves_the_next_client_test_() ->
+    Pki = pki(),
+    [{timeout, 30,
+      fun() -> ?assertEqual({ended, {'Right', <<"hello">>}}, restarted_acceptor(Keys, Accept)) end}
+     || Keys <- [none, Pki],
+        Accept <- [fun accept_forever/1, fun(Listener) -> accept(Listener, 60000) end]].
+
+%% Whether the old run's worker ended, and what the first client after the
+%% restart read, the acceptor accepting on a listener over TCP, or over TLS
+%% with Keys, by Accept, which the new run serves by writing `hello`.
+restarted_acceptor(Keys, Accept) ->
+    Self = self(),
+    ok = quiet_host(
+           fun() ->
+               ern_rt:run_main(
+                 fun() ->
+                     {'Right', Listener} = listening(Keys, 0),
+                     {'Right', Port} = port(Listener),
+                     EntryProcess = self(),
+                     Acceptor = fun() ->
+                                    EntryProcess ! run,
+                                    case Accept(Listener) of
+                                        {'Right', Socket} ->
+                                            _ = write(Socket, <<"hello">>),
+                                            close(Socket);
+                                        _ ->
+                                            'Unit'
+                                    end
+                                end,
+                     Start = fun() -> ern_helpers:supervised(Acceptor) end,
+                     {{_, Fault}, Worker} = held_by_a_worker(Listener, Start),
+                     receive run -> ok end,
+                     WorkerRef = erlang:monitor(process, Worker),
+                     Fault(),
+                     receive run -> ok end,
+                     Ended = worker_ended(WorkerRef),
+                     {'Right', Client} = case Keys of
+                                             none -> connect(Port, 5000);
+                                             _ -> connect_tls(<<"127.0.0.1">>, Port, 'Unverified',
+                                                              5000)
+                                         end,
+                     Self ! {served, {Ended, read(Client, 5000)}},
+                     close(Client)
+                 end, <<"main">>, ern_helpers:quiet(#{faults => ern_helpers:reporter()}))
+           end),
+    ern_waits:wait(served).
+
+%% Appendix E.18, report §6.9: a listener closed while it holds an accept
+%% it has dropped, whose caller restarted or was killed before the accept
+%% was answered, ends, and `closeListener` answers, though the accept's
+%% worker would never answer: the worker is held, suspended, and the drop
+%% kills it. The drop comes before the close, and while the close waits
+%% for the worker. A regression test: before the rule, the close waited
+%% for the worker's answer, which it gave for no one once let go
+closed_with_a_dropped_accept_test_() ->
+    [{timeout, 30,
+      fun() -> ?assertEqual({'Unit', killed}, closed_with_a_dropped_accept(How, When)) end}
+     || How <- [restart, kill], When <- [before, while]].
+
+%% What `closeListener` answered, `waiting` where it had not in five
+%% seconds, and how the dropped accept's worker ended, `alive` where it had
+%% not then, the accept dropped How, When the close comes. The worker is
+%% let go at the end, should it live.
+closed_with_a_dropped_accept(How, When) ->
+    Self = self(),
+    ok = ern_rt:run_main(
+           fun() ->
+               {'Right', Listener} = listen(0),
+               Pid = ern_rt:process_of(Listener),
+               EntryProcess = self(),
+               {Acceptor, Worker} = held_by_a_worker(Listener,
+                                                     fun() -> dropping(How, Listener) end),
+               true = erlang:suspend_process(Worker),
+               WorkerRef = erlang:monitor(process, Worker),
+               When =:= before andalso dropped(How, Acceptor),
+               Closer = ern_rt:spawn(fun() -> EntryProcess ! {closed, close_listener(Listener)} end,
+                                     <<"closer">>),
+               When =:= while andalso closing(Pid, Closer) andalso dropped(How, Acceptor),
+               Closed = receive {closed, C} -> C after 5000 -> waiting end,
+               Ended = receive {'DOWN', WorkerRef, process, _, ExitReason} -> ExitReason
+                       after 5000 -> alive
+                       end,
+               Self ! {closed, {Closed, Ended}},
+               try erlang:resume_process(Worker) catch error:badarg -> ended end
+           end, <<"main">>, ern_helpers:quiet()),
+    ern_waits:wait(closed).
+
+%% True once the listener Pid has taken the close Closer makes, and waits
+%% in it.
+closing(Pid, Closer) ->
+    ok = ern_waits:calling(ern_rt:process_of(Closer)),
+    ok = ern_waits:waiting(Pid),
+    true.
+
+%% An acceptor whose `acceptForever` on Listener is dropped How: one that
+%% restarts when asked and then returns, telling the entry process, or one
+%% that is killed, whose end is told.
+dropping(restart, Listener) ->
+    EntryProcess = self(),
+    Accepting = ern_rt:restarting('Unlimited',
+                                  fun() ->
+                                      case ern_rt:start_cause() of
+                                          'First' -> accept_forever(Listener);
+                                          _ -> EntryProcess ! restarted
+                                      end
+                                  end),
+    ern_rt:spawn(Accepting, <<"acceptor">>);
+dropping(kill, Listener) ->
+    ern_rt:spawn_monitored(fun() -> accept_forever(Listener) end,
+                           fun(Down) -> {acceptor, Down} end, <<"acceptor">>).
+
+%% The acceptor's accept dropped: the acceptor asked to restart, or killed,
+%% and true once it has restarted or ended.
+dropped(restart, Acceptor) ->
+    true = ern_rt:ask_restart(ern_rt:process_of(Acceptor)),
+    receive restarted -> true end;
+dropped(kill, Acceptor) ->
+    ern_rt:kill(Acceptor),
+    receive {acceptor, _} -> true end.
+
+%% Report §6.9, Appendix E.18, E.22: a reader of a socket that a
+%% supervisor's group restarts with a sibling, under `OneForAll`, while it
+%% waits in `readForever`, reads every piece the far end sends after its
+%% restart: the old run's read is dropped before the new run begins, having
+%% taken nothing. Each piece is sent once the reader has read the one
+%% before. A regression test: before the rule, the old run's read took the
+%% first piece for no one
+restarted_reader_reads_every_piece_test_() ->
+    {timeout, 30, fun restarted_reader_reads_every_piece/0}.
+
+restarted_reader_reads_every_piece() ->
+    {ok, Listen} = gen_tcp:listen(0, [binary, {active, false}, {ip, loopback}]),
+    {ok, Port} = inet:port(Listen),
+    Self = self(),
+    FarEnd = spawn(fun() ->
+                       {ok, Connection} = gen_tcp:accept(Listen),
+                       sending(Connection)
+                   end),
+    ok = ern_rt:run_main(
+           fun() ->
+               {'Right', Socket} = connect(Port, 2000),
+               EntryProcess = self(),
+               Reader = fun() ->
+                            EntryProcess ! {run, erlang:self()},
+                            reading_on(Socket, EntryProcess)
+                        end,
+               {_, Fault} = ern_helpers:supervised(Reader),
+               Pid = receive {run, First} -> First end,
+               ok = ern_waits:watching(Socket, Pid),
+               Fault(),
+               Pid = receive {run, Again} -> Again end,
+               %% the socket has taken the old run's drop and the new run's read
+               ok = ern_waits:calling(Pid),
+               ok = ern_waits:waiting(ern_rt:process_of(Socket)),
+               Self ! {pieces, [sent_and_read(FarEnd, Piece)
+                                || Piece <- [<<"one">>, <<"two">>, <<"three">>]]}
+           end, <<"main">>, ern_helpers:quiet(#{faults => ern_helpers:reporter()})),
+    FarEnd ! done,
+    gen_tcp:close(Listen),
+    ?assertEqual([<<"one">>, <<"two">>, <<"three">>], ern_waits:wait(pieces)).
+
+%% What the reader read once the far end was given Piece to send.
+sent_and_read(FarEnd, Piece) ->
+    FarEnd ! {send, Piece},
+    ern_waits:wait(read).
+
+%% A far end that sends each piece it is given, until it is done.
+sending(Connection) ->
+    receive
+        {send, Bytes} -> ok = gen_tcp:send(Connection, Bytes), sending(Connection);
+        done -> gen_tcp:close(Connection)
+    end.
+
+%% Each piece `readForever` reads of Socket told to Tell, until a `Left`.
+reading_on(Socket, Tell) ->
+    case read_forever(Socket) of
+        {'Right', Bytes} -> Tell ! {read, Bytes}, reading_on(Socket, Tell);
+        _ -> 'Unit'
+    end.
+
+%% Appendix E.21: `Process.owned` lists a listener or a socket where the
+%% process owns it, once, and not where the process only waits in an accept
+%% or a read of it, which the listener or the socket watches it for too;
+%% after a give, the new owner has the socket listed and the old one,
+%% waiting in a read of it, does not. A regression test: before each
+%% resource's row named its owner, every listener and socket that watched a
+%% process was listed as its, once for each monitor
+owned_lists_what_a_process_owns_test_() ->
+    [{timeout, 30, fun() -> {Owned, Expected} = owned_while_waiting(Case),
+                            ?assertEqual(Expected, Owned)
+                   end}
+     || Case <- [accept_of_another, accept_of_its_own, read_of_another, read_of_its_own, given]].
+
+%% What `Process.owned` answered, and what it is to answer, of the process
+%% Case has wait in an accept or a read: of a listener or a socket the
+%% entry process owns, of its own, or of a socket it gave to a keeper, of
+%% which the keeper's answer too. The resource has taken the wait once the
+%% waiting process is in its call and the resource waits.
+owned_while_waiting(Case) ->
+    {ok, Far} = gen_tcp:listen(0, [binary, {active, false}, {ip, loopback}]),
+    {ok, FarPort} = inet:port(Far),
+    Self = self(),
+    ok = ern_rt:run_main(
+           fun() ->
+               EntryProcess = self(),
+               Opened = opened_for_another(Case, FarPort),
+               Waiter = ern_rt:spawn(fun() -> waiting_in(Case, Opened, EntryProcess, FarPort) end,
+                                     <<"waiter">>),
+               {Resource, Keeper} = receive {waits_on, R, K} -> {R, K} end,
+               ok = ern_waits:calling(ern_rt:process_of(Waiter)),
+               ok = ern_waits:waiting(Resource),
+               Self ! {owned, owned_answers(Case, ern_rt:process_of(Waiter), Resource, Keeper)},
+               ern_rt:kill(Waiter)
+           end, <<"main">>, ern_helpers:quiet()),
+    gen_tcp:close(Far),
+    ern_waits:wait(owned).
+
+%% The listener or the socket the entry process opens, and so owns, for
+%% another process to wait on, and none where the waiter opens its own.
+opened_for_another(accept_of_another, _) ->
+    {'Right', Listener} = listen(0),
+    Listener;
+opened_for_another(read_of_another, FarPort) ->
+    {'Right', Socket} = connect(FarPort, 2000),
+    Socket;
+opened_for_another(_, _) ->
+    none.
+
+%% The waiter's wait, on Opened or on what it opens itself, the resource it
+%% waits on and its keeper, `none` but for a socket given, told the entry
+%% process first.
+waiting_in(accept_of_another, Listener, EntryProcess, _) ->
+    EntryProcess ! {waits_on, ern_rt:process_of(Listener), none},
+    accept_forever(Listener);
+waiting_in(accept_of_its_own, none, EntryProcess, _) ->
+    {'Right', Listener} = listen(0),
+    EntryProcess ! {waits_on, ern_rt:process_of(Listener), none},
+    accept_forever(Listener);
+waiting_in(read_of_another, Socket, EntryProcess, _) ->
+    EntryProcess ! {waits_on, ern_rt:process_of(Socket), none},
+    read_forever(Socket);
+waiting_in(read_of_its_own, none, EntryProcess, FarPort) ->
+    {'Right', Socket} = connect(FarPort, 2000),
+    EntryProcess ! {waits_on, ern_rt:process_of(Socket), none},
+    read_forever(Socket);
+waiting_in(given, none, EntryProcess, FarPort) ->
+    {'Right', Socket} = connect(FarPort, 2000),
+    Keeper = ern_rt:spawn(fun() -> receive _ -> 'Unit' end end, <<"keeper">>),
+    _ = (ern_named:function('ern@tcp', give))(Socket, ern_rt:process_of(Keeper)),
+    EntryProcess ! {waits_on, ern_rt:process_of(Socket), ern_rt:process_of(Keeper)},
+    read_forever(Socket).
+
+%% What `Process.owned` answered of the waiter, and of the keeper for a
+%% socket given, beside what it is to answer.
+owned_answers(given, Waiter, Socket, Keeper) ->
+    {{process_owned(Waiter), process_owned(Keeper)}, {[], [Socket]}};
+owned_answers(Case, Waiter, Resource, none) when Case =:= accept_of_its_own;
+                                                 Case =:= read_of_its_own ->
+    {process_owned(Waiter), [Resource]};
+owned_answers(_, Waiter, _, none) ->
+    {process_owned(Waiter), []}.
+
+%% Appendix E.21, E.28: a process that does not own a listener has an
+%% accept on it answered, a connection, and the listener has not yet taken
+%% its worker's end, so that it watches the process still: `Process.owned`
+%% of the process lists the socket it accepted and not the listener. The
+%% listener is suspended from before the connection until after the read.
+%% A regression test: before each resource's row named its owner, the
+%% process read as the listener's owner until the listener took the
+%% worker's end, and an evaluator that ended then lived on until the
+%% listener ended
+owned_once_an_accept_is_answered_test() ->
     Self = self(),
     ok = ern_rt:run_main(
            fun() ->
                {'Right', Listener} = listen(0),
                {'Right', Port} = port(Listener),
-               Acceptor = ern_rt:spawn_monitored(fun() -> accept_forever(Listener) end,
-                                                 fun(Down) -> {acceptor, Down} end,
-                                                 <<"acceptor">>),
-               ok = ern_waits:calling(ern_rt:process_of(Acceptor)),
-               ern_rt:kill(Acceptor),
-               receive {acceptor, _} -> ok end,
+               Pid = ern_rt:process_of(Listener),
+               EntryProcess = self(),
+               Start = fun() ->
+                           ern_rt:spawn(fun() ->
+                                            {'Right', Socket} = accept(Listener, 60000),
+                                            EntryProcess ! {accepted, ern_rt:process_of(Socket)},
+                                            ern_waits:forever()
+                                        end, <<"acceptor">>)
+                       end,
+               {Acceptor, _} = held_by_a_worker(Listener, Start),
+               true = erlang:suspend_process(Pid),
                %% waits in the host's code, the look's foreign code
-               {ok, First} = gen_tcp:connect("127.0.0.1", Port, [binary, {active, false}]),
-               Taken = gen_tcp:recv(First, 0, 5000),
-               {ok, Second} = gen_tcp:connect("127.0.0.1", Port, [binary, {active, false}]),
-               ok = gen_tcp:send(Second, <<"x">>),
-               {'Right', Socket} = accept_forever(Listener),
-               Self ! {accepts, {Taken, read_forever(Socket)}},
-               gen_tcp:close(First),
-               gen_tcp:close(Second)
+               {ok, Client} = gen_tcp:connect("127.0.0.1", Port, [binary, {active, false}]),
+               Socket = receive {accepted, S} -> S end,
+               Owned = process_owned(ern_rt:process_of(Acceptor)),
+               true = erlang:resume_process(Pid),
+               Self ! {owned, {Owned, [Socket]}},
+               gen_tcp:close(Client)
            end, <<"main">>, ern_helpers:quiet()),
-    ?assertEqual({{error, closed}, {'Right', <<"x">>}}, ern_waits:wait(accepts)).
+    {Owned, Expected} = ern_waits:wait(owned),
+    ?assertEqual(Expected, Owned).
+
+%% Appendix E.21: `Process.owned` itself.
+process_owned(Pid) ->
+    (ern_named:function('ern@process', owned))(Pid).
 
 %% Appendix E.18, report §8.6: a `readForever` whose caller has ended before
 %% it is answered is dropped as a `read` is, the bytes that arrive after it

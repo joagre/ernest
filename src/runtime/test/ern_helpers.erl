@@ -4,7 +4,8 @@
 %% unit out of the code table among them; a compiled module's interface
 %% forged; the messages of one tag a process's mailbox holds; a run's fault
 %% reports, sent the test and taken; the side of an Either; the options of
-%% a run whose standard output is let go; what EUnit has captured; an I/O
+%% a run whose standard output is let go; a child of a supervisor's group
+%% beside a sibling that faults; what EUnit has captured; an I/O
 %% server that keeps what it is given; a process of another node; a node's
 %% certificate forged; a document's fenced blocks, with the record of
 %% those a test checks; and an installation of Ernest made in a moment, with
@@ -12,7 +13,8 @@
 -module(ern_helpers).
 
 -export([run_dir/0, tmp/1, tmp/2, write/3, bound/1, loaded/2, unloaded/1, forge/2, taken/1,
-         reporter/0, reported/0, side/1, quiet/0, quiet/1, silent/0, captured_output/0,
+         reporter/0, reported/0, side/1, quiet/0, quiet/1, silent/0, supervised/1,
+         captured_output/0,
          device/0, device_bytes/1, far_process/0, forged_certificate/2, record_checked/3,
          blocks/1, record_of/1, installation/2]).
 
@@ -141,6 +143,21 @@ quiet(Options) ->
 -spec silent() -> map().
 silent() ->
     quiet(#{stderr => fun(_) -> ok end}).
+
+%% Report §6.9, Appendix E.22: Child run by a process of the run's as a
+%% child of a supervisor's group under `OneForAll`, beside a sibling that
+%% faults once Fault is called, so that the group asks Child to restart at
+%% its next wait: Child's address and Fault. The sibling waits in a module
+%% of the host's, which the look reads as foreign code.
+-spec supervised(fun(() -> term())) -> {ern_rt:address(), fun(() -> ok)}.
+supervised(Child) ->
+    Joined = ern_named:function('ern@supervisor', child),
+    Group = (ern_named:function('ern@supervisor', group))('OneForAll', 'Unlimited'),
+    Supervisor = ern_rt:spawn(Group, <<"supervisor">>),
+    Faulting = fun() -> receive fault -> ern_rt:fault(<<"boom">>) end end,
+    Sibling = ern_rt:spawn(Joined(Supervisor, Faulting), <<"sibling">>),
+    Fault = fun() -> ern_rt:process_of(Sibling) ! fault, ok end,
+    {ern_rt:spawn(Joined(Supervisor, Child), <<"child">>), Fault}.
 
 %% What EUnit has captured of the test's output so far, as UTF-8, asked of
 %% the test's group leader, which is EUnit's. EUnit's own ?capturedOutput

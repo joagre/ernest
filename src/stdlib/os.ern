@@ -187,6 +187,18 @@ foreign fn callLimited(address : Address(m), request : (Reply(a)) -> m) : Option
 foreign fn callUnlimited(address : Address(m), request : (Reply(a)) -> m) : Optional(a) =
     "ern_rt:call_unlimited/2"
 
+// Report Appendix E.23, E.21, §6.9: the same limited call for a read, whose
+// callee, where a restart ends the wait, is told after the request and
+// before the new run begins, and drops the read as one whose caller has
+// ended.
+foreign fn takeLimited(address : Address(m), request : (Reply(a)) -> m) : Optional(a) =
+    "ern_rt:take_limited/2"
+
+// Report Appendix E.23, E.21, §6.9: the same for a request that takes no
+// time, whose wait `Process.status` reads as not limited.
+foreign fn takeUnlimited(address : Address(m), request : (Reply(a)) -> m) : Optional(a) =
+    "ern_rt:take_unlimited/2"
+
 // Report Appendix E.23: the answer of a running program's process, or
 // `Left(Closed)` where it had ended or ended before it answered.
 fn closed(called : Optional(Either(Io.Error, a))) : Either(Io.Error, a) =
@@ -559,8 +571,10 @@ export fn resize(program : Address(ProgramMsg), size : Terminal.Size) : Either(I
 /// The host takes the program's output only while a read waits, so a program
 /// that no one reads waits on its output. Where `ms` milliseconds pass first
 /// the answer is `Left(Timeout)`, the program runs on, and what it writes
-/// meanwhile is the next read's. A read whose caller has ended before it is
-/// answered is dropped, and what it would have taken is the next read's.
+/// meanwhile is the next read's. A read whose caller has ended or restarted
+/// before it is answered is dropped, and what it would have taken is the next
+/// read's. A restart drops the read its process waits in before the new run
+/// begins.
 ///
 /// Each read after the one that answered the exit status answers it again: the
 /// program's process lives on until it is killed or its owner dies, and a read
@@ -583,14 +597,16 @@ export fn resize(program : Address(ProgramMsg), size : Terminal.Size) : Either(I
 /// // => Right(#(Os.Stderr(<<110, 111, 10>>), Os.Exited(1)))
 /// ```
 export fn read(program : Address(ProgramMsg), ms : Int) : Either(Io.Error, Output) =
-    timed(callLimited(program, fn(reply) = Read(=ms, =reply)), ms)
+    timed(takeLimited(program, fn(reply) = Read(=ms, =reply)), ms)
 
 /// The next piece of what the program wrote, and last its exit status, as
 /// `read` answers it without a time: it waits without a limit. A read whose
-/// caller has ended before it is answered is dropped, and what it would have
-/// taken is the next read's. Each read after the one that answered the exit
-/// status answers it again. It answers `Left(Closed)` once the program's
-/// process has ended, however it ended, before the read or while it waits.
+/// caller has ended or restarted before it is answered is dropped, and what
+/// it would have taken is the next read's. A restart drops the read its
+/// process waits in before the new run begins. Each read after the one that
+/// answered the exit status answers it again. It answers `Left(Closed)` once
+/// the program's process has ended, however it ended, before the read or
+/// while it waits.
 ///
 /// ### Errors
 ///
@@ -614,7 +630,7 @@ export fn read(program : Address(ProgramMsg), ms : Int) : Either(Io.Error, Outpu
 ///
 /// since 0.11.0
 export fn readForever(program : Address(ProgramMsg)) : Either(Io.Error, Output) =
-    closed(callUnlimited(program, ReadForever))
+    closed(takeUnlimited(program, ReadForever))
 
 /// Gives `bytes` to the program as its input, after what it was given before.
 /// It answers `Right(Unit)` once the program has taken them, waiting while the

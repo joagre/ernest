@@ -45,7 +45,8 @@
          held/4, is_never_given/1, is_started/1, is_address/1, spawn/2, caller_site/0,
          spawn_monitored/3, spawn_root/2, spawn_monitored_root/3, self/0,
          current/0, adapted/2, call/3, call/4, call_timed/3, call_forever/2, call_forever/3,
-         call_limited/2, call_unlimited/2, call_until_ended/2, close_until_ended/1, finished_by/2,
+         call_limited/2, call_unlimited/2, take_limited/2, take_unlimited/2, call_until_ended/2,
+         close_until_ended/1, finished_by/2,
          compute/4, answer/2, refuse/2,
          reply_process/1, is_reply/1,
          monitor/2, monitor_service/2, demonitor/1, kill/1, killed/2,
@@ -55,9 +56,9 @@
          status/1,
          writes_through/1, faults/1, termination/1, optional/1,
          expected/2, is_ernest/1, checker_for/3, source_begin/0, source_begin/1, source_end/0,
-         end_source/2,
-         opened/3, opened_file/2, forget_opened/1, spent/1, timed/0, untimed/0, at_receive/0,
-         peer_wait/1,
+         source_dropped/1, end_source/2,
+         opened/3, opened_file/2, given_owner/1, forget_opened/1, spent/1, timed/0, untimed/0,
+         at_receive/0, peer_wait/1,
          peer_waited/0,
          deadline/1, deadline/2, remaining/1, sleep/1,
          now/0, monotonic/0, monotonic_micros/0, entered_foreign/0, left_foreign/0,
@@ -216,8 +217,10 @@
 -define(TERMINATING, ern_terminating).
 %% report §8.6: what a system process, a listener, a socket or a running
 %% program holds that can still deliver, {{source, Holder}, Count}, and the
-%% processes the system modules opened, {{opened, Pid}}: few rows, so that
-%% the deadlock check reads them without reading every process's
+%% processes the system modules opened, {{opened, Pid}, Owner}: few rows, so
+%% that the deadlock check reads them without reading every process's;
+%% Appendix E.21, E.28: an opened process's owner, which Process.owned and
+%% an evaluator read (owned/1)
 -define(HELD, ern_held).
 %% report §6.9: each delivery a process started to a recipient,
 %% {{Recipient, Starter, Pid}}, ordered, so that a restart of the recipient
@@ -1005,16 +1008,29 @@ call_forever(Address, Request, Check) ->
 %% without a time of its own, whose request carries the time its callee
 %% answers within, and whose wait Process.status reads as limited; its
 %% answer, or None where the callee had ended or ends before it answers
-%% (until_answered/3).
+%% (until_answered/4).
 -spec call_limited(address(), fun((reply()) -> term())) -> 'None' | {'Some', term()}.
 call_limited(Address, Request) ->
-    until_answered(Address, Request, true).
+    until_answered(Address, Request, true, false).
 
 %% Report Appendix E.18, E.23, E.21: the same for a request that takes no
 %% time, whose wait Process.status reads as not limited.
 -spec call_unlimited(address(), fun((reply()) -> term())) -> 'None' | {'Some', term()}.
 call_unlimited(Address, Request) ->
-    until_answered(Address, Request, false).
+    until_answered(Address, Request, false, false).
+
+%% Report Appendix E.18, E.23, §6.9: the same call for a read and an
+%% accept, a request that takes what it is answered, whose callee is told
+%% where a restart ends the wait (left/2).
+-spec take_limited(address(), fun((reply()) -> term())) -> 'None' | {'Some', term()}.
+take_limited(Address, Request) ->
+    until_answered(Address, Request, true, true).
+
+%% Report Appendix E.18, E.23, §6.9: the same for a request that takes no
+%% time.
+-spec take_unlimited(address(), fun((reply()) -> term())) -> 'None' | {'Some', term()}.
+take_unlimited(Address, Request) ->
+    until_answered(Address, Request, false, true).
 
 %% Report Appendix E.18, E.23, §6.6: the call of a socket, a listener or a
 %% running program, which waits as callForever's does and answers None
@@ -1023,8 +1039,11 @@ call_unlimited(Address, Request) ->
 %% that ends; a fault its callee gives the caller is the caller's, as a
 %% system process's is (§12.1). Report §3.11: such a callee is of the
 %% caller's node, and one that ended with the program ends its caller with
-%% it, as callForever's callee does.
-until_answered(Address, Request, Limited) ->
+%% it, as callForever's callee does. Taking is whether the request takes
+%% what it is answered, and a restart after the request was sent, at the
+%% wait or at the ask counted before it (asked_before/0), is told its
+%% callee (left/2).
+until_answered(Address, Request, Limited, Taking) ->
     Since = monotonic(),
     Callee = process_of(Address),
     Reply = erlang:monitor(process, Callee, [{alias, demonitor}]),
@@ -1032,6 +1051,8 @@ until_answered(Address, Request, Limited) ->
     Answer = try
                  noted(Address, Request, Call),
                  forever_answer(Reply, none)
+             catch
+                 throw:'$ern_restart' when Taking -> restart
              after
                  settled(Reply)
              end,
@@ -1040,11 +1061,30 @@ until_answered(Address, Request, Limited) ->
         {fault, Cause} -> fault(Cause);
         {ended, ExitReason} -> ended_answer(reason(ExitReason));
         {restarted, _} -> 'None';
+        restart when Taking -> left(Callee, Reply);
         restart -> restart_asked()
     end.
 
 ended_answer('ProgramEnd') -> end_with_program();
 ended_answer(_) -> 'None'.
+
+%% Report Appendix E.18, E.23, §6.9: a read or an accept whose caller
+%% restarts before it is answered is dropped before the new run begins:
+%% the callee is told by the request's reply, which it holds, in a message
+%% the host orders after the request and before anything the new run
+%% sends. The callee drops the request as one whose caller has ended, and
+%% a message that names no request it holds, one answered or timed out
+%% first, or one an adapted address's function never sent, does nothing.
+%% Only a resource a system module opened is told, so that a process of
+%% the program's whose mailbox is of the library's message type takes no
+%% message outside it (§6.1).
+-spec left(pid(), reference()) -> no_return().
+left(Callee, Reply) ->
+    case is_opened(Callee) of
+        true -> Callee ! {'$ern_left', {Reply, current()}};
+        false -> ok
+    end,
+    restart_asked().
 
 %% Report Appendix E.18, E.21, §8.6: the other call private to Tcp, which
 %% Tcp.close and Tcp.closeListener make. Its callee never answers it: it
@@ -1163,7 +1203,7 @@ finished_by({Alias, _}, Finisher) ->
     Alias ! {Alias, finished_by, Finisher},
     ?UNIT.
 
-%% The wait of call_forever/3 and until_answered/3, on the answer or the
+%% The wait of call_forever/3 and until_answered/4, on the answer or the
 %% callee's end; or report §6.9, a restart asked of the caller (asked/2).
 forever_answer(Reply, Check) ->
     receive
@@ -3673,6 +3713,16 @@ source_end(Holder) ->
     end,
     ok.
 
+%% Report §8.6: Holder's count ended by another process, which may run as
+%% Holder ends its own count: the row deleted, which Holder's end then
+%% finds gone, so that the two cannot take the count below 0. A listener
+%% ends so the count of the worker of an accept it drops, one, as it kills
+%% the worker (ern_tcp).
+-spec source_dropped(pid()) -> ok.
+source_dropped(Holder) ->
+    try ets:delete(?HELD, {source, Holder}) catch _:_ -> true end,
+    ok.
+
 %% The answer to a request counted as a source, given before its count
 %% ends, so that no deadlock is found between the two (report §8.6), a
 %% socket's, a listener's or a program's; report §7.4, Appendix E.23: where
@@ -3700,10 +3750,11 @@ sources() ->
 %% the process it is linked to learns. Report Appendix E.21: it is a process
 %% of the program's too, listed by Process.live, known to Process.status and
 %% reported by Process.subscribeFaults, under Site, the function that opened
-%% it, and started by Owner, the process that asked for it (started_by/1).
+%% it, and started by Owner, the process that asked for it (started_by/1),
+%% which owns it until it is given to another (given_owner/1).
 -spec opened(pid(), binary(), pid()) -> ok.
 opened(Pid, Site, Owner) ->
-    try ets:insert(?HELD, {{opened, Pid}}) catch _:_ -> true end,
+    try ets:insert(?HELD, {{opened, Pid}, Owner}) catch _:_ -> true end,
     case launch_reaper() of
         none ->
             ok;
@@ -3717,6 +3768,15 @@ opened(Pid, Site, Owner) ->
 -spec opened_file(pid(), pid()) -> ok.
 opened_file(Pid, Owner) ->
     opened(Pid, ?OPEN_FILE_SITE, Owner).
+
+%% Report Appendix E.18, E.23, E.21: the calling process, a socket or a
+%% running program, given to Owner, which owns it from now on: its row
+%% names Owner, where it stands, for Process.owned and an evaluator to
+%% read (owned/1).
+-spec given_owner(pid()) -> ok.
+given_owner(Owner) ->
+    try ets:update_element(?HELD, {opened, erlang:self()}, {2, Owner}) catch _:_ -> true end,
+    ok.
 
 -spec forget_opened(pid()) -> ok.
 forget_opened(Pid) ->
@@ -3746,12 +3806,17 @@ spent(Owner) ->
     ok.
 
 opened() ->
-    try [Pid || [Pid] <- ets:match(?HELD, {{opened, '$1'}})] catch _:_ -> [] end.
+    try [Pid || [Pid] <- ets:match(?HELD, {{opened, '$1'}, '_'})] catch _:_ -> [] end.
 
 %% Whether Pid is a listener, a socket, a running program or an open file
 %% a system module opened (opened/3).
 is_opened(Pid) ->
     try ets:member(?HELD, {opened, Pid}) catch error:badarg -> false end.
+
+%% The owner of Pid, a process a system module opened, as its row names it
+%% (opened/3, given_owner/1), and none where it has no row.
+owner_of(Pid) ->
+    try ets:lookup_element(?HELD, {opened, Pid}, 2, none) catch error:badarg -> none end.
 
 %% Whether Pid is spent (spent/1).
 is_spent(Pid) ->
@@ -6051,8 +6116,9 @@ ended_from_outside(Site, ExitReason) ->
 %% what `Process.owned` and `Ets.ownedCount` answer of it (owned/1,
 %% owned_tables/1), but a running program whose program has exited and a
 %% socket whose connection has closed, which are spent (spent/1). What
-%% watches it and what it keeps are its own, and what is spent the runtime's
-%% table says, so the question reads no other process's state.
+%% watches it and what it keeps are its own, and whom a watcher's row names
+%% its owner and what is spent the runtime's table says, so the question
+%% reads no other process's state.
 is_owner() ->
     Self = erlang:self(),
     kept_alive_by(Self) =/= [] orelse owned_tables(Self) > 0.
@@ -6151,13 +6217,18 @@ owned_listed(Key, Item, Holds) ->
 %% watches its owner from before its address is given out until it is given
 %% to another (opened/3), and each process it started to end with it
 %% (ends_with_caller/1); none once it has ended, and none for a process of
-%% another node. What watches it and what it keeps are its own state, read
+%% another node. Such a resource watches a process too while that process
+%% waits in a read or an accept of it, and the host lists a watcher once
+%% for each monitor, so each watcher is read once, and kept where its row
+%% in the runtime's table names Pid its owner (owner_of/1). What watches it
+%% and what it keeps are its own state, and the rows the runtime's, read
 %% here, and no other process's.
 -spec owned(pid()) -> [pid()].
 owned(Pid) when node(Pid) =:= node() ->
     case erlang:process_info(Pid, [monitored_by, {dictionary, ?ENDING}]) of
         [{monitored_by, Watchers}, {_, Ending}] ->
-            [Watcher || Watcher <- Watchers, is_pid(Watcher), is_opened(Watcher)]
+            [Watcher || Watcher <- lists:usort(Watchers), is_pid(Watcher),
+                        owner_of(Watcher) =:= Pid]
                 ++ [Process || Process <- kept_items(Ending), erlang:is_process_alive(Process)];
         undefined ->
             []
