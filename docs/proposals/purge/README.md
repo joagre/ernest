@@ -1,6 +1,6 @@
 # Letting go of code
 
-What each file here is, and which is current. The plan's MVP 4.5, item 2.
+What each file here is, and which is current. The plan's MVP 4.7, item 2.
 
 | File | What it is | Status |
 |---|---|---|

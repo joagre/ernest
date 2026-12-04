@@ -48,7 +48,7 @@ before 0.12.0 is the file's as it stood at `75347fe9`, the same way.
 
 ---
 
-## MVP 4.5 (two requests to OTP, a decision on a listener, and what the line left), after the launch
+## MVP 4.5 (a request to OTP, a decision on a listener, and what the line left), after the launch
 
 The shell's second round, decided with the user on 2026-09-30 (the log's *The Shell's Second
 Round*) and decided again on 2026-10-30 against the attached shell (the log's *The Shell's Second
@@ -63,64 +63,8 @@ later. On 2026-11-21 those that only a built corner, a test or the host alone sh
 lines of [`known_issues.md`](known_issues.md), each naming the item it was (the log's *The
 Plan Sorted Against the Known Issues*).
 
-**The milestone has one release,** decided with the user on 2026-11-28: a minor once
-item 179 and the round are built, by `docs/reviews/release.md`'s step, so that there is
-one release review and what breaks a program breaks it once. Item 179's "release that
-drops the library" is this one, and item 167, which waits for OTP, holds it back for
-nothing.
-
-**Its deploy is the first from `site/deploy/`**, by that step, the site, the new Ernest,
-the server and the image together once ernest-httpd has released on it (the log's *The
-Site's Deployment Built*). Until then the site stays as it runs, Ernest 0.12.0
-under ernest-httpd 0.2.0, the user's word of 2026-12-01: ernest-httpd 0.3.0 is not
-deployed on its own.
-
-**ernest-epx releases at once after it**, the user's word of 2026-12-02 (the log's *The
-Template and ernest-epx on the Release's Day*): once the release is out, ernest-epx's
-session is asked for a release of its own, its first step the template's tag that item
-197 asks for, since its first user types `make install` there that day. Its session was
-told so on 2026-12-02, the user's word (*ernest-epx Told of Its Release*). ernest-httpd
-takes that tag at its own next release, as it takes any.
-ernest-http, which item 179 makes, releases on the new Ernest, its floor, before
-ernest-httpd, whose manifest names `http`, the user's word of 2026-12-02 (*ernest-http
-Before ernest-httpd*).
-
-Ernest's session deploys the server from its release archive
-by its README, as a stranger does, and files what it meets on that tracker. Step 5's quote
-of `ern config`'s refusal of `--listen` follows issue 3's text, built after 0.12.0, and
-the smoke test is tried from the installation, with no unpacked archive, a gap there the
-first issue filed. Step 8's quote of the server's `listening on` lines follows the form
-of the ernest-httpd release installed, which says the listener's kind after the port from
-the release after 0.2.0, 0.3.0, out since 2026-11-30. Step 6's sentence on a key that is not the certificate's follows
-item 180, with the server's words for the refusal.
-
-The README's quotes of the server's errors, `Io.Denied` at a port below 1024 and `make
-smoke`'s `failed:` lines, follow the words of the release installed, which writes an
-`Io.Error` by `Io.errorText` from the release after 0.3.0.
-
-**The site's largest file is bound at 419,430 bytes**, decided with the user on 2026-12-03
-(the log's *What the Release Waits For Beside Its Review*): the two `tls` listeners take
-64 connections each where they took 80, so that 128 connections of five times the file
-stay within 256 MiB (`site/deploy/README.md`). `report/language.html` was 325,177 at
-0.12.0 against the 335,544 the 80 allowed, and about 334,700 by the report's growth
-since. The file is measured with `make site` once the round's last sentence is in, and
-the machine's `node/config.json` takes the number at the release's deploy.
-
-**Before the tag, beside the review** (`docs/reviews/release.md`), the user's word of
-2026-12-03:
-- a candidate archive of the release's commit is tried by the four sessions beside
-  Ernest's, each running its own tests on it and filing what it meets, since `Http` leaves
-  the toolchain, the form's version is 4, a fault is met at a `receive` alone and a
-  member's name changed, and no reader finds what a program meets;
-- nodes of the candidate exchange code and calls across a network, on the two machines
-  kept for that, since the form's version and a call's wait changed and no step of the
-  review runs two machines;
-- the fresh clone's `make test-full` passes with no test run again: item 204 reads the
-  socket buffer's test, and the terminal's test that failed once (the known issues) is
-  read where it fails in the clone;
-- the release's note is gathered from the lines the items of this milestone hold for it;
-- and on the release's day each built issue of the tracker is closed by a comment that
-  names the release, issues 22 and 38 with ernest-http named.
+**The milestone ends with its release, 0.13.0, and the deploy after it**, their steps in
+order under *The release*, after the items.
 
 **The items stand in the order they are taken**, decided with the user on 2026-11-28 (the
 log's *MVP 4.5's Order*), each pair of items read for whether one needs what the other
@@ -139,40 +83,19 @@ before whatever is in hand then. An item that closes moves to *Closed*.
 
 | | Item | Where it stands | What it waits for |
 |---|---|---|---|
-| 1 | 179, `Http` becomes a package | Ernest's side built, and the package built in ernest-http, at its `f951160`, unpushed | the milestone's release, for step 4 and the check of the package's archive |
+| 1 | 179, `Http` becomes a package | Ernest's side built, and the package built in ernest-http, at its `f951160`, unpushed | the milestone's release, for step 4 of the item and the check of the package's archive |
 | 2 | 199, a foreign value's text | built | the milestone's release, which closes it |
 | 3 | 198, a log line captured with no time | built | the milestone's release, which closes it |
-| 4 | 185, the shell's cap read | not begun | its date, around 2027-01-28 |
-| 5 | 183, `ern doc --man` writes its pages under `man3/` | built | the milestone's release, which closes it |
-| 6 | 182, a type's example and its module's told apart by `ern test` | built | the milestone's release, which closes it |
-| 7 | 186, a file read through one open | built | the milestone's release, which closes it |
-| 8 | 4, whether `Tcp` hands a listener over | not begun | ernest-httpd's proposal for new code while it serves |
-| 9 | the round, items 176 and 177, an area at a time, each with the items under it in the order they stand | open since 2026-12-03, in its first area | |
-| 9a | Processes, with item 174 | its families decided; item 174 built, waiting on the release; item 113 closed | |
-| 9b | The language's rules, with items 200, 169, 170, 171 and 201 | its families and principle 2's text decided; items 200, 169, 170 and 171 built, waiting on the release; item 181 closed; item 201 built, waiting on the release | |
-| 9c | The library, with items 175, 202, 204, 205, 206, 207, 210 and 212 | its families decided; items 202, 206, 207 and 210 built, waiting on the release; item 212 closed; item 175 decided, being built | |
-| 9d | The toolchain, the shell and the documents, with items 208, 209, 211, 172, 173 and 203 | its family of an error's help decided, before the library's area closed, for issues 16 and 19; items 208, 209 and 211 built, waiting on the release | |
-| 10 | 167, the map's square | its report to OTP written, to be filed on 2026-12-28 (`docs/otp_bugs.md`) | OTP's answer to report 28 |
-| 11 | 2, what a purge needs | the forms kept compact built, what could still be built measured, its proposal maturing with a recommendation | the milestone's end, where it is decided with the user |
-| 12 | the release | | item 179 and the round built, every issue of the tracker answered, and `language_feedback.md` empty, the release review's entries decided before the tag |
-
-**Every issue of Ernest's tracker is answered before the release**, the user's word of
-2026-12-03 (the log's *The Release's Ask, Five Issues Read*): built for it, or closed with
-its verdict. One is neither yet: issue 20, item 175, decided and being built (*What
-`Markdown` Gives a Tool That Reports a Line*). Issue 52 is
-item 210's (*A Pattern Matches Code Points*). Issues 16 and 19 are item 208's, decided with their family (*The Round's Error Help Family*). Issue 48
-is closed with its verdict (*The Round's System Modules Family*). Issues 22 and 38 are
-`Http`'s, built in ernest-http, and close when the release is out, each with a comment
-that the library and the fix are ernest-http's. Every other open issue is built and
-closes when the release is out.
-
-**[`language_feedback.md`](language_feedback.md) is empty at the tag**, the user's word of
-2026-12-04 (the log's *The Release With No Feedback Left*): each entry decided as a
-report change, an item, a line of the known issues or a drop. Of its seven entries, six
-are the toolchain area's family and 261 is item 4's; entries 313 and 320 left the file on
-2026-12-04, decided as MVP 4.7's item 1 and as item 175. An
-entry a build of the round adds is decided in its area, and the release review's in a
-family of their own between the review and the tag.
+| 4 | 183, `ern doc --man` writes its pages under `man3/` | built | the milestone's release, which closes it |
+| 5 | 182, a type's example and its module's told apart by `ern test` | built | the milestone's release, which closes it |
+| 6 | 186, a file read through one open | built | the milestone's release, which closes it |
+| 7 | 4, whether `Tcp` hands a listener over | not begun | ernest-httpd's proposal for new code while it serves |
+| 8 | the round, items 176 and 177, an area at a time, each with the items under it in the order they stand | open since 2026-12-03, in its first area | |
+| 8a | Processes, with item 174 | its families decided; item 174 built, waiting on the release; item 113 closed | |
+| 8b | The language's rules, with items 200, 169, 170, 171 and 201 | its families and principle 2's text decided; items 200, 169, 170 and 171 built, waiting on the release; item 181 closed; item 201 built, waiting on the release | |
+| 8c | The library, with items 175, 202, 204, 205, 206, 207, 210 and 212 | its families decided; items 202, 206, 207 and 210 built, waiting on the release; item 212 closed; item 175 decided, being built | |
+| 8d | The toolchain, the shell and the documents, with items 208, 209, 211, 172, 173 and 203 | its family of an error's help decided, before the library's area closed, for issues 16 and 19; items 208, 209 and 211 built, waiting on the release | |
+| 9 | the release | | *The release*'s step 1 |
 
 **The round is in hand**, opened on the user's word of 2026-12-03 (the log's *The Round
 Opens, and Its Processes Family*). Its Processes area and the language's rules are done:
@@ -183,9 +106,6 @@ decided (*The Round's Library Functions Family*, *The Round's System Modules Fam
 items 202, 206, 207 and 210 are built. The toolchain's family of an error's help is decided
 (*The Round's Error Help Family*), and items 208, 209 and 211 are built. Item 175 is decided
 and being built.
-
-Items 179, 199, 198, 183, 182, 186, 174, 169, 200, 170, 171, 201, 202, 206, 207, 208,
-209, 210 and 211 wait on the release, item 185 on its date and item 4 on ernest-httpd's proposal.
 
 ### First, `Http` as a package
 
@@ -301,14 +221,6 @@ of the host's.
   `Io.log` writes no time (E.1), and ernest-httpd's session was told that day. What is
   left is the release's: its note says that a captured log line has no time, and issue 43
   is answered when the release is out.
-- **185. The shell's cap read**, moved from ernest-httpd's plan by item 184 (the log's
-  *The Site's Deployment Built*, and that repository's log's *The shell's cap at 40*),
-  taken around 2027-01-28. The server's journal is read as `httpd` through the rule of
-  `sudo`, for the lines of the server's design's *The sessions* that a shell's start or
-  refusal writes: the shells turned away at 40, whether 20 would have held, by the starts
-  made while 20 or more ran, and the most at once. `shell.most-at-once` in
-  `site/deploy/config.json` and the slice's `CPUQuota` are sized again from them, with the
-  machine's size, which the user decides that day, 8 GB or 4.
 - **183. `ern doc --man` writes its pages under `man3/`**, issue 18 of Ernest's tracker,
   ernest-epx's, taken with the user on 2026-11-29 (the log's *The Applications' Eighteen
   Issues, Read*). A page stood in the directory its module's `.erc` has, where `man -M`
@@ -766,64 +678,102 @@ Item 176's *the toolchain*, item 177's other families and the parts 0.11.0 left 
   `ern_build:sweep_pages/5` by item 183's build. To decide with the user: §11.4 says that
   a doc root is one source root's, or the sweep takes a project's own pages alone.
 
-### Last
+### The release
 
-Item 167, so that OTP's answer to its report may come first, and item 2, whose proposal
-matures until the milestone's end.
+The milestone has one release, 0.13.0, a minor, decided with the user on 2026-11-28 so
+that there is one release review and what breaks a program breaks it once. It is item
+179's "release that drops the library". `docs/reviews/release.md` owns how each of its
+steps is run; what stands here is this release's own, in the order it is taken. A push, a
+publication, a message that asks another session for work, and the deploy each wait for
+the user's word. The milestone closes once the site is deployed: items 2, 167 and 185,
+which no step waits for, went to MVP 4.7 on 2026-12-04 (the log's *The Release's Steps in
+One Place*).
 
-- **167. The map's square**, found 2026-11-22 by MVP 4.4's item 3 (the log's *The Raise's
-  Walk Reported* and *The Sentence Alone for the Square*). A raise reads a recursion
-  beneath it whole, OTP's defect (`docs/otp_bugs.md`, report 28), so `List.map` over 80,000
-  texts that `String.toInt` refuses takes 2.7 seconds, against 5 milliseconds where each is
-  an integer. §10 states the cost. Where a release of OTP that Ernest requires bounds the
-  walk, the item closes on a log line. Report 28 is the user's to file, taken up on
-  2026-11-23, and the wait for OTP's answer begins with the filing.
+**1. What it waits for.** The review starts once item 179 and the round are built and
+item 4 is decided, against E.0 alone where ernest-httpd has written no proposal by then.
+The tag waits besides for two things:
+- every issue of Ernest's tracker answered, the user's word of 2026-12-03 (the log's *The
+  Release's Ask, Five Issues Read*): built for the release, or closed with its verdict.
+  One is neither yet: issue 20, item 175, decided and being built (*What `Markdown` Gives
+  a Tool That Reports a Line*). Issue 52 is item 210's (*A Pattern Matches Code Points*),
+  issues 16 and 19 are item 208's, decided with their family (*The Round's Error Help
+  Family*), and issue 48 is closed with its verdict (*The Round's System Modules
+  Family*). Issues 22 and 38 are `Http`'s, built in ernest-http. Every other open issue
+  is built;
+- [`language_feedback.md`](language_feedback.md) empty at the tag, the user's word of
+  2026-12-04 (*The Release With No Feedback Left*): each entry decided as a report
+  change, an item, a line of the known issues or a drop. Of its seven entries, six are
+  the toolchain area's family and 261 is item 4's; entries 313 and 320 left the file on
+  2026-12-04, decided as MVP 4.7's item 1 and as item 175. An entry a build of the round
+  adds is decided in its area, and the release review's in a family of their own between
+  the review and the tag.
 
-  To decide with the user otherwise, between two mechanisms and neither. The primitives
-  that answer a refusal the host raises check first, `String.toIntBase`, `Bytes.fromHex`
-  and `Float.div`: a refusal then takes no raise, each conversion that succeeds pays a
-  scan, and `Json.parse` and a foreign function's raise stay. Or `List`'s recursions
-  become loops, which covers every raise in a function `List` calls and leaves a program's
-  own recursion. Neither closes the square, and each is weighed against E.0 rule 1 and
-  against keeping no code only for speed.
+**2. Before the tag.** The review, `docs/reviews/release.md`'s steps 1 to 4 and 6, and
+beside it, the user's word of 2026-12-03 (the log's *What the Release Waits For Beside Its
+Review*):
+- nodes of the release's commit exchange code and calls across a network, on the two
+  machines kept for that, since the form's version and a call's wait changed and no step
+  of the review runs two machines;
+- the fresh clone's `make test-full` passes with no test run again: item 204 reads the
+  socket buffer's test, and the terminal's test that failed once (the known issues) is
+  read where it fails in the clone;
+- the site's largest file is measured with `make site` once the round's last sentence is
+  in, against its bound of 419,430 bytes: the two `tls` listeners take 64 connections each
+  where they took 80, so that 128 connections of five times the file stay within 256 MiB
+  (`site/deploy/README.md`). `report/language.html` was 325,177 bytes at 0.12.0 against
+  the 335,544 the 80 allowed, and about 334,700 by the report's growth since;
+- the release's note, `CHANGES.md`'s section, is gathered from the lines each item holds
+  for it under *What is left is the release's*: items 179 (its step 4), 199, 198, 183,
+  182, 186, 174, 200, 169, 170, 171, 201, 202, 206, 207, 210, 175, 208, 209 and 211, and
+  any item the round builds after them.
 
-- **2. What a purge needs**, a proposal first, added with the user on 2026-11-16 (the
-  log's *A Purge Needs Sight*) and widened on 2026-11-29 (*A Purged Unit Comes Back on Its
-  Call*): a way for a node to hold less of the code no one uses (§11.2 *What a node holds*).
-  The reading was made on 2026-11-29 (*The Purge's Reading*), and its answers are
-  [`proposals/purge/proposal.md`](proposals/purge/proposal.md)'s, with the probes beside it.
-  The proposal is written for a reader who knows the BEAM, short and in the host's own
-  terms.
+The four sessions beside Ernest's try no candidate before the tag: each runs its own tests
+on the published release, at step 5.
 
-  The forms kept compact are built, decided with the user that day (*The Forms Kept
-  Compact*, *Each Definition Encoded Alone*, *Each Definition Encoded Alone, Built*): a
-  unit no file holds keeps each definition's forms encoded, a definition decoded when a
-  peer's request or an arrival's link reads it, which returned 70 to 80% of such a unit's
-  memory, and the proposal's numbers are written for it.
+**3. The tag**, by `docs/reviews/release.md`'s step 5: the `since` of each new export, the
+signed tag, the archive and its checksum, and `make version V=0.14.0`. The push of `main`
+and the tag, the release on GitHub, and the About text wait for the user's word.
 
-  The proposal matures, decided with the user on 2026-12-02 (*Item 2 Matures to the
-  Milestone's End*): nothing more is built now, and the item is taken at the milestone's
-  end and decided then, from the proposal's *What this proposes*. It stood first from
-  2026-11-29 (*Item 2 First*), its let-go waiting from that day (*A Let-Go Waits*).
+**4. Once it is published.** Each built issue of Ernest's tracker is closed by a comment
+that names the release, issues 22 and 38 with a comment that the library and the fix are
+ernest-http's. *Where we are* and the table of milestones name Ernest 0.13.0.
 
-  To decide with the user then, three things that could still be built, each with the
-  session's recommendation. The row keeps each definition's form once, which returns 4 to
-  5% of what a unit no file holds costs and adds no mechanism: recommended. Forms kept once
-  by hash across a module's versions, 15 to 27% for a table and a count: not now. A let-go,
-  a unit no process runs deleted and purged and loaded again at its next call, 23 to 29%
-  against the machinery the proposal's *What a let-go gives back* names: not recommended.
-  None changes what a user meets, a node that grows and is restarted, and none moves the
-  host's counts of module names, export entries, function entries and atoms (§11.2).
+**5. The other repositories, in turn**, the user's word of 2026-12-04 (the log's *The
+Sessions Try the Release, Not a Candidate*), each session started by the user, its own
+tests run on the published release:
+1. ernest-template's session is told that 0.13.0 is out and pointed at an installation,
+   and makes a release of its own, pushed: the tag item 197 asks for, since ernest-epx's
+   first user types `make install` there (*The Template and ernest-epx on the Release's
+   Day*).
+2. ernest-http, ernest-httpd and ernest-epx are asked to take the files the template
+   gives them at that tag, as a copy takes any tag.
+3. ernest-http, which item 179 makes, readies its release on its floor, its archive first
+   tried by Ernest's session as item 179 says, and releases before ernest-httpd, whose
+   manifest names `http` (*ernest-http Before ernest-httpd*). Its head, `f951160`, waits
+   unpushed until then.
+4. ernest-httpd and ernest-epx release. ernest-httpd's session is told of the release's
+   archive, `readRange` gone (item 186); ernest-epx's was told on 2026-12-02 that it
+   releases on 0.13.0 (*ernest-epx Told of Its Release*).
 
-  The proposal gained on 2026-12-02 how long a node lasts, when old content gets a new
-  name, an arrival named by its content being not proposed (*No Name Made From an Arrival's
-  Content*), what a version shares with the one before, measured (*Forms Kept Once Return a
-  Let-Go's Worth*), and why a remake has another md5 than the build's (*A Remake's md5
-  Follows the Locals' Names*).
-
-  Two decisions for the user stand with it: whether the contradiction in the documentation
-  of `erlang:check_process_code/3` is filed as a report of `docs/otp_bugs.md`, and whether
-  a token of the runtime's own is weighed.
+**6. The deploy**, the first from `site/deploy/` (the log's *The Site's Deployment
+Built*), once ernest-httpd has released on 0.13.0: the site built from the tag, the new
+Ernest, the server and the image together, by `site/deploy/README.md`'s *A new Ernest*,
+*A new server*, *A new site* and *A changed configuration*. Until then the site stays as
+it runs, Ernest 0.12.0 under ernest-httpd 0.2.0, the user's word of 2026-12-01:
+ernest-httpd 0.3.0 is not deployed on its own.
+- The machine's `node/config.json` takes `limits.connections` at 64 where it holds 80,
+  so that the largest file measured at step 2 stays within its bound.
+- Ernest's session installs the server from its release archive as the server's README
+  tells a stranger, its first outside user (*The Site's Deployment Comes to Ernest*), and
+  files what it meets on ernest-httpd's tracker. The smoke test is tried from the
+  installation, with no unpacked archive, a gap there the first issue filed.
+- `site/deploy/README.md` is written to the releases installed: step 5's quote of `ern
+  config`'s refusal of `--listen`, issue 3's text, built after 0.12.0; step 6's sentence
+  on a key that is not the certificate's, item 180, with the server's words for the
+  refusal; step 8's `listening on` lines, which say the listener's kind after the port
+  from ernest-httpd 0.3.0, out since 2026-11-30; and step 8's `Io.Denied` at a port below
+  1024 and step 11's `make smoke` `failed:` lines, which ernest-httpd writes as an
+  `Io.Error` by `Io.errorText` from its release after 0.3.0.
 
 ### Closed
 
@@ -868,7 +818,7 @@ matures until the milestone's end.
   configuration with its `shell` and a rule of `sudo` among them, and `make test-site`
   holds what the configuration, the unit, the image and the steps must agree on with the
   site. The user installs the rule by step 8 of `site/deploy/README.md`, and the
-  release's deploy is the first from here (MVP 4.5's opening).
+  release's deploy is the first from here (MVP 4.5's *The release*).
 - **3. A request to OTP that `os:set_signal/2` take `sigint`**, closed 2026-11-30 (the
   log's *The Interrupt Was Asked of OTP in 2021* and *The Interrupt's Request Is Left With
   OTP*). The request stands at OTP as
@@ -890,7 +840,7 @@ matures until the milestone's end.
   `listenTls` answers `key.pem: not the certificate's key` where a signature made with the
   key does not verify under the certificate's, before a port is opened, and E.18 states the
   check and its cost. `site/deploy/README.md`'s step 6 follows at the release's deploy
-  (MVP 4.5's opening).
+  (MVP 4.5's *The release*).
 - **178. An abandoned line's end drawn in its order**, closed 2026-11-30 (the log's *An
   Abandoned Line's End Drawn by the Reader*), the release review's *E2 1*. The reader has
   the screen end a line `C-c` abandons, by a call, before it tells the session, and the
@@ -984,13 +934,56 @@ matures until the milestone's end.
 
 ---
 
-## MVP 4.7 (`:trace f`), after MVP 4.5
+## MVP 4.7 (`:trace f`, what a purge needs, the map's square and the shell's cap read), after MVP 4.5
 
-Moved out of MVP 4.5 with the user on 2026-12-04 (the log's *The Trace After MVP 4.5*):
-nothing waits for it, no one has asked for it, and it is the one new mechanism the
-round held, before a release that already changes much. Whether and when it is built is
-decided as this milestone opens, after MVP 4.5's item 2, since a node that lets go of a
-version changes what "every version the node holds" means.
+Item 1 moved out of MVP 4.5 with the user on 2026-12-04 (the log's *The Trace After MVP
+4.5*): nothing waits for it, no one has asked for it, and it is the one new mechanism the
+round held, before a release that already changes much. Items 2, 167 and 185 followed it
+that day, since none is tied to MVP 4.5's release (*The Release's Steps in One Place*).
+
+Item 2 is taken first. Whether and when item 1 is built is decided after it, since a node
+that lets go of a version changes what "every version the node holds" means. Item 167
+waits for OTP's answer to report 28, to be filed on 2026-12-28 (`docs/otp_bugs.md`), and item
+185 for its date, around 2027-01-28.
+
+- **2. What a purge needs**, a proposal first, added with the user on 2026-11-16 (the
+  log's *A Purge Needs Sight*) and widened on 2026-11-29 (*A Purged Unit Comes Back on Its
+  Call*): a way for a node to hold less of the code no one uses (§11.2 *What a node holds*).
+  The reading was made on 2026-11-29 (*The Purge's Reading*), and its answers are
+  [`proposals/purge/proposal.md`](proposals/purge/proposal.md)'s, with the probes beside it.
+  The proposal is written for a reader who knows the BEAM, short and in the host's own
+  terms.
+
+  The forms kept compact are built, decided with the user that day (*The Forms Kept
+  Compact*, *Each Definition Encoded Alone*, *Each Definition Encoded Alone, Built*): a
+  unit no file holds keeps each definition's forms encoded, a definition decoded when a
+  peer's request or an arrival's link reads it, which returned 70 to 80% of such a unit's
+  memory, and the proposal's numbers are written for it.
+
+  The proposal matures, decided with the user on 2026-12-02 (*Item 2 Matures to the
+  Milestone's End*): nothing more is built now. It moved to this milestone on 2026-12-04
+  (*The Release's Steps in One Place*), and is taken first and decided, from the
+  proposal's *What this proposes*. It stood first from 2026-11-29 (*Item 2 First*), its
+  let-go waiting from that day (*A Let-Go Waits*).
+
+  To decide with the user, three things that could still be built, each with the
+  session's recommendation. The row keeps each definition's form once, which returns 4 to
+  5% of what a unit no file holds costs and adds no mechanism: recommended. Forms kept once
+  by hash across a module's versions, 15 to 27% for a table and a count: not now. A let-go,
+  a unit no process runs deleted and purged and loaded again at its next call, 23 to 29%
+  against the machinery the proposal's *What a let-go gives back* names: not recommended.
+  None changes what a user meets, a node that grows and is restarted, and none moves the
+  host's counts of module names, export entries, function entries and atoms (§11.2).
+
+  The proposal gained on 2026-12-02 how long a node lasts, when old content gets a new
+  name, an arrival named by its content being not proposed (*No Name Made From an Arrival's
+  Content*), what a version shares with the one before, measured (*Forms Kept Once Return a
+  Let-Go's Worth*), and why a remake has another md5 than the build's (*A Remake's md5
+  Follows the Locals' Names*).
+
+  Two decisions for the user stand with it: whether the contradiction in the documentation
+  of `erlang:check_process_code/3` is filed as a report of `docs/otp_bugs.md`, and whether
+  a token of the runtime's own is weighed.
 
 - **1. `:trace f`**: each call of `f` on the node and each return printed at the
   operator's prompt, with a bound a busy node needs, as Erlang's `recon_trace` has one.
@@ -1005,6 +998,31 @@ version changes what "every version the node holds" means.
   is the tool, it writes a value at a type variable by its representation, and its design
   has yet to say how the error a print meets, `Io.debug needs a.show, which firstOf does
   not declare`, leads its reader to it.
+
+- **167. The map's square**, found 2026-11-22 by MVP 4.4's item 3 (the log's *The Raise's
+  Walk Reported* and *The Sentence Alone for the Square*). A raise reads a recursion
+  beneath it whole, OTP's defect (`docs/otp_bugs.md`, report 28), so `List.map` over 80,000
+  texts that `String.toInt` refuses takes 2.7 seconds, against 5 milliseconds where each is
+  an integer. §10 states the cost. Where a release of OTP that Ernest requires bounds the
+  walk, the item closes on a log line. Report 28 is the user's to file, taken up on
+  2026-11-23, and the wait for OTP's answer begins with the filing.
+
+  To decide with the user otherwise, between two mechanisms and neither. The primitives
+  that answer a refusal the host raises check first, `String.toIntBase`, `Bytes.fromHex`
+  and `Float.div`: a refusal then takes no raise, each conversion that succeeds pays a
+  scan, and `Json.parse` and a foreign function's raise stay. Or `List`'s recursions
+  become loops, which covers every raise in a function `List` calls and leaves a program's
+  own recursion. Neither closes the square, and each is weighed against E.0 rule 1 and
+  against keeping no code only for speed.
+
+- **185. The shell's cap read**, moved from ernest-httpd's plan by item 184 (the log's
+  *The Site's Deployment Built*, and that repository's log's *The shell's cap at 40*),
+  taken around 2027-01-28. The server's journal is read as `httpd` through the rule of
+  `sudo`, for the lines of the server's design's *The sessions* that a shell's start or
+  refusal writes: the shells turned away at 40, whether 20 would have held, by the starts
+  made while 20 or more ran, and the most at once. `shell.most-at-once` in
+  `site/deploy/config.json` and the slice's `CPUQuota` are sized again from them, with the
+  machine's size, which the user decides that day, 8 GB or 4.
 
 ---
 
@@ -1070,4 +1088,5 @@ version changes what "every version the node holds" means.
 | Ernest 0.11.0 | the release of packages, and of the language, the library and the toolchain held against each other, with the release review before it | 2026-11-26 | tag `v0.11.0` | the log's *Ernest 0.11.0* |
 | Ernest 0.12.0 | the release of what a first program meets, and of a server's edges, with the release review before it | 2026-11-29 | tag `v0.12.0` | the log's *Ernest 0.12.0* |
 | MVP 4.18 | what ernest-httpd's review found of security, the release of 0.12.0, the three applications' releases on it, the site live at ernest-lang.org and the announcement: the launch; a decision on which libraries become packages; three faults that vanish, from the known issues; three lines of the release review before 0.11.0 that a first reader meets; the site's `/robots.txt` and `/sitemap.xml`; the six entries of the feedback that a first hour meets, decided; a test of the nodes' that fails about one full run in four, diagnosed; the applications' eighteen issues, read; and the old site's repository archived | 2026-11-29 | Ernest 0.12.0, tag `v0.12.0` | the log's *MVP 4.18 Is Done* and its entries from 2026-11-23 to 2026-11-29 |
-| MVP 4.5 | the shell's second round, two requests to OTP, for what a purge needs and for the interrupt, a decision on a listener handed over, and what the line of 2026-11-19 left after the launch: six items of MVP 4.16, a test from the known issues' sort, the library bench's rows each in a process of its own from MVP 4.4's item 2, the map's square from its item 3, five decisions from its item 4, a call's wait under a backlog, what `Markdown` gives a tool that reports a line, the 36 entries of the feedback file that the full review left, the 21 of the release review before 0.11.0, two a build added and three of the release review before 0.12.0, decided in one round with the review before 0.11.0's 54 questions where the report is true and the lines the review before 0.12.0 filed, an abandoned line's end in the shell, `Http` as a package and a package installed once, and five of the applications' issues: a key that is not the certificate's refused by `listenTls`, a declaration that a package's modules alone see, `ern test`'s names for a type's example and its module's, `ern doc --man`'s `man3/`, and a log line captured with no time; ernest-httpd a server for anyone, with ernest-lang.org's deployment moved to Ernest; and string interpolation, with the repositories rewritten by it | | | above |
+| MVP 4.5 | the shell's second round, a request to OTP for the interrupt, a decision on a listener handed over, and what the line of 2026-11-19 left after the launch: six items of MVP 4.16, a test from the known issues' sort, the library bench's rows each in a process of its own from MVP 4.4's item 2, five decisions from its item 4, a call's wait under a backlog, what `Markdown` gives a tool that reports a line, the 36 entries of the feedback file that the full review left, the 21 of the release review before 0.11.0, two a build added and three of the release review before 0.12.0, decided in one round with the review before 0.11.0's 54 questions where the report is true and the lines the review before 0.12.0 filed, an abandoned line's end in the shell, `Http` as a package and a package installed once, and five of the applications' issues: a key that is not the certificate's refused by `listenTls`, a declaration that a package's modules alone see, `ern test`'s names for a type's example and its module's, `ern doc --man`'s `man3/`, and a log line captured with no time; ernest-httpd a server for anyone, with ernest-lang.org's deployment moved to Ernest; and string interpolation, with the repositories rewritten by it | | | above |
+| MVP 4.7 | `:trace f`, and from MVP 4.5 what a purge needs, the map's square and the shell's cap read | | | above |
