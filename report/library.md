@@ -1273,6 +1273,8 @@ A table's rows are its lines to a blank line or one that begins another block; a
 
 `located` answers each heading, paragraph, code block, thematic break, HTML block and table, in the order the text holds them, those in a block quote or a list among them, each with the number of its first line, counted from 1. A code block's first line is its code's, and one with no code has its opening fence's. A code block's lines and an HTML block's stand on consecutive lines from it.
 
+`text` is the inlines' plain text: the characters of a text and of a code span as they stand, what emphasis and strong emphasis hold, a link's text without its URL, and a space for a hard line break.
+
 ```
 type Inline = Text(String) | CodeSpan(String) | Emphasis(List(Inline)) | Strong(List(Inline))
   | Link(text : List(Inline), url : String) | Break
@@ -1290,6 +1292,7 @@ Markdown.located : (String) -> List(#(Int, Block))
 Markdown.render : (List(Block), Int, Output) -> List(String)
 Markdown.roff : (List(Block), Manual) -> List(String)
 Markdown.firstSentence : (List(Block)) -> List(Inline)
+Markdown.text : (List(Inline)) -> String
 ```
 
 ### Appendix G.3. `libs/ansi` (namespace `Ansi`)
