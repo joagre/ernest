@@ -49,6 +49,45 @@ nested_choice_test() ->
                                     {choice, body, [<<" ">>, Body],
                                      {nest, 4, [hardline, Body]}}])).
 
+%% report §11.6: a result choice takes its first layout where the line
+%% fits it whole up to the first line break after it, and a block_result
+%% where that line ends in a brace too; a bracket around a result choice
+%% reads it flat, and a bracket inside the one around it reads it as a
+%% place where the line may end
+result_choice_test() ->
+    Result = fun(Kind, Type) ->
+                 {choice, Kind, [<<" : ">>, Type], {nest, 4, [hardline, <<": ">>, Type]}}
+             end,
+    Long = binary:copy(<<"t">>, 92),
+    ?assertEqual(<<"f(a) : T =\n    x\n">>,
+                 ern_pretty:render([<<"f(a)">>, Result(result, <<"T">>), <<" =">>,
+                                    {nest, 4, [hardline, <<"x">>]}])),
+    ?assertEqual(<<"f(a)\n    : ", Long/binary, " =\n    x\n">>,
+                 ern_pretty:render([<<"f(a)">>, Result(result, Long), <<" =">>,
+                                    {nest, 4, [hardline, <<"x">>]}])),
+    Fits = binary:copy(<<"t">>, 90),
+    Body = {choice, lambda_body, [<<" {">>, hardline, <<"}">>],
+            {nest, 4, [hardline, <<"{">>, hardline, <<"}">>]}},
+    ?assertEqual(<<"f(a) : ", Fits/binary, " =\n    {\n    }\n">>,
+                 ern_pretty:render([<<"f(a)">>, Result(result, Fits), <<" =">>, Body])),
+    ?assertEqual(<<"f(a)\n    : ", Fits/binary, " = {\n}\n">>,
+                 ern_pretty:render([<<"f(a)">>, Result(block_result, Fits), <<" =">>, Body])),
+    Item = binary:copy(<<"p">>, 50),
+    Params = fun(Inner, Type) ->
+                 {bracket, [<<"f(">>, {align, [Item, <<",">>, line, Inner]}, <<")">>,
+                            Result(result, Type)]}
+             end,
+    ?assertEqual(<<"f(", Item/binary, ", q) : T =\n">>,
+                 ern_pretty:render([Params(<<"q">>, <<"T">>), <<" =">>])),
+    Mid = binary:copy(<<"t">>, 60),
+    ?assertEqual(<<"f(", Item/binary, ",\n  q) : ", Mid/binary, " =\n">>,
+                 ern_pretty:render([Params(<<"q">>, Mid), <<" =">>])),
+    Q = binary:copy(<<"q">>, 40),
+    Inner = {bracket, [<<"g(">>, {align, [Q, <<",">>, line, <<"r">>]}, <<")">>]},
+    ?assertEqual(<<"f(", Item/binary, ",\n  g(", Q/binary, ", r))\n    : ", Mid/binary,
+                   " =\n">>,
+                 ern_pretty:render([Params(Inner, Mid), <<" =">>])).
+
 %% report §11.6: a clauses choice takes its first layout, a table, where
 %% each whole in it stands whole on its line, and its second otherwise
 clauses_test() ->

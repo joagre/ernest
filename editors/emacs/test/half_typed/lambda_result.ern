@@ -1,0 +1,4 @@
+fn f(xs : List(Token)) = {
+    run(fn(tokens : List(Token),
+           operators : List(Char))
+            : Either(ParseErrorOfAVeryLongName, #(Expression, List(Token))) = {

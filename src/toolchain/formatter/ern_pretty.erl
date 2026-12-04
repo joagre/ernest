@@ -25,8 +25,10 @@
 %%                    First whole or ends in a brace or `then`, or, for
 %%                    lambda_body, holds First whole or ends in a brace,
 %%                    or, for alternative, holds First whole or ends in
-%%                    `(`; for clauses, First when each whole in it is;
-%%                    else Second
+%%                    `(`, or, for result, holds First whole, or, for
+%%                    block_result, holds First whole and ends in a brace;
+%%                    for clauses, First when each whole in it is; else
+%%                    Second
 %%   {whole, Inner}   Inner, which a clauses choice's First holds whole on
 %%                    the line it begins
 %%   {suffix, Text}   Text at the end of the line, which then ends
@@ -44,7 +46,8 @@
                 | {nesting, fun((integer()) -> layout())}
                 | {group, layout()}
                 | {bracket, layout()}
-                | {choice, hug | branch | body | lambda_body | alternative | clauses,
+                | {choice, hug | branch | body | lambda_body | alternative | result
+                         | block_result | clauses,
                    layout(), layout()}
                 | {whole, layout()}
                 | {suffix, unicode:unicode_binary()}.
@@ -213,8 +216,10 @@ is_space(Text) ->
 %% first break, as Prettier's printer has it; a bracket after it is taken
 %% flat, since the first of two brackets on a line breaks first. A hard
 %% line break inside a flat group cannot be; code after a trailing comment
-%% on the same line cannot be. A body or a branch choice after the group
-%% may begin the next line, so the line may end there.
+%% on the same line cannot be. A body, a branch or a result choice after
+%% the group may begin the next line, so the line may end there; a head's
+%% result choice stands inside its parameters' bracket (ern_format), whose
+%% own fit, taken flat, reads it flat.
 fits(Room, Stack) ->
     fits(Room, Stack, false).
 
@@ -269,7 +274,10 @@ accept(clauses, [Table | _], Printer) ->
 %% the body or ends in a brace or `then`; for lambda_body, reaches the mark
 %% or ends in a brace, since an `else` at the lambda's line would read as
 %% what follows the lambda; for alternative, reaches the mark or ends in
-%% `(`; and a whole layout reaches its mark.
+%% `(`; for result, a head's result type, reaches the mark, the type whole
+%% on the line that fits up to the head's `=`, and for block_result, a
+%% lambda's whose body is a block, reaches it and ends in that block's
+%% brace; and a whole layout reaches its mark.
 accept(Kind, Stack, Printer) ->
     Start = case Printer#printer.pending of
                 {Indent, _} ->
@@ -284,7 +292,8 @@ accept(Kind, Stack, Printer) ->
     Tried#printer.column =< Tried#printer.width andalso
         case Kind of
             _ when Kind =:= hug; Kind =:= branch -> ends_with(Written, <<"{">>);
-            whole -> Tried#printer.marked;
+            _ when Kind =:= whole; Kind =:= result -> Tried#printer.marked;
+            block_result -> Tried#printer.marked andalso ends_with(Written, <<"{">>);
             body -> Tried#printer.marked orelse ends_with(Written, <<"{">>)
                         orelse ends_with(Written, <<" then">>);
             lambda_body -> Tried#printer.marked orelse ends_with(Written, <<"{">>);

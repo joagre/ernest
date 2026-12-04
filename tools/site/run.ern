@@ -408,9 +408,8 @@ fn afterContents(blocks : List(Markdown.Block)) : List(Markdown.Block) =
 /// title's text and the blocks after it, the opening logo before it left
 /// out, as the site has its own.
 export fn titleOf(source : String,
-                  blocks : List(Markdown.Block)) : Either(String,
-                                                          #(List(Markdown.Inline),
-                                                            List(Markdown.Block))) = {
+                  blocks : List(Markdown.Block))
+    : Either(String, #(List(Markdown.Inline), List(Markdown.Block))) = {
     let #(_, titled) = List.splitWhile(blocks, fn(block) = !isHeadingOf(1, block));
     match titled {
         Markdown.Heading(=text) :: rest -> Right(#(text, rest))

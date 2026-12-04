@@ -220,9 +220,8 @@ fn chapterEntry(run : Run.Run,
 // first sentence otherwise.
 fn chapterWritten(run : Run.Run,
                   book : Book,
-                  neighbors : #(Optional(Chapter),
-                                Chapter,
-                                Optional(Chapter))) : Either(String, Unit) = {
+                  neighbors : #(Optional(Chapter), Chapter, Optional(Chapter)))
+    : Either(String, Unit) = {
     let #(earlier, chapter, later) = neighbors;
     let address = "\{book.home}\{chapter.number}.html";
     let sidebar <- Run.sidebar(run, "fragments/contents.html", "On this page", sections(chapter));

@@ -20,6 +20,12 @@ fixed(Lines) ->
     Text = iolist_to_binary([lists:join("\n", Lines), "\n"]),
     ?assertEqual({ok, Text}, ern_format:format(Text)).
 
+%% A text of lines laid out as the lines Expected, which are laid out
+%% already.
+laid_as(Expected, Lines) ->
+    ?assertEqual([list_to_binary(Line) || Line <- Expected], laid(Lines)),
+    fixed(Expected).
+
 %% report §11.6: a block comment on a line of code stands apart from the
 %% tokens around it by one space, but for none after an opening bracket
 %% and none before a closing bracket or a separator. A regression test: it
@@ -179,6 +185,177 @@ bracket_test() ->
                   <<"    go(state)">>],
                  laid([Head])),
     fixed(["let point = Point(x = 1, y = 2)"]).
+
+%% report §11.6: a head that fits one line stays on it, its result type
+%% after the closing parenthesis
+result_type_on_one_line_test() ->
+    fixed(["fn parse(tokens : List(Token)) : Either(ParseError, #(Expression, List(Token))) =",
+           "    go(tokens)"]).
+
+%% report §11.6: a head's result type stays on the line of the parameters'
+%% closing parenthesis where that line fits up to the head's `=`, a block's
+%% brace with it
+result_type_stays_test() ->
+    laid_as(["fn parse(tokens : List(Token),",
+             "         operators : List(Char)) : Either(ParseError, #(Expression, List(Token)))"
+             " = {",
+             "    go(tokens)",
+             "}"],
+            ["fn parse(tokens : List(Token), operators : List(Char)) : Either(ParseError, "
+             "#(Expression, List(Token))) = { go(tokens) }"]),
+    laid_as(["fn parse(tokens : List(Token),",
+             "         operators : List(Char)) : Either(ParseError, #(Expression, List(Token))) =",
+             "    go(tokens)"],
+            ["fn parse(tokens : List(Token), operators : List(Char)) : Either(ParseError, "
+             "#(Expression, List(Token))) = go(tokens)"]).
+
+%% report §11.6: a head's result type that does not fit on the line of the
+%% parameters' closing parenthesis begins the next line, a step in, opening
+%% with its `:`; the body stays where it was, a block's statements a step
+%% in and its brace at the head's column, any other body a step in on the
+%% line after the `=`, and the last parameter's type, which no longer makes
+%% room for the result, stays on its line
+result_type_moves_test() ->
+    Next = "next : (List(Token)) -> Either(ParseError, #(Expression, List(Token)))",
+    laid_as(["fn leftAssociative(tokens : List(Token),",
+             "                   operators : List(Char),",
+             "                   " ++ Next ++ ")",
+             "    : Either(ParseError, #(Expression, List(Token))) = {",
+             "    let #(left, rest) <- next(tokens);",
+             "    joined(left, rest, operators, next)",
+             "}"],
+            ["fn leftAssociative(tokens : List(Token), operators : List(Char), " ++ Next
+             ++ ") : Either(ParseError, #(Expression, List(Token))) = { let #(left, rest) <- "
+             "next(tokens); joined(left, rest, operators, next) }"]),
+    laid_as(["fn joined(left : Expression,",
+             "          tokens : List(Token),",
+             "          " ++ Next ++ ")",
+             "    : Either(ParseError, #(Expression, List(Token))) =",
+             "    match tokens {",
+             "        _ -> Right(#(left, tokens))",
+             "    }"],
+            ["fn joined(left : Expression, tokens : List(Token), " ++ Next
+             ++ ") : Either(ParseError, #(Expression, List(Token))) = match tokens "
+             "{ _ -> Right(#(left, tokens)) }"]).
+
+%% report §11.6: the parameters break first, so a head that fits with its
+%% parameters one a line keeps its result type beside them, though the
+%% parameters alone would fit one line
+parameters_break_first_test() ->
+    laid_as(["fn run(aParameterWithAName : List(Token),",
+             "       anotherParameterWithAName : List(Char)) : Either(String, Int) =",
+             "    go(tokens)"],
+            ["fn run(aParameterWithAName : List(Token), anotherParameterWithAName : List(Char))"
+             " : Either(String, Int) = go(tokens)"]).
+
+%% report §11.6: a head whose parameters cannot break, none or one, the
+%% bracket of one item not breaking, moves its result type that does not
+%% fit
+result_type_moves_unbroken_test() ->
+    laid_as(["fn noParameters()",
+             "    : Either(ParseErrorOfAVeryLongName, #(ExpressionOfALongName, "
+             "List(TokenOfALongName))) =",
+             "    go()"],
+            ["fn noParameters() : Either(ParseErrorOfAVeryLongName, #(ExpressionOfALongName, "
+             "List(TokenOfALongName))) = go()"]),
+    laid_as(["fn oneParameter(tokens : List(Token))",
+             "    : Either(ParseErrorOfAName, #(ExpressionOfALongName, List(Token))) =",
+             "    go()"],
+            ["fn oneParameter(tokens : List(Token)) : Either(ParseErrorOfAName, "
+             "#(ExpressionOfALongName, List(Token))) = go()"]).
+
+%% report §11.6: a lambda's head and a `foreign fn`'s are laid out so; a
+%% lambda's result type steps in from the column the lambda begins at, its
+%% line fits with a block's brace, as a function's does, though it fits up
+%% to the `=`, and the lambda's body after the `=` keeps its own rule
+result_type_lambda_and_foreign_test() ->
+    Head = "fn(tokens : List(Token), operators : List(Char)) : "
+           "Either(ParseErrorOfAVeryLongName, #(Expression, List(Token))) =",
+    LongerHead = "fn(tokens : List(Token), operators : List(Char)) : "
+                 "Either(ParseErrorOfAVeryLongNameIndeed, #(Expression, List(Token))) =",
+    laid_as(["fn f() = {",
+             "    run(fn(tokens : List(Token),",
+             "           operators : List(Char))",
+             "            : Either(ParseErrorOfAVeryLongName, #(Expression, List(Token))) = {",
+             "            go(tokens)",
+             "        },",
+             "        1);",
+             "    run(1,",
+             "        fn(tokens : List(Token),",
+             "           operators : List(Char))",
+             "            : Either(ParseErrorOfAVeryLongNameIndeed, #(Expression, List(Token))) "
+             "= go(tokens))",
+             "}"],
+            ["fn f() = { run(" ++ Head ++ " { go(tokens) }, 1); run(1, " ++ LongerHead
+             ++ " go(tokens)) }"]),
+    fixed(["fn f() = {",
+           "    run(1,",
+           "        fn(tokens : List(Token),",
+           "           operators : List(Char)) : Either(ParseErrorOfAVeryLongName, "
+           "#(Expression, List(Token))) =",
+           "            go(tokens))",
+           "}"]),
+    laid_as(["foreign fn reload(session : Session,",
+             "                  interrupt : ShellMsg)",
+             "    : Either(String, #(Session, List(String), List(Int))) receiving ShellMsg =",
+             "    \"ern_shell:reload/2\""],
+            ["foreign fn reload(session : Session, interrupt : ShellMsg) : Either(String, "
+             "#(Session, List(String), List(Int))) receiving ShellMsg = \"ern_shell:reload/2\""]).
+
+%% report §11.6, §4.9: a result type's `receiving` and the requirement
+%% that follows it on its line move with it, as one
+result_type_moves_whole_test() ->
+    laid_as(["fn moved(aParameterWithAName : List(Token),",
+             "         anotherParameterWithAName : List(Char))",
+             "    : Map(a, Int) receiving ServerMsg needs a.compare, a.show =",
+             "    go(tokens)"],
+            ["fn moved(aParameterWithAName : List(Token), anotherParameterWithAName : List(Char))"
+             " : Map(a, Int) receiving ServerMsg needs a.compare, a.show = go(tokens)"]).
+
+%% report §11.6: a moved result type too long for its line breaks its own
+%% brackets, by the bracket rule
+result_type_moved_breaks_test() ->
+    laid_as(["fn tooLong(aParameterWithAName : List(Token),",
+             "           anotherParameterWithAName : List(Char))",
+             "    : Either(ParseErrorOfAVeryLongName,",
+             "             #(ExpressionOfALongName, List(TokenOfALongName), Map(String, Int))) =",
+             "    go(tokens)"],
+            ["fn tooLong(aParameterWithAName : List(Token), anotherParameterWithAName : "
+             "List(Char)) : Either(ParseErrorOfAVeryLongName, #(ExpressionOfALongName, "
+             "List(TokenOfALongName), Map(String, Int))) = go(tokens)"]).
+
+%% report §11.6: a function type's result, after its `->`, is no head's: in
+%% a parameter it stays on its line and breaks its own brackets, and a
+%% head's result type that is a function type moves whole
+function_type_result_test() ->
+    laid_as(["fn apply(tokens : List(Token),",
+             "         next : (List(Token)) -> Either(ParseErrorOfAVeryLongName,",
+             "                                        #(ExpressionOfAName, List(Token)))) : Int =",
+             "    go(tokens)"],
+            ["fn apply(tokens : List(Token), next : (List(Token)) -> Either("
+             "ParseErrorOfAVeryLongName, #(ExpressionOfAName, List(Token)))) : Int = go(tokens)"]),
+    laid_as(["fn curried(aParameterWithAName : List(Token),",
+             "           anotherParameterWithAName : List(Char))",
+             "    : (List(Token), List(Char)) -> Either(ParseErrorOfAName, List(Token)) =",
+             "    go"],
+            ["fn curried(aParameterWithAName : List(Token), anotherParameterWithAName : "
+             "List(Char)) : (List(Token), List(Char)) -> Either(ParseErrorOfAName, List(Token))"
+             " = go"]).
+
+%% report §11.6: a comment that ends the line of the parameters' closing
+%% parenthesis stays beside it, so the result type, which cannot follow it
+%% on its line, begins the next; a block comment there that leaves room
+%% keeps the result type on its line
+result_type_after_comment_test() ->
+    laid_as(["fn commented(aParameterWithAName : List(Token),",
+             "             anotherParameterWithAName : List(Char)) // why",
+             "    : Int =",
+             "    go(tokens)"],
+            ["fn commented(aParameterWithAName : List(Token), anotherParameterWithAName : "
+             "List(Char)) // why", ": Int = go(tokens)"]),
+    fixed(["fn commentedFits(aParameterWithAName : List(Token),",
+           "                 anotherParameterWithAName : Char) /* why */ : Int =",
+           "    go(tokens)"]).
 
 %% report §11.6: a last item that opens a brace keeps the items on the
 %% bracket's line, its contents a step in from that line

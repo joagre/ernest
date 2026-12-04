@@ -52,8 +52,8 @@ export let nothing = Completion(word = "", candidates = [])
 export fn completion(line : String,
                      cursor : Int,
                      sourceRoot : Path,
-                     entries : (Path) -> Either(Io.Error,
-                                                List(Fs.Entry))) : #(Completion, String) = {
+                     entries : (Path) -> Either(Io.Error, List(Fs.Entry)))
+    : #(Completion, String) = {
     let typedWord = word(String.slice(line, 0, cursor));
     if String.startsWith(line, ":") && cursor <= Command.wordEnd(line) then {
         // the command's word as far as the cursor, as a name's is: what

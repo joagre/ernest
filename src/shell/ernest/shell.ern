@@ -2582,8 +2582,8 @@ foreign fn load(session : Session,
     "ern_shell:load/3"
 
 foreign fn reload(session : Session,
-                  interrupt : ShellMsg) : Either(String,
-                                                 #(Session, List(String))) receiving ShellMsg =
+                  interrupt : ShellMsg)
+    : Either(String, #(Session, List(String))) receiving ShellMsg =
     "ern_shell:reload/2"
 
 // Report §11.2: the parser cannot finish what is typed, so another line

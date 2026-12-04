@@ -340,8 +340,8 @@ module(Declarations, Code) ->
 declaration(#fn_declaration{export = Export, member_of = MemberOf, params = Params,
                             result_type = ResultType, effect = Effect, requirement = Requirement,
                             body = Body}, Code) ->
-    [export(Export), token(fn), space(), name(MemberOf), params(Params, Code),
-     result_type(ResultType, Effect, Code), requirement(Requirement), space(), token('='),
+    [export(Export), token(fn), space(), name(MemberOf),
+     head(Params, ResultType, Effect, Requirement, Code), space(), token('='),
      case ending(Body, Code) of
          block -> [space(), expr(Body, Code)];
          _ -> {nest, 4, [hardline, expr(Body, Code)]}
@@ -372,7 +372,7 @@ declaration(#foreign_type_declaration{export = Export, params = Params, equality
 declaration(#foreign_fn_declaration{export = Export, member_of = MemberOf, params = Params,
                                     result_type = ResultType, effect = Effect}, Code) ->
     [export(Export), token(foreign), space(), token(fn), space(), name(MemberOf),
-     params(Params, Code), result_type(ResultType, Effect, Code), space(), token('='),
+     head(Params, ResultType, Effect, [], Code), space(), token('='),
      {nest, 4, [hardline, token(string)]}].
 
 export(true) -> [token(export), space()];
@@ -381,26 +381,39 @@ export(false) -> [].
 name(undefined) -> token();
 name(_MemberOf) -> [token(), token('.'), token()].
 
-params(Params, Code) ->
-    bracket(token('('), [param(Param, Code) || Param <- Params], ')').
+%% Report §11.6: a head's parameters and its result type, which stays on
+%% the line of the closing parenthesis where that line fits up to the
+%% head's `=`, the type whole, and otherwise begins the next line a step
+%% in. The result type stands inside the parameters' bracket, so that the
+%% bracket's fit reads it on its line and the parameters break first. A
+%% requirement follows the result type on its line, and moves with it. A
+%% lambda's line fits with its block's brace, which the lambda's body
+%% would otherwise put on the next line (resolve/3's lambda_body).
+head(Params, ResultType, Effect, Requirement, Code) ->
+    head(Params, ResultType, Effect, Requirement, result, Code).
+
+head(Params, undefined, _Effect, Requirement, _Kind, Code) ->
+    [params(Params, [], Code), requirement(Requirement)];
+head(Params, ResultType, Effect, Requirement, Kind, Code) ->
+    Result = [token(':'), space(), type(ResultType, Code), receiving(Effect, Code),
+              requirement(Requirement)],
+    params(Params, {Kind, Result}, Code).
+
+params(Params, After, Code) ->
+    {bracket, token('('), [param(Param, Code) || Param <- Params], ')', false, After}.
 
 param(#param{pattern = Pattern, annotation = undefined}, Code) ->
     pattern(Pattern, Code);
 param(#param{pattern = Pattern, annotation = Annotation}, Code) ->
     [pattern(Pattern, Code), space(), token(':'), space(), type(Annotation, Code)].
 
-%% A head's result annotation is written `: T`, and a function type's
-%% result after `->` (report §3.4, §4.5).
+%% A function type's result after `->` (report §3.4), which is no head's
+%% and stays on its line.
 result_type(ResultType, Effect, Code) ->
-    result_type(':', ResultType, Effect, Code).
+    [space(), token('->'), space(), type(ResultType, Code), receiving(Effect, Code)].
 
-result_type(_, undefined, _, _) ->
-    [];
-result_type(Symbol, ResultType, undefined, Code) ->
-    [space(), token(Symbol), space(), type(ResultType, Code)];
-result_type(Symbol, ResultType, Effect, Code) ->
-    [space(), token(Symbol), space(), type(ResultType, Code), space(), token(receiving), space(),
-     type(Effect, Code)].
+receiving(undefined, _Code) -> [];
+receiving(Effect, Code) -> [space(), token(receiving), space(), type(Effect, Code)].
 
 annotation(undefined, _) -> [];
 annotation(Annotation, Code) -> [space(), token(':'), space(), type(Annotation, Code)].
@@ -481,7 +494,7 @@ bare_type(#t_tuple{elements = Elements}, Code) ->
     bracket(token('#('), [type(Element, Code) || Element <- Elements], ')');
 bare_type(#t_fn{params = Params, result_type = ResultType, effect = Effect}, Code) ->
     [bracket(token('('), [type(Param, Code) || Param <- Params], ')'),
-     result_type('->', ResultType, Effect, Code)].
+     result_type(ResultType, Effect, Code)].
 
 namespace(Namespace) -> [[token(), token('.')] || _ <- Namespace].
 
@@ -536,7 +549,11 @@ bare_expr(#e_binop{} = Binop, Code) ->
                         || {Operator, Operand} <- Rest]}]};
 bare_expr(#e_lambda{params = Params, result_type = ResultType, effect = Effect, body = Body},
           Code) ->
-    [token(fn), params(Params, Code), result_type(ResultType, Effect, Code), space(), token('='),
+    Kind = case ending(Body, Code) of
+               block -> block_result;
+               _ -> result
+           end,
+    [token(fn), head(Params, ResultType, Effect, [], Kind, Code), space(), token('='),
      {lambda_body, expr(Body, Code)}];
 bare_expr(#e_if{} = If, Code) ->
     {group, ladder(If, Code)};
@@ -814,7 +831,9 @@ resolve({if_lead, WithLead, Without}, Code, Cursor) ->
 resolve({node, Node, Template}, Code, Cursor) ->
     parens(Node, Template, Code, Cursor);
 resolve({bracket, Open, Items, Close, Hug}, Code, Cursor) ->
-    items(Open, Items, Close, Hug, Code, Cursor);
+    items(Open, Items, Close, Hug, [], Code, Cursor);
+resolve({bracket, Open, Items, Close, Hug, After}, Code, Cursor) ->
+    items(Open, Items, Close, Hug, After, Code, Cursor);
 resolve({clauses, [First | Rest]}, Code, Cursor) ->
     {FirstParts, Cursor1} = clause_parts(First, Code, Cursor),
     {Barred, Cursor2} = lists:mapfoldl(fun(Clause, Acc) -> barred_parts(Clause, Code, Acc) end,
@@ -831,6 +850,12 @@ resolve({body, Template}, Code, Cursor) ->
 resolve({lambda_body, Template}, Code, Cursor) ->
     {Layout, Cursor1} = resolve(Template, Code, Cursor),
     {{choice, lambda_body, [space(), Layout], {nest, 4, [hardline, Layout]}}, Cursor1};
+%% Report §11.6: a head's result type stays on the line of the closing
+%% parenthesis, whole, where that line fits up to the head's `=`, and
+%% otherwise begins the next line, a step in, opening with its `:`.
+resolve({Kind, Template}, Code, Cursor) when Kind =:= result; Kind =:= block_result ->
+    {Layout, Cursor1} = resolve(Template, Code, Cursor),
+    {{choice, Kind, [space(), Layout], {nest, 4, [hardline, Layout]}}, Cursor1};
 resolve({alternative, Template}, Code, Cursor) ->
     {Layout, Cursor1} = resolve(Template, Code, Cursor),
     {{choice, alternative, [space(), Layout], {nest, 4, [hardline, Layout]}}, Cursor1};
@@ -922,13 +947,15 @@ opens(Last, Code, #cursor{index = Index} = Cursor, Acc) ->
 %% A bracket on one line when it fits, else its first item on the
 %% bracket's line and each further one on a line of its own under it; a
 %% last item that opens a brace may keep the items on the bracket's line
-%% (report §11.6).
-items(Open, [], Close, _Hug, Code, Cursor) ->
+%% (report §11.6). What stands After the closing bracket, a head's result
+%% type, is laid out inside the bracket, which its fit counts.
+items(Open, [], Close, _Hug, After, Code, Cursor) ->
     {OpenLayout, Cursor1} = resolve(Open, Code, Cursor),
     {Lead, Cursor2} = lead_trivia(Cursor1, Code),
     {CloseLayout, Cursor3} = consume(Close, Code, Cursor2),
-    {[OpenLayout, Lead, CloseLayout], Cursor3};
-items(Open, [First | Rest], Close, Hug, Code, Cursor) ->
+    {AfterLayout, Cursor4} = resolve(After, Code, Cursor3),
+    {[OpenLayout, Lead, CloseLayout, AfterLayout], Cursor4};
+items(Open, [First | Rest], Close, Hug, After, Code, Cursor) ->
     {Before, Cursor1} = lead_trivia(Cursor, Code),
     {OpenLayout, Cursor2} = resolve(Open, Code, Cursor1),
     %% a comment the bracket's line ends in, after the bracket, is the
@@ -947,22 +974,24 @@ items(Open, [First | Rest], Close, Hug, Code, Cursor) ->
                                       Cursor4, Rest),
     {Lead, Cursor6} = lead_trivia(Cursor5, Code),
     {CloseLayout, Cursor7} = consume(Close, Code, Cursor6),
+    {AfterLayout, Cursor8} = resolve(After, Code, Cursor7),
+    Closed = [CloseLayout, AfterLayout],
     Items = [FirstLayout, [[Comma, line, Layout] || {Comma, Layout} <- Pairs], Lead],
-    Broken = {bracket, [OpenLayout, {align, Items}, CloseLayout]},
+    Broken = {bracket, [OpenLayout, {align, Items}, Closed]},
     Laid = case {Pairs, Hug} of
                %% a comment or a doc block before the first item puts it on a
                %% line of its own, and the items a step in
                _ when Above =/= []; EndsInComment ->
-                   {bracket, [OpenLayout, {nest, 4, [hardline | Items]}, CloseLayout]};
-               {[], true} -> [OpenLayout, FirstLayout, Lead, CloseLayout];
-               {[], false} -> [OpenLayout, {align, [FirstLayout, Lead]}, CloseLayout];
+                   {bracket, [OpenLayout, {nest, 4, [hardline | Items]}, Closed]};
+               {[], true} -> [OpenLayout, FirstLayout, Lead, Closed];
+               {[], false} -> [OpenLayout, {align, [FirstLayout, Lead]}, Closed];
                {_, false} -> Broken;
                {_, true} ->
                    {choice, hug, [OpenLayout, FirstLayout,
                                   [[Comma, space(), Layout] || {Comma, Layout} <- Pairs], Lead,
-                                  CloseLayout], Broken}
+                                  Closed], Broken}
            end,
-    {[Before, Laid], Cursor7}.
+    {[Before, Laid], Cursor8}.
 
 %% An item after the first, with the comma before it.
 comma_and_item(Item, Code, Cursor) ->

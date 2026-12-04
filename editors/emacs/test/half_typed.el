@@ -26,12 +26,14 @@
     ("comment_ends.ern" . "8")          ; a block comment that ends a call's line
     ("constructor.ern" . "0")           ; constructors spelled as reserved words
     ("equals.ern" . "4")                ; a line ending in =
+    ("lambda_result.ern" . "12")        ; a lambda's result type on its own line
     ("list.ern" . "13")                 ; a match in a list in a call
     ("minus.ern" . "15")                ; a negative element after a comma
     ("pipe.ern" . "4")                  ; lines an operator carries on
     ("prose.ern" . "0")                 ; an apostrophe in a comment
     ("raw.ern" . "kept")                ; an unclosed raw string
     ("rawif.ern" . "0")                 ; a raw string's line in column zero
+    ("result.ern" . "8")                ; a local fn's result type on its own line
     ("then.ern" . "4"))                 ; a then under its if
   "The column a fresh line at the end of each buffer must be given.
 `kept' means the mode decides nothing and the line stays where it is,

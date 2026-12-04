@@ -165,8 +165,8 @@ fn homeWritten(run : Run.Run) : Either(String, Unit) = {
 // parts meet", each its bold name, without its period, and the first
 // sentence after it.
 fn claimsOf(source : String,
-            blocks : List(Markdown.Block)) : Either(String,
-                                                    List(#(String, List(Markdown.Inline)))) = {
+            blocks : List(Markdown.Block))
+    : Either(String, List(#(String, List(Markdown.Inline)))) = {
     let #(_, from) = List.splitWhile(blocks, fn(block) = !isClaimsLead(block));
     match from {
         _ :: Markdown.Items(=items) :: _ ->

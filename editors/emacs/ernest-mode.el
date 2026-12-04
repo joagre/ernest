@@ -385,6 +385,27 @@ A signature broken over lines is the only place this happens."
              (looking-at-p ernest--declaration-re))
            (not (ernest--head-ended-p start here))))))
 
+(defun ernest--result-open ()
+  "The `(' of the parameters whose head this line's result type ends, or nil.
+A line opening with a lone `:' after a line whose code ends in the
+closing parenthesis of a head's parameters, a function's, a lambda's or
+a `foreign fn''s, holds the head's result type, which `ern format' puts
+on a line of its own where it does not fit beside them (report §11.6)."
+  (save-excursion
+    (back-to-indentation)
+    (when (and (eq (char-after) ?:)
+               (not (eq (char-after (1+ (point))) ?:))
+               (ernest--previous-code-line))
+      (let* ((end (ernest--code-line-end))
+             (open (and (eq (char-before end) ?\))
+                        (ignore-errors (scan-lists end -1 0)))))
+        (when (and open
+                   (save-excursion
+                     (goto-char open)
+                     (looking-back (concat "\\_<fn\\(?:[ \t]+" ernest--decl-name-re "\\)?[ \t]*")
+                                   (line-beginning-position))))
+          open)))))
+
 (defun ernest--operator-line-p ()
   "Whether this line opens with an operator that carries the line above on."
   (save-excursion
@@ -424,7 +445,9 @@ carries on, which puts every such line at one step; a bracket opened on
 one steps in from where it stands.  With OPEN, the walk stops at the
 line OPEN opened on, where no construct inside it can have begun before,
 and a bracket that aligns its items gives the column of its first item,
-which stands as if it began the line."
+which stands as if it began the line.  A head's result type on a line of
+its own carries on the head, lambda's or local function's, that its
+parameters began (`ernest--result-open')."
   (save-excursion
     (let ((seen 0))
       (while (and (not (ernest--opened-here-p open))
@@ -437,6 +460,8 @@ which stands as if it began the line."
         (ernest--previous-code-line))
       (or (and (ernest--opened-here-p open)
                (ernest--first-item-column open))
+          (let ((head (ernest--result-open)))
+            (and head (ernest--brace-base head)))
           (ernest--line-base)))))
 
 (defun ernest--carried-base (open)
@@ -502,7 +527,9 @@ brackets opened on that line around the brace, the innermost whose
 first item holds the brace and which aligns its items gives the column
 of that item, which counts as beginning a line there (report §11.6),
 and the brace steps from it (`ernest--aligns-p'); where none does, the
-brace steps from the line."
+brace steps from the line.  BRACE may be the `(' of a head's parameters,
+from whose column the head's result type on a line of its own steps in
+\(`ernest--result-open')."
   (save-excursion
     (goto-char brace)
     (let ((open (nth 1 (syntax-ppss brace)))
@@ -751,6 +778,10 @@ regexps here match it whatever `case-fold-search' the user has."
           (or (ernest--matching-if-base (or open (ernest--declaration-start))
                                         (car state) word)
               (ernest--content-column open))))
+       ;; a head's result type on a line of its own, a step in from where
+       ;; the head began
+       ((ernest--result-open)
+        (+ (ernest--brace-base (ernest--result-open)) ernest-indent-offset))
        ;; an operator or a broken head carries the line above on, a step
        ;; in from where that line's expression begins
        ((ernest--continues-p)

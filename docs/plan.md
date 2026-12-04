@@ -76,7 +76,7 @@ waits for comes, before whatever is in hand then.
 | 4a | Processes, with item 174 | its families decided; item 174 built | |
 | 4b | The language's rules, with items 200, 169, 170, 171 and 201 | its families and principle 2's text decided; the five items built | |
 | 4c | The library, with items 175, 202, 205, 213, 214, 206, 207, 210, 204, 215, 216 and 217 | its families decided; the twelve items built | |
-| 4d | The toolchain, the shell and the documents, with items 208, 209, 211, 218, 219, 220, 172, 173 and 203 | its families of an error's help and of item 176's toolchain entries decided; items 208, 209 and 211 built, and items 218, 219 and 220 to build in turn, one agent each | |
+| 4d | The toolchain, the shell and the documents, with items 208, 209, 211, 218, 219, 220, 172, 173 and 203 | its families of an error's help and of item 176's toolchain entries decided; items 208, 209, 211 and 218 built, and items 219 and 220 to build in turn, one agent each | |
 | 5 | the release | | *The release*'s step 1 |
 
 ### First, `Http` as a package
@@ -252,7 +252,7 @@ the area.
 #### The toolchain, the shell and the documents
 
 Item 176's *the toolchain* is decided. Item 177's other families and the parts 0.11.0
-left open are decided once items 218 to 220 are built, and then items 172, 173 and 203.
+left open are decided once items 219 and 220 are built, and then items 172, 173 and 203.
 
 - **208. A help for a first slip**, issues 16 and 19 (the log's *A Help for a First Slip,
   Built*).
@@ -260,16 +260,8 @@ left open are decided once items 218 to 220 are built, and then items 172, 173 a
   Returns, Given as an Argument, Built*).
 - **211. The lambda help wherever the lambda fits** (the log's *The Lambda Help Wherever
   the Lambda Fits, Built*).
-- **218. A head's result type on a line of its own**, feedback 286 (the log's *The
-  Round's Toolchain Family*). §11.6 has a head's result type begin the next line, a step
-  in, opening with its `:`, where it does not fit whole on the closing parenthesis's line
-  once the parameters stand one a line. One agent builds it in `ern_format` and
-  `ern_pretty` and in the Emacs mode's indentation, which `reindent` holds to every
-  source, and lays the tree out again, the nine heads the entry names among what
-  changes: `leftAssociative` and `joined` of `examples/interpreter.ern` and of the
-  bench's copy, the shell's `reload`, and the site tools' `claimsOf`, `chapterWritten`,
-  `sectionOf` and `titleOf`. Its report names every head that changed. A formatter's
-  test of each case cites §11.6, and `make test-full` closes it.
+- **218. A head's result type on a line of its own**, feedback 286 (the log's *A Head's
+  Result Type on a Line of Its Own, Built*).
 - **219. `Test.equal`'s failure where the two texts are the same**, feedback 344 (the
   log's *The Round's Toolchain Family*). E.24 has the failure say `expected <abstract>,
   got another value written the same`, which two values of an abstract type outside its
@@ -333,9 +325,9 @@ The tag waits besides for two things:
   Every other open issue is built;
 - [`language_feedback.md`](language_feedback.md) empty at the tag, the user's word of
   2026-12-04 (*The Release With No Feedback Left*): each entry decided as a report
-  change, an item, a line of the known issues or a drop. Of its eight entries, seven are
-  the toolchain area's family and 261 is item 4's. An entry a build of the round adds is decided in its area, and
-  the release review's in a family of their own between the review and the tag.
+  change, an item, a line of the known issues or a drop. Its one entry, 261, is item
+  4's. An entry a build of the round adds is decided in its area, and the release
+  review's in a family of their own between the review and the tag.
 
 **2. Before the tag.** The review, `docs/reviews/release.md`'s steps 1 to 4 and 6, and
 beside it, the user's word of 2026-12-03 (the log's *What the Release Waits For Beside Its

@@ -102,10 +102,8 @@ fn documentWritten(run : Run.Run, document : Document) : Either(String, Unit) = 
 // is the one given, up to the next heading of its level or above.
 fn sectionOf(source : String,
              section : Optional(String),
-             placed : List(CodeBlock.Placed)) : Either(String,
-                                                       #(List(Markdown.Inline),
-                                                         Int,
-                                                         List(CodeBlock.Placed))) = {
+             placed : List(CodeBlock.Placed))
+    : Either(String, #(List(Markdown.Inline), Int, List(CodeBlock.Placed))) = {
     let #(_, from) = List.splitWhile(placed, fn(each) = match each.block {
         Markdown.Heading(=text, =level) -> !isShownHeading(section, text, level)
       | _ -> true

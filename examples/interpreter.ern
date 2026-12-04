@@ -257,11 +257,8 @@ fn parseProduct(tokens : List(Token)) : Either(ParseError, #(Expression, List(To
 // `1 - 2 - 3` as `(1 - 2) - 3`.
 fn leftAssociative(tokens : List(Token),
                    operators : List(Char),
-                   next : (List(Token)) -> Either(ParseError,
-                                                  #(Expression,
-                                                    List(Token)))) : Either(ParseError,
-                                                                            #(Expression,
-                                                                              List(Token))) = {
+                   next : (List(Token)) -> Either(ParseError, #(Expression, List(Token))))
+    : Either(ParseError, #(Expression, List(Token))) = {
     let #(left, rest) <- next(tokens);
     joined(left, rest, operators, next)
 }
@@ -269,10 +266,8 @@ fn leftAssociative(tokens : List(Token),
 fn joined(left : Expression,
           tokens : List(Token),
           operators : List(Char),
-          next : (List(Token)) -> Either(ParseError,
-                                         #(Expression,
-                                           List(Token)))) : Either(ParseError,
-                                                                   #(Expression, List(Token))) =
+          next : (List(Token)) -> Either(ParseError, #(Expression, List(Token))))
+    : Either(ParseError, #(Expression, List(Token))) =
     match tokens {
         Operator(operator) :: rest when List.contains(operators, operator) -> {
             let #(right, remaining) <- next(rest);
