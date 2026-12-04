@@ -244,15 +244,12 @@ Item 176's *the library's functions* and *the system's modules and the terminal*
   Line, Built*).
 - **210. A pattern matches code points**, issue 52 (the log's *A Pattern Matches Code
   Points, Built*).
-- **204. Whether a socket's buffer grows as it is read**, from the known issues, taken up
-  on 2026-12-03 (the log's *The Known Issues Read Before the Release*).
-  `ern_tcp_tests:buffers_as_read_test` holds E.18's sentence that a socket's buffer for
-  receiving grows as it is read. It failed under `make test`'s load on 2026-12-02 and
-  under `make test-full` at a load of 30 on 2026-12-03, the run after passing each time:
-  after 32 MB were read the host's `recbuf` still held `net.ipv4.tcp_rmem`'s second
-  number, 131,072. One diagnosis, before the release: either the kernel grows the buffer
-  only at some rate of reading and the sentence promises more than the host gives, or
-  the test fails under load alone.
+- **204. Whether a socket's buffer grows as it is read**, from the known issues, decided
+  with the user on 2026-12-04 (the log's *A Socket's Buffer Grows With the Rate It Is
+  Read*): E.18 has the kernel grow the buffer to match the rate at which the program
+  reads, and a reader slower than its far end can keep the start. Built next by one agent:
+  `ern_tcp_tests:buffers_as_read_test` holds the start and the bounds, and a slow reader
+  keeping the start, and no longer that the buffer grows.
 
 #### The toolchain, the shell and the documents
 
