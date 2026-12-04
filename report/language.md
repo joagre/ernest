@@ -291,7 +291,7 @@ A sum type whose constructors may be mentioned only in the module that declares 
 
 ### 3.7 Built-in types
 
-`Address(m)` is an address of a process that receives `m`. `Reply(a)` is a one-shot address for the answer to a request, §6.6. `Never` is the type with no values. It is an ordinary type and unifies with itself alone; a function that never returns and may stand at any type has a type variable as its result, as `fault` has (§9.6). The prelude types are listed in §9.
+`Address(m)` is an address of a process that receives `m`. `Reply(a)` is a one-shot address for the answer to a request, §6.6. `Never` is the type with no values. It is an ordinary type and unifies with itself alone; a function that never returns may have a type variable as its result, as `fault` has (§9.6); its call then stands at any type, but where §5.2 refuses it. The prelude types are listed in §9.
 
 ### 3.8 Foreign types
 
@@ -669,6 +669,8 @@ Strict, left to right, arguments before the call. A callee is evaluated before i
 
 `f(x, y)` supplies all arguments. A call with the wrong number of arguments is a type error at the call; a call never yields a partially applied function. An expression whose value is a function can be called directly, `makeAdder(3)(4)`.
 
+A call, a pipe's among them (§5.7), of a name whose type is generalized (§3.9) over its result, a type variable that stands nowhere else in that type, as `fault`'s is (§9.6), or whose result is `Never`, is an error where it is given as an argument of a call or a constructor, as a callee, as an operand of an operator but the right one of `&&` and `||`, as an element of a tuple, a list or a bitstring, or as a field's value or the base of a construction or an update (§5.6). With `fn tick(n : Int) = tick(n + 1)`, `spawn(tick(0))` is refused as `` `tick(0)` never returns, so spawn is never called ``, and `spawn(fn() = tick(0))` starts the process.
+
 ### 5.3 Lambda
 
 `fn(x) = e` is an anonymous function. Its body is the longest `Expr` (Appendix A). A `{` that begins the body opens a block (§5.4), which is the body.
@@ -1009,7 +1011,7 @@ A failed read of standard input faults the process that asked for the line or th
 
 A count or a duration below 0 is 0, but for a terminal's rows and columns (Appendix E.23), and a window below 1 is 1 (§6.9); a duration has no upper bound, and a moment already past is now; no other value is corrected unsaid.
 
-A cause's text stands with its rule: an operator's in §3.1, a bitstring's in §5.11, a `callForever`'s in §6.6, a restart's in §6.9, the boundary's in §8.4 and §12.3, a deadlock's in §8.6, a load's and a shell's in §11.2, the terminal's and standard input's in §12.1, and a standard library function's in its section. `fault(c)`, which compiles at any type, faults with `Fault(c)`.
+A cause's text stands with its rule: an operator's in §3.1, a bitstring's in §5.11, a `callForever`'s in §6.6, a restart's in §6.9, the boundary's in §8.4 and §12.3, a deadlock's in §8.6, a load's and a shell's in §11.2, the terminal's and standard input's in §12.1, and a standard library function's in its section. `fault(c)` faults with `Fault(c)`.
 
 A failure in the runtime faults the process that meets it with the host's class and reason, as a spawn beyond the host's limit of processes does with `Fault("error:system_limit")`. A message or a delivery the runtime has no room to make, through an adapted address, a wrap or the end's telling of a subscriber, faults the process it is for with `Fault("error:system_limit")`, at the `receive` that reaches it (§6.3) or as §6.5 says of the process kept for an adapted address and of one with no wait of Ernest's, as a fault in a function adapting an address faults its target with its own cause.
 

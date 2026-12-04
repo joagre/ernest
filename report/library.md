@@ -1420,7 +1420,7 @@ Uri.toString : (Reference) -> String // the reference recomposed, each component
 
 ### Appendix G.13. `libs/regex` (namespace `Regex`)
 
-Regular expressions over the host's `re`. The pattern language is PCRE2's as the host has it, and is not restated here. A pattern is compiled with the host's `unicode`, so it matches characters and not bytes. `\d` and `\w` are ASCII's, as the host has them, and `(*UCP)` in the pattern widens them. A setting is set in the pattern, `(?i)`, `(?m)`, `(?s)` or `(?x)`, and by no argument. In every function the text comes first.
+Regular expressions over the host's `re`. The pattern language is PCRE2's as the host has it, and is not restated here. A pattern is compiled with the host's `unicode`, so it matches code points and not bytes, and a match may begin or end inside a grapheme, where E.5's searches match whole graphemes alone: `e` matches in `"e\u{301}"`, in which `String.contains` does not find `"e"`. `\d` and `\w` are ASCII's, as the host has them, and `(*UCP)` in the pattern widens them. A setting is set in the pattern, `(?i)`, `(?m)`, `(?s)` or `(?x)`, and by no argument. In every function the text comes first.
 
 `compile(text)` answers the `Pattern`, or `Left(Error(message, at))` for a text that is no pattern: `message` is the host's, `missing closing parenthesis`, and `at` is the index of the grapheme the host points at, as E.5 counts, and the pattern's size where the host points past its end. A `Pattern` is a foreign type. It stays on its node (§3.11), and two compiled from one text are not equal (§3.10). A pattern a program writes is a top-level `let`, compiled once (§8.5).
 

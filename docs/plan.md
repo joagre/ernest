@@ -149,20 +149,27 @@ before whatever is in hand then. An item that closes moves to *Closed*.
 | 9 | the round, items 176 and 177, an area at a time, each with the items under it in the order they stand | open since 2026-12-03, in its first area | |
 | 9a | Processes, with item 174 | its families decided; item 174 built, waiting on the release; item 113 closed | |
 | 9b | The language's rules, with items 200, 169, 170, 171 and 201 | its families and principle 2's text decided; items 200, 169, 170 and 171 built, waiting on the release; item 181 closed; item 201 built, waiting on the release | |
-| 9c | The library, with items 175, 202, 204, 205, 206 and 207 | its families decided; items 202, 206 and 207 built, waiting on the release | |
-| 9d | The toolchain, the shell and the documents, with items 208, 1, 172, 173 and 203 | its family of an error's help decided, before the library's area closed, for issues 16 and 19; item 208 decided and being built | |
+| 9c | The library, with items 175, 202, 204, 205, 206, 207 and 210 | its families decided; items 202, 206 and 207 built, waiting on the release; item 210 decided | |
+| 9d | The toolchain, the shell and the documents, with items 208, 209, 1, 172, 173 and 203 | its family of an error's help decided, before the library's area closed, for issues 16 and 19; item 208 decided and being built; item 209 decided | |
 | 10 | 167, the map's square | its report to OTP written, to be filed on 2026-12-28 (`docs/otp_bugs.md`) | OTP's answer to report 28 |
 | 11 | 2, what a purge needs | the forms kept compact built, what could still be built measured, its proposal maturing with a recommendation | the milestone's end, where it is decided with the user |
-| 12 | the release | | item 179 and the round built, and every issue of the tracker answered |
+| 12 | the release | | item 179 and the round built, every issue of the tracker answered, and `language_feedback.md` empty, the release review's entries decided before the tag |
 
 **Every issue of Ernest's tracker is answered before the release**, the user's word of
 2026-12-03 (the log's *The Release's Ask, Five Issues Read*): built for it, or closed with
-its verdict. One is neither yet: issue 20, item 175, which is taken next. Issues 16 and
-19 are item 208's, decided with their family (*The Round's Error Help Family*). Issue 48
+its verdict. One is neither yet: issue 20, item 175, which is taken next. Issue 52 is
+item 210's (*A Pattern Matches Code Points*). Issues 16 and 19 are item 208's, decided with their family (*The Round's Error Help Family*). Issue 48
 is closed with its verdict (*The Round's System Modules Family*). Issues 22 and 38 are
 `Http`'s, built in ernest-http, and close when the release is out, each with a comment
 that the library and the fix are ernest-http's. Every other open issue is built and
 closes when the release is out.
+
+**[`language_feedback.md`](language_feedback.md) is empty at the tag**, the user's word of
+2026-12-04 (the log's *The Release With No Feedback Left*): each entry decided as a
+report change, an item, a line of the known issues or a drop. Of its nine entries, six
+are the toolchain area's family, 320 is item 175's, 313 item 1's and 261 item 4's. An
+entry a build of the round adds is decided in its area, and the release review's in a
+family of their own between the review and the tag.
 
 **The round is in hand**, opened on the user's word of 2026-12-03 (the log's *The Round
 Opens, and Its Processes Family*). Its Processes area and the language's rules are done:
@@ -171,7 +178,7 @@ their families and principle 2's text are decided (*The Round's Language Rules F
 is closed (*Two Visibilities Stand*). The library's area is in hand: its two families are
 decided (*The Round's Library Functions Family*, *The Round's System Modules Family*), and
 items 202, 206 and 207 are built. The toolchain's family of an error's help is decided
-(*The Round's Error Help Family*), item 208; item 175 is next. Items 179, 199, 198, 183, 182, 186, 174, 169, 200, 170, 171, 201, 202, 206
+(*The Round's Error Help Family*), items 208 and 209; item 175 is next. Items 179, 199, 198, 183, 182, 186, 174, 169, 200, 170, 171, 201, 202, 206
 and 207 wait on the release, item 185 on its date and item 4 on ernest-httpd's proposal.
 
 ### First, `Http` as a package
@@ -354,7 +361,8 @@ of the host's.
   with no connection refused between. A decision, and nothing is built: it is read against
   E.0's admission rules first, and then against ernest-httpd's proposal for new code while
   it serves, where that session writes one. Where neither comes, the item closes on a log
-  line that drops the entry and says why. A certificate read again without a restart, where
+  line that drops the entry and says why. It is decided before the release, against E.0
+  alone where ernest-httpd has written no proposal by then. A certificate read again without a restart, where
   the site's hook, `site/deploy/certbot-deploy.sh`, restarts the server at each renewal, is
   weighed with it, the findings' *PL2 L17* (the log's *The Runtime at the Host's Limits*).
 
@@ -640,6 +648,12 @@ Item 176's *the library's functions* and *the system's modules and the terminal*
   `Other(text)` that holds the host's description stands on one line, so a handshake
   that fails reads `...Fatal - Bad Certificate selfsigned_peer` where the reason stood
   on a second line; and issue 51 is answered when it is out.
+- **210. A pattern matches code points**, issue 52 of Ernest's tracker, ernest-template's,
+  decided with the user on 2026-12-04 (the log's *A Pattern Matches Code Points*).
+  `Regex.contains` found `e` in `"e\u{301}"`, where `String.contains` does not, and G.13
+  said only that a pattern matches characters. G.13 says that a pattern matches code
+  points, and a match may begin or end inside a grapheme; a test holds it. Being built
+  after item 209.
 - **204. Whether a socket's buffer grows as it is read**, from the known issues, taken up
   on 2026-12-03 (the log's *The Known Issues Read Before the Release*).
   `ern_tcp_tests:buffers_as_read_test` holds E.18's sentence that a socket's buffer for
@@ -673,8 +687,14 @@ Item 176's *the toolchain*, item 177's other families and the parts 0.11.0 left 
   variable standing nowhere else. The equality mark is refused at the mark in the four
   places §4.7 already names.
 
-  One decision waits on the user: `spawn(tick(0))`, where `tick` neither returns nor
-  receives, builds and runs `tick` in the caller, and no error stands for a help to join.
+- **209. A call that never returns, given as an argument**, found beside item 208 and
+  decided with the user on 2026-12-04 (the log's *A Call That Never Returns, Given as an
+  Argument*). `spawn(tick(0))`, where `tick` neither returns nor receives, built and ran
+  `tick` in the caller, and so did `Process.run(tick(0))` and `Upgrade(next = loud(0))`.
+  §5.2 refuses a call of a function whose result is a variable of its own standing
+  nowhere else or whose result is `Never`, given as an argument, an operand, an element or
+  a field's value, with §11.5's place,
+  message and helps. Built after item 208, in the same code.
 
 - **1. `:trace f`**, a proposal first: each call of `f` on the node and each return printed at the
   operator's prompt, the values by their descriptors (§11.2), with a bound a busy node needs, as
