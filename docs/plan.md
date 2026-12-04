@@ -76,7 +76,7 @@ waits for comes, before whatever is in hand then.
 | 4a | Processes, with item 174 | its families decided; item 174 built | |
 | 4b | The language's rules, with items 200, 169, 170, 171 and 201 | its families and principle 2's text decided; the five items built | |
 | 4c | The library, with items 175, 202, 205, 213, 214, 206, 207, 210, 204, 215, 216 and 217 | its families decided; the twelve items built | |
-| 4d | The toolchain, the shell and the documents, with items 208, 209, 211, 172, 173 and 203 | its family of an error's help decided, before the library's area closed, for issues 16 and 19; items 208, 209 and 211 built | |
+| 4d | The toolchain, the shell and the documents, with items 208, 209, 211, 218, 219, 220, 172, 173 and 203 | its families of an error's help and of item 176's toolchain entries decided; items 208, 209 and 211 built, and items 218, 219 and 220 to build in turn, one agent each | |
 | 5 | the release | | *The release*'s step 1 |
 
 ### First, `Http` as a package
@@ -144,13 +144,12 @@ evidence (the log's *The First Hour Before the Tag*). It opened on the user's wo
   is a change to the report, built as an item of this milestone; a line of
   [`known_issues.md`](known_issues.md); or a line of the log that drops the entry.
 
-  The family left, which the round's toolchain area takes: the toolchain, entries 284,
-  286, 302, 315, 316 and 344, and 358, which item 216's build added. Decided: processes
-  and calls (*The Round Opens, and Its Processes Family*), the language's rules (*The
-  Round's Language Rules Family*), the library's functions (*The Round's Library
-  Functions Family*), the system's modules (*The Round's System Modules Family*) and the
-  library area's last two entries (*The Inlines' Text, and No `flatten`*). A line that a later release review files as `felt`
-  while the round runs joins its family.
+  Every family is decided: processes and calls (*The Round Opens, and Its Processes
+  Family*), the language's rules (*The Round's Language Rules Family*), the library's
+  functions (*The Round's Library Functions Family*), the system's modules (*The Round's
+  System Modules Family*), the library area's last two entries (*The Inlines' Text, and
+  No `flatten`*) and the toolchain (*The Round's Toolchain Family*). A line that a later
+  release review files as `felt` while the round runs joins its family.
 - **177. The release review's questions, decided**, placed 2026-11-26 (the log's *The
   Release Review Before 0.11.0, Decided*): the `decide` lines of the review before 0.11.0
   that are questions where the report is true, a recut, a name, a second way, a help's text
@@ -252,7 +251,8 @@ the area.
 
 #### The toolchain, the shell and the documents
 
-Item 176's *the toolchain*, item 177's other families and the parts 0.11.0 left open, and:
+Item 176's *the toolchain* is decided. Item 177's other families and the parts 0.11.0
+left open are decided once items 218 to 220 are built, and then items 172, 173 and 203.
 
 - **208. A help for a first slip**, issues 16 and 19 (the log's *A Help for a First Slip,
   Built*).
@@ -260,6 +260,31 @@ Item 176's *the toolchain*, item 177's other families and the parts 0.11.0 left 
   Returns, Given as an Argument, Built*).
 - **211. The lambda help wherever the lambda fits** (the log's *The Lambda Help Wherever
   the Lambda Fits, Built*).
+- **218. A head's result type on a line of its own**, feedback 286 (the log's *The
+  Round's Toolchain Family*). §11.6 has a head's result type begin the next line, a step
+  in, opening with its `:`, where it does not fit whole on the closing parenthesis's line
+  once the parameters stand one a line. One agent builds it in `ern_format` and
+  `ern_pretty` and in the Emacs mode's indentation, which `reindent` holds to every
+  source, and lays the tree out again, the nine heads the entry names among what
+  changes: `leftAssociative` and `joined` of `examples/interpreter.ern` and of the
+  bench's copy, the shell's `reload`, and the site tools' `claimsOf`, `chapterWritten`,
+  `sectionOf` and `titleOf`. Its report names every head that changed. A formatter's
+  test of each case cites §11.6, and `make test-full` closes it.
+- **219. `Test.equal`'s failure where the two texts are the same**, feedback 344 (the
+  log's *The Round's Toolchain Family*). E.24 has the failure say `expected <abstract>,
+  got another value written the same`, which two values of an abstract type outside its
+  module give. One agent builds it in `test.ern`, with its doc block, a case that cites
+  E.24 and the guide's §7.2, which names the text.
+- **220. A parameter's `as` name in its signature**, feedback 358 (the log's *The
+  Round's Toolchain Family*). §11.4 writes a parameter written as a pattern by the name
+  its `as` gives the whole, and §11.5's help of a call short of arguments names it so.
+  One agent builds it in the two `param_names/1`, the checker's and `ern_docs`'s, so
+  that `ern doc`, `:browse`, `:doc`, a signature at the cursor and the help agree.
+  `:doc` writes a parameter written as a pattern with no `as` as its page does, `_ :
+  Bag.Bag`, where it writes the type alone, `Bag.holds(Bag.Bag, number : Int)`, against
+  §11.2's "as the page shows it". `OrderedMap`'s and
+  `OrderedSet`'s 44 functions that open a block with `let Set(list) = set;` return to
+  their heads, `size(Set(list) as set : Set(a))`.
 - **172. Whether a definition is still "lacked"**, from the findings' *PL1 L16, PL1 L24*.
   §12.7 has a unit export what its module exports, and a definition held in no exporting
   unit lacked, on one bench row of 19.5% from 2026-10-11, before the emitter's calls
