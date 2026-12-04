@@ -109,8 +109,9 @@ lacked(_, _, _, Class, Error, _) ->
 %% code, which loads nothing and runs no on_load function, so that the
 %% cause is worded without a further load: no module on the load path, an
 %% on_load function, which failed as the call loaded the module, or a file
-%% that is no compiled module, the emulator's report of which a job does
-%% not write (ern_cli's said_otherwise/2); any other answer is the raise's.
+%% the host refuses, whose reason only the emulator's report of it holds,
+%% which a job writes, one more for this wording (§11); any other answer
+%% is the raise's.
 unloaded_text(HostModule) ->
     case code:prepare_loading([HostModule]) of
         {error, [{HostModule, nofile}]} ->

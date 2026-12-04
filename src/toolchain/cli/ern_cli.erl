@@ -2085,9 +2085,12 @@ quiet_signals() ->
 %%
 %% Report §12, §11.2: so are the host's loader's report of a file it could
 %% not read, a module's at the limit of open files among them, and the
-%% emulator's of a module it could not load, or whose code the build or a
-%% load asked of it (ern_chunk:is_loadable/2): the caller answers or
-%% faults, as a run says the file is no compiled module.
+%% emulator's of a unit's code it refuses, as a job loads the unit or asks
+%% of its code (ern_chunk:is_loadable/2): the job refuses the file as no
+%% compiled module, `ern build` compiles its source again, or Code.load
+%% answers `Invalid` (unit_refused/1). Report §11, §12.3: the emulator's
+%% report of any other module's file is written, a foreign function's
+%% module's among them, whose reason the call's cause does not hold.
 %%
 %% Report §12.5, §11.8: the host's process of a node's connections, ended
 %% by a spawn beyond the limit as the node dials, ends the host after it,
@@ -2119,11 +2122,27 @@ said_otherwise(#{msg := {"Error in process " ++ _, [_ | Args]},
     end;
 said_otherwise(#{msg := {report, #{label := {erl_prim_loader, file_error}}}}, _) ->
     stop;
-said_otherwise(#{msg := {"~s~n", ["beam/beam_load.c(" ++ _]},
+said_otherwise(#{msg := {"~s~n", ["beam/beam_load.c(" ++ Report]},
                  meta := #{error_logger := #{emulator := true}}}, _) ->
-    stop;
+    case unit_refused(Report) of
+        true -> stop;
+        false -> ignore
+    end;
 said_otherwise(_Event, _) ->
     ignore.
+
+%% Report §11.1, §12.3: whether the emulator's report of a refused load
+%% names a unit, a module `ern@` and a path. The emulator names the module
+%% it was asked to load as, whatever the file holds, `module 'ern@top'` or
+%% `function 'ern@top':main/0`, the atom quoted as it writes one, so a
+%% `.erc` is named by its unit's name. A foreign function names no unit
+%% (§11.1), so its module's report is never one.
+unit_refused(Report) ->
+    case string:split(Report, "Error loading ") of
+        [_, "module 'ern@" ++ _] -> true;
+        [_, "function 'ern@" ++ _] -> true;
+        _ -> false
+    end.
 
 %% Report §11.2: the status a running program ends `ern` with, and what it
 %% prints of its entry process's end, whose site is Site: nothing when it

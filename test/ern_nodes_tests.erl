@@ -2773,6 +2773,10 @@ spawn_on_peer(Base) ->
 %% (§7.3, a regression test), and the store reports nothing, its
 %% subscriber told nothing.
 %%
+%% Appendix E.21: the caller's frame joins the trace's last line where the
+%% function is a lambda written on the compute's line, and stands beneath
+%% it where the function faults on a line of its own.
+%%
 %% A process killed before it answers answers Other with its Reason. A
 %% process whose caller ends while it waits, one whose function kills its
 %% caller from the store, a kill the desk carries out as its own, which
@@ -2810,6 +2814,7 @@ compute_on_peer(Base) ->
                  "not loaded: Left(Io.NotLoaded(\"the binding Lonely.greeting has no value"
                  " here\"))",
                  "divided: Fault(\"division by zero\")",
+                 "divided elsewhere: Fault(\"division by zero\")",
                  "reported here: " ++ Faulted ++ " division by zero Some(\"store\") true",
                  "raised: Fault(\"foreign function erlang:binary_to_integer/1 raised"
                  " error:badarg\")",
@@ -2818,12 +2823,16 @@ compute_on_peer(Base) ->
                  "timed out: Left(Io.Timeout)",
                  "with the store's end: Left(Io.Other(\"ProgramEnd\"))"]],
     Divided = "the process of " ++ Faulted ++ " faulted: division by zero, on the peer store\n",
-    ?assertEqual(1, length(string:split(Err, Divided, all)) - 1),
-    %% the function's frame on the store, then the caller's, which stand at
-    %% one line here
+    ?assertEqual(2, length(string:split(Err, Divided, all)) - 1),
+    %% Appendix E.21: the function's frame on the store and the caller's,
+    %% which stand at one line here, are one line; a function that faults
+    %% on a line of its own has its line, then the compute's
     Division = desk_site("computes", "fn() = 1 / List.size([])"),
-    ern_harness:has(Err, Divided ++ "    erlang:'div'/2\n    " ++ Division ++ "\n    " ++ Division
-                         ++ "\n"),
+    ern_harness:has(Err, Divided ++ "    erlang:'div'/2\n    " ++ Division ++ "\n"),
+    ?assertEqual(nomatch, string:find(Err, Division ++ "\n    " ++ Division)),
+    ern_harness:has(Err, Divided ++ "    erlang:'div'/2\n    "
+                         ++ desk_site("shareOfNone", "100 / List.size([])") ++ "\n    "
+                         ++ desk_site("computes", "compute(\"store\", shareOfNone") ++ "\n"),
     %% Appendix E.21: what the host says of the raise crosses with the
     %% trace, on its first line
     ern_harness:has(Err, "the process of " ++ Faulted ++ " faulted:" ++ Raised

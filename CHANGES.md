@@ -53,6 +53,7 @@ What changed:
 ### The toolchain and the shell
 
 - The fourteen characters escaped in a fault's cause, at the prompt and in a value quoted from `ernest.conf` or a manifest: §11.
+- The host's report of a foreign function's module whose file it refuses written, which holds its reason, `module name in object code is p_real`, at the unit's load, at each call and as the call's cause is worded: §11, §12.3.
 - A source a `.erc` records that is gone written as one `which is not there`: §11.1, §11.2.
 - A foreign value cut at the prompt, a module's own example named `module`, and what a line `C-c` abandons shows: §11.2.
 - `ern config` saying a creation, `created n`, and its refusal of `--listen` for a directory that exists naming the file to edit: §11.3.
@@ -78,6 +79,7 @@ What changed:
 - `Tcp.listenTls` refusing a key that is not the certificate's, and what arrives unread as a socket ends: Appendix E.18.
 - A socket's buffer for receiving grown by the kernel to match the rate at which the program reads, and kept at its start by a program that reads slower than the far end writes, where it was said to grow as the socket is read: Appendix E.18.
 - `Process.owned` listing each resource once: Appendix E.21.
+- The frame a compute's caller adds joining a run it continues, so a function written on the compute's line and its caller have one line: Appendix E.21.
 - A supervised child's `restarting` keeping its supervisor's ask: Appendix E.22.
 - `Os.getEnv` in place of `Os.environment`: Appendix E.23.
 - `Test.equal`'s failure where the two texts are the same, `got another value written the same`: Appendix E.24.

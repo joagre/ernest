@@ -383,6 +383,40 @@ cannot_load_named_test() ->
                  os:cmd("cd " ++ Dir ++ " && " ++ filename:absname("bin/ern")
                         ++ " run top.erc 2>&1; echo $?")).
 
+%% report §11, §12.3: the host's report of a `.erc` whose code it refuses,
+%% one whose code is zeros, is not written, where a foreign function's
+%% module's is (foreign_unloadable_said_test): `ern test` and the shell's
+%% `:load` refuse the file as no compiled module, `Code.load` answers
+%% `Invalid`, and `ern build` compiles again the source it is the `.erc`
+%% of. `ern run`'s refusal is cannot_load_named's. Each runs through
+%% bin/ern, its standard error the user's
+unloadable_erc_unreported_test_() ->
+    {timeout, 60, fun unloadable_erc_unreported/0}.
+
+unloadable_erc_unreported() ->
+    Dir = tmp(),
+    write(Dir, "src/top.ern", "export fn main() : Unit = Io.println(\"top\")\n"),
+    Loader = write(Dir, "loader.ern",
+                   "export fn main() : Unit =\n"
+                   "    Io.println(Io.show(Code.load(Path(\"build/top.erc\"))))\n"),
+    ?assertEqual(0, build_err(["--build-root", Dir ++ "/build", Dir ++ "/src"])),
+    ?assertEqual(0, build_err(["--source-root", Dir, Loader])),
+    Erc = filename:join(Dir, "build/top.erc"),
+    {ok, Beam} = file:read_file(Erc),
+    ok = file:write_file(Erc, damaged(zeros, Beam)),
+    Ern = fun(Command) ->
+              os:cmd("cd " ++ Dir ++ " && " ++ Command ++ " 2>&1; echo $?")
+          end,
+    Bin = filename:absname("bin/ern"),
+    ?assertEqual("ern test: build/top.erc is not a compiled module\n1\n",
+                 Ern(Bin ++ " test build/top.erc")),
+    ?assertEqual("Left(Io.Invalid)\n0\n", Ern(Bin ++ " run loader.erc")),
+    Shell = Ern("printf ':load Top\\n' | HOME=" ++ Dir ++ " " ++ Bin ++ " shell --load-path build"),
+    ?assertMatch({"> build/top.erc: not a compiled module\n" ++ _, nomatch, nomatch},
+                 {string:find(Shell, "> build/top.erc: not a compiled module\n"),
+                  string:find(Shell, "REPORT"), string:find(Shell, "beam_load")}),
+    ?assertEqual("0\n", Ern(Bin ++ " build --build-root build src")).
+
 %% report §11, §11.4: a `.erc` whose code the host will not load, its code
 %% chunk gone, empty or zeros, is no compiled module to `ern run` and
 %% `ern test`, which refuse it by its name, and `ern doc` writes its page,
@@ -1326,10 +1360,16 @@ foreign_beam_on_load_path_test() ->
 %% the cause worded without a further load, and the fault with its trace,
 %% a raise's; the report of the call comes before or after the fault's
 %% line, as the host's process that logs it runs, so it is held by its
-%% count. Of a file that is no compiled module, the fault alone, the
-%% emulator's report of the file not written. Each runs through bin/ern,
-%% its standard error the user's, each line's time and each report's
-%% left out
+%% count.
+%%
+%% Of a file the host refuses, the emulator's report of the refusal, which
+%% holds the host's reason, three times, as the run loads the unit, at the
+%% call and as the cause is worded, each before or after the fault's line,
+%% and the fault: of a file that is no compiled module, `corrupt file
+%% header`, and of a copy of another module's, `module name in object code
+%% is` that module. Each runs through bin/ern, its standard error the
+%% user's, each line's time, each report's and the host's line of its
+%% source left out
 foreign_unloadable_said_test() ->
     Dir = tmp(),
     Beams = Dir ++ "/beams",
@@ -1337,17 +1377,22 @@ foreign_unloadable_said_test() ->
                     "-on_load(init/0).\ninit() -> {error, {load_failed, \"no NIF here\"}}.\n"
                     "seven() -> 7."),
     write(Beams, "ern_cli_junk.beam", "not a beam file"),
+    compiled_erlang(Dir ++ "/real", "ern_cli_real", "seven/0", "seven() -> 7."),
+    {ok, _} = file:copy(Dir ++ "/real/ern_cli_real.beam", Beams ++ "/ern_cli_copy.beam"),
     [write(Dir, "src/" ++ Name ++ ".ern",
            ["foreign fn seven() : Int = \"", Module, ":seven/0\"\n"
             "export fn main() : Unit = Io.println(Int.toString(seven()))\n"])
-     || {Name, Module} <- [{"failing", "ern_cli_on_load"}, {"junk", "ern_cli_junk"}]],
+     || {Name, Module} <- [{"failing", "ern_cli_on_load"}, {"junk", "ern_cli_junk"},
+                           {"copy", "ern_cli_copy"}]],
     ?assertEqual(0, ern(["build", "--build-root", Dir ++ "/build", Dir ++ "/src"])),
     Said = fun(Name) ->
                Written = os:cmd("bin/ern run --load-path " ++ Beams ++ " " ++ Dir ++ "/build/"
                                 ++ Name ++ ".erc 2>&1 >/dev/null; echo $?"),
                Unstamped = re:replace(Written, "^\\d{4}-\\d\\d-\\d\\dT[0-9:.]{12}Z", "Z",
                                       [multiline, global, {return, binary}]),
-               re:replace(Unstamped, "^(Z =WARNING REPORT====) .* ===$", "\\1",
+               Headed = re:replace(Unstamped, "^(Z =(WARNING|ERROR) REPORT====) .* ===$", "\\1",
+                                   [multiline, global, {return, binary}]),
+               re:replace(Headed, "^beam/beam_load\\.c\\(\\d+\\)", "beam/beam_load.c(N)",
                           [multiline, global, {return, binary}])
            end,
     Report = <<"Z =WARNING REPORT====\n"
@@ -1360,10 +1405,21 @@ foreign_unloadable_said_test() ->
                        "1\n">>},
                  {length(binary:matches(Failing, Report)),
                   binary:replace(Failing, Report, <<>>, [global])}),
-    ?assertEqual(<<"Z Junk.main faulted: foreign function ern_cli_junk:seven/0:"
-                   " the host cannot load ern_cli_junk.beam\n"
-                   "    ern_cli_junk:seven/0\n    Junk.seven:1\n    Junk.main:2\n1\n">>,
-                 Said("junk")).
+    Refused = fun(Module, Reason) ->
+                      iolist_to_binary(["Z =ERROR REPORT====\nbeam/beam_load.c(N): Error loading"
+                                        " module ", Module, ":\n  ", Reason, "\n"])
+              end,
+    [?assertEqual({3, iolist_to_binary(["Z ", Main, ".main faulted: foreign function ", Module,
+                                        ":seven/0: the host cannot load ", Module, ".beam\n"
+                                        "    ", Module, ":seven/0\n    ", Main, ".seven:1\n"
+                                        "    ", Main, ".main:2\n1\n"])},
+                  {length(binary:matches(Written, Refusal)),
+                   binary:replace(Written, Refusal, <<>>, [global])})
+     || {Name, Main, Module, Reason} <- [{"junk", "Junk", "ern_cli_junk", "corrupt file header"},
+                                         {"copy", "Copy", "ern_cli_copy",
+                                          "module name in object code is ern_cli_real"}],
+        Written <- [Said(Name)],
+        Refusal <- [Refused(Module, Reason)]].
 
 %% report §11.2, §8.4: `--libs-dir dir` adds the `ebin` directory of each
 %% application under `dir`, one named `name-version` and one `name`, so

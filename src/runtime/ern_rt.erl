@@ -1444,7 +1444,7 @@ compute(Node, Frame, Deadline, {Peer, Site}) ->
         {'Right', _} = Value -> Value;
         {'Left', _} = Failure -> Failure;
         {faulted, Cause, Trace, Callee} ->
-            throw({ern, #fault{cause = Cause, trace = <<Trace/binary, Site/binary, "\n">>,
+            throw({ern, #fault{cause = Cause, trace = computed_trace(Trace, Site),
                                callee = Callee, peer = Peer}});
         {ended, Reason} -> {'Left', {'Other', ern_show:show(?REASON, Reason)}};
         '$ern_restart' -> restart_asked()
@@ -1483,6 +1483,17 @@ computed_answer(Alias, Deadline) ->
             _ ->
                 computed_answer(Alias, Deadline)
         end
+    end.
+
+%% Report §8.7, Appendix E.21: the trace that crossed followed by the
+%% caller's frame, its compute's site, which joins a run of identical lines
+%% the trace ends with: a function written on the compute's line and its
+%% caller have one line. A trace cut short ends with the line that counts
+%% the frames it leaves out, which is no frame, and the caller's follows it.
+computed_trace(Trace, Site) ->
+    case lists:last([<<>> | binary:split(Trace, <<"\n">>, [global, trim_all])]) of
+        Site -> Trace;
+        _ -> <<Trace/binary, Site/binary, "\n">>
     end.
 
 %% Report §8.7, Appendix E.27: the peer's answer as the caller takes it. A

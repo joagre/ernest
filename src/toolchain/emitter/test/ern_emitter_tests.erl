@@ -3003,9 +3003,13 @@ foreign_lacked_test() ->
 %% report §12.3: a module the load path holds and the host cannot load is
 %% lacked too: one whose on_load function fails faults the call naming
 %% that function, and one whose file is no compiled module naming the
-%% file, each with a raise's trace, the implementation's frame first. The
-%% host's reports are filtered as a job filters them (ern_cli's
-%% said_otherwise/2), so that the emulator's of the file is not written
+%% file, each with a raise's trace, the implementation's frame first.
+%% Report §11: the host's reports pass the filter a job writes them through
+%% (ern_cli's said_otherwise/2), the emulator's of the file among them,
+%% which holds the host's reason, at the call and as the cause is worded;
+%% ern_program loads the unit as the host loads a module, not as a run
+%% does, which would refuse the file a third time. The test takes each
+%% such report the filter passes, so that this host writes none
 foreign_unloadable_test() ->
     ern_helpers:tmp("ern_unloadable_", fun(Dir) ->
         ok = file:write_file(filename:join(Dir, "ern_no_compiled_module.beam"),
@@ -3018,7 +3022,7 @@ foreign_unloadable_test() ->
                       Result
                   end,
         true = code:add_patha(Dir),
-        ok = logger:add_primary_filter(?MODULE, {fun ern_cli:said_otherwise/2, []}),
+        ok = logger:add_primary_filter(?MODULE, {fun refused_taken/2, self()}),
         try
             ?assertEqual({fault, <<"foreign function ern_failing_on_load:seven/0:"
                                    " ern_failing_on_load's on_load function failed">>,
@@ -3027,12 +3031,33 @@ foreign_unloadable_test() ->
             ?assertEqual({fault, <<"foreign function ern_no_compiled_module:seven/0:"
                                    " the host cannot load ern_no_compiled_module.beam">>,
                           <<"ern_no_compiled_module:seven/0\nM.seven:1\nM.main:2\n">>},
-                         Outcome("ern_no_compiled_module"))
+                         Outcome("ern_no_compiled_module")),
+            [receive
+                 {refused, Report} ->
+                     ?assertEqual("Error loading module ern_no_compiled_module:\n"
+                                  "  corrupt file header\n",
+                                  string:find(Report, "Error loading"))
+             end
+             || _ <- lists:seq(1, 2)]
         after
             ok = logger:remove_primary_filter(?MODULE),
             code:del_path(Dir)
         end
     end).
+
+%% The filter of a job's reports (ern_cli:said_otherwise/2), but that the
+%% emulator's report of a refused load it passes is sent to Test as text
+%% and goes no further.
+refused_taken(#{msg := {"~s~n", ["beam/beam_load.c(" ++ _ = Report]}} = Event, Test) ->
+    case ern_cli:said_otherwise(Event, []) of
+        stop ->
+            stop;
+        ignore ->
+            Test ! {refused, Report},
+            stop
+    end;
+refused_taken(Event, _Test) ->
+    ern_cli:said_otherwise(Event, []).
 
 %% report §12.3: a cause is worded without a further load of the module:
 %% the on_load function of a module whose load fails runs once, as the
