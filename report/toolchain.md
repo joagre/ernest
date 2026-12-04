@@ -926,6 +926,8 @@ The system processes of §8.2, what each does with what its module asks.
 
 A request for bytes is answered with what has arrived, at least one byte, and `None` at end of input. A line is read whole however long it is. Lines and bytes are read from one stream, each request taking up where the one before it stopped.
 
+A read of a line or of bytes whose caller has ended or restarted (§6.9) before it is answered is dropped, and what it would have taken is the next read's. A restart drops the read its process waits in before the new run begins. A line or bytes answered before `stdin` learns of its caller's end or restart are dropped with the answer (§6.2), and are no later read's.
+
 **The terminal.** The terminal sends each subscriber an `Event` (Appendix E.16) for every key pressed and for every change of the terminal's size. A subscription is held and ends as Appendix E.0 shape rule 2 says. Where standard input is not a terminal, a subscription is refused with `Left(NotATerminal)` and claims nothing, whether or not a line or bytes were read before it. The terminal answers a request for the size with the size now, and with `Left(NotATerminal)` where standard output is not a terminal or its terminal has no rows or no columns (Appendix E.16).
 
 The terminal and standard input are one terminal, read as keys or as lines: a subscription claims it for keys as it is made, and gives the claim back where it is refused, and a read of a line or of bytes claims it for lines. Keys are read as UTF-8 too, and keys that are not UTF-8 fault the entry process with `Fault("the standard input is not UTF-8")`.
