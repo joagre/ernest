@@ -1,6 +1,6 @@
 # A package installed once
 
-Status: built, 2026-12-02, the plan's MVP 4.5, item 197. The report holds its rules and holds where the two differ, and the guide's §9.6 shows what one types.
+Status: built, 2026-12-02, the plan's item 197. The report holds its rules and holds where the two differ, and the guide's §9.6 shows what one types.
 
 ## The question
 

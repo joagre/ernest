@@ -782,7 +782,8 @@ documents() ->
 
 %% The documents that describe the repository as it is.
 described() ->
-    [File || File <- documents() -- (?REPORT ++ ["docs/plan.md", "docs/findings.md"]),
+    [File || File <- documents() -- (?REPORT ++ ["docs/plan.md", "docs/history.md",
+                                                  "docs/findings.md"]),
              not lists:prefix("docs/proposals/", File)].
 
 %% The directories at the repository's top that hold a tracked file, each

@@ -1,6 +1,78 @@
 # Changes
 
-Each release's note, newest first, from 0.7.0 on: what the release is, what a program written for the release before changes, and each change in one line naming the section where it is read.
+Each release's note, newest first, from 0.7.0 on, the next release's first while it is written: what the release is, what a program written for the release before changes, and each change in one line naming the section where it is read.
+
+## 0.13.0, unreleased
+
+A program written for 0.12.0 changes these things. Its modules are built again, since `ern run`, `ern test` and `Code.load` refuse a compiled form another build of `ern` wrote. `Http` is no longer a library of the toolchain's: it is the package `http`, which a program installs once as the package's README says, and its code is unchanged. `Fs.readRange` is gone: a file read in ranges is opened once by `Fs.open`, read by `Fs.readAt` and closed by `Fs.close`, so that a file renamed over it between two reads is not mixed into what is read.
+
+A fault that stood in a mailbox is met at a `receive` alone, where a sleep, a call's wait or a load's met it too, so a process that comes to no `receive` meets none, a `monitor` whose wrap faults among its uses. A `compare` that the module of a type's name exports is no longer taken as the order of a type that declares none, so `compare` and `<` on that type are refused where they ran that function.
+
+`Tcp.acceptForever`, `Tcp.readForever` and `Os.readForever` answer `Left(Closed)` on a listener, a socket or a program that had ended or ends while they wait, however it ended, where they faulted with `callee was killed`, `callee had ended`, `callee was closed` or the callee's fault, so a loop that calls one again at each `Left` now spins where the fault ended it. An accept whose caller has ended takes no connection, where it took the next one and closed it. `Markdown.parse` reads a tag's and a declaration's first letter as an ASCII letter, as CommonMark does, so `<Ωx>` alone on its line is a paragraph where it was a `Raw` block.
+
+These answers changed. A process waiting in one of the three `Forever` functions when the entry process returns is answered and runs on until the program's end ends it, and a caller of `Address.callForever` on a socket, a listener or an open file that the program closes while it waits faults with `callee returned without answering`. A read or an accept whose caller restarted while it waited, a supervisor's child restarted with a sibling among them, is dropped, where it took the next piece or the next connection for no one, and so is a read of standard input whose caller ended or restarted while it waited. An end of standard input that comes with the bytes before it is the next read's, where on a terminal that read waited for more. `Process.owned` lists each resource once, and none that the process only reads or accepts on.
+
+A call's wait and a sleep's no longer grow with the messages waiting, and a supervised child whose function runs a `restarting` of its own no longer loses its supervisor's ask at that function's fault, which hung its group. A node whose program has ended answers a peer's find, spawn and compute with `Unreachable` at once, where it answered once its output was flushed. What arrives unread as a socket ends is dropped before the host's socket closes, and over TLS the reset at that bound comes up to 5 seconds late, where it came up to 10. `String.lines`, `endsWith` and `stripSuffix` cost a fraction of what they did, `lines` about the host's split.
+
+A value of a foreign type is written as the host writes its term, on one line, where it was `<foreign>`, and at the prompt the host cuts it at the session's `length`. An `Other(text)` that holds the host's description stands on one line, so a handshake that fails reads `...Fatal - Bad Certificate selfsigned_peer` where the reason stood on a second line. Under `Test.capture`, `Io.log` writes no time, so a test of a log line passes where standard error is a file or a pipe as it does at a terminal.
+
+These texts of a job changed. About thirty slips of another language's spelling, Erlang's first, have a help that names Ernest's, and a name that begins one to three names a module exports is told of them. A call that never returns is refused where it is given as an argument, an operand, an element or a field's value, so `spawn(tick(0))` is told to write `spawn(fn() = tick(0))`, and `Optional.withDefault(o, fault("none"))`, which faulted whatever `o` held, is refused. A call given where its lambda was meant is told to write the lambda wherever the lambda fits, for its effect error and for a mismatch too, so `Process.run(serve(0))` reads ``write `Process.run(fn() = serve(0))` ``.
+
+A field selected of a value whose type another module keeps private, and a record update's path through one, are refused, `Epx.Msg is a type Epx keeps private, and its fields are its module's alone`, where each ended the compiler; a path through another module's abstract type says `Random.Seed is abstract, and its fields are its module's alone`, where it named the type's constructor or counted its constructors. A fill of a field named as a member, `Ops(..Int)` or `Ops(..Coin)` with a field `compare`, is refused with one text whose help adds `=compare` beside the namespace, where it was told to write `compare` or that the type had no `compare`.
+
+A top-level `let` that holds a negated number literal beside a function is generalized, `let t = #(fn(x) = x, -1)`, where it was refused or had its function's effect written as none, and a help that names a parameter writes one that is a pattern whole, `` `#(a, b) : ...` ``, where it wrote a name inside it. `()` where a pattern stands, and a `,` after an expression or a pattern in parentheses, `(a, b)`, have a help that writes `Unit` and the tuple.
+
+`ern test` names a module's own example `module Shapes.Circle example 1`, where it named it as the type's. `ern doc --man` writes every page in the doc root's `man3`, where `man -M` found none. A member's page, its doc example's case and `:doc` name it by its form, `compare(Int, Int)`, where they named `Int.compare`, and `:browse` names each run of members by their operands' type. At the prompt, the keys typed after a `C-c` that abandons a line stand on the new prompt.
+
+What changed:
+
+### The language and the report
+
+- The three cases in which a second spelling may enter: §0.
+- The fourteen characters a refusal escapes refused wherever they stand in a source, and a literal as Ernest writes it writing each as `\u{...}`: §2.1.
+- A hole in a string, `"count is \{count}"`, holding a name or a field of a `String`, a `Char`, an `Int`, a `Float`, a `Bool` or a `Path`: §2.5.
+- A type's fields having no selectors outside the module that keeps it private, and no path reaching such a type or an abstract one: §3.5, §5.6.
+- The module of a type's name declaring a `compare` or a `negate` beside the type's member: §4.2.
+- A negated number literal a value: §4.6.
+- A prelude type's members declared with the type's name, and what a member whose declaration writes arguments of its own is used at: §4.8, §4.9.
+- A call that never returns refused where it is given as an argument, a callee, an operand, an element, a field's value or a base: §5.2.
+- A fill taking no field from a member: §5.6.
+- A pattern in parentheses: §5.10, Appendix A.
+- A fault that stands in a mailbox met at the `receive` that reaches it, and a call's wait and a sleep's cost the same whatever waits: §6.3, §10.
+- A call on a resource the program closes faulting with `callee returned without answering`: §6.6.
+- A process waiting in a `Forever` function as the entry process returns running on until the program's end: §8.6.
+- A node whose program has ended answering a peer at once: §8.7.
+
+### The toolchain and the shell
+
+- The fourteen characters escaped in a fault's cause, at the prompt and in a value quoted from `ernest.conf` or a manifest: §11.
+- A foreign value cut at the prompt, a module's own example named `module`, and what a line `C-c` abandons shows: §11.2.
+- Every manual page in the doc root's `man3`, and a member headed by its form: §11.4.
+- The helps of a first slip, the lambda's help wherever the lambda fits, and the refusals of a field of a private type and of a fill of a member: §11.5.
+- `ern format` writing a field given or matched by its own name as a pun: §11.6.
+- A package installed once by `ern install`, used in any directory with no manifest: §11.9.
+- A read of standard input whose caller ended or restarted dropped: §12.1.
+- A peer's name holding none of the fourteen characters: §12.5.
+- A member's qualified name in a form, and the form's version: Appendix H.
+
+### The library
+
+- A foreign value written as its term, an `Other(text)` on one line, and a log line under `Test.capture` with no time: Appendix E.1, Appendix E.24.
+- `String.lines` splitting by the bytes, and `endsWith` and `stripSuffix` counting back from the text's end: Appendix E.5.
+- `Char.isAsciiLetter`: Appendix E.6.
+- `Fs.open`, `Fs.readAt`, `Fs.statOpen` and `Fs.close` in place of `Fs.readRange`, and `Fs.sync`: Appendix E.17.
+- The `Forever` forms answering `Left(Closed)`, and a read or an accept whose caller ended or restarted dropped: Appendix E.18, Appendix E.23.
+- `Tcp.listenTls` refusing a key that is not the certificate's, and what arrives unread as a socket ends: Appendix E.18.
+- `Process.owned` listing each resource once: Appendix E.21.
+- A supervised child's `restarting` keeping its supervisor's ask: Appendix E.22.
+- `Http` leaving the toolchain's libraries for the package `http`: Appendix G, Appendix G.11.
+- `Markdown.located`, and a tag's first letter an ASCII letter: Appendix G.2.
+- `Regex`, a library over the host's `re`, whose pattern matches code points: Appendix G.13.
+
+### The guides
+
+- A name or a field joined to a string literal written in a hole, a chain of `<>` that joins a literal to a name one interpolation, and a long string's split: `guide/style.md`.
+- What an address given to foreign code costs, and two ways to give one that ends: `guide/language.md`, §8.5.
 
 ## 0.12.0, 2026-11-29
 

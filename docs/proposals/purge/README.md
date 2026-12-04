@@ -1,10 +1,10 @@
 # Letting go of code
 
-What each file here is, and which is current. The plan's MVP 4.7, item 2.
+What each file here is, and which is current. The plan's item 2.
 
 | File | What it is | Status |
 |---|---|---|
-| [`proposal.md`](proposal.md) | the question, what it proposes with the recommendation for each thing that could still be built, and what it does not; then what that stands on: how long a node lasts, what a let-go gives back, what a version shares with the one before, when old content gets a new name, the design of the forms kept encoded, what the probes and the code show, and what a later let-go would answer | current; the forms kept encoded built, the rest maturing and decided at the end of MVP 4.5 |
+| [`proposal.md`](proposal.md) | the question, what it proposes with the recommendation for each thing that could still be built, and what it does not; then what that stands on: how long a node lasts, what a let-go gives back, what a version shares with the one before, when old content gets a new name, the design of the forms kept encoded, what the probes and the code show, and what a later let-go would answer | current; the forms kept encoded built, the rest maturing and decided first in Milestone 0.14.0 |
 | `probes/reload/` | a fun of a deleted and purged module reaching `undefined_lambda/3`, loaded again and run; another md5 gives `badfun` | OTP alone: from `probes/reload/`, `mkdir -p ebin && erlc -o ebin src/eh.erl src/probe.erl && erl -noshell -pa ebin -run probe run` |
 | `probes/twoversion/` | Erlang's two-version limit: the third load kills a process still in the first | OTP alone: its header says how |
 | `probes/old_code.erl` | a delete while a process runs the code, a reload beside the old code, and the second delete refused | OTP alone: `erlc old_code.erl reloader.erl && erl -noshell -run old_code main` |

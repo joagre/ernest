@@ -393,7 +393,7 @@ The rest is Ernest over `Fs`: the copy of a package's directory, what is kept as
 
 ### The site's generator
 
-`tools/site.ern`, the module `Site`, writes the website as static files (plan, MVP 4.2): `main` takes the root that holds the repository's files, the directory to write, which must not be there, the version and the tag. `make site` runs it over a tag's export.
+`tools/site.ern`, the module `Site`, writes the website as static files (history, MVP 4.2): `main` takes the root that holds the repository's files, the directory to write, which must not be there, the version and the tag. `make site` runs it over a tag's export.
 
 It reads first what every page links to, the library's declarations from the pages `make doc` writes under `build/` and the log's entries from the log's index; it copies `site/root/` and the logos, gathers the icons into one file, and names the stylesheet, the script and the icons' file by a digest of their content; it has each kind of page written by the module that knows it, the library's first, as [`design/site.md`](design/site.md)'s *The generation* says, and writes the site's own pages, the homepage, the shell's, whose numbers the script writes from the server's client, and the 404 page; it writes `/robots.txt`; it checks the site's links; and it writes `/sitemap.xml` last, which names every page the check read but the 404 page. The modules beneath it:
 

@@ -1,6 +1,6 @@
 # Tracing a function's calls
 
-Status: it matures. Its six open points were decided with the user on 2026-12-04 (the log's *The Trace's Six Points*), and that day the item moved out of MVP 4.5 (*The Trace After MVP 4.5*): whether and when it is built is decided as MVP 4.7 opens. It is not yet ready: it is still to be read against each owner it touches, and the build's first probes may change it. The plan's MVP 4.7, item 1.
+Status: it matures. Its six open points were decided with the user on 2026-12-04 (the log's *The Trace's Six Points*), and that day the item moved to Milestone 0.14.0 (*The Trace After MVP 4.5*): whether and when it is built is decided as that milestone opens. It is not yet ready: it is still to be read against each owner it touches, and the build's first probes may change it. The plan's item 1.
 
 All runs are on OTP 29.1.3, ERTS 17.1.2. The probes are in [`probes/`](probes/), and the directory's README says what each shows.
 

@@ -1,6 +1,6 @@
 # A package installed once
 
-What each file here is, and which is current. The plan's MVP 4.5, item 197.
+What each file here is, and which is current. The plan's item 197.
 
 | File | What it is | Status |
 |---|---|---|

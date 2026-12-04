@@ -19,6 +19,7 @@ Each fact has one owner, and every other document points at it.
 - **The report**: the language, the library and the toolchain.
 - **[`docs/log/`](docs/log/README.md)**: why the report and the plan say what they say. Never normative.
 - **[`docs/plan.md`](docs/plan.md)**: what is built next, and where we are.
+- **[`CHANGES.md`](CHANGES.md)**: what the next release changes for a user, written by each item's build in its commit.
 - **The code and its tests**: what is built.
 - **`docs/design/`**: each component's design as it stands.
 - **[`docs/known_issues.md`](docs/known_issues.md)**: what is known to be wrong or missing and not planned, a line each.
