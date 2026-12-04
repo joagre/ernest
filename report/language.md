@@ -277,7 +277,7 @@ type Snapshot = Snapshot(directory : Path, seen : Map(Path, Int))
 
 `Path`, `Map` and `Set` are the prelude's (§9.2, §9.3). Field names are unique within a constructor. Their declaration order is the order in which a value's fields are stored, transported (§12.2), and shown (Appendix E.1), and is part of the type's identity (§8.7); a construction and a pattern may give them in any order, and field expressions are evaluated in source order (§5.1). There is no canonical order. Positional and named fields are told apart by `:` after the first identifier in a declaration and by `=` in construction and patterns.
 
-A second positional field is refused at the first `,`, `a constructor has exactly one positional field`, with the help ``name the fields, `V(x : ..., y : ...)`, or hold a tuple, `V(#(..., ...))` ``.
+Where §3.1 does not refuse the constructor, a second positional field is refused at the first `,`, `a constructor has exactly one positional field`, with the help ``name the fields, `V(x : ..., y : ...)`, or hold a tuple, `V(#(..., ...))` ``.
 
 A type declaration may end in `derives compare`: `type Date = Date(year : Int, month : Int, day : Int) derives compare`. The type then has the member `compare` (§4.5), which orders two values by constructor in declaration order and then by field from left to right, each by its type's `compare` (§3.10). A field whose type has no `compare` is an error at the declaration: `type Task = Task(due : Date, tags : Set(String)) derives compare` is refused, `Task.compare cannot be derived: Set(String) has no compare`. For a type with parameters, the member has the requirement (§4.9) `needs` of each parameter the comparison reaches: `type Pair(a, b) = Pair(first : a, second : b) derives compare` gives `Pair.compare` the requirement `needs a.compare, b.compare`. `derives` names `compare` and nothing else.
 
@@ -401,7 +401,7 @@ ForeignVar  = typevar [ "=" ] .
 ForeignParam = ident ":" ListedType .
 TypeDecl    = "type" typename [ "(" typevar { "," typevar } ")" ] "="
               Constructor { "|" Constructor } [ "derives" "compare" ] .
-Constructor = conname [ "(" ( Type | Field { "," Field } ) ")" ] .
+Constructor = conname [ "(" ( Type { "," Type } | Field { "," Field } ) ")" ] .
 Field       = ident ":" Type .
 AbstractDecl  = "abstract" TypeDecl .
 FnDecl      = "fn" DeclName "(" [ Param { "," Param } ] ")" [ Return ] [ Requirement ] "=" Expr .
@@ -643,7 +643,7 @@ Stmts     = ( FnDecl | Binding ) ";" Stmts | Expr [ ";" Stmts ] .
 Pattern   = ConsPat [ "as" ident ] .
 ConsPat   = AtomPat [ "::" ConsPat ] .
 AtomPat   = "_" | ident | literal | "-" ( int | float )
-          | { typename "." } conname [ "(" ( Pattern | FieldPats ) ")" ]
+          | { typename "." } conname [ "(" ( Pattern { "," Pattern } | FieldPats ) ")" ]
           | "#(" Pattern "," Pattern { "," Pattern } ")"
           | "[" [ Pattern { "," Pattern } ] "]"
           | "(" Pattern ")"
@@ -1322,7 +1322,7 @@ ForeignParam = ident ":" ListedType .
 
 TypeDecl    = "type" typename [ "(" typevar { "," typevar } ")" ] "="
               Constructor { "|" Constructor } [ "derives" "compare" ] .
-Constructor = conname [ "(" ( Type | Field { "," Field } ) ")" ] .
+Constructor = conname [ "(" ( Type { "," Type } | Field { "," Field } ) ")" ] .
 Field       = ident ":" Type .
 AbstractDecl  = "abstract" TypeDecl .
 
@@ -1371,7 +1371,7 @@ Stmts       = ( FnDecl | Binding ) ";" Stmts | Expr [ ";" Stmts ] .
 Pattern     = ConsPat [ "as" ident ] .
 ConsPat     = AtomPat [ "::" ConsPat ] .
 AtomPat     = "_" | ident | literal | "-" ( int | float )
-            | { typename "." } conname [ "(" ( Pattern | FieldPats ) ")" ]
+            | { typename "." } conname [ "(" ( Pattern { "," Pattern } | FieldPats ) ")" ]
             | "#(" Pattern "," Pattern { "," Pattern } ")"
             | "[" [ Pattern { "," Pattern } ] "]"
             | "(" Pattern ")"
@@ -1391,7 +1391,7 @@ FieldPat    = ident "=" Pattern | "=" ident .
 
 After a primary, `.` and an `ident` select a field (§3.5): a lowercase first segment is a value, so `s.upper` selects, while an uppercase one begins a `QName`, `Net.Http.parse`. An `ident`, `.` and `compare` or `negate`, `a.compare`, parse as a selection, which selects nothing where §3.5 says. The expression after `..` in `Fields` names a namespace where §5.6 says so, and the parser reads one form. In a qualified name, of a value in `QName`, of a type in `TypeAtom`, or of a constructor in `AtomPat`, after each uppercase token the next token decides: `.` continues the qualification, and otherwise the segment is final. In `QName` a final `ident` names a function or a value, and a `conname` a constructor.
 
-A constructor's fields are positional or named by whether `=` or `:` follows the first identifier, or `=` stands before it. When a constructor name is immediately followed by a parenthesized constructor argument, one expression or fields, the parser consumes that argument in the constructor branch of `QName`; a single-positional construction has the semantics of calling the constructor's function value. Empty parentheses after a constructor name, or two expressions or more, are a call of its value (§5.6). `conname` and `typename` are one token class; which one a segment is follows from its position.
+A constructor's fields are positional or named by whether `=` or `:` follows the first identifier, or `=` stands before it. When a constructor name is immediately followed by a parenthesized constructor argument, one expression or fields, the parser consumes that argument in the constructor branch of `QName`; a single-positional construction has the semantics of calling the constructor's function value. Empty parentheses after a constructor name, or two expressions or more, are a call of its value (§5.6). `conname` and `typename` are one token class; which one a segment is follows from its position. A `Constructor` that lists more than one `Type` parses, and §3.1 or §3.5 refuses it. A constructor pattern that lists more than one `Pattern` parses, and §5.10 refuses it.
 
 A parenthesized list of types is an `FnType` when `->` follows its `)`, and otherwise a `ParenType` (§3). In a `ListedType`, a type variable followed by `=` is marked (§3). A `receiving` after a function type belongs to that type (§3), and a function type that ends in a `receiving` takes no second: a function's mailbox type after a result that is a function type is written after that type in parentheses, `(A) -> ((B) -> C receiving M) receiving N`, in a `Return` as in a type, `: ((A) -> B receiving M) receiving N`.
 

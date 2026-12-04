@@ -557,7 +557,7 @@ several_positional_fields_test() ->
                                               fields = {positionals,
                                                         [#t_named{name = 'Float'},
                                                          #t_named{name = 'Float'}],
-                                                        {1, 21, _, _}}}]}]},
+                                                        {1, 21, _}}}]}]},
                  ern_parser:parse_string("type Vec = Vec(Float, Float)")),
     ?assertMatch({ok, [#type_declaration{
                            constructors = [#constructor{name = 'Dot'},

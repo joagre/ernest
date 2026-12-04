@@ -517,7 +517,8 @@ constructor(Tokens, Doc) ->
                     %% a type applied, `type Alias = Either(String, Int)`
                     {More, Rest4} = separated(Rest3, ',', fun field_type/1),
                     spanned({#constructor{span = Position, doc = Doc, name = Name,
-                                          fields = {positionals, [Type | More], Comma}},
+                                          fields = {positionals, [Type | More],
+                                                    ern_diagnostic:span(Comma)}},
                              expect_after_items(Rest4)});
                 _ ->
                     spanned({#constructor{span = Position, doc = Doc, name = Name,

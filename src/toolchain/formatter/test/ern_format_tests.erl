@@ -87,6 +87,22 @@ several_positional_fields_test() ->
            "         Int,",
            "         Int)"]).
 
+%% report Appendix A, §11.6: a constructor's several positional types, a
+%% function type among them, laid out parse to the tree the source does
+%% and lay out to themselves. A regression test: the parser kept the first
+%% `,` as the lexer's position where the tree holds a span, so the tree of
+%% the text laid out differed there from the source's
+several_positional_fields_keep_the_tree_test() ->
+    lists:foreach(fun(Source) ->
+                          {ok, Laid} = ern_format:format(Source),
+                          ?assertNotEqual(Source, Laid),
+                          {ok, Tree} = ern_parser:parse_string(Source),
+                          {ok, LaidTree} = ern_parser:parse_string(Laid),
+                          ?assertEqual(unspanned(Tree), unspanned(LaidTree)),
+                          ?assertEqual({ok, Laid}, ern_format:format(Laid))
+                  end,
+                  [<<"type T = Foo( Int ,Int )\n">>, <<"type T = Int(()->()->T ,  Int)\n">>]).
+
 %% report §11.6, §5.10: a constructor pattern's several patterns naming no
 %% field, which the checker refuses, are laid out as written. A regression
 %% test: the parser refused them, so `ern format` refused the file

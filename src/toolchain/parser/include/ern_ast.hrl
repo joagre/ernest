@@ -30,7 +30,7 @@
 %% name_span: where the type's name stands, for an error in the name alone
 -record(constructor, {span, doc, name, fields = none}).
 %% fields: none | {positional, Type} | {named, [#field{}]}, or {positionals,
-%% [Type], Comma}, several positional fields and where the first `,` stands,
+%% [Type], Comma}, several positional fields and the span of the first `,`,
 %% which the checker refuses (report §3.1, §3.5)
 -record(field, {span, doc, name, annotation}).
 
