@@ -886,7 +886,7 @@ malformed_recorded_test() ->
 malformed_interface_test() ->
     {ok, _, Written, _} = ern_typecheck:check_string(['M'], "fn f() : Int = 1\n"),
     #{format := Format} = binary_to_term(ern_interface:encode(#{}, Written)),
-    Interface = {interface, ['M'], not_a_list, [], [], [], [], []},
+    Interface = {interface, ['M'], not_a_list, [], [], [], [], [], []},
     ?assertEqual({error, "compiled by another build of ern"},
                  ern_interface:read(crafted_beam(ern_interface:chunk_name(),
                                                  #{format => Format, interface => Interface}))).

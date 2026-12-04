@@ -27,7 +27,8 @@
          global_scheme/2,
          is_provided/2, described_type/2, let_order/1, settled/2, declared_member/2,
          foreign_implementation/1, spawned_position/1, to_string_scheme/1,
-         constructor_code/2, fields/2, declared_scheme/3, declared_referent/3, is_running_never/2,
+         constructor_code/2, compare_ways/3, fields/2, declared_scheme/3, declared_referent/3,
+         is_running_never/2,
          declaration_type/2, is_top_let/2, is_foreign/2, declaration_scheme/2, declared_fields/3,
          found_in/3, is_member_name/3, prelude_one_text/2, session_member/3, lookup_constructor/4,
          constructor_info/2, is_value/2, resolve_type/2, node_type/1]).
@@ -106,10 +107,19 @@
               signature = [], definition, private_types = #{}, private_values = #{},
               back_end = #{}, foreign = #{}, uses = #{}, binder = none,
               definition_type, shortest = [], parameters = #{}, let_locals = #{},
-              lambda_parameters = [], function, spawned_call = none, exported = []}).
+              lambda_parameters = [], function, spawned_call = none, exported = [],
+              declared_params = #{}, local_fn_params = #{}}).
 %% exported: the qualified names of the types and values the module's own
 %% declarations export, among which the nearest name of its own namespace
 %% is chosen (nearest_help/4, report §11.5)
+%%
+%% declared_params: by each function's qualified name, the module's own and
+%% those the interfaces given export, the names its declaration gives its
+%% parameters, `_` for a pattern, which the help of a call short of
+%% arguments names (arity_help/5, report §11.5); local_fn_params: by each
+%% local fn's name, the names its declaration gives its parameters and the
+%% scheme it is bound at, so that the help names them where the local's
+%% binding is still the fn's
 %%
 %% parameters: by each name the parameters in scope bind, the scheme it was
 %% bound at and its parameter's pattern, so that a local of a name is told
@@ -177,7 +187,7 @@
                 #env.effect_origin, #env.declared_none, #env.receiving_use, #env.inferring,
                 #env.requirement, #env.signature, #env.definition, #env.binder,
                 #env.generalizing, #env.definition_type, #env.parameters, #env.let_locals,
-                #env.lambda_parameters, #env.function]).
+                #env.lambda_parameters, #env.function, #env.local_fn_params]).
 
 %% What fixes the mailbox where an expression stands, which an effect error
 %% names (report §11.5): what receives nothing or has the mailbox, "f",
@@ -330,7 +340,9 @@ checked(Namespace, Declarations, Interfaces, SessionScope, Prelude, Shortest, Fo
         %% report §11.5: the code a diagnostic writes takes its forms from
         %% the start, an unknown type's help in a declaration's among it
         Env = Seeded#env{session_scope = SessionScope, exported = exported(Declarations, Seeded),
-                         type_state = ern_types:set_forms(Forms, Seeded#env.type_state)},
+                         type_state = ern_types:set_forms(Forms, Seeded#env.type_state),
+                         declared_params = maps:merge(Seeded#env.declared_params,
+                                                      declared_params(Declarations, Seeded))},
         one_clause(Declarations),
         declared_twice(Declarations, Env),
         no_alias(Declarations, Env),
@@ -774,6 +786,7 @@ without_interface(#interface{types = InterfaceTypes, values = Values, lets = Let
             constructors = maps:without(ConstructorNames, Constructors),
             private_types = maps:without(maps:keys(PrivateTypes), Env#env.private_types),
             private_values = maps:without(maps:keys(PrivateValues), Env#env.private_values),
+            declared_params = maps:without(Names, Env#env.declared_params),
             back_end = maps:without(Names ++ maps:keys(BackEnd), Env#env.back_end),
             lets = maps:without(Names ++ Lets, Env#env.lets)}.
 
@@ -830,7 +843,7 @@ with_interfaces(Interfaces, Env) ->
 
 add_interface(#interface{namespace = Namespace, types = InterfaceTypes, values = Values,
                          lets = Lets, private_types = PrivateTypes, back_end = BackEnd,
-                         private_values = PrivateValues},
+                         private_values = PrivateValues, params = Params},
               #env{types = Types, globals = Globals} = Env) ->
     Constructors = maps:fold(fun(_, #type_info{constructors = TypeConstructors}, Acc) ->
                                  add_constructors(TypeConstructors, Acc)
@@ -839,6 +852,8 @@ add_interface(#interface{namespace = Namespace, types = InterfaceTypes, values =
             constructors = Constructors,
             private_types = maps:merge(Env#env.private_types, PrivateTypes),
             private_values = maps:merge(Env#env.private_values, PrivateValues),
+            declared_params = maps:merge(maps:without(maps:keys(Values),
+                                                      Env#env.declared_params), Params),
             lets = maps:merge(maps:without(maps:keys(Values), Env#env.lets),
                               maps:from_list([{QualifiedName, true} || QualifiedName <- Lets])),
             %% each name's facts replaced whole, so that a value of the
@@ -1088,9 +1103,13 @@ declare_types(Declarations, Env1) ->
     Env2 = lists:foldl(fun declare_type_name/2, Env1, TypeDeclarations),
     Env3 = lists:foldl(fun declare_foreign_type/2, Env2,
                        [Declaration || #foreign_type_declaration{} = Declaration <- Declarations]),
-    %% pass two: constructors
-    {Env4, Diagnostics, Constructed} = lists:foldl(fun try_declare_constructors/2, {Env3, [], []},
-                                                   TypeDeclarations),
+    %% pass two: constructors, a type of a recursive group named at another
+    %% number of arguments than it takes helped by the group
+    Groups = named_groups(TypeDeclarations, Env3),
+    {Env4, Diagnostics, Constructed} =
+        lists:foldl(fun(TypeDeclaration, Acc) ->
+                        try_declare_constructors(TypeDeclaration, Groups, Acc)
+                    end, {Env3, [], []}, TypeDeclarations),
     %% pass three: each recursive group's types named at their parameters,
     %% over the declarations whose constructors declared, so every name resolves
     GroupDiagnostics = check_recursive_groups(lists:reverse(Constructed), Env4),
@@ -1178,14 +1197,15 @@ at_parameters(#t_named{span = Span, namespace = Namespace, name = Named, args = 
                                     ++ ", and a type of a recursive group is named in its fields"
                                     " at the declaring type's parameters, each in its place, ("
                                     ++ Listed(Params) ++ ")", [],
-                                    at_parameters_help(Named, Args, Params, undefined, Listed));
+                                    at_parameters_help(QualifiedName, Declaring, Params, undefined,
+                                                       Listed, Env));
                 [First | _] ->
                     {Type, _, TypeState} = annotation_type(First, #{}, Env),
                     fail(ern_ast:span(Annotation),
                          atom_to_list(Named) ++ " is named at " ++ ern_types:format(Type, TypeState)
                          ++ " in " ++ Where ++ ", and a type of a recursive group is named in its"
                          " fields at the declaring type's parameters alone", [],
-                         at_parameters_help(Named, Args, Params, First, Listed))
+                         at_parameters_help(QualifiedName, Declaring, Params, First, Listed, Env))
             end;
         false ->
             lists:foreach(fun(Arg) -> at_parameters(Arg, Declaring, Params, Group, Env) end, Args)
@@ -1207,10 +1227,17 @@ arguments_text(Text, _) -> "(" ++ Text ++ ")".
 
 %% Report §11.5: the fix, the type named at the declaring type's parameters,
 %% held in the type it was named at where that one takes it, `List(Nest(a))`
-%% for `Nest(List(a))`; where the arities differ, the parameters alone.
-at_parameters_help(Named, Args, Params, _, _) when length(Args) =/= length(Params) ->
-    "name " ++ atom_to_list(Named) ++ " at the declaring type's parameters, each in its place";
-at_parameters_help(Named, _, Params, First, Listed) ->
+%% for `Nest(List(a))`; report §3.9: where the type named and the type
+%% declaring it take different numbers of parameters, the declaration of
+%% the one that takes fewer (group_help/2).
+at_parameters_help(QualifiedName, Declaring, Params, First, Listed, Env) ->
+    #type_info{param_names = NamedParams} = lookup_type(QualifiedName, Env),
+    case length(NamedParams) =:= length(Params) of
+        true -> at_parameters_help(lists:last(QualifiedName), Params, First, Listed);
+        false -> group_help({lists:last(QualifiedName), NamedParams}, {Declaring, Params})
+    end.
+
+at_parameters_help(Named, Params, First, Listed) ->
     AtParameters = atom_to_list(Named) ++ "(" ++ Listed(Params) ++ ")",
     case First of
         #t_named{namespace = Namespace, name = Holder, args = [_]} ->
@@ -1219,6 +1246,28 @@ at_parameters_help(Named, _, Params, First, Listed) ->
             ++ ")` to hold it in a " ++ HolderText;
         _ ->
             "write `" ++ AtParameters ++ "`"
+    end.
+
+%% Report §3.9: the help of two types of a recursive group that take
+%% different numbers of parameters, each with its parameters' names: the
+%% declaration of the one that takes fewer, with its own parameters and
+%% after them the other's from the first it lacks, and where that names a
+%% parameter twice, the two counts, the fewer first.
+group_help({_, FirstParams} = First, {_, SecondParams} = Second)
+  when length(FirstParams) > length(SecondParams) ->
+    group_help(Second, First);
+group_help({FewerName, FewerParams}, {OtherName, OtherParams}) ->
+    Params = FewerParams ++ lists:nthtail(length(FewerParams), OtherParams),
+    Same = "the types of a group take the same parameters: ",
+    case length(lists:usort(Params)) =:= length(Params) of
+        true ->
+            Same ++ "declare `type " ++ atom_to_list(FewerName) ++ "("
+                ++ lists:flatten(lists:join(", ", [atom_to_list(Param) || Param <- Params]))
+                ++ ")`";
+        false ->
+            Same ++ atom_to_list(FewerName) ++ " takes " ++ integer_to_list(length(FewerParams))
+                ++ " and " ++ atom_to_list(OtherName) ++ " "
+                ++ integer_to_list(length(OtherParams))
     end.
 
 is_parameter(#t_var{name = Name}, Params) ->
@@ -1265,13 +1314,78 @@ declare_foreign_type(#foreign_type_declaration{name_span = NameSpan, name = Name
 %% A type's constructors, an error in them collected, so that the module's
 %% other types are declared.
 %% The declarations whose constructors declared are kept for pass three.
-try_declare_constructors(TypeDeclaration, {Env, Found, Constructed}) ->
+try_declare_constructors(TypeDeclaration, Groups, {Env, Found, Constructed}) ->
     try
         {declare_constructors(TypeDeclaration, Env), Found, [TypeDeclaration | Constructed]}
     catch
         throw:{type_error, #diagnostic{} = Diagnostic} ->
-            {Env, [Diagnostic | Found], Constructed}
+            {Env, [group_arity(Diagnostic, TypeDeclaration, Groups, Env) | Found], Constructed}
     end.
+
+%% Report §3.9: the recursive groups of the module's types, each the
+%% qualified names of the types of a cyclic strong component over the names
+%% in their fields, read before their constructors are, a name that names
+%% no type passed over.
+named_groups(TypeDeclarations, #env{local_types = LocalTypes} = Env) ->
+    Declared = [{maps:get(Name, LocalTypes), TypeDeclaration}
+                || #type_declaration{name = Name} = TypeDeclaration <- TypeDeclarations],
+    Graph = digraph:new(),
+    lists:foreach(fun({QualifiedName, _}) -> digraph:add_vertex(Graph, QualifiedName) end,
+                  Declared),
+    lists:foreach(fun({QualifiedName, #type_declaration{constructors = Constructors}}) ->
+                      [digraph:add_edge(Graph, QualifiedName, Named)
+                       || #constructor{fields = Fields} <- Constructors,
+                          Annotation <- field_annotations(Fields),
+                          #t_named{} = Node <- named_nodes(Annotation),
+                          Named <- known_type_name(Node, Env),
+                          lists:keymember(Named, 1, Declared)]
+                  end, Declared),
+    Groups = digraph_utils:cyclic_strong_components(Graph),
+    digraph:delete(Graph),
+    Groups.
+
+%% Every named type an annotation holds, itself among them.
+named_nodes(Annotation) ->
+    ern_ast:walk(fun(#t_named{} = Node, Acc) -> [Node | Acc];
+                    (_, Acc) -> Acc
+                 end, Annotation, []).
+
+%% The qualified name a named type names, or none where it names no type.
+known_type_name(#t_named{span = Span, namespace = Namespace, name = Name}, Env) ->
+    try lookup_type_name(Span, Namespace, Name, Env) of
+        {QualifiedName, _} -> [QualifiedName]
+    catch
+        throw:{type_error, _} -> []
+    end.
+
+%% Report §3.9: Diagnostic, a type of a recursive group named in the
+%% fields of TypeDeclaration, of the group too, with another number of
+%% arguments than it takes, where the two take different numbers of
+%% parameters, with the help that declares the one that takes fewer; any
+%% other as it is.
+group_arity(#diagnostic{span = Span, help = undefined} = Diagnostic,
+            #type_declaration{name = Name, params = Params, constructors = Constructors},
+            Groups, #env{local_types = LocalTypes} = Env) ->
+    Declaring = maps:get(Name, LocalTypes),
+    Helps = [group_help({lists:last(QualifiedName), NamedParams}, {Name, Params})
+             || #constructor{fields = Fields} <- Constructors,
+                Annotation <- field_annotations(Fields),
+                #t_named{span = NodeSpan, args = Args} = Node <- named_nodes(Annotation),
+                ern_diagnostic:span(NodeSpan) =:= Span,
+                QualifiedName <- known_type_name(Node, Env),
+                #type_info{param_names = NamedParams} <- [lookup_type(QualifiedName, Env)],
+                length(Args) =/= length(NamedParams),
+                length(NamedParams) =/= length(Params),
+                lists:any(fun(Group) ->
+                              lists:member(QualifiedName, Group)
+                                  andalso lists:member(Declaring, Group)
+                          end, Groups)],
+    case Helps of
+        [Help | _] -> Diagnostic#diagnostic{help = Help};
+        [] -> Diagnostic
+    end;
+group_arity(Diagnostic, _TypeDeclaration, _Groups, _Env) ->
+    Diagnostic.
 
 %% Report §3.9: a type argument is a value position where its parameter
 %% occurs in a value position of the type's fields, or in no field at all;
@@ -2711,6 +2825,7 @@ distinct_param_names(Params) ->
 
 bind_param(#param{span = Span, pattern = Pattern, annotation = Annotation} = Param,
            {Env, AnnotationVariables}) ->
+    whole_pattern(Pattern, Env),
     {TypedPattern, PatternType, Bindings, Env1} = check_pattern(Pattern, Env),
     irrefutable(Pattern, Env1) orelse fail(Span, "a parameter pattern must be irrefutable", [],
                                            "take the value whole, and match on it in the body"),
@@ -4708,7 +4823,7 @@ no_member(Span, Type, Member, Need, Outer, #env{type_state = TypeState, namespac
                   case lists:droplast(QualifiedName) =:= Namespace of
                       true -> {own, atom_to_list(lists:last(QualifiedName)),
                                is_foreign_type(QualifiedName, Types)};
-                      false -> other
+                      false -> {other, QualifiedName}
                   end;
               {tfn, _, _, _} ->
                   function;
@@ -4716,15 +4831,34 @@ no_member(Span, Type, Member, Need, Outer, #env{type_state = TypeState, namespac
                   other
           end,
     Help = case {Own, Member} of
-               {{own, Name, false}, compare} ->
-                   "give " ++ Name ++ " a compare, `derives compare` on its declaration or `fn "
-                       ++ Name ++ ".compare`";
+               {{own, Name, Foreign}, compare} -> "give " ++ Name ++ " a compare, "
+                                                  ++ compare_ways(Name, Foreign, "fn");
                {{own, Name, _}, _} -> "declare `fn " ++ Name ++ "." ++ MemberText ++ "`";
                {function, _} -> undefined;
-               {other, _} -> "hold it in a type of your own that declares `" ++ MemberText ++ "`"
+               _ -> "hold it in a type of your own that declares `" ++ MemberText ++ "`"
            end,
-    fail(Span, needer_text(Need) ++ " needs " ++ Wanted ++ ", and " ++ Text ++ " has no "
-               ++ atom_to_list(Member), [], Help).
+    %% report §11.5: another module's type, which the build or the shell
+    %% gives the help of where it compiles the module's source
+    Uncompared = case {Own, Member} of
+                     {{other, [_, _ | _] = Other}, compare} ->
+                         {lists:droplast(Other), lists:last(Other),
+                          is_foreign_type(Other, Types)};
+                     _ ->
+                         undefined
+                 end,
+    throw({type_error, #diagnostic{span = ern_diagnostic:span(Span),
+                                   message = lists:flatten(needer_text(Need) ++ " needs " ++ Wanted
+                                                           ++ ", and " ++ Text ++ " has no "
+                                                           ++ atom_to_list(Member)),
+                                   help = Help, uncompared = Uncompared}}).
+
+%% Report §11.5: the ways to give the type Name a compare, `derives compare`
+%% on its declaration but where it is foreign, Foreign, and its member
+%% declared with Keyword, `fn` or `export fn`.
+-spec compare_ways(string(), boolean(), string()) -> string().
+compare_ways(Name, Foreign, Keyword) ->
+    lists:append(["`derives compare` on its declaration or " || not Foreign])
+        ++ "`" ++ Keyword ++ " " ++ Name ++ ".compare`".
 
 %% Report §3.5, §4.7: a foreign type derives nothing, having no
 %% constructors to compare.
@@ -5160,13 +5294,20 @@ head_span(Declaration) ->
 %% (§11.1), is refused in another module and at the prompt as private,
 %% with the help that exports it; a type without the member passes, to be
 %% refused as having none.
-private_member(Span, QualifiedName, Member, #env{private_values = PrivateValues}) ->
+private_member(Span, QualifiedName, Member, #env{private_values = PrivateValues} = Env) ->
     MemberQualifiedName = ern_canonical:member_qualified(QualifiedName, Member),
     case PrivateValues of
-        #{MemberQualifiedName := {function, Module}} ->
+        #{MemberQualifiedName := {Kind, Module}} when Kind =:= function; Kind =:= derived ->
+            %% report §11.5: a foreign member is exported as a foreign
+            %% declaration, and a derived `compare` with its type
+            Help = case {Kind, identity(MemberQualifiedName, Env)} of
+                       {derived, _} -> export_help("type", QualifiedName, Module);
+                       {function, foreign} -> export_help("foreign fn", MemberQualifiedName,
+                                                          Module);
+                       {function, _} -> export_help("fn", MemberQualifiedName, Module)
+                   end,
             fail(Span, ern_namespace:text(MemberQualifiedName) ++ " is a member "
-                       ++ ern_namespace:text(Module) ++ " keeps private", [],
-                 export_help("fn", MemberQualifiedName, Module));
+                       ++ ern_namespace:text(Module) ++ " keeps private", [], Help);
         _ ->
             ok
     end.
@@ -5361,7 +5502,7 @@ infer(#e_bitstring{span = Span, segments = Segments} = Expr, Env) ->
 infer(#e_block{span = Span, statements = Statements} = Expr, Env) ->
     {TypedStatements, Type, Env1} = infer_block(Statements, Span, undefined, Env),
     {Expr#e_block{statements = TypedStatements, type = Type}, Type,
-     Env1#env{locals = Env#env.locals}};
+     Env1#env{locals = Env#env.locals, local_fn_params = Env#env.local_fn_params}};
 infer(#e_call{pipe = true,
               callee = #e_constructor{span = ConstructorSpan, args = ConstructorArgs}}, _Env)
   when ConstructorArgs =/= none ->
@@ -5381,7 +5522,7 @@ infer(#e_call{span = Span, callee = Callee, args = Args} = Expr, Env) ->
             fail(Span, io_lib:format("~s takes ~B argument~s, not ~B",
                                      [Name, length(ParamTypes), plural(length(ParamTypes)),
                                       length(Args)]),
-                 [], arity_help(Name, ParamTypes, Args, Env1));
+                 [], arity_help(TypedCallee, Name, ParamTypes, Args, Env1));
         {tfn, ParamTypes, Effect, ResultType} ->
             %% report §11.5: the callee's type ends in its requirement, and
             %% a mismatch names its variables as the label does
@@ -5422,8 +5563,17 @@ infer(#e_call{span = Span, callee = Callee, args = Args} = Expr, Env) ->
             fail(Span, "empty parentheses after " ++ Name, [],
                  "a constructor without fields is written without parentheses, `" ++ Name ++ "`");
         Other ->
+            %% report §11.5, §6.6: a `Reply` called with one argument
+            %% answers as another language's reply function does
+            Help = case {Other, Args} of
+                       {{tcon, ['Reply'], [_]}, [Arg]} ->
+                           "write `answer(" ++ ern_ast:help_text(Callee) ++ ", "
+                           ++ ern_ast:help_text(Arg) ++ ")`";
+                       _ ->
+                           undefined
+                   end,
             fail(Span, Name ++ " is not a function; it has type "
-                       ++ ern_types:format(Other, Env1#env.type_state))
+                       ++ ern_types:format(Other, Env1#env.type_state), [], Help)
     end;
 infer(#e_not{expr = Operand} = Expr, Env) ->
     %% report §4.8: `!` is Bool's, as `&&` and `||` are, its operand's
@@ -5714,7 +5864,7 @@ check_expr(#e_receive{span = Span, clauses = Clauses, 'after' = After} = Expr, E
 check_expr(#e_block{span = Span, statements = Statements} = Expr, Expected, Rule, Origin, Env) ->
     {TypedStatements, Type, Env1} = infer_block(Statements, Span, {Expected, Rule, Origin}, Env),
     {Expr#e_block{statements = TypedStatements, type = Type}, Type,
-     Env1#env{locals = Env#env.locals}};
+     Env1#env{locals = Env#env.locals, local_fn_params = Env#env.local_fn_params}};
 check_expr(Expr, Expected, undefined, _Origin, Env) ->
     %% the first branch where nothing fixed the type: the expectation is a
     %% fresh variable, which the branch fixes
@@ -5725,7 +5875,8 @@ check_expr(#e_constructor{} = Expr, Expected, Rule, Origin, Env) ->
     constructor_as_function(Expr, Expected, Env),
     {Typed, Type, Env1} = constructed(Expr, Expected, Env),
     {Typed, Type,
-     unify_at(ern_ast:span(Expr), Expected, Type, expecting(Type, Origin, Env1), Rule, Origin)};
+     unify_at(ern_ast:span(Expr), Expected, Type, expecting(Type, Origin, Env1),
+              leaf_rule(Rule, Expr, Expected, Type, Env1), Origin)};
 check_expr(#e_lambda{result_type = ResultAnnotation} = Expr, Expected, Rule, Origin, Env) ->
     {Typed, Type, Use, Env1} = lambda(Expr, Env),
     Rule1 = case ResultAnnotation of
@@ -5739,9 +5890,82 @@ check_expr(#e_lambda{result_type = ResultAnnotation} = Expr, Expected, Rule, Ori
     {Typed, Type, Env2};
 check_expr(Expr, Expected, Rule, Origin, Env) ->
     constructor_as_function(Expr, Expected, Env),
+    reply_lacking_call(Expr, Expected, Env),
     {Typed, Type, Env1} = infer(Expr, Env),
     {Typed, Type,
-     unify_at(ern_ast:span(Expr), Expected, Type, expecting(Type, Origin, Env1), Rule, Origin)}.
+     unify_at(ern_ast:span(Expr), Expected, Type, expecting(Type, Origin, Env1),
+              leaf_rule(Rule, Expr, Expected, Type, Env1), Origin)}.
+
+%% Report §11.5: Rule with the help of a mismatch at the expression Expr,
+%% of type Actual where Expected is expected, that only the expression
+%% gives (leaf_help/4); a help of Rule's own stands.
+leaf_rule({named, Rule, Named}, Expr, Expected, Actual, Env) ->
+    {named, leaf_rule(Rule, Expr, Expected, Actual, Env), Named};
+leaf_rule(Text, Expr, Expected, Actual, Env) when is_list(Text) ->
+    case leaf_help(Expr, Expected, Actual, Env) of
+        undefined -> Text;
+        Help -> {help, Text, Help}
+    end;
+leaf_rule(Rule, _Expr, _Expected, _Actual, _Env) ->
+    Rule.
+
+%% Report §11.5, §6.2: a call written as a spawn's whole argument, where a
+%% function is expected and the call answers Unit, has the help that writes
+%% the lambda (spawn_help/2); and a String expected of an expression of
+%% another type whose own module's `toString` makes it one, the help that
+%% writes that call (to_string_help/4).
+leaf_help(Expr, Expected, Actual, #env{type_state = TypeState} = Env) ->
+    case {ern_types:resolve(Expected, TypeState), ern_types:resolve(Actual, TypeState)} of
+        {{tfn, _, _, _}, ?UNIT} -> spawn_help(ern_ast:span(Expr), Env);
+        {?STRING, {tcon, _, _}} -> to_string_help(Expr, Expected, Actual, Env);
+        _ -> undefined
+    end.
+
+%% Report §11.5: where a String is expected of an expression of the type
+%% Actual, and `T.toString`, T the type's own module, `Int` for Int and
+%% `Uri` for `Uri.Reference`, takes Actual and answers a String, the help
+%% that writes the call on the expression where it is a name and on `...`
+%% otherwise, the module in its shortest form where the error stands.
+to_string_help(Expr, Expected, Actual, #env{type_state = TypeState, globals = Globals} = Env) ->
+    case {ern_types:resolve(Expected, TypeState), ern_types:resolve(Actual, TypeState)} of
+        {?STRING, {tcon, QualifiedName, _} = Found} when Found =/= ?STRING ->
+            Module = case QualifiedName of
+                         [_] -> QualifiedName;
+                         _ -> lists:droplast(QualifiedName)
+                     end,
+            case maps:get(Module ++ [toString], Globals, undefined) of
+                undefined ->
+                    undefined;
+                Scheme ->
+                    case is_to_string(Scheme, Found, TypeState) of
+                        true ->
+                            Argument = case Expr of
+                                           #e_var{} -> ern_ast:help_text(Expr);
+                                           _ -> "..."
+                                       end,
+                            Code = code_name("name", Module, toString, Env),
+                            "write `" ++ ern_namespace:text(Code) ++ "(" ++ Argument ++ ")`";
+                        false ->
+                            undefined
+                    end
+            end;
+        _ ->
+            undefined
+    end.
+
+%% Whether a function of the scheme takes the type Found alone and answers
+%% a String.
+is_to_string(Scheme, Found, TypeState) ->
+    case ern_types:instantiate(Scheme, TypeState) of
+        {{tfn, [Param], _, Result}, TypeState1} ->
+            case ern_types:unify(Param, Found, TypeState1) of
+                {ok, TypeState2} -> element(1, ern_types:unify(Result, ?STRING, TypeState2))
+                                        =:= ok;
+                {error, _} -> false
+            end;
+        _ ->
+            false
+    end.
 
 %% Report §11.5, §5.4: a lambda that writes no result type, of type Actual,
 %% where a function whose result is Unit is expected, the two differing at
@@ -5781,7 +6005,7 @@ discarding(Rule) -> Rule.
 %% type then fits the expected one (check_expr/5).
 constructed(#e_constructor{span = Span, namespace = ConstructorNamespace, name = Name,
                            base = Base, args = Args} = Expr, Expected, Env) ->
-    ConstructorInfo = lookup_constructor(Span, ConstructorNamespace, Name, Env),
+    ConstructorInfo = lookup_constructor(Span, ConstructorNamespace, Name, {expression, Args}, Env),
     {ConstructorType, TypeState} =
         ern_types:instantiate(ConstructorInfo#constructor_info.scheme, Env#env.type_state),
     Env1 = Env#env{type_state = TypeState},
@@ -5820,6 +6044,9 @@ constructed(#e_constructor{span = Span, namespace = ConstructorNamespace, name =
                                           " `..`", [],
                                     "give the fields that change; with none, the value after"
                                     " `..` is the record"),
+                    Base =:= undefined
+                        andalso reply_lacking(Expr, ConstructorInfo, Names, FieldTypes, Expected,
+                                              Env1),
                     infer_named(Expr, Names, FieldTypes, Constructed, Base, FieldSets, none, Env1)
             end;
         {{named, Names}, _} ->
@@ -5827,6 +6054,81 @@ constructed(#e_constructor{span = Span, namespace = ConstructorNamespace, name =
                  "write `" ++ named_form(constructor_code(ConstructorInfo, Env), Names, "...")
                  ++ "`")
     end.
+
+%% Report §11.5, §6.6: a construction that lacks only its one field of
+%% type `Reply`, where a function from a `Reply` is expected, as a request
+%% is, is refused with the help that writes that function, its parameter
+%% the field's name.
+reply_lacking(#e_constructor{span = Span, args = {named, FieldSets}}, ConstructorInfo, Names,
+              FieldTypes, Expected, #env{type_state = TypeState} = Env) ->
+    Given = [FieldName || #field_set{name = FieldName} <- FieldSets],
+    case {Names -- Given, is_reply_function(Expected, Env)} of
+        {[Field], true} ->
+            case ern_types:resolve(lists:nth(index_of(Field, Names), FieldTypes), TypeState) of
+                {tcon, ['Reply'], [_]} ->
+                    Text = atom_to_list(Field),
+                    Fields = [field_text(FieldSet) || FieldSet <- FieldSets] ++ ["=" ++ Text],
+                    fail(Span, "missing field " ++ Text, [],
+                         lists:flatten(["write `fn(", Text, ") = ",
+                                        constructor_code(ConstructorInfo, Env), "(",
+                                        lists:join(", ", Fields), ")`"]));
+                _ ->
+                    ok
+            end;
+        _ ->
+            ok
+    end.
+
+%% A field given as the source writes it, a pun as `=x`.
+field_text(#field_set{name = Name, expr = #e_var{namespace = [], name = Name}}) ->
+    "=" ++ atom_to_list(Name);
+field_text(#field_set{name = Name, expr = Value}) ->
+    atom_to_list(Name) ++ " = " ++ ern_ast:help_text(Value).
+
+%% Whether Expected is a function from a `Reply`, as a request is (§6.6).
+is_reply_function(undefined, _Env) ->
+    false;
+is_reply_function(Expected, #env{type_state = TypeState}) ->
+    case ern_types:resolve(Expected, TypeState) of
+        {tfn, [Param], _, _} ->
+            case ern_types:resolve(Param, TypeState) of
+                {tcon, ['Reply'], [_]} -> true;
+                _ -> false
+            end;
+        _ ->
+            false
+    end.
+
+%% Report §11.5, §6.6: a constructor of one positional field of type
+%% `Reply` called with no argument, where a function from a `Reply` is
+%% expected, is refused with the help that writes that function, `reply`
+%% its parameter.
+reply_lacking_call(#e_call{span = Span, pipe = false, args = [],
+                           callee = #e_constructor{span = ConstructorSpan, namespace = Namespace,
+                                                   name = Name, args = none}},
+                   Expected, Env) ->
+    case is_reply_function(Expected, Env)
+         andalso lookup_constructor(ConstructorSpan, Namespace, Name, {expression, none}, Env) of
+        #constructor_info{fields = positional, scheme = Scheme} = ConstructorInfo ->
+            case ern_types:instantiate(Scheme, Env#env.type_state) of
+                {{tfn, [Field], _, _}, TypeState} ->
+                    case ern_types:resolve(Field, TypeState) of
+                        {tcon, ['Reply'], [_]} ->
+                            Code = constructor_code(ConstructorInfo, Env),
+                            fail(Span, constructor_text(ConstructorInfo, Env)
+                                       ++ " takes 1 argument, not 0", [],
+                                 "write `fn(reply) = " ++ Code ++ "(reply)`");
+                        _ ->
+                            ok
+                    end;
+                _ ->
+                    ok
+            end;
+        _ ->
+            ok
+    end;
+reply_lacking_call(_Expr, _Expected, _Env) ->
+    ok.
 
 %% The record's type unified with Expected, where Expected is a type of its
 %% own constructor; the record's arguments being fresh, nothing fails.
@@ -5847,7 +6149,7 @@ expected_record({tcon, QualifiedName, _} = Constructed, Expected, Env) ->
 constructor_as_function(#e_constructor{span = Span, namespace = Namespace, name = Name,
                                        args = none}, Expected, Env) ->
     #constructor_info{fields = Fields} = ConstructorInfo =
-        lookup_constructor(Span, Namespace, Name, Env),
+        lookup_constructor(Span, Namespace, Name, {expression, none}, Env),
     case {Fields, ern_types:resolve(Expected, Env#env.type_state)} of
         {{named, Names}, {tfn, Params, _, _}} when length(Params) =:= length(Names) ->
             Texts = [atom_to_list(Field) || Field <- Names],
@@ -6119,9 +6421,12 @@ callee_name(_) -> "the callee".
 %% arguments. Too few: there is no partial application. Too many to a
 %% function of one tuple of as many: the values are passed as the tuple.
 %% Any other: none, the message having said how many it takes.
-arity_help(_Name, ParamTypes, Args, _Env) when length(Args) < length(ParamTypes) ->
-    "a call supplies all the arguments; there is no partial application";
-arity_help(Name, [ParamType], Args, #env{type_state = TypeState}) ->
+arity_help(Callee, _Name, ParamTypes, Args, Env) when length(Args) < length(ParamTypes) ->
+    case lacking_params(Callee, ParamTypes, Args, Env) of
+        none -> "a call supplies all the arguments; there is no partial application";
+        Lacking -> "a call supplies all the arguments; this one lacks " ++ code_list(Lacking)
+    end;
+arity_help(_Callee, Name, [ParamType], Args, #env{type_state = TypeState}) ->
     case ern_types:resolve(ParamType, TypeState) of
         {ttuple, Elements} when length(Elements) =:= length(Args) ->
             Tuple = "#(" ++ lists:append(lists:join(", ", lists:duplicate(length(Args), "...")))
@@ -6134,8 +6439,76 @@ arity_help(Name, [ParamType], Args, #env{type_state = TypeState}) ->
         _ ->
             undefined
     end;
-arity_help(_Name, _ParamTypes, _Args, _Env) ->
+arity_help(_Callee, _Name, _ParamTypes, _Args, _Env) ->
     undefined.
+
+%% Report §11.5, §5.2: the parameters a call of Callee short of arguments
+%% lacks, each as its function's declaration names it beside its declared
+%% type, `ms : Int`, where the declaration names each and the arguments
+%% given, Args, fit the parameters before them; none otherwise.
+lacking_params(#e_var{namespace = Namespace, name = Name, referent = Referent}, ParamTypes,
+               Args, Env) ->
+    case declared_params_of(Namespace, Name, Referent, Env) of
+        {Params, Scheme} when length(Params) =:= length(ParamTypes) ->
+            Lacking = lists:nthtail(length(Args), Params),
+            case not lists:member('_', Lacking) andalso args_fit(Args, ParamTypes, Env)
+                andalso ern_types:format_params(Scheme, Params, Env#env.type_state) of
+                Texts when is_list(Texts) -> lists:nthtail(length(Args), Texts);
+                _ -> none
+            end;
+        _ ->
+            none
+    end;
+lacking_params(_Callee, _ParamTypes, _Args, _Env) ->
+    none.
+
+%% The names the declaration of a function a name refers to gives its
+%% parameters, with the function's scheme: a local fn's, where the local's
+%% binding is still the fn's, the module's own, another module's that its
+%% interface carries, or the prelude's; none for any other local and for a
+%% value.
+declared_params_of([], Name, var, #env{locals = Locals, local_fn_params = LocalFnParams}) ->
+    case {Locals, LocalFnParams} of
+        {#{Name := Scheme}, #{Name := {Params, Scheme}}} -> {Params, Scheme};
+        _ -> none
+    end;
+declared_params_of(Namespace, Name, Referent, Env) ->
+    case {declared_params_of(Referent, Env), declared_scheme(Namespace, Name, Env)} of
+        {Params, {ok, Scheme}} when is_list(Params) -> {Params, Scheme};
+        _ -> none
+    end.
+
+declared_params_of(#own_declaration{member_of = MemberOf, name = Name},
+                   #env{declared_params = Declared} = Env) ->
+    maps:get(value_qualified_name(Env, MemberOf, Name), Declared, none);
+declared_params_of(#remote_declaration{namespace = Namespace, member_of = undefined,
+                                       name = Name}, #env{declared_params = Declared}) ->
+    maps:get(Namespace ++ [Name], Declared, none);
+declared_params_of({prelude, QualifiedName}, _Env) ->
+    ern_prelude:parameters(QualifiedName);
+declared_params_of(_Referent, _Env) ->
+    none.
+
+%% Whether each argument checks at the parameter type of its place.
+args_fit(Args, ParamTypes, Env) ->
+    Check = fun({Arg, ParamType}, Acc) ->
+                {_, _, Acc1} = check_expr(Arg, ParamType, "", undefined, Acc),
+                Acc1
+            end,
+    try lists:foldl(Check, Env, lists:zip(Args, lists:sublist(ParamTypes, length(Args)))) of
+        _ -> true
+    catch
+        throw:_ -> false
+    end.
+
+%% Report §11.5: texts each in backticks, joined as a sentence joins them,
+%% `` `a` ``, `` `a` and `b` `` and `` `a`, `b` and `c` ``.
+code_list(Texts) ->
+    Quoted = ["`" ++ Text ++ "`" || Text <- Texts],
+    case lists:split(length(Quoted) - 1, Quoted) of
+        {[], [Last]} -> Last;
+        {Init, [Last]} -> lists:flatten(lists:join(", ", Init)) ++ " and " ++ Last
+    end.
 
 %% Report §3.9, §11.5: an argument's mismatch in a recursive call, one to a
 %% definition whose inference is under way, names the rule it breaks: no
@@ -6629,10 +7002,14 @@ same_operands(Operator, Left, LeftType, Right, RightType, Env) ->
     %% report §4.8: a number joined to a string is made a string first
     Resolved = lists:sort([ern_types:resolve(Type, Env#env.type_state)
                            || Type <- [LeftType, RightType]]),
-    Rule = case {Operator, Resolved} of
-               {'<>', [?FLOAT, ?STRING]} ->
+    %% report §11.5: a String expected of the right operand has the help
+    %% that writes its type's `toString` on it
+    Rule = case {Operator, Resolved, to_string_help(Right, LeftType, RightType, Env)} of
+               {_, _, ToString} when ToString =/= undefined ->
+                   {help, Text, ToString};
+               {'<>', [?FLOAT, ?STRING], _} ->
                    {help, Text, "`Float.toString` makes the Float a String"};
-               {'<>', [?INT, ?STRING]} ->
+               {'<>', [?INT, ?STRING], _} ->
                    {help, Text, "`Int.toString` makes the Int a String"};
                _ ->
                    Text
@@ -6889,7 +7266,7 @@ infer_block(Statements, Span, Expect, Env) ->
     Env2 = lists:foldl(fun({Declaration, {_, Placeholder}}, Acc) ->
                            signature_shape(Declaration, Placeholder, Acc)
                        end, Env1, lists:zip(Fns, Placeholders)),
-    Env3 = Env2#env{type_state = ern_types:leave(Env2#env.type_state)},
+    Env3 = local_fn_params(Fns, Env2#env{type_state = ern_types:leave(Env2#env.type_state)}),
     Dependencies = maps:from_list([{Name, ern_scope:free_references(Body, Params, FnNames)
                                           -- [Name]}
                                    || #fn_declaration{name = Name, params = Params, body = Body}
@@ -6904,6 +7281,14 @@ infer_block(Statements, Span, Expect, Env) ->
                    _ -> Statement
                end || Statement <- Typed],
     {Schemed, Type, Env4}.
+
+%% Report §11.5: each local fn's parameters' names, `_` for a pattern, at
+%% the scheme it is bound at.
+local_fn_params(Fns, #env{locals = Locals} = Env) ->
+    Env#env{local_fn_params = maps:merge(Env#env.local_fn_params,
+                                         #{Name => {param_names(Params), maps:get(Name, Locals)}
+                                           || #fn_declaration{name = Name, params = Params}
+                                                  <- Fns})}.
 
 %% A local fn's placeholder in scope, its definition under inference.
 declare_local_placeholder({Name, Placeholder}, Env) ->
@@ -6946,8 +7331,11 @@ release(Env, #local_fns{waiting = Waiting, placeholders = Placeholders,
                          ern_types:generalize(maps:get(Name, Placeholders), Acc#env.type_state),
                      Scheme = with_requirement(Generalized, maps:get(Name, Acc#env.locals),
                                                TypeState),
+                     {Params, _} = maps:get(Name, Acc#env.local_fn_params),
                      Acc#env{type_state = TypeState,
                              locals = maps:put(Name, Scheme, Acc#env.locals),
+                             local_fn_params = maps:put(Name, {Params, Scheme},
+                                                        Acc#env.local_fn_params),
                              inferring = lists:delete({local, Name}, Acc#env.inferring)}
                  end,
     Env1 = lists:foldl(Generalize, Env, Ready),
@@ -7002,6 +7390,7 @@ infer_statements([#binding{span = BindingSpan, pattern = Pattern, annotation = A
     %% report §5.5: e : Either(err, a) binds p : a; the rest is Either(err, _).
     %% Which sum type is decided at the end of the definition (solve_deferred).
     {TypedExpr, ExprType, Env1} = initializer(Binding, fun() -> infer(Expr, Env) end),
+    whole_pattern(Pattern, Env1),
     {TypedPattern, PatternType, Bindings, Env2} = check_pattern(Pattern, Env1),
     irrefutable(Pattern, Env2) orelse fail(BindingSpan, "a `let` pattern must be irrefutable", [],
                                            "use `match` for a pattern that can fail"),
@@ -7098,6 +7487,7 @@ let_binding(#binding{span = BindingSpan, pattern = Pattern, annotation = Annotat
                         end
                     end),
     Env1 = Inferred#env{binder = Env#env.binder},
+    whole_pattern(Pattern, Env1),
     {TypedPattern, PatternType, Bindings, Env2} = check_pattern(Pattern, Env1),
     irrefutable(Pattern, Env2) orelse fail(BindingSpan, "a `let` pattern must be irrefutable", [],
                                            "use `match` for a pattern that can fail"),
@@ -7263,6 +7653,16 @@ statement_unit(Expr, Type, #env{type_state = TypeState, rigid = Rigid} = Env) ->
 %%
 %% Patterns: check_pattern(Pattern, Env) -> {TypedPattern, Type, Bindings, Env}
 %%
+
+%% Report §11.5, §2.3: the whole pattern of a block's `let`, a `<-` or a
+%% parameter that is a constructor, unqualified and without arguments,
+%% that nothing declares, was meant as a name, and is refused with the
+%% help that writes it (unknown_plain_constructor/4).
+whole_pattern(#p_constructor{span = Span, namespace = [], name = Name, args = none}, Env) ->
+    lookup_constructor(Span, [], Name, whole, Env),
+    ok;
+whole_pattern(_Pattern, _Env) ->
+    ok.
 
 check_pattern(Pattern, Env) ->
     sizes_see_no_sibling(Pattern, Env),
@@ -7959,11 +8359,13 @@ lookup_outside(Span, Name, Env) ->
         {{ok, QualifiedName}, _} -> session_global(QualifiedName, Name, Env);
         {error, #{[Name] := Scheme}} -> {Scheme, {prelude, [Name]}, Env};
         {error, _} ->
-            %% report §4.9: a type variable names a type, and no value
+            %% report §4.9: a type variable names a type, and no value;
+            %% report §11.5: `not`, `return`, `catch` and `try` are another
+            %% language's words
             Help = case is_map_key(Name, Env#env.annotation_variables) of
                        true -> atom_to_list(Name) ++ " is a type variable of the signature,"
                                " which names a type and no value";
-                       false -> undefined
+                       false -> ern_ast:word_help(Name)
                    end,
             unknown_name(Span, Name, Help)
     end.
@@ -7972,20 +8374,48 @@ lookup_outside(Span, Name, Env) ->
 %% and where `a` is a type variable of the signature the help names
 %% `Io.show`, which writes the value under `needs a.show`, and not a
 %% member, which `show` is not.
-selection_operand(#e_var{namespace = [], name = Name} = Operand, show, Env) ->
+selection_operand(#e_var{namespace = [], name = Name} = Operand, Field, Env) ->
     try
         infer(Operand, Env)
     catch
         throw:{type_error, #diagnostic{unknown_name = Name} = Diagnostic}
-          when is_map_key(Name, Env#env.annotation_variables) ->
+          when Field =:= show, is_map_key(Name, Env#env.annotation_variables) ->
             Variable = atom_to_list(Name),
             throw({type_error,
                    Diagnostic#diagnostic{help = "`" ++ Variable ++ ".show` names nothing in a"
                                          " body; under `needs " ++ Variable ++ ".show`, write"
-                                         " the value with `Io.show`"}})
+                                         " the value with `Io.show`"}});
+        throw:{type_error, #diagnostic{unknown_name = Name, help = undefined} = Diagnostic} ->
+            %% report §11.5, §4.2: an unknown name before a field's
+            %% selection, that with its first letter in uppercase makes a
+            %% qualified name that names something here, was meant as a
+            %% module's; one the check was given no module of is left to
+            %% the build, which reads the roots
+            [First | Rest] = atom_to_list(Name),
+            Capital = [string:to_upper(First) | Rest],
+            Hinted = case names_something(Capital, Field, Env) of
+                         true ->
+                             Diagnostic#diagnostic{
+                               help = "a module's name begins with an uppercase letter, `"
+                                      ++ Capital ++ "." ++ atom_to_list(Field) ++ "`"};
+                         false ->
+                             Diagnostic#diagnostic{lowercase_module = {Capital, Field}}
+                     end,
+            throw({type_error, Hinted})
     end;
 selection_operand(Operand, _Field, Env) ->
     infer(Operand, Env).
+
+%% Whether Module.Field, Module a namespace's text, names a function or a
+%% binding here, a member of a type of Module's among none.
+names_something(Module, Field, #env{globals = Globals}) ->
+    try
+        QualifiedName = [list_to_existing_atom(Segment)
+                         || Segment <- string:split(Module, ".", all)] ++ [Field],
+        is_map_key(QualifiedName, Globals)
+    catch
+        error:badarg -> false
+    end.
 
 %% This module's own value, a name the module declares; no expression names
 %% a member (§4.5).
@@ -8022,11 +8452,15 @@ lookup_global(Span, Namespace, Name, #env{globals = Globals} = Env) ->
 unknown_value(Span, QualifiedName, #env{private_values = PrivateValues} = Env) ->
     case PrivateValues of
         #{QualifiedName := {Kind, Module}} ->
-            Keyword = case Kind of
-                          function -> "fn";
-                          binding -> "let"
-                      end,
-            fail(Span, [ern_namespace:text(QualifiedName), " is a ", atom_to_list(Kind), " ",
+            %% a derived `compare` is a function no name reaches; report
+            %% §11.5: a foreign function is exported as a foreign
+            %% declaration
+            {Keyword, Word} = case {Kind, identity(QualifiedName, Env)} of
+                                  {binding, _} -> {"let", "binding"};
+                                  {_, foreign} -> {"foreign fn", "function"};
+                                  _ -> {"fn", "function"}
+                              end,
+            fail(Span, [ern_namespace:text(QualifiedName), " is a ", Word, " ",
                         ern_namespace:text(Module), " keeps private"], [],
                  export_help(Keyword, QualifiedName, Module));
         _ ->
@@ -8045,7 +8479,17 @@ qualified_referent(Namespace, Name, _Env) ->
 %% §4.2, §4.4): the error for one unknown or not visible here is thrown.
 -spec lookup_constructor(ern_diagnostic:span(), [atom()], atom(), env()) ->
           #constructor_info{}.
-lookup_constructor(Span, [], Name,
+lookup_constructor(Span, Namespace, Name, Env) ->
+    lookup_constructor(Span, Namespace, Name, pattern, Env).
+
+%% The same, Site where the constructor stands, for the help of one
+%% unknown (unknown_plain_constructor/4): `whole`, the whole pattern of a
+%% block's `let`, a `<-` or a parameter, without arguments; `{expression,
+%% Args}`, a construction with its arguments; and `pattern` anywhere else.
+-spec lookup_constructor(ern_diagnostic:span(), [atom()], atom(),
+                         whole | {expression, term()} | pattern, env()) ->
+          #constructor_info{}.
+lookup_constructor(Span, [], Name, Site,
                    #env{local_constructors = LocalConstructors,
                         constructors = Constructors} = Env) ->
     case LocalConstructors of
@@ -8056,11 +8500,11 @@ lookup_constructor(Span, [], Name,
                 error ->
                     case Constructors of
                         #{[Name] := ConstructorInfo} -> ConstructorInfo;
-                        _ -> unknown_plain_constructor(Span, Name, Env)
+                        _ -> unknown_plain_constructor(Span, Name, Site, Env)
                     end
             end
     end;
-lookup_constructor(Span, ['Prelude'], Name, #env{constructors = Constructors} = Env) ->
+lookup_constructor(Span, ['Prelude'], Name, _Site, #env{constructors = Constructors} = Env) ->
     %% report §4.2: `Prelude.C` is the prelude's C, where the module hides it
     case Constructors of
         #{[Name] := ConstructorInfo} ->
@@ -8069,9 +8513,9 @@ lookup_constructor(Span, ['Prelude'], Name, #env{constructors = Constructors} = 
         _ ->
             unknown(Span, "constructor", ['Prelude', Name], Env)
     end;
-lookup_constructor(Span, ['Prelude' | _] = Namespace, Name, _Env) ->
+lookup_constructor(Span, ['Prelude' | _] = Namespace, Name, _Site, _Env) ->
     prelude_one(Span, Namespace, Name);
-lookup_constructor(Span, Namespace, Name,
+lookup_constructor(Span, Namespace, Name, _Site,
                    #env{constructors = Constructors, types = Types,
                         local_types = LocalTypes} = Env) ->
     ernest_qualified(Span, "constructor", Namespace, Name, Env),
@@ -8118,8 +8562,18 @@ unknown_constructor(Span, QualifiedName, #env{private_types = PrivateTypes} = En
 %% abstract type is its module's alone (§4.4), and a namespace that holds
 %% a `$`, a previous version's or the session's (§11.2), is written by no
 %% source.
--spec unknown_plain_constructor(ern_diagnostic:span(), atom(), env()) -> no_return().
-unknown_plain_constructor(Span, Name, #env{constructors = Constructors, types = Types}) ->
+%%
+%% Report §11.5, §9.3, §2.3: `Ok` and `Error` are another language's
+%% constructors of a result, and their help stands in place of any other.
+%% One that stands where Site says a name was meant, the whole pattern of a
+%% block's `let`, a `<-` or a parameter, or a construction without
+%% arguments where a local of its name with its first letter in lowercase
+%% is in scope, has the help that writes that name, where it is no reserved
+%% word, in place of the help that writes a constructor qualified.
+-spec unknown_plain_constructor(ern_diagnostic:span(), atom(),
+                                whole | {expression, term()} | pattern, env()) -> no_return().
+unknown_plain_constructor(Span, Name, Site, #env{constructors = Constructors, types = Types,
+                                                 locals = Locals}) ->
     Message = "unknown constructor " ++ atom_to_list(Name),
     Writable = [QualifiedName
                 || [_, _ | _] = QualifiedName := #constructor_info{type_qualified_name = Type}
@@ -8128,11 +8582,40 @@ unknown_plain_constructor(Span, Name, #env{constructors = Constructors, types = 
                    not (maps:get(Type, Types))#type_info.abstract,
                    not lists:any(fun(Segment) -> lists:member($$, atom_to_list(Segment)) end,
                                  QualifiedName)],
-    case Writable of
-        [QualifiedName] ->
-            fail(Span, Message, [], "write `" ++ ern_namespace:text(QualifiedName) ++ "`");
-        _ ->
-            fail(Span, Message)
+    Lowercase = lowercase_name(Name),
+    IsNamed = Lowercase =/= none
+        andalso case Site of
+                    whole -> true;
+                    {expression, none} -> is_local_named(Lowercase, Locals);
+                    _ -> false
+                end,
+    Help = case {Name, Writable} of
+               {Either, _} when Either =:= 'Ok'; Either =:= 'Error' ->
+                   "Either's constructors are `Right` for a result and `Left` for an error";
+               _ when IsNamed ->
+                   "a value's name begins with a lowercase letter, `" ++ Lowercase ++ "`";
+               {_, [QualifiedName]} ->
+                   "write `" ++ ern_namespace:text(QualifiedName) ++ "`";
+               _ ->
+                   undefined
+           end,
+    fail(Span, Message, [], Help).
+
+%% Report §2.3: a type name with its first letter in lowercase, where that
+%% makes a name and no reserved word, `total` of `Total`; none where not.
+lowercase_name(Name) ->
+    [First | Rest] = atom_to_list(Name),
+    Lower = [First - $A + $a | Rest],
+    case ern_lexer:tokenize(Lower, [no_new_names]) of
+        {ok, [{ident, _, _}, {eof, _}]} -> Lower;
+        _ -> none
+    end.
+
+%% Whether a local of the name Text is in scope: a name no atom spells
+%% names no local.
+is_local_named(Text, Locals) ->
+    try is_map_key(list_to_existing_atom(Text), Locals)
+    catch error:badarg -> false
     end.
 
 %% A constructor by its qualified name, one a checked pattern or a type's
@@ -8174,21 +8657,50 @@ interface_of(Declarations, #env{namespace = Namespace, types = Types, globals = 
     %% its getter even where its type is a function
     Lets = [QualifiedName || #let_declaration{} = Declaration <- Declarations,
                              {true, QualifiedName} <- [exported_value(Declaration, Env)]],
+    Derived = [Name || #type_declaration{name = Name, derives = Derives}
+                           <- declared_types(Declarations),
+                       Derives =/= undefined],
     #interface{namespace = Namespace, types = ExportedTypes, values = ExportedValues, lets = Lets,
                private_types = private_types(ExportedTypes, ExportedValues, Env),
-               private_values = maps:from_list(lists:append([private_value(Declaration, Env)
-                                                             || Declaration <- Declarations]))}.
+               private_values = maps:from_list(lists:append([private_value(Declaration, Derived,
+                                                                           Env)
+                                                             || Declaration <- Declarations])),
+               params = maps:with(maps:keys(ExportedValues), Env#env.declared_params)}.
+
+%% Report §11.5: the names the module's own functions' declarations give
+%% their parameters, by qualified name, `_` for a pattern.
+declared_params(Declarations, Env) ->
+    maps:from_list([{value_qualified_name(Env, MemberOf, Name), param_names(Params)}
+                    || Declaration <- Declarations,
+                       {MemberOf, Name, Params} <- [function_params(Declaration)]]).
+
+function_params(#fn_declaration{member_of = MemberOf, name = Name, params = Params}) ->
+    {MemberOf, Name, Params};
+function_params(#foreign_fn_declaration{member_of = MemberOf, name = Name, params = Params}) ->
+    {MemberOf, Name, Params};
+function_params(_) ->
+    none.
+
+param_names(Params) ->
+    [case Pattern of #p_var{name = Name} -> Name; _ -> '_' end
+     || #param{pattern = Pattern} <- Params].
 
 %% Report §11.1, §11.5: a private function or binding, whose form the
 %% compiled form carries, by its qualified name and its kind, so that a
 %% dependent or the shell's prompt naming it is refused as private.
-private_value(#fn_declaration{export = false, member_of = MemberOf, name = Name}, Env) ->
+private_value(#fn_declaration{export = false, member_of = MemberOf, name = Name}, Derived,
+              Env) ->
+    Kind = case Name =:= compare andalso lists:member(MemberOf, Derived) of
+               true -> derived;
+               false -> function
+           end,
+    [{value_qualified_name(Env, MemberOf, Name), {Kind, Env#env.namespace}}];
+private_value(#foreign_fn_declaration{export = false, member_of = MemberOf, name = Name},
+              _Derived, Env) ->
     [{value_qualified_name(Env, MemberOf, Name), {function, Env#env.namespace}}];
-private_value(#foreign_fn_declaration{export = false, member_of = MemberOf, name = Name}, Env) ->
-    [{value_qualified_name(Env, MemberOf, Name), {function, Env#env.namespace}}];
-private_value(#let_declaration{export = false, name = Name}, Env) ->
+private_value(#let_declaration{export = false, name = Name}, _Derived, Env) ->
     [{value_qualified_name(Env, undefined, Name), {binding, Env#env.namespace}}];
-private_value(_, _) ->
+private_value(_, _, _) ->
     [].
 
 %% Report §4.2, §8.4, §11.1: the module's private types an exported
@@ -8445,11 +8957,60 @@ rigid_help(Rigid, TypeState) ->
 
 %% Report §11.5: a mismatch's help line, the part in which the types
 %% differ, or, where they differ whole, the constructor that mends it.
+mismatch_help({none_vs_mailbox, _}, Expected, Actual, Printing, _Env) ->
+    effect_help(Expected, Actual, Printing);
 mismatch_help(Reason, Expected, Actual, Printing, Env) ->
     case differing_help(Reason, Expected, Actual, Printing) of
         undefined -> constructor_help(Reason, Expected, Actual, Env);
         Help -> Help
     end.
+
+%% Report §11.5, §3.9: where the types differ inside another type only at
+%% a function type's mailbox, which the expected type gives and the found
+%% one does not, the help names the first such function type as expected:
+%% the found type with each such mailbox put in unifies with the expected.
+effect_help(Expected, Actual, TypeState) ->
+    Substituted = ern_types:substitute(Expected, TypeState),
+    case lost_effects(Substituted, ern_types:substitute(Actual, TypeState), whole) of
+        {[First | _], Mended} ->
+            case ern_types:unify(Substituted, Mended, TypeState) of
+                {ok, _} -> "a function inside another type keeps its effect: give it the type "
+                           ++ ern_types:format(First, TypeState);
+                {error, _} -> undefined
+            end;
+        {[], _} ->
+            undefined
+    end.
+
+%% The function types inside the expected type Expected, Depth whole at the
+%% top and inside below it, that give a mailbox where the found type Actual
+%% gives none at their place, in order, and Actual with those mailboxes put
+%% in.
+lost_effects({tcon, Name, ExpectedArgs}, {tcon, Name, ActualArgs}, _Depth)
+  when length(ExpectedArgs) =:= length(ActualArgs) ->
+    {Lost, Mended} = lost_effects_list(ExpectedArgs, ActualArgs),
+    {Lost, {tcon, Name, Mended}};
+lost_effects({ttuple, ExpectedElements}, {ttuple, ActualElements}, _Depth)
+  when length(ExpectedElements) =:= length(ActualElements) ->
+    {Lost, Mended} = lost_effects_list(ExpectedElements, ActualElements),
+    {Lost, {ttuple, Mended}};
+lost_effects({tfn, ExpectedParams, ExpectedEffect, ExpectedResult} = Expected,
+             {tfn, ActualParams, ActualEffect, ActualResult}, Depth)
+  when length(ExpectedParams) =:= length(ActualParams) ->
+    {Lost, Mended} = lost_effects_list(ExpectedParams ++ [ExpectedResult],
+                                       ActualParams ++ [ActualResult]),
+    {Params, [Result]} = lists:split(length(ActualParams), Mended),
+    case Depth =:= inside andalso ExpectedEffect =/= none andalso ActualEffect =:= none of
+        true -> {[Expected | Lost], {tfn, Params, ExpectedEffect, Result}};
+        false -> {Lost, {tfn, Params, ActualEffect, Result}}
+    end;
+lost_effects(_Expected, Actual, _Depth) ->
+    {[], Actual}.
+
+lost_effects_list(ExpectedParts, ActualParts) ->
+    Pairs = [lost_effects(Expected, Actual, inside)
+             || {Expected, Actual} <- lists:zip(ExpectedParts, ActualParts)],
+    {lists:append([Lost || {Lost, _} <- Pairs]), [Mended || {_, Mended} <- Pairs]}.
 
 %% The message shows the whole types; when they differ inside, the help
 %% line names the differing part, and none where the two parts print
@@ -8587,12 +9148,34 @@ nearest_help(What, Namespace, Name, Env) ->
     Compared = fun(Atom) -> string:lowercase([Char || Char <- atom_to_list(Atom), Char =/= $_]) end,
     IsWritten = not lists:any(fun(Segment) -> lists:member($$, atom_to_list(Segment)) end,
                               Namespace),
+    Candidates = [Candidate || IsWritten, Candidate <- candidates(What, Namespace, Env)],
     case [{Similarity, atom_to_list(Candidate), Candidate}
-          || IsWritten, Candidate <- candidates(What, Namespace, Env),
+          || Candidate <- Candidates,
              Similarity <- [string:jaro_similarity(Compared(Name), Compared(Candidate))],
              Similarity >= 0.85] of
         [] ->
-            undefined;
+            %% report §11.5: else the one to three names that begin with
+            %% the one written, so compared, in order by code point
+            Written = Compared(Name),
+            case lists:usort([atom_to_list(Candidate) || Candidate <- Candidates,
+                                                         lists:prefix(Written,
+                                                                      Compared(Candidate))]) of
+                [] ->
+                    undefined;
+                Beginning when length(Beginning) =< 3 ->
+                    Codes = [ern_namespace:text(code_name(What, Namespace,
+                                                          list_to_existing_atom(Text), Env))
+                             || Text <- Beginning],
+                    Exports = ern_namespace:text(Namespace) ++ " exports that begin"
+                        ++ [$s || length(Codes) =:= 1] ++ " with `" ++ atom_to_list(Name)
+                        ++ "` ",
+                    case Codes of
+                        [One] -> "the name " ++ Exports ++ "is `" ++ One ++ "`";
+                        _ -> "the names " ++ Exports ++ "are " ++ code_list(Codes)
+                    end;
+                _ ->
+                    undefined
+            end;
         Near ->
             {_, _, Nearest} = lists:max(Near),
             "the nearest name " ++ ern_namespace:text(Namespace) ++ " exports is `"

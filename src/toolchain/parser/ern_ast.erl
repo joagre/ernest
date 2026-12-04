@@ -2,14 +2,15 @@
 %% not: a node's span; every node in pre-order; what a pattern binds; the
 %% type variables a declaration's signature names; the unqualified names
 %% free in an expression; an expression as a help writes it, and a type
-%% as a help or a module's page writes it; and the words that refuse a
-%% mark where none is written. The parser, the formatter, the checker, the
+%% as a help or a module's page writes it; the words that refuse a mark
+%% where none is written; and the help of another language's word. The
+%% parser, the formatter, the checker, the
 %% reply check, the exhaustiveness check and the emitter each use them
 %% rather than a copy of their own, since copies of one rule drift.
 -module(ern_ast).
 
 -export([span/1, walk/3, pattern_binders/1, pattern_bindings/1, free_names/2,
-         free_uses/2, help_text/1, type_text/2, mark_refusal/2]).
+         free_uses/2, help_text/1, type_text/2, mark_refusal/2, word_help/1]).
 
 -include_lib("parser/include/ern_ast.hrl").
 
@@ -206,3 +207,18 @@ mark_refusal(process_only, Name) ->
 
 inferred_mark_help(Name) ->
     "write `" ++ atom_to_list(Name) ++ "`; the compiler infers the mark".
+
+%% Report §11.5, §4.8, §7.1, §7.3, §5.4: the help of a token after the name
+%% `not`, `catch`, `try` or `return`, which another language writes where
+%% Ernest writes another form, and of the name itself where it names
+%% nothing; undefined for any other name. The parser gives it the token,
+%% and the checker the name.
+-spec word_help(atom()) -> string() | undefined.
+word_help('not') ->
+    "negation is written `!b`";
+word_help(Name) when Name =:= 'catch'; Name =:= 'try' ->
+    "nothing catches a fault: a failure a program expects is a value, an `Either`";
+word_help(return) ->
+    "there is no `return`: a block's value is its last expression's";
+word_help(_) ->
+    undefined.

@@ -150,7 +150,7 @@ before whatever is in hand then. An item that closes moves to *Closed*.
 | 9a | Processes, with item 174 | its families decided; item 174 built, waiting on the release; item 113 closed | |
 | 9b | The language's rules, with items 200, 169, 170, 171 and 201 | its families and principle 2's text decided; items 200, 169, 170 and 171 built, waiting on the release; item 181 closed; item 201 built, waiting on the release | |
 | 9c | The library, with items 175, 202, 204, 205, 206, 207 and 210 | its families decided; items 202, 206 and 207 built, waiting on the release; item 210 decided | |
-| 9d | The toolchain, the shell and the documents, with items 208, 209, 1, 172, 173 and 203 | its family of an error's help decided, before the library's area closed, for issues 16 and 19; item 208 decided and being built; item 209 decided | |
+| 9d | The toolchain, the shell and the documents, with items 208, 209, 1, 172, 173 and 203 | its family of an error's help decided, before the library's area closed, for issues 16 and 19; item 208 built, waiting on the release; item 209 decided | |
 | 10 | 167, the map's square | its report to OTP written, to be filed on 2026-12-28 (`docs/otp_bugs.md`) | OTP's answer to report 28 |
 | 11 | 2, what a purge needs | the forms kept compact built, what could still be built measured, its proposal maturing with a recommendation | the milestone's end, where it is decided with the user |
 | 12 | the release | | item 179 and the round built, every issue of the tracker answered, and `language_feedback.md` empty, the release review's entries decided before the tag |
@@ -178,8 +178,10 @@ their families and principle 2's text are decided (*The Round's Language Rules F
 is closed (*Two Visibilities Stand*). The library's area is in hand: its two families are
 decided (*The Round's Library Functions Family*, *The Round's System Modules Family*), and
 items 202, 206 and 207 are built. The toolchain's family of an error's help is decided
-(*The Round's Error Help Family*), items 208 and 209; item 175 is next. Items 179, 199, 198, 183, 182, 186, 174, 169, 200, 170, 171, 201, 202, 206
-and 207 wait on the release, item 185 on its date and item 4 on ernest-httpd's proposal.
+(*The Round's Error Help Family*), and item 208 is built. Items 209, 210 and 175 are next.
+
+Items 179, 199, 198, 183, 182, 186, 174, 169, 200, 170, 171, 201, 202, 206, 207 and 208
+wait on the release, item 185 on its date and item 4 on ernest-httpd's proposal.
 
 ### First, `Http` as a package
 
@@ -670,12 +672,13 @@ Item 176's *the toolchain*, item 177's other families and the parts 0.11.0 left 
 
 - **208. A help for a first slip**, item 177's family of an error's help with issues 16
   and 19 of Ernest's tracker, ernest-epx's, decided with the user on 2026-12-03 (the log's
-  *The Round's Error Help Family*). A help is given where the refused token, where it
+  *The Round's Error Help Family*), and built on 2026-12-04 (*A Help for a First Slip,
+  Built*). A help is given where the refused token, where it
   stands, means one thing that Ernest writes otherwise, or two that one text names, and a
   reader met it. §11.5's helps of a token stand in one table, first row that fits, which
   gains Erlang's spellings, the words that got ``a call is written `f(x)` ``, `open`, a
   default parameter, an `=` after a selection, and issue 16's `..`, `_` and `|` in a
-  pattern, with the parser's helps the report held nowhere. Being built.
+  pattern, with the parser's helps the report held nowhere.
 
   The checker's and the shell's helps gain a capital variable, a module in lowercase, `Ok`
   and `Error`, `Int.toString`, a request without its `Reply`, a call of a `Reply`, a call
@@ -685,7 +688,13 @@ Item 176's *the toolchain*, item 177's other families and the parts 0.11.0 left 
   another count of parameters, §11.5 the help of a function's effect inside another type,
   §2.1 the error of a character that begins no token, and E.28 a result that is a
   variable standing nowhere else. The equality mark is refused at the mark in the four
-  places §4.7 already names.
+  places §4.7 already names. At the prompt, an input that ends with a `.` runs at once.
+
+  What is left is the release's, two lines of its note among the changes: about thirty
+  slips of another language's spelling, Erlang's first, have a help that names Ernest's,
+  and a name that begins one to three names a module exports is told of them; and an
+  interface is at format 14, so a unit compiled before is compiled again. Issues 16 and
+  19 are answered when it is out.
 
 - **209. A call that never returns, given as an argument**, found beside item 208 and
   decided with the user on 2026-12-04 (the log's *A Call That Never Returns, Given as an

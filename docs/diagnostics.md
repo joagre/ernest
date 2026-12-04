@@ -816,12 +816,14 @@ example.ern:2:16: the argument does not fit Io.println: expected String, found I
 2 |     Io.println(1);
   |     ---------- Io.println : (String) -> Unit
   |                ^
+  | = help: write `Int.toString(...)`
 
 example.ern:3:16: the argument does not fit Io.println: expected String, found Int
 2 |     Io.println(1);
 3 |     Io.println(2);
   |     ---------- Io.println : (String) -> Unit
   |                ^
+  | = help: write `Int.toString(...)`
 ```
 
 ### A block that ends with `;` (§5.4)
@@ -1268,7 +1270,7 @@ $ ern build example.ern
 example.ern:1:17: Test.yield is a function Test keeps private
 1 | fn f() : Bool = Test.yield()
   |                 ^^^^^^^^^^
-  | = help: `export fn yield` in Test exports it
+  | = help: `export foreign fn yield` in Test exports it
 ```
 
 ### A binding another module keeps private (§4.2, §11.5)
@@ -3354,7 +3356,7 @@ example.ern:7:5: compare needs Handle.compare, and Handle has no compare
 6 | fn order() : Ordering =
 7 |     compare(make(), make())
   |     ^^^^^^^
-  | = help: declare `fn Handle.compare`
+  | = help: give Handle a compare, `fn Handle.compare`
 ```
 
 ### A function type without the member (§4.9)
@@ -4093,6 +4095,7 @@ example.ern:4:14: the clauses must have one type: expected String, found Int
   |              ----- the first clause has type String
 4 |       | _ -> 0
   |              ^
+  | = help: write `Int.toString(...)`
 ```
 
 ### A function that receives, called in a guard (§5.9)
@@ -5457,7 +5460,7 @@ example.ern:10:31: Code.running lists the processes that run a declaration, and 
  9 |     let f = loop;
 10 |     List.forEach(Code.running(f), fn(process) = send(process, Stop))
    |                               ^
-   | = help: name a top-level `fn` of this program whose result type is Unit
+   | = help: name a top-level `fn` of this program whose result type is Unit or a variable that stands nowhere else in its type
 ```
 
 ### `Code.running` of a lambda (Appendix E.28)
@@ -5525,7 +5528,7 @@ example.ern:2:28: Code.running lists the processes that run a declaration, and s
 1 | fn listed() : Int =
 2 |     List.size(Code.running(spawn))
   |                            ^^^^^
-  | = help: name a top-level `fn` of this program whose result type is Unit
+  | = help: name a top-level `fn` of this program whose result type is Unit or a variable that stands nowhere else in its type
 ```
 
 ### `Code.running` of a function whose result type is not `Unit` (Appendix E.28)
@@ -5542,11 +5545,11 @@ fn listed() : Int =
 
 ```console
 $ ern build example.ern
-example.ern:7:28: Code.running lists the processes that run total, whose result type is Int, not Unit
+example.ern:7:28: Code.running lists the processes that run total, whose result type is Int, neither Unit nor a type variable
 6 | fn listed() : Int =
 7 |     List.size(Code.running(total))
   |                            ^^^^^
-  | = help: name the function the processes run, a top-level `fn` whose result type is Unit
+  | = help: name the function the processes run, a top-level `fn` whose result type is Unit or a variable that stands nowhere else in its type
 ```
 
 ### `Code.running` of a function whose mailbox type holds a type variable (Appendix E.28)

@@ -19,7 +19,8 @@
          compile_order/3, parse_all/3, order/1,
          module_cycle/1, resolved_module/3, namespace_test/3, compiled_dependencies/1,
          source_root/3, build_root/2, doc_root/2, is_stdlib_root/1, taken_namespaces/0, checked/4,
-         unknown_hinted/4, at_root/3, stdlib_hash/0,
+         unknown_hinted/5, compare_hinted/2, lowercase_hinted/4, beginnings/3, at_root/3,
+         stdlib_hash/0,
          dependency_interfaces/6, changed_since/3, changed_cause/2, gone_since/2, load_path/1,
          load_path_of/1, set_load_path/1, load_path/0, with_root/2,
          directories/1, looked_in/3, compiled_on/1, is_compiled_against/4, compiler_modules/0,
@@ -1873,10 +1874,10 @@ build(#build_module{namespace = Namespace, file = File, relative = Relative,
 %% which checks it as resolved all the same. A name unknown where a nearer
 %% namespace hid one at the root, under SourceRoot or a root of LoadPath,
 %% is helped so (ern_resolve:out_of_reach/4), and then as any job helps
-%% an unknown name (unknown_hinted/3). The code a diagnostic writes names
-%% another module's name in its shortest form from the module, which the
-%% namespaces looked for as the parse's resolution looked for them say,
-%% asked only where a diagnostic is made.
+%% an unknown name (unknown_hinted/5, lowercase_hinted/4). The code a
+%% diagnostic writes names another module's name in its shortest form from
+%% the module, which the namespaces looked for as the parse's resolution
+%% looked for them say, asked only where a diagnostic is made.
 -spec checked(#build_module{}, [#interface{}], file:filename() | none, load_path()) ->
           {ok, [tuple()], #interface{}, ern_typecheck:env()}
           | {error, [ern_diagnostic:diagnostic()]}.
@@ -1890,8 +1891,12 @@ checked(#build_module{namespace = Namespace, declarations = Declarations, shorte
         {error, Diagnostics} ->
             AtRoot = fun(Segment) -> at_root(Segment, SourceRoot, LoadPath) end,
             Took = fun(Root) -> module_taken(Root, SourceRoot, LoadPath) end,
-            {error, [unknown_hinted(ern_resolve:out_of_reach(Diagnostic, Namespace, Resolved,
-                                                             AtRoot), Took, AtRoot, LoadPath)
+            Beginnings = fun() -> beginnings(Namespace, SourceRoot, LoadPath) end,
+            {error, [lowercase_hinted(unknown_hinted(ern_resolve:out_of_reach(Diagnostic,
+                                                                              Namespace,
+                                                                              Resolved, AtRoot),
+                                                     Took, AtRoot, Beginnings, LoadPath),
+                                      Namespace, SourceRoot, LoadPath)
                      || Diagnostic <- Diagnostics]};
         Checked ->
             Checked
@@ -1901,15 +1906,131 @@ checked(#build_module{namespace = Namespace, declarations = Declarations, shorte
 %% of the job's own stands for, with the helps the build and the prompt
 %% give alike, in their order: the module that hides a library's, which
 %% Took names (library_hidden/2), the module found nowhere, which IsFound
-%% answers, with what the load path LoadPath says of its namespace
-%% (found_nowhere/3), and else the nearest name its namespace exports
-%% (nearest_hinted/1); any other diagnostic as it is.
+%% answers, with what the load path LoadPath says of its namespace and the
+%% nearest of the first segments Beginnings lists (found_nowhere/4), and
+%% else the nearest name its namespace exports (nearest_hinted/1); any
+%% other diagnostic as it is.
 -spec unknown_hinted(ern_diagnostic:diagnostic(),
                      fun(([atom()]) -> {ok, file:filename()} | none),
-                     fun((atom()) -> boolean()), load_path()) ->
+                     fun((atom()) -> boolean()), fun(() -> [atom()]), load_path()) ->
           ern_diagnostic:diagnostic().
-unknown_hinted(Diagnostic, Took, IsFound, LoadPath) ->
-    nearest_hinted(found_nowhere(library_hidden(Diagnostic, Took), IsFound, LoadPath)).
+unknown_hinted(Diagnostic, Took, IsFound, Beginnings, LoadPath) ->
+    nearest_hinted(found_nowhere(library_hidden(compare_hinted(Diagnostic, Took), Took), IsFound,
+                                 Beginnings, LoadPath)).
+
+%% Report §11.5: Diagnostic, a refusal that needs an order of another
+%% module's type that has none, with the help that names where to give it
+%% one, `export fn` and in a foreign type's without `derives compare`,
+%% where the file Took names for the module is its source, which the job
+%% or the session compiles; any other diagnostic as it is.
+-spec compare_hinted(ern_diagnostic:diagnostic(),
+                     fun(([atom()]) -> {ok, file:filename()} | none)) ->
+          ern_diagnostic:diagnostic().
+compare_hinted(#diagnostic{uncompared = {Module, Name, Foreign}} = Diagnostic, Took) ->
+    case Took(Module) of
+        {ok, File} ->
+            case filename:extension(File) of
+                ".ern" ->
+                    Text = atom_to_list(Name),
+                    Diagnostic#diagnostic{help = "give " ++ Text ++ " a compare in "
+                                                 ++ path_text(File) ++ ", "
+                                                 ++ ern_typecheck:compare_ways(Text, Foreign,
+                                                                              "export fn")};
+                _ ->
+                    Diagnostic
+            end;
+        none ->
+            Diagnostic
+    end;
+compare_hinted(Diagnostic, _Took) ->
+    Diagnostic.
+
+%% Report §11.5, §4.2: Diagnostic, an unknown name before a field's
+%% selection, with the help that writes it qualified where, its first
+%% letter in uppercase, it is the first segment of a module the climb finds
+%% from the module Namespace, the nearest first, a source under SourceRoot
+%% or a compiled module on the load path LoadPath, that exports the field;
+%% any other diagnostic as it is. The segment is one Beginnings lists, so
+%% the text written makes no name.
+-spec lowercase_hinted(ern_diagnostic:diagnostic(), [atom()], file:filename() | none,
+                       load_path()) -> ern_diagnostic:diagnostic().
+lowercase_hinted(#diagnostic{lowercase_module = {Capital, Field}, help = undefined} = Diagnostic,
+                 Namespace, SourceRoot, LoadPath) ->
+    Places = lists:reverse([lists:sublist(Namespace, Length)
+                            || Length <- lists:seq(0, length(Namespace))]),
+    Taken = [{Module, File}
+             || Segment <- beginnings(Namespace, SourceRoot, LoadPath),
+                atom_to_list(Segment) =:= Capital,
+                Place <- Places, Module <- [Place ++ [Segment]],
+                {ok, File} <- [module_taken(Module, SourceRoot, LoadPath)]],
+    case Taken of
+        [{Module, File} | _] ->
+            case is_exported_value(File, Module, Field) of
+                true -> Diagnostic#diagnostic{help = "a module's name begins with an uppercase"
+                                                     " letter, `" ++ Capital ++ "."
+                                                     ++ atom_to_list(Field) ++ "`"};
+                false -> Diagnostic
+            end;
+        [] ->
+            Diagnostic
+    end;
+lowercase_hinted(Diagnostic, _Namespace, _SourceRoot, _LoadPath) ->
+    Diagnostic.
+
+%% Whether the module Module, whose file is File, exports a value Field: a
+%% source's `export fn`, `export foreign fn` or `export let` of that name,
+%% or a compiled module's interface's value.
+is_exported_value(File, Module, Field) ->
+    case filename:extension(File) of
+        ".ern" ->
+            case source_declarations(File) of
+                {ok, Declarations} ->
+                    lists:any(fun(#fn_declaration{export = true, member_of = undefined,
+                                                  name = Name}) -> Name =:= Field;
+                                 (#foreign_fn_declaration{export = true, member_of = undefined,
+                                                          name = Name}) -> Name =:= Field;
+                                 (#let_declaration{export = true, name = Name}) -> Name =:= Field;
+                                 (_) -> false
+                              end, Declarations);
+                none ->
+                    false
+            end;
+        _ ->
+            case read_erc(File) of
+                {ok, #{interface := #interface{values = Values}}} ->
+                    is_map_key(Module ++ [Field], Values);
+                {error, _} ->
+                    false
+            end
+    end.
+
+%% Report §4.2, §11.5: the first segments a qualified name may begin with
+%% in the module Namespace: the prelude's and the standard library's
+%% namespaces, and each module's, a source under SourceRoot or a compiled
+%% module under a root of the load path LoadPath, at its path or in its
+%% directory, directly under the writer's namespace, under each namespace
+%% enclosing it, or at the root.
+-spec beginnings([atom()], file:filename() | none, load_path()) -> [atom()].
+beginnings(Namespace, SourceRoot, #load_path{roots = Roots}) ->
+    Places = [lists:sublist(Namespace, Length) || Length <- lists:seq(0, length(Namespace))],
+    Bases = [{SourceRoot, source} || SourceRoot =/= none] ++ [{Root, compiled} || Root <- Roots],
+    lists:usort(given_namespaces()
+                ++ [list_to_atom(Segment)
+                    || {Base, Kind} <- Bases, Place <- Places,
+                       Dir <- [filename:join([Base | [ern_namespace:module_path(Place)
+                                                      || Place =/= []]])],
+                       {Name, _} <- entries(Dir, Kind), not is_dot_name(Name),
+                       Component <- [entry_component(Name, Kind)],
+                       {ok, Segment} <- [ern_namespace:segment(Component)],
+                       holds_module(filename:join(Dir, Component), Kind)]).
+
+%% The component a directory's entry names: a module's file without its
+%% extension, and a directory's name.
+entry_component(Name, Kind) ->
+    case filename:extension(Name) =:= extension(Kind) of
+        true -> filename:rootname(Name);
+        false -> Name
+    end.
 
 %% Report §4.2, §11.5: Diagnostic, a qualified name unknown under a
 %% namespace whose first segment's module at the root hides a library's
@@ -1952,20 +2073,44 @@ library_hidden(Diagnostic, _Took) ->
 %% namespace the climb found nearer than the root begins with the writer's
 %% own first segment, which is found, so the first segment of the namespace
 %% a name resolved to is the one written wherever it is found nowhere.
--spec found_nowhere(ern_diagnostic:diagnostic(), fun((atom()) -> boolean()), load_path()) ->
+%% Report §11.5: where no help stands, the help names the nearest of the
+%% first segments Beginnings lists, where one is near (nearest_segment/2).
+-spec found_nowhere(ern_diagnostic:diagnostic(), fun((atom()) -> boolean()),
+                    fun(() -> [atom()]), load_path()) ->
           ern_diagnostic:diagnostic().
-found_nowhere(#diagnostic{unknown_namespace = [First | _]} = Diagnostic, IsFound, LoadPath) ->
+found_nowhere(#diagnostic{unknown_namespace = [First | _], help = Help} = Diagnostic, IsFound,
+              Beginnings, LoadPath) ->
     case lists:member(First, given_namespaces()) orelse IsFound(First) of
         true ->
             Diagnostic;
         false ->
+            Nearest = case Help of
+                          undefined -> nearest_segment(First, Beginnings());
+                          _ -> Help
+                      end,
             Diagnostic#diagnostic{message = "no module " ++ ern_namespace:text([First])
                                             ++ " under the source root or on the load path"
                                             ++ not_built(ern_namespace:module_path([First]),
-                                                         LoadPath)}
+                                                         LoadPath),
+                                  help = Nearest}
     end;
-found_nowhere(Diagnostic, _IsFound, _LoadPath) ->
+found_nowhere(Diagnostic, _IsFound, _Beginnings, _LoadPath) ->
     Diagnostic.
+
+%% Report §11.5: the help that names the segment of Segments most similar
+%% to Written, by the host's `string:jaro_similarity/2` of the two in lower
+%% case with each `_` left out, of two as similar the later by code point,
+%% where its similarity is 0.85 or above, as the nearest name is chosen
+%% (ern_typecheck); undefined where none is.
+nearest_segment(Written, Segments) ->
+    Compared = fun(Atom) -> string:lowercase([Char || Char <- atom_to_list(Atom), Char =/= $_]) end,
+    case [{Similarity, atom_to_list(Segment)}
+          || Segment <- Segments, Segment =/= Written,
+             Similarity <- [string:jaro_similarity(Compared(Written), Compared(Segment))],
+             Similarity >= 0.85] of
+        [] -> undefined;
+        Near -> "the nearest name is `" ++ element(2, lists:max(Near)) ++ "`"
+    end.
 
 %% Report §11.5: Diagnostic with the help that names the nearest name its
 %% namespace exports, where the checker found one near and no other help

@@ -992,6 +992,25 @@ underived_mark_test() ->
     ?assertMatch({error, #diagnostic{span = {1, 30, {1, 32}}}},
                  ern_parser:parse_string("foreign fn f(x : List(a=)) : a= = \"m:f/1\"")).
 
+%% report §4.7: a mark before a `receiving`, a binding's `<-` and a
+%% requirement's `needs`, and in a constructor's field, named or
+%% positional, is refused at the mark, as one before a body's `=` is; a
+%% body that names `needs` is no requirement
+marks_outside_a_foreign_declaration_test() ->
+    Plain = {"the equality mark is written in a foreign function's parameters alone",
+             "write `a`; the compiler infers the mark"},
+    [?assertEqual({Text, Plain}, {Text, refusal_and_help(Text)})
+     || Text <- ["fn f() : a= receiving m = 1", "fn f(y : Int) : Int = { let x : a= <- y; x }",
+                 "fn f(x : a) : a= needs a.compare = x", "type Box(a) = Box(value : a=)",
+                 "type Box(a) = Box(a=)", "type Box(a, b) = Box(b, a=)",
+                 "type Box(a) = Box(count : Int, value : a=)"]],
+    ?assertMatch({error, #diagnostic{span = {1, 10, {1, 12}}}},
+                 ern_parser:parse_string("fn f() : a= receiving m = 1")),
+    ?assertMatch({error, #diagnostic{span = {1, 27, {1, 29}}}},
+                 ern_parser:parse_string("type Box(a) = Box(value : a=)")),
+    ?assertMatch(#fn_declaration{body = #e_var{name = needs}},
+                 declaration("fn f() : a = needs")).
+
 %% report §2.2
 doc_comments_test() ->
     ?assertMatch([#fn_declaration{doc = <<"Adds one.\nReally.">>}],
@@ -1863,8 +1882,6 @@ an_equals_sign_after_an_expression_test() ->
     ?assertEqual({"expected `;` or `}` instead of `=`", Assignment},
                  refusal_and_help("fn a(x : Int) : Int = { x = 1; x }")),
     ?assertEqual({"expected `;` or `}` instead of `=`", Assignment},
-                 refusal_and_help("fn a(p : Point) : Point = { p.x = 2; p }")),
-    ?assertEqual({"expected `;` or `}` instead of `=`", Assignment},
                  refusal_and_help("fn a(x : Int) : Int = { let y = x = 1; y }")),
     {error, #diagnostic{message = AtPrompt, help = PromptHelp}} =
         ern_parser:parse_statement("total = total + 1"),
@@ -1987,6 +2004,319 @@ import_at_the_prompt_test() ->
     ?assertMatch({ok, #e_binop{left = #e_var{name = import}}}, ern_parser:parse_expr("import + 1")),
     ?assertEqual("a call is written `f(x)`, and statements are separated by `;`",
                  expression_help("f(import) counter")).
+
+%% report §11.5, §4.2: the name `open` where a declaration stands, before a
+%% type name, and at the start of an input at the prompt, has the help that
+%% there is no `open`, as `import` has
+there_is_no_open_test() ->
+    Help = "there is no `open`: a module is named where it is used, as `List.map`",
+    ?assertEqual({"expected a declaration (`export`, `type`, `abstract`, `fn`, `let`, `foreign`)"
+                  " instead of the name `open`", Help},
+                 refusal_and_help("open List\nfn f() : Int = 1")),
+    ?assertEqual({"the type name `List` cannot follow an expression", Help},
+                 refusal_and_help("fn f() : Int = { let open = 1; open List }")),
+    ?assertEqual({"the name `open` cannot follow an expression", Help},
+                 expression_refusal_and_help("f() open List")),
+    ?assertEqual({"the name `lists` cannot follow an expression", Help},
+                 expression_refusal_and_help("open lists")),
+    {error, #diagnostic{help = StatementHelp}} = ern_parser:parse_statement("open List"),
+    ?assertEqual(Help, StatementHelp),
+    ?assertEqual("a call is written `f(x)`, and statements are separated by `;`",
+                 expression_help("f(open) counter")).
+
+%% report §11.5, §4.1, §4.2: a `-` where a declaration stands writes an
+%% Erlang attribute, and has the help that a module has none, or before the
+%% name `import` the help that there is no `import`
+an_attribute_test() ->
+    Refusal = "expected a declaration (`export`, `type`, `abstract`, `fn`, `let`, `foreign`)"
+              " instead of `-`",
+    Attribute = "a module has no attributes: its name is its file's, and `export` stands before"
+                " what it exports",
+    ?assertEqual({Refusal, Attribute}, refusal_and_help("-module(foo).\nfn f() : Int = 1")),
+    ?assertEqual({Refusal, Attribute}, refusal_and_help("-export([f/1]).")),
+    ?assertEqual({Refusal, Attribute}, refusal_and_help("-type t() :: integer().")),
+    ?assertEqual({Refusal, "there is no `import`: a module is named where it is used, as"
+                           " `List.map`"},
+                 refusal_and_help("-import(lists, [map/2]).")),
+    ?assertEqual({Refusal, undefined}, refusal_and_help("-Foo")),
+    ?assertEqual({Refusal, undefined}, refusal_and_help("type T = A\n- 1")).
+
+%% report §11.5, §2.2: a `%` where an expression or a declaration stands
+%% begins an Erlang comment
+a_percent_comment_test() ->
+    Help = "a comment begins with `//`",
+    ?assertEqual({"expected a declaration (`export`, `type`, `abstract`, `fn`, `let`, `foreign`)"
+                  " instead of `%`", Help},
+                 refusal_and_help("%% a comment\nfn f() : Int = 1")),
+    ?assertEqual({"expected an expression instead of `%`", Help},
+                 expression_refusal_and_help("{ % a note\n1 }")),
+    ?assertEqual({"expected an expression instead of `%`", Help},
+                 expression_refusal_and_help("1 %% a note")),
+    ?assertMatch(#e_binop{operator = '%'}, expression("5 % 2")).
+
+%% report §11.5, §4.5: an `=` after a parameter, where §4.7 refuses no
+%% mark, gives it a default value, which no parameter has
+a_default_value_test() ->
+    Refusal = {"expected `,` or `)` instead of `=`", "a parameter has no default value"},
+    ?assertEqual(Refusal, refusal_and_help("fn f(x = 1) : Int = x")),
+    ?assertEqual(Refusal, refusal_and_help("fn f(x : Int = 1) : Int = x")),
+    ?assertEqual(Refusal, refusal_and_help("fn f(a : Int, b : List(Int) = []) : Int = a")),
+    ?assertEqual(Refusal, expression_refusal_and_help("fn(x : Int = 1) = x")),
+    ?assertEqual(Refusal, refusal_and_help("foreign fn f(x : Int = 1) : Int = \"erlang:abs/1\"")),
+    ?assertEqual({"the equality mark is written in a foreign function's parameters alone",
+                  "write `a`; the compiler infers the mark"},
+                 refusal_and_help("fn f(x : a = 1) : Int = 1")).
+
+%% report §11.5, §4.8: Erlang's `=<` and `/=`, an `=` straight before a `<`
+%% and straight after a `/`; apart from them the `=` assigns and divides,
+%% and after a constructor's argument it has no help
+an_erlang_comparison_test() ->
+    LessOrEqual = "less than or equal is written `<=`",
+    Inequality = "inequality is written `!=`",
+    ?assertEqual({"expected a declaration (`export`, `type`, `abstract`, `fn`, `let`, `foreign`)"
+                  " instead of `=`", LessOrEqual},
+                 refusal_and_help("fn f(a : Int, b : Int) : Bool = a =< b")),
+    ?assertEqual({"expected end of input instead of `=`", LessOrEqual},
+                 expression_refusal_and_help("a =< b")),
+    ?assertEqual({"expected `,` or `)` instead of `=`", LessOrEqual},
+                 expression_refusal_and_help("f(a =< b)")),
+    ?assertEqual({"expected an expression instead of `=`", Inequality},
+                 expression_refusal_and_help("a /= b")),
+    ?assertEqual({"expected an expression instead of `=`", Inequality},
+                 refusal_and_help("fn f(a : Int, b : Int) : Bool = a /= b")),
+    ?assertEqual({"expected an expression instead of `=`", LessOrEqual},
+                 expression_refusal_and_help("a /=< b")),
+    ?assertEqual({"expected end of input instead of `=`",
+                  "there is no assignment: `let` binds a name, and equality is written `==`"},
+                 expression_refusal_and_help("a = < b")),
+    ?assertEqual({"expected an expression instead of `=`", undefined},
+                 expression_refusal_and_help("a / = b")),
+    ?assertEqual({"expected `,` or `)` instead of `=`", undefined},
+                 expression_refusal_and_help("Some(f(a) =< b)")).
+
+%% report §11.5, §5.6: an `=` after a field's selection changes the field,
+%% which a record built anew with `..` does; after a call's argument the
+%% argument's help stands, and where a clause's `->` is expected none
+an_equals_sign_after_a_selection_test() ->
+    Help = "there is no assignment: a record with a field changed is a new value,"
+           " `Point(..p, x = 1)`",
+    ?assertEqual({"expected `;` or `}` instead of `=`", Help},
+                 refusal_and_help("fn a(p : Point) : Point = { p.x = 2; p }")),
+    ?assertEqual({"expected end of input instead of `=`", Help},
+                 expression_refusal_and_help("p.age = 2")),
+    ?assertEqual({"expected `,` or `)` instead of `=`",
+                  "an argument is given by its position, and equality is written `==`"},
+                 expression_refusal_and_help("f(p.x = 1)")),
+    ?assertEqual({"expected `->` instead of `=`", undefined},
+                 expression_refusal_and_help("match n { m when m.size = 1 -> 1 | _ -> 0 }")).
+
+%% report §11.5, §3.2, §5.4: a `,` after a statement of a block writes a
+%% tuple or separates statements as another language does; in parentheses
+%% it is a tuple's alone
+a_comma_after_a_statement_test() ->
+    Help = "a tuple is written `#(a, b)`, and statements are separated by `;`",
+    ?assertEqual({"expected `;` or `}` instead of `,`", Help},
+                 expression_refusal_and_help("{inc, 5}")),
+    ?assertEqual({"expected `;` or `}` instead of `,`", Help},
+                 refusal_and_help("fn f() : Int = { let x = 1, 2; x }")),
+    ?assertEqual({"expected `)` instead of `,`", "a tuple is written `#(a, b)`"},
+                 expression_refusal_and_help("(1, 2)")),
+    ?assertEqual({"expected end of input instead of `,`", undefined},
+                 expression_refusal_and_help("1, 2")).
+
+%% report §11.5, §5.6, §5.10: a `:` after a constructor's argument that is
+%% a name, in a construction or a constructor's pattern, gives a field its
+%% value as another language's record does; an argument that is no name,
+%% and a call's, have no help
+a_field_colon_test() ->
+    Item = "expected `,` or `)` instead of `:`",
+    Field = fun(Name) -> "a field takes its value with `=`, `" ++ Name ++ " = ...`" end,
+    ?assertEqual({Item, Field("made")},
+                 expression_refusal_and_help("Tally(made : 0, refused : 0)")),
+    ?assertEqual({"expected `=` instead of `:`", Field("refused")},
+                 expression_refusal_and_help("Tally(made = 0, refused : 0)")),
+    ?assertEqual({Item, Field("b")}, expression_refusal_and_help("P(a, b : 1)")),
+    ?assertEqual({"expected `)` instead of `:`", Field("x")},
+                 expression_refusal_and_help("match p { P(x : px) -> px }")),
+    ?assertEqual({"expected `=` instead of `:`", Field("y")},
+                 expression_refusal_and_help("match p { P(x = 1, y : py) -> py }")),
+    ?assertEqual({Item, Field("y")}, expression_refusal_and_help("match p { P(1, y : py) -> py }")),
+    ?assertEqual({Item, undefined}, expression_refusal_and_help("P(f(x) : 1)")),
+    ?assertEqual({"expected `)` instead of `:`", undefined},
+                 expression_refusal_and_help("match p { P(1 : px) -> px }")),
+    ?assertEqual({Item, undefined}, expression_refusal_and_help("g(x : Int)")).
+
+%% report §11.5, §4.2: a `:` after a name, a type name or a qualified name
+%% in an expression, where a name follows it, names another language's
+%% module function; a type after it is no name, and in a pattern, which
+%% holds no module's function, the row does not stand
+a_module_colon_test() ->
+    Help = "a module's function is written with `.`, as `List.map`",
+    ?assertEqual({"expected end of input instead of `:`", Help},
+                 expression_refusal_and_help("lists:map(f, xs)")),
+    ?assertEqual({"expected end of input instead of `:`", Help},
+                 expression_refusal_and_help("Counter:count(0)")),
+    ?assertEqual({"expected `;` or `}` instead of `:`", Help},
+                 expression_refusal_and_help("{ Geo.Point:x(1); 1 }")),
+    ?assertEqual({"expected a declaration (`export`, `type`, `abstract`, `fn`, `let`, `foreign`)"
+                  " instead of `:`", Help},
+                 refusal_and_help("fn f() : Unit = io:format(1)")),
+    ?assertEqual({"expected end of input instead of `:`", undefined},
+                 expression_refusal_and_help("f(x):y")),
+    ?assertEqual({"expected end of input instead of `:`", undefined},
+                 expression_refusal_and_help("x : Int")),
+    ?assertEqual({"expected `,` or `]` instead of `:`", undefined},
+                 refusal_and_help("fn f(xs : List(Int)) : Int ="
+                                  " match xs { [x:rest] -> x | _ -> 0 }")),
+    ?assertEqual({"expected `,` or `]` instead of `:`", Help},
+                 refusal_and_help("fn f(x : Int, rest : List(Int)) : List(Int) = [x:rest]")).
+
+%% report §11.5, §5.3: a `->` after an expression writes another
+%% language's lambda; where an `if`'s `then` is expected it has no help
+a_lambda_arrow_test() ->
+    Help = "a lambda is written `fn(x) = x + 1`",
+    ?assertEqual({"expected `,` or `)` instead of `->`", Help},
+                 expression_refusal_and_help("spawn(fun() -> Unit end)")),
+    ?assertEqual({"expected end of input instead of `->`", Help},
+                 expression_refusal_and_help("x -> x + 1")),
+    ?assertEqual({"expected `then` instead of `->`", undefined},
+                 expression_refusal_and_help("if x > 0 -> 1")).
+
+%% report §11.5, §5.9, §5.4: a `;` after a clause's body separates clauses
+%% as another language does
+a_semicolon_after_a_clause_test() ->
+    Help = "clauses are separated by `|`, and a clause of several statements is a block,"
+           " `p -> { a; b }`",
+    ?assertEqual({"expected `}` instead of `;`", Help},
+                 expression_refusal_and_help("receive { A -> Unit ; B -> Unit }")),
+    ?assertEqual({"expected `}` instead of `;`", Help},
+                 expression_refusal_and_help("match m { A -> f(); g() | B -> Unit }")),
+    ?assertEqual({"expected `}` instead of `;`", Help},
+                 expression_refusal_and_help("receive { A -> 1 | after 10 -> 2; 3 }")),
+    ?assertMatch(#e_block{}, expression("{ match m { A -> 1 }; 2 }")).
+
+%% report §11.5, §6.2: a `!` after an expression sends as Erlang does
+a_send_bang_test() ->
+    Help = "a send is written `send(address, message)`",
+    ?assertEqual({"expected end of input instead of `!`", Help},
+                 expression_refusal_and_help("counter ! 5")),
+    ?assertEqual({"expected a declaration (`export`, `type`, `abstract`, `fn`, `let`, `foreign`)"
+                  " instead of `!`", Help},
+                 refusal_and_help("fn f(pid, m) = pid ! m")).
+
+%% report §11.5, §5.4: the token after a `.`, where it is a `}`, the end of
+%% the input or the first token of a later line, follows a statement ended
+%% with a `.` as Erlang ends a form; such an input ends where the grammar
+%% expects more, which completion reads, though the prompt runs it
+%% (§11.2). A name on a later line is the field selected, and a type name
+%% on the `.`'s line keeps its refusal
+a_closing_dot_test() ->
+    Help = "nothing ends with `.`, and statements are separated by `;`",
+    ?assertEqual({"expected a field's name instead of the type name `Io`", Help},
+                 refusal_and_help("fn f() : Unit = {\n  Io.println(\"a\").\n"
+                                  "  Io.println(\"b\")\n}")),
+    ?assertEqual({"expected a field's name instead of `}`", Help},
+                 refusal_and_help("fn f() : Unit = { Io.println(\"a\"). }")),
+    ?assertEqual({"expected a field's name instead of the end of input", Help},
+                 refusal_and_help("fn f() : Unit = Io.println(\"a\").")),
+    ?assertEqual({"`export` is a reserved word, and names nothing", Help},
+                 refusal_and_help("fn f() : Int = 1.\nexport fn g() : Int = 2")),
+    ?assertEqual({"expected a name after `.` instead of the end of input", Help},
+                 refusal_and_help("fn f() : Int = Io.")),
+    ?assert(is_incomplete_expression("Io.println(\"a\").")),
+    ?assertMatch(#e_selection{field = y}, expression("x.\ny")),
+    ?assertEqual({"expected end of input instead of `.`", undefined},
+                 expression_refusal_and_help("x.Y")),
+    ?assertEqual({"`let` is a reserved word, and names nothing", undefined},
+                 expression_refusal_and_help("x.let")).
+
+%% report §11.5, §5.9, §4.8, §7.1, §7.3, §5.4: a token after the name
+%% `case`, or after a call of it, `not`, `catch`, `try` or `return`,
+%% unqualified, writes another language's form, and so do the names
+%% `andalso`, `orelse`, `div`, `rem` and `end` after an expression; an `=`
+%% after such a name keeps its own help
+an_erlang_word_test() ->
+    Match = "a `match` is written `match x { 1 -> a | _ -> b }`",
+    Catch = "nothing catches a fault: a failure a program expects is a value, an `Either`",
+    Return = "there is no `return`: a block's value is its last expression's",
+    Division = "integer division is written `/`, its remainder `%`",
+    Logic = "they are written `&&` and `||`",
+    Call = "a call is written `f(x)`, and statements are separated by `;`",
+    ?assertEqual({"the name `total` cannot follow an expression", Match},
+                 expression_refusal_and_help("case total of 5 -> 1 end")),
+    ?assertEqual({"the name `of` cannot follow an expression", Match},
+                 expression_refusal_and_help("case (x) of 1 -> 2 end")),
+    ?assertEqual({"the integer `1` cannot follow an expression", Match},
+                 expression_refusal_and_help("Io.println(case 1 { 1 -> \"a\" })")),
+    ?assertEqual({"expected end of input instead of `{`", Match},
+                 expression_refusal_and_help("case { 1 -> 2 }")),
+    ?assertEqual({"the reserved word `true` cannot follow an expression",
+                  "negation is written `!b`"},
+                 expression_refusal_and_help("not true")),
+    ?assertEqual({"the integer `1` cannot follow an expression", Catch},
+                 expression_refusal_and_help("catch 1 / 0")),
+    ?assertEqual({"the name `f` cannot follow an expression", Catch},
+                 expression_refusal_and_help("try f()")),
+    ?assertEqual({"the integer `0` cannot follow an expression", Return},
+                 refusal_and_help("fn f(x : Int) : Int = if x == 0 then return 0 else x")),
+    ?assertEqual({"the name `x` cannot follow an expression", Return},
+                 expression_refusal_and_help("1 + return x")),
+    ?assertEqual({"the name `andalso` cannot follow an expression", Logic},
+                 expression_refusal_and_help("a andalso b")),
+    ?assertEqual({"the name `orelse` cannot follow an expression", Logic},
+                 expression_refusal_and_help("a orelse b")),
+    ?assertEqual({"the name `div` cannot follow an expression", Division},
+                 expression_refusal_and_help("5 div 2")),
+    ?assertEqual({"the name `rem` cannot follow an expression", Division},
+                 expression_refusal_and_help("5 rem 2")),
+    ?assertEqual({"the name `end` cannot follow an expression",
+                  "there is no `end`: a `match`, a `receive` and a block end at `}`"},
+                 expression_refusal_and_help("(start end) / 2")),
+    ?assertEqual({"expected `;` or `}` instead of `=`",
+                  "there is no assignment: `let` binds a name, and equality is written `==`"},
+                 expression_refusal_and_help("{ case = 5; 1 }")),
+    ?assertEqual(Call, expression_help("Erlang.case x")),
+    ?assertEqual(Call, expression_help("not(x) y")).
+
+%% report §11.5, §5.10: a `..`, or a `_` after a named field's pattern,
+%% directly in a constructor's pattern leaves fields out as another
+%% language does; the help writes the pattern of the named fields written
+%% before it, and where none is written says how positional fields are
+%% matched. A `_` that names no field matches one
+a_rest_of_fields_test() ->
+    Positional = "write `_` for each positional field, and leave a named one out",
+    ?assertEqual({"expected a name instead of `..`", "leave the other fields out, `Point(x = 1)`"},
+                 expression_refusal_and_help("match p { Point(x = 1, ..) -> 1 }")),
+    ?assertEqual({"expected a name instead of `_`", "leave the other fields out, `Point(x = 1)`"},
+                 expression_refusal_and_help("match p { Point(x = 1, _) -> 1 }")),
+    ?assertEqual({"expected a name instead of `..`",
+                  "leave the other fields out, `Geo.Point(=x, y = [1, _])`"},
+                 expression_refusal_and_help("match p { Geo.Point(=x, y = [1, _], ..) -> 1 }")),
+    ?assertEqual({"expected a pattern instead of `..`", Positional},
+                 expression_refusal_and_help("match o { Some(..) -> 1 }")),
+    ?assertEqual({"expected a pattern instead of `..`", Positional},
+                 expression_refusal_and_help("match p { P(1, ..) -> 1 }")),
+    ?assertMatch(#p_constructor{args = {positional, #p_wildcard{}}}, pattern_of("Some(_)")).
+
+%% report §11.5, §3.3, §5.10: a `..` where a list's element is expected,
+%% or a `|` after one, writes another language's head and tail, in a
+%% pattern and an expression; the help joins the elements written before
+%% it with `::`
+a_list_head_and_tail_test() ->
+    Cons = fun(Heads) -> "a list's head and tail are written `" ++ Heads ++ " :: ...`" end,
+    Bar = "expected `,` or `]` instead of `|`",
+    ?assertEqual({"expected a pattern instead of `..`", Cons("first")},
+                 expression_refusal_and_help("match xs { [first, ..rest] -> first }")),
+    ?assertEqual({Bar, Cons("x")}, expression_refusal_and_help("match xs { [x | rest] -> 1 }")),
+    ?assertEqual({"expected a pattern instead of `..`", Cons("x")},
+                 expression_refusal_and_help("match xs { [.., last] -> 1 }")),
+    ?assertEqual({Bar, Cons("a :: (b as c) :: (A or B)")},
+                 expression_refusal_and_help("match xs { [a, b as c, A or B | t] -> 1 }")),
+    ?assertEqual({Bar, Cons("1 :: x")}, expression_refusal_and_help("[1, x | xs]")),
+    ?assertEqual({"expected an expression instead of `..`", Cons("x")},
+                 expression_refusal_and_help("[..xs]")),
+    ?assertEqual({"expected an expression instead of `..`", Cons("...")},
+                 expression_refusal_and_help("[f(x), ..xs]")).
 
 %% report §11.5, §6.3: an `after` refused where an expression has ended has
 %% the help that gives the clause's place, inside the braces and last: at a

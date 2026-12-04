@@ -6407,10 +6407,11 @@ load_help() ->
     ?assertEqual(4, length(binary:matches(Output, Help))).
 
 %% report §11.5, §11.2: at the prompt an unknown qualified name is helped
-%% with the nearest name its namespace exports, and where no name is near
-%% (`fold`, 0.833 to `foldLeft`) and `:browse` takes the namespace, with
-%% the `:browse` that lists its names, the prelude's under `Prelude` among
-%% them; the `:load` that puts an unloaded module in scope stands in their
+%% with the nearest name its namespace exports, where no name is near
+%% (`fold`, 0.833 to `foldLeft`) with the names it exports that begin with
+%% the one written, and where none does and `:browse` takes the namespace,
+%% with the `:browse` that lists its names, the prelude's under `Prelude`
+%% among them; the `:load` that puts an unloaded module in scope stands in their
 %% place, the longest the name names or begins, where no longer one is
 %% loaded. A regression test: with `Greet.Extra` loaded, `Greet.Extra.helo`
 %% was offered `:load Greet`, and a name under `Prelude` had no help
@@ -6432,7 +6433,8 @@ nearest_name_at_the_prompt() ->
      || Said <- [<<"unknown name List.foreach\n1 | List.foreach\n  | ^^^^^^^^^^^^\n"
                    "  | = help: the nearest name List exports is `List.forEach`\n">>,
                  <<"unknown name List.fold\n1 | List.fold([1], 0, fn(s, x) = s + x)\n"
-                   "  | ^^^^^^^^^\n  | = help: :browse List lists List's names\n">>,
+                   "  | ^^^^^^^^^\n  | = help: the names List exports that begin with `fold` are"
+                   " `List.foldLeft` and `List.foldRight`\n">>,
                  <<"unknown name Address.cal\n1 | Address.cal\n  | ^^^^^^^^^^^\n"
                    "  | = help: the nearest name Address exports is `Address.call`\n">>,
                  <<"unknown name Greet.Extra.helo\n1 | Greet.Extra.helo()\n"
@@ -6506,7 +6508,7 @@ no_browse_in_a_loaded_source() ->
     Dir = ern_helpers:tmp("ern_no_browse_"),
     ok = file:write_file(filename:join(Dir, "bad.ern"),
                          "export fn a() : Unit = List.foreach([1], fn(x) = Unit)\n"
-                         "export fn b() : Int = List.fold([1], 0, fn(s, x) = s + x)\n"),
+                         "export fn b() : Int = List.zz([1])\n"),
     {0, Output} = source_root_session(Dir, ":load Bad\n"),
     Source = shown(Dir, "bad.ern"),
     [?assertMatch({Said, {_, _}}, {Said, binary:match(Output, Said)})
@@ -6515,10 +6517,10 @@ no_browse_in_a_loaded_source() ->
                    "  |                        ^^^^^^^^^^^^\n"
                    "  | = help: the nearest name List exports is `List.forEach`\n">>,
                  %% the next prompt follows the excerpt, which no help line ends
-                 <<Source/binary, ":2:23: unknown name List.fold\n"
+                 <<Source/binary, ":2:23: unknown name List.zz\n"
                    "1 | export fn a() : Unit = List.foreach([1], fn(x) = Unit)\n"
-                   "2 | export fn b() : Int = List.fold([1], 0, fn(s, x) = s + x)\n"
-                   "  |                       ^^^^^^^^^\n> ">>]],
+                   "2 | export fn b() : Int = List.zz([1])\n"
+                   "  |                       ^^^^^^^\n> ">>]],
     ?assertEqual(nomatch, binary:match(Output, <<":browse">>)).
 
 %% report §11.5, §11.2: a startup file's input is helped as a typed one is,
@@ -6530,14 +6532,14 @@ nearest_name_in_a_startup_file_test_() ->
 nearest_name_in_a_startup_file() ->
     Home = fresh_home(),
     Startup = filename:join([Home, ".ernest", "startup"]),
-    startup_file(Startup, "List.foreach\nList.fold([1], 0, fn(s, x) = s + x)\n"),
+    startup_file(Startup, "List.foreach\nList.zz([1])\n"),
     {0, Output} = line_session(Home, "", "1\n"),
     [?assertMatch({Said, {_, _}}, {Said, binary:match(Output, Said)})
      || Said <- [<<"startup:1:1: unknown name List.foreach\n1 | List.foreach\n"
                    "  | ^^^^^^^^^^^^\n"
                    "  | = help: the nearest name List exports is `List.forEach`\n">>,
-                 <<"startup:2:1: unknown name List.fold\n1 | List.foreach\n"
-                   "2 | List.fold([1], 0, fn(s, x) = s + x)\n  | ^^^^^^^^^\n"
+                 <<"startup:2:1: unknown name List.zz\n1 | List.foreach\n"
+                   "2 | List.zz([1])\n  | ^^^^^^^\n"
                    "  | = help: :browse List lists List's names\n">>]].
 
 %% report §11.5, §11.2: two errors of one input at the prompt have one
@@ -6601,6 +6603,107 @@ import_at_the_prompt() ->
     ?assertEqual(3, ern_pty:count(Output, <<"  | = help: there is no `import`: a module is named"
                                             " where it is used, as `List.map`\n> ">>)),
     ?assertMatch({_, _}, binary:match(Output, <<"> 2 : Int\n">>)).
+
+%% report §11.5, §11.2: an input that is `quit`, `exit`, `q` or `halt`,
+%% alone or called with no argument, and with a `.` after it, which runs at
+%% once, has the help that names `:quit` for the error it meets, and none
+%% where the session binds the name or the input holds more
+quit_at_the_prompt_test_() ->
+    ern_harness:counted_test({waits, 1}, fun quit_at_the_prompt/0).
+
+quit_at_the_prompt() ->
+    {0, Output} = line_session(["quit\n", "exit()\n", "q().\n", "halt\n", "quit(1)\n",
+                                "quit + 1\n", "let q = 1\n", "q()\n"]),
+    ?assertEqual(4, ern_pty:count(Output, <<"  | = help: :quit ends the shell\n">>)),
+    ?assertMatch({_, _}, binary:match(Output, <<"1 | q().\n  |     ^\n"
+                                               "  | = help: :quit ends the shell\n">>)),
+    ?assertMatch({_, _}, binary:match(Output, <<"q is not a function; it has type Int\n"
+                                               "1 | q()\n  | ^^^\n> ">>)).
+
+%% report §11.2, §11.5: in line mode an input whose last token is a `.`
+%% runs at once, refused with the help of a closing `.`, and the next line
+%% is an input of its own; one that ends where the grammar expects more
+%% takes the next line
+closing_dot_in_line_mode_test_() ->
+    ern_harness:counted_test({waits, 1}, fun closing_dot_in_line_mode/0).
+
+closing_dot_in_line_mode() ->
+    {0, Output} = line_session(["let x = 1\n", "x.\n", "2\n", "1 + 2.\n", "{ x.\n", "1 +\n",
+                                "3\n"]),
+    Help = <<"  | = help: nothing ends with `.`, and statements are separated by `;`\n">>,
+    [?assertMatch({Said, {_, _}}, {Said, binary:match(Output, Said)})
+     || Said <- [<<"input 2:1:3: expected a field's name instead of the end of input\n1 | x.\n"
+                   "  |   ^\n", Help/binary, "> 2 : Int\n">>,
+                 <<"input 4:1:7: expected a field's name instead of the end of input\n"
+                   "1 | 1 + 2.\n  |       ^\n", Help/binary>>,
+                 <<"input 5:1:5: expected a field's name instead of the end of input\n"
+                   "1 | { x.\n  |     ^\n", Help/binary>>,
+                 <<"> ... 4 : Int\n">>]],
+    ?assertEqual(1, ern_pty:count(Output, <<"... ">>)).
+
+%% report §11.2, §11.5: at a terminal `Enter` runs an input whose last token
+%% is a `.`, no line taken and no hint said, and it is refused with the help
+%% of a closing `.`
+closing_dot_at_a_terminal_test_() ->
+    ern_harness:counted_test({waits, 5}, fun closing_dot_at_a_terminal/0).
+
+closing_dot_at_a_terminal() ->
+    Home = fresh_home(),
+    Screen = screen("HOME=" ++ Home ++ " ../bin/ern shell",
+                    [{expect, "> "},
+                     {send, hex("1 + 2.\r")},
+                     {expect, "input 1:1:7"},
+                     {send, hex("let x = 1\r")},
+                     {expect, "x : Int"},
+                     {send, hex("x.\r")},
+                     {expect, "input 3:1:3"},
+                     {send, "04"}],
+                    {30, 100}),
+    ?assertEqual(2, ern_pty:count(Screen, <<"= help: nothing ends with `.`, and statements are"
+                                            " separated by `;`">>)),
+    ?assertEqual(nomatch, binary:match(Screen, <<"... ">>)),
+    ?assertEqual(nomatch, binary:match(Screen, <<"Enter runs a finished input">>)).
+
+%% report §11.5, §4.2, §11.2: an unknown name before a field's selection,
+%% which with its first letter in uppercase names a module under the source
+%% root that exports the field, though no input names it qualified and the
+%% session has not loaded it, has the help that writes it qualified, at the
+%% prompt and in a source `:load` compiles; a field the module does not
+%% export has none
+lowercase_module_at_the_prompt_test_() ->
+    ern_harness:counted_test({waits, 1}, fun lowercase_module_at_the_prompt/0).
+
+lowercase_module_at_the_prompt() ->
+    Dir = ern_helpers:tmp("ern_lowercase_module_"),
+    ok = file:write_file(filename:join(Dir, "shapes.ern"), "export fn area() : Int = 1\n"),
+    ok = file:write_file(filename:join(Dir, "user.ern"),
+                         "export fn total() : Int = shapes.area()\n"),
+    {0, Output} = source_root_session(Dir, ["shapes.area()\n", "shapes.zz()\n", ":load User\n"]),
+    Help = <<"  | = help: a module's name begins with an uppercase letter, `Shapes.area`\n">>,
+    [?assertMatch({Said, {_, _}}, {Said, binary:match(Output, Said)})
+     || Said <- [<<"input 1:1:1: unknown name shapes\n1 | shapes.area()\n  | ^^^^^^\n",
+                   Help/binary>>,
+                 <<"input 2:1:1: unknown name shapes\n1 | shapes.zz()\n  | ^^^^^^\n> ">>,
+                 <<(shown(Dir, "user.ern"))/binary, ":1:27: unknown name shapes\n">>]],
+    ?assertEqual(2, ern_pty:count(Output, Help)).
+
+%% report §11.5, §4.2, §11.2: at the prompt a first segment found nowhere
+%% is helped with the nearest namespace a name may begin with, and an
+%% order a type lacks of a module the session compiled from its source is
+%% given in that source
+module_helps_at_the_prompt_test_() ->
+    ern_harness:counted_test({waits, 1}, fun module_helps_at_the_prompt/0).
+
+module_helps_at_the_prompt() ->
+    Dir = ern_helpers:tmp("ern_module_helps_"),
+    ok = file:write_file(filename:join(Dir, "shapes.ern"),
+                         "export type Stack = Stack(List(Int))\n"),
+    {0, Output} = source_root_session(Dir, ["Adress.call(1)\n", ":load Shapes\n",
+                                            "Shapes.Stack([1]) < Shapes.Stack([2])\n"]),
+    [?assertMatch({Said, {_, _}}, {Said, binary:match(Output, Said)})
+     || Said <- [<<"  | = help: the nearest name is `Address`\n">>,
+                 <<"  | = help: give Stack a compare in ", (shown(Dir, "shapes.ern"))/binary,
+                   ", `derives compare` on its declaration or `export fn Stack.compare`\n">>]].
 
 %% report §4.2, §11.1, §11.2: `:load` refuses a module one of whose
 %% namespace's segments is taken as the build refuses its file, and the

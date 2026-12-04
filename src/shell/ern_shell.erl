@@ -660,11 +660,28 @@ is_same_file(First, Second) ->
 %% Report §11.2: at a terminal the shell takes another line where the
 %% parser cannot finish the input. Every reading is tried, the expression,
 %% the declarations and a `let` with a pattern, as `input/1` tries them: an
-%% input that could still become any of them is unfinished.
+%% input that could still become any of them is unfinished. One whose last
+%% token is a `.` is run, since no further line makes it a field's
+%% selection (§11.5), though completion reads it as unfinished.
 -spec needs_more(binary()) -> boolean().
 needs_more(Text) ->
-    unfinished(ern_parser:parse_expr(Text)) orelse unfinished(ern_parser:parse_string(Text))
-        orelse unfinished(ern_parser:parse_statement(Text)).
+    not is_dot_last(Text)
+        andalso (unfinished(ern_parser:parse_expr(Text))
+                 orelse unfinished(ern_parser:parse_string(Text))
+                 orelse unfinished(ern_parser:parse_statement(Text))).
+
+%% Whether the text's last token is a `.`, read as a line being typed is,
+%% so that no name is made of it.
+is_dot_last(Text) ->
+    case ern_lexer:tokenize(Text, [no_new_names]) of
+        {ok, Tokens} ->
+            case lists:reverse(Tokens) of
+                [{eof, _}, {'.', _} | _] -> true;
+                _ -> false
+            end;
+        {error, _} ->
+            false
+    end.
 
 unfinished({error, #diagnostic{incomplete = Incomplete}}) -> Incomplete;
 unfinished(_) -> false.
@@ -780,7 +797,48 @@ checked_as(Session, Namespace, Origin, Input) ->
         {declarations, Declarations} ->
             check_module(Session, Namespace, InputOrigin, Input, Declarations, declarations);
         {error, Diagnostic} ->
-            {'Left', diagnostic(Session, InputOrigin, Input, [Diagnostic])}
+            {'Left', diagnostic(Session, InputOrigin, Input,
+                                [quit_hinted(Session, Input, Diagnostic)])}
+    end.
+
+%% Report §11.2, §11.5: an input that is `quit`, `exit`, `q` or `halt`,
+%% alone or called with no argument, a `.` after it or not, where the name
+%% names nothing in the session, has the help that names `:quit` for the
+%% error it meets; any other diagnostic as it is. None of the four is a
+%% prelude name.
+quit_hinted(#session{scope = Scope}, Input, Diagnostic) ->
+    case quit_word(Input) of
+        {ok, Word} ->
+            case is_map_key(Word, maps:get(values, Scope, #{})) of
+                false -> Diagnostic#diagnostic{help = ":quit ends the shell"};
+                true -> Diagnostic
+            end;
+        none ->
+            Diagnostic
+    end.
+
+%% A line being typed makes no name, as slot/1 says, and the four words
+%% are this module's own atoms.
+quit_word(Input) ->
+    case ern_lexer:tokenize(unicode:characters_to_list(Input), [no_new_names]) of
+        {ok, Tokens} ->
+            Undotted = case lists:reverse(Tokens) of
+                           [{eof, _} = End, {'.', _} | Before] -> lists:reverse([End | Before]);
+                           _ -> Tokens
+                       end,
+            case Undotted of
+                [{ident, _, Word}, {eof, _}] -> quit_named(Word);
+                [{ident, _, Word}, {'(', _}, {')', _}, {eof, _}] -> quit_named(Word);
+                _ -> none
+            end;
+        _ ->
+            none
+    end.
+
+quit_named(Word) ->
+    case lists:member(Word, [quit, exit, q, halt]) of
+        true -> {ok, Word};
+        false -> none
     end.
 
 %% Report §11.2: the name a session type a later input shadows prints
@@ -1002,11 +1060,14 @@ check_module(#session{scope = Scope} = Given, Namespace, InputOrigin, Input, Dec
                                        origin = InputOrigin},
                     {'Right', {Session, Checked}};
                 {refused, Diagnostic} ->
-                    {'Left', diagnostic(Session, InputOrigin, Input, [Diagnostic])}
+                    {'Left', diagnostic(Session, InputOrigin, Input,
+                                        [quit_hinted(Session, Input, Diagnostic)])}
             end;
         {error, Diagnostics} ->
             {'Left', diagnostic(Session, InputOrigin, Input,
-                                [previous_hinted(Session, load_hinted(Session, Diagnostic))
+                                [quit_hinted(Session, Input,
+                                             previous_hinted(Session,
+                                                             load_hinted(Session, Diagnostic)))
                                  || Diagnostic <- Diagnostics])}
     end.
 
@@ -3094,10 +3155,12 @@ read_beam(File) ->
 %% Report §11.2: a qualified name that names nothing in scope, of a module
 %% the session could load, has the `:load` that puts it there as its help.
 %% Report §4.2, §11.5: where it has none, it has the helps the build gives
-%% (ern_build:unknown_hinted/4), the module that hides a library's being
+%% (ern_build:unknown_hinted/5), the module that hides a library's being
 %% one the session loaded (took/2), and the module found nowhere one
-%% neither loaded nor found at the root (is_found/2); where none of them
-%% stands, the `:browse` that lists its namespace's names (browse_hinted/2).
+%% neither loaded nor found at the root (is_found/2), with the nearest of
+%% the segments a name may begin with at the prompt (beginnings/1); where
+%% none of them stands, the `:browse` that lists its namespace's names
+%% (browse_hinted/2).
 load_hinted(Session, #diagnostic{unknown_namespace = [_ | _] = Namespace,
                                  help = undefined} = Diagnostic) ->
     case load_help(Session, [atom_to_list(Segment) || Segment <- Namespace]) of
@@ -3106,10 +3169,28 @@ load_hinted(Session, #diagnostic{unknown_namespace = [_ | _] = Namespace,
         none ->
             Took = fun(Root) -> took(Session, Root) end,
             IsFound = fun(Segment) -> is_found(Session, Segment) end,
+            Beginnings = fun() -> beginnings(Session) end,
             browse_hinted(Session, ern_build:unknown_hinted(Diagnostic, Took, IsFound,
-                                                            load_path(Session)))
+                                                            Beginnings, load_path(Session)))
     end;
-load_hinted(_Session, Diagnostic) ->
+load_hinted(Session, Diagnostic) ->
+    %% report §11.5: another module's type that has no compare, where the
+    %% session compiled the module's source
+    lowercase_hinted(Session,
+                     ern_build:compare_hinted(Diagnostic, fun(Root) -> took(Session, Root) end)).
+
+%% Report §11.5, §4.2: an unknown name before a field's selection, helped
+%% where a module at the root, the source root's read through the session's
+%% local half, exports the field under it with its first letter in
+%% uppercase (ern_build:lowercase_hinted/4).
+lowercase_hinted(#session{source_root = SourceRoot} = Session,
+                 #diagnostic{lowercase_module = {_, _}, help = undefined} = Diagnostic) ->
+    ern_build:read_through(source_access(Session),
+                           fun() ->
+                               ern_build:lowercase_hinted(Diagnostic, [], SourceRoot,
+                                                          load_path(Session))
+                           end);
+lowercase_hinted(_Session, Diagnostic) ->
     Diagnostic.
 
 %% Report §11.5, §11.2: an unknown qualified name with no help, no name
@@ -3134,6 +3215,17 @@ is_found(#session{interfaces = Interfaces, source_root = SourceRoot} = Session, 
                                       fun() ->
                                           ern_build:at_root(Segment, SourceRoot, load_path(Session))
                                       end).
+
+%% Report §4.2, §11.5: the first segments a name may begin with at the
+%% prompt: a module's the session loaded, and those a build finds at the
+%% root (ern_build:beginnings/3), the source root's read through the
+%% session's local half.
+beginnings(#session{interfaces = Interfaces, source_root = SourceRoot} = Session) ->
+    [First || #interface{namespace = [First | _]} <- Interfaces]
+        ++ ern_build:read_through(source_access(Session),
+                                  fun() ->
+                                      ern_build:beginnings([], SourceRoot, load_path(Session))
+                                  end).
 
 %% Report §4.2: the file the session took for the module Root, where it has
 %% loaded one: its source under the source root, where it compiled it from

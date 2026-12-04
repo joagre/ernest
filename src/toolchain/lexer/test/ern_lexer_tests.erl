@@ -369,7 +369,21 @@ char_literal_errors_test() ->
 %% stands
 illegal_character_test() ->
     ?assertEqual({2, 3, "illegal character `@`"}, refusal("a\n  @")),
-    ?assertEqual({1, 1, "illegal character `é`"}, refusal(<<"é"/utf8>>)).
+    ?assertEqual({1, 1, "illegal character `é`"}, refusal(<<"é"/utf8>>)),
+    ?assertEqual({1, 9, "illegal character `§`"}, refusal(<<"let x = §"/utf8>>)).
+
+%% report §2.1: a `#` that no `(` follows begins no token; report §11.5:
+%% one before a `{` has the help that makes a map
+lone_hash_test() ->
+    Map = "a map is made by `Map.fromList([#(k, v)])`",
+    ?assertMatch({error, #diagnostic{span = {1, 9, _}, message = "illegal character `#`",
+                                     help = Map}},
+                 ern_lexer:tokenize("let m = #{a => 1}")),
+    ?assertMatch({error, #diagnostic{message = "illegal character `#`", help = undefined}},
+                 ern_lexer:tokenize("let m = # (1, 2)")),
+    ?assertMatch({error, #diagnostic{message = "illegal character `#`", help = undefined}},
+                 ern_lexer:tokenize("let m = #[1]")),
+    ?assertMatch([_ | _], tokens("let t = #(1, 2)")).
 
 %% report §11.5: a token's position is its line, column, end, and the end of the
 %% token before it

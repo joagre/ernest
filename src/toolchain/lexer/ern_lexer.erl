@@ -191,7 +191,14 @@ lex(Input, Line, Column, PreviousEnd, Acc, Lexing) ->
             lex(Rest, Line, EndColumn, {Line, EndColumn},
                 [{Symbol, {Line, Column, {Line, EndColumn}, PreviousEnd}} | Acc], Lexing);
         none ->
-            error_at(Line, Column, io_lib:format("illegal character `~ts`", [[hd(Input)]]))
+            %% report §2.1: a character that begins no token, `#` with no
+            %% `(` after it among them; report §11.5: one before a `{`
+            %% writes a map as another language does
+            Help = case Input of
+                       [$#, ${ | _] -> "a map is made by `Map.fromList([#(k, v)])`";
+                       _ -> undefined
+                   end,
+            error_at(Line, Column, io_lib:format("illegal character `~ts`", [[hd(Input)]]), Help)
     end.
 
 %%

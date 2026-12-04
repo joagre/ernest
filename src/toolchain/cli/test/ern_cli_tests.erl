@@ -2539,9 +2539,10 @@ hidden_name_help_test() ->
 %% report §11.5: `ern build` helps an unknown qualified name, a type's
 %% among them, with the nearest name of its kind its namespace exports,
 %% the standard library's, a program's module's and the prelude's alike,
-%% written in its shortest form where the error stands, and with none where
-%% none is near, `fold` 0.833 like `foldLeft`, nor with `:browse`, the
-%% prompt's; a help §4.2 gives stands in its place, the one that names a
+%% written in its shortest form where the error stands; where none is
+%% near, `fold` 0.833 like `foldLeft`, with the names that begin with the
+%% one written, and else with none, nor with `:browse`, the prompt's; a
+%% help §4.2 gives stands in its place, the one that names a
 %% nearer module hiding the root's, though `totals` is near `total` at
 %% 0.944, and the one that names a module hiding a library's
 nearest_name_help_test() ->
@@ -2567,6 +2568,8 @@ nearest_name_help_test() ->
                  <<"help: the nearest name Shapes exports is `Shapes.Circle`\n">>,
                  <<"help: the nearest name List exports is `List.forEach`\n">>,
                  <<"main.ern:4:16: unknown name List.fold\n">>,
+                 <<"help: the names List exports that begin with `fold` are `List.foldLeft` and"
+                   " `List.foldRight`\n">>,
                  <<"main.ern:5:10: unknown type Shapes.Shap\n">>,
                  <<"help: the nearest name Shapes exports is `Shapes.Shape`\n">>,
                  <<"main.ern:6:16: unknown name Prelude.zz\n">>,
@@ -2574,11 +2577,10 @@ nearest_name_help_test() ->
                  <<"help: the nearest name Prelude exports is `spawn`\n">>,
                  <<"shell.ern:1:30: unknown name Top.Shell.Codec.encod\n">>,
                  <<"help: the nearest name Top.Shell.Codec exports is `Codec.encode`\n">>]],
-    ?assertEqual([nomatch, nomatch],
+    ?assertEqual([nomatch],
                  [binary:match(Error, <<"help:">>)
                   || Error <- binary:split(Said, <<"\n\n">>, [global]),
-                     binary:match(Error, [<<"unknown name List.fold\n">>,
-                                          <<"unknown name Prelude.zz\n">>]) =/= nomatch]),
+                     binary:match(Error, <<"unknown name Prelude.zz\n">>) =/= nomatch]),
     Hidden = tmp(),
     write(Hidden, "src/util.ern", "export fn total() : Int = 1\n"),
     write(Hidden, "src/top/shell/util.ern", "export fn totals() : Int = 2\n"),
@@ -2594,13 +2596,102 @@ nearest_name_help_test() ->
                    " library's\n">>]],
     ?assertEqual(nomatch, binary:match(HiddenSaid, <<"nearest">>)).
 
+%% report §11.5, §4.2: a first segment found nowhere is helped with the
+%% nearest of the namespaces a qualified name may begin with there, the
+%% standard library's and the modules beside the writer's, `Address` for
+%% `Adress` and `Shapes` for `Shape`; an order another module's type lacks
+%% is given in that module's source, which the build compiles, the file
+%% written as the diagnostic writes it, and a foreign type's without
+%% `derives compare`; a foreign member another module keeps private is
+%% exported as a foreign declaration, and so is a foreign function that is
+%% no member, and a derived `compare` with its type
+build_helps_of_other_modules_test() ->
+    Dir = tmp(),
+    write(Dir, "src/shapes.ern", "export type Stack = Stack(List(Int))\n"
+                                 "export foreign type Handle\n"
+                                 "export foreign fn handle() : Handle = \"erlang:self/0\"\n"
+                                 "export type Money = Money(Int)\n"
+                                 "foreign fn Money.+(left : Money, right : Money) : Money ="
+                                 " \"erlang:max/2\"\n"
+                                 "foreign fn helper() : Int = \"erlang:system_time/0\"\n"
+                                 "type Msg = Tick(count : Int) derives compare\n"
+                                 "export fn loop() : Unit receiving Msg ="
+                                 " receive { Tick(count = _) -> loop() }\n"),
+    write(Dir, "src/main.ern",
+          "fn a() : Unit = Adress.call(1)\n"
+          "fn b() : Int = Shape.area()\n"
+          "fn c() : Bool = Shapes.Stack([1]) < Shapes.Stack([2])\n"
+          "fn d() : Bool = Shapes.handle() < Shapes.handle()\n"
+          "fn e() : Shapes.Money = Shapes.Money(1) + Shapes.Money(2)\n"
+          "fn g() = {\n    let m = receive { x -> x };\n    Shapes.loop();\n    m < m\n}\n"
+          "fn h() : Int = Shapes.helper()\n"
+          "export fn main() : Unit = Unit\n"),
+    {1, Said} = said(["build", "--build-root", Dir ++ "/build", Dir ++ "/src"]),
+    Shapes = list_to_binary(ern_build:path_text(filename:join(Dir, "src/shapes.ern"))),
+    [?assertMatch({Line, {_, _}}, {Line, binary:match(Said, Line)})
+     || Line <- [<<"main.ern:1:17: no module Adress under the source root or on the load path\n">>,
+                 <<"help: the nearest name is `Address`\n">>,
+                 <<"help: the nearest name is `Shapes`\n">>,
+                 <<"help: give Stack a compare in ", Shapes/binary, ", `derives compare` on its"
+                   " declaration or `export fn Stack.compare`\n">>,
+                 <<"help: give Handle a compare in ", Shapes/binary,
+                   ", `export fn Handle.compare`\n">>,
+                 <<"main.ern:5:25: Shapes.Money.+ is a member Shapes keeps private\n">>,
+                 <<"help: `export foreign fn Money.+` in Shapes exports it\n">>,
+                 <<"Shapes.Msg.compare is a member Shapes keeps private\n">>,
+                 <<"help: `export type Msg` in Shapes exports it\n">>,
+                 <<"Shapes.helper is a function Shapes keeps private\n">>,
+                 <<"help: `export foreign fn helper` in Shapes exports it\n">>]].
+
+%% report §11.5, §4.2: an unknown name before a field's selection, which
+%% with its first letter in uppercase names a module the build finds from
+%% the writer, under the source root, the nearer by the climb, or compiled
+%% on the load path, that exports the field, has the help that writes it
+%% qualified, though nothing names the module qualified; a field the module
+%% keeps private, or does not declare, has none
+lowercase_module_at_the_roots_test() ->
+    Dir = tmp(),
+    Extra = filename:join(Dir, "extra"),
+    compiled_elsewhere(filename:join(Dir, "far"), "far.ern", "export fn size() : Int = 3\n",
+                       filename:join(Extra, "far.erc")),
+    write(Dir, "src/shapes.ern", "export fn area() : Int = 1\nfn hidden() : Int = 2\n"),
+    write(Dir, "src/geo.ern", "export fn size() : Int = 1\n"),
+    write(Dir, "src/net/geo.ern", "export let width : Int = 4\n"),
+    write(Dir, "src/net/main.ern",
+          "fn a() : Int = shapes.area()\n"
+          "fn b() : Int = shapes.hidden()\n"
+          "fn c() : Int = shapes.zz()\n"
+          "fn d() : Int = geo.width\n"
+          "fn e() : Int = geo.size()\n"
+          "fn g() : Int = far.size()\n"
+          "export fn main() : Unit = Unit\n"),
+    {1, Said} = said(["build", "--source-root", Dir ++ "/src", "--build-root", Dir ++ "/build",
+                      "--load-path", Extra, Dir ++ "/src/net/main.ern"]),
+    Helped = [{Line, Help} || Error <- binary:split(Said, <<"\n\n">>, [global]),
+                              [Line | _] <- [binary:split(Error, <<": unknown name">>)],
+                              Help <- [case binary:match(Error, <<"= help: ">>) of
+                                           nomatch -> none;
+                                           {At, Length} ->
+                                               hd(binary:split(binary:part(Error, At + Length,
+                                                                           byte_size(Error) - At
+                                                                           - Length),
+                                                               <<"\n">>))
+                                       end],
+                              binary:match(Error, <<": unknown name">>) =/= nomatch],
+    Upper = <<"a module's name begins with an uppercase letter, ">>,
+    ?assertEqual([<<Upper/binary, "`Shapes.area`">>, none, none, <<Upper/binary, "`Geo.width`">>,
+                  none, <<Upper/binary, "`Far.size`">>],
+                 [Help || {_, Help} <- Helped]).
+
 %% report §11.5, §4.2: a qualified name whose first segment is found
 %% nowhere, neither under the source root nor on the load path, is refused
 %% by naming the module, for a type, a name and a constructor alike, and
-%% a pattern's constructor among them. A name that a module found does not
-%% hold is unknown, and so is one under a namespace found that is no
-%% module, `Geo.Shape` beside `geo/a.ern`. A directory that holds no
-%% module is passed over, so its namespace is found nowhere
+%% a pattern's constructor among them, with the help that names the
+%% nearest namespace where one is near, `List` for `Lsit`, and none where
+%% none is. A name that a module found does not hold is unknown, and so is
+%% one under a namespace found that is no module, `Geo.Shape` beside
+%% `geo/a.ern`. A directory that holds no module is passed over, so its
+%% namespace is found nowhere
 module_found_nowhere_named_test() ->
     Nowhere = fun(Segment) -> <<"no module ", Segment/binary,
                                 " under the source root or on the load path\n">>
@@ -2611,7 +2702,10 @@ module_found_nowhere_named_test() ->
          {1, Said} = said(["build", "--build-root", Dir ++ "/build", Dir ++ "/src"]),
          ?assertMatch({Files, []},
                       {Files, [Line || Line <- Lines, binary:match(Said, Line) =:= nomatch]}),
-         ?assertMatch({Files, nomatch}, {Files, binary:match(Said, <<"help:">>)})
+         ?assertMatch({Files, nomatch},
+                      {Files, binary:match(binary:replace(Said, <<"help: the nearest name is"
+                                                                 " `List`\n">>, <<>>),
+                                           <<"help:">>)})
      end
      || {Files, Lines} <-
             [{[{"typed.ern", "fn sum(point : Geo.Point) : Int =\n    point.x + point.y\n\n"
@@ -2625,7 +2719,8 @@ module_found_nowhere_named_test() ->
                <<"made.ern:6:39: ", (Nowhere(<<"Geo">>))/binary>>]},
              {[{"listed.ern",
                 "export fn main() : Unit = Io.println(Int.toString(Lsit.size([1])))\n"}],
-              [<<"listed.ern:1:51: ", (Nowhere(<<"Lsit">>))/binary>>]},
+              [<<"listed.ern:1:51: ", (Nowhere(<<"Lsit">>))/binary>>,
+               <<"help: the nearest name is `List`\n">>]},
              {[{"geo/notes.txt", "no module\n"},
                {"named.ern", "export fn main() : Unit = Io.println(Geo.Shape.area())\n"}],
               [<<"named.ern:1:38: ", (Nowhere(<<"Geo">>))/binary>>]},
@@ -6435,7 +6530,8 @@ compile_error_test() ->
                    " expected String, found Int\n"
                    "1 | export fn main() : Unit = Io.println(1)\n"
                    "  |                           ---------- Io.println : (String) -> Unit\n"
-                   "  |                                      ^\n\n">>,
+                   "  |                                      ^\n"
+                   "  | = help: write `Int.toString(...)`\n\n">>,
                  captured()),
     ?assertNot(filelib:is_regular(filename:join(Dir, "bad.erc"))).
 
@@ -11483,13 +11579,19 @@ package_load_path_of_a_build() ->
     write(".", "src/lb_main.ern",
           "export fn main() : Unit =\n"
           "    Io.println(LbMid.word() <> LbCodec.word() <> LbExtra.word())\n"),
-    Nowhere = fun(File, Name) ->
+    Nowhere = fun(File, Name, Help) ->
                   ["lib/lb_mid/src/lb_mid/", File, ".ern:2:5: no module ", Name,
                    " under the source root or on the load path\n"
                    "1 | export fn word() : String =\n2 |     ", Name, ".word()\n"
-                   "  |     ^^^^^^^^^^^^\n\n"]
+                   "  |     ^^^^^^^^^^^^\n", Help, "\n"]
               end,
-    ?assertEqual({1, iolist_to_binary([Nowhere("coded", "LbCodec"), Nowhere("extra", "LbExtra")])},
+    %% report §11.5: the nearest namespace by the measure, the library's
+    %% `Code` at 0.857 to `LbCodec`, and `Extra`, the module itself beside
+    %% `Coded`, at 0.905 to `LbExtra`
+    ?assertEqual({1, iolist_to_binary([Nowhere("coded", "LbCodec",
+                                               "  | = help: the nearest name is `Code`\n"),
+                                       Nowhere("extra", "LbExtra",
+                                               "  | = help: the nearest name is `Extra`\n")])},
                  said(["build", "--load-path", Extra, "src/lb_main.ern"])),
     ?assert(filelib:is_regular("lib/lb_mid/build/lb_mid.erc")),
     ?assertEqual({0, <<"midcodecextra\n">>},

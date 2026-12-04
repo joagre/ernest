@@ -4,14 +4,16 @@
 
 -record(diagnostic, {span, message, labels = [], help, incomplete = false,
                      expected = undefined, within = undefined, unknown_namespace = undefined,
-                     unknown_name = undefined, nearest_help = undefined}).
+                     unknown_name = undefined, nearest_help = undefined,
+                     uncompared = undefined, lowercase_module = undefined}).
 %% span: ern_diagnostic:span(), the primary span.
 %% message: string(), the first line.
 %% labels: [{ern_diagnostic:span(), string()}], the secondary spans the message
 %%   depends on, each with its label.
 %% help: string() | undefined, the one line naming the fix.
 %% incomplete: true where more input could finish what was read; the shell
-%%   takes another line for it (report §11.2), and nothing else reads it.
+%%   takes another line for it, but where the input's last token is a `.`
+%%   (report §11.2), and completion reads what may stand where it stopped.
 %% expected: what the parser wanted where it stopped, for completion to know
 %%   what may stand at the cursor (§11.2): `expression`, `typename`,
 %%   `pattern`, `declaration`, or an #expected_field{}; `undefined` for
@@ -34,6 +36,17 @@
 %%   its kind that the namespace of an unknown qualified name exports
 %%   (§11.5), which is the help where none of §4.2's or the shell's `:load`
 %%   stands (ern_build:nearest_hinted/1); `undefined` where none is near.
+%% uncompared: {Namespace, Name, Foreign}, another module's type Name, of
+%%   the module Namespace, that a refusal needs an order of and that has
+%%   none, foreign or not, whose help names where to give it one where the
+%%   job or the session compiles the module's source (§11.5,
+%%   ern_build:compare_hinted/2); `undefined` for every other failure.
+%% lowercase_module: {Segment, Field}, an unknown name before a field's
+%%   selection with its first letter in uppercase, as text, which makes no
+%%   name, where no module the check was given exports Field under it, for
+%%   the help that writes it qualified where a module at the root does
+%%   (§11.5, ern_build:lowercase_hinted/4); `undefined` for every other
+%%   failure.
 
 %% Where a constructor's field's name stands, kind `field`; or where its
 %% first argument would stand and could be a field's name or a value,

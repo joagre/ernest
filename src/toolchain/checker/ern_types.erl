@@ -12,7 +12,7 @@
          instance_names/3, named_as_declared/2, value_variables/2, value_args/3, args_in_value/3,
          set_scope/5, printing/1, from_root/2, set_forms/2, code_namespace/2, as_code/1,
          set_effect_params/2, with_in_scope/2, format_scheme/2, format_with_requirement/3,
-         format_call/4, format_error/1]).
+         format_call/4, format_params/3, format_error/1]).
 
 -export_type([type_state/0, type/0, effect/0, qualified_name/0, id/0, restrictions/0]).
 
@@ -927,14 +927,8 @@ format_call(#scheme{type = Type} = Scheme, Params, MarkedIndex, TypeState) ->
     SchemeState = scheme_state(Scheme, TypeState),
     case elided_own_effect(substitute(Type, SchemeState), unmarked(SchemeState),
                            SchemeState) of
-        {tfn, ParamTypes, Effect, Result} = Elided ->
-            Names = #variable_names{effect_only = effect_only_variables(Elided, SchemeState),
-                                    claimed = claimed(Elided, SchemeState)},
-            {Shown, Names1} = lists:mapfoldl(fun(ParamType, Acc) ->
-                                                 format_type(ParamType, SchemeState, Acc)
-                                             end, Names, ParamTypes),
-            Named = [parameter(Name, Text)
-                     || {Name, Text} <- lists:zip(padded(Params, length(ParamTypes)), Shown)],
+        {tfn, _, Effect, Result} = Elided ->
+            {Named, Names1} = named_params(Elided, Params, SchemeState),
             {ResultText, Names2} = format_result(Result, Effect, SchemeState, Names1),
             EffectText = case Effect of
                              none ->
@@ -956,6 +950,34 @@ format_call(#scheme{type = Type} = Scheme, Params, MarkedIndex, TypeState) ->
         _ ->
             {format_scheme(Scheme, TypeState), "", ""}
     end.
+
+%% Report §11.5: each parameter of a function's declared type, Scheme's, as
+%% format_call/4 shows it, `ms : Int`, under the names Params of its
+%% declaration; none where the scheme is no function's.
+-spec format_params(#scheme{}, [atom() | {written, string()}], type_state()) ->
+          [string()] | none.
+format_params(#scheme{type = Type} = Scheme, Params, TypeState) ->
+    SchemeState = scheme_state(Scheme, TypeState),
+    case elided_own_effect(substitute(Type, SchemeState), unmarked(SchemeState),
+                           SchemeState) of
+        {tfn, _, _, _} = Elided ->
+            {Named, _} = named_params(Elided, Params, SchemeState),
+            [lists:flatten(Param) || Param <- Named];
+        _ ->
+            none
+    end.
+
+%% The parameters of the function type Elided, each under its name of
+%% Params, and the variables' names they took.
+named_params({tfn, ParamTypes, _, _} = Elided, Params, SchemeState) ->
+    Names = #variable_names{effect_only = effect_only_variables(Elided, SchemeState),
+                            claimed = claimed(Elided, SchemeState)},
+    {Shown, Names1} = lists:mapfoldl(fun(ParamType, Acc) ->
+                                         format_type(ParamType, SchemeState, Acc)
+                                     end, Names, ParamTypes),
+    {[parameter(Name, Text)
+      || {Name, Text} <- lists:zip(padded(Params, length(ParamTypes)), Shown)],
+     Names1}.
 
 %% The signature in three parts around the parameter at the cursor; past
 %% the last parameter, the whole is the first part.

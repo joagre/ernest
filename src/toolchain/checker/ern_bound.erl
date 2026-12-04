@@ -239,7 +239,8 @@ is_running(_) ->
 
 %% Appendix E.28: the function `Code.running` names is a top-level `fn`
 %% declaration of any arity, which has a hash, whose result type is Unit
-%% and whose mailbox type, where it has one, holds no type variable, read
+%% or a type variable that stands nowhere else in its type, and whose
+%% mailbox type, where it has one, holds no type variable, read
 %% from its declaration and not from this use, since every process listed
 %% has it as its mailbox type; one that receives nothing, and one that is
 %% process-only, list their processes at Never
@@ -247,7 +248,8 @@ is_running(_) ->
 %% no help cites the report.
 running([#e_var{span = Span, namespace = Namespace, name = Name, referent = Referent}], Env) ->
     Written = ern_namespace:text(Namespace ++ [Name]),
-    Help = "name a top-level `fn` of this program whose result type is Unit",
+    Help = "name a top-level `fn` of this program whose result type is Unit or a variable"
+           " that stands nowhere else in its type",
     What = fun(Text) -> "Code.running lists the processes that run a declaration, and "
                             ++ Written ++ Text end,
     case Referent of
@@ -280,25 +282,36 @@ running_argument(#e_lambda{}) -> "a lambda";
 running_argument(#e_call{}) -> "a function a call answers";
 running_argument(_) -> "a function an expression computes".
 
-%% The declaration's type: its result Unit, and its mailbox type, where its
-%% processes are not listed at Never, known whole, holding no type variable.
+%% The declaration's type: its result Unit or a variable that stands
+%% nowhere else in it, and its mailbox type, where its processes are not
+%% listed at Never, known whole, holding no type variable.
 %% The type is the declaration's as the checker holds it, a scheme's own
 %% variables apart from the type state's (ern_typecheck:declaration_type/2),
 %% and prints so; its variables are read in a state of none, since no
 %% substitution here applies to a scheme's own.
 declared_running(Span, {Written, Declared}, Scheme, Never, Env) ->
     TypeState = ern_typecheck:type_state(Env),
-    {tfn, _, Effect, Result} = ern_typecheck:declaration_type(Scheme, TypeState),
+    {tfn, Params, Effect, Result} = ern_typecheck:declaration_type(Scheme, TypeState),
     Shown = fun(Type) ->
                 ern_types:format_scheme(Scheme#scheme{type = Type, requirement = []}, TypeState)
             end,
-    case Result of
-        {tcon, ['Unit'], []} -> ok;
-        _ -> fail(Span, "Code.running lists the processes that run " ++ Written
-                        ++ ", whose result type is " ++ Shown(Result) ++ ", not Unit",
-                  "name the function the processes run, a top-level `fn` whose result type is"
-                  " Unit")
-    end,
+    Elsewhere = lists:append([ern_types:free_variables(Part, ern_types:new())
+                              || Part <- [Effect | Params], Part =/= none]),
+    Why = case Result of
+              {tcon, ['Unit'], []} -> none;
+              {tvar, Id} ->
+                  case lists:member(Id, Elsewhere) of
+                      true -> ", which stands elsewhere in its type";
+                      false -> none
+                  end;
+              _ ->
+                  ", neither Unit nor a type variable"
+          end,
+    Why =:= none
+        orelse fail(Span, "Code.running lists the processes that run " ++ Written
+                          ++ ", whose result type is " ++ Shown(Result) ++ Why,
+                    "name the function the processes run, a top-level `fn` whose result type"
+                    " is Unit or a variable that stands nowhere else in its type"),
     case Never orelse ern_types:free_variables(Effect, ern_types:new()) =:= [] of
         true ->
             ok;

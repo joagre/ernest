@@ -457,11 +457,12 @@ operators_need_a_determined_operand_type_test() ->
     ?assertEqual("`%` is not defined on Float", refusal("fn f(x : Float) = x % x")),
     ?assertEqual("`-` is not defined on String", refusal("fn f(x : String) = -x")),
     %% report §4.8: strings are joined by `<>`, and a number joined to one
-    %% is made a string first
+    %% is made a string first; report §11.5: where the String is expected
+    %% of the number, the help writes the call on it
     ?assertEqual({"`+` is not defined on String", "`<>` joins two strings"},
                  refusal_and_help("fn f(s : String) = s + s")),
     ?assertEqual({"both operands of `<>` must have the same type: expected String, found Int",
-                  "`Int.toString` makes the Int a String"},
+                  "write `Int.toString(n)`"},
                  refusal_and_help("fn f(s : String, n : Int) = s <> n")),
     ?assertEqual({"both operands of `<>` must have the same type: expected Float, found String",
                   "`Float.toString` makes the Float a String"},
@@ -1453,11 +1454,11 @@ crossing_helps_name_the_fix_test() ->
              end,
     %% report §11.5, Appendix E.28: `Code.running`'s rule is E.28's, so its
     %% helps cite nothing, but where it is called where it is named (§3.11)
-    ?assertEqual("name a top-level `fn` of this program whose result type is Unit",
-                 Help(Loop ++ "fn f() : Int = {\n    let g = loop;\n"
-                      "    List.size(Code.running(g))\n}\n")),
-    ?assertEqual("name a top-level `fn` of this program whose result type is Unit",
-                 Help(Loop ++ "fn f(g : () -> Unit) : Int = List.size(Code.running(g))\n")),
+    Named = "name a top-level `fn` of this program whose result type is Unit or a variable that"
+            " stands nowhere else in its type",
+    ?assertEqual(Named, Help(Loop ++ "fn f() : Int = {\n    let g = loop;\n"
+                             "    List.size(Code.running(g))\n}\n")),
+    ?assertEqual(Named, Help(Loop ++ "fn f(g : () -> Unit) : Int = List.size(Code.running(g))\n")),
     ?assertEqual("declare the function with `fn` at the top level and name it",
                  Help(Listed("fn() = Unit"))),
     ?assertEqual("declare loop with `fn` and name it, `Code.running(loop)`",
@@ -1465,7 +1466,7 @@ crossing_helps_name_the_fix_test() ->
     ?assertEqual("declare a top-level `fn` that calls waits, and name it",
                  Help("foreign fn waits() : Unit = \"erlang:yield/0\"\n" ++ Listed("waits"))),
     ?assertEqual("name the function the processes run, a top-level `fn` whose result type is"
-                 " Unit",
+                 " Unit or a variable that stands nowhere else in its type",
                  Help("fn total() : Int receiving Int = receive { n -> n }\n"
                       ++ Listed("total"))),
     ?assertEqual("give hold its mailbox type, `fn hold(...) : Unit receiving Msg = ...`: every"
@@ -1476,13 +1477,15 @@ crossing_helps_name_the_fix_test() ->
                  Help("fn f() : Unit = { let r = Code.running; Unit }\n")).
 
 %% report §3.11, Appendix E.28: Code.running names a top-level `fn` of any
-%% arity whose result type is Unit and whose mailbox type, read from its
-%% declaration, holds no type variable where it has one, and the call is
-%% List(Address(m)), m that mailbox type, so a send over the list is checked
-%% against it, and Never for a function that receives nothing
-%% (code_running_never_test); a local, a lambda, a top-level `let`, a
-%% foreign declaration and the prelude's name are refused, so are a result
-%% type other than Unit and a mailbox type that holds a type variable, and
+%% arity whose result type is Unit, or a variable that stands nowhere else
+%% in its type (code_running_result_variable_test), and whose mailbox
+%% type, read from its declaration, holds no type variable where it has
+%% one, and the call is List(Address(m)), m that mailbox type, so a send
+%% over the list is checked against it, and Never for a function that
+%% receives nothing (code_running_never_test); a local, a lambda, a
+%% top-level `let`, a foreign declaration and the prelude's name are
+%% refused, so are any other result type and a mailbox type that holds a
+%% type variable, and
 %% Code.running is called where it is named. A regression test, written
 %% after the code; before, a function that receives nothing was refused
 code_running_test() ->
@@ -1519,8 +1522,8 @@ code_running_test() ->
     ?assertEqual("Code.running lists the processes that run a declaration, and spawn is the"
                  " prelude's, which no module declares",
                  peer_refusal(Listing("spawn"))),
-    ?assertEqual("Code.running lists the processes that run g, whose result type is Int, not"
-                 " Unit",
+    ?assertEqual("Code.running lists the processes that run g, whose result type is Int,"
+                 " neither Unit nor a type variable",
                  peer_refusal("fn g() : Int receiving Int = receive { n -> n }\n" ++ Listing("g"))),
     ?assertEqual(ok, peer_ok("fn g() : Unit = Io.println(\"g\")\n" ++ Listing("g"))),
     ?assertEqual(ok, peer_ok("fn g() : Unit = Unit\n"
@@ -6008,7 +6011,9 @@ helps_and_spans_test() ->
                       "    fn h() = \"a\";\n    x\n}\n"),
     ?assertEqual([{{3, 13, {3, 16}}, "this use gives h's result as Int"}],
                  Body#diagnostic.labels),
-    ?assertEqual("a call supplies all the arguments; there is no partial application",
+    %% report §11.5: the parameter the call lacks, as its declaration
+    %% names it (a_call_short_of_arguments_test)
+    ?assertEqual("a call supplies all the arguments; this one lacks `b : Int`",
                  (diagnostic("fn g(a : Int, b : Int) : Int = a\nfn f() : Int = g(1)\n"))
                      #diagnostic.help),
     ?assertEqual(undefined,
@@ -7272,7 +7277,8 @@ prelude_compare_test() ->
 
 %% report §11.5, §3.5, §4.7: a member a known type lacks is named with the
 %% help that fits: a foreign type of the module takes its compare by a `fn`
-%% alone, since it derives nothing; a function type's member is named apart
+%% alone, since it derives nothing, `give Handle a compare` without its
+%% `derives compare`; a function type's member is named apart
 %% from the type, which would read as a function whose result is the
 %% member, and has no help; and a fill whose variable is the enclosing
 %% signature's takes the requirement there (§5.6, §4.9). A regression
@@ -7282,7 +7288,7 @@ prelude_compare_test() ->
 %% module, which takes the help of any type of another's
 member_helps_test() ->
     ?assertEqual({"compare needs Handle.compare, and Handle has no compare",
-                  "declare `fn Handle.compare`"},
+                  "give Handle a compare, `fn Handle.compare`"},
                  refusal_and_help("foreign type Handle\nforeign fn make() : Handle = \"m:f/0\"\n"
                                   "fn f() : Ordering = compare(make(), make())\n")),
     ?assertMatch({error, [#diagnostic{message = "List.sort needs the compare of (Int) -> Int,"
@@ -8047,9 +8053,14 @@ nearest_name_test() ->
                  NearestHelp("fn f(e : Io.Eror) : Int = 1\n")),
     %% below it: `fold` is 0.833 like `foldLeft`, `toSt` 0.833 like
     %% `toString`, `length` 0.667 like `get`, `int` 0.651 like `nextInt`,
-    %% and `each` 0 like `forEach`; `Int.compare` is a member, at 0.952
-    ?assertEqual(undefined, NearestHelp("fn f() : Int = List.fold([1], 0, fn(s, x) = s + x)\n")),
-    ?assertEqual(undefined, NearestHelp("fn f() : String = Int.toSt(1)\n")),
+    %% and `each` 0 like `forEach`; `Int.compare` is a member, at 0.952;
+    %% `fold` and `toSt` begin names, which the help names instead
+    %% (names_that_begin_test)
+    ?assertEqual("the names List exports that begin with `fold` are `List.foldLeft` and"
+                 " `List.foldRight`",
+                 NearestHelp("fn f() : Int = List.fold([1], 0, fn(s, x) = s + x)\n")),
+    ?assertEqual("the names Int exports that begin with `toSt` are `Int.toString` and"
+                 " `Int.toStringBase`", NearestHelp("fn f() : String = Int.toSt(1)\n")),
     ?assertEqual(undefined, NearestHelp("fn f() : Int = List.length([1])\n")),
     ?assertEqual(undefined, NearestHelp("fn f() : Int = Random.int(3)\n")),
     ?assertEqual(undefined, NearestHelp("fn f() : Unit = List.each([1], fn(x) = Unit)\n")),
@@ -8219,3 +8230,333 @@ discarded_lambda_value_test() ->
     ?assertEqual("the types differ at Unit and Int",
                  element(2, refusal_and_help("fn g(x : a) : Unit ="
                                              " List.forEach([x], fn(y : Int) = 1)\n"))).
+
+%% report §11.5: an unknown name `not`, `return`, `catch` or `try` has the
+%% help the table gives a token after it; another unknown name has none,
+%% and a local of one of those names is a name like any other
+an_unknown_word_test() ->
+    Help = fun(Text) -> element(2, refusal_and_help(Text)) end,
+    Catches = "nothing catches a fault: a failure a program expects is a value, an `Either`",
+    ?assertEqual({"unknown name not", "negation is written `!b`"},
+                 refusal_and_help("fn f(b : Bool) : Bool = not(b)\n")),
+    ?assertEqual("there is no `return`: a block's value is its last expression's",
+                 Help("fn f() : Int = return(1)\n")),
+    ?assertEqual(Catches, Help("fn f() : Int = catch(1)\n")),
+    ?assertEqual(Catches, Help("fn f() : Int = try(1)\n")),
+    ?assertEqual(undefined, Help("fn f() : Int = rturn(1)\n")),
+    ?assertEqual(ok, ok("fn f(try : Int) : Int = try\n")).
+
+%% report §11.5, §2.3: an unknown constructor, unqualified and without
+%% arguments, that is the whole pattern of a block's `let`, of a `<-` or of
+%% a parameter, or that stands in an expression where a local of its name
+%% in lowercase is in scope, has the help that writes the name in
+%% lowercase, but where that is a reserved word, in place of §4.2's help
+%% that writes a library's constructor of its name qualified, which stands
+%% elsewhere; one with an argument, one inside a larger pattern and one
+%% whose lowercase name names nothing in scope have none
+a_capital_local_test() ->
+    Help = fun(Text) -> element(2, refusal_and_help(Text)) end,
+    Lower = "a value's name begins with a lowercase letter, `total`",
+    ?assertEqual({"unknown constructor Total", Lower},
+                 refusal_and_help("fn f() : Int = {\n    let Total = 5;\n    1\n}\n")),
+    ?assertEqual(Lower, Help("fn f() : Optional(Int) = {\n    let Total <- Some(5);\n"
+                             "    Some(1)\n}\n")),
+    ?assertEqual(Lower, Help("fn f(Total : Int) : Int = 1\n")),
+    ?assertEqual(Lower, Help("fn f(total : Int) : Int = Total + 1\n")),
+    ?assertEqual(undefined, Help("fn f() : Int = Total + 1\n")),
+    ?assertEqual(undefined, Help("fn f(total : Int) : Int = Total(1)\n")),
+    ?assertEqual(undefined, Help("fn f(x : Optional(Int)) : Int ="
+                                 " match x { Some(Total) -> 1 | None -> 0 }\n")),
+    ?assertEqual(undefined, Help("fn f(Type : Int) : Int = 1\n")),
+    ?assertEqual("a value's name begins with a lowercase letter, `size`",
+                 Help("fn f(Size : Int) : Int = 1\n")),
+    ?assertEqual("a value's name begins with a lowercase letter, `timeout`",
+                 Help("fn f() : Int = {\n    let Timeout = 1;\n    1\n}\n")),
+    ?assertEqual("a value's name begins with a lowercase letter, `timeout`",
+                 Help("fn f(timeout : Int) : Int = Timeout + 1\n")),
+    ?assertEqual("write `Io.Timeout`", Help("fn f() : Int = Timeout + 1\n")).
+
+%% report §11.5, §9.3: an unknown constructor `Ok` or `Error`, unqualified,
+%% with an argument or without, has the help that names Either's, in place
+%% of any other; another unknown constructor has none
+ok_and_error_test() ->
+    Either = "Either's constructors are `Right` for a result and `Left` for an error",
+    ?assertEqual({"unknown constructor Ok", Either},
+                 refusal_and_help("fn f() : Either(String, Int) = Ok(1)\n")),
+    ?assertEqual({"unknown constructor Error", Either},
+                 refusal_and_help("fn f() : Either(String, Int) = Error(\"no\")\n")),
+    ?assertEqual({"unknown constructor Ok", Either},
+                 refusal_and_help("fn f(e : Either(String, Int)) : Int ="
+                                  " match e { Ok(n) -> n | _ -> 0 }\n")),
+    ?assertEqual({"unknown constructor Ok", Either},
+                 refusal_and_help("fn f() : Int = {\n    let Ok = 1;\n    1\n}\n")),
+    ?assertEqual({"unknown constructor Okay", undefined},
+                 refusal_and_help("fn f() : Int = Okay(1)\n")).
+
+%% report §11.5, §6.6: a call of a `Reply` with one argument has the help
+%% that writes `answer`, the callee and the argument as written; one with
+%% none has none
+a_reply_called_test() ->
+    ?assertEqual({"reply is not a function; it has type Reply(Int)", "write `answer(reply, n)`"},
+                 refusal_and_help("fn serve(reply : Reply(Int), n : Int) : Unit = reply(n)\n")),
+    ?assertEqual({"from is not a function; it has type Reply(Int)", "write `answer(from, 1)`"},
+                 refusal_and_help("fn serve(from : Reply(Int)) : Unit = from(1)\n")),
+    ?assertEqual({"reply is not a function; it has type Reply(Int)", undefined},
+                 refusal_and_help("fn serve(reply : Reply(Int)) : Unit = reply()\n")).
+
+%% report §11.5, §6.6: a construction that lacks only its one field of type
+%% `Reply`, where a function from a `Reply` is expected, has the help that
+%% writes that function, its parameter the field's name, and a positional
+%% field's constructor called with no argument the one whose parameter is
+%% `reply`; a construction that lacks another field too, and one where no
+%% such function is expected, have none, and the function the help writes
+%% builds
+a_construction_without_its_reply_test() ->
+    Msg = "type Msg = Hold(amount : Int, reply : Reply(Int))"
+          " | Take(amount : Int, from : Reply(Int)) | Get(Reply(Int))"
+          " | Two(amount : Int, size : Int, reply : Reply(Int))\n",
+    Call = fun(Request) ->
+               refusal_and_help(Msg ++ "fn f(server : Address(Msg), amount : Int) :"
+                                " Optional(Int) =\n    Address.call(server, " ++ Request
+                                ++ ", 100)\n")
+           end,
+    ?assertEqual({"missing field reply", "write `fn(reply) = Hold(amount = 1, =reply)`"},
+                 Call("Hold(amount = 1)")),
+    ?assertEqual({"missing field reply", "write `fn(reply) = Hold(=amount, =reply)`"},
+                 Call("Hold(=amount)")),
+    ?assertEqual({"missing field from", "write `fn(from) = Take(amount = 1, =from)`"},
+                 Call("Take(amount = 1)")),
+    ?assertEqual({"Get takes 1 argument, not 0", "write `fn(reply) = Get(reply)`"},
+                 Call("Get()")),
+    ?assertEqual({"missing fields size, reply", undefined}, Call("Two(amount = 1)")),
+    ?assertEqual({"missing field reply", undefined},
+                 refusal_and_help(Msg ++ "fn f() : Msg = Hold(amount = 1)\n")),
+    ?assertEqual(ok, ok(Msg ++ "fn f(server : Address(Msg)) : Optional(Int) =\n"
+                        "    Address.call(server, fn(reply) = Hold(amount = 1, =reply), 100)\n")).
+
+%% report §11.5, §5.2: a call short of arguments names the parameters it
+%% lacks as the function's declaration names them, beside the types it
+%% declares, the module's own, another module's, the prelude's and a local
+%% fn's, where the arguments given fit the parameters before them; a call
+%% whose arguments do not fit, a call of a value, a lambda's among them, a
+%% call of a name that shadows a local fn and one that lacks a parameter
+%% that is a pattern keep the help that there is no partial application
+a_call_short_of_arguments_test() ->
+    Help = fun(Text) -> (diagnostic(Text))#diagnostic.help end,
+    Lacks = fun(Params) -> "a call supplies all the arguments; this one lacks " ++ Params end,
+    Partial = "a call supplies all the arguments; there is no partial application",
+    Four = "fn add(a : Int, b : Int, c : Int, d : Int) : Int = a\n",
+    ?assertEqual(Lacks("`d : Int`"), Help(Four ++ "fn f() : Int = add(1, 2, 3)\n")),
+    ?assertEqual(Lacks("`c : Int` and `d : Int`"), Help(Four ++ "fn f() : Int = add(1, 2)\n")),
+    ?assertEqual(Lacks("`b : Int`, `c : Int` and `d : Int`"),
+                 Help(Four ++ "fn f() : Int = add(1)\n")),
+    ?assertEqual(Lacks("`step : (b, a) -> b receiving e`"),
+                 Help("fn f(xs : List(Int)) : Int = List.foldLeft(xs, 0)\n")),
+    ?assertEqual(Lacks("`step : (b, a) -> b receiving e`"),
+                 Help("fn f(xs : List(Int)) : Int = xs |> List.foldLeft(0)\n")),
+    ?assertEqual(Lacks("`message : a`"),
+                 Help("fn f(server : Address(Int)) : Unit = send(server)\n")),
+    ?assertEqual(Lacks("`ms : Int`"),
+                 Help("type Msg = Get(Reply(Int))\nfn f(server : Address(Msg)) : Optional(Int) ="
+                      " Address.call(server, Get)\n")),
+    ?assertEqual(Lacks("`c : Int`"),
+                 Help("fn add(#(a, b) : #(Int, Int), c : Int) : Int = a\n"
+                      "fn f() : Int = add(#(1, 2))\n")),
+    {ok, _, Interface, _} = ern_typecheck:check_string(['A'], "export fn total(xs : List(Int),"
+                                                              " start : Int) : Int = start\n"),
+    {ok, Declarations} = ern_parser:parse_string("fn f() : Int = A.total([1])\n"),
+    ?assertMatch({error, [#diagnostic{help = "a call supplies all the arguments; this one lacks"
+                                             " `start : Int`"}]},
+                 ern_typecheck:check(['M'], Declarations, [ern_interface:written(Interface)])),
+    ?assertEqual(Partial, Help("fn f() : Int = List.foldLeft(0, fn(a, b) = a + b)\n")),
+    ?assertEqual(Partial, Help("fn f(g : (Int, Int) -> Int) : Int = g(1)\n")),
+    ?assertEqual(Partial, Help("fn add(a : Int, #(b, c) : #(Int, Int)) : Int = a\n"
+                               "fn f() : Int = add(1)\n")),
+    Local = "fn f() : Int = {\n    fn add(a : Int, b : Int) : Int = a + b;\n",
+    ?assertEqual(Lacks("`b : Int`"), Help(Local ++ "    add(1)\n}\n")),
+    ?assertEqual(Lacks("`b : Int`"), Help(Local ++ "    fn twice(n : Int) : Int = add(n);\n"
+                                          "    twice(1)\n}\n")),
+    ?assertEqual(Lacks("`z : Int`"), Help(Local ++ "    { fn add(x : Int, y : Int, z : Int) : Int ="
+                                          " x; add(1, 2) }\n}\n")),
+    ?assertEqual(Lacks("`acc : Int`"),
+                 Help("fn f() : Int = {\n    fn count(n : Int, acc : Int) : Int =\n"
+                      "        if n == 0 then acc else count(n - 1);\n    count(3, 0)\n}\n")),
+    ?assertEqual(Partial, Help("fn f() : Int = {\n    let add = fn(a : Int, b : Int) = a + b;\n"
+                               "    add(1)\n}\n")),
+    ?assertEqual(Partial, Help(Local ++ "    let g = fn(add : (Int, Int) -> Int) = add(1);\n"
+                                        "    1\n}\n")),
+    ?assertEqual(Partial, Help("fn f(x : Optional((Int, Int) -> Int)) : Int = {\n"
+                               "    fn add(a : Int, b : Int) : Int = a;\n"
+                               "    match x { Some(add) -> add(1) | None -> 0 }\n}\n")).
+
+%% report §11.5, §4.2: an unknown name before a field's selection, which
+%% with its first letter in uppercase makes a qualified name that names
+%% something, has the help that writes that name; one whose qualified name
+%% names nothing has none
+a_lowercase_module_test() ->
+    ?assertEqual({"unknown name io", "a module's name begins with an uppercase letter,"
+                                     " `Io.println`"},
+                 refusal_and_help("fn f() : Unit = io.println(\"a\")\n")),
+    ?assertEqual({"unknown name list", "a module's name begins with an uppercase letter,"
+                                       " `List.size`"},
+                 refusal_and_help("fn f() : Int = list.size([1])\n")),
+    ?assertEqual({"unknown name io", undefined},
+                 refusal_and_help("fn f() : Unit = io.printline(\"a\")\n")),
+    ?assertEqual({"unknown name geo", undefined}, refusal_and_help("fn f() : Int = geo.area()\n")).
+
+%% report §11.5: where a String is expected of an expression of another
+%% type whose own module's `toString` takes it and answers a String, the
+%% help writes that call on the expression where it is a name and on `...`
+%% otherwise; a type whose module has no `toString`, and a mismatch where
+%% the String is found and not expected, have none
+a_to_string_test() ->
+    Help = fun(Text) -> element(2, refusal_and_help(Text)) end,
+    ?assertEqual({"the argument does not fit Io.println: expected String, found Int",
+                  "write `Int.toString(total)`"},
+                 refusal_and_help("fn f(total : Int) : Unit = Io.println(total)\n")),
+    ?assertEqual("write `Int.toString(...)`", Help("fn f(n : Int) : Unit = Io.println(n + 1)\n")),
+    ?assertEqual("write `Float.toString(x)`", Help("fn f(x : Float) : String = x\n")),
+    ?assertEqual("write `Bool.toString(b)`", Help("fn f(b : Bool) : String = b\n")),
+    ?assertEqual(undefined, Help("type T = T(Int)\nfn f(t : T) : String = t\n")),
+    ?assertEqual(undefined, Help("fn f(t : Foreign.Term) : String = t\n")),
+    ?assertEqual(undefined, Help("fn f(s : String) : Int = s\n")).
+
+%% report §11.5, §3.9: where the types differ inside another type only at a
+%% function type's mailbox, which the expected type gives and the found
+%% one does not, the help names that function type as expected; types that
+%% differ elsewhere too have the help that names where
+an_effect_inside_another_type_test() ->
+    Each = "fn each(fs : List((Int) -> Unit receiving Int)) : Unit receiving Int =\n"
+           "    receive { n -> List.forEach(fs, fn(f) = f(n)) }\n",
+    Keeps = "a function inside another type keeps its effect: give it the type (Int) -> Unit"
+            " receiving Int",
+    ?assertEqual({"the argument does not fit each: expected List((Int) -> Unit receiving Int),"
+                  " found List((Int) -> Unit) (a function that receives nothing and one that"
+                  " receives do not match)", Keeps},
+                 refusal_and_help(Each ++ "fn use(fs : List((Int) -> Unit)) : Unit receiving Int"
+                                  " = each(fs)\n")),
+    ?assertEqual(Keeps,
+                 element(2, refusal_and_help(
+                              "fn pairs(ps : List(#(Int, (Int) -> Unit receiving Int))) : Unit"
+                              " receiving Int = receive { n -> Unit }\n"
+                              "fn use(ps : List(#(Int, (Int) -> Unit))) : Unit receiving Int ="
+                              " pairs(ps)\n"))),
+    ?assertEqual("the types differ at Int and String",
+                 element(2, refusal_and_help(Each ++ "fn use(fs : List((String) -> Unit)) : Unit"
+                                             " receiving Int = each(fs)\n"))).
+
+%% report §11.5, §6.2: a call written as a spawn's whole argument, where
+%% the call answers Unit, has for its mismatch the help that writes the
+%% lambda; one that answers another type has none
+a_spawned_call_answering_unit_test() ->
+    Spawned = fun(Result) ->
+                  refusal_and_help("fn work(n : Int) : " ++ Result ++ " = n\n"
+                                   "fn f() : Unit = {\n    let _ = spawn(work(0));\n"
+                                   "    Unit\n}\n")
+              end,
+    ?assertEqual({"the argument does not fit spawn: expected () -> Unit receiving n, found Unit",
+                  "to start work in a process of its own, write `spawn(fn() = work(0))`"},
+                 refusal_and_help("fn work(n : Int) : Unit = Unit\n"
+                                  "fn f() : Unit = {\n    let _ = spawn(work(0));\n"
+                                  "    Unit\n}\n")),
+    ?assertEqual({"the argument does not fit spawn: expected () -> Unit receiving n, found Int",
+                  undefined}, Spawned("Int")).
+
+%% report §3.9: where a type of a recursive group named in the group's
+%% fields and the type declaring it take different numbers of parameters,
+%% that error, and the error of a type of the group named with another
+%% number of arguments than it takes, have the help that declares the one
+%% that takes fewer, its own parameters and after them the other's from
+%% the first it lacks, and where that would name a parameter twice, the two
+%% counts; types that take as many keep the help that names the type at
+%% the parameters, and a type named so outside a group has none
+a_group_of_two_counts_test() ->
+    Forest = "the types of a group take the same parameters: declare `type Forest(a)`",
+    {error, Diagnostics} = check("type Tree(a) = Leaf(a) | Node(Forest)\n"
+                                 "type Forest = Trees(List(Tree(Int)))\n"),
+    ?assertEqual([Forest, Forest], [Help || #diagnostic{help = Help} <- Diagnostics]),
+    ?assertEqual({"M.Forest takes 0 type arguments, not 1", Forest},
+                 refusal_and_help("type Tree(a) = Leaf(a) | Node(Forest(a))\n"
+                                  "type Forest = Trees(List(Tree(Int)))\n")),
+    ?assertEqual("the types of a group take the same parameters: declare `type Thin(x, b)`",
+                 element(2, refusal_and_help("type Thin(x) = Thin(Wide(x, x)) | End(x)\n"
+                                             "type Wide(a, b) = Stop(#(a, b)) | Go(Thin(a))\n"))),
+    %% the declaration would name `b` twice, so the help names the counts
+    Counts = "the types of a group take the same parameters: Thin takes 1 and Wide 2",
+    {error, Twice} = check("type Thin(b) = Thin(Wide(b, b)) | End(b)\n"
+                           "type Wide(a, b) = Stop(#(a, b)) | Go(Thin(a))\n"),
+    ?assertEqual([Counts, Counts], [Help || #diagnostic{help = Help} <- Twice]),
+    ?assertEqual(Counts, element(2, refusal_and_help("type Thin(b) = Thin(Wide(b, b)) | End(b)\n"
+                                                     "type Wide(a, b) = Stop(#(a, b))"
+                                                     " | Go(Thin(a, a))\n"))),
+    ?assertEqual("write `Tree(a)`",
+                 element(2, refusal_and_help("type Tree(a) = Leaf(a) | Node(Forest(a))\n"
+                                             "type Forest(a) = Trees(List(Tree(Int)))\n"))),
+    ?assertEqual({"M.Box takes 1 type argument, not 0", undefined},
+                 refusal_and_help("type Box(a) = Box(a)\ntype U = U(Box)\n")).
+
+%% report Appendix E.28: Code.running names a function whose result type
+%% is a type variable that stands nowhere else in its type, one that never
+%% returns, and refuses one whose result variable stands in a parameter
+code_running_result_variable_test() ->
+    ?assertEqual(ok, peer_ok("type Msg = Inc(Int)\n"
+                             "fn loop(n : Int) = receive { Inc(k) -> loop(n + k) }\n"
+                             "fn f() : Int = List.size(Code.running(loop))\n")),
+    ?assertEqual(ok, peer_ok("fn spin(n : Int) = spin(n + 1)\n"
+                             "fn f() : Int = List.size(Code.running(spin))\n")),
+    ?assertEqual("Code.running lists the processes that run id, whose result type is a, which"
+                 " stands elsewhere in its type",
+                 peer_refusal("fn id(x : a) : a = x\n"
+                              "fn f() : Int = List.size(Code.running(id))\n")).
+
+%% report §11.5: where no name is near, the one to three names of its kind
+%% that the namespace exports that begin with the one written, so
+%% compared, are named in order by code point, one, two or three; more
+%% than three, or none, give none, and a near name is named first
+names_that_begin_test() ->
+    NearestHelp = fun(Text) ->
+                      {error, [#diagnostic{nearest_help = Help} | _]} = check(Text),
+                      Help
+                  end,
+    ?assertEqual("the name String exports that begins with `ends` is `String.endsWith`",
+                 NearestHelp("fn f() : Bool = String.ends(\"a\", \"b\")\n")),
+    ?assertEqual("the names List exports that begin with `so` are `List.sort` and `List.sortBy`",
+                 NearestHelp("fn f() : List(Int) = List.so([1])\n")),
+    ?assertEqual("the names List exports that begin with `try` are `List.tryFold`,"
+                 " `List.tryForEach` and `List.tryMap`",
+                 NearestHelp("fn f() : Int = List.try([1])\n")),
+    ?assertEqual(undefined, NearestHelp("fn f() : Int = String.to(\"1\")\n")),
+    ?assertEqual(undefined, NearestHelp("fn f() : Int = List.zz([1])\n")),
+    ?assertEqual("the nearest name List exports is `List.map`",
+                 NearestHelp("fn f() : List(Int) = List.map2([1], [2], fn(a, b) = a + b)\n")).
+
+%% report §11.5, §4.2: a member another module keeps private is refused
+%% with the help that exports it, a derived `compare` with its type's,
+%% since it is exported with the type
+private_derived_compare_test() ->
+    {ok, _, Interface, _} = ern_typecheck:check_string(
+                              ['A'], "type Msg = Tick(Int) derives compare\n"
+                                     "export fn loop() : Unit receiving Msg ="
+                                     " receive { Tick(_) -> loop() }\n"),
+    {ok, Declarations} = ern_parser:parse_string("fn h() = {\n"
+                                                 "    let m = receive { x -> x };\n"
+                                                 "    A.loop();\n    m < m\n}\n"),
+    ?assertMatch({error, [#diagnostic{message = "A.Msg.compare is a member A keeps private",
+                                      help = "`export type Msg` in A exports it"}]},
+                 ern_typecheck:check(['M'], Declarations, [ern_interface:written(Interface)])).
+
+%% report §11.5, §3.10: an order a component lacks, a tuple's, a list's,
+%% an `Optional`'s or an `Either`'s, is helped at the component's type, a
+%% foreign one's without `derives compare`, and a type of no module's own
+%% is held in a type that declares it
+a_component_without_compare_test() ->
+    Stack = "type Stack = Stack(List(Int))\nfn f(a : ",
+    Give = "give Stack a compare, `derives compare` on its declaration or `fn Stack.compare`",
+    [?assertEqual({"`<` needs " ++ Type ++ ".compare, and Stack has no compare", Give},
+                  refusal_and_help(Stack ++ Type ++ ") : Bool = a < a\n"))
+     || Type <- ["#(Stack, Int)", "List(Stack)", "Optional(Stack)", "Either(Stack, Int)"]],
+    ?assertEqual("give Handle a compare, `fn Handle.compare`",
+                 element(2, refusal_and_help("foreign type Handle\n"
+                                             "fn f(a : #(Handle, Int)) : Bool = a < a\n"))),
+    ?assertEqual("hold it in a type of your own that declares `compare`",
+                 element(2, refusal_and_help("fn f(a : #(Foreign.Term, Int)) : Bool = a < a\n"))).
