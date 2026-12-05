@@ -3154,15 +3154,18 @@ make_dirs(File) ->
 %% owner's alone before anything is written in it, so that no one else can
 %% open a file there or put a link where a job writes; what another put in
 %% it before it was its owner's alone would be written through, a link
-%% among them, so it must hold nothing then. `exists` where something
-%% stands at its path, and otherwise why it was not made.
+%% among them, so it must hold nothing then, as ern_fs:private/1 checks
+%% for the runtime, which the compiler's modules do not call
+%% (compiler_modules/0). `exists` where something stands at its path, and
+%% otherwise why it was not made.
 -spec make_private_dir(file:filename()) -> ok | exists | {error, string()}.
 make_private_dir(Dir) ->
     case file:make_dir(Dir) of
         ok ->
             case {file:change_mode(Dir, 8#700), file:list_dir_all(Dir)} of
                 {ok, {ok, []}} -> ok;
-                {ok, _} -> {error, "it was written to by another as it was made"};
+                {ok, {ok, _}} -> {error, "it was written to by another as it was made"};
+                {ok, {error, Error}} -> {error, file:format_error(Error)};
                 {{error, Error}, _} -> {error, file:format_error(Error)}
             end;
         {error, eexist} ->
