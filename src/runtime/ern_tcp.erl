@@ -415,8 +415,9 @@ in_range(Port) ->
 %% The IP address the host's name or address stands for, IPv4's first.
 %% Report Appendix E.18: a host that holds U+0000 names none. A host here
 %% is an address `Tcp.ipAddress` reads, which the host's reader of
-%% addresses reads as it does, or a text that reader takes for no address,
-%% a name: tcp.ern answers any other `Invalid` before it asks.
+%% addresses reads as it does, or a name, a text that reader takes for no
+%% address, that holds no `:` or `%` and whose last label is not digits
+%% alone: tcp.ern answers any other `Invalid` before it asks.
 ip_address(Host) ->
     case binary:match(Host, <<0>>) of
         nomatch -> named(unicode:characters_to_list(Host));

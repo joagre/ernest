@@ -251,10 +251,13 @@ foreign fn callUntilEnded(address : Address(m), request : (Reply(Unit)) -> m) : 
 /// address written in fewer than four numbers, `"127.1"`, in octal, which a
 /// leading zero writes, `"0177.0.0.1"` and `"127.0.0.010"`, or in
 /// hexadecimal, `"0x7f.0.0.1"`, and an address with a `+` or a zone among
-/// them. So does any other text that `ipAddress` does not read and that holds
-/// `:` or `%`, which no name holds, `"::1%1"` among them. A number with a
-/// leading zero that is no octal number, `"192.0.2.08"`, is looked up as a
-/// name.
+/// them.
+///
+/// So does any other text that `ipAddress` does not read and that holds `:`
+/// or `%`, which no name holds, `"::1%1"` among them, or whose last label is
+/// digits alone, which no name's is: `"192.0.2.08"`, `"999.1.1.1"` and
+/// `"1.2.3.4.5"`. A text's labels are what its `.` separate, and its last
+/// label is the last of them that is not empty.
 ///
 /// It answers `Left(Invalid)` for a port outside 0 to 65535, a host that holds
 /// U+0000 or an IPv4-mapped address, `"::ffff:a.b.c.d"`, and
@@ -270,6 +273,13 @@ foreign fn callUntilEnded(address : Address(m), request : (Reply(Unit)) -> m) : 
 /// Tcp.listen("127.1", 0)
 /// // => Left(Io.Invalid)
 /// ```
+///
+/// A text whose last label is digits alone, which is not looked up:
+///
+/// ```ernest
+/// Tcp.listen("999.1.1.1", 0)
+/// // => Left(Io.Invalid)
+/// ```
 export fn listen(host : String, port : Int) : Either(Io.Error, Address(ListenerMsg)) = {
     let owner = Process.current();
     let request = fn(reply) = Listen(=host, =port, =owner, =reply);
@@ -278,18 +288,32 @@ export fn listen(host : String, port : Int) : Either(Io.Error, Address(ListenerM
 
 // Report Appendix E.18: whether an opener answers `host` `Left(Invalid)`
 // without a lookup, a text that `ipAddress` does not read and that the
-// host's own reader of addresses takes for one or that holds `:` or `%`,
-// which no name holds and a resolver may read as an address, so that the
-// two readings cannot part; any other text `ipAddress` does not read is a
-// name. The cheaper two are asked first, which spares a name the reading
-// by `ipAddress`. A connect
-// given no time answers `Left(Timeout)` before it asks (E.0 shape rule 8),
-// and each opener asks before its request reaches TCP's process, which
-// answers a port out of range and a host that holds U+0000 `Left(Invalid)`.
+// host's own reader of addresses takes for one, that holds `:` or `%` or
+// whose last label is digits alone, which no name holds and a resolver may
+// read as an address, so that the two readings cannot part; any other text
+// `ipAddress` does not read is a name. The cheaper three are asked first,
+// which spares a name the reading by `ipAddress`.
+//
+// A connect given no time answers `Left(Timeout)` before it asks (E.0
+// shape rule 8), and each opener asks before its request reaches TCP's
+// process, which answers a port out of range and a host that holds U+0000
+// `Left(Invalid)`.
 fn isRefusedHost(host : String) : Bool =
     (isLaxAddress(host)
-         || List.any(String.toList(host), fn(char) = List.contains([':', '%'], char)))
+         || List.any(String.toList(host), fn(char) = List.contains([':', '%'], char))
+         || hasNumericLastLabel(host))
         && Optional.isNone(ipAddress(host))
+
+// Report Appendix E.18: whether the text's last label, the last that is not
+// empty of what its `.` separate, is the digits `0` to `9` alone, which no
+// host name's is (RFC 1123, section 2.1).
+fn hasNumericLastLabel(text : String) : Bool = {
+    let labels = List.filter(String.split(text, "."), fn(label) = !String.isEmpty(label));
+    match List.last(labels) {
+        Some(label) -> List.all(String.toList(label), Char.isAsciiDigit)
+      | None -> false
+    }
+}
 
 // Report Appendix E.18, E.0 rule 1: whether the host's own reader of
 // addresses takes the text for one, which takes an IPv4 address in fewer
@@ -392,8 +416,9 @@ export fn acceptForever(listener : Address(ListenerMsg)) : Either(Io.Error, Addr
 /// `host` is read as `ipAddress` reads an address, and any other text is
 /// looked up as a name, as `listen` looks one up. A text that `ipAddress`
 /// does not read and that the host's own reader of addresses takes for one,
-/// `"127.1"`, `"0177.0.0.1"` or `"127.0.0.010"`, or that holds `:` or `%`,
-/// `"::1%1"`, is not looked up and answers `Left(Invalid)`.
+/// `"127.1"`, `"0177.0.0.1"` or `"127.0.0.010"`, that holds `:` or `%`,
+/// `"::1%1"`, or whose last label is digits alone, `"999.1.1.1"`, is not
+/// looked up and answers `Left(Invalid)`.
 ///
 /// It answers `Left(Timeout)` where the connection is not made in time, and
 /// closes one made later. It answers `Left(Refused)` where nothing listens
@@ -444,8 +469,9 @@ export fn connect(host : String, port : Int, ms : Int) : Either(Io.Error, Addres
 /// `host` is read as `ipAddress` reads an address, and any other text is
 /// looked up as a name. A text that `ipAddress` does not read and that the
 /// host's own reader of addresses takes for one, `"127.1"`, `"0177.0.0.1"`
-/// or `"127.0.0.010"`, or that holds `:` or `%`, `"::1%1"`, is not looked up
-/// and answers `Left(Invalid)`.
+/// or `"127.0.0.010"`, that holds `:` or `%`, `"::1%1"`, or whose last label
+/// is digits alone, `"999.1.1.1"`, is not looked up and answers
+/// `Left(Invalid)`.
 ///
 /// A renegotiation that a client asks for over TLS 1.2 is refused, so a
 /// connection's parameters are its handshake's over both versions.
@@ -494,8 +520,9 @@ export fn listenTls(host : String,
 /// `host` is read as `ipAddress` reads an address, and any other text is
 /// looked up as a name. A text that `ipAddress` does not read and that the
 /// host's own reader of addresses takes for one, `"127.1"`, `"0177.0.0.1"`
-/// or `"127.0.0.010"`, or that holds `:` or `%`, `"::1%1"`, is not looked up
-/// and answers `Left(Invalid)`.
+/// or `"127.0.0.010"`, that holds `:` or `%`, `"::1%1"`, or whose last label
+/// is digits alone, `"999.1.1.1"`, is not looked up and answers
+/// `Left(Invalid)`.
 ///
 /// ### Examples
 ///

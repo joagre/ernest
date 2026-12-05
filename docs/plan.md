@@ -76,7 +76,7 @@ waits for comes, before whatever is in hand then.
 | 4a | Processes, with item 174 | its families decided; item 174 built | |
 | 4b | The language's rules, with items 200, 169, 170, 171 and 201 | its families and principle 2's text decided; the five items built | |
 | 4c | The library, with items 175, 202, 205, 213, 214, 206, 207, 210, 204, 215, 216 and 217 | its families decided; the twelve items built | |
-| 4d | The toolchain, the shell and the documents, with items 208, 209, 211, 218, 219, 220, 221 to 227, 172, 173 and 203 | its families of an error's help, of item 176's toolchain entries, of what a job says, of the report's recuts, of the guides and its small families decided; items 208, 209, 211, 218, 219, 220 and 221 to 225 built; items 226 and 227 to build; then item 173 with item 177's last lines, and items 172 and 203 | |
+| 4d | The toolchain, the shell and the documents, with items 208, 209, 211, 218, 219, 220, 221 to 227, 172, 173 and 203 | its families of an error's help, of item 176's toolchain entries, of what a job says, of the report's recuts, of the guides and its small families decided; items 208, 209, 211, 218, 219, 220 and 221 to 226 built; item 227 to build; then item 173 with item 177's last lines, and items 172 and 203 | |
 | 5 | the release | | *The release*'s step 1 |
 
 ### First, `Http` as a package
@@ -230,7 +230,7 @@ the area.
 Item 176's *the toolchain* is decided, and its three items are built. Item 177's *what a
 job says and refuses* is decided, and its five items are built. Item 177's *the report's
 recuts* and its three families of the guides are decided, and their changes are made. Its
-small families are decided, and items 226 and 227 build them. Appendix H's line and the two
+small families are decided, item 226 is built, and item 227 is to build. Appendix H's line and the two
 lines that stand alone are decided next, with item 173, and then items 172 and 203.
 
 - **208. A help for a first slip**, issues 16 and 19 (the log's *A Help for a First Slip,
@@ -253,10 +253,8 @@ lines that stand alone are decided next, with item 173, and then items 172 and 2
   Host's Report of a File It Refuses, and a Compute's Trace, Built*).
 - **225. `:browse` writes a type whole** (the log's *`:browse` Writes a Type Whole, Built*
   and *The Form a Session Holds Is Left*).
-- **226. A host text whose last label is digits** (the log's *The Round's Small Families*).
-  A text that `ipAddress` does not read and whose last label is digits alone, `192.0.2.08`,
-  `999.1.1.1`, `1.2.3.4.5`, is no name: the four openers of `Tcp` answer `Left(Invalid)`
-  and look nothing up (Appendix E.18). To build.
+- **226. A host text whose last label is digits** (the log's *A Host Text Whose Last Label
+  Is Digits, Built*).
 - **227. One check of a private directory** (the log's *The Round's Small Families*).
   `ern_build:make_private_dir/1` calls `ern_fs:private/1`, so that the mode and the listing
   are checked in one place, and a listing that failed is no longer said to be another's
