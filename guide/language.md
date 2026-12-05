@@ -121,7 +121,7 @@ hello, world
 
 `Io.println` sends its text to standard output's process, which the runtime provides and `Io` alone reaches: a process of the runtime is used through its module, never by `send`. `Io.printlnError` sends to standard error's, so a program whose output another program reads can still report trouble. Sending to a process of the runtime is one of the two ways a program reaches the world; the other is `foreign fn` (§8).
 
-`Io.debug(x)` prints a value as its literal or construction is written, where it has one, to standard error, and returns it, so it wraps an expression where it stands: `let n = Io.debug(f(x))`. `Io.show(x)` is the text it prints, a value as its source would write it, `<abstract>` for a value of an abstract type outside its module (§7.2), and a value of a foreign type as the *host*, the Erlang runtime Ernest runs on and the operating system under it, writes its term, `{ok,1}` (§8.5, report Appendix E.1). A number's or a `Bool`'s own text is its type's `toString`, `Int.toString(3)`, which `String.toInt` and its kin read back. The type of `Io.debug` and of `Io.show` says `needs a.show`, a requirement, which a call at a known type meets with nothing written and §7.3 teaches.
+`Io.debug(x)` prints a value as its literal or construction is written, where it has one, to standard error, and returns it, so it wraps an expression where it stands: `let n = Io.debug(f(x))`. `Io.show(x)` is the text it prints, a value as its source would write it (report Appendix E.1). A number's or a `Bool`'s own text is its type's `toString`, `Int.toString(3)`, which `String.toInt` and its kin read back.
 
 ### 1.2 The shell
 
@@ -272,7 +272,7 @@ A block groups statements between `{` and `}`, separated by `;`. Its value is th
 
 Shadowing is allowed: a later `let` with the same name hides the earlier one from the next statement on. The original value is unchanged where it was already used; there is no mutation.
 
-A name begins with a lowercase letter or `_`, and eighteen words are reserved and name nothing: `type`, `abstract`, `receiving`, `foreign`, `match`, `when`, `receive`, `after`, `as`, `or`, `if`, `then`, `else`, `fn`, `let`, `export`, `true` and `false` (report §2.4). Five words are words only where they stand, in the forms §2.5 and §7.3 teach, and names everywhere else (report §2.4). `needs` stands after a function's parameters or result type, and `derives` after a type declaration's last constructor. `compare`, `negate` and `show` stand after the dot of a requirement's member, `needs a.show`, `compare` and `negate` after the dot of a member's name, `fn Coin.compare`, and `compare` after `derives`.
+A name begins with a lowercase letter or `_`, and eighteen words are reserved and name nothing: `type`, `abstract`, `receiving`, `foreign`, `match`, `when`, `receive`, `after`, `as`, `or`, `if`, `then`, `else`, `fn`, `let`, `export`, `true` and `false` (report §2.4). Five more, `needs`, `derives`, `compare`, `negate` and `show`, are words only where they stand, in the forms §2.5 and §7.3 teach, and names everywhere else (report §2.4).
 
 **Top-level bindings.** A `let` at the top level, outside any `fn`, is a *top-level binding*, whose value is set once, before `main` starts. Its name is lowercase like any value's; an uppercase name is a type or a constructor. `export` makes it visible to other modules.
 
@@ -570,7 +570,7 @@ Ernest 0.13.0, session 1. :help for help.
 
 The standard library is a module per type, `List`, `Map`, `Set`, `String`, `Char`, `Bytes`, `Bool`, `Int`, `Float`, `Optional`, `Either`, `Path`, and the rest that report Appendix E lists, `Random` among them. Beside them stand the system modules `Io`, `Clock`, `Terminal`, `Fs`, `Tcp`, and `Os`, through which a program uses the runtime's *system processes*, the processes the runtime starts for a program, standard output's and the clock's among them (report §8.2). The library is always on the load path, where a program's compiled modules are found (§9.1).
 
-A data format, a protocol and a pattern language each belong to a library outside the standard library, regular expressions to `Regex` (report Appendix G.13), since report Appendix E.0's admission rule 2 makes a published specification a library's and no module's vocabulary, and report Appendix G lists the toolchain's own, any other being a package (§9.6). Mathematics over collections of floats, statistics, matrices and numerical methods, is a library's too.
+A data format, a protocol and a pattern language each belong to a library outside the standard library, regular expressions to `Regex` (report Appendix G.13), since report Appendix E.0's admission rule 2 makes a published specification a library's and no module's vocabulary, and any other than the toolchain's own is a package (§9.6). The toolchain's own are `Ansi`, `Base64`, `Crypto`, `Ets`, `Json`, `Markdown`, `Proxy`, `Regex`, `Time`, `Uri` and `Utilization` (report Appendix G): a program names one with no flag, and the shell takes it by `:load` (§9.1, §9.3). Mathematics over collections of floats, statistics, matrices and numerical methods, is a library's too.
 
 The names every module may use without a module's name before them, `Some`, `Left`, `spawn` and `send` among them, are the *prelude*'s (report §9). In the shell, `:browse Prelude` lists its types whole, their constructors among them, its functions with their types and each type's members, and `:doc Optional` shows a type's declaration with its documentation. Two of its functions stand under its type `Address`, `Address.call` and `Address.callForever` (§4.5), and `:browse Address` lists them too; a third, `Io.show`, stands under `Io` (§1.1). The library's rules let a reader guess a name before looking it up (report Appendix E.0):
 
@@ -699,6 +699,7 @@ Without a source that fixes the type, `value + value` is a type error, and `(val
 - A top-level `let` is polymorphic where its initializer is a value: a literal, a negated number literal, a name, a lambda, a tuple or a list of values, a list built with `::` from values, or a constructor applied to values, `let empty = []`.
 - A top-level `let` whose initializer is no value, such as a call or an `if`, is polymorphic where its type holds no function, foreign value, address or reply. `let empty = fresh()`, `fresh` a function of the program's that answers `Stack([])`, a `Stack(a)` of a type `Stack` the program declares, is polymorphic; `let shared = spawn(...)`, an address (§4.1), is not (report §4.6).
 - A `let` in a block is polymorphic only where it binds a lambda. Any other `let` in a block has one type.
+- A lambda that a `let` binds is typed where it is bound, before the call it stands in is: inside a callback, `let add = fn(n) = n + size` does not yet know the type of the callback's `size`, and `fn(n : Int)` says it.
 
 ```console
 $ ern shell
@@ -1401,7 +1402,7 @@ kill : (Process) -> Unit
 
 When every process waits in a `receive` or a `callForever` that nothing can ever satisfy, the entry process faults with `deadlock`, and the program ends. A process waiting for a timer, a key, a socket, a file, a program it started or a foreign process's answer is waiting for something that can come, so an idle server is not deadlocked. A process stuck while another can still run or deliver is not found: two workers waiting on each other in a server with its listener open wait on, as they would on Erlang. Report §8.6 gives the exact condition. `:processes` in the shell shows such a part: it names each call's callee and how long it has waited, and writes a line for each cycle of calls without limit (report §11.2).
 
-A delivery that foreign code arranges for after its call has returned, from a timer or a process of the host's, is one the runtime does not see coming, so `ern run` and `ern test` fault a program that waits for it alone with `deadlock` (§8.5).
+A delivery that foreign code arranges for after its call has returned, from a timer or a process of the *host*, the Erlang runtime Ernest runs on and the operating system under it, is one the runtime does not see coming, so `ern run` and `ern test` fault a program that waits for it alone with `deadlock` (§8.5).
 
 The fault's trace is the entry process's. A frame of a process waiting in a `receive` names the `receive`'s line (report Appendix E.21).
 
@@ -2130,6 +2131,8 @@ An exported declaration's example is compiled in a module of its own at the root
 `Test.faults(run, cause)` tests that a call faults: `Test.Passed` where `run` faults with `cause`, and otherwise `Test.Failed` naming what came instead, `expected the fault division by zero, got a return`. `run` runs in a process of its own, whose fault no job reports, `ern test`, `ern run` or the shell, since the test's answer carries it (report Appendix E.24).
 
 A test that asks a server what it did with a `Down` has nothing to wait on: the `Down` has no order with the test's own request (§5.2), so the server may answer before it has seen the death. `Test.until(fn() = Test.equal(Address.call(server, Count, 1000), Some(1)), 1000)` runs the test again until it passes or the milliseconds end, and answers the last outcome (report Appendix E.24): the test waits for the effect it means, and the milliseconds only bound the wait.
+
+A test of what a function prints captures it: `Test.capture(run)` runs `run` and answers its value with what it and the processes it started wrote, `#(value, Captured(stdout, stderr))`, each as `Bytes`, and none of it reaches the terminal (report Appendix E.24).
 
 Given a directory, `ern test build` runs the tests of every module compiled under it, each module's name on a line before what it writes, and passes over a module that has neither tests nor examples.
 
@@ -3068,7 +3071,7 @@ A `foreign fn` declared `receiving M` may deliver into the calling process's mai
 
 In the other direction, an Ernest process's end is an Erlang exit reason, `normal`, `{ern, fault, Cause, Trace}` for every fault, its cause and its trace as text, `{ern, killed}` and `{ern, program_end}` among them, which Erlang code that monitors it reads; report §12.2 lists them all.
 
-A value foreign code made and Ernest does not inspect has the foreign type `Foreign.Term`; `Foreign.toInt` and the rest of Appendix E.12 read it (report §3.8, Appendix E.12).
+A value foreign code made and Ernest does not inspect has the foreign type `Foreign.Term`; `Foreign.toInt` and the rest of Appendix E.12 read it (report §3.8, Appendix E.12). `Io.show` writes a value of a foreign type as the host writes its term, `{ok,1}` (report Appendix E.1).
 
 ### 8.6 The shim pattern
 

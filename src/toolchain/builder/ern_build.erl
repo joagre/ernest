@@ -15,7 +15,7 @@
          hiding/5, hidden_library/3, form_hiding/4, hiding_found/5, outside_package/3,
          form_out_of_place/3, found_out_of_place/4, not_built/2, library_name/1,
          compiled_in_order/3, shown/1, path_text/1, sources/1, found_path/1, compiled_under/1,
-         bytes_text/1, control_free/1, module_of/2, module_of/3, shape/2,
+         bytes_text/1, control_free/1, command_word/1, module_of/2, module_of/3, shape/2,
          compile_order/3, parse_all/3, order/1,
          module_cycle/1, resolved_module/3, namespace_test/3, compiled_dependencies/1,
          source_root/3, build_root/2, doc_root/2, is_stdlib_root/1, taken_namespaces/0, checked/4,
@@ -1077,6 +1077,28 @@ control_free(Text) ->
 
 hex_byte(Byte) ->
     lists:flatten(io_lib:format("\\x~2.16.0B", [Byte])).
+
+%% Report §11.7: a path as a help writes it into a command, a word that a
+%% shell reads back as the path: as it is where it holds no character but
+%% an ASCII letter or digit, `/`, `.`, `_`, `-`, `+`, `:`, `@`, `%`, `=`
+%% or `,`, and between single quotes otherwise, the empty path among them,
+%% each single quote in it written `'\''`. The job's escape applies to the
+%% help after, inside the quotes or not (control_free/1).
+-spec command_word(unicode:chardata()) -> string().
+command_word(Path) ->
+    Chars = unicode:characters_to_list(Path),
+    case Chars =/= [] andalso lists:all(fun is_word_char/1, Chars) of
+        true -> Chars;
+        false -> "'" ++ lists:append([quoted_char(Char) || Char <- Chars]) ++ "'"
+    end.
+
+is_word_char(Char) when Char >= $a, Char =< $z; Char >= $A, Char =< $Z; Char >= $0, Char =< $9 ->
+    true;
+is_word_char(Char) ->
+    lists:member(Char, "/._-+:@%=,").
+
+quoted_char($') -> "'\\''";
+quoted_char(Char) -> [Char].
 
 is_link(Path) ->
     case file:read_link_info(Path) of

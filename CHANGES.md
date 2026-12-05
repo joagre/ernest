@@ -43,6 +43,7 @@ What changed:
 - The module of a type's name declaring a `compare` or a `negate` beside the type's member: §4.2.
 - A negated number literal a value: §4.6.
 - A prelude type's members declared with the type's name, and what a member whose declaration writes arguments of its own is used at: §4.8, §4.9.
+- A requirement in a lambda that a block's `let` binds supplied before the lambda is generalized, as a local `fn`'s is, so a member declared at one instance of its type is no longer applied at another, and a lambda whose `show` or requirement rests on a local fixed later refused: §4.8, §4.9.
 - A call that never returns refused where it is given as an argument, a callee, an operand, an element, a field's value or a base: §5.2.
 - A fill taking no field from a member: §5.6.
 - A pattern in parentheses: §5.10, Appendix A.
@@ -68,6 +69,10 @@ What changed:
 - A parameter written as a pattern named by its `as` in a signature and in the help of a call short of it, and `:doc` and `Shift-Tab` writing one with no `as` as its page does: §11.2, §11.4, §11.5.
 - The helps of a first slip, of `String.take`, `Bytes.take`, `List.takeWhile`, `List.dropWhile` and a bare `show`, the lambda's help wherever the lambda fits, and the refusals of a field of a private type and of a fill of a member: §11.5.
 - The helps of a clause without its `|`, of a `<>` in a pattern, of `p.0`, of a constructor written in lowercase, of a value still in its `Either` or its `Optional`, of `List.sort` given a second argument and of a request whose only field is its `Reply`: §11.5.
+- A hole's help writing its type's `toString`, the left operand of `<>` beside a `String` having that help, and a reserved word in a hole told so: §2.5, §11.5.
+- A doc example that does not compile saying its line and column: §11.2.
+- `:processes` writing a comma before the bytes, `Counter.serve receiving, 3120 bytes`: §11.2.
+- A path in a command a help gives written as a shell word, `ern config --config-dir 'no such dir'`: §11.7.
 - The help of an `import` or an `open` written after an operator, `1 + import List`, and a nearest name's help offering no namespace of the session's, `$Input1_1`: §11.5.
 - `ern format` writing a field given or matched by its own name as a pun, and a head's result type on a line of its own where it does not fit beside its parameters: §11.6.
 - A package installed once by `ern install`, used in any directory with no manifest: §11.9.
@@ -92,12 +97,14 @@ What changed:
 - The frame a compute's caller adds joining a run it continues, so a function written on the compute's line and its caller have one line: Appendix E.21.
 - A supervised child's `restarting` keeping its supervisor's ask: Appendix E.22.
 - `Os.getEnv` in place of `Os.environment`: Appendix E.23.
+- `Fs` looking at a path before it opens it, `Invalid` answered before any other, and an open file or a program started for a caller that restarted before the answer living on: Appendix E.17, Appendix E.23.
+- `Os.run` killing the process it keeps, either still listed as it answers: Appendix E.23.
 - `Test.equal`'s failure where the two texts are the same, `got another value written the same`: Appendix E.24.
 - `Http` leaving the toolchain's libraries for the package `http`: Appendix G, Appendix G.11.
 - `Markdown.located`, a tag's first letter an ASCII letter, and `parse` taking time that grows with a list's items and not with their square: Appendix G.2.
 - `Markdown.text`, the inlines' plain text: Appendix G.2.
 - `Uri.percentEncode` and `Uri.percentDecode` in place of `Uri.encode` and `Uri.decode`: Appendix G.12.
-- `Regex`, a library over the host's `re`, whose pattern matches code points: Appendix G.13.
+- `Regex`, a library over the host's `re`, whose pattern matches code points, an empty match stepping past a CR LF as the host does: Appendix G.13.
 
 ### The guides
 

@@ -454,10 +454,11 @@ or_pattern_test() ->
 
 %% report §5.10, §11.5: an `or` inside a pattern is refused at the
 %% alternatives it joins, and in a clause the help writes the clause's
-%% alternatives out whole, a literal, a pun, a size and `as` as written; a
-%% `let` and a parameter take no `or`, and have no help. A regression test,
-%% written after the code. Report §2.1: a literal is written as Ernest
-%% writes it, a bidirectional control and a separator as `\u{...}`.
+%% alternatives out whole, a literal, a pun and `as` as written, and a
+%% size as a help writes an argument; a `let` and a parameter take no `or`,
+%% and have no help. A regression test, written after the code. Report
+%% §2.1: a literal is written as Ernest writes it, a bidirectional control
+%% and a separator as `\u{...}`.
 or_inside_a_pattern_test() ->
     Refused = "an `or` stands between a clause's whole patterns",
     ?assertMatch({error, #diagnostic{message = Refused, span = {1, 13, {1, 26}}}},
@@ -479,6 +480,10 @@ or_inside_a_pattern_test() ->
     ?assertEqual({Refused, Help("Some(x :: rest) or Some([])")}, Clause("Some(x :: rest or [])")),
     ?assertEqual({Refused, Help("<<0:size(n)-big, _:bytes>> or <<1:size(n)-big, _:bytes>>")},
                  Clause("<<0 or 1:size(n)-big, _:bytes>>")),
+    ?assertEqual({Refused, Help("<<0:size(-n)>> or <<1:size(-n)>>")},
+                 Clause("<<0 or 1:size(-n)>>")),
+    ?assertEqual({Refused, Help("<<0:size(p.n)>> or <<1:size(p.n)>>")},
+                 Clause("<<0 or 1:size(p.n)>>")),
     ?assertEqual({Refused, undefined}, refusal_and_help("fn f(x) = { let #(a or b, c) = x; c }")),
     ?assertEqual({Refused, undefined}, refusal_and_help("fn f(#(a or b, c)) = c")).
 
@@ -498,8 +503,9 @@ receive_test() ->
 
 %% report §6.3, Appendix A, §11.5: a `receive` has a pattern clause, so one
 %% with an `after` clause alone is refused at the `after`, naming the wait
-%% for a time over the `after`'s time as a help writes it, in an expression
-%% as in a declaration
+%% for a time over the `after`'s time as a help writes it, a literal, a `-`
+%% before it or not, a name or a field's selection, and `...` otherwise, in
+%% an expression as in a declaration
 receive_takes_a_message_test() ->
     Refusal = fun(Time) ->
                       {"a `receive` takes a message",
@@ -515,6 +521,8 @@ receive_takes_a_message_test() ->
                                          "        after 100 -> Unit\n    }\n}\n")),
     ?assertEqual(Refusal("ms"),
                  refusal_and_help("fn f(ms : Int) : Unit = receive { after ms -> Unit }")),
+    ?assertEqual(Refusal("2.5"), expression_refusal_and_help("receive { after 2.5 -> world }")),
+    ?assertEqual(Refusal("-5"), expression_refusal_and_help("receive { after -5 -> world }")),
     ?assertEqual(Refusal("state.ms"),
                  refusal_and_help("fn f(state : State) : Unit ="
                                   " receive { after state.ms -> Unit }")),
@@ -1138,6 +1146,25 @@ interpolation_pattern_test() ->
                  ern_parser:parse_string("fn f(s) = match s { \"a\\{s}\" -> 1 | _ -> 2 }")),
     ?assertEqual("a string in a pattern holds no hole",
                  expression_refusal("{ let \"\\{x}\" = y; y }")).
+
+%% report §2.4, §2.5, §11.5: a hole that holds a reserved word, alone or
+%% as a field, `true` among them, is refused at the word as the word is
+%% outside a hole, with no help; in a pattern the string is refused first
+reserved_word_in_hole_test() ->
+    Reserved = fun(Word) -> {"`" ++ Word ++ "` is a reserved word, and names nothing", undefined}
+               end,
+    ?assertEqual(Reserved("after"), refusal_and_help("fn f() : String = \"x \\{after}\"")),
+    ?assertEqual(Reserved("type"), refusal_and_help("fn f() : String = \"x \\{type}\"")),
+    ?assertEqual(Reserved("after"), refusal_and_help("fn f(r) : String = \"x \\{r.after}\"")),
+    ?assertEqual(Reserved("if"), refusal_and_help("fn f() : String = \"x \\{Config.if}\"")),
+    ?assertEqual(Reserved("true"), refusal_and_help("fn f() : String = \"x \\{true}\"")),
+    ?assertEqual(Reserved("after"), refusal_and_help("let after = 1")),
+    ?assertMatch({error, #diagnostic{span = {1, 24, {1, 29}}}},
+                 ern_parser:parse_string("fn f() : String = \"x \\{after}\"")),
+    ?assertMatch({error, #diagnostic{span = {1, 27, {1, 31}}}},
+                 ern_parser:parse_string("fn f(r) : String = \"x \\{r.type}\"")),
+    ?assertEqual("a string in a pattern holds no hole",
+                 refusal("fn f(s) = match s { \"a\\{after}\" -> 1 | _ -> 2 }")).
 
 %% report §2.5, §8.4, §11.5: a foreign function's implementation is a
 %% string literal, and an interpolation there is refused as the token it is
@@ -2479,7 +2506,7 @@ a_rest_of_fields_test() ->
 %% report §11.5, §3.3, §5.10: a `..` where a list's element is expected,
 %% or a `|` after one, writes another language's head and tail, in a
 %% pattern and an expression; the help joins the elements written before
-%% it with `::`
+%% it with `::`, an expression's as a help writes an argument
 a_list_head_and_tail_test() ->
     Cons = fun(Heads) -> "a list's head and tail are written `" ++ Heads ++ " :: ...`" end,
     Bar = "expected `,` or `]` instead of `|`",
@@ -2494,7 +2521,9 @@ a_list_head_and_tail_test() ->
     ?assertEqual({"expected an expression instead of `..`", Cons("x")},
                  expression_refusal_and_help("[..xs]")),
     ?assertEqual({"expected an expression instead of `..`", Cons("...")},
-                 expression_refusal_and_help("[f(x), ..xs]")).
+                 expression_refusal_and_help("[f(x), ..xs]")),
+    ?assertEqual({Bar, Cons("1.5 :: \"a\" :: -2 :: [] :: None :: p.x")},
+                 expression_refusal_and_help("[1.5, \"a\", -2, [], None, p.x | xs]")).
 
 %% report §11.5, §6.3: an `after` refused where an expression has ended has
 %% the help that gives the clause's place, inside the braces and last: at a

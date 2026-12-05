@@ -132,20 +132,47 @@ segments_free_uses(Segments, Bound) ->
 
 param_names(Params) -> lists:append([bound_names(Pattern) || #param{pattern = Pattern} <- Params]).
 
-%% Report §11.5: an expression as a help writes it in the fix for the text
-%% at hand, a name, a field of one, or a number, and `...` for any other; a
-%% name as the source writes it, which is its shortest form (§4.2).
+%% Report §11.5, §6.3: an argument or a callee as a help writes it in the
+%% fix for the text at hand: a name, a constructor of no fields among them,
+%% a field's selection or `[]` as the source writes it, a name in its
+%% shortest form (§4.2), a literal as its value is written (Appendix E.1),
+%% a `-` before it or not, and `...` for any other. A callee that reaches a
+%% help is a function, so a name or a field's selection, and a hole holds
+%% one of the two (§2.5).
 -spec help_text(tuple()) -> string().
-help_text(#e_var{written = Written, name = Name}) ->
+help_text(#e_negation{expr = Operand}) ->
+    case unsigned_text(Operand) of
+        "..." -> "...";
+        Text -> "-" ++ Text
+    end;
+help_text(Expr) ->
+    unsigned_text(Expr).
+
+unsigned_text(#e_constructor{written = Written, name = Name, base = undefined, args = none}) ->
     ern_namespace:text(Written ++ [Name]);
-help_text(#e_selection{expr = Expr, field = Field}) ->
-    case help_text(Expr) of
+unsigned_text(#e_list{elements = []}) ->
+    "[]";
+unsigned_text(#e_literal{kind = int, value = Value}) ->
+    integer_to_list(Value);
+unsigned_text(#e_literal{kind = float, value = Value}) ->
+    ern_literal:float_text(Value);
+unsigned_text(#e_literal{kind = bool, value = Value}) ->
+    atom_to_list(Value);
+unsigned_text(#e_literal{kind = char, value = Value}) ->
+    unicode:characters_to_list(ern_literal:char_text(Value));
+unsigned_text(#e_literal{kind = string, value = Value}) ->
+    unicode:characters_to_list(ern_literal:string_text(Value));
+unsigned_text(Expr) ->
+    selected_text(Expr).
+
+selected_text(#e_var{written = Written, name = Name}) ->
+    ern_namespace:text(Written ++ [Name]);
+selected_text(#e_selection{expr = Expr, field = Field}) ->
+    case selected_text(Expr) of
         "..." -> "...";
         Text -> Text ++ "." ++ atom_to_list(Field)
     end;
-help_text(#e_literal{kind = int, value = Value}) ->
-    integer_to_list(Value);
-help_text(_) ->
+selected_text(_) ->
     "...".
 
 %% Report §11.5, §11.4: a type as the source writes it, each name under the

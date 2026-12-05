@@ -229,11 +229,12 @@ Review*):
   for a change no line names.
 
 The review ran over `b650ea2d` on 2026-12-05 (the log's *The Release Review Before 0.13.0,
-Its Readers and Its Plain Lines*), and its plain lines are made. Two decisions wait for
-the user, in `docs/findings.md`: its `3` lines by family, with *Z4* and the lines the
-builds handed back; and its `4` lines, each new line of the known issues and each new
-entry of the language's feedback weighed, the serious before the tag and the rest planned
-into a later milestone. The round over the review's own diff follows them.
+Its Readers and Its Plain Lines*), and its plain lines are made. Its `3` lines, with *Z4*
+and the lines the builds handed back, and its `4` lines are decided and built, each
+verdict beneath its line in `docs/findings.md` (the log's entries of 2026-12-05 from *The
+Review's Sentences Family* to *The Review's Filed Lines*); what they leave is items 228 to
+230 of Milestone 0.14.0 and lines of the known issues. The round over the review's own
+diff is next.
 
 The four sessions beside Ernest's try no candidate before the tag: each runs its own tests
 on the published release, at step 5.
@@ -361,3 +362,24 @@ waits for OTP's answer to report 28, to be filed on 2026-12-28 (`docs/otp_bugs.m
   made while 20 or more ran, and the most at once. `shell.most-at-once` in
   `site/deploy/config.json` and the slice's `CPUQuota` are sized again from them, with the
   machine's size, which the user decides that day, 8 GB or 4.
+
+- **228. The guide's first service on two nodes**, from the release review before 0.13.0
+  (its *N 20*, the log's *The Review's Family of the Guide's First Pages*): the guide's
+  §8.2 opens with an offer and a find alone, as `examples/remote_counter.ern` has them,
+  and grows the store from it. *The Language Guide's Order* of 2026-11-23 left a new
+  first program unwritten before the launch, as text nobody had read; the recut is read
+  by a newcomer before it stands.
+
+- **229. Ask every one, wait for all**, from the same review (its *N 32*, *M 18* and
+  *N 33*, the log's *The Review's Filed Lines*): a two-phase commit's coordinator took 47
+  lines for the gather, a `demonitor` and a drain of the `Down` it left. *Two Messages,
+  and the Runtime's Frames Weighed Again* of 2026-10-23 dropped the gather until a
+  program showed the idiom cannot be written well, and this is that program. The item
+  weighs what answers it, a section of the guide, a function, or the host's `demonitor`
+  with its flush, against E.0's rule 4 and §10, with a recommendation for the user.
+
+- **230. What a test started ends with it**, from the same review (its *N 36*): a
+  deadlock's report under `ern test` lists what earlier cases left running, and a case
+  has no way to end what it started. The runtime knows what each case started, since
+  §11.8 counts their faults by case. The item weighs `ern test` ending them as the case
+  ends, with a recommendation for the user.

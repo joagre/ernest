@@ -583,17 +583,20 @@ fn startupFiles() : List(StartupFile) =
 // Report §11.2: the inputs of a startup file, as readFileInputs reads
 // them, but the configuration directory's, which is reported and not run
 // where its mode lets any but its owner write it, as a node refuses such
-// an `ernest.conf` (§12.5).
+// an `ernest.conf` (§12.5), the path in the help's `chmod` a word of the
+// command (§11.7, commandWord).
 fn readStartup(file : StartupFile) : #(List(StartupInput), List(String)) =
     match file.kind {
         Own ->
             readFileInputs(file.path)
       | Configured ->
             if isWrittenByOthers(file.path) then {
-                let shown = Refusal.textFromWorkingDirectory(Path(file.path));
+                let path = Path(file.path);
+                let shown = Refusal.textFromWorkingDirectory(path);
+                let word = Refusal.controlFree(commandWord(Refusal.fromWorkingDirectory(path)));
                 #([],
                   ["\{shown} may be written by others than its owner, and is not run; chmod "
-                       <> "go-w \{shown}"])
+                       <> "go-w \{word}"])
             } else
                 readFileInputs(file.path)
     }
@@ -2634,6 +2637,12 @@ foreign fn configStartup() : Optional(String) =
 // node, which no `Fs.Entry` holds.
 foreign fn isSameFile(first : String, second : String) : Bool =
     "ern_shell:is_same_file/2"
+
+// The host's alone: a path as a help writes it into a command, between
+// single quotes where a shell would read it otherwise (report §11.7), as
+// every job writes one, so that the rule has one owner.
+foreign fn commandWord(path : String) : String =
+    "ern_shell:command_word/1"
 
 foreign fn typeText(checked : Checked) : String =
     "ern_shell:type_text/1"

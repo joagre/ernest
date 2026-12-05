@@ -18,7 +18,8 @@
 
 -export([loaded/1, start/6, number/1, reloaded_by/3, is_entry/1, spawn_program/0,
          config_startup/0,
-         given_source_root/0, attach_to/0, say_end/1, is_same_file/2, needs_more/1,
+         given_source_root/0, attach_to/0, say_end/1, is_same_file/2, command_word/1,
+         needs_more/1,
          opening/1, check/3, check_type/3,
          is_unit/1, type_text/1, spawn_input/4, going/0, let_go/0, waiting/1, show/3,
          bindings/1, slot/1,
@@ -657,6 +658,13 @@ is_same_file(First, Second) ->
         _ -> false
     end.
 
+%% Report §11.7, §12.5: a path as a help writes it into a command, as
+%% every job writes one (ern_build:command_word/1), for the shell's help
+%% that mends a startup file's mode.
+-spec command_word(binary()) -> binary().
+command_word(Path) ->
+    unicode:characters_to_binary(ern_build:command_word(Path)).
+
 %% Report §11.2: at a terminal the shell takes another line where the
 %% parser cannot finish the input. Every reading is tried, the expression,
 %% the declarations and a `let` with a pattern, as `input/1` tries them: an
@@ -818,8 +826,11 @@ quit_hinted(#session{scope = Scope}, Input, Diagnostic) ->
             Diagnostic
     end.
 
-%% A line being typed makes no name, as slot/1 says, and the four words
-%% are this module's own atoms.
+%% Report §11.2: a line being typed makes no name, as slot/1 says, and the
+%% four words are this module's own atoms. The path that needs it is a
+%% checker's refusal reached from completion's fields/1, whose line was
+%% read with `no_new_names` and whose names are not yet made; after a
+%% parse's refusal of an input, input/1 has already made them.
 quit_word(Input) ->
     case ern_lexer:tokenize(unicode:characters_to_list(Input), [no_new_names]) of
         {ok, Tokens} ->

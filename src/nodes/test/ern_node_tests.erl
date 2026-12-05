@@ -735,6 +735,31 @@ modes_test() ->
     ok = file:change_mode(filename:join(Dir, "certificate.pem"), 8#666),
     in_host(Dir, fun() -> ok end).
 
+%% report §11.7, §12.5: the path in the `chmod` of a refused mode stands
+%% between single quotes where it holds a character a shell would read
+%% otherwise, a space or a single quote, each single quote written `'\''`,
+%% and the path the message begins with stays as it is; a key's refusal
+%% writes its path so too. Written before the code, which wrote the path as
+%% it is
+modes_quote_the_path_test() ->
+    Dir = filename:join(tmp(), "it's here"),
+    _ = create(Dir, "127.0.0.1:0"),
+    Conf = filename:join(Dir, "ernest.conf"),
+    Key = filename:join(Dir, "private-key.pem"),
+    Quoted = fun(Path) -> "'" ++ lists:flatten(string:replace(Path, "'", "'\\''", all)) ++ "'" end,
+    ok = file:change_mode(Dir, 8#777),
+    ?assertEqual(Dir ++ " may be written by others than its owner; chmod go-w " ++ Quoted(Dir),
+                 refusal(fun() -> ern_node:read(Dir) end)),
+    ok = file:change_mode(Dir, 8#700),
+    ok = file:change_mode(Conf, 8#666),
+    ?assertEqual(Conf ++ " may be written by others than its owner; chmod go-w " ++ Quoted(Conf),
+                 refusal(fun() -> ern_node:read(Dir) end)),
+    ok = file:change_mode(Conf, 8#644),
+    ok = file:change_mode(Key, 8#644),
+    ?assertEqual(Key ++ " may be read or written by others than its owner; chmod go-rw "
+                 ++ Quoted(Key),
+                 refusal(fun() -> create(Dir, none) end)).
+
 %% report §12.5: a node's directory without `ernest.conf` is no
 %% configuration directory, and one without the key names the key in the
 %% host's words, each refused at the start; a directory that is not there

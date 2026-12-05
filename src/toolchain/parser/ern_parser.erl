@@ -1421,7 +1421,13 @@ primary([Token | _]) ->
 %% Report §2.5: an interpolation's text, and each hole the name or the
 %% field it holds, read from its tokens as it is read outside a string, so
 %% that its nodes and their spans are those the name would have there.
+%% Report §2.4, §11.5: a reserved word the lexer passed where a name
+%% stands is refused at the word, as it is where a name is expected.
 interpolated({hole, _, Tokens}) ->
+    case [Token || Token <- Tokens, reserved_word(Token) =/= none] of
+        [Reserved | _] -> fail(ern_lexer:position(Reserved), instead("expected a name", Reserved));
+        [] -> ok
+    end,
     {_, _, {Line, Column} = End, _} = ern_lexer:position(lists:last(Tokens)),
     {Expr, [{eof, _}]} = postfix(Tokens ++ [{eof, {Line, Column, End, End}}]),
     Expr;

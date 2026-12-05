@@ -153,7 +153,9 @@
 %%
 %% definition_type: the type of the definition whose uses post_checks/3
 %% supplies, once it is inferred, whose variables are those a signature
-%% could name, which a requirement's error reads (open_help/3)
+%% could name, which a requirement's error reads (open_help/3); while a
+%% `fn`'s body is inferred, the `fn`'s, under which a lambda a block's
+%% `let` binds, which has no signature, is supplied (let_binding/2)
 %% binder: the local or the top-level `let` an initializer is checked for,
 %% with the initializer's span, or none: a fill that is the whole
 %% initializer asks for that name's annotation (filled/7, report §5.6)
@@ -482,14 +484,34 @@ is_within(_, _) ->
 %% Report §4.5, §11.5: a function has one clause, and a second fn of one
 %% name directly after the first, the habit of languages whose functions
 %% have clauses, is said to be that, at the second with the first labeled.
-one_clause([#fn_declaration{span = First, member_of = MemberOf, name = Name},
-            #fn_declaration{span = Second, member_of = MemberOf, name = Name} | _]) ->
-    fail(Second, "a function has one clause", [{ern_diagnostic:span(First), "first clause"}],
-         "write one clause whose body is a `match`");
+%% Two whose parameters are annotated with types that differ are no
+%% clauses of one `match`, and are declared twice as two apart are (§4.2,
+%% declared_twice/1, one_local_fn/2).
+one_clause([#fn_declaration{span = First, member_of = MemberOf, name = Name, params = Params},
+            #fn_declaration{span = Second, member_of = MemberOf, name = Name,
+                            params = Others} = Next | Rest]) ->
+    case annotations_differ(Params, Others) of
+        true ->
+            one_clause([Next | Rest]);
+        false ->
+            fail(Second, "a function has one clause",
+                 [{ern_diagnostic:span(First), "first clause"}],
+                 "write one clause whose body is a `match`")
+    end;
 one_clause([_ | Rest]) ->
     one_clause(Rest);
 one_clause([]) ->
     ok.
+
+%% Whether a parameter that both lists annotate, at one place, has types
+%% that differ there, each read as the type it resolves to (report §4.2).
+annotations_differ(Params, Others) ->
+    lists:any(fun({#param{annotation = One}, #param{annotation = Other}}) ->
+                      One =/= undefined andalso Other =/= undefined
+                          andalso ern_ast:type_text(One, resolved)
+                                  =/= ern_ast:type_text(Other, resolved)
+              end, lists:zip(lists:sublist(Params, length(Others)),
+                             lists:sublist(Others, length(Params)))).
 
 %% Report §4.2, §11.5: a type, a constructor or a value a module declares
 %% twice is an error at the second, named as it writes it, with the first
@@ -2649,7 +2671,8 @@ check_value(#fn_declaration{span = Span, params = Params, result_type = ResultAn
                                                      <- Members]
                                              ++ Env#env.requirement,
                                signature = Signature ++ Env#env.signature,
-                               definition = {fn, Name}, function = Name}),
+                               definition = {fn, Name}, function = Name,
+                               definition_type = FunctionType}),
     early_compare_shape(Declaration, ResultAnnotation, FunctionType, Env3),
     {TypedBody, Env4} = checked_body(Body, ResultAnnotation, ResultType, {Name, Placeholder},
                                      Env3),
@@ -3875,16 +3898,21 @@ hole_span(#e_selection{field_span = FieldSpan}) -> FieldSpan;
 hole_span(Hole) -> ern_ast:span(Hole).
 
 %% Report §2.5: a hole takes a String and a value of the five types whose
-%% `toString` writes it; any other type is refused, the help writing it
-%% with `Io.show` (Appendix E.1).
+%% `toString` writes it; any other type is refused. Report §11.5: the help
+%% writes the hole's text with the type's `toString` where it has one
+%% (to_string_call/2), and with `Io.show` otherwise (Appendix E.1).
 hole_of(Span, Text, Type, #env{type_state = TypeState} = Env) ->
     case is_hole_type(Type) of
         true ->
             Env;
         false ->
+            Call = case to_string_call(Type, Env) of
+                       undefined -> "Io.show";
+                       ToString -> ToString
+                   end,
             fail(Span, hole_needs(Text) ++ ", and " ++ Text ++ " is "
                        ++ kind_and_type(Type, TypeState), [],
-                 "write its text first, `let text = Io.show(" ++ Text ++ ")`")
+                 "write its text first, `let text = " ++ Call ++ "(" ++ Text ++ ")`")
     end.
 
 %% Report §11.5: a type as a hole's refusal writes it after `is`: a
@@ -5759,8 +5787,12 @@ lambda(#e_lambda{span = LambdaSpan, params = Params, result_type = ResultAnnotat
                     effect_origin = Env#env.effect_origin, parameters = Env#env.parameters,
                     lambda_parameters = Env#env.lambda_parameters, function = Env#env.function,
                     generalizing = false},
+    %% report §3.9, §4.9: the variables a generalized lambda's annotations
+    %% name are rigid until its definition ends, where its requirements are
+    %% supplied (let_binding/2, post_checks/3); a lambda not generalized
+    %% names none of its own
     {Expr#e_lambda{params = TypedParams, body = TypedBody, type = Own}, Opened,
-     Env3#env.receiving_use, with_rigid(Env#env.rigid, restored_scope(Env, Env4))}.
+     Env3#env.receiving_use, with_rigid(New ++ Env#env.rigid, restored_scope(Env, Env4))}.
 
 %% Report §4.5, §3.9: the type a lambda has as it ends. One whose effect
 %% variable a call of `self` or `monitor` left free, the lambda's own,
@@ -5977,36 +6009,43 @@ leaf_help(Expr, Expected, Actual, #env{type_state = TypeState} = Env) ->
     end.
 
 %% Report §11.5: where a String is expected of an expression of the type
-%% Actual, and `T.toString`, T the type's own module, `Int` for Int and
-%% `Uri` for `Uri.Reference`, takes Actual and answers a String, the help
-%% that writes the call on the expression where it is a name and on `...`
-%% otherwise, the module in its shortest form where the error stands.
-to_string_help(Expr, Expected, Actual, #env{type_state = TypeState, globals = Globals} = Env) ->
+%% Actual, and its type's `toString` makes it one (to_string_call/2), the
+%% help that writes the call on the expression where it is a name and on
+%% `...` otherwise.
+to_string_help(Expr, Expected, Actual, #env{type_state = TypeState} = Env) ->
     case {ern_types:resolve(Expected, TypeState), ern_types:resolve(Actual, TypeState)} of
-        {?STRING, {tcon, QualifiedName, _} = Found} when Found =/= ?STRING ->
-            Module = case QualifiedName of
-                         [_] -> QualifiedName;
-                         _ -> lists:droplast(QualifiedName)
-                     end,
-            case maps:get(Module ++ [toString], Globals, undefined) of
+        {?STRING, Found} when Found =/= ?STRING ->
+            case to_string_call(Found, Env) of
                 undefined ->
                     undefined;
-                Scheme ->
-                    case is_to_string(Scheme, Found, TypeState) of
-                        true ->
-                            Argument = case Expr of
-                                           #e_var{} -> ern_ast:help_text(Expr);
-                                           _ -> "..."
-                                       end,
-                            Code = code_name("name", Module, toString, Env),
-                            "write `" ++ ern_namespace:text(Code) ++ "(" ++ Argument ++ ")`";
-                        false ->
-                            undefined
-                    end
+                Call ->
+                    Argument = case Expr of
+                                   #e_var{} -> ern_ast:help_text(Expr);
+                                   _ -> "..."
+                               end,
+                    "write `" ++ Call ++ "(" ++ Argument ++ ")`"
             end;
         _ ->
             undefined
     end.
+
+%% Report §11.5: `T.toString`, T the resolved type Found's own module,
+%% `Int` for Int and `Uri` for `Uri.Reference`, where it takes Found and
+%% answers a String, written in its shortest form where the error stands;
+%% undefined where there is none.
+to_string_call({tcon, QualifiedName, _} = Found,
+               #env{type_state = TypeState, globals = Globals} = Env) ->
+    Module = case QualifiedName of
+                 [_] -> QualifiedName;
+                 _ -> lists:droplast(QualifiedName)
+             end,
+    Scheme = maps:get(Module ++ [toString], Globals, undefined),
+    case Scheme =/= undefined andalso is_to_string(Scheme, Found, TypeState) of
+        true -> ern_namespace:text(code_name("name", Module, toString, Env));
+        false -> undefined
+    end;
+to_string_call(_Found, _Env) ->
+    undefined.
 
 %% Whether a function of the scheme takes the type Found alone and answers
 %% a String.
@@ -6301,39 +6340,10 @@ lambda_mismatch_help(_Expr, _Actual, _Env) ->
 
 %% Report §11.5: a call as §5.2's message and the helps of a call in a
 %% place write it: its callee and its arguments, none in parentheses and a
-%% pipe written as the call it is; a callee that is a name or a field's
-%% selection as written, an argument that is a name, a constructor of no
-%% fields among them, a literal or `[]`, a `-` before it or not, as
-%% written, and any other as `...`.
+%% pipe written as the call it is, each as a help writes it.
 call_text(#e_call{callee = Callee, args = Args}) ->
     ern_ast:help_text(Callee) ++ "("
-        ++ lists:append(lists:join(", ", [argument_text(Arg) || Arg <- Args])) ++ ")".
-
-argument_text(#e_negation{expr = #e_negation{}}) ->
-    "...";
-argument_text(#e_negation{expr = Operand}) ->
-    case argument_text(Operand) of
-        "..." -> "...";
-        Text -> "-" ++ Text
-    end;
-argument_text(#e_var{} = Name) ->
-    ern_ast:help_text(Name);
-argument_text(#e_constructor{written = Written, name = Name, base = undefined, args = none}) ->
-    ern_namespace:text(Written ++ [Name]);
-argument_text(#e_list{elements = []}) ->
-    "[]";
-argument_text(#e_literal{kind = int, value = Value}) ->
-    integer_to_list(Value);
-argument_text(#e_literal{kind = float, value = Value}) ->
-    ern_literal:float_text(Value);
-argument_text(#e_literal{kind = bool, value = Value}) ->
-    atom_to_list(Value);
-argument_text(#e_literal{kind = char, value = Value}) ->
-    unicode:characters_to_list(ern_literal:char_text(Value));
-argument_text(#e_literal{kind = string, value = Value}) ->
-    unicode:characters_to_list(ern_literal:string_text(Value));
-argument_text(_) ->
-    "...".
+        ++ lists:append(lists:join(", ", [ern_ast:help_text(Arg) || Arg <- Args])) ++ ")".
 
 %% Report §5.6, §11.5: a construction, Expected the type expected of it or
 %% undefined. A fill fills each field at the field's type, which the
@@ -7357,24 +7367,35 @@ binop_type(Span, Operator, Left, LeftType, Right, RightType, Env) ->
 
 same_operands(Operator, Left, LeftType, Right, RightType, Env) ->
     Text = "both operands of `" ++ atom_to_list(Operator) ++ "` must have the same type",
-    %% report §4.8: a number joined to a string is made a string first
-    Resolved = lists:sort([ern_types:resolve(Type, Env#env.type_state)
-                           || Type <- [LeftType, RightType]]),
-    %% report §11.5: a String expected of the right operand has the help
-    %% that writes its type's `toString` on it
-    Rule = case {Operator, Resolved, to_string_help(Right, LeftType, RightType, Env)} of
-               {_, _, ToString} when ToString =/= undefined ->
-                   {help, Text, ToString};
-               {'<>', [?FLOAT, ?STRING], _} ->
-                   {help, Text, "`Float.toString` makes the Float a String"};
-               {'<>', [?INT, ?STRING], _} ->
-                   {help, Text, "`Int.toString` makes the Int a String"};
-               _ ->
-                   Text
+    %% report §4.8: both operands have one type; report §11.5: a String
+    %% expected of the right operand has the help that writes its type's
+    %% `toString` on it, and so has the left operand of `<>` whose right
+    %% operand is a String (left_to_string/5)
+    Rule = case {Operator, to_string_help(Right, LeftType, RightType, Env)} of
+               {_, ToString} when ToString =/= undefined -> {help, Text, ToString};
+               {'<>', undefined} -> left_to_string(Text, Left, LeftType, RightType, Env);
+               _ -> Text
            end,
     unify_at(ern_ast:span(Right), LeftType, RightType, Env, Rule,
              {ern_ast:span(Left), "the left operand has type "
                                   ++ ern_types:format(LeftType, Env#env.type_state)}).
+
+%% Report §11.5: the left operand of `<>` whose right operand is a String
+%% has the help that writes its type's `toString` on it, where the
+%% mismatch has no help of its own (mismatch_help/6), as the constructor's
+%% of a type whose one positional field is a String. A left operand of a
+%% type with a `toString` is no String, so the two types do not unify.
+left_to_string(Text, Left, LeftType, RightType, #env{type_state = TypeState} = Env) ->
+    case to_string_help(Left, RightType, LeftType, Env) of
+        undefined ->
+            Text;
+        ToString ->
+            {error, Reason} = ern_types:unify(LeftType, RightType, TypeState),
+            case mismatch_help(Reason, value, LeftType, RightType, TypeState, Env) of
+                undefined -> {help, Text, ToString};
+                _ -> Text
+            end
+    end.
 
 %% Report §3.10: == on a type variable records the restriction, and the
 %% comparison as where it was needed, so that a later use that makes the
@@ -7854,24 +7875,36 @@ let_binding(#binding{span = BindingSpan, pattern = Pattern, annotation = Annotat
                     {pattern, "the pattern does not fit the value", bound_names(Pattern)},
                     {ern_ast:span(Expr), "the value has type "
                                          ++ ern_types:format(ExprType, Env2#env.type_state)}),
-    Env4 = case Generalize of
-               true ->
-                   %% report §4.8, §3.9: the lambda is a definition, whose
-                   %% operators, selections and `<-`s are resolved before
-                   %% it is generalized, so that no variable one of them
-                   %% still constrains is quantified; report §6.2: and its
-                   %% spawns' mailbox types nothing fixed are Never
-                   Ended = unfixed_mailboxes(ExprType, solve_deferred(Env3)),
-                   TypeState1 = ern_types:leave(Ended#env.type_state),
-                   {Scheme, TypeState2} = ern_types:generalize(ExprType, TypeState1),
-                   #p_var{name = Name} = Pattern,
-                   Ended#env{type_state = TypeState2, generalizing = false,
-                             deferred = Env#env.deferred,
-                             locals = maps:put(Name, Scheme, Env3#env.locals),
-                             generalized = maps:put(Name, Scheme, Env3#env.generalized)};
-               false ->
-                   bind_locals(Bindings, Env3)
-           end,
+    {Supplied, Env4} =
+        case Generalize of
+            true ->
+                %% report §4.8, §3.9: the lambda is a definition, whose
+                %% operators, selections and `<-`s are resolved before it is
+                %% generalized, so that no variable one of them still
+                %% constrains is quantified; report §6.2: and its spawns'
+                %% mailbox types nothing fixed are Never
+                Ended = unfixed_mailboxes(ExprType, solve_deferred(Env3)),
+                %% report §4.9, Appendix E.1, E.12, §8.7: and its requirements,
+                %% and what a `show`, a `Foreign.term` or a `Peer.service`
+                %% reads, are supplied then, as a local fn's are (post_checks/3),
+                %% so that an argument a supply fixes as the member's (§4.8) is
+                %% fixed in its type; report §3.9: a variable its annotations
+                %% name is still every type there
+                {SuppliedExpr, Read} = supplied(TypedExpr, Ended),
+                rigid_annotation_variables(BindingSpan, Read#env.rigid -- Env#env.rigid, Read),
+                TypeState1 = ern_types:leave(Read#env.type_state),
+                {Scheme, TypeState2} = ern_types:generalize(ExprType, TypeState1),
+                #p_var{name = Name} = Pattern,
+                {SuppliedExpr,
+                 with_rigid(Env#env.rigid,
+                            Read#env{type_state = TypeState2, generalizing = false,
+                                     deferred = Env#env.deferred,
+                                     locals = maps:put(Name, Scheme, Env3#env.locals),
+                                     generalized = maps:put(Name, Scheme,
+                                                            Env3#env.generalized)})};
+            false ->
+                {TypedExpr, bind_locals(Bindings, Env3)}
+        end,
     %% report §4.8: a local the `let` binds by its name, whose annotation
     %% the help to annotate an operand writes in the `let`'s form
     Env5 = case Pattern of
@@ -7881,7 +7914,7 @@ let_binding(#binding{span = BindingSpan, pattern = Pattern, annotation = Annotat
                _ ->
                    Env4
            end,
-    {Binding#binding{pattern = TypedPattern, expr = TypedExpr}, Env5}.
+    {Binding#binding{pattern = TypedPattern, expr = Supplied}, Env5}.
 
 %% Report §5, §8.5: a block binding's initializer, Infer checking it. A
 %% name its own pattern binds is not in scope in it, so a use of one that
@@ -7943,8 +7976,10 @@ annotated_value(BindingSpan, Annotation, Expr, Generalize, Env) ->
         check_expr(Expr, AnnotationType, "the value does not have the declared type", Origin,
                    Annotated),
     rigid_annotation_variables(BindingSpan, New, Checked),
-    {TypedValue, ValueType,
-     with_rigid(Env#env.rigid, Checked#env{annotation_variables = Env#env.annotation_variables})}.
+    %% report §3.9, §4.9: a generalized lambda's variables, the annotation's
+    %% and its own, stay rigid until its `let` supplies its requirements
+    %% (let_binding/2); any other binding names none of its own
+    {TypedValue, ValueType, Checked#env{annotation_variables = Env#env.annotation_variables}}.
 
 %% Report §11.5: the environment the rest of a block is checked in after a
 %% binding's error. A `let` whose pattern binds no name, `let _ = e` and
@@ -8544,9 +8579,12 @@ member_help(negate, {called, _}) ->
 member_help(negate, value) ->
     "where a function is wanted, write a lambda, `fn(x) = -x`".
 
+%% Report §11.5: a negated operand in parentheses, `-(-1)`, since `--1`
+%% does not parse.
 negated_text(Operand) ->
     case ern_ast:help_text(Operand) of
         "..." -> "-(...)";
+        [$- | _] = Text -> "-(" ++ Text ++ ")";
         Text -> "-" ++ Text
     end.
 

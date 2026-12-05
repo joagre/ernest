@@ -26,7 +26,8 @@
 /// **Matches.** Every function takes the text first. A match is the text it
 /// matched and one entry for each group of the pattern, `None` for a group
 /// that took no part. An empty match is a match, and the next is looked for
-/// a code point on.
+/// a code point on, or past a CR LF where the pattern's newline convention
+/// makes the two one, `(*CRLF)`, `(*ANYCRLF)` or `(*ANY)`.
 ///
 /// **The host's limit.** The host bounds the positions a match may record
 /// to go back to, 10,000,000, counted anew from each place a match is tried
@@ -243,8 +244,10 @@ foreign fn every(text : String, pattern : Pattern) : Answer(#(List(#(String, Mat
 /// Every match of `pattern` in `text`, in the text's order, empty ones
 /// among them; `[]` where it matches nowhere.
 ///
-/// The next match is looked for where a match ends, and a code point on
-/// after an empty match: `x*` finds three matches in `"aé"`, each empty.
+/// The next match is looked for where a match ends, and after an empty
+/// match a code point on, or past a CR LF where the pattern's newline
+/// convention makes the two one: `x*` finds three matches in `"aé"`, each
+/// empty.
 ///
 /// ### Errors
 ///
@@ -501,13 +504,17 @@ let groupShape =
 
 // report Appendix G.13: the next match looked for a code point on:
 // `é` written as `e` and a combining mark is one grapheme and two code
-// points
+// points; and past a CR LF where the newline convention makes the two one,
+// `(*CRLF)`, where `x*` under the host's default, LF, steps over each
 let emptyMatches =
-    Test.Case(name = "an empty match is a match, and the next is looked for a code point on",
+    Test.Case(name = "an empty match is a match, the next a code point on or past a CR LF",
               run = fn() = {
                   let none = written("x*");
-                  Test.equal(#(findAll("a\u{e9}", none), List.size(findAll("e\u{301}", none))),
-                             #(List.repeat(Match(text = "", groups = []), 3), 3))
+                  Test.equal(#(findAll("a\u{e9}", none),
+                               List.size(findAll("e\u{301}", none)),
+                               List.size(findAll("a\r\nb", written("(*CRLF)x*"))),
+                               List.size(findAll("a\r\nb", none))),
+                             #(List.repeat(Match(text = "", groups = []), 3), 3, 4, 5))
               })
 
 // report Appendix G.13: every match replaced, an empty one among them, the

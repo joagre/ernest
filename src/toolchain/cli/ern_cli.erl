@@ -559,9 +559,9 @@ named_directories(Job, Spec, Options) ->
                   end, Options).
 
 %% Report §11.7: a `--config-dir` of a job that starts a node from it says
-%% what makes it.
+%% what makes it, the directory a word of the command (ern_build:command_word/1).
 makes_it(Job, config_dir, Directory) when Job =:= "run"; Job =:= "shell"; Job =:= "test" ->
-    "; ern config --config-dir " ++ Directory ++ " makes it";
+    "; ern config --config-dir " ++ ern_build:command_word(Directory) ++ " makes it";
 makes_it(_Job, _Key, _Directory) ->
     "".
 
@@ -1951,10 +1951,12 @@ compiled(File) ->
     end.
 
 %% Report §11.2: a file given to run that is no `.erc`, and a module's
-%% source among them, which is built first.
+%% source among them, which is built first, the file a word of the command
+%% (§11.7, ern_build:command_word/1).
 not_compiled(File) ->
     case filename:extension(File) of
-        ".ern" -> File ++ " does not end in .erc; build it first: ern build " ++ File;
+        ".ern" -> File ++ " does not end in .erc; build it first: ern build "
+                      ++ ern_build:command_word(File);
         _ -> File ++ " does not end in .erc"
     end.
 

@@ -466,12 +466,12 @@ quoted(Document, Before) ->
 
 %% The sites `:processes` lists at the end of a session replayed in Dir
 %% with Source and Inputs (replayed/3). A line of the listing is a site, an
-%% activity and the bytes (report §11.2), and its first follows the prompt,
-%% which a shell not at a terminal ends no line after.
+%% activity and, after a comma, the bytes (report §11.2), and its first
+%% follows the prompt, which a shell not at a terminal ends no line after.
 listed(Dir, Source, Inputs) ->
     Out = replayed(Dir, {"counter.ern", Source}, Inputs ++ [<<":processes">>]),
     [Site || Line <- lines(Out),
-             {match, [Site]} <- [re:run(Line, "^(?:> )?([^ ]+) [a-z]+ [0-9]+ bytes$",
+             {match, [Site]} <- [re:run(Line, "^(?:> )?([^ ]+) [a-z]+, [0-9]+ bytes$",
                                         [{capture, all_but_first, binary}])]].
 
 %% What a shell session begun in Dir, its source root and its home, prints

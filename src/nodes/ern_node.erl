@@ -425,12 +425,13 @@ own_key(ConfigDir) ->
 
 %% Report §12.5: a file or a directory whose Mode lets none but its owner
 %% do what the Bits of others' and its group's mean, else refused with the
-%% cause and then the fix, the change of mode that mends it.
+%% cause and then the fix, the change of mode that mends it, the path a
+%% word of the command (§11.7, ern_build:command_word/1).
 owners_alone(Path, Mode, Bits, Done, Fix) ->
     Shown = ern_build:shown(Path),
     Mode band Bits =:= 0
         orelse ern_build:fail(Shown ++ " may be " ++ Done ++ " by others than its owner; chmod "
-                              ++ Fix ++ " " ++ Shown),
+                              ++ Fix ++ " " ++ ern_build:command_word(Shown)),
     ok.
 
 %% Report §12.5, §11.7: a directory without `ernest.conf`, or a peer's

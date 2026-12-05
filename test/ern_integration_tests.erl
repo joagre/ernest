@@ -929,9 +929,8 @@ stdin() ->
 %% before which the value was left out), `Fs.makeTempDir` faulting so where
 %% `TMPDIR` is one, and ern run exits with the status Os.exit gives. A
 %% regression test, written after the code; where the host has no C.UTF-8
-%% locale both runs read bytes, and a name the environment gives twice is
-%% not covered, since a shell cannot give one. Its steps: the build and
-%% five runs in each locale.
+%% locale both runs read bytes. Its steps: the build and five runs in each
+%% locale.
 os_test_() ->
     ern_harness:counted_test({waits, 11}, fun os/0).
 

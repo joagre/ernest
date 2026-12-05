@@ -985,9 +985,10 @@ host_failed() ->
     {fault, Cause} = helper_failed(),
     ern_rt:fault(Cause).
 
-%% Report Appendix E.23: a name that occurs twice keeps its first value, and
-%% each value is kept as its bytes, decoded when it is asked for. A name that
-%% is not UTF-8 is none a String can ask for, and is not kept.
+%% Report Appendix E.23: each value is kept as its bytes, decoded when it is
+%% asked for. A name that is not UTF-8 is none a String can ask for, and is
+%% not kept. The helper is given each name once, since the host keeps one
+%% value for a name, the last it was given, as the launcher's shell does.
 variables(Helper, Environment) ->
     receive
         {Helper, {data, <<"v", Variable/binary>>}} ->
@@ -1001,9 +1002,9 @@ variables(Helper, Environment) ->
     end.
 
 variable([Name, Value], Environment) ->
-    case is_map_key(Name, Environment) orelse not ern_fs:is_utf8(Name) of
-        true -> Environment;
-        false -> Environment#{Name => Value}
+    case ern_fs:is_utf8(Name) of
+        true -> Environment#{Name => Value};
+        false -> Environment
     end;
 variable([_], Environment) ->
     Environment.

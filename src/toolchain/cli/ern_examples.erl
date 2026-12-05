@@ -327,9 +327,11 @@ taken(_Line) ->
 %% it names found and loaded by Naming, the finding on the load path, the
 %% run's load and the load path its names resolve on (named/3, checked/3);
 %% Start is the line of the module's source its first line stands on, or
-%% none. Report §11.2, Appendix E.0 shape rule 6:
-%% an example that does not compile fails with the diagnostic's message,
-%% the first of its errors, and the help that qualifies a name the
+%% none.
+%%
+%% Report §11.2, Appendix E.0 shape rule 6: an example that does not
+%% compile fails with the first of its errors, where it stands in the
+%% example (placed/4), its message and the help that qualifies a name the
 %% documented module exports (qualifying/2), or with the refusal of a
 %% module it names that the run would refuse; one whose last line is
 %% `// => v`, standing alone, runs, and fails where `Io.show` of its value
@@ -337,10 +339,12 @@ taken(_Line) ->
 %% (module_text/3).
 example(Name, Block, Start, #example_module{namespace = Namespace, before = Before,
                                             build = Build, unit = Unit} = Module, Naming) ->
-    {Text, Value} = module_text(Namespace, Before, Block),
+    {Text, Value, Lead} = laid_out(Namespace, Before, Block),
     case {checked(iolist_to_binary(Text), Module, Naming), Value} of
         {{error, [#diagnostic{message = Message} = Diagnostic | _]}, _} ->
-            {failed(Name, [Message | qualifying(Diagnostic, Module)]), none};
+            {failed(Name, [placed(Diagnostic, Lead, lines(Before), Start), Message
+                           | qualifying(Diagnostic, Module)]),
+             none};
         {{refused, Refusal}, _} ->
             {failed(Name, Refusal), none};
         {{ok, _, _, _, _}, none} ->
@@ -361,6 +365,24 @@ example(Name, Block, Start, #example_module{namespace = Namespace, before = Befo
                     {failed(Name, Refusal), none}
             end
     end.
+
+%% Report §11.2: where a diagnostic stands in its example, `2:14: `, the
+%% line of the module's source that holds it, counted as a frame's line is
+%% (source_line/3), and its column in the example's own line, the head of
+%% `docExample`, Lead columns, taken off the example's first line
+%% (laid_out/3). A diagnostic with no place, one in the module's text before
+%% the example's, BeforeLines lines, and one of an example whose first line
+%% has no line of the source, Start none, are written without it, as a
+%% frame there names the case alone.
+placed(#diagnostic{span = {Line, Column, _}}, Lead, BeforeLines, Start)
+  when Line > BeforeLines, Start =/= none ->
+    Own = case Line - BeforeLines of
+              1 -> max(Column - Lead, 1);
+              _ -> Column
+          end,
+    [integer_to_list(source_line(Line, BeforeLines, Start)), ":", integer_to_list(Own), ": "];
+placed(_Diagnostic, _Lead, _BeforeLines, _Start) ->
+    [].
 
 %% Report §11.2, §11.5: an example of an exported declaration, or of the
 %% module, stands outside the documented module and names its declarations
@@ -418,7 +440,13 @@ framed_at(Line, Number, #framing{before_lines = BeforeLines}) when Number =< Bef
 framed_at(_Line, _Number, #framing{name = Name, start = none}) ->
     Name;
 framed_at(_Line, Number, #framing{name = Name, before_lines = BeforeLines, start = Start}) ->
-    ern_namespace:site_text([Name], Start + Number - BeforeLines - 1).
+    ern_namespace:site_text([Name], source_line(Number, BeforeLines, Start)).
+
+%% Report §11.2: the line of the module's source that holds the line Number
+%% of an example's module, past the BeforeLines lines before the example's,
+%% the example's first line standing on the source's line Start.
+source_line(Number, BeforeLines, Start) ->
+    Start + Number - BeforeLines - 1.
 
 %% Report §11.2, Appendix E.0 shape rule 6: the text of the module, of the
 %% namespace Namespace, that an example, Block, is compiled in, after
@@ -437,17 +465,24 @@ framed_at(_Line, Number, #framing{name = Name, before_lines = BeforeLines, start
 %% (ern_cli:run_test/3), has that mailbox type, an open one being Never.
 -spec module_text([atom()], binary(), binary()) -> {iodata(), binary() | none}.
 module_text(Namespace, Before, Block) ->
+    {Text, Value, _Lead} = laid_out(Namespace, Before, Block),
+    {Text, Value}.
+
+%% The text and the value module_text/3 gives, and the columns the head of
+%% `docExample` takes before the example's first line: none where
+%% declarations stand before the head, which then has a line of its own.
+laid_out(Namespace, Before, Block) ->
     {Body, Value} = split_result(Block),
     {Head, Close} = case Value of
                         none -> {"fn docExample() = {", "\n}\n"};
                         _ -> {["fn docExample() = ", shown(Namespace), "({"], "\n})\n\n"
                               "export fn docShown() = docExample()\n"}
                     end,
-    Opened = case declared(Body) of
-                 {none, Expression} -> [Head, " ", Expression];
-                 {Declared, Expression} -> [Declared, "\n", Head, "\n", Expression]
-             end,
-    {[Before, Opened, Close], Value}.
+    {Opened, Lead} = case declared(Body) of
+                         {none, Expression} -> {[Head, " ", Expression], iolist_size(Head) + 1};
+                         {Declared, Expression} -> {[Declared, "\n", Head, "\n", Expression], 0}
+                     end,
+    {[Before, Opened, Close], Value, Lead}.
 
 %% Report §4.2: `Io.show` as the example's module writes it, plain within
 %% Io itself, which writes its own declaration qualified only where a

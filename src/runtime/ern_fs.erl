@@ -231,11 +231,16 @@ word_answered(File, Owner, Deadline) ->
 %% open file takes ahead of the requests already in its mailbox, so that
 %% its owner's death makes none of them; a read the host is making then
 %% returns first.
-%% It reads the path's entry before it opens the file, so that no named
-%% pipe and no device is opened, whose open may wait for ever, and then the
-%% entry of the file it opened, so that a path made to name another kind
-%% between the two is refused as well. It tells Worker whether it holds the
-%% file, and waits for the word that its address is given out.
+%%
+%% Report Appendix E.17: it reads the path's entry before it opens the
+%% file, so that no named pipe and no device the path names then is
+%% opened, whose open may wait for ever, and then the entry of the file it
+%% opened, so that one of another kind that opened is refused. A name
+%% another process changes between the two is opened as the host opens it:
+%% a named pipe put there waits until a writer opens it, and the open's
+%% deadline kills this process, the open answering `Left(Timeout)`
+%% (word_answered/3). It tells Worker whether it holds the file, and waits
+%% for the word that its address is given out.
 opening(Text, Owner, Worker, Fs) ->
     link(Fs),
     MonitorRef = erlang:monitor(process, Owner, [priority]),

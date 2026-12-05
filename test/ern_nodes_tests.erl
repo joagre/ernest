@@ -6975,7 +6975,7 @@ attached_session(Base) ->
     Connected = "the peer node connected\n",
     ?assertEqual(2, length(string:split(Unstamped, Connected, all))),
     {ok, Expected} = file:read_file("fixtures/session/attached.out"),
-    Listed = re:replace(string:replace(Unstamped, Connected, "", all), " [0-9]+ bytes$", "",
+    Listed = re:replace(string:replace(Unstamped, Connected, "", all), ", [0-9]+ bytes$", "",
                         [global, multiline, {return, list}]),
     ?assertEqual(binary_to_list(Expected), lists:flatten(Listed)),
     ern_harness:stop(Node, WaitNode).
@@ -10616,14 +10616,13 @@ window_begun(Base) ->
      {Desk, DeskInput, WaitDesk}}.
 
 %% report §8.7, §11.2, §12.6: a termination that comes while the node
-%% stops ends the node at once, a loss to each peer not yet told. In
+%% stops ends the node at once, a loss to each peer not yet told (§8.6). In
 %% connected_while_stopping/1's setting, the desk's end held at its
 %% connection to the store, the late node dials the desk once it stops, and
 %% asks it; the desk is then terminated, and ends by the signal, with status
 %% 143, while the connection to the store is still held back, and the late
 %% node, which the desk never told that it ends, says it lost the desk as
-%% the connection closed. A regression test, written before the fix, which
-%% passed then: the fix changes nothing of the stop.
+%% the connection closed.
 terminated_while_stopping_test_() ->
     ern_harness:nodes_test({waits, 13}, fun terminated_while_stopping/1).
 

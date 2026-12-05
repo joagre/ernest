@@ -427,7 +427,9 @@ quoted(Position, Parts) -> {interpolation, Position, Parts}.
 %% Report §2.5: a hole after its `\{`, which stands at Column, `{ typename
 %% "." } ident { "." ident }` and `}`, its names as the tokens they are
 %% outside a string, each at its own column; the rest, and the column after
-%% the `}`. Anything else is refused at the `\{`.
+%% the `}`. Anything else is refused at the `\{`, but a reserved word where
+%% a name stands, which the parser refuses at the word as it refuses it
+%% outside a string (report §11.5).
 hole(Input, Line, Column, Lexing) ->
     Start = Column + 2,
     {Tokens, Rest, EndColumn} = hole_names(Input, Line, Start, {Line, Start}, [], Column, Lexing),
@@ -440,9 +442,10 @@ hole_names(Input, Line, Column, PreviousEnd, Acc, HoleColumn, Lexing) ->
             Dot = {'.', {Line, EndColumn, {Line, EndColumn + 1}, {Line, EndColumn}}},
             hole_names(Rest, Line, EndColumn + 1, {Line, EndColumn + 1}, [Dot, Token | Acc],
                        HoleColumn, Lexing);
-        {{ident, _, _} = Token, Rest, EndColumn} ->
+        {Token, Rest, EndColumn} ->
+            is_hole_name(Token) orelse malformed_hole(Line, HoleColumn),
             hole_fields(Rest, Line, EndColumn, [Token | Acc], HoleColumn, Lexing);
-        _ ->
+        none ->
             malformed_hole(Line, HoleColumn)
     end.
 
@@ -452,13 +455,22 @@ hole_fields([$} | Rest], _Line, Column, Acc, _HoleColumn, _Lexing) ->
 hole_fields([$. | Rest], Line, Column, Acc, HoleColumn, Lexing) ->
     Dot = {'.', {Line, Column, {Line, Column + 1}, {Line, Column}}},
     case hole_word(Rest, Line, Column + 1, {Line, Column + 1}, Lexing) of
-        {{ident, _, _} = Token, Rest1, EndColumn} ->
+        {Token, Rest1, EndColumn} ->
+            is_hole_name(Token) orelse malformed_hole(Line, HoleColumn),
             hole_fields(Rest1, Line, EndColumn, [Token, Dot | Acc], HoleColumn, Lexing);
-        _ ->
+        none ->
             malformed_hole(Line, HoleColumn)
     end;
 hole_fields(_, Line, _Column, _Acc, HoleColumn, _Lexing) ->
     malformed_hole(Line, HoleColumn).
+
+%% Report §2.4, §2.5: a word that stands as a hole's name or field: a name,
+%% or a reserved word, `true` and `false` among them, for the parser to
+%% refuse; a type name and `_` are none.
+is_hole_name({ident, _, _}) -> true;
+is_hole_name({bool, _, _}) -> true;
+is_hole_name({Word, _}) -> lists:member(Word, ?RESERVED);
+is_hole_name(_) -> false.
 
 %% A word in a hole as the token it is outside one, with the rest and the
 %% column after it; none where no word begins.

@@ -1263,15 +1263,22 @@ default_root_test() ->
     ?assert(filelib:is_regular(filename:join(Dir, "hello.erc"))).
 
 %% report §11.2: `ern run` given a module's source says to build it first,
-%% and given any other file that is no `.erc` says only that. A regression
-%% test: the source was refused without the step that was missing
+%% and given any other file that is no `.erc` says only that; report
+%% §11.7: a source whose path holds a space stands in the command between
+%% single quotes. A regression test: the source was refused without the
+%% step that was missing; the quotes written before the code, which wrote
+%% the path as it is
 run_a_source_test() ->
     Dir = tmp(),
     Source = write(Dir, "greet.ern", hello()),
+    Spaced = write(Dir, "a greeting.ern", hello()),
     Notes = write(Dir, "notes.txt", "x\n"),
     {1, Built} = said(["run", Source]),
     ?assertMatch({_, _}, binary:match(Built, iolist_to_binary([" does not end in .erc; build it"
                                                                " first: ern build ", Source]))),
+    ?assertEqual(refusal("run", Spaced ++ " does not end in .erc; build it first: ern build '"
+                                ++ Spaced ++ "'"),
+                 said(["run", Spaced])),
     ?assertEqual(refusal("run", Notes ++ " does not end in .erc"), said(["run", Notes])).
 
 %% report §11.1: in single-file mode without --source-root a file's
@@ -3758,10 +3765,10 @@ fault_after_its_case_fails_the_run_test() ->
 %% documents and its number among that declaration's, the module's own by
 %% `module` and the module's name: one whose `// => v` holds passes, one
 %% whose value shows otherwise fails with `expected v, got w`, and one that
-%% does not compile fails with the diagnostic's message; the status is 1. A
-%% module whose examples all hold passes, status 0. A regression test, written
-%% after the code; it does not cover an example of a constructor or a
-%% field, which counts as its type's, nor a run on a node
+%% does not compile fails with the diagnostic's place and message; the
+%% status is 1. A module whose examples all hold passes, status 0. A
+%% regression test, written after the code; it does not cover an example of
+%% a constructor or a field, which counts as its type's, nor a run on a node
 doc_examples_run_test() ->
     Dir = tmp(),
     Documented = fun(Shown) ->
@@ -3796,7 +3803,7 @@ doc_examples_run_test() ->
                    "two: passed\n"
                    "module Adds example 1: passed\n"
                    "Adds.f example 1: failed: expected 3, got 4\n"
-                   "Adds.f example 2: failed: unknown name Adds.twice\n"
+                   "Adds.f example 2: failed: 16:1: unknown name Adds.twice\n"
                    "5 cases, 2 failed\n">>,
                  captured()),
     write(Dir, "held/adds.ern",
@@ -3804,6 +3811,52 @@ doc_examples_run_test() ->
     ?assertEqual(0, ern(["build", "--build-root", Dir ++ "/held_build", Dir ++ "/held"])),
     ?assertEqual(0, ern(["test", Dir ++ "/held_build/adds.erc"])),
     ?assertMatch({_, _}, said_text(<<"Adds.f example 2: compiled\n">>)).
+
+%% report §11.2: a doc example that does not compile fails with the
+%% diagnostic's line, counted as a frame counts its lines, the line of the
+%% module's source, and its column in the example's own line, before its
+%% message: a reserved word refused by the parser, a type error on an
+%% example's first line, a type error on its second line, and an unknown
+%% name on a later line of a block whose declarations stand before it.
+%% Written before the code, which wrote the message alone
+doc_example_failure_says_where_test() ->
+    Dir = tmp(),
+    write(Dir, "src/stock.ern",
+          "/// Stock.\n"
+          "///\n"
+          "/// ```ernest\n"
+          "/// let after = 1;\n"
+          "/// after\n"
+          "/// ```\n"
+          "///\n"
+          "/// ```ernest\n"
+          "/// Stock.changed(1) + \"a\"\n"
+          "/// ```\n"
+          "///\n"
+          "/// ```ernest\n"
+          "/// Stock.changed(\n"
+          "///     \"a\")\n"
+          "/// // => 2\n"
+          "/// ```\n"
+          "///\n"
+          "/// ```ernest\n"
+          "/// fn half(n : Int) : Int = n / 2\n"
+          "///\n"
+          "/// Stock.changed(\n"
+          "///     nowhere)\n"
+          "/// ```\n"
+          "export fn changed(n : Int) : Int = n + 1\n"),
+    ?assertEqual(0, ern(["build", "--build-root", Dir ++ "/build", Dir ++ "/src"])),
+    ?assertEqual(1, ern(["test", Dir ++ "/build/stock.erc"])),
+    ?assertEqual(<<"Stock.changed example 1: failed: 4:5: `after` is a reserved word, and names"
+                   " nothing\n"
+                   "Stock.changed example 2: failed: 9:20: both operands of `+` must have the"
+                   " same type: expected Int, found String\n"
+                   "Stock.changed example 3: failed: 14:5: the argument does not fit Stock.changed:"
+                   " expected Int, found String\n"
+                   "Stock.changed example 4: failed: 22:5: unknown name nowhere\n"
+                   "4 cases, 4 failed\n">>,
+                 captured()).
 
 %% report §11.2, Appendix E.24: a failed `Test.equal` and a failed doc
 %% example say where the two texts part after a beginning they share, the
@@ -4117,7 +4170,7 @@ private_doc_example_test() ->
                    "Doubles.Box example 1: passed\n"
                    "Doubles.twice example 1: passed\n"
                    "Doubles.quadruple example 1: passed\n"
-                   "Doubles.quadruple example 2: failed: unknown name twice\n"
+                   "Doubles.quadruple example 2: failed: 25:1: unknown name twice\n"
                    "5 cases, 1 failed\n">>,
                  captured()),
     %% the units the private examples were compiled in go with the run
@@ -4190,10 +4243,10 @@ example_names_the_module_qualified_test() ->
           "fn added(a : Int) : Int = a\n"),
     ?assertEqual(0, ern(["build", "--build-root", Dir ++ "/build", Dir ++ "/src"])),
     ?assertEqual(1, ern(["test", Dir ++ "/build/checks.erc"])),
-    ?assertEqual(<<"module Checks example 1: failed: unknown name add; write `Checks.add`\n"
-                   "Checks.add example 1: failed: unknown name add; write `Checks.add`\n"
+    ?assertEqual(<<"module Checks example 1: failed: 4:1: unknown name add; write `Checks.add`\n"
+                   "Checks.add example 1: failed: 11:1: unknown name add; write `Checks.add`\n"
                    "Checks.add example 2: passed\n"
-                   "Checks.add example 3: failed: unknown name added\n"
+                   "Checks.add example 3: failed: 21:1: unknown name added\n"
                    "4 cases, 3 failed\n">>,
                  captured()).
 
@@ -4860,7 +4913,7 @@ doc_example_names_a_module_on_the_load_path_test() ->
                    "Top\n"
                    "Top.one example 1: passed\n"
                    "1 case, 0 failed\n"
-                   "Top.one example 1: failed: unknown name Top.Child.twice\n"
+                   "Top.one example 1: failed: 4:1: unknown name Top.Child.twice\n"
                    "1 case, 1 failed\n">>,
                  captured()).
 
@@ -4889,9 +4942,9 @@ doc_example_names_no_module_test() ->
           "export fn one() : Int = 1\n"),
     ?assertEqual(0, ern(["build", "--build-root", Dir ++ "/build", Dir ++ "/src"])),
     ?assertEqual(1, ern(["test", Dir ++ "/build/top.erc"])),
-    ?assertEqual(<<"Top.one example 1: failed: no module Nowhere under the source root or on the"
-                   " load path\n"
-                   "Top.one example 2: failed: unknown name Top.Nowhere.thing\n"
+    ?assertEqual(<<"Top.one example 1: failed: 4:1: no module Nowhere under the source root or on"
+                   " the load path\n"
+                   "Top.one example 2: failed: 8:1: unknown name Top.Nowhere.thing\n"
                    "Top.one example 3: passed\n"
                    "3 cases, 2 failed\n">>,
                  captured()).
@@ -9149,24 +9202,49 @@ config_peer_directories_test() ->
 
 %% report §11.7: a `--config-dir` of `ern run`, `ern shell` or `ern test`
 %% that names nothing is refused with what makes it, the path shown as the
-%% line shows it, a control character as its bytes; `ern stop`, `ern
+%% line shows it, a control character as its bytes; in the command the
+%% path stands between single quotes where it holds a character other than
+%% the plain ones, a control character, a space or a single quote, each
+%% single quote written `'\''`, and a plain path as it is; `ern stop`, `ern
 %% reload` and `ern config` with `--peer-dir` refuse it with the bare line,
-%% and each exits with status 1
+%% and each exits with status 1. The quotes written before the code, which
+%% wrote the path as it is
 config_dir_missing_makes_it_test() ->
     Dir = tmp(),
     write(Dir, "hello.ern", hello()),
     ?assertEqual(0, build_err(["--source-root", Dir, filename:join(Dir, "hello.ern")])),
     Program = filename:join(Dir, "hello.erc"),
-    [Missing, Controlled] = [filename:join(Dir, Name) || Name <- ["nodir", "c\eg"]],
+    [Missing, Controlled, Spaced, Quoted] = [filename:join(Dir, Name)
+                                             || Name <- ["nodir", "c\eg", "no such dir",
+                                                         "it's here"]],
     Peer = filename:join(Dir, "peer"),
     ?assertEqual(0, ern_err(["config", "--config-dir", Peer])),
     Bare = fun(Shown) -> Shown ++ ": no such file or directory, which --config-dir names" end,
-    MakesIt = fun(Shown) -> Bare(Shown) ++ "; ern config --config-dir " ++ Shown ++ " makes it" end,
-    [?assertEqual(refusal(Job, MakesIt(Shown)), said([Job, "--config-dir", Given | After]))
+    MakesIt = fun(Shown, Word) ->
+                  Bare(Shown) ++ "; ern config --config-dir " ++ Word ++ " makes it"
+              end,
+    [?assertEqual(refusal(Job, MakesIt(Shown, Word)), said([Job, "--config-dir", Given | After]))
      || {Job, After} <- [{"run", [Program]}, {"shell", []}, {"test", [Program]}],
-        {Given, Shown} <- [{Missing, Missing}, {Controlled, Dir ++ "/c\\x1Bg"}]],
+        {Given, Shown, Word} <- [{Missing, Missing, Missing},
+                                 {Controlled, Dir ++ "/c\\x1Bg", "'" ++ Dir ++ "/c\\x1Bg'"},
+                                 {Spaced, Spaced, "'" ++ Spaced ++ "'"},
+                                 {Quoted, Quoted, "'" ++ Dir ++ "/it'\\''s here'"}]],
     [?assertEqual(refusal(Job, Bare(Missing)), said([Job, "--config-dir", Missing | After]))
      || {Job, After} <- [{"stop", []}, {"reload", []}, {"config", ["--peer-dir", Peer]}]].
+
+%% report §11.7: a path as a help writes it into a command: as it is where
+%% it holds only letters, digits and `/`, `.`, `_`, `-`, `+`, `:`, `@`, `%`,
+%% `=` and `,`; between single quotes otherwise, each single quote written
+%% `'\''`; and an empty path, which no help meets through a word of the
+%% command line, which refuses an empty value, as `''`. Written before the
+%% code
+command_word_test() ->
+    ?assertEqual("a/B.c_d-e+f:g@h%i=j,9", ern_build:command_word("a/B.c_d-e+f:g@h%i=j,9")),
+    ?assertEqual("''", ern_build:command_word("")),
+    ?assertEqual("'no such dir'", ern_build:command_word("no such dir")),
+    ?assertEqual("'it'\\''s here'", ern_build:command_word("it's here")),
+    ?assertEqual("''\\'''", ern_build:command_word("'")),
+    ?assertEqual("'~/a$b'", ern_build:command_word("~/a$b")).
 
 %% report §11.3, §12.5: the peer's directory, its `ernest.conf` and its
 %% certificate are read as a node reads its own: a file that is not JSON

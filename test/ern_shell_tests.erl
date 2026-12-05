@@ -320,6 +320,24 @@ member_declaration_error() ->
     has(Output, <<"push cannot be a member of Pt">>),
     lacks(Output, <<"expected `(`">>).
 
+%% report §4.9, §11.2: a `let` at the prompt that binds a lambda is a
+%% definition of its own, as a block's is, whose requirements are supplied
+%% before it is generalized, so that a member declared at one instance
+%% fixes the lambda's argument and a call at another type is refused. A
+%% regression test: the lambda was `(a) -> Vec(a)`, and the call faulted
+prompt_lambda_supplied_test_() ->
+    ern_harness:counted_test({waits, 1}, fun prompt_lambda_supplied/0).
+
+prompt_lambda_supplied() ->
+    {0, Output} = line_session("type Vec(a) = Vec(List(a))\n"
+                               "fn Vec.compare(Vec(l) : Vec(Int), Vec(r) : Vec(Int)) : Ordering ="
+                               " compare(l, r)\n"
+                               "let mk = fn(x) = { let v = Vec([x]); let s = List.sort([v, v]);"
+                               " v }\n"
+                               "mk(\"s\")\n"),
+    has(Output, <<"> mk : (Int) -> Vec(Int)\n">>),
+    has(Output, <<"the argument does not fit mk: expected Int, found String">>).
+
 %% report §11.2, §8.1, §6.9: with a file the shell is the entry point and
 %% the file's entry point is spawned beside it; the loaded modules are in
 %% scope, by their qualified names; every process that faults is reported
@@ -554,9 +572,11 @@ startup_any_mode() ->
 %% with the cause and then the fix, a link followed to the file, and so is
 %% the file both paths name, the person's own `startup` and the directory's;
 %% the person's own runs whatever its mode, and so does one others may only
-%% read
+%% read; report §11.7: the path in the fix's `chmod` stands between single
+%% quotes where it holds a single quote, written `'\''`, and the path the
+%% line begins with as it is, the quotes written before the code
 config_startup_mode_test_() ->
-    ern_harness:counted_test({waits, 4}, fun config_startup_mode/0).
+    ern_harness:counted_test({waits, 5}, fun config_startup_mode/0).
 
 config_startup_mode() ->
     Home = fresh_home(),
@@ -593,7 +613,17 @@ config_startup_mode() ->
     ?assertMatch([_], binary:matches(Once, list_to_binary(BothStartup ++ " may be written by others"
                                                          " than its owner, and is not run;"
                                                          " chmod go-w " ++ BothStartup))),
-    lacks(Once, <<"both ran">>).
+    lacks(Once, <<"both ran">>),
+    QuotedDir = filename:join(Home, "it's conf"),
+    node_dir(QuotedDir),
+    QuotedStartup = filename:join(QuotedDir, "startup"),
+    startup_file(QuotedStartup, "Io.println(\"quoted ran\")\n"),
+    ok = file:change_mode(QuotedStartup, 8#664),
+    Word = "'" ++ Home ++ "/it'\\''s conf",
+    {0, Quoted} = line_session(Home, " --config-dir " ++ Word ++ "'", "1\n"),
+    has(Quoted, list_to_binary(QuotedStartup ++ " may be written by others than its owner, and"
+                               " is not run; chmod go-w " ++ Word ++ "/startup'\n")),
+    lacks(Quoted, <<"quoted ran">>).
 
 %% report §11.2: no link from a startup file or from its directory is
 %% read, and no directory a link reaches through is tested: the startup
@@ -1554,7 +1584,7 @@ process_live_at_the_prompt() ->
                      "> true : Bool\n"
                      "> $Session1.input 2:1 receiving\n">>),
     ?assertMatch({match, _}, re:run(Output, <<"> \\$Session1\\.input 2:1 (receiving|running)"
-                                              " [0-9]+ bytes\n">>)).
+                                              ", [0-9]+ bytes\n">>)).
 
 %% report §11.2, Appendix E.21: in a running shell, two processes that each
 %% wait in a call without limit on the other are listed as calling each
@@ -1611,7 +1641,7 @@ listed_by_memory() ->
     {0, Output} = line_session([Holder, "let big = holder()\n", "let small = holder()\n",
                                 "send(big, String.toUtf8(String.repeat(\"x\", 1048576)))\n",
                                 ":processes\n"]),
-    Listed = case re:run(Output, "\\$Session1\\.holder:1 (receiving|running) ([0-9]+) bytes\n",
+    Listed = case re:run(Output, "\\$Session1\\.holder:1 (receiving|running), ([0-9]+) bytes\n",
                          [global, {capture, all_but_first, binary}]) of
                  {match, Lines} ->
                      [{Activity, binary_to_integer(Memory)} || [Activity, Memory] <- Lines];
@@ -4583,7 +4613,7 @@ listed(Output, Lines, Count) ->
 %% line `:processes` wrote, counts that differ from run to run (report
 %% §11.2).
 listing(Output) ->
-    re:replace(Output, "( for [0-9]+ s)? [0-9]+ bytes\n", "\n", [global, {return, binary}]).
+    re:replace(Output, "( for [0-9]+ s)?, [0-9]+ bytes\n", "\n", [global, {return, binary}]).
 
 %% report §11.2, §8.7: a type in the session is its hash, so a binding made
 %% before a reload that changed `Counter.Msg` keeps the type it was checked

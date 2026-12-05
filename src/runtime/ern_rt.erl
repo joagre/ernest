@@ -917,6 +917,10 @@ call(Address, Request, Ms, Check) ->
 %% makes it in its turn. Report §3.11: an open file is of the caller's
 %% node; one that ended with the program ends its caller with it, as
 %% callForever's callee does.
+%%
+%% Report §6.6: its `'None'` takes a callee's `restarted` too, which an
+%% open file never sends and an adapted `Address(Fs.FileMsg)` whose target
+%% restarts does, the call answering `Left(Timeout)` at once.
 -spec call_timed(address(), fun((reply()) -> term()), integer()) -> term().
 call_timed(Address, Request, Ms) ->
     Since = monotonic(),

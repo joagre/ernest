@@ -38,6 +38,32 @@ refusals(Text) ->
     {error, Diagnostics} = check(Text),
     [Message || #diagnostic{message = Message} <- Diagnostics].
 
+%% A module that exports a type and its `toString` (report §11.5).
+-define(MONEY, "export type Money = Money(Int)\n"
+               "export fn toString(money : Money) : String = {\n"
+               "    let Money(cents) = money;\n"
+               "    Int.toString(cents)\n"
+               "}\n").
+
+%% The first diagnostic's message and help of Text, checked as M against
+%% Interfaces.
+refusal_and_help_against(Interfaces, Text) ->
+    {ok, Declarations} = ern_parser:parse_string(Text),
+    {error, [#diagnostic{message = Message, help = Help} | _]} =
+        ern_typecheck:check(['M'], Declarations, Interfaces),
+    {Message, Help}.
+
+%% The interface of ?MONEY compiled as the module Money.
+money_interface() ->
+    {ok, _, Interface, _} = ern_typecheck:check_string(['Money'], ?MONEY),
+    Interface.
+
+%% The interface of the library Uri, as its build records it.
+uri_interface() ->
+    {ok, Erc} = file:read_file("build/libs/uri/uri.erc"),
+    {ok, #{interface := Interface}} = ern_interface:read(Erc),
+    Interface.
+
 %%
 %% Inference
 %%
@@ -457,15 +483,15 @@ operators_need_a_determined_operand_type_test() ->
     ?assertEqual("`%` is not defined on Float", refusal("fn f(x : Float) = x % x")),
     ?assertEqual("`-` is not defined on String", refusal("fn f(x : String) = -x")),
     %% report §4.8: strings are joined by `<>`, and a number joined to one
-    %% is made a string first; report §11.5: where the String is expected
-    %% of the number, the help writes the call on it
+    %% is made a string first; report §11.5: the help writes the call on
+    %% the number, the right operand or the left
     ?assertEqual({"`+` is not defined on String", "`<>` joins two strings"},
                  refusal_and_help("fn f(s : String) = s + s")),
     ?assertEqual({"both operands of `<>` must have the same type: expected String, found Int",
                   "write `Int.toString(n)`"},
                  refusal_and_help("fn f(s : String, n : Int) = s <> n")),
     ?assertEqual({"both operands of `<>` must have the same type: expected Float, found String",
-                  "`Float.toString` makes the Float a String"},
+                  "write `Float.toString(x)`"},
                  refusal_and_help("fn f(s : String, x : Float) = x <> s")),
     ?assertEqual({"`-` is not defined on String", undefined},
                  refusal_and_help("fn f(s : String) = s - s")),
@@ -3654,6 +3680,32 @@ two_clause_function_test() ->
     %% apart, they are one name declared twice
     ?assertEqual("value f is declared twice", refusal("fn f() = 1\nlet x = 2\nfn f() = 3")).
 
+%% report §4.5, §4.2, §11.5: two fns of one name in a row whose parameters
+%% are annotated with types that differ are no clauses of one `match`, and
+%% are declared twice as two apart are, a member as a function, at the top
+%% and in a block; with patterns, with no annotations or with the same
+%% annotations they are told one function's clauses. Written with the code:
+%% each was told it has one clause, whose help no `match` can follow
+annotated_twice_test() ->
+    Vec = "type Vec(a) = Vec(List(a))\n",
+    ?assertEqual({"value Vec.+ is declared twice", undefined},
+                 refusal_and_help(Vec ++ "fn Vec.+(l : Vec(Int), r : Vec(Int)) : Vec(Int) = l\n"
+                                  "fn Vec.+(l : Vec(Float), r : Vec(Float)) : Vec(Float) = l\n")),
+    ?assertEqual({"value f is declared twice", undefined},
+                 refusal_and_help("fn f(x : Int) : Int = x\nfn f(x : String) : Int = 1\n")),
+    ?assertMatch({error, [#diagnostic{span = {2, 1, _}, labels = [{{1, 1, _},
+                                                                    "first declared here"}]}]},
+                 check("fn f(x : Int) : Int = x\nfn f(x : String) : Int = 1\n")),
+    ?assertEqual("local function f is declared twice in the block",
+                 refusal("fn g() : Int = { fn f(x : Int) = x; fn f(x : String) = 1; f(1) }")),
+    Clause = {"a function has one clause", "write one clause whose body is a `match`"},
+    ?assertEqual(Clause, refusal_and_help("fn f(x : Int) : Int = x\nfn f(y : Int) : Int = 1\n")),
+    ?assertEqual(Clause, refusal_and_help("fn f(x) = x\nfn f(y) = 1\n")),
+    ?assertEqual(Clause, refusal_and_help("fn f(0 : Int) : Int = 1\nfn f(n) : Int = n\n")),
+    ?assertEqual(Clause,
+                 refusal_and_help(Vec ++ "fn Vec.+(l : Vec(Int), r : Vec(Int)) : Vec(Int) = l\n"
+                                  "fn Vec.+(l : Vec(Int), r : Vec(Int)) : Vec(Int) = r\n")).
+
 %% report §5.6, Appendix A: a constructor's empty parentheses are a call of
 %% its value, which is no function where it has no fields, and two arguments
 %% are one too many for a positional field; moved from the parser's tests
@@ -5652,6 +5704,158 @@ lambda_let_resolves_before_it_generalizes_test() ->
                  refusal("type R = R(x : Int)\n"
                          "fn f() = { let g = fn(n) = List.map([n], fn(d) = d.x); g(R(x = 1)) }")).
 
+%% A member declared at one instance of its type, whose supply fixes the
+%% argument a use leaves open (report §4.8), and a function that needs it.
+-define(VEC, "export type Vec(a) = Vec(List(a))\n"
+             "fn Vec.compare(Vec(l) : Vec(Int), Vec(r) : Vec(Int)) : Ordering = compare(l, r)\n"
+             "fn Vec.+(Vec(l) : Vec(Int), Vec(r) : Vec(Int)) : Vec(Int) = Vec(l <> r)\n"
+             "fn total(x : c, y : c) : c needs c.+ = x + y\n").
+
+%% report §4.9, §4.8, §4.6, §5.6, §3.9: a lambda a block's `let` binds is a
+%% definition of its own, whose requirements are supplied before it is
+%% generalized, so that a member at one instance fixes the lambda's
+%% argument there and a call at another type is refused: a requirement of
+%% a call, of a member an operator resolves to through a tuple, a list, an
+%% `Optional` or a derived compare, of a name taken as a value and of a
+%% fill; the lambda in parentheses; at a diagonal, which carries the
+%% member's equality; and nested in a lambda, a local fn or a top-level
+%% `let`. A variable a lambda's annotation names is still every type
+%% there. A regression test: each built and faulted, the requirement
+%% supplied at the enclosing definition's end, after the lambda was
+%% generalized over the argument
+lambda_let_supplies_before_it_generalizes_test() ->
+    Called = fun(Statement) ->
+                 ?assertEqual("the argument does not fit mk: expected Int, found String",
+                              refusal(?VEC ++ "type Pair(a, b) = Pair(first : a, second : b)"
+                                      " derives compare\n"
+                                      "type Ops(s) = Ops(sort : (List(s)) -> List(s))\n"
+                                      "fn f() : Vec(String) = {\n"
+                                      "    let mk = fn(x) = { let v = Vec([x]); " ++ Statement
+                                      ++ "; v };\n    mk(\"s\")\n}\n"))
+             end,
+    Called("let s = List.sort([v, v])"),
+    Called("let s = total(v, v)"),
+    Called("let s = compare(v, v)"),
+    Called("let s = #(v, 1) < #(v, 1)"),
+    Called("let s = [v] < [v]"),
+    Called("let s = Some(v) < Some(v)"),
+    Called("let p = Pair(first = v, second = 1); let s = p < p"),
+    Called("let srt = List.sort; let s = srt([v, v])"),
+    Called("let s = List.map([[v, v]], List.sort)"),
+    Called("let o = Ops(..List); let s = o.sort([v, v])"),
+    ?assertEqual("() -> (Int) -> M.Vec(Int)",
+                 type_of(?VEC ++ "export fn f() = {\n"
+                         "    let mk = (fn(x) = {\n"
+                         "        let v = Vec([x]); let s = List.sort([v, v]); v\n"
+                         "    });\n"
+                         "    mk\n}\n", f)),
+    Rigid = "type variable b in the annotation is used as Int",
+    ?assertEqual(Rigid, refusal(?VEC ++ "fn f() : Vec(String) = {\n"
+                                "    let mk : (b) -> Vec(b) ="
+                                " fn(x) = { let v = Vec([x]); let s = List.sort([v, v]); v };\n"
+                                "    mk(\"s\")\n}\n")),
+    ?assertEqual(Rigid, refusal(?VEC ++ "fn f() : Vec(String) = {\n"
+                                "    let mk = fn(x : b) = { let v = Vec([x]); let s = List.sort([v,"
+                                " v]); v };\n"
+                                "    mk(\"s\")\n}\n")),
+    Two = "type Two(a, b) = Two(first : a, second : b)\n"
+          "fn Two.compare(l : Two(a, a), r : Two(a, a)) : Ordering =\n"
+          "    if l.first == r.second then Equal else Less\n",
+    Diagonal = "let mk = fn(x, y) = { let p = Two(first = x, second = y);"
+               " let s = List.sort([p, p]); 1 };\n",
+    ?assertEqual("the argument does not fit mk: expected Int, found String",
+                 refusal(Two ++ "fn f() : Int = {\n    " ++ Diagonal ++ "    mk(1, \"s\")\n}\n")),
+    ?assertEqual("() -> Int, a function type, does not support equality, which mk requires of"
+                 " its first argument",
+                 refusal(Two ++ "fn f() : Int = {\n    " ++ Diagonal
+                         ++ "    mk(fn() = 1, fn() = 2)\n}\n")),
+    Nested = fun(Name, Body) ->
+                 ?assertEqual("the argument does not fit " ++ Name ++ ": expected Int, found"
+                              " String",
+                              refusal(?VEC ++ Body))
+             end,
+    Sorted = "{ let v = Vec([x]); List.sort([v, v]) }",
+    Nested("outer", "fn f() : List(Vec(String)) = {\n"
+                    "    let outer = fn(x) = { let inner = fn() = " ++ Sorted ++ "; inner() };\n"
+                    "    outer(\"s\")\n}\n"),
+    Nested("outer", "fn f() : List(List(Vec(String))) = {\n"
+                    "    let outer = fn(x) = List.map([1], fn(i) = " ++ Sorted ++ ");\n"
+                    "    outer(\"s\")\n}\n"),
+    Nested("outer", "fn f() : List(Vec(String)) = {\n"
+                    "    fn outer(y) = { let mk = fn(x) = " ++ Sorted ++ "; mk(y) };\n"
+                    "    outer(\"s\")\n}\n"),
+    Nested("mk", "let top : List(Vec(String)) = {\n"
+                 "    let mk = fn(x) = " ++ Sorted ++ ";\n"
+                 "    mk(\"s\")\n}\n"),
+    ?assertEqual("the argument does not fit List.map: expected (String) -> b, found (Int) ->"
+                 " List(Vec(Int))",
+                 refusal(?VEC ++ "fn f() : List(List(Vec(String))) ="
+                         " List.map([\"s\"], fn(y) = { let mk = fn(x) = " ++ Sorted
+                         ++ "; mk(y) })\n")).
+
+%% report §4.9, Appendix E.1, E.12, §8.7: a `show`, an `Io.debug`, a
+%% `Foreign.term` and a `Peer.spawn` in a lambda a block's `let` binds read
+%% their type as the lambda ends, after a requirement before them has fixed
+%% it, so the lambda's type is fixed and a call at another type is refused.
+%% A regression test: each built, a `String` shown as an `Int` and read at
+%% `Int` as a term
+lambda_let_shows_before_it_generalizes_test() ->
+    Called = fun(Name, Read) ->
+                 ?assertEqual("the argument does not fit " ++ Name ++ ": expected Int, found"
+                              " String",
+                              refusal(?VEC ++ "fn f() : Unit = {\n"
+                                      "    let " ++ Name ++ " = fn(x) = { let v = Vec([x]);"
+                                      " let s = List.sort([v]); " ++ Read ++ " };\n"
+                                      "    let r = " ++ Name ++ "(\"s\");\n    Unit\n}\n"))
+             end,
+    Called("mk", "Io.show(#(x, v))"),
+    Called("mk", "Io.debug(x)"),
+    Called("mk", "Foreign.term(x)"),
+    Called("go", "Peer.spawn(\"p\", fn() = Io.println(Io.show(x)), 100)"),
+    ?assertEqual("the argument does not fit g: expected Int, found String",
+                 refusal(?VEC ++ "fn sh(y : b) : String needs b.show = {\n"
+                         "    let g = fn(x) = { let v = Vec([x]); let s = List.sort([v]);"
+                         " Io.show(#(x, y)) };\n    g(\"s\")\n}\n")).
+
+%% report §4.9, §3.9, Appendix E.1, E.12: a requirement, a `show` or a
+%% `Foreign.term` in a lambda a block's `let` binds, at a local it captures
+%% that a later statement of the block fixes, is refused as the lambda
+%% ends, as in a local fn; a lambda whose parameter's annotation fixes the
+%% requirement's variable, one used at two types that needs nothing, and an
+%% operator on the member's type itself build. Written with the code: each
+%% lambda built, the supply read at the enclosing definition's end
+lambda_let_captured_local_test() ->
+    Captured = fun(Use, Later) ->
+                   Lambda = refusal_and_help("fn f() : Unit = {\n    let xs = [];\n"
+                                             "    let th = fn() = " ++ Use ++ ";\n"
+                                             "    let ys = " ++ Later ++ " :: xs;\n    Unit\n}\n"),
+                   Local = refusal_and_help("fn f() : Unit = {\n    let xs = [];\n"
+                                            "    fn th() = " ++ Use ++ ";\n"
+                                            "    let ys = " ++ Later ++ " :: xs;\n    Unit\n}\n"),
+                   ?assertEqual(element(1, Local), element(1, Lambda)),
+                   Lambda
+               end,
+    ?assertMatch({"the type List(a) is not known whole here, and Io.show writes a value by its"
+                  " type", _},
+                 Captured("Io.show(xs)", "1")),
+    ?assertMatch({"Io.debug needs List(a).show, and Io.show writes a type known whole, or a"
+                  " requirement's type variable", _},
+                 Captured("Io.debug(xs)", "1")),
+    ?assertEqual({"List.sort needs a.compare, at the a of List(a), a type variable no"
+                  " requirement can name",
+                  "annotate the value where it is bound"},
+                 Captured("List.sort(xs)", "1")),
+    ?assertMatch({"the type List(a) is not known whole here, and Foreign.term gives foreign code"
+                  " a value by its type", _},
+                 Captured("Foreign.term(xs)", "1")),
+    ?assertEqual(ok, ok(?VEC ++ "fn f() : List(Vec(Int)) = {\n"
+                        "    let mk = fn(x : Int) = { let v = Vec([x]); List.sort([v, v]) };\n"
+                        "    mk(1)\n}\n")),
+    ?assertEqual(ok, ok("fn f() : #(Int, String) = { let id = fn(x) = x; #(id(1), id(\"s\")) }\n")),
+    ?assertEqual("() -> (Int) -> Bool",
+                 type_of(?VEC ++ "export fn f() = { let lt = fn(x) = Vec([x]) < Vec([x]); lt }\n",
+                         f)).
+
 %% report §5.7, Appendix A: a construction is a value and no call, so the
 %% pipe applies a bare constructor and does not fill a construction. A
 %% regression test: the refusals named the callee or a missing field and
@@ -5764,6 +5968,37 @@ hole_of_another_kind_test() ->
                  refusal("fn f(pair : #(Int, String)) : String = \"\\{pair}\"")),
     ?assertEqual("`\\{items}` " ++ Needs ++ "items is a List(Int)",
                  refusal("fn f(items : List(Int)) : String = \"\\{items}\"")).
+
+%% report §2.5, §11.5: a hole of a type whose own module's `toString`
+%% takes it and answers a String has the help that writes that call on the
+%% hole's text, the module in its shortest form where the error stands: a
+%% library's type, another module's and the module's own, a field's and a
+%% type its definition fixes later among them; the message is a hole's
+hole_of_a_type_with_to_string_test() ->
+    Needs = "needs a String, a Char, an Int, a Float, a Bool or a Path, and ",
+    ?assertEqual({"`\\{reference}` " ++ Needs ++ "reference is a Uri.Reference",
+                  "write its text first, `let text = Uri.toString(reference)`"},
+                 refusal_and_help_against([uri_interface()],
+                                          "fn f(reference : Uri.Reference) : String ="
+                                          " \"at \\{reference}\"\n")),
+    ?assertEqual({"`\\{money}` " ++ Needs ++ "money is a Money.Money",
+                  "write its text first, `let text = Money.toString(money)`"},
+                 refusal_and_help_against([money_interface()],
+                                          "fn f(money : Money.Money) : String ="
+                                          " \"costs \\{money}\"\n")),
+    ?assertEqual({"`\\{money}` " ++ Needs ++ "money is a Money",
+                  "write its text first, `let text = toString(money)`"},
+                 refusal_and_help(?MONEY "fn f(money : Money) : String = \"\\{money}\"\n")),
+    ?assertEqual({"`\\{item.price}` " ++ Needs ++ "item.price is a Money",
+                  "write its text first, `let text = toString(item.price)`"},
+                 refusal_and_help(?MONEY "type Item = Item(price : Money)\n"
+                                  "fn f(item : Item) : String = \"\\{item.price}\"\n")),
+    ?assertEqual({"`\\{x}` " ++ Needs ++ "x is a Money",
+                  "write its text first, `let text = toString(x)`"},
+                 refusal_and_help(?MONEY "fn f(x) : String = {\n"
+                                  "    let s = \"\\{x}\";\n"
+                                  "    let m : Money = x;\n"
+                                  "    s\n}\n")).
 
 %% report §2.5: a hole takes its type's toString by its qualified name at
 %% the type §2.5 fixes, with no module named, which is the type the
@@ -8392,6 +8627,57 @@ a_reply_called_test() ->
     ?assertEqual({"reply is not a function; it has type Reply(Int)", undefined},
                  refusal_and_help("fn serve(reply : Reply(Int)) : Unit = reply()\n")).
 
+%% report §11.5, §4.5, §6.6: a help writes an argument as §11.5's call
+%% writes one: a name, a constructor of no fields, a field's selection or
+%% `[]` as written, a literal of any kind as its value is written, a `-`
+%% before it or not, and any other as `...`; a negated argument of a
+%% negation stands in parentheses, `-(-1)`. Written with the code: but
+%% §5.2's message and its helps, each wrote a literal other than an Int,
+%% `[]`, a constructor and a negation `...`, and §5.2's message wrote a
+%% field's selection `...`
+help_writes_an_argument_test() ->
+    Member = fun(Written, Through) ->
+                     "`" ++ Written ++ "` names a member, which an expression reaches through "
+                         ++ Through
+             end,
+    ?assertEqual({Member("Int.negate", "prefix `-`"), "write `-(-1)`"},
+                 refusal_and_help("fn f() : Int = Int.negate(-1)")),
+    ?assertEqual({Member("Int.negate", "prefix `-`"), "write `-(-x)`"},
+                 refusal_and_help("fn f(x : Int) : Int = Int.negate(-x)")),
+    ?assertEqual({Member("Int.negate", "prefix `-`"), "write `-(...)`"},
+                 refusal_and_help("fn f() : Int = Int.negate(-(-1))")),
+    ?assertEqual({Member("Float.negate", "prefix `-`"), "write `-2.5`"},
+                 refusal_and_help("fn f() : Float = Float.negate(2.5)")),
+    ?assertEqual({Member("String.compare", "`compare`"), "write `compare(\"a\\n\", s)`"},
+                 refusal_and_help("fn f(s : String) : Ordering = String.compare(\"a\\n\", s)")),
+    ?assertEqual({Member("Char.compare", "`compare`"), "write `compare('\\t', c)`"},
+                 refusal_and_help("fn f(c : Char) : Ordering = Char.compare('\\t', c)")),
+    ?assertEqual({Member("Int.compare", "`compare`"), "write `compare(-1, ...)`"},
+                 refusal_and_help("fn f(a : Int) : Ordering = Int.compare(-1, a + 1)")),
+    ?assertEqual({Member("Prelude.List.compare", "`compare`"), "write `compare([], p.x)`"},
+                 refusal_and_help("type P = P(x : List(Int))\n"
+                                  "fn f(p : P) : Ordering = Prelude.List.compare([], p.x)")),
+    Reply = fun(Type) -> "reply is not a function; it has type Reply(" ++ Type ++ ")" end,
+    ?assertEqual({Reply("Bool"), "write `answer(reply, true)`"},
+                 refusal_and_help("fn serve(reply : Reply(Bool)) : Unit = reply(true)\n")),
+    ?assertEqual({Reply("Optional(Int)"), "write `answer(reply, None)`"},
+                 refusal_and_help("fn serve(reply : Reply(Optional(Int))) : Unit = reply(None)\n")),
+    ?assertEqual({Reply("Int"), "write `answer(reply, -p.x)`"},
+                 refusal_and_help("type P = P(x : Int)\n"
+                                  "fn serve(reply : Reply(Int), p : P) : Unit = reply(-p.x)\n")),
+    ?assertEqual({Reply("Int"), "write `answer(reply, ...)`"},
+                 refusal_and_help("type P = P(x : Int)\n"
+                                  "fn serve(reply : Reply(Int), p : P) : Unit = reply(p.x + 1)\n")),
+    ?assertEqual({"missing field reply", "write `fn(reply) = Hold(amount = 1.5, =reply)`"},
+                 refusal_and_help("type Msg = Hold(amount : Float, reply : Reply(Int))\n"
+                                  "fn f(server : Address(Msg)) : Optional(Int) =\n"
+                                  "    Address.call(server, Hold(amount = 1.5), 100)\n")),
+    ?assertEqual({"missing field reply", "write `fn(reply) = Hold(amount = p.x, =reply)`"},
+                 refusal_and_help("type P = P(x : Float)\n"
+                                  "type Msg = Hold(amount : Float, reply : Reply(Int))\n"
+                                  "fn f(server : Address(Msg), p : P) : Optional(Int) =\n"
+                                  "    Address.call(server, Hold(amount = p.x), 100)\n")).
+
 %% report §11.5, §6.6: a construction that lacks only its one field of type
 %% `Reply`, where a function from a `Reply` is expected, has the help that
 %% writes that function, its parameter the field's name, and a positional
@@ -8624,6 +8910,43 @@ a_to_string_test() ->
     ?assertEqual(undefined, Help("type T = T(Int)\nfn f(t : T) : String = t\n")),
     ?assertEqual(undefined, Help("fn f(t : Foreign.Term) : String = t\n")),
     ?assertEqual(undefined, Help("fn f(s : String) : Int = s\n")).
+
+%% report §11.5: the left operand of `<>` whose right operand is a String
+%% has the help that writes its type's `toString` on it, on the operand
+%% where it is a name and on `...` otherwise, a library's type and another
+%% module's among them; where the mismatch has a help of its own, the
+%% constructor's, that help stands; a type with no `toString` has none,
+%% and neither has another operator's left operand
+a_to_string_on_the_left_of_concat_test() ->
+    Both = fun(Left) ->
+               "both operands of `<>` must have the same type: expected " ++ Left
+               ++ ", found String"
+           end,
+    ?assertEqual({Both("Int"), "write `Int.toString(n)`"},
+                 refusal_and_help("fn f(n : Int) : String = n <> \"a\"\n")),
+    ?assertEqual({Both("Int"), "write `Int.toString(...)`"},
+                 refusal_and_help("fn f(n : Int) : String = n + 1 <> \"a\"\n")),
+    ?assertEqual({Both("Char"), "write `Char.toString(c)`"},
+                 refusal_and_help("fn f(c : Char) : String = c <> \"a\"\n")),
+    ?assertEqual({Both("Uri.Reference"), "write `Uri.toString(reference)`"},
+                 refusal_and_help_against([uri_interface()],
+                                          "fn f(reference : Uri.Reference) : String ="
+                                          " reference <> \"a\"\n")),
+    ?assertEqual({Both("Money.Money"), "write `Money.toString(money)`"},
+                 refusal_and_help_against([money_interface()],
+                                          "fn f(money : Money.Money) : String = money <> \"a\"\n")),
+    ?assertEqual({Both("Money"), "write `toString(money)`"},
+                 refusal_and_help(?MONEY "fn f(money : Money) : String = money <> \"a\"\n")),
+    ?assertEqual({Both("Path"), "write `Path(...)`"},
+                 refusal_and_help("fn f(path : Path) : String = path <> \"a\"\n")),
+    ?assertEqual({Both("List(Int)"), undefined},
+                 refusal_and_help("fn f(items : List(Int)) : String = items <> \"a\"\n")),
+    ?assertEqual({"both operands of `<>` must have the same type: expected String, found Int",
+                  "write `Int.toString(n)`"},
+                 refusal_and_help("fn f(n : Int) : String = \"a\" <> n\n")),
+    ?assertEqual({"both operands of `==` must have the same type: expected Int, found String",
+                  undefined},
+                 refusal_and_help("fn f(n : Int) : Bool = n == \"a\"\n")).
 
 %% report §11.5, §3.9: where the types differ inside another type only at a
 %% function type's mailbox, which the expected type gives and the found
@@ -9145,8 +9468,9 @@ a_call_given_where_its_lambda_is_not_meant_test() ->
 
 %% report §11.5: a message or a help writes a call as its callee and its
 %% arguments, none in parentheses and a pipe as the call it is: an argument
-%% that is a name, a constructor of no fields among them, a literal or
-%% `[]`, a `-` before it or not, as written, and any other as `...`
+%% that is a name, a constructor of no fields among them, a field's
+%% selection or `[]` as written, a literal as its value is written, a `-`
+%% before it or not, and any other as `...`
 a_call_as_a_message_writes_it_test() ->
     Refusal = fun(Body) ->
                       refusal(?TICK "fn apply(f : (Int) -> Int) = apply(f)\n"
@@ -9172,6 +9496,14 @@ a_call_as_a_message_writes_it_test() ->
                  Refusal("Some(tock('c' |> Char.toUpper, -1.5, !true, \"s\"))")),
     ?assertEqual("`tick(0)` never returns, so Some is never made", Refusal("Some((tick(0)))")),
     ?assertEqual("`tick(n)` never returns, so Some is never made", Refusal("Some(n |> tick)")),
+    Selected = fun(Body) ->
+                       refusal(?TICK "type P = P(q : Q)\ntype Q = Q(n : Int)\n"
+                               "fn f(p : P) = " ++ Body ++ "\n")
+               end,
+    ?assertEqual("`tick(p.q.n)` never returns, so Some is never made",
+                 Selected("Some(tick(p.q.n))")),
+    ?assertEqual("`tick(-p.q.n)` never returns, so Some is never made",
+                 Selected("Some(tick(-p.q.n))")),
     ?assertEqual("to start tick in a process of its own, write `spawn(fn() = tick(...))`",
                  element(2, refusal_and_help(?TICK "fn f(n : Int) = spawn(tick(n + 1))\n"))),
     ?assertEqual("to start loop in a process of its own, write `spawn(fn() = loop([]))`",

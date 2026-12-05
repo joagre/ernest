@@ -23,8 +23,9 @@ export fn lines(listed : List(#(Process, Process.Status)),
 fn processLine(status : Process.Status,
                named : (Process) -> Optional(String),
                now : Int) : String = {
-    let memory = "\{status.memory} bytes";
-    String.join([status.site] <> activity(status.activity, named, now) <> [memory], " ")
+    let words = String.join([status.site] <> activity(status.activity, named, now), " ");
+    // Report §11.2: the bytes stand after a comma, whatever the activity.
+    "\{words}, \{status.memory} bytes"
 }
 
 // Report §11.2: the word of an activity, which orders one site's processes.
@@ -198,12 +199,12 @@ let processLines =
                                       50)),
                            #(f, statusAt("M.f:6", Process.Suspended, 60))];
                       Test.equal(lines(listed, sited(listed), 0, 42000),
-                                 ["M.a:1 running 10 bytes",
-                                  "M.b:2 receiving 20 bytes",
-                                  "M.c:3 calling M.b:2 without limit for 41 s 30 bytes",
-                                  "M.d:4 calling for 0 s 40 bytes",
-                                  "M.e:5 calling without limit for 2 s 50 bytes",
-                                  "M.f:6 suspended 60 bytes"])
+                                 ["M.a:1 running, 10 bytes",
+                                  "M.b:2 receiving, 20 bytes",
+                                  "M.c:3 calling M.b:2 without limit for 41 s, 30 bytes",
+                                  "M.d:4 calling for 0 s, 40 bytes",
+                                  "M.e:5 calling without limit for 2 s, 50 bytes",
+                                  "M.f:6 suspended, 60 bytes"])
                   }
                 | _ ->
                       Test.Failed("processes")
@@ -224,12 +225,12 @@ let order =
                            #(d, statusAt("M.s:1", Process.Receiving, 3)),
                            #(e, statusAt("M.r:9", Process.Running, 1))];
                       Test.equal(lines(listed, sited(listed), 0, 0),
-                                 ["M.r:9 running 1 bytes",
-                                  "M.s:1 calling for 0 s 300 bytes",
-                                  "M.s:1 receiving 3 bytes",
-                                  "M.s:1 receiving 20 bytes",
-                                  "M.s:1 running 5 bytes",
-                                  "M.s:1 suspended 2 bytes"])
+                                 ["M.r:9 running, 1 bytes",
+                                  "M.s:1 calling for 0 s, 300 bytes",
+                                  "M.s:1 receiving, 3 bytes",
+                                  "M.s:1 receiving, 20 bytes",
+                                  "M.s:1 running, 5 bytes",
+                                  "M.s:1 suspended, 2 bytes"])
                   }
                 | _ ->
                       Test.Failed("processes")
@@ -244,9 +245,9 @@ let cycle =
                            #(q, statusAt("M.q:2", calling(p, 200), 1)),
                            #(p, statusAt("M.p:1", calling(q, 100), 1))];
                       Test.equal(lines(listed, sited(listed), 1000, 42000),
-                                 ["M.p:1 calling M.q:2 without limit for 41 s 1 bytes",
-                                  "M.q:2 calling M.p:1 without limit for 41 s 1 bytes",
-                                  "M.r:3 calling M.p:1 without limit for 41 s 1 bytes",
+                                 ["M.p:1 calling M.q:2 without limit for 41 s, 1 bytes",
+                                  "M.q:2 calling M.p:1 without limit for 41 s, 1 bytes",
+                                  "M.r:3 calling M.p:1 without limit for 41 s, 1 bytes",
                                   "a cycle of calls without limit for 41 s: M.p:1, M.q:2"])
                   }
                 | _ ->

@@ -483,21 +483,37 @@ interpolation_positions_test() ->
 
 %% report §2.5: a hole that holds anything else, or does not close, is an
 %% error at its `\{`: an operator, nothing, a missing `}`, a space, a
-%% literal, a reserved word, `_`, a type name alone or last, and a `.`
-%% that nothing follows. Report §11.5: the help binds the value first and
-%% names the raw string, where `\{` is text
+%% literal, `_`, a type name alone or last, a `.` that nothing follows,
+%% and a reserved word that does not stand alone or as a field. Report
+%% §11.5: the help binds the value first and names the raw string, where
+%% `\{` is text
 malformed_hole_test() ->
     Message = "`\\{` needs a name, or a field of one, followed by `}`",
     [?assertEqual({Text, {1, 4, Message}}, {Text, refusal(Text)})
      || Text <- ["\"a \\{count + 1}\"", "\"a \\{}\"", "\"a \\{count\"", "\"a \\{count",
-                 "\"a \\{ count}\"", "\"a \\{count }\"", "\"a \\{1}\"", "\"a \\{true}\"",
-                 "\"a \\{if}\"", "\"a \\{_}\"", "\"a \\{Int}\"", "\"a \\{a.B}\"", "\"a \\{a.}\"",
-                 "\"a \\{a..b}\"", "\"a \\{f(x)}\"", "\"a \\{-x}\"", "\"a \\{\"x\"}\""]],
+                 "\"a \\{ count}\"", "\"a \\{count }\"", "\"a \\{1}\"", "\"a \\{_}\"",
+                 "\"a \\{Int}\"", "\"a \\{a.B}\"", "\"a \\{a.}\"", "\"a \\{a..b}\"",
+                 "\"a \\{f(x)}\"", "\"a \\{-x}\"", "\"a \\{\"x\"}\"", "\"a \\{if + 1}\"",
+                 "\"a \\{after\""]],
     ?assertMatch({error, #diagnostic{help = "bind any other value first, `let ... = ...`; a raw"
                                             " string, between backticks, takes `\\{` as written"}},
                  ern_lexer:tokenize("\"\\{}\"")),
     %% a column after an escape is the escape's written width
     ?assertEqual({1, 9, Message}, refusal("\"\\u{e9} \\{}\"")).
+
+%% report §2.4, §11.5: a reserved word that stands in a hole alone or as
+%% a field, `true` and `false` among them, is the token it is outside a
+%% string, at its own column, which the parser refuses at the word as it
+%% does there
+reserved_word_in_hole_test() ->
+    {ok, [{interpolation, _, [<<"a ">>, {hole, _, [{'after', {1, 6, {1, 11}, _}}]}]}, {eof, _}]} =
+        ern_lexer:tokenize("\"a \\{after}\""),
+    {ok, [{interpolation, _, [{hole, _, [{ident, _, r}, {'.', _}, {type, {1, 6, {1, 10}, _}}]}]},
+          {eof, _}]} = ern_lexer:tokenize("\"\\{r.type}\""),
+    {ok, [{interpolation, _, [{hole, _, [{typename, _, 'Config'}, {'.', _}, {'if', _}]}]},
+          {eof, _}]} = ern_lexer:tokenize("\"\\{Config.if}\""),
+    {ok, [{interpolation, _, [{hole, _, [{bool, _, true}]}]}, {eof, _}]} =
+        ern_lexer:tokenize("\"\\{true}\"").
 
 %% report §2.5: a raw string takes `\{` as written, and a character
 %% literal has no hole, `\{` being an unknown escape there

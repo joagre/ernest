@@ -235,8 +235,7 @@ foreign fn commandLine() : List(String) =
     "ern_rt:arguments/0"
 
 /// The value of the program's environment variable `name`, or `None` where it
-/// is not set. The environment is read once, when the program starts; where the
-/// host gives a name twice, its first value is kept.
+/// is not set. The environment is read once, when the program starts.
 ///
 /// ### Errors
 ///
@@ -762,11 +761,12 @@ export fn give(program : Address(ProgramMsg), owner : Process) : Unit =
 
 /// Runs the program to its end and answers its exit status and all it wrote: it
 /// starts the program, ends its input after `command.input`, and reads it until
-/// it has exited, within `ms` milliseconds of its start. Once it has read the
-/// exit status, or once its caller restarts while it waits (report §6.9), it
-/// kills the program's process, so that it leaves no process behind. While it
-/// waits, the program is owned by a process of the library's own, which
-/// `Process.live` lists.
+/// it has exited, within `ms` milliseconds of its start. While it waits, the
+/// program is owned by a process of the library's own, which `Process.live`
+/// lists. Once it has read the exit status, or once its caller restarts while
+/// it waits (report §6.9), it kills the program's process, and with it that
+/// process of its own; a kill being asynchronous (report §6.9),
+/// `Process.live` may still list either as `run` answers.
 ///
 /// It answers `Left` where the program did not run to its end, as `start` and
 /// `read` answer it: `Left(NotFound)`, `Left(Denied)`, `Left(Invalid)` or
@@ -806,8 +806,8 @@ export fn run(command : Command, ms : Int) : Either(Io.Error, Finished) =
         let keeper <- spawned(fn() = spawn(fn() = watchCaller(caller)));
         Address.callForever(keeper, AskWatching);
         let finished = runFor(command, Process.fromAddress(keeper), deadline);
-        // Report Appendix E.23: the keeper ended with the run, which leaves
-        // no process behind
+        // Report Appendix E.23: the keeper killed with the run, a kill
+        // being asynchronous (§6.9)
         kill(Process.fromAddress(keeper));
         finished
     }

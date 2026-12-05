@@ -280,7 +280,7 @@ $ ern shell --config-dir ops --attach b
 the peer b connected
 Ernest 0.13.0, session 1. :help for help.
 > :processes
-Counter.serve receiving 3120 bytes
+Counter.serve receiving, 3120 bytes
 > List.map(Process.live(), Process.status)
 [Some(Process.Status(site = "Counter.serve", queued = 0, activity = Process.Receiving, memory = 3120))] : List(Optional(Process.Status))
 > Peer.peers()
@@ -450,7 +450,7 @@ $ ern shell --config-dir ops --attach b
 the peer b connected
 Ernest 0.13.0, session 1. :help for help.
 > :processes
-Counter.serve receiving 3120 bytes
+Counter.serve receiving, 3120 bytes
 ```
 
 `b` says `the peer ops connected` as the shell dials it, and `:processes` lists the counter by its site, the entry point `--main` named, waiting for a message. Leave the shell attached.

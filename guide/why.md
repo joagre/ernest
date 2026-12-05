@@ -301,7 +301,7 @@ A deadlock is quiescence, not a cycle, and the runtime's look for one may be lat
 
 A process stuck while another can still run or deliver is not found: two workers waiting on each other in a server with its listener open wait on, as they would on Erlang.
 
-Finding one costs a program at work the count behind it, a message at each spawn, each monitor and each process's end, and the check itself runs only once the program has been quiet. `make bench`, in a checkout of the repository, measures a spawn and a monitor so counted against the host's own. Measured, a spawn so counted took 3.4 microseconds where the host's took 0.9, and a spawn with its monitor, its `Down` received, 6.7 where the host's took 1.2 (a machine of twelve cores, 2026-11-29). A program run as a node, `ern run` or `ern test` with `--config-dir`, looks for no deadlock, since a peer can always deliver to it (report §8.6).
+Finding one costs a program at work the count behind it, a message at each spawn, each monitor and each process's end, and the check itself runs only once the program has been quiet. `make bench`, in a checkout of the repository, measures a spawn and a monitor so counted against the host's own. Measured, a spawn so counted took 3.4 microseconds where the host's took 0.9, and a spawn with its monitor, its `Down` received, 6.7 where the host's took 1.2 (a machine of twelve cores, 2026-11-29). A program run as a node, `ern run` or `ern test` with `--config-dir`, looks for no deadlock, since a peer can always deliver to it (report §8.6). It sends the same message at each spawn all the same, for the record that `Process.live` and `Process.status` read.
 
 ### Abstract types and requirements
 
@@ -379,7 +379,7 @@ color.ern:7:24: sorted needs Color.compare, and Color has no compare
   | = help: give Color a compare, `derives compare` on its declaration or `fn Color.compare`
 ```
 
-A `show` added for a print, `Io.debug(list)`, is added to each generic signature between the print and the caller that knows the type, and taken away with it, and the compiler names the next signature at each build. The answer is a trace of a function's calls, `:trace f` at the shell's prompt, which prints a call's values and asks nothing of a signature; it is designed and not yet built ([its proposal](../docs/proposals/trace/proposal.md)).
+A `show` added for a print, `Io.debug(list)`, is added to each generic signature between the print and the caller that knows the type, and taken away with it, and the compiler names the next signature at each build. Today a print stands around the call, where the type is known, and asks nothing of a signature: `Io.debug(sorted(Io.debug(list)))`. The answer is a trace of a function's calls, `:trace f` at the shell's prompt, which prints a call's values and asks nothing of a signature; it is designed and not yet built ([its proposal](../docs/proposals/trace/proposal.md)).
 
 At the prompt a requirement of a `hash` is refused, and so is a `negate` for `String`, a type the prompt does not declare:
 
