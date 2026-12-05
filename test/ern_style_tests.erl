@@ -94,7 +94,7 @@ quoted([{Number, Line} | Rest], Under) ->
 
 %% docs/code_style.md, guide/style.md: no variable's name ends in a number in
 %% Ernest, since a value changing through a function is bound again under
-%% its name (report §5.4), and no function's, a loop's successor named for
+%% its name (report §4.6), and no function's, a loop's successor named for
 %% what changed, `countGuarded` beside `count`; but for a name the host
 %% writes, `utf8`, `sha1`, and one whose number is the thing named,
 %% `year10000`, the low 64 bits, `low64`, an RFC's format, `rfc3339`. A

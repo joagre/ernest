@@ -2,7 +2,7 @@
 
 The defects of OTP that building Ernest has found, each written as a report for OTP's tracker, [github.com/erlang/otp/issues](https://github.com/erlang/otp/issues), and reproduced with OTP alone. A report stays here until OTP has fixed its defect in a release Ernest requires, and one OTP will not fix stays; the release review reads OTP's release notes and the issues' states against the reports ([`reviews/release.md`](reviews/release.md), step 6). Where a defect still shows in Ernest, the code's comment at the place says how, and the decisions log why Ernest meets it as it does.
 
-Filing is the user's own: OTP takes an issue only from a person who has reviewed its contents (its `CONTRIBUTING.md`, since 2026-10-30), so the user reads a report and creates its issue by hand, and a session writes nothing on OTP's tracker, no issue, no comment and no reaction (the log's *OTP Takes an Issue From a Person*, *The User Files at OTP by Hand* and *Every Word at OTP Is the User's Hand*). A report's first line names its issue once it is filed. What Ernest needs of OTP and OTP lacks is a request, an item of the plan until the user files it. The interrupt handed to Erlang code is another's request there, [erlang/otp#4583](https://github.com/erlang/otp/issues/4583), open since 2021, to which Ernest adds nothing (the log's *The Interrupt's Request Is Left With OTP*).
+Filing is the user's own: OTP takes an issue only from a person who has reviewed its contents (its `CONTRIBUTING.md`, since 2026-10-30), so the user reads a report and creates its issue by hand, and a session writes nothing on OTP's tracker, no issue, no comment and no reaction (the log's *OTP Takes an Issue From a Person*, *The User Files at OTP by Hand* and *Every Word at OTP Is the User's Hand*). What Ernest needs of OTP and OTP lacks is a request, an item of the plan until the user files it. The interrupt handed to Erlang code is another's request there, [erlang/otp#4583](https://github.com/erlang/otp/issues/4583), open since 2021, to which Ernest adds nothing (the log's *The Interrupt's Request Is Left With OTP*).
 
 Since 2026-11-30 the reports go to OTP one a month, so that no burst of them wears on its maintainers (the log's *OTP's Reports Go One a Month*). A report where something is lost or wrong is put to the user at once. Every other waits in the queue below, each with the day it may be filed on or after, and a new find joins its end. A session that opens on or after a day whose report is not filed says so and hands the user the report's title and its body, and once the user has filed it writes the issue's number into the report's first line. An answer of OTP's gets a thumbs-up and a question an answer, each by the user's hand: a session reads the issues, says which answer or question waits, and drafts a reply for the user to post.
 
@@ -457,7 +457,7 @@ Filed 2026-11-15 as [erlang/otp#12212](https://github.com/erlang/otp/issues/1221
 
 A comment of 2026-11-28 gives #12237 a second symptom of the alert's wait, a call to a connection whose handshake failed held 5,000 ms, gone with `alert_timeout` 0, which Ernest sets since that day (the log's *The Host's Wait After Its Alert Goes*), and says that the setting leaves this report's two waits as they are: its reproduction still printed 10002 ms.
 
-Found on 2026-11-01, building TLS in `Tcp` (the log's *TLS in `Tcp` and a Terminal in `Os`*, *The TLS linger bound*), and measured on 2026-11-02; `src/runtime/ern_tcp.erl`'s `close_socket/3` hands a socket over TLS to its closer, and Appendix E.18 states the host's bound, up to 5 seconds past the one it states for a plain socket, since the runtime's transport under `ssl`, `src/runtime/ern_tls_transport.erl`, takes the close off its wait for the peer's close.
+Found on 2026-11-01, building TLS in `Tcp` (the log's *TLS in `Tcp` and a Terminal in `Os`*), and measured on 2026-11-02; `src/runtime/ern_tcp.erl`'s `close_socket/3` hands a socket over TLS to its closer, and Appendix E.18 states the host's bound, up to 5 seconds past the one it states for a plain socket, since the runtime's transport under `ssl`, `src/runtime/ern_tls_transport.erl`, takes the close off its wait for the peer's close.
 
 **Title:** ssl:close/2 closes a TLS connection in its own two 5-second waits whatever Timeout it is given
 
@@ -521,7 +521,7 @@ The two waits are `?DEFAULT_TIMEOUT` of `ssl_internal.hrl`. A program that close
 
 ## 11. `json:decode` answers a broken literal by the count of bytes after it, not by the byte that differs
 
-Filed 2026-11-15 as [erlang/otp#12213](https://github.com/erlang/otp/issues/12213). Found on 2026-11-02 by the release review before 0.9.0 (its finding E4-2); `src/libs/json/json.ern`'s `firstBroken` reads the text for the byte that differs instead.
+Filed 2026-11-15 as [erlang/otp#12213](https://github.com/erlang/otp/issues/12213). Found on 2026-11-02 by the release review before 0.9.0 (the log's *The Release Review Before 0.9.0*); `src/libs/json/json.ern`'s `firstBroken` reads the text for the byte that differs instead.
 
 **Title:** json:decode/1,3: a broken `true`, `false` or `null` raises unexpected_end, or invalid_byte at the byte after its first, whichever byte differs
 

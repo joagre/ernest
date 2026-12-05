@@ -8,11 +8,9 @@ The report, in three files under [`report/`](../report/), is the one normative d
 
 What each document is, those under `docs/` and the READMEs that stand beside the code, is listed in [`README.md`](README.md), the index of this directory.
 
-The prelude is the report's §9 and the standard library its Appendix E, which admits a module or a function by Appendix E.0's rules. The libraries under `src/libs/` are Appendix G's; each one's build ends every job's load path, so a program uses one without naming it (report §11.1, §11.2).
-
 ## The layout of the repository
 
-`src/` holds what a release ships, each directory named by its role, in Ernest or in Erlang; a part's host half stands beside its Ernest. `tools/` holds what works on the repository and is not shipped, and `build/` what `make` builds of both; `editors/` holds the editor modes; everything else serves the repository. `report/` and `guide/` stand at the top, since they are the language, where `docs/` holds every other document, the manual pages and the proposals among them.
+`src/` holds what a release ships, each directory named by its role, in Ernest or in Erlang; a part's host half stands beside its Ernest.
 
 ```
 VERSION            the release the checkout works toward, read at build time, which
@@ -77,10 +75,11 @@ test/              what spans the roots of src/: the integration, nodes, deploym
                    include
 test/fixtures/     what the tests read: target/, the hand-written target modules;
                    programs/, the programs the tests keep: the first test programs, a
-                   two-module tree, the module of docs/module_doc_template.md and the
-                   echo measurement; refused/, the README's refused program; outputs/ and
-                   emitted/, what the programs of programs/, hello and services print,
-                   the interpreter's session among it, and the Erlang they compile to;
+                   two-module tree, the module of docs/module_doc_template.md, the echo
+                   measurement and, under private_mailbox/, the modules of a mailbox
+                   type kept private; refused/, the README's refused program; outputs/
+                   and emitted/, what programs of programs/ and of examples/ print, the
+                   interpreter's session among it, and the Erlang they compile to;
                    site/, under tree/ the
                    documents the site's generator renders and the log it links to, each
                    at the path of the one it plays, client.js, the stub of the
@@ -91,18 +90,14 @@ test/fixtures/     what the tests read: target/, the hand-written target modules
                    session/, stdin/ and terminal/, the programs and inputs tests run
 test/machines/     machines.example.txt, the form of machines.txt, which is each user's
                    own and untracked: the machines that make bench-machines, make
-                   bench-pick and nodes.sh start nodes on, a line each: its name, the
-                   host ssh takes and its peers dial, and its clone of the repository
-                   and the directory its nodes go in, outside the clone, or local for
-                   this machine; and nodes.sh: check, each machine's commit, version and
-                   floor against this checkout's; pull, each clone pulled and built by
-                   make, the only writes to a clone; start, a bare node on each machine
-                   on port 8654, listing every other, and a shell's directory here that
-                   lists them; stop; and status
+                   bench-pick and nodes.sh start nodes on, a line each, as its comment
+                   says; and nodes.sh, whose comment says its steps: check, pull, start,
+                   stop and status
 bin/               ern, the launcher, a POSIX sh script
 src/toolchain/     the compiler, the build and the command line, a directory for each:
                    lexer, parser, formatter, checker, emitter, builder and cli, which
-                   holds the vendored getopt; each its modules beside include/ and test/
+                   holds the vendored getopt; each its modules beside test/, and include/
+                   where it has headers
 src/shared/        the six modules beneath every stage and the runtime
 src/nodes/         a node's configuration, carrier, gateway, exchange and arrivals, and
                    Code.load, its modules beside include/ and test/
@@ -118,7 +113,9 @@ src/libs/          the first-party libraries, each a source root whose build end
 src/shell/         the shell as Ernest source under ernest/, its host half
                    ern_shell.erl, whose tests stand under test/, and README.md, which
                    guides a reader through the code; beside the shell, ern unpack's
-                   Ernest, ernest/unpack.ern, over its host half ern_unpack.erl
+                   Ernest, ernest/unpack.ern, over its host half ern_unpack.erl, and
+                   ern install's and ern uninstall's, ernest/install.ern, over
+                   ern_installation.erl
 editors/emacs/     ernest-mode.el, the Emacs major mode, and its tests under test/
 release/           the release archive's own files, Makefile and README.md, which
                    tools/install.sh fills with the version
@@ -127,45 +124,35 @@ release/           the release archive's own files, Makefile and README.md, whic
                    private reporting, as SECURITY.md does
 tools/             the programs of the build: manual.ern writes ern(1) from the
                    report's §11, for make; site.ern, with its modules in site/ beside
-                   it, writes every page of the website from the repository into a
-                   directory of its own, and checks every link of it, for make site;
+                   it, the website's generator, for make site;
                    repository.ern, the tools' shared module, holds the time a file's
                    request is given, git's output, a file's text, the borrowed files and
                    a tool's end; ern_lexemes.erl, the tools' one Erlang helper, gives the
                    site and the clones' listing the tokens of the toolchain's lexer and
                    of the host's scanner;
-                   unicode_width.ern writes Terminal.width's
-                   table, for make unicode; install.sh, with strip.escript, stages,
+                   unicode_width.ern, for make unicode;
+                   install.sh, with strip.escript, stages,
                    installs and archives, for make install, uninstall and release;
-                   words.ern lists the long paragraphs and the long comment blocks, for
-                   make paragraphs, make comments and make test-docs;
-                   sizes.ern lists each module's lines and its growth, for make sizes;
-                   clones.ern lists the code repeated, for make clones;
+                   words.ern, for make paragraphs, make comments and make test-docs;
+                   sizes.ern, for make sizes; clones.ern, for make clones;
                    citations.ern reads a text's citations, for the site's links,
                    documents.ern and the documents test alike;
-                   documents.ern lists the report's, the guide's and the tour's
-                   sections, citations, terms, unchecked blocks and edits, for make
-                   lengths, citations, terms, unchecked and edits;
-                   slowest.ern lists the slowest tests, for make slowest;
-                   flakes.ern runs the flake hunt's hosts beside busy loops and says
-                   what they found, for make flakes;
+                   documents.ern, for make lengths, citations, terms, unchecked and edits;
+                   slowest.ern, for make slowest; flakes.ern, for make flakes;
                    code_path.sh writes the toolchain's code path for a tree, which
                    the Makefiles and the machines' tools take, as bin/ern gives it;
-                   and version.sh sets VERSION and the lines the tests hold to it, for
-                   make version
+                   and version.sh, for make version
 build/             build products, not in git, an installation holding what it ships:
                    toolchain/<app>/ebin/, shared/ebin/, nodes/ebin/, runtime/ebin/ and
                    shell/ebin/, the toolchain's Erlang, on the host's code path;
                    runtime/priv/, the helper; stdlib/, libs/, shell/, tools/ and man/
                    from make, with the manual pages, each library's shim beside its .erc;
-                   the pages as CommonMark from make doc, the standard library's and
-                   the prelude's in stdlib/ and each library's in libs/, each beside its
-                   .erc with an _index.md, and in man/ an index over the two, README.md,
-                   with the libraries' in man/libs/README.md, which the site is
-                   generated from; each root's test/ from the tests that compile it,
+                   the pages as CommonMark from make doc, each beside its .erc, and
+                   their indexes in man/; each root's test/ from the tests that compile it,
                    on no job's code path; release/ from make
                    release; units/ from make units; dialyzer.plt from make dialyzer;
-                   sanitize/ from make sanitize; flakes/ from make flakes; cover/ and
+                   sanitize/ from make sanitize; flakes/ from make flakes; site/ and
+                   site-source/ from make site; cover/ and
                    slowest/ from make cover and make slowest; checked/ from the tests
                    that record the documents' blocks they check, for make unchecked.
                    The tests under
@@ -173,7 +160,7 @@ build/             build products, not in git, an installation holding what it s
                    application's do
 ```
 
-A module's path follows report §11.1. A file that is not a module is named with underscores, but for the Emacs mode's, which follow Emacs's convention, and the logos', which `assets/README.md` lists.
+A module's path follows report §11.1. A file that is not a module is named with underscores, but for the Emacs mode's, which follow Emacs's convention, the logos', which `assets/README.md` lists, and the site's under `site/`, which follow the web's.
 
 ## Lists in two places
 
@@ -194,7 +181,7 @@ A list that lives in two places is held equal by a test where one is cheap, whos
 
 ## Building
 
-Beyond what the README's *Installing* needs, the tests need python3: `make test` for the runtime's test of `Os.resize`, whose program under a terminal says its size when told it changed, for the tests of a program whose input a process out of its group holds past its exit, of one that leaves its group and of one that ends with its helper, whose end a pidfd watches, and for the far end of a connection in the tests of `Tcp`, and `make test-full` besides to signal `ern` in the tests of how it ends and to watch, through Linux's inotify, the files a program writes in the tests that wait for them, which therefore need Linux. `make test` needs Linux too: the runtime's test of a started program whose exit no read has taken reads the exit in `/proc`.
+Beyond what the README's *Installing* needs, the tests need python3 and Linux: `make test` reads `/proc` and watches a pidfd, and `make test-full` watches files through inotify besides.
 
 `make sanitize` needs clang, and `make test-browser` Chrome or Chromium, which it says it lacks, with the status 2, where none is found. Emacs, man, and groff or mandoc are optional: where one is missing, the tests that need it say so and are skipped, and so are the Emacs mode's under an Emacs older than 29, which the mode needs.
 
@@ -205,7 +192,7 @@ make            # build the helper, with the C library's checks of its buffers a
                 # (+warn_missing_spec), then src/stdlib/, src/libs/, src/shell/ and tools/,
                 # and write each manual page that is missing or older than what it is
                 # made from
-make beams      # the toolchain's Erlang alone, side by side
+make beams      # the toolchain's Erlang alone
 make stdlib     # the standard library alone, into build/stdlib
 make libs       # each library under src/libs/, into build/libs
 make shell      # the shell, against the four libraries it is compiled against
@@ -247,8 +234,7 @@ make test-install # the installation and the release archive, installed and run
 make test-docs  # the document tests, the style tests and the harness's own, after make
                 # doc, whose pages they read
 make paragraphs # list every prose paragraph past about a hundred words, a list item among
-                # them, for its writer to read again for a turn it may hide; test-docs lists
-                # them too, and fails on none
+                # them, for its writer to read again for a turn it may hide
 make comments   # list every comment block of the Erlang and the Ernest past about a hundred
                 # words the same way; the style tests hold both at 150 words
 make test-guide # the guide's examples, the report's, the README's, and the catalog of
@@ -291,90 +277,40 @@ make service    # a program run by the host's service manager, a user's systemd 
 make flakes MINUTES=n
                 # the flake hunt, tools/flakes.ern: build, then the nine parts make test
                 # runs the emitter's, the runtime's and the command line's tests in, side
-                # by side beside LOOPS=n busy loops, each part in one host running its
-                # tests round after round, each round in an ERN_TEST_DIR of its own,
-                # until MINUTES have passed; a round begun is finished. The loops stand
-                # in for the other jobs make test-full's first phase runs beside the
-                # parts, so by default they are the processors less the nine parts, and
-                # none where that leaves none. Each test that does not pass is named on
-                # the terminal and written with its reason and what it wrote to
-                # build/flakes/<part>.txt, and what its host writes on standard error
-                # goes to build/flakes/<part>.err; build/flakes/ is made where it is
-                # missing, and of what stands there only the parts' own files are
-                # removed first. A record that follows a cancel that ended a test's
-                # process in its host, at its time limit or by a signal, names the
-                # host's first such cancel and its round, as its line on the terminal
-                # does, since what that test started stays in the host. The summary
-                # gives each part's rounds and each test that did not pass with the
-                # rounds it did not pass in, a record after a cancel counted apart
-                # with the cancel it names, and the status is 1 where one did not
-                # pass or a host ended early. A termination leaves
-                # nothing running and no rounds' directory; an interrupt leaves nothing
-                # running, and the rounds' directories under TMPDIR. Run by hand, and
-                # part of neither make test-full nor a review
-make bench      # what each of a few operations costs in Ernest beside the same operation
-                # in Erlang, in nanoseconds, a raise at each backtrace depth among them, in
-                # test/build/bench/bench.txt; then every function of the library beside the
-                # host's, at 10, 100 and 10,000, its time and what it allocates, with what
-                # costs more than three times the host's and whether the machine was idle,
-                # the whole table in library.txt, each time and each count made in a
-                # process of its own, where a call that builds a large result,
-                # Bytes.toList at 10,000 bytes, moves by a third against the host's
-                # from run to run; then, between two nodes on this machine,
-                # the host's ping over TLS and over TCP, a call to the other node's
-                # process, and a round trip to it straight and through an adapted address
-                # made there, in nodes.txt; then, on nodes it starts, what a spawn and a
-                # compute cost whose code crosses, each step of the exchange, from a
-                # build's unit and from a version a Code.load made from its forms, a fix's
-                # callers, what an arrival, a Code.load and a day's spawns add to the
-                # host's counts, a utilization, a compute on a peer picked and on one
-                # named, the pick alone, what connected nodes exchange idle with their
-                # tellings, and the sizes of an .erc and a code frame, in code.txt; then
-                # Ernest's spawn, spawnMonitored and monitor beside the host's, on every
-                # scheduler and on one, and the spawn alone with no end between, in
-                # spawn.txt, spawn_monitored.txt and monitor.txt; then entering restarting
-                # beside the host's try, with a hundred messages waiting too, in
-                # restarting.txt; then four bursts at 1,000, 5,000 and 25,000, a process's
-                # monitors of processes that end, callers of one process that end,
-                # deliveries in flight to one process, started and delivered, and a
-                # process's alarms firing at once, each element's time beside the smallest
-                # burst's, and 1,000 calls and 1,000 sleeps of no time with no messages and
-                # with 80,000 waiting, in a process and in a restarting function of it, in
-                # burst.txt; then what each piece of a foreign call adds to the
-                # host's call, by the type of its result, a model of a foreign fn a piece
-                # at a time, each operation alone, and the host's call, the foreign fn and
-                # the look's key by one process, by eight at once and by one on each of the
-                # host's schedulers, in foreign.txt; then what each piece of Address.call
-                # adds to the host's call of the same shape, with one caller and one callee,
-                # eight pairs, eight callers of one callee, and those two again at the
-                # host's schedulers, and each of the call's writes alone by one process, by
-                # eight and by the host's schedulers, in call.txt; then a top-level let's
-                # read, a receive with an after,
-                # a message to a system process, a bare launch with its pieces and an
-                # input at the shell's prompt in line mode, at a session's start and after a
-                # thousand declarations, each beside the host's, in rules.txt; then each
-                # construct the compiler writes code for, a match and one whose guards call
-                # functions, a record update, a Float operation and an expression of five,
-                # an Int operation, a derived compare, a requirement's member, a string's
-                # concatenation and slice, a map's read and write, List.map, a send and a
-                # receive, Io.show, a function value's call and a lambda made, each beside
-                # the plain Erlang a programmer writes, the two measured together, in
-                # language.txt; then three programs
-                # written twice, the ray tracer's pure half, examples/interpreter.ern's lexer,
-                # parser and evaluator over a fixed input, and the guide's counter with its
-                # callers, each Ernest program's time over its Erlang twin's, the twins
-                # under test/fixtures/bench/, in programs.txt; and last, every row that
-                # moved by more than a fifth against the last run, whose tables
-                # test/build/bench/last/ keeps, and against the release's, whose tables
-                # test/build/bench/release/ keeps, each under its reference, printed and
-                # written to moved.txt with the rows on either side that match none of the
-                # other's, a table with a ratio by its ratios and any other by its numbers,
-                # the library's table left out; the memory is kept a table at a time, each
-                # table moved to last/ as a run that writes it begins, so that a part's run
-                # below keeps and compares its own; about ten and a half minutes; not part of make
-                # test-full. A row is for a number a later change could move, a promise of
-                # CLAUDE.md's cost rules or a construct the emitter writes code for; a
-                # number measured once to settle a design is the log's
+                # by side beside LOOPS=n busy loops, each part's tests round after round
+                # in one host until MINUTES have passed; each test that does not pass is
+                # named on the terminal and recorded in build/flakes/<part>.txt, its
+                # host's standard error in build/flakes/<part>.err; an interrupt leaves
+                # the rounds' directory under TMPDIR; the program's header, the
+                # Makefile's comment and src/runtime/test/ern_flakes.erl say the rest;
+                # run by hand, and part of neither make test-full nor a review
+make bench      # the benchmark: test/Makefile's parts in order, each a harness under
+                # test/bench/ whose header says what it measures and how, its tables in
+                # test/build/bench/: core, a few operations in Ernest beside the same in
+                # Erlang (ern_bench, bench.txt); library, every function of the library
+                # beside the host's (ern_measure, library.txt); nodes, the costs between
+                # two nodes on this machine (ern_nodes_costs, nodes.txt); code, those of
+                # code that crosses, on nodes it starts (ern_code_costs, code.txt);
+                # spawn, Ernest's spawn, spawnMonitored and monitor beside the host's
+                # (ern_spawn_costs, spawn.txt, spawn_monitored.txt and monitor.txt);
+                # restarting, entering restarting beside the host's try
+                # (ern_restarting_costs, restarting.txt); burst, four bursts against
+                # their size (ern_burst_costs, burst.txt); foreign, the pieces of a
+                # foreign call (ern_foreign_costs, foreign.txt); call, the pieces of
+                # Address.call (ern_call_costs, call.txt); rules, the rows the cost
+                # rules ask for that no other part has (ern_rules_costs, rules.txt);
+                # language, each construct the compiler writes code for beside the plain
+                # Erlang a programmer writes (ern_language_costs, language.txt); and
+                # programs, three programs written twice, examples/interpreter.ern's
+                # lexer, parser and evaluator among them, the twins under
+                # test/fixtures/bench/ (ern_programs_costs, programs.txt); and last,
+                # every row that moved by more than a fifth against the last run and
+                # against the release's, in moved.txt, the library's table left out, as
+                # test/Makefile's comment and ern_last_run's header say; about ten and
+                # a half minutes; not part of make test-full. A row is for a number a
+                # later change could move, a cost that CLAUDE.md's *What the user wants
+                # of Ernest* bounds or a construct the emitter writes code for; a number
+                # measured once to settle a design is the log's
 make bench-<part> # one part of make bench alone, its tables alone kept and compared:
                 # bench-core, bench-library, bench-nodes, bench-code, bench-spawn,
                 # bench-restarting, bench-burst, bench-foreign, bench-call, bench-rules,
@@ -385,35 +321,21 @@ make bench-release # keep the tables the last runs of make bench and its parts w
                 # review runs it, and so does the first run on a new machine, which is a
                 # new reference and not a move; make clean removes it with the rest of
                 # test/build/
-make bench-machines # make bench's two node parts across the machines of
-                # test/machines/machines.txt, each checked against this checkout
-                # first: the store on the first machine after this one and the desk
-                # here, with the host's ping over TCP between the two; then the
-                # code's nodes over the machines after this one in turn, the
-                # measuring node here; each part's table in test/build/bench/, in
-                # nodes-machines.txt and code-machines.txt; run by hand, on the user's
-                # machines alone, and not part of make test-full
-make bench-pick # the push's experiment, the log's *The Numbers Across Machines*
-                # across the machines of test/machines/machines.txt: from a measuring
-                # node, a burst of a hundred computes of a hundred milliseconds' work and
-                # a stream of one every 50 ms for a minute, counted on each peer under
-                # Peer.computeAnywhere's pick and under the least busy over Peer.utilizations(),
-                # with their round trips, the packets each connection carried a second,
-                # each node's schedulers busy and each machine's processors idle, over
-                # the stream and at rest; by default the measuring node here and bare
-                # nodes, one on each other machine, then as many as its processors, the
-                # stream again at utilization-interval 1000 and 500; MEASURING=name puts
-                # the measuring node on that machine, PEERS=desk:2,lab:4 names the
-                # peers, INTERVALS=1000,500 the intervals the last arrangement's
-                # stream runs again at, RUNS=7,3 the bursts and streams; its table in
-                # test/build/bench/pick-machines.txt, each run's lines in
-                # test/build/bench/pick-machines-raw/; about 32 minutes by default; run
+make bench-machines # make bench's two node parts, nodes and code, across the machines of
+                # test/machines/machines.txt, as test/Makefile's comment says; their
+                # tables in test/build/bench/, nodes-machines.txt and code-machines.txt;
+                # run by hand, on the user's machines alone, and not part of make test-full
+make bench-pick # the push's experiment, the log's *The Numbers Across Machines*, across
+                # the machines of test/machines/machines.txt, as ern_pick_costs's header
+                # says; MEASURING, PEERS, INTERVALS and RUNS as test/Makefile's comment
+                # says; its table in test/build/bench/pick-machines.txt, each run's lines
+                # in test/build/bench/pick-machines-raw/; about 32 minutes by default; run
                 # by hand, on the user's machines alone, and not part of make test-full
 make doc        # write every page as CommonMark: the standard library's and the
                 # prelude's to build/stdlib/ and each library's to build/libs/<name>/,
                 # each with _index.md, and the indexes over them, build/man/README.md
                 # and build/man/libs/README.md, which the site is generated from
-make manual     # the manual pages alone, which make also writes: each module's in its
+make manual     # the Ernest trees and the manual pages, which make also writes: each module's in its
                 # build root's man3, as build/stdlib/man3/Ernest.List.3ern, which
                 # man -M build/stdlib shows, and ern(1) as build/man/ern.1, which
                 # man -l shows
@@ -450,18 +372,10 @@ make sanitize   # the helper in C under Clang's analyzer, and the runtime's and 
 make sections   # list the report sections no test cites: it prints only a section of a
                 # milestone not yet built, which that milestone's plan item names
 make coverage   # every section with how many tests cite it and its length, thinnest first
-make cover      # the lines of the toolchain's own Erlang no test runs, the vendored getopt
-                # left out: make test-full with each host that runs EUnit through
-                # ern_recorder, which loads the modules compiled with the host's line
-                # coverage and records the lines they ran, then each module by its
-                # source's path with its lines run and not run, and each stretch not run
-                # with its function; a host bin/ern starts, a program's, a node's or a
-                # shell's, records nothing; what make test-full printed in
-                # build/cover/test-full.txt, and first each EUnit test and each target
-                # that failed; ern_cli_tests's compiler_digest_of_its_files_test fails on
-                # every run, since it holds each compiler module's loaded code to its
-                # file's digest, and the code loaded is the covered compile; for the full
-                # review
+make cover      # the lines of the toolchain's own Erlang no test runs: make test-full with
+                # each host's EUnit run through ern_recorder (src/runtime/test), whose
+                # header and the Makefile's comment say what is recorded and listed; what
+                # make test-full printed in build/cover/test-full.txt; for the full review
 make slowest    # the 30 slowest tests of make test-full, by EUnit's own times, which
                 # ern_recorder records the same way, each named by its function and its
                 # description, a generator's tests without one summed under its function;
@@ -486,17 +400,14 @@ make terms      # each term of the report's glossary, Appendix F, with its count
 make unchecked  # each code block of the report, the guide and the tour that no test's
                 # record names, by its mark and its place, with the counts by mark, and
                 # each test that records the blocks it checks with its count; a test
-                # that checks a block records it as it runs, its document and its code's
-                # first line, in build/checked/<test>.txt, and the last run's record is read
-                # unless it is missing or older than its test's source or a document it
-                # covers, when the test's line says so and counts it as checking none,
-                # so the tests run first, each whole: a run of some of a test's cases
+                # that checks a block records it as it runs, in build/checked/<test>.txt,
+                # and tools/documents.ern's *The blocks* says when a record is read, so
+                # the tests run first, each whole: a run of some of a test's cases
                 # records those alone and is not found stale; for the full review
 make edits      # each section of the report, the guide and the tour by the commits that
                 # changed a line inside it, most first; for the full review
 make golden     # rewrite test/fixtures/emitted/, the Erlang the compiler emits for each
-                # program `golden_names/0` lists: test/fixtures/programs/, hello and
-                # services
+                # program `golden_names/0` lists
 make diagnostics # rewrite the outputs of docs/diagnostics.md, the errors the lexer, the
                 # parser, the checker and the build give, from what ern build prints
 make contents   # rewrite the contents lists of the report and the guide from their headings
@@ -537,8 +448,6 @@ While a change is worked on, it runs the targets of its kind; which run a commit
 | a path `make bench` measures | the part of `make bench` that measures it, `make bench-<part>`, beside the targets of its kind |
 
 Which programs the tests compile and run is [`architecture.md`](architecture.md)'s *Tests*.
-
-A checkout holds no package, so no test reads one: the tests of `ern install` and `ern uninstall` run against an installation made under the test's directory (`ern_helpers:installation/2`), as the installation's own tests run against one that `make install` writes there.
 
 A source whose page the site holds and that no commit holds yet, a new library's or a new module's of the standard library, fails `make test` at `ern_site_tests`' `head`, `site: git knows no commit of src/libs/regex/regex.ern`, since a page's date is its source's last commit. Such a source is committed first, every other check having passed, and the full run follows with the rest.
 

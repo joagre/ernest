@@ -4,7 +4,7 @@ How the project checks that nothing grows with the work done: the loads that mea
 
 ## The loads
 
-`make load` runs each load in an Erlang node of its own. It prints each load's samples and whether it stayed flat, and writes the same to `test/build/load/<load>.txt`. It takes about a minute on a machine of 12 cores (measured 2026-11-08).
+`make load` runs each load in an Erlang node of its own. It prints each load's samples and whether it stayed flat, and writes the same to `test/build/load/<load>.txt`. It takes about a minute on a machine of 12 cores.
 
 A load does the same work in each of fourteen rounds and calls `mark(round)` after each, a `foreign fn` of `test/ern_load.erl`. The programs are under `test/fixtures/load/`; the harness writes the shell's session.
 
@@ -18,7 +18,7 @@ A load does the same work in each of fourteen rounds and calls `mark(round)` aft
 | `alarms` | 500 times: an alarm after a millisecond and one at the time now, each taken, and a wait that times out |
 | `shell` | 101 inputs at the prompt in line mode: expressions, `let`s, a function as a value, a value of a type, output, a process spawned, and `:type`, `:bindings`, `:doc` and `:faults`; the function, the type and what the process runs are declared once, before the first round, since an input that declares is kept while the session runs |
 
-`mark` waits until what the round set going has ended, collects every other process's garbage, and samples the node at rest. Its comments give the steps, and the one wait that is a time, the host timer's millisecond, in which the schedulers go idle and the host counts the heaps it freed, which nothing the host reports shows (the log's *A Load Samples a Node at Rest* and *The Tests Wait on What They Mean*). A sample holds:
+`mark` waits until what the round set going has ended, collects every other process's garbage, and samples the node at rest. Its comments give the steps, and the one wait that is a time (the log's *A Load Samples a Node at Rest* and *The Tests Wait on What They Mean*). A sample holds:
 
 - `memory`, the node's memory in use, without the harness's own and the unused words of every heap;
 - `code`, the loaded code's memory;
@@ -27,12 +27,12 @@ A load does the same work in each of fourteen rounds and calls `mark(round)` aft
 - `rows`, the rows of the runtime's tables, `ern_rt:tables()`, and of the code table, `ern_code`;
 - `terms`, the persistent terms.
 
-The first six rounds are the warm-up, in which heaps, caches and windows settle, the supervisors' restart window of a second among them. The sockets load runs on one scheduler, since on more a stack of the host's socket buffers can fill after the warm-up, and on one its one stack holds what each round has outstanding (*Socket buffers* below). From the seventh round on:
+The first six rounds are the warm-up, in which heaps, caches and windows settle, the supervisors' restart window of a second among them. The sockets load runs on one scheduler, whose one stack of the host's socket buffers holds what each round has outstanding (*Socket buffers* below). From the seventh round on:
 
 - the code, the atoms, processes, ports, rows, persistent terms and the reaper's memory may not grow at all, the last sample against the first;
 - the node's memory may not grow by more than 128 KB, the mean of the last three samples against the mean of the first three.
 
-On loads that leak nothing the memory varies by about 15 KB either way, and a leak of about a hundred bytes an operation passes the bound over a load's eight counted rounds. A load that grew prints what grew and by how much, and `make load` fails.
+On loads that leak nothing the memory varies by about 15 KB either way, and a leak of about a hundred bytes an operation passes the bound over the eight counted rounds of a load of a few thousand operations. A load that grew prints what grew and by how much, and `make load` fails.
 
 ## Reading the code
 
@@ -54,7 +54,7 @@ What each component keeps, and when it lets it go, is its design note's, which a
 
 **The host's code.** OTP keeps an entry for each lambda of each distinct version of a module it loads, for as long as the node lives. It shows as `code` that rises with every new version of a module, and not with a version loaded again. New versions come from the shell's inputs and loads, from code that arrives from peers, and from `Code.load`. The log's *The Shell's Code Memory* has the figures.
 
-**The host's limits.** The host's counts of module names, export entries, lambdas and atoms never fall, and each has a limit, which the runtime says a load nears and past which the host ends the node (report §11.2). The runtime watches them by sums kept beside the code table, a row a count in `ern_code_sums`.
+**The host's limits.** The host's counts of module names, export entries, lambdas and atoms never fall, and each has a limit, which the runtime says a load nears and past which the host ends the node (report §11.2; [`design/code.md`](design/code.md)'s *The host's counts*).
 
 **Atoms.** The host never frees an atom, so what makes one is read for as well as counted. A running program makes none from what it is given. The shell makes them of the inputs it runs, and none of text that is typed and not run. The log's *Atoms, Counted* has what each costs.
 

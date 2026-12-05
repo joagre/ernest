@@ -561,7 +561,7 @@ A module that does not compile does not stop the others, as in `ern build` (§11
 
 A document, a page and `_index.md` are regular files: where anything else stands at the place of one, a link among them, none is there.
 
-A run of `ern doc src-dir`, with `--man` or without, in which no module failed removes every document and every page `ern doc` wrote of a module under the directory whose source is gone, as the build removes its `.erc` and says it, on standard error with the flag or without (§11.1), `removed build/net/web.md`. Every run writes `_index.md` again where it lists such a module. A document or a page names its module in its title and stands at the module's place, and a file that does not is kept.
+A run of `ern doc src-dir`, with `--man` or without, in which no module failed removes every document `ern doc` wrote of a module under the directory whose source is gone, as the build removes its `.erc` and says it, on standard error with the flag or without (§11.1), `removed build/net/web.md`. Every run writes `_index.md` again where it lists such a module. A document names its module in its title and stands at the module's place, and a file that does not is kept. A doc root holds the documents of one source root, and a run removes the document of a module of another. No run removes a page, and the page of a module whose source is gone stays.
 
 `--verbose` writes on standard error, a line each as it decides them, what the job decides without saying, as `ern build`'s does (§11.1): the source root and the build root it took, the doc root where `--doc-root` names one, the manifest it read, each named package it put on the load path, each module it compiled or read, and each document or page it wrote. A path is written as §11.5 writes one.
 

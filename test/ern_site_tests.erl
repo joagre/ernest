@@ -529,10 +529,11 @@ is_icon(Name) ->
 %% wss:// host of its policy are the origin the generator writes into the
 %% sitemap; its shell's client is the path the site's script imports the
 %% client from; the unit's TimeoutStopSec is above the configuration's
-%% write and file deadlines, its shell's hangup and the 85 seconds of
-%% report §8.7 together; and the OTP release the Containerfile's image is
-%% tagged with is the one the steps' step 3 fetches and builds. Each
-%% disagreement names its two files and their two values.
+%% write and file deadlines, its shell's hangup and the 85 seconds a
+%% silent peer holds the node's end (docs/design/site.md) together; and
+%% the OTP release the Containerfile's image is tagged with is the one the
+%% steps' step 3 fetches and builds. Each disagreement names its two files
+%% and their two values.
 deployment_test() ->
     Config = json:decode(read(?DEPLOY, "config.json")),
     #{<<"canonical-host">> := Host, <<"headers">> := Headers, <<"shell">> := Shell,
@@ -562,7 +563,7 @@ deployment_test() ->
             || Client =/= ClientPath]
         ++ [lists:flatten(io_lib:format("site/deploy/ernest-httpd.service's TimeoutStopSec is"
                                         " ~b s, and site/deploy/config.json's timeouts.write,"
-                                        " timeouts.file and shell.hangup and report §8.7's 85 s"
+                                        " timeouts.file and shell.hangup and a silent peer's 85 s"
                                         " together are ~b ms, which it must be above",
                                         [Stop, Deadlines]))
             || Stop * 1000 =< Deadlines]

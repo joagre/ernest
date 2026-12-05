@@ -2,7 +2,7 @@
 
 Status: the installation's design note, which changes when the installation does. It is not a proposal, and not authoritative.
 
-How the installation is built, from a checkout and from the release archive; the README and the archive's own README tell a user how to install. The plan's MVP 2.95 decided it, and the log's *`bin/ern` Is a Launcher*, *The Layout Under the Prefix*, *One Archive, Compiled Where It Is Installed*, *The Release Has a README of Its Own*, *The Layout Completed*, *The First Start's Schedulers* and *The Packages Stay Across a New `ern`* argue it. `installation_test_` in `test/ern_install_tests.erl` and `working_directory_test_` in `test/ern_integration_tests.erl` test it.
+How the installation is built, from a checkout and from the release archive; the README and the archive's own README tell a user how to install. MVP 2.95, [`history.md`](../history.md)'s row, decided it, and the log's *`bin/ern` Is a Launcher*, *The Layout Under the Prefix*, *One Archive, Compiled Where It Is Installed*, *The Release Has a README of Its Own*, *The Layout Completed*, *The First Start's Schedulers* and *The Packages Stay Across a New `ern`* argue it. `installation_test_` in `test/ern_install_tests.erl` and `working_directory_test_` in `test/ern_integration_tests.erl` test it.
 
 ## The layout
 
@@ -35,7 +35,7 @@ share/doc/ernest/                the tracked files of report/, guide/, tour/ and
 share/emacs/site-lisp/ernest-mode.el
 ```
 
-The tree is the repository's `bin/` and `build/`, because the toolchain finds every file it reads relative to its own modules. The Erlang sources, the Ernest sources, the standard library's among them, and the tests are not installed, but for the examples, which go in with the documents; a test's module compiles into a `test/` directory the stage does not take. `ern_tree:own_code/0` lists the toolchain's own Erlang, each library's shim among it (report §11.2). A program names no library by its place: `ern_tree:libraries/0` lists `build/libs` under the tree, the installation's as the checkout's, and each library's build ends every job's load path (report §11.1, §11.2). `tools/strip.escript` strips every module of the host's debug information, keeping `ErnI`, the module's interface, and `Docs`, the host's EEP 48 chunk (report §11.1).
+The tree is the repository's `bin/` and `build/`, because the toolchain finds every file it reads relative to its own modules. The Erlang sources, the Ernest sources, the standard library's among them, and the tests are not installed, but for the examples, which go in with the documents; a test's module compiles into a `test/` directory the stage does not take. `ern_tree:own_code/0` lists the toolchain's own Erlang, each library's shim among it (report §11.2). A program names no library by its place: `ern_tree:libraries/0` lists `build/libs` under the tree, the installation's as the checkout's, and each library's build ends every job's load path (report §11.1, §11.2). `tools/strip.escript` strips every module of the host's debug information, keeping `ErnI`, the module's interface, `ErnC`, the canonical forms a node ships to a peer (report §12.7), and `Docs`, the host's EEP 48 chunk (report §11.1).
 
 The documents installed are for a reader with no checkout. A file is installed by the path it stands in: every file the repository tracks under `report/`, `guide/`, `tour/` and `examples/`, and `editors/emacs/README.md`, is for a user of Ernest, and goes in where it stands, a path the repository does not hold passed over. The examples are the example programs, which their `README.md` lists by topic, and the Emacs README the note that turns on the mode installed with them. `tools/install.sh` asks `git` for the files the repository tracks, so a file of the checkout's that it does not track, a draft or an editor's, stays out; `docs/`, the proposals among it, and `CLAUDE.md` are the project's, and stay out too.
 
@@ -47,7 +47,7 @@ Each `.md` of those paths is staged with each link into the checkout, to a file 
 
 ## The launcher
 
-`bin/ern` is a POSIX sh script, the same in the repository and in an installation. It follows its own links to the tree it stands in, however many lead to it. Before the host starts, it refuses a `PATH` without `iconv`, a working directory whose name `iconv` does not read as UTF-8, and a `PATH` without `erl` (report §11). `ern --help` and `ern --version`, which start the host in the root directory, are spared the first two. It exits with status 141 where standard output or standard error is closed, since the host would open `/dev/null` in its place (report §11.8).
+`bin/ern` is a POSIX sh script, the same in the repository and in an installation. It follows its own links to the tree it stands in, however many lead to it. Before the host starts, it refuses a working directory whose name `iconv` does not read as UTF-8 (report §11), and, of its own, a `PATH` without `iconv` and one without `erl`. `ern --help` and `ern --version`, which start the host in the root directory, are spared the first two. It exits with status 141 where standard output or standard error is closed, since the host would open `/dev/null` in its place (report §11.8).
 
 It then starts `erl` with the tree's own Erlang, `build/toolchain/*/ebin` and the `ebin` of `build/shared`, `build/nodes`, `build/runtime` and `build/shell`, on its code path, which holds no compiled Ernest module, since `ern` loads each from its `.erc` at its first call. A job that makes a node starts the host twice, the first start running no program (report §12.5). The host is given:
 
@@ -60,11 +60,11 @@ It then starts `erl` with the tree's own Erlang, `build/toolchain/*/ebin` and th
 
 Before it clears the host's flags, its installation, its code path and its limit of ports, `ERL_AFLAGS`, `ERL_FLAGS`, `ERL_ZFLAGS`, `ERL_OTP29_FLAGS`, `ERL_ROOTDIR`, `ERL_LIBS` and `ERL_MAX_PORTS`, and sets `ERL_CRASH_DUMP_SECONDS=0`, so that the host writes no crash dump (report §11.8), it keeps each of them, `ERL_CRASH_DUMP_SECONDS` among them, and `PATH`, `BINDIR`, `EMU`, `PROGNAME` and `ROOTDIR`, which the host's own start sets or changes, as `ERN_GIVEN_<NAME>`, with `ERN_GIVEN` to say so: the runtime's helper puts each back, so that a program's environment is the one `ern` was started in (report Appendix E.23).
 
-It needs `sh`, `readlink` and `iconv`, and uses `nproc` or `getconf` where either is there.
+It needs `sh`, `readlink`, `dirname` and `iconv`, and uses `nproc` or `getconf` where either is there.
 
 ## The release archive
 
-`make release` writes `build/release/ern-<version>.tar.gz`: under `ern-<version>/`, the staged tree without the compiled helper, and beside it the helper's source `ern_exec.c`, `install.sh`, the `Makefile` of `release/`, the `README.md` it installs, and the logo that README shows, under `assets/`. The archive's `make` compiles the helper with `cc`, or the `CC` given; its `make install` and `make uninstall` take `PREFIX` and `DESTDIR` as the checkout's do. Its version text says what it was made from (§11.7): the version alone at the release's tag with no uncommitted change, else the version, `+` and the commit, `.dirty` after it where the tree had changes; `ern_release` is compiled into it with that mark.
+`make release` writes `build/release/ern-<version>.tar.gz`, and its checksum beside it, `ern-<version>.tar.gz.sha256`: under `ern-<version>/`, the staged tree without the compiled helper, and beside it the helper's source `ern_exec.c`, `install.sh`, the `Makefile` of `release/`, the `README.md` it installs, and the logo that README shows, under `assets/`. The archive's `make` compiles the helper with `cc`, or the `CC` given; its `make install` and `make uninstall` take `PREFIX` and `DESTDIR` as the checkout's do. Its version text says what it was made from (§11.7): the version alone at the release's tag with no uncommitted change, else the version, `+` and the commit, `.dirty` after it where the tree had changes; `ern_release` is compiled into it with that mark.
 
 ## Removing it
 

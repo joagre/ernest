@@ -2,7 +2,7 @@
 
 Status: the Emacs mode's design note, which changes when the mode does. It is not a proposal, and not authoritative.
 
-`ernest-mode` edits `.ern` files. It is `editors/emacs/ernest-mode.el`, the mode's one source file, and the lines an init file needs, to load it, to lay out each buffer as it is saved and to show a tab or a long line, are in that file's header and in [`editors/emacs/README.md`](../../editors/emacs/README.md) beside it, which a test holds equal. Emacs 29 is the first with `font-lock-operator-face`, which it uses. Its tests have run on Emacs 30.1 and 31.1, so Emacs 29 is expected to work and is not yet verified; `make test-emacs EMACS=path` runs them under another. The plan's MVP 2.9 built it, and [`log/`](../log/README.md) argues it.
+`ernest-mode` edits `.ern` files. It is `editors/emacs/ernest-mode.el`, the mode's one source file, and the lines an init file needs, to load it, to lay out each buffer as it is saved and to show a tab or a long line, are in that file's header and in [`editors/emacs/README.md`](../../editors/emacs/README.md) beside it, which a test holds equal. Emacs 29 is the first with `font-lock-operator-face`, which it uses. Its tests have run on Emacs 30.1 and 31.1, so Emacs 29 is expected to work and is not yet verified; `make test-emacs EMACS=path` runs them under another. MVP 2.9, [`history.md`](../history.md)'s row, built it, and [`log/`](../log/README.md) argues it.
 
 ## What it is
 
@@ -35,7 +35,7 @@ Eight tests under `editors/emacs/test/`, which `make test-emacs` runs, or `make 
 | Test | What must hold |
 | --- | --- |
 | `lint.el` | the mode byte-compiles and passes `checkdoc` without a warning |
-| `reindent.el` | every `.ern` source in the repository, which `ern format` has laid out, reindents unchanged |
+| `reindent.el` | every Ernest source `make format` lays out, the Makefile's `ERNEST_SOURCES`, reindents unchanged |
 | `flatten.el` | the same sources, every line outside a string or a comment moved to column zero, reindent to what they were, so no line's place depends on the indentation it has |
 | `typing.el` | the same sources, cut every 25 lines (`STEP` sets it), keep every line above the cut, but one whose place is read from what follows the cut: a comment ending the cut, and the contents of a brace in a bracket's first item, which align with the bracket's items or hug them as the code after the item's own bracket or brace says |
 | `half_typed.el` over `half_typed/` | each half-typed buffer, written to report §11.6's layout by hand, keeps its indentation, and a fresh line at its end takes the column a person expects |

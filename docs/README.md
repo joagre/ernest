@@ -1,6 +1,6 @@
 # The documents
 
-The project's own documents: what each file and directory here is, and the READMEs that stand beside the code. What a user of Ernest reads is [`report/`](../report/) and [`guide/`](../guide/), each with a README of its own, and the tour, [`tour/`](../tour/).
+The project's own documents: what each file and directory here is, the READMEs that stand beside the code, and the documents at the repository's root. What a user of Ernest reads is [`report/`](../report/) and [`guide/`](../guide/), each with a README of its own, and the tour, [`tour/`](../tour/).
 
 - **[`development.md`](development.md)**: where things are, and how to build and test them.
 - **[`plan.md`](plan.md)**: where the project stands and what comes next.
@@ -29,4 +29,5 @@ The project's own documents: what each file and directory here is, and the READM
 - **[`assets/README.md`](../assets/README.md)**: the logos, and where each is used.
 - **[`site/README.md`](../site/README.md)** and **[`site/templates/README.md`](../site/templates/README.md)**: the website's own files, and the tokens each template binds.
 - **[`site/deploy/README.md`](../site/deploy/README.md)**: ernest-lang.org's deployment, the operator's steps from a bare machine to the smoke test, beside the files they install.
+- **[`README.md`](../README.md)**, **[`CLAUDE.md`](../CLAUDE.md)** and **[`ACKNOWLEDGMENTS.md`](../ACKNOWLEDGMENTS.md)**: what Ernest is and where to begin, the working rules, and the people Ernest stands on.
 - **[`CHANGES.md`](../CHANGES.md)**, **[`CONTRIBUTING.md`](../CONTRIBUTING.md)** and **[`SECURITY.md`](../SECURITY.md)**: each release's note, that no contribution is taken before 1.0, and how to report a security hole.
