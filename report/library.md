@@ -136,7 +136,7 @@ Four *admission rules* decide whether a function is in: rules 1 to 3 each admit 
 
 1. Its value is the host's: the operation reads or writes what the host owns, or is work a host function does exactly. What the host owns is a representation the runtime owns, a table of the host's, its path syntax, Unicode's tables or the floating-point library's, or a process of the runtime's (§8.2, E.21). A type the language's syntax builds and takes apart, a list, a tuple, a bitstring or a declared type's value, is the language's, and a type only a module's functions take apart, a `String`, a `Map` or a `Set`, is the runtime's.
 
-   Each module's section names its *primitives*, the operations a shim carries out, over `foreign fn` or over a system process; in a system module, a function that reaches its process is a primitive. A system module's function reaches its process only where the process holds what it answers, an alarm or a request in flight; what the host answers without a process, the time, a size, a table, is read without one.
+   Each module's section names its *primitives*, each a shim, a `foreign fn` over the host or a request to a system process; in a system module, a function that reaches its process is a primitive. A system module's function reaches its process only where the process holds what it answers, an alarm or a request in flight; what the host answers without a process, the time, a size, a table, is read without one.
 
    Where a function of the host does exactly an operation's work, the operation is a primitive, a shim of that function. Exactly is by the host function's own documentation: its edge cases, its errors, and the order it calls a function it is given in, where the operation states one.
 

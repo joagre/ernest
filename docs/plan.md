@@ -76,7 +76,7 @@ waits for comes, before whatever is in hand then.
 | 4a | Processes, with item 174 | its families decided; item 174 built | |
 | 4b | The language's rules, with items 200, 169, 170, 171 and 201 | its families and principle 2's text decided; the five items built | |
 | 4c | The library, with items 175, 202, 205, 213, 214, 206, 207, 210, 204, 215, 216 and 217 | its families decided; the twelve items built | |
-| 4d | The toolchain, the shell and the documents, with items 208, 209, 211, 218, 219, 220, 221 to 227, 172, 173 and 203 | its families of an error's help, of item 176's toolchain entries, of what a job says, of the report's recuts, of the guides and its small families decided; items 208, 209, 211, 218, 219, 220 and 221 to 227 built; then item 173 with item 177's last lines, and items 172 and 203 | |
+| 4d | The toolchain, the shell and the documents, with items 208, 209, 211, 218, 219, 220, 221 to 227, 172, 173 and 203 | every family of items 176 and 177 decided; items 208, 209, 211, 218, 219, 220 and 221 to 227 built, and item 173 decided; items 172 and 203 to decide | |
 | 5 | the release | | *The release*'s step 1 |
 
 ### First, `Http` as a package
@@ -156,25 +156,12 @@ evidence (the log's *The First Hour Before the Tag*). It opened on the user's wo
   or a rule a program does not show false. A line is `findings.md`'s as it stood at
   `3051fbf5`, the last commit that holds it, with the user's verdict beneath it.
 
-  They are decided by family as item 176's entries are, in one round with them, the names each
-  after its word is searched across the report, the code and the shell
-  (`docs/reviews/release.md`). The families left:
-  - Appendix H, *P3 12*, decided with item 173;
-  - alone, two lines of the cold readings of 2026-12-05 (*The Round's Small Families*):
-    *shim*, which the report writes in three senses, an operation written over the host,
-    what carries out a primitive and a library's host module; and §3.10, which has the
-    prelude define `compare` for a tuple and a tuple's `compare` be the language's.
-
-  Decided: processes, monitors and waits (*The Round Opens, and Its Processes Family*); the
-  type rules, with *K 3* and *K 5* (*The Round's Language Rules Family*); an error's help,
-  with issues 16 and 19 (*The Round's Error Help Family*); principle 2's standing text
-  (*Principle 2 in Three Cases*); the library's names and promises, the two reviews'
-  lines both (*The Round's Library Names Family*); what a job says and refuses, the two
-  reviews' lines both (*The Round's Family of What a Job Says*); the report's recuts, the
-  two reviews' lines both (*The Round's Report Recuts Family*); and which page owns a fact,
-  what the guides show and the guides' recuts, the two reviews' lines both (*The Round's
-  Guides Families*); and a second way, the lines that stood alone and the parts 0.11.0 left
-  open (*The Round's Small Families*).
+  Every family is decided, the names each after its word was searched across the report,
+  the code and the shell (`docs/reviews/release.md`). The log's entries of 2026-12-03 to
+  2026-12-05 headed *The Round's ... Family* hold the verdicts, the last of them *The
+  Round's Small Families* and, with item 173, *Appendix H Stays in the Report*. A line
+  that the release review before 0.13.0 files as a question where the report is true is
+  decided between the review and the tag.
 
 #### Processes
 
@@ -230,8 +217,8 @@ the area.
 Item 176's *the toolchain* is decided, and its three items are built. Item 177's *what a
 job says and refuses* is decided, and its five items are built. Item 177's *the report's
 recuts* and its three families of the guides are decided, and their changes are made. Its
-small families are decided, and items 226 and 227 are built. Appendix H's line and the two
-lines that stand alone are decided next, with item 173, and then items 172 and 203.
+small families are decided, and items 226 and 227 are built. Item 173 is decided with
+item 177's last lines. Items 172 and 203 are decided next.
 
 - **208. A help for a first slip**, issues 16 and 19 (the log's *A Help for a First Slip,
   Built*).
@@ -262,21 +249,8 @@ lines that stand alone are decided next, with item 173, and then items 172 and 2
   unit lacked, on one bench row of 19.5% from 2026-10-11, before the emitter's calls
   changed on 2026-10-27. The row is read again; where it is gone, a unit exports all and
   "lacked" goes, decided with the user.
-- **173. Where a private format stands**, from the findings' *P3 11* (the log's *The
-  Report Recut*). A floor is one release of `ern` on one major release of OTP, so every
-  reader of a definition's form, and of §12.6's frames, is the toolchain that wrote it,
-  and Appendix H's 140 lines bind no second builder. To decide with the user: the layout
-  in the report, or in the design notes with the report keeping what a program sees, what
-  a form holds and what makes two definitions one. `docs/soundness.md` cites the layout
-  and follows.
-
-  Item 177's *P3 12*, a binding's form holding its name, changes the same layout and is
-  decided with it.
-  Decided with it, from the known issues since 2026-12-03: the form's version and the
-  protocol's version in the cookie decide nothing that `ern`'s major and minor do not,
-  since a patch moves neither and a release that changes a frame or the form is a minor
-  (§8.7, §12.5, Appendix H), read 2026-11-23 by the full review (the log's *The
-  Toolchain's Jobs*, *The Ten of the Cold Reading*).
+- **173. Where a private format stands**: Appendix H stays in the report (the log's
+  *Appendix H Stays in the Report*).
 - **203. A doc root that two source roots share**, from the known issues, taken up on
   2026-12-03 (the log's *The Known Issues Read Before the Release*). A run of `ern doc`
   removes each document and page of a module under the directory documented whose source
