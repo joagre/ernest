@@ -785,7 +785,7 @@ export fn top(counts : Map(String, Int), limit : Int) : List(#(String, Int)) =
 
 `List.sortBy` orders the pairs by a key, which the lambda makes of each pair, its parameter a pattern that takes the pair apart. The key is a tuple, the count made negative, so that the larger comes first, beside the word. A tuple is ordered component by component from the left, as a list is, where each component's type is ordered, so the word decides between equal counts (report §3.10, Appendix E.2).
 
-A key that cannot be negated, a string, is sorted last first by a sort reversed, `List.reverse(List.sort(list))`, or by a wrapper type with a `compare` of its own, as §2.5's `Rank` is. `ern shell words.erc` puts the module in scope (§1.2):
+A list is sorted last first by a sort reversed, `List.reverse(List.sort(list))`. A key that cannot be negated, a string, and that stands in a tuple beside a key sorted first, is wrapped in a type with a `compare` of its own, as §2.5's `Rank` is. `ern shell words.erc` puts the module in scope (§1.2):
 
 ```console
 $ ern build words.ern

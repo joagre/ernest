@@ -724,7 +724,7 @@ let chars = input |> String.trim |> String.toLower |> String.toList
 
 `|>` is left-associative and binds loosest, below `||`: `a + b |> f` is `f(a + b)`, `a |> b |> c` is `c(b(a))`.
 
-The right-hand side is an operand (Appendix A), or operands joined by operators that bind tighter than `|>` (§2.6). A right-hand side that is a call is filled: the pipe fills its first-argument slot. Any other, a name, a qualified name, a field selection `s.f`, a block, a `match`, a `receive`, or an expression with a binary operator, is a value applied to `x`, and one whose value is not a function, or is a function of no parameter, is a type error: `x |> [f]`. Parentheses around a call or a name on the right-hand side change nothing: `x |> (f(a))` is `f(x, a)`, and `x |> (f)` is `f(x)`. A construction is such a value and no call (Appendix A), so the pipe does not fill it: `x |> Some` is `Some(x)`, and `x |> Some(2)` and `x |> W(b = 2)` are type errors.
+The right-hand side is an operand (Appendix A), or operands joined by operators that bind tighter than `|>` (§2.6). A right-hand side that is a call is filled: the pipe fills its first-argument slot. Any other, a name, a qualified name, a field selection `s.f`, a block, a `match`, a `receive`, or an expression with an operator, is a value applied to `x`, and one whose value is not a function, or is a function of no parameter, is a type error: `x |> [f]`. Parentheses around a call or a name on the right-hand side change nothing: `x |> (f(a))` is `f(x, a)`, and `x |> (f)` is `f(x)`. A construction is such a value and no call (Appendix A), so the pipe does not fill it: `x |> Some` is `Some(x)`, and `x |> Some(2)` and `x |> W(b = 2)` are type errors.
 
 A lambda, an `if` and a pipe stand as the right-hand side only in parentheses, and each is then a value applied to `x`: `x |> (fn(y) = y + 1)`. A pipe in parentheses is no call, and the outer pipe does not fill it: `x |> (a |> f)` is `f(a)(x)`.
 
@@ -1200,11 +1200,11 @@ The value crosses back at the type the compiler checked at the compute, `f`'s re
 
 ## 9. Prelude
 
-The prelude is what §9 lists. A function of §9.4 or §9.5 enters it where its meaning is the runtime's own act, which no function over the prelude and no declaration over a host's documented function could give, and an operation of §9.6 where an operator, a literal or a requirement resolves to it. A rule elsewhere that names a library function or type names it as the library's, by its namespace, as §3.11 and §8.7 name `Peer.spawn` and `Peer.Service(m)` (Appendix E.27). A prelude function has the shape Appendix E.0 gives a library function of its kind, and differs from one by nothing but its place. Everything else is the standard library, Appendix E: the container, string, and numeric operations and the output helpers.
+The prelude is what §9 lists. A function of §9.4 or §9.5 enters it where its meaning is the runtime's own act, which no function over the prelude and no declaration over a host's documented function could give, and an operation of §9.6 where an operator or a requirement resolves to it, or a rule of this report names it, as §7.4 names `fault` and §3.10 `compare`. A rule elsewhere that names a library function or type names it as the library's, by its namespace, as §3.11 and §8.7 name `Peer.spawn` and `Peer.Service(m)` (Appendix E.27). A prelude function has the shape Appendix E.0 gives a library function of its kind, and differs from one by nothing but its place. Everything else is the standard library, Appendix E.
 
 The prelude's names are documented as a standard library module's declarations are (E.0 shape rule 6), on a page of their own, and an operation a type's module provides is documented there.
 
-A type is the prelude's when the language's rules name it, as `Optional` for `<-`, `Down` for `monitor`, and `RestartLimit` for `restarting`; or when the module of its operations is named after it, as `Map`, `Int`, `Path`, and `Process`. Any other type a module provides is the module's, as `Random.Seed`.
+A type is the prelude's when the language's rules name it without a namespace, as `Optional` for `<-`, `Down` for `monitor`, and `RestartLimit` for `restarting`; or when the module of its operations is named after it, as `Map`, `Int`, `Path`, and `Process`. Any other type a module provides is the module's, as `Random.Seed`.
 
 ### 9.1 Built-in types (§3)
 

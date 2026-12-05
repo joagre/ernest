@@ -76,7 +76,7 @@ waits for comes, before whatever is in hand then.
 | 4a | Processes, with item 174 | its families decided; item 174 built | |
 | 4b | The language's rules, with items 200, 169, 170, 171 and 201 | its families and principle 2's text decided; the five items built | |
 | 4c | The library, with items 175, 202, 205, 213, 214, 206, 207, 210, 204, 215, 216 and 217 | its families decided; the twelve items built | |
-| 4d | The toolchain, the shell and the documents, with items 208, 209, 211, 218, 219, 220, 221 to 225, 172, 173 and 203 | its families of an error's help, of item 176's toolchain entries, of what a job says, of the report's recuts and of the guides decided; items 208, 209, 211, 218, 219, 220 and 221 to 225 built; item 177's other families to decide, then items 172, 173 and 203 | |
+| 4d | The toolchain, the shell and the documents, with items 208, 209, 211, 218, 219, 220, 221 to 227, 172, 173 and 203 | its families of an error's help, of item 176's toolchain entries, of what a job says, of the report's recuts, of the guides and its small families decided; items 208, 209, 211, 218, 219, 220 and 221 to 225 built; items 226 and 227 to build; then item 173 with item 177's last lines, and items 172 and 203 | |
 | 5 | the release | | *The release*'s step 1 |
 
 ### First, `Http` as a package
@@ -159,25 +159,11 @@ evidence (the log's *The First Hour Before the Tag*). It opened on the user's wo
   They are decided by family as item 176's entries are, in one round with them, the names each
   after its word is searched across the report, the code and the shell
   (`docs/reviews/release.md`). The families left:
-  - Appendix H, *P3 12*;
-  - a second way, *P1 4*, *U1 17*, *P3 11*;
-  - alone, *E3 C7*, *N 7*.
-
-  With them, the parts that four lines made for 0.11.0 left open: whether `Markdown.render`
-  escapes a control character (*S 2*); whether `Fs.makeTempDir` removes a directory another
-  wrote into (*S 4*) and the two checks become one (*S 5*); and whether an interface's values
-  are checked as it is read (*C2 D4*).
-
-  And the lines the review before 0.12.0 filed, decided with the user on 2026-11-29 (the log's
-  entries of that day, from *The Release Review Before 0.12.0, Its Readers* to *The Round Read
-  Cold*), each named as that review's:
-  - alone, the round's *6*, whether a host's text of digits and `.` alone is looked up as a
-    name.
-
-  And two lines of the cold reading of 2026-12-05 (*The Round's Report Recuts Family*), which
-  stand alone: §9's test for an operation of §9.6, which admits neither `fault` nor the
-  function `compare`; and *shim* and *primitive*, which E.0 and the glossary define by each
-  other.
+  - Appendix H, *P3 12*, decided with item 173;
+  - alone, two lines of the cold readings of 2026-12-05 (*The Round's Small Families*):
+    *shim*, which the report writes in three senses, an operation written over the host,
+    what carries out a primitive and a library's host module; and §3.10, which has the
+    prelude define `compare` for a tuple and a tuple's `compare` be the language's.
 
   Decided: processes, monitors and waits (*The Round Opens, and Its Processes Family*); the
   type rules, with *K 3* and *K 5* (*The Round's Language Rules Family*); an error's help,
@@ -187,7 +173,8 @@ evidence (the log's *The First Hour Before the Tag*). It opened on the user's wo
   reviews' lines both (*The Round's Family of What a Job Says*); the report's recuts, the
   two reviews' lines both (*The Round's Report Recuts Family*); and which page owns a fact,
   what the guides show and the guides' recuts, the two reviews' lines both (*The Round's
-  Guides Families*).
+  Guides Families*); and a second way, the lines that stood alone and the parts 0.11.0 left
+  open (*The Round's Small Families*).
 
 #### Processes
 
@@ -242,9 +229,9 @@ the area.
 
 Item 176's *the toolchain* is decided, and its three items are built. Item 177's *what a
 job says and refuses* is decided, and its five items are built. Item 177's *the report's
-recuts* and its three families of the guides are decided, and their changes are made. Item
-177's other families
-and the parts 0.11.0 left open are decided next, and then items 172, 173 and 203.
+recuts* and its three families of the guides are decided, and their changes are made. Its
+small families are decided, and items 226 and 227 build them. Appendix H's line and the two
+lines that stand alone are decided next, with item 173, and then items 172 and 203.
 
 - **208. A help for a first slip**, issues 16 and 19 (the log's *A Help for a First Slip,
   Built*).
@@ -266,6 +253,14 @@ and the parts 0.11.0 left open are decided next, and then items 172, 173 and 203
   Host's Report of a File It Refuses, and a Compute's Trace, Built*).
 - **225. `:browse` writes a type whole** (the log's *`:browse` Writes a Type Whole, Built*
   and *The Form a Session Holds Is Left*).
+- **226. A host text whose last label is digits** (the log's *The Round's Small Families*).
+  A text that `ipAddress` does not read and whose last label is digits alone, `192.0.2.08`,
+  `999.1.1.1`, `1.2.3.4.5`, is no name: the four openers of `Tcp` answer `Left(Invalid)`
+  and look nothing up (Appendix E.18). To build.
+- **227. One check of a private directory** (the log's *The Round's Small Families*).
+  `ern_build:make_private_dir/1` calls `ern_fs:private/1`, so that the mode and the listing
+  are checked in one place, and a listing that failed is no longer said to be another's
+  writing. Code alone. To build.
 - **172. Whether a definition is still "lacked"**, from the findings' *PL1 L16, PL1 L24*.
   §12.7 has a unit export what its module exports, and a definition held in no exporting
   unit lacked, on one bench row of 19.5% from 2026-10-11, before the emitter's calls

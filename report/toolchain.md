@@ -622,6 +622,7 @@ Other errors are placed and told as follows.
 - Where an operator or `compare` needs an order of a type that has none (§3.10), the type a tuple's, a list's, an `Optional`'s or an `Either`'s component among them, the help names where to give that type one: ``give Stack a compare, `derives compare` on its declaration or `fn Stack.compare` `` for a type of the module; ``give Stack a compare in shapes.ern, `derives compare` on its declaration or `export fn Stack.compare` `` for a type of another module whose source the job or the session compiles, its file written as a diagnostic's is; each without its `derives compare` for a foreign type; and ``hold it in a type of your own that declares `compare` `` for any other.
 - At the prompt, an input that is `quit`, `exit`, `q` or `halt`, alone or called with no argument, where the name names nothing, has the help `:quit ends the shell` for the error it meets, and so does such an input with a `.` after it (§11.2).
 - A `#` before a `{`, which §2.1 refuses, has the help ``a map is made by `Map.fromList([#(k, v)])` `` (Appendix E.3).
+- A construction as a pipe's right-hand side, `x |> Some(2)` or `x |> W(b = 2)` (§5.7), is refused with ``a construction is a value, not a call, and `|>` does not fill it``, and the help `put the piped value in the construction itself`.
 
 A token the parser refuses has, where no other sentence of the report gives it one, the help line of the table's first row that fits where it stands, a name in the table being that name unqualified:
 
