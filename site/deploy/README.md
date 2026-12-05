@@ -244,7 +244,7 @@ A command line the rule does not hold, `sudo systemctl restart ernest-httpd` or 
 
 ## 9. The certificate
 
-One certificate names the four hosts, issued by certbot in webroot mode against the challenge's directory, which the server's redirect listener serves on 80. The deploy hook, installed first, copies it into the node's directory and restarts the server:
+One certificate names the four hosts, issued by certbot in webroot mode against the challenge's directory, which the server's redirect listener serves on 80. The deploy hook, installed first, copies it into the node's directory, and the server's listeners serve it within 2 minutes, with no restart:
 
 ```console
 $ sudo install -D -m 0755 ~/deploy/certbot-deploy.sh /etc/letsencrypt/renewal-hooks/deploy/ernest-httpd.sh
@@ -280,7 +280,7 @@ https://ernest-lang.org:443/shell/session runs 1 + 2 and closes with 4004 at a s
 
 The smoke test reads the checks it runs from the configuration `CONFIG=` names, whose rules but the file system's it checks, the files being the machine's; one it refuses is said with its path, `smoke: /home/httpd/ernest-httpd/node/config.json: listeners is required`. The configuration's `shell` gives the last two lines, the client's and the shell's. A server of 0.2.0 or before ignores `CONFIG=` and reads its archive's own `deploy/config.json`, which holds no `shell`, so the shell's two checks do not run.
 
-A check that fails says what came, and `make smoke` then exits with an error: `failed: Io.Refused` where nothing listens; `failed: Io.Other("TLS client: ... Bad Certificate ...")` where the certificate is still step 6's or names another host; and for the shell, `failed: output "..." then ErnestHttpd.WebSocket.Close(code = Some(4003), reason = "")` where no session is free, or the output podman wrote before the session closed where the container did not start.
+A check that fails says what came, and `make smoke` then exits with an error: `failed: Io.Refused` where nothing listens; `failed: Io.Other("TLS client: ... Bad Certificate ...")` where the certificate is still step 6's, as for up to 2 minutes after step 9, or names another host; and for the shell, `failed: output "..." then ErnestHttpd.WebSocket.Close(code = Some(4003), reason = "")` where no session is free, or the output podman wrote before the session closed where the container did not start.
 
 A visitor's session the server started, the shell of the site's page, holds the container's caps, which step 7's terminal does not show, since the server's unit starts that container. A line typed there reads its memory, its swap, its processes and the map of its users:
 

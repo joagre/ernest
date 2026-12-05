@@ -60,13 +60,13 @@ waits for comes, before whatever is in hand then.
 |---|---|---|---|
 | 1 | 179, `Http` becomes a package | Ernest's side built, and the package built in ernest-http, its head unpushed | the milestone's release, for ernest-http's release on it and the check of the package's archive |
 | 2 | 199, 198, 183, 182 and 186 | built | the milestone's release, which closes them |
-| 3 | 4, whether `Tcp` hands a listener over | not begun | ernest-httpd's proposal for new code while it serves |
-| 4 | the round, items 176 and 177, an area at a time, each with the items under it in the order they stand | open since 2026-12-03, in its toolchain area | |
+| 3 | 4, whether `Tcp` hands a listener over | decided and built | the milestone's release, which closes it |
+| 4 | the round, items 176 and 177, an area at a time, each with the items under it in the order they stand | every area decided and its items built | |
 | 4a | Processes, with item 174 | its families decided; item 174 built | |
 | 4b | The language's rules, with items 200, 169, 170, 171 and 201 | its families and principle 2's text decided; the five items built | |
 | 4c | The library, with items 175, 202, 205, 213, 214, 206, 207, 210, 204, 215, 216 and 217 | its families decided; the twelve items built | |
 | 4d | The toolchain, the shell and the documents, with items 208, 209, 211, 218, 219, 220, 221 to 227, 172, 173 and 203 | every family of items 176 and 177 decided; items 208, 209, 211, 218, 219, 220 and 221 to 227 built, items 172 and 173 decided, and item 203 built | |
-| 5 | the release | | *The release*'s step 1 |
+| 5 | the release | not begun | |
 
 ### First, `Http` as a package
 
@@ -97,20 +97,9 @@ waits for comes, before whatever is in hand then.
   Module's Own Example Is Named `module`*).
 - **186. A file read through one open**, issue 30 (*The Open File, Built*); ernest-httpd's
   session is told of the release's archive, `readRange` gone.
-
-### Then whether `Tcp` hands a listener over
-
-- **4. Whether `Tcp` hands a listener over**, feedback 261, added with the user on 2026-11-17
-  (the log's *The Server's Answers*, its paragraph *A listener handed over*): a listener
-  given to another process, or a listen beside a live one, so that a program takes new code
-  with no connection refused between. A decision, and nothing is built: it is read against
-  E.0's admission rules first, and then against ernest-httpd's proposal for new code while
-  it serves, where that session writes one. Where neither comes, the item closes on a log
-  line that drops the entry and says why. It is decided before the release, against E.0
-  alone where ernest-httpd has written no proposal by then. A certificate read again without
-  a restart, where the site's hook, `site/deploy/certbot-deploy.sh`, restarts the server at
-  each renewal, is weighed with it, the findings' *PL2 L17* (the log's *The Runtime at the
-  Host's Limits*).
+- **4. Whether `Tcp` hands a listener over**: it does not, feedback 261 dropped, and E.18
+  states the certificate the host reads again, the site's hook restarting nothing (the
+  log's *The Listener Stays With Its Process, and the Host Reads a Renewed Certificate*).
 
 ### Then the questions where the report is true, in one round
 
@@ -210,9 +199,8 @@ steps is run; what stands here is this release's own, in the order it is taken. 
 publication, a message that asks another session for work, and the deploy each wait for
 the user's word. The milestone closes once the site is deployed.
 
-**1. What it waits for.** The review starts once item 179 and the round are built and
-item 4 is decided, against E.0 alone where ernest-httpd has written no proposal by then.
-The tag waits besides for two things:
+**1. What it waits for.** Nothing holds the review: item 179's side here and the round
+are built, and item 4 is decided. The tag waits besides for two things:
 - every issue of Ernest's tracker answered, the user's word of 2026-12-03 (the log's *The
   Release's Ask, Five Issues Read*): built for the release, or closed with its verdict.
   Each built item names its issue above, and issue 48 is closed with its verdict (*The
@@ -220,9 +208,9 @@ The tag waits besides for two things:
   Every other open issue is built;
 - [`language_feedback.md`](language_feedback.md) empty at the tag, the user's word of
   2026-12-04 (*The Release With No Feedback Left*): each entry decided as a report
-  change, an item, a line of the known issues or a drop. Its one entry, 261, is item
-  4's. An entry a build of the round adds is decided in its area, and the release
-  review's in a family of their own between the review and the tag.
+  change, an item, a line of the known issues or a drop. It is empty since item 4
+  dropped entry 261, and the entries the release review adds are decided in a family of
+  their own between the review and the tag.
 
 **2. Before the tag.** The review, `docs/reviews/release.md`'s steps 1 to 4 and 6, and
 beside it, the user's word of 2026-12-03 (the log's *What the Release Waits For Beside Its
@@ -278,6 +266,9 @@ it runs, Ernest 0.12.0 under ernest-httpd 0.2.0, the user's word of 2026-12-01:
 ernest-httpd 0.3.0 is not deployed on its own.
 - The machine's `node/config.json` takes `limits.connections` at 64 where it holds 80,
   so that the largest file measured at step 2 stays within its bound.
+- The deploy hook is installed again by `site/deploy/README.md`'s step 9, its first
+  command: it restarts the server no more, since the listeners read a renewed
+  certificate within 2 minutes (item 4).
 - Ernest's session installs the server from its release archive as the server's README
   tells a stranger, its first outside user (*The Site's Deployment Comes to Ernest*), and
   files what it meets on ernest-httpd's tracker. The smoke test is tried from the

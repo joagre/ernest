@@ -3528,6 +3528,144 @@ listen_tls_takes_its_own_key_test() ->
     ok = quietly(fun() -> Self ! {greeted, [greeted(Pair) || Pair <- Own]} end),
     ?assertEqual(lists:duplicate(length(Own), {'Right', <<"paired">>}), ern_waits:wait(greeted)).
 
+%% report Appendix E.18: a listener serves a pair written over its files
+%% once the host reads them again, with no restart, `ssl:clear_pem_cache/0`
+%% standing in for the host's look every 2 minutes: a client that verifies
+%% the first certificate is served and one that verifies the second fails
+%% before the files are written over and after, until the clear, and from
+%% the clear the second is served and the first fails. Written after the
+%% code, which gives the host the files' paths
+tls_serves_a_pair_written_over_its_files_test() ->
+    #{dir := Dir, self_signed := {First, _} = FirstPair,
+      self_signed_leaf := {Second, _} = SecondPair} = pki(),
+    Served = copied(Dir, "served", FirstPair),
+    Self = self(),
+    ok = quietly(
+           fun() ->
+               {'Right', Listener} = listen_tls(0, Served),
+               Verified = fun() ->
+                              [ern_helpers:side(connected_to(Listener, <<"localhost">>,
+                                                             verified(File)))
+                               || File <- [First, Second]]
+                          end,
+               Before = Verified(),
+               ok = written_over(Served, SecondPair),
+               WrittenOver = Verified(),
+               ok = ssl:clear_pem_cache(),
+               Self ! {served, [Before, WrittenOver, Verified()]}
+           end),
+    ?assertEqual([['Right', 'Left'], ['Right', 'Left'], ['Left', 'Right']],
+                 ern_waits:wait(served)).
+
+%% report Appendix E.18: a pair the host reads again is not checked, and
+%% one that is not one fails each handshake: a certificate written over
+%% the certificate's file with the first key left, the host's cache
+%% cleared, fails the handshake of each connection the listener accepts,
+%% the client's connect and the server's first read answering `Left`, and
+%% the listener lives and accepts the next. Written after the code, which
+%% checks a pair at the listen alone
+tls_takes_a_pair_written_over_unchecked_test() ->
+    #{dir := Dir, self_signed := FirstPair, self_signed_leaf := {Second, _}} = pki(),
+    {Certificate, _} = Served = copied(Dir, "served", FirstPair),
+    Self = self(),
+    ok = quietly(
+           fun() ->
+               {'Right', Listener} = listen_tls(0, Served),
+               {'Right', <<"paired">>} = greeted_by(Listener),
+               {ok, _} = file:copy(Second, Certificate),
+               ok = ssl:clear_pem_cache(),
+               Self ! {shaken, [shaken(Listener) || _ <- [first, second]]},
+               Self ! {port, ern_helpers:side(port(Listener))}
+           end),
+    ?assertMatch([{{'Left', _}, {'Left', {'Other', _}}}, {{'Left', _}, {'Left', {'Other', _}}}],
+                 ern_waits:wait(shaken)),
+    ?assertEqual('Right', ern_waits:wait(port)).
+
+%% report Appendix E.18: a file the host reads again and then refuses, or
+%% cannot find, fails each handshake as it begins, and the far end reads
+%% the connection's close: with the certificate's file emptied, and with
+%% the key's file removed, the host's cache cleared, the client's connect
+%% answers `Left(Closed)`, and the server's first write on one connection
+%% and its first read on the next, each made once the socket has taken its
+%% handshake's failure, answer `Left(Closed)` as reads and writes after a
+%% failed handshake do; and the listener lives. Written after the code,
+%% which gives the host the files' paths. It does not hold a read or a
+%% write that reaches the socket before the failure, which answers the
+%% failure, the host's refusal of the file, `Left(Other(text))`, as one
+%% that waits on a failed handshake does
+tls_fails_each_handshake_over_a_file_it_refuses_test() ->
+    #{dir := Dir, self_signed := Pair} = pki(),
+    {Emptied, _} = Refused = copied(Dir, "refused", Pair),
+    {_, Removed} = Missing = copied(Dir, "missing", Pair),
+    Changes = [{Refused, fun() -> file:write_file(Emptied, <<>>) end},
+               {Missing, fun() -> file:delete(Removed) end}],
+    Self = self(),
+    ok = quietly(
+           fun() ->
+               Self ! {closed, [closed_before_the_handshake(Served, Change)
+                                || {Served, Change} <- Changes]}
+           end),
+    Closed = {[{{'Left', 'Closed'}, {'Left', 'Closed'}}, {{'Left', 'Closed'}, {'Left', 'Closed'}}],
+              'Right'},
+    ?assertEqual([Closed, Closed], ern_waits:wait(closed)).
+
+%% A listener over Served's files, which serves a client before Change and
+%% the host's cache cleared: what the client's connect and the server's
+%% first write answer on one connection after, what they and the server's
+%% first read answer on the next, and which side the listener's port is.
+closed_before_the_handshake(Served, Change) ->
+    {'Right', Listener} = listen_tls(0, Served),
+    {'Right', <<"paired">>} = greeted_by(Listener),
+    ok = Change(),
+    ok = ssl:clear_pem_cache(),
+    Answers = [first_answers(Listener, First)
+               || First <- [fun(Socket) -> write(Socket, <<"x">>) end,
+                            fun(Socket) -> read(Socket, 5000) end]],
+    {Answers, ern_helpers:side(port(Listener))}.
+
+%% What a client over TLS that takes any certificate answers to its connect
+%% to Listener, and what First answers of the socket the listener accepted,
+%% given once the client has its answer and the socket has taken its
+%% handshake's failure: its writer, which shook hands, waits as one whose
+%% handshake failed (ern_tcp's handshake_failed/2), and its own mailbox,
+%% where the writer had put the failure first, is empty.
+first_answers(Listener, First) ->
+    {'Right', Port} = port(Listener),
+    EntryProcess = self(),
+    _ = spawn(fun() ->
+                  EntryProcess ! {connected, connect_tls(<<"127.0.0.1">>, Port, 'Unverified', 5000)}
+              end),
+    {'Right', Socket} = accept(Listener, 5000),
+    Connected = receive {connected, Answer} -> Answer end,
+    SocketPid = ern_rt:process_of(Socket),
+    {dictionary, Dictionary} = erlang:process_info(SocketPid, dictionary),
+    Writer = proplists:get_value('$ern_writer', Dictionary),
+    ok = ern_waits:until(Writer, fun() ->
+                                     erlang:process_info(Writer, current_function)
+                                         =:= {current_function, {ern_tcp, handshake_failed, 2}}
+                                 end),
+    ok = ern_waits:until(SocketPid, fun() ->
+                                        erlang:process_info(SocketPid, message_queue_len)
+                                            =:= {message_queue_len, 0}
+                                    end),
+    {Connected, First(Socket)}.
+
+%% report Appendix E.18: the runtime moves neither setting of the host's
+%% that its look at a listener's files every 2 minutes depends on: once a
+%% `listenTls` has started the host's ssl, the cache's interval and its
+%% bypass are unset. Written after the code
+tls_leaves_the_pem_cache_settings_test() ->
+    #{server := Server} = pki(),
+    _ = quiet_host(fun() -> application:stop(ssl) end),
+    false = lists:keymember(ssl, 1, application:which_applications()),
+    Self = self(),
+    ok = quietly(fun() -> Self ! {listened, ern_helpers:side(listen_tls(0, Server))} end),
+    ?assertEqual('Right', ern_waits:wait(listened)),
+    ?assert(lists:keymember(ssl, 1, application:which_applications())),
+    ?assertEqual([undefined, undefined],
+                 [application:get_env(ssl, Setting)
+                  || Setting <- [ssl_pem_cache_clean, bypass_pem_cache]]).
+
 %% report Appendix E.18: a certificate with a key that is not its own is
 %% answered first for what is wrong with a file, as before: a key's file it
 %% may not read, `Denied`, one that holds no key, a certificate alone, and
@@ -3731,6 +3869,10 @@ with_authority(Dir, {Chain, Key}, Authority) ->
 %% and what it answers.
 connected(Server, Host, Verification) ->
     {'Right', Listener} = listen_tls(0, Server),
+    connected_to(Listener, Host, Verification).
+
+%% A connectTls to Listener, which accepts once, and what it answers.
+connected_to(Listener, Host, Verification) ->
     {'Right', Port} = port(Listener),
     Acceptor = spawn(fun() -> accepting(Listener, 1) end),
     Answer = connect_tls(Host, Port, Verification, 5000),
@@ -3742,6 +3884,9 @@ connected(Server, Host, Verification) ->
 %% it, or what its connect answered where that failed.
 greeted(Server) ->
     {'Right', Listener} = listen_tls(0, Server),
+    greeted_by(Listener).
+
+greeted_by(Listener) ->
     {'Right', Port} = port(Listener),
     EntryProcess = self(),
     _ = spawn(fun() ->
@@ -3754,6 +3899,32 @@ greeted(Server) ->
     {'Right', Accepted} = accept(Listener, 5000),
     _ = write(Accepted, <<"paired">>),
     receive {greeting, Greeting} -> Greeting end.
+
+%% What a client over TLS that takes any certificate answers to its connect
+%% to Listener, and the first read of the socket the listener accepted.
+shaken(Listener) ->
+    {'Right', Port} = port(Listener),
+    EntryProcess = self(),
+    _ = spawn(fun() ->
+                  EntryProcess ! {connected, connect_tls(<<"127.0.0.1">>, Port, 'Unverified', 5000)}
+              end),
+    {'Right', Socket} = accept(Listener, 5000),
+    Read = read(Socket, 5000),
+    receive {connected, Connected} -> {Connected, Read} end.
+
+%% A copy of a certificate's file and its key's in Dir, named Name, each a
+%% file of its own that a test writes over.
+copied(Dir, Name, {Certificate, Key}) ->
+    Copies = {filename:join(Dir, Name ++ ".pem"), filename:join(Dir, Name ++ ".key")},
+    ok = written_over(Copies, {Certificate, Key}),
+    Copies.
+
+%% The pair Source written over the files of Served, a new write of each,
+%% so that its time of modification moves.
+written_over({Certificate, Key}, {SourceCertificate, SourceKey}) ->
+    {ok, _} = file:copy(SourceCertificate, Certificate),
+    {ok, _} = file:copy(SourceKey, Key),
+    ok.
 
 %% report Appendix E.18: a listener holds the largest backlog the host
 %% keeps, 65535, which the kernel lowers to its own limit, Linux's
