@@ -83,8 +83,6 @@
 /// Either.isRight(Regex.compile("a+"))
 /// // => true
 /// ```
-///
-/// since 0.13.0
 export foreign type Pattern
 
 /// A text that is no pattern: the host's message, and the grapheme it
@@ -96,8 +94,6 @@ export foreign type Pattern
 /// Either.mapLeft(Regex.compile("\u{e4}\u{f6}(c"), fn(error) = error.at)
 /// // => Left(4)
 /// ```
-///
-/// since 0.13.0
 export type Error = Error(
     /// The host's message, `missing closing parenthesis`.
     message : String,
@@ -120,8 +116,6 @@ export type Error = Error(
 /// List.map(Regex.findAll("verbose level=2", setting), fn(found) = found.groups)
 /// // => [[Some("verbose"), None], [Some("level"), Some("2")]]
 /// ```
-///
-/// since 0.13.0
 export type Match = Match(
     /// The text the pattern matched, `""` for an empty match.
     text : String,
@@ -141,8 +135,6 @@ export type Match = Match(
 /// Regex.compile("ab(c")
 /// // => Left(Regex.Error(message = "missing closing parenthesis", at = 4))
 /// ```
-///
-/// since 0.13.0
 export fn compile(text : String) : Either(Error, Pattern) =
     Either.mapLeft(compiled(text),
                    fn(#(message, offset)) =
@@ -190,8 +182,6 @@ fn graphemeAt(graphemes : List(String), offset : Int) : Int =
 /// #(Regex.contains("room 101", number), Regex.contains("room", number))
 /// // => #(true, false)
 /// ```
-///
-/// since 0.13.0
 export fn contains(text : String, pattern : Pattern) : Bool =
     answered(hasMatch(text, pattern))
 
@@ -235,8 +225,6 @@ foreign fn hasMatch(text : String, pattern : Pattern) : Answer(Bool) =
 /// Regex.find("  hello world", word)
 /// // => Some(Regex.Match(text = "hello", groups = []))
 /// ```
-///
-/// since 0.13.0
 export fn find(text : String, pattern : Pattern) : Optional(Match) =
     answered(first(text, pattern))
 
@@ -274,8 +262,6 @@ foreign fn every(text : String, pattern : Pattern) : Answer(#(List(#(String, Mat
 /// List.map(Regex.findAll("one, two, three", word), fn(found) = found.text)
 /// // => ["one", "two", "three"]
 /// ```
-///
-/// since 0.13.0
 export fn findAll(text : String, pattern : Pattern) : List(Match) = {
     let #(matches, _) = answered(every(text, pattern));
     List.map(matches, fn(#(_, each)) = each)
@@ -309,8 +295,6 @@ export fn findAll(text : String, pattern : Pattern) : List(Match) = {
 ///                   })
 /// // => "due 11/2026"
 /// ```
-///
-/// since 0.13.0
 export fn replace(text : String,
                   pattern : Pattern,
                   f : (Match) -> String receiving e) : String receiving e = {
@@ -342,8 +326,6 @@ export fn replace(text : String,
 /// Regex.split("a,b,,", comma)
 /// // => ["a", "b", "", ""]
 /// ```
-///
-/// since 0.13.0
 export fn split(text : String, pattern : Pattern) : List(String) = {
     let #(matches, rest) = answered(every(text, pattern));
     // Report Appendix G.13: an empty match with nothing before it splits

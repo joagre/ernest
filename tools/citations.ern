@@ -57,9 +57,9 @@ export fn bareOf(path : String) : Document =
 /// The text's pieces, a bare `§` the section of the document `bare` where
 /// no list after a document's name holds it.
 export fn pieces(text : String, bare : Document) : List(Piece) =
-    // Report Appendix G.13: a match holds no place in its text, and since
-    // `citation` matches no empty text, the parts between its matches and
-    // the matches stand in turn, a part first and a part last.
+    // Report Appendix G.13: the parts and `findAll`'s matches stand in
+    // turn only where no match is empty, and `citation` matches no empty
+    // text, so they stand in turn here, a part first and a part last.
     match Regex.split(text, citation) {
         first :: parts -> read(first, List.zip(Regex.findAll(text, citation), parts), None, bare)
       | [] -> []

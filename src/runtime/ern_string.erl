@@ -10,8 +10,8 @@
 -module(ern_string).
 
 -export([graphemes/1, index_of/2, last_index_of/2, around/2, slice/3, drop/2, last_grapheme/1,
-         line_parts/1, to_lower/1, to_upper/1, to_integer/2, to_float/1, to_list/1, from_list/1,
-         from_utf8/1, decoded/1, to_utf8/1]).
+         before_grapheme/2, line_parts/1, to_lower/1, to_upper/1, to_integer/2, to_float/1,
+         to_list/1, from_list/1, from_utf8/1, decoded/1, to_utf8/1]).
 
 %% Appendix E.5: the graphemes in order, as `string:to_graphemes/1` splits
 %% them, extended grapheme clusters by the host's Unicode data, the same
@@ -171,6 +171,30 @@ ascii_byte(Text, Offset) ->
 split_off(Text, Last) ->
     Size = byte_size(Text) - byte_size(unicode:characters_to_binary([Last])),
     {'Some', {binary:part(Text, 0, Size), binary:part(Text, Size, byte_size(Text) - Size)}}.
+
+%% Appendix E.5: the string before the byte offset Offset, where a grapheme
+%% of the string begins there, beneath `stripSuffix`, whose suffix's bytes
+%% are the string's from Offset on; at the string's end, the empty
+%% suffix's offset, the whole string.
+%%
+%% A rule of Unicode's segmentation that reads more than the code point on
+%% each side of a boundary reads back across no ASCII code point, and stops
+%% at one as at the string's start. So the host, splitting from an ASCII
+%% byte, finds after it every boundary of the string's own graphemes and
+%% no other, though the byte itself may begin none of them: a line feed
+%% after a carriage return, a character after a prepended code point. The
+%% graphemes are stepped forward from the ASCII byte nearest before Offset,
+%% or from the string's start, and a grapheme begins at Offset where a step
+%% ends there: only the stretch before the suffix is split, and ordinary
+%% text has an ASCII byte a few bytes back.
+-spec before_grapheme(binary(), non_neg_integer()) -> {'Some', binary()} | 'None'.
+before_grapheme(Text, Offset) when Offset =:= byte_size(Text) ->
+    {'Some', Text};
+before_grapheme(Text, Offset) ->
+    case walk(Text, ascii_byte(Text, Offset - 1), 0, Offset) of
+        {Offset, _} -> {'Some', binary:part(Text, 0, Offset)};
+        _ -> 'None'
+    end.
 
 %% Appendix E.5: the parts between the line ends, beneath `lines`, split by
 %% the bytes. A line feed is a grapheme of its own but after a carriage

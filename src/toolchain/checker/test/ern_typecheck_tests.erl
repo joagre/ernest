@@ -5992,6 +5992,41 @@ constructor_help_of_another_module_test() ->
                  element(2, refusal_and_help("export abstract type Meters = Meters(Float)\n"
                                              "fn f() : Meters = 1.5\n"))).
 
+%% report §11.5: where the whole types differ, and the found type is an
+%% `Either` whose second argument, or an `Optional` whose argument, is the
+%% expected type by unification, the help line says where the value is, at
+%% an argument, an operand, a `let`'s annotation, a result and a field.
+%% None where the expected type is an `Either` or an `Optional`, where the
+%% argument is a variable alone, as `None`'s is, where it would bind an
+%% annotation's variable, and at a pattern, whose type is no value's
+the_value_in_its_either_or_its_optional_test() ->
+    Help = fun(Text) -> element(2, refusal_and_help(Text)) end,
+    Right = "the value is in the `Right`: take it out with a `match`, or with `<-` in a function"
+            " that answers an `Either`",
+    Some = "the value is in the `Some`: take it out with a `match`, or with `<-` in a function"
+           " that answers an `Optional`",
+    ?assertEqual({"the argument does not fit send: expected Address(a), found"
+                  " Either(Io.Error, Address(Int))", Right},
+                 refusal_and_help("fn f(far : Either(Io.Error, Address(Int))) : Unit ="
+                                  " send(far, 1)\n")),
+    [?assertEqual({Source, Some}, {Source, Help(Source)})
+     || Source <- ["fn f(o : Optional(Int)) : Int = 1 + o\n",
+                   "fn f(o : Optional(Int)) : Int = { let n : Int = o; n }\n",
+                   "fn f(o : Optional(Int)) : Int = o\n",
+                   "type R = R(n : Int)\nfn f(o : Optional(Int)) : R = R(n = o)\n",
+                   "fn f(o : Optional(List(Int))) : Int = List.size(o)\n"]],
+    ?assertEqual(Right, Help("fn f(e : Either(String, Int)) : Int = e\n")),
+    [?assertEqual({Source, undefined}, {Source, Help(Source)})
+     || Source <- ["fn f(e : Either(String, Optional(Int))) : Optional(Int) = e\n",
+                   "fn f(o : Optional(Either(String, Int))) : Either(String, Int) = o\n",
+                   "fn f() : Int = None\n",
+                   "fn f() : Int = Left(\"no\")\n",
+                   "fn f(o : Optional(List(Int)), g : (List(a)) -> Unit) : Unit = g(o)\n",
+                   "fn f(n : Int) : Int = match n { Some(0) -> 1 | _ -> 2 }\n",
+                   "type Box = Box(Int)\n"
+                   "fn f(b : Box) : Int = match b { Box(Right(0)) -> 1 | _ -> 2 }\n",
+                   "fn f() : Optional(Int) = 1\n"]].
+
 %% report §11.5: a help names the fix, and the span covers the error
 %% alone. A regression test (the log's *The Review's Fixes, First Round*),
 %% written after the code, where a help led back to the error it came
@@ -8360,10 +8395,10 @@ a_reply_called_test() ->
 %% report §11.5, §6.6: a construction that lacks only its one field of type
 %% `Reply`, where a function from a `Reply` is expected, has the help that
 %% writes that function, its parameter the field's name, and a positional
-%% field's constructor called with no argument the one whose parameter is
-%% `reply`; a construction that lacks another field too, and one where no
-%% such function is expected, have none, and the function the help writes
-%% builds
+%% field's constructor called with no argument the constructor alone, as
+%% code there writes it; a construction that lacks another field too, and
+%% one where no such function is expected, have none, and the function the
+%% help writes builds
 a_construction_without_its_reply_test() ->
     Msg = "type Msg = Hold(amount : Int, reply : Reply(Int))"
           " | Take(amount : Int, from : Reply(Int)) | Get(Reply(Int))"
@@ -8379,13 +8414,21 @@ a_construction_without_its_reply_test() ->
                  Call("Hold(=amount)")),
     ?assertEqual({"missing field from", "write `fn(from) = Take(amount = 1, =from)`"},
                  Call("Take(amount = 1)")),
-    ?assertEqual({"Get takes 1 argument, not 0", "write `fn(reply) = Get(reply)`"},
-                 Call("Get()")),
+    ?assertEqual({"Get takes 1 argument, not 0", "write `Get`"}, Call("Get()")),
     ?assertEqual({"missing fields size, reply", undefined}, Call("Two(amount = 1)")),
     ?assertEqual({"missing field reply", undefined},
                  refusal_and_help(Msg ++ "fn f() : Msg = Hold(amount = 1)\n")),
     ?assertEqual(ok, ok(Msg ++ "fn f(server : Address(Msg)) : Optional(Int) =\n"
-                        "    Address.call(server, fn(reply) = Hold(amount = 1, =reply), 100)\n")).
+                        "    Address.call(server, fn(reply) = Hold(amount = 1, =reply), 100)\n")),
+    ?assertEqual(ok, ok(Msg ++ "fn f(server : Address(Msg)) : Optional(Int) =\n"
+                        "    Address.call(server, Get, 100)\n")),
+    {ok, _, Interface, _} = ern_typecheck:check_string(['Counter'], "export " ++ Msg),
+    {ok, Declarations} =
+        ern_parser:parse_string("fn f(server : Address(Counter.Msg)) : Optional(Int) =\n"
+                                "    Address.call(server, Counter.Get(), 100)\n"),
+    ?assertMatch({error, [#diagnostic{message = "Counter.Get takes 1 argument, not 0",
+                                      help = "write `Counter.Get`"}]},
+                 ern_typecheck:check(['M'], Declarations, [Interface])).
 
 %% report §11.5, §5.2: a call short of arguments names the parameters it
 %% lacks as the function's declaration names them, beside the types it
@@ -8481,6 +8524,32 @@ a_call_short_of_an_as_parameter_test() ->
     ?assertEqual(Lacks("`bag : A.Bag`"), Remote("fn f() : Int = A.size()\n")),
     ?assertEqual(Partial, Remote("fn f() : Int = A.first()\n")).
 
+%% report §11.5, Appendix E.2: a call that gives `List.sort` two arguments,
+%% piped or not, whatever the second is, has the help that names
+%% `List.sortBy`; one of three has none, and so has a call of two to
+%% another `sort`, the module's own or another module's, the namespace
+%% `List` being the standard library's alone (§4.2)
+list_sort_given_two_arguments_test() ->
+    Sort = "`List.sort` orders by the elements' own `compare`; `List.sortBy` orders by a key",
+    ?assertEqual({"List.sort takes 1 argument, not 2", Sort},
+                 refusal_and_help("fn f() : List(Int) = List.sort([3, 1, 2], Int.compare)\n")),
+    ?assertEqual({"List.sort takes 1 argument, not 2", Sort},
+                 refusal_and_help("fn f() : List(Int) = [3, 1, 2] |> List.sort(Int.compare)\n")),
+    ?assertEqual({"List.sort takes 1 argument, not 2", Sort},
+                 refusal_and_help("fn f() : List(Int) = List.sort([3, 1, 2], 1)\n")),
+    ?assertEqual({"List.sort takes 1 argument, not 3", undefined},
+                 refusal_and_help("fn f() : List(Int) = List.sort([3], Int.compare, 1)\n")),
+    ?assertEqual({"sort takes 1 argument, not 2", undefined},
+                 refusal_and_help("fn sort(xs : List(Int)) : List(Int) = xs\n"
+                                  "fn f() : List(Int) = sort([3, 1, 2], Int.compare)\n")),
+    {ok, _, Interface, _} =
+        ern_typecheck:check_string(['Util'], "export fn sort(xs : List(Int)) : List(Int) = xs\n"),
+    {ok, Declarations} =
+        ern_parser:parse_string("fn f() : List(Int) = Util.sort([3, 1, 2], Int.compare)\n"),
+    ?assertMatch({error, [#diagnostic{message = "Util.sort takes 1 argument, not 2",
+                                      help = undefined}]},
+                 ern_typecheck:check(['M'], Declarations, [Interface])).
+
 %% report §11.5, §4.2: an unknown name before a field's selection, which
 %% with its first letter in uppercase makes a qualified name that names
 %% something, has the help that writes that name; one whose qualified name
@@ -8495,6 +8564,49 @@ a_lowercase_module_test() ->
     ?assertEqual({"unknown name io", undefined},
                  refusal_and_help("fn f() : Unit = io.printline(\"a\")\n")),
     ?assertEqual({"unknown name geo", undefined}, refusal_and_help("fn f() : Int = geo.area()\n")).
+
+%% report §11.5: an unknown name that with its first letter in uppercase is
+%% a constructor visible there has the help that writes the constructor as
+%% code there writes it, another module's qualified, the module's own and
+%% the prelude's plain, in place of any other: the nearest name's, which
+%% the build would give, and a name's own help. None where that is a type
+%% and no constructor, an abstract type's constructor outside its module,
+%% or a name before a field's selection, which keeps the help that writes a
+%% module's name, `path.join` beside the prelude's `Path`
+a_constructor_in_lowercase_test() ->
+    Counter = "export type CounterMsg = Inc(Int) | Get(Reply(Int))\n"
+              "export fn incr(n : Int) : Int = n + 1\n",
+    Remote = fun(Units, Text) ->
+                 {ok, _, Interface, _} = ern_typecheck:check_string(['Counter'], Units),
+                 {ok, Declarations} = ern_parser:parse_string(Text),
+                 {error, [#diagnostic{message = Message, help = Help} | _]} =
+                     ern_typecheck:check(['M'], Declarations, [Interface]),
+                 {Message, Help}
+             end,
+    Send = "fn f(counter : Address(Counter.CounterMsg)) : Unit = send(counter, Counter.inc(5))\n",
+    ?assertEqual({"unknown name Counter.inc", "the constructor is `Counter.Inc`"},
+                 Remote(Counter, Send)),
+    ?assertEqual({"unknown name Counter.inc", undefined},
+                 Remote("export abstract type CounterMsg = Inc(Int)\n", Send)),
+    ?assertEqual({"unknown name Counter.counterMsg", undefined},
+                 Remote(Counter, "fn f() : Int = Counter.counterMsg\n")),
+    ?assertMatch({error, [#diagnostic{message = "unknown name Counter.inc",
+                                      help = "the constructor is `Inc`"}]},
+                 ern_typecheck:check_string(['Counter'], Counter ++ "fn f() : CounterMsg ="
+                                                         " Counter.inc(5)\n")),
+    ?assertEqual({"unknown name inc", "the constructor is `Inc`"},
+                 refusal_and_help("type Msg = Inc(Int)\nfn f() : Msg = inc(5)\n")),
+    ?assertEqual({"unknown name some", "the constructor is `Some`"},
+                 refusal_and_help("fn f() : Optional(Int) = some(1)\n")),
+    ?assertEqual({"unknown name show", "the constructor is `Show`"},
+                 refusal_and_help("type Shown = Show | Hide\nfn f() : Shown = show\n")),
+    ?assertEqual({"unknown name msg", undefined},
+                 refusal_and_help("type Msg = Inc(Int)\nfn f() : Int = msg\n")),
+    ?assertEqual({"unknown name path", "a module's name begins with an uppercase letter,"
+                                       " `Path.join`"},
+                 refusal_and_help("fn f() : Path = path.join([\"a\"])\n")),
+    ?assertEqual({"unknown name path", undefined},
+                 refusal_and_help("fn f() : Path = path.zz([\"a\"])\n")).
 
 %% report §11.5: where a String is expected of an expression of another
 %% type whose own module's `toString` takes it and answers a String, the
@@ -8591,6 +8703,46 @@ a_call_that_never_returns_as_an_argument_test() ->
     ?assertEqual("`spin()` never returns, so spawn is never called",
                  refusal("fn spin() : t needs t.compare = spin()\nfn f() = spawn(spin())\n")).
 
+%% report §5.2, §5.7, §11.5: a pipe into a constructor is the construction
+%% it writes, `x |> Some` being `Some(x)`, so a call piped into one is
+%% refused as a constructor's argument, in parentheses or not; a call piped
+%% into a function is refused as the function's argument
+a_call_that_never_returns_piped_into_a_constructor_test() ->
+    ?assertEqual("`tick(0)` never returns, so Some is never made",
+                 refusal(?TICK "fn f() = 0 |> tick |> Some\n")),
+    ?assertEqual("`tick(0)` never returns, so Some is never made",
+                 refusal(?TICK "fn f() = 0 |> tick |> (Some)\n")),
+    ?assertEqual("`tick(0)` never returns, so Box is never made",
+                 refusal(?TICK "type Box = Box(Int)\nfn f() = 0 |> tick |> Box\n")),
+    ?assertEqual("`tick(0)` never returns, so spawn is never called",
+                 refusal(?TICK "fn f() = 0 |> tick |> spawn\n")).
+
+%% report §5.7, §11.5: the value piped into a constructor is the
+%% construction's field, its mismatch told as the field's with no label and
+%% the lambda's help written in the construction, as the construction
+%% written out tells them, and so is the refusal's help; a value piped into
+%% a function is the function's argument
+a_pipe_into_a_constructor_is_a_construction_test() ->
+    Told = fun(Text) ->
+                   #diagnostic{message = Message, help = Help, labels = Labels} = diagnostic(Text),
+                   {Message, Help, Labels}
+           end,
+    Box = "type Box = Box(() -> Unit)\nfn tick(n : Int) : Unit = Unit\n",
+    ?assertEqual({"the field of Box: expected () -> Unit, found Unit",
+                  "write `Box(fn() = tick(0))`", []},
+                 Told(Box ++ "fn f() : Box = 0 |> tick |> Box\n")),
+    ?assertEqual(Told(Box ++ "fn f() : Box = Box(0 |> tick)\n"),
+                 Told(Box ++ "fn f() : Box = 0 |> tick |> Box\n")),
+    Meters = "type Meters = Meters(Float)\n",
+    ?assertEqual({"the field of Meters: expected Float, found Int", undefined, []},
+                 Told(Meters ++ "fn f() : Meters = 1 |> Meters\n")),
+    ?assertEqual(Told(Meters ++ "fn f() : Meters = Meters(1)\n"),
+                 Told(Meters ++ "fn f() : Meters = 1 |> Meters\n")),
+    ?assertEqual({"`tick(0)` never returns, so Box is never made", "write `Box(fn() = tick(0))`"},
+                 refusal_and_help(?TICK "type Box = Box(() -> Unit)\nfn f() = 0 |> tick |> Box\n")),
+    ?assertMatch({"the argument does not fit g: expected Int, found String", undefined, [_]},
+                 Told("fn g(n : Int) : Int = n\nfn f() : Int = \"a\" |> g\n")).
+
 %% report §5.2, §11.5: it is refused as an argument of a constructor, a
 %% field's value, an element of a tuple, a list or a bitstring, a callee, an
 %% operand of an operator but the right one of `&&` and `||`, and the base
@@ -8670,8 +8822,9 @@ a_call_of_a_generalized_local_test() ->
 %% mailbox type among them, is not refused, nor a call of a name of the
 %% recursive group being inferred, nor one whose definition failed, where
 %% its signature leaves the result open (§11.5); nor a call in no place:
-%% the right operand of `&&` and `||`, a branch, a scrutinee, a condition, a
-%% `let`'s initializer, a lambda's body and a block's end
+%% the right operand of `&&` and `||`, a branch, a scrutinee, an `if`'s
+%% condition, a guard, the time of an `after`, a segment's `size`, a `let`'s
+%% initializer, a statement, a lambda's body and a block's end
 a_call_that_never_returns_kept_test() ->
     ?assertEqual(ok, ok("fn wait() = receive { x -> x }\nfn f() = spawn(wait())\n")),
     ?assertEqual(ok, ok("fn forever(x : a) : a = forever(x)\nfn worker() : Unit = Unit\n"
@@ -8695,7 +8848,12 @@ a_call_that_never_returns_kept_test() ->
                         "    let j = Process.run(fn() = tick(0));\n"
                         "    let k = spawn({ tick(0) });\n"
                         "    let l = spawn(if c then tick(0) else tick(1));\n"
-                        "    Optional.withDefault(o, x)\n}\n")).
+                        "    let m : Int = match x { y when tick(0) -> y | _ -> 0 };\n"
+                        "    let s = <<1:size(tick(0))>>;\n"
+                        "    tick(0);\n"
+                        "    Optional.withDefault(o, x)\n}\n")),
+    ?assertEqual(ok, ok(?TICK "type Msg = Go\n"
+                        "fn f() : Int receiving Msg = receive { Go -> 1 | after tick(0) -> 2 }\n")).
 
 %% report §3.7, §7.4: a call of `fault` stands at any type outside §5.2's
 %% places: a `match` arm, a `let`'s initializer, a lambda's body and the

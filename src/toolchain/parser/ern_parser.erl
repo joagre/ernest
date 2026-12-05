@@ -669,6 +669,10 @@ param(Tokens) ->
             unmarked(Type, Rest2),
             spanned({#param{span = ern_ast:span(Pattern), pattern = Pattern, annotation = Type},
                      Rest2});
+        [{'<>', _} = Token | _] ->
+            %% report §11.5: refused as params/1 refuses it, with the help
+            %% a `<>` has after a pattern
+            expected_instead(items_expected(')'), Token, after_pattern_help(Token));
         _ ->
             spanned({#param{span = ern_ast:span(Pattern), pattern = Pattern}, Rest})
     end.
@@ -964,10 +968,10 @@ qualified([{'.', _}, {typename, _, Next} | Rest], Namespace, Current) ->
     qualified(Rest, Namespace ++ [Current], Next);
 qualified([{'.', _}, {ident, _, Name} | Rest], Namespace, Current) ->
     {{value, Namespace ++ [Current], Name}, Rest};
-qualified([{'.', _} = Dot, Token | Rest], Namespace, Current) ->
+qualified([{'.', _}, Token | Rest], Namespace, Current) ->
     %% report §11.5: a `.` before a `}`, the end of the input or a later
     %% line ended a statement
-    Help = case is_after_closing_dot(Dot, Token) of
+    Help = case is_after_closing_dot(Token) of
                true -> closing_dot_help();
                false -> undefined
            end,
@@ -1019,21 +1023,28 @@ member_written(Span, Written, Operator) ->
 %%
 
 expr(Tokens) ->
+    expr(Tokens, other).
+
+%% Report §11.5: an expression that stands where Place says, `clause_body`
+%% as a clause's body or `other`, for the help of an operand directly
+%% after it. An `if`'s `else` branch and a lambda's body end the expression
+%% they are part of, and stand where it does.
+expr(Tokens, Place) ->
     {Expr, Rest} = case Tokens of
-                       [{fn, Position} | AfterKeyword] -> lambda(AfterKeyword, Position);
-                       [{'if', Position} | AfterKeyword] -> if_expr(AfterKeyword, Position);
+                       [{fn, Position} | AfterKeyword] -> lambda(AfterKeyword, Position, Place);
+                       [{'if', Position} | AfterKeyword] -> if_expr(AfterKeyword, Position, Place);
                        _ -> binexpr(Tokens, 0)
                    end,
-    refuse_juxtaposition(Expr, Rest),
+    refuse_juxtaposition({Place, Expr}, Rest),
     {Expr, Rest}.
 
 %% `f x` where `f(x)` was meant: an operand directly after an expression,
 %% with the help it has there (report §11.5).
-refuse_juxtaposition(Expr, [Token | _] = Tokens) ->
+refuse_juxtaposition(After, [Token | _] = Tokens) ->
     case is_operand(Token) of
         true ->
             fail(ern_lexer:position(Token), describe(Token) ++ " cannot follow an expression",
-                 after_expression_help({other, Expr}, Tokens));
+                 after_expression_help(After, Tokens));
         false ->
             ok
     end.
@@ -1043,7 +1054,7 @@ is_operand(Token) ->
     lists:member(ern_lexer:symbol(Token),
                  [ident, typename, int, float, char, string, interpolation, bool]).
 
-lambda(Tokens, Position) ->
+lambda(Tokens, Position, Place) ->
     {Params, Rest1} = params(Tokens),
     {ResultType, Effect, Rest2} = optional_result_type(Rest1, plain),
     case Rest2 of
@@ -1053,16 +1064,16 @@ lambda(Tokens, Position) ->
                  "declare a `fn` with the requirement and pass it");
         _ -> ok
     end,
-    {Body, Rest3} = expr(expect(Rest2, '=')),
+    {Body, Rest3} = expr(expect(Rest2, '='), Place),
     spanned({#e_lambda{span = Position, params = Params, result_type = ResultType, effect = Effect,
                        body = Body}, Rest3}).
 
-if_expr(Tokens, Position) ->
+if_expr(Tokens, Position, Place) ->
     {Condition, Rest1} = expr(Tokens),
     {Then, Rest2} = expr(expect_after_expression(Rest1, then, {then, Condition})),
     case Rest2 of
         [{'else', _} | Rest3] ->
-            {Else, Rest4} = expr(Rest3),
+            {Else, Rest4} = expr(Rest3, Place),
             spanned({#e_if{span = Position, condition = Condition, then_branch = Then,
                            else_branch = Else}, Rest4});
         [{'=', _} | _] ->
@@ -1107,7 +1118,8 @@ receive_expr(Tokens, Position) ->
 %% has none either.
 receive_clauses([{'after', Position} | Rest], Acc) ->
     {Timeout, Rest1} = expr(Rest),
-    {Body, Rest2} = expr(expect_after_expression(Rest1, '->', {clause_arrow, Timeout})),
+    {Body, Rest2} = expr(expect_after_expression(Rest1, '->', {clause_arrow, Timeout}),
+                         clause_body),
     case {Rest2, Acc} of
         {[{'|', _}, {'after', _} | _], _} ->
             fail(Position, "the `after` clause of a `receive` comes last");
@@ -1146,10 +1158,10 @@ clause(Tokens) ->
     %% guard is an expression, after which an `after` has the help of its
     %% place, and a pattern is none
     Rest2 = case Guard of
-                undefined -> expect(Rest1, '->');
+                undefined -> expect_after_pattern(Rest1, '->');
                 _ -> expect_after_expression(Rest1, '->', {clause_arrow, Guard})
             end,
-    {Body, Rest3} = expr(Rest2),
+    {Body, Rest3} = expr(Rest2, clause_body),
     spanned({#clause{span = ern_ast:span(Pattern), pattern = Pattern, guard = Guard, body = Body},
              Rest3}).
 
@@ -1252,30 +1264,50 @@ calls(Expr, [{'.', _}, {ident, FieldPosition, Field} | Rest]) ->
                              field_span = ern_diagnostic:span(FieldPosition)},
     {Selection, Rest1} = spanned({Unspanned, Rest}),
     calls(Selection, Rest1);
-calls(Expr, [{'.', _} = Dot, Token | _] = Tokens) ->
+calls(Expr, [{'.', _}, Token | _] = Tokens) ->
     %% report §4.5, Appendix A: a member stands in no expression, a type
     %% variable's `a.+` among them; report §2.4: a reserved word where a
     %% field's name stands names nothing; report §11.5: a `}`, the end of
     %% the input and a later line's first token after the `.` end a
     %% statement with a `.`, as Erlang ends a form
-    case {is_userop(Token), reserved_word(Token), is_after_closing_dot(Dot, Token)} of
+    case {is_userop(Token), reserved_word(Token), is_after_closing_dot(Token)} of
         {true, _, _} -> member_after(Expr, Token);
         {false, _, true} ->
             fail(ern_lexer:position(Token), instead("expected a field's name", Token),
                  closing_dot_help());
         {false, {ok, _}, false} ->
             fail(ern_lexer:position(Token), instead("expected a field's name", Token));
-        {false, none, false} -> {Expr, Tokens}
+        {false, none, false} ->
+            no_component_after(Token),
+            {Expr, Tokens}
     end;
 calls(Expr, Tokens) ->
     {Expr, Tokens}.
 
+%% Report §11.5, §3.2: a number after a `.` that follows an expression
+%% takes a tuple's component as another language does, and is refused at
+%% the number in the words a type name's has (qualified/3); an integer has
+%% the help that a pattern takes the component, and a float, which the
+%% lexer makes of `p.1.0`, none.
+no_component_after({int, Position, _} = Token) ->
+    fail(Position, instead("expected a name after `.`", Token),
+         "a tuple's component is taken by a pattern, `let #(first, _) = p`");
+no_component_after({float, Position, _} = Token) ->
+    fail(Position, instead("expected a name after `.`", Token));
+no_component_after(_) ->
+    ok.
+
 %% Report §11.5: whether the token after a `.` is a `}`, the end of the
 %% input or the first token of a later line, where a statement was ended
 %% with the `.`.
-is_after_closing_dot(_Dot, {'}', _}) -> true;
-is_after_closing_dot(_Dot, {eof, _}) -> true;
-is_after_closing_dot(Dot, Token) -> line(Token) > line(Dot).
+is_after_closing_dot({'}', _}) -> true;
+is_after_closing_dot({eof, _}) -> true;
+is_after_closing_dot(Token) -> is_first_of_line(Token).
+
+%% Whether Token stands on a later line than the token before it.
+is_first_of_line(Token) ->
+    {Line, _, _, {PreviousLine, _}} = ern_lexer:position(Token),
+    Line > PreviousLine.
 
 closing_dot_help() ->
     "nothing ends with `.`, and statements are separated by `;`".
@@ -1433,7 +1465,7 @@ bracketed_node(pattern, bitstring, Position, Segments) ->
 %% The bracket Close after the last of a bracket's items, Last, an
 %% expression with the help a token has after it, or a pattern.
 closed(expression, Tokens, Close, Last) -> expect_after_items(Tokens, Close, {other, Last});
-closed(pattern, Tokens, Close, _Last) -> expect_after_items(Tokens, Close).
+closed(pattern, Tokens, Close, _Last) -> expect_after_patterns(Tokens, Close).
 
 %% Report §3.3, §5.10, §11.5: a list's elements, of Kind, where a `..` that
 %% stands for an element and a `|` after one write a list's head and tail
@@ -1485,7 +1517,7 @@ constructor_expr(Position, Namespace, Name, [{'(', _} = Paren | Rest]) ->
                    end,
             spanned({namespaced(#e_constructor{span = Position, name = Name, base = Base,
                                                args = {named, FieldSets}}, Namespace),
-                     expect_after_items(Rest3, ')', {constructor, Last})});
+                     expect_after_items(Rest3, ')', {named_field, Last})});
         [{ident, _, _}, {'=', _} | _] ->
             named_construction(Position, Namespace, Name, Rest);
         [{'=', _} | _] ->
@@ -1539,7 +1571,7 @@ named_construction(Position, Namespace, Name, Tokens) ->
     #field_set{expr = Last} = lists:last(FieldSets),
     spanned({namespaced(#e_constructor{span = Position, name = Name, args = {named, FieldSets}},
                         Namespace),
-             expect_after_items(Rest, ')', {constructor, Last})}).
+             expect_after_items(Rest, ')', {named_field, Last})}).
 
 %% Report §11.2: a field of this constructor, which the tag names, so
 %% that completion knows which fields may stand at the cursor; and where
@@ -1658,10 +1690,12 @@ statement([{'let', Position} | Rest]) ->
                    undefined -> "`:`, `=` or `<-`";
                    _ -> "`=` or `<-`"
                end,
-    {Operator, Rest3} = case Rest2 of
-                            [{'=', _} | AfterOperator] -> {'=', AfterOperator};
-                            [{'<-', _} | AfterOperator] -> {'<-', AfterOperator};
-                            [Token | _] -> expected_instead(Expected, Token)
+    {Operator, Rest3} = case {Rest2, Annotation} of
+                            {[{'=', _} | AfterOperator], _} -> {'=', AfterOperator};
+                            {[{'<-', _} | AfterOperator], _} -> {'<-', AfterOperator};
+                            {[Token | _], undefined} ->
+                                expected_instead(Expected, Token, after_pattern_help(Token));
+                            {[Token | _], _} -> expected_instead(Expected, Token)
                         end,
     {Expr, Rest4} = expr(Rest3),
     spanned({#binding{span = Position, pattern = Pattern, annotation = Annotation,
@@ -1929,12 +1963,12 @@ constructor_pattern(Position, Namespace, Name, [{'(', _} | Rest]) ->
                     spanned({namespaced(#p_constructor{span = Position, name = Name,
                                                        args = {positionals, [Pattern | More]}},
                                         Namespace),
-                             expect_after_items(Rest3)});
+                             expect_after_patterns(Rest3, ')')});
                 _ ->
                     colon_after_pattern(Rest1, "`)`", Pattern),
                     spanned({namespaced(#p_constructor{span = Position, name = Name,
                                                        args = {positional, Pattern}}, Namespace),
-                             expect(Rest1, ')')})
+                             expect_after_pattern(Rest1, ')')})
             end
     end;
 constructor_pattern(Position, Namespace, Name, Tokens) ->
@@ -1971,7 +2005,7 @@ named_pattern(Position, Namespace, Name, Tokens) ->
     {Fields, Rest} = named_fields(Tokens, Namespace, Name, []),
     spanned({namespaced(#p_constructor{span = Position, name = Name, args = {named, Fields}},
                         Namespace),
-             expect_after_items(Rest)}).
+             expect_after_patterns(Rest, ')')}).
 
 %% Report §11.5, §5.10: a constructor's named field patterns, where a `..`
 %% or a `_` after the fields Written, in reverse, leaves the others out as
@@ -2154,6 +2188,26 @@ expect_after_expression([{Symbol, _} | Rest], Symbol, _After) ->
 expect_after_expression(Tokens, Symbol, After) ->
     instead_after_expression("`" ++ atom_to_list(Symbol) ++ "`", Tokens, After).
 
+%% Report §11.5: Symbol after a pattern, as a clause's `->`, or the bracket
+%% Close that closes a list of items whose last is a pattern, with the help
+%% the token has there (after_pattern_help/1).
+expect_after_pattern([{Symbol, _} | Rest], Symbol) ->
+    Rest;
+expect_after_pattern([Token | _], Symbol) ->
+    expected_instead("`" ++ atom_to_list(Symbol) ++ "`", Token, after_pattern_help(Token)).
+
+expect_after_patterns([{Close, _} | Rest], Close) ->
+    Rest;
+expect_after_patterns([Token | _], Close) ->
+    expected_instead(items_expected(Close), Token, after_pattern_help(Token)).
+
+%% Report §11.5, §5.10, Appendix E.5: a `<>` after a pattern takes a part
+%% of a string, as Erlang's `"inc " ++ Rest` does, which no pattern does.
+after_pattern_help({'<>', _}) ->
+    "no pattern takes a part of a string; match on `String.stripPrefix` or `String.stripSuffix`";
+after_pattern_help(_) ->
+    undefined.
+
 %% Report §3.2, §11.5: the `)` that closes an expression or a pattern in
 %% parentheses. A `,` there writes a tuple as another language writes one,
 %% and has the help that writes Ernest's.
@@ -2162,7 +2216,7 @@ close_parenthesized([{',', _} = Token | _], _Kind) ->
 close_parenthesized(Tokens, {expression, Expr}) ->
     expect_after_expression(Tokens, ')', {other, Expr});
 close_parenthesized(Tokens, pattern) ->
-    expect(Tokens, ')').
+    expect_after_pattern(Tokens, ')').
 
 %% What the parser expected instead of the first of Tokens after an
 %% expression, with the help it has there.
@@ -2174,6 +2228,7 @@ instead_after_expression(Expected, [Token | _] = Tokens, After) ->
 %% directly after an expression, by the first row of the table of §11.5's
 %% helps that fits. After is {Place, Expr}: Expr the expression, and Place
 %% where it stands, `constructor` as a constructor's argument,
+%% `named_field` as a named field's value or an update's base,
 %% `clause_arrow` where a clause's `->` is expected, `then` where an `if`'s
 %% `then` is, `argument` as a call's argument, `statement` as a statement
 %% of a block, `clause_body` as a clause's body, and `other` anywhere else.
@@ -2182,7 +2237,7 @@ instead_after_expression(Expected, [Token | _] = Tokens, After) ->
 after_expression_help(_, [{'after', _} | _]) ->
     "a `receive`'s `after` clause is its last, inside the braces: `| after 1000 -> ...`";
 after_expression_help({Place, _}, [{'=', _} | _])
-  when Place =:= constructor; Place =:= clause_arrow ->
+  when Place =:= constructor; Place =:= named_field; Place =:= clause_arrow ->
     %% the `=` names a field, or stands for the `->`
     undefined;
 after_expression_help({Place, Expr}, [{'=', _} | Rest]) ->
@@ -2192,25 +2247,35 @@ after_expression_help({Place, Expr}, [{'=', _} | Rest]) ->
     end;
 after_expression_help({statement, _}, [{',', _} | _]) ->
     "a tuple is written `#(a, b)`, and statements are separated by `;`";
+after_expression_help({named_field, _}, [{':', _} | _]) ->
+    %% a field's name stands before the `=`, not before the `:`
+    undefined;
 after_expression_help({constructor, #e_var{namespace = [], name = Name}}, [{':', _} | _]) ->
     field_colon_help(Name);
-after_expression_help({_, Expr}, [{':', _}, {ident, _, _} | _] = Tokens) ->
+after_expression_help({Place, Expr}, [{':', _}, {ident, _, _} | _] = Tokens) ->
     %% report §4.2: Erlang's `lists:map`
     case is_name(Expr) of
         true -> "a module's function is written with `.`, as `List.map`";
-        false -> named_help(Expr, Tokens)
+        false -> named_help(Place, Expr, Tokens)
     end;
 after_expression_help({then, _}, [{'->', _} | _]) ->
     undefined;
 after_expression_help(_, [{'->', _} | _]) ->
     "a lambda is written `fn(x) = x + 1`";
 after_expression_help({clause_body, _}, [{';', _} | _]) ->
-    "clauses are separated by `|`, and a clause of several statements is a block,"
-    " `p -> { a; b }`";
+    clauses_help();
 after_expression_help(_, [{'!', _} | _]) ->
     "a send is written `send(address, message)`";
-after_expression_help({_, Expr}, Tokens) ->
-    named_help(Expr, Tokens).
+after_expression_help({Place, Expr}, Tokens) ->
+    named_help(Place, Expr, Tokens).
+
+clauses_help() ->
+    "clauses are separated by `|`, and a clause of several statements is a block,"
+    " `p -> { a; b }`".
+
+%% Report §11.5: a name, a type name, a literal, a `_`, a `#(` or a `[`.
+is_pattern_start(Token) ->
+    is_operand(Token) orelse lists:member(ern_lexer:symbol(Token), ['_', '#(', '[']).
 
 %% Report §11.5, §5.2, §5.6, §5.4: an `=` after an argument names one;
 %% after a field's selection it changes a record's field, and after any
@@ -2235,19 +2300,19 @@ is_name(#e_var{}) -> true;
 is_name(#e_constructor{base = undefined, args = none}) -> true;
 is_name(_) -> false.
 
-%% Report §11.5: the help of the first of Tokens after Expr, by the name it
-%% follows, its expression's last operand, or a call of `case`; and
-%% otherwise by the token itself.
-named_help(Expr, [Token | Rest]) ->
+%% Report §11.5: the help of the first of Tokens after Expr, which stands
+%% where Place says, by the name it follows, its expression's last operand,
+%% or a call of `case`; and otherwise by the token itself.
+named_help(Place, Expr, [Token | Rest]) ->
     Last = last_operand(Expr),
     case name_before(Last) of
         'case' ->
             "a `match` is written `match x { 1 -> a | _ -> b }`";
         none ->
-            token_help(Last, Token, Rest);
+            token_help(Place, Last, Token, Rest);
         Name ->
             case ern_ast:word_help(Name) of
-                undefined -> token_help(Last, Token, Rest);
+                undefined -> token_help(Place, Last, Token, Rest);
                 Help -> Help
             end
     end.
@@ -2265,24 +2330,29 @@ last_operand(Expr) -> Expr.
 
 %% Report §11.5, §4.8, §3.1, §5.4, §4.2, §5.2: another language's operator
 %% or word, the name `import` or `open` before a type name, which the
-%% expression's last operand before it is or the token is, and any other
-%% name or literal after an expression, a call written without its
-%% parentheses.
-token_help(_Expr, {ident, _, Name}, _Rest) when Name =:= 'andalso'; Name =:= 'orelse' ->
+%% expression's last operand before it is or the token is; then, after a
+%% clause's body, a token that may begin a pattern, first on its line,
+%% which begins the next clause without its `|` (§5.9); and any other name
+%% or literal after an expression, a call written without its parentheses.
+token_help(_Place, _Expr, {ident, _, Name}, _Rest) when Name =:= 'andalso'; Name =:= 'orelse' ->
     "they are written `&&` and `||`";
-token_help(_Expr, {ident, _, Name}, _Rest) when Name =:= 'div'; Name =:= 'rem' ->
+token_help(_Place, _Expr, {ident, _, Name}, _Rest) when Name =:= 'div'; Name =:= 'rem' ->
     "integer division is written `/`, its remainder `%`";
-token_help(_Expr, {ident, _, 'end'}, _Rest) ->
+token_help(_Place, _Expr, {ident, _, 'end'}, _Rest) ->
     "there is no `end`: a `match`, a `receive` and a block end at `}`";
-token_help(#e_var{namespace = [], name = Name}, {typename, _, _}, _Rest)
+token_help(_Place, #e_var{namespace = [], name = Name}, {typename, _, _}, _Rest)
   when Name =:= import; Name =:= open ->
     no_module_word_help(Name);
-token_help(_Expr, {ident, _, Name}, [{typename, _, _} | _]) when Name =:= import; Name =:= open ->
+token_help(_Place, _Expr, {ident, _, Name}, [{typename, _, _} | _])
+  when Name =:= import; Name =:= open ->
     no_module_word_help(Name);
-token_help(_Expr, Token, _Rest) ->
-    case is_operand(Token) of
-        true -> "a call is written `f(x)`, and statements are separated by `;`";
-        false -> undefined
+token_help(Place, _Expr, Token, _Rest) ->
+    IsLaterClause = Place =:= clause_body andalso is_pattern_start(Token)
+        andalso is_first_of_line(Token),
+    case {IsLaterClause, is_operand(Token)} of
+        {true, _} -> clauses_help();
+        {false, true} -> "a call is written `f(x)`, and statements are separated by `;`";
+        {false, false} -> undefined
     end.
 
 assignment_help() ->

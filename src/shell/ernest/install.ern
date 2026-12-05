@@ -2,11 +2,12 @@
 /// the installation's package, `build/package` under the toolchain's tree,
 /// from its directory or its archive, or taken out of it, and the
 /// installation's packages built again; `ern install` with no argument
-/// builds them alone. Each says nothing but its refusals, each on standard
-/// error after the job's name, and the build's errors, which the host
-/// writes, and its status is 1 where it refused anything or its build
-/// failed; under `--verbose` it says what `ern build` says of the build,
-/// and the package it installed or uninstalled.
+/// builds them alone, and says so where none is installed. Each says
+/// nothing else but its refusals, each on standard error after the job's
+/// name, and the build's errors, which the host writes, and its status is 1
+/// where it refused anything or its build failed; under `--verbose` it says
+/// what `ern build` says of the build, and the package it installed or
+/// uninstalled.
 ///
 /// Each holds the installation's `lib/.unpack` locked for the whole of its
 /// work, and keeps what stood at the package's name, its archive and the
@@ -88,7 +89,7 @@ export fn main() : Unit = {
 
 // Report §11.9: `ern install`, refused where the tree is the repository's
 // own build; with no argument, the installation's packages built, and
-// nothing done where the installation holds none.
+// nothing done where the installation holds none, which it says.
 fn installed(given : Optional(String)) : Either(List(String), Unit) =
     match package() {
         None ->
@@ -97,10 +98,10 @@ fn installed(given : Optional(String)) : Either(List(String), Unit) =
       | Some(package) ->
             match #(given, holdsManifest(package)) {
                 #(None, false) ->
-                    Right(Unit)
+                    noneInstalled()
               | #(None, true) -> {
                     let place <- held(package, "ern install");
-                    rebuilt(place)
+                    if List.isEmpty(place.entries) then noneInstalled() else rebuilt(place)
                 }
               | #(Some(path), _) -> {
                     let place <- held(package, "ern install");
@@ -171,6 +172,13 @@ fn asList(result : Either(String, a)) : Either(List(String), a) =
 // `ern install` with no argument
 //
 
+// Report §11.9: what `ern install` with no argument says where the
+// installation holds no package, under `--verbose` or not, its status 0.
+fn noneInstalled() : Either(List(String), Unit) = {
+    Io.printlnError("ern install: no package is installed; ern install dir installs one");
+    Right(Unit)
+}
+
 // Report §11.9: the installation's packages built, a package whose build
 // is not there among them, with nothing to put back; a package that does
 // not build stands as it is, and its line says so.
@@ -217,10 +225,10 @@ fn entered(place : Place, path : String) : Either(List(String), Unit) = {
 // Report §11.9: a package's directory, which holds `package.conf`,
 // `VERSION` and `src`; its version is its `VERSION`'s, its name the one
 // namespace at the top of `src`, which no entry may give where a library of
-// the toolchain's own or §4.2 takes it; the five names it copies follow no
-// link and hold directories and regular files alone; and its `ebin` is held
-// to `ern unpack`'s tests against every other installed package. Every
-// refusal is said, a line each, in that order.
+// the toolchain's own or §4.2 takes it; the five names it copies pass over
+// a name that begins with a dot and hold directories and regular files
+// alone; and its `ebin` is held to `ern unpack`'s tests against every other
+// installed package. Every refusal is said, a line each, in that order.
 fn fromDirectory(place : Place, path : String) : Either(List(String), Entering) = {
     let directory = Path(path);
     let top <- asList(Unpack.Rules.refusedAt(directory, Fs.list(directory, Unpack.Rules.fileMs)));
@@ -279,9 +287,10 @@ fn fromDirectory(place : Place, path : String) : Either(List(String), Entering) 
 // Report §11.9: what a package's directory holds at the found entry, by its
 // segments under it, copied as an archive holds it: a regular file with its
 // bytes, which may be run where its owner may run it, and a directory with
-// what it holds, in the order of the names; a link, a named pipe, a device
-// or a socket refused, a line each, and a file the job cannot read with
-// the host's reason.
+// what it holds, in the order of the names, a name that begins with a dot
+// passed over, whatever stands at it, as every job that walks a directory
+// passes one over; a link, a named pipe, a device or a socket refused, a
+// line each, and a file the job cannot read with the host's reason.
 fn copied(entry : Fs.Entry,
           segments : List(String)) : #(List(String), List(Unpack.Rules.Unpacked)) =
     match entry.kind {
@@ -298,7 +307,8 @@ fn copied(entry : Fs.Entry,
       | Fs.Directory ->
             match Fs.list(entry.path, Unpack.Rules.fileMs) {
                 Right(entries) ->
-                    List.foldLeft(List.sortBy(entries, fn(one) = Path.toString(one.path)),
+                    List.foldLeft(List.sortBy(List.filter(entries, fn(one) = !isDotNamed(one.path)),
+                                              fn(one) = Path.toString(one.path)),
                                   #([], [Unpack.Rules.Made(=segments)]),
                                   fn(#(refusals, copies), one) = {
                                       let #(more, copy) = copied(one, segments <> nameOf(one.path));
@@ -309,6 +319,13 @@ fn copied(entry : Fs.Entry,
             }
       | _ ->
             #(["\{entry.path} is neither a directory nor a regular file"], [])
+    }
+
+// Report §11.9: whether a path's last segment begins with a dot.
+fn isDotNamed(path : Path) : Bool =
+    match Path.name(path) {
+        Some(name) -> String.startsWith(name, ".")
+      | None -> false
     }
 
 // Report §11.9: a package's archive, named as `ern unpack` reads one,
@@ -677,8 +694,9 @@ foreign fn isVerbose() : Bool =
 foreign fn package() : Optional(Path) =
     "ern_installation:package/0"
 
-// Report §11.9: whether the job may write the directory, or the host's
-// reason where it may not.
+// Report §11.9: whether the job may write the directory, `permission
+// denied` where the host's test of access says it may not, whatever the
+// cause, and the host's reason where the directory cannot be read.
 foreign fn mayWrite(directory : Path) : Either(String, Unit) =
     "ern_installation:may_write/1"
 

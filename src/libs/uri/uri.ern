@@ -77,8 +77,6 @@
 ///              fn(reference) = #(reference.scheme, reference.path))
 /// // => Some(#(Some("mailto"), "desk@example.com"))
 /// ```
-///
-/// since 0.10.0
 export type Reference = Reference(
     /// The scheme before the first `:`, `https`; `None` in a relative
     /// reference.
@@ -102,8 +100,6 @@ export type Reference = Reference(
 /// Uri.parseAuthority("[::1]:8443")
 /// // => Some(Uri.Authority(userinfo = None, host = "::1", port = Some(8443)))
 /// ```
-///
-/// since 0.10.0
 export type Authority = Authority(
     /// The user information before `@`, without it; `None` where the text
     /// writes no `@`.
@@ -142,8 +138,6 @@ export type Authority = Authority(
 /// #(Uri.parse("/a b"), Uri.parse("/100%"), Uri.parse("//example.com:http"))
 /// // => #(None, None, None)
 /// ```
-///
-/// since 0.10.0
 export fn parse(text : String) : Optional(Reference) =
     if isEncoded(String.toUtf8(text)) then components(text) else None
 
@@ -187,8 +181,6 @@ fn isEncoded(bytes : Bytes) : Bool =
 /// #(Uri.parseAuthority("example.com/"), Uri.parseAuthority("example.com:http"))
 /// // => #(None, None)
 /// ```
-///
-/// since 0.10.0
 export fn parseAuthority(text : String) : Optional(Authority) =
     match parse("//\{text}") {
         Some(Reference(=authority, path = "", query = None, fragment = None)) -> authority

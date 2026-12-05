@@ -5550,13 +5550,34 @@ infer(#e_call{span = Span, callee = Callee, args = Args} = Expr, #env{place = Pl
             Rule = {named, argument_rule(Name, TypedCallee, Env1), Named},
             CalleeSpan = ern_diagnostic:span(ern_ast:span(Callee)),
             Spawned = spawned_call(TypedCallee, Args),
-            Outcome = "so " ++ Name ++ " is never called",
+            %% report §5.7, §11.5: a pipe into a constructor is the
+            %% construction it writes, `x |> Some` being `Some(x)`, so the
+            %% piped value is the constructor's argument, refused, told and
+            %% helped as a construction's is (constructed/3)
+            {Outcome, ArgRule, ArgOrigin, Construction} =
+                case Expr of
+                    #e_call{pipe = true,
+                            callee = #e_constructor{span = ConstructorSpan,
+                                                    namespace = ConstructorNamespace,
+                                                    name = ConstructorName}} ->
+                        ConstructorInfo = lookup_constructor(ConstructorSpan, ConstructorNamespace,
+                                                             ConstructorName, Env1),
+                        {{made, Callee}, "the field of " ++ constructor_text(ConstructorInfo, Env1),
+                         undefined, {positional, ConstructorInfo}};
+                    _ ->
+                        {"so " ++ Name ++ " is never called", Rule, Origin, none}
+                end,
             Check = fun({Index, Arg, ParamType}, Acc) ->
                         %% report §5.2: an argument is a place
+                        Frame = case Construction of
+                                    none -> {argument, TypedCallee, Args, Index, Spawned};
+                                    _ -> Construction
+                                end,
                         ArgPlace = #place{outcome = Outcome, expected = {type, ParamType},
-                                          frame = {argument, TypedCallee, Args, Index, Spawned}},
+                                          frame = Frame},
                         {TypedArg, _, Acc1} =
-                            check_expr(Arg, ParamType, Rule, Origin, placed(Arg, ArgPlace, Acc)),
+                            check_expr(Arg, ParamType, ArgRule, ArgOrigin,
+                                       placed(Arg, ArgPlace, Acc)),
                         {TypedArg, placed_argument(CalleeSpan, Arg, Index, Acc1)}
                     end,
             {TypedArgs, Env2} = lists:mapfoldl(Check, Env1,
@@ -6421,8 +6442,8 @@ is_reply_function(Expected, #env{type_state = TypeState}) ->
 
 %% Report §11.5, §6.6: a constructor of one positional field of type
 %% `Reply` called with no argument, where a function from a `Reply` is
-%% expected, is refused with the help that writes that function, `reply`
-%% its parameter.
+%% expected, is refused with the help that writes that function, which is
+%% the constructor alone (§5.6), as code there writes it.
 reply_lacking_call(#e_call{span = Span, pipe = false, args = [],
                            callee = #e_constructor{span = ConstructorSpan, namespace = Namespace,
                                                    name = Name, args = none}},
@@ -6434,10 +6455,9 @@ reply_lacking_call(#e_call{span = Span, pipe = false, args = [],
                 {{tfn, [Field], _, _}, TypeState} ->
                     case ern_types:resolve(Field, TypeState) of
                         {tcon, ['Reply'], [_]} ->
-                            Code = constructor_code(ConstructorInfo, Env),
                             fail(Span, constructor_text(ConstructorInfo, Env)
                                        ++ " takes 1 argument, not 0", [],
-                                 "write `fn(reply) = " ++ Code ++ "(reply)`");
+                                 "write `" ++ constructor_code(ConstructorInfo, Env) ++ "`");
                         _ ->
                             ok
                     end;
@@ -6740,7 +6760,10 @@ callee_name(#e_constructor{namespace = Namespace, name = Name, args = none}) ->
 callee_name(_) -> "the callee".
 
 %% Report §5.2, §11.5: the help of a call with the wrong number of
-%% arguments. Too few: there is no partial application. Too many to a
+%% arguments. Too few: there is no partial application. Two to `List.sort`
+%% (Appendix E.2): it orders by the elements' own `compare`, and
+%% `List.sortBy` by a key; the namespace `List` is taken (§4.2), so a
+%% callee that resolved to it is the standard library's. Too many to a
 %% function of one tuple of as many: the values are passed as the tuple.
 %% Any other: none, the message having said how many it takes.
 arity_help(Callee, _Name, ParamTypes, Args, Env) when length(Args) < length(ParamTypes) ->
@@ -6748,6 +6771,10 @@ arity_help(Callee, _Name, ParamTypes, Args, Env) when length(Args) < length(Para
         none -> "a call supplies all the arguments; there is no partial application";
         Lacking -> "a call supplies all the arguments; this one lacks " ++ code_list(Lacking)
     end;
+arity_help(#e_var{referent = #remote_declaration{namespace = ['List'], member_of = undefined,
+                                                 name = sort}},
+           _Name, _ParamTypes, [_, _], _Env) ->
+    "`List.sort` orders by the elements' own `compare`; `List.sortBy` orders by a key";
 arity_help(_Callee, Name, [ParamType], Args, #env{type_state = TypeState}) ->
     case ern_types:resolve(ParamType, TypeState) of
         {ttuple, Elements} when length(Elements) =:= length(Args) ->
@@ -7733,7 +7760,7 @@ infer_statements([#binding{span = BindingSpan, pattern = Pattern, annotation = A
                             annotation_type(Annotation, Env2#env.annotation_variables, Env2),
                         unify_at(BindingSpan, AnnotationType, PatternType,
                                  Env2#env{type_state = TypeState},
-                                 "the value does not have the declared type")
+                                 {pattern, "the value does not have the declared type", []})
                 end,
     Spans = {ern_ast:span(Pattern), ern_ast:span(Expr)},
     Bound = bound_names(Pattern),
@@ -8042,7 +8069,7 @@ agree({Name, ThisType}, Alternative, First, Bindings, Env) ->
     Label = atom_to_list(Name) ++ " is bound here at "
             ++ ern_types:format(FirstType, Env#env.type_state),
     unify_at(binds_at(Name, Alternative), FirstType, ThisType, Env,
-             "the alternatives must bind " ++ atom_to_list(Name) ++ " at one type",
+             {pattern, "the alternatives must bind " ++ atom_to_list(Name) ++ " at one type", []},
              {binds_at(Name, First), Label}).
 
 %% Where a pattern binds the variable Name.
@@ -8087,7 +8114,7 @@ infer_pattern(#p_constructor{span = Span, namespace = Namespace, name = Name,
         {positional, {positional, SubPattern}} ->
             {tfn, [FieldType], none, Constructed} = ConstructorType,
             {TypedSubPattern, SubType, Bindings, Env2} = infer_pattern(SubPattern, Env1),
-            Env3 = unify_at(Span, FieldType, SubType, Env2, "the field of " ++ Text),
+            Env3 = unify_at(Span, FieldType, SubType, Env2, {pattern, "the field of " ++ Text, []}),
             {Pattern#p_constructor{args = {positional, TypedSubPattern}, type = Constructed},
              Constructed, Bindings, Env3};
         {positional, {named, [#field_pattern{name = Field, pattern = #p_var{name = Field}}]}} ->
@@ -8137,7 +8164,8 @@ infer_pattern(#p_list{elements = Elements} = Pattern, Env) ->
                 Acc2 = case Origin of
                            undefined -> bound(ElementType, Type, Acc1);
                            _ -> unify_at(ern_ast:span(Element), ElementType, Type, Acc1,
-                                         "list elements must have one type", Origin)
+                                         {pattern, "list elements must have one type", []},
+                                         Origin)
                        end,
                 {{TypedElement, ElementBindings},
                  {Acc2, first_origin(Origin, Element, ElementType, Acc2)}}
@@ -8152,7 +8180,7 @@ infer_pattern(#p_cons{head = Head, tail = Tail} = Pattern, Env) ->
     {TypedTail, TailType, TailBindings, Env2} = infer_pattern(Tail, Env1),
     Type = {tcon, ['List'], [HeadType]},
     Env3 = unify_at(ern_ast:span(Tail), Type, TailType, Env2,
-                    "the tail of `::` must be a list of the head's type",
+                    {pattern, "the tail of `::` must be a list of the head's type", []},
                     {ern_ast:span(Head), "the head has type "
                                          ++ ern_types:format(HeadType, Env2#env.type_state)}),
     {Pattern#p_cons{head = TypedHead, tail = TypedTail, type = Type}, Type,
@@ -8203,7 +8231,7 @@ check_field_pattern(#field_pattern{span = FieldSpan, name = FieldName,
     FieldType = lists:nth(index_of(FieldName, Names), FieldTypes),
     {TypedSubPattern, SubType, SubBindings, Env1} = infer_pattern(SubPattern, Env),
     Env2 = unify_at(FieldSpan, FieldType, SubType, Env1,
-                    "the field " ++ atom_to_list(FieldName)),
+                    {pattern, "the field " ++ atom_to_list(FieldName), []}),
     {{FieldPattern#field_pattern{pattern = TypedSubPattern}, SubBindings}, Env2}.
 
 %% Report §5.9: an alternative after the first, of its type and binding its
@@ -8214,7 +8242,7 @@ check_alternative(Alternative, First, Type, Names, Env) ->
     Label = {ern_ast:span(First),
              "the first alternative has type " ++ ern_types:format(Type, Env1#env.type_state)},
     Env2 = unify_at(ern_ast:span(Alternative), Type, AlternativeType, Env1,
-                    "the alternatives of a clause must match one type", Label),
+                    {pattern, "the alternatives of a clause must match one type", []}, Label),
     AlternativeNames = lists:sort([Name || {Name, _} <- AlternativeBindings]),
     AlternativeNames =:= Names
         orelse alternatives_differ(ern_ast:span(Alternative), Names, AlternativeNames),
@@ -8692,16 +8720,21 @@ lookup_outside(Span, Name, Env) ->
         {{ok, QualifiedName}, _} -> session_global(QualifiedName, Name, Env);
         {error, #{[Name] := Scheme}} -> {Scheme, {prelude, [Name]}, Env};
         {error, _} ->
-            %% report §11.5: a name with a help of its own has it
-            %% (named_help/2); report §4.9: a type variable names a type,
-            %% and no value; report §11.5: `not`, `return`, `catch` and
-            %% `try` are another language's words
-            Help = case {named_help("name", [Name]),
+            %% report §11.5: a name that with its first letter in uppercase
+            %% is a constructor here has the help that writes it, in place
+            %% of any other (lowercase_constructor_help/4); a name with a
+            %% help of its own has it (named_help/2); report §4.9: a type
+            %% variable names a type, and no value; report §11.5: `not`,
+            %% `return`, `catch` and `try` are another language's words
+            Help = case {lowercase_constructor_help(Span, [], Name, Env),
+                         named_help("name", [Name]),
                          is_map_key(Name, Env#env.annotation_variables)} of
-                       {undefined, true} -> atom_to_list(Name) ++ " is a type variable of the"
-                                            " signature, which names a type and no value";
-                       {undefined, false} -> ern_ast:word_help(Name);
-                       {Named, _} -> Named
+                       {undefined, undefined, true} ->
+                           atom_to_list(Name) ++ " is a type variable of the signature, which"
+                           " names a type and no value";
+                       {undefined, undefined, false} -> ern_ast:word_help(Name);
+                       {undefined, Named, _} -> Named;
+                       {Constructor, _, _} -> Constructor
                    end,
             unknown_name(Span, Name, Help)
     end.
@@ -8710,7 +8743,7 @@ lookup_outside(Span, Name, Env) ->
 %% and where `a` is a type variable of the signature the help names
 %% `Io.show`, which writes the value under `needs a.show`, and not a
 %% member, which `show` is not.
-selection_operand(#e_var{namespace = [], name = Name} = Operand, Field, Env) ->
+selection_operand(#e_var{span = Span, namespace = [], name = Name} = Operand, Field, Env) ->
     try
         infer(Operand, Env)
     catch
@@ -8721,23 +8754,33 @@ selection_operand(#e_var{namespace = [], name = Name} = Operand, Field, Env) ->
                    Diagnostic#diagnostic{help = "`" ++ Variable ++ ".show` names nothing in a"
                                          " body; under `needs " ++ Variable ++ ".show`, write"
                                          " the value with `Io.show`"}});
-        throw:{type_error, #diagnostic{unknown_name = Name, help = undefined} = Diagnostic} ->
+        throw:{type_error, #diagnostic{unknown_name = Name, help = Help} = Diagnostic} ->
             %% report §11.5, §4.2: an unknown name before a field's
             %% selection, that with its first letter in uppercase makes a
             %% qualified name that names something here, was meant as a
             %% module's; one the check was given no module of is left to
-            %% the build, which reads the roots
-            [First | Rest] = atom_to_list(Name),
-            Capital = [string:to_upper(First) | Rest],
-            Hinted = case names_something(Capital, Field, Env) of
-                         true ->
-                             Diagnostic#diagnostic{
-                               help = "a module's name begins with an uppercase letter, `"
-                                      ++ Capital ++ "." ++ atom_to_list(Field) ++ "`"};
-                         false ->
-                             Diagnostic#diagnostic{lowercase_module = {Capital, Field}}
-                     end,
-            throw({type_error, Hinted})
+            %% the build, which reads the roots. Such a name is a
+            %% namespace's and no constructor's, so the help that writes a
+            %% constructor (lowercase_constructor_help/4) is none here,
+            %% `path.join` meaning `Path.join` beside the prelude's `Path`
+            case Help =:= undefined
+                 orelse Help =:= lowercase_constructor_help(Span, [], Name, Env) of
+                true ->
+                    Capital = capitalized(Name),
+                    Hinted = case names_something(Capital, Field, Env) of
+                                 true ->
+                                     Diagnostic#diagnostic{
+                                       help = "a module's name begins with an uppercase"
+                                              " letter, `" ++ Capital ++ "."
+                                              ++ atom_to_list(Field) ++ "`"};
+                                 false ->
+                                     Diagnostic#diagnostic{help = undefined,
+                                                           lowercase_module = {Capital, Field}}
+                             end,
+                    throw({type_error, Hinted});
+                false ->
+                    throw({type_error, Diagnostic})
+            end
     end;
 selection_operand(Operand, _Field, Env) ->
     infer(Operand, Env).
@@ -8958,6 +9001,26 @@ named_help("name", [show]) ->
     "a value as Ernest writes it is `Io.show`";
 named_help(_What, _QualifiedName) ->
     undefined.
+
+%% Report §11.5: the help of an unknown name Name under Namespace, `[]` for
+%% one unqualified, that with its first letter in uppercase is a
+%% constructor visible where it stands, `Counter.inc` beside `Counter.Inc`:
+%% the constructor as code there writes it; undefined for any other, a name
+%% that so is a type and no constructor among them. Visible is what a
+%% construction written there names (lookup_constructor/4), and a name no
+%% atom spells names no constructor.
+lowercase_constructor_help(Span, Namespace, Name, Env) ->
+    try lookup_constructor(Span, Namespace, list_to_existing_atom(capitalized(Name)), Env) of
+        ConstructorInfo -> "the constructor is `" ++ constructor_code(ConstructorInfo, Env) ++ "`"
+    catch
+        error:badarg -> undefined;
+        throw:{type_error, _} -> undefined
+    end.
+
+%% A name with its first letter in uppercase, as text: `Inc` of `inc`.
+capitalized(Name) ->
+    [First | Rest] = atom_to_list(Name),
+    [string:to_upper(First) | Rest].
 
 %% Report §2.3: a type name with its first letter in lowercase, where that
 %% makes a name and no reserved word, `total` of `Total`; none where not.
@@ -9239,7 +9302,8 @@ bound(Expected, Actual, #env{type_state = TypeState} = Env) ->
 %% another, is the mismatch.
 %% Rule, which the message opens with, may carry its own help line,
 %% {help, Text, Help}, as a recursive call's does, the names a pattern
-%% binds, {pattern, Text, Bound}, which the types printed do not use, or
+%% binds, {pattern, Text, Bound}, which the types printed do not use and
+%% which marks the found type a pattern's (found/1), or
 %% the names a callee's declaration gives the variables of its instance,
 %% {named, Rule, Named}, under which the types print (callee_signature/4).
 unify_at(Span, Expected, Actual, #env{type_state = TypeState, rigid = Rigid} = Env, Rule,
@@ -9263,7 +9327,8 @@ unify_at(Span, Expected, Actual, #env{type_state = TypeState, rigid = Rigid} = E
         {error, Reason} ->
             Printing = ern_types:named_as_declared(Named, TypeState),
             Help = case RuleHelp of
-                       undefined -> mismatch_help(Reason, Expected, Actual, Printing, Env);
+                       undefined -> mismatch_help(Reason, found(Rule), Expected, Actual, Printing,
+                                                  Env);
                        _ -> RuleHelp
                    end,
             fail(Span, unify_message(RuleText, Reason, Expected, Actual, Taken, Printing),
@@ -9276,6 +9341,11 @@ rule_parts({named, Rule, Named}) ->
 rule_parts({help, Text, Help}) -> {Text, Help, [], #{}};
 rule_parts({pattern, Text, Bound}) -> {Text, undefined, Bound, #{}};
 rule_parts(Text) -> {Text, undefined, [], #{}}.
+
+%% What a mismatch's found type is the type of: a pattern's, where Rule is
+%% a pattern's, and else a value's.
+found({pattern, _, _}) -> pattern;
+found(_) -> value.
 
 %% Report §11.5: the names a pattern binds, which a type the message prints
 %% beside it does not give its variables.
@@ -9323,13 +9393,20 @@ rigid_help(Rigid, TypeState) ->
     end.
 
 %% Report §11.5: a mismatch's help line, the part in which the types
-%% differ, or, where they differ whole, the constructor that mends it.
-mismatch_help({none_vs_mailbox, _}, Expected, Actual, TypeState, _Env) ->
+%% differ, or, where they differ whole, the constructor that mends it, or,
+%% where Found says the found type is a value's, the `Right` or the `Some`
+%% the value is in.
+mismatch_help({none_vs_mailbox, _}, _Found, Expected, Actual, TypeState, _Env) ->
     effect_help(Expected, Actual, TypeState);
-mismatch_help(Reason, Expected, Actual, TypeState, Env) ->
+mismatch_help(Reason, Found, Expected, Actual, TypeState, Env) ->
     case differing_help(Reason, Expected, Actual, TypeState) of
-        undefined -> constructor_help(Reason, Expected, Actual, Env);
-        Help -> Help
+        undefined ->
+            case {constructor_help(Reason, Expected, Actual, Env), Found} of
+                {undefined, value} -> inside_help(Reason, Expected, Actual, Env);
+                {Help, _} -> Help
+            end;
+        Help ->
+            Help
     end.
 
 %% Report §11.5, §3.9: where the types differ inside another type only at
@@ -9426,6 +9503,47 @@ constructor_help({mismatch, _, _}, Expected, Actual,
     end;
 constructor_help(_, _, _, _) -> undefined.
 
+%% Report §11.5: where the whole types differ, and the found type is an
+%% `Either` whose second argument, or an `Optional` whose argument, is the
+%% expected type, the help says where the value is: in the `Right`, to be
+%% taken out with a `match` or with `<-` in a function that answers an
+%% `Either`, and in the `Some` the same. The argument is the expected type
+%% where it unifies with it and binds no annotation's variable (§3.9); an
+%% expected type that is a variable alone, an `Either` or an `Optional` has
+%% no such help, and neither has an argument that is a variable alone,
+%% `None`'s or `Left(e)`'s, which holds no value.
+inside_help({mismatch, _, _}, Expected, Actual, #env{type_state = TypeState, rigid = Rigid}) ->
+    Whole = {ern_types:substitute(Expected, TypeState), ern_types:substitute(Actual, TypeState)},
+    case {ern_types:mismatch_pair(Expected, Actual, TypeState), inside(Whole)} of
+        {Whole, {Value, Constructor, Sum}} ->
+            IsInside = case ern_types:unify(Value, Expected, TypeState) of
+                           {ok, TypeState1} -> rigid_kept(Rigid, TypeState1);
+                           {error, _} -> false
+                       end,
+            case IsInside of
+                true -> "the value is in the `" ++ Constructor ++ "`: take it out with a `match`,"
+                        " or with `<-` in a function that answers an `" ++ Sum ++ "`";
+                false -> undefined
+            end;
+        _ ->
+            undefined
+    end;
+inside_help(_, _, _, _) -> undefined.
+
+%% The value a found type holds where an expected one is wanted, of the
+%% whole types substituted: the `Either`'s second argument, with its
+%% constructor and its type's name, and the `Optional`'s argument; none
+%% where the expected type is a variable alone, an `Either` or an
+%% `Optional`, or the argument a variable alone.
+inside({{tvar, _}, _}) -> none;
+inside({{tcon, ['Either'], _}, _}) -> none;
+inside({{tcon, ['Optional'], _}, _}) -> none;
+inside({_, {tcon, ['Either'], [_, {tvar, _}]}}) -> none;
+inside({_, {tcon, ['Either'], [_, Value]}}) -> {Value, "Right", "Either"};
+inside({_, {tcon, ['Optional'], [{tvar, _}]}}) -> none;
+inside({_, {tcon, ['Optional'], [Value]}}) -> {Value, "Some", "Optional"};
+inside(_) -> none.
+
 %% Whether the constructor of Scheme, a function of one field, makes the
 %% type Expected of a value of the type Actual.
 is_wrapped(Scheme, Expected, Actual, Rigid, TypeState) ->
@@ -9482,22 +9600,27 @@ unknown_name(Span, Name, Help) ->
 
 %% Report §11.2: a qualified name that names nothing in scope, its
 %% namespace kept for the shell, which names the `:load` that would put
-%% its module in scope. Report §11.5: a name with a help of its own has it
-%% (named_help/2), which no job's or shell's help replaces, since each
-%% stands where no help does; the help that names the nearest name of
-%% What's kind its namespace exports is kept beside, for where no other
-%% help stands.
+%% its module in scope. Report §11.5: a name that with its first letter in
+%% uppercase is a constructor there has the help that writes the
+%% constructor (lowercase_constructor_help/4), and else a name with a help
+%% of its own has it (named_help/2), which no job's or shell's help
+%% replaces, since each stands where no help does; the help that names the
+%% nearest name of What's kind its namespace exports is kept beside, for
+%% where no other help stands.
 -spec unknown(ern_diagnostic:position() | ern_diagnostic:span(), string(), [atom()], env()) ->
           no_return().
 unknown(Span, What, QualifiedName, Env) ->
     Namespace = lists:droplast(QualifiedName),
+    Name = lists:last(QualifiedName),
+    Help = case What =:= "name" andalso lowercase_constructor_help(Span, Namespace, Name, Env) of
+               Constructor when is_list(Constructor) -> Constructor;
+               _ -> named_help(What, QualifiedName)
+           end,
     throw({type_error,
            #diagnostic{span = ern_diagnostic:span(Span),
                        message = "unknown " ++ What ++ " " ++ ern_namespace:text(QualifiedName),
-                       help = named_help(What, QualifiedName),
-                       unknown_namespace = Namespace,
-                       nearest_help = nearest_help(What, Namespace, lists:last(QualifiedName),
-                                                   Env)}}).
+                       help = Help, unknown_namespace = Namespace,
+                       nearest_help = nearest_help(What, Namespace, Name, Env)}}).
 
 %% Report §11.5: the help that names the name of What's kind Namespace
 %% exports that is nearest to Name: the most similar by the host's

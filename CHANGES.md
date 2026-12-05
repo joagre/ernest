@@ -66,9 +66,11 @@ What changed:
 - The listing of a directory's documents named `_index.md`, and a root module `Index` documented as any other: §11.4.
 - A parameter written as a pattern named by its `as` in a signature and in the help of a call short of it, and `:doc` and `Shift-Tab` writing one with no `as` as its page does: §11.2, §11.4, §11.5.
 - The helps of a first slip, of `String.take`, `Bytes.take`, `List.takeWhile`, `List.dropWhile` and a bare `show`, the lambda's help wherever the lambda fits, and the refusals of a field of a private type and of a fill of a member: §11.5.
+- The helps of a clause without its `|`, of a `<>` in a pattern, of `p.0`, of a constructor written in lowercase, of a value still in its `Either` or its `Optional`, of `List.sort` given a second argument and of a request whose only field is its `Reply`: §11.5.
 - The help of an `import` or an `open` written after an operator, `1 + import List`, and a nearest name's help offering no namespace of the session's, `$Input1_1`: §11.5.
 - `ern format` writing a field given or matched by its own name as a pun, and a head's result type on a line of its own where it does not fit beside its parameters: §11.6.
 - A package installed once by `ern install`, used in any directory with no manifest: §11.9.
+- `ern install` with no argument saying that no package is installed, its copy of a directory passing over a name that begins with a dot, a run's refusal of a module of a package not built ending as the build's, and a build removing a stale `.erc` at a named package's namespace: §11.9.
 - `ern unpack` saying a link it removes, `removed the link lib/epx`: §11.9.
 - A read of standard input whose caller ended or restarted dropped: §12.1.
 - A peer's name holding none of the fourteen characters, and a node whose carrier cannot start saying `the node did not start`: §12.5.
@@ -77,7 +79,7 @@ What changed:
 ### The library
 
 - A foreign value written as its term, an `Other(text)` on one line, and a log line under `Test.capture` with no time: Appendix E.1, Appendix E.24.
-- `String.lines` splitting by the bytes, and `endsWith` and `stripSuffix` counting back from the text's end: Appendix E.5.
+- `String.lines` splitting by the bytes, and `endsWith` and `stripSuffix` reading from the text's end: Appendix E.5.
 - `Char.isAsciiLetter`: Appendix E.6.
 - `Fs.open`, `Fs.readAt`, `Fs.statOpen` and `Fs.close` in place of `Fs.readRange`, and `Fs.sync`: Appendix E.17.
 - The `Forever` forms answering `Left(Closed)`, a read or an accept whose caller ended or restarted dropped, and `Os.run` killing its program at its caller's restart: Appendix E.18, Appendix E.23.
@@ -91,7 +93,7 @@ What changed:
 - `Os.getEnv` in place of `Os.environment`: Appendix E.23.
 - `Test.equal`'s failure where the two texts are the same, `got another value written the same`: Appendix E.24.
 - `Http` leaving the toolchain's libraries for the package `http`: Appendix G, Appendix G.11.
-- `Markdown.located`, and a tag's first letter an ASCII letter: Appendix G.2.
+- `Markdown.located`, a tag's first letter an ASCII letter, and `parse` taking time that grows with a list's items and not with their square: Appendix G.2.
 - `Markdown.text`, the inlines' plain text: Appendix G.2.
 - `Uri.percentEncode` and `Uri.percentDecode` in place of `Uri.encode` and `Uri.decode`: Appendix G.12.
 - `Regex`, a library over the host's `re`, whose pattern matches code points: Appendix G.13.

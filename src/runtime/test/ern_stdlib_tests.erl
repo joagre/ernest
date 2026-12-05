@@ -453,9 +453,36 @@ string_strip_test() ->
     ?assertEqual('None', Suffix(<<"xe\x{301}"/utf8>>, <<"\x{301}"/utf8>>)),
     ?assertEqual('None', Suffix(<<"a\r\n">>, <<"\n">>)).
 
+%% report Appendix E.5, and CLAUDE.md's *What the user wants of Ernest*:
+%% `stripSuffix` compares the bytes and finds once whether a grapheme
+%% begins where its suffix does, so that on a text with no ASCII its work
+%% grows with the text, not with the text times the suffix's graphemes. The
+%% work is the host's count of the caller's reductions, for a text whose
+%% last tenth is the suffix and for one four times as long: the product
+%% grows sixteen times, the text four, and the bound is eight. A regression
+%% test, seen failing on the code that counted the suffix back a grapheme
+%% at a time, each split from the text's start (the log's *What Got Slower,
+%% and the Bench's Row*)
+string_strip_suffix_reads_once_test_() ->
+    {timeout, 60, fun() ->
+                      One = strip_suffix_reductions(2000),
+                      ?assert(strip_suffix_reductions(8000) < 8 * One)
+                  end}.
+
+%% The reductions of `stripSuffix` over Count ideographs, the last tenth of
+%% them the suffix.
+strip_suffix_reductions(Count) ->
+    Strip = (ern_named:functions('ern@string'))(stripSuffix),
+    Text = binary:copy(<<"日"/utf8>>, Count),
+    Suffix = binary:copy(<<"日"/utf8>>, Count div 10),
+    {reductions, Before} = erlang:process_info(self(), reductions),
+    {'Some', _} = Strip(Text, Suffix),
+    {reductions, After} = erlang:process_info(self(), reductions),
+    After - Before.
+
 %% report Appendix E.5: `lines` splits the bytes over a function of the
-%% host's, and `stripSuffix` counts its suffix back from the text's end
-%% over the private last grapheme, and each answers as it did when `lines`
+%% host's, and `stripSuffix` finds where its suffix begins from the text's
+%% end over a private primitive, and each answers as it did when `lines`
 %% split the graphemes and `stripSuffix` sliced the text from its start,
 %% the old definitions written here over `split`, `slice` and `size`: for
 %% the cases named, and for every text of up to three pieces from places

@@ -170,9 +170,9 @@ export fn startsWith(text : String, prefix : String) : Bool =
     slice(text, 0, size(prefix)) == prefix
 
 /// `true` when `text` ends with `suffix`, as whole graphemes. Every string ends
-/// with the empty string. It reads back from the text's end, for each grapheme
-/// of the suffix as far as the nearest ASCII character before it, or to the
-/// text's start where there is none.
+/// with the empty string. Where the text's bytes end with the suffix's, it
+/// reads back from where the suffix begins as far as the nearest ASCII
+/// character, or to the text's start where there is none.
 export fn endsWith(text : String, suffix : String) : Bool =
     Optional.isSome(stripSuffix(text, suffix))
 
@@ -201,9 +201,10 @@ export fn stripPrefix(text : String, prefix : String) : Optional(String) =
         None
 
 /// The text before `suffix`, or `None` where `text` does not end with it, as
-/// whole graphemes. Every string ends with the empty string. It reads back
-/// from the text's end, for each grapheme of the suffix as far as the nearest
-/// ASCII character before it, or to the text's start where there is none.
+/// whole graphemes. Every string ends with the empty string. Where the text's
+/// bytes end with the suffix's, it reads back from where the suffix begins as
+/// far as the nearest ASCII character, or to the text's start where there is
+/// none.
 ///
 /// ### Examples
 ///
@@ -214,20 +215,21 @@ export fn stripPrefix(text : String, prefix : String) : Optional(String) =
 ///
 /// since 0.10.0
 export fn stripSuffix(text : String, suffix : String) : Optional(String) =
-    // Report Appendix E.5: the suffix's graphemes, counted back from its
-    // end, are the text's last ones where the suffix begins where a
-    // grapheme of the text does; the bytes are compared before the text's
-    // last grapheme is found
-    match lastGrapheme(suffix) {
-        None ->
-            Some(text)
-      | Some(#(suffixRest, last)) ->
-            if Bytes.endsWith(toUtf8(text), toUtf8(last)) then match lastGrapheme(text) {
-                Some(#(rest, textLast)) when textLast == last -> stripSuffix(rest, suffixRest)
-              | _ -> None
-            } else
-                None
-    }
+    // Report Appendix E.5: where the text's bytes end with the suffix's,
+    // the suffix's graphemes are the text's last ones where a grapheme of
+    // the text begins where the suffix does, since from that boundary on
+    // the text's graphemes are the suffix's own
+    if Bytes.endsWith(toUtf8(text), toUtf8(suffix)) then
+        beforeGrapheme(text, Bytes.size(toUtf8(text)) - Bytes.size(toUtf8(suffix)))
+    else
+        None
+
+// Report Appendix E.5: the string before a byte's offset where a grapheme
+// of the string begins there, the graphemes stepped from the nearest ASCII
+// byte before the offset, a primitive since graphemes are the host's (E.0
+// rule 1).
+foreign fn beforeGrapheme(text : String, offset : Int) : Optional(String) =
+    "ern_string:before_grapheme/2"
 
 /// `text` with each occurrence of `old` replaced by `new`. Occurrences are
 /// found from the left and do not overlap, so `replace("aaa", "aa", "b")` is

@@ -661,8 +661,10 @@ fn spaced(start : Optional(Int), mark : Char, size : Int, rest : List(Char)) : O
 }
 
 // A list is its items while each begins with a marker of the same kind,
-// `number` the number of the line the next item would begin at and
-// `leaves` the blocks that hold no block in the items read.
+// `number` the number of the line the next item would begin at, and
+// `items` the items read and `leaves` the blocks that hold no block in
+// them, each last first, so that a list's work grows with its items and not
+// with their square.
 fn listed(lines : List(String),
           number : Int,
           first : Marker,
@@ -677,8 +679,8 @@ fn listed(lines : List(String),
                     let text = String.drop(expanded, column);
                     let #(body, later) = itemLines(rest, column, [text]);
                     let #(item, itemLeaves) = blocks(body, number);
-                    let more = items <> [item];
-                    let moreLeaves = leaves <> itemLeaves;
+                    let more = item :: items;
+                    let moreLeaves = List.reverse(itemLeaves) <> leaves;
                     let following = number + List.size(body);
                     match later {
                         next :: _ when isBlank(next) -> {
@@ -705,12 +707,16 @@ fn listed(lines : List(String),
             listOf(first, items, leaves, number, [])
     }
 
+// A list of the items and their leaves, each read last first.
 fn listOf(marker : Marker,
           items : List(List(Block)),
           leaves : List(#(Int, Block)),
           next : Int,
           later : List(String)) : Opened =
-    Opened(block = Items(start = marker.start, =items), =leaves, =next, =later)
+    Opened(block = Items(start = marker.start, items = List.reverse(items)),
+           leaves = List.reverse(leaves),
+           =next,
+           =later)
 
 // Two markers of one kind: both bullets or both numbers, of one character.
 fn sameKind(marker : Marker, first : Marker) : Bool =

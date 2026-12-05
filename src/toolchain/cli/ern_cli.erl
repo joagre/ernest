@@ -2826,9 +2826,11 @@ placed(Root, File, Beam, Namespace) ->
 %% program's load and a node's start alike (§8.7). One the path lacks is
 %% named with the module that uses it, `no module Util, which Main uses, on
 %% the load path`; report §8.7: and, for a node, with the rule that makes a
-%% module the program does not use its need, after a semicolon. The
-%% program's own load comes first, so a module its reach lacks is refused
-%% with the program's text.
+%% module the program does not use its need, after a semicolon; report
+%% §11.9: and last, where the module stands at the namespace of an
+%% installed package not built, the ending that names `ern install`
+%% (ern_build:not_built/2). The program's own load comes first, so a module
+%% its reach lacks is refused with the program's text.
 compiled_file(Namespace, Waiting, LoadPath, Reader) ->
     Path = ern_namespace:module_path(Namespace),
     Relative = Path ++ ".erc",
@@ -2842,7 +2844,8 @@ compiled_file(Namespace, Waiting, LoadPath, Reader) ->
             end;
         [] ->
             ern_build:fail(["no module ", ern_namespace:text(Namespace), used_by(Waiting),
-                            " on the load path", read_by(Reader)])
+                            " on the load path", read_by(Reader),
+                            ern_build:not_built(Path, LoadPath)])
     end.
 
 used_by([]) -> "";

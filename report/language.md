@@ -669,7 +669,9 @@ Strict, left to right, arguments before the call. A callee is evaluated before i
 
 `f(x, y)` supplies all arguments. A call with the wrong number of arguments is a type error at the call; a call never yields a partially applied function. An expression whose value is a function can be called directly, `makeAdder(3)(4)`.
 
-A call, a pipe's among them (§5.7), is known never to return where it is of a name that a `fn`, a `foreign fn`, a top-level `let` or a block's `let` of a lambda binds, written outside the group inferred with it (§3.9), and the name's result is `Never` or a type variable the name is generalized over that stands nowhere else in its type, as `fault`'s is (§9.6). Such a call is an error where it is given as an argument of a call or a constructor, as a callee, as an operand of an operator but the right one of `&&` and `||`, as an element of a tuple, a list or a bitstring, or as a field's value or the base of an update (§5.6). With `fn tick(n : Int) = tick(n + 1)`, `spawn(tick(0))` is refused, and `spawn(fn() = tick(0))` starts the process.
+A call, a pipe's among them (§5.7), is known never to return where it is of a name that a `fn`, a `foreign fn`, a top-level `let` or a block's `let` of a lambda binds, written outside the group inferred with it (§3.9), and the name's result is `Never` or a type variable the name is generalized over that stands nowhere else in its type, as `fault`'s is (§9.6).
+
+Such a call is an error where it is given as an argument of a call or a constructor, as a callee, as an operand of an operator but the right one of `&&` and `||`, as an element of a tuple, a list or a bitstring, or as a field's value or the base of an update (§5.6). It is none as a scrutinee, an `if`'s condition, a guard, the time of an `after`, a segment's `size`, a `let`'s initializer or a statement. With `fn tick(n : Int) = tick(n + 1)`, `spawn(tick(0))` is refused, and `spawn(fn() = tick(0))` starts the process.
 
 ### 5.3 Lambda
 

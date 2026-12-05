@@ -113,6 +113,42 @@ prelude_type_members_test() ->
     ?assert(lists:member('Int.+', Keys)),
     ?assertNot(lists:member(compare, Keys)).
 
+%% report Appendix G.2, and CLAUDE.md's *What the user wants of Ernest*: the
+%% work of `Markdown.parse`, which every page is read with, grows with a
+%% list's items and not with their square. The work is the host's count of
+%% the reductions of the parse, for a list of 1,000 items and for eight
+%% times as many. Work that grows with the items grows eight times. The host
+%% charges an append a reduction for some twenty elements it copies, so a
+%% square of copies is a small part of the reductions at these sizes, and
+%% grew them near ten times; the bound is a tenth over eight. A regression
+%% test, seen to fail without the mend: each item was appended to the items
+%% read and its leaves to theirs
+list_parse_without_a_square_test_() ->
+    {timeout, 60, fun() ->
+                      One = list_reductions(1000),
+                      ?assert(list_reductions(8000) < 8.8 * One)
+                  end}.
+
+%% The reductions of `Markdown.parse` over a list of Count items, `- a`
+%% each, which it reads as one list of them, in a run's process of its own,
+%% whose error handler loads the units the parse calls at their first call
+%% (report §11.2); a list of one item makes those calls before the count
+%% begins.
+list_reductions(Count) ->
+    Self = self(),
+    Text = binary:copy(<<"- a\n">>, Count),
+    ok = ern_rt:run_main(
+           fun() ->
+               {Parse, 1} = ern_code:function('ern@markdown', ['Markdown', parse]),
+               [{'Items', 'None', [_]}] = apply('ern@markdown', Parse, [<<"- a\n">>]),
+               {reductions, Before} = erlang:process_info(self(), reductions),
+               [{'Items', 'None', Items}] = apply('ern@markdown', Parse, [Text]),
+               {reductions, After} = erlang:process_info(self(), reductions),
+               Count = length(Items),
+               Self ! {reductions, After - Before}
+           end, <<"main">>, ern_helpers:quiet()),
+    ern_waits:wait(reductions).
+
 %% A page's headings of level two, in order.
 headings(Page) ->
     [Line || Line <- binary:split(Page, <<"\n">>, [global]),

@@ -233,12 +233,21 @@ built_tree(Job, Path, {SourceRoot, BuildRoot, IsRootGiven}, LoadPath, Emit, Erro
                           false -> {Found, []}
                       end,
     SetAside = set_aside_installed_stdlib(SourceRoot),
+    %% report §11.9: a build, which writes its modules, removes a stale
+    %% compiled module it meets at a named package's namespace outside that
+    %% package's build, saying so with the flag or without (§11.1); `ern
+    %% doc`, which removes none, passes over it (built_found/3)
+    Removed = case Emit of
+                  {memory, _} -> none;
+                  _ -> saying(ErrorDevice)
+              end,
     try
         %% report §11.1: a module outside the source root is found under
         %% build-root, then under each --load-path root
         {Parsed, Refused, ParseFailed} =
-            refused_hiding(Modules, parse_all(Modules, SourceRoot, DependencyRoots), SourceRoot,
-                           DependencyRoots),
+            refused_hiding(Modules, parsed_without_stale(Modules, SourceRoot, DependencyRoots,
+                                                         Removed),
+                           SourceRoot, DependencyRoots),
         Unparsed = Misnamed ++ Refused ++ Held ++ ParseFailed,
         %% report §11.1: the library's own modules depend on each other as
         %% ordinary modules do, and record no hash of it
@@ -253,8 +262,11 @@ built_tree(Job, Path, {SourceRoot, BuildRoot, IsRootGiven}, LoadPath, Emit, Erro
             ++ [Namespace || {Namespace, _, _} <- Misnamed, is_list(Namespace)],
         Outside = fun(Namespace) ->
                       case lists:member(Namespace, BuildNamespaces) of
-                          true -> [];
-                          false -> recorded_uses(Namespace, DependencyRoots, SourceRoot, Say)
+                          true ->
+                              [];
+                          false ->
+                              _ = stale_removed(Namespace, DependencyRoots, SourceRoot, Removed),
+                              recorded_uses(Namespace, DependencyRoots, SourceRoot, Say)
                       end
                   end,
         {Failed, Compiled} = built(order(Parsed, Outside), Unparsed,
@@ -274,6 +286,41 @@ built_tree(Job, Path, {SourceRoot, BuildRoot, IsRootGiven}, LoadPath, Emit, Erro
     after
         put_back(SetAside)
     end.
+
+%% Report §11.9, §11.1, §4.2: every module parsed, as parse_all/3 parses
+%% them, a build's once it has removed each stale compiled module at a
+%% named package's namespace outside that package's build that one of them
+%% uses (stale_removed/4), which its parse found; parsed again where one
+%% was removed, so that each name resolves where the file is not, to the
+%% package's build or to no module. Removed is none for a job that removes
+%% none.
+parsed_without_stale(Modules, SourceRoot, DependencyRoots, Removed) ->
+    {Parsed, _} = Result = parse_all(Modules, SourceRoot, DependencyRoots),
+    Own = [Namespace || #build_module{namespace = Namespace} <- Modules],
+    Used = lists:usort([Dependency || #build_module{dependencies = Dependencies} <- Parsed,
+                                      Dependency <- Dependencies]) -- Own,
+    case lists:member(true, [stale_removed(Dependency, DependencyRoots, SourceRoot, Removed)
+                             || Dependency <- Used]) of
+        true -> parse_all(Modules, SourceRoot, DependencyRoots);
+        false -> Result
+    end.
+
+%% Report §11.9, §11.1: each stale compiled module of Namespace a build
+%% meets outside its named package's build, before the module is found
+%% (stale_found/3), removed and said by Removed, as the cleanup removes
+%% and says one (sweep/4); whether one was. A removal the host refuses
+%% refuses the build with its reason (delete/1).
+stale_removed(_Namespace, _LoadPath, _SourceRoot, none) ->
+    false;
+stale_removed(_Namespace, #load_path{named = []}, _SourceRoot, _Removed) ->
+    false;
+stale_removed(Namespace, LoadPath, SourceRoot, Removed) ->
+    {Stale, _} = stale_found(Namespace, LoadPath, SourceRoot),
+    lists:foreach(fun({_, File}) ->
+                      ok = delete(File),
+                      Removed(["removed ", shown(File)])
+                  end, Stale),
+    Stale =/= [].
 
 %% Whether a module's failure is its own, and not that it was left
 %% uncompiled since a module it uses failed (built/4).
@@ -683,12 +730,13 @@ package_at(Path, Named) ->
         Package -> Package
     end.
 
-%% Report §11.9: the ending of a refusal of a module found nowhere, §11.5's
-%% or the shell's (§11.2), at the path Path, `epx` or `epx/window`, where
-%% it stands at the namespace of a named package of the installation's
-%% package whose build is not there, `; epx 0.3.0 is installed and not
-%% built; ern install builds it`, the version its entry gives; none, the
-%% empty text, for any other, a project's package among them.
+%% Report §11.9: the ending of a refusal of a module found nowhere, §11.5's,
+%% the shell's or a run's (§11.2), at the path Path, `epx` or `epx/window`,
+%% where it stands at the namespace of a named package of the
+%% installation's package whose build is not there, `; epx 0.3.0 is
+%% installed and not built; ern install builds it`, the version its entry
+%% gives; none, the empty text, for any other, a project's package among
+%% them.
 -spec not_built(file:filename(), load_path()) -> string().
 not_built(Path, #load_path{named = Named}) ->
     case package_at(Path, Named) of
@@ -2312,8 +2360,9 @@ type_names(_, Acc) ->
 %% and one whose source the source root holds under the build directory
 %% alone, and report §11.9: a named package's under its build, one found
 %% under any other root refused as a .erc of another module is, with the
-%% same effect (compiled_found/3, found_out_of_place/4). A stale .erc is
-%% no module. User is the module that uses it, which a refusal names.
+%% same effect (found_by/4), but a stale one, which a build removes.
+%% A stale .erc is no module. User is the module that uses it, which a
+%% refusal names.
 %% Reader is the job that reads it: a build's, `{build, IsRootGiven}`,
 %% refuses a .erc whose source the source root holds and has changed since
 %% it was compiled, and a .erc of another module with the advice of a
@@ -2327,16 +2376,12 @@ dependency_interface(User, Dependency, Interfaces,
     case Interfaces of
         #{Dependency := Interface} -> {Dependency, Interface};
         _ ->
-            {Dir, Erc} = case compiled_found(Dependency, DependencyRoots, SourceRoot) of
+            {Dir, Erc} = case found_by(Reader, Dependency, DependencyRoots, SourceRoot) of
                              none ->
                                  Relative = ern_namespace:module_path(Dependency) ++ ".erc",
                                  {BuildRoot, filename:join(BuildRoot, Relative)};
-                             {Root, File} = Found ->
-                                 case found_out_of_place(Root, File, Dependency,
-                                                         DependencyRoots) of
-                                     none -> Found;
-                                     Refusal -> fail(Refusal)
-                                 end
+                             Found ->
+                                 Found
                          end,
             Name = ern_namespace:text(Dependency),
             Missing = ["no module ", Name, ", which ", ern_namespace:text(User), " uses: "],
@@ -2364,6 +2409,33 @@ dependency_interface(User, Dependency, Interfaces,
                         none ->
                             fail([Missing, shown(Erc), ": ", Error, compile_advice(Reader, Name)]);
                         Cycle -> fail(module_cycle(Cycle))
+                    end
+            end
+    end.
+
+%% Report §11.9: the compiled form of a dependency, Namespace, as the job
+%% Reader finds it, one outside its named package's build refused
+%% (found_out_of_place/4): a build's and `ern doc`'s pass over such a one
+%% that is stale (built_found/3), which a build has removed, and `ern doc`
+%% takes it only where no root after it holds the module, to refuse it as
+%% stale (§11.1); the shell's takes the first found (compiled_found/3).
+found_by(Reader, Namespace, LoadPath, SourceRoot) ->
+    Found = case Reader of
+                {build, _} -> built_found(Namespace, LoadPath, SourceRoot);
+                shell -> compiled_found(Namespace, LoadPath, SourceRoot)
+            end,
+    case Found of
+        none ->
+            none;
+        {Root, File} ->
+            case found_out_of_place(Root, File, Namespace, LoadPath) of
+                none ->
+                    Found;
+                Refusal ->
+                    case Reader =/= shell
+                         andalso is_stale_module(File, Namespace, Root, SourceRoot) of
+                        true -> Found;
+                        false -> fail(Refusal)
                     end
             end
     end.
@@ -2461,6 +2533,49 @@ compiled_found(Namespace, LoadPath, GivenRoot) ->
              end,
     first_holding(Path ++ ".erc", Looked).
 
+%% Report §11.9, §11.1: the compiled form a build or `ern doc` takes for
+%% Namespace, as compiled_found/3 finds it, but each one found outside its
+%% named package's build that holds the module and is stale is passed
+%% over, which a build has removed (stale_removed/4); the first such where
+%% no root after them holds the module, which `ern doc` refuses as stale. A
+%% compiled module there that is not stale is refused by the job that
+%% takes it (found_out_of_place/4), and so is one that holds another
+%% module, its namespace tested before its staleness.
+built_found(Namespace, LoadPath, SourceRoot) ->
+    case stale_found(Namespace, LoadPath, SourceRoot) of
+        {[First | _], none} -> First;
+        {_, Found} -> Found
+    end.
+
+%% The stale compiled modules of Namespace found outside its named
+%% package's build, each with its root, in the load path's order, before
+%% the compiled form found after them, or none.
+stale_found(Namespace, #load_path{roots = Roots} = LoadPath, SourceRoot) ->
+    case compiled_found(Namespace, LoadPath, SourceRoot) of
+        {Root, File} = Found ->
+            case found_out_of_place(Root, File, Namespace, LoadPath) =/= none
+                andalso is_stale_module(File, Namespace, Root, SourceRoot) of
+                true ->
+                    Further = LoadPath#load_path{roots = lists:delete(Root, Roots)},
+                    {Stale, After} = stale_found(Namespace, Further, SourceRoot),
+                    {[Found | Stale], After};
+                false ->
+                    {[], Found}
+            end;
+        none ->
+            {[], none}
+    end.
+
+%% Whether File, under the root Root, is a compiled module of Namespace
+%% that is stale (gone/3).
+is_stale_module(File, Namespace, Root, SourceRoot) ->
+    case read_erc(File) of
+        {ok, #{interface := #interface{namespace = Namespace}} = Chunk} ->
+            gone(Chunk, Root, SourceRoot) =/= false;
+        _ ->
+            false
+    end.
+
 %% The build root, the load path's first root, where it provides a module
 %% that is no named package's: none where it is a named package's build.
 build_root_of(#load_path{roots = [BuildRoot | _], named = Named}) ->
@@ -2485,7 +2600,7 @@ first_holding(Relative, Roots) ->
 %% own uses it. A build's order reads each such module here, first and
 %% once, so Say says it here (report §11.1, --verbose).
 recorded_uses(Namespace, DependencyRoots, SourceRoot, Say) ->
-    case compiled_found(Namespace, DependencyRoots, SourceRoot) of
+    case built_found(Namespace, DependencyRoots, SourceRoot) of
         {Dir, Erc} ->
             case found_out_of_place(Dir, Erc, Namespace, DependencyRoots) =:= none
                 andalso read_erc(Erc) of

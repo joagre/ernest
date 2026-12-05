@@ -67,7 +67,10 @@ package() ->
     end.
 
 %% Report §11.9: whether the job may write the directory at Path, as the
-%% host's access test answers, or the host's reason where it may not.
+%% host's test of access answers: `permission denied` where it says the
+%% directory may not be written, whatever the cause, a file system mounted
+%% read-only among them, and the host's reason where the directory's
+%% information cannot be read.
 -spec may_write({'Path', binary()}) -> {'Right', 'Unit'} | {'Left', binary()}.
 may_write({'Path', Path}) ->
     case file:read_file_info(Path) of

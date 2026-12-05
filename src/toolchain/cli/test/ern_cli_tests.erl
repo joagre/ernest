@@ -10904,7 +10904,9 @@ package_namespace_lookup() ->
 %% module too: by `ern build` and `ern doc` of a module that uses it, which
 %% fail that file alone, and by `ern run`, `ern test` and `ern shell` given
 %% a file, before anything runs; under the root of the module built or run,
-%% which is the build root too, and under a `--load-path` root
+%% which is the build root too, and under a `--load-path` root. Each source
+%% it was compiled from stands where it records it, so that it is not stale
+%% (package_namespace_stale_passed_over/0)
 package_namespace_found_elsewhere_test_() ->
     {timeout, 60, fun() -> in_directory(tmp(), fun package_namespace_found_elsewhere/0) end}.
 
@@ -10921,10 +10923,12 @@ package_namespace_found_elsewhere() ->
     ?assertEqual({0, <<>>}, said(["build", "nf_main.ern"])),
     ?assertEqual({0, <<>>}, said(["build", "nf_checked.ern"])),
     Elsewhere = tmp(),
-    compiled_elsewhere(Elsewhere, "nf_leaf.ern", "export fn hello() : String =\n    \"decoy\"\n",
-                       "nf_leaf.erc"),
-    compiled_elsewhere(Elsewhere, "nf_leaf/inner.ern",
-                       "export fn word() : String =\n    \"decoy\"\n", "decoy/nf_leaf/inner.erc"),
+    Decoy = "export fn hello() : String =\n    \"decoy\"\n",
+    compiled_elsewhere(Elsewhere, "nf_leaf.ern", Decoy, "nf_leaf.erc"),
+    write(".", "nf_leaf.ern", Decoy),
+    Inner = "export fn word() : String =\n    \"decoy\"\n",
+    compiled_elsewhere(Elsewhere, "nf_leaf/inner.ern", Inner, "decoy/nf_leaf/inner.erc"),
+    write(".", "decoy/nf_leaf/inner.ern", Inner),
     Jobs = [{"build", "nf_main.ern"}, {"doc", "nf_main.ern"}, {"run", "nf_main.erc"},
             {"test", "nf_checked.erc"}, {"shell", "nf_main.erc"}],
     [?assertEqual(refusal(Job, "nf_leaf.erc: NfLeaf is the package nf_leaf's, which package.conf"
@@ -10963,6 +10967,61 @@ package_namespace_named_later() ->
     in_directory("lib/pl_big",
                  fun() -> ?assertEqual(0, ern_err(["build", "--build-root", "build", "src"])) end),
     ?assertEqual(Refused, said(["run", "pl_main.erc"])).
+
+%% report §11.9, §11.1, §11.2, §11.5: a build refuses a compiled module at
+%% a named package's namespace under a root other than that package's
+%% build while its source is there, and removes one that is stale, given
+%% one file or a directory, saying so once, and finds the module in the
+%% roots after it: a program built with a module of its own, refused once
+%% a manifest names a package at that module's namespace, builds again
+%% once the module's source is renamed. Where no root after it holds the
+%% module, the file is removed all the same and the module is found
+%% nowhere. A run with no build since refuses the stale file. A regression
+%% test: the build refused the stale file as the package's at every run,
+%% until it was removed by hand
+package_namespace_stale_removed_test_() ->
+    {timeout, 60, fun() -> in_directory(tmp(), fun package_namespace_stale_removed/0) end}.
+
+package_namespace_stale_removed() ->
+    write(".", "src/ps_main.ern", "export fn main() : Unit =\n    Io.println(PsBig.hello())\n"),
+    write(".", "src/my_big.ern", "export fn hello() : String =\n    \"own\"\n"),
+    write(".", "lib/ps_big/package.conf", manifest_of([])),
+    write(".", "lib/ps_big/VERSION", "1.0.0\n"),
+    %% build/ps_big.erc compiled from src/ps_big.ern before the manifest
+    %% named the package, the source kept or renamed
+    Compiled = fun(IsKept) ->
+                   write(".", "package.conf", manifest_of([])),
+                   write(".", "src/ps_big.ern", "export fn hello() : String =\n    \"own\"\n"),
+                   ?assertEqual({0, <<>>}, said(["build", "src"])),
+                   ok = case IsKept of
+                            true -> ok;
+                            false -> file:delete("src/ps_big.ern")
+                        end,
+                   write(".", "package.conf", manifest_of([{"ps_big", "1.0.0"}]))
+               end,
+    Removed = <<"removed build/ps_big.erc\n">>,
+    Compiled(false),
+    {1, Nowhere} = said(["build", "src"]),
+    ?assertMatch({0, _}, binary:match(Nowhere, <<Removed/binary, "src/ps_main.ern:2:16: no module"
+                                                 " PsBig under the source root or on the load"
+                                                 " path\n">>)),
+    ?assertNot(filelib:is_file("build/ps_big.erc")),
+    named_package(".", "ps_big", "1.0.0", "package"),
+    Compiled(true),
+    Package = fun(File) -> File ++ ": PsBig is the package ps_big's, which package.conf names;"
+                               " give ps_big another name"
+              end,
+    ?assertEqual(refused_lines("build", [Package("src/ps_big.ern"), Package("build/ps_big.erc")]),
+                 said(["build", "src"])),
+    ok = file:delete("src/ps_big.ern"),
+    ?assertEqual(refusal("run", Package("build/ps_big.erc")), said(["run", "build/ps_main.erc"])),
+    ?assertEqual({0, Removed}, said(["build", "src/ps_main.ern"])),
+    ?assertNot(filelib:is_file("build/ps_big.erc")),
+    ?assertEqual({0, <<"package\n">>}, said(["run", "build/ps_main.erc"])),
+    Compiled(false),
+    ?assertEqual({0, Removed}, said(["build", "src"])),
+    ?assertNot(filelib:is_file("build/ps_big.erc")),
+    ?assertEqual({0, <<"package\n">>}, said(["run", "build/ps_main.erc"])).
 
 %% report §11.9, §11.1: a module outside the named packages, its source
 %% under no named package's `src`, at a named package's namespace or under
@@ -12728,11 +12787,53 @@ installation_package_namespace() ->
      || {Job, Given} <- [{"run", "ip_main.erc"}, {"test", "ip_checked.erc"},
                          {"shell", "ip_main.erc"}, {"run", "ip_epx.erc"}]].
 
+%% report §11.9, §11.1, §11.2, §11.5: where the root package is the
+%% installation's, a build removes a program's stale compiled module at a
+%% named package's namespace, its source renamed, given one file or a
+%% directory, saying so, and compiles the module that uses it against the
+%% package's build, after which the program runs; a run with no build since
+%% refuses the file; and where the package is not built, the build removes
+%% the file all the same, and the module is found nowhere, with the ending
+%% that names `ern install`
+installation_package_stale_removed_test_() ->
+    {timeout, 120, fun installation_package_stale_removed/0}.
+
+installation_package_stale_removed() ->
+    Tree = installed_epx(),
+    Manifest = installation_package(Tree) ++ "/package.conf",
+    Work = tmp(),
+    installation_programs(Work),
+    Source = "export fn hello() : String =\n    \"own\"\n",
+    write(Work, "my_epx.ern", Source),
+    Stale = filename:join(Work, "ip_epx.erc"),
+    Compiled = fun() -> compiled_elsewhere(tmp(), "ip_epx.ern", Source, Stale) end,
+    ?assertEqual({0, "", ""}, installed_ern(Tree, Work, "build ip_main.ern")),
+    Compiled(),
+    ?assertEqual({1, "", lines(["ern run: ip_epx.erc: IpEpx is the package ip_epx's, which "
+                                ++ Manifest ++ " names; give ip_epx another name, or start the"
+                                " job in a directory that holds a package.conf"])},
+                 installed_ern(Tree, Work, "run ip_main.erc")),
+    [begin
+         Compiled(),
+         ?assertEqual({0, "", "removed ip_epx.erc\n"},
+                      installed_ern(Tree, Work, "build " ++ Given)),
+         ?assertNot(filelib:is_file(Stale)),
+         ?assertEqual({0, "epx\n", ""}, installed_ern(Tree, Work, "run ip_main.erc"))
+     end || Given <- ["ip_main.ern", "."]],
+    ok = file:del_dir_r(installation_package(Tree) ++ "/lib/ip_epx/build"),
+    Compiled(),
+    {1, "", Nowhere} = installed_ern(Tree, Work, "build ip_main.ern"),
+    ?assert(lists:prefix("removed ip_epx.erc\nip_main.ern:2:16: no module IpEpx under the source"
+                         " root or on the load path; ip_epx 0.3.0 is installed and not built; ern"
+                         " install builds it\n", Nowhere)),
+    ?assertNot(filelib:is_file(Stale)).
+
 %% report §11.9, §11.5, §11.2: where the root package is the installation's,
-%% §11.5's refusal of a module found nowhere at the namespace of a named
-%% package whose build is not there gains the ending that names `ern
-%% install`, with the version its entry gives, in `ern build` and `ern doc`;
-%% `ern run`'s refusal of a module the load path lacks gains none
+%% a refusal of a module found nowhere at the namespace of a named package
+%% whose build is not there gains the ending that names `ern install`, with
+%% the version its entry gives: §11.5's in `ern build` and `ern doc`, and a
+%% run's in `ern run`, `ern test` and `ern shell` given a file, after the
+%% module that uses it
 installation_package_not_built_test_() ->
     {timeout, 120, fun installation_package_not_built/0}.
 
@@ -12741,6 +12842,7 @@ installation_package_not_built() ->
     Work = tmp(),
     installation_programs(Work),
     ?assertEqual({0, "", ""}, installed_ern(Tree, Work, "build ip_main.ern")),
+    ?assertEqual({0, "", ""}, installed_ern(Tree, Work, "build ip_checked.ern")),
     ok = file:del_dir_r(installation_package(Tree) ++ "/lib/ip_epx/build"),
     Nowhere = "ip_main.ern:2:16: no module IpEpx under the source root or on the load path;"
         " ip_epx 0.3.0 is installed and not built; ern install builds it\n",
@@ -12748,5 +12850,9 @@ installation_package_not_built() ->
          {1, _, Said} = installed_ern(Tree, Work, Job ++ " ip_main.ern"),
          ?assert(lists:prefix(Nowhere, Said))
      end || Job <- ["build", "doc"]],
-    ?assertEqual({1, "", "ern run: no module IpEpx, which IpMain uses, on the load path\n"},
-                 installed_ern(Tree, Work, "run ip_main.erc")).
+    [?assertEqual({1, "", "ern " ++ Job ++ ": no module IpEpx, which " ++ User ++ " uses, on the"
+                   " load path; ip_epx 0.3.0 is installed and not built; ern install builds it\n"},
+                  installed_ern(Tree, Work, Job ++ " " ++ Given))
+     || {Job, Given, User} <- [{"run", "ip_main.erc", "IpMain"},
+                               {"test", "ip_checked.erc", "IpChecked"},
+                               {"shell", "ip_main.erc", "IpMain"}]].

@@ -289,6 +289,31 @@ directory_refusals() ->
     ?assertEqual([".unpack"], names(lib(Tree))),
     ?assertNot(filelib:is_file(manifest(Tree))).
 
+%% report §11.9: the copy of a package's directory passes over a name that
+%% begins with a dot, at every depth, a file, a directory or a link alike,
+%% an editor's lock link among them, and says nothing of it; a link of any
+%% other name is refused as the job lists it
+dot_names_test_() ->
+    {timeout, 120, fun dot_names/0}.
+
+dot_names() ->
+    Tree = installation(),
+    Work = tmp(),
+    Leaf = package(Work, "leaf", "1.0.0", [], "export fn one() : Int =\n    1\n"),
+    ok = file:make_symlink("user@host.123:456", Leaf ++ "/src/.#lockp.ern"),
+    write(Leaf, "src/.cache/notes.txt", <<"notes">>),
+    write(Leaf, "priv/.keep", <<>>),
+    write(Leaf, "priv/real.so", <<"so">>),
+    ok = file:make_symlink("real.so", Leaf ++ "/priv/libx.so"),
+    ok = file:make_symlink("real.so", Leaf ++ "/priv/.libx.so"),
+    ?assertEqual({1, "", lines(["leaf/priv/libx.so is neither a directory nor a regular file"])},
+                 ern(Tree, Work, "install leaf")),
+    ok = file:delete(Leaf ++ "/priv/libx.so"),
+    ?assertEqual({0, "", ""}, ern(Tree, Work, "install leaf")),
+    ?assertEqual(["VERSION", "build", "build/leaf.erc", "package.conf", "priv", "priv/real.so",
+                  "src", "src/leaf.ern"],
+                 every_name(lib(Tree) ++ "/leaf")).
+
 %% report §11.9, §11.2: a package's `ebin` is held to `ern unpack`'s tests
 %% against every other installed package's, and to the host's modules and
 %% the units' names, a line each
@@ -317,17 +342,31 @@ ebin() ->
 %%
 
 %% report §11.9: `ern install` with no argument builds the installation's
-%% packages, a package whose build is not there among them; where the
-%% installation holds none it does nothing, and makes nothing
+%% packages, a package whose build is not there among them, and says
+%% nothing; where the installation holds none, with no package at all or a
+%% manifest that names none, it does nothing, makes nothing and says so,
+%% with `--verbose` or without, with status 0
 no_argument_test_() ->
     {timeout, 120, fun no_argument/0}.
 
 no_argument() ->
     Bare = installation(),
     Work = tmp(),
-    ?assertEqual({0, "", ""}, ern(Bare, Work, "install")),
+    None = "ern install: no package is installed; ern install dir installs one\n",
+    ?assertEqual({0, "", None}, ern(Bare, Work, "install")),
+    ?assertEqual({0, "", None}, ern(Bare, Work, "install --verbose")),
     ?assertNot(filelib:is_dir(Bare ++ "/build/package")),
+    Emptied = installation(),
+    package(Work, "leaf", "1.0.0", [], "export fn one() : Int =\n    1\n"),
+    ?assertEqual({0, "", ""}, ern(Emptied, Work, "install leaf")),
+    ?assertEqual({0, "", ""}, ern(Emptied, Work, "uninstall leaf")),
+    ?assertEqual({0, "", None}, ern(Emptied, Work, "install")),
+    ?assertEqual({0, "", None}, ern(Emptied, Work, "install --verbose")),
+    ?assertEqual([".unpack"], names(lib(Emptied))),
     {Tree, _} = leaf_and_mid(),
+    ok = file:del_dir_r(lib(Tree) ++ "/leaf/build"),
+    ?assertEqual({0, "", ""}, ern(Tree, Work, "install")),
+    ?assert(filelib:is_regular(lib(Tree) ++ "/leaf/build/leaf.erc")),
     ok = file:del_dir_r(lib(Tree) ++ "/leaf/build"),
     ok = file:del_dir_r(lib(Tree) ++ "/mid/build"),
     {0, "", Said} = ern(Tree, Work, "install --verbose"),

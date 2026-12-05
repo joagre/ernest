@@ -6679,6 +6679,21 @@ take_while_at_the_prompt() ->
                  " prefix and the rest\n> ">>),
     lacks(Output, <<":browse">>).
 
+%% report §11.5, §11.2: at the prompt an unknown name that with its first
+%% letter in uppercase is a constructor has the help that writes the
+%% constructor in place of any other, the `:browse` that lists its
+%% namespace's names among them, qualified and plain
+constructor_in_lowercase_at_the_prompt_test_() ->
+    ern_harness:counted_test({waits, 1}, fun constructor_in_lowercase_at_the_prompt/0).
+
+constructor_in_lowercase_at_the_prompt() ->
+    {0, Output} = line_session(["Io.notFound\n", "some(1)\n"]),
+    has(Output, <<"unknown name Io.notFound\n1 | Io.notFound\n  | ^^^^^^^^^^^\n"
+                 "  | = help: the constructor is `Io.NotFound`\n">>),
+    has(Output, <<"unknown name some\n1 | some(1)\n  | ^^^^\n"
+                 "  | = help: the constructor is `Some`\n">>),
+    lacks(Output, <<":browse">>).
+
 %% report §11.2, §11.5: in line mode an input whose last token is a `.`
 %% runs at once, refused with the help of a closing `.`, and the next line
 %% is an input of its own; one that ends where the grammar expects more

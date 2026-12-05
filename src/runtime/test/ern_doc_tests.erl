@@ -199,7 +199,8 @@ doc_rules_test_() ->
      || {Namespace, File, Declarations} <- Modules].
 
 %% Appendix E.0 shape rule 6, docs/reviews/release.md step 5: the module's
-%% doc block ends with `since v`, and a declaration may state its own. A
+%% doc block ends with `since v`, and a declaration may state its own, a
+%% later one, so that one no later than its module's is refused. A
 %% module, and an exported declaration, says the release that first
 %% shipped it, the first tag that holds it, a declaration without a line of
 %% its own saying its module's; one no tag holds says a release after the
@@ -219,6 +220,12 @@ since(Namespace, File, Declarations) ->
     ?assertNotEqual(none, ModuleSince),
     First = [Version || {Version, Keys} <- Shipped, Keys =/= none],
     ?assertEqual([], [{module, ModuleSince} || not is_release(ModuleSince, First, Tags)]),
+    ?assertEqual([], [{declaration_key(Declaration), Since}
+                      || Declaration <- Declarations,
+                         export_of(Declaration) =/= none,
+                         Doc <- [doc_of(Declaration)], is_binary(Doc),
+                         Since <- [since_of(Doc)], Since =/= none,
+                         version(Since) =< version(ModuleSince)]),
     Wrong = [{Key, Since} || Declaration <- Declarations,
                              export_of(Declaration) =:= true,
                              Key <- [held(Namespace, declaration_key(Declaration))],
