@@ -26,6 +26,36 @@ deadlock_test() ->
         "}\n"),
     ?assertEqual({ok, <<"timeout\n">>}, {Result2, Output}).
 
+%% report §6.9, §7.3: a deadlock is a fault the runtime gives the entry
+%% process, which ends it at once and restarts none, so a `main` that is
+%% `restarting(Unlimited, wait)()` runs `wait` once: its line is written
+%% once, the process ends with the fault `deadlock`, and `ern run` exits 1.
+%% Run as the launcher runs it, for the status (report §11.2). Written
+%% after the code, which already behaved so
+deadlock_restarts_none_test() ->
+    ern_helpers:tmp("ern_reaper_", fun(Dir) ->
+        ern_helpers:write(Dir, "src/stuck.ern",
+                          "type Msg = Ping\n"
+                          "fn wait() : Unit receiving Msg = {\n"
+                          "    Io.println(\"waiting\");\n"
+                          "    receive { Ping -> Unit }\n"
+                          "}\n"
+                          "export fn main() : Unit receiving Msg =\n"
+                          "    restarting(Unlimited, wait)()\n"),
+        ?assertEqual(0, ern_cli:ern(["build", "--build-root", Dir ++ "/build", Dir ++ "/src"])),
+        Path = code:get_path(),
+        Before = ern_helpers:captured_output(),
+        Device = ern_helpers:device(),
+        Status = try ern_cli:ern(["run", Dir ++ "/build/stuck.erc"], Device)
+                 after [code:del_path(Added) || Added <- code:get_path() -- Path]
+                 end,
+        Errors = ern_helpers:device_bytes(Device),
+        After = ern_helpers:captured_output(),
+        Output = binary:part(After, byte_size(Before), byte_size(After) - byte_size(Before)),
+        ?assertEqual({1, <<"waiting\n">>}, {Status, Output}),
+        ?assertMatch(<<"Stuck.main faulted: deadlock\n", _/binary>>, Errors)
+    end).
+
 %% report §8.6, §8.4: a process inside foreign code is not waiting, since
 %% the foreign side may still deliver to it; here the program's one process
 %% waits in a receive of the host's, this module's, which answers once the

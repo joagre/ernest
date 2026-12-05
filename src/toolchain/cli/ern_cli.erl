@@ -196,7 +196,9 @@ jobs() ->
 
 %% Report §11: a first word that is no job, refused with the jobs named
 %% and `ern --help`, which describes them; an option a job takes, given
-%% before it, is refused with where it goes, and the help named after it.
+%% before it, is refused with where it goes, and the help named after it;
+%% a compiled module given first, with the job that runs it, the file a
+%% word of the command (§11.7, ern_build:command_word/1).
 no_job("--help") -> "--help stands alone: ern --help, or ern <job> --help";
 no_job("--version") -> jobs_help("--version stands alone: ern --version");
 no_job("-" ++ _ = Word) ->
@@ -208,7 +210,7 @@ no_job("-" ++ _ = Word) ->
     end;
 no_job(Word) ->
     case filename:extension(Word) of
-        ".erc" -> jobs_help("the job comes first: ern run " ++ Word);
+        ".erc" -> jobs_help("the job comes first: ern run " ++ ern_build:command_word(Word));
         _ -> no_such_job(Word)
     end.
 

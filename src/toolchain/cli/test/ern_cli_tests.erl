@@ -1309,6 +1309,21 @@ single_file_root_test() ->
                  {["build", "ok/Main.ern"], <<"path component `Main` must be lowercase\n">>}]]
     end).
 
+%% report §11.1, §11.7: the source root a single file's refusal names
+%% after --source-root is a word a shell reads back as the path, between
+%% single quotes where it holds a space; one that needs none, as it is,
+%% is single_file_root_test's. A regression test: the root was written bare
+single_file_root_quoted_test() ->
+    Dir = tmp(),
+    write(Dir, "My Projects/hello.ern", hello()),
+    in_directory(Dir, fun() ->
+        ?assertMatch({_, 1, {_, _}},
+                     said_holding(["build", "My Projects/hello.ern"],
+                                  <<"My Projects/hello.ern: path component `My Projects` must be"
+                                    " lowercase; --source-root 'My Projects' leaves it out of"
+                                    " the namespace">>))
+    end).
+
 %%
 %% The load path and the libraries, report §11.1, §11.2
 %%
@@ -8211,6 +8226,15 @@ first_words_test() ->
     [?assertMatch({_, 1, {_, _}}, said_holding(Args, Text)) || {Args, Text} <- Refused],
     ?assertEqual(nomatch, said_text(<<"is now">>)).
 
+%% report §11, §11.7: the compiled module given first is written into the
+%% help's `ern run` as a word a shell reads back as the path, between single
+%% quotes where it holds a space; one that needs none, as it is, is
+%% first_words_test's. A regression test: the path was written bare
+first_word_quoted_test() ->
+    ?assertEqual({1, <<"ern: the job comes first: ern run 'my prog.erc'; ern --help describes"
+                       " the jobs\n">>},
+                 said(["my prog.erc"])).
+
 %% report §11.2: `--main` without a file is refused, as it names a function
 %% of the file; a regression test, the option having been ignored
 shell_main_without_file_test() ->
@@ -8501,6 +8525,24 @@ other_namespace_advice_test() ->
                           ?assertEqual(refusal("build", "src/other.erc holds Geo.Shape, not"
                                                         " Src.Other; remove src/other.erc"),
                                        said(["build", "src/other.ern"]))
+                      end).
+
+%% report §11.1, §11.7: the source root that advice names after
+%% --source-root is a word a shell reads back as the path, between single
+%% quotes where it holds a space; one that needs none, as it is, is
+%% other_namespace_advice_test's. A regression test: the root was written
+%% bare
+other_namespace_advice_quoted_test() ->
+    Dir = tmp(),
+    write(Dir, "x y/src/geo/shape.ern", "export fn area(n : Int) : Int = n * n\n"),
+    in_directory(Dir, fun() ->
+                          ?assertEqual(0, ern(["build", "x y"])),
+                          ?assertEqual(refusal("build", "x y/src/geo/shape.erc holds"
+                                                        " Src.Geo.Shape, not Geo.Shape; build with"
+                                                        " --source-root 'x y', Src.Geo.Shape's"
+                                                        " source root, or remove"
+                                                        " x y/src/geo/shape.erc"),
+                                       said(["build", "x y/src"]))
                       end).
 
 %%

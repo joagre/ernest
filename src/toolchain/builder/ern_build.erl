@@ -359,11 +359,12 @@ kept_or_held(Modules, BuildRoot, IsRootGiven) ->
 %% reading and the shell's load give, where the module goes once the file
 %% is gone; `source_root`, a build's given no source root, its own module's
 %% and a dependency's, by the source root the file's path and Held give,
-%% or the removal alone where the path does not end in Held's segments;
-%% `kept`, a build's given its source root, which writes over no other
-%% module's file; and `node`, a node's start, whose load path holds the
-%% file, by a build root under the program's root where the path ends in
-%% Held's segments, or the removal alone where it does not.
+%% the root a word of the command (§11.7, command_word/1), or the removal
+%% alone where the path does not end in Held's segments; `kept`, a build's
+%% given its source root, which writes over no other module's file; and
+%% `node`, a node's start, whose load path holds the file, by a build root
+%% under the program's root where the path ends in Held's segments, or the
+%% removal alone where it does not.
 -spec held_another(file:filename(), [atom()], [atom()], rebuild | source_root | kept | node) ->
           string().
 held_another(File, Held, Namespace, Advice) ->
@@ -376,8 +377,8 @@ advice(rebuild, _File, _Held, Name) ->
 advice(source_root, File, Held, _Name) ->
     case is_held_path(File, Held) of
         true ->
-            ["build with --source-root ", shown(root_of(absolute(File), Held)), ", ",
-             ern_namespace:text(Held), "'s source root, or remove ", shown(File)];
+            ["build with --source-root ", command_word(shown(root_of(absolute(File), Held))),
+             ", ", ern_namespace:text(Held), "'s source root, or remove ", shown(File)];
         false ->
             ["remove ", shown(File)]
     end;
@@ -1173,7 +1174,7 @@ own_root_only(Shown, File, SourceRoot) ->
 %% Report §11.1: every component of the path keeps the shape. A file built
 %% alone has its own name checked first, and then the deepest directory
 %% that breaks the shape is refused with the source root that leaves it
-%% out of the namespace.
+%% out of the namespace, a word of the command (§11.7, command_word/1).
 shaped(Shown, Components, _, tree) ->
     lists:foreach(fun(Component) -> shape(Shown, Component) end, Components);
 shaped(Shown, Components, SourceRoot, file) ->
@@ -1187,7 +1188,8 @@ shaped(Shown, Components, SourceRoot, file) ->
         [Deepest | _] ->
             Root = shown(filename:join([SourceRoot | lists:sublist(Directories, Deepest)])),
             shape(Shown, lists:nth(Deepest, Directories),
-                  "; --source-root " ++ Root ++ " leaves it out of the namespace")
+                  "; --source-root " ++ command_word(Root)
+                  ++ " leaves it out of the namespace")
     end.
 
 %% Report §11.1: each component of a file's path is words joined by single

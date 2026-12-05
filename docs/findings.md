@@ -542,6 +542,29 @@ The `2a` and `2b` lines are built by five agents, one for each owner's files, ea
 
 `make test` met four tests that failed once each under the builders' load and passed alone: `ern_tcp_tests`' `tls_ends_at_once_after_its_handshake_failed_test_`, `buffers_of_a_slow_reader_test` and `tls_fails_each_handshake_over_a_file_it_refuses_test`, and `ern_cli_tests`' `foreign_unloadable_said_test`.
 
+## The round
+
+Reader K read the diff the review's own rounds wrote, `git diff b650ea2d..78ff9dfc -- report guide tour README.md docs/soundness.md`, 1,296 lines, cold, by one agent on the stronger model with programs of its own, its brief `round/K_brief.md`. Its lines are named *KR*, its list *Reader K, the round* below. Each was decided by the session, the user's word that a self-evident line is decided, a run or the code settling it (the log's *The Review's Round Read Cold*).
+
+- **KR 1** `fix` — E.17: a path that holds U+0000 answered `Left(Invalid)` "before any other answer", and a wait given 0 answers `Left(Timeout)` first, as E.0 has it: `Fs.read(Path("a\u{0}b"), 0)` is `Left(Timeout)`. E.17 now says "before any other answer but that of a wait given 0". E.23's `start` takes no time and stays.
+- **KR 2** `fix` — §6.9 had `restarting(Unlimited, f)` run `f()` again after every fault, and §7.3 a fault the runtime gives the entry process end it at once; a deadlock under `restarting(Unlimited, ...)` ends the program, as §8.6 says, the runtime giving the fault by a kill. §6.9 now says that a fault that ends its process at once restarts none and that `Unlimited` restarts with no limit, §7.3 cites §6.9, the argument's paragraph and the guide's §6.5 follow, and a test holds it.
+- **KR 3** `fix` — §11.2's shell: a process that returns "is not reported", and one that returns with a fault standing is. Now "returns with no fault standing".
+- **KR 4** `fix` — E.21's comment on `Process.run`: "the reason it ended with first", where a fault standing at the return ends it after `f` returned. Now "otherwise", as the prose.
+- **KR 5** `fix` — the guide's §6.3: a trace "where the fault was met"; it is where the fault arose (§7.3). Now "arose".
+- **KR 6** `fix` — §11.5: the help for a `Reply` called with one argument wrote "the callee and the argument as written", and `ern` writes them as the item on a call's text does, `answer(reply, ...)`. It now points at that item.
+- **KR 7** `fix` — §11.9: `ern install` "says nothing but its refusals, the build's errors and each stale `.erc`", and with no argument it says that no package is installed. Now named.
+- **KR 8** — §11.7's quoting. `fix`: §11.1's refusal wrote `--source-root My Projects` unquoted, which a user with a space in a directory's name copies and fails with; §11.7 now names a path written after an option, `--source-root` among them, and the builder writes it as a command's word; so do a held `.erc`'s advice, `build with --source-root 'x y'`, and the help `ern run 'my prog.erc'` given when the job is left out, which §11.7 already asked. Each has a test seen failing on the old code. `known`: a path that holds a control character holds the job's escape inside its quotes, a new line of the known issues.
+- **KR 9** `fix`, `known` — E.17: a name longer than the host holds was `Left(Invalid)` "as one that holds U+0000 is", which a reader carries to the order, and `Fs.rename(Path(""), long, 100)` answers `NotFound`. The comparison goes; the order of two faults in one call, a long name, a mode or a time out of range beside a path that names nothing, is a new line of the known issues.
+- **KR 10** `fix` — E.17: "reads what its path names before it opens the file, and what it has opened after" read badly and was false of every function but `open`, which alone looks again (`ern_fs:regular_opened/1`); a writer opening a pipe put there leaves `open` answering `Left(NotAFile)`. The sentence now says so.
+- **KR 11** `fix` — E.17: an open file for a restarted caller "lives on, the process its owner"; now "owned by that caller", as E.23's twin.
+- **KR 12** `fix` — E.23: a program not found in a `workingDirectory` not there answers the directory's `Left(Other("nodir: NotFound"))`. E.23 now has the directory answered before the program is looked for, as a relative program is resolved against it.
+- **KR 13** `dropped` — §5.2's places: `id((tick(0)))` is the call itself, a block's last statement is a statement, and `tick(0).a` is refused by §3.5, the selected type not determined.
+- **KR 14** `fix` — §11.5: a help writes `None` as written, and its list named "a name, a field's selection or `[]`". Now "a constructor without arguments" too; `Io.Timeout` is written so as well.
+- **KR 15** `fix` — §11.5: a hole of a type variable of the signature has the help ``under `needs a.show`, write its text first, `let text = Io.show(x)` ``, which a test holds and the report did not state. Now stated.
+- **KR 16** `fix` — the argument's section 5: a fault the runtime gives "the entry process", where §7.3 adds the process §8.6 names in its place. Now both, with KR 2.
+- **KR 17** `fix` — §11.1's *Cleanup* said nothing else is removed, against §11.9's removal of a stale compiled module at a named package's namespace. It now excepts that.
+- **KR 18** `dropped` — `p.1.0` lexes as the float `1.0` and has no help: a nested tuple's component is written only after `p.1`'s help has taught the pattern.
+
 ## The lists
 
 ### Z
@@ -3481,3 +3504,39 @@ At hand-in no process of mine is left, the clone is clean and the checkout is cl
 - `/shell/client.js`.
 
 **Not run:** anything as root or as a second user. The cross-user consequences of items 1 and 7 are from reading the code.
+
+### Reader K, the round: the review's own diff, b650ea2d..78ff9dfc
+
+Programs under `round/scratch/` (abs der doc fill fs g help nr ns ns2 pkg q req sf).
+
+#### Defects
+1. library.md:672 (E.17), :985, :1005/:1013 (E.23): two "firsts" collide. U+0000 path `Left(Invalid)` "before any other answer", and a wait given 0 answers `Left(Timeout)` "before any other answer" (E.23). Run fs/edges.ern: Fs.read(Path("a\u{0}b"), 0) -> Left(Timeout); Fs.setMode(bad, 0o1000, 0) -> Timeout; Os.run(program "s\u{0}h", 0) -> Timeout; with a time > 0 each Invalid. Reword: "before any other answer but a time of 0's Left(Timeout)", in E.17 and E.23's start.
+2. language.md:1006 (§7.3 new) vs :958 (§6.9). "A fault the runtime gives the entry process, or the process §8.6 names in its place, ends it at once, in whatever wait or computation it is" vs "restarting(Unlimited, f) runs f() again after every fault". sf/d1.ern: main = restarting(Unlimited, wait)(), deadlock -> D1.main faulted: deadlock, status 1, no restart; sf/dl.ern under ern test alike. Reword §7.3: "..., and no restarting restarts it".
+3. toolchain.md:332 (§11.2.7) vs §6.3/§6.9: "A process that returns, that is killed, or that ends with the program is not reported". One returning with a fault standing is reported (sf/s1.ern; sf/sh1.txt the shell). Reword: "A process that returns with no fault standing, ...".
+4. library.md:925 (E.21 signature comment) vs :888: "// the value f returned in a process of its own, or the reason it ended with first". sf/s4.ern: Left(Fault("wrap boom")) for an f that returned 7. Reword: "or the reason it ended with otherwise".
+5. guide/language.md:1779 vs report language.md:1008: "ern run writes the fault's trace, where the fault was met" vs "the host's stack where the fault arose, at the moment it did". sf/s1.ern, sf/ad.ern: trace is the wrap's/adapter's frame. Reword: "where the fault arose". Tour:235 true of its example.
+6. toolchain.md:622 (§11.5): "A call of a Reply with one argument, reply(n), has the help write `answer(reply, n)`, the callee and the argument as written". help/h41, h123, h125: reply(total + amount) -> answer(reply, ...); f()(1) -> answer(..., 1). The :614 item speaks of "the helps above"; this help is below it. Reword: "the callee and the argument written as a help writes a call's (above)".
+7. toolchain.md:905 vs :921 (§11.9): "Each says nothing but its refusals, the build's errors and each stale .erc the build removed" vs ern install with no argument says "no package is installed", status 0. Not run. Reword :905: "..., and, with no argument, that no package is installed".
+
+#### Clarity
+8. toolchain.md:758 (§11.7) quoting: silent on a character the job's escape rewrites: --config-dir $'tab\tx' -> ern config --config-dir 'tab\x09x' makes it; a line feed 'new\x0Aline'; neither a shell word for the path. Unquoted: ern build 'sp ace/m.ern' writes `--source-root sp ace leaves it out of the namespace` (:159's help): whether an option with its path is "a command" is a guess. Not in known issues.
+9. library.md:676 (E.17) long name `Left(Invalid)` "as one that holds U+0000 is": reader carries the order over; Fs.rename(Path(""), long, 100) and Fs.rename(Path("missing"), long, 100) -> NotFound, U+0000 -> Invalid. Unsaid: Fs.setMode(Path("missing"), 0o1000, 100) -> Invalid (mode first); Fs.setModified(Path("missing"), huge, 100) -> NotFound (path first). Proposal: "in the host's order with the other answers" for the long name and the time; a mode's Invalid before the path is read.
+10. library.md:674 (E.17) "A function reads what its path names before it opens the file, and what it has opened after." Second clause does not parse at first reading; silent on what is answered when a writer opens the pipe (NotAFile, or the bytes). Not run.
+11. library.md:696 (E.17) "One opened for a caller that has restarted before it is answered lives on, the process its owner"; E.23's twin "its process owned by that caller". Proposal: "that caller its owner".
+12. library.md:1003-1005 (E.23) order of start's other answers silent: program not found + workingDirectory not there -> Left(Other("nodir: NotFound")), not Left(NotFound) (fs/edges.ern line 18).
+13. language.md:676 (§5.2) three places in neither list: selection operand tick(0).a refused as `the type whose field a is read is not determined` (nr/t36); id((tick(0))) refused as the call is (nr/t39); id({ tick(0) }) builds (nr/t40). Every listed place behaved as listed.
+14. toolchain.md:614 (§11.5) "an argument that is a name, a field's selection or [] as written, a literal as its value..., any other as ...": None written as written, [1] as ... (help/h25). A nullary constructor is no "name" in §2.3's vocabulary. Proposal: "a name, a nullary constructor, a field's selection or []".
+15. toolchain.md:598 (§11.5) and §2.5: at a type variable of the signature the hole's help is `under needs a.show, write its text first, let text = Io.show(x)`, also where the signature declares needs a.show (help/h142, h143); the sentence does not give it.
+16. soundness.md:199 "A fault the runtime gives the entry process (§8.6, §12.1) ends it at once, at no wait (§7.3)": §7.3 now says "the entry process, or the process §8.6 names in its place". Add those words.
+17. toolchain.md:177 (§11.1) "Nothing else is removed" / "Single-file mode does not sweep" vs :844 (§11.9) "A build removes such a compiled module that is stale (§11.1), in directory mode or given one file". pkg/proj: §11.9 is right. §11.1's Cleanup wants a pointer.
+18. toolchain.md:659 (§11.5 table) "an integer after a `.`": p.1.0 lexes as float 1.0, no help (help/h60). A note only.
+
+#### Nothing found
+19. When a requirement is supplied: no hole, across block lambdas, local fn, top-level fn/let, tuples, lists, nested, groups, operators, derived Pair.compare, List.sort, name as value, fill, the shell (req/, fill/).
+20. A standing fault: every sentence held where run (sf/).
+21. soundness.md: the steps and paragraphs follow; only 16.
+22. Items 5 to 8 as each sentence says (§11.5 table rows, §5.10 texts, holes, escapes, List.sort, Main.Stack.compare, Foreign.term abstract, :processes comma, doc example 4:5, Io.log, Regex, CR LF).
+23. Guide's new bullet, why.md's Io.debug line, ern install refusal ran as written.
+
+#### Not read / not run
+Not run: two nodes (compute, peers' lines), C-c at a terminal, ern install/uninstall on an installation, a bad message's trace, full-table corners, restarted caller of Fs.open/Os.start; guide's Tcp sentences not checked against E.18.

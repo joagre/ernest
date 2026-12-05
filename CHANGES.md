@@ -72,7 +72,7 @@ What changed:
 - A hole's help writing its type's `toString`, the left operand of `<>` beside a `String` having that help, and a reserved word in a hole told so: §2.5, §11.5.
 - A doc example that does not compile saying its line and column: §11.2.
 - `:processes` writing a comma before the bytes, `Counter.serve receiving, 3120 bytes`: §11.2.
-- A path in a command a help gives written as a shell word, `ern config --config-dir 'no such dir'`: §11.7.
+- A path in a command a help gives, or after an option a refusal names, written as a shell word, `ern config --config-dir 'no such dir'` and `--source-root 'My Projects'`: §11.1, §11.7.
 - The help of an `import` or an `open` written after an operator, `1 + import List`, and a nearest name's help offering no namespace of the session's, `$Input1_1`: §11.5.
 - `ern format` writing a field given or matched by its own name as a pun, and a head's result type on a line of its own where it does not fit beside its parameters: §11.6.
 - A package installed once by `ern install`, used in any directory with no manifest: §11.9.

@@ -234,7 +234,10 @@ and the lines the builds handed back, and its `4` lines are decided and built, e
 verdict beneath its line in `docs/findings.md` (the log's entries of 2026-12-05 from *The
 Review's Sentences Family* to *The Review's Filed Lines*); what they leave is items 228 to
 230 of Milestone 0.14.0 and lines of the known issues. The round over the review's own
-diff is next.
+diff is read and its lines made (*The Review's Round Read Cold*). What is left before the
+tag is the four points above and `docs/reviews/release.md`'s checks over the release's
+commit: `make sections`, `make bench`, `make load`, since the review changed the runtime,
+and `make bench-release`.
 
 The four sessions beside Ernest's try no candidate before the tag: each runs its own tests
 on the published release, at step 5.

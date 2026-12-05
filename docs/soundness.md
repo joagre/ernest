@@ -196,7 +196,7 @@ No coverage is asked: a message no clause matches stays, and the process waits.
 
 **A fault met at a receive or a return, a restart at a wait.** A fault another step makes for a process holds no value: a foreign message's that failed its check (§8.4), an adapted address's function's (§6.5), a wrap's (§6.9), and that of a delivery the runtime had no room to make (§7.4). It stands in the mailbox, and a process of the program's meets it at the `receive` that reaches it, no clause tried on it, and it is then the process's own, by which (fault) ends or restarts it, or, where one still stands as its function returns, there, by which (return) ends it; a sleep, a call's wait and a load's take no message and meet none (§6.3).
 
-A restart a supervisor asks for (§6.9) is met at any of the four waits. A fault the runtime gives the entry process (§8.6, §12.1) ends it at once, at no wait (§7.3).
+A restart a supervisor asks for (§6.9) is met at any of the four waits. A fault the runtime gives the entry process, or the process §8.6 names in its place (§8.6, §12.1), ends it at once, at no wait, and restarts no restarting function (§6.9, §7.3).
 
 A wrap's fault or a delivery's that is given the process a node keeps for an adapted address is the target's, as a fault in the function is, while the function runs on (§6.5). A receiver with no wait of Ernest's, a resource's process or a foreign process the runtime did not start, ends at the fault or is sent it (§6.5, §8.4), and has no mailbox of the program's. None of these binds anything, so no value of another type enters a derivation, and the restart's empty mailbox keeps I1 as above.
 
