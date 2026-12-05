@@ -2139,7 +2139,7 @@ taken_namespace_names_owner_test() ->
                                    {"test.ern", "Test", "the standard library's"},
                                    {"peer.ern", "Peer", "the standard library's"}]],
     ?assertEqual(nomatch, binary:match(Output, <<"Io is the prelude's namespace">>)),
-    %% report §9.7: the prelude binds no system reference, so `Sys` is free
+    %% report §8.2, §9: the prelude binds no system reference, so `Sys` is free
     Dir = tmp(),
     write(Dir, "src/sys.ern", "export fn f() : Int = 1\n"),
     ?assertEqual(0, build_err(["--build-root", Dir ++ "/build", Dir ++ "/src"])).

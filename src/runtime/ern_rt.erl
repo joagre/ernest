@@ -4311,7 +4311,7 @@ arity(Arguments) when is_list(Arguments) -> length(Arguments);
 arity(Arguments) -> Arguments.
 
 %%
-%% Report §8.2, §9.7: system references
+%% Report §8.2: system references
 %%
 
 -spec system_process(system()) -> address().

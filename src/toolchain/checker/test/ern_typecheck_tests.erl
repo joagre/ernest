@@ -1388,8 +1388,8 @@ compute_function(Form) ->
                  " function it starts",
                  peer_refusal("fn f() : Unit = { let c = " ++ Form ++ "; Unit }\n")).
 
-%% report §3.11, Appendix E.27: the help of a form taken as a value writes
-%% the call as the form takes its arguments, `Peer.computeAnywhere` without a
+%% report §3.11, Appendix E.27: the help of a primitive taken as a value writes
+%% the call as the primitive takes its arguments, `Peer.computeAnywhere` without a
 %% peer's name. A regression test, written after the code
 compute_as_value_help_test() ->
     Help = fun(Form) ->
@@ -5170,7 +5170,7 @@ prelude_types_test() ->
     ?assertEqual(ok, ok("fn f(x : RestartLimit) = match x {"
                         " RestartLimit(restarts = n, within = _) -> n | Unlimited -> -1 }")).
 
-%% report §9.4, §9.5, §9.6, §9.7 and Appendix E: every prelude and stdlib
+%% report §9.4, §9.5 and §9.6, and Appendix E: every prelude and stdlib
 %% signature parses, and every name resolves to a value
 prelude_values_test() ->
     lists:foreach(fun({QualifiedName, Text, _, _}) ->
@@ -5201,7 +5201,7 @@ prelude_values_test() ->
                  refusal("fn f() : Unit = { let a = self(); send(a, 1) }")),
     ?assertEqual("(List(Int)) -> List(Int)",
                  type_of("export fn f(xs) = List.map(xs, fn(x : Int) = x)", f)),
-    %% report §9.7: the prelude binds no system reference
+    %% report §8.2, §9: the prelude binds no system reference
     ?assertEqual("unknown name Sys.stdout", refusal("let out = Sys.stdout")),
     %% report §9.6: the prelude faults by `fault`, and names no `todo`
     ?assertEqual("unknown name todo", refusal("fn later() : Int = todo(\"x\")")).

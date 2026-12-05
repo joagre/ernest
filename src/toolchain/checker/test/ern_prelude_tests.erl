@@ -12,7 +12,7 @@
 -define(REPORT, ["report/language.md", "report/toolchain.md",
                  "report/library.md"]).
 
-%% report §9.4 to §9.7, Appendix E: every signature the report prints is a
+%% report §9.4 to §9.6, Appendix E: every signature the report prints is a
 %% value of the tables with the same type text, and nothing else is
 report_signatures_are_the_tables_test() ->
     ok = checked("## 9. Prelude", "## Appendix A. "),

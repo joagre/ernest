@@ -75,7 +75,7 @@ Five principles. Principles 2 to 5 are constructive. Principle 1 overrides where
 
    A type carries what keeps values and messages safe, the type of what a function receives among it, and nothing of what a function does.
 
-   A feature costs a program that does not use it nothing: no argument, no word, and no name of it is written there, but a constructor of a type that its `match` covers constructor by constructor: `Unreachable` of `Reason` (§9.3), `NotListed` of `Io.Error` (Appendix E.1). Every function the prelude or a library names is a value, taken, passed and stored as any function is, but a member, which is reached through its operator or `compare` and is no value (§4.5). A function that is no value is a primitive, named where the report states it.
+   A feature costs a program that does not use it nothing: no argument, no word, and no name of it is written there, but a constructor of a type that its `match` covers constructor by constructor: `Unreachable` of `Reason` (§9.3), `NotListed` of `Io.Error` (Appendix E.1). Every function the prelude or a library names is a value, taken, passed and stored as any function is, but a member, which is reached through its operator or `compare` and is no value (§4.5), and the five primitives that are called where they are named (§3.11).
 
    No rule of the language exists for the runtime's or a library's convenience: a cost the runtime cannot bear is a limit the report states, never a form the compiler refuses; what the runtime must give, and what each operation costs, is §10's.
 
@@ -386,7 +386,7 @@ The captures of a lambda or of a local `fn` are the locals its body names. A cap
 
 Any other expression is refused, a function that came as a parameter, in a message or from a call among them. A local name that names no such lambda or `fn` is refused with `Peer.spawn starts f, a function that came as a value, whose captures the compiler does not see`, `f` the name.
 
-`Peer.spawn`, `Peer.spawnMonitored`, `Peer.compute` and `Peer.computeAnywhere` are called where they are named, and are not taken as values: `let start = Peer.spawn` is refused with `Peer.spawn is called where it is named, so that the compiler sees the function it starts`. `Code.running` is called where it is named the same way (§6.10, Appendix E.28). These five are primitives (§0). Each error names the operation written.
+`Peer.spawn`, `Peer.spawnMonitored`, `Peer.compute` and `Peer.computeAnywhere` are called where they are named, and are not taken as values: `let start = Peer.spawn` is refused with `Peer.spawn is called where it is named, so that the compiler sees the function it starts`. `Code.running` is called where it is named the same way, its refusal ending `so that the compiler sees the declaration it names` (§6.10, Appendix E.28). These five are primitives (Appendix E.27, E.28). Each error names the operation written.
 
 No other operation is checked, and nothing is looked through at a send. The values an adapted address's function captured cross as its payload and are touched only on the node that made it, where the function runs (§6.5). A value crosses carrying nothing of its type, and needs no code on the node it reaches. A program holds an address of another node's process only from a find, a spawn or a compute, or inside a message or a call's answer.
 
@@ -507,7 +507,7 @@ External callers see `Stack.Stack`, `Stack.empty`, `Stack.push`, `Stack.pop`, an
 
 An annotation without `receiving` on a function that receives is a type error. Such an annotation makes every parameter the body calls one that receives nothing: `fn apply(f, x) : Int = f(x)` has type `((a) -> Int, a) -> Int`.
 
-`: T` stands over the body of a `fn` that calls `self`, `monitor` or another function whose type holds its mailbox type in a value position, where that mailbox type is, at the function's end, a variable that §3.9 makes none. `fn f() : Unit = kill(Process.fromAddress(self()))` has type `() -> Unit`; `fn g() : Unit = send(self(), 5)`, whose `send` fixes the variable to `Int`, is refused. A lambda is read so at its own end, where no check waiting for its definition's end holds the variable (§4.8), under its `: T` and where its context expects a function that receives nothing: `monitor(p, fn(d) = { kill(Process.fromAddress(self())); d })` gives `monitor` a wrap that receives nothing.
+`: T` stands over the body of a `fn` that calls `self`, `monitor` or another function whose type holds its mailbox type in a value position, where that mailbox type is, at the function's end, a variable that §3.9 makes none. `fn f() : Unit = kill(Process.fromAddress(self()))` has type `() -> Unit`; `fn g() : Unit = send(self(), 5)`, whose `send` fixes the variable to `Int`, is refused. A lambda is read so at its own end, where no check waiting for its definition's end holds the variable (§4.8), under its `: T`, or where its context expects a function that receives nothing: `monitor(p, fn(d) = { kill(Process.fromAddress(self())); d })` gives `monitor` a wrap that receives nothing.
 
 `receiving M` where `M` is a type variable is an error over a body at whose end §3.9 makes `M` none, a body that does not involve its mailbox (§6.1) among them: `fn k() : Int receiving m = 5` is refused, and so is `fn f() : Unit receiving m = kill(Process.fromAddress(self()))`. It is reported at `M`, naming the function, with the help line that writes its type without `receiving`.
 
@@ -515,7 +515,7 @@ A function has one clause. Patterns in parameters are irrefutable, §5.10: `fn s
 
 `fn` may appear at top level and as a statement in a block; it sees its own name, and `fn` declarations in the same block or at top level may refer to each other. A type-member name, `fn T.f`, is a top-level form; in a block it is an error.
 
-A type's operations are functions of its module. A member, `fn T.f` or `foreign fn T.f`, is declared only for what the language resolves by the operand's type: an operator of §2.6, `compare` (§3.10), and `negate` (§5.1); a `let` declares no member. A type whose declaration ends in `derives compare` has that member without declaring it (§3.5). A function declaration may end in a requirement, which names members of its type variables (§4.9).
+A type's operations are functions of its module. A member, `fn T.f` or `foreign fn T.f`, is declared only for what the language resolves by the operand's type: an operator of §2.6, `compare` (§3.10), and `negate` (§5.1); a `let` declares no member. A type whose declaration ends in `derives compare` has that member without declaring it (§3.5). A function declaration may end in a requirement (§4.9).
 
 A member is reached by what resolves to it alone, the operator of §4.8, prefix `-` (§5.1) and `compare` (§3.10); its name, `T.f` and a requirement's `a.f`, stands in a declaration and in a requirement and in no expression, where it is an error naming the operator to write: `Int.negate(x)` is written `-x`, and `Int.compare(a, b)` is written `compare(a, b)`. A module reaches its abstract type's constructors by being its module (§4.4).
 
@@ -812,7 +812,7 @@ A process is an execution of a function with a mailbox type. It has a mailbox th
 
 ### 6.1 The mailbox type
 
-`(A) -> B receiving M` is the type of a function whose own process's mailbox is involved, the mailbox of type `M`: it receives from it, gives out the address `self` answers through its type, asks for a message to be delivered into it, as `monitor` and `spawnMonitored` do through their wrap (§6.9, Appendix E.0 shape rule 8), or calls a function whose type names one, a prelude function of §9.4 or §9.5 or a foreign function among them. Its type names `M` but where `M` is a variable that is none (§3.9, §4.5), and then the function receives nothing, as `fn f() = kill(Process.fromAddress(self()))` does.
+`(A) -> B receiving M` is the type of a function whose own process's mailbox is involved, the mailbox of type `M`: it receives from it, gives out the address `self` answers through its type, asks for a message to be delivered into it, as `monitor` and `spawnMonitored` do through their wrap (§6.9, Appendix E.0 shape rule 8), or calls a function whose type names one, a prelude function of §9.4 or §9.5 or a foreign function among them. Its type names `M` but where `M` is a variable that is none (§3.9, §4.5), and then the function receives nothing.
 
 Every function runs in a process; that is not marked, and neither is what a function does through other processes or through the world: a `send`, a `spawn`, a `kill`, an `answer`, a call, printing, a file, a socket or a clock carry no mark.
 
@@ -868,15 +868,15 @@ What `f` opens, spawns or asks of the runtime is the sender's where the send app
 
 A fault that §6.9 or §7.4 gives the process kept for the address, one in the wrap of a `monitor` that `f` made among them, is the target's as a fault in `f` is (below), but takes no message's place, and `f` runs on.
 
-A `send` that applies `f` returns once `f` has, and a sender's messages keep their order through it (§6.4), with one exception: a message to an adapted address made on another node than the sender's takes one step more, on the node that made it, and a message sent straight after it to another address can pass it.
+A sender's messages keep their order through `f` (§6.4), but that a message to an adapted address made on another node than the sender's takes one step more, on the node that made it, and a message sent straight after it to another address can pass it.
 
-An adapted address crosses to another node as a reference to `f` and the values `f` captured, which cross as payload and are touched on no other node (§3.11). A `send` to it from another node carries `v` to the node where it was made, where the process kept for it applies `f` and sends `f(v)` on to `addr`, on whichever node its process is.
+An adapted address crosses to another node as a reference to `f` and the values `f` captured (§3.11). A `send` to it from another node carries `v` to the node where it was made, where the process kept for it applies `f` and sends `f(v)` on to `addr`, on whichever node its process is.
 
 An adapted address held on another node keeps nothing alive on the node that made it. A process or a resource that a captured value names lives there as though no address named it, and what the host holds for a captured value of a foreign type lives as the host has it, where the host keeps it only while a process of that node reaches it (§10); each may have gone when a message arrives. Every other captured value comes back with the message as it crossed. A use in `f` of a process or a resource that has ended is what it is in any function, a foreign function given a value the host holds nothing for does what the host's function does, and a fault of either is a fault in `f` (below).
 
 `adapted(self(), Wrap)`, with `Wrap : (Int) -> Msg` and the mailbox type `Msg`, is an `Address(Int)`; a value sent to it arrives as `Wrap(v)`.
 
-A fault in `f` is the target's, on one node and across nodes alike: it takes the message's place in the target's mailbox, with one exception (below), and the target faults at the `receive` that reaches it (§6.3), as at a fault of its own (§8.4), which `restarting` restarts (§6.9); a target with no wait of Ernest's takes it otherwise: a resource's process (§6.9) ends at the fault as at a `kill`, but with the reason `Fault(cause)`, and a foreign process the runtime did not start (§8.4) is sent the fault as an exit signal, or, where it is on another node, takes it as a message; the sender goes on.
+A fault in `f` is the target's, on one node and across nodes alike: it takes the message's place in the target's mailbox, but as the next paragraph says, and the target faults at the `receive` that reaches it (§6.3), as at a fault of its own (§7.3), which `restarting` restarts (§6.9); a target with no wait of Ernest's takes it otherwise: a resource's process (§6.9) ends at the fault as at a `kill`, but with the reason `Fault(cause)`, and a foreign process the runtime did not start (§8.4) is sent the fault as an exit signal, or, where it is on another node, takes it as a message; the sender goes on.
 
 The fault goes straight to the target. Where `f`'s results go on through an adapted address made on another node than the one that applies `f`, they take the one step more on the node that made it (above), and the fault can pass a message sent through that address before it.
 
@@ -1037,7 +1037,7 @@ The module `Peer` (Appendix E.27) acts on a peer by its listed name: `Peer.spawn
 
 ### 8.4 Foreign code
 
-The system processes are foreign processes: their message types are declared in Ernest, their implementations live outside the language, and the runtime starts them (§8.2). Other foreign code enters through `foreign fn` and `foreign type`, §4.7. Both boundaries carry the same promise: the foreign side delivers the declared types, and a breach faults the receiving Ernest process: a bad return value or reply when the call returns, a bad message on delivery. A bad message's fault takes the message's place in the receiver's mailbox, with two exceptions (**Addresses and answers**), and the receiver faults at the `receive` that reaches it (§6.3), as at a fault of its own, which `restarting` restarts (§6.9).
+The system processes are foreign processes: their message types are declared in Ernest, their implementations live outside the language, and the runtime starts them (§8.2). Other foreign code enters through `foreign fn` and `foreign type`, §4.7. Both boundaries carry the same promise: the foreign side delivers the declared types, and a breach faults the receiving Ernest process: a bad return value or reply when the call returns, a bad message on delivery. A bad message's fault takes the message's place in the receiver's mailbox, but as **Addresses and answers** says, and the receiver faults at the `receive` that reaches it (§6.3), as at a fault of its own, which `restarting` restarts (§6.9).
 
 Foreign code but the runtime's own that keeps its declaration meets every rule of this report. One that breaks it is caught only where this section has a check meet the value (**What is checked**, **Type variables**): what no check can know is the foreign side's promise (§4.7).
 
@@ -1047,7 +1047,7 @@ Everything else is checked where it crosses. A foreign function's return is chec
 
 A foreign function's return declared `Unit` that is the atom `ok` is `Unit`: the check takes it, and a foreign function of the standard library's, which is not checked, answers `Unit` itself. A function value's result declared `Unit` takes `ok` at its top as a return does. Nothing else takes `ok`: a message, a reply, an argument, and a `Unit` within another value are `'Unit'` alone.
 
-**Addresses and answers.** An address that foreign code gives, in a return, a reply, a message, or an argument it calls an Ernest function with, is *foreign* unless it names a process of the program. An address of the program's that foreign code gives back is the program's own at the type it crossed at, and foreign at any other. What is sent to it at another type is checked as a message foreign code sends. A type is the type an address crossed at where the two have one hash (§8.7) once every type variable in each is written as the same variable.
+**Addresses and answers.** An address that foreign code gives, in a return, a reply, a message, or an argument it calls an Ernest function with, is *foreign* unless it names a process of the program. An address of the program's that foreign code gives back is the program's own at the type it crossed at, and foreign at any other. What is sent to it at another type is checked as a message foreign code sends. A type is the type an address crossed at where the two have one hash (Appendix H) once every type variable in each is written as the same variable.
 
 A process of the program's whose address foreign code was never given, one it names by its own `self()` in a `foreign fn` or by a `Process` it was given, is a bad value where foreign code gives it as an address, except as an `Address(Never)`, through which no message passes.
 
@@ -1200,7 +1200,7 @@ The value crosses back at the type the compiler checked at the compute, `f`'s re
 
 ## 9. Prelude
 
-The prelude is what §9 lists. A function of §9.4 or §9.5 enters it where its meaning is the runtime's own act, which no function over the prelude and no declaration over a host's documented function could give, and an operation of §9.6 where an operator, a literal or a requirement resolves to it. A rule elsewhere that names a library function or type names it as the library's, by its namespace, as §3.11 and §8.7 name `Peer.spawn` and `Peer.Service(m)` (Appendix E.27). A prelude function has the shape Appendix E.0 gives a library function of its kind, and differs from one by nothing but its place. Everything else is the standard library, Appendix E: the container, string, and numeric operations and the output helpers. An operation of §9.6 in a type's namespace, `Int.compare`, is provided by that type's standard library module, and `Io.show` of §9.4 by `io.ern` (Appendix E.1).
+The prelude is what §9 lists. A function of §9.4 or §9.5 enters it where its meaning is the runtime's own act, which no function over the prelude and no declaration over a host's documented function could give, and an operation of §9.6 where an operator, a literal or a requirement resolves to it. A rule elsewhere that names a library function or type names it as the library's, by its namespace, as §3.11 and §8.7 name `Peer.spawn` and `Peer.Service(m)` (Appendix E.27). A prelude function has the shape Appendix E.0 gives a library function of its kind, and differs from one by nothing but its place. Everything else is the standard library, Appendix E: the container, string, and numeric operations and the output helpers.
 
 The prelude's names are documented as a standard library module's declarations are (E.0 shape rule 6), on a page of their own, and an operation a type's module provides is documented there.
 
@@ -1306,9 +1306,7 @@ On `Int`, `Float`, `String`, and `Bytes` an operator is the runtime's own operat
 
 Each `T.f` this section lists is a member (§4.5), which `T`'s module provides: Appendix E.2 for `List`, E.5 for `String`, E.6 for `Char`, E.7 for `Bool`, E.8 for `Int`, E.9 for `Float`, E.10 for `Optional`, E.11 for `Either`, E.14 for `Path` and E.20 for `Bytes`.
 
-### 9.7 System references
-
-The prelude binds no system reference. Each is a private binding of its system module, §8.2.
+### 9.7 Unused
 
 ## Appendix A. Grammar
 
@@ -1549,7 +1547,6 @@ Every technical term this report introduces, with a gloss and the section that d
 - **foreign function** — declared `foreign fn`; body is a string reference to a runtime implementation. §4.7.
 - **foreign process** — a process whose implementation lies outside the language, the system processes among them; §8.4 says which of its messages are checked. §8.4.
 - **foreign type** — declared `foreign type T`; values are made and used only by foreign functions. §3.8, §4.7.
-- **form** — in Appendix E, an operation of the standard library that is called where it is named and is no value, as `Peer.spawn` is; elsewhere a construct of the language (§0), or the canonical form. Appendix E.
 - **frame** — a message of the runtime's own between nodes, one of the seventeen §12.6 lists; and a line of a trace, a function of the host's stack (Appendix E.21). §12.6, Appendix E.21.
 - **generalization** — quantifying free type variables in a `fn` definition, a top-level `let`, or a block `let` that binds a lambda. §3.9, §4.6.
 - **grapheme** — an extended grapheme cluster, what a reader sees as one letter, which `String`'s sizes and indices count. Appendix E.5.

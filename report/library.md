@@ -126,7 +126,7 @@ export fn main() : Unit = {
 
 ## Appendix E. Standard Library
 
-A function enters this appendix by E.0's rules before it enters the standard library's source root (§4.2). The listing that follows is what E.0 has admitted, the modules that ship with the compiler, written as ordinary Ernest files under that root. A listing gives each function's type as §11.5 prints it, its inferred restrictions of §3.9 marked, and the marks are part of its contract: `List.contains : (List(a=), a=) -> Bool` takes elements that `==` compares. A module's own types are written there without its namespace. `Peer.spawn`, `Peer.spawnMonitored`, `Peer.compute`, `Peer.computeAnywhere` and `Code.running` are forms, and their listing lines carry the comment `a primitive, called where it is named (§3.11)`.
+A function enters this appendix by E.0's rules before it enters the standard library's source root (§4.2). The listing that follows is what E.0 has admitted, the modules that ship with the compiler, written as ordinary Ernest files under that root. A listing gives each function's type as §11.5 prints it, its inferred restrictions of §3.9 marked, and the marks are part of its contract: `List.contains : (List(a=), a=) -> Bool` takes elements that `==` compares. A module's own types are written there without its namespace. `Peer.spawn`, `Peer.spawnMonitored`, `Peer.compute`, `Peer.computeAnywhere` and `Code.running` are no values, and their listing lines carry the comment `a primitive, called where it is named (§3.11)`.
 
 The standard library is on the load path by default; every program can call `Io.println`, `List.map`, and the rest without any setup. The prelude in §9 is what the language itself requires. Everything else here is written in Ernest on top of the language and prelude, except the shims that E.0's first rule admits.
 
@@ -155,7 +155,7 @@ Four *admission rules* decide whether a function is in: rules 1 to 3 each admit 
 
    A container provides the container operations of the vocabulary below, or says in its section which it lacks and what stands in its place. Text and octets are containers read through `toList`, and provide the container operations their sections list.
 
-   A sequence adds order and position: `reverse`, `sort`, `minimum`, `maximum`, `take`, `drop`, `takeLast`, `dropLast`, `last`, `removeAt`, `splitWhile`, `partition`, `unique`, `indexed`, `findIndex`, `repeat`, `zip`, `unzip`, `flatMap`, `range`, `mapFold` for a step that carries a value through, and `tryMap`, `tryFold` and `tryForEach` for a step that can fail. Where a sequence's vocabulary has `sort`, it has `minimum` and `maximum`.
+   A sequence adds order and position: `reverse`, `sort`, `minimum`, `maximum`, `take`, `drop`, `takeLast`, `dropLast`, `last`, `removeAt`, `splitWhile`, `partition`, `unique`, `indexed`, `findIndex`, `repeat`, `zip`, `unzip`, `flatMap`, `range`, `mapFold` for a step that carries a value through, and `tryMap`, `tryFold` and `tryForEach` for a step that can fail.
 
    Text adds `startsWith`, `endsWith`, `stripPrefix`, `stripSuffix`, `indexOf`, `lastIndexOf`, `replace`, `slice`, `drop`, `padStart`, `padEnd`, `repeat`, `split`, `splitOnce`, `join`, `lines`, `words`, `trim`, `trimStart`, `trimEnd`, `toLower`, `toUpper`, `toAsciiLower`, `toAsciiUpper`, and a `Char` `isUpper`, `isLower`, `toUpper`, `toLower`, `toAsciiLower`, `toAsciiUpper`. Text has, over the whole, each case mapping its `Char` has.
 
@@ -172,7 +172,7 @@ Four *admission rules* decide whether a function is in: rules 1 to 3 each admit 
    A type that enters by rule 3 still gets its structure's vocabulary, not only the functions the program wrote. A published specification, a date, a pattern language, a format, a protocol, is a library's and no module's vocabulary, but for the one text form of a time the toolchain's own lines write (§11.2), which E.15 states as E.9 states `Float.toString`'s.
 3. It is a general operation of the type, and its definition is the obvious one: `List.foldRight`, `Float.sqrt`.
 
-   No policy is buried in it: a choice its result depends on is an argument, or its section states it whole. `Supervisor.group` takes its strategy and its limit as arguments, and E.13 states its generator whole, as E.9 states the text form of `Float.toString`, which the language's own literals read back. A choice is stated whole only where the language, the toolchain or the host makes the same choice: a literal's form, a line's time, the temporary directory. Any other is an argument, or a library's, but for E.13's generator, E.27's draw and E.1's words for an error, each of which stands with its module by name.
+   No policy is buried in it: a choice its result depends on is an argument, or its section states it whole. `Supervisor.group` takes its strategy and its limit as arguments, and E.13 states its generator whole, as E.9 states the text form of `Float.toString`, which the language's own literals read back. A choice is stated whole only where the language, the toolchain or the host makes the same choice: a literal's form, a line's time, the temporary directory. Any other is an argument, or a library's, but for E.13's generator, E.27's draw and E.1's words for an error, each kept by name.
 
    A function whose result depends on a choice the library would be making for the program, a format, a locale, a tolerance, is refused whatever asks for it, and so is a function whose definition chooses for the program what the file system does with a link.
 
@@ -1130,7 +1130,7 @@ OrderedMap.values : (Map(k, v)) -> List(v) // in the keys' order
 
 Over the runtime's record of the node's peers and of its offers (§8.7). The primitives are eleven of the twelve: `service`, a value the compiler makes, and `offer`, `find`, `spawn`, `spawnMonitored`, `compute`, `computeAnywhere`, `utilization`, `peers`, `utilizations` and `setUtilization`, which act through the runtime (E.0 rule 1); `name` reads a service.
 
-`name(service)` answers the name the service was made with. `spawn`, `spawnMonitored`, `compute` and `computeAnywhere` are forms, not values: each is called where it is named, and its type below is that of its call (§3.11).
+`name(service)` answers the name the service was made with. The types below of `spawn`, `spawnMonitored`, `compute` and `computeAnywhere` are those of their calls (§3.11).
 
 In a program that is no node an offer is accepted, and nothing finds it, and `setUtilization` is accepted, and no peer is told it. `setUtilization` with a value below 0.0 faults its caller with `Fault("a utilization is 0.0 or above")`. The utilization it sets holds until it is set again or the program's run ends, and a run tells the run queue's measure (§12.8) until it sets one.
 
