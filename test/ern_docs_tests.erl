@@ -817,9 +817,12 @@ subdirectories(Dir) ->
 
 %% Whether a path is there, or is one git ignores, which a fresh clone does
 %% not hold: a user's own file, test/machines/machines.txt, or a build's.
+%% The path is one shell word whatever it holds: a `'` left open had the
+%% shell os:cmd starts read on past the end it writes, and wait for ever
 exists(Relative) ->
+    Quoted = "'" ++ lists:flatten(string:replace(Relative, "'", "'\\''", all)) ++ "'",
     filelib:is_file(filename:join(?ROOT, Relative)) orelse
-        os:cmd("git -C " ++ ?ROOT ++ " check-ignore -q -- '" ++ Relative ++ "' && echo ignored")
+        os:cmd("git -C " ++ ?ROOT ++ " check-ignore -q -- " ++ Quoted ++ " && echo ignored")
             =:= "ignored\n".
 
 %% THIRD_PARTY_LICENSES: every tracked file that

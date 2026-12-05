@@ -4,15 +4,19 @@ Each release's note, newest first, from 0.7.0 on, the next release's first while
 
 ## 0.13.0, unreleased
 
-A program written for 0.12.0 changes these things. Its modules are built again, since `ern run`, `ern test` and `Code.load` refuse a compiled form another build of `ern` wrote. `Http` is no longer a library of the toolchain's: it is the package `http`, which a program installs once as the package's README says, and its code is unchanged. `Fs.readRange` is gone: a file read in ranges is opened once by `Fs.open`, read by `Fs.readAt` and closed by `Fs.close`, so that a file renamed over it between two reads is not mixed into what is read. `monitorService` is `monitorRestarts`, `Os.environment` is `Os.getEnv`, and `Uri.encode` and `Uri.decode` are `Uri.percentEncode` and `Uri.percentDecode`, each answering as it did.
+Ernest 0.13.0 is the release in which a fault no `receive` reaches is no longer lost, and a package is installed once. A fault that stands in a mailbox is met at a `receive` or as its process's function returns. `ern install` installs a package for every directory, and `Http` is a package now, `http`. About thirty slips of another language's spelling are answered with Ernest's, and a call that never returns is refused where it is given as a value. A file is read through one open, the `Forever` forms answer `Left(Closed)` where they faulted, a call's wait costs the same however many messages wait, and `Regex` matches a text by the host's `re`.
 
-A fault that stood in a mailbox is met at a `receive`, or as the process's function returns, where a sleep, a call's wait or a load's met it too, so a process that comes to no `receive` meets it only as it returns, a `monitor` whose wrap faults among its uses. A `compare` that the module of a type's name exports is no longer taken as the order of a type that declares none, so `compare` and `<` on that type are refused where they ran that function.
+A program written for 0.12.0 changes these things. Its modules are built again, since `ern run`, `ern test` and `Code.load` refuse a compiled form another build of `ern` wrote. A node of 0.13.0 and one of 0.12.0 do not connect, as two minor releases never do. Ernest 0.13.0 runs on Erlang/OTP 29, and on Linux a node needs a kernel of 5.3 or later. It is tested on Linux; on macOS the same steps are expected to work, and nothing there is verified.
+
+`Http` is no longer a library of the toolchain's: it is the package `http`, which a program installs once as the package's README says, and its code is unchanged. `Fs.readRange` is gone: a file read in ranges is opened once by `Fs.open`, read by `Fs.readAt` and closed by `Fs.close`, so that a file renamed over it between two reads is not mixed into what is read. `monitorService` is `monitorRestarts`, `Os.environment` is `Os.getEnv`, and `Uri.encode` and `Uri.decode` are `Uri.percentEncode` and `Uri.percentDecode`, each answering as it did. A compiled module at a named package's namespace found under another root of the load path is refused, `ern run: /home/ada/src/leaf/build/leaf.erc: Leaf is the package leaf's, which package.conf names; give leaf another name`, where it was passed over.
+
+A fault that stood in a mailbox is met at a `receive`, or as the process's function returns, where a sleep, a call's wait or a load's met it too, so a process that comes to no `receive` meets it only as it returns, a `monitor` whose wrap faults among its uses. A `compare` that the module of a type's name exports is no longer taken as the order of a type that declares none, so `compare` and `<` on that type are refused where they ran that function. A lambda that a block's `let` binds has its requirements supplied before it is generalized, so a member declared at one instance of its type is refused where the lambda applies it at another, where the program built and faulted, and a lambda whose `show` or requirement rests on a local that a later statement fixes is refused.
 
 `Tcp.acceptForever`, `Tcp.readForever` and `Os.readForever` answer `Left(Closed)` on a listener, a socket or a program that had ended or ends while they wait, however it ended, where they faulted with `callee was killed`, `callee had ended`, `callee was closed` or the callee's fault, so a loop that calls one again at each `Left` now spins where the fault ended it. An accept whose caller has ended takes no connection, where it took the next one and closed it. `Markdown.parse` reads a tag's and a declaration's first letter as an ASCII letter, as CommonMark does, so `<Ωx>` alone on its line is a paragraph where it was a `Raw` block.
 
 These answers changed. A process waiting in one of the three `Forever` functions when the entry process returns is answered and runs on until the program's end ends it, and a caller of `Address.callForever` on a socket, a listener or an open file that the program closes while it waits faults with `callee returned without answering`. A read or an accept whose caller restarted while it waited, a supervisor's child restarted with a sibling among them, is dropped, where it took the next piece or the next connection for no one, and so is a read of standard input whose caller ended or restarted while it waited. An end of standard input that comes with the bytes before it is the next read's, where on a terminal that read waited for more. `Process.owned` lists each resource once, and none that the process only reads or accepts on.
 
-`Tcp.listen`, `Tcp.listenTls`, `Tcp.connect` and `Tcp.connectTls` answer `Left(Invalid)`, with no lookup, for a host whose last label is digits alone, `999.1.1.1` or `192.0.2.08`, where they looked it up.
+`Tcp.listen`, `Tcp.listenTls`, `Tcp.connect` and `Tcp.connectTls` answer `Left(Invalid)`, with no lookup, for a host whose last label is digits alone, `999.1.1.1` or `192.0.2.08`, where they looked it up. An empty `workingDirectory` given to `Os.start`, `Os.startTerminal` or `Os.run` answers `Left(NotFound)`, as an empty path does in `Fs`, where it answered `Left(Invalid)`.
 
 A call's wait and a sleep's no longer grow with the messages waiting, and a supervised child whose function runs a `restarting` of its own no longer loses its supervisor's ask at that function's fault, which hung its group. A process restarted while it waits in `Os.run` no longer leaves the program running, which no process could read or end. A node whose program has ended answers a peer's find, spawn and compute with `Unreachable` at once, where it answered once its output was flushed. What arrives unread as a socket ends is dropped before the host's socket closes, and over TLS the reset at that bound comes up to 5 seconds late, where it came up to 10. `String.lines`, `endsWith` and `stripSuffix` cost a fraction of what they did, `lines` about the host's split.
 
@@ -24,13 +28,19 @@ A field selected of a value whose type another module keeps private, and a recor
 
 A top-level `let` that holds a negated number literal beside a function is generalized, `let t = #(fn(x) = x, -1)`, where it was refused or had its function's effect written as none, and a help that names a parameter writes one that is a pattern whole, `` `#(a, b) : ...` ``, where it wrote a name inside it. `()` where a pattern stands, and a `,` after an expression or a pattern in parentheses, `(a, b)`, have a help that writes `Unit` and the tuple.
 
+A constructor pattern that holds more than one pattern naming no field is refused by the constructor's fields, `Down has named fields` or `None takes no fields`, where it said `a constructor has exactly one positional field`. The help of a requirement that no signature can name names the lambda's parameter to annotate, ``annotate the parameter, `xs : List(...)` ``, or the variable of the enclosing signature, where it said `annotate the value where it is bound`. A `receive` with an `after` alone has a help that writes the `after`'s time as written where it is a field's selection, `Clock.sleep(config.wait)`, where it wrote `...`.
+
 `ern test` names a module's own example `module Shapes.Circle example 1`, where it named it as the type's. `ern doc --man` writes every page in the doc root's `man3`, where `man -M` found none. `ern doc` removes no manual page, where it removed the page of a module whose source is gone, which now stays until it is removed. A member's page, its doc example's case and `:doc` name it by its form, `compare(Int, Int)`, where they named `Int.compare`, and `:browse` names each run of members by their operands' type. `:browse`, `:doc` and `ern doc` name each parameter of `OrderedMap`'s and `OrderedSet`'s functions, where they wrote `_` for a map or a set, and `adapted`'s second parameter `convert`, where they named it `wrap`. At the prompt, the keys typed after a `C-c` that abandons a line stand on the new prompt.
 
 `ern doc`, `:browse`, `:doc` and `Shift-Tab`'s signature name a parameter written as a pattern by the name its `as` gives the whole, `Set(list) as set : Set(a)` as `set : Set(a)`, where they wrote `_` or its type alone, and a call short of such a parameter names it in its help, where it said that there is no partial application. `:doc` and `Shift-Tab`'s signature write a parameter written as a pattern with no `as` as `_ : Plan`, as its page does, where they wrote its type alone.
 
-`ern format` writes a head's result type on a line of its own, a step in, where it does not fit beside the parameters' closing parenthesis, so `ern format --check` names a module laid out by 0.12.0 that holds such a head.
+`ern format` writes a head's result type on a line of its own, a step in, where it does not fit beside the parameters' closing parenthesis, so `ern format --check` names a module laid out by 0.12.0 that holds such a head. It measures each line of a doc block's example with the indentation and the `/// ` before it, so `--check` names a module whose example 0.12.0 laid out past 100 columns so measured.
 
 `ern config` that creates a directory says so on standard error, `created n`, and `ern unpack` that replaces a link at a package's name says `removed the link lib/epx` there, with `--verbose` or without, where each wrote nothing, so a script that reads its standard error reads that line. `ern doc` given a file refuses `--doc-root`, and given a `.erc` refuses `--source-root`, `--build-root` and `--load-path`, where it took each and did nothing with it, so a script that gives it one drops it. `ern doc` of a directory writes its listing of the modules as `_index.md`, where it wrote `index.md`, and documents a root module `Index` as `index.md`, where it refused it. A doc root an earlier release wrote keeps its `index.md` until it is removed, and a link or a script that names the listing names `_index.md`.
+
+`ern shell --attach` refuses a file, `--main`, `--load-path`, `--libs-dir` and `--package-dir` with `is not taken with --attach`, where it said `is not given with --attach`. A `--config-dir` of `ern run`, `ern shell` or `ern test` that names nothing is refused with `; ern config --config-dir nodir makes it` after its text. A host's term in a cause or an `Other(text)` writes text beyond ASCII as text, `{<<"åäö"/utf8>>}`, where it wrote `{<<"Ã¥Ã¤Ã¶">>}`. A given `.erc` at a named package's namespace is refused as `ern run: build/epx.erc: Epx is the package epx's, which package.conf names; give epx another name`, where it said `build/epx.erc holds Epx, the package epx's, which package.conf names`.
+
+Until 1.0 a release may refuse a program the previous release accepted. The report of this release is what holds. What changed since 0.12.0 is the report's diff, `git diff v0.12.0 v0.13.0 -- report/`.
 
 What changed:
 
@@ -38,69 +48,96 @@ What changed:
 
 - The three cases in which a second spelling may enter: §0.
 - The fourteen characters a refusal escapes refused wherever they stand in a source, and a literal as Ernest writes it writing each as `\u{...}`: §2.1.
+- A character that begins no token, `§` among them, and a `#` that no `(` follows refused outside a comment, a doc block, a literal and an interpolation: §2.1.
 - A hole in a string, `"count is \{count}"`, holding a name or a field of a `String`, a `Char`, an `Int`, a `Float`, a `Bool` or a `Path`: §2.5.
 - A type's fields having no selectors outside the module that keeps it private, and no path reaching such a type or an abstract one: §3.5, §5.6.
+- A `derives compare` over a field whose type has its `compare` at other arguments than the field's refused at the field: §3.5.
+- A tuple ordered by the language's `compare` where each component is, holding its components for an equality, and a known type at a requirement: §3.10, §4.9.
 - The module of a type's name declaring a `compare` or a `negate` beside the type's member: §4.2.
-- A negated number literal a value: §4.6.
+- A child module that names its parent's type in a signature depending on its parent, so that the parent naming any of its declarations makes a cycle: §4.2.
+- A negated number literal a value, and a value, a constant or a lambda in parentheses that value, constant or lambda: §4.6.
 - A prelude type's members declared with the type's name, and what a member whose declaration writes arguments of its own is used at: §4.8, §4.9.
 - A requirement in a lambda that a block's `let` binds supplied before the lambda is generalized, as a local `fn`'s is, so a member declared at one instance of its type is no longer applied at another, and a lambda whose `show` or requirement rests on a local fixed later refused: §4.8, §4.9.
 - A call that never returns refused where it is given as an argument, a callee, an operand, an element, a field's value or a base: §5.2.
 - A fill taking no field from a member: §5.6.
-- A pattern in parentheses: §5.10, Appendix A.
+- A pattern in parentheses, and a pattern a diagnostic writes holding the parentheses it needs and no others: §5.10, §11.5, Appendix A.
 - A fault that stands in a mailbox met at the `receive` that reaches it or as its process's function returns, and a call's wait and a sleep's cost the same whatever waits: §6.3, §10.
-- A fault the runtime gives the entry process ending it at once, and a fault's trace and time those of where it arose: §7.3, Appendix E.21.
+- A fault the runtime gives the entry process ending it at once, under a `restarting` too, and a fault's trace and time those of where it arose: §6.9, §7.3, Appendix E.21.
 - A call on a resource the program closes faulting with `callee returned without answering`: §6.6.
 - A process waiting in a `Forever` function as the entry process returns running on until the program's end: §8.6.
-- A node whose program has ended answering a peer at once: §8.7.
+- A node whose program has ended answering a peer at once, and telling no peer how busy it is: §8.7, Appendix E.27.
+- A node keeping its connections through its output's flush and stopping once it is over, and a termination during its stop ending the node at once: §8.7.
 - `monitorRestarts` and the restart monitor in place of `monitorService` and the service monitor: §6.9, §8.7, §9.3, §9.5, Appendix E.21.
 
 ### The toolchain and the shell
 
 - The fourteen characters escaped in a fault's cause, at the prompt and in a value quoted from `ernest.conf` or a manifest: §11.
-- The host's report of a foreign function's module whose file it refuses written, which holds its reason, `module name in object code is p_real`, at the unit's load, at each call and as the call's cause is worded: §11, §12.3.
+- The host's report of a foreign function's module whose file it refuses written, which holds its reason, `module name in object code is p_real`, at the unit's load, at each call and as the call's cause is worded, none written of a `.erc` whose code the host will not load, and a report the emulator makes as the job ends perhaps unwritten: §11, §12.3.
 - A source a `.erc` records that is gone written as one `which is not there`: §11.1, §11.2.
-- A foreign value cut at the prompt, a module's own example named `module`, and what a line `C-c` abandons shows: §11.2.
+- A foreign value cut at the prompt, a module's own example named `module` and a member's by its heading, one `C-c` ending the running input and abandoning the line, what a line `C-c` abandons shows, and a line typed while an input runs drawn with no prompt: §11.2.
+- `Enter` running an input whose last token is a `.`: §11.2.
+- `ern shell --attach` refusing a file, `--main`, `--load-path`, `--libs-dir` and `--package-dir` with `is not taken with --attach`: §11.2.
+- A host's term in a cause or an `Other(text)` written as `~0tp` writes it, text beyond ASCII as text: §11.2.
+- A fault's line naming the peer whose compute started its process, `spawned by the peer desk`, as it names a spawn's: §11.2.
+- `ern test` writing a case whose process returns with a fault standing `faulted`, the shell reporting such a process, and `ern run`'s status 0 only where no fault stands: §11.2, §11.8.
 - `:browse` writing each type as its page's code block writes it, whole, with its constructors and their fields, but for its own name, which is the session's: §11.2.
 - `ern config` saying a creation, `created n`, and its refusal of `--listen` for a directory that exists naming the file to edit: §11.3.
 - `ern doc` refusing `--doc-root` given a file, and `--source-root`, `--build-root` and `--load-path` given a `.erc`: §11.4, §11.7.
-- Every manual page in the doc root's `man3`, and a member headed by its form: §11.4.
-- `ern doc` removing no manual page: §11.4.
+- Every manual page in the doc root's `man3`, and a member headed by its form: §11.2, §11.4.
+- `ern doc` removing no manual page, and a doc root holding the documents of one source root, a run removing the document of a module of another: §11.4.
 - The listing of a directory's documents named `_index.md`, and a root module `Index` documented as any other: §11.4.
 - A parameter written as a pattern named by its `as` in a signature and in the help of a call short of it, and `:doc` and `Shift-Tab` writing one with no `as` as its page does: §11.2, §11.4, §11.5.
-- The helps of a first slip, of `String.take`, `Bytes.take`, `List.takeWhile`, `List.dropWhile` and a bare `show`, the lambda's help wherever the lambda fits, and the refusals of a field of a private type and of a fill of a member: §11.5.
+- The helps of a first slip, of `String.take`, `Bytes.take`, `List.takeWhile`, `List.dropWhile` and a bare `show`, the lambda's help wherever the lambda fits, and the refusals of a field of a private type and of a fill of a member: §5.6, §11.5.
+- The helps of a value wanted as a `String`, of a `Reply` called, of a request without its `Reply`, of a call short of arguments naming what it lacks, of a module found nowhere naming the nearest name, of a type with no order, of a private foreign function or derived `compare`, and of an unknown escape naming the raw string: §11.5.
+- The help of a recursive group whose types take different numbers of parameters, naming the declaration to write: §3.9.
+- The help of a requirement no signature can name naming the lambda's parameter to annotate, the variable of the enclosing signature, or at the prompt a known type: §4.9.
+- The help of a `receive` with an `after` alone writing a time that is a field's selection as written: §6.3.
 - The helps of a clause without its `|`, of a `<>` in a pattern, of `p.0`, of a constructor written in lowercase, of a value still in its `Either` or its `Optional`, of `List.sort` given a second argument and of a request whose only field is its `Reply`: §11.5.
 - A hole's help writing its type's `toString`, the left operand of `<>` beside a `String` having that help, and a reserved word in a hole told so: §2.5, §11.5.
 - A doc example that does not compile saying its line and column: §11.2.
 - `:processes` writing a comma before the bytes, `Counter.serve receiving, 3120 bytes`: §11.2.
 - A path in a command a help gives, or after an option a refusal names, written as a shell word, `ern config --config-dir 'no such dir'` and `--source-root 'My Projects'`: §11.1, §11.7.
+- A `--config-dir` of `ern run`, `ern shell` or `ern test` that names nothing refused with the `ern config` that makes it: §11.7.
 - The help of an `import` or an `open` written after an operator, `1 + import List`, and a nearest name's help offering no namespace of the session's, `$Input1_1`: §11.5.
 - `ern format` writing a field given or matched by its own name as a pun, and a head's result type on a line of its own where it does not fit beside its parameters: §11.6.
+- `ern format` measuring each line of a doc block's example with its indentation and `/// `, and counting no comment that ends a line in its width: §11.6.
 - A package installed once by `ern install`, used in any directory with no manifest: §11.9.
 - `ern install` with no argument saying that no package is installed, its copy of a directory passing over a name that begins with a dot, a run's refusal of a module of a package not built ending as the build's, and a build removing a stale `.erc` at a named package's namespace: §11.9.
-- `ern unpack` saying a link it removes, `removed the link lib/epx`: §11.9.
+- A compiled module at a named package's namespace under another root of the load path refused, and each refusal at a named package's namespace ending `give leaf another name`: §11.2, §11.9.
+- `ern unpack` saying a link it removes, `removed the link lib/epx`, an entry it refuses stopping no other, and its lines said before its refusals: §11.9.
 - A read of standard input whose caller ended or restarted dropped: §12.1.
 - A peer's name holding none of the fourteen characters, and a node whose carrier cannot start saying `the node did not start`: §12.5.
 - A member's qualified name in a form, and the form's version: Appendix H.
 
 ### The library
 
+- A declaration's own `since` later than its module's: Appendix E.0.
 - A foreign value written as its term, an `Other(text)` on one line, and a log line under `Test.capture` with no time: Appendix E.1, Appendix E.24.
+- `Io.log`, a line to standard error with the time first where the job's lines carry one, and `Io.errorText`, an `Io.Error` in words: Appendix E.1.
 - `String.lines` splitting by the bytes, and `endsWith` and `stripSuffix` reading from the text's end: Appendix E.5.
 - `Char.isAsciiLetter`: Appendix E.6.
 - `Fs.open`, `Fs.readAt`, `Fs.statOpen` and `Fs.close` in place of `Fs.readRange`, and `Fs.sync`: Appendix E.17.
+- An empty path answering `Left(NotFound)` in each function of `Fs`, and an empty `workingDirectory` in `Os.start`, `Os.startTerminal` and `Os.run`, where it answered `Left(Invalid)`: Appendix E.17, Appendix E.23.
 - The `Forever` forms answering `Left(Closed)`, a read or an accept whose caller ended or restarted dropped, and `Os.run` killing its program at its caller's restart: Appendix E.18, Appendix E.23.
 - `Os.run` answering `Left(Other("error:system_limit"))` at a full table of processes, where it faulted its caller: §12.5, Appendix E.23.
 - `Tcp.listenTls` refusing a key that is not the certificate's, and what arrives unread as a socket ends: Appendix E.18.
+- A listener over TLS serving a certificate and a key written over its files within 2 minutes, with no restart: Appendix E.18.
+- `Tcp.write` answering as the host's send does, its milliseconds able to wait on the far end's taking of its own bytes, the watermarks counting the bytes of TLS's records, and a write of no bytes sending nothing: Appendix E.18.
 - A host text whose last label is digits alone, `999.1.1.1`, answering `Left(Invalid)` from `Tcp.listen`, `listenTls`, `connect` and `connectTls`, where it was looked up: Appendix E.18.
 - A socket's buffer for receiving grown by the kernel to match the rate at which the program reads, and kept at its start by a program that reads slower than the far end writes, where it was said to grow as the socket is read: Appendix E.18.
 - `Process.owned` listing each resource once: Appendix E.21.
+- `Process.status`'s `queued` counting a standing fault and a restart asked for, and its `memory` leaving out a waiting message's binary: Appendix E.21.
 - The frame a compute's caller adds joining a run it continues, so a function written on the compute's line and its caller have one line: Appendix E.21.
 - A supervised child's `restarting` keeping its supervisor's ask: Appendix E.22.
 - `Os.getEnv` in place of `Os.environment`: Appendix E.23.
-- `Fs` looking at a path before it opens it, `Invalid` answered before any other, and an open file or a program started for a caller that restarted before the answer living on: Appendix E.17, Appendix E.23.
+- `Os.workingDirectory` naming no symbolic link, whichever path reached the directory: Appendix E.23.
+- A started program killed with its helper on Linux where the helper is killed from outside the run: Appendix E.23.
+- `Fs` looking at a path before it opens it, `Invalid` answered before any other, and an open file, a socket or a program started for a caller that restarted before the answer living on: Appendix E.17, Appendix E.18, Appendix E.23.
 - `Os.run` killing the process it keeps, either still listed as it answers: Appendix E.23.
 - `Test.equal`'s failure where the two texts are the same, `got another value written the same`: Appendix E.24.
+- `Code.running` taking a `fn` whose result is a type variable found nowhere else in its type, a loop's: Appendix E.28.
 - `Http` leaving the toolchain's libraries for the package `http`: Appendix G, Appendix G.11.
+- `Json.format` and `Json.encode` writing U+007F to U+009F and §2.1's other refused characters as themselves: Appendix G.6.
 - `Markdown.located`, a tag's first letter an ASCII letter, and `parse` taking time that grows with a list's items and not with their square: Appendix G.2.
 - `Markdown.text`, the inlines' plain text: Appendix G.2.
 - `Uri.percentEncode` and `Uri.percentDecode` in place of `Uri.encode` and `Uri.decode`: Appendix G.12.
