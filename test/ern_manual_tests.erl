@@ -134,14 +134,12 @@ manual_written_once() ->
 %% report §11.4: ern(1)'s SEE ALSO names the pages in build/stdlib/man3,
 %% so a page added there makes the next `make manual` write ern(1) again
 %% with its name, and the page removed makes the next write it again without.
-%% The file added is no page of a module, which the sweep of `ern doc
-%% --man` keeps. The test removes it whatever its assertions answer, and
-%% makes ern(1) again.
+%% The file added is no page of a module, and no run of `ern doc` removes a
+%% page. The test removes it whatever its assertions answer, and makes
+%% ern(1) again.
 %%
 %% Written after the code, a regression test, which passes with the
-%% directory build/stdlib/man3 as ern(1)'s prerequisite too. It does not
-%% cover a page that `ern doc --man` removes itself, of a module whose
-%% source is gone.
+%% directory build/stdlib/man3 as ern(1)'s prerequisite too.
 manual_names_pages_test_() ->
     {timeout, 120, fun manual_names_pages/0}.
 

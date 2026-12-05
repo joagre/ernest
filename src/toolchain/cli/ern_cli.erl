@@ -896,7 +896,7 @@ doc_dir(Options, Path, ErrorDevice) ->
                false -> markdown
            end,
     %% report §11.4: --verbose says each module read or compiled, and each
-    %% document or page written or removed
+    %% document or page written
     Say = ern_build:verbose(Options, ErrorDevice),
     Outdated = outdated(pages(Kind, Modules, IsStdlib, BuildRoot, DocRoot),
                         code_modified(Kind)),
@@ -919,15 +919,16 @@ doc_dir(Options, Path, ErrorDevice) ->
     write_outdated(Kind, [{Output, Make} || {Output, Make, Of} <- Outdated,
                                             Of =:= prelude orelse is_map_key(Of, Compiled)],
                    Compiled, ErrorDevice, Say),
-    %% report §11.4: the documents and pages of a module whose source is
-    %% gone go, whichever a run writes, as the build's sweep takes its
-    %% .erc, after a run in which every module compiled, each said with the
-    %% flag or without
+    %% report §11.4: the documents of a module whose source is gone go,
+    %% with --man or without, as the build's sweep takes its .erc, after a
+    %% run in which every module compiled, each said with the flag or
+    %% without; no page goes
     Status =:= 0
-        andalso ern_build:sweep_pages(Path, SourceRoot, DocRoot,
-                                      [Namespace || #build_module{namespace = Namespace} <- Modules]
-                                          ++ [['Prelude'] || IsStdlib],
-                                      ern_build:saying(ErrorDevice)),
+        andalso ern_build:sweep_documents(Path, SourceRoot, DocRoot,
+                                          [Namespace || #build_module{namespace = Namespace}
+                                                            <- Modules]
+                                              ++ [['Prelude'] || IsStdlib],
+                                          ern_build:saying(ErrorDevice)),
     write_index(Kind, directory_namespaces(Sources, SourceRoot), IsStdlib, DocRoot),
     Status.
 

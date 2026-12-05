@@ -65,7 +65,7 @@ waits for comes, before whatever is in hand then.
 | 4a | Processes, with item 174 | its families decided; item 174 built | |
 | 4b | The language's rules, with items 200, 169, 170, 171 and 201 | its families and principle 2's text decided; the five items built | |
 | 4c | The library, with items 175, 202, 205, 213, 214, 206, 207, 210, 204, 215, 216 and 217 | its families decided; the twelve items built | |
-| 4d | The toolchain, the shell and the documents, with items 208, 209, 211, 218, 219, 220, 221 to 227, 172, 173 and 203 | every family of items 176 and 177 decided; items 208, 209, 211, 218, 219, 220 and 221 to 227 built, and items 172, 173 and 203 decided; item 203 to build | |
+| 4d | The toolchain, the shell and the documents, with items 208, 209, 211, 218, 219, 220, 221 to 227, 172, 173 and 203 | every family of items 176 and 177 decided; items 208, 209, 211, 218, 219, 220 and 221 to 227 built, items 172 and 173 decided, and item 203 built | |
 | 5 | the release | | *The release*'s step 1 |
 
 ### First, `Http` as a package
@@ -171,8 +171,6 @@ Processes Family*).
 
 #### The toolchain, the shell and the documents
 
-Item 203 is decided and is built next. Nothing else is left of the round.
-
 - **208. A help for a first slip**, issues 16 and 19 (the log's *A Help for a First Slip,
   Built*).
 - **209. A call that never returns, given as an argument** (the log's *A Call That Never
@@ -201,10 +199,7 @@ Item 203 is decided and is built next. Nothing else is left of the round.
   module exports (the log's *A Unit Exports What Its Module Exports, Measured Again*).
 - **173. Where a private format stands**: Appendix H stays in the report (the log's
   *Appendix H Stays in the Report*).
-- **203. No run removes a page** (the log's *No Run Removes a Page*). `ern doc --man`
-  removes the standard library's pages, and another project's, from a `man3` it is given
-  as its doc root. It is to remove no page, and a doc root holds the documents of one source
-  root (§11.4). To build.
+- **203. No run removes a page** (the log's *No Run Removes a Page, Built*).
 
 ### The release
 

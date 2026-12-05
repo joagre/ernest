@@ -24,7 +24,7 @@
          dependency_interfaces/6, changed_since/3, changed_cause/2, gone_since/2, load_path/1,
          load_path_of/1, set_load_path/1, load_path/0, with_root/2,
          directories/1, looked_in/3, compiled_on/1, is_compiled_against/4, compiler_modules/0,
-         compiler_build/0, regular_bytes/1, reason/1, sweep_pages/5, compile_source/5,
+         compiler_build/0, regular_bytes/1, reason/1, sweep_documents/5, compile_source/5,
          compile_source/6, absolute/1, relative/2, root_of/2, write_whole/2, write_output/2,
          write_output/3, read/1, read_through/2, make_dirs/1,
          make_private_dir/1, refused/2, fail/1, form_fail/1]).
@@ -2821,59 +2821,45 @@ outputs(Dir, Extension) ->
         {error, _} -> []
     end.
 
-%% Report §11.4: remove every document and every manual page `ern doc`
-%% wrote under DocRoot whose module is not among Kept, whichever kind the
-%% run writes, each said by Say, with the flag or without, and each
-%% directory the removals leave empty. A document is swept in the mirror of
-%% the documented subtree, and a page in `man3`, the one directory of every
-%% page, where its module's source would lie under Dir. A page names its
-%% module in its title and stands at the module's place; a file that does
-%% not is no page of `ern doc`'s, and is kept.
--spec sweep_pages(file:filename(), file:filename(), file:filename(), [[atom()]],
-                  fun((iodata()) -> ok)) -> ok.
-sweep_pages(Dir, SourceRoot, DocRoot, Kept, Say) ->
+%% Report §11.4: remove every document `ern doc` wrote in the mirror of the
+%% documented subtree, Dir, under DocRoot whose module is not among Kept,
+%% with --man or without, each said by Say, with --verbose or without, and
+%% each directory the removals leave empty. A doc root holds the documents
+%% of one source root, so a document of another's module goes too. A
+%% document names its module in its title and stands at the module's place;
+%% a file that does not is no document of `ern doc`'s, and is kept.
+%%
+%% No manual page is removed: `man3` is a directory many writers share, the
+%% standard library's pages and another project's among them, and a page
+%% records its source from the directory the run stood in, which tells no
+%% project's page from another's (the log's No Run Removes a Page).
+-spec sweep_documents(file:filename(), file:filename(), file:filename(), [[atom()]],
+                      fun((iodata()) -> ok)) -> ok.
+sweep_documents(Dir, SourceRoot, DocRoot, Kept, Say) ->
     Mirror = absolute(filename:join(DocRoot, relative(Dir, SourceRoot))),
-    Manual = absolute(filename:join(DocRoot, "man3")),
     Names = [[atom_to_list(Segment) || Segment <- Namespace] || Namespace <- Kept],
-    Under = fun(Segments) ->
-                Source = filename:join(SourceRoot, ern_namespace:path(Segments) ++ ".ern"),
-                relative(Source, Dir) =/= outside
-            end,
-    Gone = [{Page, Mirror} || Page <- outputs(Mirror, ".md"),
-                              {ok, Segments} <- [page_of(markdown, Page, DocRoot)],
-                              not lists:member(Segments, Names)]
-        ++ [{Page, Manual} || Page <- outputs(Manual, ".3ern"),
-                              {ok, Segments} <- [page_of(man, Page, DocRoot)],
-                              Under(Segments), not lists:member(Segments, Names)],
-    lists:foreach(fun({Page, Top}) ->
-                      ok = delete(Page),
-                      Say(["removed ", shown(Page)]),
-                      remove_emptied(filename:dirname(Page), Top, DocRoot)
-                  end, Gone).
+    lists:foreach(fun(Document) ->
+                      ok = delete(Document),
+                      Say(["removed ", shown(Document)]),
+                      remove_emptied(filename:dirname(Document), Mirror, DocRoot)
+                  end, [Document || Document <- outputs(Mirror, ".md"),
+                                    {ok, Segments} <- [document_of(Document, DocRoot)],
+                                    not lists:member(Segments, Names)]).
 
-%% The segments of the module a page documents, by its title, where the
-%% page stands at that module's place: a document's in the mirror of the
-%% source, `net/http.md`, and a manual page's in `man3`,
-%% `man3/Ernest.Net.Http.3ern`. A title is no module's name until the place
-%% agrees, so it is read as text.
-page_of(Kind, Page, DocRoot) ->
-    Title = case {Kind, binary:split(read(Page), <<"\n">>, [global])} of
-                {markdown, [<<"# Ernest module ", NamespaceText/binary>> | _]} ->
-                    title(NamespaceText);
-                {man, [_, <<".TH \"Ernest.", Rest/binary>> | _]} ->
-                    [NamespaceText | _] = binary:split(Rest, <<"\"">>),
-                    title(NamespaceText);
+%% The segments of the module a document documents, by its title, where
+%% the document stands at that module's place in the mirror of the source,
+%% `net/http.md`. A title is no module's name until the place agrees, so it
+%% is read as text.
+document_of(Document, DocRoot) ->
+    Title = case binary:split(read(Document), <<"\n">>, [global]) of
+                [<<"# Ernest module ", NamespaceText/binary>> | _] -> title(NamespaceText);
                 _ -> none
             end,
     case Title of
         none -> none;
         _ ->
             Segments = string:split(Title, ".", all),
-            Place = case Kind of
-                        markdown -> ern_namespace:path(Segments) ++ ".md";
-                        man -> filename:join("man3", "Ernest." ++ Title ++ ".3ern")
-                    end,
-            case relative(Page, DocRoot) =:= Place of
+            case relative(Document, DocRoot) =:= ern_namespace:path(Segments) ++ ".md" of
                 true -> {ok, Segments};
                 false -> none
             end

@@ -1125,7 +1125,8 @@ segment_test() ->
     ?assertEqual(error, ern_namespace:segment("http_2")).
 
 %% report §11.1, §11.4: the sweeps of `ern build` and `ern doc` pass over
-%% a name under the build root that is not UTF-8, a `.erc`'s and a page's,
+%% a name under the build root that is not UTF-8, a `.erc`'s and a
+%% document's,
 %% and the host says nothing of it. A regression test: the host printed
 %% its own WARNING REPORT during `ern build` and `ern doc`
 sweep_passes_over_a_name_not_utf8_test() ->
@@ -7196,9 +7197,9 @@ doc_root_test() ->
         ?assert(filelib:is_regular("build/net/http.md"))
     end).
 
-%% report §11.4: a document and a page of a module whose source is gone is
-%% removed under the doc root, and the build root's are left to a run
-%% that writes there
+%% report §11.4: the document of a module whose source is gone is removed
+%% under the doc root and its page stays, and the build root's document is
+%% left to a run that writes there
 doc_root_sweeps_test() ->
     in_directory(pair(tmp()), fun() ->
         write(".", "src/net/extra.ern", "export fn two() : Int =\n    2\n"),
@@ -7210,48 +7211,53 @@ doc_root_sweeps_test() ->
         ?assertEqual({0, <<>>}, Document(["--man"])),
         ?assertEqual({0, <<>>}, said(["doc", "--build-root", "build", "src"])),
         ok = file:delete("src/net/extra.ern"),
-        ?assertEqual({0, <<"removed docs/net/extra.md\n"
-                           "removed docs/man3/Ernest.Net.Extra.3ern\n">>},
-                     Document([])),
+        ?assertEqual({0, <<"removed docs/net/extra.md\n">>}, Document([])),
+        ?assertEqual({0, <<>>}, Document(["--man"])),
+        ?assert(filelib:is_regular("docs/man3/Ernest.Net.Extra.3ern")),
         ?assert(filelib:is_regular("build/net/extra.md")),
         ?assertEqual({ok, <<"# Modules\n\n- [Main](main.md)\n- [Net.Http](net/http.md)\n">>},
                      file:read_file("docs/_index.md"))
     end).
 
-%% report §11.4: a run of `ern doc --man` over a directory under the source
-%% root removes from `man3` the page of a module under that directory whose
-%% source is gone, and keeps the page of a module outside it, `Net`'s,
-%% whose source stood beside the directory, among them; a run over the
-%% source root takes every module
-doc_man_sweeps_subtree_test() ->
+%% report §11.4: no run of `ern doc --man` removes a page: the page of a
+%% module whose source is gone stays, and nothing is said of it, whether
+%% the run is over a directory under the source root or over the source
+%% root
+doc_man_keeps_pages_test() ->
     in_directory(tmp(), fun() ->
         Sources = ["src/net.ern", "src/net/extra.ern", "src/net/http.ern", "src/other.ern"],
         [write(".", Source, "export fn one() : Int =\n    1\n") || Source <- Sources],
         ?assertEqual({0, <<>>}, said(["doc", "--man", "--build-root", "build", "src"])),
         [ok = file:delete(Source) || Source <- Sources, Source =/= "src/net/http.ern"],
-        ?assertEqual({0, <<"removed build/man3/Ernest.Net.Extra.3ern\n">>},
-                     said(["doc", "--man", "--source-root", "src", "--build-root", "build",
-                           "src/net"])),
-        ?assertEqual(["build/man3/Ernest.Net.3ern", "build/man3/Ernest.Net.Http.3ern",
-                      "build/man3/Ernest.Other.3ern"],
-                     lists:sort(filelib:wildcard("build/**/*.*"))),
-        ?assertEqual({0, <<"removed build/man3/Ernest.Net.3ern\n"
-                           "removed build/man3/Ernest.Other.3ern\n">>},
-                     said(["doc", "--man", "--build-root", "build", "src"])),
-        ?assertEqual(["build/man3/Ernest.Net.Http.3ern"], filelib:wildcard("build/**/*.*"))
+        Pages = ["build/man3/Ernest.Net.3ern", "build/man3/Ernest.Net.Extra.3ern",
+                 "build/man3/Ernest.Net.Http.3ern", "build/man3/Ernest.Other.3ern"],
+        ?assertEqual({0, <<>>}, said(["doc", "--man", "--source-root", "src", "--build-root",
+                                      "build", "src/net"])),
+        ?assertEqual(Pages, lists:sort(filelib:wildcard("build/**/*.3ern"))),
+        ?assertEqual({0, <<>>}, said(["doc", "--man", "--build-root", "build", "src"])),
+        ?assertEqual(Pages, lists:sort(filelib:wildcard("build/**/*.3ern")))
     end).
 
-%% report §11.4: `man3` is removed where the sweep empties it, as any
-%% directory the removals leave empty is, and the doc root never is
-doc_man_sweep_empties_man3_test() ->
-    in_directory(tmp(), fun() ->
-        write(".", "src/old.ern", "export fn one() : Int =\n    1\n"),
-        ?assertEqual({0, <<>>}, said(["doc", "--man", "--build-root", "build", "src"])),
-        ok = file:delete("src/old.ern"),
-        ?assertEqual({0, <<"removed build/man3/Ernest.Old.3ern\n">>},
-                     said(["doc", "--man", "--build-root", "build", "src"])),
-        ?assertNot(filelib:is_file("build/man3")),
-        ?assert(filelib:is_dir("build"))
+%% report §11.4: a `man3` under a doc root that holds the page of another
+%% source's module, as an installation's holds the standard library's, is
+%% left as it stands by `ern doc --man` over a project that has no such
+%% module, and the run says nothing of it; and a document of another source
+%% root's module under a doc root the two share is removed, since a doc
+%% root holds the documents of one source root. A regression test: the
+%% run removed every `Ernest.*` page of `man3` that it did not write
+doc_man_keeps_another_sources_pages_test() ->
+    in_directory(pair(tmp()), fun() ->
+        Page = write(".", "docs/man3/Ernest.List.3ern",
+                     ".\\\" Generated by ern 0.12.0 from src/stdlib/list.ern.\n"
+                     ".TH \"Ernest.List\" \"3ern\" \"\" \"Ernest 0.12.0\" \"Ernest Manual\"\n"),
+        {ok, Text} = file:read_file(Page),
+        ?assertEqual({0, <<>>}, said(["doc", "--man", "--doc-root", "docs", "src"])),
+        ?assertEqual({ok, Text}, file:read_file(Page)),
+        Document = write(".", "docs/list.md", "# Ernest module List\n"),
+        ?assertEqual({0, <<"removed docs/list.md\n">>},
+                     said(["doc", "--doc-root", "docs", "src"])),
+        ?assertNot(filelib:is_file(Document)),
+        ?assertEqual({ok, Text}, file:read_file(Page))
     end).
 
 %% report §11.4: a page where an earlier `ern doc --man` wrote it, beside
@@ -7296,12 +7302,11 @@ doc_root_cases_test() ->
                      said(["doc", "--doc-root", "file/docs", "src"]))
     end).
 
-%% report §11.4: a page `ern doc` wrote of a module whose source is gone is
-%% removed, as the build removes its .erc, and a file it did not write is
-%% kept. A regression test: the page stayed, out of the index; and the
-%% manual page of a module at the root stayed, its place compared as
-%% `./Ernest.Top.3ern`
-doc_sweeps_pages_test() ->
+%% report §11.4: a document `ern doc` wrote of a module whose source is
+%% gone is removed, as the build removes its .erc, its manual page stays,
+%% and a file it did not write is kept. A regression test: the document
+%% stayed, out of the index
+doc_sweeps_documents_test() ->
     Dir = pair(tmp()),
     SourceRoot = filename:join(Dir, "src"),
     BuildRoot = filename:join(Dir, "build"),
@@ -7324,10 +7329,10 @@ doc_sweeps_pages_test() ->
     ok = file:delete(Top),
     Document([]),
     Document(["--man"]),
-    ?assertNot(filelib:is_regular(filename:join(BuildRoot, "man3/Ernest.Top.3ern"))),
+    ?assert(filelib:is_regular(filename:join(BuildRoot, "man3/Ernest.Top.3ern"))),
     ?assertNot(filelib:is_regular(filename:join(BuildRoot, "top.md"))),
     ?assertNot(filelib:is_regular(filename:join(BuildRoot, "net/extra.md"))),
-    ?assertNot(filelib:is_regular(filename:join(BuildRoot, "man3/Ernest.Net.Extra.3ern"))),
+    ?assert(filelib:is_regular(filename:join(BuildRoot, "man3/Ernest.Net.Extra.3ern"))),
     ?assert(filelib:is_regular(filename:join(BuildRoot, "net/http.md"))),
     ?assert(filelib:is_regular(filename:join(BuildRoot, "man3/Ernest.Net.Http.3ern"))),
     ?assert(filelib:is_regular(Notes)),
@@ -7336,10 +7341,9 @@ doc_sweeps_pages_test() ->
 
 %% report §11.1, §11.4: a build of a directory writes each stale `.erc` it
 %% removed on standard error, a line each, without `--verbose`, and so
-%% does `ern doc` of each document and page it removed, both kinds by one
-%% run, its path as a diagnostic names it; a run that removed nothing says
-%% nothing. Written
-%% before the code, which said them under `--verbose` alone
+%% does `ern doc` of each document it removed, its path as a diagnostic
+%% names it; a run that removed nothing says nothing. Written before the
+%% code, which said them under `--verbose` alone
 removals_said_test() ->
     in_directory(tmp(), fun() ->
         write(".", "src/old.ern", "export fn two() : Int =\n    2\n"),
@@ -7351,19 +7355,19 @@ removals_said_test() ->
         ?assertEqual({0, <<"removed build/old.erc\n">>},
                      said(["build", "--build-root", "build", "src"])),
         ?assertEqual({0, <<>>}, said(["build", "--build-root", "build", "src"])),
-        ?assertEqual({0, <<"removed build/old.md\nremoved build/man3/Ernest.Old.3ern\n">>},
+        ?assertEqual({0, <<"removed build/old.md\n">>},
                      said(["doc", "--build-root", "build", "src"])),
         ?assertEqual({0, <<>>}, said(["doc", "--man", "--build-root", "build", "src"]))
     end).
 
-%% report §11.4: a run of `ern doc` removes the documents and the pages
-%% of a module whose source is gone whichever kind it writes, a run of
+%% report §11.4: a run of `ern doc` removes the document of a module whose
+%% source is gone with `--man` or without, and its page stays, a run of
 %% `--man` rewrites _index.md where it is there so that it lists no module
-%% gone, and `--verbose` says each module compiled or read and each
-%% document or page written or removed. A regression test, written after
-%% the code: each run swept its own kind alone, the index kept the
+%% gone, and `--verbose` says each module compiled or read, each document
+%% or page written and each document removed. A regression test, written
+%% after the code: each run swept its own kind alone, the index kept the
 %% module, and `ern doc` took no --verbose
-doc_sweeps_both_kinds_test() ->
+doc_sweeps_with_man_or_without_test() ->
     Dir = pair(tmp()),
     SourceRoot = filename:join(Dir, "src"),
     BuildRoot = filename:join(Dir, "build"),
@@ -7375,12 +7379,11 @@ doc_sweeps_both_kinds_test() ->
                                       standard_error_of(["doc", "--verbose", "--build-root",
                                                          "build", "src"])
                                   end),
-    ?assertNot(filelib:is_regular(filename:join(BuildRoot, "man3/Ernest.Net.Extra.3ern"))),
+    ?assert(filelib:is_regular(filename:join(BuildRoot, "man3/Ernest.Net.Extra.3ern"))),
     ?assertNot(filelib:is_regular(filename:join(BuildRoot, "net/extra.md"))),
     Lines = unicode:characters_to_binary(Said),
-    [?assertMatch({_, _}, binary:match(Lines, Line))
-     || Line <- [<<"removed build/net/extra.md\n">>,
-                 <<"removed build/man3/Ernest.Net.Extra.3ern\n">>]],
+    ?assertMatch({_, _}, binary:match(Lines, <<"removed build/net/extra.md\n">>)),
+    ?assertEqual(nomatch, binary:match(Lines, <<"man3">>)),
     %% a module whose source is gone since the last CommonMark run, swept
     %% by a run of --man, leaves the index too
     Gone = write(Dir, "src/net/gone.ern", "export fn three() : Int =\n    3\n"),
@@ -7710,9 +7713,10 @@ doc_leaves_a_failed_modules_page_test() ->
      end || File <- Pages("good", "Good")],
     ?assertEqual({ok, Listed}, file:read_file(Index)).
 
-%% report §11.4: a run in which a module failed removes no document or
-%% page of a module whose source is gone, and writes _index.md without it;
-%% once the module that failed is mended, a run of each kind removes them.
+%% report §11.4: a run in which a module failed removes no document of a
+%% module whose source is gone, and writes _index.md without it; once the
+%% module that failed is mended, a run of each kind removes the document,
+%% and the page stays.
 %% The pages are given a time behind their sources, so that the broken
 %% module's are outdated. Written after the code, which held the condition
 %% already, so a regression test; it covers a module that failed to
@@ -7745,7 +7749,7 @@ doc_sweeps_after_no_failure_test() ->
     ok = file:write_file(Bad, bad_module()),
     ?assertEqual(0, Document([])),
     ?assertEqual(0, Document(["--man"])),
-    ?assertEqual([false, false], [filelib:is_regular(File) || File <- GonePages]),
+    ?assertEqual([false, true], [filelib:is_regular(File) || File <- GonePages]),
     ?assertEqual({ok, <<"# Modules\n\n- [Bad](bad.md)\n- [Good](good.md)\n- [User](user.md)\n">>},
                  file:read_file(Index)).
 
@@ -7835,11 +7839,11 @@ prelude_pages_follow_code() ->
     with_markdown_modified(Ahead + 1, tmp(), fun() -> Document(["--man"]) end),
     ?assertMatch({ok, <<".\\\" Generated by ern ", _/binary>>}, file:read_file(Manual)).
 
-%% report §11.4, §11.8: a page whose title names no module at its place
-%% is kept, however long the title, and one the sweep cannot read is
+%% report §11.4, §11.8: a document whose title names no module at its
+%% place is kept, however long the title, and one the sweep cannot read is
 %% refused with the host's reason and status 1. A regression test: the
-%% sweep made an atom of each title, and a long one, or a page it could not
-%% read, ended it as a failure of ern itself
+%% sweep made an atom of each title, and a long one, or a document it could
+%% not read, ended it as a failure of ern itself
 doc_sweep_reads_titles_as_text_test() ->
     Dir = pair(tmp()),
     SourceRoot = filename:join(Dir, "src"),
@@ -10791,7 +10795,7 @@ package_verbose_target_not_utf8() ->
 %% named `lib` that stands beside a `package.conf` is passed over by every
 %% job that walks a directory: `ern build` compiles nothing under it and its
 %% sweep removes nothing there, `ern doc` documents nothing under it and
-%% removes no page there, `ern format` lays out nothing there, and `ern
+%% removes no document there, `ern format` lays out nothing there, and `ern
 %% test` runs no test there; a `lib` that stands beside no manifest is
 %% walked. Not covered: a node's start, which reads every module of its load
 %% path by the same walk
