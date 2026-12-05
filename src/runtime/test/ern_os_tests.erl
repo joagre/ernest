@@ -4,6 +4,8 @@
 -include_lib("eunit/include/eunit.hrl").
 -include_lib("kernel/include/file.hrl").
 
+-export([run_at_a_full_table/0]).
+
 %% The size a terminal of the tests begins with, `Terminal.Size(24, 80)`.
 -define(SIZE, {'Size', 24, 80}).
 
@@ -2032,6 +2034,52 @@ run_leaves_no_process_test() ->
                Self ! {left, {Ran, living_on(Left)}}
            end, <<"main">>, ern_helpers:quiet()),
     ?assertEqual({{'Right', {'Finished', 0, <<>>, <<>>}}, 0}, ern_waits:wait(left)).
+
+%% Report §12.5, Appendix E.23, E.1: a run that the host's full table of
+%% processes leaves no room to serve answers
+%% `Left(Other("error:system_limit"))`, as a start does, and its caller
+%% lives on. It runs in a host of its own, whose table of 1024 processes
+%% the program fills before it runs `true`. A regression test: the run's
+%% keeper, spawned in the caller, faulted it
+run_at_a_full_table_test_() ->
+    {timeout, 60,
+     fun() ->
+         Own = [Dir || Dir <- code:get_path(), not lists:prefix(code:root_dir(), Dir)],
+         {ok, Host, _} = peer:start(#{connection => standard_io,
+                                      args => ["+P", "1024", "-kernel", "logger_level", "notice"
+                                               | lists:append([["-pz", Dir] || Dir <- Own])]}),
+         try
+             ?assertEqual({'Left', {'Other', <<"error:system_limit">>}},
+                          peer:call(Host, ?MODULE, run_at_a_full_table, [], 60000))
+         after
+             peer:stop(Host)
+         end
+     end}.
+
+%% The program of run_at_a_full_table_test_, run in its host: what
+%% `Os.run` answered at the full table, which its caller tells once it has
+%% emptied the table again.
+-spec run_at_a_full_table() -> term().
+run_at_a_full_table() ->
+    Self = self(),
+    ok = ern_rt:run_main(
+           fun() ->
+               Filled = filled_table(),
+               Ran = os_run(inheriting(<<"true">>, []), 5000),
+               [exit(Pid, kill) || Pid <- Filled],
+               ok = ern_waits:ended(Filled),
+               Self ! {ran, Ran}
+           end, <<"main">>, ern_helpers:quiet()),
+    ern_waits:wait(ran).
+
+%% Processes that wait for ever, made until the table of processes has no
+%% room for another.
+filled_table() ->
+    try erlang:spawn(fun() -> receive after infinity -> ok end end) of
+        Pid -> [Pid | filled_table()]
+    catch
+        error:system_limit -> []
+    end.
 
 %% Report Appendix E.23, §6.9: a program `Os.run` runs is killed when its
 %% caller is killed while the run waits in its read: the program's process

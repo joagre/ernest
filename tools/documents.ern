@@ -120,7 +120,7 @@ fn titleOf(section : Section) : String =
 fn placeOf(path : String, section : Section) : String =
     "\{path}:\{section.line}"
 
-// A section's heading as the document writes it, its marks and its title.
+// A section's heading written with `#` marks for its level, then its title.
 fn headingOf(section : Section) : String =
     String.repeat("#", section.level) <> " " <> titleOf(section)
 

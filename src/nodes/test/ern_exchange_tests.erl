@@ -198,6 +198,47 @@ encoded_forms_answered_test() ->
         unloaded(Unit)
     end.
 
+%% report §11.2, §12.7: the node asked for the lacks of a group's members
+%% decodes each member's forms once, from a unit no file holds, which keeps
+%% them encoded: a member of a group gathered already is passed over
+%% (ern_exchange's grouped/5), though the lacks name both members and one
+%% twice. Written after the code
+group_decoded_once_test() ->
+    {Unit, Beam, Defined} = compiled(['Exonce'], ?REACHED),
+    Hash = fun(Name) -> (maps:get(['Exonce', Name], Defined))#definition.hash end,
+    Self = self(),
+    Main = fun() ->
+               true = register(ern_gateway, self()),
+               ok = ern_exchange:start(),
+               1 = erlang:trace(whereis(ern_exchange), true, [call, {tracer, Self}]),
+               Ref = make_ref(),
+               ern_exchange ! {ern_frame, self(),
+                               {lacks, Ref, [Hash(isEven), Hash(isOdd), Hash(isEven)]}},
+               Self ! {answered, frames(Ref)}
+           end,
+    loaded(Unit, Beam),
+    1 = erlang:trace_pattern({ern_code, decoded, 1}, true, []),
+    try
+        ?assertEqual(ok, run(Main, ern_helpers:silent())),
+        ?assertMatch([{code_frame, _, [_, _], _, _}], receive {answered, Frames} -> Frames end),
+        Delivered = erlang:trace_delivered(all),
+        receive {trace_delivered, all, Delivered} -> ok end,
+        ?assertEqual(lists:sort([Hash(isEven), Hash(isOdd)]), lists:sort(decoded_hashes()))
+    after
+        erlang:trace_pattern({ern_code, decoded, 1}, false, []),
+        unloaded(Unit)
+    end.
+
+%% The hashes of the definitions the traced exchange decoded, each as
+%% often as it was decoded.
+decoded_hashes() ->
+    receive
+        {trace, _, call, {ern_code, decoded, [#definition{hash = Hash}]}} ->
+            [Hash | decoded_hashes()]
+    after 0 ->
+        []
+    end.
+
 -define(WHOLE,
         "export type Shape = Square(Int) | Circle(Int)\n"
         "fn area(shape : Shape) : Int = match shape { Square(s) -> s * s * 2 | Circle(r) -> r }\n"

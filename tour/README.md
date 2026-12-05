@@ -121,7 +121,7 @@ $ ern config --config-dir bar --peer-dir a
 }
 ```
 
-A node is a program, or a shell, started with a configuration directory, and `ern config` makes one: a key, a certificate, and `ernest.conf`, with the port the node listens on where `--listen` gives one. `a` only dials, and `--listen` gives `foo` and `bar` each a port, since two nodes on one machine cannot share one, and `--peer-dir` lists one node in another's file by the name of its directory, its key and its address, read from the directory, `a` listed with none (the guide's §8.1, the deployment guide's §1.1 and §2.1).
+A node is a program, or a shell, started with a configuration directory, and `ern config` makes one: a key, a certificate, and `ernest.conf`, with the port the node listens on where `--listen` gives one. `a` only dials, and `--listen` gives `foo` and `bar` each a port, since two nodes on one machine cannot share one, and `--peer-dir` lists one node in another's file by the name of its directory, its key and its address, read from the directory, `a` listed with no address (the guide's §8.1, the deployment guide's §1.1 and §2.1).
 
 A node accepts a connection from a listed key alone, and nothing else is set up: two nodes are two configuration files each naming the other, with no cluster to join and no shared secret, *Why Ernest*'s claim *A distribution built for a WAN* (the deployment guide's §2).
 
@@ -542,7 +542,7 @@ Right(17984) : Either(Io.Error, Int)
 
 Each compute printed `counting the primes below 200000` in the terminal of the node that ran it, `foo`'s all three times in the run the page shows: `Peer.computeAnywhere` takes the less busy of the peers by what each last told the shell, which `Peer.utilizations()` lists, each peer with its utilization and how many milliseconds ago it said so (the guide's §8.1, *Which peer*, the deployment guide's §3.2). `bar`'s 0.25 is what it read as it connected. Five seconds on it tells again, both read near 0.0, and the computes then fall on either node. Nothing was installed on `foo` or `bar`, and nothing named either: that is *Why Ernest*'s claim *Code travels*, a computation that names no node goes to the less busy of two peers drawn at random, and no program is deployed first.
 
-The number is written into each lambda, since a `let` typed at the prompt binds a name of the session's node, which no peer has, and a function that captures it is not started on a peer (the guide's §9.3): after `let below = 200000`, `Peer.computeAnywhere(fn() = Counter.primes(below), 5000)` answers `Left(Io.NotLoaded("the binding $Session1.below has no value here"))`, which the peer that drew it says on its terminal too. A block's local crosses with the lambda that captures it, so `{ let n = below; Peer.computeAnywhere(fn() = Counter.primes(n), 5000) }` runs (the guide's §8.1).
+The number is written into each lambda, since a `let` typed at the prompt, even of a constant, binds a name of the session's node, which no peer has, and a function that captures it is not started on a peer (the guide's §9.3): after `let below = 200000`, `Peer.computeAnywhere(fn() = Counter.primes(below), 5000)` answers `Left(Io.NotLoaded("the binding $Session1.below has no value here"))`, which the peer that drew it says on its terminal too. A block's local crosses with the lambda that captures it, so `{ let n = below; Peer.computeAnywhere(fn() = Counter.primes(n), 5000) }` runs (the guide's §8.1).
 
 ## 8. The fix
 
@@ -585,7 +585,7 @@ Counter, compiled again
 "apples: 2" : String
 ```
 
-`Code.running(f)` lists the processes on this node that are running `f`, or an earlier definition of its name whose message type is `f`'s, within the limits the guide states, so the two lists are the two versions side by side. It is a *primitive*, written as a call and read by the compiler by a rule of its own, `f` the name of a top-level `fn` (the guide's §8.4).
+`Code.running(f)` lists the processes on this node that are running `f`, or an earlier definition of its name whose message type is `f`'s, within the limits the guide states, so the two lists are the two versions side by side. It is a *primitive*, an operation beneath what Ernest writes, `f` the name of a top-level `fn` (the guide's §8.4).
 
 `move` sends each counter on the old loop its `Upgrade`, `next` a function of this node's that never crosses, and the counter switches to `countGuarded` with its tally in hand. The `report` in between was answered after the `Upgrade`: a `send` puts its message in the mailbox before it returns, and the shell runs an input only once the one before it has ended (the guide's §1.2, §4.1). The lists then read the other way round, the same address in each, which is what shows where the process now runs.
 

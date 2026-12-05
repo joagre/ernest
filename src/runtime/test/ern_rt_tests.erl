@@ -4557,7 +4557,7 @@ restarting_marks_its_process_test() ->
                Pid = erlang:self(),
                Marks = fun() ->
                            Alias = case erlang:process_info(Pid, {dictionary, '$ern_start'}) of
-                                       {_, {restartable, _, Reference, _, _}} ->
+                                       {_, #restartable{alias = Reference}} ->
                                            is_reference(Reference);
                                        _ ->
                                            false
@@ -4821,7 +4821,8 @@ waits(_, _, Pid) -> ern_waits:waiting(Pid).
 %% Report §6.9: the asks made of Pid's outermost restarting function and the
 %% priority messages Pid has taken, read of its dictionary (?START).
 counted(Pid) ->
-    {_, {restartable, _, _, Asks, Taken}} = erlang:process_info(Pid, {dictionary, '$ern_start'}),
+    {_, #restartable{asks = Asks, taken = Taken}} =
+        erlang:process_info(Pid, {dictionary, '$ern_start'}),
     {atomics:get(Asks, 1), Taken}.
 
 %% report §6.9, §6.3: a restart empties a fault that stands in the mailbox
@@ -4947,7 +4948,7 @@ ask_reaches_no_later_outermost_function_test() ->
                Child = ern_rt:spawn(fun() -> Earlier(), Later() end, <<"M.child:2">>),
                Pid = ern_rt:process_of(Child),
                receive earlier -> ok end,
-               {_, {restartable, _, Alias, Asks, _}} =
+               {_, #restartable{alias = Alias, asks = Asks}} =
                    erlang:process_info(Pid, {dictionary, '$ern_start'}),
                Pid ! go,
                {Reply, _} = Asked = receive {ask, Asking} -> Asking end,
@@ -5071,7 +5072,7 @@ asks_taken_once_each() ->
                Echo = ern_rt:spawn(fun answering/0, <<"M.echo:1">>),
                Silent = ern_rt:spawn(fun() -> receive never -> ok end end, <<"M.silent:2">>),
                Run = fun() ->
-                         {restartable, Cause, _, _, Taken} = erlang:get('$ern_start'),
+                         #restartable{cause = Cause, taken = Taken} = erlang:get('$ern_start'),
                          EntryProcess ! {started, Cause, Taken},
                          at_random(Echo, Silent)
                      end,

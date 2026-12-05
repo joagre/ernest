@@ -127,11 +127,10 @@ $(filter-out lib-markdown,$(LIB_BUILDS)): lib-%: stdlib
 # The shell, written in Ernest (report §11.2), and the Ernest of `ern
 # unpack`, `ern install` and `ern uninstall` beside it (§11.9): src/shell/
 # compiled by ern build into build/shell, where the jobs load them by
-# namespace, with
-# libs/ansi and libs/markdown, which the shell renders and styles
-# documentation with, libs/ets, whose `ownedCount` it says an input's
-# tables by, and libs/crypto, whose `sha256` the jobs check an archive by,
-# each compiled against from its build under build/libs.
+# namespace, with libs/ansi and libs/markdown, which the shell renders and
+# styles documentation with, libs/ets, whose `ownedCount` it says an
+# input's tables by, and libs/crypto, whose `sha256` the jobs check an
+# archive by, each compiled against from its build under build/libs.
 shell: lib-ansi lib-markdown lib-ets lib-crypto
 	@bin/ern build --verbose --build-root build/shell src/shell
 

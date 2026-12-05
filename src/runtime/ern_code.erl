@@ -1031,9 +1031,17 @@ is_held(Unit, Beam) ->
 %% measured against the host's limit before it is made an atom (§11.1).
 -spec fresh_unit([atom()]) -> {ok, module()} | {error, binary()}.
 fresh_unit(Namespace) ->
-    case beside(Namespace, fun(_, Encoded) -> {false, Encoded} end, none, 2) of
-        {{free, Unit}, _} -> {ok, Unit};
-        {{error, _} = Error, _} -> Error
+    fresh_unit(Namespace, 2).
+
+fresh_unit(Namespace, Number) ->
+    case version_unit(Namespace, Number) of
+        {ok, Unit} ->
+            case is_free(Unit) of
+                true -> {ok, Unit};
+                false -> fresh_unit(Namespace, Number + 1)
+            end;
+        {error, _} = Error ->
+            Error
     end.
 
 %% Report §11.2, Appendix E.28: the same, where a unit the node holds under
@@ -1046,36 +1054,43 @@ fresh_unit(Namespace) ->
 -spec made_beside([atom()], #recorded{}, fun((module()) -> boolean())) ->
           {free, module()} | {held, module()} | {error, binary()}.
 made_beside(Namespace, Recorded, Takes) ->
-    {Beside, _} = beside(Namespace, made(Recorded, Takes), none, 2),
-    Beside.
+    beside(Namespace, made(Recorded, Takes), none, 2).
 
-%% The walk of a module's names from the version Number: Wanted asked of
-%% each unit the host holds, with the load's record encoded, Encoded, or
-%% none before any test needed it, answering whether it takes the unit and
-%% Encoded as the test left it; the walk's answer with Encoded so.
-beside(Namespace, Wanted, Encoded, Number) ->
+%% The walk of a module's names from the version Number for a unit a load
+%% made: Made asked of each unit the host holds, with the load's record
+%% encoded, Encoded, or none before any test needed it, answering whether
+%% the load made the unit and Encoded as the test left it.
+beside(Namespace, Made, Encoded, Number) ->
+    case version_unit(Namespace, Number) of
+        {ok, Unit} ->
+            case is_free(Unit) of
+                true ->
+                    {free, Unit};
+                false ->
+                    {IsMade, Encoded1} = case erlang:module_loaded(Unit) of
+                                             true -> Made(Unit, Encoded);
+                                             false -> {false, Encoded}
+                                         end,
+                    case IsMade of
+                        true -> {held, Unit};
+                        false -> beside(Namespace, Made, Encoded1, Number + 1)
+                    end
+            end;
+        {error, _} = Error ->
+            Error
+    end.
+
+%% The unit of a module's version Number, `ern@counter$2`, or the refusal
+%% of a name past the host's limit.
+version_unit(Namespace, Number) ->
     Text = ern_namespace:erlang_module_text(Namespace) ++ "$" ++ integer_to_list(Number),
     case length(Text) =< ern_namespace:host_name_limit() of
         true ->
-            Unit = list_to_atom(Text),
-            case is_free(Unit) of
-                true ->
-                    {{free, Unit}, Encoded};
-                false ->
-                    {IsWanted, Encoded1} = case erlang:module_loaded(Unit) of
-                                               true -> Wanted(Unit, Encoded);
-                                               false -> {false, Encoded}
-                                           end,
-                    case IsWanted of
-                        true -> {{held, Unit}, Encoded1};
-                        false -> beside(Namespace, Wanted, Encoded1, Number + 1)
-                    end
-            end;
+            {ok, list_to_atom(Text)};
         false ->
             What = ["the name of ", ern_namespace:text(Namespace), "'s new unit, `", Text, "`,"],
-            {{error, unicode:characters_to_binary(
-                       ern_namespace:host_name_text(lists:flatten(What), Text))},
-             Encoded}
+            {error, unicode:characters_to_binary(
+                      ern_namespace:host_name_text(lists:flatten(What), Text))}
     end.
 
 %% Report §11.2, Appendix E.28: the test of a unit for a load whose compiled
@@ -1160,9 +1175,9 @@ placement(Namespace, Beam, Recorded, Dependencies) ->
                     {held, Plain};
                 false ->
                     case beside(Namespace, Made, Encoded, 2) of
-                        {{held, Unit}, _} -> {held, Unit};
-                        {{free, Unit}, _} -> {forms, Unit};
-                        {{error, _} = Error, _} -> Error
+                        {held, Unit} -> {held, Unit};
+                        {free, Unit} -> {forms, Unit};
+                        {error, _} = Error -> Error
                     end
             end
     end.

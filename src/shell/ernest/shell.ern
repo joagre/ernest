@@ -367,8 +367,8 @@ fn session(desk : Desk) : Unit receiving ShellMsg = {
     // node's where the node runs another release
     let nodeVersion = version();
     let on = if nodeVersion == desk.version then "" else " on ern \{nodeVersion}";
-    let session = number(state.session);
-    send(screen, Said("Ernest \{desk.version}, session \{session}\{on}. :help for help.\n"));
+    let sessionNumber = number(state.session);
+    send(screen, Said("Ernest \{desk.version}, session \{sessionNumber}\{on}. :help for help.\n"));
     // report §11.2: a process that faults is news at the prompt, whichever
     // it is, and the session hears of it as any subscriber does, from
     // before the program's entry point runs
@@ -500,10 +500,10 @@ fn readHistory() : HistoryRead =
             match History.read() {
                 Right(inputs) ->
                     HistoryRead(earlier = inputs, historyFile = Some(file), notes = [])
-              | Left(error) ->
+              | Left(failure) ->
                     HistoryRead(earlier = [],
                                 historyFile = None,
-                                notes = [unkept(unkeptReason(error, file))])
+                                notes = [unkept(unkeptReason(failure, file))])
             }
         }
     }
@@ -515,14 +515,17 @@ fn unkept(why : String) : String =
 // Report §11.2: why the history is not kept, its directory named where the
 // host refused to make it its owner's alone or it is no directory, and its
 // file, `file`, where it is one the shell does not read and write.
-fn unkeptReason(error : History.Unkept, file : String) : String =
-    match error {
-        History.Unmade(=directory, error = Io.Exists) ->
-            Refusal.textFromWorkingDirectory(directory) <> " is no directory"
-      | History.Unmade(=directory, =error) ->
-            Refusal.textFromWorkingDirectory(directory)
-                <> " could not be made its owner's alone: "
-                <> Refusal.trouble(error)
+fn unkeptReason(failure : History.Unkept, file : String) : String =
+    match failure {
+        History.Unmade(=directory, error = Io.Exists) -> {
+            let shown = Refusal.textFromWorkingDirectory(directory);
+            "\{shown} is no directory"
+        }
+      | History.Unmade(=directory, =error) -> {
+            let shown = Refusal.textFromWorkingDirectory(directory);
+            let trouble = Refusal.trouble(error);
+            "\{shown} could not be made its owner's alone: \{trouble}"
+        }
       | History.Unreadable(error) ->
             historyTrouble(file, "read", error)
       | History.Unwritable(error) ->
@@ -1127,9 +1130,10 @@ fn escapedChar(char : Char) : String =
       | 13 ->
             "\\r"
       | code ->
-            if Char.isControl(char) || Refusal.isBidirectionalOrSeparator(char) then
-                "\\u{" <> Int.toStringBase(code, 16) <> "}"
-            else
+            if Char.isControl(char) || Refusal.isBidirectionalOrSeparator(char) then {
+                let hex = Int.toStringBase(code, 16);
+                "\\u{\{hex}}"
+            } else
                 Char.toString(char)
     }
 
@@ -1294,8 +1298,8 @@ fn typeOf(state : State, screen : Address(ScreenMsg), argument : String, column 
             diagnoseCommand(state, screen, text)
       | Right(#(session, checked)) ->
             if isExpression(checked) then {
-                let typeName = typeText(checked);
-                answerCommand(State(..state, =session), screen, ["\{argument} : \{typeName}"])
+                let shownType = typeText(checked);
+                answerCommand(State(..state, =session), screen, ["\{argument} : \{shownType}"])
             } else
                 // report §11.2: `:type` takes an expression
                 refuseCommand(state,
@@ -1612,8 +1616,8 @@ fn appendOutput(local : Address(LocalMsg),
         Right(_) ->
             Right(Unit)
       | Left(error) -> {
-            let trouble = cannotWrite(path, error);
-            Left("\{trouble}, and output goes to \{screenPlace}\n")
+            let unwritten = cannotWrite(path, error);
+            Left("\{unwritten}, and output goes to \{screenPlace}\n")
         }
     }
 
@@ -2234,8 +2238,7 @@ fn holdKeys() : Optional(Terminal.Size) receiving LocalMsg =
 // that could not compile or load the shell's definitions answers why
 // (§12.7), which the shell says as it is, and one that lacks a module the
 // shell calls answers `NotLoaded(text)` (§8.7), `text` what it lacked, which
-// the shell says so too. An error the spawn cannot answer is said in
-// `Io.errorText`'s words (Appendix E.1).
+// the shell says so too. A spawn answers no other error.
 fn refusal(name : String, error : Io.Error) : String = {
     let peer = "ern shell: the peer " <> Refusal.controlFree(name);
     match error {
@@ -2247,10 +2250,8 @@ fn refusal(name : String, error : Io.Error) : String = {
             "\{peer} did not answer in time"
       | Io.Other(text) or Io.NotLoaded(text) ->
             nodeRefusal(name, "could not load the shell: \{text}")
-      | other -> {
-            let errorText = Io.errorText(other);
-            "\{peer}: \{errorText}"
-        }
+      | _ ->
+            fault("a spawn answers no other error")
     }
 }
 

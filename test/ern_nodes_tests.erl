@@ -1395,48 +1395,12 @@ start_at_a_full_table_test_() ->
     ern_harness:nodes_test({waits, 3}, fun start_at_a_full_table/1).
 
 start_at_a_full_table(Base) ->
-    Source = filename:join(Base, "src"),
-    ok = filelib:ensure_path(Source),
-    ok = file:write_file(filename:join(Source, "full_start.ern"), <<"
-foreign fn systemInfo(item : Foreign.Term) : Int = \"erlang:system_info/1\"
-
-// The processes the table has room for.
-fn room() : Int =
-    systemInfo(Foreign.atom(\"process_limit\")) - systemInfo(Foreign.atom(\"process_count\"))
-
-// Count processes spawned, each waiting for ever.
-fn filled(count : Int) : Unit =
-    if count > 0 then {
-        let _ = spawn(fn() = waited());
-        filled(count - 1)
-    } else
-        Unit
-
-// A process that waits for nothing that comes.
-fn waited() : Unit receiving Int = receive { _ -> Unit }
-
-// The table filled but for the run's argument's count, then a start.
-export fn main() : Unit = {
-    filled(room() - Optional.withDefault(Optional.andThen(List.get(Os.arguments, 0),
-                                                          String.toInt), 0));
+    ?assertEqual([{1, {0, ["Io.Other(\"error:system_limit\")"]}}, {2, {0, ["started"]}}],
+                 full_table_said(Base, "full_start", <<"a start">>, <<"
     match Os.start(Os.command(\"true\", [])) {
         Right(_) -> Io.println(\"started\")
       | Left(error) -> Io.println(Io.show(error))
-    }
-}
-">>),
-    0 = ern_harness:built(["--build-root", filename:join(Base, "build"), Source]),
-    Program = filename:join([Base, "build", "full_start.erc"]),
-    Runs = [begin
-                Node = ern_harness:made(Base, "free" ++ integer_to_list(Free), none),
-                ern_harness:edit(Node, fun(Conf) ->
-                                           Conf#{<<"limits">> => #{<<"processes">> => 1024}}
-                                       end),
-                {Free, begun([?ERN, " run --config-dir ", Node, " ", Program, " ",
-                              integer_to_list(Free), " 2>&1"])}
-            end || Free <- [1, 2]],
-    ?assertEqual([{1, {0, ["Io.Other(\"error:system_limit\")"]}}, {2, {0, ["started"]}}],
-                 [{Free, lines_said(Run())} || {Free, Run} <- Runs]).
+    }">>, [1, 2])).
 
 %% report §12.5, Appendix E.17: an open at a table of processes with no
 %% room for the file system's own process for the request, or with room
@@ -1447,9 +1411,22 @@ open_at_a_full_table_test_() ->
     ern_harness:nodes_test({waits, 4}, fun open_at_a_full_table/1).
 
 open_at_a_full_table(Base) ->
+    Limited = {0, ["Io.Other(\"error:system_limit\")"]},
+    ?assertEqual([{0, Limited}, {1, Limited}, {2, {0, ["opened"]}}],
+                 full_table_said(Base, "full_open", <<"an open">>, <<"
+    match Fs.open(Path(\"/proc/cpuinfo\"), 5000) {
+        Right(_) -> Io.println(\"opened\")
+      | Left(error) -> Io.println(Io.show(error))
+    }">>, [0, 1, 2])).
+
+%% The lines said by a program Name, run once for each count of Frees, each
+%% run in a node of its own whose table holds 1024 processes: the program
+%% fills the table but for its argument's count, then runs Last, which What
+%% names, at once.
+full_table_said(Base, Name, What, Last, Frees) ->
     Source = filename:join(Base, "src"),
     ok = filelib:ensure_path(Source),
-    ok = file:write_file(filename:join(Source, "full_open.ern"), <<"
+    ok = file:write_file(filename:join(Source, Name ++ ".ern"), [<<"
 foreign fn systemInfo(item : Foreign.Term) : Int = \"erlang:system_info/1\"
 
 // The processes the table has room for.
@@ -1467,18 +1444,14 @@ fn filled(count : Int) : Unit =
 // A process that waits for nothing that comes.
 fn waited() : Unit receiving Int = receive { _ -> Unit }
 
-// The table filled but for the run's argument's count, then an open.
+// The table filled but for the run's argument's count, then ">>, What, <<".
 export fn main() : Unit = {
     filled(room() - Optional.withDefault(Optional.andThen(List.get(Os.arguments, 0),
-                                                          String.toInt), 0));
-    match Fs.open(Path(\"/proc/cpuinfo\"), 5000) {
-        Right(_) -> Io.println(\"opened\")
-      | Left(error) -> Io.println(Io.show(error))
-    }
+                                                          String.toInt), 0));">>, Last, <<"
 }
-">>),
+">>]),
     0 = ern_harness:built(["--build-root", filename:join(Base, "build"), Source]),
-    Program = filename:join([Base, "build", "full_open.erc"]),
+    Program = filename:join([Base, "build", Name ++ ".erc"]),
     Runs = [begin
                 Node = ern_harness:made(Base, "free" ++ integer_to_list(Free), none),
                 ern_harness:edit(Node, fun(Conf) ->
@@ -1486,10 +1459,8 @@ export fn main() : Unit = {
                                        end),
                 {Free, begun([?ERN, " run --config-dir ", Node, " ", Program, " ",
                               integer_to_list(Free), " 2>&1"])}
-            end || Free <- [0, 1, 2]],
-    Limited = {0, ["Io.Other(\"error:system_limit\")"]},
-    ?assertEqual([{0, Limited}, {1, Limited}, {2, {0, ["opened"]}}],
-                 [{Free, lines_said(Run())} || {Free, Run} <- Runs]).
+            end || Free <- Frees],
+    [{Free, lines_said(Run())} || {Free, Run} <- Runs].
 
 %% report Appendix E.21, §10, §12.5: a subscriber to faults is given each
 %% report at a full table of processes, through its subscription's courier,
@@ -10536,19 +10507,8 @@ connected_while_stopping_test_() ->
     ern_harness:nodes_test({waits, 25}, fun connected_while_stopping/1).
 
 connected_while_stopping(Base) ->
-    Program = ending_build(Base),
-    Pipe = held_pipe(Base),
-    {Store, Desk, Third, Late} = window_nodes(Base),
-    WaitStore = offering(Store, Program, "store"),
-    {ThirdInput, WaitThird} = ern_harness:started(Third, Program, ["third"]),
-    ern_harness:prints(Third, "offered"),
-    {LateInput, WaitLate} = ern_harness:started(Late, Program, ["late"]),
-    ern_harness:prints(Late, "ready"),
-    {DeskInput, WaitDesk} = ern_harness:launched(Desk, [?ERN, " run --verbose --config-dir ", Desk,
-                                                        " ", Program, " desk window ", Pipe]),
-    ern_harness:prints(Desk, "held"),
-    true = port_command(LateInput, "fetch\n"),
-    ern_harness:prints(Late, "fetched"),
+    {Pipe, {Store, WaitStore}, {Third, ThirdInput, WaitThird}, {Late, LateInput, WaitLate},
+     {Desk, DeskInput, WaitDesk}} = window_begun(Base),
     true = port_command(DeskInput, "end\n"),
     ern_harness:prints(Third, "the third saw the idle process: "),
     true = port_command(ThirdInput, "find\n"),
@@ -10581,6 +10541,28 @@ connected_while_stopping(Base) ->
                              {"the late node saw the idle process, after the end: ",
                               "Unreachable"}]].
 
+%% connected_while_stopping/1's setting, begun: the store offering, the
+%% third and the late node started, the desk's program run with its
+%% connection to the store held back, and the late node having fetched what
+%% the desk offers. Each node is given with its wait, and the third, the
+%% late node and the desk with their standard input, beside the held pipe.
+window_begun(Base) ->
+    Program = ending_build(Base),
+    Pipe = held_pipe(Base),
+    {Store, Desk, Third, Late} = window_nodes(Base),
+    WaitStore = offering(Store, Program, "store"),
+    {ThirdInput, WaitThird} = ern_harness:started(Third, Program, ["third"]),
+    ern_harness:prints(Third, "offered"),
+    {LateInput, WaitLate} = ern_harness:started(Late, Program, ["late"]),
+    ern_harness:prints(Late, "ready"),
+    {DeskInput, WaitDesk} = ern_harness:launched(Desk, [?ERN, " run --verbose --config-dir ", Desk,
+                                                        " ", Program, " desk window ", Pipe]),
+    ern_harness:prints(Desk, "held"),
+    true = port_command(LateInput, "fetch\n"),
+    ern_harness:prints(Late, "fetched"),
+    {Pipe, {Store, WaitStore}, {Third, ThirdInput, WaitThird}, {Late, LateInput, WaitLate},
+     {Desk, DeskInput, WaitDesk}}.
+
 %% report §8.7, §11.2, §12.6: a termination that comes while the node
 %% stops ends the node at once, a loss to each peer not yet told. In
 %% connected_while_stopping/1's setting, the desk's end held at its
@@ -10594,19 +10576,8 @@ terminated_while_stopping_test_() ->
     ern_harness:nodes_test({waits, 13}, fun terminated_while_stopping/1).
 
 terminated_while_stopping(Base) ->
-    Program = ending_build(Base),
-    Pipe = held_pipe(Base),
-    {Store, Desk, Third, Late} = window_nodes(Base),
-    WaitStore = offering(Store, Program, "store"),
-    {_, WaitThird} = ern_harness:started(Third, Program, ["third"]),
-    ern_harness:prints(Third, "offered"),
-    {LateInput, WaitLate} = ern_harness:started(Late, Program, ["late"]),
-    ern_harness:prints(Late, "ready"),
-    {DeskInput, WaitDesk} = ern_harness:launched(Desk, [?ERN, " run --verbose --config-dir ", Desk,
-                                                        " ", Program, " desk window ", Pipe]),
-    ern_harness:prints(Desk, "held"),
-    true = port_command(LateInput, "fetch\n"),
-    ern_harness:prints(Late, "fetched"),
+    {Pipe, {Store, WaitStore}, {Third, _, WaitThird}, {Late, LateInput, WaitLate},
+     {Desk, DeskInput, WaitDesk}} = window_begun(Base),
     true = port_command(DeskInput, "end\n"),
     ern_harness:says(Desk, "the end ended "),
     true = port_command(LateInput, "ask\n"),

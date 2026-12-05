@@ -1,7 +1,6 @@
 //
-// A load for Clock and timed waits (plan, MVP 2.7): each round the same
-// alarms fire and are taken, and the same waits time out, then a mark
-// (test/ern_load.erl).
+// A load for Clock and timed waits: each round the same alarms fire and are
+// taken, and the same waits time out, then a mark (test/ern_load.erl).
 //
 
 type Msg = Ticked(Int)

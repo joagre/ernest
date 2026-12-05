@@ -8,7 +8,8 @@
 # and the installation and the release, ern_install_tests), the documents,
 # the style and the harness's own steps, the calls xref reads, the guide's
 # examples, the site's generator over its fixture, the grammar with the
-# programs generated from it, the well-typed programs generated and run, and
+# programs generated from it and §2's lexical rules with the tokens
+# generated from them, the well-typed programs generated and run, and
 # the shell and the terminal, driven through the pseudo-terminal harness,
 # the Ernest program fixtures/pty/pty.ern over Os.startTerminal, which the
 # pty target builds and ern_pty runs. Each area runs in a directory and
@@ -47,7 +48,7 @@ GUIDE = ern_guide_tests
 SITE = ern_site_tests
 SITE_SHELL = ern_site_shell_tests
 BROWSER = ern_browser_tests
-GRAMMAR = ern_grammar_tests ern_grammar_programs_tests
+GRAMMAR = ern_grammar_tests ern_grammar_programs_tests ern_lexical_tests
 TYPED = ern_typed_programs_tests
 SHELL_TESTS = ern_terminal_tests ern_shell_tests
 BEAMS = $(patsubst %,$(EBIN)/%.beam,$(INTEGRATION) $(MEASURE) $(LAST_RUN_TESTS) $(NODES) \

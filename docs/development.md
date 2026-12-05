@@ -256,9 +256,10 @@ make test-browser # the site's client in a headless Chrome over its DevTools pro
                 # client at /shell/client.js, and the homepage
                 # measured on the repository's own site; not part of make
                 # test-full, a step of docs/reviews/release.md
-make test-grammar # Appendix A read as data, and a thousand programs generated from it,
-                # parsed, laid out and given as near misses; ERN_SEED=n runs a failing
-                # seed again
+make test-grammar # Appendix A and the lexical blocks of §2.3 and §2.5 read as data, a
+                # thousand programs generated from Appendix A, parsed, laid out and given
+                # as near misses, and a thousand texts of each token lexed alone;
+                # ERN_SEED=n runs a failing seed again
 make test-typed # well-typed programs generated, checked, compiled and run in one host,
                 # each printing what an interpreter of it computes, and 400 near misses
                 # of them, each refused with diagnostics of §11.5's form or run to an

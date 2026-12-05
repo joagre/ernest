@@ -1,7 +1,6 @@
 //
-// A load for Os (plan, MVP 2.7): each round the same host programs run to
-// their end, are killed, and run past their time, then a mark
-// (test/ern_load.erl).
+// A load for Os: each round the same host programs run to their end, are
+// killed, and run past their time, then a mark (test/ern_load.erl).
 //
 
 foreign fn mark(round : Int) : Unit =

@@ -15,11 +15,12 @@
          hiding/5, hidden_library/3, form_hiding/4, hiding_found/5, outside_package/3,
          form_out_of_place/3, found_out_of_place/4, not_built/2, library_name/1,
          compiled_in_order/3, shown/1, path_text/1, sources/1, found_path/1, compiled_under/1,
-         bytes_text/1, control_free/1, is_control/1, module_of/2, module_of/3, shape/2,
+         bytes_text/1, control_free/1, module_of/2, module_of/3, shape/2,
          compile_order/3, parse_all/3, order/1,
          module_cycle/1, resolved_module/3, namespace_test/3, compiled_dependencies/1,
          source_root/3, build_root/2, doc_root/2, is_stdlib_root/1, taken_namespaces/0, checked/4,
-         unknown_hinted/5, compare_hinted/2, lowercase_hinted/4, beginnings/3, at_root/3,
+         unknown_hinted/5, compare_hinted/2, lowercase_hinted/4, beginnings/3, module_taken/3,
+         at_root/3,
          stdlib_hash/0,
          dependency_interfaces/6, changed_since/3, changed_cause/2, gone_since/2, load_path/1,
          load_path_of/1, set_load_path/1, load_path/0, with_root/2,
@@ -1013,24 +1014,18 @@ bytes_text(Name) ->
 %% Report §11, §2.1: a text as a job writes it on standard output or
 %% standard error, in the job's own escape: each control character, each
 %% bidirectional control and each line or paragraph separator
-%% (ern_literal:is_bidirectional_or_separator/1) as its bytes in UTF-8, each
-%% `\xHH`, and every other character, a backslash among them, as itself; a
-%% text that holds none is as it was. A refusal's text is made so where the
-%% refusal is made, and a path where a line that is no refusal names it
-%% (path_text/1), since the path a job opens is the one shown/1 gives.
+%% (ern_char:is_refused/1) as its bytes in UTF-8, each `\xHH`, and every
+%% other character, a backslash among them, as itself; a text that holds
+%% none is as it was. A refusal's text is made so where the refusal is
+%% made, and a path where a line that is no refusal names it (path_text/1),
+%% since the path a job opens is the one shown/1 gives.
 -spec control_free(unicode:chardata()) -> string().
 control_free(Text) ->
-    lists:append([case is_control(Char) orelse ern_literal:is_bidirectional_or_separator(Char) of
+    lists:append([case ern_char:is_refused(Char) of
                       true -> lists:append([hex_byte(Byte)
                                             || <<Byte>> <= unicode:characters_to_binary([Char])]);
                       false -> [Char]
                   end || Char <- unicode:characters_to_list(Text)]).
-
-%% Report §2.1: a control character, U+0000 to U+001F or U+007F to U+009F,
-%% which control_free/1 writes and a peer's name holds none of (§12.5).
--spec is_control(char()) -> boolean().
-is_control(Char) ->
-    ern_char:is_control(Char).
 
 hex_byte(Byte) ->
     lists:flatten(io_lib:format("\\x~2.16.0B", [Byte])).
@@ -1440,48 +1435,51 @@ source_declarations(File) ->
 %% them.
 exported_names(Declarations) ->
     Types = [{Name, Derives} || Declaration <- Declarations,
-                                {true, Name, Derives} <- [exported_type(Declaration)]],
+                                {true, Name, Derives} <- [type_declared(Declaration)]],
     Values = [Name || #fn_declaration{export = true, member_of = undefined, name = Name}
                           <- Declarations]
         ++ [Name || #foreign_fn_declaration{export = true, member_of = undefined, name = Name}
                         <- Declarations]
         ++ [Name || #let_declaration{export = true, name = Name} <- Declarations],
     Members = [{Type, compare} || {Type, Derives} <- Types, Derives =/= undefined]
-        ++ [{MemberOf, Name} || {MemberOf, Name} <- declared_members(Declarations, true),
+        ++ [{MemberOf, Name} || {MemberOf, Name} <- exported_members(Declarations),
                                 lists:keymember(MemberOf, 1, Types)],
     {Values, Members}.
 
-%% A type declaration's export, its name and its `derives`.
-exported_type(#type_declaration{export = Export, name = Name, derives = Derives}) ->
+%% A type declaration's export, its name and its `derives`; a declaration
+%% of no type is no type exported.
+type_declared(#type_declaration{export = Export, name = Name, derives = Derives}) ->
     {Export, Name, Derives};
-exported_type(#abstract_declaration{export = Export,
+type_declared(#abstract_declaration{export = Export,
                                     declaration = #type_declaration{name = Name,
                                                                     derives = Derives}}) ->
     {Export, Name, Derives};
-exported_type(#foreign_type_declaration{export = Export, name = Name}) ->
+type_declared(#foreign_type_declaration{export = Export, name = Name}) ->
     {Export, Name, undefined};
-exported_type(_) ->
+type_declared(_) ->
     {false, none, undefined}.
 
-%% The members a module's declarations declare, `T.name` as {T, name}:
-%% those declared `export` where Exported is true, and else every one, a
-%% derived `compare` among them.
-declared_members(Declarations, true) ->
+%% The members a module's declarations declare `export`, `T.name` as
+%% {T, name}.
+exported_members(Declarations) ->
     [{MemberOf, Name}
      || #fn_declaration{export = true, member_of = MemberOf, name = Name} <- Declarations,
         MemberOf =/= undefined]
         ++ [{MemberOf, Name}
             || #foreign_fn_declaration{export = true, member_of = MemberOf, name = Name}
                    <- Declarations,
-               MemberOf =/= undefined];
-declared_members(Declarations, false) ->
+               MemberOf =/= undefined].
+
+%% Every member a module's declarations declare, `T.name` as {T, name}, a
+%% derived `compare` among them.
+members(Declarations) ->
     [{MemberOf, Name} || #fn_declaration{member_of = MemberOf, name = Name} <- Declarations,
                          MemberOf =/= undefined]
         ++ [{MemberOf, Name}
             || #foreign_fn_declaration{member_of = MemberOf, name = Name} <- Declarations,
                MemberOf =/= undefined]
         ++ [{Name, compare} || Declaration <- Declarations,
-                               {_, Name, Derives} <- [exported_type(Declaration)],
+                               {_, Name, Derives} <- [type_declared(Declaration)],
                                Derives =/= undefined].
 
 %% The same, from the interface of the module's compiled form, each member
@@ -1587,7 +1585,7 @@ compiled_dependencies(LoadPath) ->
 %% member's name and names M. A member's name stands in no expression, and
 %% the checker refuses it as the member's.
 named_modules(Namespace, Declarations, Skip, IsModule, Exports) ->
-    OwnMembers = [{Path, Name} || {Type, Name} <- declared_members(Declarations, false),
+    OwnMembers = [{Path, Name} || {Type, Name} <- members(Declarations),
                                   Path <- [[Type], Namespace ++ [Type]]],
     References = lists:usort([{Path, Name} || {Path, Name} <- references(Declarations),
                                               Path =/= [], not lists:member(hd(Path), Skip)]),
@@ -1813,10 +1811,12 @@ stdlib_namespaces() ->
 %% namespace, the modules of the build, of Namespaces, its forms reference,
 %% and the emit, given the interfaces once those are checked, which answers
 %% the compiled module where it is kept in memory and none where it is
-%% written. Against is what the build is compiled against beside the
-%% module's dependencies, built/4's, Reader the job that reads a
-%% dependency's .erc (dependency_interface/6), and Say says the file
-%% written.
+%% written; the emit links through those and through the interface of each
+%% module outside the build its forms name and its check was not given
+%% (named_outside/4), read as a dependency's is. Against is what the build
+%% is compiled against beside the module's dependencies, built/4's, Reader
+%% the job that reads a dependency's .erc (dependency_interface/6), and Say
+%% says the file written.
 %%
 %% report §11.4: a module `ern doc` read from its .erc is not compiled
 %% again, and its interface is the one its .erc holds
@@ -1853,10 +1853,18 @@ build(#build_module{namespace = Namespace, file = File, relative = Relative,
                                      standard => Standard,
                                      source => list_to_binary(filename:basename(Relative)),
                                      canonical => Canonical},
-                    Referenced = referenced(Canonical, Namespace, Namespaces),
+                    Named = named_references(Canonical),
+                    Referenced = referenced(Named, Namespace, Namespaces),
+                    Outside = [UsedInterface
+                               || Used <- named_outside(Named, Namespace, Namespaces, Env),
+                                  {_, UsedInterface} <- [dependency_interface(Namespace, Used,
+                                                                              Interfaces,
+                                                                              DependencyRoots,
+                                                                              SourceRoot,
+                                                                              Reader)]],
                     Emitting = fun(Checked) ->
                                    Fresh = [maps:get(Used, Checked) || Used <- Referenced],
-                                   Env1 = ern_typecheck:with_interfaces(Fresh, Env),
+                                   Env1 = ern_typecheck:with_interfaces(Outside ++ Fresh, Env),
                                    emitted(Emit, Module, {Typed, Interface, Env1}, Build,
                                            OutputBase, Say)
                                end,
@@ -1896,7 +1904,7 @@ checked(#build_module{namespace = Namespace, declarations = Declarations, shorte
                                                                               Namespace,
                                                                               Resolved, AtRoot),
                                                      Took, AtRoot, Beginnings, LoadPath),
-                                      Namespace, SourceRoot, LoadPath)
+                                      Namespace, Took, Beginnings)
                      || Diagnostic <- Diagnostics]};
         Checked ->
             Checked
@@ -1948,21 +1956,21 @@ compare_hinted(Diagnostic, _Took) ->
 %% Report §11.5, §4.2: Diagnostic, an unknown name before a field's
 %% selection, with the help that writes it qualified where, its first
 %% letter in uppercase, it is the first segment of a module the climb finds
-%% from the module Namespace, the nearest first, a source under SourceRoot
-%% or a compiled module on the load path LoadPath, that exports the field;
-%% any other diagnostic as it is. The segment is one Beginnings lists, so
-%% the text written makes no name.
--spec lowercase_hinted(ern_diagnostic:diagnostic(), [atom()], file:filename() | none,
-                       load_path()) -> ern_diagnostic:diagnostic().
+%% from the module Namespace, the nearest first, whose file Took names,
+%% that exports the field; any other diagnostic as it is. The segment is
+%% one Beginnings lists, so the text written makes no name.
+-spec lowercase_hinted(ern_diagnostic:diagnostic(), [atom()],
+                       fun(([atom()]) -> {ok, file:filename()} | none), fun(() -> [atom()])) ->
+          ern_diagnostic:diagnostic().
 lowercase_hinted(#diagnostic{lowercase_module = {Capital, Field}, help = undefined} = Diagnostic,
-                 Namespace, SourceRoot, LoadPath) ->
+                 Namespace, Took, Beginnings) ->
     Places = lists:reverse([lists:sublist(Namespace, Length)
                             || Length <- lists:seq(0, length(Namespace))]),
     Taken = [{Module, File}
-             || Segment <- beginnings(Namespace, SourceRoot, LoadPath),
+             || Segment <- Beginnings(),
                 atom_to_list(Segment) =:= Capital,
                 Place <- Places, Module <- [Place ++ [Segment]],
-                {ok, File} <- [module_taken(Module, SourceRoot, LoadPath)]],
+                {ok, File} <- [Took(Module)]],
     case Taken of
         [{Module, File} | _] ->
             case is_exported_value(File, Module, Field) of
@@ -1974,35 +1982,28 @@ lowercase_hinted(#diagnostic{lowercase_module = {Capital, Field}, help = undefin
         [] ->
             Diagnostic
     end;
-lowercase_hinted(Diagnostic, _Namespace, _SourceRoot, _LoadPath) ->
+lowercase_hinted(Diagnostic, _Namespace, _Took, _Beginnings) ->
     Diagnostic.
 
-%% Whether the module Module, whose file is File, exports a value Field: a
-%% source's `export fn`, `export foreign fn` or `export let` of that name,
-%% or a compiled module's interface's value.
+%% Whether the module Module, whose file is File, exports a value Field, as
+%% a source's declarations export one (exported_names/1) or a compiled
+%% module's interface does (interface_names/3).
 is_exported_value(File, Module, Field) ->
-    case filename:extension(File) of
-        ".ern" ->
-            case source_declarations(File) of
-                {ok, Declarations} ->
-                    lists:any(fun(#fn_declaration{export = true, member_of = undefined,
-                                                  name = Name}) -> Name =:= Field;
-                                 (#foreign_fn_declaration{export = true, member_of = undefined,
-                                                          name = Name}) -> Name =:= Field;
-                                 (#let_declaration{export = true, name = Name}) -> Name =:= Field;
-                                 (_) -> false
-                              end, Declarations);
-                none ->
-                    false
-            end;
-        _ ->
-            case read_erc(File) of
-                {ok, #{interface := #interface{values = Values}}} ->
-                    is_map_key(Module ++ [Field], Values);
-                {error, _} ->
-                    false
-            end
-    end.
+    {Values, _} = case filename:extension(File) of
+                      ".ern" ->
+                          case source_declarations(File) of
+                              {ok, Declarations} -> exported_names(Declarations);
+                              none -> {[], []}
+                          end;
+                      _ ->
+                          case read_erc(File) of
+                              {ok, #{interface := #interface{types = Types, values = Named}}} ->
+                                  interface_names(Module, maps:keys(Named), Types);
+                              {error, _} ->
+                                  {[], []}
+                          end
+                  end,
+    lists:member(Field, Values).
 
 %% Report §4.2, §11.5: the first segments a qualified name may begin with
 %% in the module Namespace: the prelude's and the standard library's
@@ -2125,6 +2126,8 @@ nearest_hinted(Diagnostic) ->
 %% the source root, or its compiled form on the load path as a dependency's
 %% is found (compiled_found/3); none where it is a library's own, its
 %% source in the library's root or its form in the library's build.
+-spec module_taken([atom()], file:filename() | none, load_path()) ->
+          {ok, file:filename()} | none.
 module_taken(Root, none, LoadPath) ->
     compiled_taken(Root, LoadPath, none, ern_tree:libraries());
 module_taken(Root, SourceRoot, LoadPath) ->
@@ -2166,15 +2169,34 @@ at_root(Segment, GivenRoot, LoadPath) ->
         ++ [{Root, compiled} || Root <- DependencyRoots],
     lists:any(fun({Root, Kind}) -> holds_module(filename:join(Root, Path), Kind) end, Roots).
 
-%% Report §11.1: the modules of the build, of Namespaces, that a module's
-%% forms name by name, a prelude name or an operator's resolution among
-%% them, each the longest namespace of the build a name begins with; a
-%% module named by hash is one it depends on, and is checked before it.
-referenced(#{definitions := Definitions, foreign_schemes := ForeignSchemes}, Namespace,
-           Namespaces) ->
+%% Report §11.1: the qualified names a module's forms name by name, a
+%% prelude name or an operator's resolution among them.
+named_references(#{definitions := Definitions, foreign_schemes := ForeignSchemes}) ->
     Forms = [Form || #definition{form = Form} <- Definitions] ++ maps:values(ForeignSchemes),
-    lists:usort([Module || {named, QualifiedName} <- ern_compile:references(Forms),
+    [QualifiedName || {named, QualifiedName} <- ern_compile:references(Forms)].
+
+%% Report §11.1: the modules of the build, of Namespaces, that a module's
+%% forms name by name, Named, each the longest namespace of the build a
+%% name begins with; a module named by hash is one it depends on, and is
+%% checked before it.
+referenced(Named, Namespace, Namespaces) ->
+    lists:usort([Module || QualifiedName <- Named,
                            Module <- longest_module(QualifiedName, Namespaces),
+                           Module =/= Namespace]).
+
+%% Report §2.5, §11.1: the modules outside the build, of Namespaces, whose
+%% names a module's forms hold, Named, and the environment its check
+%% ended with, Env, does not, each the name less its last segment: a
+%% hole's `toString`, which names its type's module where the source
+%% names none, in a module of the standard library's own source root
+%% built without that module, the installed library set aside. A build
+%% whose forms name nothing its check was not given reads none.
+named_outside(Named, Namespace, Namespaces, Env) ->
+    lists:usort([Module || [_, _ | _] = QualifiedName <- Named,
+                           longest_module(QualifiedName, Namespaces) =:= [],
+                           ern_typecheck:global_scheme(QualifiedName, Env) =:= undefined,
+                           ern_typecheck:described_type(QualifiedName, Env) =:= undefined,
+                           Module <- [lists:droplast(QualifiedName)],
                            Module =/= Namespace]).
 
 longest_module(QualifiedName, Namespaces) ->

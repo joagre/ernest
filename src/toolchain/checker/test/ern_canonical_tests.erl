@@ -457,6 +457,18 @@ interpolation_is_its_chain_test() ->
     ?assertNotEqual(hash("fn f(a : String, b : String) : String = \"<\" <> (a <> b)\n", f),
                     hash("fn f(a : String, b : String) : String = \"<\\{a}\\{b}\"\n", f)).
 
+%% report §2.5, §4.2, Appendix H: in its type's own module a hole is the
+%% call of the module's own `toString`, so it hashes as the chain the module
+%% writes, which names it unqualified
+own_module_hole_is_its_chain_test() ->
+    ToString = "export foreign fn toString(int : Int) : String = \"erlang:integer_to_binary/1\"\n",
+    Hash = fun(Body) ->
+                   {#{definitions := Definitions}, _} =
+                       canonical(['Int'], ToString ++ "fn f(n : Int) : String = " ++ Body, []),
+                   (named(Definitions, f))#definition.hash
+           end,
+    ?assertEqual(Hash("\"n is \" <> toString(n)\n"), Hash("\"n is \\{n}\"\n")).
+
 %% report §8.7, Appendix H: a top-level function's qualified name is in its
 %% hash, so a renamed function is another definition, and so are its
 %% dependents, since a reference is the hash of what it names

@@ -4,8 +4,8 @@
 %% and `re:split` on texts and patterns drawn at random, since the library
 %% writes its own two over its matches; and the group count the library
 %% reads from the compiled pattern held to the host's own count, which the
-%% host's page does not promise the pattern's tuple carries. Written before
-%% the code; libs/regex's own cases hold the rest of the section.
+%% host's page does not promise the pattern's tuple carries. libs/regex's
+%% own cases hold the rest of the section.
 %%
 %% The draws come from a seed of their own, fresh each run and named in a
 %% failure; ERN_SEED draws the same cases again.

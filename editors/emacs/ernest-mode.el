@@ -780,8 +780,8 @@ regexps here match it whatever `case-fold-search' the user has."
               (ernest--content-column open))))
        ;; a head's result type on a line of its own, a step in from where
        ;; the head began
-       ((ernest--result-open)
-        (+ (ernest--brace-base (ernest--result-open)) ernest-indent-offset))
+       ((let ((head (ernest--result-open)))
+          (and head (+ (ernest--brace-base head) ernest-indent-offset))))
        ;; an operator or a broken head carries the line above on, a step
        ;; in from where that line's expression begins
        ((ernest--continues-p)

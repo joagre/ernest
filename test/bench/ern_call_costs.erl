@@ -24,7 +24,7 @@
 %% remaining/1). Once it has made the request, noted the call and sent the
 %% request (noted/3), it reads whether a restarting function was asked to
 %% restart meanwhile, one read of its dictionary where none runs
-%% (asked_before/0, §6.9), and waits by direct calls, every clause on the
+%% (ask_before/0, §6.9), and waits by direct calls, every clause on the
 %% reply, a wait the host marks (§10, §12.9).
 %%
 %% Measured, in call.txt: for each of the shapes, the host's call, the
@@ -362,7 +362,7 @@ noted(Address, Request) ->
                  Message = Request({Reply, self()}),
                  pending(Callee, Reply, Since),
                  ern_rt:send(Address, Message),
-                 undefined = get('$ern_start'),
+                 ern_rt:ask_before(),
                  ern_rt:timed(),
                  waited_answer(Reply, Deadline)
              after

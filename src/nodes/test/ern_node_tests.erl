@@ -217,6 +217,41 @@ missing_parent_test() ->
     ?assertEqual(File ++ ": not a directory",
                  refusal(fun() -> create(filename:join(File, "node"), none) end)).
 
+%% report §8.3, §11.2: a directory made whose listing then fails is
+%% refused with the host's reason, and not taken for one another wrote to
+%% (ern_build:make_private_dir/1): here in a host of its own that has no
+%% file descriptor left to list it with, its limit set low so that the host
+%% reaches it at once, and given them back to print the answer. A
+%% regression test, written after the code
+listing_failed_test() ->
+    Dir = filename:join(tmp(), "node"),
+    Eval = "{module, _} = code:ensure_loaded(ern_build),"
+           " {module, _} = code:ensure_loaded(erl_posix_msg),"
+           " [Made] = init:get_plain_arguments(),"
+           " Open = fun Open(Fds) ->"
+           " case file:open(\"/dev/null\", [read, raw]) of"
+           " {ok, Fd} -> Open([Fd | Fds]); {error, emfile} -> Fds end end,"
+           " Fds = Open([]),"
+           " Answer = ern_build:make_private_dir(Made),"
+           " [file:close(Fd) || Fd <- Fds],"
+           " io:format(\"~p~n\", [Answer]),"
+           " halt().",
+    Script = "ulimit -n 256 && exec erl -noshell -pa \"$1\" -eval \"$2\" -extra \"$3\"",
+    Port = open_port({spawn_executable, "/bin/sh"},
+                     [{args, ["-c", Script, "sh", filename:dirname(code:which(ern_build)), Eval,
+                              Dir]},
+                      {env, [{"ERL_CRASH_DUMP_SECONDS", "0"}]}, exit_status, stderr_to_stdout,
+                      binary]),
+    ?assertEqual({0, <<"{error,\"too many open files\"}\n">>}, port_output(Port, <<>>)),
+    ?assert(filelib:is_dir(Dir)).
+
+%% A port's status as it exits, and all it wrote before.
+port_output(Port, Output) ->
+    receive
+        {Port, {data, Data}} -> port_output(Port, <<Output/binary, Data/binary>>);
+        {Port, {exit_status, Status}} -> {Status, Output}
+    end.
+
 %% report §8.7, §12.5, Appendix C: what ernest.conf may say, read whole: a
 %% listener of IPv6, peers with an address, a name, or none, services
 %% naming them in the order a find asks them, the host's measures, and the

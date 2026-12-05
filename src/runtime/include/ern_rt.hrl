@@ -2,8 +2,10 @@
 %% the table of the processes it started or adopted, `ern_processes`, which
 %% ern_rt keeps and the tests read (report §6.9, §8.7, §11.2); a fault as
 %% the runtime holds it from where it is met to its report (§7.3, §11.2,
-%% Appendix E.21); and a function a unit of this node holds, as the code
-%% table answers it (§8.7, ern_code:spawnable/1, ern_code:linkable/1).
+%% Appendix E.21); a function a unit of this node holds, as the code
+%% table answers it (§8.7, ern_code:spawnable/1, ern_code:linkable/1); and
+%% what a supervisor asks a process to restart by, which ern_rt keeps in
+%% the process's own dictionary and the tests read (§6.9, Appendix E.22).
 
 -ifndef(ERN_RT_HRL).
 -define(ERN_RT_HRL, true).
@@ -47,5 +49,15 @@
 %% its number (§11.1); arity: how many values it takes, a lambda's the
 %% values it captured; reach: the bindings and the foreign declarations it
 %% names, {[{QualifiedName, Hash}], [QualifiedName]} (ern_code:reach()).
+
+-record(restartable, {cause, alias, asks, taken = 0}).
+%% The process's outermost restarting function's (§6.9, §10, §12.9,
+%% Appendix E.22; ern_rt:restartable/0): cause: why it began, `'First'`,
+%% `'AfterFault'` or `'Asked'`; alias: the priority alias each ask's message
+%% goes to; asks: the count of the asks, one cell of the host's atomics,
+%% which an asker adds to and the process reads; taken: the priority
+%% messages the process has taken, each counted once, at a receive, at a
+%% load's wait or at a wait that finds an ask counted (ern_rt:restart_now/0),
+%% and as the outermost function's restart empties the mailbox.
 
 -endif.

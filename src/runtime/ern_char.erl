@@ -4,12 +4,13 @@
 %% own tables, unicode_util's, which its string module is built on, so that
 %% Char and String follow one version of Unicode; the host's documentation
 %% hides that module, which the log's *Char Reads the Host's Tables*
-%% weighs.
+%% weighs. Beside them stands the set of characters report §2.1 refuses in
+%% a source, which the toolchain writes escaped (is_refused/1).
 -module(ern_char).
 
 -export([is_digit/1, is_alpha/1, is_space/1, is_upper/1, is_lower/1, is_mark/1, is_number/1,
-         is_punctuation/1, is_symbol/1, is_separator/1, is_control/1, to_upper/1, to_lower/1,
-         to_string/1, to_code_point/1, from_code_point/1]).
+         is_punctuation/1, is_symbol/1, is_separator/1, is_control/1, is_refused/1, to_upper/1,
+         to_lower/1, to_string/1, to_code_point/1, from_code_point/1]).
 
 -spec is_digit(char()) -> boolean().
 is_digit(Char) when Char < 16#80 -> Char >= $0 andalso Char =< $9;
@@ -58,6 +59,12 @@ is_separator(Char) -> major(Char) =:= separator.
 %% the set report §2.1 names.
 -spec is_control(char()) -> boolean().
 is_control(Char) -> Char < 16#20 orelse (Char >= 16#7F andalso Char =< 16#9F).
+
+%% Report §2.1: a character a source holds nowhere, a control character, a
+%% bidirectional control or a line or paragraph separator
+%% (ern_literal:is_bidirectional_or_separator/1).
+-spec is_refused(char()) -> boolean().
+is_refused(Char) -> is_control(Char) orelse ern_literal:is_bidirectional_or_separator(Char).
 
 %% The major class of the character's general category, the first letter of
 %% Unicode's two: `letter` for L, `mark` for M, `number` for N

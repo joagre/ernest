@@ -803,8 +803,7 @@ pun_texts() ->
 %% the style's texts and the other documents' fences.
 written_texts() ->
     [{File, Lines, tokens(File, Lines)} || {File, Lines} <- ernest_texts()]
-        ++ lexed_texts([{File, Fence} || File <- tracked_documents() -- ?DOCUMENTS,
-                                         Fence <- fences(numbered(File)), Fence =/= []]).
+        ++ document_fences().
 
 %% Each input a user types, as pun_texts/0 gives it: a document's console
 %% inputs and a session's fixture's inputs, each a line.
@@ -832,9 +831,13 @@ lexed_texts(Texts) ->
 %% The texts of the tracked documents but the style's own that lex, their
 %% fences and their console's inputs, and a session's fixture's inputs.
 document_texts() ->
+    document_fences() ++ input_texts().
+
+%% The fences of the tracked documents but the style's own that lex, as
+%% lexed_texts/1 gives them.
+document_fences() ->
     lexed_texts([{File, Fence} || File <- tracked_documents() -- ?DOCUMENTS,
-                                  Fence <- fences(numbered(File)), Fence =/= []])
-        ++ input_texts().
+                                  Fence <- fences(numbered(File)), Fence =/= []]).
 
 document_tokens() ->
     [{File, Tokens} || {File, _, Tokens} <- document_texts()].
@@ -1014,6 +1017,10 @@ unsplit(File, Lines, Tokens) ->
 string_chains(Items) ->
     level_chains(Items) ++ lists:append([string_chains(Inner) || {group, _, Inner} <- Items]).
 
+%% Report §2.6, Appendix A: the chains of `<>` at one level, each operand
+%% a `Unary` and the operators of level 1 that bind tighter. `+` and `-`
+%% share `<>`'s level and associate left, so an operand of either ends the
+%% chain before it, and the whole is an operand of the next.
 level_chains([]) ->
     [];
 level_chains(Items) ->
@@ -1232,33 +1239,7 @@ after_close([_ | Rest]) -> Rest.
 
 %% The operands to report among items and within each of their groups.
 joined(Items) ->
-    chains(Items) ++ lists:append([joined(Inner) || {group, _, Inner} <- Items]).
-
-%% Report §2.6, Appendix A: the chains of `<>` at one level, each operand
-%% a `Unary` and the operators of level 1 that bind tighter. `+` and `-`
-%% share `<>`'s level and associate left, so an operand of either ends the
-%% chain before it, and the whole is an operand of the next.
-chains([]) ->
-    [];
-chains(Items) ->
-    case operand(Items) of
-        {Operand, Rest} -> chain(Rest, [Operand]);
-        none -> chains(tl(Items))
-    end.
-
-chain([{Operator, _} | Rest], Operands)
-  when Operator =:= '<>'; Operator =:= '+'; Operator =:= '-' ->
-    case operand(Rest) of
-        {Operand, After} when Operator =:= '<>' ->
-            chain(After, [Operand | Operands]);
-        {_, After} ->
-            {_, First} = lists:last(Operands),
-            reported(Operands) ++ chain(After, [{other, First}]);
-        none ->
-            reported(Operands) ++ chains(Rest)
-    end;
-chain(Rest, Operands) ->
-    reported(Operands) ++ chains(Rest).
+    lists:append([reported(Operands) || {Operands, _} <- string_chains(Items)]).
 
 %% Each operand but a literal, where the chain holds a string between
 %% double quotes and a hole or what a hole holds.
@@ -1267,7 +1248,7 @@ reported(Operands) ->
     Quoted = lists:member(string, Kinds) orelse lists:member(interpolation, Kinds),
     Holed = lists:member(interpolation, Kinds) orelse lists:member(held, Kinds),
     case Quoted andalso Holed of
-        true -> [First || {Kind, First} <- lists:reverse(Operands),
+        true -> [First || {Kind, First} <- Operands,
                           Kind =:= held orelse Kind =:= other];
         false -> []
     end.

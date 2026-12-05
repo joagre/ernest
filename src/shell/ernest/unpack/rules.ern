@@ -9,55 +9,57 @@
 /// with. The host reads an archive, as its `erl_tar` reads one, holds the
 /// lock and knows its own modules; the rest is Ernest over `Fs`.
 
-// An entry of a manifest, of its form and the first of its name, as the
-// toolchain's reader read it, with its `url` and its `sha256` where it has
-// them (report §11.9).
+/// An entry of a manifest, of its form and the first of its name, as the
+/// toolchain's reader read it, with its `url` and its `sha256` where it has
+/// them (report §11.9).
 export type Entry =
     Entry(name : String, version : String, url : Optional(String), sha256 : Optional(String))
 
 // A member's kind as the host names it: a directory, a regular file, tar's
 // contiguous file among them, one of a kind the host does not know, a pax
 // global header among them, and any other, a link, a named pipe or a device.
-export type Kind = Directory | Regular | Unknown | Other
+type Kind = Directory | Regular | Unknown | Other
 
 // A member of an archive as the host lists it, in the archive's order.
-export type Member = Member(name : String, kind : Kind, mode : Int)
+type Member = Member(name : String, kind : Kind, mode : Int)
 
-// What a package's directory holds of its `VERSION`.
+/// What a package's directory holds of its `VERSION`: none, one that is
+/// not one line that holds a version, or the version it holds.
 export type Held = NoVersion | NotOfForm | Version(String)
 
-// What a package's directory holds, each by its segments under it: a
-// directory made, or a file written with its bytes, which may be run where
-// its owner may run it.
+/// What a package's directory holds, each by its segments under it: a
+/// directory made, or a file written with its bytes, which may be run where
+/// its owner may run it.
 export type Unpacked =
     Made(segments : List(String))
   | Written(segments : List(String), bytes : Bytes, runs : Bool)
 
-// An archive whose members the host lists: what it unpacks, the last
-// member of each name, and the `.beam` files directly under its `ebin`, in
-// the archive's order.
+/// An archive whose members the host lists: what it unpacks, the last
+/// member of each name, and the `.beam` files directly under its `ebin`, in
+/// the archive's order.
 export type Archive = Archive(unpacked : List(Unpacked), ebin : List(String))
 
-// The modes a package is written with: those the host's mask leaves, as
-// `ern unpack` writes one, or those every user may read and its owner alone
-// write, whatever the mask, as `ern install` writes one (report §11.9).
+/// The modes a package is written with: those the host's mask leaves, as
+/// `ern unpack` writes one, or those every user may read and its owner alone
+/// write, whatever the mask, as `ern install` writes one (report §11.9).
 export type Modes = Masked | Open
 
-// How long to wait for the file system, which is a local file.
+/// How long to wait for the file system, which is a local file.
 export let fileMs = 5000
 
 //
 // An archive judged
 //
 
-/// Report §11.9: the archive Bytes of the package Name at Version, named
-/// by Named in each refusal, its members as the host lists them, each held
-/// to its kind and its name, a line for each that breaks a rule, in the
-/// archive's order, a member of a kind the host does not know passed over;
-/// then the archive held to its `package.conf`, its `VERSION`, which says
-/// Version, and the `.beam` refusals its own `ebin` gives. Whose says whose
-/// version Version is, `the entry for leaf` or `its name`. An archive the
-/// host cannot read is refused with the host's reason, and none is given.
+/// Report §11.9: the archive `bytes` of the package `name` at `version`,
+/// named by `named` in each refusal, its members as the host lists them,
+/// each held to its kind and its name, a line for each that breaks a rule,
+/// in the archive's order, a member of a kind the host does not know passed
+/// over; then the archive held to its `package.conf`, its `VERSION`, which
+/// says `version`, and the `.beam` refusals its own `ebin` gives. `whose`
+/// says whose version `version` is, `the entry for leaf` or `its name`. An
+/// archive the host cannot read is refused with the host's reason, and none
+/// is given.
 export fn judged(named : String,
                  bytes : Bytes,
                  name : String,
@@ -168,7 +170,7 @@ export fn ebinOf(unpacked : List(Unpacked)) : List(String) =
     })
 
 // Report §11.9: the archive holds a manifest and a `VERSION` of its form
-// that says the version of the package Name it is held to.
+// that says the version of the package `name` it is held to.
 fn packageRefusals(name : String,
                    version : String,
                    whose : String,
@@ -210,10 +212,10 @@ export fn ownBeamRefusals(beam : String) : List(String) =
     else
         []
 
-/// Report §11.9: a package's `.beam` files, Ebin, held to each other
-/// package's `ebin`, Others, each its name and its `.beam` files, a line
+/// Report §11.9: a package's `.beam` files, `ebin`, held to each other
+/// package's `ebin`, `others`, each its name and its `.beam` files, a line
 /// for each name and each package, in the order of the `.beam` files and
-/// then of the packages, each naming Named.
+/// then of the packages, each naming `named`.
 export fn sharedBeams(named : String,
                       ebin : List(String),
                       others : List(#(String, List(String)))) : List(String) =
@@ -228,7 +230,7 @@ export fn sharedBeams(named : String,
                                             None))
 
 /// Report §11.9: the `.beam` files directly under the `ebin` of a package
-/// that stands at Package, none where it has no `ebin`.
+/// that stands at `package`, none where it has no `ebin`.
 export fn ebinIn(package : Path) : List(String) =
     match Fs.list(package <> Path("ebin"), fileMs) {
         Right(entries) ->
@@ -242,7 +244,7 @@ export fn ebinIn(package : Path) : List(String) =
 // A package written
 //
 
-/// Report §11.9: each name in Lib that begins with `.<name>-`, which a run
+/// Report §11.9: each name in `lib` that begins with `.<name>-`, which a run
 /// left beside the package's name, removed, a link removed and not
 /// followed.
 export fn leftoversRemoved(lib : Path, name : String) : Either(String, Unit) = {
@@ -269,8 +271,8 @@ export fn removed(found : Fs.Entry) : Either(String, Unit) = {
     refusedAt(found.path, Fs.remove(found.path, fileMs))
 }
 
-/// Report §11.9: a package's directory, Unpacked, written at Staging,
-/// which is made, with the Modes given; where a write fails, what was
+/// Report §11.9: a package's directory, `unpacked`, written at `staging`,
+/// which is made, with the `modes` given; where a write fails, what was
 /// staged is removed, and the refusal is the write's, with its path and the
 /// host's reason.
 export fn staged(staging : Path,
@@ -287,7 +289,7 @@ export fn staged(staging : Path,
     })
 }
 
-/// A step's result, and where it failed, what it staged at Staging
+/// A step's result, and where it failed, what it staged at `staging`
 /// removed, the refusal of that removal said after the failure's.
 export fn withdrawnUnless(staging : Path,
                           result : Either(String, Unit)) : Either(List(String), Unit) =
@@ -336,7 +338,7 @@ fn madeRunnable(path : Path) : Either(String, Unit) = {
     if mode == found.mode then Right(Unit) else refusedAt(path, Fs.setMode(path, mode, fileMs))
 }
 
-// Report §11.9: each directory at and under Directory one every user may
+// Report §11.9: each directory at and under `directory` one every user may
 // read and its owner alone write, whatever the host's mask, which made it
 // and those above its files.
 fn opened(directory : Path) : Either(String, Unit) = {
@@ -351,16 +353,19 @@ fn under(staging : Path, segments : List(String)) : Path =
 
 /// A file call's error as a refusal of the path, in the host's words.
 export fn refusedAt(path : Path, result : Either(Io.Error, a)) : Either(String, a) =
-    Either.mapLeft(result, fn(error) = {
-        let trouble = Shell.Refusal.trouble(error);
-        "\{path}: \{trouble}"
-    })
+    Either.mapLeft(result, fn(error) = refusal(path, error))
+
+/// The refusal of a path for a file call's error, in the host's words.
+export fn refusal(path : Path, error : Io.Error) : String = {
+    let trouble = Shell.Refusal.trouble(error);
+    "\{path}: \{trouble}"
+}
 
 //
 // The lock
 //
 
-/// Report §11.9: the job's lock on the file at Lock, held by this process
+/// Report §11.9: the job's lock on the file at `lock`, held by this process
 /// until it ends, or its refusal, which names the file.
 export fn locked(lock : Path) : Either(String, Unit) =
     Either.mapLeft(hold(lock), fn(error) = "\{lock}: \{error}")

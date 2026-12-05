@@ -5,7 +5,7 @@
 %% the one mapping of the host's errors to it.
 -module(ern_io).
 
--export([show/1, show/2, host_error/2, helper_error/1, helper_reason/1,
+-export([show/1, show/2, host_error/2, helper_error/1, helper_error/2, helper_reason/1,
          path_error/2, other/2, folded/1, limited/0]).
 
 -spec show(term()) -> binary().
@@ -42,8 +42,14 @@ host_error(Error, Describe) -> other(Error, Describe).
 %% description, on one line (folded/1).
 -spec helper_error(binary()) -> term().
 helper_error(Name) ->
+    helper_error(Name, fun host_error/2).
+
+%% The same, Io.Error for Erlang's name given by Mapped, host_error/2 or
+%% other/2, with the file module's descriptions.
+-spec helper_error(binary(), fun((atom(), fun((atom()) -> string())) -> term())) -> term().
+helper_error(Name, Mapped) ->
     case helper_reason(Name) of
-        Error when is_atom(Error) -> host_error(Error, fun file:format_error/1);
+        Error when is_atom(Error) -> Mapped(Error, fun file:format_error/1);
         Words -> {'Other', folded(Words)}
     end.
 
@@ -87,10 +93,43 @@ other(Error, _) ->
     printed(Error).
 
 %% Report Appendix E.1: the host's description on one line, a run of
-%% ASCII white space that holds a line feed one space, read as bytes.
+%% ASCII white space that holds a line feed one space, read as bytes: the
+%% lines between its line feeds, each trimmed of that white space where it
+%% meets another, those it leaves empty between two dropped, joined by a
+%% space.
 -spec folded(binary()) -> binary().
 folded(Text) ->
-    re:replace(Text, <<"[ \t\r\v\f]*\n[ \t\r\v\f\n]*">>, <<" ">>, [global, {return, binary}]).
+    case binary:split(Text, <<"\n">>, [global]) of
+        [Line] ->
+            Line;
+        [First | Rest] ->
+            [Last | Between] = lists:reverse(Rest),
+            Kept = [Line || Line <- [leading(trailing(Part)) || Part <- lists:reverse(Between)],
+                            Line =/= <<>>],
+            iolist_to_binary(lists:join(<<" ">>, [trailing(First)] ++ Kept ++ [leading(Last)]))
+    end.
+
+%% A line without the ASCII white space before its first other byte, and
+%% without that after its last (folded/1).
+leading(<<Byte, Rest/binary>> = Line) ->
+    case is_space(Byte) of
+        true -> leading(Rest);
+        false -> Line
+    end;
+leading(<<>>) ->
+    <<>>.
+
+trailing(<<>>) ->
+    <<>>;
+trailing(Line) ->
+    case is_space(binary:last(Line)) of
+        true -> trailing(binary:part(Line, 0, byte_size(Line) - 1));
+        false -> Line
+    end.
+
+%% ASCII white space but the line feed, at which folded/1 splits.
+is_space(Byte) ->
+    lists:member(Byte, " \t\r\v\f").
 
 %% Report §12.5, Appendix E.1: Io.Error for a request of Fs, Tcp, Os or
 %% Terminal that the host's table of processes leaves no room to serve,

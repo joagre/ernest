@@ -12,7 +12,7 @@
 
 [Ernest](https://ernest-lang.org) is a small language on the BEAM, the Erlang runtime, built around code that travels. It exists for two things Erlang does not quite give:
 
-- A process started on another node brings its code along, even where that node has none of the program installed. Code is known by its hash, much as in [Unison](https://www.unison-lang.org/).
+- A process started on another node brings its Ernest code along, even where that node has none of the program installed. Code is known by its hash, much as in [Unison](https://www.unison-lang.org/).
 - A module is not held to two versions: a new one loads without disturbing the processes that run older ones, where Erlang kills those still running the oldest.
 
 Mailboxes have types as well. A process's mailbox type is part of its function's type, so the compiler checks every send against the mailbox it reaches. A message that is not of the mailbox's type is a compile error, and not, as in Erlang, a message that sits in the mailbox forever. The types are Hindley-Milner, as in ML.
@@ -48,7 +48,7 @@ far : Address(Counter.CounterMsg)
 Some(5) : Optional(Int)
 ```
 
-`Peer.spawn` waits up to `5000` milliseconds for `foo` and answers the address in a `Right`, which `let far <-` binds. `foo` compiled `count` and its type before the process started. `Address.call` makes a `Reply`, gives it to `Counter.Get`, sends the request and waits up to `1000` milliseconds for the answer. The two nodes are two configuration directories, `a`, the shell's, and `foo`. Each names the other's public key. They share one TLS connection: no shared secret, no epmd, no mesh. [The tour](tour/README.md#2-two-bare-nodes)'s chapter 2 makes the directories and starts `foo`.
+`Peer.spawn` waits up to `5000` milliseconds for `foo` and answers the address in a `Right`, which `let far <-` binds. `foo` compiled `count` and its type before the process started. `Address.call` makes a `Reply`, gives it to `Counter.Get`, sends the request and waits up to `1000` milliseconds for the answer. The two nodes are two configuration directories, `a`, the shell's, and `foo`. Each names the other's public key. They share one TLS connection: no shared secret, no port mapper, no mesh. [The tour](tour/README.md#2-two-bare-nodes)'s chapter 2 makes the directories and starts `foo`.
 
 You can run this in your browser. The front page of [ernest-lang.org](https://ernest-lang.org) has the same counter with a Try it button, and each visitor gets a shell and a bare `foo` of their own. The site and its shell are served by [a web server written in Ernest](https://github.com/joagre/ernest-httpd).
 
@@ -90,7 +90,7 @@ Ernest runs on the BEAM without OTP's behaviors: a server is a `receive` loop, a
 
 ## Where it stands
 
-Young: the [releases page](https://github.com/joagre/ernest/releases) names the latest, and until 1.0 a release may refuse a program the previous one accepted.
+Young: the [releases page](https://github.com/joagre/ernest/releases) names the latest, and until 1.0 a release may refuse a program the previous one accepted. What is known to be wrong or missing is [listed](docs/known_issues.md).
 
 ## Installing
 

@@ -26,7 +26,7 @@
 %% 1,000 calls of a process that answers at once and 1,000 sleeps of no
 %% time cost the same with none waiting and with 80,000, in a process that
 %% runs no restarting function and in one that does, whose waits a restart
-%% can be asked of (ern_rt's asked_before/0).
+%% can be asked of (ern_rt's ask_before/0).
 %%
 %% Each row is the median of seven runs, with their range, each run
 %% measuring every burst at every size once, in turn, so that what drifts

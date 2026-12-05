@@ -219,7 +219,7 @@ fn closed(called : Optional(Either(Io.Error, a))) : Either(Io.Error, a) =
 // Report Appendix E.18: the same for a wait of `ms` milliseconds, which
 // given 0 answers `Left(Timeout)` before any other answer, whatever the
 // state of its callee (E.0 shape rule 8).
-fn timed(called : Optional(Either(Io.Error, a)), ms : Int) : Either(Io.Error, a) =
+fn closedOrTimedOut(called : Optional(Either(Io.Error, a)), ms : Int) : Either(Io.Error, a) =
     match called {
         None when ms <= 0 -> Left(Io.Timeout)
       | _ -> closed(called)
@@ -364,7 +364,7 @@ export fn port(listener : Address(ListenerMsg)) : Either(Io.Error, Int) =
 export fn accept(listener : Address(ListenerMsg),
                  ms : Int) : Either(Io.Error, Address(SocketMsg)) = {
     let owner = Process.current();
-    timed(takeLimited(listener, fn(reply) = Accept(=ms, =owner, =reply)), ms)
+    closedOrTimedOut(takeLimited(listener, fn(reply) = Accept(=ms, =owner, =reply)), ms)
 }
 
 /// Waits without a limit for the next connection to the listener, and answers
@@ -440,13 +440,19 @@ export fn connect(host : String, port : Int, ms : Int) : Either(Io.Error, Addres
     if ms > 0 && isRefusedHost(host) then
         Left(Io.Invalid)
     else
-        timed(callLimited(reference, request), ms)
+        closedOrTimedOut(callLimited(reference, request), ms)
 }
 
 /// Listens for connections over TLS on `port` of the interface `host` names,
 /// and answers the listener's address, as `listen` does. `certificate` is the
 /// file of the server's certificate, its chain after it, and `key` the file of
-/// its key, both in PEM, which the host reads as the listener opens.
+/// its key, both in PEM, which the host reads as the listener opens. The host
+/// looks at the two files every 2 minutes, and reads one modified since its
+/// last look, or one it cannot find, again at the next handshake: a listener
+/// serves a pair written over its files within 2 minutes, with no restart. A
+/// pair so read is not checked, and one that is not one fails each handshake.
+/// A file the host then cannot read or refuses fails each handshake as it
+/// begins, and the far end reads the connection's close.
 ///
 /// A socket `accept` or `acceptForever` answers on the listener shakes hands as
 /// it is first read or written, within that read's or write's milliseconds, or
@@ -557,7 +563,7 @@ export fn connectTls(host : String,
     if ms > 0 && isRefusedHost(host) then
         Left(Io.Invalid)
     else
-        timed(callLimited(reference, request), ms)
+        closedOrTimedOut(callLimited(reference, request), ms)
 }
 
 /// Waits at most `ms` milliseconds for bytes from the connection, and answers
@@ -572,7 +578,7 @@ export fn connectTls(host : String,
 /// is lost, over TLS the piece the host takes ahead among it; the piece a read
 /// that timed out left is still read.
 export fn read(socket : Address(SocketMsg), ms : Int) : Either(Io.Error, Bytes) =
-    timed(takeLimited(socket, fn(reply) = Read(=ms, =reply)), ms)
+    closedOrTimedOut(takeLimited(socket, fn(reply) = Read(=ms, =reply)), ms)
 
 /// Waits without a limit for bytes from the connection, and answers what has
 /// arrived, at least one byte, as `read` does without a time. It answers
@@ -628,7 +634,7 @@ export fn readForever(socket : Address(SocketMsg)) : Either(Io.Error, Bytes) =
 /// `Left(Other(text))` where the host refuses the bytes for another reason, in
 /// its words. A write of no bytes answers as any write does and sends nothing.
 export fn write(socket : Address(SocketMsg), bytes : Bytes, ms : Int) : Either(Io.Error, Unit) =
-    timed(callLimited(socket, fn(reply) = Write(=bytes, =ms, =reply)), ms)
+    closedOrTimedOut(callLimited(socket, fn(reply) = Write(=bytes, =ms, =reply)), ms)
 
 /// Closes the connection and ends the socket's process, a read or a write the
 /// socket holds waiting answering `Left(Closed)`, and returns once the bytes

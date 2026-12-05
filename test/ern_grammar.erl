@@ -3,11 +3,12 @@
 %% a term, with §2's categories as the lexer's tokens, and the blocks the
 %% rules are read from; the paragraph after
 %% the grammar, which names the tokens past the first; §2.4's reserved
-%% words; and what both suites ask of the rules, the nonterminals an
-%% expression names and a fixed point.
+%% words; what the suites ask of the rules, the nonterminals an expression
+%% names and a fixed point; and a section's blocks, which ern_lexical_tests
+%% reads §2's lexical rules from.
 -module(ern_grammar).
 
--export([rules/0, read_blocks/0, prose/0, reserved/0, nonterminals/1, fix/2]).
+-export([rules/0, read_blocks/0, prose/0, reserved/0, nonterminals/1, fix/2, blocks/2]).
 
 -export_type([expression/0]).
 
@@ -74,8 +75,10 @@ operators_block() ->
     [_, Second | _] = blocks("### 2.6 Operators and delimiters", "## "),
     Second.
 
-%% The fenced blocks from the line that begins with From to the next that
-%% begins with To, each its fence's line and its text.
+%% The fenced blocks of the report's language file from the line that
+%% begins with From to the next that begins with To, each its fence's line
+%% and its text.
+-spec blocks(string(), string()) -> [{pos_integer(), string()}].
 blocks(From, To) ->
     Numbered = lists:enumerate(string:split(language(), "\n", all)),
     [_ | Rest] = lists:dropwhile(fun({_, Line}) -> not lists:prefix(From, Line) end, Numbered),

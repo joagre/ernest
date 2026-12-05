@@ -1911,8 +1911,7 @@ supply_form({shown, Type, Abstract}, #emit_context{members = Members} = Context)
         _ -> {holes_filled(Descriptor, Context), Context}
     end;
 supply_form({known, {named, [_, _] = QualifiedName} = Reference, []}, Context) ->
-    {_, Member} = ern_canonical:member_of(QualifiedName),
-    member_value(Reference, Member, Context);
+    member_value(Reference, ern_canonical:member_of(QualifiedName), Context);
 %% report §3.10: a tuple's compare, the language's: its components compared
 %% in turn by their supplies, the first that is not Equal deciding
 supply_form({tuple, Supplies}, Context) ->
@@ -2080,20 +2079,21 @@ prelude_value(_, QualifiedName, _, Context) ->
     {remote_fun(ern_rt, Function, Arity), Context}.
 
 %% Report §9.6, §4.8, §4.9: a prelude type's member supplied as a value, by
-%% its qualified name (ern_canonical:member_qualified/2): Int's arithmetic
-%% and negate, and `<>`, inline as the operators are, and any other its
-%% type's module's function, of the member's arity.
-member_value({named, ['Int', _]}, negate, Context) ->
+%% its qualified name, with the type and the member it names
+%% (ern_canonical:member_of/1): Int's arithmetic and negate, and a prelude
+%% type's `<>`, inline as the operators are, and any other its type's
+%% module's function, of the member's arity.
+member_value(_Reference, {['Int'], negate}, Context) ->
     {[Operand], Context1} = fresh_variables(1, "Operand", Context),
     Negated = erl_syntax:prefix_expr(erl_syntax:operator('-'), erl_syntax:variable(Operand)),
     {lambda([Operand], Negated), Context1};
-member_value({named, ['Int', _]}, Operator, Context)
+member_value(_Reference, {['Int'], Operator}, Context)
   when Operator =:= '+'; Operator =:= '-'; Operator =:= '*'; Operator =:= '/';
        Operator =:= '%' ->
     operator_value(Operator, ['Int'], Context);
-member_value({named, [TypeName, _]}, '<>', Context) ->
+member_value(_Reference, {[TypeName], '<>'}, Context) ->
     operator_value('<>', [TypeName], Context);
-member_value(Reference, Member, Context) ->
+member_value(Reference, {_, Member}, Context) ->
     {member_fun(Reference, member_arity(Member), Context), Context}.
 
 operator_value(Operator, QualifiedName, Context) ->

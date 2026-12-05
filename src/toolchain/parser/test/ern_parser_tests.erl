@@ -2024,6 +2024,22 @@ there_is_no_open_test() ->
     ?assertEqual("a call is written `f(x)`, and statements are separated by `;`",
                  expression_help("f(open) counter")).
 
+%% report §11.5, §4.2: the name `import` or `open` before a type name as an
+%% operator's right operand has the help that there is no `import`, or no
+%% `open`, as it has where it stands alone. A regression test: `1 + import
+%% List` had the help for a call
+import_after_an_operator_test() ->
+    Refusal = "the type name `List` cannot follow an expression",
+    ?assertEqual({Refusal, "there is no `import`: a module is named where it is used, as"
+                           " `List.map`"},
+                 refusal_and_help("fn f() : Int = { let a = 1 + import List; a }")),
+    ?assertEqual({Refusal, "there is no `open`: a module is named where it is used, as"
+                           " `List.map`"},
+                 refusal_and_help("fn f() : Int = g(1) + open List")),
+    ?assertEqual({Refusal, "there is no `import`: a module is named where it is used, as"
+                           " `List.map`"},
+                 expression_refusal_and_help("!import List")).
+
 %% report §11.5, §4.1, §4.2: a `-` where a declaration stands writes an
 %% Erlang attribute, and has the help that a module has none, or before the
 %% name `import` the help that there is no `import`

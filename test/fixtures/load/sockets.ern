@@ -1,7 +1,7 @@
 //
-// A load for Tcp (plan, MVP 2.7): a server under many requests. Each round
-// the same connections are made to an echo server, one message each way,
-// then closed, and a read times out on one, then a mark (test/ern_load.erl).
+// A load for Tcp: a server under many requests. Each round the same
+// connections are made to an echo server, one message each way, then
+// closed, and a read times out on one, then a mark (test/ern_load.erl).
 //
 
 foreign fn mark(round : Int) : Unit =
@@ -26,8 +26,9 @@ export fn main() : Unit =
             Io.println(Io.show(error))
     }
 
-// Report Appendix E.18: serves until the listener has ended, as it does
-// with its owner, the entry process.
+// Report Appendix E.18: serves until an accept fails, and ends there: at
+// the listener's end, which comes with its owner's, the entry process's,
+// and at any other failure, which it prints.
 fn serve(listener : Address(Tcp.ListenerMsg)) : Unit =
     match Tcp.acceptForever(listener) {
         Right(socket) -> {
@@ -37,8 +38,8 @@ fn serve(listener : Address(Tcp.ListenerMsg)) : Unit =
         }
       | Left(Io.Closed) ->
             Unit
-      | Left(_) ->
-            serve(listener)
+      | Left(error) ->
+            Io.println(Io.show(error))
     }
 
 fn echo(socket : Address(Tcp.SocketMsg)) : Unit = {

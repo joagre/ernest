@@ -45,7 +45,8 @@
 ///
 /// - `NotFound`: the file or the host is not there.
 /// - `Denied`: access was refused.
-/// - `Refused`, `Closed`: the connection was refused, or has closed.
+/// - `Refused`, `Closed`: the connection was refused, or the connection, open
+///   file or program has closed or ended.
 /// - `Timeout`: the time given ran out.
 /// - `NotATerminal`: a standard stream an operation needs is not a terminal, or
 ///   is one with no rows or no columns; or a program `Os.resize` is given runs

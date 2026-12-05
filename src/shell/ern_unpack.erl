@@ -3,11 +3,11 @@
 %% `Ernest.Unpack.Rules` (src/shell/ernest/unpack/rules.ern), the rules it
 %% shares with `ern install`, which do the rest over `Fs` and `Crypto`: the
 %% root package's entries, which the command read (ern_cli:unpack/3); an
-%% archive's members and its regular
-%% files' bytes, as the host's `erl_tar` reads them; the job's lock on
-%% `lib/.unpack`, held by the helper (ern_os:job_locked/1); whether a `.beam`
-%% is named as a module §11.2 finds first; and a `VERSION`'s form, by the
-%% one test `ern build` holds a named package to (ern_package).
+%% archive's members and its regular files' bytes, as the host's `erl_tar`
+%% reads them; the job's lock on `lib/.unpack`, held by the helper
+%% (ern_os:job_locked/1); whether a `.beam` is named as a module §11.2 finds
+%% first; and a `VERSION`'s form, by the one test `ern build` holds a named
+%% package to (ern_package).
 -module(ern_unpack).
 
 -export([given/2, entries/0, is_verbose/0, members/1, files/1, hold/1, is_found_first/1,
@@ -119,7 +119,7 @@ is_found_first(File) ->
         orelse code:where_is_file(Name) =/= non_existing.
 
 %% Report §11.9: what the package's directory Package under `lib` holds of
-%% its `VERSION` (ern_package:version_held/1), as `Ernest.Unpack.Held`.
+%% its `VERSION` (ern_package:version_held/1), as `Ernest.Unpack.Rules.Held`.
 -spec held_version({'Path', binary()}) -> 'NoVersion' | 'NotOfForm' | {'Version', binary()}.
 held_version({'Path', Package}) ->
     case ern_package:version_held(unicode:characters_to_list(Package)) of

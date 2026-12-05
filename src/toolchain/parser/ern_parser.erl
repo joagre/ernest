@@ -535,8 +535,9 @@ field(Tokens) ->
     {Type, Rest1} = field_type(expect(Rest, ':')),
     spanned({#field{span = Position, doc = Doc, name = Name, annotation = Type}, Rest1}).
 
-%% Report §4.7: a field's type, named or positional, is no list of types,
-%% so a type variable marked there is refused as a parameter's is.
+%% Report §4.7: a field's type, named or positional, is an annotation
+%% outside a foreign declaration, so a type variable marked there is
+%% refused as a parameter's is.
 field_type(Tokens) ->
     {Type, Rest} = type(Tokens),
     unmarked(Type, Rest),
@@ -2238,14 +2239,15 @@ is_name(_) -> false.
 %% follows, its expression's last operand, or a call of `case`; and
 %% otherwise by the token itself.
 named_help(Expr, [Token | Rest]) ->
-    case name_before(last_operand(Expr)) of
+    Last = last_operand(Expr),
+    case name_before(Last) of
         'case' ->
             "a `match` is written `match x { 1 -> a | _ -> b }`";
         none ->
-            token_help(Expr, Token, Rest);
+            token_help(Last, Token, Rest);
         Name ->
             case ern_ast:word_help(Name) of
-                undefined -> token_help(Expr, Token, Rest);
+                undefined -> token_help(Last, Token, Rest);
                 Help -> Help
             end
     end.
@@ -2262,9 +2264,10 @@ last_operand(#e_not{expr = Expr}) -> last_operand(Expr);
 last_operand(Expr) -> Expr.
 
 %% Report §11.5, §4.8, §3.1, §5.4, §4.2, §5.2: another language's operator
-%% or word, the name `import` or `open` before a type name, which the name
-%% or the expression before it is, and any other name or literal after an
-%% expression, a call written without its parentheses.
+%% or word, the name `import` or `open` before a type name, which the
+%% expression's last operand before it is or the token is, and any other
+%% name or literal after an expression, a call written without its
+%% parentheses.
 token_help(_Expr, {ident, _, Name}, _Rest) when Name =:= 'andalso'; Name =:= 'orelse' ->
     "they are written `&&` and `||`";
 token_help(_Expr, {ident, _, Name}, _Rest) when Name =:= 'div'; Name =:= 'rem' ->

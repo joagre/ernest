@@ -6,7 +6,7 @@ Its parts come from elsewhere: Unison's small core and its code known by the has
 
 What Ernest adds is where the parts meet:
 
-- **Code travels.** Each function is known by a hash of its definition, its name with its module's a part of it, so it crosses to a node that lacks it, and a module keeps every version it has had.
+- **Code travels.** Each function is known by a hash of its definition, which covers its name and its module's name, so it crosses to a node that lacks it, and a module keeps every version it has had.
 - **The mailbox in the function's type.** A process's mailbox type is part of its function's type, so the compiler checks every send against the mailbox it reaches.
 - **Foreign code is checked, not trusted.** What foreign code answers, sends or passes to a program is checked against the type declared for it, so a wrong value is a fault where it crosses.
 - **A distribution built for a WAN.** A node lists its peers in a file, each by name, public key and address, accepts a connection only from a key it lists, and opens one TLS connection to a peer when it first needs it.
@@ -14,7 +14,7 @@ What Ernest adds is where the parts meet:
 - **Abstract types and requirements.** A type declared abstract keeps its constructor to its own module, so the representation can change and no caller knows, and a function generic in a type names what it needs of it.
 - **Little else.** Functions and processes are the whole language, with one way to do each thing.
 
-Ernest is for programs written in it from the start. An Ernest program is not an OTP application, and its own code is Ernest: what ships with Erlang/OTP, and any library of the host's, a package from hex, the BEAM's package index, among them, is reached through declarations that give it Ernest types, which a program may write for itself. What an OTP programmer finds in place of its parts is the guide's §10 and [the questions](faq.md): `sys` is [*Where are `gen_server` and the supervisors?*](faq.md#where-are-gen_server-and-the-supervisors), and the release [*Where are ETS, tracing, `observer`, `global`, `pg`, back pressure and releases?*](faq.md#where-are-ets-tracing-observer-global-pg-back-pressure-and-releases).
+Ernest is for programs written in it from the start. An Ernest program is not an OTP application, and its own code is Ernest: what ships with Erlang/OTP, and any library of the host's, a package from hex, the BEAM's package index, among them, is reached through declarations that give it Ernest types, which a program may write for itself. What an OTP programmer finds in place of its parts is the guide's §10 and [the questions](faq.md): for `sys` see [*Where are `gen_server` and the supervisors?*](faq.md#where-are-gen_server-and-the-supervisors), and for releases see [*Where are ETS, tracing, `observer`, `global`, `pg`, back pressure and releases?*](faq.md#where-are-ets-tracing-observer-global-pg-back-pressure-and-releases).
 
 ## The claims, in code
 
@@ -31,7 +31,7 @@ match Peer.spawn("foo", fn() = count(0), 5000) {
 }
 ```
 
-`Peer.spawn` waits at most 5000 milliseconds for the peer, and answers `Left` with the reason where it cannot reach it. The tour's chapter 2 runs this spawn, on a bare node started for it, and shows what each terminal printed. What crosses is code and what the function captured, never a node's values: a top-level binding whose initializer is no constant has its value on the node that evaluated it alone (the guide's §8.1).
+`Peer.spawn` waits at most 5000 milliseconds for the peer, and answers `Left` with the reason where it cannot reach it. The tour's chapter 2 runs this spawn, on a bare node started for it, and shows what each terminal printed. What crosses is code and what the function captured, never a node's values: a top-level binding whose initializer is no constant has its value on the node that evaluated it alone, and a `let` at the prompt is the session's node's alone (the guide's §8.1, §9.3).
 
 So a counter whose messages carry no function may run on a peer that holds none of its code: a spawned function crosses as code, by its hash, where a function in a message would have to cross as a value, which none does (the guide's §8.3). A type that holds a function, a foreign type or a resource such as a socket is *bound to its node*, and `Peer.spawn` refuses before the run a function whose mailbox type is bound (report §3.11).
 
@@ -136,7 +136,7 @@ count is 8
 
 A fault, a division by zero or a `fault` call, ends the process, and nothing catches it. Whoever monitors the process hears of its end as a `Down` with the reason, wrapped as a message of their own type. A process started under `restarting` runs its function again from its start after a fault, its mailbox emptied and its address kept, so the name `counter` stays good and a request that waited in the mailbox is lost; the guide's §6.5 shows a restart.
 
-A function that receives runs only in a process of its mailbox's type. `spawn` takes the address's type from the function, `spawn(fn() = count(0))` being an `Address(CounterMsg)` and nothing else, and the one channel a call makes is a `Reply`, which the caller hands over in its request (report §6.6). A bare `process.spawn` in Gleam answers a `Pid`, which takes no message: the child makes a `Subject` with `process.new_subject()` and sends it back to its parent before the parent can send to it.
+A function that receives runs only in a process of its mailbox's type. `spawn` takes the address's type from the function, `spawn(fn() = count(0))` being an `Address(CounterMsg)` and nothing else, and the one channel a call makes is a `Reply`, which the caller hands over in its request (report §6.6). A bare `process.spawn` in Gleam answers a `Pid`, which takes no message: the child makes a `Subject` with `process.new_subject()` and sends it back to its parent before the parent can send to it, unless the parent registers the child's `Pid` under a `Name` and sends through `process.named_subject`.
 
 No process reads another's mailbox, since `receive` reads the mailbox of the process it runs in, the one the function's type names. Called in a process whose mailbox takes another type, here `main`'s, `count` is refused, though no address is in sight. This is the mistake a Gleam `Subject` lets through: `process.receive(subject, 1000)` compiles wherever a subject is in hand, and panics at run time in a process given a subject that another process made with `process.new_subject()`:
 
@@ -291,7 +291,7 @@ Mutual.main faulted: deadlock
     1 process of Mutual.main:7 waits in Mutual.secondLoop:28 on Mutual.main:6
 ```
 
-The fault names the deadlock and the processes it left waiting. On Erlang a bare `receive` waits forever, and a `gen_server:call` gives up after five seconds with an exit that names the timeout and not the cause; a programmer learns of the deadlock from that, a dashboard or a user.
+The fault names the deadlock and the processes it left waiting. On Erlang a bare `receive` waits forever, and a `gen_server:call` gives up after five seconds with an exit that names the timeout and not the cause; a programmer learns of the deadlock from that, a dashboard or a user. A call given a deadline waits on the clock too, so it is in no deadlock: it answers `None` when the deadline passes, as `gen_server:call` exits (the guide's §4.5).
 
 Ernest can decide it because the runtime owns every source of a message but one, named below. A process is spawned by the runtime, which monitors it. The clock, the file system and TCP are system processes, and a socket and a running program are processes of the runtime, each counting what it holds. Foreign code is entered through a declaration, and a process inside it is read as able to deliver.
 
@@ -305,7 +305,7 @@ Finding one costs a program at work the count behind it, a message at each spawn
 
 ### Abstract types and requirements
 
-Three forms carry what a type does and how code is written over several types: an abstract type, a requirement and an operations record, each shown here. An abstract type is Gleam's opaque type, and an operations record a record of functions as Gleam writes one. A requirement is a type class's constraint, declared again by each generic caller and supplied by the compiler at each call by the type, but for two things: its set is closed, and a member is declared in its type's own module. No program declares a type class, an interface or a trait.
+Three forms carry what a type does and how code is written over several types: an abstract type, a requirement and an operations record, each shown here. An abstract type is Gleam's opaque type, and an operations record a record of functions as Gleam writes one. A requirement is a type class's constraint, declared again by each generic caller and supplied by the compiler at each call by the type, except for two things: its set is closed, and a member is declared in its type's own module. No program declares a type class, an interface or a trait.
 
 An *abstract type* keeps its constructor to its module. Every function of `stack.ern` takes a `Stack` apart, and no other module can:
 
@@ -434,4 +434,4 @@ $ ern run unique.erc
 
 No program shows the last claim, *Little else*. Its evidence is the report under [`report/`](../report/): the language, the toolchain and the library, a file each, which state everything the programs above rely on.
 
-The guide's §0 shows what the compiler refuses and how it says so, and its §1 runs the first program. The questions a reader brings, the likeness to Gleam among them, are answered in [the questions](faq.md). The reasons behind each rule, dated, are the log's, [`docs/log/`](../docs/log/README.md). The libraries and programs of the [projects](../site/projects.md), each in a repository of its own, are built against Ernest's release alone, as a stranger builds with it, and never against its source. ernest-http's library is the exception: it was written beside the toolchain, as the library `Http`, and moved out after the launch.
+The guide's §0 shows what the compiler refuses and how it says so, and its §1 runs the first program. The questions a reader brings, the likeness to Gleam among them, are answered in [the questions](faq.md). The reasons behind each rule, dated, are the log's, [`docs/log/`](../docs/log/README.md). The libraries and programs of the [projects](../site/projects.md), each in a repository of its own, are built against Ernest's release alone, as a stranger builds with it, and never against its source. ernest-http's library is the exception: it was written beside the toolchain, as the library `Http`, and moved out in 0.13.0.

@@ -2,7 +2,7 @@
 %% over, which ern_tcp gives it by ssl's `cb_info`. It is gen_tcp in every
 %% function but two: its shutdown of both ways and its close first drop
 %% what has arrived on the host's socket and no read has taken
-%% (emptied/1), so that a close over TLS resets nothing for bytes the
+%% (ern_tcp:emptied/1), so that a close over TLS resets nothing for bytes the
 %% program never read, as one over TCP does not. The host's ssl calls both
 %% in its own process of the connection, which owns the host's socket,
 %% once it has written the record that ends the connection: the shutdown
@@ -18,7 +18,7 @@
 -module(ern_tls_transport).
 
 -export([listen/2, accept/2, connect/4, send/2, shutdown/2, close/1, setopts/2, getopts/2,
-         getstat/2, peername/1, sockname/1, port/1, controlling_process/2, emptied/1]).
+         getstat/2, peername/1, sockname/1, port/1, controlling_process/2]).
 
 -spec listen(inet:port_number(), [gen_tcp:listen_option()]) ->
           {ok, inet:socket()} | {error, term()}.
@@ -43,7 +43,7 @@ send(Socket, Data) ->
 %% arrived is dropped first.
 -spec shutdown(inet:socket(), read | write | read_write) -> ok | {error, term()}.
 shutdown(Socket, read_write) ->
-    emptied(Socket),
+    ern_tcp:emptied(Socket),
     gen_tcp:shutdown(Socket, read_write);
 shutdown(Socket, How) ->
     gen_tcp:shutdown(Socket, How).
@@ -54,7 +54,7 @@ shutdown(Socket, How) ->
 %% comes here too, whose first read answers an error.
 -spec close(inet:socket()) -> ok.
 close(Socket) ->
-    emptied(Socket),
+    ern_tcp:emptied(Socket),
     gen_tcp:close(Socket).
 
 -spec setopts(inet:socket(), [gen_tcp:option()]) -> ok | {error, term()}.
@@ -88,28 +88,3 @@ port(Socket) ->
 -spec controlling_process(inet:socket(), pid()) -> ok | {error, term()}.
 controlling_process(Socket, Pid) ->
     gen_tcp:controlling_process(Socket, Pid).
-
-%% Report Appendix E.18: what has arrived on the host's socket and no read
-%% has taken, dropped: read by reads that do not wait, until one answers
-%% none, or until the bytes dropped reach the kernel's buffer for receiving
-%% as the drop began, the host's `recbuf`, so that a far end that sends as
-%% fast as it can does not hold the close. A listening socket answers the
-%% first read with an error, and one whose connection has failed answers
-%% the host's `recbuf` with no option or an error, and is not read.
--spec emptied(inet:socket()) -> ok.
-emptied(Socket) ->
-    case inet:getopts(Socket, [recbuf]) of
-        {ok, [{recbuf, Size}]} ->
-            _ = inet:setopts(Socket, [{active, false}]),
-            emptying(Socket, Size);
-        _ ->
-            ok
-    end.
-
-emptying(Socket, Left) when Left > 0 ->
-    case gen_tcp:recv(Socket, 0, 0) of
-        {ok, Bytes} -> emptying(Socket, Left - byte_size(Bytes));
-        {error, _} -> ok
-    end;
-emptying(_, _) ->
-    ok.

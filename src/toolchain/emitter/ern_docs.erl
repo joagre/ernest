@@ -3,7 +3,7 @@
 %% read: how it is built from a checked module, and how it is read back.
 -module(ern_docs).
 
--export([chunk_name/0, read/1, build/4, member_form/4, member_heading/3, page_params/1]).
+-export([chunk_name/0, read/1, build/4, member_form/4, member_heading/3, written_params/1]).
 
 -include_lib("parser/include/ern_ast.hrl").
 -include_lib("checker/include/ern_types.hrl").
@@ -49,16 +49,16 @@ build(Namespace, Declarations, Env, SourceName) ->
 
 doc_entry(Declaration, Namespace, Env) ->
     {Line, _, _} = ern_diagnostic:span(ern_ast:span(Declaration)),
-    {Key, Member} = doc_key(Declaration, Env),
+    {Key, Declared} = doc_key(Declaration, Env),
     {Key, erl_anno:new(Line),
-     doc_signature(Declaration, Member, ern_namespace:text(Namespace) ++ ".", Env),
+     doc_signature(Declaration, Declared, ern_namespace:text(Namespace) ++ ".", Env),
      case doc_of(Declaration) of
          undefined -> none;
          Doc -> #{<<"en">> => Doc}
      end,
      case doc_exported(Declaration) of
-         true -> doc_meta(Declaration, Member, Env);
-         false -> (doc_meta(Declaration, Member, Env))#{private => true}
+         true -> doc_meta(Declaration, Declared, Env);
+         false -> (doc_meta(Declaration, Declared, Env))#{private => true}
      end}.
 
 %% A type declaration is a type entry; everything else is a function entry,
@@ -88,8 +88,8 @@ doc_key(#let_declaration{} = Declaration, Env) ->
     function_key(Declaration, 0, Env).
 
 function_key(Declaration, Arity, Env) ->
-    {QualifiedName, Member} = ern_typecheck:declared_member(Declaration, Env),
-    {{function, function_atom(lists:last(QualifiedName)), Arity}, Member}.
+    {QualifiedName, Declared} = ern_typecheck:declared_member(Declaration, Env),
+    {{function, function_atom(lists:last(QualifiedName)), Arity}, Declared}.
 
 function_atom(module_info) -> 'module_info$';
 function_atom(record_info) -> 'record_info$';
@@ -120,11 +120,7 @@ member_signature(Member, Params, Scheme, Env) ->
 -spec member_form(atom(), [atom()], #scheme{}, ern_types:type_state()) -> {string(), string()}.
 member_form(Member, Params, #scheme{type = {tfn, [First | _], _, Result}} = Scheme, TypeState) ->
     Type = ern_types:format_scheme(Scheme#scheme{type = First, requirement = []}, TypeState),
-    Applied = case {Member, [atom_to_list(Param) || Param <- Params]} of
-                  {compare, [Left, Right]} -> ["compare(", Left, ", ", Right, ")"];
-                  {negate, [Operand]} -> ["-", Operand];
-                  {Operator, [Left, Right]} -> [Left, " ", atom_to_list(Operator), " ", Right]
-              end,
+    Applied = applied(Member, [atom_to_list(Param) || Param <- Params]),
     {Type, lists:flatten([Applied, " : ", ern_types:format_scheme(Scheme#scheme{type = Result},
                                                                   TypeState)])}.
 
@@ -138,19 +134,22 @@ member_form(Member, Params, #scheme{type = {tfn, [First | _], _, Result}} = Sche
 member_heading(Member, #scheme{type = {tfn, Operands, _, _}} = Scheme, TypeState) ->
     Texts = [ern_types:format_scheme(Scheme#scheme{type = Operand, requirement = []}, TypeState)
              || Operand <- Operands],
-    lists:flatten(case {Member, Texts} of
-                      {compare, [Left, Right]} -> ["compare(", Left, ", ", Right, ")"];
-                      {negate, [Operand]} -> ["-", Operand];
-                      {Operator, [Left, Right]} -> [Left, " ", atom_to_list(Operator), " ", Right]
-                  end).
+    lists:flatten(applied(Member, Texts)).
+
+%% Report §11.4: the member Member applied to the texts of its operands, as
+%% a program writes it at its type: `compare(left, right)`, `-int`, `left +
+%% right`.
+applied(compare, [Left, Right]) -> ["compare(", Left, ", ", Right, ")"];
+applied(negate, [Operand]) -> ["-", Operand];
+applied(Operator, [Left, Right]) -> [Left, " ", atom_to_list(Operator), " ", Right].
 
 %% Report §11.4, §11.2: a function's parameters' names as its page writes
 %% them beside their types, for ern_types:format_call/4, one written as a
 %% pattern with no `as` as `_`, `_ : Plan`, where format_call/4 writes a
 %% `_` as its type alone; the page's head, `:browse`, `:doc` and
 %% `Shift-Tab`'s signature write a function's parameters so.
--spec page_params([atom()]) -> [atom() | {written, string()}].
-page_params(Names) ->
+-spec written_params([atom()]) -> [atom() | {written, string()}].
+written_params(Names) ->
     [case Named of
          '_' -> {written, "_"};
          _ -> Named
@@ -162,10 +161,10 @@ page_params(Names) ->
 %% and the constructors of an abstract type, which its module keeps
 %% (§4.4), whose doc blocks `ern test` runs the examples of (§11.2) and a
 %% page leaves out.
-doc_meta(#fn_declaration{params = Params, scheme = Scheme}, Member, Env) ->
-    member_meta(ern_typecheck:param_names(Params), Member, Scheme, Env);
-doc_meta(#foreign_fn_declaration{params = Params, scheme = Scheme}, Member, Env) ->
-    member_meta(ern_typecheck:param_names(Params), Member, Scheme, Env);
+doc_meta(#fn_declaration{params = Params, scheme = Scheme}, Declared, Env) ->
+    member_meta(ern_typecheck:param_names(Params), Declared, Scheme, Env);
+doc_meta(#foreign_fn_declaration{params = Params, scheme = Scheme}, Declared, Env) ->
+    member_meta(ern_typecheck:param_names(Params), Declared, Scheme, Env);
 doc_meta(#type_declaration{constructors = Constructors}, none, _) ->
     #{items => [constructor_item(Constructor) || Constructor <- Constructors]};
 doc_meta(#abstract_declaration{declaration = #type_declaration{constructors = Constructors}},
@@ -247,9 +246,9 @@ signature(#foreign_type_declaration{name = Name, params = Params, equality = Equ
                        end || {Param, Written} <- lists:zip(Params, Equality)])]).
 
 %% Report §11.4: a function's head, `List.take(list : List(a), count : Int)
-%% : List(a)`, each parameter named beside its type (page_params/1).
+%% : List(a)`, each parameter named beside its type (written_params/1).
 head(Prefix, Name, Params, Scheme, Env) ->
-    Names = page_params(ern_typecheck:param_names(Params)),
+    Names = written_params(ern_typecheck:param_names(Params)),
     {Head, Marked, Rest} = ern_types:format_call(Scheme, Names, length(Names),
                                                  ern_typecheck:type_state(Env)),
     text([Prefix, atom_to_list(Name), Head, Marked, Rest]).

@@ -662,13 +662,14 @@ is_same_file(First, Second) ->
 %% the declarations and a `let` with a pattern, as `input/1` tries them: an
 %% input that could still become any of them is unfinished. One whose last
 %% token is a `.` is run, since no further line makes it a field's
-%% selection (§11.5), though completion reads it as unfinished.
+%% selection (§11.5), though completion reads it as unfinished. A line
+%% being typed makes no name (slot/1).
 -spec needs_more(binary()) -> boolean().
 needs_more(Text) ->
     not is_dot_last(Text)
-        andalso (unfinished(ern_parser:parse_expr(Text))
-                 orelse unfinished(ern_parser:parse_string(Text))
-                 orelse unfinished(ern_parser:parse_statement(Text))).
+        andalso (unfinished(ern_parser:parse_expr(Text, [no_new_names]))
+                 orelse unfinished(ern_parser:parse_string(Text, [no_new_names]))
+                 orelse unfinished(ern_parser:parse_statement(Text, [no_new_names]))).
 
 %% Whether the text's last token is a `.`, read as a line being typed is,
 %% so that no name is made of it.
@@ -1060,14 +1061,13 @@ check_module(#session{scope = Scope} = Given, Namespace, InputOrigin, Input, Dec
                                        origin = InputOrigin},
                     {'Right', {Session, Checked}};
                 {refused, Diagnostic} ->
-                    {'Left', diagnostic(Session, InputOrigin, Input,
-                                        [quit_hinted(Session, Input, Diagnostic)])}
+                    {'Left', diagnostic(Session, InputOrigin, Input, [Diagnostic])}
             end;
         {error, Diagnostics} ->
             {'Left', diagnostic(Session, InputOrigin, Input,
                                 [quit_hinted(Session, Input,
                                              previous_hinted(Session,
-                                                             load_hinted(Session, Diagnostic)))
+                                                             session_hinted(Session, Diagnostic)))
                                  || Diagnostic <- Diagnostics])}
     end.
 
@@ -1936,7 +1936,7 @@ one_constructor(QualifiedName, #session{interfaces = Interfaces}) ->
 names() ->
     names(kept_session()).
 
-names(#session{interfaces = Interfaces, scope = Scope} = Session) ->
+names(#session{scope = Scope} = Session) ->
     Prelude = prelude(),
     TypeState = session_type_state(Session),
     %% report §4.5: a member is no name an expression writes, the session's
@@ -1963,7 +1963,7 @@ names(#session{interfaces = Interfaces, scope = Scope} = Session) ->
                    <- maps:to_list(ern_typecheck:prelude_constructors(Prelude)),
                Text <- [ern_namespace:text(QualifiedName)]],
     ModuleNames = lists:append([module_names(Interface, TypeState)
-                            || Interface <- Interfaces ++ ern_prelude:stdlib_interfaces()]),
+                                || Interface <- in_scope(Session)]),
     %% report §11.2: an operator is no name, and does not complete, and
     %% neither does a module the session made, which is spelled as no name
     lists:usort([Name || {'Name', Text, _, _} = Name <- Declared ++ PreludeNames ++ ModuleNames,
@@ -2173,9 +2173,8 @@ browse(Given, Text) ->
 browsable() ->
     browsable(kept_session()).
 
-browsable(#session{interfaces = Interfaces}) ->
-    Modules = [Namespace || #interface{namespace = Namespace}
-                                <- Interfaces ++ ern_prelude:stdlib_interfaces()],
+browsable(Session) ->
+    Modules = [Namespace || #interface{namespace = Namespace} <- in_scope(Session)],
     PreludeNamespaces = [Namespace || {[_, _ | _] = QualifiedName, _}
                                           <- ern_typecheck:prelude_values(prelude()),
                                       Namespace <- [lists:droplast(QualifiedName)],
@@ -2202,7 +2201,7 @@ prelude_listing(Session) ->
     {docs_v1, _, ernest, _, _, _, Entries} = ern_prelude:docs(),
     Pages = type_pages(Entries),
     lists:append([maps:get(Name, Pages) || [Name] <- lists:sort(Types)])
-        ++ value_lines(Values, prelude_parameters(Session, Values), prelude_position(), TypeState).
+        ++ value_lines(Values, prelude_entry(Session, Values), TypeState).
 
 %% Report §11.2, §9: the prelude's functions under a namespace no module
 %% of the session's or the standard library's has, `Address.call` and
@@ -2212,28 +2211,27 @@ prelude_namespace_listing(Namespace, Session) ->
     Env = prelude(),
     Values = [Value || {QualifiedName, _} = Value <- ern_typecheck:prelude_values(Env),
                        lists:droplast(QualifiedName) =:= Namespace],
-    value_lines(Values, prelude_parameters(Session, Values), prelude_position(),
-                ern_typecheck:type_state(Env)).
+    value_lines(Values, prelude_entry(Session, Values), ern_typecheck:type_state(Env)).
 
 %% Report §11.2, §11.4, §11.5: values as `:browse` lists them, each by its
 %% qualified name: a function as its page's code block writes it, each
 %% parameter's name beside its type and its requirement after its result,
-%% where Parameters names its parameters, and any other value with its
-%% type; then, after the functions, the members in their page's order, the
-%% types in the order of their first members, Position giving each
-%% member's place, each by the first line of its code block, indented by
-%% four spaces, and each run of members whose operands have one type under
-%% a line naming that type as the shell prints it, `Optional(a)`
-%% (ern_docs:member_form/4, ern_page:member_order/1).
-value_lines(Values, Parameters, Position, TypeState) ->
-    Listed = [{QualifiedName, Scheme, ern_canonical:member_of(QualifiedName)}
+%% where Entry names its parameters, and any other value with its type;
+%% then, after the functions, the members in their page's order, the types
+%% in the order of their first members, Entry giving each member's place
+%% too, each by the first line of its code block, indented by four spaces,
+%% and each run of members whose operands have one type under a line naming
+%% that type as the shell prints it, `Optional(a)` (ern_docs:member_form/4,
+%% ern_page:member_order/1).
+value_lines(Values, Entry, TypeState) ->
+    Listed = [{QualifiedName, Scheme, ern_canonical:member_of(QualifiedName),
+               Entry(QualifiedName)}
               || {QualifiedName, Scheme} <- lists:sort(Values)],
     Functions = [unicode:characters_to_binary(
-                   value_line(QualifiedName, Scheme, Parameters(QualifiedName), TypeState))
-                 || {QualifiedName, Scheme, none} <- Listed],
-    Members = [{Type, Position(QualifiedName), Member,
-                member_form(Member, Parameters(QualifiedName), Scheme, TypeState)}
-               || {QualifiedName, Scheme, {Type, Member}} <- Listed],
+                   value_line(QualifiedName, Scheme, Params, TypeState))
+                 || {QualifiedName, Scheme, none, {Params, _}} <- Listed],
+    Members = [{Type, Position, Member, member_form(Member, Params, Scheme, TypeState)}
+               || {_, Scheme, {Type, Member}, {Params, Position}} <- Listed],
     First = lists:foldl(fun({Type, At, _, _}, Acc) ->
                                 Acc#{Type => min(At, maps:get(Type, Acc, At))}
                         end, #{}, Members),
@@ -2257,7 +2255,7 @@ value_line(QualifiedName, #scheme{type = {tfn, _, _, _}} = Scheme, Params, TypeS
   when is_list(Params) ->
     %% report §11.4: a parameter written as a pattern with no `as` is
     %% `_ : Plan`
-    Written = ern_docs:page_params(Params),
+    Written = ern_docs:written_params(Params),
     {Head, Marked, Rest} = ern_types:format_call(Scheme, Written, length(Written), TypeState),
     [ern_namespace:text(QualifiedName), Head, Marked, Rest];
 value_line(QualifiedName, Scheme, _, TypeState) ->
@@ -2290,13 +2288,17 @@ prelude_parameters(Session, Values) ->
             end
     end.
 
-%% Report §11.2: the place of each of the prelude's values, its table's
-%% order, which its members are listed in.
-prelude_position() ->
+%% Report §11.2: the parameters' names of each of the prelude's listed
+%% values (prelude_parameters/2) and its place, its table's order, which
+%% its members are listed in.
+prelude_entry(Session, Values) ->
+    Parameters = prelude_parameters(Session, Values),
     Positions = maps:from_list([{QualifiedName, Position}
                                 || {Position, {QualifiedName, _, _, _}}
                                        <- lists:enumerate(ern_prelude:values())]),
-    fun(QualifiedName) -> maps:get(QualifiedName, Positions, 0) end.
+    fun(QualifiedName) ->
+            {Parameters(QualifiedName), maps:get(QualifiedName, Positions, 0)}
+    end.
 
 %% The parameters' names and the line of each function of the module of
 %% Namespace its documentation has, by the entry's name, `map` or
@@ -2327,9 +2329,9 @@ type_pages(Entries) ->
 
 %% Report §11.5: each name and each type as the session writes it, the
 %% names qualified and another module's types too.
-browse(Text, Namespace, #session{interfaces = Interfaces} = Session) ->
-    InScope = Interfaces ++ ern_prelude:stdlib_interfaces(),
-    case [Interface || #interface{namespace = Found} = Interface <- InScope, Found =:= Namespace] of
+browse(Text, Namespace, Session) ->
+    case [Interface || #interface{namespace = Found} = Interface <- in_scope(Session),
+                       Found =:= Namespace] of
         [] ->
             case prelude_namespace_listing(Namespace, Session) of
                 [] ->
@@ -2357,13 +2359,7 @@ browse(Text, Namespace, #session{interfaces = Interfaces} = Session) ->
                             Written = lists:nthtail(length(Namespace), QualifiedName),
                             maps:get(entry_name(Written), Documented, {none, 0})
                     end,
-            {'Right', Types ++ value_lines(maps:to_list(InterfaceValues),
-                                           fun(QualifiedName) ->
-                                                   element(1, Entry(QualifiedName))
-                                           end,
-                                           fun(QualifiedName) ->
-                                                   element(2, Entry(QualifiedName))
-                                           end, TypeState)}
+            {'Right', Types ++ value_lines(maps:to_list(InterfaceValues), Entry, TypeState)}
     end.
 
 %% Report §11.2, §11.4: a module's type as its page's code block writes it,
@@ -2537,10 +2533,10 @@ load_help(Session, Segments) ->
 
 %% Whether a module of these segments is in scope: one the session loaded,
 %% or the standard library's.
-is_loaded(#session{interfaces = Interfaces}, Segments) ->
+is_loaded(Session, Segments) ->
     Name = lists:flatten(lists:join(".", Segments)),
     lists:any(fun(#interface{namespace = Namespace}) -> ern_namespace:text(Namespace) =:= Name end,
-              Interfaces ++ ern_prelude:stdlib_interfaces()).
+              in_scope(Session)).
 
 %% Whether a module of these segments is not loaded and could be: its
 %% source under the source root, or its compiled form on the load path,
@@ -2723,7 +2719,7 @@ call_signature(Namespace, Name, Argument) ->
             %% function type, which no declaration names, has none
             Params = case parameters(Session, Namespace, Name) of
                          none -> none;
-                         Declared -> ern_docs:page_params(Declared)
+                         Declared -> ern_docs:written_params(Declared)
                      end,
             {Head, Marked, Rest} = ern_types:format_call(Scheme, Params, Argument,
                                                          ern_typecheck:type_state(Env)),
@@ -2831,8 +2827,8 @@ named_constructor(#session{scope = Scope, interfaces = Interfaces}, [], Name) ->
         none -> ern_typecheck:prelude_constructor(Name, prelude());
         QualifiedName -> constructor_info(QualifiedName, Interfaces)
     end;
-named_constructor(#session{interfaces = Interfaces}, Namespace, Name) ->
-    constructor_info(Namespace ++ [Name], Interfaces ++ ern_prelude:stdlib_interfaces()).
+named_constructor(Session, Namespace, Name) ->
+    constructor_info(Namespace ++ [Name], in_scope(Session)).
 
 constructor_info(QualifiedName, Interfaces) ->
     case [ConstructorInfo || #interface{types = Types} <- Interfaces,
@@ -2990,12 +2986,11 @@ constructor_doc(Session, Segments) ->
     end.
 
 %% The type a constructor belongs to, from the interfaces in scope.
-constructor_type(QualifiedName, #session{interfaces = Interfaces}) ->
+constructor_type(QualifiedName, Session) ->
     Namespace = lists:droplast(QualifiedName),
     Constructor = lists:last(QualifiedName),
-    InScope = Interfaces ++ ern_prelude:stdlib_interfaces(),
     case [TypeQualifiedName
-          || #interface{types = Types} <- InScope,
+          || #interface{types = Types} <- in_scope(Session),
              {TypeQualifiedName, #type_info{constructors = Constructors, abstract = false}}
                  <- maps:to_list(Types),
              lists:droplast(TypeQualifiedName) =:= Namespace,
@@ -3060,7 +3055,7 @@ session_shown(Key, QualifiedName, Session) ->
         {{ok, Scheme}, Params} when is_list(Params) ->
             %% report §11.4: a parameter written as a pattern with no `as`
             %% is `_ : Plan`, as the page writes it
-            Written = ern_docs:page_params(Params),
+            Written = ern_docs:written_params(Params),
             {Head, Marked, Rest} = ern_types:format_call(Scheme, Written, length(Written),
                                                          TypeState),
             [unicode:characters_to_list([name_text(Key), Head, Marked, Rest])];
@@ -3106,7 +3101,7 @@ module_signature(Session, QualifiedName, value) ->
                        true ->
                            %% report §11.4: a parameter written as a pattern
                            %% with no `as` is `_ : Plan`, as the page writes it
-                           Written = ern_docs:page_params(Params),
+                           Written = ern_docs:written_params(Params),
                            {Head, Marked, Rest} =
                                ern_types:format_call(Scheme, Written, length(Written),
                                                      TypeState),
@@ -3132,12 +3127,17 @@ module_signature(Session, QualifiedName, {member, Member}) ->
 
 %% The scheme of a member by its qualified name, from the interfaces in
 %% scope, the latest of a module's.
-member_scheme(QualifiedName, #session{interfaces = Interfaces}) ->
-    case [Scheme || #interface{values = Values} <- ern_prelude:stdlib_interfaces() ++ Interfaces,
+member_scheme(QualifiedName, Session) ->
+    case [Scheme || #interface{values = Values} <- in_scope(Session),
                     #{QualifiedName := Scheme} <- [Values]] of
         [] -> none;
         Schemes -> {ok, lists:last(Schemes)}
     end.
+
+%% The interfaces in scope in the session, in one order: the session's
+%% own, a module's latest after its earlier, then the standard library's.
+in_scope(#session{interfaces = Interfaces}) ->
+    Interfaces ++ ern_prelude:stdlib_interfaces().
 
 %% The parameters' names a member's documentation entry carries, in the
 %% module that declares it; none where no entry carries them.
@@ -3198,8 +3198,9 @@ read_beam(File) ->
         _ -> none
     end.
 
-%% Report §11.2: a qualified name that names nothing in scope, of a module
-%% the session could load, has the `:load` that puts it there as its help.
+%% Report §11.2, §11.5: a diagnostic of an input with the help the session
+%% gives it. A qualified name that names nothing in scope, of a module the
+%% session could load, has the `:load` that puts it there as its help.
 %% Report §4.2, §11.5: where it has none, it has the helps the build gives
 %% (ern_build:unknown_hinted/5), the module that hides a library's being
 %% one the session loaded (took/2), and the module found nowhere one
@@ -3207,8 +3208,13 @@ read_beam(File) ->
 %% the segments a name may begin with at the prompt (beginnings/1); where
 %% none of them stands, the `:browse` that lists its namespace's names
 %% (browse_hinted/2).
-load_hinted(Session, #diagnostic{unknown_namespace = [_ | _] = Namespace,
-                                 help = undefined} = Diagnostic) ->
+%%
+%% Report §11.5: any other diagnostic has the build's help that gives
+%% another module's type a compare, where the session compiled the
+%% module's source (ern_build:compare_hinted/2), or the help of an unknown
+%% name before a field's selection (lowercase_hinted/2).
+session_hinted(Session, #diagnostic{unknown_namespace = [_ | _] = Namespace,
+                                    help = undefined} = Diagnostic) ->
     case load_help(Session, [atom_to_list(Segment) || Segment <- Namespace]) of
         {ok, Help} ->
             Diagnostic#diagnostic{help = unicode:characters_to_list(Help)};
@@ -3219,9 +3225,7 @@ load_hinted(Session, #diagnostic{unknown_namespace = [_ | _] = Namespace,
             browse_hinted(Session, ern_build:unknown_hinted(Diagnostic, Took, IsFound,
                                                             Beginnings, load_path(Session)))
     end;
-load_hinted(Session, Diagnostic) ->
-    %% report §11.5: another module's type that has no compare, where the
-    %% session compiled the module's source
+session_hinted(Session, Diagnostic) ->
     lowercase_hinted(Session,
                      ern_build:compare_hinted(Diagnostic, fun(Root) -> took(Session, Root) end)).
 
@@ -3231,10 +3235,12 @@ load_hinted(Session, Diagnostic) ->
 %% uppercase (ern_build:lowercase_hinted/4).
 lowercase_hinted(#session{source_root = SourceRoot} = Session,
                  #diagnostic{lowercase_module = {_, _}, help = undefined} = Diagnostic) ->
+    LoadPath = load_path(Session),
+    Took = fun(Root) -> ern_build:module_taken(Root, SourceRoot, LoadPath) end,
+    Beginnings = fun() -> ern_build:beginnings([], SourceRoot, LoadPath) end,
     ern_build:read_through(source_access(Session),
                            fun() ->
-                               ern_build:lowercase_hinted(Diagnostic, [], SourceRoot,
-                                                          load_path(Session))
+                               ern_build:lowercase_hinted(Diagnostic, [], Took, Beginnings)
                            end);
 lowercase_hinted(_Session, Diagnostic) ->
     Diagnostic.
@@ -3267,7 +3273,7 @@ is_found(#session{interfaces = Interfaces, source_root = SourceRoot} = Session, 
 %% root (ern_build:beginnings/3), the source root's read through the
 %% session's local half.
 beginnings(#session{interfaces = Interfaces, source_root = SourceRoot} = Session) ->
-    [First || #interface{namespace = [First | _]} <- Interfaces]
+    [First || #interface{namespace = [First | _]} <- Interfaces, not is_session_segment(First)]
         ++ ern_build:read_through(source_access(Session),
                                   fun() ->
                                       ern_build:beginnings([], SourceRoot, load_path(Session))
@@ -4020,8 +4026,8 @@ fresh_compiled(Session, Namespace, File, Against, SiteNamespace) ->
 kept_or_fresh(Session, #compiled{namespace = Namespace, beam = Beam} = Fresh, File, Against,
               SiteNamespace) ->
     {ok, Recorded} = ern_canonical:read(Beam),
-    IsKept = fun(Unit) -> not ern_rt:is_initialized(Unit) end,
-    case ern_code:made_beside(Namespace, Recorded, IsKept) of
+    IsUninitialized = fun(Unit) -> not ern_rt:is_initialized(Unit) end,
+    case ern_code:made_beside(Namespace, Recorded, IsUninitialized) of
         {held, Unit} ->
             case compiled_as(Session, Namespace, Unit, File, Against, SiteNamespace) of
                 {ok, #compiled{beam = KeptBeam} = Kept} ->
@@ -4736,7 +4742,7 @@ compiled_again(Namespace, {Session, Changed, Lines, Previous}) ->
             end;
         {error, Diagnostics} ->
             Shown = diagnostic(Session, Origin, Text,
-                               [previous_hinted(Session, load_hinted(Session, Diagnostic))
+                               [previous_hinted(Session, session_hinted(Session, Diagnostic))
                                 || Diagnostic <- Diagnostics]),
             gone(Namespace, Origin, Shown, {Session, Changed, Lines, Previous})
     end.
@@ -5636,8 +5642,8 @@ collected(#session{interfaces = Interfaces, scope = Scope} = Session) ->
     Units = #{ErlangModule => Unit || ErlangModule := _ <- held_units(),
                                       #session_unit{} = Unit <- [unit_row(ErlangModule)]},
     Named = #{ErlangModule => true
-              || ErlangModule := #session_unit{namespace = Namespace, names = Names} <- Units,
-                 lists:any(fun(Name) -> reaches_value(Name, Namespace, Values) end, Names)},
+              || ErlangModule := #session_unit{names = Names} <- Units,
+                 lists:any(fun(Name) -> reaches_value(Name, Values) end, Names)},
     leaving(Named, Units),
     Reached = reached(maps:keys(Named) ++ maps:keys(kept_needs()), Units, #{}),
     Dead = [ErlangModule || ErlangModule := #session_unit{kept = false} <- Units,
@@ -5667,10 +5673,9 @@ collected(#session{interfaces = Interfaces, scope = Scope} = Session) ->
                                     || ErlangModule <- Dead]}
     end.
 
-%% Whether the scope's name of a unit's value, Name of the unit's
-%% Namespace, still reaches it.
-reaches_value(Name, Namespace, Values) ->
-    maps:get(value_key(Namespace, Name), Values, none) =:= Name.
+%% Whether the scope's name of a unit's value, Name, still reaches it.
+reaches_value(Name, Values) ->
+    maps:get(value_key(Name), Values, none) =:= Name.
 
 %% The session's units the given ones reach, through what each of Units
 %% needs.
@@ -5934,7 +5939,7 @@ input_site(ErlangModule, Line) ->
 %% was (redeclared/2): its name names that type again.
 joined(#session{interfaces = Interfaces, scope = Scope} = Session, #interface{} = Declaring) ->
     {Interface, Again} = redeclared(Declaring, Interfaces),
-    #interface{namespace = Namespace, types = InterfaceTypes, values = InterfaceValues} = Interface,
+    #interface{types = InterfaceTypes, values = InterfaceValues} = Interface,
     SessionTypes = maps:get(types, Scope, #{}),
     Named = [TypeInfo#type_info.qualified_name || TypeInfo <- Again]
         ++ maps:keys(InterfaceTypes),
@@ -5950,7 +5955,7 @@ joined(#session{interfaces = Interfaces, scope = Scope} = Session, #interface{} 
                                    (_, _) -> true
                                 end, maps:get(values, Scope, #{}))
            end,
-    Values = maps:merge(Kept, maps:from_list([{value_key(Namespace, QualifiedName), QualifiedName}
+    Values = maps:merge(Kept, maps:from_list([{value_key(QualifiedName), QualifiedName}
                                               || QualifiedName <- maps:keys(InterfaceValues)])),
     Types = maps:merge(SessionTypes, maps:from_list([{lists:last(QualifiedName), QualifiedName}
                                                      || QualifiedName <- Named])),
@@ -6006,10 +6011,10 @@ needs_named(Namespace, Term) ->
 %% A name as an input after this one writes it: a type's member under the
 %% type it is a member of, its MemberOf (report §4.2), anything else under
 %% its own name.
-value_key(Namespace, QualifiedName) ->
+value_key(QualifiedName) ->
     case ern_canonical:member_of(QualifiedName) of
         {TypeQualifiedName, Member} -> {lists:last(TypeQualifiedName), Member};
-        none -> lists:last(lists:nthtail(length(Namespace), QualifiedName))
+        none -> lists:last(QualifiedName)
     end.
 
 %% The getter the emitter emits for a module's own value (§8.5). A binding
@@ -6108,8 +6113,7 @@ line(Declaration, Namespace, #interface{values = Values}, Env) ->
     case kind(Declaration) of
         value ->
             {MemberOf, Name} = declared_name(Declaration),
-            Scheme = maps:get(ern_canonical:qualified(Namespace, member_of(MemberOf), Name),
-                              Values),
+            Scheme = maps:get(ern_canonical:qualified(Namespace, MemberOf, Name), Values),
             Text = ern_types:format_scheme(Scheme, ern_typecheck:type_state(Env)),
             unicode:characters_to_binary([local_name(MemberOf, Name), " : ", Text]);
         Keyword ->
@@ -6117,16 +6121,12 @@ line(Declaration, Namespace, #interface{values = Values}, Env) ->
             <<Keyword/binary, " ", (atom_to_binary(Name))/binary>>
     end.
 
-declared_name(#fn_declaration{member_of = undefined, name = Name}) -> {[], Name};
-declared_name(#fn_declaration{member_of = MemberOf, name = Name}) -> {[MemberOf], Name};
-declared_name(#foreign_fn_declaration{member_of = undefined, name = Name}) -> {[], Name};
-declared_name(#foreign_fn_declaration{member_of = MemberOf, name = Name}) -> {[MemberOf], Name};
-declared_name(#type_declaration{name = Name}) -> {[], Name};
-declared_name(#abstract_declaration{declaration = #type_declaration{name = Name}}) -> {[], Name};
-declared_name(#foreign_type_declaration{name = Name}) -> {[], Name}.
+declared_name(#fn_declaration{member_of = MemberOf, name = Name}) -> {MemberOf, Name};
+declared_name(#foreign_fn_declaration{member_of = MemberOf, name = Name}) -> {MemberOf, Name};
+declared_name(#type_declaration{name = Name}) -> {undefined, Name};
+declared_name(#abstract_declaration{declaration = #type_declaration{name = Name}}) ->
+    {undefined, Name};
+declared_name(#foreign_type_declaration{name = Name}) -> {undefined, Name}.
 
-local_name([], Name) -> atom_to_list(Name);
-local_name([MemberOf], Name) -> [atom_to_list(MemberOf), ".", atom_to_list(Name)].
-
-member_of([]) -> undefined;
-member_of([MemberOf]) -> MemberOf.
+local_name(undefined, Name) -> atom_to_list(Name);
+local_name(MemberOf, Name) -> [atom_to_list(MemberOf), ".", atom_to_list(Name)].

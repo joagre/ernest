@@ -44,9 +44,10 @@ export fn main() : Unit = {
         Left(refusal) -> [refusal]
       | Right(_) -> passes(entries())
     };
-    List.forEach(refusals,
-                 fn(refusal) =
-                     Io.printlnError("ern unpack: " <> Shell.Refusal.controlFree(refusal)));
+    List.forEach(refusals, fn(refusal) = {
+        let written = Shell.Refusal.controlFree(refusal);
+        Io.printlnError("ern unpack: \{written}")
+    });
     if List.isEmpty(refusals) then Unit else Os.exit(1)
 }
 
@@ -86,19 +87,12 @@ fn standing(entry : Rules.Entry) : Standing = {
             if Rules.heldVersion(path) == Rules.Version(entry.version) then Stands else Linked
       | Right(None) ->
             match Fs.stat(path, Rules.fileMs) {
-                Right(found) when found.kind == Fs.Directory ->
-                    directoryStanding(entry, path)
-              | Right(_) ->
-                    Refused(heldOtherwise(entry, "\{path} is no directory"))
-              | Left(error) -> {
-                    let trouble = Shell.Refusal.trouble(error);
-                    Refused("\{path}: \{trouble}")
-                }
+                Right(found) when found.kind == Fs.Directory -> directoryStanding(entry, path)
+              | Right(_) -> Refused(heldOtherwise(entry, "\{path} is no directory"))
+              | Left(error) -> Refused(Rules.refusal(path, error))
             }
-      | Left(error) -> {
-            let trouble = Shell.Refusal.trouble(error);
-            Refused("\{path}: \{trouble}")
-        }
+      | Left(error) ->
+            Refused(Rules.refusal(path, error))
     }
 }
 
@@ -191,10 +185,8 @@ fn unread(entry : Rules.Entry, path : String, error : Io.Error) : String =
         }
       | Io.NotAFile ->
             "\{path}: is no regular file"
-      | _ -> {
-            let trouble = Shell.Refusal.trouble(error);
-            "\{path}: \{trouble}"
-        }
+      | _ ->
+            Rules.refusal(Path(path), error)
     }
 
 // The archive's SHA-256, as a manifest writes one, its letters lowercase.
@@ -258,10 +250,9 @@ fn unpackedOne(judged : Judged) : List(String) =
         #(Absent, Some(archive), []) or #(Linked, Some(archive), []) ->
             match unpacking(judged.entry, judged.standing == Linked, archive.unpacked) {
                 Right(_) -> {
-                    sayVerbose("unpacked "
-                                   <> archivePath(judged.entry)
-                                   <> " as "
-                                   <> Path.toString(packagePath(judged.entry)));
+                    let path = archivePath(judged.entry);
+                    let package = packagePath(judged.entry);
+                    sayVerbose("unpacked \{path} as \{package}");
                     []
                 }
               | Left(refusals) ->
@@ -288,7 +279,8 @@ fn sayVerbose(line : String) : Unit =
 fn unpacking(entry : Rules.Entry,
              linked : Bool,
              unpacked : List(Rules.Unpacked)) : Either(List(String), Unit) = {
-    let staging = Path(lib) <> Path("." <> archiveName(entry));
+    let archive = archiveName(entry);
+    let staging = Path(lib) <> Path(".\{archive}");
     let target = packagePath(entry);
     let _ <- Either.mapLeft(Rules.leftoversRemoved(Path(lib), entry.name), fn(refusal) = [refusal]);
     let _ <- Rules.staged(staging, unpacked, Rules.Masked);

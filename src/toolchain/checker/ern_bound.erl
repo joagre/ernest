@@ -291,33 +291,30 @@ running_argument(_) -> "a function an expression computes".
 %% substitution here applies to a scheme's own.
 declared_running(Span, {Written, Declared}, Scheme, Never, Env) ->
     TypeState = ern_typecheck:type_state(Env),
-    {tfn, Params, Effect, Result} = ern_typecheck:declaration_type(Scheme, TypeState),
-    Shown = fun(Type) ->
-                ern_types:format_scheme(Scheme#scheme{type = Type, requirement = []}, TypeState)
+    {tfn, _, Effect, Result} = Type = ern_typecheck:declaration_type(Scheme, TypeState),
+    Shown = fun(Part) ->
+                ern_types:format_scheme(Scheme#scheme{type = Part, requirement = []}, TypeState)
             end,
-    Elsewhere = lists:append([ern_types:free_variables(Part, ern_types:new())
-                              || Part <- [Effect | Params], Part =/= none]),
-    Why = case Result of
-              {tcon, ['Unit'], []} -> none;
-              {tvar, Id} ->
-                  case lists:member(Id, Elsewhere) of
-                      true -> ", which stands elsewhere in its type";
-                      false -> none
-                  end;
-              _ ->
-                  ", neither Unit nor a type variable"
-          end,
-    Why =:= none
-        orelse fail(Span, "Code.running lists the processes that run " ++ Written
-                          ++ ", whose result type is " ++ Shown(Result) ++ Why,
-                    "name the function the processes run, a top-level `fn` whose result type"
-                    " is Unit or a variable that stands nowhere else in its type"),
+    Listed = "Code.running lists the processes that run " ++ Written,
+    Wrong = case Result of
+                {tcon, ['Unit'], []} -> none;
+                {tvar, _} ->
+                    case ern_typecheck:is_lone_result(Type) of
+                        true -> none;
+                        false -> Shown(Result) ++ ", which stands elsewhere in its type"
+                    end;
+                _ ->
+                    Shown(Result) ++ ", neither Unit nor a type variable"
+            end,
+    Help = "name the function the processes run, a top-level `fn` whose result type is Unit"
+           " or a variable that stands nowhere else in its type",
+    Wrong =:= none orelse fail(Span, Listed ++ ", whose result type is " ++ Wrong, Help),
     case Never orelse ern_types:free_variables(Effect, ern_types:new()) =:= [] of
         true ->
             ok;
         false ->
-            fail(Span, "Code.running lists the processes that run " ++ Written
-                       ++ ", whose mailbox type " ++ Shown(Effect) ++ " holds a type variable",
+            fail(Span, Listed ++ ", whose mailbox type " ++ Shown(Effect)
+                       ++ " holds a type variable",
                  "give " ++ Written ++ " its mailbox type, `fn " ++ Declared
                  ++ "(...) : Unit receiving Msg = ...`: every process listed has it")
     end.

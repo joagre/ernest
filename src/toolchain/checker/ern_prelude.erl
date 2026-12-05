@@ -605,34 +605,8 @@ values() ->
           kill(Process.fromAddress(worker))
       }
       ```
-      """/utf8>>},
-     %% §9.6 operations required by the language, documented by their modules
-     {['Int', 'Int.+'], "(Int, Int) -> Int", none, module},
-     {['Int', 'Int.-'], "(Int, Int) -> Int", none, module},
-     {['Int', 'Int.*'], "(Int, Int) -> Int", none, module},
-     {['Int', 'Int./'], "(Int, Int) -> Int", none, module},
-     {['Int', 'Int.%'], "(Int, Int) -> Int", none, module},
-     {['Int', 'Int.negate'], "(Int) -> Int", none, module},
-     {['Float', 'Float.+'], "(Float, Float) -> Float", none, module},
-     {['Float', 'Float.-'], "(Float, Float) -> Float", none, module},
-     {['Float', 'Float.*'], "(Float, Float) -> Float", none, module},
-     {['Float', 'Float./'], "(Float, Float) -> Float", none, module},
-     {['Float', 'Float.negate'], "(Float) -> Float", none, module},
-     {['String', 'String.<>'], "(String, String) -> String", none, module},
-     {['List', 'List.<>'], "(List(a), List(a)) -> List(a)", none, module},
-     {['Bytes', 'Bytes.<>'], "(Bytes, Bytes) -> Bytes", none, module},
-     {['Path', 'Path.<>'], "(Path, Path) -> Path", none, module},
-     {['Int', 'Int.compare'], "(Int, Int) -> Ordering", none, module},
-     {['Float', 'Float.compare'], "(Float, Float) -> Ordering", none, module},
-     {['String', 'String.compare'], "(String, String) -> Ordering", none, module},
-     {['Char', 'Char.compare'], "(Char, Char) -> Ordering", none, module},
-     {['Bool', 'Bool.compare'], "(Bool, Bool) -> Ordering", none, module},
-     {['List', 'List.compare'], "(List(a), List(a)) -> Ordering needs a.compare", none, module},
-     {['Optional', 'Optional.compare'], "(Optional(a), Optional(a)) -> Ordering needs a.compare",
-      none, module},
-     {['Either', 'Either.compare'],
-      "(Either(e, a), Either(e, a)) -> Ordering needs e.compare, a.compare", none, module},
-     {[fault], "(String) -> a", [cause],
+      """/utf8>>}] ++ required_members() ++
+    [{[fault], "(String) -> a", [cause],
       <<"""
       Ends the calling process with `cause`. It has every type, so it stands
       wherever a value is expected, and nothing catches the fault (report
@@ -672,6 +646,37 @@ values() ->
 
       since 0.5.0
       """/utf8>>}].
+
+%% Report §9.6: the operations the language requires of the prelude's
+%% types, each documented by its type's module, by its qualified name in
+%% that module (ern_canonical:member_qualified/2) and its type's text.
+required_members() ->
+    [{ern_canonical:member_qualified([Type], Member), Text, none, module}
+     || {Type, Member, Text} <-
+            [{'Int', '+', "(Int, Int) -> Int"},
+             {'Int', '-', "(Int, Int) -> Int"},
+             {'Int', '*', "(Int, Int) -> Int"},
+             {'Int', '/', "(Int, Int) -> Int"},
+             {'Int', '%', "(Int, Int) -> Int"},
+             {'Int', negate, "(Int) -> Int"},
+             {'Float', '+', "(Float, Float) -> Float"},
+             {'Float', '-', "(Float, Float) -> Float"},
+             {'Float', '*', "(Float, Float) -> Float"},
+             {'Float', '/', "(Float, Float) -> Float"},
+             {'Float', negate, "(Float) -> Float"},
+             {'String', '<>', "(String, String) -> String"},
+             {'List', '<>', "(List(a), List(a)) -> List(a)"},
+             {'Bytes', '<>', "(Bytes, Bytes) -> Bytes"},
+             {'Path', '<>', "(Path, Path) -> Path"},
+             {'Int', compare, "(Int, Int) -> Ordering"},
+             {'Float', compare, "(Float, Float) -> Ordering"},
+             {'String', compare, "(String, String) -> Ordering"},
+             {'Char', compare, "(Char, Char) -> Ordering"},
+             {'Bool', compare, "(Bool, Bool) -> Ordering"},
+             {'List', compare, "(List(a), List(a)) -> Ordering needs a.compare"},
+             {'Optional', compare, "(Optional(a), Optional(a)) -> Ordering needs a.compare"},
+             {'Either', compare,
+              "(Either(e, a), Either(e, a)) -> Ordering needs e.compare, a.compare"}]].
 
 %% Report §9.6, §4.9: a signature of the table apart: its type's text,
 %% which ern_parser:parse_type/1 reads, and its requirement, each member

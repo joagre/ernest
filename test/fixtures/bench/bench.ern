@@ -67,7 +67,7 @@ export fn main() : Unit receiving Msg = {
         let _ = spawn(fn() = Unit);
         index
     });
-    // Report §9.4 to §9.6, MVP 2.99d's item 2: the rest of the prelude.
+    // Report §9.4 to §9.6: the rest of the prelude.
     measure("self", 10000000, fn(index) = {
         let _ = self();
         index

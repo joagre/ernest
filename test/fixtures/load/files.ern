@@ -1,7 +1,6 @@
 //
-// A load for Fs (plan, MVP 2.7): each round the same files are written,
-// read, listed, copied, renamed and removed, then a mark
-// (test/ern_load.erl).
+// A load for Fs: each round the same files are written, read, listed,
+// copied, renamed and removed, then a mark (test/ern_load.erl).
 //
 
 foreign fn mark(round : Int) : Unit =

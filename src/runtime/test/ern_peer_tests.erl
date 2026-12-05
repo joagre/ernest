@@ -324,16 +324,42 @@ no_run_test() ->
 %% program lives, which the gateway reads before it tells a peer how busy
 %% the node is and before it answers a peer's utilization, so that it tells
 %% none and answers Unreachable; in the next run one lives again, so that
-%% its tellings come back (ern_gateway's told/1). A regression test,
-%% written after the fix. That no telling goes out between two runs, whose
-%% time a test cannot hold, is not covered.
+%% its tellings come back (ern_gateway's told/1). That no telling goes out
+%% between two runs, whose time a test cannot hold, is not covered.
+%%
+%% Report §8.7: none lives either once the end begins to end the program's
+%% processes, though the run's reaper lives on until the end is over, and a
+%% peer's question is answered then at once that the program has ended
+%% (ern_rt:asked_of_run/1). A write the end waits for holds the window: a
+%% process the end ends had begun a capture, whose collector writes what it
+%% took back through standard output, and the end stops the reaper only
+%% once the collector has ended (Appendix E.24); standard output's function
+%% reads both. A regression test, written after the fix: the program was
+%% read as live until the reaper ended, and the question waited for that
+%% end, which the write held, so that the run did not end.
 program_lives_in_each_run_test() ->
     ?assertNot(ern_rt:is_program_live()),
     Self = self(),
-    Main = fun() -> Self ! {live, ern_rt:is_program_live()} end,
+    Out = fun(_) ->
+              IsLive = ern_rt:is_program_live(),
+              Self ! {in_the_end, {IsLive, ern_rt:asked_of_run({offered, <<"k">>, <<0:256>>})}}
+          end,
+    Write = fun(Reply) -> {'Write', <<"taken">>, Reply} end,
+    Main = fun() ->
+               Self ! {live, ern_rt:is_program_live()},
+               EntryProcess = erlang:self(),
+               _ = ern_rt:spawn(fun() ->
+                                    _ = ern_rt:capture_writes(),
+                                    _ = ern_rt:call_forever(ern_rt:system_process(stdout), Write),
+                                    EntryProcess ! written,
+                                    receive after infinity -> ok end
+                                end, <<"M.capturing:3">>),
+               receive written -> ok end
+           end,
     [begin
-         ?assertEqual(ok, ern_rt:run_main(Main, <<"main">>, ern_helpers:quiet())),
+         ?assertEqual(ok, ern_rt:run_main(Main, <<"main">>, #{stdout => Out})),
          ?assertEqual({live, true}, receive {live, _} = Live -> Live end),
+         ?assertEqual({false, none}, ern_waits:wait(in_the_end)),
          ?assertNot(ern_rt:is_program_live())
      end || _ <- [first, next]].
 

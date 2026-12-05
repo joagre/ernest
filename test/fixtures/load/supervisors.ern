@@ -1,7 +1,7 @@
 //
-// A load for the standard library's Supervisor (plan, MVP 2.7): each round
-// the same children fault and restart in place, under one strategy and
-// another, and children join and return, then a mark (test/ern_load.erl).
+// A load for the standard library's Supervisor: each round the same
+// children fault and restart in place, under one strategy and another, and
+// children join and return, then a mark (test/ern_load.erl).
 //
 
 type WorkMsg = Ask(Reply(Int)) | Crash

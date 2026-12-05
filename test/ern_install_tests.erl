@@ -281,6 +281,96 @@ kept(Base) ->
     ?assertEqual([],
                  [File || File <- filelib:wildcard(Prefix ++ "/**/*"), not filelib:is_dir(File)]).
 
+%% tools/install.sh, docs/design/install.md: install over an installation
+%% names each package it keeps by its name and its VERSION's first line,
+%% and by its name alone where it has none, and removes each one's build
+%% alone. The script is run over a staged tree of its own making, which
+%% builds nothing. Written after the code
+kept_without_version_test() ->
+    ern_helpers:tmp("ern_install_kept_",
+                    fun(Base) ->
+                        {Install, Root} = staged_install(Base),
+                        ?assertEqual({0, <<>>}, Install()),
+                        Package = Root ++ "/lib/ernest/build/package",
+                        packaged(Package, "leaf", <<"1.0.0\n">>),
+                        packaged(Package, "tree", none),
+                        ?assertEqual({0, <<"kept: leaf 1.0.0, tree; ern install builds them\n">>},
+                                     Install()),
+                        ?assertEqual([Package ++ "/lib/leaf/VERSION",
+                                      Package ++ "/lib/leaf/src/leaf.ern",
+                                      Package ++ "/lib/tree/src/tree.ern",
+                                      Package ++ "/package.conf"],
+                                     lists:sort([File || File <- filelib:wildcard(Package
+                                                                                  ++ "/**/*"),
+                                                         not filelib:is_dir(File)]))
+                    end).
+
+%% tools/install.sh: install over an installation whose package's directory
+%% cannot be written, so that its build could not be removed, is refused,
+%% and nothing is changed (the script's first comment). The script is run
+%% over a staged tree of its own making, which builds nothing. Written after
+%% the code
+unwritable_package_test() ->
+    case ern_integration_tests:sh("id -u") of
+        {0, <<"0\n">>} ->
+            io:format(user, "  run as root; a package that cannot be written was not tried.~n",
+                      []);
+        _ ->
+            ern_helpers:tmp("ern_install_closed_",
+                            fun(Base) -> unwritable_package(Base) end)
+    end.
+
+unwritable_package(Base) ->
+    {Install, Root} = staged_install(Base),
+    ?assertEqual({0, <<>>}, Install()),
+    Leaf = Root ++ "/lib/ernest/build/package/lib/leaf",
+    packaged(Root ++ "/lib/ernest/build/package", "leaf", <<"1.0.0\n">>),
+    Before = lists:sort(filelib:wildcard(Root ++ "/**/*")),
+    ok = file:change_mode(Leaf, 8#555),
+    try
+        ?assertEqual({1, iolist_to_binary(["make install: ", Leaf, " cannot be written; run make"
+                                           " install as a user who can write there, or give"
+                                           " another PREFIX\n"])},
+                     Install()),
+        ?assertEqual(Before, lists:sort(filelib:wildcard(Root ++ "/**/*")))
+    after
+        file:change_mode(Leaf, 8#755)
+    end.
+
+%% A tree staged under Base as install.sh's install takes one, its helper
+%% an empty file and its launcher a script that does nothing, `installed`
+%% listing bin/ern alone; and a run of the script's install of it under the
+%% prefix Base/root, with that prefix.
+staged_install(Base) ->
+    Tree = Base ++ "/stage/lib/ernest",
+    ok = filelib:ensure_path(Tree ++ "/build/runtime/priv"),
+    ok = filelib:ensure_path(Tree ++ "/bin"),
+    ok = file:write_file(Tree ++ "/build/runtime/priv/ern_exec", <<>>),
+    ok = file:change_mode(Tree ++ "/build/runtime/priv/ern_exec", 8#755),
+    ok = file:write_file(Tree ++ "/bin/ern", <<"#!/bin/sh\n">>),
+    ok = file:change_mode(Tree ++ "/bin/ern", 8#755),
+    ok = file:write_file(Tree ++ "/installed", <<"bin/ern\n">>),
+    Root = Base ++ "/root",
+    {fun() ->
+         ern_integration_tests:sh("sh ../tools/install.sh install " ++ Base ++ "/stage '' " ++ Root)
+     end,
+     Root}.
+
+%% A package Name in the installation's Package, as `ern install` leaves
+%% it: its source, its build and its manifest's entry, and its VERSION
+%% where Version is not none.
+packaged(Package, Name, Version) ->
+    Dir = Package ++ "/lib/" ++ Name,
+    ok = filelib:ensure_path(Dir ++ "/src"),
+    ok = filelib:ensure_path(Dir ++ "/build"),
+    ok = file:write_file(Dir ++ "/src/" ++ Name ++ ".ern", <<"export fn one() : Int =\n    1\n">>),
+    ok = file:write_file(Dir ++ "/build/" ++ Name ++ ".erc", <<>>),
+    ok = file:write_file(Package ++ "/package.conf", <<"{\"packages\": []}\n">>),
+    case Version of
+        none -> ok;
+        _ -> ok = file:write_file(Dir ++ "/VERSION", Version)
+    end.
+
 %% The lines of a command's output.
 lines(Output) ->
     string:lexemes(binary_to_list(Output), "\n").

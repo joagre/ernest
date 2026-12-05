@@ -25,7 +25,7 @@
 -define(PIECE, (1 bsl 20)).
 
 %% Report §8.6: each receive that can wait, by its kind (docs/code_style.md).
--receives({own_process, [serving/1, opened_answer/3, opening/4, file_loop/4]}).
+-receives({own_process, [serving/1, word_answered/3, opening/4, file_loop/4]}).
 
 %% Report §8.6: every open file is linked to this process, which the
 %% runtime kills when the program ends, so none outlives it; this process
@@ -194,7 +194,7 @@ handle({'Copy', SourcePath, DestinationPath, Reply}) ->
 opened(Text, Deadline, Owner, Fs) ->
     Worker = erlang:self(),
     try erlang:spawn(fun() -> opening(Text, Owner, Worker, Fs) end) of
-        File -> opened_answer(File, Owner, Deadline)
+        File -> word_answered(File, Owner, Deadline)
     catch
         error:system_limit -> {'Left', ern_io:limited()}
     end.
@@ -206,7 +206,7 @@ opened(Text, Deadline, Owner, Fs) ->
 %% file, which holds nothing yet that any process can name, is killed, so
 %% that a file the host opens after is closed at once, and the open answers
 %% `Left(Timeout)`.
-opened_answer(File, Owner, Deadline) ->
+word_answered(File, Owner, Deadline) ->
     receive
         {File, opened} ->
             ern_rt:opened_file(File, Owner),
@@ -220,7 +220,7 @@ opened_answer(File, Owner, Deadline) ->
                 exit(File, kill),
                 {'Left', 'Timeout'};
             _ ->
-                opened_answer(File, Owner, Deadline)
+                word_answered(File, Owner, Deadline)
         end
     end.
 
@@ -239,7 +239,7 @@ opened_answer(File, Owner, Deadline) ->
 opening(Text, Owner, Worker, Fs) ->
     link(Fs),
     MonitorRef = erlang:monitor(process, Owner, [priority]),
-    case regular(Text, fun(_) -> opened_regular(Text) end) of
+    case regular(Text, fun(_) -> regular_opened(Text) end) of
         {ok, File} ->
             Worker ! {erlang:self(), opened},
             receive go -> file_loop(File, Text, MonitorRef, infinity) end;
@@ -247,7 +247,7 @@ opening(Text, Owner, Worker, Fs) ->
             Worker ! {erlang:self(), refused, Error}
     end.
 
-opened_regular(Text) ->
+regular_opened(Text) ->
     case file:open(Text, [read, raw, binary]) of
         {ok, File} ->
             case file:read_file_info(File, [raw]) of

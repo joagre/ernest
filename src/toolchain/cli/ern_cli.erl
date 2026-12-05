@@ -2133,8 +2133,8 @@ said_otherwise(_Event, _) ->
     ignore.
 
 %% Report §11.1, §12.3: whether the emulator's report of a refused load
-%% names a unit, a module `ern@` and a path. The emulator names the module
-%% it was asked to load as, whatever the file holds, `module 'ern@top'` or
+%% names a unit, a module `ern@`. The emulator names the module it was
+%% asked to load as, whatever the file holds, `module 'ern@top'` or
 %% `function 'ern@top':main/0`, the atom quoted as it writes one, so a
 %% `.erc` is named by its unit's name. A foreign function names no unit
 %% (§11.1), so its module's report is never one.

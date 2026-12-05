@@ -1,7 +1,7 @@
 //
-// A load for the runtime's processes (plan, MVP 2.7): each round the same
-// spawns, calls answered, late and never answered, monitors, kills, faults,
-// and subscriptions to faults, then a mark (test/ern_load.erl).
+// A load for the runtime's processes: each round the same spawns, calls
+// answered, late and never answered, monitors, kills, faults, and
+// subscriptions to faults, then a mark (test/ern_load.erl).
 //
 
 type WorkMsg = Ask(Reply(Int)) | Late | Stop

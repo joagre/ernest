@@ -1680,7 +1680,7 @@ summary(Rows) ->
                                  Worst <- [allocation_worst(Sizes)], Worst > ?HOST_LINE],
     Unmeasured = [Row || #{outcome := Outcome} = Row <- Rows, unmeasured(Outcome)],
     Count = fun(Test) -> length([Row || #{outcome := Outcome} = Row <- Rows, Test(Outcome)]) end,
-    [io_lib:format("~nEvery function of the library, measured (MVP 2.99d item 1)~n", []),
+    [io_lib:format("~nEvery function of the library, measured~n", []),
      section(io_lib:format("Past the line: more than ~B times the host's", [round(?HOST_LINE)]),
              [{Row, io_lib:format("~.1fx", [Worst])} || {Row, Worst} <- Host]),
      section(io_lib:format("Past the line: growing from 100 to 10,000 at least ~B times, and "

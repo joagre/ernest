@@ -168,7 +168,7 @@ type Msg =
 
 // What the keeper of a program `run` runs takes: the caller's ask that it
 // say once it watches the caller, and the caller's restart or end.
-type KeeperMsg = Watching(Reply(Unit)) | CallerLeft(Down)
+type KeeperMsg = AskWatching(Reply(Unit)) | CallerLeft(Down)
 
 // Report §8.2: the system reference, the runtime's address of Os's process,
 // bound at each start.
@@ -211,7 +211,7 @@ fn closed(called : Optional(Either(Io.Error, a))) : Either(Io.Error, a) =
 // Report Appendix E.23: the same for a wait of `ms` milliseconds, which
 // given 0 answers `Left(Timeout)` before any other answer, whatever the
 // program's state (E.0 shape rule 8).
-fn timed(called : Optional(Either(Io.Error, a)), ms : Int) : Either(Io.Error, a) =
+fn closedOrTimedOut(called : Optional(Either(Io.Error, a)), ms : Int) : Either(Io.Error, a) =
     match called {
         None when ms <= 0 -> Left(Io.Timeout)
       | _ -> closed(called)
@@ -601,7 +601,7 @@ export fn resize(program : Address(ProgramMsg), size : Terminal.Size) : Either(I
 /// // => Right(#(Os.Stderr(<<110, 111, 10>>), Os.Exited(1)))
 /// ```
 export fn read(program : Address(ProgramMsg), ms : Int) : Either(Io.Error, Output) =
-    timed(takeLimited(program, fn(reply) = Read(=ms, =reply)), ms)
+    closedOrTimedOut(takeLimited(program, fn(reply) = Read(=ms, =reply)), ms)
 
 /// The next piece of what the program wrote, and last its exit status, as
 /// `read` answers it without a time: it waits without a limit. A read whose
@@ -664,7 +664,7 @@ export fn readForever(program : Address(ProgramMsg)) : Either(Io.Error, Output) 
 /// // => Right(Os.Stdout(<<104, 105>>))
 /// ```
 export fn write(program : Address(ProgramMsg), bytes : Bytes, ms : Int) : Either(Io.Error, Unit) =
-    timed(callLimited(program, fn(reply) = Write(=bytes, =ms, =reply)), ms)
+    closedOrTimedOut(callLimited(program, fn(reply) = Write(=bytes, =ms, =reply)), ms)
 
 /// Sends the program `signal`, to the program alone and not to the programs it
 /// started, as the host's `kill` given the program's number does. It answers
@@ -800,10 +800,11 @@ export fn run(command : Command, ms : Int) : Either(Io.Error, Finished) =
         // before it is not missed: a keeper whose watch came after a
         // restart of the caller starts nothing, and ends at the caller's
         // next restart or end. The work is the caller's, so a fault in it
-        // is the caller's own.
+        // is the caller's own. Report §12.5: a keeper the host's full table
+        // of processes leaves no room for answers as a start does.
         let caller = Process.current();
-        let keeper = spawn(fn() = keep(caller));
-        Address.callForever(keeper, Watching);
+        let keeper <- spawned(fn() = spawn(fn() = watchCaller(caller)));
+        Address.callForever(keeper, AskWatching);
         let finished = runFor(command, Process.fromAddress(keeper), deadline);
         // Report Appendix E.23: the keeper ended with the run, which leaves
         // no process behind
@@ -827,10 +828,10 @@ fn runFor(command : Command, owner : Process, deadline : Int) : Either(Io.Error,
 // Report §6.9: the keeper's watch of the caller, a restart monitor, told of
 // a restart as of an end; the caller answered once it stands, and the
 // keeper's return at the caller's restart or end.
-fn keep(caller : Process) : Unit receiving KeeperMsg = {
+fn watchCaller(caller : Process) : Unit receiving KeeperMsg = {
     monitorRestarts(caller, CallerLeft);
     receive {
-        Watching(reply) -> {
+        AskWatching(reply) -> {
             answer(reply, Unit);
             receive {
                 CallerLeft(_) -> Unit
@@ -840,6 +841,12 @@ fn keep(caller : Process) : Unit receiving KeeperMsg = {
             Unit
     }
 }
+
+// Report §12.5, §7.4: the process `spawning` spawns, or
+// `Left(Other("error:system_limit"))` where the host's full table of
+// processes leaves no room for it, the caller living on.
+foreign fn spawned(spawning : () -> Address(m)) : Either(Io.Error, Address(m)) =
+    "ern_os:spawned/1"
 
 // What the program wrote, read until its exit status, each read waiting
 // what is left of the time, the pieces of each stream kept newest first.

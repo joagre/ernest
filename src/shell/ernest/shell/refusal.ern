@@ -1,9 +1,9 @@
 /// The words a job of the toolchain's own writes a refusal in (report §11),
-/// which the shell and `ern unpack` both write: a path as §11.5 names one, a
-/// control character as its bytes, the characters every escape escapes
-/// beside the control characters, and the host's reason for a file. Pure
-/// but for the working directory a path is named from, and tested by `ern
-/// test`.
+/// which the shell, `ern unpack`, `ern install` and `ern uninstall` write: a
+/// path as §11.5 names one, a control character as its bytes, the
+/// characters every escape escapes beside the control characters, and the
+/// host's reason for a file. Pure but for the working directory a path is
+/// named from, and tested by `ern test`.
 
 /// Report §11.5: a file is named from the working directory where it lies
 /// under it, and as it was given where it does not, the working directory

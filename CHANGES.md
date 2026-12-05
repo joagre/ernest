@@ -66,6 +66,7 @@ What changed:
 - The listing of a directory's documents named `_index.md`, and a root module `Index` documented as any other: §11.4.
 - A parameter written as a pattern named by its `as` in a signature and in the help of a call short of it, and `:doc` and `Shift-Tab` writing one with no `as` as its page does: §11.2, §11.4, §11.5.
 - The helps of a first slip, of `String.take`, `Bytes.take`, `List.takeWhile`, `List.dropWhile` and a bare `show`, the lambda's help wherever the lambda fits, and the refusals of a field of a private type and of a fill of a member: §11.5.
+- The help of an `import` or an `open` written after an operator, `1 + import List`, and a nearest name's help offering no namespace of the session's, `$Input1_1`: §11.5.
 - `ern format` writing a field given or matched by its own name as a pun, and a head's result type on a line of its own where it does not fit beside its parameters: §11.6.
 - A package installed once by `ern install`, used in any directory with no manifest: §11.9.
 - `ern unpack` saying a link it removes, `removed the link lib/epx`: §11.9.
@@ -80,6 +81,7 @@ What changed:
 - `Char.isAsciiLetter`: Appendix E.6.
 - `Fs.open`, `Fs.readAt`, `Fs.statOpen` and `Fs.close` in place of `Fs.readRange`, and `Fs.sync`: Appendix E.17.
 - The `Forever` forms answering `Left(Closed)`, a read or an accept whose caller ended or restarted dropped, and `Os.run` killing its program at its caller's restart: Appendix E.18, Appendix E.23.
+- `Os.run` answering `Left(Other("error:system_limit"))` at a full table of processes, where it faulted its caller: §12.5, Appendix E.23.
 - `Tcp.listenTls` refusing a key that is not the certificate's, and what arrives unread as a socket ends: Appendix E.18.
 - A host text whose last label is digits alone, `999.1.1.1`, answering `Left(Invalid)` from `Tcp.listen`, `listenTls`, `connect` and `connectTls`, where it was looked up: Appendix E.18.
 - A socket's buffer for receiving grown by the kernel to match the rate at which the program reads, and kept at its start by a program that reads slower than the far end writes, where it was said to grow as the socket is read: Appendix E.18.

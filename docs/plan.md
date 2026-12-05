@@ -228,6 +228,13 @@ Review*):
   `docs/reviews/release.md`'s step 5 says and read against `git diff v0.12.0 -- report/`
   for a change no line names.
 
+The review ran over `b650ea2d` on 2026-12-05 (the log's *The Release Review Before 0.13.0,
+Its Readers and Its Plain Lines*), and its plain lines are made. Two decisions wait for
+the user, in `docs/findings.md`: its `3` lines by family, with *Z4* and the lines the
+builds handed back; and its `4` lines, each new line of the known issues and each new
+entry of the language's feedback weighed, the serious before the tag and the rest planned
+into a later milestone. The round over the review's own diff follows them.
+
 The four sessions beside Ernest's try no candidate before the tag: each runs its own tests
 on the published release, at step 5.
 

@@ -778,7 +778,7 @@ peer(ConfigDir, Item, Listen) ->
                _ -> fail(ConfigDir, ?CONF, "a peer has no name")
            end,
     Characters = unicode:characters_to_list(Name),
-    lists:any(fun ern_build:is_control/1, Characters)
+    lists:any(fun ern_char:is_control/1, Characters)
         andalso fail(ConfigDir, ?CONF, "a peer's name holds a control character: "
                                        ++ ern_conf:quoted(Name)),
     lists:any(fun ern_literal:is_bidirectional_or_separator/1, Characters)

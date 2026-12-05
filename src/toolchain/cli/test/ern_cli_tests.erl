@@ -952,6 +952,26 @@ latest(Remaining, Placed) ->
                                           end, Remaining)],
     latest(lists:delete(Last, Remaining), [Last | Placed]).
 
+%% report §11.4, §2.5: a module of the standard library's own source root
+%% whose only use of `Int` is a hole, `\{count}`, compiled alone against
+%% the library's build, as `ern doc` of its file compiles it, the installed
+%% library set aside: its code calls `Int.toString`, whose module its
+%% source names nowhere, and its page is written. Its file stands outside
+%% the root, where no build of the library meets it. A regression test:
+%% the emit of such a module found no `Int` to place the call in
+stdlib_hole_alone_test() ->
+    File = write(tmp(), "holes.ern", "/// Writes a count.\n"
+                                     "export fn said(count : Int) : String =\n"
+                                     "    \"count is \\{count}\"\n"),
+    SourceRoot = ern_build:absolute("src/stdlib"),
+    BuildRoot = ern_build:absolute("build/stdlib"),
+    Module = #build_module{namespace = ['Holes'], file = File, relative = "holes.ern"},
+    Order = ern_build:compile_order([Module], SourceRoot, ern_build:load_path_of([BuildRoot])),
+    {[], #{['Holes'] := Beam}} = ern_build:compiled_in_order(Order, SourceRoot, BuildRoot),
+    Page = unicode:characters_to_binary(ern_page:page(Beam, File)),
+    ?assertMatch({_, _}, binary:match(Page, <<"Holes.said(count : Int) : String">>)),
+    ?assertMatch({_, _}, binary:match(Page, <<"Writes a count.">>)).
+
 %% report §11.1, §11.2, §8.1: a file compiles to .erc beside it and runs
 single_file_test() ->
     Dir = tmp(),

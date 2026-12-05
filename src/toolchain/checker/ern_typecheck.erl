@@ -29,7 +29,8 @@
          foreign_implementation/1, spawned_position/1, to_string_scheme/1,
          constructor_code/2, compare_ways/3, fields/2, declared_scheme/3, declared_referent/3,
          is_running_never/2,
-         declaration_type/2, is_top_let/2, is_foreign/2, declaration_scheme/2, declared_fields/3,
+         declaration_type/2, is_lone_result/1, is_top_let/2, is_foreign/2, declaration_scheme/2,
+         declared_fields/3,
          found_in/3, is_member_name/3, prelude_one_text/2, session_member/3, lookup_constructor/4,
          constructor_info/2, param_names/1, is_value/2, resolve_type/2, node_type/1]).
 
@@ -361,7 +362,7 @@ checked(Namespace, Declarations, Interfaces, SessionScope, Prelude, Shortest, Fo
                          declared_params = maps:merge(Seeded#env.declared_params,
                                                       declared_params(Declarations, Seeded))},
         one_clause(Declarations),
-        declared_twice(Declarations, Env),
+        declared_twice(Declarations),
         no_alias(Declarations, Env),
         one_positional_field(Declarations),
         {Env1, TypeDiagnostics, Unconstructed} = declare_types(Declarations, Env),
@@ -492,22 +493,19 @@ one_clause([]) ->
 
 %% Report §4.2, §11.5: a type, a constructor or a value a module declares
 %% twice is an error at the second, named as it writes it, with the first
-%% labeled. A value is keyed by its qualified name, which no member's is
-%% (Appendix H), so that in a prelude type's module `fn Int.compare` and
+%% labeled. A value is keyed by the type it is a member of, or undefined,
+%% and its name, so that in a prelude type's module `fn Int.compare` and
 %% `fn compare` are two (§4.2, §4.8).
-declared_twice(Declarations, Env) ->
-    Named = [{{Kind, declared_key(Kind, Key, Env)}, {Span, Key}}
-             || Declaration <- Declarations, {Kind, Key, Span} <- declaration_names(Declaration)],
+declared_twice(Declarations) ->
+    Named = [{{Kind, Key}, Span} || Declaration <- Declarations,
+                                    {Kind, Key, Span} <- declaration_names(Declaration)],
     case repeated(Named) of
         none ->
             ok;
-        {{Kind, _}, {First, _}, {Second, Key}} ->
+        {{Kind, Key}, First, Second} ->
             fail(Second, atom_to_list(Kind) ++ " " ++ key_text(Key) ++ " is declared twice",
                  [{ern_diagnostic:span(First), "first declared here"}], undefined)
     end.
-
-declared_key(value, {MemberOf, Name}, Env) -> value_qualified_name(Env, MemberOf, Name);
-declared_key(_, Key, _) -> Key.
 
 %% Report §3.1: there are no type aliases, so a type whose one constructor
 %% is named as a type in scope other than its own, `type Word = String`, is
@@ -1122,7 +1120,7 @@ declare_types(Declarations, Env1) ->
                        [Declaration || #foreign_type_declaration{} = Declaration <- Declarations]),
     %% pass two: constructors, a type of a recursive group named at another
     %% number of arguments than it takes helped by the group
-    Groups = named_groups(TypeDeclarations, Env3),
+    Groups = recursive_groups(TypeDeclarations, Env3),
     {Env4, Diagnostics, Constructed} =
         lists:foldl(fun(TypeDeclaration, Acc) ->
                         try_declare_constructors(TypeDeclaration, Groups, Acc)
@@ -1140,9 +1138,24 @@ declare_types(Declarations, Env1) ->
 %% parameters of the type declared, and at nothing else, so that every
 %% type can be walked: a walker of `Deeper(Nest(List(a)))` would call
 %% itself at `Nest(List(a))`, then at `Nest(List(List(a)))`, without end.
-%% The groups are the cyclic strong components of the types over the
-%% names in their fields.
+%% The groups are recursive_groups/2's, over the declarations whose
+%% constructors declared.
 check_recursive_groups(TypeDeclarations, #env{local_types = LocalTypes} = Env) ->
+    Declared = [{maps:get(Name, LocalTypes), TypeDeclaration}
+                || #type_declaration{name = Name} = TypeDeclaration <- TypeDeclarations],
+    lists:append([[Diagnostic || QualifiedName <- Group,
+                                 {_, TypeDeclaration} <-
+                                     [lists:keyfind(QualifiedName, 1, Declared)],
+                                 Diagnostic <- group_named(TypeDeclaration, Group, Env)]
+                  || Group <- recursive_groups(TypeDeclarations, Env)]).
+
+%% Report §3.9: the recursive groups of the module's types TypeDeclarations,
+%% each the qualified names of the types of a cyclic strong component over
+%% the names in their fields, a name that names no type passed over, as
+%% the check refuses them (check_recursive_groups/2) and as the help of a
+%% type of a group named at another number of arguments than it takes
+%% reads them before the constructors are (group_arity/4).
+recursive_groups(TypeDeclarations, #env{local_types = LocalTypes} = Env) ->
     Declared = [{maps:get(Name, LocalTypes), TypeDeclaration}
                 || #type_declaration{name = Name} = TypeDeclaration <- TypeDeclarations],
     Graph = digraph:new(),
@@ -1155,27 +1168,14 @@ check_recursive_groups(TypeDeclarations, #env{local_types = LocalTypes} = Env) -
                   end, Declared),
     Groups = digraph_utils:cyclic_strong_components(Graph),
     digraph:delete(Graph),
-    lists:append([[Diagnostic || QualifiedName <- Group,
-                                 {_, TypeDeclaration} <-
-                                     [lists:keyfind(QualifiedName, 1, Declared)],
-                                 Diagnostic <- group_named(TypeDeclaration, Group, Env)]
-                  || Group <- Groups]).
+    Groups.
 
-%% The types a declaration's fields name, by qualified name.
+%% The types a declaration's fields name, by qualified name, each once.
 named_types_of(#type_declaration{constructors = Constructors}, Env) ->
-    lists:usort(lists:append([named_in(Annotation, Env)
-                              || #constructor{fields = Fields} <- Constructors,
-                                 Annotation <- field_annotations(Fields)])).
-
-named_in(#t_named{span = Span, namespace = Namespace, name = Name, args = Args}, Env) ->
-    {QualifiedName, _} = lookup_type_name(Span, Namespace, Name, Env),
-    [QualifiedName | lists:append([named_in(Arg, Env) || Arg <- Args])];
-named_in(Node, Env) when is_tuple(Node) ->
-    lists:append([named_in(Child, Env) || Child <- tl(tuple_to_list(Node))]);
-named_in(Nodes, Env) when is_list(Nodes) ->
-    lists:append([named_in(Node, Env) || Node <- Nodes]);
-named_in(_, _) ->
-    [].
+    lists:usort([Named || #constructor{fields = Fields} <- Constructors,
+                          Annotation <- field_annotations(Fields),
+                          Node <- named_nodes(Annotation),
+                          Named <- known_type_name(Node, Env)]).
 
 %% The diagnostic of the first name of a group's type at other than the
 %% declaring type's parameters in the declaration's fields, if any.
@@ -1339,28 +1339,6 @@ try_declare_constructors(TypeDeclaration, Groups, {Env, Found, Constructed}) ->
             {Env, [group_arity(Diagnostic, TypeDeclaration, Groups, Env) | Found], Constructed}
     end.
 
-%% Report §3.9: the recursive groups of the module's types, each the
-%% qualified names of the types of a cyclic strong component over the names
-%% in their fields, read before their constructors are, a name that names
-%% no type passed over.
-named_groups(TypeDeclarations, #env{local_types = LocalTypes} = Env) ->
-    Declared = [{maps:get(Name, LocalTypes), TypeDeclaration}
-                || #type_declaration{name = Name} = TypeDeclaration <- TypeDeclarations],
-    Graph = digraph:new(),
-    lists:foreach(fun({QualifiedName, _}) -> digraph:add_vertex(Graph, QualifiedName) end,
-                  Declared),
-    lists:foreach(fun({QualifiedName, #type_declaration{constructors = Constructors}}) ->
-                      [digraph:add_edge(Graph, QualifiedName, Named)
-                       || #constructor{fields = Fields} <- Constructors,
-                          Annotation <- field_annotations(Fields),
-                          #t_named{} = Node <- named_nodes(Annotation),
-                          Named <- known_type_name(Node, Env),
-                          lists:keymember(Named, 1, Declared)]
-                  end, Declared),
-    Groups = digraph_utils:cyclic_strong_components(Graph),
-    digraph:delete(Graph),
-    Groups.
-
 %% Every named type an annotation holds, itself among them.
 named_nodes(Annotation) ->
     ern_ast:walk(fun(#t_named{} = Node, Acc) -> [Node | Acc];
@@ -1486,7 +1464,7 @@ type_declaration_of(#abstract_declaration{declaration = TypeDeclaration}) -> [Ty
 type_declaration_of(_) -> [].
 
 %% Report §4.2: `Prelude.X` names the prelude's X, so no type is Prelude,
-%% refused at the name. A type declared twice is declared_twice/2's to
+%% refused at the name. A type declared twice is declared_twice/1's to
 %% refuse, before any is.
 not_prelude(Span, 'Prelude') ->
     fail(Span, "Prelude names the prelude, and a type may not take it");
@@ -1612,7 +1590,7 @@ check_values(Declarations, Env1) ->
     Graph = reference_graph(Checked, Env3),
     Diagnostics = let_cycles(Checked, Graph) ++ Env3#env.diagnostics,
     %% restore declaration order for the typed output, a key naming one
-    %% declaration (declared_twice/2)
+    %% declaration (declared_twice/1)
     ByKey = maps:from_list([{declaration_key(Declaration), Declaration}
                             || Declaration <- Checked]),
     Typed = [maps:get(declaration_key(Declaration), ByKey, Declaration)
@@ -2299,10 +2277,13 @@ member_of_qualified_name(MemberOf, Env) ->
 %% declared, and in the standard library module of a prelude type that
 %% type, `Float` of `fn Float.+` in float.ern; error for any other.
 member_of_type(MemberOf, #env{namespace = Namespace, local_types = LocalTypes} = Env) ->
-    case {LocalTypes, session_name(types, MemberOf, Env)} of
-        {#{MemberOf := QualifiedName}, _} -> {ok, QualifiedName};
-        {_, {ok, QualifiedName}} -> {ok, QualifiedName};
-        _ ->
+    Found = case maps:find(MemberOf, LocalTypes) of
+                error -> session_name(types, MemberOf, Env);
+                Local -> Local
+            end,
+    case Found of
+        {ok, _} -> Found;
+        error ->
             case Namespace =:= [MemberOf] andalso ern_prelude:is_type_module(Namespace) of
                 true -> {ok, Namespace};
                 false -> error
@@ -2997,6 +2978,14 @@ bind_locals(Bindings, #env{locals = Locals, generalized = Generalized} = Env) ->
     Bind = fun({Name, Type}, Acc) -> Acc#{Name => ern_types:monomorphic(Type)} end,
     Env#env{locals = lists:foldl(Bind, Locals, Bindings),
             generalized = maps:without([Name || {Name, _} <- Bindings], Generalized)}.
+
+%% Report §5.4, §5.9, §5.10: Inner, the environment as an inner scope ends,
+%% with the scope of Outer, where it began, back: its locals, which of them
+%% are generalized, and its local fns' parameters, so that what the inner
+%% scope bound is its own.
+restored_scope(#env{locals = Locals, generalized = Generalized, local_fn_params = LocalFnParams},
+               Inner) ->
+    Inner#env{locals = Locals, generalized = Generalized, local_fn_params = LocalFnParams}.
 
 %%
 %% Post checks per definition
@@ -3940,9 +3929,9 @@ hole_text(_Span, Hole, Env) ->
             {Hole, Env};
         Name ->
             HoleSpan = ern_ast:span(Hole),
-            {Scheme, Referent, Env1} = to_string(Name, Env),
-            {Callee, _, TypeState} = used_instance(Scheme, Referent, Env1),
-            Written = case Env1#env.namespace of
+            Referent = to_string(Name),
+            {Callee, _, TypeState} = used_instance(to_string_scheme(Name), Referent, Env),
+            Written = case Env#env.namespace of
                           [Name] -> [];
                           _ -> [Name]
                       end,
@@ -3950,20 +3939,16 @@ hole_text(_Span, Hole, Env) ->
                      callee = #e_var{span = HoleSpan, namespace = [Name], name = toString,
                                      referent = Referent, written = Written, type = Callee},
                      args = [Hole], type = ?STRING},
-             Env1#env{type_state = TypeState}}
+             Env#env{type_state = TypeState}}
     end.
 
 %% Report §2.5, §4.8: the `toString` of the type Name, by its qualified
 %% name at the type §2.5 fixes, with no module named, so that a hole
 %% resolves alike in every build, the standard library's own among them,
 %% whose modules depend on the names they write (§11.1); in Name's own
-%% module its own declaration, inferred before the definitions that name
-%% it.
-to_string(Name, #env{namespace = [Name], local_values = #{toString := QualifiedName}} = Env) ->
-    local_global(QualifiedName, Env);
-to_string(Name, Env) ->
-    {to_string_scheme(Name),
-     #remote_declaration{namespace = [Name], member_of = undefined, name = toString}, Env}.
+%% module too, whose form names its own declaration so (Appendix H).
+to_string(Name) ->
+    #remote_declaration{namespace = [Name], member_of = undefined, name = toString}.
 
 %% Report §2.5: the type of the `toString` a hole of the type Name takes,
 %% `(Int) -> String`, which a test holds to the library's interface.
@@ -4471,7 +4456,7 @@ updated_through_paths(#e_constructor{span = Span, name = Name} = Expr, Names, Fi
                                                       || Group <- by_first_segment(Sets)]}},
     {TypedConstruction, _, Env5} = infer(Construction, Env4),
     {#e_block{span = Span, statements = Bindings ++ [TypedConstruction], type = Constructed},
-     Constructed, Env5#env{locals = Env#env.locals, generalized = Env#env.generalized}}.
+     Constructed, restored_scope(Env, Env5)}.
 
 %% A value bound to a name of its own, unless it is such a name already,
 %% as the values of an inner update are.
@@ -5532,9 +5517,7 @@ infer(#e_bitstring{span = Span, segments = Segments} = Expr, Env) ->
     {Expr#e_bitstring{segments = TypedSegments, type = ?BYTES}, ?BYTES, Env1};
 infer(#e_block{span = Span, statements = Statements} = Expr, Env) ->
     {TypedStatements, Type, Env1} = infer_block(Statements, Span, undefined, Env),
-    {Expr#e_block{statements = TypedStatements, type = Type}, Type,
-     Env1#env{locals = Env#env.locals, local_fn_params = Env#env.local_fn_params,
-              generalized = Env#env.generalized}};
+    {Expr#e_block{statements = TypedStatements, type = Type}, Type, restored_scope(Env, Env1)};
 infer(#e_call{pipe = true,
               callee = #e_constructor{span = ConstructorSpan, args = ConstructorArgs}}, _Env)
   when ConstructorArgs =/= none ->
@@ -5749,17 +5732,14 @@ lambda(#e_lambda{span = LambdaSpan, params = Params, result_type = ResultAnnotat
     %% expected, as any expression of such a function type does (report
     %% §3.9)
     {Opened, TypeState1} = open_effect(Own, ern_types:leave(Env3#env.type_state)),
+    Env4 = Env3#env{type_state = TypeState1, effect = Env#env.effect, standing = Env#env.standing,
+                    declared_none = Env#env.declared_none, receiving_use = Env#env.receiving_use,
+                    annotation_variables = Env#env.annotation_variables,
+                    effect_origin = Env#env.effect_origin, parameters = Env#env.parameters,
+                    lambda_parameters = Env#env.lambda_parameters, function = Env#env.function,
+                    generalizing = false},
     {Expr#e_lambda{params = TypedParams, body = TypedBody, type = Own}, Opened,
-     Env3#env.receiving_use,
-     with_rigid(Env#env.rigid,
-                Env3#env{type_state = TypeState1, locals = Env#env.locals,
-                         generalized = Env#env.generalized, effect = Env#env.effect,
-                         standing = Env#env.standing, declared_none = Env#env.declared_none,
-                         receiving_use = Env#env.receiving_use,
-                         annotation_variables = Env#env.annotation_variables,
-                         effect_origin = Env#env.effect_origin, parameters = Env#env.parameters,
-                         lambda_parameters = Env#env.lambda_parameters,
-                         function = Env#env.function, generalizing = false})}.
+     Env3#env.receiving_use, with_rigid(Env#env.rigid, restored_scope(Env, Env4))}.
 
 %% Report §4.5, §3.9: the type a lambda has as it ends. One whose effect
 %% variable a call of `self` or `monitor` left free, the lambda's own,
@@ -5917,9 +5897,7 @@ check_expr(#e_receive{span = Span, clauses = Clauses, 'after' = After} = Expr, E
     {Expr#e_receive{clauses = TypedClauses, 'after' = TypedAfter, type = Expected}, Expected, Env3};
 check_expr(#e_block{span = Span, statements = Statements} = Expr, Expected, Rule, Origin, Env) ->
     {TypedStatements, Type, Env1} = infer_block(Statements, Span, {Expected, Rule, Origin}, Env),
-    {Expr#e_block{statements = TypedStatements, type = Type}, Type,
-     Env1#env{locals = Env#env.locals, local_fn_params = Env#env.local_fn_params,
-              generalized = Env#env.generalized}};
+    {Expr#e_block{statements = TypedStatements, type = Type}, Type, restored_scope(Env, Env1)};
 check_expr(Expr, Expected, undefined, _Origin, Env) ->
     %% the first branch where nothing fixed the type: the expectation is a
     %% fresh variable, which the branch fixes
@@ -6116,12 +6094,9 @@ never_returning(#e_var{} = Callee, ResultType, #env{type_state = TypeState} = En
             false;
         #scheme{quantified = Quantified} = Scheme ->
             case declaration_type(Scheme, TypeState) of
-                {tfn, Params, Effect, {tvar, Id}} ->
-                    Elsewhere = ern_types:free_variables(
-                                  {ttuple, [Part || Part <- [Effect | Params], Part =/= none]},
-                                  ern_types:new()),
+                {tfn, _, _, {tvar, Id}} = Type ->
                     lists:keymember(Id, 1, Quantified)
-                        andalso not lists:member(Id, Elsewhere)
+                        andalso is_lone_result(Type)
                         andalso not ern_types:is_unknown(ResultType, TypeState)
                         andalso variable;
                 {tfn, _, _, ?NEVER} ->
@@ -6131,6 +6106,19 @@ never_returning(#e_var{} = Callee, ResultType, #env{type_state = TypeState} = En
             end
     end;
 never_returning(_Callee, _ResultType, _Env) ->
+    false.
+
+%% Report §5.2, Appendix E.28: whether the result of the function type
+%% Type, a declaration's (declaration_type/2), is a type variable that
+%% stands nowhere else in it, its mailbox type counted, its variables read
+%% in a state of none, since no substitution applies to a scheme's own.
+-spec is_lone_result(ern_types:type()) -> boolean().
+is_lone_result({tfn, Params, Effect, {tvar, Id}}) ->
+    Elsewhere = ern_types:free_variables({ttuple, [Part || Part <- [Effect | Params],
+                                                           Part =/= none]},
+                                         ern_types:new()),
+    not lists:member(Id, Elsewhere);
+is_lone_result(_) ->
     false.
 
 %% Report §5.2, §3.9: the scheme of a name that §5.2's declarations bind,
@@ -6945,7 +6933,8 @@ use_effect(Span, Name, Effect, LambdaHelp,
                                        ++ ern_types:format(Effect, TypeState)
                                        ++ ", and the mailbox here is "
                                        ++ ern_types:format(Have, TypeState),
-                                 labels(Origin), mismatch_help(Name, Effect, LambdaHelp, Env));
+                                 labels(Origin),
+                                 effect_mismatch_help(Name, Effect, LambdaHelp, Env));
                         {error, _Reason} when LambdaHelp =:= undefined ->
                             needs_mailbox(Span, Name, Effect, Origin, TypeState);
                         {error, _Reason} ->
@@ -6962,7 +6951,8 @@ use_effect(Span, Name, Effect, LambdaHelp,
 %% `monitor`'s does, has none, since the messages it makes would reach the
 %% process `Process.run` makes; and a call whose place has the lambda's
 %% help, LambdaHelp, has that help in place of either.
-mismatch_help(Name, Effect, undefined, #env{effect_origin = Origin, type_state = TypeState}) ->
+effect_mismatch_help(Name, Effect, undefined,
+                     #env{effect_origin = Origin, type_state = TypeState}) ->
     IsWrapped = case Effect of
                     {tvar, Id} -> ern_types:is_marked_in_value_position(Id, TypeState);
                     _ -> false
@@ -6973,7 +6963,7 @@ mismatch_help(Name, Effect, undefined, #env{effect_origin = Origin, type_state =
         _ ->
             undefined
     end;
-mismatch_help(_Name, _Effect, LambdaHelp, _Env) ->
+effect_mismatch_help(_Name, _Effect, LambdaHelp, _Env) ->
     LambdaHelp.
 
 is_standing({tvar, Id}, TypeState) ->
@@ -7558,7 +7548,7 @@ check_clause(Kind, #clause{pattern = Pattern, guard = Guard, body = Body} = Clau
     {TypedGuard, Env4} = check_guard(Kind, Guard, Env3),
     {TypedBody, _, Env5} = check_expr(Body, Expected, Rule, Origin, Env4),
     {Clause#clause{pattern = TypedPattern, guard = TypedGuard, body = TypedBody},
-     Env5#env{locals = Env#env.locals, generalized = Env#env.generalized}}.
+     restored_scope(Env, Env5)}.
 
 %% Report §5.9: a guard receives nothing; a receive's is a guard
 %% expression (§6.3).
@@ -8264,10 +8254,9 @@ bit_pattern(#bit_segment{span = Span, value = SegmentValue, specs = Specs} = Seg
     lists:foreach(fun({size, SizeExpr}) -> size_shape(SizeExpr, Scoped1);
                      (_) -> ok
                   end, TypedSpecs),
-    Env1 = Scoped1#env{locals = Env#env.locals, generalized = Env#env.generalized,
-                       effect = Env#env.effect,
-                       effect_origin = Env#env.effect_origin,
-                       declared_none = Env#env.declared_none},
+    Env1 = restored_scope(Env, Scoped1#env{effect = Env#env.effect,
+                                          effect_origin = Env#env.effect_origin,
+                                          declared_none = Env#env.declared_none}),
     {TypedValue, ValueType, ValueBindings, Env2} = infer_pattern(SegmentValue, Env1),
     Env3 = unify_at(ern_ast:span(SegmentValue), segment_type(Spec), ValueType, Env2,
                     segment_rule(Spec)),
@@ -9335,10 +9324,10 @@ rigid_help(Rigid, TypeState) ->
 
 %% Report §11.5: a mismatch's help line, the part in which the types
 %% differ, or, where they differ whole, the constructor that mends it.
-mismatch_help({none_vs_mailbox, _}, Expected, Actual, Printing, _Env) ->
-    effect_help(Expected, Actual, Printing);
-mismatch_help(Reason, Expected, Actual, Printing, Env) ->
-    case differing_help(Reason, Expected, Actual, Printing) of
+mismatch_help({none_vs_mailbox, _}, Expected, Actual, TypeState, _Env) ->
+    effect_help(Expected, Actual, TypeState);
+mismatch_help(Reason, Expected, Actual, TypeState, Env) ->
+    case differing_help(Reason, Expected, Actual, TypeState) of
         undefined -> constructor_help(Reason, Expected, Actual, Env);
         Help -> Help
     end.

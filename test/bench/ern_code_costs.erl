@@ -113,10 +113,10 @@ costs(Dir, Local, Placing) ->
 
 %% Where the nodes ran, and each machine's load average before the run.
 header(Local, [Local], [{_, {LoadAverage, Processors}}], _) ->
-    io:format("MVP 3.2's costs, on nodes of this machine, the load average before ~s on ~s"
-              " processors~n", [LoadAverage, Processors]);
+    io:format("The costs of code between nodes, on nodes of this machine, the load average"
+              " before ~s on ~s processors~n", [LoadAverage, Processors]);
 header(Local, Placing, LoadAverages, Ported) ->
-    io:format("MVP 3.2's costs, measured from ~s, on nodes of ~s:~n",
+    io:format("The costs of code between nodes, measured from ~s, on nodes of ~s:~n",
               [ern_machine:name(Local), lists:join(" and ", [ern_machine:name(Machine)
                                                             || Machine <- Placing])]),
     [io:format("  ~s on ~s~n", [lists:join(", ", [Name || {Name, Node, _, _} <- Ported,
@@ -175,8 +175,9 @@ built(Base) ->
 %% scenario, a label and what it read.
 costs() ->
     Runs = integer_to_list(?RUNS),
-    ["// make bench's fourth part (test/bench/ern_code_costs.erl): MVP 3.2's costs,\n"
-     "// measured from a node that lists the peers its arguments name.\n"
+    ["// make bench's fourth part (test/bench/ern_code_costs.erl): the costs of\n"
+     "// code between nodes, measured from a node that lists the peers its\n"
+     "// arguments name.\n"
      "\n"
      "foreign fn traced() : Unit = \"ern_code_probe:traced/0\"\n"
      "\n"

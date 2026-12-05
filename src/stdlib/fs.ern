@@ -230,10 +230,12 @@ export fn open(path : Path, ms : Int) : Either(Io.Error, Address(FileMsg)) = {
 ///
 /// An open file makes its reads and its `statOpen`s one at a time, in the
 /// order they came, and the milliseconds run while one waits behind
-/// another. One that answered `Left(Timeout)`, and one whose caller has
-/// ended, are still made, each in its turn. It answers `Left(Closed)` once
-/// the open file has ended, however it ended. A program that reads one file
-/// from several processes side by side opens it once for each.
+/// another. One that answered `Left(Timeout)`, but one given 0, and one
+/// whose caller has ended or restarted, are still made, each in its turn.
+/// It answers `Left(Closed)` once the open file has ended, however it
+/// ended, but one given 0, which answers `Left(Timeout)`. A program that
+/// reads one file from several processes side by side opens it once for
+/// each.
 ///
 /// ### Examples
 ///
@@ -265,7 +267,8 @@ export fn readAt(file : Address(FileMsg),
 /// entry's `size` at a later read, and a file of the host's that states no
 /// size, `/proc/cpuinfo`, has `size` 0 and bytes to read, so a loop that
 /// reads up to the size ends on a read of no bytes too. It answers
-/// `Left(Closed)` once the open file has ended, however it ended.
+/// `Left(Closed)` once the open file has ended, however it ended, but one
+/// given 0, which answers `Left(Timeout)`.
 ///
 /// ### Examples
 ///
@@ -627,8 +630,8 @@ export fn sync(path : Path, ms : Int) : Either(Io.Error, Unit) =
 // Report Appendix E.17: the request asked of the file system's process,
 // and `Left(Timeout)` where it does not answer within the milliseconds. The
 // caller holds the time, by `Address.call`: the file system's process never
-// ends, and the host's file operation it makes cannot be stopped from
-// inside it, so it could hold no time of its own.
+// ends, and for a request whose host operation it makes itself, which
+// cannot be stopped from inside it, it could hold no time of its own.
 fn asked(request : (Reply(Either(Io.Error, a))) -> Msg, ms : Int) : Either(Io.Error, a) =
     timed(ms, fn() = Optional.withDefault(Address.call(reference, request, ms), Left(Io.Timeout)))
 

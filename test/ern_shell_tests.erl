@@ -42,7 +42,7 @@ type_refuses_a_let() ->
     ?assertEqual(3, ern_pty:count(
         Output, <<":type takes an expression, and a `let` or a declaration"
                   " is not one">>)),
-    ?assertMatch({_, _}, binary:match(Output, <<"1 : Int">>)).
+    has(Output, <<"1 : Int">>).
 
 %% report §11.2, §2.3: `:type` checks its expression as an input is and
 %% takes no input's number, so that it makes no name of the host's: the
@@ -58,7 +58,7 @@ type_takes_no_number() ->
                                 " \"erlang:module_loaded/1\"\n",
                                 ":type 1 + 1\n:type [2]\n:type Fs.stat\n", "fn f() : Int = 1\n",
                                 "held(Foreign.term(Foreign.atom(\"ern@$input1_2\")))\n"]),
-    ?assertMatch({_, _}, binary:match(Output, <<"> true : Bool\n">>)).
+    has(Output, <<"> true : Bool\n">>).
 
 %% report §11.2, §5: a `let` at the prompt binds as a block's `let` does, so
 %% an initializer that names its own name, which no earlier input bound,
@@ -73,14 +73,14 @@ prompt_let_depends_on_itself() ->
     {0, Output} = line_session("let f = fn(n : Int) = f(n)\n"
                                "let g <- Some(fn() = g)\n"
                                "let x = 1\nlet x = x + 1\nx\n"),
-    ?assertMatch({_, _}, binary:match(Output, <<"input 1:1:1: the initializer of f depends on"
-                                                " itself\n1 | let f = fn(n : Int) = f(n)\n"
-                                                "  | ^^^^^^^^^^^^^^^^^^^^^^^^^^\n"
-                                                "  | = help: a recursive function is declared"
-                                                " with `fn f(...) = ...`">>)),
-    ?assertMatch({_, _}, binary:match(Output, <<"input 2:1:1: the initializer of g depends on"
-                                                " itself">>)),
-    ?assertMatch({_, _}, binary:match(Output, <<"> x : Int\n> x : Int\n> 2 : Int\n">>)).
+    has(Output, <<"input 1:1:1: the initializer of f depends on"
+                  " itself\n1 | let f = fn(n : Int) = f(n)\n"
+                  "  | ^^^^^^^^^^^^^^^^^^^^^^^^^^\n"
+                  "  | = help: a recursive function is declared"
+                  " with `fn f(...) = ...`">>),
+    has(Output, <<"input 2:1:1: the initializer of g depends on"
+                  " itself">>),
+    has(Output, <<"> x : Int\n> x : Int\n> 2 : Int\n">>).
 
 %% report §11.2: `:bindings`, `:browse` and completion write a foreign type
 %% as its declaration does, and a built-in type with no keyword. A
@@ -90,8 +90,8 @@ foreign_type_listed_test_() ->
 
 foreign_type_listed() ->
     {0, Output} = line_session("foreign type Handle\n:bindings\n"),
-    ?assertMatch({_, _}, binary:match(Output, <<"> foreign type Handle\n"
-                                                "> foreign type Handle\n">>)),
+    has(Output, <<"> foreign type Handle\n"
+                  "> foreign type Handle\n">>),
     %% each step waits for what only the answer holds, the listing among them
     Bytes = pty(alone("../bin/ern shell"),
                 [{expect, "> "},
@@ -110,7 +110,7 @@ foreign_type_listed() ->
                  {send, "03"},
                  {send, "04"}],
                 {60, 90}),
-    ?assertEqual(nomatch, binary:match(Bytes, <<"foreign type Int">>)).
+    lacks(Bytes, <<"foreign type Int">>).
 
 %% report §11.2, §2.3: inside a call of a function whose name begins with
 %% `_`, `Shift-Tab` shows its signature; only a capital begins a
@@ -129,7 +129,7 @@ underscore_signature() ->
                  {send, "03"},
                  {send, "04"}],
                 {60, 90}),
-    ?assertMatch({_, _}, binary:match(Bytes, <<"_twice(n : Int) : Int">>)).
+    has(Bytes, <<"_twice(n : Int) : Int">>).
 
 %% report §11.2, Appendix E.0 shape rule 6: the brief of a declaration without a
 %% `since` of its own shows its module's version, a member of a module's
@@ -168,11 +168,11 @@ brief_module_version() ->
                  {send, "03"},
                  {send, "04"}],
                 {60, 90}),
-    ?assertMatch({_, _}, binary:match(Bytes, <<"Orders points by their x.\r\nSince 0.4.0.">>)),
-    ?assertMatch({_, _}, binary:match(Bytes, <<"in its text.\r\nSince 0.4.0.">>)),
+    has(Bytes, <<"Orders points by their x.\r\nSince 0.4.0.">>),
+    has(Bytes, <<"in its text.\r\nSince 0.4.0.">>),
     [_, Page] = binary:split(Bytes, <<"    Shape.quoted() : Int">>),
-    ?assertMatch({_, _}, binary:match(Page, <<"in its text.">>)),
-    ?assertEqual(nomatch, binary:match(Page, <<"Since 0.4.0.">>)).
+    has(Page, <<"in its text.">>),
+    lacks(Page, <<"Since 0.4.0.">>).
 
 %% report §11.2: `:doc` shows a module's value with the type `:type`
 %% prints, its module's types qualified, and a type with its declaration as
@@ -183,11 +183,11 @@ doc_types_as_the_shell_prints_test_() ->
 
 doc_types_as_the_shell_prints() ->
     {0, Output} = line_session(":doc Fs.stat\n:type Fs.stat\n:doc Fs.Entry\n"),
-    ?assertMatch({_, _}, binary:match(Output, <<"    Fs.stat(path : Path, ms : Int) :"
-                                                " Either(Io.Error, Fs.Entry)\n">>)),
-    ?assertMatch({_, _}, binary:match(Output, <<"> Fs.stat : (Path, Int) ->"
-                                                " Either(Io.Error, Fs.Entry)\n">>)),
-    ?assertMatch({_, _}, binary:match(Output, <<"    type Entry = Entry(path : Path,">>)).
+    has(Output, <<"    Fs.stat(path : Path, ms : Int) :"
+                  " Either(Io.Error, Fs.Entry)\n">>),
+    has(Output, <<"> Fs.stat : (Path, Int) ->"
+                  " Either(Io.Error, Fs.Entry)\n">>),
+    has(Output, <<"    type Entry = Entry(path : Path,">>).
 
 %% report §11.2, §11.4: `:browse` writes a function as its page's code
 %% block does, each parameter's name beside its type, in the session's
@@ -199,15 +199,15 @@ browse_in_the_session_names_test_() ->
 
 browse_in_the_session_names() ->
     {0, Output} = line_session(":browse Fs\n"),
-    ?assertMatch({_, _}, binary:match(Output, <<"> type Fs.Entry = Entry(path : Path,"
-                                                " modified : Int, size : Int, kind : Kind,"
-                                                " mode : Int, user : Int)\n"
-                                                "abstract type Fs.FileMsg\n"
-                                                "type Fs.Kind = File | Directory | Link"
-                                                " | Other\n">>)),
-    ?assertMatch({_, _}, binary:match(Output, <<"\nFs.list(path : Path, ms : Int) :"
-                                                " Either(Io.Error, List(Fs.Entry))\n">>)),
-    ?assertEqual(nomatch, binary:match(Output, <<"\nlist(path">>)).
+    has(Output, <<"> type Fs.Entry = Entry(path : Path,"
+                  " modified : Int, size : Int, kind : Kind,"
+                  " mode : Int, user : Int)\n"
+                  "abstract type Fs.FileMsg\n"
+                  "type Fs.Kind = File | Directory | Link"
+                  " | Other\n">>),
+    has(Output, <<"\nFs.list(path : Path, ms : Int) :"
+                  " Either(Io.Error, List(Fs.Entry))\n">>),
+    lacks(Output, <<"\nlist(path">>).
 
 %% report §11.2, §11.4: `:browse` writes each type of a module as its
 %% page's code block writes it, whole, but for its own name, which is the
@@ -231,7 +231,7 @@ browse_type_whole() ->
                          "export abstract type Stack(a) = Stack(List(a))\n"
                          "export foreign type Handle(k=, v)\n"),
     {0, Output} = source_root_session(Dir, ":load Shapes\n:browse Shapes\n:browse Prelude\n"),
-    [?assertMatch({Said, {_, _}}, {Said, binary:match(Output, Said)})
+    [has(Output, Said)
      || Said <- [<<"> type Shapes.Drawing(a) =\n"
                    "    Drawing(shapes : List(Shape), origin : Point, label : a, scale : Float,"
                    " hidden : Bool)\n"
@@ -258,7 +258,7 @@ browse_pattern_parameter() ->
                          "export fn scaled(Money(cents), factor : Int) : Money ="
                          " Money(cents * factor)\n"),
     {0, Output} = source_root_session(Dir, ":load Bank\n:browse Bank\n"),
-    [?assertMatch({Said, {_, _}}, {Said, binary:match(Output, Said)})
+    [has(Output, Said)
      || Said <- [<<"\nBank.toCents(_ : Bank.Money) : Int\n">>,
                  <<"\nBank.scaled(_ : Bank.Money, factor : Int) : Bank.Money\n">>]].
 
@@ -284,7 +284,7 @@ doc_as_parameter() ->
                                            "fn times(Bank.Money(c) : Bank.Money, n : Int)"
                                            " : Int = c * n\n"
                                            ":doc cents\n:doc times\n"),
-    [?assertMatch({Said, {_, _}}, {Said, binary:match(Output, Said)})
+    [has(Output, Said)
      || Said <- [<<"\nBank.toCents(money : Bank.Money) : Int\n">>,
                  <<"\n    Bank.toCents(money : Bank.Money) : Int\n">>,
                  <<"\n    Bank.scaled(_ : Bank.Money, factor : Int) : Bank.Money\n">>,
@@ -302,11 +302,11 @@ let_of_a_tag_name_test_() ->
 let_of_a_tag_name() ->
     {0, Output} = line_session("let it = 5\nit\n:type let it = 5\n"
                                "let declarations = 5\n:bindings\n"),
-    ?assertMatch({_, _}, binary:match(Output, <<"> it : Int\n> 5 : Int\n">>)),
-    ?assertMatch({_, _}, binary:match(Output, <<"> :type takes an expression">>)),
-    ?assertMatch({_, _}, binary:match(Output, <<"> declarations : Int\n> declarations : Int\n"
-                                                "it : Int\n">>)),
-    ?assertEqual(nomatch, binary:match(Output, <<"$input">>)).
+    has(Output, <<"> it : Int\n> 5 : Int\n">>),
+    has(Output, <<"> :type takes an expression">>),
+    has(Output, <<"> declarations : Int\n> declarations : Int\n"
+                  "it : Int\n">>),
+    lacks(Output, <<"$input">>).
 
 %% report §11.2, §11.5, §4.8: a member declared at the prompt that is no
 %% member shows the error `ern build` shows. A regression test: `fn` before
@@ -317,8 +317,8 @@ member_declaration_error_test_() ->
 
 member_declaration_error() ->
     {0, Output} = line_session("type Pt = Pt(Int)\nfn Pt.push(Pt(a), x : Int) : Pt = Pt(x)\n"),
-    ?assertMatch({_, _}, binary:match(Output, <<"push cannot be a member of Pt">>)),
-    ?assertEqual(nomatch, binary:match(Output, <<"expected `(`">>)).
+    has(Output, <<"push cannot be a member of Pt">>),
+    lacks(Output, <<"expected `(`">>).
 
 %% report §11.2, §8.1, §6.9: with a file the shell is the entry point and
 %% the file's entry point is spawned beside it; the loaded modules are in
@@ -359,7 +359,7 @@ program() ->
                      {send, "04"}],
                     {60, 100}),
     %% what the program printed reached the screen
-    ?assertMatch({_, _}, binary:match(Screen, <<"worker here">>)),
+    has(Screen, <<"worker here">>),
     %% the program's entry point and a process spawned at the prompt, each
     %% reported once as it faults and once by `:faults`; the entry point's
     %% line names its site alone, as `ern run`'s does (report §11.2), from
@@ -372,7 +372,7 @@ program() ->
     ?assertEqual(2, ern_pty:count(Screen, <<"the process of $Session1.input 5:1 faulted:"
                                             " division by zero">>)),
     %% `:processes` leaves the shell's own out
-    ?assertEqual(nomatch, binary:match(Screen, <<"Ernest.Shell.main">>)).
+    lacks(Screen, <<"Ernest.Shell.main">>).
 
 %% report §11.2: at start the shell runs the inputs of the person's
 %% startup file and then the node's, a line an input, a command among them;
@@ -400,17 +400,17 @@ startup() ->
                  "let shared = 2\n1 +\n\n  :set depth 1\n"),
     {0, Output} = line_session(Home, " --config-dir " ++ filename:join(Node, ".ernest"),
                                "greeting\nshared\n[[1]]\n"),
-    ?assertMatch({_, _}, binary:match(Output, <<"\"from the user file\" : String">>)),
+    has(Output, <<"\"from the user file\" : String">>),
     %% the node's file ran after the person's, so its binding is the one
-    ?assertMatch({_, _}, binary:match(Output, <<"2 : Int">>)),
+    has(Output, <<"2 : Int">>),
     %% a failing input names its own line of the file, quoted from the file
     %% with the line before it; a regression test for a finding of the
     %% shell's review, where every one said line 1 and `:set` was refused
-    ?assertMatch({_, _}, binary:match(Output, <<"startup:2:4: expected an expression">>)),
-    ?assertMatch({_, _}, binary:match(Output, <<"1 | let shared = 2\n2 | 1 +">>)),
-    ?assertMatch({_, _}, binary:match(Output, <<"[...] : List(List(Int))">>)),
+    has(Output, <<"startup:2:4: expected an expression">>),
+    has(Output, <<"1 | let shared = 2\n2 | 1 +">>),
+    has(Output, <<"[...] : List(List(Int))">>),
     %% what a startup input answered was not printed
-    ?assertEqual(nomatch, binary:match(Output, <<"1 : Int">>)).
+    lacks(Output, <<"1 : Int">>).
 
 %% report §11.2: a startup input's refusal and fault are named by its file
 %% and line, as its diagnostic is, and so is the spawn site of a process it
@@ -434,20 +434,19 @@ startup_failures_named() ->
                           "   :type  1 + \"a\"\n"),
     Session = fun() -> line_session(" --config-dir " ++ ConfigDir, "k\n:processes\n") end,
     {0, Output} = Session(),
-    [?assertMatch({_, _}, binary:match(Output, list_to_binary(Startup ++ Line)))
+    [has(Output, list_to_binary(Startup ++ Line))
      || Line <- [":1: :set depth takes a number", ":2: no command :bogus",
                  ":3: fault: division by zero", ":5:12: both operands of `+`",
                  %% an indented command's argument is placed in the file's
                  %% columns
                  ":8:15: both operands of `+`",
                  ":6: no module Nope under the source root . or on the load path"]],
-    ?assertMatch({_, _}, binary:match(Output, <<"5 | :type  1 + \"a\"\n  |        -">>)),
-    ?assertMatch({_, _}, binary:match(Output, <<"2 : Int">>)),
+    has(Output, <<"5 | :type  1 + \"a\"\n  |        -">>),
+    has(Output, <<"2 : Int">>),
     listed(Output, list_to_binary(["$Session1.", Startup, ":7 receiving\n"])),
     ok = file:write_file(Startup, <<255, 254, "\n">>),
     {0, Bad} = Session(),
-    ?assertMatch({_, _},
-                 binary:match(Bad, list_to_binary(Startup ++ " is not UTF-8, and is not run"))).
+    has(Bad, list_to_binary(Startup ++ " is not UTF-8, and is not run")).
 
 %% report §11.2: the interrupt ends a running startup input as it ends a
 %% typed one, its line named by the file and the line the input came from,
@@ -470,7 +469,7 @@ interrupted_startup() ->
                   {send, hex("1 + 1\r")},
                   {expect, "2 : Int"},
                   {send, "04"}]),
-    ?assertMatch({_, _}, binary:match(Screen, <<"2 : Int">>)).
+    has(Screen, <<"2 : Int">>).
 
 %% report §11.2: a startup file's `:quit` ends the session before any
 %% prompt, so in line mode it ends no line and writes no line feed of its
@@ -500,11 +499,11 @@ reload_sources_named() ->
     Ern = filename:absname("../bin/ern"),
     {0, _} = ern_pty:sh("cd " ++ Dir ++ " && " ++ Ern ++ " build --build-root build main.ern"),
     {0, Output} = line_session_in(Dir ++ "/build", " main.erc", ":reload\n"),
-    ?assertMatch({_, _}, binary:match(Output, <<"no source has changed\nthe source root . holds no"
-                                                " source of Main">>)),
+    has(Output, <<"no source has changed\nthe source root . holds no"
+                  " source of Main">>),
     {0, Load} = line_session_in(Dir, " build/main.erc", ":load Bad\n"),
-    ?assertMatch({_, _}, binary:match(Load, <<"bad.ern:2:5: the body">>)),
-    ?assertEqual(nomatch, binary:match(Load, list_to_binary(Dir))).
+    has(Load, <<"bad.ern:2:5: the body">>),
+    lacks(Load, list_to_binary(Dir)).
 
 %% report §11: `ern` starts the host without the flags, the installation
 %% and the code path the environment would give it. A regression test:
@@ -519,8 +518,8 @@ host_flags_cleared() ->
         "ERL_AFLAGS=\"-eval io:format(leaked)\" ERL_FLAGS=\"-eval x\""
         " ERL_ZFLAGS=\"-eval io:format(leaked)\" ERL_OTP29_FLAGS=\"-eval io:format(leaked)\""
         " ERL_ROOTDIR=/nonexistent ERL_LIBS=/nonexistent ../bin/ern --version"),
-    ?assertEqual(nomatch, binary:match(Output, <<"leaked">>)),
-    ?assertMatch({_, _}, binary:match(Output, <<"ern ">>)).
+    lacks(Output, <<"leaked">>),
+    has(Output, <<"ern ">>).
 
 %% report §11.2: a startup file is held to no owner and no mode, nor is its
 %% directory: one that every user may write, one in a directory every user
@@ -541,8 +540,8 @@ startup_any_mode() ->
               startup_file(File, "Io.println(\"planted\")\n"),
               [ok = file:change_mode(Path, Given) || {Path, Given} <- Changes(Dir, File)],
               {0, Output} = ern_pty:sh("echo 1 | HOME=" ++ Home ++ " ../bin/ern shell"),
-              ?assertMatch({_, _}, binary:match(Output, <<"planted\n">>)),
-              ?assertMatch({_, _}, binary:match(Output, <<"1 : Int">>)),
+              has(Output, <<"planted\n">>),
+              has(Output, <<"1 : Int">>),
               {ok, #file_info{mode = Mode}} = file:read_file_info(Dir),
               ?assertEqual(8#700, Mode band 8#777)
           end,
@@ -574,14 +573,14 @@ config_startup_mode() ->
     [begin
          ok = file:change_mode(Startup, Mode),
          {0, Output} = Session(),
-         ?assertMatch({_, _}, binary:match(Output, Refused)),
-         ?assertEqual(nomatch, binary:match(Output, <<"configured ran">>)),
-         ?assertMatch({_, _}, binary:match(Output, <<"own ran\n">>)),
-         ?assertMatch({_, _}, binary:match(Output, <<"1 : Int">>))
+         has(Output, Refused),
+         lacks(Output, <<"configured ran">>),
+         has(Output, <<"own ran\n">>),
+         has(Output, <<"1 : Int">>)
      end || Mode <- [8#664, 8#646]],
     ok = file:change_mode(Startup, 8#444),
     {0, Read} = Session(),
-    ?assertMatch({_, _}, binary:match(Read, <<"configured ran\n">>)),
+    has(Read, <<"configured ran\n">>),
     %% a person's own directory given as the configuration directory, its
     %% one `startup` the directory's
     Second = fresh_home(),
@@ -594,7 +593,7 @@ config_startup_mode() ->
     ?assertMatch([_], binary:matches(Once, list_to_binary(BothStartup ++ " may be written by others"
                                                          " than its owner, and is not run;"
                                                          " chmod go-w " ++ BothStartup))),
-    ?assertEqual(nomatch, binary:match(Once, <<"both ran">>)).
+    lacks(Once, <<"both ran">>).
 
 %% report §11.2: no link from a startup file or from its directory is
 %% read, and no directory a link reaches through is tested: the startup
@@ -624,8 +623,8 @@ startup_through_links() ->
                      end,
               ok = Link(Open, Dir),
               {0, Output} = ern_pty:sh("echo 1 | HOME=" ++ Home ++ " ../bin/ern shell"),
-              ?assertMatch({_, _}, binary:match(Output, <<"planted\n">>)),
-              ?assertMatch({_, _}, binary:match(Output, <<"1 : Int">>))
+              has(Output, <<"planted\n">>),
+              has(Output, <<"1 : Int">>)
           end,
     %% the person's directory made, its startup file a link to Target
     Linked = fun(Dir, Target) ->
@@ -681,8 +680,8 @@ relative_home() ->
     ok = file:write_file(filename:join(Dir, ".ernest/startup"), "Io.println(\"planted\")\n"),
     Ern = filename:absname("../bin/ern"),
     {0, Output} = ern_pty:sh("cd " ++ Dir ++ " && echo 1 | HOME=. " ++ Ern ++ " shell"),
-    ?assertEqual(nomatch, binary:match(Output, <<"planted">>)),
-    ?assertMatch({_, _}, binary:match(Output, <<"1 : Int">>)),
+    lacks(Output, <<"planted">>),
+    has(Output, <<"1 : Int">>),
     ?assertNot(filelib:is_regular(filename:join(Dir, ".ernest/history"))).
 
 %% report §11.2, §4.2: `:browse Prelude` lists the prelude's types and
@@ -697,11 +696,11 @@ prelude_shown_test_() ->
 prelude_shown() ->
     {0, Output} = line_session(":browse Prelude\n:doc Prelude\n:doc Prelude.spawn\n"
                                ":doc Prelude.List.size\n"),
-    ?assertMatch({_, _}, binary:match(Output, <<"> Prelude.List.size: Prelude takes one name the"
-                                                " prelude declares, as `Prelude.Some`; write"
-                                                " `List.size`\n">>)),
-    ?assertEqual(nomatch, binary:match(Output, <<"List.size(list : List(a)) : Int">>)),
-    [?assertMatch({_, _}, binary:match(Output, Text))
+    has(Output, <<"> Prelude.List.size: Prelude takes one name the"
+                  " prelude declares, as `Prelude.Some`; write"
+                  " `List.size`\n">>),
+    lacks(Output, <<"List.size(list : List(a)) : Int">>),
+    [has(Output, Text)
      || Text <- [<<"\ntype Reason = Returned | Killed | ProgramEnd | Fault(String) | Unknown"
                    " | Unreachable | Restarted\n">>,
                  <<"spawn(f : () -> Unit receiving n) : Address(n)">>,
@@ -715,12 +714,12 @@ prelude_shown() ->
                  <<"\nString\n    compare(left, right) : Ordering\n    left <> right : String\n">>,
                  <<"\nInt\n    compare(left, right) : Ordering\n    dividend % divisor : Int\n">>,
                  <<"    dividend / divisor : Int\n    -int : Int\n">>]],
-    ?assertEqual(nomatch, binary:match(Output, <<"\nString.compare">>)),
+    lacks(Output, <<"\nString.compare">>),
     %% report §9, Appendix E.1: `Io.debug` is `io.ern`'s, no prelude name
-    ?assertEqual(nomatch, binary:match(Output, <<"Io.debug">>)),
-    ?assertEqual(nomatch, binary:match(Output, <<"type Fs.Entry">>)),
-    ?assertEqual(nomatch, binary:match(Output, <<"no module Prelude">>)),
-    ?assertEqual(nomatch, binary:match(Output, <<"no documentation">>)).
+    lacks(Output, <<"Io.debug">>),
+    lacks(Output, <<"type Fs.Entry">>),
+    lacks(Output, <<"no module Prelude">>),
+    lacks(Output, <<"no documentation">>).
 
 %% report §11.2, Appendix E.1: the prompt prints a value as `Io.show`
 %% writes it at its type, below the depth and the length it prints to, and
@@ -782,7 +781,7 @@ foreign_at_the_prompt() ->
                                 ":set length 3\n", "Foreign.term([1, 2, 3, 4, 5])\n",
                                 ":set length 0\n", "Foreign.term([1, 2, 3, 4, 5])\n",
                                 ":set depth 1\n", "[Foreign.term(#(1, #(2, 3)))]\n"]),
-    [?assertMatch({_, _}, binary:match(Output, Text))
+    [has(Output, Text)
      || Text <- [<<"> {1,{'Some',<<\"x\">>}} : Foreign.Term\n">>,
                  <<"> [1,2|...] : Foreign.Term\n">>,
                  <<"> [1,2,3,4,5] : Foreign.Term\n">>,
@@ -799,12 +798,12 @@ browse_address_test_() ->
 
 browse_address() ->
     {0, Output} = line_session(":browse Address\n:browse Nowhere\n"),
-    [?assertMatch({_, _}, binary:match(Output, Text))
+    [has(Output, Text)
      || Text <- [<<"Address.call(address : Address(m), request : (Reply(a)) -> m, ms : Int)"
                    " : Optional(a)\n">>,
                  <<"Address.callForever(address : Address(m), request : (Reply(a)) -> m) : a\n">>,
                  <<"no module Nowhere is in scope">>]],
-    ?assertEqual(nomatch, binary:match(Output, <<"no module Address">>)).
+    lacks(Output, <<"no module Address">>).
 
 %% report §11.2: `:browse` alone lists what it takes, a name a line in the
 %% order of the names by code point: the modules in scope, the standard
@@ -849,11 +848,11 @@ changed_at_start() ->
     ok = file:delete(filename:join(Dir, "gone.ern")),
     Write("cs.ern", "export fn word() : String = \"new\"\n"),
     {0, Output} = line_session_in(Dir, " main.erc", ":reload\n"),
-    ?assertMatch({_, _}, binary:match(Output, <<":help for help.\ncs.erc was compiled from cs.ern,"
-                                                " which has changed since;"
-                                                " :reload compiles it again\n">>)),
-    ?assertMatch({_, _}, binary:match(Output, <<"old!\n">>)),
-    ?assertMatch({_, _}, binary:match(Output, <<"Cs, compiled again\n">>)),
+    has(Output, <<":help for help.\ncs.erc was compiled from cs.ern,"
+                  " which has changed since;"
+                  " :reload compiles it again\n">>),
+    has(Output, <<"old!\n">>),
+    has(Output, <<"Cs, compiled again\n">>),
     ?assertEqual(1, length(binary:matches(Output, <<"has changed since">>))).
 
 %% report §8.5, §11.2: a file whose top-level binding faults does not start
@@ -870,7 +869,7 @@ faulting_binding_named() ->
     {0, _} = ern_pty:sh("cd " ++ Dir ++ " && " ++ Ern ++ " build init.ern"),
     {1, Output} = ern_pty:sh("cd " ++ Dir ++ " && " ++ alone(Ern ++ " shell init.erc")
                              ++ " < /dev/null"),
-    ?assertMatch({_, _}, binary:match(Output, <<"Init.bad:3 faulted: division by zero">>)),
+    has(Output, <<"Init.bad:3 faulted: division by zero">>),
     %% a foreign function's raise, its stack beneath; a regression test, it
     %% was reported as the shell's own fault
     ok = file:write_file(filename:join(Dir, "raise.ern"),
@@ -879,8 +878,8 @@ faulting_binding_named() ->
     {0, _} = ern_pty:sh("cd " ++ Dir ++ " && " ++ Ern ++ " build raise.ern"),
     {1, Raised} = ern_pty:sh("cd " ++ Dir ++ " && " ++ alone(Ern ++ " shell raise.erc")
                              ++ " < /dev/null"),
-    ?assertMatch({_, _}, binary:match(Raised, <<"Raise.bad:3 faulted: foreign function"
-                                                " erlang:error/1 raised error:7\n    ">>)).
+    has(Raised, <<"Raise.bad:3 faulted: foreign function"
+                  " erlang:error/1 raised error:7\n    ">>).
 
 %% report §3.1, §7.4, §11.2: the float fault at the prompt is the input's
 %% own, and a file whose top-level binding meets it does not start the
@@ -893,7 +892,7 @@ float_fault_at_prompt_test_() ->
 float_fault_at_prompt() ->
     Dir = fresh_home(),
     {0, Output} = line_session("1.0e300 * 1.0e300\n"),
-    ?assertMatch({_, _}, binary:match(Output, <<"fault: float arithmetic error">>)),
+    has(Output, <<"fault: float arithmetic error">>),
     ok = file:write_file(filename:join(Dir, "init.ern"),
                          "fn big() : Float = Float.max(1.0e300, 0.0)\n\n"
                          "let bad : Float = big() * big()\n"),
@@ -901,7 +900,7 @@ float_fault_at_prompt() ->
     {0, _} = ern_pty:sh("cd " ++ Dir ++ " && " ++ Ern ++ " build init.ern"),
     {1, Loaded} = ern_pty:sh("cd " ++ Dir ++ " && " ++ alone(Ern ++ " shell init.erc")
                              ++ " < /dev/null"),
-    ?assertMatch({_, _}, binary:match(Loaded, <<"Init.bad:3 faulted: float arithmetic error">>)).
+    has(Loaded, <<"Init.bad:3 faulted: float arithmetic error">>).
 
 %% report §5.9, §11.2, Appendix E.21: a `match` at the prompt whose guard
 %% is no Erlang guard falls through to the clauses after it, which read
@@ -919,10 +918,10 @@ guard_fallthrough_at_the_prompt() ->
                                " | k -> label <> Int.toString(k) }\n"
                                "match 4 { k when small(k) -> 0 | k ->\n"
                                "    10 / (k - 4) }\n"),
-    ?assertMatch({_, _}, binary:match(Output, <<"> \"n7\" : String\n">>)),
-    ?assertMatch({_, _}, binary:match(Output, <<"fault: division by zero\n"
-                                                "    erlang:'div'/2\n"
-                                                "    $Session1.input 4:2\n">>)).
+    has(Output, <<"> \"n7\" : String\n">>),
+    has(Output, <<"fault: division by zero\n"
+                  "    erlang:'div'/2\n"
+                  "    $Session1.input 4:2\n">>).
 
 %% report §11.2, §11.1: `:load` compiles from its source a module the
 %% loaded one uses that the session has not loaded, and compiles it against
@@ -957,12 +956,12 @@ load_and_reload_dependents() ->
                                    ":reload\n",
                                    Write("export fn area(n : Int) : Int = n * 10"),
                                    ":reload\nMain.main()\n"]),
-    ?assertMatch({_, _}, binary:match(Output, <<"Geo.Shape, compiled from src/geo/shape.ern\n"
-                                                "Main, compiled from src/main.ern\n> 9\n">>)),
-    ?assertMatch({_, _}, binary:match(Output, <<"the argument does not fit Int.toString">>)),
-    ?assertMatch({_, _}, binary:match(Output, <<"nothing was reloaded">>)),
-    ?assertMatch({_, _}, binary:match(Output, <<"Geo.Shape, compiled again\n"
-                                                "Main, compiled again\n> 30\n">>)).
+    has(Output, <<"Geo.Shape, compiled from src/geo/shape.ern\n"
+                  "Main, compiled from src/main.ern\n> 9\n">>),
+    has(Output, <<"the argument does not fit Int.toString">>),
+    has(Output, <<"nothing was reloaded">>),
+    has(Output, <<"Geo.Shape, compiled again\n"
+                  "Main, compiled again\n> 30\n">>).
 
 %% report §11.2, §4.2, §11.1: `:load` resolves a module's names from its
 %% place, as `ern build` does, and an input's at the root: `Top.Shell.User`
@@ -986,15 +985,15 @@ load_resolves_from_its_place() ->
                          "let _ = Fs.write(Path(\"src/top/shell/util.ern\"), String.toUtf8(\"",
                          "export fn name() : String = \\\"shell\\\"\\n\"), 1000)\n",
                          ":reload\nTop.Shell.User.both()\n:reload\n"]),
-    ?assertMatch({_, _}, binary:match(Output, <<"Top.Util, compiled from src/top/util.ern\n"
-                                                "Top.Shell.User, compiled from"
-                                                " src/top/shell/user.ern\n"
-                                                "> \"top\" : String\n">>)),
-    ?assertMatch({_, _}, binary:match(Output, <<"Top.Shell.Util, compiled from"
-                                                " src/top/shell/util.ern\n"
-                                                "Top.Shell.User, compiled again\n"
-                                                "> \"shell\" : String\n"
-                                                "> no source has changed\n">>)).
+    has(Output, <<"Top.Util, compiled from src/top/util.ern\n"
+                  "Top.Shell.User, compiled from"
+                  " src/top/shell/user.ern\n"
+                  "> \"top\" : String\n">>),
+    has(Output, <<"Top.Shell.Util, compiled from"
+                  " src/top/shell/util.ern\n"
+                  "Top.Shell.User, compiled again\n"
+                  "> \"shell\" : String\n"
+                  "> no source has changed\n">>).
 
 %% report §11.2, §11.1: `:reload` reads what a loaded module's compiled form
 %% records as it was loaded, never its file again: the shell over a built
@@ -1024,8 +1023,8 @@ reload_reads_no_file() ->
                      ["Fs.remove(Path(\"", filename:join(Build, "other.erc"), "\"), 2000)\n",
                       write_source(Source, "shape.ern", "export fn area(n : Int) : Int = n\n"),
                       ":reload\nMain.main()\n"]),
-    ?assertMatch({_, _}, binary:match(Output, <<"Shape, compiled again\n"
-                                                "Main, compiled again\n">>)),
+    has(Output, <<"Shape, compiled again\n"
+                  "Main, compiled again\n">>),
     %% The entry point's line, `10`, has no order with what the session says
     %% (§6.4), so it may stand between the prompt and the 4
     ?assertMatch({match, _}, re:run(Output, <<"(> |\n)4\n">>)).
@@ -1069,10 +1068,10 @@ doc_reads_no_file() ->
                       ":doc Other\n", ":doc Other.other\n",
                       "Fs.remove(Path(\"", Erc, "\"), 2000)\n",
                       ":doc Other\n"]),
-    ?assertMatch({_, _}, binary:match(Output, <<"Right(Unit) : Either(Io.Error, Unit)\n">>)),
+    has(Output, <<"Right(Unit) : Either(Io.Error, Unit)\n">>),
     ?assertEqual(2, length(binary:matches(Output, <<"The module first.">>))),
-    ?assertMatch({_, _}, binary:match(Output, <<"The number first.">>)),
-    ?assertEqual(nomatch, binary:match(Output, <<"second">>)).
+    has(Output, <<"The number first.">>),
+    lacks(Output, <<"second">>).
 
 %% report §4.2, §4.5, §11.2: a type and the module of its name share a
 %% namespace at the prompt as in a build: a load of the module brings the
@@ -1106,11 +1105,11 @@ shared_namespace() ->
                                                    ":type Main.Stack.compare\n",
                                                    ":doc Main.Stack.push\n"]),
     Ern = filename:absname("../bin/ern"),
-    ?assertMatch({_, _}, binary:match(Output, <<"> one : Main.Stack\n"
-                                                "> Greater : Ordering\n">>)),
-    ?assertMatch({_, _}, binary:match(Output, <<"`Main.Stack.compare` names a member, which an"
-                                                " expression reaches through `compare`">>)),
-    ?assertMatch({_, _}, binary:match(Output, <<"Pushes an item.">>)),
+    has(Output, <<"> one : Main.Stack\n"
+                  "> Greater : Ordering\n">>),
+    has(Output, <<"`Main.Stack.compare` names a member, which an"
+                  " expression reaches through `compare`">>),
+    has(Output, <<"Pushes an item.">>),
     Bytes = pty(alone(Ern ++ " shell --source-root " ++ SourceRoot),
                 [{expect, "> "},
                  {send, hex(":load Main.Stack\r")},
@@ -1120,9 +1119,9 @@ shared_namespace() ->
                  {send, "03"},
                  {send, "04"}],
                 {30, 100}),
-    ?assertEqual(nomatch, binary:match(Bytes, <<"Main.Stack.compare">>)),
-    ?assertMatch({_, _}, binary:match(Bytes, <<"Main.Stack.push : (Main.Stack, Int)">>)),
-    ?assertMatch({_, _}, binary:match(Bytes, <<"Main.Stack.size : (Main.Stack) -> Int">>)).
+    lacks(Bytes, <<"Main.Stack.compare">>),
+    has(Bytes, <<"Main.Stack.push : (Main.Stack, Int)">>),
+    has(Bytes, <<"Main.Stack.size : (Main.Stack) -> Int">>).
 
 %% report §11.2, §11.4, §4.2: a member's name has the member's section,
 %% headed by its form, after the section of the value of that name where
@@ -1171,15 +1170,15 @@ member_beside_module_value_doc() ->
     {ValueAt, _} = binary:match(Output, Value),
     {MemberAt, _} = binary:match(Output, Member),
     ?assert(ValueAt < MemberAt),
-    ?assertMatch({_, _}, binary:match(Output, <<"> Main.Stack <> Main.Stack\n\n"
-                                                "    left <> right : Main.Stack\n\n"
-                                                "Both stacks' items.\n">>)),
-    ?assertMatch({_, _}, binary:match(Output, <<"\nMain.empty() : Main.Stack\n"
-                                                "Main.Stack\n"
-                                                "    compare(left, right) : Ordering\n"
-                                                "    left <> right : Main.Stack\n"
-                                                "Main.Pair\n"
-                                                "    compare(left, right) : Ordering\n">>)),
+    has(Output, <<"> Main.Stack <> Main.Stack\n\n"
+                  "    left <> right : Main.Stack\n\n"
+                  "Both stacks' items.\n">>),
+    has(Output, <<"\nMain.empty() : Main.Stack\n"
+                  "Main.Stack\n"
+                  "    compare(left, right) : Ordering\n"
+                  "    left <> right : Main.Stack\n"
+                  "Main.Pair\n"
+                  "    compare(left, right) : Ordering\n">>),
     ShiftTab = "1b5b5a",
     Bytes = pty(alone(filename:absname("../bin/ern") ++ " shell --source-root " ++ SourceRoot),
                 [{expect, "> "},
@@ -1193,9 +1192,9 @@ member_beside_module_value_doc() ->
                  {send, "04"}],
                 {60, 100}),
     [Brief, Page] = binary:split(Bytes, <<"The module's own order.">>),
-    ?assertMatch({_, _}, binary:match(Brief, <<"Main.Stack.compare(left : Main.Stack,">>)),
-    ?assertEqual(nomatch, binary:match(Brief, <<"compare(left, right)">>)),
-    ?assertMatch({_, _}, binary:match(Page, <<"compare(Main.Stack, Main.Stack)">>)).
+    has(Brief, <<"Main.Stack.compare(left : Main.Stack,">>),
+    lacks(Brief, <<"compare(left, right)">>),
+    has(Page, <<"compare(Main.Stack, Main.Stack)">>).
 
 %% report §11.2: a `let` with a pattern whose line ends unfinished takes
 %% the next line, as any input does. A regression test: `let #(a, b) =` ran
@@ -1205,7 +1204,7 @@ pattern_let_continues_test_() ->
 
 pattern_let_continues() ->
     {0, Output} = line_session("let #(a, b) =\n    #(1, 2)\na + b\n"),
-    ?assertMatch({_, _}, binary:match(Output, <<"> ... a : Int\nb : Int\n> 3 : Int">>)).
+    has(Output, <<"> ... a : Int\nb : Int\n> 3 : Int">>).
 
 %% report §11.2: in line mode, as at a terminal, an input the parser cannot
 %% finish takes the next line, and a blank line or the end of input runs
@@ -1223,7 +1222,7 @@ line_mode_continues() ->
                  "fn g(x : Int) : Int =\n    x * 2\n\nlet y =\n    g(4)\n2 *\n"),
     {0, Output} = line_session(" --config-dir " ++ ConfigDir,
                                "fn f(x : Int) : Int =\n    x + 1\nf(2)\n1 +\n\ny\n1 +\n"),
-    [?assertMatch({_, _}, binary:match(Output, Said))
+    [has(Output, Said)
      || Said <- [<<"... f : (Int) -> Int">>, <<"3 : Int">>, <<"8 : Int">>,
                  <<"input 3:1:4: expected an expression instead of the end of input">>,
                  <<"input 5:1:4: expected an expression instead of the end of input">>,
@@ -1239,7 +1238,7 @@ piped_output_is_line_mode_test_() ->
 piped_output_is_line_mode() ->
     Screen = raw(alone("../bin/ern shell | cat"),
                  [{expect, "> "}, {send, hex("1\r")}, {expect, "1 : Int"}, {send, "04"}]),
-    ?assertEqual(nomatch, binary:match(Screen, <<"\e[">>)).
+    lacks(Screen, <<"\e[">>).
 
 %% report §11.2, §11.4: `:doc` documents what the session can name, the
 %% standard library and what it loaded, and not the shell's own libraries.
@@ -1250,9 +1249,9 @@ doc_of_what_the_session_names_test_() ->
 
 doc_of_what_the_session_names() ->
     {0, Output} = line_session(":doc Markdown\n:doc Ansi.styled\n:doc List.map\n"),
-    ?assertMatch({_, _}, binary:match(Output, <<"no documentation for Markdown">>)),
-    ?assertMatch({_, _}, binary:match(Output, <<"no documentation for Ansi.styled">>)),
-    ?assertMatch({_, _}, binary:match(Output, <<"List.map(list : List(a)">>)).
+    has(Output, <<"no documentation for Markdown">>),
+    has(Output, <<"no documentation for Ansi.styled">>),
+    has(Output, <<"List.map(list : List(a)">>).
 
 %% report §11.2: a command is one line, which `Enter` runs whatever its
 %% argument. A regression test: an unfinished block comment in a command's
@@ -1262,8 +1261,8 @@ command_is_one_line_test_() ->
 
 command_is_one_line() ->
     {0, Output} = line_session(":help /*\n1\n"),
-    ?assertMatch({_, _}, binary:match(Output, <<":help takes no argument">>)),
-    ?assertMatch({_, _}, binary:match(Output, <<"1 : Int">>)).
+    has(Output, <<":help takes no argument">>),
+    has(Output, <<"1 : Int">>).
 
 %% report §11.2: in line mode the shell exits with status 0 when its input
 %% ends, whatever its inputs did, and what programs write to standard error
@@ -1278,7 +1277,7 @@ line_mode_status_and_streams() ->
     ok = file:write_file(InputFile, "Io.printlnError(\"to standard error\")\n1 / 0\nnope\n"),
     Command = "HOME=" ++ fresh_home() ++ " ../bin/ern shell < " ++ InputFile,
     {0, Output} = ern_pty:sh(Command ++ " 2>/dev/null"),
-    [?assertMatch({_, _}, binary:match(Output, Said))
+    [has(Output, Said)
      || Said <- [<<"to standard error">>, <<"fault: division by zero">>,
                  <<"unknown name nope">>]],
     ok = file:write_file(filename:join(Dir, "init.ern"),
@@ -1303,7 +1302,7 @@ startup_of_the_working_directory() ->
     ok = filelib:ensure_path(filename:join(Tree, ".ernest")),
     startup_file(filename:join([Tree, ".ernest", "startup"]), "let planted = \"ran\"\n"),
     {0, Planted} = line_session_in(Tree, "", "planted\n"),
-    ?assertEqual(nomatch, binary:match(Planted, <<"\"ran\" : String">>)),
+    lacks(Planted, <<"\"ran\" : String">>),
     %% started in `$HOME`, and with `$HOME/.ernest` named, the person's file
     %% runs once: its failing line is reported once
     Home = fresh_home(),
@@ -1336,11 +1335,10 @@ fault_line_escaped() ->
                                "\\nforged\")); monitor(Process.fromAddress(p),"
                                " fn(d : Down) = d); receive { _ -> Unit } }\n:faults\n"
                                "fault(\"c\\u{1b}d\")\n"),
-    ?assertMatch({_, _},
-                 binary:match(Output, <<"the process of $Session1.input 1:1 faulted:"
-                                        " a\\u{1B}b\\nforged">>)),
-    ?assertMatch({_, _}, binary:match(Output, <<"fault: c\\u{1B}d">>)),
-    ?assertEqual(nomatch, binary:match(Output, <<27>>)).
+    has(Output, <<"the process of $Session1.input 1:1 faulted:"
+                  " a\\u{1B}b\\nforged">>),
+    has(Output, <<"fault: c\\u{1B}d">>),
+    lacks(Output, <<27>>).
 
 %% report §11, §11.2: the shell writes what was typed in a command's
 %% refusal, and a fault's cause, in Ernest's escape, a bidirectional
@@ -1366,7 +1364,7 @@ bidirectional_escaped() ->
                                  ["no command :help", Written, "me; :help lists them\n"]),
                       ?assertEqual({Char, 1}, {Char, ern_pty:count(Output, Line)})
                   end, Escaped),
-    ?assertMatch({_, _}, binary:match(Output, <<"fault: a\\u{202E}b\n">>)).
+    has(Output, <<"fault: a\\u{202E}b\n">>).
 
 %% report §11.2: before the shell ends it writes every fault reported to it
 %% until then. The last input spawns a process that faults and waits for
@@ -1385,8 +1383,7 @@ fault_before_the_end_written() ->
                                "    monitor(Process.fromAddress(p), fn(d : Down) = d);\n"
                                "    receive { _ -> Unit }\n"
                                "}\n"),
-    ?assertMatch({_, _},
-                 binary:match(Output, <<"the process of $Session1.input 1:2 faulted: late">>)).
+    has(Output, <<"the process of $Session1.input 1:2 faulted: late">>).
 
 %% report §11.2: in line mode a fault the shell writes as it ends, at the
 %% end of its input, begins a line of its own: the line of the prompt the
@@ -1497,8 +1494,8 @@ compare_at_the_prompt_test_() ->
 
 compare_at_the_prompt() ->
     {0, Output} = line_session(":type compare\ncompare(#(1, \"b\"), #(1, \"a\"))\n"),
-    ?assertMatch({_, _}, binary:match(Output, <<"> compare : (a, a) -> Ordering needs a.compare\n"
-                                                "> Greater : Ordering\n">>)).
+    has(Output, <<"> compare : (a, a) -> Ordering needs a.compare\n"
+                  "> Greater : Ordering\n">>).
 
 %% report §11.2, Appendix E.21: `Process.live()` at the prompt lists what
 %% `:processes` lists, the processes the session's inputs started, and
@@ -1598,9 +1595,9 @@ expected_fault_not_reported_test_() ->
 
 expected_fault_not_reported() ->
     {0, Output} = line_session("Test.faults(fn() = 1 / 0, \"division by zero\")\n:faults\n"),
-    ?assertMatch({_, _}, binary:match(Output, <<"> Test.Passed : Test.Result\n"
-                                                "> no process has faulted\n">>)),
-    ?assertEqual(nomatch, binary:match(Output, <<"faulted:">>)).
+    has(Output, <<"> Test.Passed : Test.Result\n"
+                  "> no process has faulted\n">>),
+    lacks(Output, <<"faulted:">>).
 
 %% report §11.2, §6.9, Appendix E.21: the process `Process.run` starts in
 %% a session's input has the input's site, as a spawn there has, where
@@ -1614,8 +1611,8 @@ run_site() ->
                                "Process.status(Process.current()), fn(s) = s.site), \"\")\n"
                                "Process.run(site)\n"
                                "List.map([site], Process.run)\n"),
-    ?assertMatch({_, _}, binary:match(Output, <<"> Right(\"$Session1.input 2:1\")">>)),
-    ?assertMatch({_, _}, binary:match(Output, <<"> [Right(\"$Session1.input 3:1\")]">>)).
+    has(Output, <<"> Right(\"$Session1.input 2:1\")">>),
+    has(Output, <<"> [Right(\"$Session1.input 3:1\")]">>).
 
 %% report §11.2, Appendix E.17: the history's directory is its owner's
 %% alone, made so before the history is written, and one an earlier
@@ -1663,9 +1660,8 @@ history_kept_in_place() ->
                  Bytes = pty("HOME=" ++ Home ++ " ../bin/ern shell",
                              [{expect, "> "}, {send, hex("1 + 1\r")}, {expect, "2 : Int"},
                               {send, "04"}]),
-                 ?assertMatch({_, _},
-                              binary:match(Bytes, iolist_to_binary(["the history is not kept,"
-                                                                    " since ", History, Said]))),
+                 has(Bytes, iolist_to_binary(["the history is not kept,"
+                                              " since ", History, Said])),
                  Home
              end,
     LinkHome = Unkept(fun(Home, History) ->
@@ -1699,7 +1695,7 @@ history_directory_refused() ->
             end,
     Said = iolist_to_binary(["the history is not kept, since ", Dir,
                              " could not be made its owner's alone: permission denied"]),
-    ?assertMatch({_, _}, binary:match(Bytes, Said)),
+    has(Bytes, Said),
     ?assertEqual(1, length(binary:matches(Bytes, <<"the history is not kept">>))),
     ?assertEqual(false, filelib:is_file(Dir)).
 
@@ -1722,9 +1718,9 @@ history_not_a_directory() ->
                            [{expect, "> "}, {send, hex("1 + 1\r")}, {expect, "2 : Int"},
                             {send, "04"}]),
                ?assertEqual(1, ern_pty:count(Bytes, <<"the history is not kept">>)),
-               ?assertMatch({_, _}, binary:match(Bytes, iolist_to_binary(
-                                                            ["the history is not kept, since ",
-                                                             Named(Dir), " is no directory"])))
+               has(Bytes, iolist_to_binary(
+                              ["the history is not kept, since ",
+                               Named(Dir), " is no directory"]))
            end,
     Here = fun(_) -> "" end,
     Whole = fun(Dir) -> Dir end,
@@ -1747,7 +1743,7 @@ history_through_linked_directory() ->
     ok = file:make_symlink("real", filename:join(Home, ".ernest")),
     Bytes = pty("HOME=" ++ Home ++ " ../bin/ern shell",
                 [{expect, "> "}, {send, hex("1 + 1\r")}, {expect, "2 : Int"}, {send, "04"}]),
-    ?assertEqual(nomatch, binary:match(Bytes, <<"the history is not kept">>)),
+    lacks(Bytes, <<"the history is not kept">>),
     ?assertEqual([<<"1 + 1">>], history_lines(filename:join(Real, "history"))),
     {ok, #file_info{mode = Mode}} = file:read_file_info(Real),
     ?assertEqual(8#700, Mode band 8#777).
@@ -1764,7 +1760,7 @@ history_home_made() ->
     Dir = filename:join(Home, ".ernest"),
     Bytes = pty("HOME=" ++ Home ++ " ../bin/ern shell",
                 [{expect, "> "}, {send, hex("1 + 1\r")}, {expect, "2 : Int"}, {send, "04"}]),
-    ?assertEqual(nomatch, binary:match(Bytes, <<"the history is not kept">>)),
+    lacks(Bytes, <<"the history is not kept">>),
     ?assertEqual([<<"1 + 1">>], history_lines(filename:join(Dir, "history"))),
     {ok, #file_info{mode = Mode}} = file:read_file_info(Dir),
     ?assertEqual(8#700, Mode band 8#777).
@@ -1789,11 +1785,11 @@ history_not_utf8() ->
           end,
     Whole = Run(""),
     ?assertEqual(1, ern_pty:count(Whole, <<"the history is not kept">>)),
-    ?assertMatch({_, _}, binary:match(Whole, iolist_to_binary(["the history is not kept, since ",
-                                                               File, " is not UTF-8"]))),
+    has(Whole, iolist_to_binary(["the history is not kept, since ",
+                                 File, " is not UTF-8"])),
     Here = Run("cd " ++ Home ++ " && "),
-    ?assertMatch({_, _}, binary:match(Here, <<"the history is not kept, since"
-                                              " .ernest/history is not UTF-8">>)),
+    has(Here, <<"the history is not kept, since"
+                " .ernest/history is not UTF-8">>),
     ?assertEqual({ok, <<255, 254, "\n">>}, file:read_file(File)).
 
 %% report §11.2: a history file that cannot be written as an input is
@@ -1820,9 +1816,8 @@ history_append_refused() ->
                                 {expect, "4 : Int"},
                                 {send, "04"}]),
                   ?assertEqual(1, ern_pty:count(Screen, <<"the history is not kept">>)),
-                  ?assertMatch({_, _},
-                               binary:match(Screen, iolist_to_binary(["the history is not kept,"
-                                                                      " since ", File, Said])))
+                  has(Screen, iolist_to_binary(["the history is not kept,"
+                                                " since ", File, Said]))
               end,
     Refused(fun(File) -> "Fs.setMode(Path(\"" ++ File ++ "\"), 0o400, 5000)" end,
             " could not be written: permission denied"),
@@ -1848,8 +1843,8 @@ startup_not_run() ->
               ok = Plant(File),
               {0, Output} = fed(In(Home) ++ "HOME=" ++ Home ++ " " ++ Ern ++ " shell", "1\n"),
               _ = file:change_mode(File, 8#600),
-              ?assertMatch({_, _}, binary:match(Output, iolist_to_binary(Said(File)))),
-              ?assertMatch({_, _}, binary:match(Output, <<"1 : Int">>))
+              has(Output, iolist_to_binary(Said(File))),
+              has(Output, <<"1 : Int">>)
           end,
     Here = fun(_) -> "" end,
     Run(fun(File) -> filelib:ensure_path(File) end, Here,
@@ -1875,7 +1870,7 @@ history_control_written() ->
     Written = string:replace(Home, "\e", "\\x1B"),
     Said = iolist_to_binary(["the history is not kept, since ", Written,
                              "/.ernest/history is no regular file\r\n"]),
-    ?assertMatch({_, _}, binary:match(Bytes, Said)).
+    has(Bytes, Said).
 
 %% report §11, §11.2, §2.1: the shell writes each control character of a
 %% path it names as its bytes in UTF-8, each `\xHH`: `:load`'s note, its
@@ -1902,22 +1897,21 @@ load_and_output_control_written() ->
     {0, Output} = ern_pty:sh("cd " ++ Dir ++ " && HOME=" ++ Dir ++ " " ++ Ern
                              ++ " shell --source-root 's\es' --load-path 'l\el' < " ++ InputFile),
     Refused = <<"l\\x1Bl/lib.erc: not a compiled module\n">>,
-    ?assertMatch({_, _},
-                 binary:match(Output, <<"> Ok, compiled from s\\x1Bs/ok.ern\n"
-                                        "> s\\x1Bs/bad.ern:1:16: expected an expression instead"
-                                        " of `=`\n1 | export let x = = 1\n  |                ^\n"
-                                        "> ", Refused/binary,
-                                        "M is not loaded, since it uses Lib, which failed\n"
-                                        "> input 4:1:1: unknown name M.f\n"
-                                        "1 | M.f()\n  | ^^^\n  | = help: :load M was refused: ",
-                                        Refused/binary,
-                                        "> output goes to s\\x1Bs/o.txt\n"
-                                        "> output goes to s\\x1Bs/o.txt\n"
-                                        "> output goes to standard output\n"
-                                        "> cannot write to s\\x1Bs/no/x: its directory is not"
-                                        " there\n"
-                                        "> output goes to o\\x09k\n">>)),
-    ?assertEqual(nomatch, binary:match(Output, <<27>>)).
+    has(Output, <<"> Ok, compiled from s\\x1Bs/ok.ern\n"
+                  "> s\\x1Bs/bad.ern:1:16: expected an expression instead"
+                  " of `=`\n1 | export let x = = 1\n  |                ^\n"
+                  "> ", Refused/binary,
+                  "M is not loaded, since it uses Lib, which failed\n"
+                  "> input 4:1:1: unknown name M.f\n"
+                  "1 | M.f()\n  | ^^^\n  | = help: :load M was refused: ",
+                  Refused/binary,
+                  "> output goes to s\\x1Bs/o.txt\n"
+                  "> output goes to s\\x1Bs/o.txt\n"
+                  "> output goes to standard output\n"
+                  "> cannot write to s\\x1Bs/no/x: its directory is not"
+                  " there\n"
+                  "> output goes to o\\x09k\n">>),
+    lacks(Output, <<27>>).
 
 %% report §11, §11.2, §2.1: a startup file's lines write each control
 %% character of its path as its bytes in UTF-8, each `\xHH`, an escape and
@@ -1945,20 +1939,19 @@ startup_control_written() ->
     Session = fun() -> line_session_in(Dir, " --config-dir 'c\ed\x{9B}'", "") end,
     {0, Output} = Session(),
     File = <<"c\\x1Bd\\xC2\\x9B/startup">>,
-    ?assertMatch({_, _},
-                 binary:match(Output, <<File/binary, ":1: no module Nope under the source root"
-                                        " . or on the load path\n",
-                                        File/binary, ":2: fault: division by zero\n"
-                                        "    erlang:'div'/2\n"
-                                        "    $Session1.", File/binary, ":2\n">>)),
-    ?assertMatch({_, _}, binary:match(Output, <<File/binary, ":4:4: expected an expression"
-                                                " instead of the end of input\n">>)),
-    ?assertMatch({_, _}, binary:match(Output, <<"$Session1.", File/binary, ":3 faulted: bang\n"
-                                                "    $Session1.", File/binary, ":3\n">>)),
-    ?assertEqual(nomatch, binary:match(Output, [<<27>>, <<16#C2, 16#9B>>])),
+    has(Output, <<File/binary, ":1: no module Nope under the source root"
+                  " . or on the load path\n",
+                  File/binary, ":2: fault: division by zero\n"
+                  "    erlang:'div'/2\n"
+                  "    $Session1.", File/binary, ":2\n">>),
+    has(Output, <<File/binary, ":4:4: expected an expression"
+                  " instead of the end of input\n">>),
+    has(Output, <<"$Session1.", File/binary, ":3 faulted: bang\n"
+                  "    $Session1.", File/binary, ":3\n">>),
+    lacks(Output, [<<27>>, <<16#C2, 16#9B>>]),
     ok = file:write_file(Startup, <<255, 254, "\n">>),
     {0, Bad} = Session(),
-    ?assertMatch({_, _}, binary:match(Bad, <<File/binary, " is not UTF-8, and is not run\n">>)).
+    has(Bad, <<File/binary, " is not UTF-8, and is not run\n">>).
 
 %% report §11.2: on a terminal the shell commits its transcript to the
 %% terminal and paints only the live region, the tail of what programs
@@ -1984,13 +1977,13 @@ live_region() ->
     Lines = [Line || Line <- binary:split(Screen, <<"\n">>, [global]), Line =/= <<>>],
     Text = iolist_to_binary(Lines),
     %% every line the program wrote reached the terminal, and in order
-    ?assertMatch({_, _}, binary:match(Text, <<"line 1">>)),
-    ?assertMatch({_, _}, binary:match(Text, <<"line 12">>)),
+    has(Text, <<"line 1">>),
+    has(Text, <<"line 12">>),
     {At12, _} = binary:match(Text, <<"line 12">>),
     {AtFour, _} = binary:match(Text, <<"4 : Int">>),
     ?assert(At12 < AtFour),
     %% the shell's own is there too, and the region is left as one prompt
-    ?assertMatch({_, _}, binary:match(Text, <<"2 : Int">>)),
+    has(Text, <<"2 : Int">>),
     ?assertEqual(<<">">>, lists:last(Lines)).
 
 %% report §11.2: a fault reported while a line is typed stands above the
@@ -2064,7 +2057,7 @@ reader_and_screen_ends() ->
                                     {send, hex(Ending("Ernest.Shell.startReader"))},
                                     {expect, "stopped reading the keyboard"}],
                                    [{size, 30, 120}]),
-    ?assertMatch({_, _}, binary:match(ReaderEnded, <<"Ernest.Shell.startReader">>)),
+    has(ReaderEnded, <<"Ernest.Shell.startReader">>),
     {70, ScreenEnded} = ern_pty:run(alone("../bin/ern shell"),
                                     [{expect, "> "},
                                      {send, hex(Stop)},
@@ -2074,7 +2067,7 @@ reader_and_screen_ends() ->
                                      {send, hex(Ending("Ernest.Shell.session:"))},
                                      {expect, "screen ended"}],
                                     [{size, 30, 120}]),
-    ?assertMatch({_, _}, binary:match(ScreenEnded, <<"fault: the shell's screen ended">>)).
+    has(ScreenEnded, <<"fault: the shell's screen ended">>).
 
 %% report §11.2, §9.3: the pure parts of the shell test themselves, the
 %% editor's function from a line and an event to what the reader must do,
@@ -2126,10 +2119,10 @@ editing() ->
                   {send, hex([5]) ++ hex(" + 0\r")},    % C-e, then the rest
                   {expect, "42 : Int"},
                   {send, "04"}]),
-    ?assertMatch({_, _}, binary:match(Screen, <<"3 : Int">>)),
-    ?assertMatch({_, _}, binary:match(Screen, <<"42 : Int">>)),
+    has(Screen, <<"3 : Int">>),
+    has(Screen, <<"42 : Int">>),
     %% the word was killed rather than the line: `1 + ` stayed
-    ?assertEqual(nomatch, binary:match(Screen, <<"1 + 22222\r\n">>)).
+    lacks(Screen, <<"1 + 22222\r\n">>).
 
 %% report §11.2: an input of several lines is edited by its lines, through
 %% the terminal and the runtime to the editor: the up arrow recalls an
@@ -2197,9 +2190,9 @@ clear() ->
                      {send, "04"}],
                     {10, 40}),
     %% the line being typed survived the clear and ran
-    ?assertMatch({_, _}, binary:match(Screen, <<"14 : Int">>)),
+    has(Screen, <<"14 : Int">>),
     %% what was on the screen before it is gone
-    ?assertEqual(nomatch, binary:match(Screen, <<"222 : Int">>)).
+    lacks(Screen, <<"222 : Int">>).
 
 %% report §11.2: the inputs of a session are kept in the person's history
 %% file, one a line, and the session after it walks them with the arrows
@@ -2237,7 +2230,7 @@ history() ->
                   {send, hex("\r")},
                   {expect, "22 : Int"},
                   {send, "04"}]),
-    ?assertMatch({_, _}, binary:match(Screen, <<"reverse-i-search">>)),
+    has(Screen, <<"reverse-i-search">>),
     %% what the second session took is appended, and the input it repeated
     %% is not
     ?assertEqual([<<"11 + 11">>, <<"33 + 33">>, <<"11 + 11">>], history_lines(File)),
@@ -2297,9 +2290,9 @@ history_unreadable() ->
                   {send, "04"}]),
     ok = file:change_mode(File, 8#600),
     ?assertEqual(1, ern_pty:count(Screen, <<"the history is not kept">>)),
-    ?assertMatch({_, _}, binary:match(Screen, iolist_to_binary(["the history is not kept, since ",
-                                                                 File, " could not be read:"
-                                                                 " permission denied"]))).
+    has(Screen, iolist_to_binary(["the history is not kept, since ",
+                                   File, " could not be read:"
+                                   " permission denied"])).
 
 history_lines(File) ->
     {ok, Text} = file:read_file(File),
@@ -2348,13 +2341,13 @@ multiline() ->
     Text = iolist_to_binary(Lines),
     %% the hint is above the region and the prompt it was typed under stays
     ?assertEqual(1, ern_pty:count(Text, <<"Enter runs a finished input, M-Enter adds a line.">>)),
-    ?assertMatch({_, _}, binary:match(Text, <<"> 1 +">>)),
-    ?assertMatch({_, _}, binary:match(Text, <<"...     2">>)),
+    has(Text, <<"> 1 +">>),
+    has(Text, <<"...     2">>),
     %% `M-Enter` took a line the parser would have run
-    ?assertMatch({_, _}, binary:match(Text, <<"42 : Int">>)),
+    has(Text, <<"42 : Int">>),
     %% the blank line ran an input that cannot parse, and its error names
     %% the line the input was typed on
-    ?assertMatch({_, _}, binary:match(Text, <<"expected a pattern">>)),
+    has(Text, <<"expected a pattern">>),
     %% the history brought the multi-line input back whole
     ?assertEqual([<<"1 +\\n    2">>, <<"40 + 2\\n    + 0">>, <<"fn f(\\n">>],
                  history_lines(filename:join([Home, ".ernest", "history"]))),
@@ -2381,7 +2374,7 @@ abandoned_line_kept() ->
                      {expect, "41 : Int"},
                      {send, "04"}],
                     {30, 46}),
-    ?assertMatch({_, _}, binary:match(Screen, <<"41 : Int">>)),
+    has(Screen, <<"41 : Int">>),
     ?assertEqual(1, ern_pty:count(Screen, <<"41 : Int">>)),
     ?assertEqual([<<"40 + 1">>], history_lines(filename:join([Home, ".ernest", "history"]))).
 
@@ -2405,11 +2398,11 @@ paste() ->
     Lines = [Line || Line <- binary:split(Screen, <<"\n">>, [global]), Line =/= <<>>],
     Text = iolist_to_binary(Lines),
     %% the paste took a row for its second line rather than running the first
-    ?assertMatch({_, _}, binary:match(Text, <<"> 1 +">>)),
-    ?assertMatch({_, _}, binary:match(Text, <<"... 2">>)),
+    has(Text, <<"> 1 +">>),
+    has(Text, <<"... 2">>),
     ?assertEqual(1, ern_pty:count(Text, <<"3 : Int">>)),
     %% nothing ran before the paste was whole: `1 +` alone is an error
-    ?assertEqual(nomatch, binary:match(Text, <<"expected an expression">>)).
+    lacks(Text, <<"expected an expression">>).
 
 %% report §11.2: keys and a paste that arrive before the first prompt are
 %% kept, and read after it as if typed there: the start line comes first,
@@ -2458,7 +2451,7 @@ early_paste() ->
     ?assertEqual(<<"Enter runs a finished input, M-Enter adds a line.">>, Hint),
     ?assertEqual(<<"> type T = A">>, Pasted),
     %% the paste is one input, its brackets no control characters
-    ?assertEqual(nomatch, binary:match(Screen, <<"control character">>)).
+    lacks(Screen, <<"control character">>).
 
 is_start(Line) ->
     binary:match(Line, <<", session 1. :help for help.">>) =/= nomatch.
@@ -2484,9 +2477,9 @@ tabs() ->
                   {expect, "> "},
                   {send, "04"}]),
     %% "> " is two columns and "a" a third, so the tab paints five spaces
-    ?assertMatch({_, _}, binary:match(Screen, <<"> a     b">>)),
+    has(Screen, <<"> a     b">>),
     %% the line that joined the transcript holds the tab itself
-    ?assertMatch({_, _}, binary:match(Screen, <<"> a\tb">>)).
+    has(Screen, <<"> a\tb">>).
 
 %% report §11.2: `Tab` completes the word before the cursor to what the
 %% names in scope share, matching by prefix and by abbreviation, and a
@@ -2512,16 +2505,16 @@ completion() ->
     Lines = [Line || Line <- binary:split(Screen, <<"\n">>, [global]), Line =/= <<>>],
     Text = iolist_to_binary(Lines),
     %% the completed name ran
-    ?assertMatch({_, _}, binary:match(Text, <<"[2, 1] : List(Int)">>)),
+    has(Text, <<"[2, 1] : List(Int)">>),
     %% the line being typed is still there, completed to what they share
     ?assert(lists:any(fun(Line) -> binary:match(Line, <<"> List.filter">>) =/= nomatch end, Lines)),
     %% and the listing went with the next key, leaving the transcript
     %% without it
-    ?assertEqual(nomatch, binary:match(Text, <<"List.filterMap :">>)),
+    lacks(Text, <<"List.filterMap :">>),
     %% it was painted under the line, the candidates with their types
     Bytes = pty(alone("../bin/ern shell"), Steps, {16, 74}),
-    ?assertMatch({_, _}, binary:match(Bytes, <<"> List.filter\r\nList.filter : (List(a)">>)),
-    ?assertMatch({_, _}, binary:match(Bytes, <<"\r\nList.filterMap : (List(a)">>)).
+    has(Bytes, <<"> List.filter\r\nList.filter : (List(a)">>),
+    has(Bytes, <<"\r\nList.filterMap : (List(a)">>).
 
 %% report §11.2, §3.5: a field that two constructors give two types is no
 %% selector, and `.` completes to no field of it; the session goes on. A
@@ -2543,9 +2536,9 @@ field_of_two_types() ->
              {expect, "> "},
              {send, "04"}],
     Bytes = pty(alone("../bin/ern shell"), Steps, {16, 74}),
-    ?assertMatch({_, _}, binary:match(Bytes, <<"t.n">>)),
-    ?assertEqual(nomatch, binary:match(Bytes, <<"t.x">>)),
-    ?assertMatch({_, _}, binary:match(Bytes, <<"42 : Int">>)).
+    has(Bytes, <<"t.n">>),
+    lacks(Bytes, <<"t.x">>),
+    has(Bytes, <<"42 : Int">>).
 
 %% report §11.2, §3.5: after a name the session binds and a `.`, `Tab`
 %% completes the fields its type selects, along a chain, and lists them
@@ -2572,9 +2565,9 @@ field_completion() ->
              {expect, "> "},
              {send, "04"}],
     Bytes = pty(alone("../bin/ern shell"), Steps, {16, 74}),
-    ?assertMatch({_, _}, binary:match(Bytes, <<"\"a\" : String">>)),
-    ?assertMatch({_, _}, binary:match(Bytes, <<"q.p.count : Int">>)),
-    ?assertMatch({_, _}, binary:match(Bytes, <<"q.p.name : String">>)).
+    has(Bytes, <<"\"a\" : String">>),
+    has(Bytes, <<"q.p.count : Int">>),
+    has(Bytes, <<"q.p.name : String">>).
 
 %% report §5.6, §11.2: after the `.` of a path in a record update, `Tab`
 %% lists the fields of the type the path has reached; written after the code
@@ -2595,8 +2588,8 @@ path_completion() ->
              {expect, "> "},
              {send, "04"}],
     Bytes = pty(alone("../bin/ern shell"), Steps, {16, 74}),
-    ?assertMatch({_, _}, binary:match(Bytes, <<"indexed : Int">>)),
-    ?assertMatch({_, _}, binary:match(Bytes, <<"hits : Int">>)).
+    has(Bytes, <<"indexed : Int">>),
+    has(Bytes, <<"hits : Int">>).
 
 %% report §11.2: a `Tab` that adds nothing to the line lists the
 %% candidates at once, as a second `Tab` does. A regression test for a
@@ -2615,8 +2608,8 @@ listing_at_once() ->
                  {send, "04"}],
                 {8, 80}),
     %% under the line, cut to the eight rows with the count last
-    ?assertMatch({_, _}, binary:match(Bytes, <<"> :\r\n:bindings ">>)),
-    ?assertMatch({_, _}, binary:match(Bytes, <<"\r\nand 9 more">>)).
+    has(Bytes, <<"> :\r\n:bindings ">>),
+    has(Bytes, <<"\r\nand 9 more">>).
 
 %% report §11.2, Appendix E.0 shape rule 6: `Shift-Tab` on a name shows its type,
 %% its first sentence, and the version it appeared in, and its page when
@@ -2654,22 +2647,22 @@ shift_tab() ->
                  {send, "04"}],
                 {60, 90}),
     %% the brief under the line: the declaration, the sentence, the version
-    ?assertMatch({_, _}, binary:match(Bytes, <<"> List.map\r\nList.map(list : List(a),"
-                                               " f : (a) -> b receiving e) :"
-                                               " List(b) receiving e\r\n"
-                                               "The list of f(x) for each element x, in order.\r\n"
-                                               "Since 0.1.0.">>)),
+    has(Bytes, <<"> List.map\r\nList.map(list : List(a),"
+                 " f : (a) -> b receiving e) :"
+                 " List(b) receiving e\r\n"
+                 "The list of f(x) for each element x, in order.\r\n"
+                 "Since 0.1.0.">>),
     %% then the page, under the line in its place, rendered: the heading as
     %% its text and the declaration's code block without its fences
-    ?assertMatch({_, _}, binary:match(Bytes, <<"> List.map\r\nList.map\r\n\r\n"
-                                               "    List.map(list : List(a)">>)),
-    ?assertEqual(nomatch, binary:match(Bytes, <<"```">>)),
-    ?assertMatch({_, _}, binary:match(Bytes, <<"> List.map([1], \r\n"
-                                               "List.map(list : List(a), f : (a) -> b receiving e)"
-                                               " : List(b) receiving e">>)),
-    ?assertMatch({_, _}, binary:match(Bytes, <<"> :browse">>)),
-    ?assertMatch({_, _}, binary:match(Bytes, <<"\r\n:faults         the faults reported since"
-                                               " the session began\r\n">>)).
+    has(Bytes, <<"> List.map\r\nList.map\r\n\r\n"
+                 "    List.map(list : List(a)">>),
+    lacks(Bytes, <<"```">>),
+    has(Bytes, <<"> List.map([1], \r\n"
+                 "List.map(list : List(a), f : (a) -> b receiving e)"
+                 " : List(b) receiving e">>),
+    has(Bytes, <<"> :browse">>),
+    has(Bytes, <<"\r\n:faults         the faults reported since"
+                 " the session began\r\n">>).
 
 %% report §11.2, §11.1: `:load` completes a namespace of two words by its
 %% directory, `KvParser.` from `kv_parser/`. A regression test: the
@@ -2689,7 +2682,7 @@ load_completion_of_two_words() ->
                  {send, "03"},
                  {send, "04"}],
                 {30, 80}),
-    ?assertMatch({_, _}, binary:match(Bytes, <<"> :load KvParser.Lexer">>)).
+    has(Bytes, <<"> :load KvParser.Lexer">>).
 
 %% report §11.2: a command that takes an argument, completed whole, is
 %% followed by a space, and what completes after it is what it takes: what
@@ -2770,20 +2763,20 @@ command_argument() ->
                  {send, "03"},
                  {send, "04"}],
                 {30, 80}),
-    ?assertMatch({_, _}, binary:match(Bytes, <<"> :bindings\r\n:bindings       what the session"
-                                               " declares, with their types">>)),
-    ?assertMatch({_, _}, binary:match(Bytes, <<"> :browse \r\n:browse Module  the exports">>)),
-    ?assertMatch({_, _}, binary:match(Bytes, <<"> :set depth \r\ndepth n">>)),
-    ?assertMatch({_, _}, binary:match(Bytes, <<"> :set timing off\r\noff">>)),
-    ?assertMatch({_, _}, binary:match(Bytes, <<"> :browse B\r\nBool\r\nBytes">>)),
-    ?assertEqual(nomatch, binary:match(Bytes, <<"module Bool">>)),
-    ?assertMatch({_, _}, binary:match(Bytes, <<"\r\ndepth n\r\nlength n\r\n">>)),
-    ?assertMatch({_, _}, binary:match(Bytes, <<"\r\nDemo">>)),
+    has(Bytes, <<"> :bindings\r\n:bindings       what the session"
+                 " declares, with their types">>),
+    has(Bytes, <<"> :browse \r\n:browse Module  the exports">>),
+    has(Bytes, <<"> :set depth \r\ndepth n">>),
+    has(Bytes, <<"> :set timing off\r\noff">>),
+    has(Bytes, <<"> :browse B\r\nBool\r\nBytes">>),
+    lacks(Bytes, <<"module Bool">>),
+    has(Bytes, <<"\r\ndepth n\r\nlength n\r\n">>),
+    has(Bytes, <<"\r\nDemo">>),
     %% a directory that breaks the path shape is no namespace
-    ?assertEqual(nomatch, binary:match(Bytes, <<"Bad">>)),
-    ?assertMatch({_, _}, binary:match(Bytes, <<"> :load Http.Parser">>)),
-    ?assertMatch({_, _}, binary:match(Bytes, <<"> :output ">>)),
-    ?assertEqual(nomatch, binary:match(Bytes, <<"> :output     ">>)).
+    lacks(Bytes, <<"Bad">>),
+    has(Bytes, <<"> :load Http.Parser">>),
+    has(Bytes, <<"> :output ">>),
+    lacks(Bytes, <<"> :output     ">>).
 
 %% report §11.2: the parameter at the cursor is written in the terminal's
 %% cyan, and the color ends where the parameter does; a brief's name is
@@ -2827,18 +2820,15 @@ shift_tab_color() ->
                {expect, "Since"},
                {send, "03"},
                {send, "04"}]),
-    ?assertMatch({_, _},
-                 binary:match(Raw, <<"list : List(a), \e[36mf : (a) -> b receiving e\e[39m)">>)),
+    has(Raw, <<"list : List(a), \e[36mf : (a) -> b receiving e\e[39m)">>),
     %% the first argument marked after `let` and `:type`, the second in the
     %% declaration's body; a repaint may write a row twice, so each is looked
     %% for, not counted
-    ?assertMatch({_, _},
-                 binary:match(Raw, <<"List.foldLeft(\e[36mlist : List(a)\e[39m, acc : b">>)),
-    ?assertMatch({_, _},
-                 binary:match(Raw, <<"List.foldLeft(list : List(a), \e[36macc : b\e[39m">>)),
-    ?assertMatch({_, _}, binary:match(Raw, <<"Point(x : Int, \e[36myval : Int\e[39m) : Point">>)),
-    ?assertMatch({_, _}, binary:match(Raw, <<"\e[1mList.map\e[22m(list : List(a), f :">>)),
-    ?assertMatch({_, _}, binary:match(Raw, <<"type \e[1mDown\e[22m = Down(">>)).
+    has(Raw, <<"List.foldLeft(\e[36mlist : List(a)\e[39m, acc : b">>),
+    has(Raw, <<"List.foldLeft(list : List(a), \e[36macc : b\e[39m">>),
+    has(Raw, <<"Point(x : Int, \e[36myval : Int\e[39m) : Point">>),
+    has(Raw, <<"\e[1mList.map\e[22m(list : List(a), f :">>),
+    has(Raw, <<"type \e[1mDown\e[22m = Down(">>).
 
 %% report §11.2: `Tab` indents only where spaces alone stand before the
 %% cursor on its row; after `(`, with nothing to complete, it lists what may
@@ -2862,12 +2852,12 @@ tab_mid_row() ->
                  {expect, "[1] : List(Int)"},
                  {send, "04"}],
                 {50, 80}),
-    ?assertEqual(nomatch, binary:match(Bytes, <<"List.map(    ">>)),
-    ?assertEqual(nomatch, binary:match(Bytes, <<"ArrowDown">>)),
-    ?assertMatch({_, _}, binary:match(Bytes, <<"module Bool\r\nmodule Bytes\r\n">>)),
-    ?assertMatch({_, _}, binary:match(Bytes, <<"\r\nzeta : Int">>)),
-    ?assertMatch({_, _}, binary:match(Bytes, <<"\r\nspawn : (() -> Unit">>)),
-    ?assertMatch({_, _}, binary:match(Bytes, <<"> List.map(\r\n">>)).
+    lacks(Bytes, <<"List.map(    ">>),
+    lacks(Bytes, <<"ArrowDown">>),
+    has(Bytes, <<"module Bool\r\nmodule Bytes\r\n">>),
+    has(Bytes, <<"\r\nzeta : Int">>),
+    has(Bytes, <<"\r\nspawn : (() -> Unit">>),
+    has(Bytes, <<"> List.map(\r\n">>).
 
 %% report §11.2: with nothing typed, the candidates are the names the
 %% session declares, its constructors among them. A regression test, found
@@ -2889,7 +2879,7 @@ session_constructors_listed() ->
                  {send, "03"},
                  {send, "04"}],
                 {40, 80}),
-    ?assertMatch({_, _}, binary:match(Bytes, <<"\r\nHeads : Coin">>)).
+    has(Bytes, <<"\r\nHeads : Coin">>).
 
 %% report §11.2: after `:forget`, what completes is a name the session
 %% declares. A regression test: make untested found that no test reached
@@ -2996,7 +2986,7 @@ completion_no_input_module() ->
                  {send, "03"},
                  {send, "04"}],
                 {60, 100}),
-    ?assertEqual(nomatch, binary:match(Bytes, <<"Input">>)).
+    lacks(Bytes, <<"Input">>).
 
 %% report §11.2, §4.8: an operator member, used infix, is not offered after
 %% its module's name. A regression test for a finding of the shell's review
@@ -3011,7 +3001,7 @@ completion_no_operator() ->
                  {send, "03"},
                  {send, "04"}],
                 {60, 100}),
-    ?assertEqual(nomatch, binary:match(Bytes, <<"String.<>">>)).
+    lacks(Bytes, <<"String.<>">>).
 
 %% report §11.2: a line wider than the screen wraps onto the rows below it
 %% as it is typed, and the cursor follows it there. A regression test for a
@@ -3050,10 +3040,10 @@ load_unreadable() ->
     ok = file:change_mode(Closed, 8#000),
     {0, Output} = source_root_session(Dir, ":load Bad\n:load Garbled\n:load Closed\n1\n"),
     ok = file:change_mode(Closed, 8#600),
-    ?assertMatch({_, _}, binary:match(Output, <<"bad.ern:1:25: illegal character">>)),
-    ?assertMatch({_, _}, binary:match(Output, <<"garbled.ern:1:22: input is not valid UTF-8">>)),
-    ?assertMatch({_, _}, binary:match(Output, <<"closed.ern: permission denied">>)),
-    ?assertMatch({_, _}, binary:match(Output, <<"1 : Int">>)).
+    has(Output, <<"bad.ern:1:25: illegal character">>),
+    has(Output, <<"garbled.ern:1:22: input is not valid UTF-8">>),
+    has(Output, <<"closed.ern: permission denied">>),
+    has(Output, <<"1 : Int">>).
 
 %% report §11.8, §12.1: a line of standard input that is not UTF-8 faults
 %% the shell, which reads it, and the shell ends with status 1, as a run
@@ -3067,10 +3057,10 @@ input_fault_status_test_() ->
 input_fault_status() ->
     {1, Output} = ern_pty:sh("printf \"1 + 1\\n\\377\\n2 + 2\\n\" | "
                              ++ alone("../bin/ern shell")),
-    ?assertMatch({_, _}, binary:match(Output, <<"the shell ends: its standard input is not"
-                                                " UTF-8">>)),
-    ?assertEqual(nomatch, binary:match(Output, <<"fault:">>)),
-    ?assertEqual(nomatch, binary:match(Output, <<"4 : Int">>)).
+    has(Output, <<"the shell ends: its standard input is not"
+                  " UTF-8">>),
+    lacks(Output, <<"fault:">>),
+    lacks(Output, <<"4 : Int">>).
 
 %% report §11.2, §7.4, §12.5: at a full table of processes, which a node's
 %% `limits` makes small, an input the table leaves no room to compile or
@@ -3118,9 +3108,9 @@ input_at_a_full_table() ->
     ok = file:write_file(InputFile, lists:join("\n", Declared ++ ["let held = filled(room())",
                                                                   "held", ""])),
     {0, Bound} = ern_pty:sh(alone(Shell ++ " < " ++ InputFile)),
-    ?assertMatch({_, _}, binary:match(Bound, <<"\n> fault: error:system_limit\n> ">>)),
-    ?assertMatch({_, _}, binary:match(Bound, <<"unknown name held">>)),
-    ?assertEqual(nomatch, binary:match(Bound, <<"foreign function">>)),
+    has(Bound, <<"\n> fault: error:system_limit\n> ">>),
+    has(Bound, <<"unknown name held">>),
+    lacks(Bound, <<"foreign function">>),
     %% the filler's call on the input ends at the input's end, the test's
     %% time for one wait its bound
     Filling = ["type FillMsg = Fill(reply : Reply(Unit), asker : Address(Reply(Unit)))",
@@ -3146,11 +3136,11 @@ input_at_a_full_table() ->
             {send, hex(":quit\r")}],
     Compiled = pty("HOME=" ++ filename:dirname(ConfigDir) ++ " " ++ Shell,
                    [{expect, "> "} | Steps], {30, 200}),
-    ?assertEqual(nomatch, binary:match(Compiled, <<"2 : Int">>)),
+    lacks(Compiled, <<"2 : Int">>),
     Unwritten = iolist_to_binary(["the history is not kept, since ", ConfigDir,
                                   "/history could not be written: error:system_limit"]),
     ?assertEqual(1, ern_pty:count(Compiled, Unwritten)),
-    ?assertEqual(nomatch, binary:match(Compiled, <<"foreign function">>)).
+    lacks(Compiled, <<"foreign function">>).
 
 %% report §2.3, §11.2, §7.4: an input a full table of processes leaves no
 %% room to compile gives its number back, so that the inputs after the
@@ -3250,11 +3240,11 @@ load_unreadable_dependency() ->
     ok = file:write_file(filename:join(Dir, "top.ern"), "export fn g() : Int = Dep.f()\n"),
     ok = file:write_file(filename:join(Dir, "dep.erc"), "not a module\n"),
     {0, Output} = source_root_session(Dir, ":load Top\n1\n"),
-    ?assertMatch({_, _}, binary:match(Output, <<"> ", (shown(Dir, "dep.erc"))/binary,
-                                                ": not a compiled module\n"
-                                                "Top is not loaded, since it uses Dep,"
-                                                " which failed\n">>)),
-    ?assertMatch({_, _}, binary:match(Output, <<"1 : Int">>)).
+    has(Output, <<"> ", (shown(Dir, "dep.erc"))/binary,
+                  ": not a compiled module\n"
+                  "Top is not loaded, since it uses Dep,"
+                  " which failed\n">>),
+    has(Output, <<"1 : Int">>).
 
 %% report §11.2: a compiled form on the load path whose atom chunk is empty
 %% is no compiled module to the shell: a name of its module is unknown with
@@ -3270,14 +3260,14 @@ load_empty_atoms_dependency() ->
     ok = file:write_file(filename:join(Dir, "top.ern"), "export fn g() : Int = Empty.f()\n"),
     ok = file:write_file(filename:join(Dir, "empty.erc"), <<"FOR1", 12:32, "BEAM", "AtU8", 0:32>>),
     {0, Output} = source_root_session(Dir, "Empty.f()\n:load Top\n1\n"),
-    ?assertMatch({_, _}, binary:match(Output, <<"unknown name Empty.f">>)),
-    ?assertEqual(nomatch, binary:match(Output, <<":load Empty">>)),
-    ?assertMatch({_, _}, binary:match(Output, <<"> ", (shown(Dir, "empty.erc"))/binary,
-                                                ": not a compiled module\n"
-                                                "Top is not loaded, since it uses Empty,"
-                                                " which failed\n">>)),
-    ?assertEqual(nomatch, binary:match(Output, <<"fault">>)),
-    ?assertMatch({_, _}, binary:match(Output, <<"1 : Int">>)).
+    has(Output, <<"unknown name Empty.f">>),
+    lacks(Output, <<":load Empty">>),
+    has(Output, <<"> ", (shown(Dir, "empty.erc"))/binary,
+                  ": not a compiled module\n"
+                  "Top is not loaded, since it uses Empty,"
+                  " which failed\n">>),
+    lacks(Output, <<"fault">>),
+    has(Output, <<"1 : Int">>).
 
 %% report §11, §11.2: a compiled form whose code the host will not load,
 %% its code chunk gone, is no compiled module to the shell: beside its
@@ -3304,12 +3294,12 @@ load_code_not_loadable() ->
                       ok = file:write_file(Erc, Gone)
                   end, ["top.erc", "gone.erc"]),
     {0, Output} = source_root_session(Dir, ":load Top\nTop.f()\nGone.g()\n:load Gone\n1\n"),
-    ?assertMatch({_, _}, binary:match(Output, <<"41 : Int">>)),
-    ?assertMatch({_, _}, binary:match(Output, <<"unknown name Gone.g">>)),
-    ?assertEqual(nomatch, binary:match(Output, <<":load Gone puts">>)),
-    ?assertMatch({_, _}, binary:match(Output, <<"gone.erc: not a compiled module">>)),
-    ?assertEqual(nomatch, binary:match(Output, <<"fault">>)),
-    ?assertMatch({_, _}, binary:match(Output, <<"1 : Int">>)).
+    has(Output, <<"41 : Int">>),
+    has(Output, <<"unknown name Gone.g">>),
+    lacks(Output, <<":load Gone puts">>),
+    has(Output, <<"gone.erc: not a compiled module">>),
+    lacks(Output, <<"fault">>),
+    has(Output, <<"1 : Int">>).
 
 %% report §11.2: `:load` of a module whose dependency does not compile
 %% gives the dependency's diagnostic and says the module is not loaded, in
@@ -3324,11 +3314,11 @@ load_failed_dependency() ->
     ok = file:write_file(filename:join(Dir, "top.ern"), "export fn g() : Int = Dep.f()\n"),
     ok = file:write_file(filename:join(Dir, "dep.ern"), "export fn f() : Int = \"x\"\n"),
     {0, Output} = source_root_session(Dir, ":load Top\n1\n"),
-    ?assertMatch({_, _}, binary:match(Output, <<"expected Int, found String">>)),
-    ?assertMatch({_, _}, binary:match(Output, <<"Top is not loaded, since it uses Dep, which"
-                                                " failed">>)),
-    ?assertEqual(nomatch, binary:match(Output, <<"first">>)),
-    ?assertMatch({_, _}, binary:match(Output, <<"1 : Int">>)).
+    has(Output, <<"expected Int, found String">>),
+    has(Output, <<"Top is not loaded, since it uses Dep, which"
+                  " failed">>),
+    lacks(Output, <<"first">>),
+    has(Output, <<"1 : Int">>).
 
 %% report §4.2, §8.4, §11.2, §11.5: a module may keep private the mailbox
 %% type its exported function receives, and a spawn of the function at the
@@ -3359,14 +3349,14 @@ private_mailbox_type() ->
         source_root_session(Dir, [":load Plain\n", "let p = spawn(fn() = Plain.count(0))\n",
                                   "p\n", "Plain.Add(1)\n",
                                   "let q : Address(Plain.Msg) = p\n"]),
-    ?assertMatch({_, _}, binary:match(Output, <<"> p : Address(Plain.Msg)\n">>)),
+    has(Output, <<"> p : Address(Plain.Msg)\n">>),
     ?assertMatch({match, _}, re:run(Output, "^> <address\\.[0-9]+> : Address\\(Plain\\.Msg\\)$",
                                     [multiline])),
-    ?assertMatch({_, _}, binary:match(Output, <<":1:1: Plain.Add is a constructor of Plain.Msg,"
-                                                " a type Plain keeps private\n">>)),
-    ?assertMatch({_, _}, binary:match(Output, <<":1:17: Plain.Msg is a type Plain keeps private\n"
-                                                "1 | let q : Address(Plain.Msg) = p\n"
-                                                "  |                 ^^^^^^^^^\n">>)).
+    has(Output, <<":1:1: Plain.Add is a constructor of Plain.Msg,"
+                  " a type Plain keeps private\n">>),
+    has(Output, <<":1:17: Plain.Msg is a type Plain keeps private\n"
+                  "1 | let q : Address(Plain.Msg) = p\n"
+                  "  |                 ^^^^^^^^^\n">>).
 
 %% report §3.5, §5.6, §11.5, §11.2: at the prompt, a field selected of a
 %% value whose type a loaded module keeps private, and a record update's
@@ -3401,12 +3391,12 @@ private_fields_at_the_prompt() ->
                  [lists:last(binary:split(binary:part(Output, 0, Start), <<"input ">>, [global]))
                   || {Start, _} <- binary:matches(Output, Refused)]),
     Help = <<"  | = help: `export type Msg` in Epx exports it\n">>,
-    ?assertMatch({_, _}, binary:match(Output, <<"1 | m.count\n"
-                                                "  |   ^^^^^\n", Help/binary>>)),
-    ?assertMatch({_, _}, binary:match(Output, <<"1 | Box(..box, inner.count = 7)\n"
-                                                "  |            ^^^^^^^^^^^^^^^\n",
-                                                Help/binary>>)),
-    [?assertMatch({Said, {_, _}}, {Said, binary:match(Output, Said)})
+    has(Output, <<"1 | m.count\n"
+                  "  |   ^^^^^\n", Help/binary>>),
+    has(Output, <<"1 | Box(..box, inner.count = 7)\n"
+                  "  |            ^^^^^^^^^^^^^^^\n",
+                  Help/binary>>),
+    [has(Output, Said)
      || Said <- [<<"> 1 : Int\n">>, <<"> H(t = T(x = 2)) : H\n">>, <<"> 2 : Int\n">>,
                  <<"> H(t = T(x = 3)) : H\n">>]].
 
@@ -3434,10 +3424,10 @@ private_value_at_the_prompt() ->
                 <<":1:1: unknown name Plain.absent\n">>],
     {0, Loaded} = line_session(" " ++ filename:join(Dir, "main.erc"),
                                ["Plain.start()\n", "Plain.house\n", "Plain.absent\n"]),
-    [?assertMatch({_, _}, binary:match(Loaded, Refusal)) || Refusal <- Refusals],
+    [has(Loaded, Refusal) || Refusal <- Refusals],
     {0, Compiled} = source_root_session(Dir, [":load Plain\n", "Plain.start()\n", "Plain.house\n",
                                               "Plain.absent\n"]),
-    [?assertMatch({_, _}, binary:match(Compiled, Refusal)) || Refusal <- Refusals].
+    [has(Compiled, Refusal) || Refusal <- Refusals].
 
 %% report §11.5, §4.2: at the prompt, what resolves to a member that a
 %% loaded module declares without `export`, an operator, a compare and a
@@ -3458,7 +3448,7 @@ private_member_at_the_prompt() ->
     {0, Output} = source_root_session(Dir, [":load Bank\n", "Bank.Money(1) + Bank.Money(2)\n",
                                             "Bank.Money(1) < Bank.Money(2)\n", "-Bank.Money(1)\n",
                                             "type W = W(Bank.Money) derives compare\n"]),
-    [?assertMatch({Said, {_, _}}, {Said, binary:match(Output, Said)})
+    [has(Output, Said)
      || Said <- [<<":1:1: Bank.Money.+ is a member Bank keeps private\n">>,
                  <<"  | = help: `export fn Money.+` in Bank exports it\n">>,
                  <<":1:1: Bank.Money.compare is a member Bank keeps private\n">>,
@@ -3481,9 +3471,9 @@ host_reserved_names() ->
     {0, Output} = line_session(["let module_info = 1\n", "fn record_info(x : Int) : Int = x\n",
                                 "module_info + record_info(2)\n", "let f = record_info\n",
                                 "f(5)\n"]),
-    ?assertMatch({_, _}, binary:match(Output, <<"3 : Int">>)),
-    ?assertMatch({_, _}, binary:match(Output, <<"5 : Int">>)),
-    ?assertEqual(nomatch, binary:match(Output, <<"fault">>)).
+    has(Output, <<"3 : Int">>),
+    has(Output, <<"5 : Int">>),
+    lacks(Output, <<"fault">>).
 
 %% report §11.2: an input that declares nothing is done with its module once
 %% it has its answer, an expression once a later expression binds `it`: the
@@ -3511,8 +3501,8 @@ input_module_unloaded() ->
     [Before, After] = [Answer || Answer <- answers(Output, 1), Answer > 100],
     %% an expression leaves one module loaded, its own, which holds `it`
     ?assert(After - Before =< 5),
-    ?assertMatch({_, _}, binary:match(Output, <<"> 42 : Int">>)),
-    ?assertMatch({_, _}, binary:match(Output, <<"late">>)).
+    has(Output, <<"> 42 : Int">>),
+    has(Output, <<"late">>).
 
 %% report §2.3, §11.2: an input whose module was unloaded gives its number,
 %% and so its name's atoms, to the next input, so expressions cost no atoms
@@ -3558,9 +3548,9 @@ expression_holds_it() ->
         "    List.sort(List.filter(List.map(loaded(), fn(module) = atomText(element(1, module))),\n"
         "                          fn(name) = String.startsWith(name, \"ern@$\")))\n",
         "1\n", "units()\n", "2\n", "it + 1\n", "it + 1\n", "units()\n"]),
-    ?assertMatch({_, _}, binary:match(Output, <<"> 1 : Int\n> ", Units/binary,
-                                                "> 2 : Int\n> 3 : Int\n> 4 : Int\n> ",
-                                                Units/binary>>)).
+    has(Output, <<"> 1 : Int\n> ", Units/binary,
+                  "> 2 : Int\n> 3 : Int\n> 4 : Int\n> ",
+                  Units/binary>>).
 
 %% report §11.2 *Inputs*: an input's cost does not grow with the session.
 %% One session times two hundred inputs of `1` at its start, then again
@@ -3611,8 +3601,8 @@ lambda_sent_kept() ->
                       "send(s, Keep(f = fn(n) = n * 10))\n",
                       [["1 + ", integer_to_list(Index), "\n"] || Index <- lists:seq(1, 30)],
                       "Address.callForever(s, fn(r) = Call(n = 4, reply = r))\n"]),
-    ?assertMatch({_, _}, binary:match(Output, <<"> 40 : Int\n">>)),
-    ?assertEqual(nomatch, binary:match(Output, <<"fault">>)).
+    has(Output, <<"> 40 : Int\n">>),
+    lacks(Output, <<"fault">>).
 
 %% report §11.2, §6.10: an input that declares keeps its code while the
 %% session runs, though a later declaration shadows what it declared and
@@ -3640,8 +3630,8 @@ redeclared_function_kept() ->
                       [["1 + ", integer_to_list(Index), "\n"] || Index <- lists:seq(1, 30)],
                       "Address.callForever(s, fn(r) = Apply(n = 3, reply = r))\n",
                       "f(3)\n"]),
-    ?assertMatch({_, _}, binary:match(Output, <<"> 4 : Int\n> 300 : Int\n">>)),
-    ?assertEqual(nomatch, binary:match(Output, <<"fault">>)).
+    has(Output, <<"> 4 : Int\n> 300 : Int\n">>),
+    lacks(Output, <<"fault">>).
 
 %% report §2.3, §11.2: an expression at the prompt leaves no code behind,
 %% however many distinct ones there are. A regression test, written after
@@ -3672,9 +3662,8 @@ abstract_at_the_prompt_test_() ->
 
 abstract_at_the_prompt() ->
     {0, Output} = line_session(["abstract type T = T(Int)\n", "T(1)\n"]),
-    ?assertMatch({_, _},
-                 binary:match(Output, <<"T is the constructor of an abstract type and is not"
-                                        " visible outside the input that declared it">>)).
+    has(Output, <<"T is the constructor of an abstract type and is not"
+                  " visible outside the input that declared it">>).
 
 %% report §6.9, §11.2: an input typed again, with a spawn, leaves no code
 %% behind, though its spawn site names it by its count. A regression test,
@@ -3726,11 +3715,11 @@ declarations_kept_while_reached() ->
                                 "g(1)\n", "h(3)\n", "a\n", "f(1)\n",
                                 "{ monitor(Process.fromAddress(old), fn(d) = d);"
                                 " send(old, Unit); receive { _ -> Unit } }\n"]),
-    ?assertMatch({_, _}, binary:match(Output, <<"> 2 : Int">>)),
-    ?assertMatch({_, _}, binary:match(Output, <<"> 3 : Int">>)),
+    has(Output, <<"> 2 : Int">>),
+    has(Output, <<"> 3 : Int">>),
     ?assertMatch({match, _}, re:run(Output, "A\\(7\\) : \\$Input[0-9]+\\.T")),
-    ?assertMatch({_, _}, binary:match(Output, <<"> 100 : Int">>)),
-    ?assertMatch({_, _}, binary:match(Output, <<"old code ran">>)).
+    has(Output, <<"> 100 : Int">>),
+    has(Output, <<"old code ran">>).
 
 %% report §11.2: a session type a later input shadows prints under the
 %% input that declared it, by the count its diagnostics give it, a command
@@ -3747,8 +3736,8 @@ shadowed_type_by_input() ->
                  "1 + 1\ntype S = P\nlet s = P\n"),
     {0, Output} = line_session(Home, "", ":bindings\n:bindings\ntype T = A\nlet x = A\n"
                                          "type T = B\ntype S = Q\nx\ns\n"),
-    ?assertMatch({_, _}, binary:match(Output, <<"> A : $Input3.T\n">>)),
-    ?assertMatch({_, _}, binary:match(Output, <<"> P : $Startup2.S\n">>)).
+    has(Output, <<"> A : $Input3.T\n">>),
+    has(Output, <<"> P : $Startup2.S\n">>).
 
 %% report §11.2: `:type` prints a shadowed session type under the input
 %% that declared it, as the value, `:bindings` and a diagnostic print it,
@@ -3760,7 +3749,7 @@ shadowed_type_by_type_test_() ->
 shadowed_type_by_type() ->
     {0, Output} = line_session("1 + 1\ntype T = T(Int)\nlet v = T(1)\n"
                                "type T = T(String)\n:type v\nv\n"),
-    ?assertMatch({_, _}, binary:match(Output, <<"> v : $Input2.T\n> T(1) : $Input2.T\n">>)).
+    has(Output, <<"> v : $Input2.T\n> T(1) : $Input2.T\n">>).
 
 %% report §11.2: a module the session reaches by a constructor alone is
 %% kept, the constructors of a type declared again staying in scope for the
@@ -3774,7 +3763,7 @@ shadowed_constructor_kept_test_() ->
 shadowed_constructor_kept() ->
     {0, Output} = line_session("type A = X | Y\ntype A = Z\nX\n"),
     ?assertMatch({match, _}, re:run(Output, "> X : \\$Input1\\.A\n")),
-    ?assertEqual(nomatch, binary:match(Output, <<"fault">>)).
+    lacks(Output, <<"fault">>).
 
 %% report §11.2: every refusal of a command is red, as a diagnostic's first
 %% line is, and an answer is plain. A regression test for a finding of the
@@ -3877,9 +3866,9 @@ slot() ->
     Lines = [Line || Line <- binary:split(Screen, <<"\n">>, [global]), Line =/= <<>>],
     Text = iolist_to_binary(Lines),
     %% the input the completions built ran and bound
-    ?assertMatch({_, _}, binary:match(Text, <<"z : Zebra">>)),
+    has(Text, <<"z : Zebra">>),
     %% a type position offered the type, not the constructor's value
-    ?assertMatch({_, _}, binary:match(Text, <<"let z : Zebra = Zebra(width = 1, height = 2)">>)).
+    has(Text, <<"let z : Zebra = Zebra(width = 1, height = 2)">>).
 
 %% report §11.2: the parser says when more input could finish what was
 %% typed, and the shell asks it for each reading it would try
@@ -3956,14 +3945,14 @@ open_binding() ->
                                "kill(Process.fromAddress(q))\n"
                                "1 + 1\n"),
     %% the open binding is refused, and says what would settle it
-    ?assertMatch({_, _}, binary:match(Output, <<"the type of p is not determined">>)),
-    ?assertMatch({_, _}, binary:match(Output, <<"annotate the binding, `let p : Address(T)">>)),
+    has(Output, <<"the type of p is not determined">>),
+    has(Output, <<"annotate the binding, `let p : Address(T)">>),
     %% the annotated one is taken, and `kill` reaches it
-    ?assertMatch({_, _}, binary:match(Output, <<"q : Address(Int)">>)),
+    has(Output, <<"q : Address(Int)">>),
     %% and the session goes on, which it did not before: a scheme with a
     %% free variable used to break every input after it
-    ?assertMatch({_, _}, binary:match(Output, <<"2 : Int">>)),
-    ?assertEqual(nomatch, binary:match(Output, <<"badkey">>)).
+    has(Output, <<"2 : Int">>),
+    lacks(Output, <<"badkey">>).
 
 %% report §6.2, §3.11, §4.6, §11.2: an input at the prompt is a definition,
 %% so the mailbox type of a process it spawns that nothing fixed is Never,
@@ -3974,9 +3963,9 @@ unfixed_mailbox_at_the_prompt_test_() ->
 
 unfixed_mailbox_at_the_prompt() ->
     {0, Output} = line_session("let p = spawn(fn() = Io.println(\"x\"))\nsend(p, 1)\n"),
-    ?assertMatch({_, _}, binary:match(Output, <<"p : Address(Never)">>)),
-    ?assertMatch({_, _}, binary:match(Output, <<"the argument does not fit send: expected Never,"
-                                                " found Int">>)).
+    has(Output, <<"p : Address(Never)">>),
+    has(Output, <<"the argument does not fit send: expected Never,"
+                  " found Int">>).
 
 %% report §11.2, §11.5: a `let` at the prompt binds as a `let` in a block
 %% does, so a value that is not of its annotation's type is told so as a
@@ -3987,11 +3976,11 @@ annotated_let_test_() ->
 
 annotated_let() ->
     {0, Output} = line_session("let w : Int = \"x\"\nlet n : Int = 2\nn + 1\n"),
-    ?assertMatch({_, _}, binary:match(Output, <<"the value does not have the declared type:"
-                                                " expected Int, found String">>)),
-    ?assertMatch({_, _}, binary:match(Output, <<"declared Int here">>)),
-    ?assertEqual(nomatch, binary:match(Output, <<"return type">>)),
-    ?assertMatch({_, _}, binary:match(Output, <<"3 : Int">>)).
+    has(Output, <<"the value does not have the declared type:"
+                  " expected Int, found String">>),
+    has(Output, <<"declared Int here">>),
+    lacks(Output, <<"return type">>),
+    has(Output, <<"3 : Int">>).
 
 %% report §11.2: a later input may declare a member of a type the session
 %% declares, and an operator finds it; a type declared again starts with no
@@ -4009,11 +3998,11 @@ later_member() ->
                                "compare(Coin(3), Coin(2))\n"
                                "type Coin = Coin(Float)\n"
                                "Coin(1.0) + Coin(2.0)\n"),
-    ?assertMatch({_, _}, binary:match(Output, <<"Coin(3) : Coin">>)),
-    ?assertMatch({_, _}, binary:match(Output, <<"true : Bool">>)),
-    ?assertMatch({_, _}, binary:match(Output, <<"Greater : Ordering">>)),
-    ?assertMatch({_, _}, binary:match(Output, <<"`+` is not defined on Coin">>)),
-    ?assertEqual(nomatch, binary:match(Output, <<"not a type declared">>)).
+    has(Output, <<"Coin(3) : Coin">>),
+    has(Output, <<"true : Bool">>),
+    has(Output, <<"Greater : Ordering">>),
+    has(Output, <<"`+` is not defined on Coin">>),
+    lacks(Output, <<"not a type declared">>).
 
 %% report §11.2: the terminal is the shell's, so an input that reads a
 %% line faults with the cause §11.2 gives and the shell goes on. A
@@ -4024,10 +4013,10 @@ input_reads_line_test_() ->
 
 input_reads_line() ->
     {0, Output} = line_session("Io.readLine()\n1 + 1\n"),
-    ?assertMatch({_, _}, binary:match(Output, <<"the shell holds the terminal; run the program with"
-                                                " ern run to give it the keyboard">>)),
-    ?assertMatch({_, _}, binary:match(Output, <<"2 : Int">>)),
-    ?assertEqual(nomatch, binary:match(Output, <<"Some(\"1 + 1\")">>)),
+    has(Output, <<"the shell holds the terminal; run the program with"
+                  " ern run to give it the keyboard">>),
+    has(Output, <<"2 : Int">>),
+    lacks(Output, <<"Some(\"1 + 1\")">>),
     Screen = pty(alone("../bin/ern shell"),
                  [{expect, "> "},
                   {send, hex("Io.readLine()\r")},
@@ -4035,8 +4024,8 @@ input_reads_line() ->
                   {send, hex("1 + 1\r")},
                   {expect, "2 : Int"},
                   {send, "04"}]),
-    ?assertMatch({_, _}, binary:match(Screen, <<"2 : Int">>)),
-    ?assertEqual(nomatch, binary:match(Screen, <<"already read as">>)).
+    has(Screen, <<"2 : Int">>),
+    lacks(Screen, <<"already read as">>).
 
 %% report §6.6, §11.2: an input whose value holds a reply is printed, and a
 %% `let` of one binds, as any other input. A regression test written after
@@ -4051,9 +4040,9 @@ reply_input() ->
                                 Take, "\n",
                                 "let x = ", Take, "\n",
                                 "1 + 1\n"]),
-    ?assertMatch({_, _}, binary:match(Output, <<"Stop : Req">>)),
-    ?assertMatch({_, _}, binary:match(Output, <<"x : Req">>)),
-    ?assertMatch({_, _}, binary:match(Output, <<"2 : Int">>)).
+    has(Output, <<"Stop : Req">>),
+    has(Output, <<"x : Req">>),
+    has(Output, <<"2 : Int">>).
 
 %% report §11.2, §5.4: a `let` at the prompt is a block `let`, so its
 %% pattern binds each name it holds, in the order written, `let _ = e`
@@ -4071,12 +4060,12 @@ pattern_let() ->
                                "let _ = 5\n"
                                "let Some(y) = Some(1)\n"
                                "let #(e, f) = #([], [])\n"),
-    ?assertMatch({_, _}, binary:match(Output, <<"> a : Int\nb : String\n> 2 : Int\n">>)),
-    ?assertMatch({_, _}, binary:match(Output, <<"n : String\ng : Int\np : P\n> 36 : Int\n">>)),
+    has(Output, <<"> a : Int\nb : String\n> 2 : Int\n">>),
+    has(Output, <<"n : String\ng : Int\np : P\n> 36 : Int\n">>),
     %% `let _ = 5` prints nothing and binds nothing
-    ?assertMatch({_, _}, binary:match(Output, <<"36 : Int\n> > ">>)),
-    ?assertMatch({_, _}, binary:match(Output, <<"a `let` pattern must be irrefutable">>)),
-    ?assertMatch({_, _}, binary:match(Output, <<"the types of e, f are not determined">>)).
+    has(Output, <<"36 : Int\n> > ">>),
+    has(Output, <<"a `let` pattern must be irrefutable">>),
+    has(Output, <<"the types of e, f are not determined">>).
 
 %% report §11.2 *Inputs*, Appendix E.17, E.21, G.1, G.7: where a later
 %% input or `:forget` ends the process of an input that bound a name, the
@@ -4112,10 +4101,10 @@ owned_said() ->
                      " Tcp.connect(\"127.0.0.1\", port, 1000)), fn(c) = #(1, c))\n"
                      "let f <- Fs.open(Path(\"/proc/cpuinfo\"), 1000)\n"
                      ":forget *\n"),
-    ?assertMatch({_, _}, binary:match(Output, <<"> l : Int\nTcp.listen ended with l\n"
-                                                "> t : Ets.Table(Int, Int)\n"
-                                                "> Ets.new ended with t\n">>)),
-    ?assertMatch({_, _}, binary:match(Output, <<"> a : Int\n> a rebound\n">>)),
+    has(Output, <<"> l : Int\nTcp.listen ended with l\n"
+                  "> t : Ets.Table(Int, Int)\n"
+                  "> Ets.new ended with t\n">>),
+    has(Output, <<"> a : Int\n> a rebound\n">>),
     %% each line as said, without the prompt line mode writes before it, and
     %% the proxy's site without its line
     Ended = lists:sort([re:replace(Line, "^> |(?<=Proxy\\.start):[0-9]+", "",
@@ -4174,29 +4163,29 @@ arrow_let() ->
                                "let r <- Some([])\n"
                                "let p <- Some(spawn(fn() = Clock.sleep(1)))\n"
                                "z\n"),
-    ?assertMatch({_, _}, binary:match(Output, <<"> x : Int\n> 2 : Int\n">>)),
-    ?assertMatch({_, _}, binary:match(Output, <<"> y : String\n> \"two\" : String\n">>)),
+    has(Output, <<"> x : Int\n> 2 : Int\n">>),
+    has(Output, <<"> y : String\n> \"two\" : String\n">>),
     %% no name bound on None or Left, which `it` names, and x stays 1
-    ?assertMatch({_, _}, binary:match(Output, <<"> 42 : Int\n> None : Optional(Int)\n"
-                                                "> None : Optional(Int)\n">>)),
-    ?assertMatch({_, _}, binary:match(Output, <<"> Left(\"no\") : Either(String, Int)\n"
-                                                "> Left(\"no\") : Either(String, Int)\n"
-                                                "> 1 : Int\n">>)),
+    has(Output, <<"> 42 : Int\n> None : Optional(Int)\n"
+                  "> None : Optional(Int)\n">>),
+    has(Output, <<"> Left(\"no\") : Either(String, Int)\n"
+                  "> Left(\"no\") : Either(String, Int)\n"
+                  "> 1 : Int\n">>),
     %% a `Left` whose type the input does not settle leaves `it`
-    ?assertMatch({_, _}, binary:match(Output, <<"> Left([]) : Either(List(a), Int)\n"
-                                                "`it` is unchanged: this input did not"
-                                                " determine the type of its value\n"
-                                                "> 1 : Int\n">>)),
-    ?assertMatch({_, _}, binary:match(Output, <<"> a : Int\nb : String\n> \"b\" : String\n">>)),
+    has(Output, <<"> Left([]) : Either(List(a), Int)\n"
+                  "`it` is unchanged: this input did not"
+                  " determine the type of its value\n"
+                  "> 1 : Int\n">>),
+    has(Output, <<"> a : Int\nb : String\n> \"b\" : String\n">>),
     %% `let _ <- Some(3)` binds none and prints nothing
-    ?assertMatch({_, _}, binary:match(Output, <<"\"b\" : String\n> > ">>)),
-    ?assertMatch({_, _}, binary:match(Output, <<"`<-` needs an Either or an Optional, not Int">>)),
-    ?assertMatch({_, _}, binary:match(Output, <<"a `let` pattern must be irrefutable">>)),
-    ?assertMatch({_, _}, binary:match(Output, <<"the type of r is not determined by this input;"
-                                                " it is List(a)">>)),
-    ?assertMatch({_, _}, binary:match(Output, <<"annotate the binding,"
-                                                " `let p : Address(T) <- ...`">>)),
-    ?assertMatch({_, _}, binary:match(Output, <<"unknown name z">>)).
+    has(Output, <<"\"b\" : String\n> > ">>),
+    has(Output, <<"`<-` needs an Either or an Optional, not Int">>),
+    has(Output, <<"a `let` pattern must be irrefutable">>),
+    has(Output, <<"the type of r is not determined by this input;"
+                  " it is List(a)">>),
+    has(Output, <<"annotate the binding,"
+                  " `let p : Address(T) <- ...`">>),
+    has(Output, <<"unknown name z">>).
 
 %% report §11.2, §3.9, §4.6, §8.6: a `let` at the prompt is a block `let`, so
 %% a lambda it binds is generalized, its effect variable with it, and runs,
@@ -4226,12 +4215,12 @@ effect_variable() ->
                                "f(2)\n"
                                "fn g() : Int receiving e = receive { _ -> 4 | after 5 -> 5 }\n"
                                ":type g\n"),
-    ?assertMatch({_, _}, binary:match(Output, <<"> 5 : Int\n">>)),
-    ?assertMatch({_, _}, binary:match(Output, <<"> h : () -> Unit receiving e+\n> x\n">>)),
-    ?assertMatch({_, _}, binary:match(Output, <<"> w : () -> Unit\n> w\n">>)),
-    ?assertMatch({_, _}, binary:match(Output, <<"> f : (Int) -> Int\n> 3 : Int\n">>)),
-    ?assertMatch({_, _}, binary:match(Output, <<"> g : () -> Int receiving e+\n"
-                                                "> g : () -> Int receiving e+\n">>)).
+    has(Output, <<"> 5 : Int\n">>),
+    has(Output, <<"> h : () -> Unit receiving e+\n> x\n">>),
+    has(Output, <<"> w : () -> Unit\n> w\n">>),
+    has(Output, <<"> f : (Int) -> Int\n> 3 : Int\n">>),
+    has(Output, <<"> g : () -> Int receiving e+\n"
+                  "> g : () -> Int receiving e+\n">>).
 
 %% report §11.2, §11.5: an input whose binding's type it does not settle is
 %% refused at the whole binding, and an address with its annotation, and
@@ -4245,7 +4234,7 @@ unsettled_binding() ->
     {0, Output} = line_session("fn kept(f : () -> Unit receiving m) : Address(m) = spawn(f)\n"
                                "let p = kept(fn() : Unit = Unit)\n"
                                "let q = spawn(fn() = receive { Some(_) -> Unit })\n"),
-    [?assertMatch({_, _}, binary:match(Output, Text))
+    [has(Output, Text)
      || Text <- [<<"  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n">>,
                  <<"annotate the binding, `let p : Address(T) = ...`\n">>,
                  <<"annotate the binding, `let q : Address(T) = ...`, or give the spawned"
@@ -4265,7 +4254,7 @@ lambda_let() ->
                                "same(1, 1)\n"
                                "same(fn() = 1, fn() = 2)\n"
                                "let xs = []\n"),
-    [?assertMatch({_, _}, binary:match(Output, Text))
+    [has(Output, Text)
      || Text <- [<<"> id : (a) -> a\n> #(1, \"a\") : #(Int, String)\n">>,
                  <<"> same : (a=, a=) -> Bool\n> true : Bool\n">>,
                  <<"does not support equality">>,
@@ -4284,7 +4273,7 @@ library_file() ->
         "../bin/ern build --source-root " ++ Dir ++ " --build-root " ++ Dir ++ " "
         ++ filename:join(Dir, "twice.ern")),
     {0, Output} = line_session(Dir, " " ++ filename:join(Dir, "twice.erc"), "Twice.of(21)\n"),
-    ?assertMatch({_, _}, binary:match(Output, <<"42 : Int">>)).
+    has(Output, <<"42 : Int">>).
 
 %% report §11.2, Appendix E.23: in the shell Os.arguments is the empty list,
 %% and Os.exit faults the input that calls it, and a process an input
@@ -4306,10 +4295,10 @@ shell_os() ->
     {0, Output} = ern_pty:sh(
         "HOME=" ++ Dir ++ " ERN_SEEN=yes ../bin/ern shell < "
         ++ filename:join(Dir, "in")),
-    ?assertMatch({_, _}, binary:match(Output, <<"[] : List(String)">>)),
-    ?assertMatch({_, _}, binary:match(Output, <<"fault: exited with status 2">>)),
-    ?assertMatch({_, _}, binary:match(Output, <<"faulted: exited with status 4">>)),
-    ?assertMatch({_, _}, binary:match(Output, <<"Some(\"yes\") : Optional(String)">>)).
+    has(Output, <<"[] : List(String)">>),
+    has(Output, <<"fault: exited with status 2">>),
+    has(Output, <<"faulted: exited with status 4">>),
+    has(Output, <<"Some(\"yes\") : Optional(String)">>).
 
 %% report §11.2, §8.1: a `main` that is not an entry point leaves the file
 %% without one, so it is loaded and nothing is spawned; `--main` naming it
@@ -4328,11 +4317,11 @@ non_entry_main() ->
         ++ filename:join(Dir, "main.ern")),
     Erc = filename:join(Dir, "main.erc"),
     {0, Output} = line_session(Dir, " " ++ Erc, "1 + 1\n"),
-    ?assertMatch({_, _}, binary:match(Output, <<"2 : Int">>)),
-    ?assertEqual(nomatch, binary:match(Output, <<"spawned">>)),
+    has(Output, <<"2 : Int">>),
+    lacks(Output, <<"spawned">>),
     {1, Refused} = line_session(Dir, " --main main " ++ Erc, "1 + 1\n"),
-    ?assertMatch({_, _}, binary:match(Refused, <<"Main.main is not an entry point: its type is"
-                                                 " () -> Int">>)).
+    has(Refused, <<"Main.main is not an entry point: its type is"
+                   " () -> Int">>).
 
 %% report §11.2: a holder of what an input bound is freed once nothing
 %% reads it, and kept while a declared function reads it; the names it
@@ -4346,7 +4335,7 @@ holders_freed() ->
     {0, Output} = line_session(["40 + 2\n", "fn f() : Int = it + 1\n", "let x = 7\n",
                                 [[integer_to_list(Index), "\n"] || Index <- lists:seq(1, 30)],
                                 "f()\n", "x\n", "it\n"]),
-    ?assertMatch({_, _}, binary:match(Output, <<"> 43 : Int\n> 7 : Int\n> 7 : Int">>)).
+    has(Output, <<"> 43 : Int\n> 7 : Int\n> 7 : Int">>).
 
 %% report §11.2, §6.10: a reload brings a version of a module as a unit of
 %% its own and unloads nothing, so a process of a previous version runs on
@@ -4377,12 +4366,12 @@ reload_keeps_previous_versions() ->
                                   write_source(Dir, "counter.ern", Counter(3)), ":reload\n",
                                   Get("first"), Get("Counter.service"), ":processes\n",
                                   ":faults\n"]),
-    ?assertMatch({_, _}, binary:match(Output, <<"> 1 : Int\n> 3 : Int\n">>)),
+    has(Output, <<"> 1 : Int\n> 3 : Int\n">>),
     listed(Output, <<"Counter$2.service:5 receiving\n"
                      "Counter$3.service:5 receiving\n"
                      "Counter.service:5 receiving\n">>),
-    ?assertMatch({_, _}, binary:match(Output, <<"no process has faulted">>)),
-    ?assertEqual(nomatch, binary:match(Output, <<"previous version is">>)).
+    has(Output, <<"no process has faulted">>),
+    lacks(Output, <<"previous version is">>).
 
 %% Appendix E.28, report §11.2: after a reload whose fix in a loop's callee
 %% gives the loop a hash of its own, Code.running of the loop at the prompt
@@ -4417,7 +4406,7 @@ reload_running_by_name() ->
                              write_source(Dir, "counter.ern",
                                           Counter(" | Reset", "2", "      | Reset -> count(0)\n")),
                              ":reload\n", Running]),
-    ?assertMatch({_, _}, binary:match(Output, <<"> Some(0) : Optional(Int)\n">>)),
+    has(Output, <<"> Some(0) : Optional(Int)\n">>),
     ?assertEqual([1, 0], answers(Output, 1)).
 
 %% report §11.2, §6.10: a reload reaches the session's declarations as it
@@ -4459,17 +4448,17 @@ reload_reaches_session_declarations() ->
                              "Address.callForever(p, fn(r) = Ask(reply = r))\n",
                              "shadowed()\n",
                              "broken()\n"]),
-    ?assertMatch({_, _}, binary:match(Output, <<"> 1 : Int\n">>)),
-    ?assertMatch({_, _}, binary:match(Output, <<"> Net.Shape, compiled again\n"
-                                                "input 2, compiled again\n">>)),
+    has(Output, <<"> 1 : Int\n">>),
+    has(Output, <<"> Net.Shape, compiled again\n"
+                  "input 2, compiled again\n">>),
     ?assertMatch({match, _}, re:run(Output, "input 5:1:[0-9]+: [^\n]*gone")),
-    ?assertMatch({_, _}, binary:match(Output, <<"broken went: input 5 no longer compiles\n"
-                                                "input 7, compiled again\n">>)),
-    ?assertEqual(nomatch, binary:match(Output, <<"input 3, compiled again">>)),
-    ?assertEqual(nomatch, binary:match(Output, <<"input 4, compiled again">>)),
+    has(Output, <<"broken went: input 5 no longer compiles\n"
+                  "input 7, compiled again\n">>),
+    lacks(Output, <<"input 3, compiled again">>),
+    lacks(Output, <<"input 4, compiled again">>),
     %% the new versions at the prompt, the process on its own, and the
     %% shadowing declaration as it was
-    ?assertMatch({_, _}, binary:match(Output, <<"> 2 : Int\n> 1 : Int\n> 7 : Int\n">>)),
+    has(Output, <<"> 2 : Int\n> 1 : Int\n> 7 : Int\n">>),
     ?assertMatch({match, _}, re:run(Output, "input 15:1:1: [^\n]*broken")).
 
 %% report §11.2, §2.5: a declaring input compiled again by a reload reads
@@ -4493,8 +4482,8 @@ reload_reads_names_in_holes() ->
                              write_source(Dir, "shape.ern", Shape(2)),
                              ":reload\n",
                              "told()\n"]),
-    ?assertMatch({_, _}, binary:match(Output, <<"input 3, compiled again\n">>)),
-    ?assertMatch({_, _}, binary:match(Output, <<"> \"count 2\" : String\n">>)).
+    has(Output, <<"input 3, compiled again\n">>),
+    has(Output, <<"> \"count 2\" : String\n">>).
 
 %% report §11.2, §6.9, §8.6: a spawn site of a reload's version carries the
 %% version's number, as its unit is named, so that `:processes` and the
@@ -4526,16 +4515,11 @@ reload_version_sites() ->
                                             ":reload\n:processes\n", Asked, ":quit\n"]),
     listed(Output, <<"> Counter$2.service:5 receiving\n"
                      "Counter.service:5 receiving\n">>),
-    [printed(Output, Line)
+    [has(Output, Line)
      || Line <- [<<"the end waits for 2 subscribers: Counter.service:5,"
                    " Counter$2.service:5\n">>,
                  <<"the subscriber Counter.service:5 answered\n">>,
                  <<"the subscriber Counter$2.service:5 answered\n">>]].
-
-%% Whether the session's Output holds Line: a failure carries Output whole,
-%% so that a red that comes under the full run's load alone is diagnosed.
-printed(Output, Line) ->
-    binary:match(Output, Line) =/= nomatch orelse erlang:error({not_printed, Line, Output}).
 
 %% Report §11.2, Appendix E.21: that the listing `:processes` wrote in Output
 %% holds Lines, in their order, Count times or at least once, the age and the
@@ -4623,23 +4607,22 @@ reload_keeps_the_type_checked_under() ->
                                             write_source(Dir, "counter.ern", Counter(true, 2)),
                                             ":reload\n",
                                             "{ send(c, Counter.Reset); 2 + 2 }\n"]),
-    Found = fun(Text) -> binary:match(Output, Text) =/= nomatch end,
-    ?assert(Found(<<"Counter, compiled again\ninput 5, compiled again\n"
-                    "Box changed: the binding b is of its previous version, $Input5$1.Box\n"
-                    "Counter.Msg changed: the bindings c, get and inc are"
-                    " of its previous version, Counter$1.Msg\n">>)),
-    ?assert(Found(<<"c : Address(Counter$1.Msg)\n">>)),
-    ?assert(Found(<<"inc : (Int) -> Counter$1.Msg\n">>)),
-    ?assert(Found(<<"n : Int\n">>)),
-    ?assert(Found(<<"expected Counter$1.Msg, found Counter.Msg">>)),
-    ?assert(Found(<<"b : $Input5$1.Box\n">>)),
+    has(Output, <<"Counter, compiled again\ninput 5, compiled again\n"
+                  "Box changed: the binding b is of its previous version, $Input5$1.Box\n"
+                  "Counter.Msg changed: the bindings c, get and inc are"
+                  " of its previous version, Counter$1.Msg\n">>),
+    has(Output, <<"c : Address(Counter$1.Msg)\n">>),
+    has(Output, <<"inc : (Int) -> Counter$1.Msg\n">>),
+    has(Output, <<"n : Int\n">>),
+    has(Output, <<"expected Counter$1.Msg, found Counter.Msg">>),
+    has(Output, <<"b : $Input5$1.Box\n">>),
     ?assertMatch({match, _}, re:run(Output, "> Box\\(<address\\.[0-9]+>\\) : Box\n")),
     Help = <<"Counter$1.Msg is of a previous version of Counter, which a reload replaced">>,
     ?assertEqual(2, length(binary:matches(Output, Help))),
     %% after the help the checker gave, where it gave one
-    ?assert(Found(<<"= help: the types differ at Counter.Msg and Counter$1.Msg; ", Help/binary>>)),
-    ?assert(Found(<<"> > 6 : Int\n">>)),
-    ?assert(Found(<<"> 1 : Int">>)),
+    has(Output, <<"= help: the types differ at Counter.Msg and Counter$1.Msg; ", Help/binary>>),
+    has(Output, <<"> > 6 : Int\n">>),
+    has(Output, <<"> 1 : Int">>),
     ?assertEqual(2, length(binary:matches(Output, <<"4 : Int">>))),
     ?assertEqual(2, length(binary:matches(Output, <<"changed: the binding">>))).
 
@@ -4660,10 +4643,10 @@ previous_type_named_whole() ->
     {0, Output} = source_root_session(Dir, [":load C\nlet x = C.Msg(1)\nlet y = C.M(1)\n",
                                             write_source(Dir, "c.ern", Types(" | N", " | Nm")),
                                             ":reload\nlet z : C.Msg = x\n"]),
-    ?assertMatch({_, _}, binary:match(Output, <<"expected C.Msg, found C$1.Msg">>)),
-    ?assertMatch({_, _}, binary:match(Output, <<"C$1.Msg is of a previous version of C, which a"
-                                                " reload replaced">>)),
-    ?assertEqual(nomatch, binary:match(Output, <<"C$1.M is of">>)).
+    has(Output, <<"expected C.Msg, found C$1.Msg">>),
+    has(Output, <<"C$1.Msg is of a previous version of C, which a"
+                  " reload replaced">>),
+    lacks(Output, <<"C$1.M is of">>).
 
 %% report §11.2: a reload that changes a type names the bindings of its
 %% previous version under `changed`, and one that no longer declares a type
@@ -4682,10 +4665,10 @@ previous_type_went() ->
                                   write_source(Dir, "shape.ern",
                                                "export type Vec = Vec(x : Int, y : Int)\n"),
                                   ":reload\n"]),
-    ?assertMatch({_, _}, binary:match(Output, <<"Shape.Gone went: the binding g is of its previous"
-                                                " version, Shape$1.Gone\n">>)),
-    ?assertMatch({_, _}, binary:match(Output, <<"Shape.Vec changed: the binding v is of its"
-                                                " previous version, Shape$1.Vec\n">>)).
+    has(Output, <<"Shape.Gone went: the binding g is of its previous"
+                  " version, Shape$1.Gone\n">>),
+    has(Output, <<"Shape.Vec changed: the binding v is of its"
+                  " previous version, Shape$1.Vec\n">>).
 
 %% report §11.2, §8.7: a previous version's type whose hash a later reload
 %% declares again is the current version's again wherever the session held
@@ -4733,15 +4716,15 @@ reload_brings_a_type_back() ->
     Again = <<"Counter, compiled again\n">>,
     [_, Second, Third] = binary:split(Output, Again, [global]),
     Help = <<"Counter$1.Msg is of a previous version of Counter, which a reload replaced">>,
-    ?assertMatch({_, _}, binary:match(Second, <<"expected Counter$1.Msg, found Counter.Msg">>)),
-    ?assertMatch({_, _}, binary:match(Second, Help)),
-    ?assertMatch({_, _}, binary:match(Third, <<"Counter.Msg changed: the binding d is of its"
-                                               " previous version, Counter$2.Msg\n">>)),
-    ?assertMatch({_, _}, binary:match(Third, <<"> c : Address(Counter.Msg)\n">>)),
-    ?assertMatch({_, _}, binary:match(Third, <<"> > 6 : Int\n">>)),
-    ?assertMatch({_, _}, binary:match(Third, <<"> d : Address(Counter$2.Msg)\n">>)),
-    ?assertEqual(nomatch, binary:match(Third, <<"Counter$1">>)),
-    ?assertEqual(nomatch, binary:match(Third, <<"which a reload replaced">>)).
+    has(Second, <<"expected Counter$1.Msg, found Counter.Msg">>),
+    has(Second, Help),
+    has(Third, <<"Counter.Msg changed: the binding d is of its"
+                 " previous version, Counter$2.Msg\n">>),
+    has(Third, <<"> c : Address(Counter.Msg)\n">>),
+    has(Third, <<"> > 6 : Int\n">>),
+    has(Third, <<"> d : Address(Counter$2.Msg)\n">>),
+    lacks(Third, <<"Counter$1">>),
+    lacks(Third, <<"which a reload replaced">>).
 
 %% report §11.2, Appendix H: a type declared again at the prompt with its
 %% hash unchanged is the type it was: a binding of the first declaration's
@@ -4764,11 +4747,11 @@ type_declared_again() ->
                                "send(p, C)\n"
                                ":type p\n"),
     [_, _, Same, Changed] = binary:split(Output, <<"> type Msg\n">>, [global]),
-    ?assertMatch({_, _}, binary:match(Same, <<"> p : Address(Msg)\n">>)),
-    ?assertEqual(nomatch, binary:match(Same, <<"input 5">>)),
-    ?assertMatch({_, _}, binary:match(Output, <<"got B\n">>)),
-    ?assertMatch({_, _}, binary:match(Changed, <<"expected $Input1.Msg, found Msg">>)),
-    ?assertMatch({_, _}, binary:match(Changed, <<"> p : Address($Input1.Msg)\n">>)).
+    has(Same, <<"> p : Address(Msg)\n">>),
+    lacks(Same, <<"input 5">>),
+    has(Output, <<"got B\n">>),
+    has(Changed, <<"expected $Input1.Msg, found Msg">>),
+    has(Changed, <<"> p : Address($Input1.Msg)\n">>).
 
 %% report §11.2: `:reload` names a module whose source the source root no
 %% longer holds where the session compiled it from that source, and never
@@ -4799,8 +4782,8 @@ reload_names_no_library() ->
                              ":reload\nUser.two()\n",
                              "Fs.remove(Path(\"", filename:join(Source, "other.ern"),
                              "\"), 2000)\n:reload\n"]),
-    ?assertMatch({_, _}, binary:match(Output, <<"User, compiled again\n> 2 : Int\n">>)),
-    ?assertEqual(nomatch, binary:match(Output, <<"holds no source of Lib">>)),
+    has(Output, <<"User, compiled again\n> 2 : Int\n">>),
+    lacks(Output, <<"holds no source of Lib">>),
     ?assertMatch({match, _}, re:run(Output, "no source has changed\nthe source root [^\n]* holds"
                                             " no source of Other\n")).
 
@@ -4826,11 +4809,11 @@ reload_takes_a_source_that_appears() ->
                              write_source(Source, "greet.ern",
                                           "export let greeting : String = \"the source root's\"\n"),
                              ":reload\nGreet.greeting\n"]),
-    ?assertMatch({_, _}, binary:match(Output, <<"Greet, from ",
-                                                (shown(Library, "greet.erc"))/binary,
-                                                "\n> \"the load path's\" : String\n">>)),
-    ?assertMatch({_, _}, binary:match(Output, <<"Greet, compiled again\n"
-                                                "> \"the source root's\" : String\n">>)).
+    has(Output, <<"Greet, from ",
+                  (shown(Library, "greet.erc"))/binary,
+                  "\n> \"the load path's\" : String\n">>),
+    has(Output, <<"Greet, compiled again\n"
+                  "> \"the source root's\" : String\n">>).
 
 %% report §11.2: a loaded module that uses what a reload changes, and has
 %% no source under the source root to be compiled again from, refuses the
@@ -4856,11 +4839,11 @@ reload_refused_for_a_sourceless_user() ->
                              write_source(Source, "dep.ern",
                                           "export fn answer() : String = \"five\"\n"),
                              ":reload\nUser.twice()\n"]),
-    ?assertMatch({_, _}, binary:match(Output, <<"User, from ", (shown(Library, "user.erc"))/binary,
-                                                "\n> 10 : Int\n">>)),
-    ?assertMatch({_, _}, binary:match(Output, <<"User uses what the reload changes, and the source"
-                                                " root holds no source of it\n"
-                                                "nothing was reloaded\n> 10 : Int\n">>)).
+    has(Output, <<"User, from ", (shown(Library, "user.erc"))/binary,
+                  "\n> 10 : Int\n">>),
+    has(Output, <<"User uses what the reload changes, and the source"
+                  " root holds no source of it\n"
+                  "nothing was reloaded\n> 10 : Int\n">>).
 
 %% report §11.2, §4.2: a file at a taken namespace is no module's source,
 %% and `:reload` passes it over: a `list.ern` that appears under the source
@@ -4878,9 +4861,9 @@ reload_passes_over_a_taken_namespace() ->
                                   write_source(Dir, "list.ern",
                                                "export fn size(list : List(Int)) : Int = 0\n"),
                                   ":reload\nGreet.count()\n"]),
-    ?assertMatch({_, _}, binary:match(Output, <<"> no source has changed\n> 3 : Int\n">>)),
+    has(Output, <<"> no source has changed\n> 3 : Int\n">>),
     ?assertEqual(2, length(binary:matches(Output, <<"> 3 : Int\n">>))),
-    ?assertEqual(nomatch, binary:match(Output, <<"list.ern">>)).
+    lacks(Output, <<"list.ern">>).
 
 %% report §11, §11.2: a job that looks for a module's source passes over a
 %% `.ern` under the source root that reaches a named pipe, so `:load` of
@@ -4895,8 +4878,8 @@ load_passes_over_a_pipe() ->
     ok = filelib:ensure_path(filename:join(Dir, "src")),
     [] = os:cmd("mkfifo " ++ filename:join(Dir, "src/fifo.ern")),
     {0, Output} = line_session_in(Dir, " --source-root src", ":load Fifo\n1 + 1\n"),
-    ?assertMatch({_, _}, binary:match(Output, <<"> no module Fifo under the source root src or on"
-                                                " the load path\n> 2 : Int\n">>)).
+    has(Output, <<"> no module Fifo under the source root src or on"
+                  " the load path\n> 2 : Int\n">>).
 
 %% report §11, §11.2: where a module's source has become a named pipe,
 %% which a module's source looked for passes over, `:load` loads the
@@ -4916,7 +4899,7 @@ load_compiled_beside_a_pipe() ->
     ok = file:delete(Source),
     [] = os:cmd("mkfifo " ++ Source),
     {0, Output} = line_session_in(Dir, " --source-root src", ":load Has\nHas.one()\n"),
-    ?assertMatch({_, _}, binary:match(Output, <<"> Has, from src/has.erc\n> 1 : Int\n">>)).
+    has(Output, <<"> Has, from src/has.erc\n> 1 : Int\n">>).
 
 %% report §11, §11.2: a module the session compiled from its source,
 %% whose source the session then makes a named pipe, has no source under
@@ -4939,10 +4922,10 @@ reload_passes_over_a_pipe() ->
                          "Os.run(Os.command(\"mkfifo\", [\"src/good.ern\"]), 2000)\n",
                          ":reload\nGood.one()\n"]),
     ?assertMatch({ok, #file_info{type = other}}, file:read_file_info(Source)),
-    ?assertMatch({_, _}, binary:match(Output, <<"> Good, compiled from src/good.ern\n">>)),
-    ?assertMatch({_, _}, binary:match(Output, <<"> no source has changed\n"
-                                                "the source root src holds no source of Good\n"
-                                                "> 1 : Int\n">>)).
+    has(Output, <<"> Good, compiled from src/good.ern\n">>),
+    has(Output, <<"> no source has changed\n"
+                  "the source root src holds no source of Good\n"
+                  "> 1 : Int\n">>).
 
 %% report §11.9, §11.2: the shell started in a root package finds a named
 %% package's namespace under that package's build, and a source under the
@@ -4982,18 +4965,18 @@ package_load() ->
                                ++ filename:join(Pkg, "src"),
                                ":load SlLeaf\nSlLeaf.hello()\n:reload\n:load SlOther\n"
                                ":load SlLeaf.Extra\n"),
-    ?assertMatch({_, _}, binary:match(Output, <<"SlLeaf, from ",
-                                                (shown(Build, "sl_leaf.erc"))/binary,
-                                                "\n> \"package\" : String\n"
-                                                "> no source has changed\n">>)),
-    ?assertEqual(nomatch, binary:match(Output, <<"stray">>)),
-    ?assertMatch({_, _}, binary:match(Output, <<"> no module SlOther under the source root ",
-                                                (shown(Pkg, "src"))/binary,
-                                                " or on the load path\n">>)),
-    ?assertMatch({_, _}, binary:match(Output, <<"> ", (shown(Pkg, "src/sl_leaf/extra.ern"))/binary,
-                                                ": SlLeaf.Extra is the package sl_leaf's, which ",
-                                                (shown(Pkg, "package.conf"))/binary,
-                                                " names; give sl_leaf another name\n">>)).
+    has(Output, <<"SlLeaf, from ",
+                  (shown(Build, "sl_leaf.erc"))/binary,
+                  "\n> \"package\" : String\n"
+                  "> no source has changed\n">>),
+    lacks(Output, <<"stray">>),
+    has(Output, <<"> no module SlOther under the source root ",
+                  (shown(Pkg, "src"))/binary,
+                  " or on the load path\n">>),
+    has(Output, <<"> ", (shown(Pkg, "src/sl_leaf/extra.ern"))/binary,
+                  ": SlLeaf.Extra is the package sl_leaf's, which ",
+                  (shown(Pkg, "package.conf"))/binary,
+                  " names; give sl_leaf another name\n">>).
 
 %% report §11.9, §11.2: the shell started in a root package refuses a
 %% compiled module at a named package's namespace, or under it, under a
@@ -5041,13 +5024,13 @@ package_load_found_elsewhere() ->
                     " names; give sf_leaf another name\n">>
               end,
     Leaf = Refused(Decoy, "sf_leaf.erc", <<"SfLeaf">>),
-    ?assertMatch({_, _}, binary:match(Output, <<"> ", Leaf/binary, "> ",
-                                                (Refused(filename:join(Pkg, "src"),
-                                                         "sf_leaf/inner.erc",
-                                                         <<"SfLeaf.Inner">>))/binary,
-                                                "> ", Leaf/binary,
-                                                "SfUser is not loaded, since it uses SfLeaf,"
-                                                " which failed\n">>)).
+    has(Output, <<"> ", Leaf/binary, "> ",
+                  (Refused(filename:join(Pkg, "src"),
+                           "sf_leaf/inner.erc",
+                           <<"SfLeaf.Inner">>))/binary,
+                  "> ", Leaf/binary,
+                  "SfUser is not loaded, since it uses SfLeaf,"
+                  " which failed\n">>).
 
 %% report §11.9, §11.2, §11.5: the shell started where the working
 %% directory holds no manifest takes the installation's package: `:load` of
@@ -5086,19 +5069,19 @@ installation_package_load() ->
                   fed("cd " ++ Work ++ " && " ++ alone(Tree ++ "/bin/ern shell"), Inputs)
               end,
     {0, Loaded} = Session(":load SiEpx\nSiEpx.hello()\n:load SiEpx.Inner\n"),
-    ?assertMatch({_, _}, binary:match(Loaded, <<"> SiEpx, from ", (list_to_binary(Build))/binary,
-                                                "/si_epx.erc\n> \"epx\" : String\n">>)),
-    ?assertMatch({_, _}, binary:match(Loaded, <<"> si_epx/inner.ern: SiEpx.Inner is the package"
-                                                " si_epx's, which ",
-                                                (list_to_binary(Package))/binary,
-                                                "/package.conf names; give si_epx another name,"
-                                                " or start the job in a directory that holds a"
-                                                " package.conf\n">>)),
+    has(Loaded, <<"> SiEpx, from ", (list_to_binary(Build))/binary,
+                  "/si_epx.erc\n> \"epx\" : String\n">>),
+    has(Loaded, <<"> si_epx/inner.ern: SiEpx.Inner is the package"
+                  " si_epx's, which ",
+                  (list_to_binary(Package))/binary,
+                  "/package.conf names; give si_epx another name,"
+                  " or start the job in a directory that holds a"
+                  " package.conf\n">>),
     ok = file:del_dir_r(Build),
     {0, Refused} = Session(":load SiEpx\n:load SiUser\n:load SiCaller\nSiEpx.hello()\n"),
     Ending = <<"; si_epx 0.3.0 is installed and not built; ern install builds it\n">>,
     Built = <<"no module SiEpx under the source root or on the load path">>,
-    [?assertMatch({_, _}, binary:match(Refused, <<"> ", Line/binary, Ending/binary>>))
+    [has(Refused, <<"> ", Line/binary, Ending/binary>>)
      || Line <- [<<"no module SiEpx under the source root . or on the load path">>,
                  <<"no module SiEpx, which SiUser uses, under the source root . or on the load"
                    " path">>,
@@ -5130,7 +5113,7 @@ package_reload() ->
                         ++ " build sl_main.ern"),
     {0, Output} = line_session_in(Dir, " sl_main.erc", ":reload\n:reload\n"),
     ?assertEqual(2, ern_pty:count(Output, <<"no source has changed\n">>)),
-    ?assertEqual(nomatch, binary:match(Output, <<"holds no source">>)).
+    lacks(Output, <<"holds no source">>).
 
 %% report §11.2, §11.9: the shell started in a root package with no
 %% `--source-root` takes the package's `src` as its source root, whether the
@@ -5157,15 +5140,15 @@ package_source_root() ->
     Loaded = <<"SsMain.Inner, compiled from src/ss_main/inner.ern\n"
                "SsMain, compiled from src/ss_main.ern\n> \"inner\" : String\n">>,
     {0, Inside} = line_session_in(Pkg, "", Inputs),
-    ?assertMatch({_, _}, binary:match(Inside, Loaded)),
+    has(Inside, Loaded),
     {0, Named} = line_session_in(Dir, " --package-dir pkg", Inputs),
-    ?assertMatch({_, _}, binary:match(Named, <<"SsMain.Inner, compiled from"
-                                               " pkg/src/ss_main/inner.ern\n"
-                                               "SsMain, compiled from pkg/src/ss_main.ern\n"
-                                               "> \"inner\" : String\n">>)),
+    has(Named, <<"SsMain.Inner, compiled from"
+                 " pkg/src/ss_main/inner.ern\n"
+                 "SsMain, compiled from pkg/src/ss_main.ern\n"
+                 "> \"inner\" : String\n">>),
     {0, Top} = line_session_in(Bare, "", ":load SsTop\nSsTop.word()\n"),
-    ?assertMatch({_, _}, binary:match(Top, <<"SsTop, compiled from ss_top.ern\n"
-                                             "> \"top\" : String\n">>)).
+    has(Top, <<"SsTop, compiled from ss_top.ern\n"
+               "> \"top\" : String\n">>).
 
 %% report §11.2, §11.9: a shell given a file with no `--source-root` takes
 %% as its source root the root package's `src` where it reads a manifest
@@ -5196,15 +5179,15 @@ file_source_root() ->
     Root = fun(Shown) -> <<"> no module Zz under the source root ", Shown/binary,
                            " or on the load path\n">> end,
     {0, Package} = line_session_in(Pkg, " build/fr_main.erc", Inputs),
-    ?assertMatch({_, _}, binary:match(Package, <<"> no source has changed\n">>)),
-    ?assertMatch({_, _}, binary:match(Package, Root(<<"src">>))),
+    has(Package, <<"> no source has changed\n">>),
+    has(Package, Root(<<"src">>)),
     {0, Namespace} = line_session_in(Bare, " src/fr_main.erc", Inputs),
-    ?assertMatch({_, _}, binary:match(Namespace, <<"> no source has changed\n">>)),
-    ?assertMatch({_, _}, binary:match(Namespace, Root(<<"src">>))),
+    has(Namespace, <<"> no source has changed\n">>),
+    has(Namespace, Root(<<"src">>)),
     {0, Working} = line_session_in(Bare, " elsewhere/fr_main.erc", Inputs),
-    ?assertMatch({_, _}, binary:match(Working, <<"> no source has changed\n"
-                                                "the source root . holds no source of FrMain\n">>)),
-    ?assertMatch({_, _}, binary:match(Working, Root(<<".">>))).
+    has(Working, <<"> no source has changed\n"
+                  "the source root . holds no source of FrMain\n">>),
+    has(Working, Root(<<".">>)).
 
 %% The refusal of a program's module of the library Ansi's namespace, its
 %% source or its compiled form File under Dir, which the library Markdown
@@ -5257,17 +5240,17 @@ load_hiding_a_library() ->
         source_root_session(Dir, "Ansi.mine()\n:load Ansi\n:load Json\nJson.parse(\"seven\")\n"
                                  ":load Ansi.Palette\nAnsi.Palette.name()\n"),
     Refusal = hides_ansi(Dir, "ansi.ern"),
-    ?assertMatch({_, _}, binary:match(Output, <<"unknown name Ansi.mine\n1 | Ansi.mine()\n"
-                                                "  | ^^^^^^^^^\n  | = help: ", Refusal/binary,
-                                                "\n">>)),
-    ?assertMatch({_, _}, binary:match(Output, <<"> ", Refusal/binary, "\n> ">>)),
-    ?assertEqual(nomatch, binary:match(Output, <<"expected">>)),
-    ?assertMatch({_, _}, binary:match(Output, <<"Json, compiled from ",
-                                                (shown(Dir, "json.ern"))/binary,
-                                                "\n> 5 : Int\n">>)),
-    ?assertMatch({_, _}, binary:match(Output, <<"Ansi.Palette, compiled from ",
-                                                (shown(Dir, "ansi/palette.ern"))/binary,
-                                                "\n> \"plain\" : String\n">>)).
+    has(Output, <<"unknown name Ansi.mine\n1 | Ansi.mine()\n"
+                  "  | ^^^^^^^^^\n  | = help: ", Refusal/binary,
+                  "\n">>),
+    has(Output, <<"> ", Refusal/binary, "\n> ">>),
+    lacks(Output, <<"expected">>),
+    has(Output, <<"Json, compiled from ",
+                  (shown(Dir, "json.ern"))/binary,
+                  "\n> 5 : Int\n">>),
+    has(Output, <<"Ansi.Palette, compiled from ",
+                  (shown(Dir, "ansi/palette.ern"))/binary,
+                  "\n> \"plain\" : String\n">>).
 
 %% report §11.1, §11.2: `:load` refuses a compiled form under the source
 %% root at such a namespace, with no source beside it, by its file, taken
@@ -5282,9 +5265,9 @@ load_form_hiding_a_library() ->
     ansi_form(Dir),
     {0, Output} = source_root_session(Dir, "Ansi.mine()\n:load Ansi\n1\n:load Markdown\n"),
     Refusal = hides_ansi(Dir, "ansi.erc"),
-    ?assertMatch({_, _}, binary:match(Output, <<"  | = help: ", Refusal/binary, "\n">>)),
-    ?assertMatch({_, _}, binary:match(Output, <<"> ", Refusal/binary, "\n> 1 : Int\n> ",
-                                                Refusal/binary, "\n">>)).
+    has(Output, <<"  | = help: ", Refusal/binary, "\n">>),
+    has(Output, <<"> ", Refusal/binary, "\n> 1 : Int\n> ",
+                  Refusal/binary, "\n">>).
 
 %% report §11.2, §11.1: a source that appears under the source root at the
 %% namespace of a module the session loaded from a library's build, `Ansi`,
@@ -5304,10 +5287,10 @@ reload_hiding_a_library() ->
                                           "export fn mine() : String = \"mine\"\n"),
                              ":reload\nString.size(Ansi.up(2))\n"]),
     Library = ern_tree:build("libs/ansi"),
-    ?assertMatch({_, _}, binary:match(Output, <<"Ansi, from ", (shown(Library, "ansi.erc"))/binary,
-                                                "\n> 4 : Int\n">>)),
-    ?assertMatch({_, _}, binary:match(Output, <<"> ", (hides_ansi(Dir, "ansi.ern"))/binary,
-                                                "\nnothing was reloaded\n> 4 : Int\n">>)).
+    has(Output, <<"Ansi, from ", (shown(Library, "ansi.erc"))/binary,
+                  "\n> 4 : Int\n">>),
+    has(Output, <<"> ", (hides_ansi(Dir, "ansi.ern"))/binary,
+                  "\nnothing was reloaded\n> 4 : Int\n">>).
 
 %% Under Dir, the root package `pkg`, which names the package `hs_server`,
 %% whose module, built, uses the library Base64, which no library uses; the
@@ -5352,8 +5335,8 @@ package_load_hiding() ->
     ok = file:write_file(filename:join(Pkg, "src/base64.ern"),
                          "export fn mine() : String = \"mine\"\n"),
     {0, Output} = package_session(Pkg, ":load Base64\n1\n"),
-    ?assertMatch({_, _}, binary:match(Output, <<"> ", (hides_base64(Pkg))/binary,
-                                                "\n> 1 : Int\n">>)).
+    has(Output, <<"> ", (hides_base64(Pkg))/binary,
+                  "\n> 1 : Int\n">>).
 
 %% report §11.2, §11.1, §11.9: a source that appears under the source root
 %% at the namespace of a module the session loaded from the library
@@ -5371,11 +5354,11 @@ package_reload_hiding() ->
                                                      "export fn mine() : String = \"mine\"\n"),
                                         ":reload\n", Encoded]),
     Library = ern_tree:build("libs/base64"),
-    ?assertMatch({_, _}, binary:match(Output, <<"Base64, from ",
-                                                (shown(Library, "base64.erc"))/binary,
-                                                "\n> \"aGk=\" : String\n">>)),
-    ?assertMatch({_, _}, binary:match(Output, <<"> ", (hides_base64(Pkg))/binary,
-                                                "\nnothing was reloaded\n> \"aGk=\" : String\n">>)).
+    has(Output, <<"Base64, from ",
+                  (shown(Library, "base64.erc"))/binary,
+                  "\n> \"aGk=\" : String\n">>),
+    has(Output, <<"> ", (hides_base64(Pkg))/binary,
+                  "\nnothing was reloaded\n> \"aGk=\" : String\n">>).
 
 %% report §11.2: `ern shell` given a program that uses Markdown, whose root
 %% holds a compiled form of a program's Ansi, refuses it before the prompt,
@@ -5419,8 +5402,8 @@ load_beside_a_module_hiding_a_library() ->
     forms(Dir, ["ansi.ern", "main.ern"]),
     {0, Output} = line_session(" " ++ filename:join(Dir, "main.erc"),
                                "Ansi.mine()\n:load Markdown\n"),
-    ?assertMatch({_, _}, binary:match(Output, <<"> \"mine\" : String\n> ",
-                                                (hides_ansi(Dir, "ansi.erc"))/binary, "\n">>)).
+    has(Output, <<"> \"mine\" : String\n> ",
+                  (hides_ansi(Dir, "ansi.erc"))/binary, "\n">>).
 
 %% Under Dir, the compiled forms of the sources Sources, each a file and its
 %% text, compiled together (forms/2); the sources of Kept are then written
@@ -5452,16 +5435,16 @@ load_a_forms_source() ->
                             {"main.ern", "export fn greet() : String = Util.name()\n"}],
                       ["util.ern"]),
     {0, Output} = source_root_session(Dir, ":load Main\nMain.greet()\n"),
-    ?assertMatch({_, _}, binary:match(Output, <<"> Util, compiled from ",
-                                                (shown(Dir, "util.ern"))/binary,
-                                                "\nMain, from ", (shown(Dir, "main.erc"))/binary,
-                                                "\n> \"util\" : String\n">>)),
+    has(Output, <<"> Util, compiled from ",
+                  (shown(Dir, "util.ern"))/binary,
+                  "\nMain, from ", (shown(Dir, "main.erc"))/binary,
+                  "\n> \"util\" : String\n">>),
     ok = file:write_file(filename:join(Dir, "util.ern"),
                          [Util, "\nexport fn other() : Int = 1\n"]),
     {0, Other} = source_root_session(Dir, ":load Main\nUtil.other()\n"),
-    ?assertMatch({_, _}, binary:match(Other, <<"> Main was compiled against another Util; build"
-                                               " Main again\n> ">>)),
-    ?assertMatch({_, _}, binary:match(Other, <<"unknown name Util.other">>)).
+    has(Other, <<"> Main was compiled against another Util; build"
+                 " Main again\n> ">>),
+    has(Other, <<"unknown name Util.other">>).
 
 %% report §11.1, §11.2: a source under the source root at the namespace of
 %% a library's module another library depends on is refused where `:load`
@@ -5478,18 +5461,16 @@ load_hiding_through_a_form() ->
     Library = ern_helpers:tmp("ern_load_hiding_library_"),
     ok = file:write_file(filename:join(Library, "ansi.ern"), Mine),
     {0, LibraryOutput} = source_root_session(Library, ":load Markdown\nMarkdown.parse(\"x\")\n"),
-    ?assertMatch({_, _},
-                 binary:match(LibraryOutput, <<"> ", (hides_ansi(Library, "ansi.ern"))/binary,
-                                               "\n> input 2:1:1: unknown name Markdown.parse\n">>)),
+    has(LibraryOutput, <<"> ", (hides_ansi(Library, "ansi.ern"))/binary,
+                         "\n> input 2:1:1: unknown name Markdown.parse\n">>),
     Markdown = ern_helpers:tmp("ern_load_hiding_markdown_"),
     ok = file:write_file(filename:join(Markdown, "ansi.ern"), Mine),
     ok = file:write_file(filename:join(Markdown, "main.ern"),
                          "export fn count(text : String) : Int =\n"
                          "    List.size(Markdown.parse(text))\n"),
     {0, MarkdownOutput} = source_root_session(Markdown, ":load Main\nMain.count(\"x\")\n"),
-    ?assertMatch({_, _}, binary:match(MarkdownOutput,
-                                      <<"> ", (hides_ansi(Markdown, "ansi.ern"))/binary, "\n"
-                                        "> input 2:1:1: unknown name Main.count\n">>)).
+    has(MarkdownOutput, <<"> ", (hides_ansi(Markdown, "ansi.ern"))/binary, "\n"
+                          "> input 2:1:1: unknown name Main.count\n">>).
 
 %% report §11.2, §11.5: a source that `:load` finds through a compiled form
 %% and that does not compile fails the load with the texts it fails its
@@ -5514,12 +5495,12 @@ load_a_forms_source_that_fails() ->
     [_Banner, Unchecked, UncheckedAlone, _Written, Unparsed, UnparsedAlone, Unknown | _] =
         binary:split(Output, <<"\n> ">>, [global]),
     Line = <<"\nMain is not loaded, since it uses Util, which failed">>,
-    ?assertMatch({_, _}, binary:match(Unchecked, shown(Dir, "util.ern"))),
+    has(Unchecked, shown(Dir, "util.ern")),
     ?assertEqual(<<UncheckedAlone/binary, Line/binary>>, Unchecked),
-    ?assertMatch({_, _}, binary:match(Unparsed, shown(Dir, "util.ern"))),
+    has(Unparsed, shown(Dir, "util.ern")),
     ?assertNotEqual(Unchecked, Unparsed),
     ?assertEqual(<<UnparsedAlone/binary, Line/binary>>, Unparsed),
-    ?assertMatch({_, _}, binary:match(Unknown, <<"unknown name Main.greet">>)).
+    has(Unknown, <<"unknown name Main.greet">>).
 
 %% report §11.2, §11.1: a source that `:load` finds through a compiled form
 %% is loaded by the same rule as the module it names, what it uses found
@@ -5540,12 +5521,12 @@ load_forms_sources_to_any_depth() ->
                             {"main.ern", "export fn greet() : String = Util.name()\n"}],
                       ["deeper.ern", "util.ern"]),
     {0, Output} = source_root_session(Dir, ":load Main\nMain.greet()\n"),
-    ?assertMatch({_, _}, binary:match(Output, <<"> Deeper, compiled from ",
-                                                (shown(Dir, "deeper.ern"))/binary,
-                                                "\nUtil, compiled from ",
-                                                (shown(Dir, "util.ern"))/binary,
-                                                "\nMain, from ", (shown(Dir, "main.erc"))/binary,
-                                                "\n> \"deeper\" : String\n">>)),
+    has(Output, <<"> Deeper, compiled from ",
+                  (shown(Dir, "deeper.ern"))/binary,
+                  "\nUtil, compiled from ",
+                  (shown(Dir, "util.ern"))/binary,
+                  "\nMain, from ", (shown(Dir, "main.erc"))/binary,
+                  "\n> \"deeper\" : String\n">>),
     Cycle = ern_helpers:tmp("ern_load_forms_cycle_"),
     Util = "export fn name() : String = \"util\"\n",
     forms_and_sources(Cycle, [{"util.ern", Util},
@@ -5554,8 +5535,8 @@ load_forms_sources_to_any_depth() ->
     ok = file:write_file(filename:join(Cycle, "util.ern"),
                          [Util, "\nexport fn again() : String = Main.greet()\n"]),
     {0, CycleOutput} = source_root_session(Cycle, ":load Main\nMain.greet()\n"),
-    ?assertMatch({_, _}, binary:match(CycleOutput, <<"> module cycle: Main, Util\n"
-                                                     "> input 2:1:1: unknown name Main.greet\n">>)).
+    has(CycleOutput, <<"> module cycle: Main, Util\n"
+                       "> input 2:1:1: unknown name Main.greet\n">>).
 
 %% report §11.2, §11.1: a module a reload loads for the first time through
 %% a compiled form is loaded as `:load` loads it, its source first: A's
@@ -5579,9 +5560,9 @@ reload_a_forms_source() ->
                                             write_source(Dir, "a.ern",
                                                          "export fn a() : String = B.b()\n"),
                                             ":reload\nA.a()\n"]),
-    ?assertMatch({_, _}, binary:match(Output, <<"> C, compiled from ",
-                                                (shown(Dir, "c.ern"))/binary,
-                                                "\nA, compiled again\n> \"c\" : String\n">>)).
+    has(Output, <<"> C, compiled from ",
+                  (shown(Dir, "c.ern"))/binary,
+                  "\nA, compiled again\n> \"c\" : String\n">>).
 
 %% report §11.1, §11.2: a source under the source root at the namespace of
 %% a library's module another library depends on is refused where
@@ -5605,11 +5586,11 @@ reload_hiding_through_a_form() ->
                                                          "export fn count(text : String) : Int =\n"
                                                          "    List.size(Markdown.parse(text))\n"),
                                             ":reload\nMain.count(\"x\")\n"]),
-    ?assertMatch({_, _}, binary:match(Output, <<"> ", (shown(Dir, "ansi.ern"))/binary,
-                                                ": Ansi hides the library Ansi, which the library"
-                                                " Markdown uses; give ansi another name\n"
-                                                "nothing was reloaded\n"
-                                                "> 0 : Int\n">>)).
+    has(Output, <<"> ", (shown(Dir, "ansi.ern"))/binary,
+                  ": Ansi hides the library Ansi, which the library"
+                  " Markdown uses; give ansi another name\n"
+                  "nothing was reloaded\n"
+                  "> 0 : Int\n">>).
 
 %% report §11.2, §11.1: a module that fails does not stop the others, and
 %% each module the load could not load for a module that failed is named
@@ -5636,12 +5617,12 @@ load_names_each_user_of_a_failed_module() ->
     ?assertMatch({0, _}, Parse),
     ?assert(Parse < Check),
     ?assertEqual(1, length(binary:matches(Answer, <<(shown(Dir, "c.ern"))/binary, ":1:">>))),
-    ?assertMatch({_, _}, binary:match(Answer, <<"\nB is not loaded, since it uses C, which failed"
-                                                "\nD is not loaded, since it uses C, which failed"
-                                                "\nA is not loaded, since it uses B, which"
-                                                " failed">>)),
-    ?assertEqual(nomatch, binary:match(Answer, <<"compiled from">>)),
-    ?assertMatch({_, _}, binary:match(Unknown, <<"unknown name A.a">>)).
+    has(Answer, <<"\nB is not loaded, since it uses C, which failed"
+                  "\nD is not loaded, since it uses C, which failed"
+                  "\nA is not loaded, since it uses B, which"
+                  " failed">>),
+    lacks(Answer, <<"compiled from">>),
+    has(Unknown, <<"unknown name A.a">>).
 
 %% report §11.2: a compiled form that uses a source that failed is not
 %% loaded, and a source that uses that form is not either, each named in a
@@ -5662,10 +5643,10 @@ load_names_users_through_a_form() ->
     {0, Output} = source_root_session(Dir, ":load Top\nTop.top()\n"),
     [_Banner, Answer, Unknown | _] = binary:split(Output, <<"\n> ">>, [global]),
     ?assertMatch({0, _}, binary:match(Answer, <<(shown(Dir, "util.ern"))/binary, ":1:">>)),
-    ?assertMatch({_, _}, binary:match(Answer, <<"\nMain is not loaded, since it uses Util, which"
-                                                " failed\nTop is not loaded, since it uses Main,"
-                                                " which failed">>)),
-    ?assertMatch({_, _}, binary:match(Unknown, <<"unknown name Top.top">>)).
+    has(Answer, <<"\nMain is not loaded, since it uses Util, which"
+                  " failed\nTop is not loaded, since it uses Main,"
+                  " which failed">>),
+    has(Unknown, <<"unknown name Top.top">>).
 
 %% report §11.2: where a module that a source uses is found and cannot be
 %% loaded, the cause's text answers, and the source has its line: A uses
@@ -5686,10 +5667,10 @@ load_answers_the_cause() ->
     {0, Output} = source_root_session(Dir, ":load A\n:load B\n"),
     Nowhere = <<"no module C, which B uses, under the source root ", (shown(Dir, ""))/binary,
                 " or on the load path\n">>,
-    ?assertMatch({_, _}, binary:match(Output, <<"> ", Nowhere/binary,
-                                                "A is not loaded, since it uses B, which failed\n"
-                                                "> ", Nowhere/binary, "> ">>)),
-    ?assertEqual(nomatch, binary:match(Output, <<"which is not there">>)).
+    has(Output, <<"> ", Nowhere/binary,
+                  "A is not loaded, since it uses B, which failed\n"
+                  "> ", Nowhere/binary, "> ">>),
+    lacks(Output, <<"which is not there">>).
 
 %% report §11.2, §11.5: where a source itself names a module found
 %% nowhere, its own diagnostic answers, which names the module, and not
@@ -5703,11 +5684,11 @@ load_a_source_naming_a_module_found_nowhere() ->
     Dir = ern_helpers:tmp("ern_load_nowhere_"),
     ok = file:write_file(filename:join(Dir, "a.ern"), "export fn a() : String = Zed.z()\n"),
     {0, Output} = source_root_session(Dir, ":load A\n"),
-    ?assertMatch({_, _}, binary:match(Output, <<"> ", (shown(Dir, "a.ern"))/binary,
-                                                ":1:26: no module Zed under the source root or"
-                                                " on the load path\n">>)),
-    ?assertEqual(nomatch, binary:match(Output, <<"no module Zed, which A uses">>)),
-    ?assertEqual(nomatch, binary:match(Output, <<"is not loaded">>)).
+    has(Output, <<"> ", (shown(Dir, "a.ern"))/binary,
+                  ":1:26: no module Zed under the source root or"
+                  " on the load path\n">>),
+    lacks(Output, <<"no module Zed, which A uses">>),
+    lacks(Output, <<"is not loaded">>).
 
 %% report §11.2, §11.1: a compiled form at the namespace of a library's
 %% module another library depends on is refused with the sources, before
@@ -5731,14 +5712,14 @@ load_refuses_a_hiding_form_first() ->
     ansi_form(Library),
     ok = file:write_file(filename:join(Source, "main.ern"), Uses),
     {0, Output} = source_root_session(Source, [Library], ":load Main\n1\n"),
-    ?assertMatch({_, _}, binary:match(Output, <<"> ", (hides_ansi(Library, "ansi.erc"))/binary,
-                                                "\n> 1 : Int\n">>)),
+    has(Output, <<"> ", (hides_ansi(Library, "ansi.erc"))/binary,
+                  "\n> 1 : Int\n">>),
     Beside = ern_helpers:tmp("ern_load_hiding_form_beside_"),
     ansi_form(Beside),
     ok = file:write_file(filename:join(Beside, "main.ern"), Uses),
     {0, BesideOutput} = source_root_session(Beside, ":load Main\n1\n"),
-    ?assertMatch({_, _}, binary:match(BesideOutput, <<"> ", (hides_ansi(Beside, "ansi.erc"))/binary,
-                                                      "\n> 1 : Int\n">>)),
+    has(BesideOutput, <<"> ", (hides_ansi(Beside, "ansi.erc"))/binary,
+                        "\n> 1 : Int\n">>),
     Pkg = base64_package(filename:join(Dir, "both")),
     ok = file:write_file(filename:join(Pkg, "src/base64.ern"),
                          "export fn mine() : String = \"mine\"\n"),
@@ -5748,10 +5729,9 @@ load_refuses_a_hiding_form_first() ->
     {0, BothOutput} = line_session(" --package-dir " ++ Pkg ++ " --source-root "
                                    ++ filename:join(Pkg, "src") ++ " --load-path " ++ Library,
                                    ":load Main\n1\n"),
-    ?assertMatch({_, _}, binary:match(BothOutput,
-                                      <<"> ", (hides_base64(Pkg))/binary, "\n",
-                                        (hides_ansi(Library, "ansi.erc"))/binary,
-                                        "\n> 1 : Int\n">>)).
+    has(BothOutput, <<"> ", (hides_base64(Pkg))/binary, "\n",
+                      (hides_ansi(Library, "ansi.erc"))/binary,
+                      "\n> 1 : Int\n">>).
 
 %% report §11.2: a compiled form refused as one compiled against another
 %% interface fails, and a source that uses it is named in a line of its
@@ -5773,10 +5753,10 @@ load_names_users_of_a_refused_form() ->
     ok = file:write_file(filename:join(Dir, "top.ern"),
                          "export fn top() : String = Main.greet()\n"),
     {0, Output} = source_root_session(Dir, ":load Top\nTop.top()\n"),
-    ?assertMatch({_, _}, binary:match(Output, <<"> Main was compiled against another Util; build"
-                                                " Main again\nTop is not loaded, since it uses"
-                                                " Main, which failed\n> ">>)),
-    ?assertMatch({_, _}, binary:match(Output, <<"unknown name Top.top">>)).
+    has(Output, <<"> Main was compiled against another Util; build"
+                  " Main again\nTop is not loaded, since it uses"
+                  " Main, which failed\n> ">>),
+    has(Output, <<"unknown name Top.top">>).
 
 %% report §11.2: a module a reload loads for the first time from its
 %% compiled form is refused as `:load` refuses it, compiled against
@@ -5804,10 +5784,10 @@ reload_names_users_of_a_refused_form() ->
                                                          "export fn a() : String ="
                                                          " Main.greet()\n"),
                                             ":reload\nA.a()\n"]),
-    ?assertMatch({_, _}, binary:match(Output, <<"> Main was compiled against another Util; build"
-                                                " Main again\nA is not loaded, since it uses"
-                                                " Main, which failed\nnothing was reloaded\n"
-                                                "> \"a\" : String\n">>)).
+    has(Output, <<"> Main was compiled against another Util; build"
+                  " Main again\nA is not loaded, since it uses"
+                  " Main, which failed\nnothing was reloaded\n"
+                  "> \"a\" : String\n">>).
 
 %% report §11.2, §11.1: a cycle is the failure of the modules in it,
 %% reported once, and a module that uses one of them is named in a line of
@@ -5827,10 +5807,10 @@ load_names_users_of_a_cycle() ->
                          [Util, "\nexport fn again() : String = Main.greet()\n"]),
     ok = file:write_file(filename:join(Dir, "top.ern"), "export fn top() : String = Util.name()\n"),
     {0, Output} = source_root_session(Dir, ":load Top\nTop.top()\n"),
-    ?assertMatch({_, _}, binary:match(Output, <<"> module cycle: Main, Util\n"
-                                                "Top is not loaded, since it uses Util, which"
-                                                " failed\n> input 2:1:1: unknown name"
-                                                " Top.top\n">>)).
+    has(Output, <<"> module cycle: Main, Util\n"
+                  "Top is not loaded, since it uses Util, which"
+                  " failed\n> input 2:1:1: unknown name"
+                  " Top.top\n">>).
 
 %% report §11.2: a reload reports a module that fails, and one that uses a
 %% module that failed, as `:load` reports it: A's changed source uses B, a
@@ -5849,9 +5829,9 @@ reload_names_users_of_a_failed_module() ->
                                             write_source(Dir, "a.ern",
                                                          "export fn a() : Int = B.b()\n"),
                                             ":reload\nA.a()\n"]),
-    ?assertMatch({_, _}, binary:match(Output, <<"\nB is not loaded, since it uses C, which failed\n"
-                                                "A is not loaded, since it uses B, which failed\n"
-                                                "nothing was reloaded\n> 1 : Int\n">>)),
+    has(Output, <<"\nB is not loaded, since it uses C, which failed\n"
+                  "A is not loaded, since it uses B, which failed\n"
+                  "nothing was reloaded\n> 1 : Int\n">>),
     ?assertEqual(1, length(binary:matches(Output, <<(shown(Dir, "c.ern"))/binary, ":1:">>))).
 
 %% report §11.2: `:load` answers a line for the module it names and for
@@ -5881,12 +5861,12 @@ load_and_reload_answer_lines() ->
                                                     "export fn a() : Int ="
                                                     " B.b() + Other.other()\n"),
                                        ":reload\nA.a()\n"]),
-    ?assertMatch({_, _}, binary:match(Output, <<"> C, compiled from ",
-                                                (shown(Source, "c.ern"))/binary,
-                                                "\n> A, compiled from ">>)),
-    ?assertMatch({_, _}, binary:match(Output, <<"> B, compiled from ",
-                                                (shown(Source, "b.ern"))/binary,
-                                                "\nA, compiled again\n> 6 : Int\n">>)).
+    has(Output, <<"> C, compiled from ",
+                  (shown(Source, "c.ern"))/binary,
+                  "\n> A, compiled from ">>),
+    has(Output, <<"> B, compiled from ",
+                  (shown(Source, "b.ern"))/binary,
+                  "\nA, compiled again\n> 6 : Int\n">>).
 
 %% report §11.1, §11.2: a module that uses, through the load path, a module
 %% that uses it is a cycle, which `:load` refuses as `ern build` refuses
@@ -5920,7 +5900,7 @@ load_path_cycle() ->
     {0, Output} = source_root_session(Source, [Library, Build],
                                       ":load A\nA.four()\n:load B\nB.eight()\n1 + 1\n"),
     ?assertEqual(2, length(binary:matches(Output, <<"> module cycle: A, B\n">>))),
-    [?assertMatch({_, _}, binary:match(Output, Text))
+    [has(Output, Text)
      || Text <- [<<"unknown name A.four">>, <<"unknown name B.eight">>, <<"> 2 : Int">>]].
 
 %% report §11.2, §8.4: `ern shell --libs-dir dir` adds the `ebin` of each
@@ -5941,7 +5921,7 @@ libs_dir_in_the_shell() ->
     {0, Output} = line_session(" --libs-dir " ++ filename:join(Dir, "lib"),
                                "foreign fn twice(n : Int) : Int ="
                                " \"ern_shell_libs_helper:twice/1\"\ntwice(21)\n"),
-    ?assertMatch({_, _}, binary:match(Output, <<"> 42 : Int\n">>)).
+    has(Output, <<"> 42 : Int\n">>).
 
 %% report §11.2, Appendix G: a shell's load path ends with the build of
 %% each library of the toolchain's own, so that `:load Json`, a library
@@ -5954,9 +5934,9 @@ libraries_in_the_shell() ->
     Dir = ern_helpers:tmp("ern_libraries_"),
     {0, Output} = line_session_in(Dir, "",
                                   ":load Json\nJson.format(Json.Array([Json.Integer(1)]))\n"),
-    ?assertMatch({_, _}, binary:match(Output, <<"> Json, from ">>)),
-    ?assertMatch({_, _}, binary:match(Output, <<"build/libs/json/json.erc\n">>)),
-    ?assertMatch({_, _}, binary:match(Output, <<"> \"[1]\\n\" : String\n">>)).
+    has(Output, <<"> Json, from ">>),
+    has(Output, <<"build/libs/json/json.erc\n">>),
+    has(Output, <<"> \"[1]\\n\" : String\n">>).
 
 %% report §4.4, §11.4: the shell's two mailbox types its entry points
 %% receive, `ShellMsg` and `LocalMsg`, are exported as abstract types, so
@@ -5967,12 +5947,12 @@ mailbox_types_documented_test_() ->
 
 mailbox_types_documented() ->
     {0, Page} = ern_pty:sh("../bin/ern doc ../src/shell/ernest/shell.ern"),
-    [?assertMatch({_, _}, binary:match(Page, <<"## Ernest.Shell.", Name/binary, "\n\n```ernest\n"
-                                               "abstract type ", Name/binary, "\n```\n\n",
-                                               About/binary>>))
+    [has(Page, <<"## Ernest.Shell.", Name/binary, "\n\n```ernest\n"
+                 "abstract type ", Name/binary, "\n```\n\n",
+                 About/binary>>)
      || {Name, About} <- [{<<"ShellMsg">>, <<"What the session is told (report ">>},
                           {<<"LocalMsg">>, <<"What the local half is told,">>}]],
-    ?assertEqual(nomatch, binary:match(Page, [<<"Typed(">>, <<"Attached(">>])).
+    lacks(Page, [<<"Typed(">>, <<"Attached(">>]).
 
 %% report §11.2: the commands the list of its part *Commands* names are the
 %% shell's own list, `Ernest.Shell.Command.commands`, each once; a mirror, a
@@ -6033,8 +6013,8 @@ fault_subscriber() ->
     [?assertMatch({match, _}, re:run(Output, Stamp ++ Line ++ "$", [multiline]))
      || Line <- ["the process of \\$Session1\\.input 4:1 faulted, restarted: division by zero",
                  "the process of \\$Session1\\.input 4:1 faulted: division by zero"]],
-    ?assertMatch({_, _}, binary:match(Output, <<"Bad.boom:2 faulted">>)),
-    ?assertEqual(nomatch, binary:match(Output, <<"Ernest.Shell.load">>)).
+    has(Output, <<"Bad.boom:2 faulted">>),
+    lacks(Output, <<"Ernest.Shell.load">>).
 
 %% report §11.2, §7.3, Appendix E.21: an input that faults answers with
 %% `fault:` and its cause, and beneath them its trace, a frame a line
@@ -6071,8 +6051,8 @@ site_escaped() ->
                       " monitor(Process.fromAddress(forged), fn(down) = down);",
                       " receive { down -> down.site } }\n",
                       "1 + 1\n"]),
-    ?assertMatch({_, _}, binary:match(Output, <<"a\\nb faulted: boom">>)),
-    ?assertEqual(nomatch, binary:match(Output, <<"a\nb faulted">>)).
+    has(Output, <<"a\\nb faulted: boom">>),
+    lacks(Output, <<"a\nb faulted">>).
 
 %% report §11.2: `:set rows n` gives the live region n rows, which `:set`
 %% shows among the settings, and `output` names no setting, `:output`
@@ -6085,8 +6065,8 @@ set_rows_test_() ->
 
 set_rows() ->
     {0, Output} = line_session(":set rows 3\n:set\n:set output 3\n"),
-    ?assertMatch({_, _}, binary:match(Output, <<"length 100\nrows 3\ntiming off\n">>)),
-    ?assertMatch({_, _}, binary:match(Output, <<":set takes depth, length, rows or timing">>)).
+    has(Output, <<"length 100\nrows 3\ntiming off\n">>),
+    has(Output, <<":set takes depth, length, rows or timing">>).
 
 %% report §4.2, §11.2: at the prompt a qualified name unknown under the
 %% namespace of a loaded module that hides a library's has the help that
@@ -6109,12 +6089,12 @@ library_hidden_help() ->
                                  " Json; give it another name to reach the library's\n"])
            end,
     {0, Unloaded} = line_session_in(Lib, "", "Json.Pretty.nosuch\n"),
-    ?assertMatch({_, _}, binary:match(Unloaded, <<"  | = help: :load Json puts it in scope\n">>)),
+    has(Unloaded, <<"  | = help: :load Json puts it in scope\n">>),
     {0, Loaded} = line_session_in(Lib, "", ":load Json\nJson.encode\nJson.Pretty.nosuch\n"),
     ?assertEqual(2, length(binary:matches(Loaded, Help("json.ern")))),
     ok = file:delete(filename:join(Lib, "json.ern")),
     {0, Compiled} = line_session_in(Dir, " --load-path lib", ":load Json\nJson.encode\n"),
-    ?assertMatch({_, _}, binary:match(Compiled, Help("lib/json.erc"))).
+    has(Compiled, Help("lib/json.erc")).
 
 %% report §11.2: `:load` refuses a compiled form on the load path that
 %% holds another module than its path names as `ern run` refuses it,
@@ -6133,8 +6113,8 @@ held_another() ->
                                ":load Geo.Shape\n:browse Geo.Shape\n"),
     Refusal = list_to_binary(ern_build:shown(Misplaced) ++ " holds Extra.Thing, not Geo.Shape;"
                              " remove it, and build Geo.Shape from its source root\n"),
-    ?assertMatch({_, _}, binary:match(Output, <<"> ", Refusal/binary>>)),
-    ?assertEqual(nomatch, binary:match(Output, <<"double">>)).
+    has(Output, <<"> ", Refusal/binary>>),
+    lacks(Output, <<"double">>).
 
 %% Under Dir, a load path lp/ whose geo/shape.erc, answered, is the
 %% compiled form of Extra.Thing, built from Dir's src/.
@@ -6163,8 +6143,8 @@ held_another_help() ->
     _ = held_another_on(Dir),
     {0, Output} = line_session(" --load-path " ++ Dir ++ "/lp",
                                "Geo.Shape.double(1)\n:doc Geo.Shape.double\n"),
-    ?assertMatch({_, _}, binary:match(Output, <<"Geo.Shape.double">>)),
-    ?assertEqual(nomatch, binary:match(Output, <<"puts it in scope">>)).
+    has(Output, <<"Geo.Shape.double">>),
+    lacks(Output, <<"puts it in scope">>).
 
 %% report §11.2, §11.4, §4.5: `:doc` of a member of a module's type shows it
 %% as the module's page shows it, headed by its form with each operand
@@ -6185,9 +6165,9 @@ member_doc() ->
                           "export fn Point.compare(left : Point, right : Point) : Ordering =\n",
                           "    compare(left.x, right.x)\n"]),
     {0, Output} = source_root_session(Dir, ":load Shape\n:doc Shape.Point.compare\n"),
-    ?assertMatch({_, _}, binary:match(Output, <<"> compare(Shape.Point, Shape.Point)\n\n"
-                                                "    compare(left, right) : Ordering\n\n"
-                                                "Orders two points by x.">>)).
+    has(Output, <<"> compare(Shape.Point, Shape.Point)\n\n"
+                  "    compare(left, right) : Ordering\n\n"
+                  "Orders two points by x.">>).
 
 %% report §11.2: what a `let` at the prompt binds is documented by its name
 %% and its type, a function value having no parameters a declaration
@@ -6200,8 +6180,8 @@ shadowing_let_documented_test_() ->
 
 shadowing_let_documented() ->
     {0, Output} = line_session("let kill = fn(x : Int) = x + 1\n:doc kill\n"),
-    ?assertMatch({_, _}, binary:match(Output, <<"> kill\n\n    kill : (Int) -> Int\n">>)),
-    ?assertEqual(nomatch, binary:match(Output, <<"process">>)).
+    has(Output, <<"> kill\n\n    kill : (Int) -> Int\n">>),
+    lacks(Output, <<"process">>).
 
 %% report §11.2: a name of a module whose `:load` was refused is answered
 %% with the refusal's first line, and not with the `:load` just refused,
@@ -6219,11 +6199,11 @@ refused_load_help() ->
                                             write_source(Dir, "settings.ern",
                                                          "export let limit : Int = 3\n"),
                                             ":load Settings\nSettings.limit\n"]),
-    ?assertMatch({_, _}, binary:match(Output, <<"help: :load Settings was refused:"
-                                                " Settings.limit:1 faulted: division by zero;"
-                                                " nothing was loaded\n">>)),
-    ?assertEqual(nomatch, binary:match(Output, <<"puts it in scope">>)),
-    ?assertMatch({_, _}, binary:match(Output, <<"> 3 : Int\n">>)).
+    has(Output, <<"help: :load Settings was refused:"
+                  " Settings.limit:1 faulted: division by zero;"
+                  " nothing was loaded\n">>),
+    lacks(Output, <<"puts it in scope">>),
+    has(Output, <<"> 3 : Int\n">>).
 
 %% report §11.2, §12.1: the shell shows each byte a program writes that is
 %% not UTF-8 as U+FFFD, a character cut across two writes whole, and text
@@ -6235,9 +6215,9 @@ shown_bytes() ->
     {0, Output} = fed(alone("LANG=C ../bin/ern shell"),
                       "Io.write(<<104, 255, 105, 10>>)\nIo.write(<<195>>)\n"
                       "Io.write(<<169, 10>>)\nIo.println(\"h\\u{e9}\")\n"),
-    ?assertMatch({_, _}, binary:match(Output, <<"h", 16#fffd/utf8, "i\n">>)),
-    ?assertMatch({_, _}, binary:match(Output, <<"> ", 16#e9/utf8, "\n">>)),
-    ?assertMatch({_, _}, binary:match(Output, <<"h", 16#e9/utf8, "\n">>)).
+    has(Output, <<"h", 16#fffd/utf8, "i\n">>),
+    has(Output, <<"> ", 16#e9/utf8, "\n">>),
+    has(Output, <<"h", 16#e9/utf8, "\n">>).
 
 %% report §9, §11.2: `:doc` finds a prelude name's documentation, a
 %% function, a type, and a value, and still finds an operation
@@ -6251,15 +6231,13 @@ prelude_doc_test_() ->
 
 prelude_doc() ->
     {0, Output} = line_session(":doc monitor\n:doc Down\n:doc restarting\n:doc Int.compare\n"),
-    ?assertMatch({_, _},
-                 binary:match(Output, <<"> monitor\n\n    monitor(process : Process, wrap : ">>)),
-    ?assertMatch({_, _},
-                 binary:match(Output, <<"type Down = Down(process : Process, reason : Reason">>)),
-    ?assertMatch({_, _}, binary:match(Output, <<"> restarting\n">>)),
-    ?assertMatch({_, _}, binary:match(Output, <<"> compare(Int, Int)\n\n"
-                                                "    compare(left, right) : Ordering\n">>)),
-    ?assertEqual(nomatch, binary:match(Output, <<"Int.compare(">>)),
-    ?assertEqual(nomatch, binary:match(Output, <<"no documentation">>)).
+    has(Output, <<"> monitor\n\n    monitor(process : Process, wrap : ">>),
+    has(Output, <<"type Down = Down(process : Process, reason : Reason">>),
+    has(Output, <<"> restarting\n">>),
+    has(Output, <<"> compare(Int, Int)\n\n"
+                  "    compare(left, right) : Ordering\n">>),
+    lacks(Output, <<"Int.compare(">>),
+    lacks(Output, <<"no documentation">>).
 
 %% report §11.2, §11.5: an input that is one name has its type printed as
 %% the declaration writes it, under the declaration's variable names, asked
@@ -6272,12 +6250,10 @@ one_name_type_test_() ->
 one_name_type() ->
     {0, Output} = line_session(":type Io.readLine\n:type spawn\nIo.readLine\n"
                                ":type List.map([1], fn(x) = x)\n"),
-    ?assertMatch({_, _},
-                 binary:match(Output, <<"Io.readLine : () -> Optional(String)\n">>)),
-    ?assertMatch({_, _},
-                 binary:match(Output, <<"spawn : (() -> Unit receiving n) -> Address(n)\n">>)),
-    ?assertMatch({_, _}, binary:match(Output, <<"<function> : () -> Optional(String)\n">>)),
-    ?assertMatch({_, _}, binary:match(Output, <<"List.map([1], fn(x) = x) : List(Int)\n">>)).
+    has(Output, <<"Io.readLine : () -> Optional(String)\n">>),
+    has(Output, <<"spawn : (() -> Unit receiving n) -> Address(n)\n">>),
+    has(Output, <<"<function> : () -> Optional(String)\n">>),
+    has(Output, <<"List.map([1], fn(x) = x) : List(Int)\n">>).
 
 %% report §11.5, §11.2: a prelude type a session's type hides prints as
 %% `Prelude.x`, in a diagnostic and in `:type`, and the session's plain. A
@@ -6290,9 +6266,8 @@ session_hides_a_prelude_type() ->
                                "let x : Int = Prelude.Some(1)\n"
                                "fn f(o : Prelude.Optional(Int)) : Optional(Int) = Nothing\n"
                                ":type f\n"),
-    ?assertMatch({_, _}, binary:match(Output, <<"expected Int, found Prelude.Optional(Int)\n">>)),
-    ?assertMatch({_, _},
-                 binary:match(Output, <<"f : (Prelude.Optional(Int)) -> Optional(Int)\n">>)).
+    has(Output, <<"expected Int, found Prelude.Optional(Int)\n">>),
+    has(Output, <<"f : (Prelude.Optional(Int)) -> Optional(Int)\n">>).
 
 %% report §11.2, §3.11: `:type` of one of the five primitives prints
 %% `a primitive: called where it is named` on a second line, and of
@@ -6307,15 +6282,12 @@ primitive_type() ->
                                ":type Code.running\n:type spawn\n"
                                "fn f() : Unit = Unit\n:type Peer.spawn(\"p\", f, 10)\n"),
     ?assertEqual(4, ern_pty:count(Output, <<"\na primitive: called where it is named\n">>)),
-    ?assertMatch({_, _},
-                 binary:match(Output, <<"Code.running : (a) -> List(Address(m))\n"
-                                        "a primitive: called where it is named; a is the name"
-                                        " of a top-level `fn` and m its mailbox type\n">>)),
-    ?assertMatch({_, _},
-                 binary:match(Output, <<"spawn : (() -> Unit receiving n) -> Address(n)\n> ">>)),
-    ?assertMatch({_, _},
-                 binary:match(Output, <<"Peer.spawn(\"p\", f, 10) : Either(Io.Error,"
-                                        " Address(Never))\n> ">>)).
+    has(Output, <<"Code.running : (a) -> List(Address(m))\n"
+                  "a primitive: called where it is named; a is the name"
+                  " of a top-level `fn` and m its mailbox type\n">>),
+    has(Output, <<"spawn : (() -> Unit receiving n) -> Address(n)\n> ">>),
+    has(Output, <<"Peer.spawn(\"p\", f, 10) : Either(Io.Error,"
+                  " Address(Never))\n> ">>).
 
 %% report §11.2, §11.4: every name that completes after `:doc` has
 %% documentation. A constructor's is its type's, the prelude's, the
@@ -6346,24 +6318,24 @@ doc_every_name() ->
                              ":doc Tcp.ListenerMsg\n",
                              ":doc Some\n", ":doc Fs\n", ":load M\n", ":doc M.Red\n",
                              ":doc M\n", ":load Net.Http\n", ":doc Net\n", ":doc List\n"]),
-    ?assertEqual(nomatch, binary:match(Output, <<"no documentation">>)),
-    ?assertEqual(nomatch, binary:match(Output, <<"Input">>)),
-    ?assertMatch({_, _}, binary:match(Output, <<"> zeta\n\n    zeta : Int\n">>)),
-    ?assertMatch({_, _}, binary:match(Output, <<"> sz\n\n    sz(count : Int) : Int\n">>)),
-    ?assertMatch({_, _}, binary:match(Output, <<"> Tree\n\n    type Tree = Leaf">>)),
-    ?assertMatch({_, _}, binary:match(Output, <<"> Tcp.ListenerMsg\n">>)),
-    ?assertMatch({_, _}, binary:match(Output, <<"> Optional\n">>)),
-    ?assertMatch({_, _}, binary:match(Output, <<"> Ernest module Fs\n">>)),
-    ?assertMatch({_, _}, binary:match(Output, <<"> M.Color\n\n    type Color = Red | Green"
-                                                "\n\nA color.">>)),
-    ?assertMatch({_, _}, binary:match(Output, <<"> Ernest module M\n\n*Since 0.1.0.*\n\n"
-                                                "A little module.">>)),
+    lacks(Output, <<"no documentation">>),
+    lacks(Output, <<"Input">>),
+    has(Output, <<"> zeta\n\n    zeta : Int\n">>),
+    has(Output, <<"> sz\n\n    sz(count : Int) : Int\n">>),
+    has(Output, <<"> Tree\n\n    type Tree = Leaf">>),
+    has(Output, <<"> Tcp.ListenerMsg\n">>),
+    has(Output, <<"> Optional\n">>),
+    has(Output, <<"> Ernest module Fs\n">>),
+    has(Output, <<"> M.Color\n\n    type Color = Red | Green"
+                  "\n\nA color.">>),
+    has(Output, <<"> Ernest module M\n\n*Since 0.1.0.*\n\n"
+                  "A little module.">>),
     %% a namespace lists what it holds, and a type that is a module too
     %% shows both
-    ?assertMatch({_, _}, binary:match(Output, <<"> namespace Net\n\n">>)),
-    ?assertMatch({_, _}, binary:match(Output, <<"`Net.Http.get : () -> Int`">>)),
-    ?assertMatch({_, _}, binary:match(Output, <<"    type List(a)">>)),
-    ?assertMatch({_, _}, binary:match(Output, <<"\nErnest module List\n">>)).
+    has(Output, <<"> namespace Net\n\n">>),
+    has(Output, <<"`Net.Http.get : () -> Int`">>),
+    has(Output, <<"    type List(a)">>),
+    has(Output, <<"\nErnest module List\n">>).
 
 %% report §11.2, §6.9: a spawn site in the session is written as the
 %% session writes names, under its namespace, `$Session1.input 5:1` in an
@@ -6382,10 +6354,10 @@ session_names() ->
                                 "fn start() : Address(Int) = spawn(fn() = ", Wait,
                                 ")\n", "start()\n", "spawn(fn() = ", Wait, ")\n",
                                 ":processes\n"]),
-    ?assertMatch({_, _}, binary:match(Output, <<"> 1 : Int\n">>)),
+    has(Output, <<"> 1 : Int\n">>),
     listed(Output, <<"$Session1.input 5:1 receiving\n"
                      "$Session1.start:1 receiving\n">>),
-    ?assertEqual(nomatch, binary:match(Output, <<"Input">>)).
+    lacks(Output, <<"Input">>).
 
 %% report §11.2: text that is typed and not run makes no name the host
 %% keeps: a `Tab`, a `.` before one, a `Shift-Tab`, and a command given a
@@ -6442,13 +6414,13 @@ output_to_a_pipe() ->
                                          ":browse Zqxunmet\n:load Zqxunmet\n1 + 1\n"]),
     Refusal = fun(Path) -> list_to_binary(["cannot write to ", Path,
                                            ": it is neither a device nor a file"]) end,
-    ?assertMatch({_, _}, binary:match(Output, Refusal(Pipe))),
-    ?assertMatch({_, _}, binary:match(Output, Refusal(Home))),
-    ?assertMatch({_, _}, binary:match(Output, <<"output goes to /dev/null">>)),
-    ?assertMatch({_, _}, binary:match(Output, <<"no module Zqxunmet is in scope">>)),
-    ?assertMatch({_, _}, binary:match(Output, <<"no module Zqxunmet under the source root . or"
-                                                " on the load path">>)),
-    ?assertMatch({_, _}, binary:match(Output, <<"2 : Int">>)).
+    has(Output, Refusal(Pipe)),
+    has(Output, Refusal(Home)),
+    has(Output, <<"output goes to /dev/null">>),
+    has(Output, <<"no module Zqxunmet is in scope">>),
+    has(Output, <<"no module Zqxunmet under the source root . or"
+                  " on the load path">>),
+    has(Output, <<"2 : Int">>).
 
 %% report §11.2: a qualified name of a module the session has not loaded
 %% but the source root holds, in an input and given to `:browse` and
@@ -6467,14 +6439,14 @@ load_help() ->
         source_root_session(Dir, "Greet.hello()\n:browse Greet\n:doc Greet.hello\n"
                                  "let x : Greet.T = 1\nZz.f()\n:load Greet\nGreet.nope()\n"),
     Help = <<":load Greet puts it in scope">>,
-    ?assertMatch({_, _}, binary:match(Output, <<"unknown name Greet.hello\n1 | Greet.hello()\n"
-                                                "  | ^^^^^^^^^^^\n  | = help: ", Help/binary>>)),
-    ?assertMatch({_, _}, binary:match(Output, <<"no module Greet is in scope; ", Help/binary>>)),
-    ?assertMatch({_, _}, binary:match(Output, <<"no documentation for Greet.hello; ",
-                                                Help/binary>>)),
-    ?assertMatch({_, _}, binary:match(Output, <<"unknown type Greet.T">>)),
-    ?assertMatch({_, _}, binary:match(Output, <<":1:1: no module Zz under the source root or on"
-                                                " the load path\n1 | Zz.f()\n  | ^^^^\n">>)),
+    has(Output, <<"unknown name Greet.hello\n1 | Greet.hello()\n"
+                  "  | ^^^^^^^^^^^\n  | = help: ", Help/binary>>),
+    has(Output, <<"no module Greet is in scope; ", Help/binary>>),
+    has(Output, <<"no documentation for Greet.hello; ",
+                  Help/binary>>),
+    has(Output, <<"unknown type Greet.T">>),
+    has(Output, <<":1:1: no module Zz under the source root or on"
+                  " the load path\n1 | Zz.f()\n  | ^^^^\n">>),
     ?assertEqual(4, length(binary:matches(Output, Help))).
 
 %% report §11.5, §11.2: at the prompt an unknown qualified name is helped
@@ -6500,7 +6472,7 @@ nearest_name_at_the_prompt() ->
                                  "Address.cal\n:load Greet.Extra\nGreet.Extra.helo()\n"
                                  "Greet.helo()\n:load Greet\nGreet.helo()\nGreet.zz()\n"
                                  "Prelude.zz\nPrelude.spwan\n"),
-    [?assertMatch({Said, {_, _}}, {Said, binary:match(Output, Said)})
+    [has(Output, Said)
      || Said <- [<<"unknown name List.foreach\n1 | List.foreach\n  | ^^^^^^^^^^^^\n"
                    "  | = help: the nearest name List exports is `List.forEach`\n">>,
                  <<"unknown name List.fold\n1 | List.fold([1], 0, fn(s, x) = s + x)\n"
@@ -6521,7 +6493,7 @@ nearest_name_at_the_prompt() ->
                    "  | = help: :browse Prelude lists Prelude's names\n">>,
                  <<"unknown name Prelude.spwan\n1 | Prelude.spwan\n  | ^^^^^^^^^^^^^\n"
                    "  | = help: the nearest name Prelude exports is `spawn`\n">>]],
-    ?assertEqual(nomatch, binary:match(Output, <<":load Greet.Extra puts">>)).
+    lacks(Output, <<":load Greet.Extra puts">>).
 
 %% report §11.5, §11.2: a declaring input that a reload compiles again and
 %% that no longer compiles is helped as at the prompt, with the nearest name
@@ -6541,7 +6513,7 @@ nearest_name_in_a_reload() ->
                                   write_source(Dir, "greet.ern",
                                                "export fn helloo() : String = \"hello\"\n"),
                                   ":reload\n"]),
-    [?assertMatch({Said, {_, _}}, {Said, binary:match(Output, Said)})
+    [has(Output, Said)
      || Said <- [<<"input 2:1:19: unknown name Greet.hello\n1 | fn f() : String = Greet.hello()\n"
                    "  |                   ^^^^^^^^^^^\n"
                    "  | = help: the nearest name Greet exports is `Greet.helloo`\n"
@@ -6560,7 +6532,7 @@ nearest_type_at_the_prompt_test_() ->
 nearest_type_at_the_prompt() ->
     {0, Output} = line_session("fn f(socket : Address(Tcp.SocketMs)) : Int = 1\n"
                                "fn g(map : Map.Zz(Int, Int)) : Int = 1\n"),
-    [?assertMatch({Said, {_, _}}, {Said, binary:match(Output, Said)})
+    [has(Output, Said)
      || Said <- [<<"unknown type Tcp.SocketMs\n1 | fn f(socket : Address(Tcp.SocketMs)) : Int = 1\n"
                    "  |                       ^^^^^^^^^^^^\n"
                    "  | = help: the nearest name Tcp exports is `Tcp.SocketMsg`\n">>,
@@ -6582,7 +6554,7 @@ no_browse_in_a_loaded_source() ->
                          "export fn b() : Int = List.zz([1])\n"),
     {0, Output} = source_root_session(Dir, ":load Bad\n"),
     Source = shown(Dir, "bad.ern"),
-    [?assertMatch({Said, {_, _}}, {Said, binary:match(Output, Said)})
+    [has(Output, Said)
      || Said <- [<<Source/binary, ":1:24: unknown name List.foreach\n"
                    "1 | export fn a() : Unit = List.foreach([1], fn(x) = Unit)\n"
                    "  |                        ^^^^^^^^^^^^\n"
@@ -6592,7 +6564,7 @@ no_browse_in_a_loaded_source() ->
                    "1 | export fn a() : Unit = List.foreach([1], fn(x) = Unit)\n"
                    "2 | export fn b() : Int = List.zz([1])\n"
                    "  |                       ^^^^^^^\n> ">>]],
-    ?assertEqual(nomatch, binary:match(Output, <<":browse">>)).
+    lacks(Output, <<":browse">>).
 
 %% report §11.5, §11.2: a startup file's input is helped as a typed one is,
 %% with the nearest name the namespace exports, and where none is near with
@@ -6605,7 +6577,7 @@ nearest_name_in_a_startup_file() ->
     Startup = filename:join([Home, ".ernest", "startup"]),
     startup_file(Startup, "List.foreach\nList.zz([1])\n"),
     {0, Output} = line_session(Home, "", "1\n"),
-    [?assertMatch({Said, {_, _}}, {Said, binary:match(Output, Said)})
+    [has(Output, Said)
      || Said <- [<<"startup:1:1: unknown name List.foreach\n1 | List.foreach\n"
                    "  | ^^^^^^^^^^^^\n"
                    "  | = help: the nearest name List exports is `List.forEach`\n">>,
@@ -6656,7 +6628,7 @@ errors_of_one_input() ->
     Uno = <<"\n", (shown(Dir, "uno.ern"))/binary, ":1:23: unknown name List.zz3\n"
             "1 | export fn c() : Int = List.zz3()\n"
             "  |                       ^^^^^^^^\nnothing was reloaded\n> ">>,
-    [?assertMatch({Said, {_, _}}, {Said, binary:match(Output, Said)})
+    [has(Output, Said)
      || Said <- [Input(list_to_binary(Startup)), Input(<<"input 1">>),
                  Module("two.ern", <<"> ">>), Module("one.ern", Uno)]].
 
@@ -6673,7 +6645,7 @@ import_at_the_prompt() ->
                                 "let import = fn(x : Int) = x + 1\n", "import(1)\n"]),
     ?assertEqual(3, ern_pty:count(Output, <<"  | = help: there is no `import`: a module is named"
                                             " where it is used, as `List.map`\n> ">>)),
-    ?assertMatch({_, _}, binary:match(Output, <<"> 2 : Int\n">>)).
+    has(Output, <<"> 2 : Int\n">>).
 
 %% report §11.5, §11.2: an input that is `quit`, `exit`, `q` or `halt`,
 %% alone or called with no argument, and with a `.` after it, which runs at
@@ -6686,10 +6658,10 @@ quit_at_the_prompt() ->
     {0, Output} = line_session(["quit\n", "exit()\n", "q().\n", "halt\n", "quit(1)\n",
                                 "quit + 1\n", "let q = 1\n", "q()\n"]),
     ?assertEqual(4, ern_pty:count(Output, <<"  | = help: :quit ends the shell\n">>)),
-    ?assertMatch({_, _}, binary:match(Output, <<"1 | q().\n  |     ^\n"
-                                               "  | = help: :quit ends the shell\n">>)),
-    ?assertMatch({_, _}, binary:match(Output, <<"q is not a function; it has type Int\n"
-                                               "1 | q()\n  | ^^^\n> ">>)).
+    has(Output, <<"1 | q().\n  |     ^\n"
+                 "  | = help: :quit ends the shell\n">>),
+    has(Output, <<"q is not a function; it has type Int\n"
+                 "1 | q()\n  | ^^^\n> ">>).
 
 %% report §11.5, §11.2: at the prompt an unknown name `List.takeWhile` has
 %% the help that writes `List.splitWhile` in place of any other, the
@@ -6699,13 +6671,13 @@ take_while_at_the_prompt_test_() ->
 
 take_while_at_the_prompt() ->
     {0, Output} = line_session("List.takeWhile([1, 2], fn(x) = x < 2)\n"),
-    ?assertMatch({_, _}, binary:match(Output, <<"unknown name List.takeWhile\n"
-                                               "1 | List.takeWhile([1, 2], fn(x) = x < 2)\n"
-                                               "  | ^^^^^^^^^^^^^^\n"
-                                               "  | = help: List has no takeWhile:"
-                                               " `List.splitWhile(list, test)` answers the"
-                                               " prefix and the rest\n> ">>)),
-    ?assertEqual(nomatch, binary:match(Output, <<":browse">>)).
+    has(Output, <<"unknown name List.takeWhile\n"
+                 "1 | List.takeWhile([1, 2], fn(x) = x < 2)\n"
+                 "  | ^^^^^^^^^^^^^^\n"
+                 "  | = help: List has no takeWhile:"
+                 " `List.splitWhile(list, test)` answers the"
+                 " prefix and the rest\n> ">>),
+    lacks(Output, <<":browse">>).
 
 %% report §11.2, §11.5: in line mode an input whose last token is a `.`
 %% runs at once, refused with the help of a closing `.`, and the next line
@@ -6718,7 +6690,7 @@ closing_dot_in_line_mode() ->
     {0, Output} = line_session(["let x = 1\n", "x.\n", "2\n", "1 + 2.\n", "{ x.\n", "1 +\n",
                                 "3\n"]),
     Help = <<"  | = help: nothing ends with `.`, and statements are separated by `;`\n">>,
-    [?assertMatch({Said, {_, _}}, {Said, binary:match(Output, Said)})
+    [has(Output, Said)
      || Said <- [<<"input 2:1:3: expected a field's name instead of the end of input\n1 | x.\n"
                    "  |   ^\n", Help/binary, "> 2 : Int\n">>,
                  <<"input 4:1:7: expected a field's name instead of the end of input\n"
@@ -6748,8 +6720,8 @@ closing_dot_at_a_terminal() ->
                     {30, 100}),
     ?assertEqual(2, ern_pty:count(Screen, <<"= help: nothing ends with `.`, and statements are"
                                             " separated by `;`">>)),
-    ?assertEqual(nomatch, binary:match(Screen, <<"... ">>)),
-    ?assertEqual(nomatch, binary:match(Screen, <<"Enter runs a finished input">>)).
+    lacks(Screen, <<"... ">>),
+    lacks(Screen, <<"Enter runs a finished input">>).
 
 %% report §11.5, §4.2, §11.2: an unknown name before a field's selection,
 %% which with its first letter in uppercase names a module under the source
@@ -6767,7 +6739,7 @@ lowercase_module_at_the_prompt() ->
                          "export fn total() : Int = shapes.area()\n"),
     {0, Output} = source_root_session(Dir, ["shapes.area()\n", "shapes.zz()\n", ":load User\n"]),
     Help = <<"  | = help: a module's name begins with an uppercase letter, `Shapes.area`\n">>,
-    [?assertMatch({Said, {_, _}}, {Said, binary:match(Output, Said)})
+    [has(Output, Said)
      || Said <- [<<"input 1:1:1: unknown name shapes\n1 | shapes.area()\n  | ^^^^^^\n",
                    Help/binary>>,
                  <<"input 2:1:1: unknown name shapes\n1 | shapes.zz()\n  | ^^^^^^\n> ">>,
@@ -6787,10 +6759,26 @@ module_helps_at_the_prompt() ->
                          "export type Stack = Stack(List(Int))\n"),
     {0, Output} = source_root_session(Dir, ["Adress.call(1)\n", ":load Shapes\n",
                                             "Shapes.Stack([1]) < Shapes.Stack([2])\n"]),
-    [?assertMatch({Said, {_, _}}, {Said, binary:match(Output, Said)})
+    [has(Output, Said)
      || Said <- [<<"  | = help: the nearest name is `Address`\n">>,
                  <<"  | = help: give Stack a compare in ", (shown(Dir, "shapes.ern"))/binary,
                    ", `derives compare` on its declaration or `export fn Stack.compare`\n">>]].
+
+%% report §11.5, §11.2: the namespaces a qualified name may begin with at
+%% the prompt are none the session made for its inputs and its holders,
+%% `$Input1_1` or `$Bindings1_1`, which no name begins with. A regression
+%% test: the help named them once an input had been typed
+module_help_names_no_session_namespace_test_() ->
+    ern_harness:counted_test({waits, 1}, fun module_help_names_no_session_namespace/0).
+
+module_help_names_no_session_namespace() ->
+    Dir = ern_helpers:tmp("ern_module_help_session_"),
+    {0, Output} = source_root_session(Dir, ["1 + 1\n", "let a = 2\n", "Input1_2.x\n",
+                                            "Bindings1_1.x\n", "Input.x\n"]),
+    [?assertMatch({Said, {_, _}}, {Said, binary:match(Output, Said)})
+     || Said <- [<<"no module ", Module/binary, " under the source root or on the load path">>
+                 || Module <- [<<"Input1_2">>, <<"Bindings1_1">>, <<"Input">>]]],
+    ?assertEqual(nomatch, binary:match(Output, <<"the nearest name is `$">>)).
 
 %% report §4.2, §11.1, §11.2: `:load` refuses a module one of whose
 %% namespace's segments is taken as the build refuses its file, and the
@@ -6809,12 +6797,12 @@ load_taken_segment() ->
                                            "1 + 1\n"),
     Refusal = <<(shown(Dir, "app/io.ern"))/binary, ": Io is the standard library's namespace,"
                 " and no segment of a module's; give io another name">>,
-    ?assertMatch({_, _}, binary:match(Output, <<"  | = help: ", Refusal/binary, "\n">>)),
-    ?assertMatch({_, _}, binary:match(Output, <<"\n> ", Refusal/binary, "\n">>)),
-    ?assertMatch({_, _}, binary:match(Output, <<"> no documentation for App.Io.mine;"
-                                                " :load App.Io was refused: ",
-                                                Refusal/binary, "\n> 2 : Int\n">>)),
-    ?assertEqual(nomatch, binary:match(Output, <<"puts it in scope">>)).
+    has(Output, <<"  | = help: ", Refusal/binary, "\n">>),
+    has(Output, <<"\n> ", Refusal/binary, "\n">>),
+    has(Output, <<"> no documentation for App.Io.mine;"
+                  " :load App.Io was refused: ",
+                  Refusal/binary, "\n> 2 : Int\n">>),
+    lacks(Output, <<"puts it in scope">>).
 
 %% report §11, §11.2: `:load` of a module whose compiled form holds no
 %% interface the toolchain reads refuses the file as `ern run` refuses
@@ -6827,8 +6815,8 @@ load_no_compiled_module() ->
     Dir = ern_helpers:tmp("ern_load_garbage_"),
     ok = file:write_file(filename:join(Dir, "foo.erc"), "garbage\n"),
     {0, Output} = source_root_session(Dir, ":load Foo\n1 + 1\n"),
-    ?assertMatch({_, _}, binary:match(Output, <<"> ", (shown(Dir, "foo.erc"))/binary,
-                                                ": not a compiled module\n> 2 : Int\n">>)).
+    has(Output, <<"> ", (shown(Dir, "foo.erc"))/binary,
+                  ": not a compiled module\n> 2 : Int\n">>).
 
 %% report §11.2, §4.2: `:doc` of a name that is no module's shows no
 %% module's page, a namespace being a module's only where each segment
@@ -6840,11 +6828,11 @@ doc_lowercase_name_test_() ->
 
 doc_lowercase_name() ->
     {0, Output} = line_session(":doc list\n:doc list.map\nlet list = [1, 2]\n:doc list\n"),
-    ?assertMatch({_, _}, binary:match(Output, <<"> no documentation for list\n"
-                                                "> no documentation for list.map\n"
-                                                "> list : List(Int)\n> list\n\n"
-                                                "    list : List(Int)\n">>)),
-    ?assertEqual(nomatch, binary:match(Output, <<"module List">>)).
+    has(Output, <<"> no documentation for list\n"
+                  "> no documentation for list.map\n"
+                  "> list : List(Int)\n> list\n\n"
+                  "    list : List(Int)\n">>),
+    lacks(Output, <<"module List">>).
 
 %% report §11.2, §8.7: `:load` and `:reload` work in a shell that is a node
 %% as in any, and a name of a module it has not loaded is answered with the
@@ -6876,7 +6864,7 @@ node_shell() ->
                       " Peer.service(\"b\")\n"
                       "let plain : Peer.Service(List(Int)) ="
                       " Peer.service(\"p\")\n"]),
-    [?assertMatch({_, _}, binary:match(Output, Part))
+    [has(Output, Part)
      || Part <- [<<"Greet, compiled from ", (shown(Dir, "greet.ern"))/binary,
                    "\n> \"hi\" : String\n">>,
                  <<"Greet, compiled again\n> \"hello\" : String\n">>,
@@ -6886,7 +6874,7 @@ node_shell() ->
                  <<"service : Peer.Service(T)\n">>,
                  <<"boxed : Peer.Service(List(Optional(T)))\n">>,
                  <<"plain : Peer.Service(List(Int))">>]],
-    ?assertEqual(nomatch, binary:match(Output, <<"MVP 3.1">>)).
+    lacks(Output, <<"MVP 3.1">>).
 
 %% report §11.2, Appendix E.17: what programs write goes to the file
 %% `:output` names, appended as the live region would show it, and not to
@@ -6914,15 +6902,15 @@ output_to_a_file() ->
                                          "Io.println(\"zqx three\")\n",
                                          ":output\n"]),
     Goes = fun(Where) -> iolist_to_binary(["output goes to ", Where]) end,
-    ?assertMatch({_, _}, binary:match(Output, Goes(Log))),
-    ?assertEqual(nomatch, binary:match(Output, <<"zqx one">>)),
-    ?assertEqual(nomatch, binary:match(Output, <<"zqx two">>)),
-    ?assertMatch({_, _}, binary:match(Output, iolist_to_binary(
-                                                ["cannot write to ", Log, ": its directory is not",
-                                                 " there, and output goes to standard output"]))),
-    ?assertMatch({_, _}, binary:match(Output, <<"zqx three">>)),
-    ?assertMatch({_, _}, binary:match(Output, Goes("standard output"))),
-    ?assertEqual(nomatch, binary:match(Output, <<"live region">>)),
+    has(Output, Goes(Log)),
+    lacks(Output, <<"zqx one">>),
+    lacks(Output, <<"zqx two">>),
+    has(Output, iolist_to_binary(
+                  ["cannot write to ", Log, ": its directory is not",
+                   " there, and output goes to standard output"])),
+    has(Output, <<"zqx three">>),
+    has(Output, Goes("standard output")),
+    lacks(Output, <<"live region">>),
     ?assertEqual({error, enoent}, file:read_file(Log)),
     file:del_dir_r(Home).
 
@@ -6941,7 +6929,7 @@ output_appends() ->
                                          ":output -\n",
                                          "Io.println(\"zqx three\")\n"]),
     ?assertEqual({ok, <<"before\none\ntwo">>}, file:read_file(Log)),
-    ?assertMatch({_, _}, binary:match(Output, <<"zqx three">>)),
+    has(Output, <<"zqx three">>),
     file:del_dir_r(Home).
 
 %% report §11.2: the tests that call the front end in this host, which
@@ -6978,7 +6966,7 @@ signature() ->
     %% where a system reference's showed its type glued to its name
     ?assertEqual('None', ern_shell:signature(<<"Map.empty(">>)),
     {'Some', {MapPage, MapVersion}} = ern_shell:documentation(<<"List.map">>),
-    ?assertMatch({_, _}, binary:match(MapPage, <<"## List.map">>)),
+    has(MapPage, <<"## List.map">>),
     ?assertEqual({'Some', <<"0.1.0">>}, MapVersion),
     ?assertMatch({'Some', {_, {'Some', <<"0.1.0">>}}}, ern_shell:documentation(<<"send">>)),
     %% report §11.2, §11.4: a parameter written as a pattern with no `as` is
@@ -7051,16 +7039,16 @@ reload() ->
                              "Demo.answer()\n",
                              "g()\n",
                              ":processes\n"]),
-    ?assertMatch({_, _}, binary:match(Output, <<"Demo, compiled from ",
-                                                (shown(Dir, "demo.ern"))/binary>>)),
-    ?assertMatch({_, _}, binary:match(Output, <<"1 : Int">>)),
+    has(Output, <<"Demo, compiled from ",
+                  (shown(Dir, "demo.ern"))/binary>>),
+    has(Output, <<"1 : Int">>),
     %% a binding holding a function of the module keeps the version it was
     %% taken from: the new answer, then the old one, after each reload
-    ?assertMatch({_, _}, binary:match(Output, <<"Demo, compiled again\n> 2 : Int\n> 1 : Int">>)),
-    ?assertMatch({_, _}, binary:match(Output, <<"Demo, compiled again\n> 3 : Int\n> 1 : Int">>)),
+    has(Output, <<"Demo, compiled again\n> 2 : Int\n> 1 : Int">>),
+    has(Output, <<"Demo, compiled again\n> 3 : Int\n> 1 : Int">>),
     %% the process of the first version runs on
     listed(Output, <<"> $Session1.input 4:1 receiving\n">>),
-    ?assertEqual(nomatch, binary:match(Output, <<"previous version">>)).
+    lacks(Output, <<"previous version">>).
 
 %% report §11.2: `:reload` of a module that has come to use one the session
 %% has not loaded compiles that one from its source, as `:load` does. A
@@ -7078,9 +7066,9 @@ reload_new_dependency() ->
                                                          "export let y : Int = Helper.x + 2\n"),
                                             ":reload\n",
                                             "A.y\n"]),
-    ?assertMatch({_, _}, binary:match(Output, <<"Helper, compiled from ",
-                                                (shown(Dir, "helper.ern"))/binary, "\n"
-                                                "A, compiled again\n> 42 : Int">>)).
+    has(Output, <<"Helper, compiled from ",
+                  (shown(Dir, "helper.ern"))/binary, "\n"
+                  "A, compiled again\n> 42 : Int">>).
 
 %% report §11.2, §8.5: the values a module's bindings stored go with it
 %% where its load is refused, and a failed `:load` leaves none; a reload,
@@ -7113,11 +7101,11 @@ stored_values_go() ->
                              ":reload\nterms() - loaded\n",
                              write_source(Dir, "demo.ern", "export let kept : Int = 3\n"),
                              ":reload\nterms() - loaded\n"]),
-    ?assertMatch({_, _}, binary:match(Output, <<"nothing was loaded\n    erlang:'div'/2\n"
-                                                "    Bad.b:2\n> 1 : Int">>)),
+    has(Output, <<"nothing was loaded\n    erlang:'div'/2\n"
+                  "    Bad.b:2\n> 1 : Int">>),
     %% the binding `loaded` and each new version's one value
-    ?assertMatch({_, _}, binary:match(Output, <<"Demo, compiled again\n> 2 : Int\n">>)),
-    ?assertMatch({_, _}, binary:match(Output, <<"Demo, compiled again\n> 3 : Int\n">>)).
+    has(Output, <<"Demo, compiled again\n> 2 : Int\n">>),
+    has(Output, <<"Demo, compiled again\n> 3 : Int\n">>).
 
 %% report §11.2, Appendix E.28: a unit a refused `:load` brought stays
 %% loaded, out of scope: a process running before the load, the holder of
@@ -7168,12 +7156,12 @@ refused_load_keeps_its_unit() ->
     %% refusal's line, as `ern run` writes a fault's
     Refused = <<"> Giver.broken:5 faulted: division by zero; nothing was loaded\n"
                 "    erlang:'div'/2\n    Giver.broken:5\n">>,
-    ?assertMatch({_, _}, binary:match(Output, <<Refused/binary, "> 42 : Int\n">>)),
-    ?assertMatch({_, _}, binary:match(Output, <<Refused/binary, "> false : Bool\n">>)),
-    ?assertMatch({_, _}, binary:match(Output, <<Refused/binary, Refused/binary,
-                                                "> true : Bool\n> true : Bool\n"
-                                                "> false : Bool\n> 43 : Int\n">>)),
-    ?assertEqual(nomatch, binary:match(Output, <<"> fault:">>)).
+    has(Output, <<Refused/binary, "> 42 : Int\n">>),
+    has(Output, <<Refused/binary, "> false : Bool\n">>),
+    has(Output, <<Refused/binary, Refused/binary,
+                  "> true : Bool\n> true : Bool\n"
+                  "> false : Bool\n> 43 : Int\n">>),
+    lacks(Output, <<"> fault:">>).
 
 %% report §11.2, §8.7: a module of the load path whose compiled form is
 %% replaced between a refused `:load` that brought it and the next is a
@@ -7211,11 +7199,11 @@ refused_load_links_a_replaced_library() ->
                              "\"), Path(\"", filename:join(LoadPath, "lib/value.erc"),
                              "\"), 2000)\n",
                              ":load App\nApp.checked\n"]),
-    ?assertMatch({_, _}, binary:match(Output, <<"> App.checked:1 faulted: division by zero;"
-                                                " nothing was loaded\n">>)),
-    ?assertMatch({_, _}, binary:match(Output, <<"> App, compiled from ",
-                                                (shown(Source, "app.ern"))/binary,
-                                                "\n> 5 : Int\n">>)).
+    has(Output, <<"> App.checked:1 faulted: division by zero;"
+                  " nothing was loaded\n">>),
+    has(Output, <<"> App, compiled from ",
+                  (shown(Source, "app.ern"))/binary,
+                  "\n> 5 : Int\n">>).
 
 %% report §11.2, §6.10: a binding runs the version it was taken from, and
 %% so does one that captures it or calls it, through every later reload,
@@ -7241,10 +7229,10 @@ reload_bindings() ->
                              write_demo(Dir, 3),
                              ":reload\n",
                              "g()\ncaptures()\ncalls()\nh()\nDemo.answer()\n"]),
-    ?assertMatch({_, _}, binary:match(Output, <<"> 1 : Int\n> 1 : Int\n> 1 : Int\n> 2 : Int\n"
-                                                "> 3 : Int\n">>)),
-    ?assertEqual(nomatch, binary:match(Output, <<"badfun">>)),
-    ?assertEqual(nomatch, binary:match(Output, <<"previous version">>)).
+    has(Output, <<"> 1 : Int\n> 1 : Int\n> 1 : Int\n> 2 : Int\n"
+                  "> 3 : Int\n">>),
+    lacks(Output, <<"badfun">>),
+    lacks(Output, <<"previous version">>).
 
 %% report §11.2, §8.5: a reloaded module's binding that faults, and the
 %% bindings after it, keep the values the previous version gave them where
@@ -7280,12 +7268,12 @@ reload_keeps_unchanged_values() ->
                                   write_source(Dir, "counter.ern",
                                                Values("k + n", "10 / List.size([])")),
                                   ":reload\nCounter.base\nCounter.other\nUser.twice(3)\n"]),
-    ?assertMatch({_, _}, binary:match(Output, <<"Counter, compiled again\nUser, compiled again\n"
-                                                "Counter$2.base:3 faulted: division by zero; it and"
-                                                " the bindings after it whose hash changed, or"
-                                                " which are new, are without a value, but one"
-                                                " compiled to its value has it, and the rest keep"
-                                                " the values of the previous version\n">>)),
+    has(Output, <<"Counter, compiled again\nUser, compiled again\n"
+                  "Counter$2.base:3 faulted: division by zero; it and"
+                  " the bindings after it whose hash changed, or"
+                  " which are new, are without a value, but one"
+                  " compiled to its value has it, and the rest keep"
+                  " the values of the previous version\n">>),
     %% the input's fault, its trace beneath it, a frame a line
     NoValue = <<"fault: the binding has no value, since its load did not finish">>,
     ?assertMatch({match, _}, re:run(Output, ["> ", NoValue,
@@ -7317,15 +7305,15 @@ reload_keeps_ground_values() ->
                                                        "export let fresh = \"new\"\n\n")),
                                   ":reload\nCounter.limit\nCounter.fresh\nCounter.twice()\n"
                                   "Counter.later\n"]),
-    ?assertMatch({_, _}, binary:match(Output, <<"> 5 : Int\n> 10 : Int\n">>)),
-    ?assertMatch({_, _}, binary:match(Output, <<"Counter$2.base:1 faulted: division by zero; it"
-                                                " and the bindings after it whose hash changed,"
-                                                " or which are new, are without a value, but one"
-                                                " compiled to its value has it, and the rest keep"
-                                                " the values of the previous version\n">>)),
+    has(Output, <<"> 5 : Int\n> 10 : Int\n">>),
+    has(Output, <<"Counter$2.base:1 faulted: division by zero; it"
+                  " and the bindings after it whose hash changed,"
+                  " or which are new, are without a value, but one"
+                  " compiled to its value has it, and the rest keep"
+                  " the values of the previous version\n">>),
     NoValue = <<"fault: the binding has no value, since its load did not finish">>,
-    ?assertMatch({_, _}, binary:match(Output, <<"> 6 : Int\n> \"new\" : String\n> 12 : Int\n> ",
-                                                NoValue/binary>>)).
+    has(Output, <<"> 6 : Int\n> \"new\" : String\n> 12 : Int\n> ",
+                  NoValue/binary>>).
 
 %% report §11.2 *Loading and reloading*, Appendix E.21: a reloaded binding
 %% that faults is reported with its cause and its trace beneath, a frame a
@@ -7351,17 +7339,17 @@ reload_writes_the_trace() ->
                                   write_source(Dir, "fresh.ern",
                                                "export let z : Int = 1 / List.size([])\n"),
                                   ":reload\nTop.y\n"]),
-    ?assertMatch({_, _}, binary:match(Output, <<"Demo$2.b:2 faulted: division by zero; it and"
-                                                " the bindings after it whose hash changed, or"
-                                                " which are new, are without a value, but one"
-                                                " compiled to its value has it, and the rest keep"
-                                                " the values of the previous version\n"
-                                                "    erlang:'div'/2\n    Demo$2.b:2\n"
-                                                "> 5 : Int\n">>)),
-    ?assertMatch({_, _}, binary:match(Output, <<"> Fresh.z:1 faulted: division by zero;"
-                                                " nothing was reloaded\n"
-                                                "    erlang:'div'/2\n    Fresh.z:1\n"
-                                                "> 1 : Int\n">>)).
+    has(Output, <<"Demo$2.b:2 faulted: division by zero; it and"
+                  " the bindings after it whose hash changed, or"
+                  " which are new, are without a value, but one"
+                  " compiled to its value has it, and the rest keep"
+                  " the values of the previous version\n"
+                  "    erlang:'div'/2\n    Demo$2.b:2\n"
+                  "> 5 : Int\n">>),
+    has(Output, <<"> Fresh.z:1 faulted: division by zero;"
+                  " nothing was reloaded\n"
+                  "    erlang:'div'/2\n    Fresh.z:1\n"
+                  "> 1 : Int\n">>).
 
 %% report §11.2, §6.9: a `:load` whose binding's process is killed loads
 %% nothing, and says the binding was killed, by its site, a kill being no
@@ -7378,9 +7366,9 @@ killed_binding() ->
                          "    receive { _ -> Unit })\n"
                          "export let x : Unit = kill(Process.fromAddress(self()))\n"),
     {0, Output} = source_root_session(Dir, ":load K\n:processes\n"),
-    ?assertMatch({_, _}, binary:match(Output, <<"K.x:3 was killed; nothing was loaded, and the"
-                                                " process spawned at K.w:1 was killed\n"
-                                                "> no process of the session's is running\n">>)).
+    has(Output, <<"K.x:3 was killed; nothing was loaded, and the"
+                  " process spawned at K.w:1 was killed\n"
+                  "> no process of the session's is running\n">>).
 
 %% report §11.2, §8.5, Appendix E.18: `:load` evaluates a module's bindings
 %% in a process of the shell's own that lives while the session runs, as
@@ -7425,9 +7413,9 @@ load_keeps_what_bindings_open() ->
                              "    Either.map(greeting, String.fromUtf8)\n",
                              "}\n",
                              ":processes\n"]),
-    ?assertMatch({_, _}, binary:match(Output, <<"Right(Some(\"hello\"))">>)),
+    has(Output, <<"Right(Some(\"hello\"))">>),
     listed(Output, <<"Greeter.acceptor:21 calling Tcp.listen\n">>),
-    ?assertEqual(nomatch, binary:match(Output, <<"Ernest.Shell.load">>)).
+    lacks(Output, <<"Ernest.Shell.load">>).
 
 %% report §11.2, §6.9: a `:load` whose binding faults loads nothing: the
 %% process a binding before it started is killed, the refusal names it by
@@ -7450,15 +7438,15 @@ refused_load_kills() ->
     {0, Output} = source_root_session(Dir, [":load Server\n:processes\n",
                                             write_source(Dir, "server.ern", Server("2")),
                                             ":load Server\nServer.broken\n:faults\n"]),
-    ?assertMatch({_, _}, binary:match(Output, <<"Server.broken:5 faulted: division by zero; nothing"
-                                                " was loaded, and the process spawned at"
-                                                " Server.worker:2 was killed\n"
-                                                "    erlang:'div'/2\n    Server.broken:5\n"
-                                                "> no process of the session's is running\n">>)),
-    ?assertMatch({_, _}, binary:match(Output, <<"Server, compiled from ",
-                                                (shown(Dir, "server.ern"))/binary,
-                                                "\n> 2 : Int\n">>)),
-    ?assertMatch({_, _}, binary:match(Output, <<"no process has faulted">>)).
+    has(Output, <<"Server.broken:5 faulted: division by zero; nothing"
+                  " was loaded, and the process spawned at"
+                  " Server.worker:2 was killed\n"
+                  "    erlang:'div'/2\n    Server.broken:5\n"
+                  "> no process of the session's is running\n">>),
+    has(Output, <<"Server, compiled from ",
+                  (shown(Dir, "server.ern"))/binary,
+                  "\n> 2 : Int\n">>),
+    has(Output, <<"no process has faulted">>).
 
 %% report §11.2, §6.9: a refused `:load` kills every process its evaluation
 %% started, whatever code it runs: here one started through a function of
@@ -7512,7 +7500,7 @@ refused_load_kills_holder() ->
                      "    erlang:'div'/2\n    Bad.broken:5\n"
                      "> Runner.hub:7 receiving\n">>),
     listed(Output, <<"> Runner.hub:7 receiving\n">>, 2),
-    [?assertEqual(nomatch, binary:match(Output, Text))
+    [lacks(Output, Text)
      || Text <- [<<"stepped">>, <<"badfun">>, <<"undef">>, <<"Runner.start:19 faulted">>]].
 
 %% report §11.2, §6.10: a function of a previous version that a process
@@ -7549,8 +7537,8 @@ held_function_keeps_its_version() ->
                                   "send(r, Runner.Step(10))\n",
                                   "Address.callForever(r, fn(x) = Runner.Total(reply = x))\n",
                                   "Counter.step(5, 5)\n:faults\n"]),
-    ?assertMatch({_, _}, binary:match(Output, <<"> > 12 : Int\n> 0 : Int\n">>)),
-    ?assertMatch({_, _}, binary:match(Output, <<"no process has faulted">>)).
+    has(Output, <<"> > 12 : Int\n> 0 : Int\n">>),
+    has(Output, <<"no process has faulted">>).
 
 %% report §11.2: a module a reload loads for the first time is loaded as
 %% `:load` loads it, and where its binding faults nothing is reloaded: the
@@ -7568,9 +7556,9 @@ reload_refused_by_a_new_module() ->
                                             write_source(Dir, "a.ern",
                                                          "export let y : Int = Helper.x + 2\n"),
                                             ":reload\nA.y\n"]),
-    ?assertMatch({_, _}, binary:match(Output, <<"Helper.x:1 faulted: division by zero; nothing was"
-                                                " reloaded\n    erlang:'div'/2\n    Helper.x:1\n"
-                                                "> 1 : Int">>)).
+    has(Output, <<"Helper.x:1 faulted: division by zero; nothing was"
+                  " reloaded\n    erlang:'div'/2\n    Helper.x:1\n"
+                  "> 1 : Int">>).
 
 %% report §11.2, §11.1, §6.9: on a node, a module loaded from its compiled
 %% form whose unit the node holds with other code, here since the build
@@ -7613,13 +7601,13 @@ compiled_beside_another() ->
                       ":load Greet\nGreet.hello()\nGreet.crash()\n",
                       "held(Foreign.term(Foreign.atom(\"ern@greet$2\")))\n",
                       ":load Other\nOther.x\n"]),
-    ?assertMatch({_, _}, binary:match(Output, <<"Greet, from ",
-                                                (shown(Dir, "one/greet.erc"))/binary, "\n"
-                                                "> \"two\" : String">>)),
-    ?assertMatch({_, _}, binary:match(Output, <<"the process of Greet.crash:4 faulted: crashed">>)),
+    has(Output, <<"Greet, from ",
+                  (shown(Dir, "one/greet.erc"))/binary, "\n"
+                  "> \"two\" : String">>),
+    has(Output, <<"the process of Greet.crash:4 faulted: crashed">>),
     %% the crash's line may come after the next prompt, written as it
     %% arrives while the next input runs (report §11.2)
-    ?assertMatch({_, _}, binary:match(Output, <<"true : Bool\n">>)),
+    has(Output, <<"true : Bool\n">>),
     %% and so may come between the load's line and the value after it:
     %% the two are matched apart, the value after the line
     {LoadedAt, _} = binary:match(Output, <<"Other, from ", (shown(Dir, "one/other.erc"))/binary,
@@ -7644,9 +7632,9 @@ compiled_beside_the_shells_own() ->
     ok = file:delete(filename:join(Library, "markdown.ern")),
     {0, Output} = source_root_session(Dir, [Library],
                                       ":doc List.map\n:load Markdown\nMarkdown.hello()\n"),
-    ?assertMatch({_, _}, binary:match(Output, <<"Markdown, from ",
-                                                (shown(Library, "markdown.erc"))/binary, "\n"
-                                                "> \"hello\" : String">>)).
+    has(Output, <<"Markdown, from ",
+                  (shown(Library, "markdown.erc"))/binary, "\n"
+                  "> \"hello\" : String">>).
 
 %% report §11.2, §8.7: on a node, `:load` of a module whose source compiles
 %% to the code the node holds of it from its build takes that unit as it
@@ -7679,12 +7667,12 @@ node_takes_its_build_unit() ->
                       "held(Foreign.term(Foreign.atom(\"ern@greet$2\")))\n"
                       ":load Hello\nHello.hello\n"
                       "held(Foreign.term(Foreign.atom(\"ern@hello$2\")))\n"]),
-    ?assertMatch({_, _}, binary:match(Output, <<"Greet, from ",
-                                                (shown(Build, "greet.erc"))/binary, "\n"
-                                                "> \"hi\" : String\n> false : Bool\n">>)),
-    ?assertMatch({_, _}, binary:match(Output, <<"Hello, compiled from ",
-                                                (shown(Build, "hello.ern"))/binary, "\n"
-                                                "> \"hello\" : String\n> false : Bool\n">>)).
+    has(Output, <<"Greet, from ",
+                  (shown(Build, "greet.erc"))/binary, "\n"
+                  "> \"hi\" : String\n> false : Bool\n">>),
+    has(Output, <<"Hello, compiled from ",
+                  (shown(Build, "hello.ern"))/binary, "\n"
+                  "> \"hello\" : String\n> false : Bool\n">>).
 
 %% report §11.2: `:load` takes no compiled form compiled from another
 %% source: with a deployed build on the load path, whose greet.erc is newer
@@ -7715,12 +7703,12 @@ load_takes_no_form_of_another_source() ->
      || File <- [Fix, Other]],
     {0, Output} = source_root_session(Source, [Build],
                                       [":load Greet\nGreet.greeting\n:load Other\nOther.other\n"]),
-    ?assertMatch({_, _}, binary:match(Output, <<"Greet, compiled from ",
-                                                (shown(Source, "greet.ern"))/binary, "\n"
-                                                "> \"the fix\" : String\n">>)),
-    ?assertMatch({_, _}, binary:match(Output, <<"Other, from ",
-                                                (shown(Build, "other.erc"))/binary, "\n"
-                                                "> \"built from the source root\" : String\n">>)).
+    has(Output, <<"Greet, compiled from ",
+                  (shown(Source, "greet.ern"))/binary, "\n"
+                  "> \"the fix\" : String\n">>),
+    has(Output, <<"Other, from ",
+                  (shown(Build, "other.erc"))/binary, "\n"
+                  "> \"built from the source root\" : String\n">>).
 
 %% report §11.2, §4.2: `:load` of a module whose source the source root
 %% does not hold takes its compiled form under the source root before one
@@ -7740,8 +7728,8 @@ load_takes_the_source_roots_form_first() ->
          ok = file:delete(Greet)
      end || {Root, Whose} <- [{Source, "the source root's"}, {Library, "the load path's"}]],
     {0, Output} = source_root_session(Source, [Library], ":load Greet\nGreet.greeting\n"),
-    ?assertMatch({_, _}, binary:match(Output, <<"Greet, from ", (shown(Source, "greet.erc"))/binary,
-                                                "\n> \"the source root's\" : String\n">>)).
+    has(Output, <<"Greet, from ", (shown(Source, "greet.erc"))/binary,
+                  "\n> \"the source root's\" : String\n">>).
 
 %% report §11.2: `:load` takes no compiled form that calls a module the
 %% session holds at a reload's version: D's form is taken, a comment added
@@ -7766,11 +7754,11 @@ load_takes_no_form_calling_a_reloaded_module() ->
                                             ":reload\n",
                                             ":load M\n",
                                             "M.stamp() == D.stamp\n"]),
-    ?assertMatch({_, _}, binary:match(Output, <<"D, from ", (shown(Dir, "d.erc"))/binary,
-                                                "\n">>)),
-    ?assertMatch({_, _}, binary:match(Output, <<"D, compiled again\n">>)),
-    ?assertMatch({_, _}, binary:match(Output, <<"M, compiled from ", (shown(Dir, "m.ern"))/binary,
-                                                "\n> true : Bool\n">>)).
+    has(Output, <<"D, from ", (shown(Dir, "d.erc"))/binary,
+                  "\n">>),
+    has(Output, <<"D, compiled again\n">>),
+    has(Output, <<"M, compiled from ", (shown(Dir, "m.ern"))/binary,
+                  "\n> true : Bool\n">>).
 
 %% report §11.2: `:load` takes a compiled form whose recorded source digest
 %% is that of the source the session reads, whatever the two files' times:
@@ -7795,11 +7783,11 @@ load_judges_by_digest() ->
     ok = file:write_file_info(Changed, #file_info{mtime = Now - 60}, [{time, posix}]),
     {0, Output} =
         source_root_session(Dir, ":load Same\nSame.same\n:load Changed\nChanged.changed\n"),
-    ?assertMatch({_, _}, binary:match(Output, <<"Same, from ", (shown(Dir, "same.erc"))/binary,
-                                                "\n> 1 : Int\n">>)),
-    ?assertMatch({_, _}, binary:match(Output, <<"Changed, compiled from ",
-                                                (shown(Dir, "changed.ern"))/binary,
-                                                "\n> 2 : Int\n">>)).
+    has(Output, <<"Same, from ", (shown(Dir, "same.erc"))/binary,
+                  "\n> 1 : Int\n">>),
+    has(Output, <<"Changed, compiled from ",
+                  (shown(Dir, "changed.ern"))/binary,
+                  "\n> 2 : Int\n">>).
 
 %% report §11.2: `:load` takes no compiled form another build of `ern`
 %% wrote: greet.erc, beside its source and compiled from it, its chunk
@@ -7834,11 +7822,11 @@ load_takes_no_form_of_another_build() ->
     ok = file:write_file(Erc, Beam),
     {0, Output} =
         source_root_session(Dir, ":load Greet\nGreet.greeting\n:load Other\nOther.other\n"),
-    ?assertMatch({_, _}, binary:match(Output, <<"Greet, compiled from ",
-                                                (shown(Dir, "greet.ern"))/binary, "\n"
-                                                "> \"hi\" : String\n">>)),
-    ?assertMatch({_, _}, binary:match(Output, <<"Other, from ", (shown(Dir, "other.erc"))/binary,
-                                                "\n> 1 : Int\n">>)).
+    has(Output, <<"Greet, compiled from ",
+                  (shown(Dir, "greet.ern"))/binary, "\n"
+                  "> \"hi\" : String\n">>),
+    has(Output, <<"Other, from ", (shown(Dir, "other.erc"))/binary,
+                  "\n> 1 : Int\n">>).
 
 %% report §8.6, §11.2, Appendix E.23: in the shell a program is told of its
 %% end as one `ern run` runs is: a subscriber an input spawned is told when
@@ -7866,10 +7854,9 @@ shell_told_of_the_end() ->
                       ":quit\n"]),
     %% what the subscriber prints and what the runtime says come by two
     %% streams, which nothing orders one against the other (§11.2)
-    ?assertMatch({_, _}, binary:match(Output, <<"told\n">>)),
-    ?assertMatch({_, _},
-                 binary:match(Output, <<"the end waits for 1 subscriber: $Session1.input 3:1\n">>)),
-    ?assertMatch({_, _}, binary:match(Output, <<"the subscriber $Session1.input 3:1 answered\n">>)).
+    has(Output, <<"told\n">>),
+    has(Output, <<"the end waits for 1 subscriber: $Session1.input 3:1\n">>),
+    has(Output, <<"the subscriber $Session1.input 3:1 answered\n">>).
 
 %% report §8.6, §11.2, §12.4: in the shell, as in `ern run`, a termination
 %% during the end's flush ends the shell without it, at once, with the
@@ -7974,7 +7961,7 @@ stalled_terminal_ends_at_once() ->
                                       release]),
     ?assertEqual(143, Status),
     ?assertEqual(ern_pty:settings(Watcher, found), ern_pty:settings(Watcher, left)),
-    ?assertEqual(nomatch, binary:match(Data, ern_pty:paste_off())),
+    lacks(Data, ern_pty:paste_off()),
     ?assert(ern_pty:count(Data, <<"x">>) < 1048576).
 
 %% report §12.1, §11.2: where nothing stalls, the shell's end at a terminal
@@ -8056,13 +8043,13 @@ reload_all_or_nothing() ->
                                             ":reload\n",
                                             "Alpha.answer() + 20\n",
                                             "Beta.answer() + 30\n"]),
-    ?assertMatch({_, _}, binary:match(Output, <<"beta.ern:1:">>)),
-    ?assertMatch({_, _}, binary:match(Output, <<"nothing was reloaded">>)),
-    ?assertMatch({_, _}, binary:match(Output, <<"> 11 : Int">>)),
-    ?assertMatch({_, _}, binary:match(Output, <<"Alpha, compiled again">>)),
-    ?assertMatch({_, _}, binary:match(Output, <<"Beta, compiled again">>)),
-    ?assertMatch({_, _}, binary:match(Output, <<"> 22 : Int">>)),
-    ?assertMatch({_, _}, binary:match(Output, <<"> 33 : Int">>)).
+    has(Output, <<"beta.ern:1:">>),
+    has(Output, <<"nothing was reloaded">>),
+    has(Output, <<"> 11 : Int">>),
+    has(Output, <<"Alpha, compiled again">>),
+    has(Output, <<"Beta, compiled again">>),
+    has(Output, <<"> 22 : Int">>),
+    has(Output, <<"> 33 : Int">>).
 
 answer(Value) ->
     ["export fn answer() : Int = ", integer_to_list(Value), "\n"].
@@ -8108,11 +8095,11 @@ load_evaluates_bindings() ->
                                             ":reload\n",
                                             "Counter.base\n",
                                             "Counter.late\n"]),
-    ?assertMatch({_, _}, binary:match(Output, <<"> 10 : Int\n> 1 : Int">>)),
-    ?assertMatch({_, _}, binary:match(Output, <<"Bad.boom:2 faulted: division by zero;"
-                                                " nothing was loaded">>)),
-    ?assertMatch({_, _}, binary:match(Output, <<"unknown name Bad.zero">>)),
-    ?assertMatch({_, _}, binary:match(Output, <<"> 20 : Int\n> 2 : Int">>)),
+    has(Output, <<"> 10 : Int\n> 1 : Int">>),
+    has(Output, <<"Bad.boom:2 faulted: division by zero;"
+                  " nothing was loaded">>),
+    has(Output, <<"unknown name Bad.zero">>),
+    has(Output, <<"> 20 : Int\n> 2 : Int">>),
     %% the bindings before the one that faults take the new version's values;
     %% the binding is named by its site in the third version (the log's *MVP
     %% 3.1 Read*)
@@ -8120,10 +8107,10 @@ load_evaluates_bindings() ->
                                             " it and"
                                             " the bindings after it whose hash changed, or which"
                                             " are new, are without a value")),
-    ?assertMatch({_, _}, binary:match(Output, <<"> 30 : Int">>)),
+    has(Output, <<"> 30 : Int">>),
     %% one the previous version did not have has no value
-    ?assertMatch({_, _}, binary:match(Output, <<"the binding has no value, since its load did"
-                                                " not finish">>)).
+    has(Output, <<"the binding has no value, since its load did"
+                  " not finish">>).
 
 %% The integers a session answered with, `> n : Int`, each of at least
 %% Digits digits, in the order it answered them.
@@ -8162,7 +8149,7 @@ load_loaded() ->
                                             ":load Demo\n", ":load Demo\n", ":processes\n"]),
     ?assertEqual(2, ern_pty:count(Output, <<"Demo is loaded already; :reload compiles it again">>)),
     listed(Output, <<"$Session1.input 2:1 receiving\n">>),
-    ?assertEqual(nomatch, binary:match(Output, <<"no process of the session's is running">>)).
+    lacks(Output, <<"no process of the session's is running">>).
 
 %% report §8.5, §11.2: `:reload` evaluates the changed modules' bindings in
 %% dependency order. A regression test: it took them in the order of their
@@ -8182,8 +8169,8 @@ reload_in_dependency_order() ->
                                        write_source(Dir, "a.ern", ModuleA(200)),
                                        write_source(Dir, "b.ern", ModuleB(2)),
                                        ":reload\n", "A.y\n"]),
-    ?assertMatch({_, _}, binary:match(Output, <<"101 : Int">>)),
-    ?assertMatch({_, _}, binary:match(Output, <<"202 : Int">>)).
+    has(Output, <<"101 : Int">>),
+    has(Output, <<"202 : Int">>).
 
 %% report §11.2, §11.8: `:load` of a compiled module under a path that is
 %% not ASCII says where it came from, and one whose compiled form cannot be
@@ -8206,10 +8193,10 @@ load_compiled() ->
     ok = file:change_mode(filename:join(Build, "n.erc"), 8#000),
     {0, Output} = source_root_session(Empty, [Build], ":load M\nM.x\n:load N\n2\n"),
     ok = file:change_mode(filename:join(Build, "n.erc"), 8#600),
-    ?assertMatch({_, _}, binary:match(Output, unicode:characters_to_binary(
-                                                ["> M, from ", shown(Build, "m.erc"),
-                                                 "\n> 1 : Int"]))),
-    ?assertMatch({_, _}, binary:match(Output, <<"/n.erc: permission denied\n> 2 : Int">>)).
+    has(Output, unicode:characters_to_binary(
+                  ["> M, from ", shown(Build, "m.erc"),
+                   "\n> 1 : Int"])),
+    has(Output, <<"/n.erc: permission denied\n> 2 : Int">>).
 
 %% report §11.2: a `:load` whose binding faults leaves nothing of the
 %% module, the processes its bindings started among it. A regression test:
@@ -8224,8 +8211,8 @@ failed_load_leaves_nothing() ->
                           "fn loop() : Unit receiving Unit = receive { _ -> loop() }\n",
                           "export let late : Int = 1 / List.size([])\n"]),
     {0, Output} = source_root_session(Dir, ":load Bad\n:processes\n"),
-    ?assertMatch({_, _}, binary:match(Output, <<"nothing was loaded">>)),
-    ?assertMatch({_, _}, binary:match(Output, <<"no process of the session's is running">>)).
+    has(Output, <<"nothing was loaded">>),
+    has(Output, <<"no process of the session's is running">>).
 
 %% report §11.2, §4.2: the module an input becomes, and the one that holds
 %% what a `let` binds, have names no program writes, so a module of the
@@ -8243,9 +8230,9 @@ input_namespace() ->
     {0, Output} = source_root_session(Dir, ["fn f() : Int = 1\n", "let x = 2\n", ":load Input1\n",
                                             ":load Bindings2\n", "f() + x\n", "Input1.answer()\n",
                                             "Bindings2.answer()\n"]),
-    ?assertMatch({_, _}, binary:match(Output, <<"> 3 : Int">>)),
-    ?assertMatch({_, _}, binary:match(Output, <<"> 7 : Int">>)),
-    ?assertMatch({_, _}, binary:match(Output, <<"> 8 : Int">>)).
+    has(Output, <<"> 3 : Int">>),
+    has(Output, <<"> 7 : Int">>),
+    has(Output, <<"> 8 : Int">>).
 
 %% report §11.2, §11.1: `:load` finds what the module uses as `ern build`
 %% finds it, on every root of the load path. A regression test: the
@@ -8269,9 +8256,9 @@ load_path_dependency() ->
         ++ filename:join(Library, "dep.ern")),
     {0, Output} = source_root_session(SourceRoot, [First, Second],
                                       [":load User\n", "User.twice()\n"]),
-    ?assertMatch({_, _}, binary:match(Output, <<"User, compiled from ",
-                                                (shown(SourceRoot, "user.ern"))/binary>>)),
-    ?assertMatch({_, _}, binary:match(Output, <<"> 10 : Int">>)).
+    has(Output, <<"User, compiled from ",
+                  (shown(SourceRoot, "user.ern"))/binary>>),
+    has(Output, <<"> 10 : Int">>).
 
 %% report §11.2: `:load` refuses a compiled module as `ern run` does, one
 %% compiled against another interface of a module it uses than the session
@@ -8300,9 +8287,9 @@ load_refuses_stale_compiled() ->
                          "export fn answer() : String = \"five\"\n"),
     BuildPath(filename:join(Library, "dep.ern")),
     {0, Output} = source_root_session(Empty, [Build], [":load User\n", "User.twice()\n"]),
-    ?assertMatch({_, _}, binary:match(Output, <<"User was compiled against another Dep; build User"
-                                                " again">>)),
-    ?assertMatch({_, _}, binary:match(Output, <<"unknown name User.twice">>)).
+    has(Output, <<"User was compiled against another Dep; build User"
+                  " again">>),
+    has(Output, <<"unknown name User.twice">>).
 
 %% report §11.2: the fields completion offers inside a constructor are
 %% those of the constructor written there, found as the checker finds it:
@@ -8507,15 +8494,15 @@ terminal() ->
                   {send, hex("1 + 1\r")},
                   {expect, "2 : Int"},
                   {send, "04"}]),
-    ?assertMatch({_, _}, binary:match(Screen, <<"3 : Int">>)),
+    has(Screen, <<"3 : Int">>),
     %% the interrupt reached the shell as a key: the session was not ended,
     %% answered the next input, and ended at `C-d` with status 0, which
     %% raw/4 asserts
-    ?assertMatch({_, _}, binary:match(Screen, <<"Killed">>)),
-    ?assertMatch({_, _}, binary:match(Screen, <<"2 : Int">>)),
+    has(Screen, <<"Killed">>),
+    has(Screen, <<"2 : Int">>),
     %% report §11.2: the input ran and did not wait, so its line names no
     %% wait
-    ?assertEqual(nomatch, binary:match(Screen, <<"Killed,">>)).
+    lacks(Screen, <<"Killed,">>).
 
 %% report §11.2, §12.4: an input the interrupt ends answers `Killed`, and
 %% where its process waited, its waiting frame, and where it waited in a
@@ -8548,7 +8535,7 @@ interrupt_names_the_wait() ->
                   {expect, "Killed, waiting on Stuck.start:6"},
                   {send, "04"}]),
     %% a `receive` names no callee
-    ?assertEqual(nomatch, binary:match(Screen, <<"Stuck.wait:27 on">>)).
+    lacks(Screen, <<"Stuck.wait:27 on">>).
 
 %% A module whose functions wait for ever, each saying first that it is
 %% about to: `wait` in a `receive` on line 27, and `ask` in a call on line
@@ -8609,7 +8596,7 @@ end_of_input_waits() ->
                   {send, "04"},
                   {put, Pipe},
                   {expect, "finished"}]),
-    ?assertEqual(nomatch, binary:match(Screen, <<"Killed">>)).
+    lacks(Screen, <<"Killed">>).
 
 %% report §11.2, §6.4: `C-c` abandons the line, whose end the reader
 %% draws, its prompt staying for the line typed next, so two held in one
@@ -8632,7 +8619,7 @@ interrupts_in_one_read() ->
                      {send, "04"}],
                     {24, 80}),
     Lines = binary:split(Screen, <<"\n">>, [global]),
-    ?assertEqual(nomatch, binary:match(Screen, <<"> >">>)),
+    lacks(Screen, <<"> >">>),
     ?assert(lists:member(<<"> 1">>, Lines)),
     ?assert(lists:member(<<"> 2 + 2">>, Lines)).
 
@@ -8698,7 +8685,7 @@ load_interrupted_in_its_second_module() ->
                   {send, hex(":processes\r")},
                   {expect, "no process of the session's is running"},
                   {send, "04"}]),
-    ?assertEqual(nomatch, binary:match(Screen, <<"top ran">>)).
+    lacks(Screen, <<"top ran">>).
 
 %% report §11.2 *Loading and reloading*: an interrupt that comes before the
 %% first evaluator starts, here sent with the line and so taken while the
@@ -8813,7 +8800,7 @@ reload_interrupted() ->
                   {send, hex("R.waited\r")},
                   {expect, "the binding has no value"},
                   {send, "04"}]),
-    ?assertEqual(nomatch, binary:match(Screen, <<"Proxy.start:">>)).
+    lacks(Screen, <<"Proxy.start:">>).
 
 %% report §11.2 *Loading and reloading*: where the interrupt kills the
 %% evaluator of a module a `:reload` loads for the first time, nothing is
@@ -8866,7 +8853,7 @@ startup_load_interrupted() ->
                   {send, hex("1 + 1\r")},
                   {expect, "2 : Int"},
                   {send, "04"}]),
-    ?assertEqual(nomatch, binary:match(Screen, <<"Killed">>)).
+    lacks(Screen, <<"Killed">>).
 
 %% report §11.2 *Inputs*, *Loading and reloading*: an input entered while a
 %% `:load` runs waits, and runs after the load's answer, which the
@@ -8898,8 +8885,8 @@ input_typed_while_a_load_runs() ->
                      {expect, "finished"},
                      {send, "04"}],
                     {24, 80}),
-    ?assertEqual(nomatch, binary:match(Screen, <<"Killed">>)),
-    ?assertEqual(nomatch, binary:match(Screen, <<"4 : Int">>)),
+    lacks(Screen, <<"Killed">>),
+    lacks(Screen, <<"4 : Int">>),
     ?assertMatch({[<<"waiting">>, _, <<"2 + 2">>,
                    <<"Hang.waited:1 was killed; nothing was loaded">>, <<"finished">> | _], _},
                  {lists:dropwhile(fun(Row) -> Row =/= <<"waiting">> end, rows(Screen)), Screen}).
@@ -8999,14 +8986,14 @@ no_home() ->
                   {send, hex("1 + 1\r")},
                   {expect, "2 : Int"},
                   {send, "04"}]),
-    ?assertMatch({_, _}, binary:match(Screen, <<"Ernest ", (string:trim(Version))/binary,
-                                                "-dev, session 1.">>)),
+    has(Screen, <<"Ernest ", (string:trim(Version))/binary,
+                  "-dev, session 1.">>),
     ?assertEqual(1, length(binary:matches(Screen, <<"the history is not kept">>))),
     Relative = pty("HOME=relative ../bin/ern shell",
                    [{expect, "HOME is no absolute path"},
                     {send, "04"}]),
-    ?assertMatch({_, _}, binary:match(Relative, <<"the history is not kept, since HOME is no"
-                                                  " absolute path">>)).
+    has(Relative, <<"the history is not kept, since HOME is no"
+                    " absolute path">>).
 
 %% report §11.2: a session started under the run's own home, as
 %% test/run.mk's AREA_RUN gives every area and the roots' unit tests, runs
@@ -9024,8 +9011,8 @@ inherited_home() ->
     {match, [Line]} = re:run(Startup, "^Io\\.println\\(\"(.*)\"\\)$",
                              [multiline, {capture, all_but_first, binary}]),
     {0, Output} = fed("../bin/ern shell", "1\n"),
-    ?assertMatch({_, _}, binary:match(Output, Line)),
-    ?assertEqual(nomatch, binary:match(Output, <<"1 : Int">>)).
+    has(Output, Line),
+    lacks(Output, <<"1 : Int">>).
 
 %% A terminal session with a home of its own, so that a test neither
 %% reads nor writes the person's startup files or history (report §11.2).
@@ -9120,3 +9107,18 @@ raw(Command, Steps, Options) ->
 %% start side by side take no port each other wants.
 node_dir(Dir) ->
     _ = ern_node:create(Dir, none, fun(_) -> ok end).
+
+%% Whether Output holds Text, as binary:match/2 finds it, and whether it
+%% lacks it: a failure carries Output whole, so that a red that comes under
+%% the full run's load alone is diagnosed.
+has(Output, Text) ->
+    case binary:match(Output, Text) of
+        nomatch -> erlang:error({not_held, Text, Output});
+        _ -> ok
+    end.
+
+lacks(Output, Text) ->
+    case binary:match(Output, Text) of
+        nomatch -> ok;
+        _ -> erlang:error({held, Text, Output})
+    end.

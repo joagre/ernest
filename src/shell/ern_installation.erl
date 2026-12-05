@@ -13,12 +13,17 @@
 %% lines written where `ern build` writes them.
 -module(ern_installation).
 
--export([given/3, command/0, is_verbose/0, is_installation/0, package/0, may_write/1,
-         installed/0, needs/1, top_namespace/1, taken/1, archive_named/1, manifest_written/1,
-         built/1]).
+-export([given/3, command/0, is_verbose/0, package/0, may_write/1, read_manifest/0, needs/1,
+         top_namespace/1, taken/1, manifest_written/1, built/1]).
 
 -include_lib("kernel/include/file.hrl").
 -include_lib("builder/include/ern_build.hrl").
+
+%% Report §11.9: an entry of the installation's manifest as
+%% `Ernest.Unpack.Rules.Entry`, its name, its version, its `url` and its
+%% `sha256`.
+-type entry() :: {'Entry', binary(), binary(), ern_rt:optional(binary()),
+                  ern_rt:optional(binary())}.
 
 %% Report §11.9: the job's command, `{install, Path}` with the path it was
 %% given, resolved (§11), or `none`, or `{uninstall, Name}`; whether it was
@@ -50,17 +55,16 @@ command() ->
 is_verbose() ->
     element(2, given()).
 
-%% Report §11.9: whether the tree is an installation's, and not the
-%% repository's own build, which holds no package (ern_tree).
--spec is_installation() -> boolean().
-is_installation() ->
-    ern_tree:is_installation().
-
 %% Report §11.9: the installation's package, `build/package` under the
-%% tree, as a job names a path.
--spec package() -> {'Path', binary()}.
+%% tree, as a job names a path, where the tree is an installation's; none
+%% where it is the repository's own build, which holds no package
+%% (ern_tree).
+-spec package() -> ern_rt:optional({'Path', binary()}).
 package() ->
-    {'Path', text(ern_build:shown(ern_tree:build("package")))}.
+    case ern_tree:is_installation() of
+        true -> {'Some', {'Path', text(ern_build:shown(ern_tree:build("package")))}};
+        false -> 'None'
+    end.
 
 %% Report §11.9: whether the job may write the directory at Path, as the
 %% host's access test answers, or the host's reason where it may not.
@@ -78,8 +82,8 @@ may_write({'Path', Path}) ->
 %% Report §11.9: the installation's manifest, which is there, read by the
 %% toolchain's reader: its entries of their form, in its order, or every
 %% fault of its form, a line each, naming the file.
--spec installed() -> {'Right', [term()]} | {'Left', [binary()]}.
-installed() ->
+-spec read_manifest() -> {'Right', [entry()]} | {'Left', [binary()]}.
+read_manifest() ->
     case ern_package:entries_read(filename:join(ern_tree:build("package"), "package.conf")) of
         {ok, Entries} ->
             {'Right', [{'Entry', text(Name), text(Version), ern_rt:optional(Url),
@@ -108,13 +112,7 @@ top_namespace({'Path', Given}) ->
     Src = unicode:characters_to_list(Given),
     try [placed_at_top(ern_build:found_path(Found), Src) || Found <- ern_build:sources(Src)] of
         Placed ->
-            Tops = lists:foldl(fun({top, Top}, Acc) ->
-                                       case lists:member(Top, Acc) of
-                                           true -> Acc;
-                                           false -> Acc ++ [Top]
-                                       end;
-                                  (_, Acc) -> Acc
-                               end, [], Placed),
+            Tops = lists:uniq([Top || {top, Top} <- Placed]),
             Shown = ern_build:shown(Src),
             case {[Refusal || {refused, Refusal} <- Placed], Tops} of
                 {[], [Name]} ->
@@ -161,24 +159,6 @@ taken(Name) ->
         {Segment, Whose} -> {'Some', text(["the package ", Name, " names ", Segment, Whose])}
     end.
 
-%% Report §11.9: the name and the version a path's last segment gives,
-%% where it is named as a package's archive is, `epx-0.3.0.tar.gz`: a name
-%% of a package, `-`, a version and `.tar.gz`. A name holds no `-`.
--spec archive_named(binary()) -> ern_rt:optional({binary(), binary()}).
-archive_named(Path) ->
-    Name = filename:basename(Path),
-    Stem = binary:part(Name, 0, max(0, byte_size(Name) - byte_size(<<".tar.gz">>))),
-    case {binary:longest_common_suffix([Name, <<".tar.gz">>]) =:= 7,
-          binary:split(Stem, <<"-">>)} of
-        {true, [Package, Version]} ->
-            case ern_package:is_name(Package) andalso ern_package:is_version(Version) of
-                true -> {'Some', {Package, Version}};
-                false -> 'None'
-            end;
-        _ ->
-            'None'
-    end.
-
 %% Report §11.9, §11.3: the installation's manifest written whole, in `ern
 %% config`'s layout, its `ernest` the release of the running `ern`, the
 %% three numbers of its version text, which a manifest holds, and its
@@ -186,9 +166,7 @@ archive_named(Path) ->
 %% `sha256` where it has them. Every user may read it and its owner alone
 %% write it, whatever the host's mask, and a link there is replaced. A file
 %% that cannot be written is refused with its path and the host's reason.
--spec manifest_written([{'Entry', binary(), binary(), ern_rt:optional(binary()),
-                         ern_rt:optional(binary())}]) ->
-          {'Right', 'Unit'} | {'Left', binary()}.
+-spec manifest_written([entry()]) -> {'Right', 'Unit'} | {'Left', binary()}.
 manifest_written(Entries) ->
     Packages = [{object, [{<<"name">>, Name}, {<<"version">>, Version}]
                          ++ [{<<"url">>, Url} || {'Some', Url} <- [Given]]
@@ -209,7 +187,7 @@ manifest_written(Entries) ->
 %% rules, in the two jobs' words, then each package compiled after those it
 %% needs, a package no longer current compiled again. The build's errors and
 %% `--verbose`'s lines, the root package's and each package's, go where `ern
-%% build` writes them, and nowhere where the build is Silent. What it
+%% build` writes them, and nowhere where the build is silent. What it
 %% writes every user may read, whatever the host's mask (opened/1). The
 %% outcome: passed; refused, every refusal a line, before anything
 %% compiles; or failed, with the packages a module of whose did not
@@ -217,22 +195,31 @@ manifest_written(Entries) ->
 %% manifest names.
 -spec built(boolean()) ->
           'Passed' | {'Refused', [binary()]} | {'Failed', [binary()], [{binary(), [binary()]}]}.
-built(Silent) ->
-    {{Job, _}, IsVerbose, Given} = given(),
-    {ok, Null} = file:open("/dev/null", [write]),
-    ErrorDevice = case Silent of
-                      true -> Null;
-                      false -> Given
-                  end,
-    Say = ern_build:verbose([verbose || IsVerbose, not Silent], ErrorDevice),
+built(IsSilent) ->
+    {{Job, _}, IsVerbose, JobDevice} = given(),
+    case IsSilent of
+        true ->
+            {ok, Null} = file:open("/dev/null", [write]),
+            try
+                built(atom_to_list(Job), IsVerbose, Null)
+            after
+                file:close(Null)
+            end;
+        false ->
+            built(atom_to_list(Job), IsVerbose, JobDevice)
+    end.
+
+%% The installation's packages built by the job Job, its errors and
+%% `--verbose`'s lines written on ErrorDevice.
+built(Job, IsVerbose, ErrorDevice) ->
+    Say = ern_build:verbose([verbose || IsVerbose], ErrorDevice),
     try
-        Package = ern_package:read(ern_tree:build("package"), installation, atom_to_list(Job),
-                                   []),
+        Package = ern_package:read(ern_tree:build("package"), installation, Job, []),
         Named = ern_package:packages(Package),
         ern_build:package_said([{package_said, Line} || Line <- ern_package:said(Package)], Say),
         Options = [{named_package, Each} || Each <- Named]
             ++ [{package_order, ern_package:built_order(Package)}],
-        try ern_build:packages_built("ern " ++ atom_to_list(Job), Options, ErrorDevice, Say) of
+        try ern_build:packages_built("ern " ++ Job, Options, ErrorDevice, Say) of
             {0, _, _} ->
                 'Passed';
             {1, _, Broken} ->
@@ -245,8 +232,6 @@ built(Silent) ->
     catch
         throw:{cli_errors, Lines} -> {'Refused', [text(Line) || Line <- Lines]};
         throw:{cli_error, Line} -> {'Refused', [text(Line)]}
-    after
-        file:close(Null)
     end.
 
 %% Report §11.9: what the build wrote under a package's build, Path, each
@@ -258,7 +243,8 @@ opened(Path) ->
         {ok, #file_info{type = directory}} ->
             _ = file:change_mode(Path, 8#755),
             case file:list_dir_all(Path) of
-                {ok, Names} -> [opened(filename:join(Path, Name)) || Name <- Names], ok;
+                {ok, Names} -> lists:foreach(fun(Name) -> opened(filename:join(Path, Name)) end,
+                                             Names);
                 {error, _} -> ok
             end;
         {ok, #file_info{type = regular, mode = Mode}} when Mode band 8#100 =/= 0 ->

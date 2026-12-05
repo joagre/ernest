@@ -14,7 +14,7 @@
 
 %% Report §11.2: a declaration's signature as the shell gives it: the
 %% entry's own, its lines, or a member's heading and its lines.
--type shown() :: entry | [string()] | {string(), [string()]}.
+-type signature() :: entry | [string()] | {string(), [string()]}.
 
 %% Report §11.4: the page of one compiled module, built from its
 %% documentation chunk and the namespace in its interface chunk (§11.1),
@@ -238,20 +238,20 @@ since_line(Version) -> ["*Since ", Version, ".*\n\n"].
 %% form with the heading given, its form in the session's names
 %% (ern_docs:member_heading/3), or with `entry` the entry's own, in the
 %% module's names.
--spec declaration(binary(), binary(), shown()) -> {ok, unicode:chardata()} | none.
-declaration(Beam, Name, Shown) ->
+-spec declaration(binary(), binary(), signature()) -> {ok, unicode:chardata()} | none.
+declaration(Beam, Name, Signature) ->
     {ok, #{interface := #interface{namespace = Namespace}}} = ern_interface:read(Beam),
     {ok, {docs_v1, _, ernest, _, _, _, Entries}} = ern_docs:read(Beam),
     case find(Name, Entries) of
-        {ok, Entry} -> {ok, shown(Entry, ern_namespace:text(Namespace) ++ ".", Shown)};
+        {ok, Entry} -> {ok, with_signature(Entry, ern_namespace:text(Namespace) ++ ".", Signature)};
         none -> none
     end.
 
-shown(Entry, Prefix, entry) ->
+with_signature(Entry, Prefix, entry) ->
     entry(Entry, Prefix);
-shown({_, _, _, Doc, Meta}, _, {Heading, Signature}) ->
+with_signature({_, _, _, Doc, Meta}, _, {Heading, Signature}) ->
     section(Heading, lines(Signature), Doc, Meta);
-shown({KindNameArity, Anno, _, Doc, Meta}, Prefix, Signature) ->
+with_signature({KindNameArity, Anno, _, Doc, Meta}, Prefix, Signature) ->
     entry({KindNameArity, Anno, lines(Signature), Doc, Meta}, Prefix).
 
 %% The entry of a name as it is written.
@@ -268,8 +268,8 @@ find(Name, Entries) ->
 %% not the session's; `entry` keeps the entry's own, which a type's is.
 %% A name with no entry, one a `let` at the prompt bound, is its name and
 %% type alone.
--spec session_declaration(binary() | none, binary(), shown()) -> unicode:chardata().
-session_declaration(Beam, Name, Shown) ->
+-spec session_declaration(binary() | none, binary(), signature()) -> unicode:chardata().
+session_declaration(Beam, Name, Signature) ->
     Entries = case Beam of
                   none ->
                       [];
@@ -278,8 +278,8 @@ session_declaration(Beam, Name, Shown) ->
                       Found
               end,
     case find(Name, Entries) of
-        none -> section(Name, lines(Shown), none, #{});
-        {ok, Entry} -> shown(Entry, "", Shown)
+        none -> section(Name, lines(Signature), none, #{});
+        {ok, Entry} -> with_signature(Entry, "", Signature)
     end.
 
 lines(Signature) -> [unicode:characters_to_binary(Line) || Line <- Signature].

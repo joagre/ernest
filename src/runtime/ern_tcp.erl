@@ -18,7 +18,7 @@
 %% module that carries it out (docs/design/runtime.md).
 -module(ern_tcp).
 
--export([loop/0, strict_address/1, is_lax_address/1]).
+-export([loop/0, emptied/1, strict_address/1, is_lax_address/1]).
 
 -include_lib("kernel/include/file.hrl").
 -include_lib("public_key/include/public_key.hrl").
@@ -271,40 +271,46 @@ opened(Tcp, Transport, Socket, Made, Loop, Site, Owner) ->
 %% and the key refused where it is found not the certificate's
 %% (is_another_key/2).
 %% Every request is answered: a port out of range, and what the host
-%% refuses by raising, are errors as much as what it answers.
+%% refuses by raising, are errors as much as what it answers. The port is
+%% checked first, then the host, and the kind's files last, so that a
+%% request one of the first refuses reads no file.
 listen(Tcp, Host, Port, Kind, Owner, Reply) ->
-    Answer = case {in_range(Port), ip_address(Host), listening(Kind)} of
-                 {false, _, _} ->
-                     {'Left', 'Invalid'};
-                 {true, {error, Error}, _} ->
-                     {'Left', io_error(gen_tcp, Error)};
-                 {true, invalid, _} ->
-                     {'Left', 'Invalid'};
-                 {true, _, {error, Error}} ->
-                     {'Left', Error};
-                 {true, {ok, IpAddress}, {Transport, Site, KindOptions}} ->
-                     Options = [binary, {active, false}, {reuseaddr, true}, {packet, raw},
-                                {backlog, ?BACKLOG}, {ip, IpAddress}]
-                         ++ family(IpAddress) ++ family_alone(IpAddress) ++ KindOptions,
-                     case guarded(fun() -> Transport:listen(Port, Options) end) of
-                         {ok, Socket} ->
-                             %% report §6.9, Appendix E.18: owned by the
-                             %% process that opened it, with which it ends
-                             Loop = fun(MonitorRef, none) ->
-                                        listener_loop(#listener{tcp = Tcp, transport = Transport,
-                                                                socket = Socket,
-                                                                monitor_ref = MonitorRef})
-                                    end,
-                             Open = fun(Listening) ->
-                                        opened(Tcp, Transport, Listening, fun() -> none end,
-                                               Loop, Site, Owner)
-                                    end,
-                             held_open(Open, Transport, Socket);
-                         {error, Error} ->
-                             failed(Transport, Error)
-                     end
+    Answer = case in_range(Port) of
+                 false -> {'Left', 'Invalid'};
+                 true -> listened(Tcp, ip_address(Host), Port, Kind, Owner)
              end,
     ern_rt:answer(Reply, Answer).
+
+listened(_, {error, Error}, _, _, _) ->
+    {'Left', io_error(gen_tcp, Error)};
+listened(_, invalid, _, _, _) ->
+    {'Left', 'Invalid'};
+listened(Tcp, {ok, IpAddress}, Port, Kind, Owner) ->
+    case listening(Kind) of
+        {error, Error} ->
+            {'Left', Error};
+        {Transport, Site, KindOptions} ->
+            Options = [binary, {active, false}, {reuseaddr, true}, {packet, raw},
+                       {backlog, ?BACKLOG}, {ip, IpAddress}]
+                ++ family(IpAddress) ++ family_alone(IpAddress) ++ KindOptions,
+            case guarded(fun() -> Transport:listen(Port, Options) end) of
+                {ok, Socket} ->
+                    %% report §6.9, Appendix E.18: owned by the process that
+                    %% opened it, with which it ends
+                    Loop = fun(MonitorRef, none) ->
+                               listener_loop(#listener{tcp = Tcp, transport = Transport,
+                                                       socket = Socket,
+                                                       monitor_ref = MonitorRef})
+                           end,
+                    Open = fun(Listening) ->
+                               opened(Tcp, Transport, Listening, fun() -> none end, Loop, Site,
+                                      Owner)
+                           end,
+                    held_open(Open, Transport, Socket);
+                {error, Error} ->
+                    failed(Transport, Error)
+            end
+    end.
 
 %% What Open answers with the listener or the socket it opens over the
 %% host's Socket. Report §7.4, §12.5: where the host's table of processes
@@ -1277,10 +1283,35 @@ closed_here(Transport, Socket) ->
 %% with a linger of no time drops nothing first, since it resets the
 %% connection; over TLS the transport drops before that close too.
 host_closed(gen_tcp, Socket) ->
-    ern_tls_transport:emptied(Socket),
+    emptied(Socket),
     gen_tcp:close(Socket);
 host_closed(ssl, Socket) ->
     ssl:close(Socket).
+
+%% Report Appendix E.18: what has arrived on the host's socket and no read
+%% has taken, dropped: read by reads that do not wait, until one answers
+%% none, or until the bytes dropped reach the kernel's buffer for receiving
+%% as the drop began, the host's `recbuf`, so that a far end that sends as
+%% fast as it can does not hold the close. A listening socket answers the
+%% first read with an error, and one whose connection has failed answers
+%% the host's `recbuf` with no option or an error, and is not read.
+-spec emptied(inet:socket()) -> ok.
+emptied(Socket) ->
+    case inet:getopts(Socket, [recbuf]) of
+        {ok, [{recbuf, Size}]} ->
+            _ = inet:setopts(Socket, [{active, false}]),
+            emptying(Socket, Size);
+        _ ->
+            ok
+    end.
+
+emptying(Socket, Left) when Left > 0 ->
+    case gen_tcp:recv(Socket, 0, 0) of
+        {ok, Bytes} -> emptying(Socket, Left - byte_size(Bytes));
+        {error, _} -> ok
+    end;
+emptying(_, _) ->
+    ok.
 
 %% Report Appendix E.18: a socket's closer, waiting for the host's socket,
 %% which the socket's process gives it with what the host held then

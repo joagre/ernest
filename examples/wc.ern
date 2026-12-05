@@ -11,7 +11,7 @@
 //
 // - `Os.arguments` is the command line after the program's own name, and
 //   `Os.exit` ends the program with a status (report Appendix E.23).
-// - `measured` is pure: it counts bytes it is given. Reading the file is
+// - `measured` is pure: it counts the text it is given. Reading the file is
 //   the one thing that acts, and its failure is a value, an `Either`, which
 //   `counted` turns into a line on standard error (report §7.1).
 // - `<-` takes the `Right` of an `Either` and gives up at the first `Left`

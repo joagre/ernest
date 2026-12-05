@@ -355,11 +355,10 @@ export fn split(text : String, pattern : Pattern) : List(String) = {
 }
 
 //
-// The tests (report §9.3), run by `ern test` as every library's are. They
-// are written before the code, from report Appendix G.13 and from what
-// the host's `re` answers. Each case compiles its patterns in its own run:
-// a top-level `let` of the library's would be evaluated in every program
-// that uses the library (report §8.5).
+// The tests (report §9.3), run by `ern test` as every library's are, from
+// report Appendix G.13 and from what the host's `re` answers. Each case
+// compiles its patterns in its own run: a top-level `let` of the library's
+// would be evaluated in every program that uses the library (report §8.5).
 //
 
 // The pattern `text` writes, which the case's text writes right.

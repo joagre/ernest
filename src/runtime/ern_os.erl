@@ -19,7 +19,7 @@
 %% until it has exited or been killed.
 -module(ern_os).
 
--export([loop/0, input/5, signal/2, locked/2, node_signaled/3, job_locked/1,
+-export([loop/0, spawned/1, input/5, signal/2, locked/2, node_signaled/3, job_locked/1,
          signal_number/1, host/0, umask/0, working_directory/0]).
 
 %% The most bytes an `i` frame carries after its tag: the host writes a
@@ -110,6 +110,16 @@ spawn_program(Os, Command, Kind, Owner, Reply) ->
 
 site(pipes) -> <<"Os.start">>;
 site({terminal, _}) -> <<"Os.startTerminal">>.
+
+%% Report §7.4, §12.5, Appendix E.23: the process Spawning spawns, Os.run's
+%% keeper, spawned in the caller under the site its spawn names, or
+%% `Left(Other("error:system_limit"))` where the host's full table of
+%% processes leaves no room for it, the caller living on as a start's does.
+-spec spawned(fun(() -> pid())) -> {'Right', pid()} | {'Left', {'Other', binary()}}.
+spawned(Spawning) ->
+    try {'Right', Spawning()}
+    catch error:system_limit -> {'Left', ern_io:limited()}
+    end.
 
 %% Command is `Command(program, arguments, input, environment,
 %% workingDirectory)`, its fields in their declared order (report §3.5),
@@ -667,14 +677,10 @@ dropped(Place, Waiting) ->
 %% on the program, which a restart's message alone reads so; one answered
 %% or timed out first is gone, and nothing is dropped.
 left_read(Reply, Waiting) ->
-    left_read(Reply, gb_trees:next(gb_trees:iterator(Waiting)), Waiting).
-
-left_read(_, none, Waiting) ->
-    Waiting;
-left_read(Reply, {Place, #read{reply = Reply}, _}, Waiting) ->
-    dropped(Place, Waiting);
-left_read(Reply, {_, _, Iterator}, Waiting) ->
-    left_read(Reply, gb_trees:next(Iterator), Waiting).
+    case [Place || {Place, #read{reply = Read}} <- gb_trees:to_list(Waiting), Read =:= Reply] of
+        [Place] -> dropped(Place, Waiting);
+        [] -> Waiting
+    end.
 
 %% A read of an exited program, answered the oldest of what is kept, and the
 %% exit status, last, kept for the reads after it.
@@ -912,12 +918,9 @@ die_with(Running, ExitReason) ->
 %% Report Appendix E.23: why the program's terminal could not be opened, by
 %% the error's name the helper sends, a reason of the host's for which the
 %% program is neither missing nor denied, or the host's words on one line
-%% (ern_io:helper_error/1).
+%% (ern_io:helper_error/2).
 no_terminal(Name) ->
-    case ern_io:helper_reason(Name) of
-        Error when is_atom(Error) -> ern_io:other(Error, fun file:format_error/1);
-        Words -> {'Other', ern_io:folded(Words)}
-    end.
+    ern_io:helper_error(Name, fun ern_io:other/2).
 
 %% Report Appendix E.23, E.17: a working directory the helper could not
 %% enter, the directory and the answer Fs gives for its path on one line,
