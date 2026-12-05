@@ -301,11 +301,11 @@ A deadlock is quiescence, not a cycle, and the runtime's look for one may be lat
 
 A process stuck while another can still run or deliver is not found: two workers waiting on each other in a server with its listener open wait on, as they would on Erlang.
 
-Finding one costs a program at work the count behind it, a message at each spawn, each monitor and each process's end, and the check itself runs only once the program has been quiet. `make bench`, in a checkout of the repository, measures a spawn and a monitor so counted against the host's own. A program run as a node, `ern run` or `ern test` with `--config-dir`, looks for no deadlock, since a peer can always deliver to it (report §8.6).
+Finding one costs a program at work the count behind it, a message at each spawn, each monitor and each process's end, and the check itself runs only once the program has been quiet. `make bench`, in a checkout of the repository, measures a spawn and a monitor so counted against the host's own. Measured, a spawn so counted took 3.4 microseconds where the host's took 0.9, and a spawn with its monitor, its `Down` received, 6.7 where the host's took 1.2 (a machine of twelve cores, 2026-11-29). A program run as a node, `ern run` or `ern test` with `--config-dir`, looks for no deadlock, since a peer can always deliver to it (report §8.6).
 
 ### Abstract types and requirements
 
-Three forms carry what a type does and how code is written over several types: an abstract type, a requirement and an operations record, each shown here. No program declares a type class, an interface or a trait.
+Three forms carry what a type does and how code is written over several types: an abstract type, a requirement and an operations record, each shown here. An abstract type is Gleam's opaque type, and an operations record a record of functions as Gleam writes one. A requirement is a type class's constraint, declared again by each generic caller and supplied by the compiler at each call by the type, but for two things: its set is closed, and a member is declared in its type's own module. No program declares a type class, an interface or a trait.
 
 An *abstract type* keeps its constructor to its module. Every function of `stack.ern` takes a `Stack` apart, and no other module can:
 
@@ -340,7 +340,7 @@ $ ern run main.erc
 
 `Stack.Stack([])` in `main.ern` is refused, so a caller holds a stack through `empty`, `push` and `size` alone. The list inside can become anything, and no caller knows.
 
-A *requirement* names the operations a generic function needs of its type, several with commas: a type's `compare`, `negate`, one of the six operators `+`, `-`, `*`, `/`, `%` and `<>`, or `show`, and nothing else. `sorted` needs a `compare` of `a`, the type of the list's elements, since `List.sort` needs one. Written over `List(Int)` it would sort integers alone. Written with `needs`, the caller writes nothing more, and the compiler finds the `compare` declared under the element type's name, in that type's own module.
+A *requirement* names the operations a generic function needs of its type, several with commas: a type's `compare`, `negate`, one of the six operators `+`, `-`, `*`, `/`, `%` and `<>`, or `show`. `sorted` needs a `compare` of `a`, the type of the list's elements, since `List.sort` needs one. Written over `List(Int)` it would sort integers alone. Written with `needs`, the caller writes nothing more, and the compiler finds the `compare` declared under the element type's name.
 
 ```ernest
 fn sorted(list : List(a)) : List(a) needs a.compare =
@@ -379,9 +379,9 @@ color.ern:7:24: sorted needs Color.compare, and Color has no compare
   | = help: give Color a compare, `derives compare` on its declaration or `fn Color.compare`
 ```
 
-A requirement is written in each generic function between the one that needs it and the caller that knows the type. A `show` added for a print, `Io.debug(list)`, is therefore added to each signature above the print and taken away with it, and the compiler names the next signature at each build. The answer is a trace of a function's calls, `:trace f` at the shell's prompt, which prints a call's values and asks nothing of a signature; it is designed and not yet built ([its proposal](../docs/proposals/trace/proposal.md)).
+A `show` added for a print, `Io.debug(list)`, is added to each generic signature between the print and the caller that knows the type, and taken away with it, and the compiler names the next signature at each build. The answer is a trace of a function's calls, `:trace f` at the shell's prompt, which prints a call's values and asks nothing of a signature; it is designed and not yet built ([its proposal](../docs/proposals/trace/proposal.md)).
 
-A requirement names nothing outside that set, and a member is declared in its type's own module alone. At the prompt a requirement of a `hash` is refused, and so is a `negate` for `String`, a type the prompt does not declare:
+At the prompt a requirement of a `hash` is refused, and so is a `negate` for `String`, a type the prompt does not declare:
 
 ```console
 $ ern shell
@@ -398,11 +398,11 @@ input 2:1:4: String is not a type declared in this module
 
 A member is also no value: `Int.compare` in an expression is refused, and `compare` reaches it (report §4.5).
 
-A requirement is a type class's constraint, declared again by each generic caller and supplied by the compiler at each call by the type, but for the two things the session shows: its set is closed, and a member is declared in its type's own module (report §4.9, §4.5, §4.8). It stands in the signature, so what a call supplies is written where the function is declared (report §0, principle 3). No program declares a class, so no abstraction stands on one, no functor, no monad, no tower of them, and the closed set is the whole of what a type can promise.
+The session shows the requirement's two differences from a type class's constraint (report §4.9, §4.5, §4.8). A requirement stands in the signature, so what a call supplies is written where the function is declared (report §0, principle 3). No abstraction stands on a class, no functor, no monad, no tower of them, and the closed set is the whole of what a type can promise.
 
 `show` is no member a type declares, and every value has it through `Io.show` (report §4.9); why a function generic in `a` writes `needs a.show` all the same is the guide's §7.3. The guide's §7 teaches requirements.
 
-An *operations record* is a record of functions, filled from a module by naming it. `Operations(..Set)` takes `fromList` and `toList` from the module `Set`, and `Operations(..OrderedSet)` the same two from `OrderedSet`. `Set` is the prelude's type, what every module sees without naming a module, and has no order of its own; `OrderedSet` is a module of the standard library, so its type is written whole, `OrderedSet.Set`:
+An *operations record* is filled from a module by naming it. `Operations(..Set)` takes `fromList` and `toList` from the module `Set`, and `Operations(..OrderedSet)` the same two from `OrderedSet`. `Set` is the prelude's type, what every module sees without naming a module, and has no order of its own; `OrderedSet` is a module of the standard library, so its type is written whole, `OrderedSet.Set`:
 
 ```ernest
 type Operations(s, a) = Operations(fromList : (List(a)) -> s, toList : (s) -> List(a))

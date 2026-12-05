@@ -330,7 +330,7 @@ A build written into the directory a running node was started from, where `ern b
 
 ### 6.2 A fix from a shell
 
-A fix reaches a running node from a shell attached to it (section 5). At the node's prompt, `:load` reads a module's source under the shell's source root, its working directory or the directory `--source-root` names, and sends it to the node as text; the node compiles it as its own, or takes its own compiled form where its load path holds one built from that source. A module of the node's own build is refused by `:load` and compiled again by `:reload` where its source has changed, and the module's next version is the one the node's prompts use from then on (report §11.2). A reload evaluates the module's bindings again, so it starts the module's services again beside the old (section 6.3).
+A fix reaches a running node from a shell attached to it (section 5). At the node's prompt, `:load` reads a module's source under the shell's source root, its working directory or the directory `--source-root` names, and sends it to the node as text; the node compiles it as its own, or takes its own compiled form where its load path holds one built from that source. A module of the node's own build is refused by `:load` and compiled again by `:reload` where its source has changed, and the module's next version is the one the node's prompts use from then on (report §11.2). What a reload does to the module's services is section 6.3's.
 
 A running process keeps its code until a message of its own type hands it the new, so a fix reaches only a service written to take that message, which section 6.3 sends at the node's prompt. The node keeps the code for its life (section 4.2), and a restart from the old build is the old build again. The shell's own commands are its `:help`.
 
@@ -357,9 +357,9 @@ Counter, compiled again
 
 The tool, the second build's `main`, makes the move from a node of its own, for every peer at once: it moves a counter of its own first, then spawns on each peer a process that moves the peer's counters and tells it how many, one line a peer; the spawn carries `countAloud` to a peer at the first build, which lacks it and keeps it. Section 8 runs it, and a peer it could not start on is a line with the failure, `c: unreachable`.
 
-A service under `restarting`, started so that the runtime restarts it at a fault, is moved so only until its next fault, when the restart runs the function the service was started with, the old code (report §6.9). Such a service takes new code as a new service, started when the new build's binding is evaluated, by `Code.load`, the program loading a build into itself (the language guide's §8.4), or a shell's `:reload`, which loads a module's new source in place of the old, and the old service runs on beside it (report §11.2, Appendix E.28).
+A service under `restarting`, started so that the runtime restarts it at a fault, is moved so only until its next fault, when the restart runs the function the service was started with, the old code (report §6.9). Such a service takes new code as a new service, started when the new build's binding is evaluated, by `Code.load`, the program loading a build into itself (the language guide's §8.4), or a shell's `:reload`, which loads a module's new source in place of the old (report §11.2, Appendix E.28).
 
-So a reload starts the module's services again beside the old, unless the binding offers its service and, finding it held, waits for the holder to end (report Appendix E.27). The old version's processes are listed by `:processes`, each under the site its version gave it (section 5), and each is ended by `kill`; what finds and moves them is the language guide's §8.4.
+Either way the new service starts beside the old, which runs on, unless the binding offers its service and, finding it held, waits for the holder to end (report Appendix E.27). The old version's processes are listed by `:processes`, each under the site its version gave it (section 5), and each is ended by `kill`; what finds and moves them is the language guide's §8.4.
 
 ## 7. What a node says, and what to do
 

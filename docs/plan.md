@@ -76,7 +76,7 @@ waits for comes, before whatever is in hand then.
 | 4a | Processes, with item 174 | its families decided; item 174 built | |
 | 4b | The language's rules, with items 200, 169, 170, 171 and 201 | its families and principle 2's text decided; the five items built | |
 | 4c | The library, with items 175, 202, 205, 213, 214, 206, 207, 210, 204, 215, 216 and 217 | its families decided; the twelve items built | |
-| 4d | The toolchain, the shell and the documents, with items 208, 209, 211, 218, 219, 220, 221 to 225, 172, 173 and 203 | its families of an error's help, of item 176's toolchain entries, of what a job says and of the report's recuts decided; items 208, 209, 211, 218, 219, 220 and 221 to 225 built; item 177's other families to decide, then items 172, 173 and 203 | |
+| 4d | The toolchain, the shell and the documents, with items 208, 209, 211, 218, 219, 220, 221 to 225, 172, 173 and 203 | its families of an error's help, of item 176's toolchain entries, of what a job says, of the report's recuts and of the guides decided; items 208, 209, 211, 218, 219, 220 and 221 to 225 built; item 177's other families to decide, then items 172, 173 and 203 | |
 | 5 | the release | | *The release*'s step 1 |
 
 ### First, `Http` as a package
@@ -159,9 +159,6 @@ evidence (the log's *The First Hour Before the Tag*). It opened on the user's wo
   They are decided by family as item 176's entries are, in one round with them, the names each
   after its word is searched across the report, the code and the shell
   (`docs/reviews/release.md`). The families left:
-  - which page owns a fact, *U1 12*, *N 18*, *U1 20, N Leftovers*, *N 23, M27, M28, M29,
-    L26, U2 18, N Leftovers*, *U2 17*, *U2 15*, *M12*;
-  - what the guides show, *N 17*, *L27*, *L6*;
   - Appendix H, *P3 12*;
   - a second way, *P1 4*, *U1 17*, *P3 11*;
   - alone, *E3 C7*, *N 7*.
@@ -174,9 +171,6 @@ evidence (the log's *The First Hour Before the Tag*). It opened on the user's wo
   And the lines the review before 0.12.0 filed, decided with the user on 2026-11-29 (the log's
   entries of that day, from *The Release Review Before 0.12.0, Its Readers* to *The Round Read
   Cold*), each named as that review's:
-  - which page owns a fact, *N Kept, M Things kept, N 6*;
-  - the guides' recuts, *M 8*, *N 10*, *N 12*, *N 15*, *N Kept*;
-  - what the guides show, *M 10*, *L 6*;
   - alone, the round's *6*, whether a host's text of digits and `.` alone is looked up as a
     name.
 
@@ -190,8 +184,10 @@ evidence (the log's *The First Hour Before the Tag*). It opened on the user's wo
   with issues 16 and 19 (*The Round's Error Help Family*); principle 2's standing text
   (*Principle 2 in Three Cases*); the library's names and promises, the two reviews'
   lines both (*The Round's Library Names Family*); what a job says and refuses, the two
-  reviews' lines both (*The Round's Family of What a Job Says*); and the report's recuts, the
-  two reviews' lines both (*The Round's Report Recuts Family*).
+  reviews' lines both (*The Round's Family of What a Job Says*); the report's recuts, the
+  two reviews' lines both (*The Round's Report Recuts Family*); and which page owns a fact,
+  what the guides show and the guides' recuts, the two reviews' lines both (*The Round's
+  Guides Families*).
 
 #### Processes
 
@@ -246,7 +242,8 @@ the area.
 
 Item 176's *the toolchain* is decided, and its three items are built. Item 177's *what a
 job says and refuses* is decided, and its five items are built. Item 177's *the report's
-recuts* is decided, and its changes are made. Item 177's other families
+recuts* and its three families of the guides are decided, and their changes are made. Item
+177's other families
 and the parts 0.11.0 left open are decided next, and then items 172, 173 and 203.
 
 - **208. A help for a first slip**, issues 16 and 19 (the log's *A Help for a First Slip,
