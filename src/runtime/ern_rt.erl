@@ -77,7 +77,7 @@
          evaluate/3, evaluate_load/2, made_table/1, ends_with_caller/1, owned/1, owned_tables/1,
          withdraw_load/2,
          binding/1, binding_value/2, is_initialized/1,
-         restarting/2, restart_now/0, ask_restart/1,
+         restarting/2, restart_now/0, ask_before/0, ask_restart/1,
          start_cause/0, is_restarting/0, on_this_node/1, spawn_order/1, gateways/0,
          stdlib_modules/0, init_modules/1, initialized/1, uninitialized/1, offer/2, offered/2,
          set_utilization/1, program_utilization/0, asked_of_run/1, note_call/3, drop_note/1,
@@ -6521,7 +6521,9 @@ restart_by_reference() ->
 %% where the asks counted pass the priority messages taken, one is sent and
 %% not yet taken, and the wait takes it, by a receive of that message
 %% alone, which priority places first, and restarts. A process that runs
-%% no restarting function reads its dictionary once.
+%% no restarting function reads its dictionary once. `make bench`'s model
+%% of a call reads it as call/4 does (test/bench/ern_call_costs.erl).
+-spec ask_before() -> ok.
 ask_before() ->
     case erlang:get(?START) of
         undefined ->

@@ -2,7 +2,8 @@
 %% rows measured over seven runs, each run measuring every row once, in
 %% turn, so that what drifts over the runs falls on all; a loop timed; a
 %% measure run in a launch of the runtime, as `ern run` starts one; loops
-%% run at once, each in a process the runtime spawns; a program's module
+%% run at once, each in a process the runtime spawns and the harness
+%% monitors, so that a loop that ends early ends the part; a program's module
 %% compiled from source and loaded; and the tables printed, each row's
 %% median of its runs with their range, beside the first row's or a twin's
 %% as a ratio.
@@ -76,22 +77,37 @@ at_once_counts() ->
 %% launch in progress, so that each has its row, as a program's process
 %% has (report §6.9): the processes started, then told at once to begin,
 %% and timed from then until each has run its loop; the nanoseconds and the
-%% iterations over all processes.
+%% iterations over all processes. Each is monitored from its start, so that
+%% one that ends before its word ends the measure, raising how it ended,
+%% and the wait for it never hangs.
 -spec at_once(pos_integer(), [fun((pos_integer()) -> ok)]) -> {integer(), pos_integer()}.
 at_once(Count, Loops) ->
     Self = self(),
-    Pids = [ern_rt:spawn(fun() ->
-                             Self ! {ready, self()},
-                             receive begin_loop -> ok end,
-                             ok = Loop(Count),
-                             Self ! {looped, self()}
-                         end, ?SITE)
-            || Loop <- Loops],
-    [receive {ready, Pid} -> ok end || Pid <- Pids],
+    Watched = [begin
+                   Pid = ern_rt:spawn(fun() ->
+                                          Self ! {ready, self()},
+                                          receive begin_loop -> ok end,
+                                          ok = Loop(Count),
+                                          Self ! {looped, self()}
+                                      end, ?SITE),
+                   {Pid, erlang:monitor(process, Pid)}
+               end || Loop <- Loops],
+    [told(ready, Loop) || Loop <- Watched],
     Started = erlang:monotonic_time(nanosecond),
-    [Pid ! begin_loop || Pid <- Pids],
-    [receive {looped, Pid} -> ok end || Pid <- Pids],
-    {erlang:monotonic_time(nanosecond) - Started, Count * length(Loops)}.
+    [Pid ! begin_loop || {Pid, _} <- Watched],
+    [told(looped, Loop) || Loop <- Watched],
+    Nanoseconds = erlang:monotonic_time(nanosecond) - Started,
+    [erlang:demonitor(MonitorRef, [flush]) || {_, MonitorRef} <- Watched],
+    {Nanoseconds, Count * length(Loops)}.
+
+%% A loop process's word, or its end before it, raised with its host's
+%% exit reason: a fault's report §12.2 term, which carries its cause.
+told(Word, {Pid, MonitorRef}) ->
+    receive
+        {Word, Pid} -> ok;
+        {'DOWN', MonitorRef, process, Pid, ExitReason} ->
+            erlang:error({loop_ended, Pid, ExitReason})
+    end.
 
 %% A program's module of Source compiled into Namespace and loaded, as
 %% `ern build` and `ern run` would make and load it (report §11.1, §11.2):
