@@ -1115,7 +1115,7 @@ A node (§8.3) is identified by its key, which `ern config` makes with a certifi
 
 `services` lists, under a service's name, the peers that may offer it, by their names, in the order a find asks them; a service not listed is found nowhere.
 
-**Its start and its end.** Each start of a node has a number of its own, which the host draws and puts in every address (**Addresses**).
+**Its start and its end.** Each start of a node has a number of its own, which the runtime draws and the host puts in every address (**Addresses**).
 
 A *bare node* is `ern run --config-dir dir` with no `.erc` (§11.2): it holds no definition of a program's, its entry process is as §8.1 says and its initialization as §8.5 says, it listens and takes what its peers spawn and compute on it, which bring their code (**The exchange**), it offers what the processes spawned on it offer, and it ends as §8.6 says; one whose `ernest.conf` has no `listen` is refused at its start, but for the shell's (§11.2).
 
@@ -1648,7 +1648,7 @@ Every technical term this report introduces, with a gloss and the section that d
 - **`spawn`** — `spawn(f)`, starts a new process; `spawnMonitored(f, wrap)` starts one monitored from its start. §6.2.
 - **spawn site** — the top-level declaration and the line a process was spawned at, `Counter.main:19`, which `Down` and a fault report give; a session's under its namespace, `$Session2.input 3:1`. §6.9, §11.2.
 - **standard library** — the modules of Appendix E, which ship with the compiler and are on the load path by default; not the prelude, and not one of Appendix G's libraries. §9, Appendix E.
-- **start number** — the number the host gives each start of a node, carried in every address of its processes. §8.7.
+- **start number** — the number the runtime draws for each start of a node, carried in every address of its processes. §8.7.
 - **startup file** — a file of the shell's inputs, run when the shell starts. §11.2.
 - **statement** — a part of a block, an expression, a `let`, or a `fn`. §5.4.
 - **strategy** — what a `Supervisor`'s group restarts when a child faults. Appendix E.22.

@@ -1107,7 +1107,7 @@ Any traffic is a sign of life, and a tick is sent where nothing else was for 15 
 
 **A node's end.** A node that ends tells its peers as §8.7 says, one peer after another, each by a frame of its own, which the peer says as an end and not a loss, and waits for each peer's answer before it tells the next; a peer lost while another is waited for has ended with its loss, and is not asked.
 
-**A restart's frames.** The restarting process asks each node it tells (§8.7) with a frame that carries an alias of its own, which takes one answer and is let go when the wait ends; the node answers that its watchers have been told with a frame to the alias. Both go as a message does (§8.7).
+**A restart's frames.** The restarting process asks each node it tells (§8.7) with a frame that carries an alias of its own, which takes one answer and is let go when the wait ends; the node answers that its watchers have been told with a frame that names the alias. The ask goes as a message does (§8.7). The answer goes over the connection that stands and opens none, a loss having ended the wait.
 
 **A call.** A `Reply` crosses as the host's alias and its caller's process, the alias taking one answer and dropping any other (§6.6, §8.7).
 

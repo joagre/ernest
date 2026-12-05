@@ -103,6 +103,29 @@ Blocking `SIGTERM` in the parent before it starts `erl` does not help: the emula
 
 Filed 2026-11-15 as [erlang/otp#12205](https://github.com/erlang/otp/issues/12205). Closed on 2026-11-16 as fixed in OTP's `master`, for OTP 30, and not in OTP 29: "The fix is too complex to backport to OTP 29." The report stays until Ernest requires a release that holds the fix. The answer was acknowledged with a thumbs-up on 2026-11-17. A contributor's fix for OTP 29, [#12326](https://github.com/erlang/otp/pull/12326), against `maint`, is open on 2026-12-03: a change to `beam_bounds` alone, its writer having shown the report's program to fail on OTP 27 and 28 too. Found on 2026-10-05; the log's *OTP's Compiler, Worked Around*.
 
+**A second symptom, not filed.** Found on 2026-11-30 (the log's *The Type Pass's Crash, Compiled Again*). On OTP 29.1.3, compiler 10.0.8, the same range of `rem` crashes the type pass, where in the report below the validator refuses:
+
+```erlang
+-module(rem_crash).
+-export([f/2]).
+
+f(X, L) -> {g(-2, L), g(X, L)}.
+
+g(X, L) -> case length(L) rem X of -1 -> h(X); _ -> 0 end.
+
+h(_) -> 1.
+```
+
+```
+$ erlc rem_crash.erl
+Sub pass ssa_opt_type_continue
+Function: h/1
+rem_crash.erl: internal error in pass beam_ssa_opt:
+exception error: no function clause matching beam_types:join([])
+```
+
+`+no_type_opt` compiles it, and `rem_crash:f(3, [a])` answers `{0,0}`. `beam_bounds:bounds('rem', {0,'+inf'}, {-2,-2})` answers `{-1,1}` and, for an unknown divisor, `{0,'+inf'}`: the known divisor gives the wider range, so the pass keeps `h/1`, which no call then reaches. OTP's answer above covers it, so nothing is filed. The fix on `master` is the commit *Fix bound calculation for the rem operator* of 2026-08-13, for [erlang/otp#11400](https://github.com/erlang/otp/issues/11400): with its `rem_bounds` put into the installed `beam_bounds`, this module and the one above compile. `master` also removes a function the pass no longer reaches ([#11645](https://github.com/erlang/otp/pull/11645), for #11415 and #7509). Ernest compiles such a module again with `no_type_opt` too.
+
 **Title:** Internal consistency check failed: bad_arg_type after `rem` in a recursive call
 
 **Describe the bug**
@@ -147,29 +170,6 @@ OTP 29, erts 17.1, compiler 10.0.5, on Linux x86_64.
 **Additional context**
 
 Found by a generator of random well-typed programs in a compiler that emits Erlang, which compiles a module the validator refuses again with `no_type_opt` until this is fixed.
-
-**A second symptom, not filed.** Found on 2026-11-30 (the log's *The Type Pass's Crash, Compiled Again*). On OTP 29.1.3, compiler 10.0.8, the same range of `rem` crashes the type pass where it refused above:
-
-```erlang
--module(rem_crash).
--export([f/2]).
-
-f(X, L) -> {g(-2, L), g(X, L)}.
-
-g(X, L) -> case length(L) rem X of -1 -> h(X); _ -> 0 end.
-
-h(_) -> 1.
-```
-
-```
-$ erlc rem_crash.erl
-Sub pass ssa_opt_type_continue
-Function: h/1
-rem_crash.erl: internal error in pass beam_ssa_opt:
-exception error: no function clause matching beam_types:join([])
-```
-
-`+no_type_opt` compiles it, and `rem_crash:f(3, [a])` answers `{0,0}`. `beam_bounds:bounds('rem', {0,'+inf'}, {-2,-2})` answers `{-1,1}` and, for an unknown divisor, `{0,'+inf'}`: the known divisor gives the wider range, so the pass keeps `h/1`, which no call then reaches. OTP's answer above covers it, so nothing is filed. The fix on `master` is the commit *Fix bound calculation for the rem operator* of 2026-08-13, for [erlang/otp#11400](https://github.com/erlang/otp/issues/11400): with its `rem_bounds` put into the installed `beam_bounds`, this module and the one above compile. `master` also removes a function the pass no longer reaches ([#11645](https://github.com/erlang/otp/pull/11645), for #11415 and #7509). Ernest compiles such a module again with `no_type_opt` too.
 
 ## 4. `string`'s searches match from inside a grapheme cluster
 
@@ -866,7 +866,7 @@ OTP 29, erts 17.1.1, ssl 11.7.8, on Linux x86_64.
 
 **Additional context**
 
-The reasons `ssl:connect/4` and its kin give a caller who catches their raise (15) are such terms.
+The reasons `ssl:connect/4` and its kin give a caller who catches their raise (#12217) are such terms.
 
 ## 17. An application started at a full process table ends the emulator, or never answers
 
@@ -1083,7 +1083,7 @@ erl -noshell -eval '
     halt().'
 ```
 
-A shell reads each `cat`'s number, sends it `kill -TERM` and answers once `kill` has returned. The `cat` is then written to, and one that echoes ran past the signal. A `cat` the signal ended reports status 143, or ends its port with `epipe` where the write finds it gone before its status arrives (23).
+A shell reads each `cat`'s number, sends it `kill -TERM` and answers once `kill` has returned. The `cat` is then written to, and one that echoes ran past the signal. A `cat` the signal ended reports status 143, or ends its port with `epipe` where the write finds it gone before its status arrives (#12233).
 
 On an idle machine of 24 hardware threads, 20 runs printed between 199 and 932. Pinned to one processor with `taskset -c 5`, 3 runs printed 11, 24 and 60. Beside 24 busy loops, 5 runs printed between 102 and 397. With the number taken once the `cat` has echoed, by a `port_command(Cat, "running")` and its `{data, _}` before `port_info/2`, none of 5,000 lived on idle, and none of 2,000 beside the loops.
 
@@ -1159,7 +1159,7 @@ The lines are the same at OTP-29.1.2 and at master (c25c17d). In `sys_drivers.c`
 
 The status is reported in one place, `port_inp_failure`, at the end of the program's output (lines 1242 to 1252). There the port waits where the status has not come (line 1233), until `spawn_control` has it from `erl_child_setup` (lines 743 to 753). A write's error does not wait. `erl_child_setup` reaps the program and sends its status (lines 612 to 634), and `forker_sigchld` hands it to the port as a control (lines 1713 to 1726), which `erts_port_task_schedule` aborts once the port is gone (`erl_port_task.c`, lines 1472 and 1624 to 1639). This reading of the code was not traced.
 
-A program ended by a signal meets the same. A `cat` named once it has echoed, so that 22 does not apply, and written to once a `kill -TERM` of it has returned, lost its status in 1,406 of the 6,375 writes that found its port open, over 10 runs of 1,000 rounds.
+A program ended by a signal meets the same. A `cat` named once it has echoed, so that a `SIGTERM` sent before the program runs is not what is seen (#12234), and written to once a `kill -TERM` of it has returned, lost its status in 1,406 of the 6,375 writes that found its port open, over 10 runs of 1,000 rounds.
 
 The tracker's other reports of a lost `exit_status`, #11278 (fixed by #11285 and #11298) and #10411, involve no write.
 
