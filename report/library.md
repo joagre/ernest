@@ -167,7 +167,7 @@ Four *admission rules* decide whether a function is in: rules 1 to 3 each admit 
 
    A conversion to text has its inverse where the text form is unambiguous and the type has no other way in; a `Char` has `String.toList` and needs none.
 
-   Two names answer what a composition of others answers and are kept, each for its section's reason: `toString` of a number or a `Bool` beside `Io.show` (E.1), and `Process.current()` beside `Process.fromAddress(self())` (E.21). A function rule 4 admits though a composition equals it, `Map.contains`, and one that is a more general one at one argument, `Int.toString`, are neither.
+   Two names answer what a composition of others answers and are kept, each for its section's reason: `toString` of a number or a `Bool` beside `Io.show` (§2.5), and `Process.current()` beside `Process.fromAddress(self())` (E.21). A function rule 4 admits though a composition equals it, `Map.contains`, and one that is a more general one at one argument, `Int.toString`, are neither.
 
    A type that enters by rule 3 still gets its structure's vocabulary, not only the functions the program wrote. A published specification, a date, a pattern language, a format, a protocol, is a library's and no module's vocabulary, but for the one text form of a time the toolchain's own lines write (§11.2), which E.15 states as E.9 states `Float.toString`'s.
 3. It is a general operation of the type, and its definition is the obvious one: `List.foldRight`, `Float.sqrt`.
@@ -232,7 +232,7 @@ Eleven *shape rules* give a function its shape. The shape rules hold in every li
    One that delivers later takes a function from the message to the caller's mailbox type and delivers to the caller, as `monitor` does (§6.9). A time is as §7.4 says: one below zero is 0, and a wait given 0 has run out as it begins, answering `Left(Timeout)` before any other answer, the host given nothing, or a call `None` (§6.6), but where its section orders its answers otherwise.
 9. An exported function takes no `Bool` that chooses between two behaviors. It takes a type whose constructors name them: `render(doc, Plain)`, not `render(doc, false)`. A `Bool` that is the value operated on, as in `Bool.toString`, is not such a choice.
 10. A name is the word a reader who knows the operation and not Ernest predicts from the thing named, `toCodePoint`, `removeAt`, `width`: not a word the design used on its way to the thing, and not one that a name beside it in the module makes mean something else. Where the languages §0 gives the reader agree on a word or a shape, `map` and `filter`, Ernest takes it, and departs only where its section states the departure.
-11. A library's error that wraps `Io.Error` is the error of every operation of the library's protocol on the system module's resource, reading and writing alike: `Http.writeResponse` stands beside `Http.readRequest` in a library that speaks HTTP over `Tcp`, and a program over it writes its response with it and not with `Tcp.write`.
+11. A library's error that wraps `Io.Error` is the error of every operation of the library's protocol on the system module's resource, reading and writing alike: a library that speaks HTTP over `Tcp` puts its `writeResponse` beside its `readRequest`, and a program over it writes its response with it and not with `Tcp.write`.
 
 ### Appendix E.1. `io.ern` (namespace `Io`)
 

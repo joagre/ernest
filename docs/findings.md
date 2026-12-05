@@ -191,9 +191,13 @@ The buckets of `reviews/release.md`'s step 4: `1` a document's plain fix, `1r` t
 #### The sentences
 
 - **P 9** `3` — §0 principle 2: its list "may enter only in the three cases below" names no case for the raw string (§2.5); `derives compare` fits only the third, unnamed. Fix: name the raw string under a case, or give it a sixth thing. Owner: report. Decide: the sentence for §0.
+  - Decided with the user on 2026-12-05, and made (the log's *The Review's Sentences Family*): the second case names the raw string, and the third an order that follows its type's declaration.
 - **P 10** `3` — E.0 rule 3 and E.1: a third by-name exception, E.1's words for an error, added in the sentence that states the rule; `Io.log` and `Io.printlnError` write the same bytes at a terminal, a pair E.0 does not name. Fix: E.0 names the pair with its reason, the runtime's stamp. Owner: report. Decide: name the pair in E.0 (see U 5, N 2 in `1`, S 5 below).
+  - Dropped, decided with the user on 2026-12-05 (the log's *The Review's Sentences Family*): the exception by name is *An Error in Words*'s, and `Io.log` is no pair with `Io.printlnError`, since it adds the time and rule 3 names its door.
 - **P 11** `3` — E.0 rule 2 (library.md:170): `toString` of a number or a `Bool` beside `Io.show` kept "(E.1)", a reason E.1 does not give. Fix: cite §2.5's hole, or drop the clause. Owner: report. Decide: cite the hole or drop?
+  - Decided with the user on 2026-12-05, and made (the log's *The Review's Sentences Family*): the clause cites §2.5.
 - **K 12 (E.0 rule 11), K Kept "E.0 shape rule 11", E3 3** `3` — E.0 shape rule 11 (library.md:235) names `Http.writeResponse` beside `Http.readRequest`; `Http` has left the toolchain and the report, its one instance `libs/http`. Fix: "a library that speaks HTTP over `Tcp` would put `writeResponse` beside `readRequest`", a library the report lists, or drop the rule. Owner: report. Decide: does rule 11 stay, with which example?
+  - Decided with the user on 2026-12-05, and made (the log's *The Review's Sentences Family*): the rule and the example stay, the example naming no module.
 
 #### `ern install` and the installation: which of these does the release mend, and what does §11.9 say of each?
 

@@ -55,9 +55,9 @@ Five principles. Principles 2 to 5 are constructive. Principle 1 overrides where
    - rebuilds what a pattern already holds: `as`;
    - writes a record's field and beside it the same name again, as the declaration of that name in one namespace, as the name in scope that gives the field its value, or as the variable a pattern binds to it: the fill, the pun.
 
-   The second case: the reader of principle 1 predicts the second spelling, as `e.f` and a number's literal forms.
+   The second case: the reader of principle 1 predicts the second spelling, as `e.f`, a number's literal forms and the raw string.
 
-   The third case: the second spelling promises what the first cannot: a member no caller chooses, a monitor from the process's start.
+   The third case: the second spelling promises what the first cannot: a member no caller chooses, a monitor from the process's start, an order that follows its type's declaration.
 
 3. Nothing invisible.
 
