@@ -305,9 +305,9 @@ foreign fn subscribe(address : Address(FaultReport)) : Unit =
     "ern_rt:faults/1"
 
 /// Runs `f()` in a process of its own and answers `Right` of the value `f`
-/// returned, or `Left` of the reason the process ended with before it
-/// returned: `Fault(cause)` where `f` faulted, `Killed` where a `kill` ended
-/// it.
+/// returned, or `Left` of the reason the process ended with otherwise:
+/// `Fault(cause)` where `f` faulted, or where a fault stood in its mailbox as
+/// `f` returned, its value dropped, and `Killed` where a `kill` ended it.
 ///
 /// The caller waits for the process's end however long it takes, as a
 /// direct call of `f` would, and receives nothing. The process's site is

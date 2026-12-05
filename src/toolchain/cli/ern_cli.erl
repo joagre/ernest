@@ -2526,18 +2526,24 @@ case_line(Name, Outcome, Trace) ->
     iolist_to_binary([ern_show:controls(Name, line), ": ", Outcome, "\n",
                       ern_show:indented_trace(Trace)]).
 
-%% A test that returned still sends its Down; it is taken so that it is not
-%% left in the runner's mailbox.
+%% Report §11.2, §6.3: a test that returned still sends its Down, which
+%% says what the case came to where a fault stood as the test returned:
+%% the case faulted, whatever the test returned. The Down is taken so that
+%% it is not left in the runner's mailbox.
 returned(Ref, Outcome) ->
-    receive {Ref, down, _} -> Outcome end.
+    receive
+        {Ref, down, {'Down', _, {'Fault', _} = Reason, _}} -> ended(Reason);
+        {Ref, down, _} -> Outcome
+    end.
 
-%% Report §11.2: what a case whose process ended before it returned came
-%% to, the Reason (§9.3) its Down carries: `killed` where it was killed,
-%% and `faulted` with the cause, its controls escaped, where it faulted. A
-%% case's process is monitored on this node from its spawn and by no
-%% restart monitor, so its Down is neither Unknown, Unreachable nor
-%% Restarted (§6.9), and the program's end, which ends its runner with it,
-%% delivers no Down (ern_rt:run_main/3).
+%% Report §11.2: what a case whose process ended before it returned, or by
+%% a fault that stood as it returned (§6.3), came to, the Reason (§9.3) its
+%% Down carries: `killed` where it was killed, and `faulted` with the
+%% cause, its controls escaped, where it faulted. A case's process is
+%% monitored on this node from its spawn and by no restart monitor, so its
+%% Down is neither Unknown, Unreachable nor Restarted (§6.9), and the
+%% program's end, which ends its runner with it, delivers no Down
+%% (ern_rt:run_main/3).
 ended('Killed') -> <<"killed">>;
 ended({'Fault', Cause}) -> <<"faulted: ", (ern_show:controls(Cause, line))/binary>>.
 

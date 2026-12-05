@@ -27,7 +27,8 @@
 %% restart a supervisor asks of the caller (ask_restart/1).
 %%
 %% Every process body runs under run/1, which turns an exception into an
-%% exit reason that Down reports as a Fault. All spawns go through the
+%% exit reason that Down reports as a Fault, and meets a fault that stands
+%% in the mailbox as the body returns. All spawns go through the
 %% reaper process, which spawn_monitors each process; a monitor placed
 %% after the death reports Unknown (report §6.9), and every monitor is the
 %% reaper's. The reaper also detects deadlock (report §8.6, look/0).
@@ -62,7 +63,8 @@
          peer_waited/0,
          deadline/1, deadline/2, remaining/1, sleep/1,
          now/0, monotonic/0, monotonic_micros/0, entered_foreign/0, left_foreign/0,
-         undefined_function/3, undefined_lambda/3, met/3, host_cause/2, host_term/1, host_term/2,
+         undefined_function/3, undefined_lambda/3, met_at_return/0, met/3, host_cause/2,
+         host_term/1, host_term/2,
          fault/1, fault/2, trace/1, failure_trace/2, system_process/1, hold_terminal/1,
          shell_holds/0,
          is_kept_from_terminal/1, own_terminal/1, disown_terminal/0,
@@ -401,11 +403,11 @@ send(Address, Message) ->
 %% function is the target's, on one node and across nodes alike: it takes
 %% the message's place in the target's mailbox, but that it goes straight to
 %% the target and can pass a message that takes the one step more on another
-%% node, and the target faults at the receive that reaches it (§6.3), as at
-%% a bad message's fault (§8.4), which `restarting` restarts (§6.9); a
-%% target with no wait of Ernest's takes it otherwise: a resource's process
-%% ends at it as at a kill (fault_ended/1), and a foreign process of this
-%% node is sent it as an exit signal (faulted/3); the sender goes on.
+%% node, and the target faults where it meets it (§6.3), as at a bad
+%% message's fault (§8.4), which `restarting` restarts at a receive (§6.9);
+%% a target with no wait of Ernest's takes it otherwise: a resource's
+%% process ends at it as at a kill (fault_ended/1), and a foreign process of
+%% this node is sent it as an exit signal (faulted/3); the sender goes on.
 %%
 %% Report §8.7, §11.2: an address made by an earlier start of this node, or
 %% by an earlier run of `ern test` over a directory, is dead, and a message
@@ -467,12 +469,13 @@ sent({Pid, Message}) ->
 %% Report §6.5, §8.4, §6.3: a fault sent to Pid, a fault in an adapted
 %% address's function, a wrap's, a delivery's or a bad message's. A process
 %% of this node the program spawned, with a row, takes Thrown as a message,
-%% which stands in its mailbox until a receive reaches it and raises it
-%% there as at a fault of its own; no other wait takes it. A resource's
-%% process, with a row but no wait of Ernest's, ends at Thrown in its own
-%% loop as at a kill (fault_ended/1). A process of another node takes
-%% Thrown as a message, which one the runtime started there raises at the
-%% receive that reaches it, or, a resource's process, ends at.
+%% which stands in its mailbox until a receive reaches it, or its function
+%% returns (run/1), and raises it there as at a fault of its own; no other
+%% wait takes it. A resource's process, with a row but no wait of Ernest's,
+%% ends at Thrown in its own loop as at a kill (fault_ended/1). A process of
+%% another node takes Thrown as a message, which one the runtime started
+%% there raises at the receive that reaches it or at its function's return,
+%% or, a resource's process, ends at.
 %%
 %% A process of this node with no row: one kept for an adapted address
 %% passes the fault on, the address's target's, sent from here with the
@@ -2620,9 +2623,8 @@ wrapped(Caller, Wrap, {'Down', Pid, Reason, _} = Down) ->
 %% Report §7.3, §7.4, §12.5: where the host's table of processes is full,
 %% the delivery cannot be made, and the fault is met on the message's way:
 %% the recipient faults with the host's class and reason,
-%% `Fault("error:system_limit")`, at the `receive` that reaches it, as at
-%% a fault in an adapted address's function (§6.3, §6.5), its starter
-%% living on.
+%% `Fault("error:system_limit")`, where it meets the fault, as at a fault
+%% in an adapted address's function (§6.3, §6.5), its starter living on.
 %% The delivery is then none.
 counted_link(Address, Work) ->
     counted_link(Address, Work, none).
@@ -4038,10 +4040,13 @@ load(ErlangModule) ->
 %% Report §7: a process body; an exception is a fault
 %%
 
+%% Report §6.3: a fault that stands as the process's function returns is
+%% met there (met_at_return/0).
 run(Function) ->
     erlang:process_flag(error_handler, ?MODULE),
     try
-        Function()
+        Function(),
+        met_at_return()
     catch
         %% report §8.7: a compute's process ends with the fault it carried
         %% to its caller (answered_compute/2), its row saying so
@@ -4054,6 +4059,16 @@ run(Function) ->
             is_program_ending(erlang:self()) andalso end_with_program(),
             exit(ended_with(erlang:self(), Fault))
     end.
+
+%% Report §6.3, §6.9, §12.9: as a process's function returns (run/1), the
+%% messages that wait in its mailbox are read once, for a fault that stands
+%% there (faulted/3). The first that stands is raised here, so that the
+%% process ends by it whatever the function returned, and no `restarting`
+%% function restarts it, every one having returned; with none standing the
+%% process returns.
+-spec met_at_return() -> ok.
+met_at_return() ->
+    receive {'$ern_fault', Standing} -> throw(Standing) after 0 -> ok end.
 
 %% Report §12.2, §11.2: the host's term of the end of Pid, which met Fault,
 %% its cause and its trace, and the fault whole in Pid's row, which the

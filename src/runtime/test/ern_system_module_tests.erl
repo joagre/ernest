@@ -1184,6 +1184,26 @@ process_run_test() ->
     ?assertEqual([{<<"M.main:8">>, <<"boom">>}],
                  [receive {fault, Site, Cause} -> {Site, Cause} after 0 -> none end]).
 
+%% Appendix E.21, E.24, report §6.3: `Process.run` answers
+%% `Left(Fault(cause))` where a fault stood in the process's mailbox as `f`
+%% returned, the value `f` returned dropped, and `Test.faults` reads that
+%% answer as the fault asked for. The fault is one in an adapted address's
+%% function (§6.5), applied in the sender, which stands in `f`'s process's
+%% mailbox once its `send` returns
+process_run_standing_fault_test() ->
+    {ok, Output} = ern_program:run(['M'],
+        "type Msg = Go\n"
+        "fn work() : Int receiving Msg = {\n"
+        "    send(adapted(self(), fn(n : Int) = fault(\"standing\")), 1);\n"
+        "    42\n"
+        "}\n"
+        "export fn main() : Unit = {\n"
+        "    Io.println(Io.show(Process.run(work)));\n"
+        "    Io.println(Io.show(Test.faults(work, \"standing\")))\n"
+        "}\n",
+        #{stderr => fun(_) -> ok end}),
+    ?assertEqual(<<"Left(Fault(\"standing\"))\nTest.Passed\n">>, Output).
+
 %% Appendix E.21, report §6.9: the process `Process.run` started is killed
 %% where its caller ends while it waits, and where its caller restarts,
 %% here at its sibling's fault under OneForAll (Appendix E.22), which a

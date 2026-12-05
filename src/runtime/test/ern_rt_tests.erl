@@ -4871,6 +4871,176 @@ restart_empties_a_standing_fault_test() ->
            end, <<"main">>, ern_helpers:quiet()),
     ?assertEqual({'Asked', 2, 'Killed'}, ern_waits:wait(emptied)).
 
+%% report §6.3, §8.4, §6.9, §12.2, Appendix E.21: a fault that stands in a
+%% process's mailbox as its function returns is met there: the process ends
+%% with `Fault(cause)` though its function returned, exits with the host's
+%% term of a fault, and is reported. The fault is a bad message's (§8.4),
+%% which arose in no function: its trace is empty, and its time is the
+%% moment it was met, after the clock has passed the moment it stood. A
+%% process whose function returns with nothing standing ends `Returned` and
+%% exits `normal`. A fault sent to the ended process through an adapted
+%% address (§6.5) is a delivery to a process that has ended: nothing reports
+%% it, and the next report is that of a process that faults after it
+fault_met_at_a_return_test() ->
+    Self = self(),
+    ok = ern_rt:run_main(
+           fun() ->
+               Spawned = fun(Site) ->
+                             Address = ern_rt:spawn_monitored(fun() -> receive go -> 'Unit' end end,
+                                                              fun(Down) -> {ended, Site, Down} end,
+                                                              Site),
+                             Pid = ern_rt:process_of(Address),
+                             ok = ern_waits:waiting(Pid),
+                             {Address, Pid, erlang:monitor(process, Pid)}
+                         end,
+               {_, PlainPid, PlainRef} = Spawned(<<"M.plain:1">>),
+               {Target, Pid, HostRef} = Spawned(<<"M.target:2">>),
+               Int = {address, int, <<"message does not match Int">>, <<"the hash of Int">>},
+               ern_boundary:expose(Int, Target) ! <<"no Int">>,
+               ok = ern_waits:queued(Pid, 1),
+               Stood = ern_rt:now(),
+               ok = past(Stood),
+               PlainPid ! go,
+               Pid ! go,
+               Ends = [receive {ended, Site, {'Down', _, Reason, _}} -> {Site, Reason} end
+                       || Site <- [<<"M.plain:1">>, <<"M.target:2">>]],
+               Exits = [receive {'DOWN', Ref, process, _, Exit} -> Exit end
+                        || Ref <- [PlainRef, HostRef]],
+               ern_rt:send(ern_rt:adapted(Target, fun(_) -> ern_rt:fault(<<"late">>) end), 1),
+               _ = ern_rt:spawn_monitored(fun() -> ern_rt:fault(<<"after">>) end,
+                                          fun(Down) -> {ended, Down} end, <<"M.after:3">>),
+               receive {ended, _} -> ok end,
+               Self ! {met, {Ends, Exits, Stood}}
+           end, <<"main">>, ern_helpers:quiet(#{faults => ern_helpers:reporter()})),
+    {Ends, Exits, Stood} = ern_waits:wait(met),
+    Cause = <<"message does not match Int">>,
+    ?assertEqual({[{<<"M.plain:1">>, 'Returned'}, {<<"M.target:2">>, {'Fault', Cause}}],
+                  [normal, {ern, fault, Cause, <<>>}]}, {Ends, Exits}),
+    [{'FaultReport', _, Site, Met, _, Trace, _, _, _, Time}, After] = ern_helpers:reported(),
+    ?assertEqual({<<"M.target:2">>, Cause, <<>>, true}, {Site, Met, Trace, Time > Stood}),
+    ?assertMatch({'FaultReport', _, <<"M.after:3">>, <<"after">>, _, _, _, _, _, _}, After).
+
+%% Until the clock, as `Clock.now` reads it (Appendix E.15), has passed
+%% Moment.
+past(Moment) ->
+    receive after max(0, Moment + 1 - ern_rt:now()) -> ok end,
+    case ern_rt:now() > Moment of
+        true -> ok;
+        false -> past(Moment)
+    end.
+
+%% report §6.3, §6.9: a fault that stands as a `restarting` function returns,
+%% the process's own function, is met at the process's return: the process
+%% ends with the fault, begun once, and no restart follows. One met at a
+%% receive in the function restarts it, `AfterFault`, as before. Each fault
+%% is a bad message's (§8.4), standing as the process waits in a wait of
+%% the test's, which takes no fault
+restart_not_at_a_return_test() ->
+    Self = self(),
+    ok = ern_rt:run_main(
+           fun() ->
+               EntryProcess = erlang:self(),
+               Run = fun(Then) ->
+                         fun() ->
+                             Cause = ern_rt:start_cause(),
+                             EntryProcess ! {started, Then, Cause},
+                             case Cause of
+                                 'First' ->
+                                     receive go -> ok end,
+                                     Then =:= receiving andalso waiting(),
+                                     'Unit';
+                                 _ ->
+                                     receive never -> 'Unit' end
+                             end
+                         end
+                     end,
+               Int = {address, int, <<"message does not match Int">>, <<"the hash of Int">>},
+               Started = fun(Then) ->
+                             Restarting = ern_rt:restarting('Unlimited', Run(Then)),
+                             Address = ern_rt:spawn_monitored(Restarting,
+                                                              fun(Down) -> {ended, Then, Down} end,
+                                                              <<"M.run:2">>),
+                             Pid = ern_rt:process_of(Address),
+                             'First' = receive {started, Then, First} -> First end,
+                             ok = ern_waits:waiting(Pid),
+                             ern_boundary:expose(Int, Address) ! <<"no Int">>,
+                             ok = ern_waits:queued(Pid, 1),
+                             Pid ! go,
+                             Address
+                         end,
+               _ = Started(returning),
+               Returned = receive {ended, returning, {'Down', _, Reason, _}} -> Reason end,
+               Receiving = Started(receiving),
+               Again = receive {started, receiving, Cause} -> Cause end,
+               ern_rt:kill(Receiving),
+               Killed = receive {ended, receiving, {'Down', _, Reason2, _}} -> Reason2 end,
+               Self ! {restarts, {Returned, Again, Killed, [More || {started, _, More} <- flush()]}}
+           end, <<"main">>, ern_helpers:silent()),
+    ?assertEqual({{'Fault', <<"message does not match Int">>}, 'AfterFault', 'Killed', []},
+                 ern_waits:wait(restarts)).
+
+%% report §12.9, §6.3, §6.6, Appendix E.15: the return of a process's
+%% function reads the messages that wait in its mailbox once, for a fault
+%% that stands (ern_rt:met_at_return/0, which run/1 calls as the function
+%% returns), and a sleep, a call and a receive that takes the first message
+%% read none of them. The work is the host's count of the process's
+%% reductions across each, for a number of messages waiting and for four
+%% times as many, with nothing standing. Work that reads the messages once
+%% grows by three times their number, twice by six times, and work that
+%% does not grows by little; the bounds are two and five times the number
+%% for the return, and the number itself for the rest
+return_reads_the_mailbox_once_test_() ->
+    {timeout, 60,
+     fun() ->
+         Count = 5000,
+         [Returned | Grown] = [waited_reductions(Wait, 4 * Count) - waited_reductions(Wait, Count)
+                               || Wait <- [return, sleep, call, 'receive']],
+         ?assert(Returned > 2 * Count andalso Returned < 5 * Count),
+         ?assertEqual([], [Growth || Growth <- Grown, Growth >= Count])
+     end}.
+
+%% The reductions of a process across Wait with Count messages waiting in
+%% its mailbox, all there and read by the receive that waits for the
+%% message that lets it go on, which comes after them, and its heap then
+%% collected, so that no collection of theirs is counted.
+waited_reductions(Wait, Count) ->
+    Self = self(),
+    ok = ern_rt:run_main(
+           fun() ->
+               EntryProcess = erlang:self(),
+               Callee = ern_rt:spawn(fun answering/0, <<"M.callee:1">>),
+               Waited = fun(return) -> ern_rt:met_at_return();
+                           (sleep) -> ern_rt:sleep(1);
+                           (call) -> ern_rt:call_forever(Callee, fun(Reply) -> {ask, Reply} end);
+                           ('receive') -> receive
+                                              {'$ern_fault', Fault} -> erlang:throw(Fault);
+                                              {message, 1} -> ok
+                                          end
+                        end,
+               Counting = fun() ->
+                              receive go -> ok end,
+                              true = erlang:garbage_collect(),
+                              {reductions, Before} = erlang:process_info(erlang:self(), reductions),
+                              _ = Waited(Wait),
+                              {reductions, After} = erlang:process_info(erlang:self(), reductions),
+                              EntryProcess ! {reductions, After - Before},
+                              receive never -> 'Unit' end
+                          end,
+               Waiting = ern_rt:spawn_monitored(Counting, fun(Down) -> {ended, Down} end,
+                                                <<"M.waiting:2">>),
+               lists:foreach(fun(Number) -> ern_rt:send(Waiting, {message, Number}) end,
+                             lists:seq(1, Count)),
+               ern_rt:send(Waiting, go),
+               Reductions = receive
+                                {reductions, Counted} -> Counted;
+                                {ended, Down} -> Down
+                            end,
+               ern_rt:kill(Waiting),
+               ern_rt:kill(Callee),
+               Self ! {reductions, Reductions}
+           end, <<"main">>, ern_helpers:silent()),
+    ern_waits:wait(reductions).
+
 %% report §6.9, Appendix E.22: an ask is taken once, whatever takes it. One
 %% taken by its priority message at a receive, as the compiler writes one,
 %% is not taken again at a later call's wait; one taken through a call's
@@ -5743,3 +5913,76 @@ kill_by_identity_test() ->
         "    Io.println(Io.show(#(reason, Process.status(p))))\n"
         "}\n"),
     ?assertEqual(<<"#(Killed, None)\n">>, Output).
+
+%% report §6.6, §6.3: a callee whose function returns without answering,
+%% with a fault standing, faults its callForever's caller with its own
+%% cause, not `callee returned without answering`. The fault is one in an
+%% adapted address's function (§6.5), applied in the sender, which stands in
+%% the callee's mailbox once its `send` returns
+call_forever_carries_a_standing_fault_test() ->
+    ?assertMatch({{fault, <<"standing">>, _}, _},
+                 ern_program:run(['M'],
+                     "type Msg = Ask(reply : Reply(Int))\n"
+                     "fn callee() : Unit receiving Msg = receive {\n"
+                     "    Ask(reply = _) ->\n"
+                     "        send(adapted(self(), fn(n : Int) = fault(\"standing\")), 1)\n"
+                     "}\n"
+                     "export fn main() : Unit = {\n"
+                     "    let c = spawn(callee);\n"
+                     "    let n = Address.callForever(c, fn(r) = Ask(reply = r));\n"
+                     "    Io.println(Int.toString(n))\n"
+                     "}\n", #{stderr => fun(_) -> ok end})).
+
+%% report §6.3, Appendix E.21: of two faults that stand as a process's
+%% function returns, the first that stands is met, and the process ends
+%% with its cause; while they stand, both count in the process's `queued`.
+%% Each is one in an adapted address's function (§6.5), applied in the
+%% sender, so that each stands once its `send` returns, in the order sent
+first_standing_fault_met_test() ->
+    {ok, Output} = ern_program:run(['M'],
+        "type Msg = Go\n"
+        "type MainMsg = Ended(Down)\n"
+        "fn worker() : Unit receiving Msg = {\n"
+        "    send(adapted(self(), fn(n : Int) = fault(\"first\")), 1);\n"
+        "    send(adapted(self(), fn(n : Int) = fault(\"second\")), 2);\n"
+        "    match Process.status(Process.current()) {\n"
+        "        Some(status) -> Io.println(Int.toString(status.queued))\n"
+        "      | None -> Unit\n"
+        "    }\n"
+        "}\n"
+        "export fn main() : Unit receiving MainMsg = {\n"
+        "    let _ = spawnMonitored(worker, Ended);\n"
+        "    receive { Ended(Down(=reason)) -> Io.println(Io.show(reason)) }\n"
+        "}\n", #{stderr => fun(_) -> ok end}),
+    ?assertEqual(<<"2\nFault(\"first\")\n">>, Output).
+
+%% Appendix E.21, report §6.3, §6.9, §7.3: a fault in a monitor's wrap that
+%% stands as its process's function returns is met there, and its report
+%% carries the wrap's frame and the moment the fault arose, before the
+%% process read the clock once the fault stood. The process receives
+%% nothing, waits for the fault in a wait of the test's
+%% (ern_waits:standing/1), and returns once the clock has moved past what
+%% it read
+wrap_fault_met_at_a_return_test() ->
+    {ok, Output} = ern_program:run(['M'],
+        "type Msg = Heard(Process.FaultReport) | Read(Int)\n"
+        "foreign fn standing(count : Int) : Unit = \"ern_waits:standing/1\"\n"
+        "fn worker(main : Address(Msg)) : Unit = {\n"
+        "    let other = spawn(fn() = Unit);\n"
+        "    monitor(Process.fromAddress(other), fn(_) = fault(\"the wrap faulted\"));\n"
+        "    standing(1);\n"
+        "    send(main, Read(Clock.now()));\n"
+        "    Clock.sleep(1)\n"
+        "}\n"
+        "export fn main() : Unit receiving Msg = {\n"
+        "    Process.subscribeFaults(Heard);\n"
+        "    let me = self();\n"
+        "    let _ = spawn(fn() = worker(me));\n"
+        "    let read = receive { Read(t) -> t };\n"
+        "    receive {\n"
+        "        Heard(report) ->\n"
+        "            Io.println(report.cause <> \"\\n\" <> report.trace <> \"\\n\"\n"
+        "                       <> Io.show(report.time <= read))\n"
+        "    }\n"
+        "}\n", #{stderr => fun(_) -> ok end}),
+    ?assertEqual(<<"the wrap faulted\nM.worker:5\n\ntrue\n">>, Output).

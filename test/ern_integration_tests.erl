@@ -2186,6 +2186,36 @@ stamped() ->
     ?assertMatch({ok, <<"Faulty.main faulted: division by zero\n    erlang:'div'/2\n"
                         "    Faulty.main:3\n", _/binary>>}, file:read_file(ErrorFile)).
 
+%% report §6.3, §7.3, §11.2, §11.8: a fault that stands as the entry point
+%% returns ends the entry process, and `ern run` exits with status 1. Where
+%% standard error is a file, the fault's line begins with its report's
+%% time, the moment the fault arose: before the time of the line of Io.log
+%% written after it, once the clock has moved past it. The fault is one in
+%% an adapted address's function (§6.5), applied in the sender, which
+%% stands in the entry process's mailbox once its `send` returns
+standing_stamped_test_() ->
+    ern_harness:counted_test({waits, 2}, fun standing_stamped/0).
+
+standing_stamped() ->
+    Dir = "build/standing_stamped",
+    ok = filelib:ensure_path(Dir),
+    ok = file:write_file(Dir ++ "/standing.ern",
+                         "type Msg = Go\n"
+                         "export fn main() : Unit receiving Msg = {\n"
+                         "    send(adapted(self(), fn(n : Int) = fault(\"standing\")), 1);\n"
+                         "    Clock.sleep(1);\n"
+                         "    Io.log(\"returns\")\n"
+                         "}\n"),
+    0 = build("--source-root " ++ Dir ++ " " ++ Dir ++ "/standing.ern"),
+    ErrorFile = Dir ++ "/err",
+    {1, _} = sh("../bin/ern run " ++ Dir ++ "/standing.erc 2> " ++ ErrorFile),
+    {ok, Stamped} = file:read_file(ErrorFile),
+    Time = "([0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\\.[0-9]{3}Z) ",
+    {match, [Logged, Faulted]} =
+        re:run(Stamped, "^" ++ Time ++ "returns\n" ++ Time ++ "Standing\\.main faulted: standing\n"
+                        "    Standing\\.main:3\n$", [{capture, all_but_first, binary}]),
+    ?assert(Faulted < Logged).
+
 %% report Appendix E.1, §11.2: where standard error is a file, a line of
 %% Io.log begins with its time as the fault line of the same run does, in
 %% UTC as RFC 3339 writes it, once for a text of two lines, and a line of

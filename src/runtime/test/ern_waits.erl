@@ -12,11 +12,14 @@
 %% and cancels (timers/3), a wait as an Ernest process waits (forever/0),
 %% a wait for a message with a limit (wait/1), and a process's trace
 %% messages taken out (flushed/1).
+%%
+%% A program's process waits here too, through a foreign function, for the
+%% faults that stand in its mailbox (standing/1).
 -module(ern_waits).
 
 -export([with_room/1, until/2, freed/2, references/2, waiting/1, running/1, calling/1,
          watching/2, unwatched/2, queued/2, called/3, returned/3, looked/1, delivered/1,
-         ended/1, timers/3, forever/0, wait/1, flushed/1]).
+         ended/1, timers/3, forever/0, wait/1, flushed/1, standing/1]).
 
 %% What Work answers, every process it starts given a heap with room. The
 %% host collects a process when its heap fills, which a new process's small
@@ -307,3 +310,15 @@ flushed(Pid) ->
         {trace, Pid, _, _, _} -> flushed(Pid)
     after 0 -> ok
     end.
+
+%% Report §6.3: until Count faults stand in the calling process's mailbox,
+%% which a program calls as a foreign function, so that it waits for a fault
+%% made on a message's way, a wrap's or a bad message's, without meeting it.
+%% Each is taken as it comes and put back, in the order they came, behind
+%% any other message. A process of the run that waits here waits in a
+%% module of the host's, which the look reads as foreign code.
+-spec standing(pos_integer()) -> 'Unit'.
+standing(Count) ->
+    Standing = [receive {'$ern_fault', _} = Fault -> Fault end || _ <- lists:seq(1, Count)],
+    lists:foreach(fun(Fault) -> erlang:self() ! Fault end, Standing),
+    'Unit'.

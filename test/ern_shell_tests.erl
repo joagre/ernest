@@ -1385,6 +1385,43 @@ fault_before_the_end_written() ->
                                "}\n"),
     has(Output, <<"the process of $Session1.input 1:2 faulted: late">>).
 
+%% report §11.2, §6.3: an input whose function returns with a fault standing
+%% answers as it returned, and the fault is said as any process's is, as
+%% the input's process ends: an expression input's after its answer, and a
+%% binding input's once the session lets its process go, here at
+%% `:forget`, and not before. The fault is one in an adapted address's
+%% function (§6.5), applied in the sender, which stands in the input's
+%% process's mailbox once its `send` returns. The input after each waits
+%% for the Down of the input's process, which the reaper delivers after it
+%% has started the fault's report to the session (delivered_down/3), so
+%% that the line is written before the end
+input_standing_fault_test_() ->
+    ern_harness:counted_test({waits, 1}, fun input_standing_fault/0).
+
+input_standing_fault() ->
+    {0, Output} = line_session("{ send(adapted(self(), fn(n : Int) = fault(\"expression\")), 1);"
+                               " Process.current() }\n"
+                               "{ monitor(it, fn(d : Down) = d); receive { _ -> Unit } }\n"
+                               "let p = {"
+                               " send(adapted(self(), fn(n : Int) = fault(\"binding\")), 1);"
+                               " Process.current() }\n"
+                               "let q = p\n"
+                               ":forget p\n"
+                               "{ monitor(q, fn(d : Down) = d); receive { _ -> Unit } }\n"),
+    Expression = <<"the process of $Session1.input 1:1 faulted: expression\n"
+                   "    $Session1.input 1:1\n">>,
+    Binding = <<"the process of $Session1.input 3:1 faulted: binding\n    $Session1.input 3:1\n">>,
+    has(Output, Expression),
+    has(Output, Binding),
+    Before = fun(First, Second) ->
+                 {At, _} = binary:match(Output, First),
+                 {Later, _} = binary:match(Output, Second),
+                 ?assert(At < Later)
+             end,
+    Before(<<"> <process.">>, Expression),
+    Before(<<"> p : Process\n">>, Binding),
+    Before(<<"> q : Process\n">>, Binding).
+
 %% report §11.2: in line mode a fault the shell writes as it ends, at the
 %% end of its input, begins a line of its own: the line of the prompt the
 %% end came at, which no input ended, is ended before the fault and not

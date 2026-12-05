@@ -2616,6 +2616,58 @@ peer_fault(Base) ->
     ern_deployment_tests:cataloged(ErrB, "7", "spawned by the peer",
                                    [{"Counter.moving:106", "Squares.main:20"}, {"a", "a"}]).
 
+%% report §8.7, §6.3, Appendix E.27, §11.2: a compute's function that
+%% returns with a fault standing has its value answered to the caller, and
+%% the fault is then met as the process's own, reported on the peer, and
+%% not on the caller's node. The fault is one in an adapted address's
+%% function (§6.5), applied in the sender, which stands in the compute's
+%% process's mailbox once its `send` returns
+compute_standing_fault_test_() ->
+    ern_harness:nodes_test({waits, 7}, fun compute_standing_fault/1).
+
+compute_standing_fault(Base) ->
+    Root = filename:join(Base, "build"),
+    ok = filelib:ensure_path(Root),
+    ok = file:write_file(filename:join(Root, "standing.ern"), [<<"
+type Msg = Go
+
+export fn main() : Unit receiving Unit =
+    match Os.arguments {
+        [\"compute\", peer] ->
+            Io.println(\"computed: \" <> Io.show(Peer.compute(peer, standing, waitMs())))
+      | _ -> {
+            Io.println(\"waiting\");
+            held()
+        }
+    }
+
+fn standing() : Int receiving Msg = {
+    send(adapted(self(), fn(n : Int) = fault(\"standing\")), 1);
+    42
+}
+
+// Until the node is stopped: a node waiting for ever is no deadlock.
+fn held() : Unit receiving Unit = receive { _ -> held() }
+"/utf8>>, ern_harness:wait_ms_declaration()]),
+    0 = ern_harness:built([Root]),
+    PortB = ern_harness:free_port(),
+    A = ern_harness:made(Base, "a", none),
+    B = ern_harness:made(Base, "b", PortB),
+    ern_harness:lists(A, [{"b", B, PortB}]),
+    ern_harness:lists(B, [{"a", A, none}]),
+    Program = filename:join(Root, "standing.erc"),
+    WaitB = ern_harness:start(B, Program, []),
+    ern_harness:prints(B, "waiting"),
+    ?assertEqual(0, (ern_harness:start(A, Program, ["compute", "b"]))()),
+    ern_harness:says(B, "faulted: standing"),
+    ern_harness:stop(B, WaitB),
+    {OutA, ErrA} = ern_harness:said(A),
+    {_, ErrB} = ern_harness:said(B),
+    ern_harness:has(OutA, "computed: Right(42)"),
+    ern_harness:has(ErrB, "the process of Standing.main:7 faulted: standing, spawned by the"
+                          " peer a\n    Standing.standing:15\n"),
+    ?assertEqual(nomatch, string:find(ErrA, "standing")).
+
 %% The program of two nodes, a and b, each listing the other, a dialing b:
 %% a service on a whose answer is given on b, by a lambda it spawns there
 %% with the request's reply among its captures, and a function a spawns on

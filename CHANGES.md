@@ -6,7 +6,7 @@ Each release's note, newest first, from 0.7.0 on, the next release's first while
 
 A program written for 0.12.0 changes these things. Its modules are built again, since `ern run`, `ern test` and `Code.load` refuse a compiled form another build of `ern` wrote. `Http` is no longer a library of the toolchain's: it is the package `http`, which a program installs once as the package's README says, and its code is unchanged. `Fs.readRange` is gone: a file read in ranges is opened once by `Fs.open`, read by `Fs.readAt` and closed by `Fs.close`, so that a file renamed over it between two reads is not mixed into what is read. `monitorService` is `monitorRestarts`, `Os.environment` is `Os.getEnv`, and `Uri.encode` and `Uri.decode` are `Uri.percentEncode` and `Uri.percentDecode`, each answering as it did.
 
-A fault that stood in a mailbox is met at a `receive` alone, where a sleep, a call's wait or a load's met it too, so a process that comes to no `receive` meets none, a `monitor` whose wrap faults among its uses. A `compare` that the module of a type's name exports is no longer taken as the order of a type that declares none, so `compare` and `<` on that type are refused where they ran that function.
+A fault that stood in a mailbox is met at a `receive`, or as the process's function returns, where a sleep, a call's wait or a load's met it too, so a process that comes to no `receive` meets it only as it returns, a `monitor` whose wrap faults among its uses. A `compare` that the module of a type's name exports is no longer taken as the order of a type that declares none, so `compare` and `<` on that type are refused where they ran that function.
 
 `Tcp.acceptForever`, `Tcp.readForever` and `Os.readForever` answer `Left(Closed)` on a listener, a socket or a program that had ended or ends while they wait, however it ended, where they faulted with `callee was killed`, `callee had ended`, `callee was closed` or the callee's fault, so a loop that calls one again at each `Left` now spins where the fault ended it. An accept whose caller has ended takes no connection, where it took the next one and closed it. `Markdown.parse` reads a tag's and a declaration's first letter as an ASCII letter, as CommonMark does, so `<Ωx>` alone on its line is a paragraph where it was a `Raw` block.
 
@@ -46,7 +46,8 @@ What changed:
 - A call that never returns refused where it is given as an argument, a callee, an operand, an element, a field's value or a base: §5.2.
 - A fill taking no field from a member: §5.6.
 - A pattern in parentheses: §5.10, Appendix A.
-- A fault that stands in a mailbox met at the `receive` that reaches it, and a call's wait and a sleep's cost the same whatever waits: §6.3, §10.
+- A fault that stands in a mailbox met at the `receive` that reaches it or as its process's function returns, and a call's wait and a sleep's cost the same whatever waits: §6.3, §10.
+- A fault the runtime gives the entry process ending it at once, and a fault's trace and time those of where it arose: §7.3, Appendix E.21.
 - A call on a resource the program closes faulting with `callee returned without answering`: §6.6.
 - A process waiting in a `Forever` function as the entry process returns running on until the program's end: §8.6.
 - A node whose program has ended answering a peer at once: §8.7.

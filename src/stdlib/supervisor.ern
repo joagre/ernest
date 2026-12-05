@@ -425,7 +425,8 @@ fn stopAll(members : List(Member)) : Unit receiving WatcherMsg =
 /// `spawn(Supervisor.child(supervisor, f))`. It joins `supervisor`'s group,
 /// waiting until the supervisor has it, then runs `f`. After a fault it runs
 /// `f` again in place, until the group gives up. A child that returns or is
-/// killed leaves the group.
+/// killed leaves the group, as does one that a fault standing in its mailbox
+/// as it returns ends, which the group does not count.
 ///
 /// ### Errors
 ///

@@ -965,6 +965,33 @@ supervisor_counts_before_the_restart() ->
     ?assertEqual({ok, <<"run 1\nrun 2\nrun 3\nrun 4\nrun 5\nrun 6\nkept\n">>},
                  ern_program:run(Program("Unlimited"))).
 
+%% Appendix E.22, report §6.3, §6.9: a child that a fault standing as its
+%% function returns ends, with the fault's cause, leaves the group, and the
+%% supervisor does not count it: under `OneForAll` with a limit of no
+%% restarts, its other child answers after the end and the supervisor
+%% lives. The fault is one in an adapted address's function (§6.5), applied
+%% in the sender, which stands in the child's mailbox once its `send`
+%% returns
+supervisor_child_standing_fault_test() ->
+    {ok, Output} = ern_program:run(['M'],
+        "type Msg = Ask(reply : Reply(Int))\n"
+        "type MainMsg = Ended(Down)\n"
+        "fn standing() : Unit receiving Msg =\n"
+        "    send(adapted(self(), fn(n : Int) = fault(\"standing\")), 1)\n"
+        "fn answers() : Unit receiving Msg =\n"
+        "    receive { Ask(reply = r) -> { answer(r, 7); answers() } }\n"
+        "export fn main() : Unit receiving MainMsg = {\n"
+        "    let limit = RestartLimit(restarts = 0, within = 60000);\n"
+        "    let sup = spawn(Supervisor.group(Supervisor.OneForAll, limit));\n"
+        "    let other = spawn(Supervisor.child(sup, answers));\n"
+        "    let _ = Address.callForever(other, fn(r) = Ask(reply = r));\n"
+        "    let _ = spawnMonitored(Supervisor.child(sup, standing), Ended);\n"
+        "    receive { Ended(Down(=reason)) -> Io.println(Io.show(reason)) };\n"
+        "    Io.println(Int.toString(Address.callForever(other, fn(r) = Ask(reply = r))));\n"
+        "    Io.println(Io.show(Optional.isSome(Process.status(Process.fromAddress(sup)))))\n"
+        "}\n", #{stderr => fun(_) -> ok end}),
+    ?assertEqual(<<"Fault(\"standing\")\n7\ntrue\n">>, Output).
+
 %% Appendix E.22: the child whose fault restarts its siblings runs again
 %% once each of them has restarted, so that a call to it after its fault is
 %% answered by the group restarted whole. The sibling computes when the

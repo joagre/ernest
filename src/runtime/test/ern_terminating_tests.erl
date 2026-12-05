@@ -155,6 +155,40 @@ faulting_subscriber_is_reported_test() ->
     after 0 -> erlang:error(no_fault_reported)
     end.
 
+%% report §8.6, §6.3, §6.9: the end waits for a subscriber whose telling
+%% faulted in its wrap until the subscriber meets the fault, here as its
+%% function returns: it ends by the fault, which is reported, and the end
+%% goes on without its answer. The subscriber receives nothing, and waits
+%% for the fault in a wait of the test's (ern_waits:standing/1)
+wrap_faulted_subscriber_test() ->
+    Self = self(),
+    Faults = fun({'FaultReport', _, Site, Cause, _, _, _, _, _, _}, _Peer) ->
+                 Self ! {fault, Site, Cause}
+             end,
+    {Result, Output} = ern_program:run(
+                         ['M'],
+                         "type Msg = Ready\n"
+                         "foreign fn standing(count : Int) : Unit = \"ern_waits:standing/1\"\n"
+                         "fn subscriber(main : Address(Msg)) : Unit = {\n"
+                         "    Os.subscribeTermination(fn(_) = fault(\"the wrap faulted\"));\n"
+                         "    send(main, Ready);\n"
+                         "    standing(1)\n"
+                         "}\n"
+                         "export fn main() : Unit receiving Msg = {\n"
+                         "    let me = self();\n"
+                         "    let _ = spawn(fn() = subscriber(me));\n"
+                         "    receive { Ready -> Unit }\n"
+                         "}\n",
+                         #{faults => Faults}),
+    ?assertEqual(ok, Result),
+    ?assertMatch({_, _}, binary:match(Output, <<"the end waits for 1 subscriber: M.main:10\n">>)),
+    ?assertMatch({_, _}, binary:match(Output, <<"the subscriber M.main:10 ended without"
+                                                " answering\n">>)),
+    receive {fault, Site, Cause} -> ?assertEqual({<<"M.main:10">>, <<"the wrap faulted">>},
+                                                 {Site, Cause})
+    after 0 -> erlang:error(no_fault_reported)
+    end.
+
 %% report §8.6, §6.9, §11.2, Appendix E.23: a restart ends the
 %% subscription to the end with its run, and a subscription the new run
 %% makes is one made while the end waits, told at once, said as it is told,

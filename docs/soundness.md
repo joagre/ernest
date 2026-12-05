@@ -28,7 +28,7 @@ It does not argue the following.
 
 ## 2. What is assumed
 
-- **The runtime** gives the functions of §9.4 and §9.5, and the operations §9.6 says are the runtime's own, their types and their meaning, and meets §10 and §12: a value never changes, a message is a copy, processes share no memory, and a mailbox holds what was sent to it, in §6.4's order. The steps below rest on §12's mechanism as the report states it, its terms (§12.2), its alias and its frames (§12.6) and its verification of what crosses (§12.7), which this section assumes.
+- **The runtime** gives the functions of §9.4 and §9.5, `fault` (§9.6), and the operations §9.6 says are the runtime's own, their types and their meaning, and meets §10 and §12: a value never changes, a message is a copy, processes share no memory, and a mailbox holds what was sent to it, in §6.4's order. The steps below rest on §12's mechanism as the report states it, its terms (§12.2), its alias and its frames (§12.6) and its verification of what crosses (§12.7), which this section assumes.
 - **The standard library's foreign functions and the system processes** deliver their declared types and keep what their sections of Appendix E say. §8.4 does not check them, and a call of such a function, compiled to the host's function itself (§11.1), rests on the same promise as a call through its declaration.
 - **Other foreign code** is checked where it crosses (§8.4). Foreign code that keeps its declaration meets every rule of the report, and one that breaks it is caught only where §8.4 has a check meet the value. Six promises are its own (§4.7, §8.4).
 
@@ -39,7 +39,7 @@ It does not argue the following.
   The third carries claim 3 through a foreign function typed by its callback's mailbox type, 6.3, and the sixth through a function that receives which foreign code calls; the first and the fourth carry claim 2 for every mailbox foreign code can reach, and a broken one is outside the argument, as what a faulty peer sends is (section 7).
 
   A reply foreign code is given it may answer, and the answer is checked against the reply's type as a return value is (§8.4), and is of it at a type variable by the fifth promise, so claim 4 holds of it; a second answer is discarded (§6.6). A return declared `Unit`, a function value's result among them, that is the host's `ok` is made `Unit` by the check, and nothing else takes `ok` (§8.4), so a value Ernest code holds at `Unit` is the type's one value.
-- A message foreign code sends that fails the check does not enter the mailbox as a value: for a process of the program's its fault stands in the mailbox in its stead, and the `receive` that reaches it faults the receiver, no clause tried on it (§6.3, §8.4), so I1's mailbox holds only values of its type. A receiver that is a resource's process ends at the fault, and one that is a foreign process is foreign code's (§6.5, §8.4): neither has a mailbox I1 speaks of.
+- A message foreign code sends that fails the check does not enter the mailbox as a value: for a process of the program's its fault stands in the mailbox in its stead, and the receiver faults where it meets it, at the `receive` that reaches it, no clause tried on it, or as its function returns (§6.3, §8.4), so I1's mailbox holds only values of its type. A receiver that is a resource's process ends at the fault, and one that is a foreign process is foreign code's (§6.5, §8.4): neither has a mailbox I1 speaks of.
 - A function value foreign code gave is a foreign function (§12.3): each argument the program calls it with crosses into foreign code as a foreign function's does, an address in it behind its check and a function in it wrapped, so a message foreign code sends to such an address is checked on delivery (§8.4).
 - What a function that crossed returns to foreign code crosses into foreign code as a foreign function's argument does, an address in it behind its check and a function in it wrapped, so a message foreign code sends to an address a function returned to it is checked on delivery (§8.4). At a type variable a parameter's type names it crosses as it is, under the first promise.
 - An address of the program's that foreign code gives back is the program's own at a type whose hash is that of the type it crossed at (§8.4, §8.7), and foreign at any other, where what is sent to it is checked as a message foreign code sends (§8.4). Where the type it crossed at holds no type variable, that type is its process's, or a type an adapted address's function takes, and the check is against it; where it holds one, the first promise has the address come back only at the type the program held it at, which is one of those.
@@ -129,17 +129,21 @@ In a process of the program's of mailbox type `M`, and in a wrap or an adapted a
 (self)     a: E[self()]                  a goes on with a
 (receive)  a: E[receive { … }]           the first message a clause matches leaves the mailbox and its
                                          clause is evaluated; where the time passes first, the after clause;
-                                         a fault the match reaches first faults a (section 5, a fault met
-                                         at a receive, a restart at a wait)
+                                         a fault the match reaches first faults a, and a restart asked of
+                                         it reaches it (section 5, a fault met at a receive or a return,
+                                         a restart at a wait)
 (sleep)    a: E[Clock.sleep(t)]          a goes on with Unit once t has passed; a restart asked of it
-                                         reaches it first (section 5, a fault met at a receive, a restart at a wait)
-(call)     a: E[Address.call(b, v, t)]   a fresh r; v(r) is sent to b; a waits for r, for t at most
+                                         reaches it first (section 5, a fault met at a receive or a return, a restart at a wait)
+(call)     a: E[Address.call(b, v, t)]   a fresh r; v(r) is sent to b; a waits for r, for t at most; a
+                                         restart asked of it reaches it, as at (sleep)
 (answer)   c: E[answer(r, w)]            c goes on with Unit; the process that waits for r goes on with
                                          Some(w), and r is answered; nothing where none waits
 (fault)    a: E[a faulting step]         a ends with Fault(cause), or runs its restarting function again;
                                          a fault made for another process, in a function a's send
                                          applies or one the runtime applies for a delivery, is that
                                          process's, and a goes on (section 5)
+(return)   a: Unit, a fault standing     a ends with Fault(cause), no restarting function run again
+                                         (section 5)
 ```
 
 ## 4. The invariants
@@ -190,7 +194,9 @@ No coverage is asked: a message no clause matches stays, and the process waits.
 
 **Faults, kills and restarts.** A process that ends takes no further step. What it held is gone, a reply among it; a call whose request that process was sent to ends with the process (§6.6), and one whose reply the process held by another way ends by its deadline or by an answer from another holder, of the call's type by I3. A restart runs the same function again in the same process (§6.9), at the same mailbox type, with an empty mailbox, so I1 holds.
 
-**A fault met at a receive, a restart at a wait.** A fault another step makes for a process holds no value: a foreign message's that failed its check (§8.4), an adapted address's function's (§6.5), a wrap's (§6.9), and that of a delivery the runtime had no room to make (§7.4). It stands in the mailbox, and a process of the program's meets it at the `receive` that reaches it, no clause tried on it, and it is then the process's own; a sleep, a call's wait and a load's take no message and meet none, and a fault no `receive` reaches is not met (§6.3). A restart a supervisor asks for (§6.9) is met at any of the four waits. A fault the runtime gives the entry process (§8.6, §12.1) is met at once, at no wait.
+**A fault met at a receive or a return, a restart at a wait.** A fault another step makes for a process holds no value: a foreign message's that failed its check (§8.4), an adapted address's function's (§6.5), a wrap's (§6.9), and that of a delivery the runtime had no room to make (§7.4). It stands in the mailbox, and a process of the program's meets it at the `receive` that reaches it, no clause tried on it, and it is then the process's own, by which (fault) ends or restarts it, or, where one still stands as its function returns, there, by which (return) ends it; a sleep, a call's wait and a load's take no message and meet none (§6.3).
+
+A restart a supervisor asks for (§6.9) is met at any of the four waits. A fault the runtime gives the entry process (§8.6, §12.1) ends it at once, at no wait (§7.3).
 
 A wrap's fault or a delivery's that is given the process a node keeps for an adapted address is the target's, as a fault in the function is, while the function runs on (§6.5). A receiver with no wait of Ernest's, a resource's process or a foreign process the runtime did not start, ends at the fault or is sent it (§6.5, §8.4), and has no mailbox of the program's. None of these binds anything, so no value of another type enters a derivation, and the restart's empty mailbox keeps I1 as above.
 
@@ -244,7 +250,7 @@ A foreign function whose mailbox type is a callback's, `receiving e` with a para
 
 A top-level initializer is typed receiving `Never` and run in the entry process, whose mailbox type may be another (§4.6, §8.5). It is the one body that runs in a process of another mailbox type than its own, and `Never` is what makes it safe. `Never` has no value. So `self()` in an initializer is an `Address(Never)`, to which nothing can be sent; a wrap `(Down) -> Never` cannot return a message; and a `receive` there is a type error (§6.8). A function that receives, called there with its mailbox type at `Never`, a process-only one among them, waits for a message that cannot come; where nothing else can run, the runtime faults the entry process with `Fault("deadlock")`, and otherwise it waits (§6.8, §8.6). No value therefore reaches the entry process's mailbox before `main` runs, and `main` begins with I1 holding at its own mailbox type.
 
-A wrap into `Never` an initializer gave `monitor`, `spawnMonitored`, `Clock.alarm` or a subscription is applied when its process ends or its time comes, which may be once `main` has begun: it returns no message, since `Never` has no value, and a fault in it is the fault of the process it delivers to, `main` (§6.9), so it puts no value in `main`'s mailbox; the fault is met at the `receive` of `main`'s that reaches it, or at none where `main` comes to no `receive`, and binds nothing (section 5).
+A wrap into `Never` an initializer gave `monitor`, `spawnMonitored`, `Clock.alarm` or a subscription is applied when its process ends or its time comes, which may be once `main` has begun: it returns no message, since `Never` has no value, and a fault in it is the fault of the process it delivers to, `main` (§6.9), so it puts no value in `main`'s mailbox; the fault is met at the `receive` of `main`'s that reaches it, or as `main` returns where none has, and binds nothing (section 5).
 
 `Code.load` evaluates a module's bindings at `Never` too, in an evaluator of its own and not in the calling process (Appendix E.28), so the one body that runs at another process's mailbox type is still the initializer in the entry process: a function that receives, called in a load's binding, waits in the evaluator for a message that cannot come, which the runtime faults as a deadlock once no progress is possible, and the load refuses (§8.6), and the caller's mailbox is read by nothing.
 

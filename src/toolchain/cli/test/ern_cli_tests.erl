@@ -3651,6 +3651,26 @@ tests_reported_one_by_one_test() ->
     ?assertEqual(0, ern(["build", "--build-root", Dir ++ "/build2", Dir ++ "/src2"])),
     ?assertEqual(0, ern(["test", Dir ++ "/build2/ok.erc"])).
 
+%% report §11.2, §6.3, Appendix E.24: a test that returns with a fault
+%% standing has faulted, whatever it returned: its case's line is `name:
+%% faulted: cause` with the trace beneath it, the case is counted failed and
+%% the job exits 1, and nothing reaches standard error. The fault is one in
+%% an adapted address's function (§6.5), applied in the sender, which
+%% stands in the case's process's mailbox once its `send` returns, its
+%% trace that function's frame
+test_returns_with_a_fault_standing_test() ->
+    Dir = tmp(),
+    File = write(Dir, "own.ern",
+                 "type Msg = Go\n"
+                 "let own : Test.Case(Msg) = Test.Case(name = \"own\", run = fn() = {\n"
+                 "    send(adapted(self(), fn(n : Int) = fault(\"standing\")), 1);\n"
+                 "    Test.Passed\n"
+                 "})\n"),
+    ?assertEqual(0, ern(["build", "--source-root", Dir, File])),
+    {Errors, Status} = standard_error_of(["test", filename:join(Dir, "own.erc")]),
+    ?assertEqual({1, <<>>}, {Status, unicode:characters_to_binary(Errors)}),
+    ?assertEqual(<<"own: faulted: standing\n    Own.own:3\n1 case, 1 failed\n">>, captured()).
+
 %% report §11.2, §11.8, Appendix E.24: under `ern test` a service binding
 %% starts its service as under `ern run`, which a test calls; a fault of a
 %% process the initializers started, the service's own after it restarts,
