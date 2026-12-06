@@ -108,7 +108,7 @@ tests run on the published release:
    ernest-epx on the Release's Day*). The tag's message says what a copy changes in its own
    files.
 2. ernest-http and ernest-epx take the files the template gives them at its newest tag,
-   `v0.13.3` at `cfb6e60` since 2026-12-06. They were told on 2026-12-06, once its
+   `v0.13.4` at `8de75e8` since 2026-12-06. They were told on 2026-12-06, once its
    checker read by `Markdown.located` (the log's *What `Markdown` Makes of a Line's End*),
    and the template's session tells them of each tag after. ernest-httpd is told once
    ernest-http has released.
