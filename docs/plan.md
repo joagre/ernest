@@ -66,7 +66,7 @@ waits for comes, before whatever is in hand then.
 | 4b | The language's rules, with items 200, 169, 170, 171 and 201 | its families and principle 2's text decided; the five items built | |
 | 4c | The library, with items 175, 202, 205, 213, 214, 206, 207, 210, 204, 215, 216 and 217 | its families decided; the twelve items built | |
 | 4d | The toolchain, the shell and the documents, with items 208, 209, 211, 218, 219, 220, 221 to 227, 172, 173 and 203 | every family of items 176 and 177 decided; items 208, 209, 211, 218, 219, 220 and 221 to 227 built, items 172 and 173 decided, and item 203 built | |
-| 5 | the release | not begun | |
+| 5 | the release | its review and the checks before the tag done | the user's word for the tag |
 
 ### First, `Http` as a package
 
@@ -212,32 +212,20 @@ are built, and item 4 is decided. The tag waits besides for two things:
   dropped entry 261, and the entries the release review adds are decided in a family of
   their own between the review and the tag.
 
-**2. Before the tag.** The review, `docs/reviews/release.md`'s steps 1 to 4 and 6, and
-beside it, the user's word of 2026-12-03 (the log's *What the Release Waits For Beside Its
-Review*):
-- nodes of the release's commit exchange code and calls across a network, on the two
-  machines kept for that, since the form's version and a call's wait changed and no step
-  of the review runs two machines;
-- the fresh clone's `make test-full` passes with no test run again;
-- the site's largest file is measured with `make site` once the round's last sentence is
-  in, against its bound of 419,430 bytes: the two `tls` listeners take 64 connections each
-  where they took 80, so that 128 connections of five times the file stay within 256 MiB
-  (`site/deploy/README.md`). `report/language.html` was 325,177 bytes at 0.12.0 against
-  the 335,544 the 80 allowed;
-- the release's note is `CHANGES.md`'s section for 0.13.0, completed as
-  `docs/reviews/release.md`'s step 5 says and read against `git diff v0.12.0 -- report/`
-  for a change no line names.
+**2. Before the tag**, done. The review ran over `b650ea2d` on 2026-12-05 (the log's *The
+Release Review Before 0.13.0, Its Readers and Its Plain Lines*), every line of it made or
+decided and built, each verdict beneath its line in `docs/findings.md` (the log's entries of
+2026-12-05 from *The Review's Sentences Family* to *The Review's Round Read Cold*); what it
+leaves is items 228 to 230 of Milestone 0.14.0 and lines of the known issues.
 
-The review ran over `b650ea2d` on 2026-12-05 (the log's *The Release Review Before 0.13.0,
-Its Readers and Its Plain Lines*), and its plain lines are made. Its `3` lines, with *Z4*
-and the lines the builds handed back, and its `4` lines are decided and built, each
-verdict beneath its line in `docs/findings.md` (the log's entries of 2026-12-05 from *The
-Review's Sentences Family* to *The Review's Filed Lines*); what they leave is items 228 to
-230 of Milestone 0.14.0 and lines of the known issues. The round over the review's own
-diff is read and its lines made (*The Review's Round Read Cold*). What is left before the
-tag is the four points above and `docs/reviews/release.md`'s checks over the release's
-commit: `make sections`, `make bench`, `make load`, since the review changed the runtime,
-and `make bench-release`.
+The four points of the user's word of 2026-12-03 (*What the Release Waits For Beside Its Review*)
+and `docs/reviews/release.md`'s checks over the release's commit are done (*The Release's
+Note, and Nodes Across a Network*, *The Bench's Call Part That Hung*, *The Code Table's Step
+in a Spawn That Crosses* and *The Checks Before 0.13.0's Tag*): nodes on the two machines
+exchanged code and calls, the fresh clone's `make test-full` passed with no test run again,
+the note is complete, and the site's largest file, `report/toolchain.html`, is 347,393
+bytes against its bound of 419,430, which the two `tls` listeners at 64 connections each
+keep within 256 MiB (`site/deploy/README.md`).
 
 The four sessions beside Ernest's try no candidate before the tag: each runs its own tests
 on the published release, at step 5.
