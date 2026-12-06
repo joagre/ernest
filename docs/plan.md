@@ -247,3 +247,9 @@ waits for OTP's answer to report 28, to be filed on 2026-12-28 (`docs/otp_bugs.m
   rendered by `ern doc --man` from the modules it builds, and `ern uninstall` removes
   them, so that `man Ernest.Epx` finds an installed library's page as `man Ernest.List`
   finds Ernest's. §11.9 gains the sentence first.
+
+- **232. A query's pairs in `Uri`**, from issue 53 of the tracker, decided with the user
+  on 2026-12-06 (the log's *A Query's Pairs in `Uri`*): a reader of a query's pairs over
+  the host's `uri_string:dissect_query/1`, and its writer over `compose_query/1`. What
+  G.12 answers for a part with no `=`, a malformed escape and a value that is not UTF-8,
+  and where it departs from the URL Standard, is decided with the user before the build.
