@@ -29,12 +29,6 @@ records one. Ernest stays at 0.x until someone outside the project depends on it
 break would cost them something, and 1.0 has no date (the log's *Ernest Stays at 0.x*, which
 keeps what 1.0 will promise).
 
-**The launch is done since 2026-11-29**, its milestone MVP 4.18: ernest-lang.org went live,
-the announcement is the user's, and the old site's repository is archived (the log's *MVP
-4.18 Is Done*). Since 2026-12-06 the site runs ernest-httpd 0.4.0 on Ernest 0.13.0 with the
-site of 0.13.0, and the four other repositories have released on 0.13.0 (the log's *The
-Site on Ernest 0.13.0*).
-
 **The milestone to come** is Milestone 0.14.0, Milestone 0.13.0 being done on 2026-12-06
 (the log's *Milestone 0.13.0 Is Done*). A milestone was called MVP until 2026-12-04:
 Milestone 0.13.0 was MVP 4.5 and Milestone 0.14.0 MVP 4.7, the names the log and
