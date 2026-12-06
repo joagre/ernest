@@ -253,3 +253,9 @@ waits for OTP's answer to report 28, to be filed on 2026-12-28 (`docs/otp_bugs.m
   the host's `uri_string:dissect_query/1`, and its writer over `compose_query/1`. What
   G.12 answers for a part with no `=`, a malformed escape and a value that is not UTF-8,
   and where it departs from the URL Standard, is decided with the user before the build.
+
+- **233. A module found nowhere, refused once**, from issue 57 of the tracker, decided
+  with the user on 2026-12-06 (the log's *A Module Found Nowhere, Refused Once*): the
+  checker refuses a module found nowhere at its first use alone, where it refuses each
+  use, and an unknown name of a known module keeps a refusal at each use. §11.5 gains the
+  sentence first.
