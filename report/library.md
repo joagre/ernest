@@ -1265,7 +1265,9 @@ Ets.toList : (Table(k=, v)) -> List(#(k=, v))
 
 ### Appendix G.2. `libs/markdown` (namespace `Markdown`)
 
-CommonMark 0.31 and GitHub's tables, read into blocks and inlines and laid out as text for a terminal or as a manual page. `parse` reads headings, paragraphs, code blocks, block quotes, lists, thematic breaks, and tables, and inside them code spans, emphasis, strong emphasis, links, images, and hard line breaks. A line ends in a line feed, a carriage return, or both. The white space this section trims, or allows at a line's end, is spaces and tabs alone, as the specification's is. A tab in a line's indentation, quote marks and list markers reaches to the next multiple of four columns, and one elsewhere, in a code block's content as in text, is kept. An image is read as a `Link`, its description the link's text and its source the URL.
+CommonMark 0.31 and GitHub's tables, read into blocks and inlines and laid out as text for a terminal or as a manual page. `parse` reads headings, paragraphs, code blocks, block quotes, lists, thematic breaks, and tables, and inside them code spans, emphasis, strong emphasis, links, images, and hard line breaks. An image is read as a `Link`, its description the link's text and its source the URL.
+
+A line ends in a line feed, a carriage return, or both. A line's end inside a paragraph or a heading, other than a hard line break, is read as a space, in a code span too. The white space this section trims, or allows at a line's end, is spaces and tabs alone, as the specification's is. A tab in a line's indentation, quote marks and list markers reaches to the next multiple of four columns, and one elsewhere, in a code block's content as in text, is kept.
 
 What `parse` does not read is kept as written: an HTML block is a `Raw` block, and inline HTML, an entity, and a link by reference stay in the text. HTML blocks follow a simpler rule than the specification's: one begins with a comment, a declaration, a processing instruction or a CDATA section, whatever follows on the line, or with a tag alone on its line, which does not end a paragraph. A comment runs to the line that holds `-->`, a processing instruction to one that holds `?>`, a CDATA section to one that holds `]]>`, and a declaration to one that holds `>`, its first line among them, and to the end of the input where no line does; a tag runs to a blank line. `parse` answers no empty `Paragraph`, `Items` or `Raw`, and a table has one column at least.
 
@@ -1285,7 +1287,7 @@ A table's rows are its lines to a blank line or one that begins another block; a
 
 `firstSentence` is the first paragraph's text up to the first period a space follows outside emphasis, code spans, and links, or all of it where there is none, and empty where there is no paragraph.
 
-`located` answers each heading, paragraph, code block, thematic break, HTML block and table, in the order the text holds them, those in a block quote or a list among them, each with the number of its first line, counted from 1. A code block's first line is its code's, and one with no code has its opening fence's. A code block's lines and an HTML block's stand on consecutive lines from it.
+`located` answers each heading, paragraph, code block, thematic break, HTML block and table, in the order the text holds them, those in a block quote or a list among them, each with the number of its first line, counted from 1. Its lines end as this section's do, so a lone carriage return ends one where `String.lines` (Appendix E.5) does not. A code block's first line is its code's, and one with no code has its opening fence's. A code block's lines and an HTML block's stand on consecutive lines from it.
 
 `text` is the inlines' plain text: the characters of a text and of a code span as they stand, what emphasis and strong emphasis hold, a link's text without its URL, and a space for a hard line break.
 
