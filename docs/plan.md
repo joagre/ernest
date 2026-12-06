@@ -109,10 +109,10 @@ tests run on the published release:
    files.
 2. ernest-http and ernest-epx were told on 2026-12-06 to take the files the template gives
    them at `v0.13.1`, which moves its checker onto `Markdown.located` (the log's *What
-   `Markdown` Makes of a Line's End*). They take `v0.13.2` in its place, which mends a
-   library's `make release` on 0.13.0's `_index.md` (the template's issue 26), and its
-   session says by message when it is out. ernest-httpd is told once ernest-http has
-   released.
+   `Markdown` Makes of a Line's End*). They take `v0.13.2` in its place, at `382b269` since
+   2026-12-06, which mends a library's `make release` on 0.13.0's `_index.md` (the
+   template's issue 26), and which the template's session told them of. ernest-httpd is
+   told once ernest-http has released.
 3. ernest-http, which item 179 makes, readies its release on its floor, its archive first
    tried by Ernest's session as item 179 says, and releases before ernest-httpd, whose
    manifest names `http` (*ernest-http Before ernest-httpd*). Its head waits unpushed
