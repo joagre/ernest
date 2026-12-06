@@ -60,7 +60,7 @@ their entries at its close (the log's *Ernest 0.13.0*).
 
 | | Item | Where it stands | What it waits for |
 |---|---|---|---|
-| 1 | the release | published, `v0.13.0` at `9caf203e`, the other repositories released on it, and the site deployed | the deploy hook of step 6, the user's, then step 7 |
+| 1 | the release | published, `v0.13.0` at `9caf203e`, the other repositories released on it, and the site deployed | step 7, its row |
 
 ### The release
 
@@ -108,12 +108,9 @@ Built*), done on 2026-12-06 (*The Site on Ernest 0.13.0*): ernest-lang.org runs 
 0.4.0 on Ernest 0.13.0 with the site of `v0.13.0`, the shell's image built on 0.13.0 and
 `limits.connections` at 64, and the smoke test passes. ernest-httpd's tracker has its first
 issue, the smoke test's run from an installation, which no installed document gives. The
-operator's own `ern` 0.13.0 attaches to the node, step 12. What is left is the user's, as
-the superuser:
-- The deploy hook installed again by `site/deploy/README.md`'s step 9, its first command,
-  from the operator's `~/deploy/` as copied on 2026-12-06: it restarts the server no more,
-  since the listeners read a renewed certificate within 2 minutes (*The Listener Stays With
-  Its Process, and the Host Reads a Renewed Certificate*).
+operator's own `ern` 0.13.0 attaches to the node, step 12, and the deploy hook of step 9,
+installed again by the user, restarts the server no more (*The Listener Stays With Its
+Process, and the Host Reads a Renewed Certificate*).
 
 **7. Its row.** [`history.md`](history.md) gains the milestone's row, naming its log's
 entries, and its section leaves the plan.
