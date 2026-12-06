@@ -29,12 +29,14 @@ records one. Ernest stays at 0.x until someone outside the project depends on it
 break would cost them something, and 1.0 has no date (the log's *Ernest Stays at 0.x*, which
 keeps what 1.0 will promise).
 
-**The launch is done since 2026-11-29**, its milestone MVP 4.18: ernest-lang.org is live on
-ernest-httpd 0.2.0 with the site of 0.12.0, the three applications have released on 0.12.0,
+**The launch is done since 2026-11-29**, its milestone MVP 4.18: ernest-lang.org went live,
 the announcement is the user's, and the old site's repository is archived (the log's *MVP
-4.18 Is Done*).
+4.18 Is Done*). Since 2026-12-06 the site runs ernest-httpd 0.4.0 on Ernest 0.13.0 with the
+site of 0.13.0, and the four other repositories have released on 0.13.0 (the log's *The
+Site on Ernest 0.13.0*).
 
-**The milestone to come** is Milestone 0.13.0. A milestone was called MVP until 2026-12-04:
+**The milestone to come** is Milestone 0.14.0, Milestone 0.13.0 being done on 2026-12-06
+(the log's *Milestone 0.13.0 Is Done*). A milestone was called MVP until 2026-12-04:
 Milestone 0.13.0 was MVP 4.5 and Milestone 0.14.0 MVP 4.7, the names the log and
 [`history.md`](history.md) keep (the log's *Milestones Named by Their Release*).
 
@@ -44,76 +46,6 @@ review's and the applications'. One named as the release review's is the file's 
 at `3051fbf5`, with the user's verdict beneath a decided line. One named as the review's
 before 0.12.0 is the file's as it stood at `75347fe9`, and one named as the review's before
 0.13.0 the file's as it stood at `317f9c9a`, the same way.
-
----
-
-## Milestone 0.13.0 (`Http` a package, a decision on a listener, and the round), after the launch
-
-**The milestone ends with its release, 0.13.0, and the deploy after it**, their steps in
-order under *The release*.
-
-**The order**, decided with the user on 2026-11-28 (the log's *MVP 4.5's Order*) and changed
-since, each change in the log. Ernest 0.13.0 is published and closes every item but 179,
-`Http` a package, which ernest-http's release of Http 0.1.0 closed on 2026-12-06 (the log's
-*ernest-http's Archive, Tried*). The milestone's row in [`history.md`](history.md) names
-their entries at its close (the log's *Ernest 0.13.0*).
-
-| | Item | Where it stands | What it waits for |
-|---|---|---|---|
-| 1 | the release | published, `v0.13.0` at `9caf203e`, the other repositories released on it, and the site deployed | step 7, its row |
-
-### The release
-
-The milestone has one release, 0.13.0, a minor, decided with the user on 2026-11-28 so
-that there is one release review and what breaks a program breaks it once.
-`docs/reviews/release.md` owns how each of its
-steps is run; what stands here is this release's own, in the order it is taken. A push, a
-publication, a message that asks another session for work, and the deploy each wait for
-the user's word. The milestone closes once the site is deployed.
-
-**1 to 4. The review, the tag and the publication**, done. The review ran over `b650ea2d` on
-2026-12-05, every line of it made or decided and built (the log's entries of 2026-12-05 from
-*The Release Review Before 0.13.0, Its Readers and Its Plain Lines* to *The Review's Round
-Read Cold*); what it leaves is items 228 to 230 of Milestone 0.14.0 and lines of the known
-issues. The checks over the release's commit followed (*The Release's Note, and Nodes Across
-a Network* to *The Checks Before 0.13.0's Tag*): the site's largest file,
-`report/toolchain.html`, is 347,393 bytes against its bound of 419,430, which the two `tls`
-listeners at 64 connections each keep within 256 MiB (`site/deploy/README.md`). The release
-is tagged and published with [`language_feedback.md`](language_feedback.md) empty, and every
-issue of Ernest's tracker is closed by a comment that names the release (*Ernest 0.13.0
-Tagged* and *Ernest 0.13.0*).
-
-**5. The other repositories, in turn**, the user's word of 2026-12-04 (the log's *The
-Sessions Try the Release, Not a Candidate*), each session started by the user, its own
-tests run on the published release:
-1. ernest-template released on 0.13.0 on 2026-12-06, `v0.13.0` at `b6901ae`, signed and
-   pushed, since ernest-epx's first user types `make install` there (*The Template and
-   ernest-epx on the Release's Day*). The tag's message says what a copy changes in its own
-   files.
-2. ernest-http and ernest-epx take the files the template gives them at its newest tag,
-   `v0.13.5` at `953ca1f` since 2026-12-06. They were told on 2026-12-06, once its
-   checker read by `Markdown.located` (the log's *What `Markdown` Makes of a Line's End*),
-   and the template's session tells them of each tag after, ernest-httpd's too since it
-   was told on 2026-12-06.
-3. ernest-http released Http 0.1.0 on 2026-12-06, `v0.1.0` at `3796574`, on Ernest 0.13.0
-   and the template's `v0.13.4`, its archive the one Ernest's session tried, before
-   ernest-httpd, whose manifest is to name `http` (*ernest-http Before ernest-httpd*).
-4. ernest-epx released 0.4.0 on 2026-12-06, `v0.4.0` at `924a13b`, on Ernest 0.13.0 and the
-   template's `v0.13.4`. ernest-httpd released 0.4.0 the same day, `v0.4.0` at `2bbc367`, on
-   Ernest 0.13.0 and Http 0.1.0, its archive carrying `lib/http`; its note's *Moving from
-   0.3.0* says what the deploy changes.
-
-**6. The deploy**, the first from `site/deploy/` (the log's *The Site's Deployment
-Built*), done on 2026-12-06 (*The Site on Ernest 0.13.0*): ernest-lang.org runs ernest-httpd
-0.4.0 on Ernest 0.13.0 with the site of `v0.13.0`, the shell's image built on 0.13.0 and
-`limits.connections` at 64, and the smoke test passes. ernest-httpd's tracker has its first
-issue, the smoke test's run from an installation, which no installed document gives. The
-operator's own `ern` 0.13.0 attaches to the node, step 12, and the deploy hook of step 9,
-installed again by the user, restarts the server no more (*The Listener Stays With Its
-Process, and the Host Reads a Renewed Certificate*).
-
-**7. Its row.** [`history.md`](history.md) gains the milestone's row, naming its log's
-entries, and its section leaves the plan.
 
 ---
 
