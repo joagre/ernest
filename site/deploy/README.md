@@ -8,7 +8,7 @@ The `dev$` and `httpd$` lines are what Ernest's session runs, each deploy on the
 
 ## 1. The machine
 
-The machine runs Debian 13 with systemd, podman and certbot, `sudo apt install podman certbot curl`, its ports 80 and 443 open, and the four names in DNS: `ernest-lang.org`, `www.ernest-lang.org`, `ernest-lang.se` and `www.ernest-lang.se`.
+The machine runs Debian 13 with systemd, podman and certbot, `sudo apt install podman certbot curl rsync`, its ports 80 and 443 open, and the four names in DNS: `ernest-lang.org`, `www.ernest-lang.org`, `ernest-lang.se` and `www.ernest-lang.se`.
 
 Each of the two ports has a listener on `0.0.0.0` and one on `::`, since a listener takes connections of its address's family alone, and the four names resolve to the machine's address of each family it serves.
 
@@ -105,12 +105,12 @@ dev$ scp site-TAG.tar.gz httpd@ernest-lang.org:
 httpd$ mkdir -p ernest-httpd/site ernest-httpd/acme ernest-httpd/log
 httpd$ mkdir site-TAG && tar -xzf site-TAG.tar.gz -C site-TAG
 httpd$ find site-TAG -type f -size +419430c
-httpd$ cp -R site-TAG/. ernest-httpd/site/
+httpd$ rsync -a --delete site-TAG/ ernest-httpd/site/
 ```
 
 `make site` without a tag says `make site TAG=v0.x.y: TAG names the release`, and a tag before the site's generator, `v0.9.0 holds no site/`. `find` prints nothing; a file it prints is larger than the bound step 6 states, and the step stops there, before the copy. What gives then, fewer connections a listener or a bound above 256 MiB, is the user's to decide.
 
-A later site is unpacked from its own archive and copied the same way, and the server serves it at the next request. `cp` replaces and adds, so a file the new site no longer holds is removed from `ernest-httpd/site/` by hand: `diff -r site-TAG ernest-httpd/site` names each, `Only in ernest-httpd/site: style.css`, and prints nothing once the two are the same.
+A later site is unpacked from its own archive and copied the same way, and the server serves it at the next request. `rsync` writes each file under a temporary name beside the one it replaces and renames it over that one, so no file of the site is written in place, and `--delete` removes each file the new site no longer holds.
 
 An archive that is not there is refused, `tar (child): site-TAG.tar.gz: Cannot open: No such file or directory`, and a directory made before, `mkdir: cannot create directory 'site-TAG': File exists`; neither changes `site/`.
 
@@ -319,7 +319,7 @@ A visitor whose shell runs has a session, spawned in `ErnestHttpd.Sessions`, its
 
 ## A new site
 
-Step 5's site again, on the development machine and as `httpd`: the site written from the new tag, its archive copied, unpacked, its largest file checked and its files copied under `ernest-httpd/site/`, and the files the new site no longer holds removed. No restart and no `sudo`: the server serves a file at the next request. Step 11's smoke test then. Where a check fails, the way back is the last site's unpacked directory, which stays beside the new one, copied the same way.
+Step 5's site again, on the development machine and as `httpd`: the site written from the new tag, its archive copied, unpacked, its largest file checked and its files copied under `ernest-httpd/site/` by `rsync`, which removes the files the new site no longer holds. No restart and no `sudo`: the server serves a file at the next request. Step 11's smoke test then. Where a check fails, the way back is the last site's unpacked directory, which stays beside the new one, copied the same way.
 
 ## A new Ernest
 

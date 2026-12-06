@@ -112,6 +112,9 @@ it runs, Ernest 0.12.0 under ernest-httpd 0.2.0, the user's word of 2026-12-01:
 ernest-httpd 0.3.0 is not deployed on its own.
 - The machine's `node/config.json` takes `limits.connections` at 64 where it holds 80,
   so that the largest file measured before the tag stays within its bound.
+- The machine gains rsync, `sudo apt install rsync` where `command -v rsync` finds none,
+  since the site is now copied by it, renaming over each file (*The Site Copied by
+  Rename*).
 - The deploy hook is installed again by `site/deploy/README.md`'s step 9, its first
   command: it restarts the server no more, since the listeners read a renewed
   certificate within 2 minutes (*The Listener Stays With Its Process, and the Host Reads a
