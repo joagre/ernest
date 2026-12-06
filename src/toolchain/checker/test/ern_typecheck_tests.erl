@@ -4661,6 +4661,175 @@ call_holding_data_generalized_test() ->
            "export fn trees() : #(Tree(Int), Tree(String)) = #(tree, tree)\n",
     ?assertEqual("M.Tree(a)", type_of(Tree, tree)).
 
+%% Importer, the module M, checked against the interfaces of Exporters,
+%% each a namespace and its source checked against those before it, as a
+%% dependent reads them from the `.erc` (report §11.1).
+checked_after(Exporters, Importer) ->
+    Interfaces = lists:foldl(fun({Namespace, Text}, Acc) ->
+                                     {ok, Parsed} = ern_parser:parse_string(Text),
+                                     {ok, _, Interface, _} = ern_typecheck:check(Namespace, Parsed,
+                                                                                 Acc),
+                                     Acc ++ [ern_interface:written(Interface)]
+                             end, [], Exporters),
+    {ok, Declarations} = ern_parser:parse_string(Importer),
+    ern_typecheck:check(['M'], Declarations, Interfaces).
+
+%% The first refusal's message and help, checked so.
+refusal_after(Exporters, Importer) ->
+    {error, [#diagnostic{message = Message, help = Help} | _]} =
+        checked_after(Exporters, Importer),
+    {Message, Help}.
+
+%% The printed type of M's declaration Name, checked so.
+type_after(Exporters, Importer, Name) ->
+    {ok, _, #interface{values = Values}, Env} = checked_after(Exporters, Importer),
+    ern_types:format_scheme(maps:get(['M', Name], Values), ern_typecheck:type_state(Env)).
+
+%% The module Dim of the issue's program: an abstract type whose parameter
+%% no field holds, a call that answers it at any argument, and a value.
+dim_module() ->
+    {['Dim'], "export abstract type Dim(n) = Dim(Int)\n"
+              "export fn dim(size : Int) : Dim(n) = Dim(size)\n"
+              "export let origin : Dim(n) = Dim(0)\n"}.
+
+%% §4.6's refusal of a call's binding whose type holds Held.
+not_generalized(Name, Type, Held) ->
+    "the type of " ++ Name ++ ", " ++ Type ++ ", is not determined, and a top-level `let` whose"
+    " initializer is no value is not generalized where its type holds " ++ Held.
+
+%% report §4.6: a call's binding whose type holds an abstract type that a
+%% module other than the binding's declares is not generalized, its fields
+%% not read, and a variable nothing fixes in its type is refused, the text
+%% naming the abstract type as the program writes it with the help to
+%% annotate; the annotation builds, and so does a type nothing is left open
+%% in. A regression test: another module's `let d = Dim.dim(3)` was
+%% `Dim.Dim(n)` for every `n`, its field `Int` read
+another_modules_abstract_type_not_generalized_test() ->
+    ?assertEqual({not_generalized("d", "Dim.Dim(a)", "the abstract type Dim.Dim"),
+                  "annotate it, `let d : Dim.Dim(...) = ...`"},
+                 refusal_after([dim_module()], "let d = Dim.dim(3)\n")),
+    ?assertEqual("Dim.Dim(Feature)",
+                 type_after([dim_module()],
+                            "export type Feature = Feature\n"
+                            "export let feature : Dim.Dim(Feature) = Dim.dim(100)\n", feature)),
+    ?assertEqual("Random.Seed", type_of("export let seed = Random.seed(7)\n", seed)).
+
+%% report §4.6: what holds another module's abstract type holds it, read
+%% through as §3.10 reads: the program's own type over it, a tuple, a
+%% block's result, another module's type that is not abstract over the
+%% abstract type declared beside it and over a third module's, and the
+%% module's own abstract type over it; each call's binding is refused
+another_modules_abstract_type_held_not_generalized_test() ->
+    Dim = "the abstract type Dim.Dim",
+    Message = fun(Exporters, Importer) -> element(1, refusal_after(Exporters, Importer)) end,
+    ?assertEqual(not_generalized("s", "Shape(a)", Dim),
+                 Message([dim_module()], "type Shape(n) = Shape(Dim.Dim(n))\n"
+                                         "let s = Shape(Dim.dim(3))\n")),
+    ?assertEqual(not_generalized("pair", "#(Dim.Dim(a), Int)", Dim),
+                 Message([dim_module()], "let pair = #(Dim.dim(3), 1)\n")),
+    ?assertEqual(not_generalized("d", "Dim.Dim(a)", Dim),
+                 Message([dim_module()], "let d = { let x = Dim.dim(3); x }\n")),
+    Slot = "export abstract type Slot(a) = Slot(Int)\nexport fn fresh() : Slot(a) = Slot(0)\n",
+    ?assertEqual(not_generalized("b", "Slot.Box(a)", "the abstract type Slot.Slot"),
+                 Message([{['Slot'], Slot ++ "export type Box(a) = Box(slot : Slot(a))\n"
+                                             "export fn boxed() : Box(a) = Box(slot = fresh())\n"}],
+                         "let b = Slot.boxed()\n")),
+    ?assertEqual(not_generalized("b", "Holder.Box(a)", "the abstract type Slot.Slot"),
+                 Message([{['Slot'], Slot},
+                          {['Holder'], "export type Box(a) = Box(slot : Slot.Slot(a))\n"
+                                       "export fn boxed() : Box(a) = Box(slot = Slot.fresh())\n"}],
+                         "let b = Holder.boxed()\n")),
+    ?assertEqual(not_generalized("w", "Wrap(a)", Dim),
+                 Message([dim_module()], "export abstract type Wrap(n) = Wrap(Dim.Dim(n))\n"
+                                         "export fn wrap() : Wrap(n) = Wrap(Dim.dim(3))\n"
+                                         "let w = wrap()\n")).
+
+%% report §4.6, Appendix E.13, E.15: an abstract type of the standard
+%% library's stops the reading as any other module's does, one with no
+%% parameter as a foreign type with none does: a seed beside an empty
+%% list, and an alarm beside one. A regression test for the alarm, whose
+%% refusal named its representation, `the foreign type Foreign.Term`
+library_abstract_type_not_generalized_test() ->
+    ?assertEqual(not_generalized("start", "#(Random.Seed, List(a))",
+                                 "the abstract type Random.Seed"),
+                 refusal("let start = #(Random.seed(7), [])\n")),
+    ?assertEqual(not_generalized("pair", "#(List(a), Optional(Clock.Alarm))",
+                                 "the abstract type Clock.Alarm"),
+                 refusal("fn none() : #(List(a), Optional(Clock.Alarm)) = #([], None)\n"
+                         "let pair = none()\n")).
+
+%% report §4.6, §4.4: an abstract type is read through in the module that
+%% declares it, whose call's binding is generalized and used at two types;
+%% elsewhere an argument that no field of the type holds is not held, and a
+%% name is a value, which is generalized
+generalized_without_another_modules_abstract_type_test() ->
+    Own = "export abstract type Dim(n) = Dim(Int)\n"
+          "export fn dim(size : Int) : Dim(n) = Dim(size)\n"
+          "export let d = dim(3)\n",
+    ?assertEqual("M.Dim(a)", type_of(Own, d)),
+    ?assertEqual(ok, ok(Own ++ "export fn both() : #(Dim(Int), Dim(String)) = #(d, d)\n")),
+    ?assertEqual("Tagged(Dim.Dim(a))",
+                 type_after([dim_module()],
+                            "export type Tagged(t) = Tagged(Int)\n"
+                            "export fn tag(d : Dim.Dim(n)) : Tagged(Dim.Dim(n)) = Tagged(0)\n"
+                            "export let t = tag(Dim.dim(3))\n", t)),
+    ?assertEqual("Dim.Dim(a)", type_after([dim_module()], "export let e = Dim.origin\n", e)).
+
+%% report §3.9, §4.6: §3.9 reads a value position through another module's
+%% abstract type's fields as before, so a call's binding whose one field is
+%% a function receiving the type's argument closes it to Never, and builds
+abstract_type_value_positions_read_through_test() ->
+    Handler = {['Handler'],
+               "export abstract type Handler(e) = Handler(run : () -> Unit receiving e)\n"
+               "export fn make(f : () -> Unit receiving e) : Handler(e) = Handler(run = f)\n"},
+    ?assertEqual("Handler.Handler(Never)",
+                 type_after([Handler], "export let h = Handler.make(fn() = Io.println(\"x\"))\n",
+                            h)).
+
+%% report §8.7, §4.6: an unannotated service keeps §8.7's refusal alone,
+%% which names the annotation, though its type holds an abstract type of
+%% another module
+unannotated_service_refused_once_test() ->
+    ?assertEqual(["Peer.service names a service at a message type known whole, and here it is a"],
+                 refusals("let counter = Peer.service(\"counter\")\n")).
+
+%% report §4.6: the hole another module's abstract type closes, a slot that
+%% a call makes anew and that foreign code keeps a value in at the slot's
+%% argument: bound at top level by a call, it is refused at the binding,
+%% and a `String` put in cannot be read back as an `Int`. A regression
+%% test: the program built and faulted with `badarith`
+abstract_type_slot_hole_refused_test() ->
+    Slot = {['Slot'], "export abstract type Slot(a) = Slot(Int)\n"
+                      "foreign fn store(slot : Slot(a), value : a) : Foreign.Term ="
+                      " \"erlang:put/2\"\n"
+                      "foreign fn load(slot : Slot(a)) : a = \"erlang:get/1\"\n"
+                      "foreign fn unique() : Int = \"erlang:unique_integer/0\"\n"
+                      "export fn fresh() : Slot(a) = Slot(unique())\n"
+                      "export fn put(slot : Slot(a), value : a) : Unit = {\n"
+                      "    let _ = store(slot, value);\n"
+                      "    Unit\n"
+                      "}\n"
+                      "export fn get(slot : Slot(a)) : a = load(slot)\n"},
+    Refused = not_generalized("s", "Slot.Slot(a)", "the abstract type Slot.Slot"),
+    ?assertMatch({error, [#diagnostic{span = {1, 1, _}, message = Refused}]},
+                 checked_after([Slot], "let s = Slot.fresh()\n"
+                                       "export fn main() : Unit = {\n"
+                                       "    Slot.put(s, \"text\");\n"
+                                       "    Io.println(Int.toString(Slot.get(s) + 1))\n"
+                                       "}\n")).
+
+%% report §11.5, §5.6, §4.8: a message prints a type's name alone, the name
+%% of one whose parameter stands in no value position among them. A
+%% regression test: the checker failed printing it
+type_name_alone_printed_test() ->
+    ?assertEqual("`..` is allowed only on a type with one constructor, and Tag has 2",
+                 refusal("type Tag(e) = A(x : () -> Unit receiving e)"
+                         " | B(x : () -> Unit receiving e)\n"
+                         "fn f(v : Tag(e)) : Tag(e) = A(..v)\n")),
+    ?assertEqual("`+` is not defined on Len(e)",
+                 refusal("type Len(e) = Len(() -> Unit receiving e)\n"
+                         "fn f(a : Len(e), b : Len(e)) = a + b\n")).
+
 %% report §3.5, §4.8, §11.5: a field is selected where every constructor has
 %% it, of one type; a type found later in the definition serves, one never
 %% found is an error, and an abstract type's fields are its module's

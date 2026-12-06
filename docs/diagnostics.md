@@ -1672,6 +1672,20 @@ example.ern:6:1: the type of inbox, Address(Optional(a)), is not determined, and
   | = help: annotate it, `let inbox : Address(Optional(...)) = ...`
 ```
 
+### A top-level `let` whose initializer is no value and whose type holds another module's abstract type (§4.6)
+
+```ernest-rejected
+let start = #(Random.seed(7), [])
+```
+
+```console
+$ ern build example.ern
+example.ern:1:1: the type of start, #(Random.Seed, List(a)), is not determined, and a top-level `let` whose initializer is no value is not generalized where its type holds the abstract type Random.Seed
+1 | let start = #(Random.seed(7), [])
+  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  | = help: annotate it, `let start : #(Random.Seed, List(...)) = ...`
+```
+
 ### A foreign implementation of the wrong arity (§8.4)
 
 ```ernest-rejected

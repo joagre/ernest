@@ -697,7 +697,7 @@ Without a source that fixes the type, `value + value` is a type error, and `(val
 
 - A `fn` is polymorphic.
 - A top-level `let` is polymorphic where its initializer is a value: a literal, a negated number literal, a name, a lambda, a tuple or a list of values, a list built with `::` from values, or a constructor applied to values, `let empty = []`.
-- A top-level `let` whose initializer is no value, such as a call or an `if`, is polymorphic where its type holds no function, foreign value, address or reply. `let empty = fresh()`, `fresh` a function of the program's that answers `Stack([])`, a `Stack(a)` of a type `Stack` the program declares, is polymorphic; `let shared = spawn(...)`, an address (§4.1), is not (report §4.6).
+- A top-level `let` whose initializer is no value, such as a call or an `if`, is polymorphic where its type holds no function, foreign value, address, reply or abstract type of another module (§7.2). `let empty = fresh()`, `fresh` a function of the module's that answers `Stack([])`, a `Stack(a)` of a type `Stack` the module declares, is polymorphic; `let shared = spawn(...)`, an address (§4.1), is not (report §4.6).
 - A `let` in a block is polymorphic only where it binds a lambda. Any other `let` in a block has one type.
 - A lambda that a `let` binds is typed where it is bound, before the call it stands in is: inside a callback, `let add = fn(n) = n + size` does not yet know the type of the callback's `size`, and `fn(n : Int)` says it.
 

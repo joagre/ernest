@@ -2055,11 +2055,12 @@ generalized(_, Variable, #env{type_state = TypeState}) ->
 
 %% Report §4.6: the scheme of a top-level let whose initializer is or holds
 %% a call, which has the type the call gives, generalized where that type
-%% is data (non_data/2), and otherwise keeping no type variable: an effect
-%% variable that stands in no value position and is not process-only is
-%% none as a function type's effect and Never as a type argument
-%% (settled_call_type/2), a spawned function's unfixed mailbox type is
-%% Never (§6.2), and any other is a type error.
+%% holds no function type, foreign type, address, reply or abstract type
+%% another module declares (non_data/2), and otherwise keeping no type
+%% variable: an effect variable that stands in no value position and is
+%% not process-only is none as a function type's effect and Never as a
+%% type argument (settled_call_type/2), a spawned function's unfixed
+%% mailbox type is Never (§6.2), and any other is a type error.
 call_scheme(Span, Name, Variable, #env{type_state = TypeState} = Env) ->
     case ern_types:free_variables(Variable, TypeState) =:= [] orelse non_data(Variable, Env) of
         true ->
@@ -2132,19 +2133,29 @@ argument_variables({tfn, Params, Effect, Result}) ->
 argument_variables(_) ->
     [].
 
-%% Report §4.6: what of a type keeps a value of it from being data, which
-%% a call's binding generalizes, as a phrase, or false: a function type, a
-%% foreign type (§3.8), an address or a reply, read through what the type
-%% holds (found_in/3).
-non_data(Type, Env) ->
+%% Report §4.6: what of a type keeps a call's binding from being
+%% generalized, as a phrase, or false: a function type, a foreign type
+%% (§3.8), an address, a reply, or an abstract type a module other than the
+%% binding's declares, named without its arguments, read through what the
+%% type holds (found_in/3). Such an abstract type's fields are not entered:
+%% they say what its values are made of, and not what they name, which is
+%% its module's promise (the log's *Another Module's Abstract Type Is Not
+%% Read Through*). The binding's own abstract type is read through as any
+%% declared type is, and §3.10's and §3.11's readings enter every one.
+non_data(Type, #env{type_state = TypeState, local_types = LocalTypes} = Env) ->
     found_in(fun({tfn, _, _, _}, _) -> "a function";
                 ({tcon, ['Address'], _}, _) -> "an address";
                 ({tcon, ['Reply'], _}, _) -> "a reply";
                 ({tcon, QualifiedName, _} = Applied, _) ->
+                     IsOwn = maps:get(lists:last(QualifiedName), LocalTypes, undefined)
+                         =:= QualifiedName,
                      case {ern_prelude:is_builtin(QualifiedName),
                            described_type(QualifiedName, Env)} of
                          {false, #type_info{foreign = true}} ->
-                             "the foreign type " ++ ern_types:format(Applied, Env#env.type_state);
+                             "the foreign type " ++ ern_types:format(Applied, TypeState);
+                         {false, #type_info{abstract = true}} when not IsOwn ->
+                             "the abstract type "
+                             ++ ern_types:format({tcon, QualifiedName, []}, TypeState);
                          _ ->
                              inside
                      end;

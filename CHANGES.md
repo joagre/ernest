@@ -2,6 +2,22 @@
 
 Each release's note, newest first, from 0.7.0 on, the next release's first while it is written: what the release is, what a program written for the release before changes, and each change in one line naming the section where it is read.
 
+## 0.14.0, unreleased
+
+A program written for 0.13.0 changes these things. A top-level `let` whose initializer is no value is no longer generalized where its type holds an abstract type another module declares, so one whose type keeps a variable nothing fixes takes an annotation. With `abstract type Dim(n) = Dim(Int)` and `fn dim(size : Int) : Dim(n)` in the module `Dim`, another module's `let d = Dim.dim(3)` is refused, ``the type of d, Dim.Dim(a), is not determined, and a top-level `let` whose initializer is no value is not generalized where its type holds the abstract type Dim.Dim``, with the help ``annotate it, `let d : Dim.Dim(...) = ...` ``, where `d` was a `Dim.Dim(n)` for every `n`.
+
+So is `let start = #(Random.seed(7), [])`, an abstract type with no parameter stopping the reading too. A name is a value, and `let e = Stack.empty` is generalized as before. The same refusal names an alarm `the abstract type Clock.Alarm`, where it named its representation, `the foreign type Foreign.Term`.
+
+What changed:
+
+### The language and the report
+
+- A top-level `let` whose initializer is no value not generalized where its type holds an abstract type a module other than its own declares, whose fields are not read: §4.4, §4.6.
+
+### The toolchain and the shell
+
+- A refusal that names a type whose parameter stands in no value position, of `..` or of an operator on it, written where the compiler failed: §11.5.
+
 ## 0.13.0, 2026-12-06
 
 Ernest 0.13.0 is the release in which a fault no `receive` reaches is no longer lost, and a package is installed once. A fault that stands in a mailbox is met at a `receive` or as its process's function returns. `ern install` installs a package for every directory, and `Http` is a package now, `http`. About thirty slips of another language's spelling are answered with Ernest's, and a call that never returns is refused where it is given as a value. A file is read through one open, the `Forever` forms answer `Left(Closed)` where they faulted, a call's wait costs the same however many messages wait, and `Regex` matches a text by the host's `re`.

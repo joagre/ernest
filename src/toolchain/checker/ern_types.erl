@@ -725,9 +725,12 @@ value_args(QualifiedName, Args, #type_state{effect_params = EffectParams}) ->
 %% The same against IsValue, for each type with a parameter in no value
 %% position whether each parameter is in one, as the state holds it or as
 %% the checker's fixpoint builds it; a type IsValue does not name has
-%% every argument in a value position.
+%% every argument in a value position. A type's name a message prints
+%% alone, `{tcon, QualifiedName, []}`, has none (report §11.5).
 -spec args_in_value(qualified_name(), [type()], #{qualified_name() => [boolean()]}) ->
           [type()].
+args_in_value(_QualifiedName, [], _IsValue) ->
+    [];
 args_in_value(QualifiedName, Args, IsValue) ->
     case IsValue of
         #{QualifiedName := TypeIsValue} -> [Arg || {Arg, true} <- lists:zip(Args, TypeIsValue)];
