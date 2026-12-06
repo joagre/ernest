@@ -49,12 +49,15 @@ before 0.12.0 is the file's as it stood at `75347fe9`, and one named as the revi
 
 ---
 
-## Milestone 0.14.0 (`:trace f`, what a purge needs, the map's square and the shell's cap read), after Milestone 0.13.0
+## Milestone 0.14.0 (what a purge needs, the tracker's issues, `:trace f`, the map's square and the shell's cap read)
 
-Item 2 is taken first. Whether and when item 1 is built is decided after it, since a node
-that lets go of a version changes what "every version the node holds" means. Item 167
-waits for OTP's answer to report 28, to be filed on 2026-12-28 (`docs/otp_bugs.md`), and item
-185 for its date, around 2027-01-28.
+The order, decided with the user on 2026-12-06 (the log's *Milestone 0.14.0's Order*): item
+2 first; then items 231 to 235, each decided and answering an issue an application filed;
+then items 228 to 230, each weighed with a recommendation; then item 1, whose build is
+decided after item 2, since a node that lets go of a version changes what "every version
+the node holds" means. Item 167 waits for OTP's answer to report 28, to be filed on
+2026-12-28 (`docs/otp_bugs.md`), and item 185 for its date, around 2027-01-28. Items 236
+and 237 are built.
 
 - **2. What a purge needs**, a proposal first, added with the user on 2026-11-16 (the
   log's *A Purge Needs Sight*) and widened on 2026-11-29 (*A Purged Unit Comes Back on Its
@@ -78,6 +81,61 @@ waits for OTP's answer to report 28, to be filed on 2026-12-28 (`docs/otp_bugs.m
   Two decisions for the user stand with it: whether the contradiction in the documentation
   of `erlang:check_process_code/3` is filed as a report of `docs/otp_bugs.md`, and whether
   a token of the runtime's own is weighed.
+
+- **231. A package's manual pages, installed**, from issues 56 and 62 of the tracker,
+  decided with the user on 2026-12-06 (the log's *A Package's Manual Pages, Installed*):
+  `ern install` writes the package's pages into the installation's `share/man/man3/`,
+  rendered by `ern doc --man` from the modules it builds, and `ern uninstall` removes
+  them, so that `man Ernest.Epx` finds an installed library's page as `man Ernest.List`
+  finds Ernest's. §11.9 gains the sentence first.
+
+- **232. A query's pairs in `Uri`**, from issue 53 of the tracker, decided with the user
+  on 2026-12-06 (the log's *A Query's Pairs in `Uri`*): a reader of a query's pairs over
+  the host's `uri_string:dissect_query/1`, and its writer over `compose_query/1`. What
+  G.12 answers for a part with no `=`, a malformed escape and a value that is not UTF-8,
+  and where it departs from the URL Standard, is decided with the user before the build.
+
+- **233. A module found nowhere, refused once**, from issue 57 of the tracker, decided
+  with the user on 2026-12-06 (the log's *A Module Found Nowhere, Refused Once*): the
+  checker refuses a module found nowhere at its first use alone, where it refuses each
+  use, and an unknown name of a known module keeps a refusal at each use. §11.5 gains the
+  sentence first.
+
+- **234. A node is any running runtime**, from issue 61 of the tracker, decided with the
+  user on 2026-12-06 (the log's *A Node Is Any Running Runtime*): §8.3 and the glossary
+  make a node any running runtime, and the sentences that leaned on the narrow sense, in
+  §8.3, §8.5, §8.6, §11.2, E.27, G.4 and the glossary's *hangup*, say a node started with
+  `--config-dir` or without it. The wide sentences, the checker's texts and the doc blocks
+  stay. The sentences take one cold reading first, and `docs/soundness.md` follows where a
+  rule's words move.
+
+- **235. The floor first, in every job**, from issue 64 of the tracker, decided with the
+  user on 2026-12-06 (the log's *The Floor First, in Every Job*): each job that reads the
+  root package's manifest, `ern unpack`, `ern doc`, `ern run`, `ern test` and `ern shell`
+  with `ern build`, refuses an `ern` below its `ernest` before it reads the entries, in
+  `ern build`'s words under its own name. A named package's `ernest` stays `ern build`'s.
+  §11.9's rule moves from the build's list to *The root package* first.
+
+- **228. The guide's first service on two nodes**, from the release review before 0.13.0
+  (its *N 20*, the log's *The Review's Family of the Guide's First Pages*): the guide's
+  §8.2 opens with an offer and a find alone, as `examples/remote_counter.ern` has them,
+  and grows the store from it. *The Language Guide's Order* of 2026-11-23 left a new
+  first program unwritten before the launch, as text nobody had read; the recut is read
+  by a newcomer before it stands.
+
+- **229. Ask every one, wait for all**, from the same review (its *N 32*, *M 18* and
+  *N 33*, the log's *The Review's Filed Lines*): a two-phase commit's coordinator took 47
+  lines for the gather, a `demonitor` and a drain of the `Down` it left. *Two Messages,
+  and the Runtime's Frames Weighed Again* of 2026-10-23 dropped the gather until a
+  program showed the idiom cannot be written well, and this is that program. The item
+  weighs what answers it, a section of the guide, a function, or the host's `demonitor`
+  with its flush, against E.0's rule 4 and §10, with a recommendation for the user.
+
+- **230. What a test started ends with it**, from the same review (its *N 36*): a
+  deadlock's report under `ern test` lists what earlier cases left running, and a case
+  has no way to end what it started. The runtime knows what each case started, since
+  §11.8 counts their faults by case. The item weighs `ern test` ending them as the case
+  ends, with a recommendation for the user.
 
 - **1. `:trace f`**: each call of `f` on the node and each return printed at the
   operator's prompt, with a bound a busy node needs, as Erlang's `recon_trace` has one.
@@ -117,61 +175,6 @@ waits for OTP's answer to report 28, to be filed on 2026-12-28 (`docs/otp_bugs.m
   made while 20 or more ran, and the most at once. `shell.most-at-once` in
   `site/deploy/config.json` and the slice's `CPUQuota` are sized again from them, with the
   machine's size, which the user decides that day, 8 GB or 4.
-
-- **228. The guide's first service on two nodes**, from the release review before 0.13.0
-  (its *N 20*, the log's *The Review's Family of the Guide's First Pages*): the guide's
-  §8.2 opens with an offer and a find alone, as `examples/remote_counter.ern` has them,
-  and grows the store from it. *The Language Guide's Order* of 2026-11-23 left a new
-  first program unwritten before the launch, as text nobody had read; the recut is read
-  by a newcomer before it stands.
-
-- **229. Ask every one, wait for all**, from the same review (its *N 32*, *M 18* and
-  *N 33*, the log's *The Review's Filed Lines*): a two-phase commit's coordinator took 47
-  lines for the gather, a `demonitor` and a drain of the `Down` it left. *Two Messages,
-  and the Runtime's Frames Weighed Again* of 2026-10-23 dropped the gather until a
-  program showed the idiom cannot be written well, and this is that program. The item
-  weighs what answers it, a section of the guide, a function, or the host's `demonitor`
-  with its flush, against E.0's rule 4 and §10, with a recommendation for the user.
-
-- **230. What a test started ends with it**, from the same review (its *N 36*): a
-  deadlock's report under `ern test` lists what earlier cases left running, and a case
-  has no way to end what it started. The runtime knows what each case started, since
-  §11.8 counts their faults by case. The item weighs `ern test` ending them as the case
-  ends, with a recommendation for the user.
-
-- **231. A package's manual pages, installed**, from issues 56 and 62 of the tracker,
-  decided with the user on 2026-12-06 (the log's *A Package's Manual Pages, Installed*):
-  `ern install` writes the package's pages into the installation's `share/man/man3/`,
-  rendered by `ern doc --man` from the modules it builds, and `ern uninstall` removes
-  them, so that `man Ernest.Epx` finds an installed library's page as `man Ernest.List`
-  finds Ernest's. §11.9 gains the sentence first.
-
-- **232. A query's pairs in `Uri`**, from issue 53 of the tracker, decided with the user
-  on 2026-12-06 (the log's *A Query's Pairs in `Uri`*): a reader of a query's pairs over
-  the host's `uri_string:dissect_query/1`, and its writer over `compose_query/1`. What
-  G.12 answers for a part with no `=`, a malformed escape and a value that is not UTF-8,
-  and where it departs from the URL Standard, is decided with the user before the build.
-
-- **233. A module found nowhere, refused once**, from issue 57 of the tracker, decided
-  with the user on 2026-12-06 (the log's *A Module Found Nowhere, Refused Once*): the
-  checker refuses a module found nowhere at its first use alone, where it refuses each
-  use, and an unknown name of a known module keeps a refusal at each use. §11.5 gains the
-  sentence first.
-
-- **234. A node is any running runtime**, from issue 61 of the tracker, decided with the
-  user on 2026-12-06 (the log's *A Node Is Any Running Runtime*): §8.3 and the glossary
-  make a node any running runtime, and the sentences that leaned on the narrow sense, in
-  §8.3, §8.5, §8.6, §11.2, E.27, G.4 and the glossary's *hangup*, say a node started with
-  `--config-dir` or without it. The wide sentences, the checker's texts and the doc blocks
-  stay. The sentences take one cold reading first, and `docs/soundness.md` follows where a
-  rule's words move.
-
-- **235. The floor first, in every job**, from issue 64 of the tracker, decided with the
-  user on 2026-12-06 (the log's *The Floor First, in Every Job*): each job that reads the
-  root package's manifest, `ern unpack`, `ern doc`, `ern run`, `ern test` and `ern shell`
-  with `ern build`, refuses an `ern` below its `ernest` before it reads the entries, in
-  `ern build`'s words under its own name. A named package's `ernest` stays `ern build`'s.
-  §11.9's rule moves from the build's list to *The root package* first.
 
 - **236. A handshake the far end closes, for `connectTls`**, issue 54 of the tracker,
   built (the log's *A Handshake the Far End Closes, for `connectTls`*).
