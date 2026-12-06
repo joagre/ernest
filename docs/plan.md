@@ -59,7 +59,7 @@ milestone's row in [`history.md`](history.md) naming their entries at its close 
 
 | | Item | Where it stands | What it waits for |
 |---|---|---|---|
-| 1 | 179, `Http` becomes a package | Ernest's side built, and the package built in ernest-http, its head unpushed | ernest-http's release on 0.13.0 and the check of the package's archive, *The release*'s step 5 |
+| 1 | 179, `Http` becomes a package | Ernest's side built, and ernest-http's archive of 0.1.0 tried and passed on 2026-12-06 | ernest-http's push and release, on the user's word, *The release*'s step 5 |
 | 2 | the release | published, `v0.13.0` at `9caf203e` | the other repositories' releases, each session started by the user, then the deploy |
 
 ### First, `Http` as a package
@@ -77,7 +77,8 @@ milestone's row in [`history.md`](history.md) naming their entries at its close 
   After the Release*): Ernest's session installs the archive by `ern install` into a
   scratch installation of the release, and builds and runs its two examples there as its
   README says, each in both its ways. What Ernest's session meets is a line of the log or an
-  issue on that tracker.
+  issue on that tracker. The archive of `v0.1.0`, at `3796574`, passed on 2026-12-06, and
+  nothing was met (the log's *ernest-http's Archive, Tried*).
 
 ### The release
 
@@ -112,11 +113,10 @@ tests run on the published release:
    checker read by `Markdown.located` (the log's *What `Markdown` Makes of a Line's End*),
    and the template's session tells them of each tag after. ernest-httpd is told once
    ernest-http has released.
-3. ernest-http, which item 179 makes, readies its release on its floor, its archive first
-   tried by Ernest's session as item 179 says, and releases before ernest-httpd, whose
-   manifest names `http` (*ernest-http Before ernest-httpd*). Its head waits unpushed
-   until then. Its session is told that `Uri.decode` is `Uri.percentDecode` (*The Library's Names,
-   Built*).
+3. ernest-http, which item 179 makes, readied its release on 0.13.0 and the template's
+   `v0.13.4`, `v0.1.0` at `3796574`, and its archive passed Ernest's session's check on
+   2026-12-06. Its push and its release on GitHub wait for the user's word, and come before
+   ernest-httpd's, whose manifest names `http` (*ernest-http Before ernest-httpd*).
 4. ernest-epx released 0.4.0 on 2026-12-06, `v0.4.0` at `924a13b`, on Ernest 0.13.0 and the
    template's `v0.13.4`. ernest-httpd releases, its session told of the release's archive,
    `readRange` gone (*The Open File, Built*) and `Os.getEnv` and `Uri.percentDecode` in place
