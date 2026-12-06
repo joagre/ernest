@@ -240,3 +240,10 @@ waits for OTP's answer to report 28, to be filed on 2026-12-28 (`docs/otp_bugs.m
   has no way to end what it started. The runtime knows what each case started, since
   §11.8 counts their faults by case. The item weighs `ern test` ending them as the case
   ends, with a recommendation for the user.
+
+- **231. A package's manual pages, installed**, from issues 56 and 62 of the tracker,
+  decided with the user on 2026-12-06 (the log's *A Package's Manual Pages, Installed*):
+  `ern install` writes the package's pages into the installation's `share/man/man3/`,
+  rendered by `ern doc --man` from the modules it builds, and `ern uninstall` removes
+  them, so that `man Ernest.Epx` finds an installed library's page as `man Ernest.List`
+  finds Ernest's. §11.9 gains the sentence first.
