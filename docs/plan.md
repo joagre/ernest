@@ -20,10 +20,9 @@ leaves the plan, and the milestone's row in [`history.md`](history.md) names the
 
 ## Where we are
 
-**Ernest 0.12.0 is the last release published**, of 2026-11-29, its tag `v0.12.0` at
-`71d86e35`, published on GitHub with its archive (the log's *Ernest 0.12.0*). Ernest 0.13.0
-is tagged, `v0.13.0` at `9caf203e` on 2026-12-06, and is not yet pushed; the checkout works
-toward 0.14.0. [`history.md`](history.md)'s rows for Ernest 0.12.0 and Ernest 0.11.0 say what each
+**Ernest 0.13.0 is the last release**, of 2026-12-06, and the checkout works toward 0.14.0.
+The tag is `v0.13.0` at `9caf203e`, published on GitHub with its archive (the log's *Ernest
+0.13.0*). [`history.md`](history.md)'s rows for Ernest 0.13.0 and Ernest 0.12.0 say what each
 holds. No promise of stability is made, and a change to the language, the standard library or
 the libraries is driven by a need met in use and recorded as `docs/language_feedback.md`
 records one. Ernest stays at 0.x until someone outside the project depends on it, so that a
@@ -43,7 +42,8 @@ Milestone 0.13.0 was MVP 4.5 and Milestone 0.14.0 MVP 4.7, the names the log and
 and number. One named as the findings' is `findings.md`'s as it stood at `ab68ef61`, the full
 review's and the applications'. One named as the release review's is the file's as it stood
 at `3051fbf5`, with the user's verdict beneath a decided line. One named as the review's
-before 0.12.0 is the file's as it stood at `75347fe9`, the same way.
+before 0.12.0 is the file's as it stood at `75347fe9`, and one named as the review's before
+0.13.0 the file's as it stood at `317f9c9a`, the same way.
 
 ---
 
@@ -52,22 +52,15 @@ before 0.12.0 is the file's as it stood at `75347fe9`, the same way.
 **The milestone ends with its release, 0.13.0, and the deploy after it**, their steps in
 order under *The release*, after the items.
 
-**The order, and what each item waits for**, decided with the user on 2026-11-28 (the log's
-*MVP 4.5's Order*) and changed since, each change in the log. The item taken next is the
-first below that waits for nothing. One that waits is passed, and is taken when what it
-waits for comes, before whatever is in hand then.
+**The order**, decided with the user on 2026-11-28 (the log's *MVP 4.5's Order*) and changed
+since, each change in the log. Ernest 0.13.0 is published and closes every item but 179, the
+milestone's row in [`history.md`](history.md) naming their entries at its close (the log's
+*Ernest 0.13.0*).
 
 | | Item | Where it stands | What it waits for |
 |---|---|---|---|
-| 1 | 179, `Http` becomes a package | Ernest's side built, and the package built in ernest-http, its head unpushed | the milestone's release, for ernest-http's release on it and the check of the package's archive |
-| 2 | 199, 198, 183, 182 and 186 | built | the milestone's release, which closes them |
-| 3 | 4, whether `Tcp` hands a listener over | decided and built | the milestone's release, which closes it |
-| 4 | the round, items 176 and 177, an area at a time, each with the items under it in the order they stand | every area decided and its items built | |
-| 4a | Processes, with item 174 | its families decided; item 174 built | |
-| 4b | The language's rules, with items 200, 169, 170, 171 and 201 | its families and principle 2's text decided; the five items built | |
-| 4c | The library, with items 175, 202, 205, 213, 214, 206, 207, 210, 204, 215, 216 and 217 | its families decided; the twelve items built | |
-| 4d | The toolchain, the shell and the documents, with items 208, 209, 211, 218, 219, 220, 221 to 227, 172, 173 and 203 | every family of items 176 and 177 decided; items 208, 209, 211, 218, 219, 220 and 221 to 227 built, items 172 and 173 decided, and item 203 built | |
-| 5 | the release | tagged, `v0.13.0` at `9caf203e`, not pushed | the user's word for the push and the release on GitHub |
+| 1 | 179, `Http` becomes a package | Ernest's side built, and the package built in ernest-http, its head unpushed | ernest-http's release on 0.13.0 and the check of the package's archive, *The release*'s step 5 |
+| 2 | the release | published, `v0.13.0` at `9caf203e` | the other repositories' releases, each session started by the user, then the deploy |
 
 ### First, `Http` as a package
 
@@ -86,111 +79,6 @@ waits for comes, before whatever is in hand then.
   README says, each in both its ways. What Ernest's session meets is a line of the log or an
   issue on that tracker.
 
-### Built, waiting on the release
-
-- **199. A foreign value's text**, issue 14, its reader of a tuple not taken (the log's *A
-  Foreign Value Is Written as the Host Writes It*).
-- **198. A log line captured with no time**, issue 43 (*A Log Line Captured With No Time,
-  Built*).
-- **183. `ern doc --man` writes its pages under `man3/`**, issue 18 (*The Manual Pages
-  Under `man3`, Built*).
-- **182. A type's example and its module's told apart by `ern test`**, issue 17 (*A
-  Module's Own Example Is Named `module`*).
-- **186. A file read through one open**, issue 30 (*The Open File, Built*); ernest-httpd's
-  session is told of the release's archive, `readRange` gone.
-- **4. Whether `Tcp` hands a listener over**: it does not, feedback 261 dropped, and E.18
-  states the certificate the host reads again, the site's hook restarting nothing (the
-  log's *The Listener Stays With Its Process, and the Host Reads a Renewed Certificate*).
-
-### Then the questions where the report is true, in one round
-
-Items 176 and 177 are one round, decided by area, each area with the numbered items that
-write its sentences, which stand under it below (the log's *The Round Opens, and Its
-Processes Family*).
-
-- **176. The full review's feedback, decided**: the entries of
-  [`language_feedback.md`](language_feedback.md) that the reviews and the builds around them
-  left. Every family is decided, in the log's entries of 2026-12-03 to 2026-12-05 headed
-  *The Round's ... Family*. A line that the release review before 0.13.0 files as `felt`
-  joins its family.
-- **177. The release review's questions, decided**: the `decide` lines of the reviews
-  before 0.11.0 and before 0.12.0 that are questions where the report is true. Every
-  family is decided, the last of them in *The Round's Small Families* and, with item 173,
-  *Appendix H Stays in the Report*. A line that the release review before 0.13.0 files as
-  such a question is decided between the review and the tag, as
-  `docs/reviews/release.md`'s step 4 says.
-
-#### Processes
-
-- **174. A call's wait is marked** (the log's *A Call's Wait Is Marked, Built*).
-
-#### The language's rules
-
-- **200. A pattern in parentheses** (the log's *A Pattern in Parentheses*).
-- **169. A block's `let` keeps one type** (the log's *A Block's `let` Keeps One Type* to
-  *The Help Names the Parameter to Annotate*).
-- **170. A prelude type's members written with their prefix** (the log's *A Prelude Type's
-  Members Written With Their Prefix*).
-- **171. A member's heading in `ern doc`** (the log's *A Member Headed by Its Form, Built*).
-- **201. A field selected of a type another module keeps private** (the log's *A Private
-  Type's Fields Outside Its Module, Built*).
-
-#### The library
-
-- **175. What `Markdown` gives a tool that reports a line**, issue 20 (the log's *What
-  `Markdown` Gives a Tool That Reports a Line, Built*).
-- **202. A `Forever` form answers as its twin**, issue 46 (the log's *A `Forever` Form
-  Answers as Its Twin, Built*).
-- **205. A read or an accept its caller left** (the log's *A Wait a Restart Left Is
-  Dropped, Built*).
-- **213. A line read for no one** (the log's *A Line Read for No One, Built*).
-- **214. `Os.run` whose caller restarts leaves its program** (the log's *`Os.run` Kills
-  Its Program at a Restart, Built*).
-- **206. Three functions of the library's, and an example**, issue 7 (the log's *Three
-  Functions of the Library's, and an Example, Built*).
-- **207. A handshake's text on one line**, issue 51 (the log's *A Handshake's Text on One
-  Line, Built*).
-- **210. A pattern matches code points**, issue 52 (the log's *A Pattern Matches Code
-  Points, Built*).
-- **204. Whether a socket's buffer grows as it is read** (the log's *A Socket's Buffer
-  Grows With the Rate It Is Read, Built*).
-- **215. The inlines' text**, feedback 356 (the log's *The Inlines' Text, Built*).
-- **216. The library's names** (the log's *The Library's Names, Built*).
-- **217. The helps of the library's names** (the log's *The Helps of the Library's Names,
-  Built*).
-
-#### The toolchain, the shell and the documents
-
-- **208. A help for a first slip**, issues 16 and 19 (the log's *A Help for a First Slip,
-  Built*).
-- **209. A call that never returns, given as an argument** (the log's *A Call That Never
-  Returns, Given as an Argument, Built*).
-- **211. The lambda help wherever the lambda fits** (the log's *The Lambda Help Wherever
-  the Lambda Fits, Built*).
-- **218. A head's result type on a line of its own**, feedback 286 (the log's *A Head's
-  Result Type on a Line of Its Own, Built*).
-- **219. `Test.equal`'s failure where the two texts are the same**, feedback 344 (the
-  log's *`Test.equal` Where the Two Texts Are the Same, Built*).
-- **220. A parameter's `as` name in its signature**, feedback 358 (the log's *A
-  Parameter's `as` Name in Its Signature, Built*).
-- **221. The command line's texts** (the log's *The Command Line's Texts, Built*).
-- **222. The listing is `_index.md`** (the log's *The Listing Is `_index.md`, Built*).
-- **223. `ern unpack` says a link it removes** (the log's *`ern unpack` Says a Link It
-  Removes, Built*).
-- **224. The host's report of a file it refuses, and a compute's trace** (the log's *The
-  Host's Report of a File It Refuses, and a Compute's Trace, Built*).
-- **225. `:browse` writes a type whole** (the log's *`:browse` Writes a Type Whole, Built*
-  and *The Form a Session Holds Is Left*).
-- **226. A host text whose last label is digits** (the log's *A Host Text Whose Last Label
-  Is Digits, Built*).
-- **227. A private directory's check**, the builder's copy mended and left beside the
-  runtime's (the log's *A Private Directory's Check Stays in Two Places*).
-- **172. Whether a definition is still "lacked"**: it is, a unit exporting what its
-  module exports (the log's *A Unit Exports What Its Module Exports, Measured Again*).
-- **173. Where a private format stands**: Appendix H stays in the report (the log's
-  *Appendix H Stays in the Report*).
-- **203. No run removes a page** (the log's *No Run Removes a Page, Built*).
-
 ### The release
 
 The milestone has one release, 0.13.0, a minor, decided with the user on 2026-11-28 so
@@ -200,47 +88,17 @@ steps is run; what stands here is this release's own, in the order it is taken. 
 publication, a message that asks another session for work, and the deploy each wait for
 the user's word. The milestone closes once the site is deployed.
 
-**1. What it waits for.** Nothing holds the review: item 179's side here and the round
-are built, and item 4 is decided. The tag waits besides for two things:
-- every issue of Ernest's tracker answered, the user's word of 2026-12-03 (the log's *The
-  Release's Ask, Five Issues Read*): built for the release, or closed with its verdict.
-  Each built item names its issue above, and issue 48 is closed with its verdict (*The
-  Round's System Modules Family*). Issues 22 and 38 are `Http`'s, built in ernest-http.
-  Every other open issue is built;
-- [`language_feedback.md`](language_feedback.md) empty at the tag, the user's word of
-  2026-12-04 (*The Release With No Feedback Left*): each entry decided as a report
-  change, an item, a line of the known issues or a drop. It is empty since item 4
-  dropped entry 261, and the entries the release review adds are decided in a family of
-  their own between the review and the tag.
-
-**2. Before the tag**, done. The review ran over `b650ea2d` on 2026-12-05 (the log's *The
-Release Review Before 0.13.0, Its Readers and Its Plain Lines*), every line of it made or
-decided and built, each verdict beneath its line in `docs/findings.md` (the log's entries of
-2026-12-05 from *The Review's Sentences Family* to *The Review's Round Read Cold*); what it
-leaves is items 228 to 230 of Milestone 0.14.0 and lines of the known issues.
-
-The four points of the user's word of 2026-12-03 (*What the Release Waits For Beside Its Review*)
-and `docs/reviews/release.md`'s checks over the release's commit are done (*The Release's
-Note, and Nodes Across a Network*, *The Bench's Call Part That Hung*, *The Code Table's Step
-in a Spawn That Crosses* and *The Checks Before 0.13.0's Tag*): nodes on the two machines
-exchanged code and calls, the fresh clone's `make test-full` passed with no test run again,
-the note is complete, and the site's largest file, `report/toolchain.html`, is 347,393
-bytes against its bound of 419,430, which the two `tls` listeners at 64 connections each
-keep within 256 MiB (`site/deploy/README.md`).
-
-The four sessions beside Ernest's try no candidate before the tag: each runs its own tests
-on the published release, at step 5.
-
-**3. The tag**, done: `v0.13.0` at `9caf203e`, signed, its archive and checksum written at
-the tag under `build/release/` on nike, and `VERSION` names 0.14.0 (the log's *Ernest 0.13.0
-Tagged*). What is left is the push of `main` and the tag, the release on GitHub with the
-archive, the checksum and `CHANGES.md`'s section as its notes, and the About text, which
-follows the README's opening, each on the user's word.
-
-**4. Once it is published.** Each built issue of Ernest's tracker is closed by a comment
-that names the release, issues 22 and 38 with a comment that the library and the fix are
-ernest-http's. *Where we are* names Ernest 0.13.0, and [`history.md`](history.md) gains the
-release's row.
+**1 to 4. The review, the tag and the publication**, done. The review ran over `b650ea2d` on
+2026-12-05, every line of it made or decided and built (the log's entries of 2026-12-05 from
+*The Release Review Before 0.13.0, Its Readers and Its Plain Lines* to *The Review's Round
+Read Cold*); what it leaves is items 228 to 230 of Milestone 0.14.0 and lines of the known
+issues. The checks over the release's commit followed (*The Release's Note, and Nodes Across
+a Network* to *The Checks Before 0.13.0's Tag*): the site's largest file,
+`report/toolchain.html`, is 347,393 bytes against its bound of 419,430, which the two `tls`
+listeners at 64 connections each keep within 256 MiB (`site/deploy/README.md`). The release
+is tagged and published with [`language_feedback.md`](language_feedback.md) empty, and every
+issue of Ernest's tracker is closed by a comment that names the release (*Ernest 0.13.0
+Tagged* and *Ernest 0.13.0*).
 
 **5. The other repositories, in turn**, the user's word of 2026-12-04 (the log's *The
 Sessions Try the Release, Not a Candidate*), each session started by the user, its own
@@ -254,10 +112,11 @@ tests run on the published release:
 3. ernest-http, which item 179 makes, readies its release on its floor, its archive first
    tried by Ernest's session as item 179 says, and releases before ernest-httpd, whose
    manifest names `http` (*ernest-http Before ernest-httpd*). Its head waits unpushed
-   until then. Its session is told that `Uri.decode` is `Uri.percentDecode` (item 216).
+   until then. Its session is told that `Uri.decode` is `Uri.percentDecode` (*The Library's Names,
+   Built*).
 4. ernest-httpd and ernest-epx release. ernest-httpd's session is told of the release's
-   archive, `readRange` gone (item 186) and `Os.getEnv` and `Uri.percentDecode` in place of
-   `Os.environment` and `Uri.decode` (item 216); ernest-epx's was told on 2026-12-02 that it
+   archive, `readRange` gone (*The Open File, Built*) and `Os.getEnv` and `Uri.percentDecode`
+   in place of `Os.environment` and `Uri.decode`; ernest-epx's was told on 2026-12-02 that it
    releases on 0.13.0 (*ernest-epx Told of Its Release*).
 
 **6. The deploy**, the first from `site/deploy/` (the log's *The Site's Deployment
@@ -267,16 +126,17 @@ Ernest, the server and the image together, by `site/deploy/README.md`'s *A new E
 it runs, Ernest 0.12.0 under ernest-httpd 0.2.0, the user's word of 2026-12-01:
 ernest-httpd 0.3.0 is not deployed on its own.
 - The machine's `node/config.json` takes `limits.connections` at 64 where it holds 80,
-  so that the largest file measured at step 2 stays within its bound.
+  so that the largest file measured before the tag stays within its bound.
 - The deploy hook is installed again by `site/deploy/README.md`'s step 9, its first
   command: it restarts the server no more, since the listeners read a renewed
-  certificate within 2 minutes (item 4).
+  certificate within 2 minutes (*The Listener Stays With Its Process, and the Host Reads a
+  Renewed Certificate*).
 - Ernest's session installs the server from its release archive as the server's README
   tells a stranger, its first outside user (*The Site's Deployment Comes to Ernest*), and
   files what it meets on ernest-httpd's tracker. The smoke test is tried from the
   installation, with no unpacked archive, a gap there the first issue filed.
 - `site/deploy/README.md` is written to the releases installed: step 5's quote of `ern
-  config`'s refusal of `--listen`, issue 3's text and item 221's advice after it, built
+  config`'s refusal of `--listen`, issue 3's text and the advice after it (*The Command Line's Texts, Built*), built
   after 0.12.0; step 6's sentence on a key that is not the certificate's, with the server's words for
   the refusal; step 8's `listening on` lines, which say the listener's kind after the port
   from ernest-httpd 0.3.0, out since 2026-11-30; and step 8's `Io.Denied` at a port below
