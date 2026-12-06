@@ -23,18 +23,33 @@ entry that decided it; how it came to be is the log's.
 ## Where we are
 
 **Ernest 0.13.0 is the last release.** The next is 0.14.0, its milestone below, and its next
-item is item 2, what a purge needs. Ernest stays at 0.x, with no promise of stability, and 1.0
-has no date (the log's *Ernest Stays at 0.x*).
+items are 239 to 241, three lines of ernest-matrix's. Ernest stays at 0.x, with no promise of
+stability, and 1.0 has no date (the log's *Ernest Stays at 0.x*).
 
 ---
 
 ## Milestone 0.14.0 (what a purge needs, the tracker's issues, `:trace f`, the map's square and the shell's cap read)
 
-The items stand in the order they are taken (the log's *Milestone 0.14.0's Order*). Whether
+The items stand in the order they are taken (the log's *Milestone 0.14.0's Order*), and an
+issue ernest-matrix files stands before the next of them (the log's *Three Lines of
+ernest-matrix's Design Read*). Whether
 and when item 1 is built is decided after item 2, since a node that lets go of a version
 changes what "every version the node holds" means. Item 167 waits for OTP's answer to report
 28, to be filed on 2026-12-28 (`docs/otp_bugs.md`), and item 185 for its date, around
 2027-01-28. Items 236, 237 and 238 are built.
+
+- **239. A zero from foreign code is `0.0` where a check meets it**, issue 67 of the tracker
+  (the log's *Three Lines of ernest-matrix's Design Read*): §3.1 says "or it enters the
+  program from bytes, from text, or from foreign code where a check meets it (§8.4)", and
+  the runtime stays. The sentence takes one cold reading. The issue's comment says why no
+  walk at a type variable is built, and what the library can do on 0.13.0.
+
+- **240. What follows `raised`**, issue 68 of the tracker (the same entry): §12.3 says that
+  the host's class and reason (§7.4) follow `raised`, `raised error:badarg`.
+
+- **241. A bound type holds what §3.10 holds**, issue 69 of the tracker (the same entry):
+  §3.11 says "holds (§3.10)", read cold with item 239's sentence, and a checker test that
+  cites §3.11 holds the issue's two programs.
 
 - **2. What a purge needs**: a way for a node to hold less of the code no one uses (§11.2
   *What a node holds*). It is decided from the *What this proposes* of
