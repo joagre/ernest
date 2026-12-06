@@ -60,7 +60,7 @@ their entries at its close (the log's *Ernest 0.13.0*).
 
 | | Item | Where it stands | What it waits for |
 |---|---|---|---|
-| 1 | the release | published, `v0.13.0` at `9caf203e`, and the other repositories released on it | the deploy, on the user's word |
+| 1 | the release | published, `v0.13.0` at `9caf203e`, the other repositories released on it, and the site deployed | the user's two lines of step 6, then step 7 |
 
 ### The release
 
@@ -104,28 +104,17 @@ tests run on the published release:
    0.3.0* says what the deploy changes.
 
 **6. The deploy**, the first from `site/deploy/` (the log's *The Site's Deployment
-Built*), once ernest-httpd has released on 0.13.0: the site built from the tag, the new
-Ernest, the server and the image together, by `site/deploy/README.md`'s *A new Ernest*,
-*A new server*, *A new site* and *A changed configuration*. Until then the site stays as
-it runs, Ernest 0.12.0 under ernest-httpd 0.2.0, the user's word of 2026-12-01:
-ernest-httpd 0.3.0 is not deployed on its own.
-- The machine's `node/config.json` takes `limits.connections` at 64 where it holds 80,
-  so that the largest file measured before the tag stays within its bound.
-- The deploy hook is installed again by `site/deploy/README.md`'s step 9, its first
-  command: it restarts the server no more, since the listeners read a renewed
-  certificate within 2 minutes (*The Listener Stays With Its Process, and the Host Reads a
-  Renewed Certificate*).
-- Ernest's session installs the server from its release archive as the server's README
-  tells a stranger, its first outside user (*The Site's Deployment Comes to Ernest*), and
-  files what it meets on ernest-httpd's tracker. The smoke test is tried from the
-  installation, with no unpacked archive, a gap there the first issue filed.
-- `site/deploy/README.md` is written to the releases installed: step 5's quote of `ern
-  config`'s refusal of `--listen`, issue 3's text and the advice after it (*The Command Line's Texts, Built*), built
-  after 0.12.0; step 6's sentence on a key that is not the certificate's, with the server's words for
-  the refusal; step 8's `listening on` lines, which say the listener's kind after the port
-  from ernest-httpd 0.3.0, out since 2026-11-30; and step 8's `Io.Denied` at a port below
-  1024 and step 11's `make smoke` `failed:` lines, which ernest-httpd writes as an
-  `Io.Error` by `Io.errorText` from its release after 0.3.0.
+Built*), done on 2026-12-06 (*The Site on Ernest 0.13.0*): ernest-lang.org runs ernest-httpd
+0.4.0 on Ernest 0.13.0 with the site of `v0.13.0`, the shell's image built on 0.13.0 and
+`limits.connections` at 64, and the smoke test passes. ernest-httpd's tracker has its first
+issue, the smoke test's run from an installation, which no installed document gives. What
+is left is the user's, as the superuser:
+- The deploy hook installed again by `site/deploy/README.md`'s step 9, its first command,
+  from the operator's `~/deploy/` as copied on 2026-12-06: it restarts the server no more,
+  since the listeners read a renewed certificate within 2 minutes (*The Listener Stays With
+  Its Process, and the Host Reads a Renewed Certificate*).
+- The operator's own `ern` 0.13.0 by step 12, since the operator's shell of 0.12.0 does not
+  attach to the server's node of 0.13.0.
 
 **7. Its row.** [`history.md`](history.md) gains the milestone's row, naming its log's
 entries, and its section leaves the plan.
