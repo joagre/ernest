@@ -308,12 +308,12 @@ ern VERSION
 
 ```console
 $ ern shell --config-dir ~/ops --attach node
-TIME the peer node connected
+the peer node connected
 > :processes
 > :quit
 ```
 
-`TIME` is the moment the peer connected, in UTC, `2026-11-28T11:43:24.774Z`, and the shell's start line follows it, naming the session and step 4's version. `:processes` lists the server's processes, each by the site its spawn is written in, with its line, and what it does: the entry process, `ErnestHttpd.main`, receiving; the access log, spawned in `ErnestHttpd.AccessLog.start`, and the sessions, in `ErnestHttpd.Sessions.start`; each listener, spawned in `ErnestHttpd.listening`, and its acceptor, in `ErnestHttpd.Listener.serve`; a connection for each socket a listener holds, spawned in `ErnestHttpd.Listener`; and the sockets and listeners themselves, `Tcp.accept`, and `Tcp.listen` or, over TLS, `Tcp.listenTls`.
+The shell's start line follows the peer's, naming the session and step 4's version. At a terminal the peer's line has no time; where standard error is no terminal, it begins with the moment the peer connected, in UTC, `2026-11-28T11:43:24.774Z the peer node connected` (report §11.2). `:processes` lists the server's processes, each by the site its spawn is written in, with its line, and what it does: the entry process, `ErnestHttpd.main`, receiving; the access log, spawned in `ErnestHttpd.AccessLog.start`, and the sessions, in `ErnestHttpd.Sessions.start`; each listener, spawned in `ErnestHttpd.listening`, and its acceptor, in `ErnestHttpd.Listener.serve`; a connection for each socket a listener holds, spawned in `ErnestHttpd.Listener`; and the sockets and listeners themselves, `Tcp.accept`, and `Tcp.listen` or, over TLS, `Tcp.listenTls`.
 
 A visitor whose shell runs has a session, spawned in `ErnestHttpd.Sessions`, its program, `Os.startTerminal`, and its reader and its writer, spawned in `ErnestHttpd.Session`; while the visitor's page is attached, the page's connection is a shell with its reader, spawned in `ErnestHttpd.Shell.serve`. `:quit` leaves, and the server runs on. An attach that fails says why, `ern shell: the peer node is unreachable` where the server is not running, and `ern shell: the peer node is not listed` where step 5 did not list it.
 
