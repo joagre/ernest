@@ -103,12 +103,12 @@ Tagged* and *Ernest 0.13.0*).
 **5. The other repositories, in turn**, the user's word of 2026-12-04 (the log's *The
 Sessions Try the Release, Not a Candidate*), each session started by the user, its own
 tests run on the published release:
-1. ernest-template's session is told that 0.13.0 is out and pointed at an installation,
-   and makes a release of its own, pushed, since ernest-epx's first user types `make
-   install` there (*The Template and ernest-epx on the Release's
-   Day*).
+1. ernest-template released on 0.13.0 on 2026-12-06, `v0.13.0` at `b6901ae`, signed and
+   pushed, since ernest-epx's first user types `make install` there (*The Template and
+   ernest-epx on the Release's Day*). The tag's message says what a copy changes in its own
+   files.
 2. ernest-http, ernest-httpd and ernest-epx are asked to take the files the template
-   gives them at that tag, as a copy takes any tag.
+   gives them at `v0.13.0`, as a copy takes any tag.
 3. ernest-http, which item 179 makes, readies its release on its floor, its archive first
    tried by Ernest's session as item 179 says, and releases before ernest-httpd, whose
    manifest names `http` (*ernest-http Before ernest-httpd*). Its head waits unpushed
