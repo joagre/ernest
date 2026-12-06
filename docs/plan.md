@@ -107,11 +107,12 @@ tests run on the published release:
    pushed, since ernest-epx's first user types `make install` there (*The Template and
    ernest-epx on the Release's Day*). The tag's message says what a copy changes in its own
    files.
-2. ernest-http, ernest-httpd and ernest-epx are asked to take the files the template
-   gives them at `v0.13.1`, at `abc9f17` since 2026-12-06, which moves its checker onto
-   `Markdown.located`, so that each takes one tag (the log's *What `Markdown` Makes of a
-   Line's End*):
-   ernest-http and ernest-epx first, and ernest-httpd once ernest-http has released.
+2. ernest-http and ernest-epx were told on 2026-12-06 to take the files the template gives
+   them at `v0.13.1`, which moves its checker onto `Markdown.located` (the log's *What
+   `Markdown` Makes of a Line's End*). They take `v0.13.2` in its place, which mends a
+   library's `make release` on 0.13.0's `_index.md` (the template's issue 26), and its
+   session says by message when it is out. ernest-httpd is told once ernest-http has
+   released.
 3. ernest-http, which item 179 makes, readies its release on its floor, its archive first
    tried by Ernest's session as item 179 says, and releases before ernest-httpd, whose
    manifest names `http` (*ernest-http Before ernest-httpd*). Its head waits unpushed
