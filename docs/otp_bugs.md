@@ -99,6 +99,10 @@ OTP 29, erts 17.1, on Linux x86_64.
 
 Blocking `SIGTERM` in the parent before it starts `erl` does not help: the emulator never unblocks it, and a signal sent at 1.5 s is lost too.
 
+**A reply, the cause.** Found on 2026-12-06 and not posted; the log's *A Termination in the Host's First Moments, Decided Before*:
+
+> The signal is dropped in two places, both before the kernel application can take it. `signal_notify_requested` in `erts/emulator/sys/unix/sys.c` sends `{notify, sigterm}` only where a process is registered as `erl_signal_server`, and does nothing otherwise. Once `kernel_sup` has started `erl_signal_server`, a `gen_event`, it has no handler until `kernel:start/2` calls `erl_signal_handler:start()` after `supervisor:start_link/3` returns (`lib/kernel/src/kernel.erl`, line 41 in 29.1.2), and an event sent to it before then reaches no handler. In a node that has booted, deleting that handler or unregistering the name makes a later `SIGTERM` lost the same way. A signal that finds no server or no handler, held and delivered once the first handler is added, would close the window.
+
 ## 3. The compiler's validator refuses what its type pass made, through `rem`
 
 Filed 2026-11-15 as [erlang/otp#12205](https://github.com/erlang/otp/issues/12205). Closed on 2026-11-16 as fixed in OTP's `master`, for OTP 30, and not in OTP 29: "The fix is too complex to backport to OTP 29." The report stays until Ernest requires a release that holds the fix. The answer was acknowledged with a thumbs-up on 2026-11-17. A contributor's fix for OTP 29, [#12326](https://github.com/erlang/otp/pull/12326), against `maint`, is open on 2026-12-03: a change to `beam_bounds` alone, its writer having shown the report's program to fail on OTP 27 and 28 too. Found on 2026-10-05; the log's *OTP's Compiler, Worked Around*.

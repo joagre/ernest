@@ -50,35 +50,17 @@ before 0.12.0 is the file's as it stood at `75347fe9`, and one named as the revi
 ## Milestone 0.13.0 (`Http` a package, a decision on a listener, and the round), after the launch
 
 **The milestone ends with its release, 0.13.0, and the deploy after it**, their steps in
-order under *The release*, after the items.
+order under *The release*.
 
 **The order**, decided with the user on 2026-11-28 (the log's *MVP 4.5's Order*) and changed
-since, each change in the log. Ernest 0.13.0 is published and closes every item but 179, the
-milestone's row in [`history.md`](history.md) naming their entries at its close (the log's
-*Ernest 0.13.0*).
+since, each change in the log. Ernest 0.13.0 is published and closes every item but 179,
+`Http` a package, which ernest-http's release of Http 0.1.0 closed on 2026-12-06 (the log's
+*ernest-http's Archive, Tried*). The milestone's row in [`history.md`](history.md) names
+their entries at its close (the log's *Ernest 0.13.0*).
 
 | | Item | Where it stands | What it waits for |
 |---|---|---|---|
-| 1 | 179, `Http` becomes a package | Ernest's side built, and ernest-http's archive of 0.1.0 tried and passed on 2026-12-06 | ernest-http's push and release, on the user's word, *The release*'s step 5 |
-| 2 | the release | published, `v0.13.0` at `9caf203e` | the other repositories' releases, each session started by the user, then the deploy |
-
-### First, `Http` as a package
-
-- **179. `Http` becomes a package**, decided with the user on 2026-11-28 (the log's *The
-  Host Does the Work*, *Http Is a Package After the Launch*). Its home is ernest-http, made
-  from ernest-template and developed by its own session, its version its own. Ernest's side
-  is built (*`Http` Leaves the Toolchain, Built*), and the package at ernest-http's
-  `61bf645`, whose head since waits unpushed for 0.13.0.
-  What is left is the release's: ernest-http releases on it, before ernest-httpd.
-
-  **Once 0.13.0 is published**, ernest-http's session makes its archive on it, since
-  ernest-template's `make release` refuses an `ern` made before the tag, and says so by
-  message, decided with the user on 2026-12-03 (the log's *ernest-http's Archive Is Tried
-  After the Release*): Ernest's session installs the archive by `ern install` into a
-  scratch installation of the release, and builds and runs its two examples there as its
-  README says, each in both its ways. What Ernest's session meets is a line of the log or an
-  issue on that tracker. The archive of `v0.1.0`, at `3796574`, passed on 2026-12-06, and
-  nothing was met (the log's *ernest-http's Archive, Tried*).
+| 1 | the release | published, `v0.13.0` at `9caf203e` | the other repositories' releases, each session started by the user, then the deploy |
 
 ### The release
 
@@ -109,18 +91,18 @@ tests run on the published release:
    ernest-epx on the Release's Day*). The tag's message says what a copy changes in its own
    files.
 2. ernest-http and ernest-epx take the files the template gives them at its newest tag,
-   `v0.13.4` at `8de75e8` since 2026-12-06. They were told on 2026-12-06, once its
+   `v0.13.5` at `953ca1f` since 2026-12-06. They were told on 2026-12-06, once its
    checker read by `Markdown.located` (the log's *What `Markdown` Makes of a Line's End*),
-   and the template's session tells them of each tag after. ernest-httpd is told once
-   ernest-http has released.
-3. ernest-http, which item 179 makes, readied its release on 0.13.0 and the template's
-   `v0.13.4`, `v0.1.0` at `3796574`, and its archive passed Ernest's session's check on
-   2026-12-06. Its push and its release on GitHub wait for the user's word, and come before
-   ernest-httpd's, whose manifest names `http` (*ernest-http Before ernest-httpd*).
+   and the template's session tells them of each tag after, ernest-httpd's too since it
+   was told on 2026-12-06.
+3. ernest-http released Http 0.1.0 on 2026-12-06, `v0.1.0` at `3796574`, on Ernest 0.13.0
+   and the template's `v0.13.4`, its archive the one Ernest's session tried, before
+   ernest-httpd, whose manifest is to name `http` (*ernest-http Before ernest-httpd*).
 4. ernest-epx released 0.4.0 on 2026-12-06, `v0.4.0` at `924a13b`, on Ernest 0.13.0 and the
-   template's `v0.13.4`. ernest-httpd releases, its session told of the release's archive,
-   `readRange` gone (*The Open File, Built*) and `Os.getEnv` and `Uri.percentDecode` in place
-   of `Os.environment` and `Uri.decode`.
+   template's `v0.13.4`. ernest-httpd releases, its session told on 2026-12-06 of the
+   release's archive, Http 0.1.0's entry for its manifest, `readRange` gone (*The Open File,
+   Built*), `Os.getEnv` and `Uri.percentDecode` in place of `Os.environment` and
+   `Uri.decode`, and issue 63. Its push and its release wait for the user's word.
 
 **6. The deploy**, the first from `site/deploy/` (the log's *The Site's Deployment
 Built*), once ernest-httpd has released on 0.13.0: the site built from the tag, the new
