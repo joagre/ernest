@@ -501,7 +501,7 @@ export fn size(Stack(items)) =
     List.size(items)
 ```
 
-External callers see `Stack.Stack`, `Stack.empty`, `Stack.push`, `Stack.pop`, and `Stack.size`; `Stack.Stack(...)` is refused outside `stack.ern`. A module may declare several abstract types. Outside its module, `Io.show` writes a value of an abstract type as `<abstract>` (Appendix E.1), but one `Foreign.term` took, a foreign value, which is written as its term, and `==` compares its representation (§3.10).
+External callers see `Stack.Stack`, `Stack.empty`, `Stack.push`, `Stack.pop`, and `Stack.size`; `Stack.Stack(...)` is refused outside `stack.ern`. A module may declare several abstract types. Outside its module, `Io.show` writes a value of an abstract type as `<abstract>` (Appendix E.1), but one `Foreign.term` took, a foreign value, which is written as its term, and `==` compares its representation (§3.10). In another module, a top-level binding whose initializer is no value is not generalized where its type holds the abstract type (§4.6).
 
 ### 4.5 Functions
 
@@ -531,13 +531,13 @@ At top level, `let` binds an `ident`. The left side is a name, not a pattern; `<
 
 The binding generalizes its free type variables where its initializer is a value: a literal, a negated number literal, a name, a lambda, a tuple or a list of values, a list built with `::` from values, or a constructor applied to values, a record update of a value and a fill among them (§5.6), `let empty : Stack(a) = Stack([])`. A top-level binding whose initializer is a *constant*, a literal, a negated number literal, a constructor of no fields, or a constructor, a tuple or a list of constants, is not evaluated: it has its value from the program's start (§8.5), and no fault leaves it without one (§11.2). A value or a constant in parentheses is that value or that constant, at top level and in a block: a lambda in parentheses is that lambda.
 
-A binding whose initializer is no value has the type the initializer gives. It is generalized where that type, read through the fields of the declared types it names, holds no function type, no foreign type, no address and no reply: `let empty : Map(k, v) = emptyMap()`, `emptyMap` a foreign function that answers the host's empty map.
+A binding whose initializer is no value has the type the initializer gives. It is generalized where that type holds (§3.10) no function type, no foreign type, no address, no reply and no abstract type that a module other than the binding's declares, whose fields this reading does not enter: `let empty : Map(k, v) = emptyMap()`, `emptyMap` a foreign function that answers the host's empty map.
 
 Where that type holds one of them, the binding is not generalized. Of the variables left in its type:
 
 - An effect variable that stands in no value position and is not process-only is none (§3.9) where it stands as a function type's effect, a parameter's among them: `let p = twice(fn(x : Int) = x)` with `fn twice(f) = #(f, f)` is `#((Int) -> Int, (Int) -> Int)`. It is `Never` where it stands as a type argument, which is a type, and a variable that stands as both is `Never` throughout (§6.2, §11.2).
 - A spawned function's unfixed mailbox type is `Never` (§6.2).
-- Any other variable left, a process-only effect variable among them, is a type error at the binding: `let shared = spawn(fn() = cell(None))` is refused until an annotation fixes the type of what the cell holds.
+- Any other variable left, a process-only effect variable among them, is a type error at the binding: `let shared = spawn(fn() = cell(None))` is refused until an annotation fixes the type of what the cell holds, and `let d = Dim.dim(3)`, with another module's `abstract type Dim(n) = Dim(Int)`, until one fixes `n`.
 
 A top-level `let`'s type closes by that rule with none where a function type's effect stands open: with `fn makeApplier() = fn(f) = f() + 1`, `let h = makeApplier()` is `(() -> Int) -> Int`, where `fn h2() = makeApplier()` keeps its variable, `() -> (() -> Int receiving e) -> Int receiving e`. A call in the body of a lambda the initializer builds and does not call is the lambda's: `let me = fn() = self()` is generalized. The runtime evaluates top-level bindings in dependency order, in the entry process, before `main` runs (§8.5).
 

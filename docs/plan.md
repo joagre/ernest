@@ -23,18 +23,27 @@ entry that decided it; how it came to be is the log's.
 ## Where we are
 
 **Ernest 0.13.0 is the last release.** The next is 0.14.0, its milestone below, and its first
-item is item 2, what a purge needs. Ernest stays at 0.x, with no promise of stability, and 1.0
-has no date (the log's *Ernest Stays at 0.x*).
+item is item 238, another module's abstract type not read through. Ernest stays at 0.x, with
+no promise of stability, and 1.0 has no date (the log's *Ernest Stays at 0.x*).
 
 ---
 
-## Milestone 0.14.0 (what a purge needs, the tracker's issues, `:trace f`, the map's square and the shell's cap read)
+## Milestone 0.14.0 (another module's abstract type, what a purge needs, the tracker's issues, `:trace f`, the map's square and the shell's cap read)
 
-The items stand in the order they are taken (the log's *Milestone 0.14.0's Order*). Whether
-and when item 1 is built is decided after item 2, since a node that lets go of a version
-changes what "every version the node holds" means. Item 167 waits for OTP's answer to report
-28, to be filed on 2026-12-28 (`docs/otp_bugs.md`), and item 185 for its date, around
-2027-01-28. Items 236 and 237 are built.
+The items stand in the order they are taken (the log's *Milestone 0.14.0's Order*), item 238
+first (the log's *Another Module's Abstract Type Is Not Read Through*). Whether and when item
+1 is built is decided after item 2, since a node that lets go of a version changes what
+"every version the node holds" means. Item 167 waits for OTP's answer to report 28, to be
+filed on 2026-12-28 (`docs/otp_bugs.md`), and item 185 for its date, around 2027-01-28. Items
+236 and 237 are built.
+
+- **238. Another module's abstract type is not read through**, issue 66 of the tracker (the
+  log's *Another Module's Abstract Type Is Not Read Through*): a top-level `let` whose
+  initializer is no value is not generalized where its type holds an abstract type of another
+  module, whose fields the checker reads no more, and a variable left in it is refused with
+  the help to annotate, the text naming the abstract type. §4.6, §4.4 and
+  `docs/soundness.md`'s 6.1 say so, and are read cold. What is left is the build, which
+  removes `docs/known_issues.md`'s line for a `Clock.Alarm` told of `Foreign.Term`.
 
 - **2. What a purge needs**: a way for a node to hold less of the code no one uses (§11.2
   *What a node holds*). It is decided from the *What this proposes* of
