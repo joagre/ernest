@@ -1,6 +1,6 @@
 # Ernest Report: The Language
 
-For Ernest 0.13.0.
+For Ernest 0.14.0.
 
 *Dedicated to the memory of Joe Armstrong, 1950–2019.*
 

@@ -20,9 +20,10 @@ leaves the plan, and the milestone's row in [`history.md`](history.md) names the
 
 ## Where we are
 
-**Ernest 0.12.0 is the last release**, of 2026-11-29, and the checkout works toward 0.13.0.
-The tag is `v0.12.0` at `71d86e35`, published on GitHub with its archive (the log's *Ernest
-0.12.0*). [`history.md`](history.md)'s rows for Ernest 0.12.0 and Ernest 0.11.0 say what each
+**Ernest 0.12.0 is the last release published**, of 2026-11-29, its tag `v0.12.0` at
+`71d86e35`, published on GitHub with its archive (the log's *Ernest 0.12.0*). Ernest 0.13.0
+is tagged, `v0.13.0` at `9caf203e` on 2026-12-06, and is not yet pushed; the checkout works
+toward 0.14.0. [`history.md`](history.md)'s rows for Ernest 0.12.0 and Ernest 0.11.0 say what each
 holds. No promise of stability is made, and a change to the language, the standard library or
 the libraries is driven by a need met in use and recorded as `docs/language_feedback.md`
 records one. Ernest stays at 0.x until someone outside the project depends on it, so that a
@@ -66,7 +67,7 @@ waits for comes, before whatever is in hand then.
 | 4b | The language's rules, with items 200, 169, 170, 171 and 201 | its families and principle 2's text decided; the five items built | |
 | 4c | The library, with items 175, 202, 205, 213, 214, 206, 207, 210, 204, 215, 216 and 217 | its families decided; the twelve items built | |
 | 4d | The toolchain, the shell and the documents, with items 208, 209, 211, 218, 219, 220, 221 to 227, 172, 173 and 203 | every family of items 176 and 177 decided; items 208, 209, 211, 218, 219, 220 and 221 to 227 built, items 172 and 173 decided, and item 203 built | |
-| 5 | the release | its review and the checks before the tag done | the user's word for the tag |
+| 5 | the release | tagged, `v0.13.0` at `9caf203e`, not pushed | the user's word for the push and the release on GitHub |
 
 ### First, `Http` as a package
 
@@ -230,9 +231,11 @@ keep within 256 MiB (`site/deploy/README.md`).
 The four sessions beside Ernest's try no candidate before the tag: each runs its own tests
 on the published release, at step 5.
 
-**3. The tag**, by `docs/reviews/release.md`'s step 5, with `make version V=0.14.0` after
-it. The push of `main` and the tag, the release on GitHub, and the About text wait
-for the user's word.
+**3. The tag**, done: `v0.13.0` at `9caf203e`, signed, its archive and checksum written at
+the tag under `build/release/` on nike, and `VERSION` names 0.14.0 (the log's *Ernest 0.13.0
+Tagged*). What is left is the push of `main` and the tag, the release on GitHub with the
+archive, the checksum and `CHANGES.md`'s section as its notes, and the About text, which
+follows the README's opening, each on the user's word.
 
 **4. Once it is published.** Each built issue of Ernest's tracker is closed by a comment
 that names the release, issues 22 and 38 with a comment that the library and the fix are

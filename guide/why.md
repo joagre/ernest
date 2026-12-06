@@ -77,7 +77,7 @@ Here the counter is the module `Counter`, and `CounterMsg` gained a `Reset` betw
 
 ```console
 $ ern shell
-Ernest 0.13.0, session 1. :help for help.
+Ernest 0.14.0, session 1. :help for help.
 > :load Counter
 Counter, compiled from counter.ern
 > let old = spawn(fn() = Counter.count(0))
@@ -385,7 +385,7 @@ At the prompt a requirement of a `hash` is refused, and so is a `negate` for `St
 
 ```console
 $ ern shell
-Ernest 0.13.0, session 1. :help for help.
+Ernest 0.14.0, session 1. :help for help.
 > fn hashed(x : a) : Int needs a.hash = 0
 input 1:1:30: `hash` is not what a requirement names: `+`, `-`, `*`, `/`, `%`, `<>`, `compare`, `negate` or `show`
 1 | fn hashed(x : a) : Int needs a.hash = 0
