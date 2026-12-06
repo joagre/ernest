@@ -63,8 +63,8 @@ waits for OTP's answer to report 28, to be filed on 2026-12-28 (`docs/otp_bugs.m
   [`proposals/purge/proposal.md`](proposals/purge/proposal.md)'s, with the probes beside it.
   The proposal is written for a reader who knows the BEAM, short and in the host's own
   terms. The forms kept compact are built (*Each Definition Encoded Alone, Built*), and the
-  proposal matures (*Item 2 Matures to the Milestone's End*): it is taken first and
-  decided, from its *What this proposes*.
+  proposal matures (*Item 2 Matures to the Milestone's End*). It is taken first and decided,
+  from its *What this proposes* (*The Release's Steps in One Place*).
 
   To decide with the user, three things that could still be built, each with the
   session's recommendation. The row keeps each definition's form once, which returns 4 to
@@ -172,3 +172,9 @@ waits for OTP's answer to report 28, to be filed on 2026-12-28 (`docs/otp_bugs.m
   with `ern build`, refuses an `ern` below its `ernest` before it reads the entries, in
   `ern build`'s words under its own name. A named package's `ernest` stays `ern build`'s.
   §11.9's rule moves from the build's list to *The root package* first.
+
+- **236. A handshake the far end closes, for `connectTls`**, issue 54 of the tracker,
+  built (the log's *A Handshake the Far End Closes, for `connectTls`*).
+
+- **237. `readForever` among the helper's faults**, issue 65 of the tracker, built (the
+  log's *`readForever` Among the Helper's Faults*).
