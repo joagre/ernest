@@ -933,6 +933,44 @@ tcp_tls_test() ->
                                    filename:join(Dir, "missing.key"), ": NotFound\nIo.Refused\n"]),
                  Output).
 
+%% report Appendix E.18: a `connectTls` whose handshake the far end closes
+%% before it is done answers `Left(Closed)`, whether it checks the far end's
+%% certificate or not; the far end reads the client's first bytes and
+%% closes. Written after the code, a regression test of the host's
+%% `{error, closed}` passed through
+connect_tls_closed_in_handshake_test() ->
+    #{ca := Ca} = ern_tcp_tests:pki(),
+    {ok, Listen} = gen_tcp:listen(0, [binary, {active, false}, {ip, loopback}]),
+    {ok, Port} = inet:port(Listen),
+    Self = self(),
+    _ = spawn(fun() -> Self ! {far_end, [read_and_closed(Listen), read_and_closed(Listen)]} end),
+    {ok, Output} = ern_program:run(
+        ["fn shown(answer : Either(Io.Error, Address(Tcp.SocketMsg))) : String = match answer {\n"
+         "    Right(socket) -> {\n"
+         "        Tcp.close(socket);\n"
+         "        \"Right\"\n"
+         "    }\n"
+         "  | Left(error) -> Io.show(error)\n"
+         "}\n"
+         "export fn main() : Unit = {\n"
+         "    let port = ", integer_to_list(Port), ";\n"
+         "    let check = Tcp.Verified(Path(\"", Ca, "\"));\n"
+         "    Io.println(shown(Tcp.connectTls(\"localhost\", port, check, 5000)));\n"
+         "    Io.println(shown(Tcp.connectTls(\"localhost\", port, Tcp.Unverified, 5000)))\n"
+         "}\n"]),
+    Read = ern_waits:wait(far_end),
+    gen_tcp:close(Listen),
+    ?assertEqual(<<"Io.Closed\nIo.Closed\n">>, Output),
+    ?assertEqual([read, read], Read).
+
+%% The far end of one connection Listen accepts, which reads the client's
+%% first bytes, its hello, and closes.
+read_and_closed(Listen) ->
+    {ok, Accepted} = gen_tcp:accept(Listen, 5000),
+    {ok, _} = gen_tcp:recv(Accepted, 0, 5000),
+    ok = gen_tcp:close(Accepted),
+    read.
+
 %% report Appendix E.18: `listen`, `listenTls`, `connect` and `connectTls`
 %% read a host as `ipAddress` reads an address and look up any other text
 %% as a name. A text `ipAddress` does not read and the host's own reader of

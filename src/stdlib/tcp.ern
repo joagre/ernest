@@ -516,7 +516,8 @@ export fn listenTls(host : String,
 /// and for naming `host`; `Unverified` checks nothing.
 ///
 /// It answers `Left(Other(text))` where the handshake fails, a check of the
-/// certificate among it, in the host's words. For a file of certificates it
+/// certificate among it, in the host's words. A handshake the far end closes
+/// before it is done answers `Left(Closed)`. For a file of certificates it
 /// cannot read or refuses it answers what `listenTls` answers for its files,
 /// reading the file before it dials, so that the answer comes whatever the far
 /// end does. Otherwise it answers as `connect` does: `Left(Timeout)` where the

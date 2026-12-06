@@ -736,7 +736,7 @@ A key is found not the certificate's by a signature made with it that the key of
 
 A socket `accept` answers on such a listener is accepted before its handshake, which runs in the socket's own process: the first `read` or `write` waits for it within its own milliseconds, a `Left(Timeout)` leaving the handshake under way, and a handshake that fails closes the connection, the read or write waiting answering `Left(Other(text))`, the host's reason, and later ones `Left(Closed)`; a handshake the far end closes before it is done answers `Left(Closed)`. A `readForever` waits for the handshake without a limit.
 
-`connectTls` answers once its handshake is done, within its milliseconds, or the `Left` the handshake failed with, `Other(text)`; a file of certificates it cannot read or refuses answers as `listenTls`'s files do, read before the dial.
+`connectTls` answers once its handshake is done, within its milliseconds, or the `Left` the handshake failed with, `Other(text)`; a handshake the far end closes before it is done answers `Left(Closed)`; a file of certificates it cannot read or refuses answers as `listenTls`'s files do, read before the dial.
 
 A run's first `listenTls` or `connectTls` starts the host's TLS, whose modules the host loads each at its first call (§12). Where the host cannot start it, the call answers `Left(Other(text))`, the host's reason, and a later call tries again.
 

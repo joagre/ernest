@@ -117,10 +117,10 @@ tests run on the published release:
    manifest names `http` (*ernest-http Before ernest-httpd*). Its head waits unpushed
    until then. Its session is told that `Uri.decode` is `Uri.percentDecode` (*The Library's Names,
    Built*).
-4. ernest-httpd and ernest-epx release. ernest-httpd's session is told of the release's
-   archive, `readRange` gone (*The Open File, Built*) and `Os.getEnv` and `Uri.percentDecode`
-   in place of `Os.environment` and `Uri.decode`; ernest-epx's was told on 2026-12-02 that it
-   releases on 0.13.0 (*ernest-epx Told of Its Release*).
+4. ernest-epx released 0.4.0 on 2026-12-06, `v0.4.0` at `924a13b`, on Ernest 0.13.0 and the
+   template's `v0.13.4`. ernest-httpd releases, its session told of the release's archive,
+   `readRange` gone (*The Open File, Built*) and `Os.getEnv` and `Uri.percentDecode` in place
+   of `Os.environment` and `Uri.decode`.
 
 **6. The deploy**, the first from `site/deploy/` (the log's *The Site's Deployment
 Built*), once ernest-httpd has released on 0.13.0: the site built from the tag, the new
