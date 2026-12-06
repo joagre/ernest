@@ -13,6 +13,9 @@ What changed:
 ### The language and the report
 
 - A top-level `let` whose initializer is no value not generalized where its type holds an abstract type a module other than its own declares, whose fields are not read: §4.4, §4.6.
+- A zero from foreign code being `0.0` where a check reads it as a `Float`, and the foreign side's promise where none does, at a type variable among them: §3.1.
+- A bound type being or holding what §3.10 says a type holds, so that a foreign type that is only an argument of a declared type and stands in no field does not bind it, and a type that holds a resource's message type bound as the glossary has it: §3.11.
+- The host's class and reason following `raised` in the cause of a foreign function that raises, `raised error:badarg`: §12.3.
 
 ### The toolchain and the shell
 

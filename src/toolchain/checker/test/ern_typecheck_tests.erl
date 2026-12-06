@@ -1233,6 +1233,33 @@ spawn_captures_inside_values_test() ->
                          "    let _ = Peer.spawnMonitored(\"p\", " ++ Lambda ++ ", Died, 5000);\n"
                          "    Unit\n}\n")).
 
+%% report §3.11, §3.10: a declared type holds the types of its fields, its
+%% arguments in place of its parameters, so a foreign type that is only an
+%% argument and stands in no field is not held, and the capture crosses,
+%% while one that stands in a field binds the capture to its node
+spawn_captures_foreign_argument_test() ->
+    ?assertEqual(ok,
+                 peer_ok("foreign type Feature\n"
+                         "type Tagged(n) = Tagged(Int)\n"
+                         "fn size(Tagged(count) : Tagged(n)) : Int =\n"
+                         "    count\n"
+                         "export fn main() : Unit = {\n"
+                         "    let named : Tagged(Feature) = Tagged(3);\n"
+                         "    let _ = Peer.spawn(\"other\","
+                         " fn() = Io.println(Int.toString(size(named))), 1000);\n"
+                         "    Unit\n"
+                         "}\n")),
+    ?assertEqual("the function Peer.spawn starts captures named, whose type Tagged(Feature) is"
+                 " bound to its node, since it holds a value of the foreign type M.Feature",
+                 peer_refusal("foreign type Feature\n"
+                              "type Tagged(n) = Tagged(Optional(n))\n"
+                              "export fn main() : Unit = {\n"
+                              "    let named : Tagged(Feature) = Tagged(None);\n"
+                              "    let _ = Peer.spawn(\"other\","
+                              " fn() = Io.println(Io.show(named == named)), 1000);\n"
+                              "    Unit\n"
+                              "}\n")).
+
 %% report §3.11: a captured value's type is read at the end of the
 %% top-level definition the spawn or the compute is written in, so a block `let`
 %% that a use after the spawn fixes crosses where the use fixes it to a
