@@ -259,3 +259,11 @@ waits for OTP's answer to report 28, to be filed on 2026-12-28 (`docs/otp_bugs.m
   checker refuses a module found nowhere at its first use alone, where it refuses each
   use, and an unknown name of a known module keeps a refusal at each use. §11.5 gains the
   sentence first.
+
+- **234. A node is any running runtime**, from issue 61 of the tracker, decided with the
+  user on 2026-12-06 (the log's *A Node Is Any Running Runtime*): §8.3 and the glossary
+  make a node any running runtime, and the sentences that leaned on the narrow sense, in
+  §8.3, §8.5, §8.6, §11.2, E.27, G.4 and the glossary's *hangup*, say a node started with
+  `--config-dir` or without it. The wide sentences, the checker's texts and the doc blocks
+  stay. The sentences take one cold reading first, and `docs/soundness.md` follows where a
+  rule's words move.
