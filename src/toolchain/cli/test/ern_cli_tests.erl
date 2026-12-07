@@ -10737,6 +10737,146 @@ package_refusal_order_test() ->
                                   said(["doc", "lib/leaf/src/leaf.ern"]))
                  end).
 
+%% The line of a job's root package's manifest, Shown, written for a later
+%% `ern` than the running one, Later, as a job writes it after its name.
+written_for_line(Shown, Later) ->
+    {_, Running} = running_release(),
+    Shown ++ ": written for ern from " ++ Later ++ ", and this is ern " ++ Running.
+
+%% report §11.9: each job that reads the root package's manifest refuses a
+%% running `ern` of a release earlier than its `ernest` names, under its
+%% own name, the version text written whole, and says that line alone,
+%% with a refusal's status: `ern build`, `ern doc`, `ern run`, `ern test`,
+%% `ern shell` and `ern unpack`, the shell given a file that is not there,
+%% whose refusal the root package's stands in place of. Nothing is compiled,
+%% and `ern unpack` unpacks no archive that it unpacks once the manifest
+%% names the running release
+package_later_release_test_() ->
+    {timeout, 60, fun() -> in_directory(tmp(), fun package_later_release/0) end}.
+
+package_later_release() ->
+    Later = later_release(),
+    write(".", "given.ern", hello()),
+    Archive = filename:join(tmp(), "leaf-1.2.0.tar.gz"),
+    ok = erl_tar:create(Archive,
+                        [{"leaf-1.2.0/package.conf", iolist_to_binary(manifest_of([]))},
+                         {"leaf-1.2.0/VERSION", <<"1.2.0\n">>},
+                         {"leaf-1.2.0/src/leaf.ern", list_to_binary(hello())}],
+                        [compressed]),
+    {ok, Bytes} = file:read_file(Archive),
+    write(".", "lib/leaf-1.2.0.tar.gz", Bytes),
+    Digest = binary_to_list(binary:encode_hex(crypto:hash(sha256, Bytes), lowercase)),
+    Manifest = fun(Ernest) ->
+                       ["{\"ernest\": \"", Ernest, "\", \"packages\": [{\"name\": \"leaf\","
+                        " \"version\": \"1.2.0\", \"sha256\": \"", Digest, "\"}]}\n"]
+               end,
+    write(".", "package.conf", Manifest(Later)),
+    [?assertEqual(refusal(Job, written_for_line("package.conf", Later)), said([Job | Given]))
+     || {Job, Given} <- [{"build", ["given.ern"]}, {"doc", ["given.ern"]},
+                         {"run", ["given.erc"]}, {"test", ["given.erc"]},
+                         {"shell", ["none.erc"]}, {"unpack", []}]],
+    ?assertNot(filelib:is_file("given.erc")),
+    ?assertNot(filelib:is_file("lib/leaf")),
+    write(".", "package.conf", Manifest(element(1, running_release()))),
+    ?assertEqual({0, <<>>}, said(["unpack"])),
+    ?assert(filelib:is_regular("lib/leaf/src/leaf.ern")).
+
+%% report §11.9: the running `ern` is held to the manifest's `ernest`
+%% whatever the manifest's other faults, and a job refused so says no other
+%% refusal of its root package: not an unknown field, a field given twice,
+%% an entry whose namespace a library of the toolchain's own provides, two
+%% entries of one name, a named package not under `lib`, a path given under
+%% `lib` or the build's rules. The first `ernest` is the one held
+package_later_release_alone_test() ->
+    in_directory(tmp(),
+                 fun() ->
+                     Later = later_release(),
+                     whole_package("json", "1.0.0", []),
+                     whole_package("leaf", "1.3.0", []),
+                     write(".", "package.conf",
+                           ["{\"ernest\": \"", Later, "\", \"x\": 1, \"ernest\": \"0.1.0\","
+                            " \"packages\": [{\"name\": \"json\", \"version\": \"1.0.0\"},"
+                            " {\"name\": \"epx\", \"version\": \"0.2.1\"},"
+                            " {\"name\": \"leaf\", \"version\": \"1.2.0\"},"
+                            " {\"name\": \"leaf\", \"version\": \"1.2.0\"}]}\n"]),
+                     Refused = written_for_line("package.conf", Later),
+                     ?assertEqual(refusal("build", Refused),
+                                  said(["build", "lib/leaf/src/leaf.ern"])),
+                     ?assertEqual(refusal("doc", Refused), said(["doc", "lib/leaf/src/leaf.ern"])),
+                     ?assertNot(filelib:is_file("lib/leaf/src/leaf.erc"))
+                 end).
+
+%% report §11.9: a manifest whose `ernest` is not of its form is refused
+%% for its form, and the running `ern` is held to none
+package_release_not_of_form_test() ->
+    in_directory(tmp(),
+                 fun() ->
+                     write(".", "given.ern", hello()),
+                     write(".", "package.conf", "{\"ernest\": \"0.x\", \"packages\": []}\n"),
+                     ?assertEqual(refusal("build", "package.conf: ernest is not three numbers"
+                                                   " joined by `.`, none written with a leading"
+                                                   " zero: \"0.x\""),
+                                  said(["build", "given.ern"]))
+                 end).
+
+%% report §11.9, §11.5: under `--package-dir dir` the line names the
+%% manifest as a path is shown, whole outside the working directory
+package_later_release_package_dir_test() ->
+    Chart = tmp(),
+    Later = later_release(),
+    write(Chart, "package.conf", manifest_for(Later, [])),
+    in_directory(tmp(),
+                 fun() ->
+                     write(".", "given.ern", hello()),
+                     ?assertEqual(refusal("run", written_for_line(Chart ++ "/package.conf",
+                                                                  Later)),
+                                  said(["run", "--package-dir", Chart, "given.erc"]))
+                 end).
+
+%% report §11.9, §11.7: a job refuses first what its command line alone
+%% shows, and says then no line of its root package, the running `ern`'s
+%% against its `ernest` among them
+package_later_release_command_line_test() ->
+    in_directory(tmp(),
+                 fun() ->
+                     write(".", "given.ern", hello()),
+                     write(".", "package.conf", manifest_for(later_release(), [])),
+                     {1, Built} = said(["build", "--package-dir", "x", "given.ern"]),
+                     ?assertMatch(<<"ern build: --package-dir is not an option of ern build; ern"
+                                    " run, ern test and ern shell take it\n", _/binary>>, Built),
+                     ?assertEqual(nomatch, binary:match(Built, <<"written for">>)),
+                     {1, Unpacked} = said(["unpack", "x"]),
+                     ?assertMatch(<<"ern unpack: no argument is taken, and 1 was given", _/binary>>,
+                                  Unpacked),
+                     ?assertEqual(nomatch, binary:match(Unpacked, <<"written for">>))
+                 end).
+
+%% report §11.9: a job refused for the running `ern` against its `ernest`
+%% says no line of a working directory every user may write that has the
+%% sticky bit
+package_later_release_sticky_test() ->
+    in_sticky_root(8#1777,
+                   fun() ->
+                       Later = later_release(),
+                       write(".", "package.conf", manifest_for(Later, [])),
+                       ?assertEqual(refusal("build", written_for_line("package.conf", Later)),
+                                    said(["build", "given.ern"]))
+                   end).
+
+%% report §11.9: a manifest whose `ernest` names the running release or an
+%% earlier one is not refused for it
+package_release_met_test() ->
+    in_directory(tmp(),
+                 fun() ->
+                     write(".", "given.ern", hello()),
+                     [begin
+                          write(".", "package.conf", manifest_for(Ernest, [])),
+                          ?assertEqual({0, <<>>}, said(["build", "given.ern"])),
+                          ?assertEqual({0, <<"hello, world\n">>}, said(["run", "given.erc"]))
+                      end
+                      || Ernest <- [element(1, running_release()), "0.1.0"]]
+                 end).
+
 %% report §11.9, §11.7, §11.2: `--package-dir dir` of `ern run`, `ern test`
 %% and `ern shell` makes `dir` the root package, whose manifest the job
 %% reads whatever path it is given, and no other: a refusal writes each
@@ -11443,12 +11583,12 @@ package_build_trial_later_release_test() ->
                  end).
 
 %% report §11.9: `ern build` says every rule broken before anything
-%% compiles, a line each: the running `ern`'s line first and each cycle's
-%% last, and between them each entry's lines in the order of the root
-%% package's entries, its manifest's form first, then the rules in the
+%% compiles, a line each: each entry's lines first, in the order of the
+%% root package's entries, its manifest's form first, then the rules in the
 %% report's order, a module's by its path, and one entry's in the order of
-%% its manifest's list. A manifest with a fault of its form is held to the
-%% rules in what is of its form. Nothing is compiled and no file is written
+%% its manifest's list, and each cycle's last. A manifest with a fault of
+%% its form is held to the rules in what is of its form. Nothing is
+%% compiled and no file is written
 package_build_rules_said_test() ->
     in_directory(tmp(), fun package_build_rules_said/0).
 
@@ -11456,8 +11596,8 @@ package_build_rules_said() ->
     {_, Running} = running_release(),
     Later = later_release(),
     write(".", "package.conf",
-          manifest_for(Later, [{"ra", "1.0.0"}, {"rb", "2.0.0"}, {"rc", "1.0.0"}, {"rd", "1.0.0"},
-                               {"re", "1.0.0"}])),
+          manifest_of([{"ra", "1.0.0"}, {"rb", "2.0.0"}, {"rc", "1.0.0"}, {"rd", "1.0.0"},
+                       {"re", "1.0.0"}])),
     whole_package("ra", "1.1.0", []),
     write(".", "lib/ra/package.conf",
           ["{\"ernest\": \"", Later, "\", \"packages\": [{\"name\": \"zz\", \"version\":"
@@ -11473,9 +11613,7 @@ package_build_rules_said() ->
     Before = held(),
     Provides = ": the package ra provides Ra and what stands under it",
     ?assertEqual(refused_lines("build",
-                               ["package.conf: written for ern from " ++ Later ++ ", and this is"
-                                " ern " ++ Running,
-                                "lib/ra/package.conf: the file has the unknown field x",
+                               ["lib/ra/package.conf: the file has the unknown field x",
                                 "package.conf: the entry for ra says 1.0.0, and lib/ra holds 1.1.0;"
                                 " remove it, and ern unpack puts 1.0.0 there",
                                 "package.conf: ra 1.0.0 is written for ern from " ++ Later

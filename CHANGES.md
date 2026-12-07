@@ -24,6 +24,8 @@ What changed:
 - `ern install` writing the manual page of each module of the installed packages into the installation's `share/man/man3`, where `man Ernest.Epx` finds it, `ern uninstall` and `make uninstall` removing a package's pages: §11.9.
 - A module found nowhere with no namespace near refused once in a module or an input at the prompt, at its first use, where it was refused at each use: §11.5.
 - Three refusals and the help of `--config-dir` naming the flag where they said a node, `; a node started with --config-dir reads every module of its load path`, `a node started with --config-dir needs pidfd_open`, `--attach needs --config-dir, which lists the peer it names`, and `the run's key and peers`: §8.7, §11.2, §11.7, §12.5.
+- Each job that reads the root package's manifest, `ern unpack`, `ern doc`, `ern run`, `ern test` and `ern shell` with `ern build`, refusing an `ern` of a release earlier than the manifest's `ernest` with that line alone, `ern unpack: package.conf: written for ern from 0.15.0, and this is ern 0.14.0`, where `ern build` alone refused it, after the manifest's other refusals: §11.9.
+- The installation's package held to no such test, so that `ern install` with no argument, after an earlier release is installed over a later one, builds the installed packages, which it refused: §11.9.
 
 ### The library
 

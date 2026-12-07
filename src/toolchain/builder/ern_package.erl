@@ -1,21 +1,23 @@
 %% Report §11.9: a job's root package read, the directory whose manifest,
-%% `package.conf`, the job reads: the manifest held to its form, the
-%% directory every user may write, each entry's namespace, each named
-%% package under the root package's `lib`, a path given under `lib`, and, in
-%% `ern build`, the named packages' manifests and `VERSION`s held to the
-%% root package's by the build's rules, every fault said, a line each, in
-%% the order §11.9 gives them, before the job does anything else. It gives
-%% the job its named packages, as its load path holds them, and what
-%% `--verbose` says of them.
+%% `package.conf`, the job reads: the running `ern` held to the release
+%% the manifest's `ernest` names, a refusal said alone; then the manifest
+%% held to its form, the directory every user may write, each entry's
+%% namespace, each named package under the root package's `lib`, a path
+%% given under `lib`, and, in `ern build`, the named packages' manifests
+%% and `VERSION`s held to the root package's by the build's rules, every
+%% fault said, a line each, in the order §11.9 gives them, before the job
+%% does anything else. It gives the job its named packages, as its load
+%% path holds them, and what `--verbose` says of them.
 %%
 %% The installation's package is read as any root package is, but that no
 %% job builds its named packages but `ern install` and `ern uninstall`,
-%% which hold the build's rules in their own words, and none holds the test
-%% of a directory every user may write, and its refusals name `ern install`
-%% where a project's name `ern unpack` or `ern build`. Those two jobs read
-%% the installation's manifest by this module's reader too, and a package's
-%% name and version and the namespace it takes by its tests (entries_read/1,
-%% named_in/1, is_name/1, is_version/1, taken_by/1).
+%% which hold the build's rules in their own words, and none holds the
+%% running `ern` to its `ernest` or the test of a directory every user may
+%% write, and its refusals name `ern install` where a project's name `ern
+%% unpack` or `ern build`. Those two jobs read the installation's manifest
+%% by this module's reader too, and a package's name and version and the
+%% namespace it takes by its tests (entries_read/1, named_in/1, is_name/1,
+%% is_version/1, taken_by/1).
 %%
 %% Whether a directory holds a manifest, the look, is the job's
 %% (ern_cli:root_package/3), so that a job started where there is none
@@ -82,11 +84,15 @@
 %% `{doc_root, Path}` its `--doc-root` names. The job's load path takes each
 %% named package's build, and its `ebin` too where the job runs code.
 %%
-%% `ern unpack` refuses no named package that is not under `lib`, which it
-%% puts there. `ern build` and `ern doc` refuse a path given under `lib`,
-%% and `ern build` alone holds the build's rules, where the root package is
-%% not the installation's; where it is, `"install"` and `"uninstall"` hold
-%% them, in their own words (rules/3). A job that cannot read the manifest has one
+%% Every job refuses a running `ern` of a release earlier than the one the
+%% manifest's `ernest` names, where it is of its form, whatever the
+%% manifest's other faults, and a job refused so says that line alone,
+%% before any other test is made (held_to_release/3). `ern unpack` refuses
+%% no named package that is not under `lib`, which it puts there. `ern
+%% build` and `ern doc` refuse a path given under `lib`, and `ern build`
+%% alone holds the build's rules, where the root package is not the
+%% installation's; where it is, `"install"` and `"uninstall"` hold them, in
+%% their own words (rules/3). A job that cannot read the manifest has one
 %% fault of its form, and the other groups are said all the same. Every
 %% fault is thrown, a line each, as `{cli_errors, Lines}`, which the job
 %% writes after its name, each holding no control character
@@ -96,9 +102,11 @@
 read(Dir, Place, Job, Given) ->
     Manifest = filename:join(Dir, "package.conf"),
     Lib = filename:join(Dir, "lib"),
-    #form{faults = Form, named = Named, entries = Entries} = RootForm = manifest(Manifest),
+    #form{faults = Form, named = Named, entries = Entries, ernest = Ernest} = RootForm
+        = manifest(Manifest),
     Shown = ern_build:shown(Manifest),
     Installed = Place =:= installation,
+    held_to_release(Installed, Shown, Ernest),
     Packages = [{Name, Version, filename:join(Lib, Name)} || {Name, Version} <- Named],
     Open = [ern_build:shown(Dir) ++ ": may be written by every user"
             || Place =:= working_directory, is_sticky_open(Dir)],
@@ -147,6 +155,18 @@ placer(false) -> "ern unpack".
 
 builder(true) -> "ern install";
 builder(false) -> "ern build".
+
+%% Report §11.9: the running `ern` held to the release Ernest the root
+%% package's manifest, Shown, names in its `ernest`, where it is of its
+%% form, the refusal thrown alone; the installation's package is held to no
+%% such test.
+held_to_release(true, _Shown, _Ernest) ->
+    ok;
+held_to_release(false, Shown, Ernest) ->
+    case written_for(Shown ++ ": written for ern from ", Ernest, running()) of
+        [] -> ok;
+        Lines -> throw({cli_errors, [ern_build:control_free(Line) || Line <- Lines]})
+    end.
 
 %% Report §11.9: the jobs that build the installation's packages.
 is_installing(Job) ->
@@ -603,16 +623,16 @@ given_under_lib(Job, {How, Path}, Lib, Named, Builder) ->
 %% The build's rules
 %%
 
-%% Report §11.9: the build's rules broken, a line each: the running `ern`'s
-%% first, then the lines of each named package under `lib`, Manifests, each
-%% with its manifest as read, in the order of the root package's entries,
-%% and each cycle's last, in the Words rule_words/2 gives. The root
-%% package's manifest is read as RootForm.
-rules(Words, #form{ernest = Ernest} = RootForm, Manifests) ->
+%% Report §11.9: the build's rules broken, a line each: the lines of each
+%% named package under `lib`, Manifests, each with its manifest as read, in
+%% the order of the root package's entries, then each cycle's, in the Words
+%% rule_words/2 gives. The root package's manifest is read as RootForm,
+%% whose `ernest` is none of the rules: the job held it before, where the
+%% root package is not the installation's (held_to_release/3).
+rules(Words, RootForm, Manifests) ->
     Running = running(),
-    written_for(said_by(Words) ++ "written for ern from ", Ernest, Running)
-        ++ lists:append([package_rules(Words, RootForm, PlacedPackage, Running)
-                         || PlacedPackage <- Manifests])
+    lists:append([package_rules(Words, RootForm, PlacedPackage, Running)
+                  || PlacedPackage <- Manifests])
         ++ cycles(said_by(Words), Manifests).
 
 %% Report §11.7: the running `ern`'s release, the three numbers of its

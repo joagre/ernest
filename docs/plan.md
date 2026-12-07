@@ -23,9 +23,9 @@ entry that decided it; how it came to be is the log's.
 ## Where we are
 
 **Ernest 0.13.0 is the last release.** The next is 0.14.0, its milestone below, and its next
-item is 235, the floor first, in every job. Milestone 0.15.0 follows it. Ernest
-stays at 0.x, with no promise of stability, and 1.0 has no date (the log's *Ernest Stays at
-0.x*).
+item is 242, equality stops at another module's abstract type. Milestone 0.15.0 follows it.
+Ernest stays at 0.x, with no promise of stability, and 1.0 has no date (the log's *Ernest
+Stays at 0.x*).
 
 ---
 
@@ -33,18 +33,11 @@ stays at 0.x, with no promise of stability, and 1.0 has no date (the log's *Erne
 
 The items stand in the order they are taken (the log's *Milestone 0.14.0's Order*), and an
 issue ernest-matrix files stands before the next of them (the log's *Three Lines of
-ernest-matrix's Design Read*). Items 242 to 244 stand after item 235 (the log's *Three
-Changes to Types in Milestone 0.14.0*); each opens with its proposal under `proposals/`, read
-against each owner it touches, and its sentences take a cold reading. Item 167 waits for
-OTP's answer to report 28, to be filed on 2026-12-28 (`docs/otp_bugs.md`), and item 185 for
-its date, around 2027-01-28. Items 231 to 234 and 236 to 241 are built.
-
-- **235. The floor first, in every job**, issue 64 of the tracker (the log's *The Floor
-  First, in Every Job*): each job that reads the root package's manifest, `ern unpack`, `ern
-  doc`, `ern run`, `ern test` and `ern shell` with `ern build`, refuses an `ern` below its
-  `ernest` before it reads the entries, in `ern build`'s words under its own name. A named
-  package's `ernest` stays `ern build`'s. §11.9's rule moves from the build's list to *The
-  root package* first.
+ernest-matrix's Design Read*). Items 242 to 244 (the log's *Three Changes to Types in
+Milestone 0.14.0*) each open with its proposal under `proposals/`, read against each owner it
+touches, and its sentences take a cold reading. Item 167 waits for OTP's answer to report 28,
+to be filed on 2026-12-28 (`docs/otp_bugs.md`), and item 185 for its date, around
+2027-01-28. Items 231 to 241 are built.
 
 - **242. Equality stops at another module's abstract type** (the log's *Equality Stops at
   Another Module's Abstract Type*): outside its module, `==` and the equality constraint do
@@ -125,6 +118,9 @@ its date, around 2027-01-28. Items 231 to 234 and 236 to 241 are built.
 
 - **234. A node is any running runtime**, issue 61 of the tracker, built (the log's *A Node
   Is Any Running Runtime, Built*).
+
+- **235. The floor first, in every job**, issue 64 of the tracker, built (the log's *The
+  Floor First, in Every Job, Built*).
 
 - **236. A handshake the far end closes, for `connectTls`**, issue 54 of the tracker,
   built (the log's *A Handshake the Far End Closes, for `connectTls`*).

@@ -218,6 +218,22 @@ needs() ->
     ?assertEqual(Manifest, read(manifest(Tree))),
     ?assertEqual([".unpack", "leaf"], names(lib(Tree))).
 
+%% report §11.9: a package whose own `ernest` names a later release than
+%% the running `ern`'s is refused by the build in the two jobs' words, and
+%% the installation left as it stood
+later_package_test_() ->
+    {timeout, 120, fun later_package/0}.
+
+later_package() ->
+    Tree = installation(),
+    Work = tmp(),
+    Leaf = package(Work, "leaf", "1.0.0", [], "export fn one() : Int =\n    1\n"),
+    write(Leaf, "package.conf", later_manifest_text()),
+    ?assertEqual({1, "", lines(["leaf 1.0.0 is written for ern from " ++ later() ++ ", and this"
+                                " is ern " ++ ern_release:version_text()])},
+                 ern(Tree, Work, "install leaf")),
+    ?assertEqual([".unpack"], names(lib(Tree))).
+
 %%
 %% An archive
 %%
@@ -386,6 +402,30 @@ no_argument() ->
     ?assertEqual(["manifest " ++ manifest(Tree)], lists:sublist(string:split(Said, "\n", all), 1)),
     ?assert(filelib:is_regular(lib(Tree) ++ "/leaf/build/leaf.erc")),
     ?assert(filelib:is_regular(lib(Tree) ++ "/mid/build/mid.erc")).
+
+%% report §11.9: the installation's package is held to no test of the
+%% running `ern` against its `ernest`: where the installation's manifest
+%% names a later release, as after an earlier release is installed over a
+%% later one, a job started outside a project, `ern run` and `ern doc`, takes
+%% the installed packages, `ern install` with no argument builds them, and
+%% `ern uninstall` takes one out
+later_installation_test_() ->
+    {timeout, 120, fun later_installation/0}.
+
+later_installation() ->
+    {Tree, Work} = leaf_and_mid(),
+    Manifest = manifest(Tree),
+    ok = file:write_file(Manifest, binary:replace(read(Manifest), list_to_binary(release()),
+                                                  list_to_binary(later()))),
+    ?assertNotEqual(nomatch, binary:match(read(Manifest), list_to_binary(later()))),
+    ?assertEqual({0, "2\n", ""}, ern(Tree, Work, "run main.erc")),
+    {0, Page, ""} = ern(Tree, Work, "doc main.ern"),
+    ?assertNotEqual(nomatch, string:find(Page, "# Ernest module Main\n")),
+    ok = file:del_dir_r(lib(Tree) ++ "/leaf/build"),
+    ?assertEqual({0, "", ""}, ern(Tree, Work, "install")),
+    ?assert(filelib:is_regular(lib(Tree) ++ "/leaf/build/leaf.erc")),
+    ?assertEqual({0, "", ""}, ern(Tree, Work, "uninstall mid")),
+    ?assertEqual([".unpack", "leaf"], names(lib(Tree))).
 
 %%
 %% Uninstalling
@@ -751,6 +791,15 @@ manifest_text(Needs) ->
 release() ->
     lists:takewhile(fun(Char) -> Char =/= $- andalso Char =/= $+ end,
                     ern_release:version_text()).
+
+%% The release after the running one, which the running `ern` is not of,
+%% and a manifest naming no package written for it.
+later() ->
+    {Major, Minor, _} = ern_release:release(release()),
+    lists:flatten(io_lib:format("~B.~B.0", [Major, Minor + 1])).
+
+later_manifest_text() ->
+    iolist_to_binary(["{\"ernest\": \"", later(), "\", \"packages\": []}\n"]).
 
 %% Report §11.9: an archive's SHA-256 as a manifest writes one.
 digest(Bytes) ->
