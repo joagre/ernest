@@ -58,10 +58,10 @@ told_at_the_entry_process_end_test() ->
 %% report §8.6, §8.7, §6.6, Appendix E.27: a subscriber that handed its
 %% reply to a function spawned on a peer keeps its copy, so where the spawn
 %% fails it answers the end itself, and the end ends with its answer, which
-%% the runtime says as any answer. Here the spawn fails with NotListed, in a
-%% program that is no node. A regression test, written after the code; a
-%% subscriber that does not answer holds the end while it lives, as any
-%% does, which no test here waits on
+%% the runtime says as any answer. Here the spawn fails with NotListed, on a
+%% node started without `--config-dir`. A regression test, written after the
+%% code; a subscriber that does not answer holds the end while it lives, as
+%% any does, which no test here waits on
 subscriber_whose_spawn_failed_test() ->
     {Result, Output} = kept("{ match Peer.spawn(\"nobody\", fn() = answer(reply, Unit), 1000) {"
                             " Left(_) -> { Io.println(\"spawn failed\"); answer(reply, Unit) }"
@@ -405,14 +405,14 @@ no_subscriber_says_nothing_test() ->
     ?assertEqual(ok, Result),
     ?assertEqual(<<"done\n">>, Output).
 
-%% report §8.6, Appendix E.23: a subscription to the program's end can
-%% still deliver while it stands, since a termination tells it, so a
-%% program that is no node whose main subscribes and waits for its
-%% termination message is no deadlock. The termination comes once the
-%% reaper has looked for a deadlock twice, which ern_waits shows, the wait
-%% being for an absence that nothing else shows, and main is told then. A
-%% regression test, written after the fix: main was found deadlocked at
-%% the reaper's first look. The end's wait, where a running test is the
+%% report §8.6, Appendix E.23: a subscription to the program's end can still
+%% deliver while it stands, since a termination tells it, so a program
+%% started without `--config-dir` whose main subscribes and waits for its
+%% termination message is no deadlock. The termination comes once the reaper
+%% has looked for a deadlock twice, which ern_waits shows, the wait being
+%% for an absence that nothing else shows, and main is told then. A
+%% regression test, written after the fix: main was found deadlocked at the
+%% reaper's first look. The end's wait, where a running test is the
 %% deadlock's victim, is ern_cli_tests' (no_deadlock_while_the_end_waits)
 waiting_for_the_end_is_no_deadlock_test() ->
     Waiter = spawn(fun() ->

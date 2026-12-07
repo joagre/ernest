@@ -18,7 +18,7 @@ The commands of sections 1, 6.3 and 8 and the shell sessions of sections 5, 6.3 
 
 ## 1. One node
 
-A program becomes a node by being started with a configuration directory, and nothing else: `prog.erc` is the compiled program, which `ern build` writes; `ern run --config-dir dir prog.erc` is a node, and `ern run prog.erc` is not (report §8.3). A program is built by the `ern` that runs it: `ern run` refuses a compiled form that another build of `ern` wrote, a patch release's among them, so a new `ern` builds the program again (report §11.2). The directory is the node's identity, and it is made once.
+A program reaches peers only where it is started with a configuration directory: `prog.erc` is the compiled program, which `ern build` writes; `ern run --config-dir dir prog.erc` is a node with the peers `dir` lists, and `ern run prog.erc` a node with none (report §8.3). A program is built by the `ern` that runs it: `ern run` refuses a compiled form that another build of `ern` wrote, a patch release's among them, so a new `ern` builds the program again (report §11.2). The directory is the node's identity, and it is made once.
 
 ### 1.1 The directory
 
@@ -82,7 +82,7 @@ At its start a node computes the values of the program's top-level bindings, the
 
 It writes its process number to `ernest.pid` in its directory and holds the file locked for its life; a second node started from the same directory finds the lock and refuses, and the `ern run` command, not a node, says `ern run: dir is the configuration directory of the running node N, which ernest.pid names`. The lock goes once the node's process has ended, however it ends, and the file is removed with it. A file left behind, as where the machine itself stopped, is overwritten at the next start.
 
-A program that is no node faults with `deadlock` where every process waits and nothing can deliver. A node detects no deadlock, and in that state waits on until it is stopped (report §8.6).
+A program started without a configuration directory faults with `deadlock` where every process waits and nothing can deliver. A node started with one detects no deadlock, and in that state waits on until it is stopped (report §8.6).
 
 **Reloading.** `ern reload --config-dir dir` sends the node the hangup signal, and the node reads `ernest.conf` again (report §12.5, *A reload*). A peer added is listed and nothing more happens until the program reaches for it, by a send, a call, a find, a spawn or a compute, or until it dials in. A send is a message to a process there, and a *call* a send that waits for its answer. A spawn starts a process there, and a compute runs a function there for its value.
 
@@ -103,7 +103,7 @@ A second `ern stop` while the first waits is a second termination, which ends th
 
 Both `ern stop` and `ern reload` fail where no node holds the file, `ern stop: dir/ernest.pid: no node holds it: no node runs from the directory`, or `no such file or directory` where the node's end removed it, so that no signal reaches a process whose number the file names by chance. Each refuses an `ernest.pid` that is not its user's own, the superuser being refused another user's too: `ern stop: dir/ernest.pid: is another user's, and names no node of this user's` (report §11.2).
 
-A run that is no node writes no `ernest.pid` and is not stopped by `ern stop`. Its process is the runtime's, `beam.smp` to the host, and is found by its program, `pgrep -f counter.erc`; the termination signal ends it as it ends a node.
+A run started without a configuration directory writes no `ernest.pid` and is not stopped by `ern stop`. Its process is the runtime's, `beam.smp` to the host, and is found by its program, `pgrep -f counter.erc`; the termination signal ends it as it ends any node.
 
 ### 1.4 Exit statuses and the two streams
 
@@ -143,7 +143,7 @@ A program that names packages reads its manifest from the directory it is starte
 
 systemd keeps both streams in its journal, which stamps every line, and `journalctl -u counter-b` reads them. `systemctl reload counter-b` runs the reload, and `systemctl stop counter-b` sends the termination signal and waits `TimeoutStopSec` for the orderly end, after which it kills what still runs. The unit's 90 seconds are above the time a silent peer was measured to hold the end (section 2.3); where the host takes longer, or a subscriber answers later, systemd kills the node before its end is done, its peers say `lost` and what a subscriber had not written is lost, so a node whose subscribers are slow is given more. `Restart=on-failure` starts the node again after a crash and after an `Os.exit` with a status other than 0, and not after `ern stop`.
 
-Without a service manager, `ern run --config-dir b ... >> b.log 2>&1 &` keeps the two streams in one file, the node's own lines alone stamped. The node runs on once its terminal has closed, since the hangup a close sends is a reload to a node (report §8.6).
+Without a service manager, `ern run --config-dir b ... >> b.log 2>&1 &` keeps the two streams in one file, the node's own lines alone stamped. The node runs on once its terminal has closed, since the hangup a close sends is a reload to a node started with a configuration directory (report §8.6).
 
 ## 2. Two nodes
 
@@ -312,7 +312,7 @@ A session ends with its node: where `b` ends, by `ern stop` or by its program's 
 
 **Another release, and what an attach costs.** The shell's code crosses to the node as a program's does, so a node of another release of `ern` on the shell's floor runs it (report §11.2, *The attached shell*). The start line then names the node's release after the shell's own: a shell of `0.11.1` attached to a node of `0.11.0` says `Ernest 0.11.1, session 1 on ern 0.11.0. :help for help.` (report §11.2). A node that could not compile or load that code answers `ern shell: the node b could not load the shell:` followed by its reason, and one on another floor refuses the connection, as section 2.2 says.
 
-An attach takes about half a second on an idle machine of twelve cores, and longer under load, as a shell that is a node takes to start (2026-11-08). A node holds the shell of its own build of `ern` from its start, so a shell of that build ships nothing to it. A shell of another build sends what the node lacks of its code, which the node compiles as it compiles any code that crosses (section 4.1) and holds for its life. The first attach of that build takes up to about three seconds on that machine and eleven on one of two cores. The shell waits twice a dial's 7 seconds for it, so on a machine of two cores under load that attach may be refused as one that `did not answer in time`, as above. A later attach of that build ships nothing.
+An attach takes about half a second on an idle machine of twelve cores, and longer under load, as a shell started with `--config-dir` takes to start (2026-11-08). A node holds the shell of its own build of `ern` from its start, so a shell of that build ships nothing to it. A shell of another build sends what the node lacks of its code, which the node compiles as it compiles any code that crosses (section 4.1) and holds for its life. The first attach of that build takes up to about three seconds on that machine and eleven on one of two cores. The shell waits twice a dial's 7 seconds for it, so on a machine of two cores under load that attach may be refused as one that `did not answer in time`, as above. A later attach of that build ships nothing.
 
 Each input after an attach is a unit `b` compiles and loads, which the counts of section 4.2 count. `b` lets an input's code go as report §11.2 says: once its answer is in, where the input neither declares nor builds a function value; when a later expression replaces `it`; and at the session's end. A unit a process still runs is kept while it does, and one that declares a function or builds a function value is kept for the node's life. The host never gives its counts back.
 
@@ -397,7 +397,7 @@ The first column is the line as it is written, with the peer's name from `ernest
 | `the subscriber Keeper.main answered` | The subscriber has done its work, and the end goes on. Both lines are written at every orderly end of a program with a subscriber, however short the wait. | None. |
 | `ern run: dir: no such file or directory, which --config-dir names; ern config --config-dir dir makes it` | The directory `--config-dir` names is not there; the `ern run` command writes it, and `ern shell` and `ern test` the same. | Make it with the command the line names, or give the directory meant. |
 | `ern run: dir is the configuration directory of the running node N, which ernest.pid names` | A second start from a directory whose `ernest.pid` a running node holds; the `ern run` command writes it, not a node. | Stop the first, or start from the directory meant. |
-| `ern run: a node needs pidfd_open, of Linux 5.3 and later, which this host, Linux 4.15.0-213-generic, does not have` | The operating system cannot say when a process has ended, which a node's lock on `ernest.pid` needs; the `ern run` command writes it. | Run the node on Linux 5.3 or later; in a container, allow the call. |
+| `ern run: a node started with --config-dir needs pidfd_open, of Linux 5.3 and later, which this host, Linux 4.15.0-213-generic, does not have` | The operating system cannot say when a process has ended, which a node's lock on `ernest.pid` needs; the `ern run` command writes it. | Run the node on Linux 5.3 or later; in a container, allow the call. |
 | `ern stop: dir/ernest.pid: no node holds it: no node runs from the directory` | `ern stop` or `ern reload` with no running node there; `no such file or directory` where the node's end removed the file. The command writes it. | None; the node is already down. |
 | `ern run: prog.erc: compiled by another build of ern` | Another release of `ern`, or another build of the same, wrote the `.erc`; the `ern run` command writes it. | Build the program again with the `ern` that runs it. |
 | `ern run: the node did not start: ...` | The part of the node that listens for and dials its peers could not start, its port taken among the reasons; the node ended before its program ran, with status 1, as a job that cannot start, `ern shell:` for a shell's own node. | Free the port or change `listen`, and start again. |

@@ -524,12 +524,13 @@ build(Source, SourceRoot, BuildRoot) ->
         ++ " --build-root " ++ BuildRoot ++ " " ++ Source),
     ok.
 
-%% Report §11.2: a fixture of fixtures/terminal built for a run on a node,
-%% the path of its compiled form. A node reads every module of its load
-%% path, the program's root among it, and refuses one compiled against
-%% another standard library, so the program has a root of its own: in
-%% build/terminal, which each test builds one fixture into, another test's
-%% fixture built before the library changed would end the run.
+%% Report §11.2: a fixture of fixtures/terminal built for a run with
+%% `--config-dir`, the path of its compiled form. Such a node reads every
+%% module of its load path, the program's root among it, and refuses one
+%% compiled against another standard library, so the program has a root of
+%% its own: in build/terminal, which each test builds one fixture into,
+%% another test's fixture built before the library changed would end the
+%% run.
 on_node(Source) ->
     Name = filename:basename(Source, ".ern"),
     Root = "build/on_node/" ++ Name,

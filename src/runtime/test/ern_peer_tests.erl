@@ -483,9 +483,9 @@ spawn_by_identity_test() ->
 %% ends it, and a spawner that answers through its copy gives the caller the
 %% failure; a reply captured alone and one inside a captured value, through
 %% Peer.spawn and Peer.spawnMonitored. Here the spawn names no peer,
-%% NotListed, in a program that is no node. A regression test, written after
-%% the code; a spawn that fails on a node, and an answer from another node,
-%% are the nodes' (test/ern_nodes_tests.erl)
+%% NotListed, on a node started without `--config-dir`. A regression test,
+%% written after the code; a spawn that fails on a node started with it, and
+%% an answer from another node, are the nodes' (test/ern_nodes_tests.erl)
 failed_spawn_ends_no_call_test() ->
     Unit = 'ern@peerheld',
     _ = loaded(['Peerheld'], ?HELD),
@@ -916,10 +916,10 @@ stand_in_gateway(Work) ->
     receive {'DOWN', GatewayRef, process, Gateway, _} -> ok end,
     Answer.
 
-%% report §8.7, Appendix E.27: a program that is no node has no peers, so
-%% a compute on a peer named or picked and a utilization answer NotListed,
-%% as a find and a spawn do, and it holds no utilization. A regression test,
-%% written after the code
+%% report §8.7, Appendix E.27: a node started without `--config-dir` has no
+%% peers, so a compute on a peer named or picked and a utilization answer
+%% NotListed, as a find and a spawn do, and it holds no utilization. A
+%% regression test, written after the code
 no_node_test() ->
     ?assertEqual({'Left', 'NotListed'},
                  ern_peer:compute(<<"worker">>, {function, <<0:256>>}, 1000, <<"M.f:1">>)),
@@ -1395,12 +1395,13 @@ waits_holding(Pid, Messages) ->
 flushed() ->
     receive Message -> [Message | flushed()] after 0 -> [] end.
 
-%% report §8.7, §6.9: a restart on a node asks its gateway, as it asks the
-%% reaper, before it reads the calls waiting on the process, so that it
-%% reads every note the gateway took before it. Here a stand-in gateway
-%% records the note only when the restart asks it, so the caller is told
-%% only if the restart asked. A regression test: on real nodes the note came
-%% first whether or not the restart asked, so they could not show it
+%% report §8.7, §6.9: a restart on a node started with `--config-dir` asks
+%% its gateway, as it asks the reaper, before it reads the calls waiting on
+%% the process, so that it reads every note the gateway took before it. Here
+%% a stand-in gateway records the note only when the restart asks it, so the
+%% caller is told only if the restart asked. A regression test: on real
+%% nodes the note came first whether or not the restart asked, so they could
+%% not show it
 restart_asks_gateway_test() ->
     Self = self(),
     Main = fun() ->
@@ -1430,16 +1431,16 @@ restart_asks_gateway_test() ->
 crashes() ->
     receive crash -> ern_rt:fault(<<"crashed">>) end.
 
-%% Appendix G.7: a proxy makes one find at a time. Two messages
-%% that come while a find is under way wait for it and share its outcome:
-%% where it fails, both go where the last address held says, nowhere where
-%% no address has been found, and neither starts a find of its own; a
-%% message that comes after the failure starts one. In a run that is no
-%% node a find answers NotListed at once, so the host holds the proxy's
-%% process still while the two come, as a find under way holds it, and its
-%% finds and what it sends are read by tracing it, a find as a call of the
-%% host's function `Peer.find` names, which a call of it calls (report
-%% §11.1), and a message as a call of the proxy's `sent`
+%% Appendix G.7: a proxy makes one find at a time. Two messages that come
+%% while a find is under way wait for it and share its outcome: where it
+%% fails, both go where the last address held says, nowhere where no address
+%% has been found, and neither starts a find of its own; a message that
+%% comes after the failure starts one. In a run without `--config-dir` a
+%% find answers NotListed at once, so the host holds the proxy's process
+%% still while the two come, as a find under way holds it, and its finds and
+%% what it sends are read by tracing it, a find as a call of the host's
+%% function `Peer.find` names, which a call of it calls (report §11.1), and
+%% a message as a call of the proxy's `sent`
 proxy_one_find_test() ->
     Proxy = library("proxy"),
     Start = ern_named:function(Proxy, start),

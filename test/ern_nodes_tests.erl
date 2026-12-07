@@ -534,13 +534,14 @@ unreadable_find_alias_test_() ->
 unreadable_find_alias(Base) ->
     unread_by_b(Base, fun(_, B) -> ["elsewhere", B] end).
 
-%% report §8.7, §11.2: a node reads every module of its load path at its
-%% start, and is refused where one of them needs a module the path lacks,
-%% the refusal naming the module and the one that needs it and, after a
-%% semicolon, the rule, a bare node's among them; the same program run as
-%% no node loads only what it uses, and runs; and where the program's own
-%% reach lacks the module, its load comes first, and the refusal is `ern
-%% run`'s alone, a node's or not. A regression test, written after the fix:
+%% report §8.7, §11.2: a node started with `--config-dir` reads every
+%% module of its load path at its start, and is refused where one of them
+%% needs a module the path lacks, the refusal naming the module and the one
+%% that needs it and, after a semicolon, the rule, a bare node's among
+%% them; the same program run without `--config-dir` loads only what it
+%% uses, and runs; and where the program's own reach lacks the module, its
+%% load comes first, and the refusal is `ern run`'s alone, with
+%% `--config-dir` or without it. A regression test, written after the fix:
 %% the refusal named neither the module that needed it nor the rule; the
 %% program's own text written before the code, which gave it the rule
 missing_module_test_() ->
@@ -563,7 +564,7 @@ missing_module(Base) ->
     Old = filename:join(Build, "old.erc"),
     Run = fun(Words) -> finished([?ERN, " run ", Words, " 2>&1"]) end,
     Missing = "ern run: no module Extra, which User uses, on the load path",
-    Rule = "; a node reads every module of its load path",
+    Rule = "; a node started with --config-dir reads every module of its load path",
     ?assertEqual({0, "ran\n"}, Run(Main)),
     ?assertEqual({1, Missing ++ Rule ++ "\n"}, Run(["--config-dir ", Lone, " ", Main])),
     Bare = ern_harness:made(Base, "bare", 0),
@@ -574,13 +575,14 @@ missing_module(Base) ->
     [?assertNot(filelib:is_regular(filename:join(Node, "ernest.pid"))) || Node <- [Lone, Bare]].
 
 %% report §11.2, §8.7: a file at a module's path that holds another module
-%% is refused before anything runs, and a node, which reads every module of
-%% its load path, names the file and the module it holds, not the module
-%% missing at the path of the one it holds, with a node's advice: a build
-%% root under the program's root where the file's path ends in the
-%% segments of the module it holds, as guide/deployment.md's section 1.3
-%% quotes it, and the removal alone where it does not; the same program run
-%% as no node does not read the file, and runs. A regression test, written
+%% is refused before anything runs, and a node started with
+%% `--config-dir`, which reads every module of its load path, names the
+%% file and the module it holds, not the module missing at the path of the
+%% one it holds, with a node's advice: a build root under the program's
+%% root where the file's path ends in the segments of the module it holds,
+%% as guide/deployment.md's section 1.3 quotes it, and the removal alone
+%% where it does not; the same program run without `--config-dir` does not
+%% read the file, and runs. A regression test, written
 %% after the fix (the release review found the node saying the
 %% module the file holds was not on the load path)
 misplaced_module_test_() ->
@@ -699,12 +701,13 @@ unopened_load_path(Base) ->
     ?assertEqual({1, "ern run: " ++ ern_build:shown(Pipe) ++ ": is no regular file\n"}, Run()),
     ?assertNot(filelib:is_regular(filename:join(Lone, "ernest.pid"))).
 
-%% report §11.2, §8.7: a node, which reads every module of its load path,
-%% refuses before anything runs a program whose root holds a current
-%% compiled form of a program's Ansi, which hides the library Ansi that the
-%% library Markdown uses, though the program uses no library, naming the form
-%% found; so does a bare node whose `--load-path` root holds it. The same
-%% program run as no node does not read the form, and runs. A regression
+%% report §11.2, §8.7: a node started with `--config-dir`, which reads
+%% every module of its load path, refuses before anything runs a program
+%% whose root holds a current compiled form of a program's Ansi, which
+%% hides the library Ansi that the library Markdown uses, though the
+%% program uses no library, naming the form found; so does a bare node
+%% whose `--load-path` root holds it. The same program run without
+%% `--config-dir` does not read the form, and runs. A regression
 %% test, written after the code; it does not cover a form a node finds
 %% under `--libs-dir`, nor `ern test` or `ern shell` given `--config-dir`
 hiding_a_library_test_() ->
@@ -2298,12 +2301,13 @@ carrier_not_started_tells(Base) ->
                  "ern run: the node did not start: its listen address 127.0.0.1:"
                  ++ integer_to_list(Port) ++ " is in use\n", unstamped(Said)).
 
-%% report §8.6: a node detects no deadlock, since it can be reached from
-%% outside: a node that waits for a message that never comes waits, where
-%% the same program run as no node faults; termination ends it. That the
-%% node does not fault is shown by its not ending, as a deadlock's fault
-%% would end it, within three times what the program took to fault as no
-%% node (the log's *The Carrier*), the one wait here a time, since an
+%% report §8.6: a node started with `--config-dir` detects no deadlock,
+%% since it can be reached from outside: such a node that waits for a
+%% message that never comes waits, where the same program run without
+%% `--config-dir` faults; termination ends it. That the node does not fault
+%% is shown by its not ending, as a deadlock's fault would end it, within
+%% three times what the program took to fault without `--config-dir` (the
+%% log's *The Carrier*), the one wait here a time, since an
 %% absence shows itself by nothing else
 no_deadlock_test_() ->
     ern_harness:nodes_test({waits, 6}, fun no_deadlock/1).
@@ -4092,10 +4096,11 @@ stalled_runs() ->
     [{Kind, Stream} || Kind <- [plain, node], Stream <- [err, out]].
 
 %% Check run on a run of held_writer/1, Program, given Stream and Ending
-%% (held_run/5), whose end waits for its subscriber, plain or a node as
-%% Kind says, from a directory of its own under Base, given the run's port
-%% and the program's connection; the holder of the stalled stream and the
-%% run closed after, however Check ended. One step beside Check's.
+%% (held_run/5), whose end waits for its subscriber, plain or with
+%% `--config-dir` as Kind says, from a directory of its own under Base,
+%% given the run's port and the program's connection; the holder of the
+%% stalled stream and the run closed after, however Check ended. One step
+%% beside Check's.
 waited_run(Base, Kind, Program, Stream, Ending, Check) ->
     Dir = filename:join(Base, atom_to_list(Kind) ++ "_" ++ atom_to_list(Stream)),
     Options = case Kind of
@@ -4294,8 +4299,8 @@ unwatched_host(Base) ->
     {1, Said} = finished(["LD_PRELOAD=", Shim, " ", ?ERN, " run --config-dir ", A, " ",
                           filename:join(Root, "ran.erc"), " 2>&1"]),
     Host = string:trim(os:cmd("uname -s")) ++ " " ++ string:trim(os:cmd("uname -r")),
-    ?assertEqual("ern run: a node needs pidfd_open, of Linux 5.3 and later, which this host, "
-                 ++ Host ++ ", does not have\n", Said),
+    ?assertEqual("ern run: a node started with --config-dir needs pidfd_open, of Linux 5.3"
+                 " and later, which this host, " ++ Host ++ ", does not have\n", Said),
     ern_deployment_tests:cataloged(Said, "7", "needs pidfd_open",
                                    [{"Linux 4.15.0-213-generic", Host}]),
     ?assertNot(filelib:is_file(filename:join(A, "ernest.pid"))).
@@ -5964,14 +5969,15 @@ attach_unanswered(Base) ->
     ern_deployment_tests:cataloged(Err, "5", "did not answer in time", [{"b", "node"}]),
     ern_harness:stop(Node, WaitNode).
 
-%% report §11.2, Appendix E.21, E.27, §8.3: on a shell that is a node,
-%% `Process.peer` answers None for a process of the node and the peer's name
-%% for one a spawn placed on that peer; a call without limit to that process
-%% is listed by `:processes` with its callee as a process of the peer, and a
-%% wait for a peer's utilization, a spawn's and a find's, the peer's gateway
-%% suspended so that no answer comes, each with no callee and its limit. The
-%% listing is asked twice, since the first may meet the host's work in each
-%% process as the input before it is let go (ern_shell_tests' listed/3).
+%% report §11.2, Appendix E.21, E.27, §8.3: on a shell started with
+%% `--config-dir`, `Process.peer` answers None for a process of the node and
+%% the peer's name for one a spawn placed on that peer; a call without limit
+%% to that process is listed by `:processes` with its callee as a process of
+%% the peer, and a wait for a peer's utilization, a spawn's and a find's,
+%% the peer's gateway suspended so that no answer comes, each with no callee
+%% and its limit. The listing is asked twice, since the first may meet the
+%% host's work in each process as the input before it is let go
+%% (ern_shell_tests' listed/3).
 %%
 %% Report Appendix E.1, §8.3: the address of the process on the peer, and
 %% that process, print the peer's name before the number, and the shell's
@@ -6705,8 +6711,8 @@ attached_local_files(Base) ->
 %% has not loaded, its source at the operator's source root first: Greeter's
 %% form uses Helper, which has a source there alone, and the load answers a
 %% line for the source and one for the form. The form comes to the load
-%% path after the node's start, since a node reads every module of its load
-%% path at its start (§8.7).
+%% path after the node's start, since a node started with `--config-dir`
+%% reads every module of its load path at its start (§8.7).
 %%
 %% A regression test, written after the code and run against the code
 %% before it, where it failed: Helper was looked for on the node's load path
@@ -7605,15 +7611,15 @@ relay(Base) ->
      || Err <- [ErrB, ErrC1, ErrC2], Part <- ["could not take", "this node does not have",
                                                "no longer holds"]].
 
-%% report §8.7, §11.2, §6.10, §10: a fix from a shell that is a node over
-%% the old build. The shell loads the module with its leaf changed, and
-%% spawns on a node of the old build the last of the leaf's callers: the
-%% spawn crosses the leaf and the callers whose hashes changed with it,
-%% which the node compiles into one unit of its own, and nothing the node
-%% holds. The fixed leaf raises there, and its fault's trace shows each
-%% changed definition's frame by its name and the sender's line, the
-%% lambda's by its definition's, and the frame of the function no fix
-%% changed, which the node held, by its build's line (Appendix E.21,
+%% report §8.7, §11.2, §6.10, §10: a fix from a shell started with
+%% `--config-dir` over the old build. The shell loads the module with its
+%% leaf changed, and spawns on a node of the old build the last of the
+%% leaf's callers: the spawn crosses the leaf and the callers whose hashes
+%% changed with it, which the node compiles into one unit of its own, and
+%% nothing the node holds. The fixed leaf raises there, and its fault's
+%% trace shows each changed definition's frame by its name and the sender's
+%% line, the lambda's by its definition's, and the frame of the function no
+%% fix changed, which the node held, by its build's line (Appendix E.21,
 %% §11.2). A regression test, written after the code; which definitions
 %% cross exactly is ern_exchange_tests' received_whole_test's, and the
 %% costs of a fix's callers ern_code_costs' (make bench)
@@ -8041,16 +8047,16 @@ typed_shells(Base, {First, Second}, Typed) ->
     {InputTwo, WaitTwo} = ern_harness:shell_started(Two, Root),
     {{One, InputOne, WaitOne}, {Two, InputTwo, WaitTwo}}.
 
-%% report §11.2, §8.7, Appendix E.27: a shell that is a node computes on a
-%% peer as a program does: a function declared at its prompt has a hash,
-%% which the peer, a shell whose session declared a function of the same
-%% text, does not hold, since the form of each session's namespace carries
-%% its node's key (Appendix H), so it crosses with the compute; so do a
-%% lambda typed at the prompt and a function declared at the desk's prompt
-%% alone, the desk answering the reach from the forms it keeps beside the
-%% input's code and sending them, and the peer, having verified them,
-%% compiles and runs them, answering their values, which the shell prints
-%% at their type.
+%% report §11.2, §8.7, Appendix E.27: a shell started with `--config-dir`
+%% computes on a peer as a program does: a function declared at its prompt
+%% has a hash, which the peer, a shell whose session declared a function of
+%% the same text, does not hold, since the form of each session's namespace
+%% carries its node's key (Appendix H), so it crosses with the compute; so
+%% do a lambda typed at the prompt and a function declared at the desk's
+%% prompt alone, the desk answering the reach from the forms it keeps
+%% beside the input's code and sending them, and the peer, having verified
+%% them, compiles and runs them, answering their values, which the shell
+%% prints at their type.
 %%
 %% A type the desk declares crosses with a function spawned on the worker,
 %% whose check's cause names it whole from the root, as its trace names the
@@ -8093,16 +8099,17 @@ shell_compute(Base) ->
     ?assertEqual(nomatch, string:find(OutWorker, "was not loaded")),
     ?assertEqual(nomatch, string:find(OutWorker, "$Session1@")).
 
-%% report §11.2, §6.5, §8.7: an input that builds a function value keeps its
-%% code while the session runs, since the function may be held anywhere: a
-%% shell that is a node offers as a service an adapted address made at the
-%% prompt, whose function the input built and the runtime's offers hold, and
-%% a peer's message, of a type of a module both load, reaches the service
-%% through it after many inputs more. A regression test, written after the
-%% fix (the log's *MVP 3.1 Read*): the input's module was let go once its
-%% answer was in, and the message's delivery faulted with the host's
-%% `undef`; the type a module's since two nodes' sessions declare two (the
-%% log's *Sites, Sessions and Their Names*)
+%% report §11.2, §6.5, §8.7: an input that builds a function value keeps
+%% its code while the session runs, since the function may be held
+%% anywhere: a shell started with `--config-dir` offers as a service an
+%% adapted address made at the prompt, whose function the input built and
+%% the runtime's offers hold, and a peer's message, of a type of a module
+%% both load, reaches the service through it after many inputs more. A
+%% regression test, written after the fix (the log's *MVP 3.1 Read*): the
+%% input's module was let go once its answer was in, and the message's
+%% delivery faulted with the host's `undef`; the type a module's since two
+%% nodes' sessions declare two (the log's *Sites, Sessions and Their
+%% Names*)
 shell_offered_adapted_test_() ->
     ern_harness:nodes_test({waits, 6}, fun shell_offered_adapted/1).
 
@@ -8145,14 +8152,14 @@ shell_offered_adapted(Base) ->
     {OutA, ErrA} = ern_harness:said(A),
     [?assertEqual(nomatch, string:find(Text, "undef")) || Text <- [OutA, ErrA]].
 
-%% report §11.2, §8.7, Appendix E.21: a shell that is a node writes a
-%% fault's line as `ern run` writes one, the peer whose spawn started the
-%% process after the cause, which the FaultReport's `spawnedBy` names. A
-%% regression test, written after the code (the log's *MVP 3.1 Read*): the
-%% shell's line named the spawner's site alone. A shell in line mode reports
-%% a fault before its next prompt, so the shell that faulted is given inputs
-%% until the line comes (fault_line/3). A local fault's report, which names
-%% no peer, is ern_rt_tests' fault_reports_test's
+%% report §11.2, §8.7, Appendix E.21: a shell started with `--config-dir`
+%% writes a fault's line as `ern run` writes one, the peer whose spawn
+%% started the process after the cause, which the FaultReport's `spawnedBy`
+%% names. A regression test, written after the code (the log's *MVP 3.1
+%% Read*): the shell's line named the spawner's site alone. A shell in line
+%% mode reports a fault before its next prompt, so the shell that faulted
+%% is given inputs until the line comes (fault_line/3). A local fault's
+%% report, which names no peer, is ern_rt_tests' fault_reports_test's
 shell_peer_fault_test_() ->
     ern_harness:nodes_test({waits, 6}, fun shell_peer_fault/1).
 
@@ -8208,13 +8215,13 @@ store_and_desk_shell(Base, Root, Source) ->
     ern_harness:prints(Desk, ?SPAWNED),
     {{Store, StoreInput, WaitStore}, {Desk, DeskInput, WaitDesk}}.
 
-%% report §11.2, §8.7: a shell that is a node loads a module, and a peer
-%% of the build that holds the module spawns a function of it there by its
-%% hash, the value of the binding its reach names found, as on a node that
-%% runs a program; a function typed at the shell has a hash and no peer
-%% holds it, so a spawn of it carries its form to the peer, which compiles
-%% it and starts it. Written after the code: a peer found no value of a
-%% binding the shell's load had evaluated
+%% report §11.2, §8.7: a shell started with `--config-dir` loads a module,
+%% and a peer of the build that holds the module spawns a function of it
+%% there by its hash, the value of the binding its reach names found, as on
+%% a node that runs a program; a function typed at the shell has a hash and
+%% no peer holds it, so a spawn of it carries its form to the peer, which
+%% compiles it and starts it. Written after the code: a peer found no value
+%% of a binding the shell's load had evaluated
 shell_node_test_() ->
     ern_harness:nodes_test({waits, 9}, fun shell_node/1).
 
@@ -8268,16 +8275,17 @@ shell_node(Base) ->
     ern_harness:has(DeskOut, "Greet, from " ++ ern_build:shown(filename:join(Root, "greet.erc"))),
     ?assertEqual(nomatch, string:find(StoreErr, "was not loaded")).
 
-%% report §8.7, §11.2: a shell that is a node over a build answers a peer
-%% from the latest unit whose bindings have their values, as the session
-%% uses it. Before anything is loaded the build's unit, read at the node's
-%% start and never evaluated, answers no peer whose function's reach names a
-%% binding: the spawn is NotLoaded and the node says the binding has no
-%% value here, which is true. After `:load` of the module's source, changed
-%% in another function, the same spawn runs in the session's unit, its
-%% service the session's. After a `:reload` that leaves the service binding
-%% unchanged, evaluated again and so a service of its own, a peer's spawn
-%% sends to the new version's service, which the session sends to next.
+%% report §8.7, §11.2: a shell started with `--config-dir` over a build
+%% answers a peer from the latest unit whose bindings have their values, as
+%% the session uses it. Before anything is loaded the build's unit, read at
+%% the node's start and never evaluated, answers no peer whose function's
+%% reach names a binding: the spawn is NotLoaded and the node says the
+%% binding has no value here, which is true. After `:load` of the module's
+%% source, changed in another function, the same spawn runs in the
+%% session's unit, its service the session's. After a `:reload` that leaves
+%% the service binding unchanged, evaluated again and so a service of its
+%% own, a peer's spawn sends to the new version's service, which the
+%% session sends to next.
 %%
 %% A regression test, written after the fix (the log's *MVP 3.1 Read*): the
 %% table answered the first unit loaded, so the spawn after the `:load` was
@@ -8378,18 +8386,18 @@ shell_node_versions(Base) ->
                     " Greet.greeter has no value here"),
     ?assertEqual(1, length(string:split(DeskOut ++ DeskErr, "has no value here", all)) - 1).
 
-%% report §8.7, §11.2: a shell that is a node over a build answers a peer's
-%% spawn of a build function only where every binding its reach names has
-%% its value as its code reads it. The build's caller calls the build's
-%% greeter, which the session never evaluated, though it loaded a changed
-%% greeter from source, which holds the binding under one identity: the
-%% spawn is NotLoaded, the node saying the binding has no value here, true
-%% of the code that would run. Once the session has loaded the caller from
-%% source too, compiled against its greeter, the spawn runs there. A
-%% regression test, written after the fix, found on reading back a fix of
-%% the log's *MVP 3.1 Read*: the binding was found by its identity in the
-%% session's greeter, the build's caller ran, and its process faulted, the
-%% binding read in the build's greeter having no value
+%% report §8.7, §11.2: a shell started with `--config-dir` over a build
+%% answers a peer's spawn of a build function only where every binding its
+%% reach names has its value as its code reads it. The build's caller calls
+%% the build's greeter, which the session never evaluated, though it loaded
+%% a changed greeter from source, which holds the binding under one
+%% identity: the spawn is NotLoaded, the node saying the binding has no
+%% value here, true of the code that would run. Once the session has loaded
+%% the caller from source too, compiled against its greeter, the spawn runs
+%% there. A regression test, written after the fix, found on reading back a
+%% fix of the log's *MVP 3.1 Read*: the binding was found by its identity
+%% in the session's greeter, the build's caller ran, and its process
+%% faulted, the binding read in the build's greeter having no value
 shell_node_reach_test_() ->
     ern_harness:nodes_test({waits, 11}, fun shell_node_reach/1).
 
@@ -8466,15 +8474,15 @@ shell_node_reach(Base) ->
                     " Greet.greeting has no value here"),
     [?assertEqual(nomatch, string:find(Text, "fault")) || Text <- [DeskOut, DeskErr]].
 
-%% report §11.2, §6.9, §8.7: on a shell that is a node over a build, a
-%% refused `:load` that evaluated a unit of the build, which the node held
-%% and the session had not evaluated, kills the process that unit's binding
-%% spawned and names it, and leaves the unit as it was before the load: a
-%% peer's spawn of its function is NotLoaded, its binding without its value
-%% here, before the load and after it alike. A regression test, written
-%% after the fix (the log's *MVP 3.1 Read*): the process ran on unnamed,
-%% since it ran no code the load brought, while the load erased the unit's
-%% values
+%% report §11.2, §6.9, §8.7: on a shell started with `--config-dir` over a
+%% build, a refused `:load` that evaluated a unit of the build, which the
+%% node held and the session had not evaluated, kills the process that
+%% unit's binding spawned and names it, and leaves the unit as it was
+%% before the load: a peer's spawn of its function is NotLoaded, its
+%% binding without its value here, before the load and after it alike. A
+%% regression test, written after the fix (the log's *MVP 3.1 Read*): the
+%% process ran on unnamed, since it ran no code the load brought, while the
+%% load erased the unit's values
 refused_build_load_test_() ->
     ern_harness:nodes_test({waits, 11}, fun refused_build_load/1).
 
@@ -9501,13 +9509,13 @@ pick(Base) ->
     [ern_harness:has(AloneOut, Line) || Line <- ["no peer: Left(Io.NotListed)",
                                                  "no utilization: []"]].
 
-%% report §8.7, §11.2, Appendix E.23, Appendix G.6, G.7: a program's own test
-%% of two nodes, `ern test --config-dir a` as a node. The harness makes two
-%% directories as `ern config` makes them, `a` listening and listing `b`
-%% under the service `pair`, and says in `pair.json` the port `b` listens on
-%% and the load path `a` runs with; the test, in Ernest, writes `b`'s
-%% `ernest.conf` listing `a`, starts `b` with `Os` on the same build, finds
-%% and calls what it offers, and ends it with `ern stop`.
+%% report §8.7, §11.2, Appendix E.23, Appendix G.6, G.7: a program's own
+%% test of two nodes, one of them `ern test --config-dir a`. The harness
+%% makes two directories as `ern config` makes them, `a` listening and
+%% listing `b` under the service `pair`, and says in `pair.json` the port
+%% `b` listens on and the load path `a` runs with; the test, in Ernest,
+%% writes `b`'s `ernest.conf` listing `a`, starts `b` with `Os` on the same
+%% build, finds and calls what it offers, and ends it with `ern stop`.
 %%
 %% A second test starts `b` with `Os` on a second build, whose `Msg` has
 %% another constructor (second_build/1), and finds `OtherType` at its

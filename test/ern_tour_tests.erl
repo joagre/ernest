@@ -56,20 +56,20 @@
 -record(tour, {base, ports, foo, bar, wait_foo, wait_bar, shell, attached, computes}).
 
 %%
-%% Chapter 1, a shell that is no node
+%% Chapter 1, a shell started without --config-dir
 %%
 
 %% tour/README.md's chapter 1; report §6.1, §6.2, §6.6, §11.2, §11.5: the
 %% counter, the program the chapter shows whole, written into the reader's
-%% directory and loaded at a shell that is no node, a process spawned on
-%% its loop, a send, a call that answers 5, a send of a String refused at
-%% the prompt with the input's line and a caret under the argument, and a
-%% function declared to receive a String refused for its call of `count`,
-%% its declared mailbox type marked; the shell ends at `:quit` with status
-%% 0. It does not cover the shell at a terminal, whose colors the tour does
-%% not show. Its limit is the sum of its nine waits, each bounded by the
-%% harness's time for one wait: the start, six inputs, the end and what the
-%% shell said
+%% directory and loaded at a shell started without `--config-dir`, a
+%% process spawned on its loop, a send, a call that answers 5, a send of a
+%% String refused at the prompt with the input's line and a caret under the
+%% argument, and a function declared to receive a String refused for its
+%% call of `count`, its declared mailbox type marked; the shell ends at
+%% `:quit` with status 0. It does not cover the shell at a terminal, whose
+%% colors the tour does not show. Its limit is the sum of its nine waits,
+%% each bounded by the harness's time for one wait: the start, six inputs,
+%% the end and what the shell said
 chapter_1_test_() ->
     ern_harness:nodes_test({waits, 9}, fun chapter_1/1).
 
@@ -83,12 +83,13 @@ chapter_1(Base) ->
 %% §4.7, §12.3, §8.4: `erlang:system_info/1` declared to answer a String,
 %% which it does not, faults its caller as the answer arrives, the cause
 %% naming the function and the type. The declaration is typed at a shell
-%% that is no node and the call made there, where the tour's would be
-%% made on a peer by a compute. It does not cover the compute, whose fault
-%% the caller's node reports beneath the trace that crossed with it, nor
-%% the input's own trace beneath its fault's line (report §11.2), whose
-%% frames it takes as frames and does not read. Its limit is the sum of its
-%% five waits: the start, two inputs, the end and what the shell said
+%% started without `--config-dir` and the call made there, where the tour's
+%% would be made on a peer by a compute. It does not cover the compute,
+%% whose fault the caller's node reports beneath the trace that crossed
+%% with it, nor the input's own trace beneath its fault's line (report
+%% §11.2), whose frames it takes as frames and does not read. Its limit is
+%% the sum of its five waits: the start, two inputs, the end and what the
+%% shell said
 told_boundary_test_() ->
     ern_harness:nodes_test({waits, 5}, fun told_boundary/1).
 

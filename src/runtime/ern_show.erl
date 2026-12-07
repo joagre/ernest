@@ -124,7 +124,8 @@ address(Address) ->
 %% node, after the name of its node where that is another: the name this
 %% node's configuration lists the peer under, as it stands there (§8.3), or
 %% the digest of the node's key where it lists none, a peer a reload
-%% removed among them (§12.5). A program that is no node lists none.
+%% removed among them (§12.5). A node started without `--config-dir` lists
+%% none.
 identity(Kind, Pid) ->
     ["<", Kind, ".", node_named(node(Pid)), number(Pid), ">"].
 

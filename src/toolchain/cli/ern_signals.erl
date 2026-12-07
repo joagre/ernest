@@ -1,9 +1,9 @@
 %% Report §8.6, §12.4: the host's termination and hangup end the program as the
 %% end of its entry process does, and the runtime prints nothing of its own
-%% about them; report §8.7: for a node, hangup is a reload. A callback
-%% module of OTP's erl_signal_server, in place of its default handler, which
-%% stops the node with status 0 on a termination and ignores a hangup; not
-%% a process of the toolchain's own (docs/code_style.md).
+%% about them; report §8.7: for a node started with `--config-dir`, hangup is a
+%% reload. A callback module of OTP's erl_signal_server, in place of its default
+%% handler, which stops the node with status 0 on a termination and ignores a
+%% hangup; not a process of the toolchain's own (docs/code_style.md).
 -module(ern_signals).
 -behaviour(gen_event).
 

@@ -29,8 +29,8 @@
 
 %% report §8.1, §8.6, §11.1, §11.2, and per program: §6.4 (pingpong),
 %% §6.6 (counter), §6.10 (upgrade), §5.10 (patterns), §5.5 (kv_parser),
-%% §4.4 (stack), §8.7 and Appendix E.27 (remote_counter, run alone,
-%% which is no node, its find answering NotListed); remote_counter is
+%% §4.4 (stack), §8.7 and Appendix E.27 (remote_counter, run without
+%% `--config-dir`, its find answering NotListed); remote_counter is
 %% a regression test written with it
 %% Each program is compiled and run apart from the others, so they run in
 %% parallel.
@@ -195,8 +195,8 @@ word_frequency() ->
 
 %% report §6.10, §8.7, §11.1, Appendix E.28: the upgrade example's two
 %% builds of one module, each built as a directory, as its first comment
-%% builds it; the second, run alone, which is no node, moves a counter of
-%% its own and has no peer. The first is a node's counter, which
+%% builds it; the second, run without `--config-dir`, has no peer and
+%% moves a counter of its own. The first is a node's counter, which
 %% ern_deployment_tests runs beside the second's tool. A regression test,
 %% written with the example. Its steps: the two builds and the run.
 upgrade_example_test_() ->

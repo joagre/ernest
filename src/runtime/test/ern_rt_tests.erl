@@ -3902,9 +3902,9 @@ system_call_is_no_deadlock_test() ->
                        end, <<"main">>, #{stdout => Write})).
 
 %% report §8.7, §12.6, §6.9: a kill of a process of another node is a frame to
-%% that node's gateway, which vanishes as a send does where the node cannot
-%% be reached: here a node no connection names, from a program that is no
-%% node. A regression test, written after the code
+%% that node's gateway, which vanishes as a send does where the node cannot be
+%% reached: here a node no connection names, from a program started without
+%% `--config-dir`. A regression test, written after the code
 kill_out_of_reach_vanishes_test() ->
     Far = ern_helpers:far_process(),
     ?assertEqual(ok, ern_rt:run_main(fun() -> 'Unit' = ern_rt:kill(Far) end, <<"main">>,

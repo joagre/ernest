@@ -817,9 +817,9 @@ texts(QualifiedName) ->
 
 %% Report §8.7, §11.2: the row, among one identity's, of the unit that
 %% answers a peer for it. A node holds one identity in several units where
-%% a shell that is a node holds its build's, loaded at its start and never
-%% evaluated, beside the units its loads and its reloads brought, each
-%% evaluated.
+%% a shell started with `--config-dir` holds its build's, loaded at its
+%% start and never evaluated, beside the units its loads and its reloads
+%% brought, each evaluated.
 %%
 %% A function's code reads its own unit's bindings, so the unit that
 %% answers is one whose initializers have run, the latest loaded of them,

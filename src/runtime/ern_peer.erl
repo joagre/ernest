@@ -18,8 +18,8 @@
 %% answers it (ern_gateway).
 %%
 %% A node's peers and services are the carrier's to give (configure/2); a
-%% program that is no node has none. A wait has no upper bound: it is made
-%% against the moment its time ends, in slices the host takes
+%% node started without `--config-dir` has none. A wait has no upper bound:
+%% it is made against the moment its time ends, in slices the host takes
 %% (ern_rt:remaining/1).
 %%
 %% How a node's name gives its key's digest is here (host_of/1, digest/1),
@@ -470,8 +470,8 @@ utilizations() ->
      || Name <- peers(), {Utilization, At, _} <- told_utilization(node_of(Name))].
 
 %% The utilization a peer last told, with its moment and the peer's
-%% interval, or none: none heard, or no table, in a program that is no node
-%% and in an initializer, before the gateway starts.
+%% interval, or none: none heard, or no table, on a node started without
+%% `--config-dir` and in an initializer, before the gateway starts.
 told_utilization(Node) ->
     try ets:lookup(?UTILIZATIONS, Node) of
         [{_, Utilization, At, Interval}] -> [{Utilization, At, Interval}];

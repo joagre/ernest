@@ -10,7 +10,7 @@ What Ernest adds is where the parts meet:
 - **The mailbox in the function's type.** A process's mailbox type is part of its function's type, so the compiler checks every send against the mailbox it reaches.
 - **Foreign code is checked, not trusted.** What foreign code answers, sends or passes to a program is checked against the type declared for it, so a wrong value is a fault where it crosses.
 - **A distribution built for a WAN.** A node lists its peers in a file, each by name, public key and address, accepts a connection only from a key it lists, and opens one TLS connection to a peer when it first needs it.
-- **A deadlock of the whole program is found.** A program that is no node, in which every process waits for a message none can send, ends with a fault and a trace under `ern run` and `ern test`, where the host would wait forever.
+- **A deadlock of the whole program is found.** A program started without a configuration directory, in which every process waits for a message none can send, ends with a fault and a trace under `ern run` and `ern test`, where the host would wait forever.
 - **Abstract types and requirements.** A type declared abstract keeps its constructor to its own module, so the representation can change and no caller knows, and a function generic in a type names what it needs of it.
 - **Little else.** Functions and processes are the whole language, with one way to do each thing.
 
@@ -185,7 +185,7 @@ So a mailbox type holds for messages the host sends to an address the program ga
 
 ### A distribution built for a WAN
 
-A node is Ernest started from a configuration directory, with a program or with none. What passes between two nodes is the host's, Erlang's own distribution with its protocol and its way of finding a peer lost ([the questions](faq.md#what-does-built-for-a-wan-mean)). What is Ernest's is who connects, and when: a node's `ernest.conf` lists the peers it knows, each by a name, a public key and an address, a connection is accepted from a listed key alone, under the name that key gives it, and the one connection to a peer is dialed over TLS when an operation first needs it:
+Every running Ernest program is a node, and one started from a configuration directory, with a program or with none, has peers. What passes between two nodes is the host's, Erlang's own distribution with its protocol and its way of finding a peer lost ([the questions](faq.md#what-does-built-for-a-wan-mean)). What is Ernest's is who connects, and when: a node's `ernest.conf` lists the peers it knows, each by a name, a public key and an address, a connection is accepted from a listed key alone, under the name that key gives it, and the one connection to a peer is dialed over TLS when an operation first needs it:
 
 ```json
 {

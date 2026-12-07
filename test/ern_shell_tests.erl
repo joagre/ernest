@@ -404,8 +404,8 @@ startup() ->
     Home = ern_helpers:tmp("ern_home_"),
     Node = ern_helpers:tmp("ern_node_"),
     ok = filelib:ensure_path(filename:join(Home, ".ernest")),
-    %% report §8.3, §11.2: `--config-dir` makes the shell a node, so it
-    %% names a configuration directory `ern config` made
+    %% report §8.3, §11.2: `--config-dir` gives the shell its key and peers,
+    %% so it names a configuration directory `ern config` made
     node_dir(filename:join(Node, ".ernest")),
     startup_file(filename:join([Home, ".ernest", "startup"]),
                  "let greeting = \"from the user file\"\nlet shared = 1\n"),
@@ -436,9 +436,9 @@ startup() ->
 %% UTF-8 is said and not run. A regression test: each was printed bare, and
 %% the file was read as empty; `:type`'s diagnostic was named as though
 %% typed at the prompt, and `:load`'s refusal bare, and `:type`'s excerpt
-%% now places its argument after the command; the startup file is a
-%% node's, whose `:load` is any shell's. The site a regression test (the
-%% log's *Sites, Sessions and Their Names*)
+%% now places its argument after the command; the startup file is the
+%% configuration directory's, whose `:load` is any shell's. The site a
+%% regression test (the log's *Sites, Sessions and Their Names*)
 startup_failures_named_test_() ->
     ern_harness:counted_test({waits, 2}, fun startup_failures_named/0).
 
@@ -6943,15 +6943,15 @@ doc_lowercase_name() ->
                   "    list : List(Int)\n">>),
     lacks(Output, <<"module List">>).
 
-%% report §11.2, §8.7: `:load` and `:reload` work in a shell that is a node
-%% as in any, and a name of a module it has not loaded is answered with the
-%% `:load` that puts it in scope; a function typed at it is the shell's own,
-%% which a peer the node does not list answers NotListed; and a service at
-%% a type the session declares, among a type's arguments too, is made. A
-%% regression test of the refusals the shell once made of them; NotLoaded
-%% on a peer, and a service at a session type that names it by its hash, so
-%% that another shell node finds it, are the real nodes'
-%% (test/ern_nodes_tests.erl, shell_node and shell_service)
+%% report §11.2, §8.7: `:load` and `:reload` work in a shell started with
+%% `--config-dir` as in any, and a name of a module it has not loaded is
+%% answered with the `:load` that puts it in scope; a function typed at it
+%% is the shell's own, which a peer the node does not list answers
+%% NotListed; and a service at a type the session declares, among a type's
+%% arguments too, is made. A regression test of the refusals the shell once
+%% made of them; NotLoaded on a peer, and a service at a session type that
+%% names it by its hash, so that another shell node finds it, are the real
+%% nodes' (test/ern_nodes_tests.erl, shell_node and shell_service)
 node_shell_test_() ->
     ern_harness:counted_test({waits, 1}, fun node_shell/0).
 
@@ -7724,9 +7724,10 @@ compiled_beside_another() ->
     {ValueAt, _} = binary:match(Output, <<"1 : Int\n">>),
     ?assert(LoadedAt < ValueAt).
 
-%% report §11.2: in a shell that is no node, a module loaded from its
-%% compiled form whose unit the session holds with other code, a module of
-%% the shell's own, is made a unit of its own from its forms, as on a node.
+%% report §11.2: in a shell started without `--config-dir`, a module loaded
+%% from its compiled form whose unit the session holds with other code, a
+%% module of the shell's own, is made a unit of its own from its forms, as
+%% in one started with it.
 %% Written after the code, which lifted the refusal
 compiled_beside_the_shells_own_test_() ->
     ern_harness:counted_test({waits, 2}, fun compiled_beside_the_shells_own/0).
@@ -9212,7 +9213,7 @@ raw(Command, Steps, Options) ->
     Data.
 
 %% Report §8.3, §11.2: a configuration directory `ern config` made, for a
-%% shell that is a node; it does not listen, so that the shells the tests
+%% shell started with it; it does not listen, so that the shells the tests
 %% start side by side take no port each other wants.
 node_dir(Dir) ->
     _ = ern_node:create(Dir, none, fun(_) -> ok end).

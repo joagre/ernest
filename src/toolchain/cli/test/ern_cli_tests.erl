@@ -3821,7 +3821,8 @@ fault_after_its_case_fails_the_run_test() ->
 %% does not compile fails with the diagnostic's place and message; the
 %% status is 1. A module whose examples all hold passes, status 0. A
 %% regression test, written after the code; it does not cover an example of
-%% a constructor or a field, which counts as its type's, nor a run on a node
+%% a constructor or a field, which counts as its type's, nor a run with
+%% `--config-dir`
 doc_examples_run_test() ->
     Dir = tmp(),
     Documented = fun(Shown) ->
@@ -4007,7 +4008,7 @@ equal_written_the_same_test() ->
 %% with the rule, and run against the wrapper that ran an example at Never,
 %% where each failed with `docExample needs mailbox Rings.Ring, and the
 %% mailbox here is Never`. It does not cover an example whose mailbox type
-%% is process-only, nor a run on a node
+%% is process-only, nor a run with `--config-dir`
 doc_example_mailbox_test() ->
     Dir = tmp(),
     write(Dir, "src/rings.ern",
@@ -4080,14 +4081,13 @@ doc_examples_of_a_directory_test() ->
                  captured()).
 
 %% report §11.2: each doc example runs in an empty directory of its own,
-%% made for it under the directory for temporary files and removed after
-%% it, whether it passed, failed or faulted, and the module's tests run in
-%% the working directory: an example that makes a file passes again on a
-%% second run in the same directory, a second example does not find the
-%% first's file, the working directory holds no example's file after the
-%% runs, and the directory for temporary files holds none of theirs. A
-%% regression test, written after the code; it does not cover a run on a
-%% node
+%% made for it under the directory for temporary files and removed after it,
+%% whether it passed, failed or faulted, and the module's tests run in the
+%% working directory: an example that makes a file passes again on a second
+%% run in the same directory, a second example does not find the first's
+%% file, the working directory holds no example's file after the runs, and
+%% the directory for temporary files holds none of theirs. A regression
+%% test, written after the code; it does not cover a run with `--config-dir`
 doc_example_directory_test() ->
     Dir = tmp(),
     write(Dir, "src/notes.ern",
@@ -4379,7 +4379,7 @@ abstract_constructor_examples_test() ->
 %% saying so. A regression test, written after the code: the examples ran
 %% in the tests' launch, where `Os.workingDirectory` named the run's
 %% directory and the file was left there; it does not cover a directory
-%% that cannot be removed, nor a run on a node
+%% that cannot be removed, nor a run with `--config-dir`
 doc_example_working_directory_test() ->
     Dir = tmp(),
     write(Dir, "src/places.ern",
@@ -4544,7 +4544,7 @@ doc_example_initializers_test() ->
 %% module's run, with no line for the example and none after it, and the
 %% kill printed `killed`; it does not cover a signal or a stream that can
 %% no longer be written during an example's launch, which end the module's
-%% run, nor a run on a node
+%% run, nor a run with `--config-dir`
 doc_example_program_ends_test() ->
     Dir = tmp(),
     write(Dir, "src/configs.ern",
@@ -4848,10 +4848,10 @@ member_example_named_by_heading_test() ->
 
 %% report §11.2: nothing a doc example leaves reaches the next, since each
 %% runs as a program of its own: a process the first left holding an offer
-%% has ended with its program, so the second's offer of the same service
-%% is taken. A regression test, written after the code: the second example
-%% was answered `Left(holder)`, the first's process; it does not cover a
-%% run on a node, whose connections the examples' launches share
+%% has ended with its program, so the second's offer of the same service is
+%% taken. A regression test, written after the code: the second example was
+%% answered `Left(holder)`, the first's process; it does not cover a run
+%% with `--config-dir`, whose connections the examples' launches share
 doc_example_leaves_nothing_test() ->
     Dir = tmp(),
     write(Dir, "src/holds.ern",
@@ -4885,7 +4885,7 @@ doc_example_leaves_nothing_test() ->
 %% as it could before. A regression test, written after the code: the
 %% parent's and the child's examples failed with `unknown name`, the
 %% example being checked against the documented module and those it uses
-%% alone; it does not cover a run on a node
+%% alone; it does not cover a run with `--config-dir`
 doc_example_names_a_module_test() ->
     Dir = tmp(),
     write(Dir, "src/top.ern",
@@ -5860,7 +5860,8 @@ double_dash_test() ->
 %% report §12.5, §11.2: a `--config-dir` after `ern run`'s file is the
 %% program's word, so the launcher's first start, which answers the flags
 %% a node's host boots with, runs no program: parsed as that start parses
-%% it, the job is no node and answers none, the program not run; and
+%% it, the job has no configuration directory and answers none, the
+%% program not run; and
 %% through the launcher the program runs once, with the standard input it
 %% is given. A regression test: the launcher read every word, and the
 %% first start ran the program to its end, its effects made and its input
@@ -8288,7 +8289,7 @@ shell_attach_refused_test() ->
     Dir = tmp(),
     Attach = ["shell", "--config-dir", Dir, "--attach", "b"],
     Refused = [{["shell", "--attach", "b"],
-                "--attach needs --config-dir: the shell attaches from a node of its own"},
+                "--attach needs --config-dir, which lists the peer it names"},
                {Attach ++ ["a.erc"],
                 "a file is not taken with --attach: the node's program runs there, and :load"
                 " loads a module"},
@@ -8389,8 +8390,7 @@ form_refusals_name_the_help_test() ->
                 Help("shell", "--main names the function to spawn from the file the shell loads,"
                               " and no file is given")},
                {["shell", "--attach", "b"],
-                Help("shell", "--attach needs --config-dir: the shell attaches from a node of its"
-                              " own")},
+                Help("shell", "--attach needs --config-dir, which lists the peer it names")},
                {["config"],
                 Help("config", "--config-dir is required: it names the configuration directory")},
                {["config", "--config-dir", Node, "x"],
@@ -8835,11 +8835,11 @@ misplaced_module_test() ->
     ?assertEqual(1, ern(["run", Dir ++ "/build/http.erc"])),
     ?assertEqual(1, ern(["run", Dir ++ "/build/nothing.erc"])).
 
-%% report §12.5, §11.2: a run given `--config-dir` is a node, whose host the
-%% launcher boots with the carrier's flags; a host booted otherwise, as a
-%% test runs `ern` within its own, is refused, and so is a directory whose
-%% `ernest.conf` is refused, before anything runs. A run as a node is
-%% test/ern_nodes_tests.erl's
+%% report §12.5, §11.2: a run given `--config-dir` has a configuration
+%% directory, a key and peers, and its host the launcher boots with the
+%% carrier's flags; a host booted otherwise, as a test runs `ern` within its
+%% own, is refused, and so is a directory whose `ernest.conf` is refused,
+%% before anything runs. Such a run is test/ern_nodes_tests.erl's
 node_run_test() ->
     Dir = tmp(),
     ConfigDir = Dir ++ "/node",
@@ -8848,8 +8848,8 @@ node_run_test() ->
     ?assertEqual(0, ern(["build", "--build-root", Dir ++ "/build", Dir ++ "/src"])),
     Program = Dir ++ "/build/hello.erc",
     ?assertEqual(1, ern_err(["run", "--config-dir", ConfigDir, Program])),
-    ?assertMatch({_, _}, said_text(<<"ern run: the host was not started as a node, which ern"
-                                     " does where the command line holds --config-dir">>)),
+    ?assertMatch({_, _}, said_text(<<"ern run: the host's distribution was not started, which"
+                                     " ern starts where the command line holds --config-dir">>)),
     ?assertNot(filelib:is_file(ConfigDir ++ "/ernest.pid")),
     ok = file:write_file(ConfigDir ++ "/ernest.conf", "{"),
     ?assertEqual(1, ern_err(["run", "--config-dir", ConfigDir, Program])),
@@ -9559,10 +9559,10 @@ format_given_paths_test() ->
            end).
 
 %% The lines `ern run`, `ern test` and `ern shell` refuse a node's
-%% directory with, read in a host that was not started as a node, and a
-%% directory of the host's applications that holds two of one name with.
-not_a_node() ->
-    "the host was not started as a node, which ern does where the command line holds"
+%% directory with, read in a host whose distribution was not started, and
+%% a directory of the host's applications that holds two of one name with.
+undistributed() ->
+    "the host's distribution was not started, which ern starts where the command line holds"
         " --config-dir".
 
 two_apps() ->
@@ -9586,7 +9586,7 @@ run_given_paths_test() ->
                                 said(["run", "--load-path", "link/../lib", "given_user.erc"])),
                    ?assertEqual(refusal("run", two_apps()),
                                 said(["run", "--libs-dir", "link/../libs", "given.erc"])),
-                   ?assertEqual(refusal("run", not_a_node()),
+                   ?assertEqual(refusal("run", undistributed()),
                                 said(["run", "--config-dir", "link/../cfg", "given.erc"])),
                    ?assertEqual({0, <<"./a link/../b\n">>},
                                 said(["run", "given_args.erc", "./a", "link/../b"]))
@@ -9626,7 +9626,7 @@ test_given_paths_test() ->
                                 said(["test", "--load-path", "link/../lib", "given_user.erc"])),
                    ?assertEqual(refusal("test", two_apps()),
                                 said(["test", "--libs-dir", "link/../libs", "given.erc"])),
-                   ?assertEqual(refusal("test", not_a_node()),
+                   ?assertEqual(refusal("test", undistributed()),
                                 said(["test", "--config-dir", "link/../cfg", "given.erc"]))
            end),
     linked(fun() ->
@@ -9645,7 +9645,8 @@ test_given_paths_test() ->
 %% them, and refuses one that names nothing so, naming it as resolved,
 %% though the host would open a file through the link before `..`. The
 %% shell itself, which reads a terminal, is not started: each job here is
-%% refused before it starts, by `--main` or by a host that is no node
+%% refused before it starts, by `--main` or by a host booted without the
+%% carrier's flags
 shell_given_paths_test() ->
     Shape = "; an entry point is an exported fn of no parameters whose result is Unit",
     linked(fun() ->
@@ -9657,7 +9658,7 @@ shell_given_paths_test() ->
                                       "none", "given_user.erc"])),
                    ?assertEqual(refusal("shell", two_apps()),
                                 said(["shell", "--libs-dir", "link/../libs", "given.erc"])),
-                   ?assertEqual(refusal("shell", not_a_node()),
+                   ?assertEqual(refusal("shell", undistributed()),
                                 said(["shell", "--source-root", "link/../src", "--config-dir",
                                       "link/../cfg"])),
                    ?assertEqual({'Some', <<"cfg/startup">>}, ern_shell:config_startup()),

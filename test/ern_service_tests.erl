@@ -106,9 +106,10 @@ with_unit(Arguments, Check) ->
     end.
 
 %% The unit the deployment guide's section 1.5 writes, for the checks'
-%% program, which is no node and so has no configuration directory to
-%% name nor reload, and one line more, which notes how each run ended: the
-%% manager's result, how the process ended, and its status or its signal.
+%% program, which is started without `--config-dir` and so has no
+%% configuration directory to name nor reload, and one line more, which
+%% notes how each run ended: the manager's result, how the process ended,
+%% and its status or its signal.
 unit(Arguments, Ended) ->
     ["[Unit]\n"
      "Description=Ernest's service check\n"

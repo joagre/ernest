@@ -438,7 +438,7 @@ The namespace of a library of the toolchain's own (Appendix G) is not taken. A p
 
 A program's module whose namespace is that of a library's module on which a module the job takes depends, a library's or a named package's, is refused where a job compiles it, where a run, a session or a node takes it compiled (§11.1, §11.2), and where `Code.load` loads it (Appendix E.28), and a run that finds it for a library's module compiled against the library's is refused (§11.2).
 
-The modules a job takes are those it is given and each module they depend on, for `ern build` and `ern doc` as for a run; a session takes every library and every named package on its load path, and a node its whole load path, every module of which it loads at its start (§8.7): a program's `ansi.ern` that `ern build` and `ern run` take is refused at a node's start, since `Markdown` uses `Ansi`. A shell given a file takes a run's modules until its first `:load` or `:reload`.
+The modules a job takes are those it is given and each module they depend on, for `ern build` and `ern doc` as for a run; a session takes every library and every named package on its load path, and a node started with `--config-dir` its whole load path, every module of which it loads at its start (§8.7): a program's `ansi.ern` that `ern build` and `ern run` take is refused by `ern run --config-dir`, since `Markdown` uses `Ansi`. A shell given a file takes a run's modules until its first `:load` or `:reload`.
 
 ```ernest-fragment
 // net/http.ern
@@ -1037,7 +1037,7 @@ What standard output and standard error, standard input and the terminal do, the
 
 ### 8.3 Peers
 
-A *node* is one running runtime, and a *peer* is another node this one knows by name. A node is a program started with `--config-dir` (§11.2): its configuration directory holds its own key, by which nodes authenticate each other (§8.7), and `ernest.conf`, which lists its peers (§12.5, Appendix C). A program started without `--config-dir` is no node, has no peers and listens to nothing.
+A *node* is one running runtime, and a *peer* is another node this one knows by name. A node started with `--config-dir` (§11.2) has a configuration directory, which holds the node's key, by which nodes authenticate each other (§8.7), and `ernest.conf`, which lists its peers (§12.5, Appendix C). A node started without `--config-dir` has no peers and listens to nothing.
 
 The module `Peer` (Appendix E.27) acts on a peer by its listed name: `Peer.spawn(name, f, ms)` and `Peer.spawnMonitored(name, f, wrap, ms)` start a process there as `spawn(f)` and `spawnMonitored(f, wrap)` start one on the running node (§6.2), `Peer.offer` and `Peer.find` offer a service to the node's peers, and find one (§8.7), and `Peer.peers` answers the names of the peers the node lists, in the configuration's order. Nodes of different builds connect on one floor (§8.7).
 
@@ -1089,11 +1089,11 @@ A binding depends on every top-level `let` its initializer names, and on what ev
 
 An initializer runs as a body of mailbox type `Never` (§4.6), whatever the entry process's mailbox type: it receives nothing, and `self()` in it is an `Address(Never)`. A service it spawns runs from then on. The initializers of two modules that do not depend on one another print in no promised order, and within a module they print in the order the initializers run, as above.
 
-An initializer that faults (§7.4) ends the program with that fault before `main` runs. Its fault is reported under the binding, its qualified name and the line it is declared on, as a spawn site is (§6.9): `Init.bad:3 faulted: division by zero`. Which of two independent faulting initializers is reported is unspecified. An initializer that does not terminate prevents the remaining initializers and `main` from running. A node (§8.3) runs its initializers so (§8.7).
+An initializer that faults (§7.4) ends the program with that fault before `main` runs. Its fault is reported under the binding, its qualified name and the line it is declared on, as a spawn site is (§6.9): `Init.bad:3 faulted: division by zero`. Which of two independent faulting initializers is reported is unspecified. An initializer that does not terminate prevents the remaining initializers and `main` from running. What a node started with `--config-dir` (§8.3) does until its initializers have their values is §8.7's.
 
 ### 8.6 Program termination
 
-The program ends when the entry process dies, whatever the reason (§6.9), a fault being reported on the runtime's exit indicator, when any of its processes calls `Os.exit`, which gives the status the runtime exits with (Appendix E.23), when its standard output or standard error can no longer be written or its keys can no longer be read (§12.1), or, on a node, when its carrier cannot start (§12.5). A bare node ends as a program does, but never by its entry process's return (§8.1).
+The program ends when the entry process dies, whatever the reason (§6.9), a fault being reported on the runtime's exit indicator, when any of its processes calls `Os.exit`, which gives the status the runtime exits with (Appendix E.23), when its standard output or standard error can no longer be written or its keys can no longer be read (§12.1), or, on a node started with `--config-dir`, when its carrier cannot start (§12.5). A bare node ends as a program does, but never by its entry process's return (§8.1).
 
 Before it ends by any of these, or by termination, the runtime tells the processes that subscribed with `Os.subscribeTermination` (Appendix E.23): each is sent `wrap(reply)` in its own mailbox type, delivered as a monitor's `Down` is (§6.9), and the end waits until every reply is answered or its subscriber has ended or restarted; nothing of the runtime's own times the wait. The caller of an `Os.exit` that began the end is neither told nor waited for: its subscription ends at the call. A subscriber whose delivery foreign code kills before it arrives is waited for no longer. What the runtime says of the wait is §11.2's.
 
@@ -1103,7 +1103,7 @@ An `Os.exit` once the end has begun ends the program at once, with its status. T
 
 While the end waits, a fault is the process's own, reported as any fault is (§7.3). Once the wait is over, and from the entry process's death where no subscriber waits, a process that faults before it is ended dies with the reason `ProgramEnd` too, and its fault is not reported (§11.2). Until it is ended a process runs on: a call of it on a socket, a listener, a program or an open file that the entry process's death has ended answers `Left(Closed)` (Appendix E.17, E.18, E.23), and what it does next it does. Where a stream can then no longer be written, that ends the program (§12.1), in place of what ended it.
 
-The host's termination, a signal from outside, ends the program the same way, on a node as elsewhere. A hangup is a termination where the program is no node, and a reload on a node (§8.7). What a signal in the host's first fraction of a second does, and what output may be lost, is §12.4's.
+The host's termination, a signal from outside, ends the program the same way, with `--config-dir` or without it. A hangup is a termination on a node started without `--config-dir`, and a reload on one started with it (§8.7). What a signal in the host's first fraction of a second does, and what output may be lost, is §12.4's.
 
 What a node's end is to its peers is §8.7's. A process this program spawned on a peer runs on there.
 
@@ -1111,11 +1111,11 @@ When no forward progress is possible, the entry process faults with `Fault("dead
 
 No progress is possible when every live process waits in `receive` without `after`, in `Address.callForever`, or in `Process.run`, `Test.faults` or `Code.load`, which wait as it does (Appendix E.0 shape rule 8), no message is in flight, no monitor waits on a process the runtime did not start, and no system process, listener, socket or open file (E.17, E.18) holds a timer, a subscription, a pending I/O, or a computation whose completion would deliver a message; a program that `Os.start` or `Os.startTerminal` started counts as such a computation until a read has answered its exit or it has been killed, and a subscription to the program's end as such a subscription (Appendix E.23). The runtime counts a standard library operation as such a computation where the module that implements it says the operation waits.
 
-A process inside foreign code (§8.4) is not waiting; the runtime reads that from the process, and from a crossing back into Ernest code (§8.4), and no foreign call declares it. A function the standard library is given runs as Ernest code, not as foreign code. A node (§8.3) detects no deadlock, and neither does a program while a shell holds the terminal (§11.2). A foreign process the runtime did not start counts as one that may deliver a message only while a monitor of it stands; a call that waits on it (§6.6) is such a monitor. A delivery that foreign code arranges for once its call has returned, by a timer of the host's or by a host process it started that no monitor watches, is not counted. A program whose waits are on such a delivery alone is read as deadlocked.
+A process inside foreign code (§8.4) is not waiting; the runtime reads that from the process, and from a crossing back into Ernest code (§8.4), and no foreign call declares it. A function the standard library is given runs as Ernest code, not as foreign code. A node started with `--config-dir` (§8.3) detects no deadlock, and neither does a program while a shell holds the terminal (§11.2). A foreign process the runtime did not start counts as one that may deliver a message only while a monitor of it stands; a call that waits on it (§6.6) is such a monitor. A delivery that foreign code arranges for once its call has returned, by a timer of the host's or by a host process it started that no monitor watches, is not counted. A program whose waits are on such a delivery alone is read as deadlocked.
 
 ### 8.7 Nodes
 
-A node (§8.3) is identified by its key, which `ern config` makes with a certificate the node signs itself and `ernest.conf`, printing the public key that another node's configuration lists (§11.3). A configuration directory is made for one machine. Two nodes started from copies of one are one node to their peers, and each one's dial ends the other's connection, which the peer says on its standard error each time.
+A node started with `--config-dir` (§8.3) is identified by its key, which `ern config` makes with a certificate the node signs itself and `ernest.conf`, printing the public key that another node's configuration lists (§11.3). A configuration directory is made for one machine. Two nodes started from copies of one are one node to their peers, and each one's dial ends the other's connection, which the peer says on its standard error each time.
 
 **Its configuration.** What `ernest.conf` holds is §12.5's (Appendix C); a node refuses to start on a file that breaks a rule of it, saying which file and which rule.
 
@@ -1125,7 +1125,7 @@ A node (§8.3) is identified by its key, which `ern config` makes with a certifi
 
 A *bare node* is `ern run --config-dir dir` with no `.erc` (§11.2): it holds no definition of a program's, its entry process is as §8.1 says and its initialization as §8.5 says, it listens and takes what its peers spawn and compute on it, which bring their code (**The exchange**), it offers what the processes spawned on it offer, and it ends as §8.6 says; one whose `ernest.conf` has no `listen` is refused at its start, but for the shell's (§11.2).
 
-A node reads every module of its load path at its start, those its program does not use among them, and is refused where one of them uses a module the load path lacks, with §11.2's text. Where its program does not use the module the load path lacks, the text ends with the node's rule: `no module Util, which Old uses, on the load path; a node reads every module of its load path`. It listens and dials only once its initializers have their values (§8.5): a find, a spawn, a compute or a utilization in an initializer answers `Unreachable`.
+A node started with `--config-dir` reads every module of its load path at its start, those its program does not use among them, and is refused where one of them uses a module the load path lacks, with §11.2's text. Where its program does not use the module the load path lacks, the text ends with the node's rule: `no module Util, which Old uses, on the load path; a node started with --config-dir reads every module of its load path`. It listens and dials only once its initializers have their values (§8.5): a find, a spawn, a compute or a utilization in an initializer answers `Unreachable`.
 
 A node that ends is no loss to the peers connected when it begins to stop. Its processes die with `ProgramEnd` and its output is flushed (§8.6); through the flush the node keeps its connections and takes new ones. Once the flush is over, and until its connections have closed, the node *stops*, in order (§12.6): it tells each of those peers that it ends, after what is placed for that peer (**Messages**), a `Down` among it, and waits for the peer's answer, so a peer that has fallen silent holds the node's end until it is lost (**A loss**).
 
@@ -1143,7 +1143,7 @@ Nodes of different builds connect, and what they share they share by hash: a ser
 
 A mutually recursive group is hashed as one, in source order, each member's hash made of the group's hash and its position in it; a lambda's or a local function's identity is its enclosing definition's hash and its position in it. A definition's *identity* is its hash, and a binding's is its qualified name with its definition's hash. A type written whole, `Counter.Msg` or `Optional(Counter.Msg)`, has a hash too, that of its canonical form, in which a type a program declares, but a foreign type, is its hash and any other type its name (Appendix H).
 
-A definition's *reach* is the definition with everything it references, transitively. A node holds its definitions by hash, in the code table the runtime keeps (§10), read from its build directory at its start (§11.1), and the shell's definitions with them, read from `ern`'s own build (§11.2). A lambda or a local function that a spawn on a peer starts, or a compute runs, is held by its identity too, as a function that takes the values it captured (§11.1), and with each function the bindings and the foreign declarations its reach names. Two nodes that hold one hash hold one function or one type; a binding is its name with the hash.
+A definition's *reach* is the definition with everything it references, transitively. A node holds its definitions by hash, in the code table the runtime keeps (§10), read from its build directory at its start (§11.1), and one started with `--config-dir` the shell's definitions with them, read from `ern`'s own build (§11.2). A lambda or a local function that a spawn on a peer starts, or a compute runs, is held by its identity too, as a function that takes the values it captured (§11.1), and with each function the bindings and the foreign declarations its reach names. Two nodes that hold one hash hold one function or one type; a binding is its name with the hash.
 
 **What passes.** A message is carried by the host as on one node, straight into the mailbox. What else crosses is the runtime's own frames, seventeen, fixed and documented (§10), or the host's, and §12.6 lists both.
 
@@ -1498,7 +1498,7 @@ Every technical term this report introduces, with a gloss and the section that d
 - **arity** — the number of arguments a function takes; part of its type. §3.4.
 - **`as`** — `p as x`, a pattern that binds `x` to the whole value `p` matches. §5.10.
 - **attached shell** — a shell whose session runs on a listed peer, the shell's own node being its terminal and its files. §11.2.
-- **bare node** — a node started with no `.erc`, which holds no definition of a program's and runs what its peers spawn and compute on it. §8.7, §11.2.
+- **bare node** — a node started with a configuration directory and no `.erc`, which holds no definition of a program's and runs what its peers spawn and compute on it. §8.7, §11.2.
 - **binding** — a `let` in a block, `let p = e` or `let p <- e`. §4.6, §5.5.
 - **bitstring** — a bit-level value or pattern `<<...>>` that produces or matches a `Bytes` value. §5.11.
 - **block** — `{ s1; s2; e }`, statements separated by `;`, whose value is its last. §5.4.
@@ -1519,7 +1519,7 @@ Every technical term this report introduces, with a gloss and the section that d
 - **compiled interface** — what a compiled module records of what it exports, their types and schemes, and the hash of each of its definitions, against which a module that uses it is checked. §3.9, §11.1.
 - **compute** — `Peer.compute` or `Peer.computeAnywhere`: a function run in a process on a peer for its value. §6.7, §8.7, Appendix E.27.
 - **concat operator** — `<>`, resolved per type. §4.8.
-- **configuration directory** — the directory `--config-dir` names, which holds a node's `ernest.conf`, its key, its `ernest.pid` and its `startup` file. §12.5, §11.2, §11.3.
+- **configuration directory** — the directory `--config-dir` names, which holds a node's `ernest.conf`, its key, its `ernest.pid` and its `startup` file. §8.3, §12.5, §11.2, §11.3.
 - **connection** — what two nodes send each other over, at most one between them, opened by the first operation that needs it (§8.7); also what a socket of TCP or TLS holds (Appendix E.18).
 - **cons operator** — `::`, list-prepend, right-associative. §3.3, §5.10.
 - **constant** — a top-level binding's initializer that is a literal, a negated number literal, a constructor of no fields, or a constructor, a tuple or a list of constants; the binding is not evaluated and always has its value. §4.6, §11.1.
@@ -1560,7 +1560,7 @@ Every technical term this report introduces, with a gloss and the section that d
 - **guard** — a `when` expression on a `match` or `receive` clause. §5.9.
 - **guard expression** — the form of a `receive` guard. §6.3.
 - **handshake** — the opening of a connection between two nodes, in which each node proves its key and the floor before anything passes (§12.5); also TLS's own (Appendix E.18).
-- **hangup** — the host's signal `SIGHUP`, a reload to a node and a termination to any other Ernest program. §8.6, §12.5, Appendix E.23.
+- **hangup** — the host's signal `SIGHUP`, a reload to a node started with a configuration directory and a termination to every other node and job. §8.6, §12.5, Appendix E.23.
 - **hash** — the SHA-256 of a definition's canonical form, its identity on every node, or of a type's, which a service carries. §8.7, §11.1, Appendix H.
 - **hide** — to be the one found where two share a namespace or a spelling: a module before a later root's, a module's declaration before the prelude's, a binding before a declaration's or the prelude's. §4.2, §11.1.
 - **Hindley-Milner** — the type system Ernest uses; inference asks for an annotation only where §3.9 says. §3.9.
@@ -1572,7 +1572,7 @@ Every technical term this report introduces, with a gloss and the section that d
 - **interpolation** — a string between double quotes that holds a hole at least, an expression of type `String` and no literal. §2.5, Appendix H.
 - **interrupt** — the host's signal `SIGINT`, which ends the Ernest program at once; sent to a running program by `Os.signal`. §8.6, Appendix E.23.
 - **irrefutable pattern** — a pattern that cannot fail. §5.10.
-- **key** — a node's own key, the key pair by which it is identified. §8.3, §8.7, §11.3.
+- **key** — the key pair in a node's configuration directory, by which the node is identified. §8.3, §8.7, §11.3.
 - **`kill`** — `kill(p)`, ends the process `p` with the reason `Killed`. §6.9, §9.5, Appendix E.21.
 - **lambda** — an anonymous function, `fn(x) = e`. §5.3.
 - **line mode** — the shell reading lines and editing none, when its input or output is not a terminal. §11.2.
@@ -1592,7 +1592,7 @@ Every technical term this report introduces, with a gloss and the section that d
 - **named package** — a package the root package's manifest names, which stands under the root package's `lib`. §11.9.
 - **namespace** — the dotted prefix of a name; equal to the module's path. §4.2.
 - **`Never`** — the type with no values; as a mailbox type, a process that cannot receive. §3.7, §6.8.
-- **node** — one running runtime, started with a configuration directory and identified by its key. §8.3, §8.7.
+- **node** — one running runtime, identified by its key where it is started with a configuration directory. §8.3, §8.7.
 - **offer** — a service made findable by `Peer.offer`, for as long as its process lives. Appendix E.27.
 - **open file** — a process that holds a file open for reading, whose address `Fs.open` answers. Appendix E.17.
 - **operations record** — a record a program declares of the operations it uses on a type, filled from each representation's namespace and passed to code written once over them. §5.6.

@@ -5,10 +5,10 @@
 // from another node, a, as a service. Node b runs serve, which offers the
 // counter as the service; node a runs main, which finds it and calls it.
 //
-// Run it from this directory. Alone it is no node, and its find answers
-// Left(NotListed). As two nodes, make a and b with ern config, list each
-// other, b with its address, and give a the service "counter" on b (guide
-// §8.1, guide §8.2); then
+// Run it from this directory. Without `--config-dir` it has no peers, and
+// its find answers Left(NotListed). As two nodes, make a and b with ern
+// config, list each other, b with its address, and give a the service
+// "counter" on b (guide §8.1, guide §8.2); then
 //
 //     ern build remote_counter.ern
 //     ern run --config-dir b --main serve remote_counter.erc &

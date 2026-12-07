@@ -21,7 +21,7 @@
 %% block left running cannot count against it. A transcript, and a block
 %% the file lists, runs in a shell of its own; one that never comes back
 %% holds its place for the harness's wait, so the listed blocks start
-%% first. The homepage's example is left out: its session is a node's,
+%% first. The homepage's example is left out: its session is a shell's
 %% begun with `--config-dir a`, which ern_tour_tests runs on two nodes as
 %% the page shows it. Written after the generator's rule, a regression test.
 -module(ern_site_shell_tests).

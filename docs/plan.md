@@ -23,7 +23,7 @@ entry that decided it; how it came to be is the log's.
 ## Where we are
 
 **Ernest 0.13.0 is the last release.** The next is 0.14.0, its milestone below, and its next
-item is 234, a node is any running runtime. Milestone 0.15.0 follows it. Ernest
+item is 235, the floor first, in every job. Milestone 0.15.0 follows it. Ernest
 stays at 0.x, with no promise of stability, and 1.0 has no date (the log's *Ernest Stays at
 0.x*).
 
@@ -37,14 +37,7 @@ ernest-matrix's Design Read*). Items 242 to 244 stand after item 235 (the log's 
 Changes to Types in Milestone 0.14.0*); each opens with its proposal under `proposals/`, read
 against each owner it touches, and its sentences take a cold reading. Item 167 waits for
 OTP's answer to report 28, to be filed on 2026-12-28 (`docs/otp_bugs.md`), and item 185 for
-its date, around 2027-01-28. Items 231 to 233 and 236 to 241 are built.
-
-- **234. A node is any running runtime**, issue 61 of the tracker (the log's *A Node Is Any
-  Running Runtime*): §8.3 and the glossary make a node any running runtime, and the
-  sentences that leaned on the narrow sense, in §8.3, §8.5, §8.6, §11.2, E.27, G.4 and the
-  glossary's *hangup*, say a node started with `--config-dir` or without it. The wide
-  sentences, the checker's texts and the doc blocks stay. The sentences take one cold
-  reading first, and `docs/soundness.md` follows where a rule's words move.
+its date, around 2027-01-28. Items 231 to 234 and 236 to 241 are built.
 
 - **235. The floor first, in every job**, issue 64 of the tracker (the log's *The Floor
   First, in Every Job*): each job that reads the root package's manifest, `ern unpack`, `ern
@@ -129,6 +122,9 @@ its date, around 2027-01-28. Items 231 to 233 and 236 to 241 are built.
 
 - **233. A module found nowhere, refused once**, issue 57 of the tracker, built (the log's
   *A Module Found Nowhere, Refused Once, Built*).
+
+- **234. A node is any running runtime**, issue 61 of the tracker, built (the log's *A Node
+  Is Any Running Runtime, Built*).
 
 - **236. A handshake the far end closes, for `connectTls`**, issue 54 of the tracker,
   built (the log's *A Handshake the Far End Closes, for `connectTls`*).

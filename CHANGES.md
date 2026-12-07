@@ -16,12 +16,14 @@ What changed:
 - A zero from foreign code being `0.0` where a check reads it as a `Float`, and the foreign side's promise where none does, at a type variable among them: §3.1.
 - A bound type being or holding what §3.10 says a type holds, so that a foreign type that is only an argument of a declared type and stands in no field does not bind it, and a type that holds a resource's message type bound as the glossary has it: §3.11.
 - The host's class and reason following `raised` in the cause of a foreign function that raises, `raised error:badarg`: §12.3.
+- A node being any running runtime, a run without `--config-dir` among them, and each rule of a node with a configuration directory alone saying so, where a run without one was no node: §8.3.
 
 ### The toolchain and the shell
 
 - A refusal that names a type whose parameter stands in no value position, of `..` or of an operator on it, written where the compiler failed: §11.5.
 - `ern install` writing the manual page of each module of the installed packages into the installation's `share/man/man3`, where `man Ernest.Epx` finds it, `ern uninstall` and `make uninstall` removing a package's pages: §11.9.
 - A module found nowhere with no namespace near refused once in a module or an input at the prompt, at its first use, where it was refused at each use: §11.5.
+- Three refusals and the help of `--config-dir` naming the flag where they said a node, `; a node started with --config-dir reads every module of its load path`, `a node started with --config-dir needs pidfd_open`, `--attach needs --config-dir, which lists the peer it names`, and `the run's key and peers`: §8.7, §11.2, §11.7, §12.5.
 
 ### The library
 

@@ -225,8 +225,8 @@ pid_of(Node, Number) ->
     binary_to_term(<<131, 88, 118, (byte_size(Name)):16, Name/binary, Number:32, 0:32, 1:32>>).
 
 %% Test run with this node listing Peers, {Name, Node}, as the carrier lists
-%% them (ern_peer:configure/2), and none listed after it, as a host that is
-%% no node lists none.
+%% them (ern_peer:configure/2), and none listed after it, as a node started
+%% without `--config-dir` lists none.
 listed(Peers, Test) ->
     ok = ern_peer:configure(Peers, #{}),
     try

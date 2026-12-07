@@ -16,9 +16,9 @@
 //   second build's tool finds the processes this build started by `count`'s
 //   name and that type (report §8.7, Appendix E.28).
 //
-// Run it from examples/ as a node, b, made with ern config (guide §8.1);
-// the second build's first comment runs the tool beside it, and then stops
-// it:
+// Run it from examples/ with `--config-dir` b, a directory made with ern
+// config (guide §8.1); the second build's first comment runs the tool
+// beside it, and then stops it:
 //
 //     ern build upgrade/v1
 //     ern run --config-dir b --main serve upgrade/v1/counter.erc &

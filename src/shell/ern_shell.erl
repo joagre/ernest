@@ -78,10 +78,10 @@
 %% number: the session's number on its node, given once in the node's life,
 %% which its namespace and every host name its inputs make carry (report
 %% §11.2, Appendix H); namespace: the session's namespace in the forms,
-%% which carries the node's key where the program is a node
-%% (session_namespace/1); moved: the lines that name the session's bindings
-%% another session's reload moved to a previous version, said with that
-%% reload's line (reloaded_by/3)
+%% which carries the node's key where the node was started with
+%% `--config-dir` (session_namespace/1); moved: the lines that name the
+%% session's bindings another session's reload moved to a previous version,
+%% said with that reload's line (reloaded_by/3)
 %% local: the address of the shell's local half, which holds the terminal
 %% and the operator's files (report §11.2); working_directory: the local
 %% half's, which a file of the source root is named from (§11.5); attached:
@@ -349,11 +349,11 @@ session_namespace(#session{namespace = Namespace}) ->
     Namespace.
 
 %% Report Appendix H: the session's namespace as its form holds it, made as
-%% the session starts: where the program is a node (§8.2), its atom
-%% carries the node's public key after the number, `$Session3@` and the
-%% base64 of the key's PEM, as `ern config` prints it (§12.5), so that two
-%% nodes' sessions of one number declare two names; a printed name leaves
-%% the key out (ern_namespace:printed_segment_text/1).
+%% the session starts: where the node was started with `--config-dir`
+%% (§8.3), its atom carries the node's public key after the number,
+%% `$Session3@` and the base64 of the key's PEM, as `ern config` prints it
+%% (§12.5), so that two nodes' sessions of one number declare two names; a
+%% printed name leaves the key out (ern_namespace:printed_segment_text/1).
 form_namespace(Number) ->
     Name = "$Session" ++ integer_to_list(Number),
     case ern_carrier:is_node() of
@@ -3763,7 +3763,8 @@ unit_bindings(Unit) ->
 %% that it stays open as it does under `ern run` (Appendix E.18, E.28), and
 %% on a node a session detaches from, after the session, as the node's
 %% (detach/0). No deadlock is found in the wait, since a session holds the
-%% terminal, waits on its next line or is a node (ern_rt's look).
+%% terminal, waits on its next line or runs on a node started with
+%% `--config-dir` (ern_rt's look).
 %%
 %% Report §11.2: the interrupt, Interrupt, which the reader sends the
 %% session as `Interrupted`, kills the evaluator that runs, taken from the

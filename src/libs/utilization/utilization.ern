@@ -10,11 +10,11 @@
 /// no option (report Appendix G).
 ///
 /// **The host's services.** `cpu`, `memory` and `disk` read the host's
-/// services `cpu_sup`, `memsup` and `disksup`, which a node starts where its
-/// `ernest.conf` names `cpu`, `memory` and `disk` under `measures` (report
-/// §12.5). Where the service does not run, as in a program that is no node,
-/// each answers `None`. `runQueue` and `schedulers` read the runtime itself,
-/// and answer in any program.
+/// services `cpu_sup`, `memsup` and `disksup`, which a node starts where
+/// its `ernest.conf` names `cpu`, `memory` and `disk` under `measures`
+/// (report §12.5). Where the service does not run, as on a node started
+/// without `--config-dir`, each answers `None`. `runQueue` and `schedulers`
+/// read the runtime itself, and answer in any program.
 ///
 /// ## Examples
 ///
@@ -25,7 +25,7 @@
 /// // => true
 /// ```
 ///
-/// A program that is no node runs none of the host's services:
+/// A node started without `--config-dir` runs none of the host's services:
 ///
 /// ```ernest
 /// #(Utilization.cpu(), Utilization.memory(), Utilization.disk())

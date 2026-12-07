@@ -133,15 +133,15 @@ nodes: $(BEAMS) prepare machines pty named
 deployment: $(BEAMS) prepare
 	@$(call NODES_RUN,deployment,$(DEPLOYMENT))
 
-# The tour's programs and sessions, tour/1/ to tour/8/, its shell a node
-# beside two bare nodes, through the harness, ern_harness.
+# The tour's programs and sessions, tour/1/ to tour/8/, its shell started
+# with --config-dir beside two bare nodes, through the harness, ern_harness.
 tour: $(BEAMS) prepare
 	@$(call NODES_RUN,tour,$(TOUR))
 
-# The manual pages and the installation start no node. Both write the
-# manual pages under ../build/stdlib, `ern doc --man` there and make
-# install's `make manual`, so the two never run at once (the repository's
-# Makefile, test-install).
+# The manual pages and the installation start no node with --config-dir.
+# Both write the manual pages under ../build/stdlib, `ern doc --man` there
+# and make install's `make manual`, so the two never run at once (the
+# repository's Makefile, test-install).
 manual: $(BEAMS) prepare
 	@$(call AREA_RUN,manual,$(call EUNIT_ALONE,$(MANUAL)))
 
@@ -204,7 +204,7 @@ guide: $(BEAMS) prepare
 	@$(call AREA_RUN,guide,$(call EUNIT_ALONE,$(GUIDE)))
 
 # The site's generator, built by `make` into ../build/tools, run over the
-# fixture's tree under build/site, which starts no node.
+# fixture's tree under build/site, which starts no node with --config-dir.
 site: $(BEAMS) prepare
 	@$(call AREA_RUN,site,$(call EUNIT_ALONE,$(SITE)))
 

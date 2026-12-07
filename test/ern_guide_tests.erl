@@ -549,12 +549,12 @@ work_on_a_peer(Base) ->
 %% listed in the other's by `--peer-dir` and the desk's naming the
 %% service, as the section says.
 %%
-%% The store, run as a node, says each line its console shows, each without
-%% its time, and prints nothing; the desk finds the counter and the board
-%% reaches it through a proxy, each run printing the lines its console
-%% shows, standard output and standard error each in its own order; and
-%% `ern stop` ends the store by termination. Each run waits on what comes
-%% before it: the desk on the store's listening line, the board on the
+%% The store, run with `--config-dir`, says each line its console shows,
+%% each without its time, and prints nothing; the desk finds the counter and
+%% the board reaches it through a proxy, each run printing the lines its
+%% console shows, standard output and standard error each in its own order;
+%% and `ern stop` ends the store by termination. Each run waits on what
+%% comes before it: the desk on the store's listening line, the board on the
 %% store's saying that the desk ended.
 %%
 %% A regression test, written after the programs; it does not cover the

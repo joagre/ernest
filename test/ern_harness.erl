@@ -83,9 +83,9 @@ nodes_test(Name, {waits, Count, Beyond}, Test) ->
           {Name, fun() -> counted(Count, fun() -> Test(Base) end) end}}
      end}.
 
-%% A test of the harness's steps that starts no node here, an integration
-%% test's, the shell's or the terminal's: its time and its count as a
-%% nodes test's, named by its function.
+%% A test of the harness's steps that starts no node with `--config-dir`
+%% here, an integration test's, the shell's or the terminal's: its time and
+%% its count as a nodes test's, named by its function.
 -spec counted_test({waits, pos_integer()}, fun(() -> term())) ->
           {timeout, pos_integer(), {string(), fun(() -> ok)}}.
 counted_test({waits, Count}, Test) ->
@@ -158,8 +158,8 @@ counting() ->
 killed(Base) ->
     lists:foreach(fun node_killed/1, filelib:wildcard(filename:join([Base, "*", "ernest.pid"]))).
 
-%% The process a node's ernest.pid names killed, where it is a node, its
-%% command line naming a configuration directory; a file gone meanwhile
+%% The process a node's ernest.pid names killed, where it is such a node,
+%% its command line naming a configuration directory; a file gone meanwhile
 %% names none.
 node_killed(PidFile) ->
     Read = case file:read_file(PidFile) of
@@ -454,10 +454,11 @@ started(Dir, Program, Arguments) ->
     launched(Dir, [?ERN, " run --config-dir ", Dir, " ", Program,
                    [[" ", Argument] || Argument <- Arguments]]).
 
-%% A shell that is a node, its source root SourceRoot, reading its inputs
-%% from the port's writes, in line mode; its HOME a directory of its own,
-%% so that no person's startup file runs. Its load path is LoadPath's
-%% directories, a build among them, which a node reads whole at its start.
+%% A shell started with `--config-dir`, its source root SourceRoot, reading
+%% its inputs from the port's writes, in line mode; its HOME a directory of
+%% its own, so that no person's startup file runs. Its load path is
+%% LoadPath's directories, a build among them, which such a node reads
+%% whole at its start.
 -spec shell_started(file:filename(), file:filename()) -> {port(), wait()}.
 shell_started(Dir, SourceRoot) ->
     shell_started(Dir, SourceRoot, []).

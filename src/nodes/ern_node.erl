@@ -527,8 +527,9 @@ pid_written(ConfigDir) ->
         unopened ->
             fail(ConfigDir, ?PID_FILE, ern_build:reason(unopened));
         {unwatched, Host} ->
-            ern_build:fail("a node needs pidfd_open, of Linux 5.3 and later, which this host, "
-                           ++ binary_to_list(Host) ++ ", does not have");
+            ern_build:fail("a node started with --config-dir needs pidfd_open, of Linux 5.3 and"
+                           " later, which this host, " ++ binary_to_list(Host)
+                           ++ ", does not have");
         {failed, Text} ->
             fail(ConfigDir, ?PID_FILE, Text)
     end.

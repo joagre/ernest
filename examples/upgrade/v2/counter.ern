@@ -28,10 +28,10 @@
 //   build on the node from its source (report §11.2; the deployment guide's
 //   §6.3).
 //
-// Alone it is no node: it moves a counter of its own, and has no peer. As
-// nodes, a counter of the first build runs on b, and the tool runs on a.
-// Make a and b with ern config, each listing the other, b with its address
-// (guide §8.1); then, from examples/,
+// Run without `--config-dir`, it has no peers: it moves a counter of its
+// own. As nodes, a counter of the first build runs on b, and the tool runs
+// on a. Make a and b with ern config, each listing the other, b with its
+// address (guide §8.1); then, from examples/,
 //
 //     ern build upgrade/v1
 //     ern run --config-dir b --main serve upgrade/v1/counter.erc &

@@ -2,8 +2,8 @@
 /// process started on one, a function run on one for its value, and how busy
 /// each is.
 ///
-/// A program is a node when it runs with `--config-dir`, and its peers are the
-/// nodes its configuration directory's `ernest.conf` lists, each by a name.
+/// A node started with `--config-dir` has peers, the nodes its configuration
+/// directory's `ernest.conf` lists, each by a name.
 /// What a program does with another node's process, a send, a call, a monitor,
 /// a `kill`, it does as with one of its own; this module gives it the address
 /// of such a process to begin with (report §8.7).
@@ -32,15 +32,15 @@
 /// later than it by them (report Appendix E.27).
 ///
 /// None faults for what the network or a peer does, and a compute faults only
-/// for a fault in the function it runs. A program that is no node has no peers,
-/// so they answer `NotListed`; a node dials only once its bindings have their
-/// values, so in an initializer they answer `Unreachable`, and a node holds no
-/// utilization until a peer has told it one.
+/// for a fault in the function it runs. A node started without `--config-dir`
+/// has no peers, so they answer `NotListed`; one started with it dials only
+/// once its bindings have their values, so in an initializer they answer
+/// `Unreachable`, and a node holds no utilization until a peer has told it one.
 ///
 /// ## Examples
 ///
-/// A service offered, and found; on a program that is no node, which lists no
-/// peer, the find answers `NotListed`:
+/// A service offered, and found; on a node started without `--config-dir`,
+/// which lists no peer, the find answers `NotListed`:
 ///
 /// ```ernest
 /// {
@@ -53,8 +53,8 @@
 /// // => Left(Io.NotListed)
 /// ```
 ///
-/// A worker started on the peer named `worker`, which a program that is no node
-/// does not list:
+/// A worker started on the peer named `worker`, which a node started without
+/// `--config-dir` does not list:
 ///
 /// ```ernest
 /// Peer.spawn("worker", fn() = Io.println("working"), 5000)
@@ -252,7 +252,7 @@ export foreign fn compute(name : String, f : () -> a receiving m, ms : Int) : Ei
 /// ### Examples
 ///
 /// A value computed where there is room, or here where no peer has told how
-/// busy it is, as in a program that is no node:
+/// busy it is, as on a node started without `--config-dir`:
 ///
 /// ```ernest
 /// match Peer.computeAnywhere(fn() = 6 * 7, 5000) {
@@ -284,7 +284,8 @@ export foreign fn utilization(name : String, ms : Int) : Either(Io.Error, Float)
     "ern_peer:utilization/2"
 
 /// The names of the peers this node lists, in the configuration's order. The
-/// running node is no peer of itself, and a program that is no node has none.
+/// running node is no peer of itself, and a node started without
+/// `--config-dir` has none.
 ///
 /// ### Examples
 ///
@@ -308,7 +309,8 @@ export foreign fn peers() : List(String) =
 /// ### Examples
 ///
 /// The work run on the least busy of the peers that told how busy they
-/// are, or here, as in a program that is no node, which holds none:
+/// are, or here, as on a node started without `--config-dir`, which holds
+/// none:
 ///
 /// ```ernest
 /// match List.sortBy(Peer.utilizations(), fn(#(_, utilization, _)) = utilization) {
@@ -326,8 +328,8 @@ export foreign fn utilizations() : List(#(String, Float, Int)) =
 /// before the first and between two runs. `utilization` is on the
 /// node's scale, at or above 0.0: 0.0 idle, 1.0 every scheduler busy, and above
 /// it work waiting; what it counts, a queue's depth or work promised, is the
-/// program's. The next telling carries it (report Appendix E.27). In a program
-/// that is no node it is accepted, and no peer is told it.
+/// program's. The next telling carries it (report Appendix E.27). On a node
+/// started without `--config-dir` it is accepted, and no peer is told it.
 ///
 /// ### Errors
 ///

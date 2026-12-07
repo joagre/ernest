@@ -271,7 +271,8 @@ booted() ->
 configuration() ->
     persistent_term:get({?MODULE, configuration}).
 
-%% Report §8.3: whether this run is a node, which its configuration says.
+%% Report §8.3: whether this run was started with `--config-dir`, which its
+%% configuration says.
 -spec is_node() -> boolean().
 is_node() ->
     persistent_term:get({?MODULE, configuration}, none) =/= none.

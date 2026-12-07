@@ -123,16 +123,16 @@ load_test() ->
     ?assert(erlang:module_loaded('ern@plug@bad')),
     ?assertNot(erlang:module_loaded('ern@plug@bad$2')).
 
-%% Appendix E.28, report §8.6: a binding a load evaluates that waits on
-%% what nothing will send is a deadlock, which faults the load's evaluator
-%% in the caller's place and refuses the load, the process the binding
-%% spawned killed with it, so that the program goes on with the entry
-%% process alone, since the load marks its caller inside foreign code only
-%% while it reads, places and loads. A regression test, written after the
-%% code: the whole load was marked, the evaluation among it, so the look
-%% never saw the wait and the program waited for ever; then the deadlock
-%% faulted the caller, before the evaluator; it does not cover a load on a
-%% node, where the look seeks no deadlock (§8.6)
+%% Appendix E.28, report §8.6: a binding a load evaluates that waits on what
+%% nothing will send is a deadlock, which faults the load's evaluator in the
+%% caller's place and refuses the load, the process the binding spawned
+%% killed with it, so that the program goes on with the entry process alone,
+%% since the load marks its caller inside foreign code only while it reads,
+%% places and loads. A regression test, written after the code: the whole
+%% load was marked, the evaluation among it, so the look never saw the wait
+%% and the program waited for ever; then the deadlock faulted the caller,
+%% before the evaluator; it does not cover a load on a node started with
+%% `--config-dir`, where the look seeks no deadlock (§8.6)
 load_deadlock_test() ->
     Dir = tmp(),
     Lib = filename:join(Dir, "lib"),

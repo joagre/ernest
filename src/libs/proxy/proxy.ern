@@ -162,12 +162,12 @@ fn without(target : Target(m), ended : Process) : Target(m) =
     }
 
 //
-// The tests (report §9.3), run by `ern test` as every library's are, in a
-// program that is no node, where a find answers `NotListed` (report
-// Appendix E.27): what a proxy does while its service is away. Its finding
-// the service, and finding it again after the service's node restarts, are
-// the real nodes' (test/ern_nodes_tests.erl). Regression tests, written
-// after the code.
+// The tests (report §9.3), run by `ern test` as every library's are, on a
+// node started without `--config-dir`, where a find answers `NotListed`
+// (report Appendix E.27): what a proxy does while its service is away. Its
+// finding the service, and finding it again after the service's node
+// restarts, are the real nodes' (test/ern_nodes_tests.erl). Regression
+// tests, written after the code.
 //
 
 // A service's protocol, which carries a reply.

@@ -3496,10 +3496,11 @@ expected(Function, Cause) ->
 %% subscriber's stands, so nothing is a deadlock then either.
 %%
 %% What the look finds: `delivering`, where something can still deliver, a
-%% shell holds the terminal, or the program is a node, so that no deadlock
-%% can begin before that ends; `running`, where nothing can and a process
-%% or a checker is not waiting, or no process is left; `deadlock`, where
-%% nothing can and every process and every checker waits as Ernest waits.
+%% shell holds the terminal, or the node was started with `--config-dir`,
+%% so that no deadlock can begin before that ends; `running`, where nothing
+%% can and a process or a checker is not waiting, or no process is left;
+%% `deadlock`, where nothing can and every process and every checker waits
+%% as Ernest waits.
 look() ->
     case terminal_holder() =:= undefined andalso not launch_field(#launch.node, false)
          andalso nothing_delivers() of
@@ -6790,9 +6791,9 @@ ask_taken() ->
 
 %% Report §8.7: a node's gateway, by the name it registers (ern_gateway),
 %% the one place its process is found, as a list of it alone, or of none
-%% before it starts and in a program that is no node; a restart asks it
-%% too, so that every call's note that came before it is recorded when the
-%% restart reads them.
+%% before it starts and on a node started without `--config-dir`; a
+%% restart asks it too, so that every call's note that came before it is
+%% recorded when the restart reads them.
 -spec gateways() -> [pid()].
 gateways() ->
     case erlang:whereis(ern_gateway) of

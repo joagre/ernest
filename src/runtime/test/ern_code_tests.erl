@@ -440,9 +440,10 @@ binding_value_test() ->
 %% did not change under one identity; a lookup answers, for the function,
 %% the latest loaded of the units whose initializers have run, whose code
 %% reads its own bindings, and where none has run, the latest loaded, its
-%% binding then without its value. The first is a node's build's, loaded at
-%% its start and never evaluated, beside a unit the shell's load brought;
-%% then both evaluated, as a reload leaves them. A regression test, written
+%% binding then without its value. The first is the build's of a node
+%% started with `--config-dir`, loaded at its start and never evaluated,
+%% beside a unit the shell's load brought; then both evaluated, as a reload
+%% leaves them. A regression test, written
 %% after the fix: the first unit loaded answered, so a peer's spawn of a
 %% function the shell's load had evaluated was refused, the binding said to
 %% have no value here, and after a reload a peer found the previous

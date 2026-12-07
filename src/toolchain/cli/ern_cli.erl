@@ -114,7 +114,7 @@ host_end() ->
 %% boots. The command line is parsed as its job parses it, and the flags a
 %% node's host boots with are written to standard output as shell words on
 %% one line, after the marker `ern-node-flags`; none are written where the
-%% command starts no node or is refused, which the launcher's second start
+%% command starts no carrier or is refused, which the launcher's second start
 %% then says. Nothing the job would write reaches standard output, which
 %% carries the flags alone, nor anything the host logs: the host's log
 %% handler, which writes on standard output, is the job's own first
@@ -344,9 +344,8 @@ counted(Job, Options, Arguments) ->
         {"uninstall", _} ->
             usage_fail(one_argument("a package's name", "one package's name", Arguments));
         {"run", []} ->
-            %% report §11.2: `--config-dir` makes a run a node, and a node
-            %% with no `.erc` is a bare node; a run that is no node runs a
-            %% program
+            %% report §11.2: a run given `--config-dir` and no `.erc` is a
+            %% bare node; a run without `--config-dir` runs a program
             is_node(Options)
                 orelse usage_fail("a .erc is required, or --config-dir for a bare node"),
             not lists:keymember(main, 1, Options) orelse usage_fail(no_main_file(run)),
@@ -1136,8 +1135,8 @@ read_input(Port, Acc) ->
 %% ern run, ern test, ern shell and ern config, report §11.2 and §11.3
 %%
 
-%% Report §8.3, §11.2, §11.3: the configuration directory, which makes a
-%% run a node and which `ern config` makes.
+%% Report §8.3, §11.2, §11.3: the configuration directory, which gives a
+%% run its key and peers and which `ern config` makes.
 config_dir_option(What) ->
     {config_dir, undefined, "config-dir", string, "the configuration directory; " ++ What}.
 
@@ -1167,16 +1166,16 @@ verbose_option() ->
     {verbose, undefined, "verbose", undefined, "say on standard error what the job decided"}.
 
 run_options() ->
-    [config_dir_option("the run is a node"), load_path_option(), libs_dir_option(),
+    [config_dir_option("the run's key and peers"), load_path_option(), libs_dir_option(),
      package_dir_option(), main_option("the entry point, an exported function by its name"),
      verbose_option(), help_option()].
 
 test_options() ->
-    [config_dir_option("the tests run on a node"), load_path_option(), libs_dir_option(),
+    [config_dir_option("the tests' key and peers"), load_path_option(), libs_dir_option(),
      package_dir_option(), verbose_option(), help_option()].
 
 shell_options() ->
-    [config_dir_option("the shell is a node, and its startup is run"),
+    [config_dir_option("the shell's key and peers, and the startup it runs"),
      load_path_option(),
      libs_dir_option(),
      package_dir_option(),
@@ -1507,7 +1506,7 @@ config(_Options, Rest, _ErrorDevice) ->
 shell(Options, Rest, ErrorDevice) ->
     run_started(),
     %% report §11.2: an attached shell takes no file and no load path, which
-    %% are the node's, and attaches from a node of its own
+    %% are the node's, and needs `--config-dir`, which lists the peer it names
     case proplists:get_value(attach, Options) of
         undefined -> ok;
         _ -> attachable(Options, Rest)
@@ -1633,25 +1632,25 @@ attachable(Options, Rest) ->
                         {libs_dir, "the load path is the node's"},
                         {package_dir, "the load path is the node's"}]),
     is_node(Options)
-        orelse usage_fail("--attach needs --config-dir: the shell attaches from a node of its"
-                          " own").
+        orelse usage_fail("--attach needs --config-dir, which lists the peer it names").
 
-%% Report §8.3: a run given `--config-dir` is a node.
+%% Report §8.3: a run given `--config-dir` has a configuration directory, a
+%% key and peers.
 is_node(Options) ->
     proplists:is_defined(config_dir, Options).
 
-%% Report §8.3, §8.7, §12.5, §11.2: a run given `--config-dir` is a node: its
-%% directory checked and read before anything of it runs, its carrier
-%% started once the bindings have their values, which the run's options
-%% carry (ern_rt:run_main/3), and its `ernest.pid` removed at its end,
-%% however it ends, a start refused once the file is written among the
-%% ways; a run without it is no node. The directory is held absolute from
-%% the node's start, since a doc example's run sets the host's working
-%% directory (ern_examples:in_directory/3) and a reload reads the
-%% directory again (ern_carrier:reload/0); a path a refusal names is still
-%% written from the working directory (§11.5). Where the launcher asks for
-%% the host's flags (node_flags/0), they are answered and nothing runs, and
-%% a run that is no node, whose `--config-dir` was a program's word,
+%% Report §8.3, §8.7, §12.5, §11.2: a run given `--config-dir` has a
+%% configuration directory, a key and peers: its directory checked and read
+%% before anything of it runs, its carrier started once the bindings have
+%% their values, which the run's options carry (ern_rt:run_main/3), and its
+%% `ernest.pid` removed at its end, however it ends, a start refused once
+%% the file is written among the ways; a run without it has none. The
+%% directory is held absolute from the node's start, since a doc example's
+%% run sets the host's working directory (ern_examples:in_directory/3) and
+%% a reload reads the directory again (ern_carrier:reload/0); a path a
+%% refusal names is still written from the working directory (§11.5). Where
+%% the launcher asks for the host's flags (node_flags/0), they are answered
+%% and nothing runs, and a run whose `--config-dir` was a program's word
 %% answers none. Say says each module the node's start reads (§11.2,
 %% --verbose).
 as_node(Options, LoadPath, Say, Run) ->
@@ -1694,8 +1693,8 @@ listens(_Holds, _ConfigDir, _Configuration) ->
 %% A node's run, from its configuration read.
 run_node(ConfigDir, Read, LoadPath, Say, Run) ->
     ern_carrier:booted()
-        orelse ern_build:fail("the host was not started as a node, which ern does where"
-                              " the command line holds --config-dir"),
+        orelse ern_build:fail("the host's distribution was not started, which ern starts"
+                              " where the command line holds --config-dir"),
     Configuration = ern_node:start(ConfigDir, Read),
     try
         %% report §8.7: a node carries the shell of its build of `ern` and
@@ -2722,17 +2721,17 @@ placed(Root, File, Beam, Namespace) ->
     end.
 
 %% Report §11.2: a module's compiled form, found by its namespace on the
-%% load path, and report §11.9: a named package's under its build, one
-%% found under another root refused before it is read, as a file at a
-%% module's path that holds another module is (held_chunk/4), the
-%% program's load and a node's start alike (§8.7). One the path lacks is
-%% named with the module that uses it, `no module Util, which Main uses, on
-%% the load path`; report §8.7: and, for a node, with the rule that makes a
-%% module the program does not use its need, after a semicolon; report
-%% §11.9: and last, where the module stands at the namespace of an
-%% installed package not built, the ending that names `ern install`
-%% (ern_build:not_built/2). The program's own load comes first, so a module
-%% its reach lacks is refused with the program's text.
+%% load path, and report §11.9: a named package's under its build, one found
+%% under another root refused before it is read, as a file at a module's
+%% path that holds another module is (held_chunk/4), the program's load and
+%% the start under `--config-dir` alike (§8.7). One the path lacks is named
+%% with the module that uses it, `no module Util, which Main uses, on the
+%% load path`; report §8.7: and, for a node started with `--config-dir`,
+%% with the rule that makes a module the program does not use its need,
+%% after a semicolon; report §11.9: and last, where the module stands at the
+%% namespace of an installed package not built, the ending that names `ern
+%% install` (ern_build:not_built/2). The program's own load comes first, so
+%% a module its reach lacks is refused with the program's text.
 compiled_file(Namespace, Waiting, LoadPath, Reader) ->
     Path = ern_namespace:module_path(Namespace),
     Relative = Path ++ ".erc",
@@ -2754,7 +2753,7 @@ used_by([]) -> "";
 used_by([User | _]) -> [", which ", ern_namespace:text(User), " uses,"].
 
 read_by(program) -> "";
-read_by(node) -> "; a node reads every module of its load path".
+read_by(node) -> "; a node started with --config-dir reads every module of its load path".
 
 %% Report §11.2: the interface chunk of a module's compiled form; a file
 %% found by a module's namespace that holds another is no module of that

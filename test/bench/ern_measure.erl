@@ -1474,7 +1474,7 @@ utilization_scenarios() ->
                                fun() -> erlang:whereis(disksup) end}}].
 
 %% Appendix G.7: a proxy started and ended, its find answering
-%% at once in a launch that is no node, beside a process spawned and
+%% at once in a launch without `--config-dir`, beside a process spawned and
 %% ended; the service's hash is no type's, since nothing finds it.
 proxy_scenarios() ->
     Proxy = ern_named:functions('ern@proxy'),
