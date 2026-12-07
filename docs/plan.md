@@ -23,7 +23,7 @@ entry that decided it; how it came to be is the log's.
 ## Where we are
 
 **Ernest 0.13.0 is the last release.** The next is 0.14.0, its milestone below, and its next
-item is 231, a package's manual pages, installed. Milestone 0.15.0 follows it. Ernest stays at
+item is 232, a query's pairs in `Uri`. Milestone 0.15.0 follows it. Ernest stays at
 0.x, with no promise of stability, and 1.0 has no date (the log's *Ernest Stays at 0.x*).
 
 ---
@@ -36,13 +36,7 @@ ernest-matrix's Design Read*). Items 242 to 244 stand after item 235 (the log's 
 Changes to Types in Milestone 0.14.0*); each opens with its proposal under `proposals/`, read
 against each owner it touches, and its sentences take a cold reading. Item 167 waits for
 OTP's answer to report 28, to be filed on 2026-12-28 (`docs/otp_bugs.md`), and item 185 for
-its date, around 2027-01-28. Items 236 to 241 are built.
-
-- **231. A package's manual pages, installed**, issues 56 and 62 of the tracker (the log's
-  *A Package's Manual Pages, Installed*): `ern install` writes the package's pages into the
-  installation's `share/man/man3/`, rendered by `ern doc --man` from the modules it builds,
-  and `ern uninstall` removes them, so that `man Ernest.Epx` finds an installed library's
-  page as `man Ernest.List` finds Ernest's. §11.9 gains the sentence first.
+its date, around 2027-01-28. Items 231 and 236 to 241 are built.
 
 - **232. A query's pairs in `Uri`**, issue 53 of the tracker (the log's *A Query's Pairs in
   `Uri`*): a reader of a query's pairs over the host's `uri_string:dissect_query/1`, and its
@@ -136,6 +130,9 @@ its date, around 2027-01-28. Items 236 to 241 are built.
   made while 20 or more ran, and the most at once. `shell.most-at-once` in
   `site/deploy/config.json` and the slice's `CPUQuota` are sized again from them, with the
   machine's size, which the user decides that day, 8 GB or 4.
+
+- **231. A package's manual pages, installed**, issues 56 and 62 of the tracker, built (the
+  log's *A Package's Manual Pages, Installed, Built*).
 
 - **236. A handshake the far end closes, for `connectTls`**, issue 54 of the tracker,
   built (the log's *A Handshake the Far End Closes, for `connectTls`*).

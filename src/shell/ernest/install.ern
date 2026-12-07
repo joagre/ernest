@@ -6,8 +6,10 @@
 /// nothing else but its refusals, each on standard error after the job's
 /// name, and the build's errors, which the host writes, and its status is 1
 /// where it refused anything or its build failed; under `--verbose` it says
-/// what `ern build` says of the build, and the package it installed or
-/// uninstalled.
+/// what `ern build` says of the build, each manual page it wrote or
+/// removed, and the package it installed or uninstalled. Once the build has
+/// passed, each writes the packages' pages into `share/man/man3`, and
+/// removes there those of the package it changed whose module is gone.
 ///
 /// Each holds the installation's `lib/.unpack` locked for the whole of its
 /// work, and keeps what stood at the package's name, its archive and the
@@ -16,8 +18,9 @@
 /// aside put back, and the packages built again, saying nothing. A package
 /// is judged and written by `ern unpack`'s rules (`Ernest.Unpack.Rules`).
 /// The host answers the command, the installation's place, the manifest's
-/// reading and writing, a package's name and namespace, and the build; the
-/// rest is Ernest over `Fs`.
+/// reading and writing, a package's name and namespace, the build, and each
+/// page laid out and written by `ern doc --man`'s rules; the rest is Ernest
+/// over `Fs`.
 
 // The command the job was given: `ern install` with the path of a
 // package's directory or archive, or none, or `ern uninstall` with a
@@ -26,12 +29,18 @@ type Command = Install(Optional(String)) | Uninstall(String)
 
 // The build of the installation's packages: passed; refused, every refusal
 // a line; or failed, with the packages a module of whose did not compile,
-// in the order they were built, and the packages each package's manifest
-// names.
+// in the order they were built, the packages each package's manifest
+// names, and the namespaces of the modules that did not compile or were
+// left uncompiled.
 type Built =
     Passed
   | Refused(List(String))
-  | Failed(broken : List(String), uses : List(#(String, List(String))))
+  | Failed(broken : List(String), uses : List(#(String, List(String))), uncompiled : List(String))
+
+// A manual page of a module of the installed packages, as the host gives
+// it: where it stands in `share/man/man3`, and its text, laid out where the
+// page there is not current, and none where it is.
+type Page = Page(path : Path, laidOut : Optional(String))
 
 // A package to enter, judged whole: its name, its version, what it holds,
 // and, where it came as an archive, the archive's bytes.
@@ -123,10 +132,11 @@ fn isThere(path : Path) : Bool =
 
 // Report §11.9: the installation's package held for the job: a package it
 // cannot write refused before it writes anything, or, where there is none,
-// the directory it would make it in, with the host's reason and who may;
-// then the package and its `lib` made where they are not there, and its
-// `lib/.unpack` locked; then its manifest read, where it holds one, by the
-// toolchain's reader, every fault of its form refused.
+// the directory it would make it in, with the host's reason and who may,
+// and so `share/man/man3`, or the nearest directory above it that is
+// there; then the package and its `lib` made where they are not there, and
+// its `lib/.unpack` locked; then its manifest read, where it holds one, by
+// the toolchain's reader, every fault of its form refused.
 fn held(package : Path, job : String) : Either(List(String), Place) = {
     let lib = package <> Path("lib");
     let manifest = package <> Path("package.conf");
@@ -134,7 +144,8 @@ fn held(package : Path, job : String) : Either(List(String), Place) = {
         package :: (if isThere(lib) then [lib] else [])
     else
         [Optional.withDefault(Path.parent(package), Path("."))];
-    let _ <- List.tryForEach(tested, fn(directory) = writable(directory, job));
+    let manuals = nearestThere(manualDirectory());
+    let _ <- List.tryForEach(tested <> [manuals], fn(directory) = writable(directory, job));
     let _ <- asList(madeOpen(package));
     let _ <- asList(madeOpen(lib));
     let lock = lib <> Path(".unpack");
@@ -155,14 +166,28 @@ fn writable(directory : Path, job : String) : Either(List(String), Unit) =
                        ["\{directory}: \{reason}; run \{job} as a user who may write there"])
 
 // Report §11.9: a directory the job writes, made where it is not there,
-// which every user may read and its owner alone write, whatever the host's
-// mask.
+// with each directory above it that is not there, each of which every user
+// may read and its owner alone write, whatever the host's mask.
 fn madeOpen(directory : Path) : Either(String, Unit) =
     if isThere(directory) then
         Right(Unit)
     else {
+        let _ <- match Path.parent(directory) {
+            Some(parent) -> madeOpen(parent)
+          | None -> Right(Unit)
+        };
         let _ <- Unpack.Rules.refusedAt(directory, Fs.makeDir(directory, Unpack.Rules.fileMs));
         Unpack.Rules.refusedAt(directory, Fs.setMode(directory, 0o755, Unpack.Rules.fileMs))
+    }
+
+// A path where it is there, or else the nearest directory above it that
+// is, which a job that makes it writes in.
+fn nearestThere(path : Path) : Path =
+    if isThere(path) then
+        path
+    else match Path.parent(path) {
+        Some(parent) -> nearestThere(parent)
+      | None -> path
     }
 
 fn asList(result : Either(String, a)) : Either(List(String), a) =
@@ -181,19 +206,26 @@ fn noneInstalled() : Either(List(String), Unit) = {
 
 // Report §11.9: the installation's packages built, a package whose build
 // is not there among them, with nothing to put back; a package that does
-// not build stands as it is, and its line says so.
+// not build stands as it is, and its line says so. The manual pages are
+// written of each package that built, and of no module that did not
+// compile or was left uncompiled (§11.4).
 fn rebuilt(place : Place) : Either(List(String), Unit) =
     match built(false) {
         Passed ->
-            Right(Unit)
+            manualsWritten(manualPages([], []))
       | Refused(lines) ->
             Left(lines)
-      | Failed(=broken) ->
-            Left(List.map(broken, fn(name) = {
+      | Failed(=broken, =uncompiled) -> {
+            let unbuilt = List.map(broken, fn(name) = {
                 let package = named(place, name);
                 "\{package} does not build; ern uninstall \{name}, or ern install a version that "
                     <> "does"
-            }))
+            });
+            match manualsWritten(manualPages(broken, uncompiled)) {
+                Right(_) -> Left(unbuilt)
+              | Left(refusals) -> Left(refusals <> unbuilt)
+            }
+        }
     }
 
 // A package of the installation by its name and its entry's version,
@@ -541,12 +573,15 @@ fn renamed(from : Path, to : Path) : Either(String, Unit) =
     Unpack.Rules.refusedAt(from, Fs.rename(from, to, Unpack.Rules.fileMs))
 
 // Report §11.9: what follows the job's change, `changed`, once made: the
-// packages built; where the build passes, what was kept aside removed and,
-// under `--verbose`, the line `said`; and where the change or the build
-// fails, the change undone (`putBack`), with the change's refusal, the
-// build's refusals, or the last lines `lines` makes of the packages that
-// did not build and of what each package's manifest names, said after the
-// build's errors, which the host writes as they come.
+// packages built; where the build passes, what was kept aside removed, the
+// manual pages written and each of the package's whose module the
+// installation does not hold removed, a page refused leaving the package
+// as the build left it, and, under `--verbose`, the line `said`; and where
+// the change or the build fails, the change undone (`putBack`), with the
+// change's refusal, the build's refusals, or the last lines `lines` makes
+// of the packages that did not build and of what each package's manifest
+// names, said after the build's errors, which the host writes as they
+// come.
 fn finished(kept : Kept,
             changed : Either(String, Unit),
             lines : (List(String), List(#(String, List(String)))) -> List(String),
@@ -558,6 +593,9 @@ fn finished(kept : Kept,
             match built(false) {
                 Passed -> {
                     let _ <- asList(Unpack.Rules.leftoversRemoved(kept.place.lib, kept.name));
+                    let pages = manualPages([], []);
+                    let _ <- manualsWritten(pages);
+                    let _ <- manualsRemoved(namespaceOf(kept.name), pages);
                     sayVerbose(said);
                     Right(Unit)
                 }
@@ -671,6 +709,61 @@ fn uninstalled(name : String) : Either(List(String), Unit) = {
              "uninstalled \{name} \{entry.version}")
 }
 
+//
+// The manual pages
+//
+
+// Report §11.9, §11.4: each page that is not current written, as `ern doc
+// --man` writes one, `share/man/man3` made where it is not there, each a
+// line under `--verbose`; the refusal of the first that cannot be written.
+fn manualsWritten(pages : List(Page)) : Either(List(String), Unit) = {
+    let outdated =
+        List.filterMap(pages, fn(page) = Optional.map(page.laidOut, fn(text) = #(page.path, text)));
+    let _ <- if List.isEmpty(outdated) then Right(Unit) else asList(madeOpen(manualDirectory()));
+    asList(List.tryForEach(outdated, fn(#(path, text)) = {
+        let _ <- pageWritten(path, text);
+        sayVerbose("wrote \{path}");
+        Right(Unit)
+    }))
+}
+
+// Report §11.9: each page in `share/man/man3` at the namespace of the
+// package taken in or out, or under it, `Ernest.Epx.3ern` or
+// `Ernest.Epx.Window.3ern` for `Epx`, removed where it is none of `pages`,
+// whose modules the installation holds, in the order of the names, each a
+// line under `--verbose`; a directory there is no page. The refusal of the
+// first that cannot be removed, or of a `man3` that cannot be read.
+fn manualsRemoved(namespace : String, pages : List(Page)) : Either(List(String), Unit) = {
+    let directory = manualDirectory();
+    let held = List.filterMap(pages, fn(page) = Path.name(page.path));
+    let isGone = fn(entry : Fs.Entry) = match Path.name(entry.path) {
+        Some(name) ->
+            entry.kind != Fs.Directory
+                && String.startsWith(name, "Ernest.\{namespace}.")
+                && String.endsWith(name, ".3ern")
+                && !List.contains(held, name)
+      | None ->
+            false
+    };
+    match Fs.list(directory, Unpack.Rules.fileMs) {
+        Left(Io.NotFound) ->
+            Right(Unit)
+      | Left(error) ->
+            Left([Unpack.Rules.refusal(directory, error)])
+      | Right(entries) ->
+            asList(List.tryForEach(List.sortBy(List.filter(entries, isGone),
+                                               fn(entry) = Path.toString(entry.path)),
+                                   fn(entry) = {
+                                       let _ <-
+                                           Unpack.Rules.refusedAt(entry.path,
+                                                                  Fs.remove(entry.path,
+                                                                            Unpack.Rules.fileMs));
+                                       sayVerbose("removed \{entry.path}");
+                                       Right(Unit)
+                                   }))
+    }
+}
+
 // A line `--verbose` writes on standard error, and nothing without it.
 fn sayVerbose(line : String) : Unit =
     if isVerbose() then Io.printlnError(Shell.Refusal.controlFree(line)) else Unit
@@ -738,3 +831,24 @@ foreign fn manifestWritten(entries : List(Unpack.Rules.Entry)) : Either(String, 
 // lines written by the host, or nowhere where it is silent.
 foreign fn built(silent : Bool) : Built =
     "ern_installation:built/1"
+
+// Report §11.9: `share/man/man3` beneath the prefix, named as a job names a
+// path.
+foreign fn manualDirectory() : Path =
+    "ern_installation:manual_directory/0"
+
+// Report §11.9, §11.4: the manual page of each module of the installed
+// packages but those of the packages `broken` and the modules
+// `uncompiled`, each laid out where it is not current.
+foreign fn manualPages(broken : List(String), uncompiled : List(String)) : List(Page) =
+    "ern_installation:manual_pages/2"
+
+// Report §11.9, §11.4: a page written whole, as `ern doc --man` writes one,
+// every user may read it, or the refusal with the host's reason.
+foreign fn pageWritten(path : Path, text : String) : Either(String, Unit) =
+    "ern_installation:page_written/2"
+
+// Report §11.9, §4.2: the namespace a package's name gives, `PixelMap` of
+// `pixel_map`.
+foreign fn namespaceOf(name : String) : String =
+    "ern_installation:namespace_of/1"

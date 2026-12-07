@@ -27,7 +27,8 @@
 # new ern reads, and keeps the rest where it stands, so that an interrupted
 # run strands no package. It names each package kept on one line, `kept:
 # epx 0.3.0, http 0.1.0; ern install builds them`. make uninstall removes
-# the packages with the tree.
+# the packages with the tree, and before it each package's manual pages,
+# which ern install wrote into share/man/man3 (report §11.9).
 
 set -eu
 
@@ -220,12 +221,36 @@ is_ours() {
     [ -L "$1" ] && [ "$(readlink "$1")" = ../lib/ernest/bin/ern ]
 }
 
-# The installation removed: what its tree lists outside it, then the tree.
+# The installation removed: what its tree lists outside it, then each
+# installed package's manual pages, then the tree.
 uninstall() {
     [ -f "$tree/installed" ] || fail "no installation of Ernest in $root"
     writable "$root/lib"
+    if [ -d "$root/share/man/man3" ]; then writable "$root/share/man/man3"; fi
     outside_removed
+    package_pages_removed
     rm -rf "$tree"
+}
+
+# The manual pages of each installed package, each directory of the
+# installation's package's lib whose name begins with no dot: in
+# share/man/man3, `Ernest.`, a namespace at the package's or under it and
+# `.3ern`, the namespace the package's name gives, split at `_` and each
+# word's first letter uppercased, `PixelMap` of pixel_map (report §4.2,
+# §11.9). A page of another name stays.
+package_pages_removed() {
+    for d in "$tree"/build/package/lib/*/; do
+        if [ -d "$d" ]; then
+            d=${d%/}
+            namespace=$(echo "${d##*/}" | awk -F_ '{
+                for (i = 1; i <= NF; i++) printf "%s%s", toupper(substr($i, 1, 1)), substr($i, 2)
+            }')
+            for p in "$root/share/man/man3/Ernest.$namespace.3ern" \
+                     "$root/share/man/man3/Ernest.$namespace".*.3ern; do
+                if [ -f "$p" ] || [ -L "$p" ]; then rm -f "$p"; fi
+            done
+        fi
+    done
 }
 
 # The files the tree lists outside it, `bin/ern` where it is still the

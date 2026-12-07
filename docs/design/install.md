@@ -27,7 +27,9 @@ lib/ernest/                      the toolchain's tree, bin/ and build/ as the re
     installed                    every file put outside the tree, and the mark of an
                                  installation, which a checkout lacks (ern_tree:is_installation/0)
 share/man/man1/ern.1             §11 of the report
-share/man/man3/Ernest.*.3ern     the prelude's page, each module's and each library's (report §11.4)
+share/man/man3/Ernest.*.3ern     the prelude's page, each module's and each library's (report §11.4),
+                                 and each installed package's module's, which ern install and
+                                 ern uninstall write and make install keeps (report §11.9)
 share/doc/ernest/                the tracked files of report/, guide/, tour/ and examples/, and
                                  editors/emacs/README.md, each where it stands, the release's
                                  README.md, the logo they show under assets/, LICENSE,
@@ -68,7 +70,7 @@ It needs `sh`, `readlink`, `dirname` and `iconv`, and uses `nproc` or `getconf` 
 
 ## Removing it
 
-The tree's `installed` lists every file put outside it, one a line, relative to the prefix, and each directory of the installation's own with a slash after it, `share/doc/ernest/` and each beneath it, each listed before the one that holds it. `make uninstall` removes the files, then those directories, in that order, where they are empty, then the tree, the installed packages with it; a file of the user's in `share/man/man3` stays, and so does every directory the prefix shares.
+The tree's `installed` lists every file put outside it, one a line, relative to the prefix, and each directory of the installation's own with a slash after it, `share/doc/ernest/` and each beneath it, each listed before the one that holds it. `make uninstall` removes the files, then those directories, in that order, where they are empty, then each installed package's pages in `share/man/man3`, `Ernest.`, a namespace at its package's or under it and `.3ern`, then the tree, the installed packages with it; a file of the user's in `share/man/man3` stays, and so does every directory the prefix shares.
 
 `make install` over an installation already in the prefix removes the files and directories the old tree lists the same way, and everything of the tree but `build/package`. There it removes each package's `build`, `lib/<name>/build`, which a new `ern` refuses, and keeps the rest where it stands: the manifest, each package's directory, the archives, the lock and any leftover of an install. The new tree is copied in entry by entry, so that neither the copy nor its modes reach `build/package`. Nothing is moved aside, and `installed` goes only as the new one is copied over it, so an interrupted run leaves an installation that the next `make install` takes, its packages in place.
 

@@ -3,14 +3,25 @@
 %% `:doc` one declaration of it (§11.2); both read the EEP 48 documentation
 %% chunk of the `.erc` (§11.1), which is the only source: a page is never
 %% rendered from a source file. A manual page is the same page in roff,
-%% which libs/markdown writes from the CommonMark (Appendix G.2).
+%% which libs/markdown writes from the CommonMark (Appendix G.2). Which
+%% pages of a directory's modules are written, and from what, is here too,
+%% so that `ern doc` and `ern install` write a page by one set of rules
+%% (§11.4, §11.9).
 -module(ern_page).
 
--export([page/2, prelude_page/0, module_head/1, manual/2, prelude_manual/0, member_order/1,
-         declaration/3, session_declaration/3, prelude_declaration/1, since/1,
-         declared_since/2]).
+-export([page/2, prelude_page/0, module_head/1, manual/2, member_order/1, declaration/3,
+         session_declaration/3, prelude_declaration/1, since/1, declared_since/2, pages/6,
+         code_modified/1, read_compiled/3, outdated/2]).
 
 -include_lib("checker/include/ern_types.hrl").
+-include_lib("kernel/include/file.hrl").
+-include_lib("builder/include/ern_build.hrl").
+
+%% Report §11.4: a page a directory's job may write: its file, what makes
+%% it from the compiled modules by namespace, the times of what it is made
+%% from of its own, and whose it is, the module's namespace or `prelude`.
+-type page() :: {file:filename(), fun((#{[atom()] => binary()}) -> unicode:chardata()),
+                 [integer()], [atom()] | prelude}.
 
 %% Report §11.2: a declaration's signature as the shell gives it: the
 %% entry's own, its lines, or a member's heading and its lines.
@@ -322,3 +333,132 @@ module_since({docs_v1, _, _, _, #{<<"en">> := DocText}, _, _}) ->
     Since;
 module_since(_) ->
     undefined.
+
+%%
+%% What is written, report §11.4
+%%
+
+%% Report §11.4: each module's page, with what makes it from the compiled
+%% modules, the times of what it is made from of its own, its .erc's in
+%% BuildRoot among them, and whose it is, the module's namespace or
+%% `prelude`: under DocRoot, in CommonMark at the place `ern build` writes
+%% its .erc under BuildRoot, with `.md` for `.erc`, or a manual page in
+%% `man3` in a file named as `man` finds it, `man3/Ernest.Net.Http.3ern`.
+%% The standard library's own source root also has the prelude's page,
+%% `prelude.md` at the top of DocRoot, first in the index, or
+%% `man3/Ernest.Prelude.3ern`. A page's last line names its module's source
+%% as SourceOf names it: from the working directory for `ern doc`, and from
+%% the package's directory for `ern install` (§11.9).
+-spec pages(markdown | man, [#build_module{}], boolean(), file:filename(), file:filename(),
+            fun((#build_module{}) -> file:filename())) -> [page()].
+pages(markdown, Modules, IsStdlib, BuildRoot, DocRoot, SourceOf) ->
+    [{filename:join(DocRoot, "prelude.md"), fun(_) -> prelude_page() end, [], prelude}
+     || IsStdlib]
+        ++ [{filename:join(DocRoot, ern_namespace:module_path(Namespace) ++ ".md"),
+             fun(Compiled) -> page(maps:get(Namespace, Compiled), SourceOf(Module)) end,
+             module_modified(Module, BuildRoot), Namespace}
+            || #build_module{namespace = Namespace} = Module <- Modules];
+pages(man, Modules, IsStdlib, BuildRoot, DocRoot, SourceOf) ->
+    [{man_page(DocRoot, Namespace),
+      fun(Compiled) -> manual(maps:get(Namespace, Compiled), SourceOf(Module)) end,
+      module_modified(Module, BuildRoot), Namespace}
+     || #build_module{namespace = Namespace} = Module <- Modules]
+        ++ [{man_page(DocRoot, ['Prelude']), fun(_) -> prelude_manual() end, [], prelude}
+            || IsStdlib].
+
+%% Report §11.4: a module's manual page, in the one directory of every
+%% page, `man3` under DocRoot, where `man -M DocRoot` finds it, named by
+%% the module's whole name, so that no two are alike.
+man_page(DocRoot, Namespace) ->
+    filename:join([DocRoot, "man3", "Ernest." ++ ern_namespace:text(Namespace) ++ ".3ern"]).
+
+%% Report §11.4: the times of the code that makes every page: the
+%% toolchain's own, and for a manual page libs/markdown's, which lays it
+%% out.
+-spec code_modified(markdown | man) -> [integer()].
+code_modified(markdown) -> [toolchain_modified()];
+code_modified(man) -> [toolchain_modified() | markdown_modified()].
+
+%% Report §11.4: the modules read from their .erc in BuildRoot, each the
+%% module's own, compiled from its source, and as new as it, by namespace.
+%% A .erc this toolchain does not read is none: its module is compiled, as
+%% `ern build` compiles again a module another build of `ern` compiled
+%% (§11.1). Say says each module read.
+-spec read_compiled([#build_module{}], file:filename(), fun((iodata()) -> term())) ->
+          #{[atom()] => binary()}.
+read_compiled(Modules, BuildRoot, Say) ->
+    Read = [{Namespace, Erc, Beam}
+            || #build_module{namespace = Namespace, file = File} = Module <- Modules,
+               Erc <- [erc_of(Module, BuildRoot)],
+               {ok, Time} <- [modified(File)],
+               is_current(Erc, [Time]),
+               Beam <- [ern_build:read(Erc)],
+               is_compiled_from(Beam, Namespace, File, BuildRoot)],
+    [Say(["read ", ern_namespace:text(Namespace), " from ", ern_build:shown(Erc)])
+     || {Namespace, Erc, _} <- Read],
+    maps:from_list([{Namespace, Beam} || {Namespace, _, Beam} <- Read]).
+
+is_compiled_from(Beam, Namespace, File, BuildRoot) ->
+    case {ern_interface:read(Beam), ern_docs:read(Beam)} of
+        {{ok, #{interface := #interface{namespace = Namespace}, source_path := SourcePath}},
+         {ok, _}} ->
+            Source = filename:join(BuildRoot, unicode:characters_to_list(SourcePath)),
+            ern_build:absolute(Source) =:= ern_build:absolute(File);
+        _ ->
+            false
+    end.
+
+%% Report §11.4: each page of Pages that is not current, with what makes
+%% it and whose it is. A page is current where its file is there and is as
+%% new as all it is made from: its module's own files, whose times Pages
+%% gives, and the code that makes every page, whose times Code gives. A
+%% link or anything else at the file's place is no page, and is replaced,
+%% as ern_build:write_output/2 replaces it. The times are compared as make
+%% compares them, to the second the host gives.
+-spec outdated([page()], [integer()]) ->
+          [{file:filename(), fun((#{[atom()] => binary()}) -> unicode:chardata()),
+            [atom()] | prelude}].
+outdated(Pages, Code) ->
+    [{Output, Make, Of} || {Output, Make, Times, Of} <- Pages,
+                           not is_current(Output, Code ++ Times)].
+
+is_current(Page, Times) ->
+    case file:read_link_info(Page, [{time, posix}]) of
+        {ok, #file_info{type = regular, mtime = Written}} ->
+            lists:all(fun(Time) -> Time =< Written end, Times);
+        _ ->
+            false
+    end.
+
+%% Report §11.4: the times of what a module's page is made from of its
+%% own: its source, and its .erc where `ern build` has written one in
+%% BuildRoot.
+module_modified(#build_module{file = File} = Module, BuildRoot) ->
+    [Time || Input <- [File, erc_of(Module, BuildRoot)], {ok, Time} <- [modified(Input)]].
+
+%% Report §11.1: where `ern build` writes a module's .erc in BuildRoot.
+erc_of(#build_module{relative = Relative}, BuildRoot) ->
+    filename:join(BuildRoot, filename:rootname(Relative)) ++ ".erc".
+
+%% Report §11.4: the newest time of the toolchain's own code, of the tree it
+%% runs from, the checkout or an installation (ern_tree:own_code/0).
+toolchain_modified() ->
+    lists:max([Time || Beam <- ern_tree:own_code(), {ok, Time} <- [modified(Beam)]]).
+
+%% Report §11.4: the time of libs/markdown's compiled code, which lays a
+%% manual page out: the file the host holds it from, or else the one the
+%% runtime loads it from at its first call; none where there is none, and
+%% laying a page out then fails in the runtime.
+markdown_modified() ->
+    Found = case code:is_loaded('ern@markdown') of
+                {file, File} -> {ok, File};
+                false -> ern_code:own_file('ern@markdown')
+            end,
+    [Time || {ok, File} <- [Found], {ok, Time} <- [modified(File)]].
+
+%% A file's last modification, in seconds, as the host gives it.
+modified(File) ->
+    case file:read_file_info(File, [{time, posix}]) of
+        {ok, #file_info{mtime = Time}} -> {ok, Time};
+        {error, _} -> error
+    end.

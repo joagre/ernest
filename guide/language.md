@@ -3402,9 +3402,9 @@ $ ern run words.erc
 to be or not
 ```
 
-`ern install` copies the package's directory into the installation, builds it there, and says nothing. A job started where no `package.conf` stands takes the installation's package as its *root package*, so each installed package's modules stand on its load path, and `:load Leaf` in `ern shell` finds `Leaf` too. The installation stands beneath the prefix Ernest was installed under: one under `/usr/local` takes `sudo ern install`, or `sudo env PATH="$PATH" ern install` where `sudo`'s own `PATH` finds no `erl`, as with an OTP built by kerl, and one that `make install PREFIX=$HOME/.local` made takes no `sudo`. An `ern` that runs from its checkout holds no installation, and its `ern install` is refused with the `make install PREFIX=dir` that makes one.
+`ern install` copies the package's directory into the installation, builds it there, writes its modules' manual pages beside Ernest's, and says nothing. A job started where no `package.conf` stands takes the installation's package as its *root package*, so each installed package's modules stand on its load path, `:load Leaf` in `ern shell` finds `Leaf` too, and `man Ernest.Leaf` shows its page. The installation stands beneath the prefix Ernest was installed under: one under `/usr/local` takes `sudo ern install`, or `sudo env PATH="$PATH" ern install` where `sudo`'s own `PATH` finds no `erl`, as with an OTP built by kerl, and one that `make install PREFIX=$HOME/.local` made takes no `sudo`. An `ern` that runs from its checkout holds no installation, and its `ern install` is refused with the `make install PREFIX=dir` that makes one.
 
-An installation holds one version of a package. `ern install` of another replaces it and builds again each installed package that uses it, and where that build fails, the version that stood is put back. `ern uninstall leaf` takes the package out:
+An installation holds one version of a package. `ern install` of another replaces it and builds again each installed package that uses it, and where that build fails, the version that stood is put back. `ern uninstall leaf` takes the package out, its pages with it:
 
 ```console
 $ ern uninstall leaf

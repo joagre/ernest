@@ -1,20 +1,23 @@
 %% Report §11.9: the host half of `ern install` and `ern uninstall`, the
 %% foreign functions of `Ernest.Install` (src/shell/ernest/install.ern), the
 %% two jobs' Ernest, which does the rest over `Fs` and `ern unpack`'s rules
-%% (src/shell/ernest/unpack/rules.ern). It answers only what must be the
-%% toolchain's Erlang: the job's command line, which the command read
-%% (ern_cli); whether the tree is an installation, and where its package
-%% stands; whether the job may write a directory; the installation's
-%% manifest read by the toolchain's one reader and written whole in `ern
-%% config`'s layout; a package's name found at the top of its `src` as
-%% directory mode finds a module, and the namespace it takes; and the build
-%% of the installation's packages, `ern_build`'s, held to the build's rules
-%% in the two jobs' words (ern_package:read/4), its errors and `--verbose`'s
-%% lines written where `ern build` writes them.
+%% (src/shell/ernest/unpack/rules.ern). It answers what must be the
+%% toolchain's Erlang: the job's command line; whether the tree is an
+%% installation, and where its package and its manual pages stand;
+%% whether the job may write a directory; the installation's manifest read
+%% by the toolchain's one reader and written whole in `ern config`'s
+%% layout; a package's name found at the top of its `src` as directory mode
+%% finds a module, and the namespace it takes; the build of the
+%% installation's packages, `ern_build`'s, held to the build's rules in the
+%% two jobs' words (ern_package:read/4), its errors and `--verbose`'s lines
+%% written where `ern build` writes them; and which manual pages are
+%% current, each laid out and written by `ern doc --man`'s rules
+%% (ern_page).
 -module(ern_installation).
 
 -export([given/3, command/0, is_verbose/0, package/0, may_write/1, read_manifest/0, needs/1,
-         top_namespace/1, taken/1, manifest_written/1, built/1]).
+         top_namespace/1, taken/1, manifest_written/1, built/1, manual_directory/0,
+         manual_pages/2, page_written/2, namespace_of/1]).
 
 -include_lib("kernel/include/file.hrl").
 -include_lib("builder/include/ern_build.hrl").
@@ -194,10 +197,12 @@ manifest_written(Entries) ->
 %% writes every user may read, whatever the host's mask (opened/1). The
 %% outcome: passed; refused, every refusal a line, before anything
 %% compiles; or failed, with the packages a module of whose did not
-%% compile, in the order they were built, and the packages each package's
-%% manifest names.
+%% compile, in the order they were built, the packages each package's
+%% manifest names, and the namespaces of the modules that did not compile
+%% or were left uncompiled, whose pages are not written (§11.4).
 -spec built(boolean()) ->
-          'Passed' | {'Refused', [binary()]} | {'Failed', [binary()], [{binary(), [binary()]}]}.
+          'Passed' | {'Refused', [binary()]}
+          | {'Failed', [binary()], [{binary(), [binary()]}], [binary()]}.
 built(IsSilent) ->
     {{Job, _}, IsVerbose, JobDevice} = given(),
     case IsSilent of
@@ -225,10 +230,13 @@ built(Job, IsVerbose, ErrorDevice) ->
         try ern_build:packages_built("ern " ++ Job, Options, ErrorDevice, Say) of
             {0, _, _} ->
                 'Passed';
-            {1, _, Broken} ->
+            {1, Built, Broken} ->
                 {'Failed', [text(Name) || Name <- Broken],
                  [{text(Name), [text(Used) || Used <- Uses]}
-                  || #named_package{name = Name, uses = Uses} <- Named]}
+                  || #named_package{name = Name, uses = Uses} <- Named],
+                 [text(ern_namespace:text(Namespace))
+                  || #named_package{failed = Failed} <- maps:values(Built),
+                     Namespace <- Failed]}
         after
             lists:foreach(fun(#named_package{build = Build}) -> opened(Build) end, Named)
         end
@@ -259,6 +267,80 @@ opened(Path) ->
         _ ->
             ok
     end.
+
+%% Report §11.9: the directory the installation's manual pages stand in,
+%% `share/man/man3` beneath the prefix, where `man` finds Ernest's own, as
+%% a job names a path (ern_build:shown/1).
+-spec manual_directory() -> {'Path', binary()}.
+manual_directory() ->
+    {'Path', text(ern_build:shown(filename:join(manual_root(), "man3")))}.
+
+%% The prefix's `share/man`, the prefix being two directories above the
+%% toolchain's tree, `lib/ernest` (docs/design/install.md).
+manual_root() ->
+    Prefix = filename:dirname(filename:dirname(ern_tree:tree())),
+    filename:join([Prefix, "share", "man"]).
+
+%% Report §11.9, §11.4: the manual page of each module of the installed
+%% packages but those of the packages Broken and the modules Uncompiled,
+%% by their namespaces, in `share/man/man3` as `ern doc --man` names a
+%% directory's, each laid out from the package's build where it is not
+%% current, its last line naming the module's source from the package's
+%% directory, `src/epx.ern`, and none where it is. In the manifest's
+%% order, each package's modules in the order of their namespaces. A
+%% package whose directory holds no `src` has no module, as its build
+%% reads it (ern_build:packages_built/4), and so no page.
+-spec manual_pages([binary()], [binary()]) ->
+          [{'Page', {'Path', binary()}, ern_rt:optional(binary())}].
+manual_pages(Broken, Uncompiled) ->
+    {{Job, _}, _, _} = given(),
+    Package = ern_package:read(ern_tree:build("package"), installation, atom_to_list(Job), []),
+    Code = ern_page:code_modified(man),
+    lists:append([package_pages(Named, Uncompiled, Code)
+                  || #named_package{name = Name, src = Src} = Named
+                         <- ern_package:packages(Package),
+                     not lists:member(text(Name), Broken), filelib:is_dir(Src)]).
+
+package_pages(#named_package{src = Src, build = Build}, Uncompiled, Code) ->
+    {Found, _} = ern_build:modules_of(ern_build:sources(Src), Src, tree,
+                                      ern_build:load_path([])),
+    Modules = lists:sort([Module || #build_module{namespace = Namespace} = Module <- Found,
+                                    not lists:member(text(ern_namespace:text(Namespace)),
+                                                     Uncompiled)]),
+    Pages = ern_page:pages(man, Modules, false, Build, manual_root(),
+                           fun(#build_module{relative = Relative}) ->
+                               filename:join("src", Relative)
+                           end),
+    Outdated = ern_page:outdated(Pages, Code),
+    Compiled = ern_page:read_compiled([Module || #build_module{namespace = Namespace} = Module
+                                                     <- Modules,
+                                                 lists:keymember(Namespace, 3, Outdated)],
+                                      Build, fun(_) -> ok end),
+    LaidOut = maps:from_list([{Output, text(Make(Compiled))}
+                              || {Output, Make, Of} <- Outdated, is_map_key(Of, Compiled)]),
+    [{'Page', {'Path', text(ern_build:shown(Output))},
+      ern_rt:optional(maps:get(Output, LaidOut, none))}
+     || {Output, _, _, _} <- Pages].
+
+%% Report §11.9, §11.4: a page written whole at Page, every user may read
+%% it and its owner alone write it, whatever the host's mask, and a link or
+%% anything else there that is no regular file replaced, as `ern doc`
+%% writes one (ern_build:write_output/3). A page that cannot be written is
+%% refused with its path and the host's reason.
+-spec page_written({'Path', binary()}, binary()) -> {'Right', 'Unit'} | {'Left', binary()}.
+page_written({'Path', Page}, Text) ->
+    try ern_build:write_output(unicode:characters_to_list(Page), Text, 8#644) of
+        ok -> {'Right', 'Unit'}
+    catch
+        throw:{cli_error, Refusal} -> {'Left', text(Refusal)}
+    end.
+
+%% Report §11.9, §4.2: the namespace a package's name gives, `PixelMap` of
+%% `pixel_map`, by which its modules' pages are named.
+-spec namespace_of(binary()) -> binary().
+namespace_of(Name) ->
+    {ok, Segment} = ern_namespace:segment(unicode:characters_to_list(Name)),
+    text(Segment).
 
 text(Chars) ->
     unicode:characters_to_binary(Chars).

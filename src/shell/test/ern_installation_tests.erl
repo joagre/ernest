@@ -19,8 +19,9 @@
 %% nothing else under the package's name, writes its entry, the name and
 %% the version alone, into a manifest in `ern config`'s layout whose
 %% `ernest` is the running release, and builds it; under `--verbose` it
-%% says what `ern build` says of the build, and the package by where it
-%% stands, each path outside the working directory written whole; it leaves
+%% says what `ern build` says of the build, the manual page it wrote, and
+%% the package by where it stands, each path outside the working directory
+%% written whole; it leaves
 %% `lib/.unpack` and nothing beside the package. Then the other jobs read
 %% what it wrote: a program outside a project builds and runs over it
 installs_test_() ->
@@ -40,6 +41,7 @@ installs() ->
                                 "build root " ++ Lib ++ "/leaf/build",
                                 "compiled Leaf from " ++ Lib ++ "/leaf/src/leaf.ern to " ++ Lib
                                 ++ "/leaf/build/leaf.erc",
+                                "wrote " ++ man3(Tree) ++ "/Ernest.Leaf.3ern",
                                 "installed leaf 1.0.0 as " ++ Lib ++ "/leaf"])},
                  ern(Tree, Work, "install --verbose leaf")),
     ?assertEqual(["VERSION", "build", "build/leaf.erc", "ebin", "ebin/ern_leaf_own.beam",
@@ -60,7 +62,8 @@ installs() ->
 %% user may run, whatever the host's mask: under a mask of 077 the
 %% installation's package, its `lib`, the lock, the manifest, the package's
 %% directories and files, a file its owner may run, the build's directory
-%% and its compiled module, and an archive copied in
+%% and its compiled module, an archive copied in, and `share/man/man3` made
+%% with its parents and a manual page written there
 modes_test_() ->
     {timeout, 120, fun modes/0}.
 
@@ -82,6 +85,10 @@ modes() ->
                   {"src", 8#755}, {"src/leaf.ern", 8#644}],
                  [{Name, mode(filename:join(lib(Tree) ++ "/leaf", Name))}
                   || Name <- ["" | every_name(lib(Tree) ++ "/leaf")]]),
+    Share = prefix(Tree) ++ "/share",
+    ?assertEqual([8#755, 8#755, 8#755, 8#644],
+                 [mode(Path) || Path <- [Share, Share ++ "/man", Share ++ "/man/man3",
+                                         Share ++ "/man/man3/Ernest.Leaf.3ern"]]),
     archive(Work, "tip", "1.0.0", "export fn two() : Int =\n    2\n"),
     ?assertEqual({0, "", ""}, ern(Tree, Work, "install tip-1.0.0.tar.gz", "umask 077")),
     ?assertEqual([8#644, 8#755, 8#644],
@@ -132,7 +139,8 @@ dependent_fails() ->
 %% report §11.9: a package that does not compile is not installed, and the
 %% last line says what stays: the version that stood, or, where none
 %% stood, that none is installed, the installation's package then holding
-%% no manifest, as it stood
+%% no manifest, as it stood; no manual page is written or removed, nor
+%% `share/man/man3` made
 itself_fails_test_() ->
     {timeout, 120, fun itself_fails/0}.
 
@@ -145,12 +153,16 @@ itself_fails() ->
                  last_line(First)),
     ?assertEqual([".unpack"], names(lib(Tree))),
     ?assertNot(filelib:is_file(manifest(Tree))),
-    package(Work, "leaf", "1.0.0", [], "export fn one() : Int =\n    1\n"),
+    ?assertNot(filelib:is_dir(prefix(Tree) ++ "/share")),
+    Leaf = package(Work, "leaf", "1.0.0", [], "export fn one() : Int =\n    1\n"),
+    write(Leaf, "src/leaf/inner.ern", "export fn two() : Int =\n    2\n"),
     ?assertEqual({0, "", ""}, ern(Tree, Work, "install leaf")),
+    Pages = [{Page, read(Page), modified(Page)} || Page <- pages(Tree)],
     package(Work, "leaf2", "leaf", "1.1.0", [], "export fn one() : Int =\n    \"one\"\n"),
     {1, "", Second} = ern(Tree, Work, "install leaf2"),
     ?assertEqual("ern install: leaf 1.1.0 does not build, and leaf 1.0.0 stays", last_line(Second)),
-    ?assertEqual(<<"1.0.0\n">>, read(lib(Tree) ++ "/leaf/VERSION")).
+    ?assertEqual(<<"1.0.0\n">>, read(lib(Tree) ++ "/leaf/VERSION")),
+    ?assertEqual(Pages, [{Page, read(Page), modified(Page)} || Page <- pages(Tree)]).
 
 %% report §11.9: an installed package that does not build and does not use
 %% the package entered: its line names it and the way out; then `ern
@@ -226,6 +238,7 @@ archive_form() ->
     ?assertEqual({0, "", "installed leaf 1.0.0 as " ++ lib(Tree) ++ "/leaf\n"},
                  last_said(ern(Tree, Work, "install --verbose leaf-1.0.0.tar.gz"))),
     ?assertEqual(Bytes, read(lib(Tree) ++ "/leaf-1.0.0.tar.gz")),
+    ?assertEqual([man3(Tree) ++ "/Ernest.Leaf.3ern"], pages(Tree)),
     ?assertEqual([".unpack", "leaf", "leaf-1.0.0.tar.gz"], names(lib(Tree))),
     ?assertMatch({match, _},
                  re:run(read(manifest(Tree)), "\"sha256\": \"" ++ digest(Bytes) ++ "\"")),
@@ -414,6 +427,130 @@ uninstall() ->
                  read(manifest(Tree))).
 
 %%
+%% Manual pages
+%%
+
+%% report §11.9, §11.4: a package installed from its directory has the
+%% manual page of each of its modules written into `share/man/man3`
+%% beneath the prefix, named as `ern doc --man` names one, each naming its
+%% module's source from the package's directory on its first line
+written_pages_test_() ->
+    {timeout, 120, fun written_pages/0}.
+
+written_pages() ->
+    Tree = installation(),
+    Work = tmp(),
+    leaf_with_inner(Work),
+    ?assertEqual({0, "", ""}, ern(Tree, Work, "install leaf")),
+    Man3 = man3(Tree),
+    ?assertEqual([Man3 ++ "/Ernest.Leaf.3ern", Man3 ++ "/Ernest.Leaf.Inner.3ern"], pages(Tree)),
+    ?assertEqual([generated("src/leaf.ern"), generated("src/leaf/inner.ern")],
+                 [first_line(Page) || Page <- pages(Tree)]).
+
+%% report §11.9: an install of another version writes each page that is
+%% not current, the other package's that the build compiled again among
+%% them, and removes the page of a module the new version no longer holds,
+%% at the package's namespace alone: a page of the user's whose name begins
+%% as the namespace does stays. Under `--verbose` each page written or
+%% removed is a line, after the build's and before the package's
+replaced_pages_test_() ->
+    {timeout, 120, fun replaced_pages/0}.
+
+replaced_pages() ->
+    Tree = installation(),
+    Work = tmp(),
+    leaf_with_inner(Work),
+    package(Work, "mid", "0.1.0", [{"leaf", "1.0.0"}],
+            "export fn two() : Int =\n    Leaf.one() + 1\n"),
+    ?assertEqual({0, "", ""}, ern(Tree, Work, "install leaf")),
+    ?assertEqual({0, "", ""}, ern(Tree, Work, "install mid")),
+    Man3 = man3(Tree),
+    write(Man3, "Ernest.Leafy.3ern", <<"mine\n">>),
+    %% each page older than what it is made from, so that the job writes it
+    %% whatever second the jobs before it ran in
+    [aged(Page, {{2000, 1, 1}, {0, 0, 0}}) || Page <- pages(Tree)],
+    package(Work, "leaf2", "leaf", "1.1.0", [], "export fn one() : Int =\n    10\n"),
+    {0, "", Said} = ern(Tree, Work, "install --verbose leaf2"),
+    Lines = string:split(string:trim(Said, trailing, "\n"), "\n", all),
+    {Built, Last} = lists:split(length(Lines) - 4, Lines),
+    ?assertEqual("compiled Mid from " ++ lib(Tree) ++ "/mid/src/mid.ern to " ++ lib(Tree)
+                 ++ "/mid/build/mid.erc", lists:last(Built)),
+    ?assertEqual(["wrote " ++ Man3 ++ "/Ernest.Leaf.3ern", "wrote " ++ Man3 ++ "/Ernest.Mid.3ern",
+                  "removed " ++ Man3 ++ "/Ernest.Leaf.Inner.3ern",
+                  "installed leaf 1.1.0 as " ++ lib(Tree) ++ "/leaf"],
+                 Last),
+    ?assertEqual([Man3 ++ "/Ernest.Leaf.3ern", Man3 ++ "/Ernest.Leafy.3ern",
+                  Man3 ++ "/Ernest.Mid.3ern"],
+                 pages(Tree)),
+    ?assertEqual(<<"mine\n">>, read(Man3 ++ "/Ernest.Leafy.3ern")).
+
+%% report §11.9, §11.4: a package whose directory holds no `src`, an
+%% archive of an `ebin` alone, has no module and so no page: it installs
+%% with status 0, writes no page, and the other package's pages stay
+no_source_pages_test_() ->
+    {timeout, 120, fun no_source_pages/0}.
+
+no_source_pages() ->
+    Tree = installation(),
+    Work = tmp(),
+    leaf_with_inner(Work),
+    ?assertEqual({0, "", ""}, ern(Tree, Work, "install leaf")),
+    Pages = [{Page, read(Page)} || Page <- pages(Tree)],
+    tar(Work ++ "/shim-1.0.0.tar.gz",
+        [{"shim-1.0.0/package.conf", manifest_text([])},
+         {"shim-1.0.0/VERSION", <<"1.0.0\n">>},
+         {"shim-1.0.0/ebin/ern_shim_own.beam", <<"beam">>}]),
+    ?assertEqual({0, "", ""}, ern(Tree, Work, "install shim-1.0.0.tar.gz")),
+    ?assertEqual([".unpack", "leaf", "shim", "shim-1.0.0.tar.gz"], names(lib(Tree))),
+    ?assertEqual(Pages, [{Page, read(Page)} || Page <- pages(Tree)]).
+
+%% report §11.9: `ern uninstall` removes every page at the package's
+%% namespace or under it, one the job did not write among them, each a
+%% line under `--verbose` in the order of their names, and leaves Ernest's
+%% own and a file of the user's
+uninstalled_pages_test_() ->
+    {timeout, 120, fun uninstalled_pages/0}.
+
+uninstalled_pages() ->
+    Tree = installation(),
+    Work = tmp(),
+    leaf_with_inner(Work),
+    ?assertEqual({0, "", ""}, ern(Tree, Work, "install leaf")),
+    Man3 = man3(Tree),
+    write(Man3, "Ernest.List.3ern", <<"Ernest's own\n">>),
+    write(Man3, "Ernest.Leaf.Gone.3ern", <<"left\n">>),
+    write(Man3, "Mine.3", <<"mine\n">>),
+    {0, "", Said} = ern(Tree, Work, "uninstall --verbose leaf"),
+    ?assertEqual(["removed " ++ Man3 ++ "/Ernest.Leaf.3ern",
+                  "removed " ++ Man3 ++ "/Ernest.Leaf.Gone.3ern",
+                  "removed " ++ Man3 ++ "/Ernest.Leaf.Inner.3ern", "uninstalled leaf 1.0.0"],
+                 lists:nthtail(1, string:split(string:trim(Said, trailing, "\n"), "\n", all))),
+    ?assertEqual(["Ernest.List.3ern", "Mine.3"], names(Man3)),
+    ?assertEqual(<<"Ernest's own\n">>, read(Man3 ++ "/Ernest.List.3ern")).
+
+%% report §11.9, §11.4: `ern install` with no argument writes a page that
+%% is not there and one older than what it is made from, and leaves a
+%% current page as it is, its time unchanged
+current_pages_test_() ->
+    {timeout, 120, fun current_pages/0}.
+
+current_pages() ->
+    Tree = installation(),
+    Work = tmp(),
+    leaf_with_inner(Work),
+    ?assertEqual({0, "", ""}, ern(Tree, Work, "install leaf")),
+    [Page, Inner] = pages(Tree),
+    Later = erlang:system_time(second) + 3600,
+    ok = file:write_file_info(Page, #file_info{mtime = Later, atime = Later}, [{time, posix}]),
+    ok = file:delete(Inner),
+    ?assertEqual({0, "", ""}, ern(Tree, Work, "install")),
+    ?assertEqual(Later, modified(Page)),
+    ?assertEqual(generated("src/leaf/inner.ern"), first_line(Inner)),
+    aged(Page, {{2000, 1, 1}, {0, 0, 0}}),
+    ?assertEqual({0, "", ""}, ern(Tree, Work, "install")),
+    ?assert(modified(Page) > Later - 7200).
+
+%%
 %% Before the work
 %%
 
@@ -432,9 +569,10 @@ checkout_test() ->
     ?assertNot(filelib:is_dir(ern_tree:build("package"))).
 
 %% report §11.9: a job refuses an installation's package it cannot write,
-%% or, where there is none, the directory it would make it in, with the
-%% host's reason and who may, before it writes anything. Passed over where
-%% the host lets the test write what it may not, as it lets root
+%% or, where there is none, the directory it would make it in, and a
+%% `share/man/man3` it cannot write, with the host's reason and who may,
+%% before it writes anything. Passed over where the host lets the test
+%% write what it may not, as it lets root
 write_refusal_test_() ->
     {timeout, 120, fun write_refusal/0}.
 
@@ -471,6 +609,23 @@ write_refusal() ->
         end
     after
         ok = file:change_mode(Package, 8#755)
+    end,
+    Man3 = man3(Tree),
+    ok = file:change_mode(Man3, 8#555),
+    Manifest = read(manifest(Tree)),
+    try
+        case file:read_file_info(Man3) of
+            {ok, #file_info{access = read}} ->
+                ?assertEqual({1, "", "ern uninstall: " ++ Man3 ++ ": permission denied; run ern"
+                                     " uninstall as a user who may write there\n"},
+                             ern(Tree, Work, "uninstall leaf")),
+                ?assertEqual(Manifest, read(manifest(Tree))),
+                ?assertEqual([".unpack", "leaf"], names(lib(Tree)));
+            _ ->
+                ok
+        end
+    after
+        ok = file:change_mode(Man3, 8#755)
     end.
 
 %% report §11.9: an install started while another job holds the
@@ -546,6 +701,13 @@ leaf_and_mid() ->
     ?assertEqual({0, "", ""}, ern(Tree, Work, "build main.ern")),
     {Tree, Work}.
 
+%% The package `leaf` 1.0.0 under Dir, which needs none, its modules
+%% `Leaf`, whose `one()` gives 1, and `Leaf.Inner`.
+leaf_with_inner(Dir) ->
+    Leaf = package(Dir, "leaf", "1.0.0", [], "export fn one() : Int =\n    1\n"),
+    write(Leaf, "src/leaf/inner.ern", "export fn two() : Int =\n    2\n"),
+    Leaf.
+
 %% The directory Dir/Name of the package Name at Version, its manifest
 %% naming Needs, each a name and the least version, and its one module
 %% `src/<name>.ern`, Source; a directory there before is replaced. The
@@ -600,6 +762,23 @@ lib(Tree) ->
 
 manifest(Tree) ->
     Tree ++ "/build/package/package.conf".
+
+%% The prefix the installation of the tree Tree stands under, two
+%% directories above it, its `share/man/man3`, and the manual pages there,
+%% in order.
+prefix(Tree) ->
+    filename:dirname(filename:dirname(Tree)).
+
+man3(Tree) ->
+    prefix(Tree) ++ "/share/man/man3".
+
+pages(Tree) ->
+    lists:sort(filelib:wildcard(man3(Tree) ++ "/*.3ern")).
+
+%% Report §11.4: a manual page's first line, a comment that names the
+%% toolchain's version text and the module's source, Source.
+generated(Source) ->
+    ".\\\" Generated by ern " ++ ern_release:version_text() ++ " from " ++ Source ++ ".".
 
 %%
 %% What a run says and leaves
@@ -673,6 +852,19 @@ every_name(Dir) ->
                                 filelib:is_dir(Path)]
                             ++ [[Name] || Name <- names(Dir),
                                           not filelib:is_dir(filename:join(Dir, Name))])).
+
+%% The first line of the file at Path.
+first_line(Path) ->
+    hd(string:split(binary_to_list(read(Path)), "\n")).
+
+%% The modification time of the file at Path, in seconds, and the file
+%% given the time Time.
+modified(Path) ->
+    {ok, #file_info{mtime = Time}} = file:read_file_info(Path, [{time, posix}]),
+    Time.
+
+aged(Path, Time) ->
+    ok = file:change_time(Path, Time).
 
 %% The permission bits of the file at Path, no link followed.
 mode(Path) ->

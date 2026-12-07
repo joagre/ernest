@@ -240,7 +240,9 @@ closed(Base) ->
 %% writes none of; a program outside any project over the package is then
 %% refused with the way out, and builds and runs once `ern install` with
 %% no argument has built it; make uninstall takes the package with the
-%% tree. Written with the code.
+%% tree, and its manual page, which make install kept, and leaves a page of
+%% the user's whose name begins as the package's namespace does (report
+%% §11.9). Written with the code.
 kept(Base) ->
     Prefix = Base ++ "/k",
     Work = Base ++ "/k-work",
@@ -276,9 +278,12 @@ kept(Base) ->
     ?assertEqual({0, <<>>}, InWork("install")),
     ?assertEqual({0, <<>>}, InWork("build main.ern")),
     ?assertEqual({0, <<"1\n">>}, InWork("run main.erc")),
+    Man3 = Prefix ++ "/share/man/man3",
+    ?assert(filelib:is_regular(Man3 ++ "/Ernest.Leaf.3ern")),
+    ok = file:write_file(Man3 ++ "/Ernest.Leafy.3ern", <<"mine\n">>),
     _ = Make("uninstall"),
     ?assertNot(filelib:is_dir(Prefix ++ "/lib/ernest")),
-    ?assertEqual([],
+    ?assertEqual([Man3 ++ "/Ernest.Leafy.3ern"],
                  [File || File <- filelib:wildcard(Prefix ++ "/**/*"), not filelib:is_dir(File)]).
 
 %% tools/install.sh, docs/design/install.md: install over an installation
