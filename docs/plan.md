@@ -23,7 +23,7 @@ entry that decided it; how it came to be is the log's.
 ## Where we are
 
 **Ernest 0.13.0 is the last release.** The next is 0.14.0, its milestone below, and its next
-item is 233, a module found nowhere, refused once. Milestone 0.15.0 follows it. Ernest
+item is 234, a node is any running runtime. Milestone 0.15.0 follows it. Ernest
 stays at 0.x, with no promise of stability, and 1.0 has no date (the log's *Ernest Stays at
 0.x*).
 
@@ -37,12 +37,7 @@ ernest-matrix's Design Read*). Items 242 to 244 stand after item 235 (the log's 
 Changes to Types in Milestone 0.14.0*); each opens with its proposal under `proposals/`, read
 against each owner it touches, and its sentences take a cold reading. Item 167 waits for
 OTP's answer to report 28, to be filed on 2026-12-28 (`docs/otp_bugs.md`), and item 185 for
-its date, around 2027-01-28. Items 231, 232 and 236 to 241 are built.
-
-- **233. A module found nowhere, refused once**, issue 57 of the tracker (the log's *A
-  Module Found Nowhere, Refused Once*): the checker refuses a module found nowhere at its
-  first use alone, where it refuses each use, and an unknown name of a known module keeps a
-  refusal at each use. §11.5 gains the sentence first.
+its date, around 2027-01-28. Items 231 to 233 and 236 to 241 are built.
 
 - **234. A node is any running runtime**, issue 61 of the tracker (the log's *A Node Is Any
   Running Runtime*): §8.3 and the glossary make a node any running runtime, and the
@@ -131,6 +126,9 @@ its date, around 2027-01-28. Items 231, 232 and 236 to 241 are built.
 
 - **232. A query's pairs in `Uri`**, issue 53 of the tracker, built (the log's *A Query's
   Pairs Read by Ernest, Built*).
+
+- **233. A module found nowhere, refused once**, issue 57 of the tracker, built (the log's
+  *A Module Found Nowhere, Refused Once, Built*).
 
 - **236. A handshake the far end closes, for `connectTls`**, issue 54 of the tracker,
   built (the log's *A Handshake the Far End Closes, for `connectTls`*).

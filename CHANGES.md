@@ -21,6 +21,7 @@ What changed:
 
 - A refusal that names a type whose parameter stands in no value position, of `..` or of an operator on it, written where the compiler failed: §11.5.
 - `ern install` writing the manual page of each module of the installed packages into the installation's `share/man/man3`, where `man Ernest.Epx` finds it, `ern uninstall` and `make uninstall` removing a package's pages: §11.9.
+- A module found nowhere with no namespace near refused once in a module or an input at the prompt, at its first use, where it was refused at each use: §11.5.
 
 ### The library
 

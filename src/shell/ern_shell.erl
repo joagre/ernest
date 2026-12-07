@@ -1075,11 +1075,10 @@ check_module(#session{scope = Scope} = Given, Namespace, InputOrigin, Input, Dec
                     {'Left', diagnostic(Session, InputOrigin, Input, [Diagnostic])}
             end;
         {error, Diagnostics} ->
-            {'Left', diagnostic(Session, InputOrigin, Input,
-                                [quit_hinted(Session, Input,
-                                             previous_hinted(Session,
-                                                             session_hinted(Session, Diagnostic)))
-                                 || Diagnostic <- Diagnostics])}
+            Hinted = [quit_hinted(Session, Input,
+                                  previous_hinted(Session, session_hinted(Session, Diagnostic)))
+                      || Diagnostic <- Diagnostics],
+            {'Left', diagnostic(Session, InputOrigin, Input, ern_build:refused_once(Hinted))}
     end.
 
 %% Report §11.2: the interfaces the checker is given in the session: the
@@ -3218,7 +3217,8 @@ read_beam(File) ->
 %% neither loaded nor found at the root (is_found/2), with the nearest of
 %% the segments a name may begin with at the prompt (beginnings/1); where
 %% none of them stands, the `:browse` that lists its namespace's names
-%% (browse_hinted/2).
+%% (browse_hinted/2). The input refuses a module found nowhere with none
+%% near once, at its first use (ern_build:refused_once/1).
 %%
 %% Report §11.5: any other diagnostic has the build's help that gives
 %% another module's type a compare, where the session compiled the
@@ -4752,9 +4752,9 @@ compiled_again(Namespace, {Session, Changed, Lines, Previous}) ->
                     gone(Namespace, Origin, Refusal, {Session, Changed, Lines, Previous})
             end;
         {error, Diagnostics} ->
-            Shown = diagnostic(Session, Origin, Text,
-                               [previous_hinted(Session, session_hinted(Session, Diagnostic))
-                                || Diagnostic <- Diagnostics]),
+            Hinted = [previous_hinted(Session, session_hinted(Session, Diagnostic))
+                      || Diagnostic <- Diagnostics],
+            Shown = diagnostic(Session, Origin, Text, ern_build:refused_once(Hinted)),
             gone(Namespace, Origin, Shown, {Session, Changed, Lines, Previous})
     end.
 

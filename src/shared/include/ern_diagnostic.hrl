@@ -5,7 +5,8 @@
 -record(diagnostic, {span, message, labels = [], help, incomplete = false,
                      expected = undefined, within = undefined, unknown_namespace = undefined,
                      unknown_name = undefined, nearest_help = undefined,
-                     uncompared = undefined, lowercase_module = undefined}).
+                     uncompared = undefined, lowercase_module = undefined,
+                     found_nowhere = undefined}).
 %% span: ern_diagnostic:span(), the primary span.
 %% message: string(), the first line.
 %% labels: [{ern_diagnostic:span(), string()}], the secondary spans the message
@@ -24,7 +25,7 @@
 %%   in scope, for the helps that answer one: the module nearer than the
 %%   root that hides the root's (ern_resolve:out_of_reach/4), the module
 %%   that hides a library's (ern_build:library_hidden/2), the refusal of a
-%%   first segment found nowhere (ern_build:found_nowhere/2), and at the
+%%   first segment found nowhere (ern_build:found_nowhere/4), and at the
 %%   shell the `:load` that would put it in scope (§11.2) and the `:browse`
 %%   that lists the namespace's names (ern_shell's load_hinted/2 and
 %%   browse_hinted/2); `undefined` for every other failure.
@@ -47,6 +48,11 @@
 %%   the help that writes it qualified where a module at the root does
 %%   (§11.5, ern_build:lowercase_hinted/4); `undefined` for every other
 %%   failure.
+%% found_nowhere: atom(), the first segment of a qualified name refused as a
+%%   module found nowhere with no namespace near and no other help
+%%   (ern_build:found_nowhere/4), which a module or an input at the prompt
+%%   refuses once, at its first use (§11.5, ern_build:refused_once/1);
+%%   `undefined` for every other failure.
 
 %% Where a constructor's field's name stands, kind `field`; or where its
 %% first argument would stand and could be a field's name or a value,

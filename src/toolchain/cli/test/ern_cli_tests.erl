@@ -2789,8 +2789,9 @@ lowercase_module_at_the_roots_test() ->
 %% by naming the module, for a type, a name and a constructor alike, and
 %% a pattern's constructor among them, with the help that names the
 %% nearest namespace where one is near, `List` for `Lsit`, and none where
-%% none is. A name that a module found does not hold is unknown, and so is
-%% one under a namespace found that is no module, `Geo.Shape` beside
+%% none is, where it is refused once, at its first use, a type's and a
+%% name's alike. A name that a module found does not hold is unknown, and
+%% so is one under a namespace found that is no module, `Geo.Shape` beside
 %% `geo/a.ern`. A directory that holds no module is passed over, so its
 %% namespace is found nowhere
 module_found_nowhere_named_test() ->
@@ -2803,39 +2804,47 @@ module_found_nowhere_named_test() ->
          {1, Said} = said(["build", "--build-root", Dir ++ "/build", Dir ++ "/src"]),
          ?assertMatch({Files, []},
                       {Files, [Line || Line <- Lines, binary:match(Said, Line) =:= nomatch]}),
+         ?assertMatch({Files, []},
+                      {Files, [Line || Line <- Absent, binary:match(Said, Line) =/= nomatch]}),
          ?assertMatch({Files, nomatch},
                       {Files, binary:match(binary:replace(Said, <<"help: the nearest name is"
                                                                  " `List`\n">>, <<>>),
                                            <<"help:">>)})
      end
-     || {Files, Lines} <-
+     || {Files, Lines, Absent} <-
             [{[{"typed.ern", "fn sum(point : Geo.Point) : Int =\n    point.x + point.y\n\n"
                              "export fn main() : Unit =\n"
                              "    Io.println(Int.toString(sum(Geo.origin())))\n"}],
-              [<<"typed.ern:1:16: ", (Nowhere(<<"Geo">>))/binary>>,
-               <<"typed.ern:5:33: ", (Nowhere(<<"Geo">>))/binary>>]},
+              [<<"typed.ern:1:16: ", (Nowhere(<<"Geo">>))/binary>>],
+              [<<"typed.ern:5:33: ">>]},
              {[{"made.ern", "fn made() : Int = {\n    let p = Geo.Point(1, 2);\n    0\n}\n\n"
-                            "fn matched(n : Int) : Int = match n { Geo.Origin -> 0 | _ -> 1 }\n"}],
+                            "fn matched(n : Int) : Int = match n { Grid.Origin -> 0 | _ -> 1 }\n"}],
               [<<"made.ern:2:13: ", (Nowhere(<<"Geo">>))/binary>>,
-               <<"made.ern:6:39: ", (Nowhere(<<"Geo">>))/binary>>]},
+               <<"made.ern:6:39: ", (Nowhere(<<"Grid">>))/binary>>],
+              []},
              {[{"listed.ern",
                 "export fn main() : Unit = Io.println(Int.toString(Lsit.size([1])))\n"}],
               [<<"listed.ern:1:51: ", (Nowhere(<<"Lsit">>))/binary>>,
-               <<"help: the nearest name is `List`\n">>]},
+               <<"help: the nearest name is `List`\n">>],
+              []},
              {[{"geo/notes.txt", "no module\n"},
                {"named.ern", "export fn main() : Unit = Io.println(Geo.Shape.area())\n"}],
-              [<<"named.ern:1:38: ", (Nowhere(<<"Geo">>))/binary>>]},
+              [<<"named.ern:1:38: ", (Nowhere(<<"Geo">>))/binary>>],
+              []},
              {[{"geo/a.ern", "export fn a() : Int = 1\n"},
                {"named.ern", "export fn main() : Unit = Io.println(Geo.Shape.area())\n"}],
-              [<<"named.ern:1:38: unknown name Geo.Shape.area\n">>]},
+              [<<"named.ern:1:38: unknown name Geo.Shape.area\n">>],
+              []},
              {[{"listed.ern",
                 "export fn main() : Unit = Io.println(Int.toString(List.foo([1])))\n"}],
-              [<<"listed.ern:1:51: unknown name List.foo\n">>]},
+              [<<"listed.ern:1:51: unknown name List.foo\n">>],
+              []},
              {[{"geo.ern", "export fn origin() : Int = 0\n"},
                {"typed.ern", "fn sum(point : Geo.Point) : Int = 0\n\n"
                              "export fn main() : Unit = Io.println(Int.toString(Geo.width()))\n"}],
               [<<"typed.ern:1:16: unknown type Geo.Point\n">>,
-               <<"typed.ern:3:51: unknown name Geo.width\n">>]}]],
+               <<"typed.ern:3:51: unknown name Geo.width\n">>],
+              []}]],
     %% a module on the load path is found there
     LoadDir = tmp(),
     write(LoadDir, "geo_lib/geo.ern", "export fn origin() : Int = 0\n"),
@@ -2845,6 +2854,35 @@ module_found_nowhere_named_test() ->
     {1, Loaded} = said(["build", "--load-path", LoadDir ++ "/libs", "--build-root",
                         LoadDir ++ "/build", LoadDir ++ "/src"]),
     ?assertMatch({_, _}, binary:match(Loaded, <<"named.ern:1:51: unknown name Geo.width\n">>)).
+
+%% report §11.5: a first segment found nowhere with no namespace near is
+%% refused once in a module, at its first use, and so once in each module
+%% of a job that uses it; one with a namespace near is refused at each use
+%% with its help, and so is an unknown name of a module found. A
+%% regression test: `Http` was refused at each of its uses
+module_found_nowhere_refused_once_test() ->
+    Dir = tmp(),
+    write(Dir, "src/main.ern", "export fn main() : Unit = {\n"
+                               "    Io.println(Http.reason(200));\n"
+                               "    Io.println(Http.reason(404));\n"
+                               "    Io.println(Http.errorText(Http.Malformed));\n"
+                               "    Io.println(Strng.fromInt(1));\n"
+                               "    Io.println(Strng.fromInt(2));\n"
+                               "    Io.println(Strng.fromInt(3));\n"
+                               "    Io.println(List.foo);\n"
+                               "    Io.println(List.foo)\n"
+                               "}\n"),
+    write(Dir, "src/other.ern", "export fn other() : Unit = Io.println(Http.reason(500))\n\n"
+                                "export fn more() : Unit = Io.println(Http.reason(501))\n"),
+    {1, Said} = said(["build", "--build-root", Dir ++ "/build", Dir ++ "/src"]),
+    Count = fun(Text) -> length(binary:matches(Said, Text)) end,
+    Http = <<" no module Http under the source root or on the load path\n">>,
+    ?assertEqual([1, 1, 2], [Count(<<"main.ern:2:16:", Http/binary>>),
+                             Count(<<"other.ern:1:39:", Http/binary>>), Count(Http)]),
+    ?assertEqual([3, 3, 2],
+                 [Count(<<"no module Strng under the source root or on the load path\n">>),
+                  Count(<<"help: the nearest name is `String`\n">>),
+                  Count(<<"unknown name List.foo\n">>)]).
 
 %% report §4.2: the climb finds a module namespace and never a type's, and
 %% a namespace holds a module at some depth. In `Top.User`, beside `Top`'s

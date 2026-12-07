@@ -5106,7 +5106,8 @@ package_load_found_elsewhere() ->
 %% the package's build is not there, `:load` of its module and of a module
 %% compiled with no source that uses it refuse it with the ending that names
 %% `ern install`, and so does the build's refusal of a source `:load`
-%% compiles and of an input that names it
+%% compiles, once though it names the module twice (§11.5), and of an
+%% input that names it
 installation_package_load_test_() ->
     ern_harness:counted_test({waits, 4}, fun installation_package_load/0).
 
@@ -5130,7 +5131,8 @@ installation_package_load() ->
     User = ern_helpers:write(Work, "si_user.ern", Uses),
     {0, _} = ern_pty:sh("cd " ++ Work ++ " && " ++ Tree ++ "/bin/ern build si_user.ern"),
     ok = file:delete(User),
-    ern_helpers:write(Work, "si_caller.ern", Uses),
+    ern_helpers:write(Work, "si_caller.ern",
+                      Uses ++ "\nexport fn again() : String = SiEpx.hello()\n"),
     ern_helpers:write(Work, "si_epx/inner.ern", "export fn one() : Int = 1\n"),
     Session = fun(Inputs) ->
                   fed("cd " ++ Work ++ " && " ++ alone(Tree ++ "/bin/ern shell"), Inputs)
@@ -6515,6 +6517,31 @@ load_help() ->
     has(Output, <<":1:1: no module Zz under the source root or on"
                   " the load path\n1 | Zz.f()\n  | ^^^^\n">>),
     ?assertEqual(4, length(binary:matches(Output, Help))).
+
+%% report §11.5, §11.2: an input refuses a first segment found nowhere with
+%% no namespace near once, at its first use, and one with a namespace near
+%% at each use with its help; a module `:load` compiles refuses it once, as
+%% a job does
+found_nowhere_once_at_the_prompt_test_() ->
+    ern_harness:counted_test({waits, 1}, fun found_nowhere_once_at_the_prompt/0).
+
+found_nowhere_once_at_the_prompt() ->
+    Dir = ern_helpers:tmp("ern_found_nowhere_once_"),
+    ok = file:write_file(filename:join(Dir, "user.ern"),
+                         "export fn a() : Unit = {\n    Io.println(Zz.a());\n"
+                         "    Io.println(Zz.b())\n}\n"),
+    {0, Output} =
+        source_root_session(Dir, "fn g() : Unit = { Io.println(Zz.a()); Io.println(Zz.b());"
+                                 " Io.println(Lsit.size([1])); Io.println(Lsit.size([2])) }\n"
+                                 ":load User\n"),
+    Zz = <<" no module Zz under the source root or on the load path\n">>,
+    has(Output, <<"input 1:1:30:", Zz/binary>>),
+    has(Output, <<"user.ern:2:16:", Zz/binary>>),
+    ?assertEqual([2, 2, 2],
+                 [ern_pty:count(Output, Zz),
+                  ern_pty:count(Output, <<"no module Lsit under the source root or on the load"
+                                          " path\n">>),
+                  ern_pty:count(Output, <<"help: the nearest name is `List`\n">>)]).
 
 %% report §11.5, §11.2: at the prompt an unknown qualified name is helped
 %% with the nearest name its namespace exports, where no name is near

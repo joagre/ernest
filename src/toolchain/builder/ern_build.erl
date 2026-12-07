@@ -19,8 +19,8 @@
          compile_order/3, parse_all/3, order/1,
          module_cycle/1, resolved_module/3, namespace_test/3, compiled_dependencies/1,
          source_root/3, build_root/2, doc_root/2, is_stdlib_root/1, taken_namespaces/0, checked/4,
-         unknown_hinted/5, compare_hinted/2, lowercase_hinted/4, beginnings/3, module_taken/3,
-         at_root/3,
+         refused_once/1, unknown_hinted/5, compare_hinted/2, lowercase_hinted/4, beginnings/3,
+         module_taken/3, at_root/3,
          stdlib_hash/0,
          dependency_interfaces/6, changed_since/3, changed_cause/2, gone_since/2, load_path/1,
          load_path_of/1, set_load_path/1, load_path/0, with_root/2,
@@ -1954,7 +1954,8 @@ build(#build_module{namespace = Namespace, file = File, relative = Relative,
 %% which checks it as resolved all the same. A name unknown where a nearer
 %% namespace hid one at the root, under SourceRoot or a root of LoadPath,
 %% is helped so (ern_resolve:out_of_reach/4), and then as any job helps
-%% an unknown name (unknown_hinted/5, lowercase_hinted/4). The code a
+%% an unknown name (unknown_hinted/5, lowercase_hinted/4), a module found
+%% nowhere with none near refused once (refused_once/1). The code a
 %% diagnostic writes names another module's name in its shortest form from
 %% the module, which the namespaces looked for as the parse's resolution
 %% looked for them say, asked only where a diagnostic is made.
@@ -1972,15 +1973,33 @@ checked(#build_module{namespace = Namespace, declarations = Declarations, shorte
             AtRoot = fun(Segment) -> at_root(Segment, SourceRoot, LoadPath) end,
             Took = fun(Root) -> module_taken(Root, SourceRoot, LoadPath) end,
             Beginnings = fun() -> beginnings(Namespace, SourceRoot, LoadPath) end,
-            {error, [lowercase_hinted(unknown_hinted(ern_resolve:out_of_reach(Diagnostic,
-                                                                              Namespace,
-                                                                              Resolved, AtRoot),
-                                                     Took, AtRoot, Beginnings, LoadPath),
-                                      Namespace, Took, Beginnings)
-                     || Diagnostic <- Diagnostics]};
+            Hinted = [lowercase_hinted(unknown_hinted(ern_resolve:out_of_reach(Diagnostic,
+                                                                               Namespace,
+                                                                               Resolved, AtRoot),
+                                                      Took, AtRoot, Beginnings, LoadPath),
+                                       Namespace, Took, Beginnings)
+                      || Diagnostic <- Diagnostics],
+            {error, refused_once(Hinted)};
         Checked ->
             Checked
     end.
+
+%% Report §11.5: the diagnostics of a module, or of an input at the prompt,
+%% in source order, without each refusal of a first segment found nowhere,
+%% with none near, that an earlier one already refused (found_nowhere/4),
+%% a type's use and a name's of one segment alike.
+-spec refused_once([ern_diagnostic:diagnostic()]) -> [ern_diagnostic:diagnostic()].
+refused_once(Diagnostics) ->
+    Kept = fun(#diagnostic{found_nowhere = undefined} = Diagnostic, {Acc, Refused}) ->
+                   {[Diagnostic | Acc], Refused};
+              (#diagnostic{found_nowhere = First} = Diagnostic, {Acc, Refused}) ->
+                   case lists:member(First, Refused) of
+                       true -> {Acc, Refused};
+                       false -> {[Diagnostic | Acc], [First | Refused]}
+                   end
+           end,
+    {Reversed, _} = lists:foldl(Kept, {[], []}, Diagnostics),
+    lists:reverse(Reversed).
 
 %% Report §4.2, §11.5: Diagnostic, an unknown qualified name that no help
 %% of the job's own stands for, with the helps the build and the prompt
@@ -2147,7 +2166,9 @@ library_hidden(Diagnostic, _Took) ->
 %% own first segment, which is found, so the first segment of the namespace
 %% a name resolved to is the one written wherever it is found nowhere.
 %% Report §11.5: where no help stands, the help names the nearest of the
-%% first segments Beginnings lists, where one is near (nearest_segment/2).
+%% first segments Beginnings lists, where one is near (nearest_segment/2);
+%% where none is, the refusal is marked with the segment, which its module
+%% or its input refuses once (refused_once/1).
 -spec found_nowhere(ern_diagnostic:diagnostic(), fun((atom()) -> boolean()),
                     fun(() -> [atom()]), load_path()) ->
           ern_diagnostic:diagnostic().
@@ -2165,7 +2186,11 @@ found_nowhere(#diagnostic{unknown_namespace = [First | _], help = Help} = Diagno
                                             ++ " under the source root or on the load path"
                                             ++ not_built(ern_namespace:module_path([First]),
                                                          LoadPath),
-                                  help = Nearest}
+                                  help = Nearest,
+                                  found_nowhere = case Nearest of
+                                                      undefined -> First;
+                                                      _ -> undefined
+                                                  end}
     end;
 found_nowhere(Diagnostic, _IsFound, _Beginnings, _LoadPath) ->
     Diagnostic.
