@@ -324,6 +324,7 @@ owner_death_ahead_of_requests_test() ->
                                  end, <<"owner">>),
                        {'Right', File} = receive {opened, Opened} -> Opened end,
                        Pid = ern_rt:process_of(File),
+                       ok = ern_waits:until(Pid, fun() -> waits_for_requests(Pid) end),
                        1 = erlang:trace(Pid, true, [call]),
                        ern_rt:monitor(Pid, fun(Down) -> {file, Down} end),
                        true = erlang:suspend_process(Pid),
@@ -386,7 +387,10 @@ lets_go_of_answered_reads_test() ->
     end).
 
 %% Whether the open file Pid waits for its next request with none in its
-%% mailbox.
+%% mailbox. A test that holds an open file and counts its mailbox waits for
+%% it first: `open` answers once the open file is told to go on, a word the
+%% open file may not have taken yet, which its mailbox counts until it has
+%% (ern_fs's opening/4).
 waits_for_requests(Pid) ->
     erlang:process_info(Pid, [message_queue_len, status, current_function]) =:=
         [{message_queue_len, 0}, {status, waiting}, {current_function, {ern_fs, file_loop, 4}}].
@@ -444,6 +448,11 @@ fault_ends_an_open_file_test() ->
 %% the order the reads were asked. A read and a `statOpen` given 0, or
 %% less, answer `Left(Timeout)` at once and reach no open file (E.0 shape
 %% rule 8). Written with the code
+%%
+%% The open file is held once it waits for its requests
+%% (waits_for_requests/1). A regression test: held as soon as `open`
+%% answered, it had at times not yet taken its word to go on, which its
+%% mailbox counted beside the three reads
 order_test() ->
     Self = self(),
     ern_helpers:tmp("ern_order_", fun(Dir) ->
@@ -456,6 +465,7 @@ order_test() ->
                        EntryProcess = self(),
                        {'Right', File} = Fs(open)(in(Dir, "f"), 1000),
                        Pid = ern_rt:process_of(File),
+                       ok = ern_waits:until(Pid, fun() -> waits_for_requests(Pid) end),
                        1 = erlang:trace(Pid, true, [call]),
                        true = erlang:suspend_process(Pid),
                        Waiting = ern_rt:spawn(
