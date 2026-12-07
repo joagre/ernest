@@ -53,8 +53,10 @@ to be filed on 2026-12-28 (`docs/otp_bugs.md`), and item 185 for its date, aroun
   `CHANGES.md` says what stops building. Its proposal is
   [`proposals/abstract_equality/`](proposals/abstract_equality/proposal.md), read against
   its owners and read cold, its five points decided (the log's *Equality's Proposal, Read
-  Against Its Owners and Read Cold* and *Equality's Five Points*). It is built once the
-  user calls the proposal ready.
+  Against Its Owners and Read Cold* and *Equality's Five Points*). The user called it
+  ready. The report's sentences are written and read cold (*Equality's Sentences, Read
+  Cold*), and stand uncommitted in the working tree until the build's commit. The build is
+  next, from the proposal's README, *For the build*.
 
 - **243. A type with no constructor** (the log's *A Type With No Constructor, and `Never`
   Declared*): `type T` declares a type with no constructor and no value, and `Never` is the

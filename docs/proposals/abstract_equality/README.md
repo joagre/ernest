@@ -4,7 +4,7 @@ What each file here is, and which is current. The plan's item 242.
 
 | File | What it is | Status |
 |---|---|---|
-| [`proposal.md`](proposal.md) | the question, what one writes, the design in fourteen points, the texts, the library's marks, the report's sentences, what stops building, what the rule does not hold, what was weighed and not taken, and the five points decided | current; it matures: taken in principle on 2026-12-07, read against its owners and read cold that day, its five points decided that day, not built |
+| [`proposal.md`](proposal.md) | the question, what one writes, the design in fourteen points, the texts, the library's marks, the report's sentences, what stops building, what the rule does not hold, what was weighed and not taken, and the five points decided | current; it matures: taken in principle on 2026-12-07, read against its owners and read cold that day, its five points decided and called ready that day, not built |
 | `probes/stack.ern` | a module of three abstract types: a stack, a ticket that holds a function, and a day that derives `compare` | built first: `ern build stack.ern` |
 | `probes/main.ern` | another module's comparisons of them: `==` on the value, on the module's own type that holds it, `List.contains`, a `Map`'s key, `Foreign.term` of each, and `==` beside `compare` on the day | `ern build main.ern && ern run main.erc` |
 | `probes/ticket.ern` | `==` on the ticket, refused by what its hidden field holds | `ern build ticket.ern` |
@@ -60,3 +60,34 @@ Read on 2026-12-07 by one reader with the proposal and the report's sections alo
 - **Style.** §3.5's sentence said three rules, §4.4 repeated §3.10, and §3.10 used its term before defining it.
 
 Found sound: a constraint across three modules, another module's type that holds the abstract type, a type with parameters that derives, a guard, a `Map`'s key and a foreign type's `k=`, a test, and the grammar.
+
+## The report's sentences, read cold
+
+The sentences were written in the report on 2026-12-07 and read there by a second reader, with the report alone. §3.10's definition decided seven of its nine cases. What it found, each mended in the report and here:
+
+- **Two sentences were false.** §2.4's "all three" after a fourth word joined its list, and §4.4's example, an abstract type without `export`, which is refused for that.
+- **The glossary and soundness 6.10 promised more than §3.10 gives:** a type that derives `compare` over a field without equality is without equality. Each now says what is refused.
+- **Two lists of §11.5 had not followed:** the errors reported alone, and a `derives` over a field.
+- **Which module reads a field,** in the refusal of the mark: one that declares none of the types the field names.
+- **A type that is not abstract and holds a function** meets the first refusal alone.
+- **The help** for a session's type stands only where its declaration may take the mark, and the refusal of the mark over an abstract field has it too.
+- **Style:** §11.2 and §4.4 each said two rules in a sentence, and E.25 and E.26 said the mark beside their listings.
+
+Seen beside the rule and not of it: a generic function that compares a type at a parameter no field holds puts the constraint on that parameter, where `==` written at the type does not. It has its line in `docs/known_issues.md`.
+
+## For the build
+
+The report's sentences stand in the working tree, uncommitted, in `report/language.md`, `report/toolchain.md`, `report/library.md` and `docs/soundness.md`, and are committed with the code that holds them. What the code needs, as the readings left it:
+
+- **The parser.** `derives` takes `compare` or `equality`, the type's record keeping which. A `,` after either has the text of the proposal's *The texts*.
+- **The checker.** A type's record says what it derives, and the interface carries it. `lacks_equality/2` stops at another module's abstract type that derives neither, told as item 238's `non_data/2` tells one. The two refusals of the mark stand with the declaration errors that are reported alone, the one on a type that is not abstract first. The field's reading for the second is the same reading with every abstract type taken as another module's and the parameters as types with equality.
+- **The texts,** the proposal's, with the help where §11.5 gives it and point 14's name for a type that derives `compare`.
+- **The shell.** `redeclared/2` gives the earlier type's record the later declaration's `abstract` and `derives equality`.
+- **`ern doc` and `:browse`.** An abstract type's line ends in its `derives`.
+- **The library.** Five marks, and Appendix E's listings as the report now has them.
+- **What follows.** The Emacs mode's rule for `derives`, the guide's §7.2 and its sentence on `==`, `guide/why.md`'s sentence on Gleam's opaque type, the tour where a step compares a tally, `docs/diagnostics.md` by `make diagnostics`, `docs/architecture.md` where it names what changed, and `CHANGES.md`'s section for 0.14.0.
+- **The tests.** One for each of the design's points and each text, the probes here among their programs, each citing its section.
+- **What comes back to the user.** A comparison in the tree, outside the five types, where the answer is not plainly the mark or a function of the type's module.
+
+`make test-full` closes it.
+
