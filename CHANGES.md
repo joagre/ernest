@@ -22,6 +22,10 @@ What changed:
 - A refusal that names a type whose parameter stands in no value position, of `..` or of an operator on it, written where the compiler failed: §11.5.
 - `ern install` writing the manual page of each module of the installed packages into the installation's `share/man/man3`, where `man Ernest.Epx` finds it, `ern uninstall` and `make uninstall` removing a package's pages: §11.9.
 
+### The library
+
+- `Uri.parseQuery` and `Uri.queryToString`, a query's name and value pairs read and written as the URL Standard's `application/x-www-form-urlencoded` has them: Appendix G.12.
+
 ## 0.13.0, 2026-12-06
 
 Ernest 0.13.0 is the release in which a fault no `receive` reaches is no longer lost, and a package is installed once. A fault that stands in a mailbox is met at a `receive` or as its process's function returns. `ern install` installs a package for every directory, and `Http` is a package now, `http`. About thirty slips of another language's spelling are answered with Ernest's, and a call that never returns is refused where it is given as a value. A file is read through one open, the `Forever` forms answer `Left(Closed)` where they faulted, a call's wait costs the same however many messages wait, and `Regex` matches a text by the host's `re`.

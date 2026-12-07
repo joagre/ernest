@@ -1,9 +1,12 @@
 /// RFC 3986's URI reference read into its scheme, authority, path, query
-/// and fragment and written from them, and octets read from their
-/// percent-encoding and written in it.
+/// and fragment and written from them, octets read from their
+/// percent-encoding and written in it, and a query's name and value pairs
+/// read and written as the URL Standard's
+/// `application/x-www-form-urlencoded` has them.
 ///
 /// Use it where a program reads a URL or a request's target: a client finds
-/// the host and the port it dials, and a server the path it serves.
+/// the host and the port it dials, and a server the path it serves and the
+/// pairs of its query or of a form's body.
 ///
 /// The library stands on every job's load path, so a program names it with
 /// no option (report Appendix G).
@@ -21,6 +24,10 @@
 /// **Writing.** A component is encoded with `percentEncode` before it is
 /// joined to its delimiters, and `toString` writes a reference's components
 /// as they stand, encoding none of them.
+///
+/// **Queries.** `parseQuery` reads a query's pairs, or a form's body once
+/// it is text, parting and decoding them as a browser encodes a form, and
+/// `queryToString` writes pairs as a query.
 ///
 /// ## Examples
 ///
@@ -45,6 +52,17 @@
 ///              fn(segment) = Optional.andThen(Uri.percentDecode(segment), String.fromUtf8))
 /// }
 /// // => [Some(""), Some("a/b"), Some("café")]
+/// ```
+///
+/// A request target's query read into its pairs:
+///
+/// ```ernest
+/// {
+///     let reference <- Uri.parse("/search?q=caf%C3%A9&page=2&note=a+b");
+///     let query <- reference.query;
+///     Uri.parseQuery(query)
+/// }
+/// // => Some([#("q", "café"), #("page", "2"), #("note", "a b")])
 /// ```
 ///
 /// A reference written from its components, a segment encoded first:
@@ -208,7 +226,12 @@ export fn parseAuthority(text : String) : Optional(Authority) =
 ///
 /// since 0.13.0
 export fn percentDecode(text : String) : Optional(Bytes) =
-    match Bytes.split(String.toUtf8(text), <<'%':utf8>>) {
+    octetsDecoded(String.toUtf8(text))
+
+// Report Appendix G.12: the octets `bytes` percent-encode, beneath
+// `percentDecode` and `parseQuery`, which reads a query's octets.
+fn octetsDecoded(bytes : Bytes) : Optional(Bytes) =
+    match Bytes.split(bytes, <<'%':utf8>>) {
         first :: encoded -> decoded(encoded, first)
       | [] -> fault("a split answers one part at least")
     }
@@ -366,10 +389,110 @@ fn written(component : Optional(String), write : (String) -> String) : String =
       | None -> ""
     }
 
+/// The name and value pairs of `text`, a query, in order, as the URL
+/// Standard's `application/x-www-form-urlencoded` parser reads them; `None`
+/// where a name or a value holds a `%` not followed by two hexadecimal
+/// digits, or octets that are not UTF-8.
+///
+/// The text's octets are parted at each `&`, an empty part skipped, and
+/// each part at its first `=`, so that a `&` before a combining mark parts
+/// it too; a part with no `=` is a name whose value is `""`. In each name
+/// and value a `+` is a space, and the text is then decoded with
+/// `percentDecode` and read with `String.fromUtf8`, so that `%2B`, `%26` and
+/// `%3D` are a `+`, a `&` and a `=` inside it. A name repeated is kept at
+/// each place.
+///
+/// A form's body, `application/x-www-form-urlencoded`, is read the same way
+/// once `String.fromUtf8` has read its bytes as text.
+///
+/// ### Examples
+///
+/// ```ernest
+/// Uri.parseQuery("q=caf%C3%A9&page=2&note=a+b")
+/// // => Some([#("q", "café"), #("page", "2"), #("note", "a b")])
+/// ```
+///
+/// ```ernest
+/// #(Uri.parseQuery("&debug&a=&b=1%2B1=2&"), Uri.parseQuery("a=100%"), Uri.parseQuery("a=%FF"))
+/// // => #(Some([#("debug", ""), #("a", ""), #("b", "1+1=2")]), None, None)
+/// ```
+///
+/// since 0.14.0
+export fn parseQuery(text : String) : Optional(List(#(String, String))) =
+    pairsOf(Bytes.split(String.toUtf8(text), <<'&':utf8>>))
+
+// Report Appendix G.12: the pairs of the parts, an empty part skipped. The
+// parts are octets, as the URL Standard parts them, so that a `&`, a `=`
+// or a `+` before a combining mark is found, where a `String`'s split and
+// replace find whole graphemes.
+fn pairsOf(parts : List(Bytes)) : Optional(List(#(String, String))) =
+    match parts {
+        [] ->
+            Some([])
+      | <<>> :: rest ->
+            pairsOf(rest)
+      | part :: rest -> {
+            let pair <- pairOf(part);
+            let pairs <- pairsOf(rest);
+            Some(pair :: pairs)
+        }
+    }
+
+// Report Appendix G.12: a part's name and value, parted at its first `=`,
+// the value empty where it has none.
+fn pairOf(part : Bytes) : Optional(#(String, String)) = {
+    let #(name, value) = Optional.withDefault(Bytes.splitOnce(part, <<'=':utf8>>), #(part, <<>>));
+    let nameText <- formDecoded(name);
+    let valueText <- formDecoded(value);
+    Some(#(nameText, valueText))
+}
+
+// Report Appendix G.12: a name's or a value's text, each `+` a space before
+// the octets are decoded, so that `%2B` stays a `+`.
+fn formDecoded(octets : Bytes) : Optional(String) =
+    Optional.andThen(octetsDecoded(Bytes.replace(octets, <<'+':utf8>>, <<' ':utf8>>)),
+                     String.fromUtf8)
+
+/// The query that writes `pairs`, in order, as the URL Standard's
+/// `application/x-www-form-urlencoded` serializer writes it: each name
+/// joined to its value by `=`, and the pairs by `&`.
+///
+/// A name and a value are written as their UTF-8 octets: a letter, a digit,
+/// `*`, `-`, `.` and `_` as themselves, a space as `+`, and every other
+/// octet as `%` and two upper-case hexadecimal digits, `~` among them, which
+/// `percentEncode` keeps. No pairs are `""`, and a pair whose value is empty
+/// is written with its `=`, `debug=`. `parseQuery` reads the text back as
+/// `pairs`.
+///
+/// ### Examples
+///
+/// ```ernest
+/// Uri.queryToString([#("q", "café au lait"), #("page", "2")])
+/// // => "q=caf%C3%A9+au+lait&page=2"
+/// ```
+///
+/// ```ernest
+/// #(Uri.queryToString([#("a&b", "1+1=2~*"), #("debug", "")]), Uri.queryToString([]))
+/// // => #("a%26b=1%2B1%3D2%7E*&debug=", "")
+/// ```
+///
+/// since 0.14.0
+export fn queryToString(pairs : List(#(String, String))) : String =
+    match pairs {
+        [] -> ""
+      | _ -> composedQuery(pairs)
+    }
+
+// Report Appendix G.12: the host's serializer, called where there are
+// pairs, since it answers `[]`, a list, for none.
+foreign fn composedQuery(pairs : List(#(String, String))) : String =
+    "uri_string:compose_query/1"
+
 //
 // The tests (report §9.3), run by `ern test` as every library's are. They
-// are written with the code, from RFC 3986's examples and from what
-// probing the host's `uri_string:parse` showed of its edges.
+// are written with the code, from RFC 3986's examples, from what probing
+// the host's `uri_string:parse` and `uri_string:compose_query` showed of
+// their edges, and from the URL Standard's form encoding.
 //
 
 // A reference with none of its components but the path.
@@ -774,3 +897,163 @@ let noText = Test.Case(name = "toString faults on a reference that no text write
                         faulted),
                List.repeat(Test.Passed, 4))
 })
+
+// The text of each code point from 0 to 127, one character each.
+fn asciiTexts() : List(String) =
+    List.filterMap(List.range(0, 127),
+                   fn(codePoint) =
+                       Optional.map(Char.fromCodePoint(codePoint),
+                                    fn(char) = String.fromList([char])))
+
+// The texts of `texts` that `parseQuery` reads, which a case of refused
+// queries expects to be none.
+fn readQueries(texts : List(String)) : List(String) =
+    List.filter(texts, fn(text) = Optional.isSome(parseQuery(text)))
+
+// report Appendix G.12: a request target's query, each side decoded and
+// each `+` a space.
+let queryRead =
+    Test.Case(name = "parseQuery reads a query's pairs in order, each side decoded",
+              run = fn() =
+                  Test.equal(parseQuery("q=caf%C3%A9&page=2&note=a+b"),
+                             Some([#("q", "café"), #("page", "2"), #("note", "a b")])))
+
+// report Appendix G.12: an empty part is skipped, the empty text's only
+// part among them.
+let emptyParts =
+    Test.Case(name = "parseQuery skips an empty part",
+              run = fn() =
+                  Test.equal(List.map(["", "&", "&&", "&a=1&&b=2&"], parseQuery),
+                             [Some([]), Some([]), Some([]), Some([#("a", "1"), #("b", "2")])]))
+
+// report Appendix G.12: a part is parted at its first `=`, and one with
+// none is a name whose value is empty.
+let firstEquals =
+    Test.Case(name = "parseQuery parts a part at its first =, a part with none a name",
+              run = fn() =
+                  Test.equal(List.map(["debug", "a=", "a=b=c", "=", "=x"], parseQuery),
+                             [Some([#("debug", "")]),
+                              Some([#("a", "")]),
+                              Some([#("a", "b=c")]),
+                              Some([#("", "")]),
+                              Some([#("", "x")])]))
+
+// report Appendix G.12: each `+` is a space before the side is decoded, so
+// `%2B`, `%26` and `%3D` are a literal `+`, `&` and `=`; `&#65;` sent
+// encoded reads as typed, and one sent bare parts the query at its `&`.
+let encodedDelimiters =
+    Test.Case(name = "parseQuery decodes a side after parting it, a + a space first",
+              run = fn() =
+                  Test.equal(List.map(["a+b=c%20d+",
+                                       "a%2Bb=1%2B1%3D2%26c",
+                                       "a=%26%2365%3B",
+                                       "a=&#65;"],
+                                      parseQuery),
+                             [Some([#("a b", "c d ")]),
+                              Some([#("a+b", "1+1=2&c")]),
+                              Some([#("a", "&#65;")]),
+                              Some([#("a", ""), #("#65;", "")])]))
+
+// report Appendix G.12
+let repeatedNames =
+    Test.Case(name = "parseQuery keeps a repeated name at each place",
+              run = fn() =
+                  Test.equal(parseQuery("a=1&b=2&a=3"),
+                             Some([#("a", "1"), #("b", "2"), #("a", "3")])))
+
+// report Appendix G.12: the query is parted at each octet of `&` and `=`,
+// and each of `+` replaced, as the URL Standard parts it, a combining mark
+// after it among them.
+let octetsParted =
+    Test.Case(name = "parseQuery parts at a & or = and replaces a + before a combining mark",
+              run = fn() =
+                  Test.equal(parseQuery("a=1&\u{301}=x+\u{301}"),
+                             Some([#("a", "1"), #("\u{301}", "x \u{301}")])))
+
+// report Appendix G.12: a `%` not followed by two hexadecimal digits, in a
+// name or a value, at the end of a part or inside it.
+let brokenPercentQuery =
+    Test.Case(name = "parseQuery refuses a % not followed by two hexadecimal digits",
+              run = fn() =
+                  Test.equal(readQueries(["a=100%",
+                                          "a=%zz",
+                                          "a=%2",
+                                          "a=%2&b=1",
+                                          "%zz=1",
+                                          "a%=1",
+                                          "a=1&b=%g0"]),
+                             []))
+
+// report Appendix G.12: a name or a value whose octets are not UTF-8, a
+// lone byte, a character cut short, an overlong one and a surrogate.
+let notUtf8 =
+    Test.Case(name = "parseQuery refuses a side whose octets are not UTF-8",
+              run = fn() =
+                  Test.equal(readQueries(["a=%FF",
+                                          "a=%C3",
+                                          "a=1&b=%C3%28",
+                                          "%FF=1",
+                                          "%C3",
+                                          "a=%C0%AF",
+                                          "a=%ED%A0%80"]),
+                             []))
+
+// report Appendix G.12
+let noPairs =
+    Test.Case(name = "queryToString writes no pairs as the empty text",
+              run = fn() = Test.equal(queryToString([]), ""))
+
+// report Appendix G.12: a letter, a digit, `*`, `-`, `.` and `_` stand,
+// a space is `+`, and every other ASCII character, `~` among them, is `%`
+// and two upper-case hexadecimal digits.
+let formCharacters =
+    Test.Case(name = "queryToString writes each ASCII character as the Standard's serializer does",
+              run = fn() = {
+                  let writtenAlone = fn(text) = queryToString([#(text, "")]);
+                  let #(kept, encoded) =
+                      List.partition(asciiTexts(), fn(text) = writtenAlone(text) == "\{text}=");
+                  let isPercent = fn(text) = {
+                      let digits = String.toAsciiUpper(Bytes.toHex(String.toUtf8(text)));
+                      writtenAlone(text) == "%\{digits}="
+                  };
+                  Test.equal(#(String.join(kept, ""),
+                               writtenAlone(" "),
+                               List.filter(encoded, fn(text) = !isPercent(text))),
+                             #("*-.0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ_abcdefghijklmnopqrstuvwxyz",
+                               "+=",
+                               [" "]))
+              })
+
+// report Appendix G.12: a name and a value are written as their UTF-8
+// octets, joined by `=`, the pairs by `&`, an empty value with its `=`.
+let pairsWritten =
+    Test.Case(name = "queryToString joins each name to its value by = and the pairs by &",
+              run = fn() =
+                  Test.equal(List.map([[#("q", "caf\u{e9} au lait"), #("page", "2")],
+                                       [#("&=+%/?#", "\u{20ac}\u{1d11e}")],
+                                       [#("debug", "")],
+                                       [#("", "")],
+                                       [#("a", "1"), #("a", "2")]],
+                                      queryToString),
+                             ["q=caf%C3%A9+au+lait&page=2",
+                              "%26%3D%2B%25%2F%3F%23=%E2%82%AC%F0%9D%84%9E",
+                              "debug=",
+                              "=",
+                              "a=1&a=2"]))
+
+// report Appendix G.12: `parseQuery` reads back what `queryToString`
+// writes as the pairs.
+let queryReadBack =
+    Test.Case(name = "parseQuery reads queryToString's text back as its pairs", run = fn() = {
+        let ascii = String.join(asciiTexts(), "");
+        let lists =
+            [[],
+             [#("", "")],
+             [#("", ""), #("", "")],
+             [#("", "x"), #("y", "")],
+             [#("a", "1"), #("a", "2"), #("a", "1")],
+             [#("&=+% ~*", "a=b&c+d%20e"), #("caf\u{e9}", "\u{20ac} \u{1d11e}")],
+             [#("&#65;", "\u{301}"), #(ascii, ascii)]];
+        Test.equal(List.map(lists, fn(pairs) = parseQuery(queryToString(pairs))),
+                   List.map(lists, Some))
+    })

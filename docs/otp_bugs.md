@@ -14,6 +14,7 @@ Since 2026-11-30 the reports go to OTP one a month, so that no burst of them wea
 | 2027-03-28 | 30, a sign in an IPv4 field |
 | 2027-04-28 | 32, `dialyzer --raw` on a module that names no file |
 | 2027-05-28 | 37, `re:run/3` at PCRE2's heap limit |
+| 2027-06-28 | 38, `uri_string:dissect_query/1` on a decoded `&#` |
 
 ## 1. `erl_child_setup` prints a line when the emulator ends while a port starts
 
@@ -2320,6 +2321,47 @@ It prints:
 **Expected behavior**
 
 The heap limit answered as the other two are: `nomatch` without `report_errors`, and an error with it, `{error, match_limit}` or a reason of its own, whether or not the match had yielded. `re:run/3`'s page names `match_limit` and `match_limit_recursion` and says nothing of the heap limit.
+
+**Affected versions**
+
+OTP 29.1.3, erts 17.1.2, stdlib 8.1.2, on Linux x86_64.
+
+## 38. `uri_string:dissect_query/1` raises on a value that decodes to `&#` without a number and `;`, and decodes `&#N;` in a UTF-8 query
+
+Not filed. Found on 2026-12-07 by item 232's reading of the host; the log's *A Query's Pairs Read by Ernest*. OTP's master holds the same code on that day. No Ernest program meets it: `Uri.parseQuery` is Ernest's own and does not call `dissect_query`.
+
+**Title:** uri_string:dissect_query/1 raises function_clause on a value that decodes to "&#" not followed by digits and ";", and decodes "&#N;" in UTF-8 query strings
+
+**Describe the bug**
+
+After percent-decoding a name or a value, `form_urldecode/2` passes it to `base10_decode/1`, which reads each `&#` as the start of an HTML numeric character reference. `base10_decode_unicode/3` has no clause for the end of the binary, so a value that decodes to `&#` or `&#65` raises `function_clause`, and a number past Unicode's raises `badarg`. The function's spec answers `{error, Atom, Rest}` for bad input, and a server that dissects a form body sent by a client crashes on `note=%26%23`.
+
+The decoding itself is applied to every query, UTF-8 or not. A form field holding the text `&#65;`, sent by a browser as `%26%2365%3B`, reads back as `A`. HTML 5.2 and the WHATWG URL Standard's `application/x-www-form-urlencoded` parser, which the function's documentation cites, read it back as `&#65;`.
+
+**To Reproduce**
+
+```sh
+erl -noshell -eval '
+    [io:format("~s -> ~P~n", [Q, catch uri_string:dissect_query(Q), 5])
+     || Q <- ["a=%26%2365%3B", "a&#65;=1", "a=%26%23", "a=%26%2365",
+              "a=%26%2399999999%3B", "a=%26%23%3B"]],
+    halt().'
+```
+
+It prints:
+
+```
+a=%26%2365%3B -> [{"a","A"}]
+a&#65;=1 -> [{"aA","1"}]
+a=%26%23 -> {'EXIT',{function_clause,[...]}}
+a=%26%2365 -> {'EXIT',{function_clause,[...]}}
+a=%26%2399999999%3B -> {'EXIT',{badarg,[...]}}
+a=%26%23%3B -> [{"a",[0]}]
+```
+
+**Expected behavior**
+
+`[{"a","&#65;"}]`, `[{"a",[]},{"#65;","1"}]`, `[{"a","&#"}]`, `[{"a","&#65"}]`, `[{"a","&#99999999;"}]` and `[{"a","&#;"}]`, as the URL Standard's parser reads them; or, if character references are to be decoded for a non-UTF-8 query, an `{error, ...}` answer and no raise where one does not decode.
 
 **Affected versions**
 

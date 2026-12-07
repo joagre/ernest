@@ -1423,7 +1423,9 @@ Time.weekday : (Civil) -> Optional(Weekday) // the day of the week of the civil 
 
 ### Appendix G.12. `libs/uri` (namespace `Uri`)
 
-RFC 3986's URI reference read into its components and written from them, and percent-encoding read and written. `parse(text)` reads a URI reference, a URI or a relative reference, into its scheme, its authority, its path, its query and its fragment, each as written and still percent-encoded. It answers `None` where the text is not one: a character outside those the RFC writes a reference in, a space, a `|`, a control character and one outside ASCII among them; a second `#`; a `%` not followed by two hexadecimal digits; a port that is not digits alone; and a port of more than five digits, an IPvFuture literal or RFC 6874's zone id in an IP literal, which this library does not read. It is a primitive over the host's `uri_string:parse`, written in the host's language (E.0 rule 1), the check of each `%` being Ernest around it.
+RFC 3986's URI reference read into its components and written from them, percent-encoding read and written, and a query's pairs read and written as the URL Standard's `application/x-www-form-urlencoded` has them.
+
+`parse(text)` reads a URI reference, a URI or a relative reference, into its scheme, its authority, its path, its query and its fragment, each as written and still percent-encoded. It answers `None` where the text is not one: a character outside those the RFC writes a reference in, a space, a `|`, a control character and one outside ASCII among them; a second `#`; a `%` not followed by two hexadecimal digits; a port that is not digits alone; and a port of more than five digits, an IPvFuture literal or RFC 6874's zone id in an IP literal, which this library does not read. It is a primitive over the host's `uri_string:parse`, written in the host's language (E.0 rule 1), the check of each `%` being Ernest around it.
 
 An authority's `host` is a registered name, an IPv4 address or an IPv6 literal, the literal without its brackets, as `Tcp.connect` takes a host (E.18), and may be empty. `port` is its digits' number, and `None` where the port is absent or empty, `host:`; the library gives no scheme's default. A component is read as written: a scheme's or a host's case is kept, and no `.` or `..` segment is removed. Normalization, RFC 3986 §6, and resolving a relative reference, §5, are not this library's.
 
@@ -1435,6 +1437,10 @@ An authority's `host` is a registered name, an IPv4 address or an IPv6 literal, 
 
 `toString(reference)` is the reference recomposed as RFC 3986 §5.3 has it: each component that is there, as it stands, with its delimiter, and a host that holds a `:` between `[` and `]`. A reference `parse` answered is written as a text `parse` reads as that reference. Where `parse` does not read the text back as the reference given, `toString` faults with `Fault("the reference has no text")`, the three references RFC 3986 §3.3 rules out among them: one with no authority whose path begins `//`, one with no scheme whose path does not begin `/` and holds a `:` in its first segment, and one with an authority whose path is not empty and does not begin `/`. It is Ernest alone.
 
+`parseQuery(text)` is a query's name and value pairs, in order, as the URL Standard's `application/x-www-form-urlencoded` parser reads them: the text's UTF-8 octets are parted at each `&`, an empty part is skipped, each part is parted at its first `=`, a part with no `=` is a name whose value is empty, each `+` is a space, and each side is percent-decoded and read as UTF-8. It answers `None` where a name or a value holds a `%` not followed by two hexadecimal digits, which the Standard keeps as written, or where its octets are not UTF-8, which the Standard replaces with U+FFFD. It is Ernest alone.
+
+`queryToString(pairs)` is the query the URL Standard's `application/x-www-form-urlencoded` serializer writes of the pairs, in order: each name and each value is encoded as `percentEncode` encodes its UTF-8 octets, but that `*` stands as itself, `~` is encoded, and a space is `+`; each name is joined to its value by `=`, and the pairs by `&`. No pairs are the empty text. `parseQuery` reads it back as the pairs. It is Ernest around a primitive that is the host's `uri_string:compose_query/1`, called where there are pairs (E.0 rule 1).
+
 ```
 type Reference = Reference(scheme : Optional(String), authority : Optional(Authority), path : String,
   query : Optional(String), fragment : Optional(String))
@@ -1444,6 +1450,8 @@ Uri.parseAuthority : (String) -> Optional(Authority) // host, host:port, or eith
 Uri.percentDecode : (String) -> Optional(Bytes) // the percent-encoded octets; None for a % without two hexadecimal digits
 Uri.percentEncode : (Bytes) -> String // each octet but an unreserved character's as % and two upper-case hexadecimal digits
 Uri.toString : (Reference) -> String // the reference recomposed, each component as it stands; a reference whose text `parse` does not read back as it faults with Fault("the reference has no text") (§7.4)
+Uri.parseQuery : (String) -> Optional(List(#(String, String))) // a query's pairs in order, each side decoded; None for a % without two hexadecimal digits or octets that are not UTF-8
+Uri.queryToString : (List(#(String, String))) -> String // the pairs as a query, a space as + and every octet but a letter's, a digit's, *, -, . and _ as % and two upper-case hexadecimal digits
 ```
 
 ### Appendix G.13. `libs/regex` (namespace `Regex`)
