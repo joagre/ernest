@@ -6,7 +6,7 @@ Its parts come from elsewhere: Unison's small core and its code known by the has
 
 What Ernest adds is where the parts meet:
 
-- **Code travels.** Each function is known by a hash of its definition, which covers its name and its module's name, so it crosses to a node that lacks it, and a module keeps every version it has had.
+- **Code travels.** Each function is known by a hash of its definition, which covers its name and its module's name, so it crosses to a node that lacks it.
 - **The mailbox in the function's type.** A process's mailbox type is part of its function's type, so the compiler checks every send against the mailbox it reaches.
 - **Foreign code is checked, not trusted.** What foreign code answers, sends or passes to a program is checked against the type declared for it, so a wrong value is a fault where it crosses.
 - **A distribution built for a WAN.** A node lists its peers in a file, each by name, public key and address, accepts a connection only from a key it lists, and opens one TLS connection to a peer when it first needs it.
