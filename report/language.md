@@ -142,7 +142,7 @@ Eighteen, grouped by role:
 | Visibility           | `export`                                               |
 | Literals             | `true`, `false`                                        |
 
-`needs` and `derives` are words of Appendix A read by position, as a bitstring's specifiers are (§5.11), and identifiers everywhere else: `needs` after a `fn` declaration's parameters or result type (§4.9), and `derives` after a type declaration's last constructor (§3.5). So are `compare`, `negate` and `show`, identifiers everywhere else: `compare` after `derives`; `compare` and `negate` after the dot of a member's declared name, `fn Coin.compare` (§4.5); and all three after the dot of a requirement's member, `needs a.show` (§4.9).
+`needs` and `derives` are words of Appendix A read by position, as a bitstring's specifiers are (§5.11), and identifiers everywhere else: `needs` after a `fn` declaration's parameters or result type (§4.9), and `derives` after a type declaration's last constructor (§3.5). So are `compare`, `equality`, `negate` and `show`, identifiers everywhere else: `compare` and `equality` after `derives`; `compare` and `negate` after the dot of a member's declared name, `fn Coin.compare` (§4.5); and `compare`, `negate` and `show` after the dot of a requirement's member, `needs a.show` (§4.9).
 
 ### 2.5 Literals
 
@@ -281,7 +281,7 @@ Where §3.1 does not refuse the constructor, a second positional field is refuse
 
 A type declaration may end in `derives compare`: `type Date = Date(year : Int, month : Int, day : Int) derives compare`. The type then has the member `compare` (§4.5), which orders two values by constructor in declaration order and then by field from left to right, each by its type's `compare` (§3.10). A field whose type has no `compare` is an error at the declaration: `type Task = Task(due : Date, tags : Set(String)) derives compare` is refused, `Task.compare cannot be derived: Set(String) has no compare`. A field whose type has its `compare` at other arguments than the field's (§4.8) is refused at the field as §4.9 refuses a call, `compare` named as what needs it.
 
-For a type with parameters, the member has the requirement (§4.9) `needs` of each parameter the comparison reaches: `type Pair(a, b) = Pair(first : a, second : b) derives compare` gives `Pair.compare` the requirement `needs a.compare, b.compare`. `derives` names `compare` and nothing else.
+For a type with parameters, the member has the requirement (§4.9) `needs` of each parameter the comparison reaches: `type Pair(a, b) = Pair(first : a, second : b) derives compare` gives `Pair.compare` the requirement `needs a.compare, b.compare`. `derives` names `compare` or `equality` (§4.4).
 
 A named field is *selected* with `e.f`: the field `f` of the value `e`, `snapshot.seen`. A type has the selector `f` when every one of its constructors has a named field `f`, and they have one type once the operand type's arguments stand for its parameters, which is the selector's; on any other type `e.f` is a type error. A positional field has no selector. Outside the module that declares an abstract type, its fields have no selectors, as its constructors are not visible there (§4.4). Outside the module that keeps a type private, its fields have no selectors either (§4.2). The type of `e` is found as an operator's operand type is (§4.8). `a.member`, where `a` is a type variable of the signature and no value named `a` is in scope, selects nothing and is refused.
 
@@ -351,7 +351,9 @@ Each restriction is part of the type scheme and travels with the function value 
 
 ### 3.10 Equality and ordering
 
-`==` and `!=` are structural and defined for all values except those containing functions, addresses or replies, on which they are a type error. On a value of a foreign type, `Foreign.Term` among them, or of `Process` or `Clock.Alarm` (Appendix E.21, E.15), they are the runtime's exact equality on the two representations (§12.2): two references are equal only when they are one reference, and two values that foreign code made as the same term are equal. `==` on a value of an abstract type compares its representation, outside its module too.
+`==` and `!=` are structural. On a value of a type *without equality* they are a type error, and on every other value they are defined. A type is without equality where it is a function type, the type of an address or of a reply, or another module's abstract type that derives neither `equality` nor `compare` (§4.4), and where it holds one of them. A tuple holds its components, a built-in or a foreign type its arguments, and a declared type the types of its fields, its arguments in place of its parameters. Another module is one other than the module that writes the `==` or that instantiates the constraint (below).
+
+On a value of a foreign type, `Foreign.Term` among them, or of `Process` or `Clock.Alarm` (Appendix E.21, E.15), they are the runtime's exact equality on the two representations (§12.2): two references are equal only when they are one reference, and two values that foreign code made as the same term are equal. `==` on a value of an abstract type compares its representation.
 
 ```ernest-rejected
 fn same(f : () -> Int, g : () -> Int) : Bool =
@@ -368,9 +370,9 @@ An *order* on a type `T` is a function `f : (T, T) -> Ordering` for which, for a
 
 Each `compare` of the prelude, and a tuple's, is an order where the `compare` of each element or component type is one, and says `Equal` only where `==` holds where each of those does. A derived `compare` (§3.5) is an order where the `compare` of each other type its fields name is one, and says `Equal` only where `==` holds where each of those does. Where any other `compare` is the one a sort, or an ordered set or map, requires, the laws are the program's promise, and nothing checks them. What the standard library says of a sorted list, and of an ordered set or map, holds only where the `compare` it requires is an order (Appendix E.2, E.25, E.26).
 
-A function that applies `==` to a value of a type variable gives that variable an *equality constraint*, inferred and never written; instantiating it with a function type, the type of an address or of a reply, or a type that holds one, is a type error at that call site: a tuple holds its components, a built-in or a foreign type its arguments, and a declared type the types of its fields, its arguments in place of its parameters.
+A function that applies `==` to a value of a type variable gives that variable an *equality constraint*, inferred and never written; instantiating it with a type without equality is a type error at that call site.
 
-A foreign type's parameter and a foreign function's type variable may carry the constraint (§4.7), and `Map(k=, v)` and `Set(a=)` carry it on `k` and `a` (§9.2). A value of such a type over a type without equality is rejected at its first operation; a type that names one, `Map((Int) -> Int, Int)` in an annotation or a field, is not itself an error. A standard library function that compares elements, `List.contains`, propagates the constraint through its parameter.
+A foreign type's parameter and a foreign function's type variable may carry the constraint (§4.7), and `Map(k=, v)` and `Set(a=)` carry it on `k` and `a` (§9.2). A value of such a type over a type without equality is rejected at each operation on it; a type that names one, `Map((Int) -> Int, Int)` in an annotation or a field, is not itself an error. A standard library function that compares elements, `List.contains`, propagates the constraint through its parameter.
 
 `fn equal(a, b) = a == b` has type `(a, a) -> Bool` with the constraint on `a`. The constraint travels and is checked as §3.9 says: `let f = equal` carries it, and applying `f` to addresses is an error at that application; `if flag then equal else always`, with `always` unconstrained, carries the union of the branches' constraints.
 
@@ -402,7 +404,7 @@ ForeignDecl = "foreign" ( "type" typename [ "(" ForeignVar { "," ForeignVar } ")
 ForeignVar  = typevar [ "=" ] .
 ForeignParam = ident ":" ListedType .
 TypeDecl    = "type" typename [ "(" typevar { "," typevar } ")" ] "="
-              Constructor { "|" Constructor } [ "derives" "compare" ] .
+              Constructor { "|" Constructor } [ "derives" ( "compare" | "equality" ) ] .
 Constructor = conname [ "(" ( Type { "," Type } | Field { "," Field } ) ")" ] .
 Field       = ident ":" Type .
 AbstractDecl  = "abstract" TypeDecl .
@@ -452,7 +454,7 @@ fn helper(x) =
     ...
 ```
 
-**Type members.** A type `T` declared in a module, concrete or abstract, is a nested namespace. Its members are its operators, its `compare` and its `negate` (§4.5), declared with the single prefix `T.`, as in §4.8's `fn Distance.+`, or derived (§3.5); `Module.T.member` names the declaration alone (§4.5). A member takes `export` as a function does, `export fn Distance.+`, and a derived member is exported with its type. What resolves to a member (§4.5), a requirement that names one (§4.9) and a `derives` over a field of its type (§3.5) find it in the module that declares it, and in another module only where the member and its type are exported.
+**Type members.** A type `T` declared in a module, concrete or abstract, is a nested namespace. Its members are its operators, its `compare` and its `negate` (§4.5), declared with the single prefix `T.`, as in §4.8's `fn Distance.+`, or derived (§3.5); `Module.T.member` names the declaration alone (§4.5). A member takes `export` as a function does, `export fn Distance.+`, and a derived member is exported with its type. What resolves to a member (§4.5), a requirement that names one (§4.9) and a `derives compare` over a field of its type (§3.5) find it in the module that declares it, and in another module only where the member and its type are exported.
 
 The namespace belongs to the file that declares the type, and the module of that name shares it: `main.ern` may declare `Stack` beside `main/stack.ern`, as the prelude's `Map` stands beside the standard library's. A qualified name `Main.Stack.compare` in an expression is the module `Main.Stack`'s `compare` (§4.5). A `compare` or a `negate` that `main/stack.ern` declares, a function or a `let`, is that module's and no member of `Stack`, whether or not `Stack` has the member (§4.5). Where `main/stack.ern` names the type, `Main.Stack` in a signature, it depends on `main.ern`, which then names no declaration of `main/stack.ern`: the two would make a cycle (§4.1).
 
@@ -501,7 +503,9 @@ export fn size(Stack(items)) =
     List.size(items)
 ```
 
-External callers see `Stack.Stack`, `Stack.empty`, `Stack.push`, `Stack.pop`, and `Stack.size`; `Stack.Stack(...)` is refused outside `stack.ern`. A module may declare several abstract types. Outside its module, `Io.show` writes a value of an abstract type as `<abstract>` (Appendix E.1), but one `Foreign.term` took, a foreign value, which is written as its term, and `==` compares its representation (§3.10). In another module, a top-level binding whose initializer is no value is not generalized where its type holds the abstract type (§4.6).
+External callers see `Stack.Stack`, `Stack.empty`, `Stack.push`, `Stack.pop`, and `Stack.size`; `Stack.Stack(...)` is refused outside `stack.ern`. A module may declare several abstract types. Outside its module, `Io.show` writes a value of an abstract type as `<abstract>` (Appendix E.1), but one `Foreign.term` took, a foreign value, which is written as its term. In another module, a top-level binding whose initializer is no value is not generalized where its type holds the abstract type (§4.6).
+
+An abstract type's declaration may end in `derives equality`, which gives the type its equality in other modules (§3.10): `export abstract type Stack(a) = Stack(List(a)) derives equality`. It gives the type no member. On a type that is not abstract it is an error. On an abstract type it is an error over a field whose type is without equality (§3.10) in a module that declares none of the types the field names, the type's parameters read as types with equality: `export abstract type Ticket = Ticket(id : Int, note : () -> Int) derives equality` is refused, `Ticket cannot derive equality: () -> Int has no equality`.
 
 ### 4.5 Functions
 
@@ -1325,7 +1329,7 @@ ForeignVar  = typevar [ "=" ] .
 ForeignParam = ident ":" ListedType .
 
 TypeDecl    = "type" typename [ "(" typevar { "," typevar } ")" ] "="
-              Constructor { "|" Constructor } [ "derives" "compare" ] .
+              Constructor { "|" Constructor } [ "derives" ( "compare" | "equality" ) ] .
 Constructor = conname [ "(" ( Type { "," Type } | Field { "," Field } ) ")" ] .
 Field       = ident ":" Type .
 AbstractDecl  = "abstract" TypeDecl .
@@ -1488,7 +1492,7 @@ fn submitter(worker : Address(WorkerMsg)) : Unit = {
 
 Every technical term this report introduces, with a gloss and the section that defines it; the section is normative.
 
-- **abstract type** — a sum type whose constructors are visible only in the module that declares it. §3.6, §4.4.
+- **abstract type** — a sum type whose constructors are visible only in the module that declares it, and which another module compares only where it derives `equality` or `compare`. §3.6, §3.10, §4.4.
 - **`adapted`** — `adapted(addr, f)` is the address `addr` seen through `f`. §6.5, §9.5.
 - **adapted address** — an address `adapted` makes, whose function turns what is sent to it into the target's message. §6.5.
 - **address** — `Address(m)`, a reference to a process that receives values of type `m`. §3.7, §6.5.
@@ -1528,7 +1532,7 @@ Every technical term this report introduces, with a gloss and the section that d
 - **cookie** — the digest of the protocol's version, the form's version, `ern`'s major and minor and OTP's major release, or of a development build's own code, by which the handshake proves the floor. §12.5.
 - **deadlock** — no process can progress. §8.6.
 - **demonitor** — `demonitor(p)`; ends every monitor the caller holds on the process `p`, whichever function asked for it; a `Down` already delivered stays. §6.9, §9.5.
-- **derives** — `derives compare` at the end of a type declaration, which gives the type the member `compare` over its constructors and fields. §3.5.
+- **derives** — `derives compare` at the end of a type declaration, which gives the type the member `compare` over its constructors and fields, or `derives equality` at the end of an abstract type's, which gives the type its equality in other modules. §3.5, §4.4.
 - **detector** — the host's watch on a connection, which finds a silent peer by its ticks. §8.7, §12.6.
 - **diagnostic** — an error the toolchain reports at a place in the source: its message, the source with the span underlined, its labels, and at most one help line. §11.5.
 - **dial** — a node's opening of a connection to a peer, at the address its configuration lists. §8.7.
@@ -1685,4 +1689,5 @@ Every technical term this report introduces, with a gloss and the section that d
 - **version text** — the toolchain's version as `ern --version` writes it, `0.11.0`, and `0.11.0-dev` or `0.11.0+1a2b3c4d` for a build that is no release. §11.7.
 - **vocabulary** — the operations a kind of type provides by its structure, named alike in every module that has them. Appendix E.0.
 - **wildcard** — the pattern `_`; matches anything, binds nothing. §2.3, §5.10.
+- **without equality** — of a type, in the module that compares it: `==` and `!=` on its value are a type error, and the equality constraint refuses it. §3.10.
 - **wrap** — the function a `monitor` or another function that delivers later takes, from what it delivers to the caller's mailbox type, which the runtime applies as it delivers. §6.9, Appendix E.0.

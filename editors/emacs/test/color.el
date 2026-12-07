@@ -32,6 +32,7 @@ export fn Int.<>(a : Int, b : Int) : Int = a
 
 /* a note */ /// after a note, a doc comment as the lexer reads it
 type Task = Task(needs : List(String), done : Bool) derives compare
+export abstract type Name = Name(String) derives equality
 fn largest(list : List(a)) : Optional(a) needs a.compare = List.last(list)
 "
   "A buffer holding one of everything the keywords claim to paint.")
@@ -76,6 +77,7 @@ fn largest(list : List(a)) : Optional(a) needs a.compare = List.last(list)
   ;; §2.4): a field named `needs' is no keyword
   (ernest-color-painted "needs :" nil)
   (ernest-color-painted "derives compare" 'font-lock-keyword-face)
+  (ernest-color-painted "derives equality" 'font-lock-keyword-face)
   (ernest-color-painted "needs a.compare" 'font-lock-keyword-face)
   ;; neither the apostrophe in the comment above nor the backslash that
   ;; ends the raw string may leave the rest of the buffer inside a string

@@ -715,6 +715,9 @@ types_test() ->
            "          owner : Process,",
            "          reply : Reply(Either(Io.Error, Address(ProgramMessage))))"]),
     fixed(["type P = P(x : Int, y : Int)"]),
+    %% report §3.5, §4.4: a type's `derives` ends its declaration, either word
+    fixed(["type P = P(x : Int, y : Int) derives compare"]),
+    fixed(["export abstract type Stack(a) = Stack(List(a)) derives equality"]),
     %% a doc block before the first field puts the fields a step in
     fixed(["type Point = Point(",
            "    /// Across.",

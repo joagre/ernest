@@ -24,8 +24,10 @@
 -record(module_doc, {span, text}). % the module's doc block, first in the list, report §2.2
 -record(type_declaration, {span, doc, export = false, name, params = [], constructors,
                            derives, param_spans = [], name_span}).
-%% derives: undefined, or the span of `derives compare`, which gives the type
-%% the member compare (report §3.5); param_spans: each parameter's span, in
+%% derives: undefined, or {Word, Span}, `compare` or `equality` and the span
+%% of `derives compare`, which gives the type the member compare (report
+%% §3.5), or of `derives equality`, which gives an abstract type its equality
+%% in other modules (§4.4); param_spans: each parameter's span, in
 %% the order of params, for the error of one written twice (§4.3, §11.5);
 %% name_span: where the type's name stands, for an error in the name alone
 -record(constructor, {span, doc, name, fields = none}).

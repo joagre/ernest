@@ -406,7 +406,7 @@ Set.fromList([1, 2, 3]) : Set(Int)
 
 `Map.update` sees the entry as an `Optional`, present or not, and stores what the function returns: the counting idiom in one call.
 
-**Equality and order.** Map keys and set elements need equality. `==` and `!=` are defined on every type except a function type, the type of an address or of a reply, the `Reply` an answer goes back on (§4.3), and a type that holds one in a field or as an argument of a built-in type. On a value of a foreign type, `Foreign.Term` (§8.5) among them, it is the runtime's exact equality (report §3.10). A map keyed by addresses is a type error at its first operation, since an address has no equality; key it by the identity of the process behind each address instead, a `Process`, which `Process.fromAddress` gives (§5.2).
+**Equality and order.** Map keys and set elements need equality. `==` and `!=` are defined on every type except a function type, the type of an address or of a reply, the `Reply` an answer goes back on (§4.3), another module's abstract type that derives neither `equality` nor `compare` (§7.2), and a type that holds one in a field or as an argument of a built-in type. On a value of a foreign type, `Foreign.Term` (§8.5) among them, it is the runtime's exact equality (report §3.10). A map keyed by addresses is a type error at its first operation, since an address has no equality; key it by the identity of the process behind each address instead, a `Process`, which `Process.fromAddress` gives (§5.2).
 
 The compiler infers which type variables need equality, and a printed type marks each with `=`: `fn equal(a, b) = a == b` prints as `equal : (a=, a=) -> Bool`. An annotation writes no mark. The one mark a program writes is `=` on a foreign declaration's type variable, since the compiler cannot see what the Erlang compares (§8.5, report §11.5).
 
@@ -2138,7 +2138,7 @@ Given a directory, `ern test build` runs the tests of every module compiled unde
 
 ### 7.2 Abstract types
 
-An abstract type keeps its representation to its module: every definition in the module may name its constructor, and no other module can. A type's operations are functions of its module, so a stack is a module of its own, `stack.ern`, whose functions other modules call `Stack.push` and `Stack.pop`. Only a member is declared with the type's name before its own, one of the six operators, `+`, `-`, `*`, `/`, `%` and `<>`, `compare` or `negate`, as report §4.8's `fn Distance.+` is (report §3.6, §4.4). Outside its module a value of the type shows as `<abstract>`, in `Io.show` and at the prompt, and a failed `Test.equal` of two such values says `expected <abstract>, got another value written the same`, so a test there compares through the module's functions.
+An abstract type keeps its representation to its module: every definition in the module may name its constructor, and no other module can. A type's operations are functions of its module, so a stack is a module of its own, `stack.ern`, whose functions other modules call `Stack.push` and `Stack.pop`. Only a member is declared with the type's name before its own, one of the six operators, `+`, `-`, `*`, `/`, `%` and `<>`, `compare` or `negate`, as report §4.8's `fn Distance.+` is (report §3.6, §4.4). Outside its module a value of the type shows as `<abstract>`, in `Io.show` and at the prompt, and has no equality: `==`, `Test.equal` and a `Map`'s key refuse it, and a type that holds it (report §3.10).
 
 ```ernest
 // stack.ern  (namespace Stack)
@@ -2177,6 +2177,20 @@ hidden.ern:1:1: Stack is an abstract type the module keeps private, which hides 
 1 | abstract type Stack(a) = Stack(List(a))
   | ^^^^^^^^
   | = help: export it, or declare it `type`
+```
+
+A declaration that ends in `derives equality` gives the type its equality in other modules, `export abstract type Stack(a) = Stack(List(a)) derives equality`, and one that ends in `derives compare` its order and its equality (report §3.5, §4.4). There a failed `Test.equal` of two values says `expected <abstract>, got another value written the same`, so a test there compares through the module's functions. `derives equality` stands on an abstract type alone, and is refused over a field that no other module could compare:
+
+```ernest-rejected
+export abstract type Ticket = Ticket(id : Int, note : () -> Int) derives equality
+```
+
+```console
+$ ern build ticket.ern
+ticket.ern:1:55: Ticket cannot derive equality: () -> Int has no equality
+1 | export abstract type Ticket = Ticket(id : Int, note : () -> Int) derives equality
+  |                                                       ^^^^^^^^^
+  | = help: remove `derives equality`; no other module can compare a Ticket
 ```
 
 A member is no value. It is reached by its operator or by `compare`, and its name stands in its declaration and in a requirement (§7.3): in an expression it is refused, `Rank.compare(a, b)` being written `compare(a, b)`, and where a function is wanted a lambda passes the operation (report §4.5). A member that another module's operator reaches is exported as a function is, `export fn Rank.compare`; without `export` it is its own module's alone (report §4.2).

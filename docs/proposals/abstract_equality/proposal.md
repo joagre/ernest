@@ -1,6 +1,6 @@
 # Equality stops at another module's abstract type
 
-Status: it matures. Taken in principle with the user on 2026-12-07 (the log's *Equality Stops at Another Module's Abstract Type*), the plan's item 242, first of the three changes to types in Milestone 0.14.0. Read against each owner it touches and read cold on 2026-12-07, which the directory's README holds, and its five open points decided with the user that day (*Decided*). The user called it ready that day. It is not built: the report's sentences stand in the working tree, and the README's *For the build* says what the code needs.
+Status: it matures. Taken in principle with the user on 2026-12-07 (the log's *Equality Stops at Another Module's Abstract Type*), the plan's item 242, first of the three changes to types in Milestone 0.14.0. Read against each owner it touches and read cold on 2026-12-07, which the directory's README holds, and its five open points decided with the user that day (*Decided*). The user called it ready that day. It was built on 2026-12-08, from the README's *For the build* (the log's *Equality Stops at Another Module's Abstract Type, Built*).
 
 The runs are on the checkout at `47cbff59`. The probes are in [`probes/`](probes/), and the README says what each shows.
 

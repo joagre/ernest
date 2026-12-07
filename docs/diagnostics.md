@@ -3226,6 +3226,88 @@ example.ern:4:14: () -> Int, a function type, does not support equality, which s
   |     ---------------------- this use takes eq at (() -> Int receiving e, () -> Int receiving e) -> Bool
 ```
 
+### `==` on another module's abstract type (§3.10, §4.4, §11.2)
+
+```console
+$ ern shell
+Ernest 0.14.0, session 1. :help for help.
+> export abstract type Box = Box(Int)
+abstract type Box
+> fn same(a : Box, b : Box) : Bool = a == b
+input 2:1:36: `==` is not defined on Box, an abstract type that derives no equality
+1 | fn same(a : Box, b : Box) : Bool = a == b
+  |                                    ^^^^^^
+  | = help: declare Box again with `derives equality`
+```
+
+### `==` on a library's abstract type that derives no equality (§3.10, §4.4, §11.5)
+
+```ernest-rejected
+fn same(a : Tcp.SocketMsg, b : Tcp.SocketMsg) : Bool = a == b
+```
+
+```console
+$ ern build example.ern
+example.ern:1:56: `==` is not defined on Tcp.SocketMsg, an abstract type that derives no equality
+1 | fn same(a : Tcp.SocketMsg, b : Tcp.SocketMsg) : Bool = a == b
+  |                                                        ^^^^^^
+```
+
+### `==` on a type that holds another module's abstract type (§3.10)
+
+```ernest-rejected
+type Holder = Holder(Tcp.SocketMsg)
+
+fn same(a : Holder, b : Holder) : Bool = a == b
+```
+
+```console
+$ ern build example.ern
+example.ern:3:42: `==` is not defined on Holder, which contains Tcp.SocketMsg, an abstract type that derives no equality
+2 |
+3 | fn same(a : Holder, b : Holder) : Bool = a == b
+  |                                          ^^^^^^
+```
+
+### Equality reached at another module's abstract type (§3.10)
+
+```ernest-rejected
+fn held(message : Tcp.SocketMsg) : Bool = List.contains([message], message)
+```
+
+```console
+$ ern build example.ern
+example.ern:1:57: Tcp.SocketMsg, an abstract type that derives no equality, does not support equality, which List.contains requires of its first argument
+1 | fn held(message : Tcp.SocketMsg) : Bool = List.contains([message], message)
+  |                                           ------------- List.contains : (List(a=), a=) -> Bool
+  |                                                         ^^^^^^^^^
+```
+
+### `==` on another module's abstract type whose fields have no equality (§3.10, §11.5)
+
+```ernest
+// key.ern
+export abstract type Key = Key(String)
+
+export fn Key.compare(Key(a) : Key, Key(b) : Key) : Ordering =
+    compare(String.toLower(a), String.toLower(b))
+```
+
+```ernest
+// entry.ern
+export abstract type Entry = Entry(key : Key.Key, count : Int) derives compare
+```
+
+```console
+$ ern build .
+$ ern shell entry.erc
+Ernest 0.14.0, session 1. :help for help.
+> fn same(a : Entry.Entry, b : Entry.Entry) : Bool = a == b
+input 1:1:52: `==` is not defined on Entry.Entry, an abstract type whose fields have no equality
+1 | fn same(a : Entry.Entry, b : Entry.Entry) : Bool = a == b
+  |                                                    ^^^^^^
+```
+
 ## Requirements and derived members (report §4.9, §3.5)
 
 ### A call that needs a member the function does not declare (§4.9)
@@ -3584,7 +3666,7 @@ example.ern:1:23: Coin derives compare and declares it too
   | = help: keep the declaration, or `derives compare`
 ```
 
-### `derives` of what is not compare (§3.5)
+### `derives` of what is neither compare nor equality (§3.5)
 
 ```ernest-rejected
 type Coin = Coin(Int) derives show
@@ -3592,9 +3674,67 @@ type Coin = Coin(Int) derives show
 
 ```console
 $ ern build example.ern
-example.ern:1:31: `derives` names compare and nothing else, not the name `show`
+example.ern:1:31: `derives` names compare or equality, not the name `show`
 1 | type Coin = Coin(Int) derives show
   |                               ^^^^
+```
+
+### `derives` of two words (§3.5, §4.4)
+
+```ernest-rejected
+export abstract type Coin = Coin(Int) derives compare, equality
+```
+
+```console
+$ ern build example.ern
+example.ern:1:54: `derives` names one of compare and equality
+1 | export abstract type Coin = Coin(Int) derives compare, equality
+  |                                                      ^
+  | = help: `derives compare` gives an abstract type its equality too
+```
+
+### `derives equality` on a type that is not abstract (§4.4)
+
+```ernest-rejected
+type Point = Point(x : Int, y : Int) derives equality
+```
+
+```console
+$ ern build example.ern
+example.ern:1:38: Point derives equality and is not abstract
+1 | type Point = Point(x : Int, y : Int) derives equality
+  |                                      ^^^^^^^^^^^^^^^^
+  | = help: remove `derives equality`; only an abstract type takes it
+```
+
+### `derives equality` over a field without equality (§4.4)
+
+```ernest-rejected
+export abstract type Ticket = Ticket(id : Int, note : () -> Int) derives equality
+```
+
+```console
+$ ern build example.ern
+example.ern:1:55: Ticket cannot derive equality: () -> Int has no equality
+1 | export abstract type Ticket = Ticket(id : Int, note : () -> Int) derives equality
+  |                                                       ^^^^^^^^^
+  | = help: remove `derives equality`; no other module can compare a Ticket
+```
+
+### `derives equality` over an abstract type of the module's that derives none (§4.4, §11.5)
+
+```ernest-rejected
+export abstract type Tree(a) = Leaf(a) | Node(Forest(a)) derives equality
+
+export abstract type Forest(a) = Forest(List(Tree(a)))
+```
+
+```console
+$ ern build example.ern
+example.ern:1:47: Tree cannot derive equality: Forest(a) has no equality
+1 | export abstract type Tree(a) = Leaf(a) | Node(Forest(a)) derives equality
+  |                                               ^^^^^^^^^
+  | = help: end Forest's declaration with `derives equality`
 ```
 
 ## Expressions (report §5)

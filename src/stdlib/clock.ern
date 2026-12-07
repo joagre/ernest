@@ -57,7 +57,7 @@ type Msg =
 /// ```
 ///
 /// since 0.8.0
-export abstract type Alarm = Alarm(Foreign.Term)
+export abstract type Alarm = Alarm(Foreign.Term) derives equality
 
 // Report §8.2: the system reference, the runtime's address of the clock,
 // bound at each start.

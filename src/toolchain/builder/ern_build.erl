@@ -19,7 +19,8 @@
          compile_order/3, parse_all/3, order/1,
          module_cycle/1, resolved_module/3, namespace_test/3, compiled_dependencies/1,
          source_root/3, build_root/2, doc_root/2, is_stdlib_root/1, taken_namespaces/0, checked/4,
-         refused_once/1, unknown_hinted/5, compare_hinted/2, lowercase_hinted/4, beginnings/3,
+         refused_once/1, unknown_hinted/5, compare_hinted/2, equality_hinted/2,
+         lowercase_hinted/4, beginnings/3,
          module_taken/3, at_root/3,
          stdlib_hash/0,
          dependency_interfaces/6, changed_since/3, changed_cause/2, gone_since/2, load_path/1,
@@ -1513,7 +1514,7 @@ exported_names(Declarations) ->
         ++ [Name || #foreign_fn_declaration{export = true, member_of = undefined, name = Name}
                         <- Declarations]
         ++ [Name || #let_declaration{export = true, name = Name} <- Declarations],
-    Members = [{Type, compare} || {Type, Derives} <- Types, Derives =/= undefined]
+    Members = [{Type, compare} || {Type, {compare, _}} <- Types]
         ++ [{MemberOf, Name} || {MemberOf, Name} <- exported_members(Declarations),
                                 lists:keymember(MemberOf, 1, Types)],
     {Values, Members}.
@@ -2014,8 +2015,10 @@ refused_once(Diagnostics) ->
                      fun((atom()) -> boolean()), fun(() -> [atom()]), load_path()) ->
           ern_diagnostic:diagnostic().
 unknown_hinted(Diagnostic, Took, IsFound, Beginnings, LoadPath) ->
-    nearest_hinted(found_nowhere(library_hidden(compare_hinted(Diagnostic, Took), Took), IsFound,
-                                 Beginnings, LoadPath)).
+    nearest_hinted(found_nowhere(library_hidden(equality_hinted(compare_hinted(Diagnostic, Took),
+                                                                Took),
+                                                Took),
+                                 IsFound, Beginnings, LoadPath)).
 
 %% Report §11.5: Diagnostic, a refusal that needs an order of another
 %% module's type that has none, with the help that names where to give it
@@ -2042,6 +2045,33 @@ compare_hinted(#diagnostic{uncompared = {Module, Name, Foreign}} = Diagnostic, T
             Diagnostic
     end;
 compare_hinted(Diagnostic, _Took) ->
+    Diagnostic.
+
+%% Report §11.5: Diagnostic, a refusal of `==` or of the equality
+%% constraint that meets another module's abstract type that derives
+%% neither `equality` nor `compare`, or of a `derives equality` over a field
+%% that holds one, whose declaration may end in `derives equality`, with
+%% the help that names the declaration to end, where the file Took names
+%% for the module is its source, which the job or the session compiles;
+%% any other diagnostic as it is.
+-spec equality_hinted(ern_diagnostic:diagnostic(),
+                      fun(([atom()]) -> {ok, file:filename()} | none)) ->
+          ern_diagnostic:diagnostic().
+equality_hinted(#diagnostic{unequal = {Module, Name}, help = undefined} = Diagnostic, Took) ->
+    case Took(Module) of
+        {ok, File} ->
+            case filename:extension(File) of
+                ".ern" ->
+                    Diagnostic#diagnostic{help = "end " ++ atom_to_list(Name)
+                                                 ++ "'s declaration in " ++ path_text(File)
+                                                 ++ " with `derives equality`"};
+                _ ->
+                    Diagnostic
+            end;
+        none ->
+            Diagnostic
+    end;
+equality_hinted(Diagnostic, _Took) ->
     Diagnostic.
 
 %% Report §11.5, §4.2: Diagnostic, an unknown name before a field's

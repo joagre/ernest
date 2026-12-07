@@ -222,7 +222,7 @@ Eleven *shape rules* give a function its shape. The shape rules hold in every li
      An example ends in its `// => v` line (§11.2); what the example itself prints comes before it and is not part of `v`.
 
      An example that does not end where the page's examples run, or whose value there differs from run to run, has no `// =>` line and is only compiled (§11.2): one whose value holds an address, a `Process` or a value of a foreign type, or depends on the program's arguments, environment, input or terminal, on a file outside the example's own directory, or on a socket another program answers. One whose value holds a value of an abstract type the example's module cannot see into, which `Io.show` writes `<abstract>` (E.1), has none either.
-7. A type a module exports is listed in its section as its functions are, `abstract type Seed` in E.13, and is named for what it is within the module, never for the module. A prelude operation a module provides is listed in §9 and not in the module's section.
+7. A type a module exports is listed in its section as its functions are, `abstract type Seed derives equality` in E.13, and is named for what it is within the module, never for the module. A prelude operation a module provides is listed in §9 and not in the module's section.
 8. A function that waits on what is outside the runtime, a far end, a peer, a file's device, a started program, takes the milliseconds that bound that wait, last, and answers `Left(Timeout)` when they pass, unless it reads or writes the program's standard streams or the terminal (§12.1); named `Forever` it takes none. A wait for what a process of the runtime's own answers by itself takes none. `Tcp.close` takes no milliseconds: the runtime bounds its wait, and it answers `Unit` whether its bytes were sent or dropped (E.18).
 
    `Timeout` is `Io.Error`'s, and a function that answers it answers `Either(Io.Error, a)` or a library's error that wraps it (shape rule 11). A call, whose one failure is no answer, answers `None` (§6.6).
@@ -591,7 +591,7 @@ The generator is SplitMix64, written in Ernest over `Int`'s bit operations, and 
 A draw is the generator's next 64 bits, read as a number from 0. `nextInt` takes `k` draws, the least `k` of 1 or more for which 2^(64k) is the bound or above, and reads them as one number, the first draw its highest 64 bits. Where that number is below the largest multiple of the bound that is at most 2^(64k), `nextInt` answers its remainder by the bound; otherwise it drops those draws and takes `k` more the same way. `nextFloat` takes one draw and answers the sum of the number its highest 52 bits write and 0.5, divided by 2^52.
 
 ```
-abstract type Seed
+abstract type Seed derives equality
 Random.seed : (Int) -> Seed // numbers equal in their low 64 bits name the same sequence
 Random.nextInt : (Seed, Int) -> #(Seed, Int) // the seed after it, and a number uniform from 0 to below the second, the bound; a bound below 1 faults with Fault("a bound is 1 or above") (§7.4)
 Random.nextFloat : (Seed) -> #(Seed, Float) // the seed after it, and a number uniform above 0.0 and below 1.0
@@ -634,7 +634,7 @@ An alarm after milliseconds counts them as `monotonic` does, and setting the clo
 `alarm` and `alarmAt` answer the alarm as an `Alarm`, an abstract type whose representation is a foreign type, bound to its node (§3.11), on which `==` is the runtime's (§3.10). `cancel(alarm)` ends an alarm that has neither fired nor ended and answers `true`, and the alarm's message never comes; it answers `false` and leaves the alarm where its message has come or is on its way, or the alarm had ended, a fired alarm's message being delivered as any alarm's is (§6.9). Any process of the node that holds the alarm may cancel it. A restart of the process that set an alarm cancels it, and one that fires after its process has ended delivers nothing (§6.9).
 
 ```
-abstract type Alarm // an alarm set, until it fires, is canceled or its process ends
+abstract type Alarm derives equality // an alarm set, until it fires, is canceled or its process ends
 Clock.now : () -> Int
 Clock.monotonic : () -> Int
 Clock.monotonicMicros : () -> Int
@@ -1077,7 +1077,7 @@ The set is a sorted list, one shape per set: `put`, `contains` and `remove` are 
 The program promises that the element type's `compare` is an order (§3.10) that says `Equal` only where `==` holds, where the type has `==`. A `compare` that is no order misorders the set: `contains` may miss an element the set holds, and two elements it calls `Equal` may both stay. One that says `Equal` where `==` does not hold makes `==` on two sets depend on which of two such elements each was given first. A set built under a foreign `compare` whose host code changed is read under the new.
 
 ```
-abstract type Set(a)
+abstract type Set(a) derives equality
 OrderedSet.empty : Set(a)
 OrderedSet.size : (Set(a)) -> Int
 OrderedSet.isEmpty : (Set(a)) -> Bool
@@ -1111,7 +1111,7 @@ A function that needs the order declares `needs k.compare` (§4.9): `fromList`, 
 The map is a sorted list of pairs, one shape per map: `get`, `put`, `remove` and `update` are linear in the map's size, `fromList` is a stable sort and one pass, `n log n`, and `merge` and `mergeWith` are linear in the two sizes. Nothing is a primitive: the module is Ernest over `List` (E.0 rule 1). The key type's `compare` is the program's promise, as E.25 says of the element type's.
 
 ```
-abstract type Map(k, v)
+abstract type Map(k, v) derives equality
 OrderedMap.empty : Map(k, v)
 OrderedMap.size : (Map(k, v)) -> Int
 OrderedMap.isEmpty : (Map(k, v)) -> Bool
@@ -1177,7 +1177,7 @@ An offer answers `Right(Unit)` where it took the service, and `Left(holder)`, th
 `Peer.find(service, ms)` asks the peers `services` lists under the service's name, in that order, each given the time left, for what it offers under the name, and a peer answers the address where the type's hash is the same, and `OtherType` where it differs, a service at another version of the type. The find passes over `Unreachable`, `NotOffered` and `OtherType`, answers the first address found, and otherwise the last failure met, or `Timeout` where the time ran out; a service whose name `services` does not list answers `NotListed`. Only what a node offers can be found.
 
 ```
-abstract type Service(m) // a name, and a message type's hash
+abstract type Service(m) derives equality // a name, and a message type's hash
 Peer.service : (String) -> Service(m) // a service of the name, at the type its definition fixes (§4.8), or the shell's input
 Peer.name : (Service(m)) -> String // the name the service was made with
 Peer.offer : (Service(m), Address(m)) -> Either(Process, Unit) // the address found as the service while its process lives, or the service's holder

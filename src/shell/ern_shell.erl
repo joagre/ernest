@@ -3222,8 +3222,11 @@ read_beam(File) ->
 %%
 %% Report §11.5: any other diagnostic has the build's help that gives
 %% another module's type a compare, where the session compiled the
-%% module's source (ern_build:compare_hinted/2), or the help of an unknown
-%% name before a field's selection (lowercase_hinted/2).
+%% module's source (ern_build:compare_hinted/2), the help that names the
+%% declaration an abstract type that derives no equality ends in `derives
+%% equality`, declared again where it is the session's (equality_hinted/2),
+%% or the help of an unknown name before a field's selection
+%% (lowercase_hinted/2).
 session_hinted(Session, #diagnostic{unknown_namespace = [_ | _] = Namespace,
                                     help = undefined} = Diagnostic) ->
     case load_help(Session, [atom_to_list(Segment) || Segment <- Namespace]) of
@@ -3237,8 +3240,21 @@ session_hinted(Session, #diagnostic{unknown_namespace = [_ | _] = Namespace,
                                                             Beginnings, load_path(Session)))
     end;
 session_hinted(Session, Diagnostic) ->
-    lowercase_hinted(Session,
-                     ern_build:compare_hinted(Diagnostic, fun(Root) -> took(Session, Root) end)).
+    Took = fun(Root) -> took(Session, Root) end,
+    lowercase_hinted(Session, equality_hinted(ern_build:compare_hinted(Diagnostic, Took), Took)).
+
+%% Report §11.5, §11.2: a refusal that meets an abstract type that derives
+%% no equality, of an input's, with the help that declares it again with
+%% the mark, or of a module's whose source the session compiled, with the
+%% build's (ern_build:equality_hinted/2).
+equality_hinted(#diagnostic{unequal = {[Segment], Name}, help = undefined} = Diagnostic, Took) ->
+    case is_session_segment(Segment) of
+        true -> Diagnostic#diagnostic{help = "declare " ++ atom_to_list(Name)
+                                             ++ " again with `derives equality`"};
+        false -> ern_build:equality_hinted(Diagnostic, Took)
+    end;
+equality_hinted(Diagnostic, Took) ->
+    ern_build:equality_hinted(Diagnostic, Took).
 
 %% Report §11.5, §4.2: an unknown name before a field's selection, helped
 %% where a module at the root, the source root's read through the session's
@@ -4785,12 +4801,12 @@ new_version(#session{interfaces = Interfaces, beams = Beams, units = Units} = Se
                                      printed_name = PrintedName},
                 Chunk),
     Others = [Other || #interface{namespace = Found} = Other <- Interfaces, Found =/= Namespace],
-    {Own, _} = redeclared(Compiled, Others),
+    {Own, Again} = redeclared(Compiled, Others),
     After = Session#session{interfaces = [case Found of
                                               Namespace -> Own;
                                               _ -> Held
                                           end || #interface{namespace = Found} = Held
-                                                     <- Interfaces],
+                                                     <- retyped(Interfaces, Again)],
                             beams = Beams#{Namespace => Beam},
                             units = with_unit(Namespace, Unit, Units)},
     {Versioned, Moved} = versioned(Session, After, [Namespace]),
@@ -5948,7 +5964,8 @@ input_site(ErlangModule, Line) ->
 %% input joins the ones the checker is given, and what it declares joins the
 %% scope under the unqualified name, which a later declaration of that name
 %% overwrites. A type declared again with its hash unchanged is the type it
-%% was (redeclared/2): its name names that type again.
+%% was (redeclared/2): its name names that type again, abstract or not and
+%% deriving `equality` or not as the later declaration writes it (retyped/2).
 joined(#session{interfaces = Interfaces, scope = Scope} = Session, #interface{} = Declaring) ->
     {Interface, Again} = redeclared(Declaring, Interfaces),
     #interface{types = InterfaceTypes, values = InterfaceValues} = Interface,
@@ -5976,16 +5993,29 @@ joined(#session{interfaces = Interfaces, scope = Scope} = Session, #interface{} 
                               <- Again ++ maps:values(InterfaceTypes),
                           #constructor_info{qualified_name = QualifiedName} <- TypeConstructors],
     Constructors = maps:merge(maps:get(constructors, Scope, #{}), maps:from_list(NewConstructors)),
-    Session#session{interfaces = Interfaces ++ [Interface],
+    Session#session{interfaces = retyped(Interfaces, Again) ++ [Interface],
                     scope = Scope#{values => Values, types => Types,
                                    constructors => Constructors}}.
+
+%% Report §11.2: the session's interfaces with each type declared again,
+%% Again, held at the record redeclared/2 gives it, so that the inputs
+%% after read it as the later declaration writes it.
+retyped(Interfaces, []) ->
+    Interfaces;
+retyped(Interfaces, Again) ->
+    Records = #{QualifiedName => TypeInfo
+                || #type_info{qualified_name = QualifiedName} = TypeInfo <- Again},
+    [Held#interface{types = maps:merge(Types, maps:with(maps:keys(Types), Records))}
+     || #interface{types = Types} = Held <- Interfaces].
 
 %% Report §11.2, Appendix H: an input's interface where a type it declares
 %% has the hash of a type an earlier input of the session declared, which
 %% it is: renamed to the earlier type wherever the interface names it, and
-%% no longer the input's own; with the earlier types' records. The input's
-%% module needs the earlier input's from then on, as a module whose
-%% interface names its type does (record_uses/4).
+%% no longer the input's own; with the earlier types' records, each given
+%% the later declaration's `abstract` and `derives`, which are not in its
+%% form, a type of the same hash deriving `compare` in both or in neither
+%% (Appendix H). The input's module needs the earlier input's from then on,
+%% as a module whose interface names its type does (record_uses/4).
 redeclared(#interface{types = Declared} = Interface, _Interfaces)
   when map_size(Declared) =:= 0 ->
     {Interface, []};
@@ -6000,8 +6030,10 @@ redeclared(#interface{namespace = [Own] = Namespace, types = Declared,
                               HeldIdentities <- [ern_interface:identities(HeldInterface)],
                               QualifiedName := TypeInfo <- Types,
                               #{QualifiedName := Hash} <- [HeldIdentities]]),
-    Again = #{QualifiedName => maps:get(Hash, Held)
-              || QualifiedName := _ <- Declared, #{QualifiedName := Hash} <- [Identities],
+    Again = #{QualifiedName => (maps:get(Hash, Held))#type_info{abstract = Abstract,
+                                                                 derives = Derives}
+              || QualifiedName := #type_info{abstract = Abstract, derives = Derives} <- Declared,
+                 #{QualifiedName := Hash} <- [Identities],
                  is_map_key(Hash, Held)},
     case maps:size(Again) of
         0 ->

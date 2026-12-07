@@ -213,7 +213,8 @@ browse_in_the_session_names() ->
 %% page's code block writes it, whole, but for its own name, which is the
 %% session's: one of constructors with named and positional fields, one
 %% that derives compare, one its page lays out over two lines, an abstract
-%% type and a foreign type by their heads; and `:browse Prelude` the
+%% type and a foreign type by their heads, an abstract type's ending in its
+%% `derives` (report §4.4); and `:browse Prelude` the
 %% prelude's as its page writes them, `Optional` and `Down` whole and a
 %% built-in type by its head. A regression test: each type was its name
 %% alone, `type Shapes.Shape`
@@ -229,6 +230,7 @@ browse_type_whole() ->
                          "export type Drawing(a) = Drawing(shapes : List(Shape),"
                          " origin : Point, label : a, scale : Float, hidden : Bool)\n"
                          "export abstract type Stack(a) = Stack(List(a))\n"
+                         "export abstract type Pile(a) = Pile(List(a)) derives equality\n"
                          "export foreign type Handle(k=, v)\n"),
     {0, Output} = source_root_session(Dir, ":load Shapes\n:browse Shapes\n:browse Prelude\n"),
     [has(Output, Said)
@@ -236,6 +238,7 @@ browse_type_whole() ->
                    "    Drawing(shapes : List(Shape), origin : Point, label : a, scale : Float,"
                    " hidden : Bool)\n"
                    "foreign type Shapes.Handle(k=, v)\n"
+                   "abstract type Shapes.Pile(a) derives equality\n"
                    "type Shapes.Point = Point(x : Int, y : Int) derives compare\n"
                    "type Shapes.Shape = Dot | Circle(Float) | Box(width : Float,"
                    " height : Float)\n"
@@ -3731,6 +3734,57 @@ abstract_at_the_prompt() ->
     {0, Output} = line_session(["abstract type T = T(Int)\n", "T(1)\n"]),
     has(Output, <<"T is the constructor of an abstract type and is not"
                   " visible outside the input that declared it">>).
+
+%% report §11.2, §4.4: a type declared again with its hash unchanged takes
+%% the later declaration's `abstract`: after `abstract type V` and then
+%% `type V`, `V(1)` builds, and after `type W` and then `abstract type W`
+%% it is refused. The first a regression test: `V(1)` was refused, the
+%% first declaration's `abstract` staying
+redeclared_abstract_test_() ->
+    ern_harness:counted_test({waits, 1}, fun redeclared_abstract/0).
+
+redeclared_abstract() ->
+    {0, Output} = line_session(["abstract type V = V(Int)\n", "type V = V(Int)\n", "V(1)\n",
+                                "type W = W(Int)\n", "abstract type W = W(Int)\n", "W(1)\n"]),
+    has(Output, <<"> V(1) : V\n">>),
+    lacks(Output, <<"V is the constructor">>),
+    has(Output, <<"W is the constructor of an abstract type and is not visible outside the"
+                  " input that declared it">>).
+
+%% report §11.5, §11.2, §4.4, §3.10: at the prompt `==` on an abstract type
+%% an input declared that derives no equality is refused, helped with the
+%% declaration to type again where it may take the mark, and with none
+%% where it holds a function; the type declared again with the mark, its
+%% hash unchanged, takes it, and the comparison builds; and `==` on a
+%% module's the session compiled from its source is helped with that
+%% source
+equality_helps_at_the_prompt_test_() ->
+    ern_harness:counted_test({waits, 1}, fun equality_helps_at_the_prompt/0).
+
+equality_helps_at_the_prompt() ->
+    Dir = ern_helpers:tmp("ern_equality_helps_"),
+    ok = file:write_file(filename:join(Dir, "stack.ern"),
+                         "export abstract type Stack(a) = Stack(List(a))\n"),
+    {0, Output} = source_root_session(Dir, ["abstract type S = S(List(Int))\n",
+                                            "fn same(a : S, b : S) = a == b\n",
+                                            "abstract type T = T(() -> Int)\n",
+                                            "fn t(a : T) = a == a\n",
+                                            "abstract type S = S(List(Int)) derives equality\n",
+                                            "fn same(a : S, b : S) = a == b\n",
+                                            ":load Stack\n",
+                                            "fn u(a : Stack.Stack(Int)) = a == a\n"]),
+    Help = <<"  | = help: declare S again with `derives equality`\n">>,
+    [has(Output, Said)
+     || Said <- [<<"`==` is not defined on S, an abstract type that derives no equality\n">>,
+                 Help,
+                 <<"`==` is not defined on T, an abstract type that derives no equality\n">>,
+                 <<"> abstract type S\n> same : (S, S) -> Bool\n">>,
+                 <<"`==` is not defined on Stack.Stack(Int), an abstract type that derives no"
+                   " equality\n">>,
+                 <<"  | = help: end Stack's declaration in ", (shown(Dir, "stack.ern"))/binary,
+                   " with `derives equality`\n">>]],
+    ?assertEqual(1, ern_pty:count(Output, Help)),
+    ?assertEqual(2, ern_pty:count(Output, <<"= help: ">>)).
 
 %% report §6.9, §11.2: an input typed again, with a spawn, leaves no code
 %% behind, though its spawn site names it by its count. A regression test,

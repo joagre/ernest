@@ -553,8 +553,9 @@ session_namespace_test() ->
     ?assertEqual({[{['$Session', x], <<7:256>>}], [['$Session', now]]},
                  maps:get(['$Input1', later], FirstReaches)).
 
-%% report Appendix H: derives compare is in a type's hash; whether a type is
-%% exported or abstract is not, and a `show` of it from another module
+%% report Appendix H, §4.4: derives compare is in a type's hash; whether a
+%% type is exported or abstract, and whether it derives equality, is not,
+%% and a `show` of it from another module
 %% holds the view its site has: two builds that differ only in whether the
 %% type is abstract hold one type and two functions that show it, which
 %% print `<abstract>` and the representation. The last a regression test,
@@ -565,6 +566,7 @@ type_flags_test() ->
     ?assertNotEqual(Plain, hash("type T = A(Int) derives compare", 'T')),
     ?assertEqual(Plain, hash("export type T = A(Int)", 'T')),
     ?assertEqual(Plain, hash("export abstract type T = A(Int)", 'T')),
+    ?assertEqual(Plain, hash("export abstract type T = A(Int) derives equality", 'T')),
     Built = fun(Declared) ->
                 {#{definitions := InA}, Interface} =
                     canonical(['A'], Declared ++ " T = A(Int)\nexport fn make() : T = A(1)\n", []),

@@ -452,15 +452,24 @@ type_declaration([{type, Position} | Rest], Doc, Export) ->
                                name_span = NameSpan},
              Rest5}).
 
-%% Report §3.5, §2.4, Appendix A's TypeDecl: `derives compare` after the
-%% constructors, its span kept for the errors of the member it derives;
-%% `derives` is an identifier read by its place, where no other can stand.
+%% Report §3.5, §4.4, §2.4, Appendix A's TypeDecl: `derives compare` or
+%% `derives equality` after the constructors, the word kept with its span,
+%% for the errors of what it derives; `derives` and the word after it are
+%% identifiers read by their place, where no other can stand. A `,` after
+%% the word asks for both, which the grammar does not take (§11.5).
 optional_derives([{ident, {Line, Column, _, PreviousEnd}, derives},
-                  {ident, {_, _, End, _}, compare} | Rest]) ->
-    {ern_diagnostic:span({Line, Column, End, PreviousEnd}), Rest};
+                  {ident, {_, _, End, _}, Word} | Rest])
+  when Word =:= compare; Word =:= equality ->
+    case Rest of
+        [{',', _} = Comma | _] ->
+            fail(ern_lexer:position(Comma), "`derives` names one of compare and equality",
+                 "`derives compare` gives an abstract type its equality too");
+        _ ->
+            {{Word, ern_diagnostic:span({Line, Column, End, PreviousEnd})}, Rest}
+    end;
 optional_derives([{ident, _, derives}, Token | _]) ->
     fail(ern_lexer:position(Token),
-         "`derives` names compare and nothing else, not " ++ describe(Token));
+         "`derives` names compare or equality, not " ++ describe(Token));
 optional_derives(Tokens) ->
     {undefined, Tokens}.
 

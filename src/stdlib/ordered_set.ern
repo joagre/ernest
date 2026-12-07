@@ -60,7 +60,7 @@
 /// OrderedSet.toList(OrderedSet.fromList([3, 1, 2, 1]))
 /// // => [1, 2, 3]
 /// ```
-export abstract type Set(a) = Set(List(a))
+export abstract type Set(a) = Set(List(a)) derives equality
 
 /// The set with no elements.
 export let empty : Set(a) = Set([])

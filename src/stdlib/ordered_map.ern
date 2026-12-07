@@ -47,7 +47,7 @@
 /// OrderedMap.fromList([#("b", 2), #("a", 1)]) == OrderedMap.fromList([#("a", 1), #("b", 2)])
 /// // => true
 /// ```
-export abstract type Map(k, v) = Map(List(#(k, v)))
+export abstract type Map(k, v) = Map(List(#(k, v))) derives equality
 
 /// The map with no entries.
 export let empty : Map(k, v) = Map([])

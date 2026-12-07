@@ -23,7 +23,7 @@ entry that decided it; how it came to be is the log's.
 ## Where we are
 
 **Ernest 0.13.0 is the last release.** The next is 0.14.0, its milestone below, and its next
-item is 242, equality stops at another module's abstract type. Milestone 0.15.0 follows it.
+item is 243, a type with no constructor. Milestone 0.15.0 follows it.
 Ernest stays at 0.x, with no promise of stability, and 1.0 has no date (the log's *Ernest
 Stays at 0.x*).
 
@@ -37,26 +37,7 @@ ernest-matrix's Design Read*). Items 242 to 244 (the log's *Three Changes to Typ
 Milestone 0.14.0*) each open with its proposal under `proposals/`, read against each owner it
 touches, and its sentences take a cold reading. Item 167 waits for OTP's answer to report 28,
 to be filed on 2026-12-28 (`docs/otp_bugs.md`), and item 185 for its date, around
-2027-01-28. Items 231 to 241 are built.
-
-- **242. Equality stops at another module's abstract type** (the log's *Equality Stops at
-  Another Module's Abstract Type*): outside its module, `==` and the equality constraint do
-  not read an abstract type, unless its declaration derives `equality` or `compare`.
-  `derives` names one of the two. Inside the module nothing changes, a foreign type keeps
-  its exact equality, and a `compare` the module declares opens nothing. `derives equality`
-  is refused on a type that is not abstract and over a field without equality, and a type
-  declared again at the prompt takes the later declaration's `abstract` and
-  `derives equality`. `OrderedSet.Set`, `OrderedMap.Map`, `Clock.Alarm`, `Random.Seed` and
-  `Peer.Service` take the mark.
-
-  §3.10, §4.4 and Appendix A change first, with `docs/soundness.md`. It is not additive:
-  `CHANGES.md` says what stops building. Its proposal is
-  [`proposals/abstract_equality/`](proposals/abstract_equality/proposal.md), read against
-  its owners and read cold, its five points decided (the log's *Equality's Proposal, Read
-  Against Its Owners and Read Cold* and *Equality's Five Points*). The user called it
-  ready. The report's sentences are written and read cold (*Equality's Sentences, Read
-  Cold*), and stand uncommitted in the working tree until the build's commit. The build is
-  next, from the proposal's README, *For the build*.
+2027-01-28. Items 231 to 242 are built.
 
 - **243. A type with no constructor** (the log's *A Type With No Constructor, and `Never`
   Declared*): `type T` declares a type with no constructor and no value, and `Never` is the
@@ -148,6 +129,9 @@ to be filed on 2026-12-28 (`docs/otp_bugs.md`), and item 185 for its date, aroun
 
 - **241. A bound type holds what §3.10 holds**, issue 69 of the tracker, built (the same
   entry).
+
+- **242. Equality stops at another module's abstract type**, built (the log's *Equality
+  Stops at Another Module's Abstract Type, Built*).
 
 ---
 

@@ -2744,6 +2744,52 @@ build_helps_of_other_modules_test() ->
                  <<"Shapes.helper is a function Shapes keeps private\n">>,
                  <<"help: `export foreign fn helper` in Shapes exports it\n">>]].
 
+%% report §11.5, §4.4, §3.10: an abstract type of another module that
+%% derives no equality, refused at `==`, at the equality constraint and at
+%% a `derives equality` over a field, is helped with its declaration, where
+%% the build compiles its source and the declaration may take the mark, in
+%% that source, the file written as the diagnostic writes it; one that may
+%% not, as it holds a function, and one compiled elsewhere, of which the
+%% build has no source, are named with no help
+build_helps_of_equality_test() ->
+    Dir = tmp(),
+    Extra = filename:join(Dir, "extra"),
+    compiled_elsewhere(filename:join(Dir, "far"), "far.ern",
+                       "export abstract type Far = Far(Int)\n"
+                       "export fn make() : Far = Far(1)\n",
+                       filename:join(Extra, "far.erc")),
+    write(Dir, "src/stack.ern", "export abstract type Stack(a) = Stack(List(a))\n"
+                                "export fn of(item : a) : Stack(a) = Stack([item])\n"
+                                "export abstract type Ticket = Ticket(note : () -> Int)\n"
+                                "export fn ticket() : Ticket = Ticket(note = fn() = 1)\n"),
+    write(Dir, "src/holder.ern", "export abstract type Holder = Holder(Stack.Stack(Int))"
+                                 " derives equality\n"),
+    write(Dir, "src/main.ern",
+          "fn a() : Bool = Stack.of(1) == Stack.of(2)\n"
+          "fn b() : Bool = List.contains([Stack.of(1)], Stack.of(1))\n"
+          "fn c() : Bool = Stack.ticket() == Stack.ticket()\n"
+          "fn d() : Bool = Far.make() == Far.make()\n"
+          "export fn main() : Unit = Unit\n"),
+    {1, Said} = said(["build", "--build-root", Dir ++ "/build", "--load-path", Extra,
+                      Dir ++ "/src"]),
+    Help = <<"help: end Stack's declaration in ",
+             (list_to_binary(ern_build:path_text(filename:join(Dir, "src/stack.ern"))))/binary,
+             " with `derives equality`\n">>,
+    [?assertMatch({Line, {_, _}}, {Line, binary:match(Said, Line)})
+     || Line <- [<<"main.ern:1:17: `==` is not defined on Stack.Stack(Int), an abstract type that"
+                   " derives no equality\n">>,
+                 <<"main.ern:2:31: Stack.Stack(Int), an abstract type that derives no equality,"
+                   " does not support equality, which List.contains requires of its first"
+                   " argument\n">>,
+                 <<"main.ern:3:17: `==` is not defined on Stack.Ticket, an abstract type that"
+                   " derives no equality\n">>,
+                 <<"main.ern:4:17: `==` is not defined on Far.Far, an abstract type that derives"
+                   " no equality\n">>,
+                 <<"holder.ern:1:38: Holder cannot derive equality: Stack.Stack(Int) has no"
+                   " equality\n">>]],
+    ?assertEqual(3, length(binary:matches(Said, Help))),
+    ?assertEqual(3, length(binary:matches(Said, <<"help: ">>))).
+
 %% report §11.5, §4.2: an unknown name before a field's selection, which
 %% with its first letter in uppercase names a module the build finds from
 %% the writer, under the source root, the nearer by the climb, or compiled
@@ -3955,15 +4001,16 @@ failure_says_where_test() ->
                    "6 cases, 6 failed\n">>,
                  captured()).
 
-%% report Appendix E.24, E.1: a failed `Test.equal` whose two texts are the
-%% same, as two values of an abstract type outside its module write the
-%% same, alone, in a list or inside another type's value, says `got another
-%% value written the same`; where the texts differ it names both as before,
-%% and inside its module the value is written in full
+%% report Appendix E.24, E.1, §4.4: a failed `Test.equal` whose two texts
+%% are the same, as two values of an abstract type that derives equality
+%% outside its module write the same, alone, in a list or inside another
+%% type's value, says `got another value written the same`; where the texts
+%% differ it names both as before, and inside its module the value is
+%% written in full
 equal_written_the_same_test() ->
     Dir = tmp(),
     write(Dir, "src/lib/stack.ern",
-          "export abstract type Stack(a) = Stack(List(a))\n"
+          "export abstract type Stack(a) = Stack(List(a)) derives equality\n"
           "\n"
           "export fn fromList(list : List(a)) : Stack(a) = Stack(list)\n"
           "\n"
@@ -7041,6 +7088,8 @@ doc_test() ->
                  "/// A shape.\n"
                  "export type Shape = Dot | At(x : Int, y : Int)\n"
                  "export abstract type Box(a) = Box(List(a))\n"
+                 "export abstract type Day = Day(Int) derives compare\n"
+                 "export abstract type Name = Name(String) derives equality\n"
                  "export let empty : Box(a) = Box([])\n"
                  "/// Put x in the box.\n"
                  "export fn put(x : a, Box(xs) : Box(a)) : Box(a) = Box(x :: xs)\n"
@@ -7058,6 +7107,9 @@ doc_test() ->
     Expect(<<"# Ernest module Shapes\n\n## Shapes.Shape\n\n```ernest\n"
              "type Shape = Dot | At(x : Int, y : Int)\n```\n\nA shape.\n">>),
     Expect(<<"## Shapes.Box\n\n```ernest\nabstract type Box(a)\n```\n">>),
+    %% report §11.4, §4.4: an abstract type's line ends in its `derives`
+    Expect(<<"## Shapes.Day\n\n```ernest\nabstract type Day derives compare\n```\n">>),
+    Expect(<<"## Shapes.Name\n\n```ernest\nabstract type Name derives equality\n```\n">>),
     Expect(<<"## Shapes.empty\n\n```ernest\nShapes.empty : Box(a)\n```\n">>),
     %% report §11.4: a function shows its declaration, a parameter written
     %% as a pattern as `_` beside its type

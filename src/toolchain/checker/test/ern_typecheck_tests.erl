@@ -1737,13 +1737,14 @@ compute_result({Form, Name, Position}) ->
     ?assertEqual("Either(Io.Error, Int)", ern_types:format(Answer, ern_types:new())),
     ?assertMatch({tfn, [], {tcon, ['Never'], []}, {tcon, ['Int'], []}}, Function).
 
-%% report §3.10, §11.1: `==` on another module's abstract type whose fields
-%% name a private type reads the private type from the interface. A
-%% regression test: the checker stopped on it, and it does not cover the
-%% descriptor builder, which had read those types already
+%% report §3.10, §11.1: `==` on another module's abstract type that
+%% derives equality and whose fields name a private type reads the private
+%% type from the interface. A regression test: the checker stopped on it,
+%% and it does not cover the descriptor builder, which had read those types
+%% already
 equality_reads_private_types_test() ->
     {ok, _, Interface, _} =
-        ern_typecheck:check_string(['A'], "export abstract type T = T(Inner)\n"
+        ern_typecheck:check_string(['A'], "export abstract type T = T(Inner) derives equality\n"
                                           "type Inner = Inner(Int)\n"
                                           "export fn make() : T = T(Inner(1))\n"),
     {ok, Declarations} = ern_parser:parse_string("fn f(x : A.T, y : A.T) : Bool = x == y\n"),
@@ -1777,6 +1778,255 @@ equality_across_an_interface_test() ->
     ?assertEqual("`==` is not defined on A.Box((Int) -> Int), which contains a function",
                  imported("export type Box(a) = Box(a)\n",
                           "fn g(k : (Int) -> Int) = A.Box(k) == A.Box(k)\n")).
+
+%% The module Stack: an abstract type that derives nothing, and a function
+%% that answers it (report §4.4).
+abstract_stack() ->
+    {['Stack'], "export abstract type Stack(a) = Stack(List(a))\n"
+                "export fn of(item : a) : Stack(a) = Stack([item])\n"}.
+
+%% The first diagnostic of Importer, checked against Exporters.
+diagnostic_after(Exporters, Importer) ->
+    {error, [Diagnostic | _]} = checked_after(Exporters, Importer),
+    Diagnostic.
+
+%% report §3.10, §4.4, §11.5: in another module an abstract type that
+%% derives neither equality nor compare is without equality: `==` and `!=`
+%% on its value are refused in one text, which names the type, and so is
+%% the equality constraint instantiated with it, at a call and at a name
+%% taken as a value; the refusal carries the declaration the help names,
+%% its module and its name, and the checker gives no help of its own
+another_modules_abstract_type_without_equality_test() ->
+    Itself = "`==` is not defined on Stack.Stack(Int), an abstract type that derives no equality",
+    Lacking = "Stack.Stack(Int), an abstract type that derives no equality, does not support"
+              " equality, ",
+    ?assertEqual({Itself, undefined},
+                 refusal_after([abstract_stack()],
+                               "fn f(a : Stack.Stack(Int)) : Bool = a == a\n")),
+    ?assertEqual({Itself, undefined},
+                 refusal_after([abstract_stack()],
+                               "fn f(a : Stack.Stack(Int)) : Bool = a != a\n")),
+    ?assertEqual({Lacking ++ "which List.contains requires of its first argument", undefined},
+                 refusal_after([abstract_stack()],
+                               "fn f(a : Stack.Stack(Int)) : Bool = List.contains([a], a)\n")),
+    ?assertEqual({Lacking ++ "which List.contains requires: List.contains :"
+                  " (List(a=), a=) -> Bool", undefined},
+                 refusal_after([abstract_stack()],
+                               "fn f(a : Stack.Stack(Int)) : Bool = {\n"
+                               "    let contains = List.contains;\n"
+                               "    contains([a], a)\n"
+                               "}\n")),
+    ?assertMatch(#diagnostic{unequal = {['Stack'], 'Stack'}},
+                 diagnostic_after([abstract_stack()],
+                                  "fn f(a : Stack.Stack(Int)) : Bool = a == a\n")).
+
+%% report §3.10: a comparison is read in the module that writes it, and the
+%% constraint in the module that instantiates it: a third module's generic
+%% function that compares builds, and compares stacks where Stack's own
+%% module calls it, beside a test there that compares two, and is refused
+%% at another module's call
+comparison_read_where_it_stands_test() ->
+    Generic = {['Generic'], "export fn same(a, b) = a == b\n"},
+    Own = {['Stack'], "export abstract type Stack(a) = Stack(List(a))\n"
+                      "export fn twice(stack : Stack(Int)) : Bool = Generic.same(stack, stack)\n"
+                      "let compared =\n"
+                      "    Test.Case(name = \"compared\","
+                      " run = fn() = Test.equal(Stack([1]), Stack([1])))\n"},
+    ?assertEqual({"Stack.Stack(Int), an abstract type that derives no equality, does not support"
+                  " equality, which Generic.same requires of its first argument", undefined},
+                 refusal_after([Generic, Own],
+                               "fn f(a : Stack.Stack(Int)) : Bool = Generic.same(a, a)\n")),
+    ?assertMatch({ok, _, _, _},
+                 checked_after([Generic, Own], "fn f() : Bool = Generic.same(1, 1)\n")).
+
+%% report §3.10: a type that holds another module's abstract type that
+%% derives nothing is without equality, the program's own type in its own
+%% module among them: through a declared type's fields, a tuple, a list and
+%% a Map's key, each refusal naming the abstract type inside; and a Map
+%% keyed by it that its own module made is refused at an operation in
+%% another
+holding_abstract_type_without_equality_test() ->
+    Table = {['Stack'], "export abstract type Stack(a) = Stack(List(a))\n"
+                        "export fn table() : Map(Stack(Int), Int) =\n"
+                        "    Map.put(Map.empty, Stack([]), 1)\n"},
+    ?assertEqual({"Stack.Stack(Int), an abstract type that derives no equality, does not support"
+                  " equality, which Map.size requires of a Map's key, in its first argument",
+                  undefined},
+                 refusal_after([Table], "fn f() : Int = Map.size(Stack.table())\n")),
+    Inside = ", which contains Stack.Stack(Int), an abstract type that derives no equality",
+    Message = fun(Importer) -> element(1, refusal_after([abstract_stack()], Importer)) end,
+    ?assertEqual("`==` is not defined on Box" ++ Inside,
+                 Message("type Box = Box(Stack.Stack(Int))\nfn f(b : Box) : Bool = b == b\n")),
+    ?assertEqual("`==` is not defined on #(Stack.Stack(Int), Int)" ++ Inside,
+                 Message("fn f(a : Stack.Stack(Int)) : Bool = #(a, 1) == #(a, 1)\n")),
+    ?assertEqual("`==` is not defined on List(Stack.Stack(Int))" ++ Inside,
+                 Message("fn f(a : Stack.Stack(Int)) : Bool = [a] == [a]\n")),
+    ?assertEqual("Stack.Stack(Int), an abstract type that derives no equality, does not support"
+                 " equality, which Map.size requires of a Map's key, in its first argument",
+                 Message("fn f(a : Stack.Stack(Int)) : Int =\n"
+                         "    Map.size(Map.put(Map.empty, a, 1))\n")),
+    ?assertMatch(#diagnostic{unequal = {['Stack'], 'Stack'}},
+                 diagnostic_after([abstract_stack()],
+                                  "type Box = Box(Stack.Stack(Int))\n"
+                                  "fn f(b : Box) : Bool = b == b\n")).
+
+%% report §4.4, §3.10: in its own module an abstract type that derives
+%% nothing is read as any declared type is, compared by `==`, by the
+%% constraint and as a Map's key
+own_abstract_type_compared_test() ->
+    ?assertEqual(ok, ok("export abstract type Stack(a) = Stack(List(a))\n"
+                        "fn f(a : Stack(Int)) : Bool = a == a && List.contains([a], a)\n"
+                        "fn g(a : Stack(Int)) : Int = Map.size(Map.put(Map.empty, a, 1))\n")).
+
+%% report §4.4, §3.10, §3.5: another module's abstract type that derives
+%% equality, or compare, has equality there, by `==`, the constraint and a
+%% Map's key; `derives equality` gives the type no member, and a type that
+%% derives it may declare a `compare` of its own, which gives the order
+derived_equality_compared_test() ->
+    Compared = "fn f(a : Stack.Stack(Int)) : Bool =\n"
+               "    a == a && List.contains([a], a) && Map.size(Map.put(Map.empty, a, 1)) == 1\n",
+    [?assertMatch({ok, _, _, _},
+                  checked_after([{['Stack'], "export abstract type Stack(a) = Stack(List(a))"
+                                             " derives " ++ Word ++ "\n"}],
+                                Compared))
+     || Word <- ["equality", "compare"]],
+    {ok, _, #interface{values = Values}, _} =
+        ern_typecheck:check_string(['Stack'], "export abstract type Stack(a) = Stack(List(a))"
+                                              " derives equality\n"),
+    ?assertEqual([], maps:keys(Values)),
+    ?assertEqual({"`<` needs Stack.Stack(Int).compare, and Stack.Stack(Int) has no compare",
+                  "hold it in a type of your own that declares `compare`"},
+                 refusal_after([{['Stack'], "export abstract type Stack(a) = Stack(List(a))"
+                                            " derives equality\n"}],
+                               "fn f(a : Stack.Stack(Int)) : Bool = a < a\n")),
+    Name = {['Name'], "export abstract type Name = Name(String) derives equality\n"
+                      "export fn Name.compare(Name(a), Name(b)) : Ordering =\n"
+                      "    compare(String.toLower(a), String.toLower(b))\n"},
+    ?assertMatch({ok, _, _, _},
+                 checked_after([Name], "fn f(a : Name.Name) : Bool = a == a && a < a\n")).
+
+%% report §3.10, §4.4, §11.5: another module's abstract type that derives
+%% is read as any declared type is, its arguments in place of its
+%% parameters, so it is without equality over an argument without it,
+%% named as before; and one that derives compare over a field another
+%% module's abstract type without equality fills is without equality in
+%% its own module and outside, outside named without its fields and with
+%% no help, in its own module with the type inside it named and its help
+derived_abstract_type_read_through_test() ->
+    ?assertEqual({"`==` is not defined on OrderedSet.Set((Int) -> Int), which contains a"
+                  " function", undefined},
+                 refusal_after([], "fn f(k : (Int) -> Int) : Bool ="
+                                   " OrderedSet.fromList([k]) == OrderedSet.fromList([k])\n")),
+    Pair = {['Pair'], "export abstract type Pair(a) = Pair(first : a, second : Int)"
+                      " derives equality\n"},
+    ?assertEqual({"`==` is not defined on Pair.Pair(Stack.Stack(Int)), which contains"
+                  " Stack.Stack(Int), an abstract type that derives no equality", undefined},
+                 refusal_after([abstract_stack(), Pair],
+                               "fn f(p : Pair.Pair(Stack.Stack(Int))) : Bool = p == p\n")),
+    Key = {['Key'], "export abstract type Key = Key(String)\n"
+                    "export fn make(text : String) : Key = Key(text)\n"
+                    "export fn Key.compare(Key(a), Key(b)) : Ordering =\n"
+                    "    compare(String.toLower(a), String.toLower(b))\n"},
+    Entry = "export abstract type Entry = Entry(key : Key.Key, n : Int) derives compare\n",
+    ?assertMatch(#diagnostic{message = "`==` is not defined on Entry.Entry, an abstract type"
+                                       " whose fields have no equality",
+                             help = undefined, unequal = undefined},
+                 diagnostic_after([Key, {['Entry'], Entry}],
+                                  "fn f(a : Entry.Entry) : Bool = a == a\n")),
+    ?assertMatch({ok, _, _, _},
+                 checked_after([Key, {['Entry'], Entry}],
+                               "fn f(a : Entry.Entry) : Bool = compare(a, a) == Equal\n")),
+    ?assertMatch(#diagnostic{message = "`==` is not defined on Entry, which contains Key.Key, an"
+                                       " abstract type that derives no equality",
+                             unequal = {['Key'], 'Key'}},
+                 diagnostic_after([Key], Entry ++ "fn f(a : Entry) : Bool = a == a\n")).
+
+%% report §4.4, §11.5: `derives equality` on an abstract type is refused
+%% over a field whose type is without equality in a module that declares
+%% none of the types it names: a function type, with the help that removes
+%% the mark; the module's own abstract type that derives nothing, with the
+%% help that names its declaration where it may take the mark and none
+%% where it may not; another module's, whose declaration the build names;
+%% and a library's that holds a reply, with none. The type's parameters, a
+%% type that derives equality and the type itself in its own fields have
+%% equality there. Each refusal is reported alone
+derives_equality_over_a_field_test() ->
+    ?assertEqual({"Ticket cannot derive equality: () -> Int has no equality",
+                  "remove `derives equality`; no other module can compare a Ticket"},
+                 refusal_and_help("export abstract type Ticket = Ticket(id : Int, note : () -> Int)"
+                                  " derives equality\n")),
+    ?assertEqual({"Entry cannot derive equality: List((Int) -> Int) has no equality",
+                  "remove `derives equality`; no other module can compare an Entry"},
+                 refusal_and_help("export abstract type Entry = Entry(List((Int) -> Int))"
+                                  " derives equality\n")),
+    Tree = "export abstract type Tree(a) = Leaf(a) | Node(Forest(a)) derives equality\n",
+    ?assertEqual({"Tree cannot derive equality: Forest(a) has no equality",
+                  "end Forest's declaration with `derives equality`"},
+                 refusal_and_help(Tree ++ "export abstract type Forest(a) ="
+                                          " Forest(List(Tree(a)))\n")),
+    ?assertEqual({"Tree cannot derive equality: Forest(a) has no equality", undefined},
+                 refusal_and_help(Tree ++ "export abstract type Forest(a) ="
+                                          " Forest(trees : List(Tree(a)), note : () -> Int)\n")),
+    ?assertMatch(#diagnostic{message = "Holder cannot derive equality: Stack.Stack(Int) has no"
+                                       " equality",
+                             help = undefined, unequal = {['Stack'], 'Stack'}},
+                 diagnostic_after([abstract_stack()],
+                                  "export abstract type Holder = Holder(Stack.Stack(Int))"
+                                  " derives equality\n")),
+    ?assertMatch(#diagnostic{message = "Holder cannot derive equality: Tcp.SocketMsg has no"
+                                       " equality",
+                             help = undefined, unequal = undefined},
+                 diagnostic_after([], "export abstract type Holder = Holder(Tcp.SocketMsg)"
+                                      " derives equality\n")),
+    ?assertEqual(ok, ok("export abstract type Box(a) = Box(items : List(a), inner : Inner)"
+                        " derives equality\n"
+                        "export abstract type Inner = Inner(Int) derives equality\n"
+                        "export abstract type Tree = Leaf | Node(List(Tree)) derives equality\n")),
+    ?assertEqual(["Ticket cannot derive equality: () -> Int has no equality"],
+                 refusals("export abstract type Ticket = Ticket(() -> Int) derives equality\n"
+                          "fn f() : Int = \"s\"\n")).
+
+%% report §4.4, §11.5: `derives equality` on a type that is not abstract is
+%% refused, with the help that removes it, whatever its fields hold, before
+%% any refusal of the mark over a field, and alone
+derives_equality_not_abstract_test() ->
+    Refused = {"Point derives equality and is not abstract",
+               "remove `derives equality`; only an abstract type takes it"},
+    ?assertEqual(Refused, refusal_and_help("type Point = Point(x : Int) derives equality\n")),
+    ?assertEqual(Refused, refusal_and_help("type Point = Point(f : () -> Int) derives equality\n")),
+    ?assertEqual(["Point derives equality and is not abstract"],
+                 refusals("export abstract type Ticket = Ticket(() -> Int) derives equality\n"
+                          "type Point = Point(Int) derives equality\n"
+                          "fn f() : Int = \"s\"\n")).
+
+%% report §3.10, §4.4: what the rule leaves: a value `Foreign.term` took of
+%% another module's abstract type, a `Process`, another module's foreign
+%% type, and `Clock.Alarm`, whose representation is foreign, each compared
+%% by the runtime's exact equality
+equality_the_rule_leaves_test() ->
+    ?assertMatch({ok, _, _, _},
+                 checked_after([abstract_stack(),
+                                {['Handle'], "export foreign type Handle\n"}],
+                               "fn f(a : Stack.Stack(Int), p : Process, h : Handle.Handle,"
+                               " alarm : Clock.Alarm) : Bool =\n"
+                               "    Foreign.term(a) == Foreign.term(a) && p == p && h == h"
+                               " && alarm == alarm\n")).
+
+%% report §11.5: an abstract type that derives nothing is named, and
+%% nothing its module hides: one that holds a reply, of the library, and
+%% one that holds a function, neither with the declaration a help names,
+%% since neither may take the mark
+refusal_names_nothing_hidden_test() ->
+    ?assertMatch(#diagnostic{message = "`==` is not defined on Tcp.SocketMsg, an abstract type"
+                                       " that derives no equality",
+                             unequal = undefined},
+                 diagnostic_after([], "fn f(a : Tcp.SocketMsg) : Bool = a == a\n")),
+    ?assertMatch(#diagnostic{message = "`==` is not defined on Ticket.Ticket, an abstract type"
+                                       " that derives no equality",
+                             unequal = undefined},
+                 diagnostic_after([{['Ticket'], "export abstract type Ticket ="
+                                                " Ticket(id : Int, note : () -> Int)\n"}],
+                                  "fn f(a : Ticket.Ticket) : Bool = a == a\n")).
 
 %% report §4.5, §4.8, §4.9, §3.5, Appendix E.1, §11.1: another module's
 %% members reach a dependent through its compiled interface, an operator,

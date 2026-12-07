@@ -234,9 +234,12 @@ signature(#foreign_fn_declaration{name = Name, params = Params, scheme = Scheme}
     head(Prefix, Name, Params, Scheme, Env);
 signature(#type_declaration{} = Declaration, _, _) ->
     text(type_text(Declaration));
-signature(#abstract_declaration{declaration = #type_declaration{name = TypeName, params = Params}},
+signature(#abstract_declaration{declaration = #type_declaration{name = TypeName, params = Params,
+                                                                derives = Derives}},
           _, _) ->
-    text(["abstract type ", atom_to_list(TypeName), params_text(Params)]);
+    %% report §11.4: an abstract type's declaration without its
+    %% constructors, ending in its `derives`
+    text(["abstract type ", atom_to_list(TypeName), params_text(Params), derives_text(Derives)]);
 signature(#foreign_type_declaration{name = Name, params = Params, equality = Equality}, _, _) ->
     %% report §4.7: a parameter that requires equality is written `k=`
     text(["foreign type ", atom_to_list(Name),
@@ -253,15 +256,18 @@ head(Prefix, Name, Params, Scheme, Env) ->
                                                  ern_typecheck:type_state(Env)),
     text([Prefix, atom_to_list(Name), Head, Marked, Rest]).
 
-%% Report §11.4, §11.6: the declaration whole, `derives compare` among it,
-%% as `ern format` lays it out.
+%% Report §11.4, §11.6: the declaration whole, its `derives` among it, as
+%% `ern format` lays it out.
 type_text(#type_declaration{name = Name, params = Params, constructors = Constructors,
                             derives = Derives}) ->
     Source = ["type ", atom_to_list(Name), params_text(Params), " = ",
               lists:join(" | ", [constructor_text(Constructor) || Constructor <- Constructors]),
-              [" derives compare" || Derives =/= undefined]],
+              derives_text(Derives)],
     {ok, Laid} = ern_format:format(unicode:characters_to_binary(Source)),
     string:trim(Laid, trailing, "\n").
+
+derives_text(undefined) -> "";
+derives_text({Word, _}) -> [" derives ", atom_to_list(Word)].
 
 params_text([]) -> "";
 params_text(Params) -> ["(", lists:join(", ", [atom_to_list(Param) || Param <- Params]), ")"].

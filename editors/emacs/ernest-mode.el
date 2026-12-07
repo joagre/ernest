@@ -216,9 +216,9 @@ began on a line above among them, as the lexer passes them over."
       ;; reserved words and the two word literals
       (,(regexp-opt ernest-reserved-words 'symbols) . 'font-lock-keyword-face)
       ;; `needs' and `derives' are words only where they stand, before a
-      ;; member and before `compare' (report §2.4)
+      ;; member and before `compare' or `equality' (report §2.4)
       (,(concat "\\_<\\(needs\\)[ \t]+" lower "\\.") 1 'font-lock-keyword-face)
-      ("\\_<\\(derives\\)[ \t]+compare\\_>" 1 'font-lock-keyword-face)
+      ("\\_<\\(derives\\)[ \t]+\\(?:compare\\|equality\\)\\_>" 1 'font-lock-keyword-face)
       (,(regexp-opt ernest-constants 'symbols) . 'font-lock-constant-face)
       ;; a qualified name: every uppercase segment is a namespace or a type
       (,(concat "\\_<" upper "\\(?:\\." upper "\\)*") . 'font-lock-type-face)

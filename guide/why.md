@@ -305,7 +305,7 @@ Finding one costs a program at work the count behind it, a message at each spawn
 
 ### Abstract types and requirements
 
-Three forms carry what a type does and how code is written over several types: an abstract type, a requirement and an operations record, each shown here. An abstract type is Gleam's opaque type, and an operations record a record of functions as Gleam writes one. A requirement is a type class's constraint, declared again by each generic caller and supplied by the compiler at each call by the type, except for two things: its set is closed, and a member is declared in its type's own module. No program declares a type class, an interface or a trait.
+Three forms carry what a type does and how code is written over several types: an abstract type, a requirement and an operations record, each shown here. An abstract type is Gleam's opaque type, except that another module compares one only where its declaration ends in `derives equality` or `derives compare`. An operations record is a record of functions as Gleam writes one. A requirement is a type class's constraint, declared again by each generic caller and supplied by the compiler at each call by the type, except for two things: its set is closed, and a member is declared in its type's own module. No program declares a type class, an interface or a trait.
 
 An *abstract type* keeps its constructor to its module. Every function of `stack.ern` takes a `Stack` apart, and no other module can:
 

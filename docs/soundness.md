@@ -300,7 +300,7 @@ Within a recursive group, a type of the group is named at the parameters of the 
 
 ### 6.10 Equality
 
-`==` on two values of one type is defined, so it cannot go wrong. On a value of an abstract type it compares the representation, outside the type's module too (§3.10), whose equality the type's own covers. The equality constraint (§3.10) keeps it from a function type, the type of an address or of a reply, and a type that holds one, where the host's answer would not be the language's; on a value of a foreign type the host's exact equality is the language's answer (§3.10).
+`==` on two values of one type is defined, so it cannot go wrong. On a value of an abstract type it compares the representation, whose equality the type's own covers. Outside the type's module it is refused where the type derives neither `equality` nor `compare` (§3.10, §4.4), which narrows what builds and changes no answer. The equality constraint (§3.10) keeps it from a function type, the type of an address or of a reply, and a type that holds one, where the host's answer would not be the language's; on a value of a foreign type the host's exact equality is the language's answer (§3.10).
 
 The constraint travels with the scheme: a definition generalized over a type variable is read with that variable taken for a type without equality, and where the reading meets `==` the variable takes the constraint (§3.9); it is checked at each instance, and passes into the variables of a type a constrained variable is bound to, since the two are one where the value is passed alone and where it is passed inside another value the reading finds the type where the constraint forbids it.
 

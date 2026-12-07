@@ -6,7 +6,7 @@
                      expected = undefined, within = undefined, unknown_namespace = undefined,
                      unknown_name = undefined, nearest_help = undefined,
                      uncompared = undefined, lowercase_module = undefined,
-                     found_nowhere = undefined}).
+                     found_nowhere = undefined, unequal = undefined}).
 %% span: ern_diagnostic:span(), the primary span.
 %% message: string(), the first line.
 %% labels: [{ern_diagnostic:span(), string()}], the secondary spans the message
@@ -53,6 +53,14 @@
 %%   (ern_build:found_nowhere/4), which a module or an input at the prompt
 %%   refuses once, at its first use (§11.5, ern_build:refused_once/1);
 %%   `undefined` for every other failure.
+%% unequal: {Namespace, Name}, another module's abstract type Name, of the
+%%   module Namespace, that derives neither `equality` nor `compare` and
+%%   whose declaration may end in `derives equality`, which a refusal of
+%%   `==`, of the equality constraint or of a `derives equality` over a field
+%%   meets, whose help names the declaration to end where the job or the
+%%   session compiles the module's source, or where the session declared it
+%%   (§11.5, ern_build:equality_hinted/2); `undefined` for every other
+%%   failure.
 
 %% Where a constructor's field's name stands, kind `field`; or where its
 %% first argument would stand and could be a field's name or a value,

@@ -426,7 +426,8 @@ requirement(Members) ->
     [space(), token(ident), space(),
      lists:join([token(','), space()], [[token(), token('.'), token()] || _ <- Members])].
 
-%% Report §11.6: `derives compare` follows the last constructor on its line.
+%% Report §11.6: `derives compare` or `derives equality` follows the last
+%% constructor on its line.
 derives(undefined) -> [];
 derives(_) -> [space(), token(ident), space(), token()].
 

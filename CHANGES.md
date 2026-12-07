@@ -8,6 +8,8 @@ A program written for 0.13.0 changes these things. A top-level `let` whose initi
 
 So is `let start = #(Random.seed(7), [])`, an abstract type with no parameter stopping the reading too. A name is a value, and `let e = Stack.empty` is generalized as before. The same refusal names an alarm `the abstract type Clock.Alarm`, where it named its representation, `the foreign type Foreign.Term`.
 
+Outside its module an abstract type is without equality unless its declaration ends in `derives equality` or `derives compare`. With `export abstract type Stack(a) = Stack(List(a))` in `stack.ern`, another module's `a == b` on two stacks is refused, `` `==` is not defined on Stack.Stack(Int), an abstract type that derives no equality ``, with the help ``end Stack's declaration in stack.ern with `derives equality` ``, and so are `!=`, `Test.equal`, `List.contains`, a `Map` keyed by stacks and a type that holds one, where each compared the representation. The declaration that ends in `derives equality` builds them as before. `OrderedSet.Set`, `OrderedMap.Map`, `Clock.Alarm`, `Random.Seed` and `Peer.Service` derive it, so a program that compares one is unchanged. A module's compiled interface is of a new format, so its modules are built again.
+
 What changed:
 
 ### The language and the report
@@ -17,6 +19,8 @@ What changed:
 - A bound type being or holding what §3.10 says a type holds, so that a foreign type that is only an argument of a declared type and stands in no field does not bind it, and a type that holds a resource's message type bound as the glossary has it: §3.11.
 - The host's class and reason following `raised` in the cause of a foreign function that raises, `raised error:badarg`: §12.3.
 - A node being any running runtime, a run without `--config-dir` among them, and each rule of a node with a configuration directory alone saying so, where a run without one was no node: §8.3.
+- Another module's abstract type without equality unless its declaration ends in `derives equality` or `derives compare`, and a type that holds one without it, at `==`, `!=` and the equality constraint, where each compared the representation: §3.10, §4.4.
+- `derives equality` on an abstract type, which gives it no member, refused on a type that is not abstract and over a field no other module could compare: §3.5, §4.4.
 
 ### The toolchain and the shell
 
@@ -26,10 +30,14 @@ What changed:
 - Three refusals and the help of `--config-dir` naming the flag where they said a node, `; a node started with --config-dir reads every module of its load path`, `a node started with --config-dir needs pidfd_open`, `--attach needs --config-dir, which lists the peer it names`, and `the run's key and peers`: §8.7, §11.2, §11.7, §12.5.
 - Each job that reads the root package's manifest, `ern unpack`, `ern doc`, `ern run`, `ern test` and `ern shell` with `ern build`, refusing an `ern` of a release earlier than the manifest's `ernest` with that line alone, `ern unpack: package.conf: written for ern from 0.15.0, and this is ern 0.14.0`, where `ern build` alone refused it, after the manifest's other refusals: §11.9.
 - The installation's package held to no such test, so that `ern install` with no argument, after an earlier release is installed over a later one, builds the installed packages, which it refused: §11.9.
+- An abstract type's line in `ern doc` and `:browse` ending in its `derives`, `abstract type Stack(a) derives equality`, where the line of one that derives `compare` did not say so: §11.2, §11.4.
+- A type declared again at the prompt with its hash unchanged taking the later declaration's `abstract` and `derives equality`, so that after `abstract type V = V(Int)` and then `type V = V(Int)` the constructor `V(1)` builds, where it was refused: §11.2.
+- `derives show` refused as `` `derives` names compare or equality, not the name `show` ``, where it said `compare and nothing else`, and two words after `derives` as `` `derives` names one of compare and equality ``, where it said `expected a declaration`: §3.5.
 
 ### The library
 
 - `Uri.parseQuery` and `Uri.queryToString`, a query's name and value pairs read and written as the URL Standard's `application/x-www-form-urlencoded` has them: Appendix G.12.
+- `OrderedSet.Set`, `OrderedMap.Map`, `Clock.Alarm`, `Random.Seed` and `Peer.Service` deriving equality, so that another module compares each as before: Appendix E.13, E.15, E.25, E.26, E.27.
 
 ## 0.13.0, 2026-12-06
 

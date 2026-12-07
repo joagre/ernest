@@ -90,7 +90,7 @@
 /// }
 /// // => Left(Io.NotListed)
 /// ```
-export abstract type Service(m) = Service(name : String, hash : Bytes)
+export abstract type Service(m) = Service(name : String, hash : Bytes) derives equality
 
 /// A service of the name, at the message type the compiler finds where it is
 /// written, which is known whole there and crosses to other nodes. The

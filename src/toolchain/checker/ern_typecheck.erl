@@ -380,6 +380,8 @@ checked(Namespace, Declarations, Interfaces, SessionScope, Prelude, Shortest, Fo
                                          maps:get(input_names, SessionScope, #{}),
                                          effect_param_state(Env1)),
         Env2 = mark_abstract(Declarations, Env1#env{type_state = TypeState1}),
+        %% report §4.4: `derives equality` that can give no module equality
+        derived_equality(Declarations, Unconstructed, Env2),
         %% report §3.5: a type that derives compare gains the member
         WithDerived = derived_members(Declarations, Unconstructed, Env2),
         {Typed, Env3, ValueDiagnostics} = check_values(WithDerived, Env2),
@@ -631,8 +633,8 @@ host_names(Declarations) ->
                    <- Declarations,
                MemberOf =/= undefined]
         ++ [#host_member{span = Span, member_of = Name, name = compare, kind = "derived member"}
-            || #type_declaration{name = Name, derives = Span} <- declared_types(Declarations),
-               Span =/= undefined],
+            || #type_declaration{name = Name, derives = {compare, Span}}
+                   <- declared_types(Declarations)],
     lists:foreach(fun(#host_member{span = Span, member_of = MemberOf, name = Name,
                                    kind = Kind}) ->
                       Function = atom_to_list(MemberOf) ++ "." ++ atom_to_list(Name),
@@ -858,15 +860,28 @@ type_names(_, Acc) ->
     Acc.
 
 %% Report §4.4: the type's info, and so the compiled interface, marks an
-%% abstract type; lookup_constructor refuses its constructor from another
-%% module.
+%% abstract type, whose constructor lookup_constructor refuses from another
+%% module, and what each type derives, by which another module compares an
+%% abstract type (§3.10).
 mark_abstract(Declarations, #env{local_types = LocalTypes, types = Types} = Env) ->
-    Abstract = fun(TypeInfo) -> TypeInfo#type_info{abstract = true} end,
-    Mark = fun(#abstract_declaration{declaration = #type_declaration{name = Name}}, Acc) ->
-                   maps:update_with(maps:get(Name, LocalTypes), Abstract, Acc);
-              (_, Acc) -> Acc
+    Mark = fun(Declaration, Acc) ->
+                   case derivable(Declaration) of
+                       {#type_declaration{name = Name, derives = Derives}, _} ->
+                           Marked = fun(TypeInfo) ->
+                                            TypeInfo#type_info{
+                                              abstract = is_record(Declaration,
+                                                                   abstract_declaration),
+                                              derives = derived_word(Derives)}
+                                    end,
+                           maps:update_with(maps:get(Name, LocalTypes), Marked, Acc);
+                       {none, _} ->
+                           Acc
+                   end
            end,
     Env#env{types = lists:foldl(Mark, Types, Declarations)}.
+
+derived_word({Word, _}) -> Word;
+derived_word(undefined) -> undefined.
 
 %% Report §11.1, §11.2: an environment with the interfaces given added,
 %% each one's names, types and positions taking the place of what it held of
@@ -2141,14 +2156,14 @@ argument_variables(_) ->
 %% they say what its values are made of, and not what they name, which is
 %% its module's promise (the log's *Another Module's Abstract Type Is Not
 %% Read Through*). The binding's own abstract type is read through as any
-%% declared type is, and §3.10's and §3.11's readings enter every one.
-non_data(Type, #env{type_state = TypeState, local_types = LocalTypes} = Env) ->
+%% declared type is; §3.11's reading enters every one, and §3.10's one that
+%% derives (equality_leaf/2).
+non_data(Type, #env{type_state = TypeState} = Env) ->
     found_in(fun({tfn, _, _, _}, _) -> "a function";
                 ({tcon, ['Address'], _}, _) -> "an address";
                 ({tcon, ['Reply'], _}, _) -> "a reply";
                 ({tcon, QualifiedName, _} = Applied, _) ->
-                     IsOwn = maps:get(lists:last(QualifiedName), LocalTypes, undefined)
-                         =:= QualifiedName,
+                     IsOwn = is_own_type(QualifiedName, Env),
                      case {ern_prelude:is_builtin(QualifiedName),
                            described_type(QualifiedName, Env)} of
                          {false, #type_info{foreign = true}} ->
@@ -3637,14 +3652,14 @@ check_pending(#pending_restriction{id = Id, span = Span, need = Need, who = Who,
         {false, _} ->
             ok;
         {Lack, undefined} ->
-            fail(Span, lacking_text(ern_types:format(Type, Env#env.type_state), Lack)
-                       ++ ", does not support equality, " ++ need_text(Need, Who)
-                       ++ identity_hint(Type), later_use(Span, Body, Env), undefined);
+            unequal(Span, lacking_text(ern_types:format(Type, Env#env.type_state), Lack)
+                          ++ ", does not support equality, " ++ need_text(Need, Who)
+                          ++ identity_hint(Type), later_use(Span, Body, Env), Lack, Env);
         {Lack, {ArgumentSpan, Index}} ->
-            fail(ArgumentSpan, lacking_text(ern_types:format(Type, Env#env.type_state), Lack)
-                               ++ ", does not support equality, "
-                               ++ argument_need_text(Need, Who, Index) ++ identity_hint(Type),
-                 [callee_label(Span, Who)], undefined)
+            unequal(ArgumentSpan, lacking_text(ern_types:format(Type, Env#env.type_state), Lack)
+                                  ++ ", does not support equality, "
+                                  ++ argument_need_text(Need, Who, Index) ++ identity_hint(Type),
+                    [callee_label(Span, Who)], Lack, Env)
     end.
 
 callee_label(Span, {Name, Type}) -> {Span, Name ++ " : " ++ Type}.
@@ -4016,17 +4031,16 @@ with_article(Text) ->
 derived_members(Declarations, Unconstructed, Env) ->
     Derived = [{TypeDeclaration, Export}
                || Declaration <- Declarations,
-                  {#type_declaration{derives = Derives} = TypeDeclaration, Export}
-                      <- [derivable(Declaration)],
-                  Derives =/= undefined],
+                  {#type_declaration{derives = {compare, _}} = TypeDeclaration, Export}
+                      <- [derivable(Declaration)]],
     lists:foreach(fun({TypeDeclaration, _}) -> declared_too(TypeDeclaration, Declarations) end,
                   Derived),
     Requirements = derived_requirements([TypeDeclaration || {TypeDeclaration, _} <- Derived],
                                         Unconstructed, Declarations, Env),
     %% each after its type, where the page lists it (report §11.4, §3.5)
     lists:append([case derivable(Declaration) of
-                      {#type_declaration{name = Name, derives = Derives} = TypeDeclaration, Export}
-                        when Derives =/= undefined ->
+                      {#type_declaration{name = Name, derives = {compare, _}} = TypeDeclaration,
+                       Export} ->
                           [Declaration, derived_compare(TypeDeclaration, Export,
                                                         maps:get(Name, Requirements),
                                                         Declarations,
@@ -4035,13 +4049,75 @@ derived_members(Declarations, Unconstructed, Env) ->
                           [Declaration]
                   end || Declaration <- Declarations]).
 
+%% Report §4.4, §11.5: `derives equality` on a type that is not abstract is
+%% an error, the only one of the mark there, refused before any other; on
+%% an abstract type, over a field whose type is without equality in a
+%% module that declares none of the types it names, the type's parameters
+%% read as types with equality and the type itself as one that derives it.
+%% Each ends the module's check and is reported alone. A type whose
+%% constructors did not declare, Unconstructed, has its error reported with
+%% the others, and its fields are not read.
+derived_equality(Declarations, Unconstructed, Env) ->
+    lists:foreach(fun(#type_declaration{name = Name, derives = {equality, Span}}) ->
+                          fail(Span, atom_to_list(Name) ++ " derives equality and is not abstract",
+                               [], "remove `derives equality`; only an abstract type takes it");
+                     (_) ->
+                          ok
+                  end, Declarations),
+    lists:foreach(fun(#abstract_declaration{
+                         declaration = #type_declaration{name = Name, derives = {equality, _},
+                                                         constructors = Constructors}})
+                        when not is_map_key(Name, Unconstructed) ->
+                          [equality_field(Name, Annotation, Env)
+                           || #constructor{fields = Fields} <- Constructors,
+                              Annotation <- field_annotations(Fields)];
+                     (_) ->
+                          ok
+                  end, Declarations).
+
+%% Report §4.4, §11.5: a field of the abstract type Name, which derives
+%% equality, refused where its type is without equality in a module that
+%% declares none of the types it names, with the help that names the
+%% declaration to end where the field holds an abstract type that derives
+%% nothing and may take the mark, the module's own named plain and another
+%% module's by the build or the session (equality_hinted/2 there), and
+%% otherwise the help that removes the mark.
+equality_field(Name, Annotation, #env{local_types = LocalTypes} = Env) ->
+    {Type, _, TypeState} = annotation_type(Annotation, #{}, Env),
+    Reading = Env#env{type_state = TypeState, local_types = #{}},
+    case found_in(equality_leaf([maps:get(Name, LocalTypes)], Reading), Type, Reading) of
+        false ->
+            ok;
+        Found ->
+            Text = atom_to_list(Name),
+            Message = Text ++ " cannot derive equality: " ++ ern_types:format(Type, TypeState)
+                ++ " has no equality",
+            Span = ern_diagnostic:span(ern_ast:span(Annotation)),
+            {Help, Unequal} = equality_field_help(Text, Found, Env#env{type_state = TypeState}),
+            throw({type_error, #diagnostic{span = Span, message = Message, help = Help,
+                                           unequal = Unequal}})
+    end.
+
+equality_field_help(_Text, {nothing, {tcon, QualifiedName, _}}, Env) ->
+    case {may_derive_equality(QualifiedName, Env), is_own_type(QualifiedName, Env)} of
+        {true, true} ->
+            {"end " ++ atom_to_list(lists:last(QualifiedName))
+             ++ "'s declaration with `derives equality`", undefined};
+        {true, false} ->
+            {undefined, {lists:droplast(QualifiedName), lists:last(QualifiedName)}};
+        {false, _} ->
+            {undefined, undefined}
+    end;
+equality_field_help(Text, _, _) ->
+    {"remove `derives equality`; no other module can compare " ++ with_article(Text), undefined}.
+
 derivable(#type_declaration{export = Export} = TypeDeclaration) -> {TypeDeclaration, Export};
 derivable(#abstract_declaration{export = Export, declaration = TypeDeclaration}) ->
     {TypeDeclaration, Export};
 derivable(_) -> {none, false}.
 
 %% A type that derives compare declares none of its own.
-declared_too(#type_declaration{name = Name, derives = Span}, Declarations) ->
+declared_too(#type_declaration{name = Name, derives = {compare, Span}}, Declarations) ->
     case [Declared || #fn_declaration{member_of = MemberOf, name = compare, span = Declared}
                           <- Declarations, MemberOf =:= Name] of
         [] -> ok;
@@ -4200,7 +4276,7 @@ argument_at(_, _) ->
 %% the field's type, `Prelude.compare` where the module or the session
 %% hides the prelude's (§3.10, §4.2).
 derived_compare(#type_declaration{name = Name, params = Params, constructors = Constructors,
-                                  derives = Span}, Export, Requirement, Declarations,
+                                  derives = {compare, Span}}, Export, Requirement, Declarations,
                 Unconstructed, Env) ->
     Self = #t_named{span = Span, name = Name, args = [#t_var{span = Span, name = Param}
                                                       || Param <- Params]},
@@ -7425,10 +7501,31 @@ restrict_equality(Span, Type, Env) ->
                         || Id <- Variables],
             Env#env{type_state = TypeState1, pending = Compared ++ Env#env.pending};
         Lack ->
-            fail(Span, "`==` is not defined on "
-                       ++ lacking_text(ern_types:format(Substituted, TypeState), Lack)
-                       ++ identity_hint(Substituted))
+            unequal(Span, "`==` is not defined on "
+                          ++ lacking_text(ern_types:format(Substituted, TypeState), Lack)
+                          ++ identity_hint(Substituted), [], Lack, Env)
     end.
+
+%% Report §11.5: a refusal for want of equality, its help named by the
+%% build or the session where the type Lack names is another module's
+%% abstract type whose declaration may end in `derives equality`
+%% (ern_build:equality_hinted/2).
+-spec unequal(ern_diagnostic:span(), io_lib:chars(), [{ern_diagnostic:span(), string()}],
+              {itself | inside, string(), term()}, env()) -> no_return().
+unequal(Span, Message, Labels, {_, _, Unequal}, Env) ->
+    throw({type_error, #diagnostic{span = ern_diagnostic:span(Span),
+                                   message = lists:flatten(Message), labels = Labels,
+                                   unequal = unequal_declaration(Unequal, Env)}}).
+
+%% The module and the name of an abstract type that derives nothing, where
+%% its declaration may end in `derives equality` (§4.4), or undefined.
+unequal_declaration({tcon, QualifiedName, _}, Env) ->
+    case may_derive_equality(QualifiedName, Env) of
+        true -> {lists:droplast(QualifiedName), lists:last(QualifiedName)};
+        false -> undefined
+    end;
+unequal_declaration(undefined, _) ->
+    undefined.
 
 %% Report §3.10, Appendix E.21: where an address is what is compared, the
 %% process behind it is what has equality.
@@ -7443,38 +7540,112 @@ has_address({tcon, _, Args}) -> lists:any(fun has_address/1, Args);
 has_address({ttuple, Elements}) -> lists:any(fun has_address/1, Elements);
 has_address(_) -> false.
 
-%% Report §3.10: false where a value of the type has equality, and else
-%% what it may hold that has none: a function, an address or a reply. A
-%% `Foreign` value has the runtime's exact equality (§3.8). A built-in or
-%% foreign type holds its arguments, and a declared type its fields with
-%% its arguments in place of its parameters, a declared type met again
-%% inside its own fields not read again (found_in/3). The answer is false,
-%% {itself, What} where the type is one of the three, or {inside, What}
-%% where it holds one, What naming it for a message.
-lacks_equality(Type, Env) ->
-    case ern_types:resolve(Type, Env#env.type_state) of
-        {tfn, _, _, _} -> {itself, "a function type"};
-        {tcon, ['Address'], _} -> {itself, "the type of an address"};
-        {tcon, ['Reply'], _} -> {itself, "the type of a reply"};
-        _ ->
-            case lacks(Type, Env) of
-                false -> false;
-                What -> {inside, What}
+%% Report §3.10: false where a value of the type has equality in Env's
+%% module, the one that writes the `==` or instantiates the constraint, and
+%% else what it is or holds that has none (equality_leaf/2). A `Foreign`
+%% value has the runtime's exact equality (§3.8). A built-in or foreign
+%% type holds its arguments, and a declared type its fields with its
+%% arguments in place of its parameters, a declared type met again inside
+%% its own fields not read again (found_in/3). The answer is false, or
+%% {itself, What, Unequal} where the type is one without equality and
+%% {inside, What, Unequal} where it holds one, What naming it for a
+%% message and Unequal the abstract type that derives nothing, whose
+%% declaration the help names (§11.5), or undefined.
+lacks_equality(Type, #env{type_state = TypeState} = Env) ->
+    Resolved = ern_types:resolve(Type, TypeState),
+    case found_in(equality_leaf([], Env), Resolved, Env) of
+        false ->
+            false;
+        {Kind, Found} ->
+            Unequal = case Kind of
+                          nothing -> Found;
+                          _ -> undefined
+                      end,
+            case Found =:= Resolved of
+                true -> {itself, itself_text(Kind), Unequal};
+                false -> {inside, inside_text(Kind, Found, TypeState), Unequal}
             end
     end.
 
+itself_text(function) -> "a function type";
+itself_text(address) -> "the type of an address";
+itself_text(reply) -> "the type of a reply";
+itself_text(nothing) -> "an abstract type that derives no equality";
+itself_text(fields) -> "an abstract type whose fields have no equality".
+
+inside_text(function, _, _) -> "a function";
+inside_text(address, _, _) -> "an address";
+inside_text(reply, _, _) -> "a reply";
+inside_text(Kind, Found, TypeState) ->
+    ern_types:format(Found, TypeState) ++ ", " ++ itself_text(Kind).
+
 %% Report §3.10, §11.5: the type and why it has no equality, as a message
 %% writes them: `() -> Int, a function type`, `List(() -> Int), which
-%% contains a function`.
-lacking_text(Text, {itself, What}) -> Text ++ ", " ++ What;
-lacking_text(Text, {inside, What}) -> Text ++ ", which contains " ++ What.
+%% contains a function`, `Box, which contains Stack.Stack(Int), an
+%% abstract type that derives no equality`.
+lacking_text(Text, {itself, What, _}) -> Text ++ ", " ++ What;
+lacking_text(Text, {inside, What, _}) -> Text ++ ", which contains " ++ What.
 
-lacks(Type, Env) ->
-    found_in(fun({tfn, _, _, _}, _) -> "a function";
-                ({tcon, ['Address'], _}, _) -> "an address";
-                ({tcon, ['Reply'], _}, _) -> "a reply";
-                (_, _) -> inside
-             end, Type, Env).
+%% Report §3.10, §4.4: the leaf of found_in/3 that finds, as {Kind, Type},
+%% what has no equality in Env's module: a function type, an address or a
+%% reply; another module's abstract type that derives neither `equality`
+%% nor `compare`, `nothing`; and another module's abstract type that
+%% derives one and whose own fields hold a type without equality, its
+%% arguments read as types with equality (own_fields_lack/3), `fields`,
+%% which a refusal names without its fields (§11.5). Any other type is
+%% read on, an abstract type that derives one through its fields with its
+%% arguments in place of its parameters. Checking: the abstract types whose
+%% own fields are being read, each read on where it is met again as one
+%% that derives `equality`.
+equality_leaf(Checking, Env) ->
+    fun({tfn, _, _, _} = Found, _) ->
+            {function, Found};
+       ({tcon, ['Address'], _} = Found, _) ->
+            {address, Found};
+       ({tcon, ['Reply'], _} = Found, _) ->
+            {reply, Found};
+       ({tcon, QualifiedName, _} = Found, _) ->
+            case lists:member(QualifiedName, Checking) orelse is_own_type(QualifiedName, Env)
+                 orelse described_type(QualifiedName, Env) of
+                #type_info{abstract = true, derives = undefined} ->
+                    {nothing, Found};
+                #type_info{abstract = true} ->
+                    case own_fields_lack(QualifiedName, Checking, Env) of
+                        false -> inside;
+                        _ -> {fields, Found}
+                    end;
+                _ ->
+                    inside
+            end;
+       (_, _) ->
+            inside
+    end.
+
+%% Report §3.10, §4.4: what a declared type's own fields hold that has no
+%% equality in Env's module, the type's parameters read as types with
+%% equality, found as equality_leaf/2 finds it, the type itself read on
+%% where it is met again; false where they hold none.
+own_fields_lack(QualifiedName, Checking, Env) ->
+    #type_info{params = Params} = described_type(QualifiedName, Env),
+    case declared_fields(QualifiedName, [{tcon, ['Int'], []} || _ <- Params], Env) of
+        {ok, Fields} ->
+            Leaf = equality_leaf([QualifiedName | Checking], Env),
+            first_found(fun(Field) -> found_in(Leaf, Field, Env, [QualifiedName]) end, Fields);
+        none ->
+            false
+    end.
+
+%% Report §4.4: whether an abstract type's declaration may end in `derives
+%% equality`: its fields hold no type without equality in a module that
+%% declares none of the types they name, its parameters read as types with
+%% equality and the type itself as one that derives it.
+may_derive_equality(QualifiedName, Env) ->
+    own_fields_lack(QualifiedName, [], Env#env{local_types = #{}}) =:= false.
+
+%% Whether a type is one Env's module declares, as §4.4 tells an abstract
+%% type's constructor.
+is_own_type(QualifiedName, #env{local_types = LocalTypes}) ->
+    maps:get(lists:last(QualifiedName), LocalTypes, undefined) =:= QualifiedName.
 
 %% The field types of a declared type's constructors, its arguments in
 %% place of its parameters; none for a built-in or a foreign type. A
@@ -7508,9 +7679,9 @@ declared_fields(QualifiedName, Args, Env) ->
 %% type met again inside its own fields is not read again: what its fields
 %% hold of their own is being read already, and what its arguments bring
 %% is read in their place, since types recurse.
--spec found_in(fun((ern_types:type(), fun((ern_types:type()) -> false | string()))
-                   -> inside | false | string()),
-               ern_types:type(), env()) -> false | string().
+-spec found_in(fun((ern_types:type(), fun((ern_types:type()) -> false | term()))
+                   -> inside | false | term()),
+               ern_types:type(), env()) -> false | term().
 found_in(Leaf, Type, Env) ->
     found_in(Leaf, Type, Env, []).
 
@@ -9127,9 +9298,8 @@ interface_of(Declarations, #env{namespace = Namespace, types = Types, globals = 
     %% its getter even where its type is a function
     Lets = [QualifiedName || #let_declaration{} = Declaration <- Declarations,
                              {true, QualifiedName} <- [exported_value(Declaration, Env)]],
-    Derived = [Name || #type_declaration{name = Name, derives = Derives}
-                           <- declared_types(Declarations),
-                       Derives =/= undefined],
+    Derived = [Name || #type_declaration{name = Name, derives = {compare, _}}
+                           <- declared_types(Declarations)],
     #interface{namespace = Namespace, types = ExportedTypes, values = ExportedValues, lets = Lets,
                private_types = private_types(ExportedTypes, ExportedValues, Env),
                private_values = maps:from_list(lists:append([private_value(Declaration, Derived,

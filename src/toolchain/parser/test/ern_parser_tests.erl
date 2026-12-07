@@ -1774,15 +1774,37 @@ requirement_binding_parses_test() ->
     #fn_declaration{} = declaration("fn f(a : a) : a needs a.compare = a"),
     #fn_declaration{} = declaration("fn f(x : a) : a needs a.compare = { let a = x; a }").
 
-%% report §3.5, Appendix A's TypeDecl: `derives compare` after a type's
-%% constructors, and nothing else derived; written after the code
+%% report §3.5, §4.4, Appendix A's TypeDecl: `derives compare` or `derives
+%% equality` after a type's constructors, the word kept, and nothing else
+%% derived; the parser takes `derives equality` on any type, which the
+%% checker refuses where the type is not abstract
 derives_test() ->
-    #type_declaration{derives = {1, 17, _}} = declaration("type T = T(Int) derives compare"),
+    #type_declaration{derives = {compare, {1, 17, _}}} =
+        declaration("type T = T(Int) derives compare"),
     #type_declaration{derives = undefined} = declaration("type T = T(Int)"),
-    #abstract_declaration{declaration = #type_declaration{derives = {_, _, _}}} =
+    #abstract_declaration{declaration = #type_declaration{derives = {compare, {_, _, _}}}} =
         declaration("export abstract type T = A | B(Int) derives compare"),
-    ?assertEqual("`derives` names compare and nothing else, not the name `order`",
-                 refusal("type T = T derives order")).
+    #abstract_declaration{declaration = #type_declaration{derives = {equality, {1, 37, _}}}} =
+        declaration("export abstract type T = A | B(Int) derives equality"),
+    #type_declaration{derives = {equality, _}} = declaration("type T = T(Int) derives equality"),
+    ?assertEqual("`derives` names compare or equality, not the name `order`",
+                 refusal("type T = T derives order")),
+    ?assertEqual("`derives` names compare or equality, not the name `show`",
+                 refusal("type T = T derives show")).
+
+%% report §3.5, §4.4, §11.5, Appendix A's TypeDecl: `derives` names one
+%% word, and a `,` after it, which asks for both, is refused at the `,` with
+%% the help that `derives compare` gives equality, where it was refused as
+%% no declaration
+derives_one_word_test() ->
+    Help = "`derives compare` gives an abstract type its equality too",
+    ?assertEqual({"`derives` names one of compare and equality", Help},
+                 refusal_and_help("export abstract type T = T(Int) derives compare, equality")),
+    ?assertEqual({"`derives` names one of compare and equality", Help},
+                 refusal_and_help("export abstract type T = T(Int) derives equality, compare")),
+    ?assertMatch({error, #diagnostic{span = {1, 48, _}}},
+                 ern_parser:parse_string("export abstract type T = T(Int) derives compare,"
+                                         " equality")).
 
 %% report §5.6, Appendix A's Fields: the fields after `..` may be left out,
 %% where the name after it is a namespace, which the checker decides;

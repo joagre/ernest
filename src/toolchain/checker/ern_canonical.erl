@@ -408,9 +408,13 @@ opened(#type_declaration{name = Name, derives = Derives},
                                _ -> {none, Walk1}
                            end,
     {ConstructorForms, Walk3} = lists:mapfoldl(fun constructor_declared/2, Walk2, Constructors),
-    {{type, form_name(Namespace ++ [Name], Walk3), length(Params), Derives =/= undefined,
+    %% report Appendix H: `derives equality` is not in the form
+    {{type, form_name(Namespace ++ [Name], Walk3), length(Params), is_derived_compare(Derives),
       CompareForm, ConstructorForms},
      Walk3}.
+
+is_derived_compare({compare, _}) -> true;
+is_derived_compare(_) -> false.
 
 %% Report §8.4, §11.1, Appendix H: a type of another module as the back end
 %% reads it, of a unit that names it: its arity, its parameters the

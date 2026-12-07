@@ -46,7 +46,7 @@
 /// Random.nextInt(Random.seed(42), 100) == Random.nextInt(Random.seed(42), 100)
 /// // => true
 /// ```
-export abstract type Seed = Seed(Int)
+export abstract type Seed = Seed(Int) derives equality
 
 /// The seed `int` names. The same number gives the same sequence, and so do two
 /// numbers equal in their low 64 bits.

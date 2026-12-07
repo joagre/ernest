@@ -4,7 +4,7 @@ What each file here is, and which is current. The plan's item 242.
 
 | File | What it is | Status |
 |---|---|---|
-| [`proposal.md`](proposal.md) | the question, what one writes, the design in fourteen points, the texts, the library's marks, the report's sentences, what stops building, what the rule does not hold, what was weighed and not taken, and the five points decided | current; it matures: taken in principle on 2026-12-07, read against its owners and read cold that day, its five points decided and called ready that day, not built |
+| [`proposal.md`](proposal.md) | the question, what one writes, the design in fourteen points, the texts, the library's marks, the report's sentences, what stops building, what the rule does not hold, what was weighed and not taken, and the five points decided | current; it matures: taken in principle on 2026-12-07, read against its owners and read cold that day, its five points decided and called ready that day, built 2026-12-08 |
 | `probes/stack.ern` | a module of three abstract types: a stack, a ticket that holds a function, and a day that derives `compare` | built first: `ern build stack.ern` |
 | `probes/main.ern` | another module's comparisons of them: `==` on the value, on the module's own type that holds it, `List.contains`, a `Map`'s key, `Foreign.term` of each, and `==` beside `compare` on the day | `ern build main.ern && ern run main.erc` |
 | `probes/ticket.ern` | `==` on the ticket, refused by what its hidden field holds | `ern build ticket.ern` |
@@ -77,7 +77,7 @@ Seen beside the rule and not of it: a generic function that compares a type at a
 
 ## For the build
 
-The report's sentences stand in the working tree, uncommitted, in `report/language.md`, `report/toolchain.md`, `report/library.md` and `docs/soundness.md`, and are committed with the code that holds them. What the code needs, as the readings left it:
+The report's sentences, in `report/language.md`, `report/toolchain.md`, `report/library.md` and `docs/soundness.md`, were committed with the code that holds them. What the code needed, as the readings left it:
 
 - **The parser.** `derives` takes `compare` or `equality`, the type's record keeping which. A `,` after either has the text of the proposal's *The texts*.
 - **The checker.** A type's record says what it derives, and the interface carries it. `lacks_equality/2` stops at another module's abstract type that derives neither, told as item 238's `non_data/2` tells one. The two refusals of the mark stand with the declaration errors that are reported alone, the one on a type that is not abstract first. The field's reading for the second is the same reading with every abstract type taken as another module's and the parameters as types with equality.

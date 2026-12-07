@@ -354,16 +354,19 @@ compiled_declaration(#type_info{foreign = true, qualified_name = QualifiedName,
                _ -> "(" ++ lists:join(", ", [atom_to_list(Name) || Name <- ParamNames]) ++ ")"
            end,
     normalize(lists:flatten(["foreign type ", atom_to_list(lists:last(QualifiedName)), Head]));
-compiled_declaration(#type_info{abstract = true, qualified_name = QualifiedName, params = Params},
+compiled_declaration(#type_info{abstract = true, qualified_name = QualifiedName, params = Params,
+                                derives = Derives},
                      _SourceFile) ->
-    %% report §4.4: an abstract type is listed without its constructors, its
-    %% parameters named in order
+    %% report §4.4, §11.4: an abstract type is listed without its
+    %% constructors, its parameters named in order, and ending in its
+    %% `derives`
     Letters = [[Char] || Char <- lists:seq($a, $a + length(Params) - 1)],
     Head = case Params of
                [] -> "";
                _ -> "(" ++ lists:join(", ", Letters) ++ ")"
            end,
-    lists:flatten(["abstract type ", atom_to_list(lists:last(QualifiedName)), Head]);
+    lists:flatten(["abstract type ", atom_to_list(lists:last(QualifiedName)), Head,
+                   [" derives " ++ atom_to_list(Derives) || Derives =/= undefined]]);
 compiled_declaration(#type_info{qualified_name = QualifiedName, params = Params,
                                 constructors = Constructors},
                      SourceFile) ->

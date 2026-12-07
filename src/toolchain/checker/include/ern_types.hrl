@@ -80,7 +80,10 @@
 %% What the checker knows about a declared type, from this module or a
 %% compiled interface.
 -record(type_info, {qualified_name, params = [], param_names = [], constructors = [],
-                    abstract = false, foreign = false, equality = []}).
+                    abstract = false, foreign = false, equality = [], derives = undefined}).
+%% derives: what a declared type's declaration derives, undefined, compare or
+%% equality (report §3.5, §4.4), by which another module compares an
+%% abstract type (§3.10)
 %% params: a type variable for each of the type's parameters, in order, of
 %% every kind of type, a declared type's those its constructors' schemes
 %% are over; param_names: the names a declaration writes for them, [] for
