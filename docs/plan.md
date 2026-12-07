@@ -45,8 +45,17 @@ to be filed on 2026-12-28 (`docs/otp_bugs.md`), and item 185 for its date, aroun
   `derives` names one of the two, and `derives equality` is a provisional spelling. Inside
   the module nothing changes, a foreign type keeps its exact equality, and a `compare` the
   module declares opens nothing. `OrderedSet.Set`, `OrderedMap.Map` and `Clock.Alarm` take
-  the mark, and `Random.Seed` and `Peer.Service` none. §3.10, §4.4 and Appendix A change
-  first, with `docs/soundness.md`. It is not additive: `CHANGES.md` says what stops building.
+  the mark. §3.10, §4.4 and Appendix A change first, with `docs/soundness.md`. It is not
+  additive: `CHANGES.md` says what stops building. Its proposal is
+  [`proposals/abstract_equality/`](proposals/abstract_equality/proposal.md), read against
+  its owners and read cold (the log's *Equality's Proposal, Read Against Its Owners and Read
+  Cold*).
+
+  To decide with the user, the five points of the proposal's *To decide*, each with the
+  session's recommendation: that `derives compare` gives equality though `==` may be finer
+  than the order; the spelling; the mark refused over a field without equality and on a
+  type that is not abstract; a type declared again at the prompt taking the later
+  declaration's `abstract` and `derives`; and the mark for `Random.Seed` and `Peer.Service`.
 
 - **243. A type with no constructor** (the log's *A Type With No Constructor, and `Never`
   Declared*): `type T` declares a type with no constructor and no value, and `Never` is the

@@ -1,0 +1,6 @@
+export fn main() : Unit = {
+    let a = User.make("Ann");
+    let b = User.make("ann");
+    Io.println(Io.show(compare(a, b) == Equal));
+    Io.println(Io.show(a == b))
+}

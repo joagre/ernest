@@ -1,0 +1,16 @@
+export abstract type Stack(a) = Stack(List(a))
+
+export let empty = Stack([])
+
+export fn push(Stack(items), item) =
+    Stack(item :: items)
+
+export abstract type Ticket = Ticket(id : Int, note : () -> Int)
+
+export fn ticket(id : Int) : Ticket =
+    Ticket(id = id, note = fn() = id)
+
+export abstract type Day = Day(Int) derives compare
+
+export fn day(n : Int) : Day =
+    Day(n)

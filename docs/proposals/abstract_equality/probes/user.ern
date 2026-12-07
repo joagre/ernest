@@ -1,0 +1,9 @@
+type Name = Name(String)
+
+fn Name.compare(Name(a), Name(b)) : Ordering =
+    compare(String.toLower(a), String.toLower(b))
+
+export abstract type User = User(name : Name) derives compare
+
+export fn make(text : String) : User =
+    User(name = Name(text))

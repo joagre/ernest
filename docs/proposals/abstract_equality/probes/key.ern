@@ -1,0 +1,7 @@
+export abstract type Key = Key(String)
+
+export fn make(text : String) : Key =
+    Key(text)
+
+export fn Key.compare(Key(a), Key(b)) : Ordering =
+    compare(String.toLower(a), String.toLower(b))
