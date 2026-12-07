@@ -23,39 +23,18 @@ entry that decided it; how it came to be is the log's.
 ## Where we are
 
 **Ernest 0.13.0 is the last release.** The next is 0.14.0, its milestone below, and its next
-item is 2, what a purge needs. Ernest stays at 0.x, with no promise of
-stability, and 1.0 has no date (the log's *Ernest Stays at 0.x*).
+item is 231, a package's manual pages, installed. Milestone 0.15.0 follows it. Ernest stays at
+0.x, with no promise of stability, and 1.0 has no date (the log's *Ernest Stays at 0.x*).
 
 ---
 
-## Milestone 0.14.0 (what a purge needs, the tracker's issues, `:trace f`, the map's square and the shell's cap read)
+## Milestone 0.14.0 (the tracker's issues, the map's square and the shell's cap read)
 
 The items stand in the order they are taken (the log's *Milestone 0.14.0's Order*), and an
 issue ernest-matrix files stands before the next of them (the log's *Three Lines of
-ernest-matrix's Design Read*). Whether
-and when item 1 is built is decided after item 2, since a node that lets go of a version
-changes what "every version the node holds" means. Item 167 waits for OTP's answer to report
-28, to be filed on 2026-12-28 (`docs/otp_bugs.md`), and item 185 for its date, around
-2027-01-28. Items 236 to 241 are built.
-
-- **2. What a purge needs**: a way for a node to hold less of the code no one uses (§11.2
-  *What a node holds*). It is decided from the *What this proposes* of
-  [`proposals/purge/proposal.md`](proposals/purge/proposal.md), which has its probes beside it
-  and is written for a reader who knows the BEAM, short and in the host's own terms (the
-  log's *The Purge's Reading*).
-
-  To decide with the user, three things that could still be built, each with the
-  session's recommendation. The row keeps each definition's form once, which returns 4 to
-  5% of what a unit no file holds costs and adds no mechanism: recommended. Forms kept once
-  by hash across a module's versions, 15 to 27% for a table and a count: not now. A let-go,
-  a unit no process runs deleted and purged and loaded again at its next call, 23 to 29%
-  against the machinery the proposal's *What a let-go gives back* names: not recommended.
-  None changes what a user meets, a node that grows and is restarted, and none moves the
-  host's counts of module names, export entries, function entries and atoms (§11.2).
-
-  Two decisions for the user stand with it: whether the contradiction in the documentation
-  of `erlang:check_process_code/3` is filed as a report of `docs/otp_bugs.md`, and whether
-  a token of the runtime's own is weighed.
+ernest-matrix's Design Read*). Item 167 waits for OTP's answer to report 28, to be filed on
+2026-12-28 (`docs/otp_bugs.md`), and item 185 for its date, around 2027-01-28. Items 236 to
+241 are built.
 
 - **231. A package's manual pages, installed**, issues 56 and 62 of the tracker (the log's
   *A Package's Manual Pages, Installed*): `ern install` writes the package's pages into the
@@ -106,12 +85,6 @@ changes what "every version the node holds" means. Item 167 waits for OTP's answ
   case. The item weighs `ern test` ending them as the case ends, with a recommendation for
   the user.
 
-- **1. `:trace f`**: each call of `f` on the node and each return printed at the
-  operator's prompt, with a bound a busy node needs, as Erlang's `recon_trace` has one.
-  Its proposal is [`proposals/trace/`](proposals/trace/proposal.md), its six points decided
-  (the log's *The Trace's Six Points*). It matures: it is read against each owner it touches
-  before the user calls it ready, and the build's five probes come first.
-
 - **167. The map's square** (the log's *The Raise's Walk Reported* and *The Sentence Alone
   for the Square*). A raise reads a recursion beneath it whole, OTP's defect
   (`docs/otp_bugs.md`, report 28), so `List.map` over 80,000 texts that `String.toInt`
@@ -151,3 +124,36 @@ changes what "every version the node holds" means. Item 167 waits for OTP's answ
 
 - **241. A bound type holds what §3.10 holds**, issue 69 of the tracker, built (the same
   entry).
+
+---
+
+## Milestone 0.15.0 (what a purge needs and `:trace f`)
+
+Item 2 is taken first (the log's *Items 1 and 2 Move to Milestone 0.15.0*). Whether and when
+item 1 is built is decided after it, since a node that lets go of a version changes what
+"every version the node holds" means.
+
+- **2. What a purge needs**: a way for a node to hold less of the code no one uses (§11.2
+  *What a node holds*). It is decided from the *What this proposes* of
+  [`proposals/purge/proposal.md`](proposals/purge/proposal.md), which has its probes beside it
+  and is written for a reader who knows the BEAM, short and in the host's own terms (the
+  log's *The Purge's Reading*).
+
+  To decide with the user, three things that could still be built, each with the
+  session's recommendation. The row keeps each definition's form once, which returns 4 to
+  5% of what a unit no file holds costs and adds no mechanism: recommended. Forms kept once
+  by hash across a module's versions, 15 to 27% for a table and a count: not now. A let-go,
+  a unit no process runs deleted and purged and loaded again at its next call, 23 to 29%
+  against the machinery the proposal's *What a let-go gives back* names: not recommended.
+  None changes what a user meets, a node that grows and is restarted, and none moves the
+  host's counts of module names, export entries, function entries and atoms (§11.2).
+
+  Two decisions for the user stand with it: whether the contradiction in the documentation
+  of `erlang:check_process_code/3` is filed as a report of `docs/otp_bugs.md`, and whether
+  a token of the runtime's own is weighed.
+
+- **1. `:trace f`**: each call of `f` on the node and each return printed at the
+  operator's prompt, with a bound a busy node needs, as Erlang's `recon_trace` has one.
+  Its proposal is [`proposals/trace/`](proposals/trace/proposal.md), its six points decided
+  (the log's *The Trace's Six Points*). It matures: it is read against each owner it touches
+  before the user calls it ready, and the build's five probes come first.

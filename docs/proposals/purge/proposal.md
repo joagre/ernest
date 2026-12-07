@@ -1,6 +1,6 @@
 # Letting go of code no one uses
 
-Status: it matures. The reading was made on 2026-11-29, and its first proposal, the forms kept encoded, was decided with the user and built that day. What could still be built was measured on 2026-12-02, and nothing more is built now, decided with the user that day. The rest is decided first in Milestone 0.14.0, from *What this proposes*. The plan's item 2.
+Status: it matures. The reading was made on 2026-11-29, and its first proposal, the forms kept encoded, was decided with the user and built that day. What could still be built was measured on 2026-12-02, and nothing more is built now, decided with the user that day. The rest is decided first in Milestone 0.15.0, from *What this proposes*. The plan's item 2.
 
 All runs are on OTP 29, ERTS 17.1.2. The probes are in [`probes/`](probes/), and the directory's README says what each shows.
 
