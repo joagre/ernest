@@ -28,13 +28,15 @@ item is 231, a package's manual pages, installed. Milestone 0.15.0 follows it. E
 
 ---
 
-## Milestone 0.14.0 (the tracker's issues, the map's square and the shell's cap read)
+## Milestone 0.14.0 (the tracker's issues, three changes to types, the map's square and the shell's cap read)
 
 The items stand in the order they are taken (the log's *Milestone 0.14.0's Order*), and an
 issue ernest-matrix files stands before the next of them (the log's *Three Lines of
-ernest-matrix's Design Read*). Item 167 waits for OTP's answer to report 28, to be filed on
-2026-12-28 (`docs/otp_bugs.md`), and item 185 for its date, around 2027-01-28. Items 236 to
-241 are built.
+ernest-matrix's Design Read*). Items 242 to 244 stand after item 235 (the log's *Three
+Changes to Types in Milestone 0.14.0*); each opens with its proposal under `proposals/`, read
+against each owner it touches, and its sentences take a cold reading. Item 167 waits for
+OTP's answer to report 28, to be filed on 2026-12-28 (`docs/otp_bugs.md`), and item 185 for
+its date, around 2027-01-28. Items 236 to 241 are built.
 
 - **231. A package's manual pages, installed**, issues 56 and 62 of the tracker (the log's
   *A Package's Manual Pages, Installed*): `ern install` writes the package's pages into the
@@ -66,6 +68,31 @@ ernest-matrix's Design Read*). Item 167 waits for OTP's answer to report 28, to 
   `ernest` before it reads the entries, in `ern build`'s words under its own name. A named
   package's `ernest` stays `ern build`'s. §11.9's rule moves from the build's list to *The
   root package* first.
+
+- **242. Equality stops at another module's abstract type** (the log's *Equality Stops at
+  Another Module's Abstract Type*): outside its module, `==` and the equality constraint do
+  not read an abstract type, unless its declaration derives `equality` or `compare`.
+  `derives` names one of the two, and `derives equality` is a provisional spelling. Inside
+  the module nothing changes, a foreign type keeps its exact equality, and a `compare` the
+  module declares opens nothing. `OrderedSet.Set`, `OrderedMap.Map` and `Clock.Alarm` take
+  the mark, and `Random.Seed` and `Peer.Service` none. §3.10, §4.4 and Appendix A change
+  first, with `docs/soundness.md`. It is not additive: `CHANGES.md` says what stops building.
+
+- **243. A type with no constructor** (the log's *A Type With No Constructor, and `Never`
+  Declared*): `type T` declares a type with no constructor and no value, and `Never` is the
+  prelude's, `type Never` in §9.3. A rule that rests on emptiness reads "a type with no
+  constructor", §6.8's `receive`, §5.2's call that never returns and §8.4's address from
+  foreign code; a rule that picks `Never` keeps its name. Such a type matches no value at
+  the foreign boundary, has no selector (§3.5), takes no `derives`, and is refused as
+  `abstract`. The guide gains a paragraph on a phantom parameter and its tag.
+
+- **244. A type alias** (the log's *A Type Alias, Taken in Principle*):
+  `type alias Name(a, b) = Type`, `alias` read by position. A printed type is the
+  expansion, in a diagnostic, `:type` and `ern doc` alike. An alias takes no namespace and
+  no member, every parameter occurs in its body, and it is always fully applied. A
+  `foreign fn` whose signature writes one is checked as its expansion, and a hash is over
+  the expansion. The help for `type Word = String` writes both forms, the alias for a name
+  and the wrapper for a new type.
 
 - **228. The guide's first service on two nodes**, the release review before 0.13.0's *N
   20*, in `findings.md` as it stood at `317f9c9a` (the log's *The Review's Family of the
