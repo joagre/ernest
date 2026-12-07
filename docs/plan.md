@@ -42,20 +42,19 @@ to be filed on 2026-12-28 (`docs/otp_bugs.md`), and item 185 for its date, aroun
 - **242. Equality stops at another module's abstract type** (the log's *Equality Stops at
   Another Module's Abstract Type*): outside its module, `==` and the equality constraint do
   not read an abstract type, unless its declaration derives `equality` or `compare`.
-  `derives` names one of the two, and `derives equality` is a provisional spelling. Inside
-  the module nothing changes, a foreign type keeps its exact equality, and a `compare` the
-  module declares opens nothing. `OrderedSet.Set`, `OrderedMap.Map` and `Clock.Alarm` take
-  the mark. §3.10, §4.4 and Appendix A change first, with `docs/soundness.md`. It is not
-  additive: `CHANGES.md` says what stops building. Its proposal is
-  [`proposals/abstract_equality/`](proposals/abstract_equality/proposal.md), read against
-  its owners and read cold (the log's *Equality's Proposal, Read Against Its Owners and Read
-  Cold*).
+  `derives` names one of the two. Inside the module nothing changes, a foreign type keeps
+  its exact equality, and a `compare` the module declares opens nothing. `derives equality`
+  is refused on a type that is not abstract and over a field without equality, and a type
+  declared again at the prompt takes the later declaration's `abstract` and
+  `derives equality`. `OrderedSet.Set`, `OrderedMap.Map`, `Clock.Alarm`, `Random.Seed` and
+  `Peer.Service` take the mark.
 
-  To decide with the user, the five points of the proposal's *To decide*, each with the
-  session's recommendation: that `derives compare` gives equality though `==` may be finer
-  than the order; the spelling; the mark refused over a field without equality and on a
-  type that is not abstract; a type declared again at the prompt taking the later
-  declaration's `abstract` and `derives`; and the mark for `Random.Seed` and `Peer.Service`.
+  §3.10, §4.4 and Appendix A change first, with `docs/soundness.md`. It is not additive:
+  `CHANGES.md` says what stops building. Its proposal is
+  [`proposals/abstract_equality/`](proposals/abstract_equality/proposal.md), read against
+  its owners and read cold, its five points decided (the log's *Equality's Proposal, Read
+  Against Its Owners and Read Cold* and *Equality's Five Points*). It is built once the
+  user calls the proposal ready.
 
 - **243. A type with no constructor** (the log's *A Type With No Constructor, and `Never`
   Declared*): `type T` declares a type with no constructor and no value, and `Never` is the

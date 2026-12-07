@@ -1,6 +1,6 @@
 # Equality stops at another module's abstract type
 
-Status: it matures. Taken in principle with the user on 2026-12-07 (the log's *Equality Stops at Another Module's Abstract Type*), the plan's item 242, first of the three changes to types in Milestone 0.14.0. Read against each owner it touches and read cold on 2026-12-07, which the directory's README holds. Five points wait for the user (*To decide*).
+Status: it matures. Taken in principle with the user on 2026-12-07 (the log's *Equality Stops at Another Module's Abstract Type*), the plan's item 242, first of the three changes to types in Milestone 0.14.0. Read against each owner it touches and read cold on 2026-12-07, which the directory's README holds, and its five open points decided with the user that day (*Decided*). It is not built, and the user has not yet called it ready.
 
 The runs are on the checkout at `47cbff59`. The probes are in [`probes/`](probes/), and the README says what each shows.
 
@@ -71,7 +71,7 @@ export abstract type Stack(a) = Stack(List(a)) derives equality
 
 11. **What stays.** A foreign type keeps the runtime's exact equality, and so do `Process` and a value `Foreign.term` took. The fields of an abstract type are read as before for a function type, an address or a reply by §3.11 and by §3.9's value positions.
 
-12. **At the prompt.** An input is a module of its own, and an `abstract type` keeps its constructors to the input that declares it (§11.2). It keeps its equality there too, unless it derives. A type declared again with its hash unchanged is the type it was, and takes `abstract` and `derives` as the later declaration writes them, so that the refusal's help works at the prompt. Each input that declares it sees its constructors, as today. Today the first declaration's `abstract` stays whatever the later one says: after `abstract type V = V(Int)` and then `type V = V(Int)`, which the session echoes as `type V`, `V(1)` is refused as the constructor of an abstract type, run on the checkout.
+12. **At the prompt.** An input is a module of its own, and an `abstract type` keeps its constructors to the input that declares it (§11.2). It keeps its equality there too, unless it derives. A type declared again with its hash unchanged is the type it was, and takes `abstract` and `derives equality`, which are not in its form, as the later declaration writes them, so that the refusal's help works at the prompt. `derives compare` is in the form, so a type declared again with it is another type, as today. Each input that declares the type sees its constructors, as today. Today the first declaration's `abstract` stays whatever the later one says: after `abstract type V = V(Int)` and then `type V = V(Int)`, which the session echoes as `type V`, `V(1)` is refused as the constructor of an abstract type, run on the checkout.
 
 13. **Where the mark is printed.** An abstract type's line ends in its `derives`: `abstract type Stack(a) derives equality` in `ern doc`'s code block, in `:browse`, and in Appendix E's listings. Today the line of an abstract type that derives `compare` does not say so.
 
@@ -127,8 +127,8 @@ Five of the library's ten abstract types have equality today. The other five are
 | `OrderedSet.Set(a)` | a list in order | yes: the guide and the doc blocks compare two sets |
 | `OrderedMap.Map(k, v)` | a list of pairs in order | yes: the doc blocks compare two maps |
 | `Clock.Alarm` | a host reference | yes: §3.10 and E.15 name its equality |
-| `Random.Seed` | the generator's state | to decide, point 5: `Random`'s own doc blocks compare two results of `nextInt`, each a `#(Seed, Int)` |
-| `Peer.Service(m)` | a name and a hash | to decide, point 5 |
+| `Random.Seed` | the generator's state | yes: `Random`'s own doc blocks compare two results of `nextInt`, each a `#(Seed, Int)`, and `Seed`'s says that a seed can be compared |
+| `Peer.Service(m)` | a name and a hash | yes: a service is data, and a program's record that holds one keeps its `==` |
 
 The toolchain's own Ernest, the shell and the site's tools, takes the mark where the build under the rule refuses a comparison.
 
@@ -171,7 +171,7 @@ TypeDecl    = "type" typename [ "(" typevar { "," typevar } ")" ] "="
 
 §11.2, for its two sentences on a type declared again and on an abstract type:
 
-> A type declared again with its hash unchanged is the type it was, abstract or not, and with its `derives`, as the later declaration writes them. An `abstract type` keeps its constructors, and its equality unless it derives (§3.10), to the input that declares it (§4.4).
+> A type declared again with its hash unchanged is the type it was, abstract or not and deriving `equality` or not as the later declaration writes it. An `abstract type` keeps its constructors, and its equality unless it derives (§3.10), to the input that declares it (§4.4).
 
 §11.2's `:browse` writes a type as its page's code block does, and loses "whole, with its constructors and their fields" for an abstract type.
 
@@ -189,7 +189,7 @@ Appendix H, for "Whether a declaration is exported, and whether a type is abstra
 
 Appendix F: *abstract type* gains "and without equality outside it unless it derives `equality` or `compare`"; *derives* names both words; and *without equality* is a new entry, "of a type: `==` on its value is a type error. §3.10."
 
-Appendix E's listings gain the mark, with E.0 rule 7's example, and E.13 and E.27 follow point 5.
+Appendix E's listings gain the mark, E.13, E.15, E.25, E.26 and E.27, with E.0 rule 7's example.
 
 `docs/soundness.md` 6.10: outside its module `==` on an abstract type is refused unless it derives, which narrows what builds and changes no answer, so the argument stands as it is and its second sentence is rewritten.
 
@@ -220,12 +220,12 @@ Nothing changes what a program that builds answers. `CHANGES.md` says so in 0.14
 - **A type that derives read as its own module reads it,** so that `Tree` above is compared outside though `Forest` derives nothing. A second reading beside §3.10's one, where a mark on `Forest` says the same.
 - **`derives compare` refused on an abstract type over a field without equality.** It refuses an order that builds today, for the sake of an equality its author did not ask for.
 
-## To decide
+## Decided
 
-Each with the session's recommendation.
+The five points the readings left open, each decided with the user on 2026-12-07 as the session recommended.
 
-1. **`derives compare` gives equality** (point 6). The log's reason, that refusing `==` would hide nothing, is false where a field's declared `compare` is coarser than its `==`. Recommended that it stands, on the reason point 6 gives. The other form: `derives compare` gives none, the grammar takes a list, and an abstract type with an order and an equality writes `derives compare, equality`.
-2. **The spelling.** `derives equality`, which the log calls provisional. Recommended, for the reasons under *Weighed and not taken*.
-3. **The two refusals at the declaration** (points 9 and 10). Recommended, each on principle 3.
-4. **A type declared again at the prompt takes the later declaration's `abstract` and `derives`** (point 12). Recommended: the session echoes the later line, and the refusal's help would otherwise name a step that changes nothing.
-5. **`Random.Seed` and `Peer.Service` take the mark.** The log gave them none, since nothing in the tree compares one, searched by name. One comparison holds a seed without naming it: `Random`'s doc blocks show that a seed gives the same sequence with `Random.nextInt(Random.seed(42), 100) == Random.nextInt(Random.seed(42), 100)`, two values of `#(Seed, Int)`. Recommended that both take the mark. It asks whether the representation's equality is the value's, and it is for both: `Seed`'s doc block says that a seed "can be stored, compared and sent to another node", and two services are equal where their names and message types are. Without it a program's own record that holds a seed, a game's state, loses `==` and `Test.equal`, with nothing it can write to get them back.
+1. **`derives compare` gives equality** (point 6). The log's reason, that refusing `==` would hide nothing, is false where a field's declared `compare` is coarser than its `==`. It stands, on the reason point 6 gives. Not taken: `derives compare` gives none, the grammar takes a list, and an abstract type with an order and an equality writes `derives compare, equality`.
+2. **The spelling.** `derives equality`, which the log called provisional, for the reasons under *Weighed and not taken*.
+3. **The two refusals at the declaration** (points 9 and 10). Both, each on principle 3. The first has the author meet a mark that gives nothing at the declaration, and not a user of the type at a comparison. The second can be relaxed later and break no program.
+4. **A type declared again at the prompt takes the later declaration's `abstract` and `derives equality`** (point 12). Taken. The session echoes the later line, and the refusal's help would otherwise name a step that changes nothing.
+5. **`Random.Seed` and `Peer.Service` take the mark.** The log gave them none, since nothing in the tree compares one, searched by name. One comparison holds a seed without naming it: `Random`'s doc blocks show that a seed gives the same sequence with `Random.nextInt(Random.seed(42), 100) == Random.nextInt(Random.seed(42), 100)`, two values of `#(Seed, Int)`. The mark asks whether the representation's equality is the value's, and it is for both: `Seed`'s doc block says that a seed "can be stored, compared and sent to another node", and two services are equal where their names and message types are. Without it a program's own record that holds one loses `==` and `Test.equal`, with nothing it can write to get them back. `Peer.name` compares two services of one message type already, so the service's mark rests on that record alone.
