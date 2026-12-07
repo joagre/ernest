@@ -84,7 +84,9 @@ its date, around 2027-01-28. Items 236 to 241 are built.
   constructor", §6.8's `receive`, §5.2's call that never returns and §8.4's address from
   foreign code; a rule that picks `Never` keeps its name. Such a type matches no value at
   the foreign boundary, has no selector (§3.5), takes no `derives`, and is refused as
-  `abstract`. The guide gains a paragraph on a phantom parameter and its tag.
+  `abstract`. The guide gains a paragraph on a phantom parameter and its tag, which the
+  item's proposal reads against the log's *What `dimensions` Is For, and a Name Given as a
+  Value*.
 
 - **244. A type alias** (the log's *A Type Alias, Taken in Principle*):
   `type alias Name(a, b) = Type`, `alias` read by position. A printed type is the
