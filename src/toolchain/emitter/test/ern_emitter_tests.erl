@@ -1270,7 +1270,9 @@ examples_test_() ->
                 {"pingpong", <<"ping 3\npong 3\nping 2\npong 2\nping 1\npong 1\n">>},
                 {"stack", <<"top is 2\n">>},
                 {"patterns", <<"minus one\nzero\nother\na 2\nnothing\n-3\n3\n4\n">>},
-                {"kv_parser", <<"a 12\nbad key: =1\nexpected =: a\nbad number: a=x\n">>}],
+                {"kv_parser", <<"a 12\nbad key: =1\nexpected =: a\nbad number: a=x\n">>},
+                %% report §3.12: each alias is its expansion
+                {"aliases", <<"2 1\n6\n2\n1\n">>}],
     [{Base, fun() ->
                 {Namespace, Source} = example(Base),
                 ?assertEqual({ok, Output}, ern_program:run(Namespace, Source))
@@ -1349,6 +1351,28 @@ docs_chunk_keys_and_types_test() ->
     [Signature] = [Signature || {{type, 'Holder', 0}, _, Signature, _, _} <- Entries],
     ?assertEqual([<<"type Holder = Holder(make : (Int) -> ((Int) -> Int) receiving Msg)">>],
                  Signature).
+
+%% report §11.4, §3.12: an exported alias has a type's entry in the Docs
+%% chunk, its signature the alias whole, its own name plain and each alias
+%% it names written as its expansion; a type's fields and a function's
+%% types write each alias as its expansion too, and a private alias has no
+%% entry
+docs_chunk_alias_test() ->
+    Namespace = ['Grids'],
+    Source = <<"type alias Row = List(Int)\n"
+               "/// A pair.\n"
+               "export type alias Pair(a) = #(a, a)\n"
+               "export type alias Rows = List(Pair(Row))\n"
+               "export type Grid = Grid(rows : Rows)\n"
+               "export fn first(grid : Grid) : Optional(Row) = None\n">>,
+    {ok, Typed, Interface, Env} = ern_typecheck:check_string(Namespace, Source),
+    {ok, _, Beam} = ern_compile:compile(Namespace, Typed, Interface, Env, #{}),
+    {ok, {docs_v1, _, _, _, _, _, Entries}} = ern_docs:read(Beam),
+    ?assertEqual([{'Pair', [<<"type alias Pair(a) = #(a, a)">>], #{<<"en">> => <<"A pair.">>}},
+                  {'Rows', [<<"type alias Rows = List(#(List(Int), List(Int)))">>], none},
+                  {'Grid', [<<"type Grid = Grid(rows : List(#(List(Int), List(Int))))">>], none},
+                  {first, [<<"Grids.first(grid : Grid) : Optional(List(Int))">>], none}],
+                 [{Name, Signature, Doc} || {{_, Name, _}, _, Signature, Doc, _} <- Entries]).
 
 %% report §11.4, §4.5: the Docs chunk writes a member's form as its
 %% signature, the member applied to its parameters' names, a pattern's as
@@ -1478,6 +1502,36 @@ interface_chunk_test() ->
     {ok, _, AfterHidden, _} =
         ern_typecheck:check_string(['Shape'], <<"type Hidden(b) = Hidden(b)\n\n", Shape/binary>>),
     ?assertEqual(ern_interface:hash(Alone), ern_interface:hash(AfterHidden)).
+
+%% report §11.1, §3.12: the interface chunk carries each exported alias,
+%% its body with each alias it names expanded, and the names of the
+%% aliases and types the module keeps private; the hash a dependent records
+%% holds each exported alias's body, whatever its parameters are named,
+%% and leaves the private names out
+interface_aliases_test() ->
+    Namespace = ['Al'],
+    Source = "type alias Hidden = Int\n"
+             "export type alias Pair(a) = #(a, a)\n"
+             "export type alias Pairs = List(Pair(Int))\n",
+    {ok, Typed, Interface, Env} = ern_typecheck:check_string(Namespace, Source),
+    {ok, _, Beam} = ern_compile:compile(Namespace, Typed, Interface, Env),
+    {ok, #{interface := Read}} = ern_interface:read(Beam),
+    Int = {tcon, ['Int'], []},
+    ?assertMatch(#{['Al', 'Pairs'] := #alias_info{body = {tcon, ['List'], [{ttuple, [Int, Int]}]}},
+                   ['Al', 'Pair'] := #alias_info{param_names = [a]}},
+                 Read#interface.aliases),
+    ?assertEqual(#{{type, ['Al', 'Hidden']} => alias}, Read#interface.private_names),
+    Hash = fun(Text) ->
+                   {ok, _, Checked, _} = ern_typecheck:check_string(Namespace, Text),
+                   ern_interface:hash(Checked)
+           end,
+    ?assertEqual(Hash(Source), Hash("type alias Kept = Int\n" ++ Source)),
+    ?assertEqual(Hash(Source), Hash("type alias Hidden = Int\n"
+                                    "export type alias Pair(t) = #(t, t)\n"
+                                    "export type alias Pairs = List(Pair(Int))\n")),
+    ?assertNotEqual(Hash(Source), Hash("type alias Hidden = Int\n"
+                                       "export type alias Pair(a) = #(a, a)\n"
+                                       "export type alias Pairs = List(Pair(String))\n")).
 
 %% report §11.2: the interface chunk says whether the module builds a
 %% function value, a function of its own code that may then be held
@@ -3308,6 +3362,16 @@ foreign_function_value_through_another_type_test() ->
     ?assertMatch(<<"the return of foreign function erlang:self/0 does not match M.B: is <",
                    _/binary>>,
                  cause_of(Bad)).
+
+%% report §12.3, §3.12: a return's cause names the declared type, an alias
+%% as its expansion
+foreign_return_through_an_alias_test() ->
+    {Faulted, _} = ern_program:run("type alias Pair = #(Int, String)\n"
+                                   "foreign fn pair() : List(Pair) = \"erlang:self/0\"\n"
+                                   "export fn main() : Unit = { let _ = pair(); Unit }\n"),
+    ?assertMatch(<<"the return of foreign function erlang:self/0 does not match"
+                   " List(#(Int, String)): is <", _/binary>>,
+                 cause_of(Faulted)).
 
 %% report §12.2, §8.4: a foreign function's return declared `Unit` that is
 %% the host's `ok`, as `lists:foreach/2` answers, is `Unit`, the type's one

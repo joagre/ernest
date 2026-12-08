@@ -28,7 +28,7 @@ It does not argue the following.
 
 ## 2. What is assumed
 
-- **The runtime** gives the functions of §9.4 and §9.5, `fault` (§9.6), and the operations §9.6 says are the runtime's own, their types and their meaning, and meets §10 and §12: a value never changes, a message is a copy, processes share no memory, and a mailbox holds what was sent to it, in §6.4's order. The steps below rest on §12's mechanism as the report states it, its terms (§12.2), its alias and its frames (§12.6) and its verification of what crosses (§12.7), which this section assumes.
+- **The runtime** gives the functions of §9.4 and §9.5, `fault` (§9.6), and the operations §9.6 says are the runtime's own, their types and their meaning, and meets §10 and §12: a value never changes, a message is a copy, processes share no memory, and a mailbox holds what was sent to it, in §6.4's order. The steps below rest on §12's mechanism as the report states it, its terms (§12.2), the host's alias and its frames (§12.6) and its verification of what crosses (§12.7), which this section assumes.
 - **The standard library's foreign functions and the system processes** deliver their declared types and keep what their sections of Appendix E say. §8.4 does not check them, and a call of such a function, compiled to the host's function itself (§11.1), rests on the same promise as a call through its declaration.
 - **Other foreign code** is checked where it crosses (§8.4). Foreign code that keeps its declaration meets every rule of the report, and one that breaks it is caught only where §8.4 has a check meet the value. Six promises are its own (§4.7, §8.4).
 
@@ -48,7 +48,7 @@ It does not argue the following.
 
 ## 3. The calculus
 
-The calculus is the language without its conveniences. The pipe is a call (§5.7), an operator on a known type is a call of its member (§4.8), an interpolation is `String.<>` over its text and its holes, each hole a `String` or the call of its type's `toString` (§2.5, Appendix H), and a bitstring is a primitive whose failures are faults or failed matches (§5.11); none adds a rule.
+The calculus is the language without its conveniences. The pipe is a call (§5.7), an operator on a known type is a call of its member (§4.8), an interpolation is `String.<>` over its text and its holes, each hole a `String` or the call of its type's `toString` (§2.5, Appendix H), a bitstring is a primitive whose failures are faults or failed matches (§5.11), and a type alias is its expansion (§3.12); none adds a rule.
 
 **Types and effects.**
 
@@ -350,7 +350,7 @@ A reply crosses inside a message as any value, at the type the message's hash ag
 
 A reply a spawned function captured crosses with the spawn as any value does, and the spawner keeps its copy, a message being a copy (§10, Appendix E.27). Where the spawn fails and no process starts, the call ends by its deadline or by the spawner's answer (Appendix E.27), of the call's type by I3, as a call whose reply an ended process held does (*Faults, kills and restarts*).
 
-A `Down` with `Unreachable`, and one with `Restarted` that a restart of a process of another node gives a restart monitor, are made by the watcher's node and reach the watcher through its wrap, at its mailbox type, as every message the runtime delivers does (section 5). The restart waits for each node's answer, which comes through an alias of its own that takes one answer and is let go when the wait ends (§12.6), so nothing of the wait is left in the new run's mailbox, and I1 holds there as at a restart on one node (§6.9, §8.7).
+A `Down` with `Unreachable`, and one with `Restarted` that a restart of a process of another node gives a restart monitor, are made by the watcher's node and reach the watcher through its wrap, at its mailbox type, as every message the runtime delivers does (section 5). The restart waits for each node's answer, which comes through a host's alias of its own that takes one answer and is let go when the wait ends (§12.6), so nothing of the wait is left in the new run's mailbox, and I1 holds there as at a restart on one node (§6.9, §8.7).
 
 A `send` to a process of a node out of reach, and a `kill`, do nothing (§6.2). A send to an adapted address an earlier start of its node made, or an earlier run of `ern test` over a directory (§11.2), is dropped, its function not applied (§8.7). Each keeps I1 as a send to an ended process does.
 

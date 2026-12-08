@@ -318,7 +318,7 @@ type Optional(a) = None | Some(a)
 
 A constructor has one of three shapes. A constructor of no fields, `None` or `North`, is an ordinary value, named where it is used. A constructor of one positional field, `Some(a)`, carries one value, and is also a function, `(a) -> Optional(a)`, which can be passed: `List.map(xs, Some)`. A constructor takes one positional value or named fields; several values without names are a tuple, `Point(#(Int, Int))`, `#(Int, Int)` a tuple type (§2.5). A constructor of named fields, `Person(name : String, age : Int)`, is built with the fields' syntax, `Person(name = "Alice", age = 30)`, and is no function value.
 
-A type that holds a string is a wrapper, `type Word = Word(String)`: there is no type alias, and `type Word = String` is refused, since it would declare a nullary constructor named `String`, and the compiler refuses a type whose one constructor is named as a type in scope other than its own (report §3.1).
+A type that holds a string is a wrapper, `type Word = Word(String)`, a new type: a `String` is no `Word`, and a function that takes a `Word` takes no `String`. A name for a type that is long to write is an alias, `type alias Counts = Map(String, Int)`: `Counts` is `Map(String, Int)` wherever it is written, and the compiler prints `Map(String, Int)`. `type Word = String` is refused, since it would declare a nullary constructor named `String`, and its help writes both forms (report §3.1, §3.12).
 
 ### 2.4 Named fields, selection, and `..` update
 
@@ -2213,6 +2213,8 @@ export fn add(Length(a) : Length(unit), Length(b) : Length(unit)) : Length(unit)
 ```
 
 `Length.add(Length.meters(1.0), Length.feet(3.0))` is refused, `the types differ at Length.Meters and Length.Feet`. `Meters` and `Feet` are *tags*. Each is declared without `=`, a type with no constructor, of which no program holds a value, as the prelude's `Never` is (§4.1; report §3.5). A tag that a function is given as a value, so that its caller names the type by passing it, has one constructor, `type Meters = Meters`. A `foreign type` (§8.5) is no tag: it says that foreign code makes its values.
+
+A module that writes another module's type at site after site names it once, with an alias: `type alias Distance = Length.Length(Length.Meters)`. A `Distance` goes to `Length.add` as it is, where a wrapper would be taken apart first. An alias is no type, so `type alias Miles = Float` beside `type alias Kilometers = Float` tells nothing apart: that is the tags' job (report §3.12).
 
 A member is no value. It is reached by its operator or by `compare`, and its name stands in its declaration and in a requirement (§7.3): in an expression it is refused, `Rank.compare(a, b)` being written `compare(a, b)`, and where a function is wanted a lambda passes the operation (report §4.5). A member that another module's operator reaches is exported as a function is, `export fn Rank.compare`; without `export` it is its own module's alone (report §4.2).
 

@@ -445,7 +445,10 @@ doc([{doc, _, Text} | Rest]) -> {Text, Rest};
 doc(Tokens) -> {undefined, Tokens}.
 
 %% Report §3.5, Appendix A's TypeDecl: without `=` the type has no
-%% constructor, and its declaration ends after its parameters.
+%% constructor, and its declaration ends after its parameters. `alias`
+%% after `type` makes an alias (§2.4, §3.12).
+type_declaration([{type, Position}, {ident, _, alias} | Rest], Doc, Export) ->
+    alias_declaration(Position, Rest, Doc, Export);
 type_declaration([{type, Position} | Rest], Doc, Export) ->
     {Name, Rest1} = expect_typename(Rest),
     NameSpan = ern_diagnostic:span(span_through(ern_lexer:position(hd(Rest)), Rest, Rest1)),
@@ -473,6 +476,28 @@ type_declaration([{type, Position} | Rest], Doc, Export) ->
                                constructors = Constructors, derives = Derives,
                                name_span = NameSpan},
              Rest5}).
+
+%% Report §3.12, Appendix A's AliasDecl: an alias's name, its parameters
+%% and its body, which is an annotation as a field's type is (§4.7). An
+%% alias has no constructor, so `derives` after its body is refused with a
+%% text of its own (§11.5).
+alias_declaration(Position, Rest, Doc, Export) ->
+    {Name, Rest1} = expect_typename(Rest),
+    NameSpan = ern_diagnostic:span(span_through(ern_lexer:position(hd(Rest)), Rest, Rest1)),
+    {Parameters, Rest2} = optional_typevars(Rest1),
+    {Body, Rest3} = field_type(expect(Rest2, '=')),
+    case Rest3 of
+        [{ident, DerivesPosition, derives} | _] ->
+            fail(DerivesPosition, "`derives` follows a type's constructors, and the alias "
+                                  ++ atom_to_list(Name) ++ " has none");
+        _ ->
+            spanned({#alias_declaration{span = Position, doc = Doc, export = Export,
+                                        name = Name,
+                                        params = [Parameter || {Parameter, _} <- Parameters],
+                                        param_spans = [Span || {_, Span} <- Parameters],
+                                        body = Body, name_span = NameSpan},
+                     Rest3})
+    end.
 
 %% Report §3.5, §4.4, §2.4, Appendix A's TypeDecl: `derives compare` or
 %% `derives equality` after the constructors, the word kept with its span,

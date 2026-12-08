@@ -92,6 +92,13 @@
 %% equality, as `k=` declares it (report §4.7, §9.2); [] when none does
 %% constructors: [#constructor_info{}]
 
+%% What the checker knows about a type alias, from this module or a
+%% compiled interface (report §3.12): body, the alias's expansion over its
+%% parameters' variables, params, in which each alias the body names stands
+%% as its own expansion; failed where the declaration has an error, whose
+%% uses draw no error of their own (§11.5).
+-record(alias_info, {qualified_name, params = [], param_names = [], body}).
+
 -record(constructor_info, {name, qualified_name, type_qualified_name, fields = none, tag_arity,
                            scheme}).
 %% fields: none | positional | {named, [atom()]} in declared order (report
@@ -110,7 +117,17 @@
 %% §11.1). Produced by the checker, consumed by the checker of a dependent
 %% module and by the compiler.
 -record(interface, {namespace, types = #{}, values = #{}, lets = [], private_types = #{},
-                    back_end = #{}, private_values = #{}, params = #{}}).
+                    back_end = #{}, private_values = #{}, params = #{}, aliases = #{},
+                    private_names = #{}}).
+%% aliases: the module's exported aliases, #{qualified_name() =>
+%% #alias_info{}}, each body an expansion that names no alias (report §3.12,
+%% §11.1)
+%% private_names: the names of the module's private types and aliases its
+%% interface does not carry, #{{type, qualified_name()} => type | foreign |
+%% alias}, foreign for a foreign type, and of the constructors of each
+%% private type, #{{constructor, qualified_name()} => qualified_name()},
+%% each naming its type, by which a dependent and the shell's prompt refuse
+%% such a name as private (§11.5); no hash reads it
 %% private_types: the module's private types an exported declaration names,
 %% a mailbox type an exported function receives wherever an arrow's effect
 %% names it, or a type an exported abstract type's fields name, and those

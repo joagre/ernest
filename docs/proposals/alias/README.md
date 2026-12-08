@@ -4,7 +4,7 @@ What each file here is, and which is current. The plan's item 244. The new secti
 
 | File | What it is | Status |
 |---|---|---|
-| [`proposal.md`](proposal.md) | the question, what one writes, the design in fifteen points, the texts, the report's sentences, the guide's paragraphs, what stops building, what the rule does not hold, what was weighed and not taken, and the five points decided | current; ready: taken in principle on 2026-12-07, read against its owners and read cold on 2026-12-08, its points decided that day, called ready by the user, and its sentences read cold in the report |
+| [`proposal.md`](proposal.md) | the question, what one writes, the design in fifteen points, the texts, the report's sentences, the guide's paragraphs, what stops building, what the rule does not hold, what was weighed and not taken, and the five points decided | current; built on 2026-12-08: taken in principle on 2026-12-07, read against its owners and read cold on 2026-12-08, its points decided that day, called ready by the user, and its sentences read cold in the report |
 | `probes/alias.ern` | `type alias Pair(a) = #(a, a)` | `ern build alias.ern`: refused today at `alias`, with the help `` a type name begins with an uppercase letter: `Alias` `` |
 | `probes/word.ern`, `probes/names.ern` | `type Word = String` and `type Names = List(String)` | refused by §3.1, the help writing the wrapper alone |
 | `probes/box.ern` | `type Box = Box(a)` | refused, its help `` `type Box(a)` declares it ``, a whole declaration since item 243 |

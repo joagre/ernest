@@ -738,6 +738,29 @@ type_reference_test() ->
       [{clause, {construct, {constructor, {hash, BoxHash}, 1}, {positional, {local, 2}}}, none,
         {var, {local, 2}, []}}]}} = form(Text, open).
 
+%% report Appendix H, §3.12: an alias is no definition and has no hash, and
+%% a form holds each type as its expansion, so a module that names its
+%% types by aliases has the definitions and the hashes of the module that
+%% writes the expansions, a type's fields, a function's types and a
+%% binding's among them, under version 4 of the form
+alias_left_out_test() ->
+    Aliased = "type alias Pair(a) = #(a, a)\n"
+              "type alias Forest = List(Tree)\n"
+              "type Tree = Node(label : String, children : Forest)\n"
+              "fn swap(p : Pair(Int)) : Pair(Int) = match p { #(x, y) -> #(y, x) }\n"
+              "let origin : Pair(Float) = #(0.0, 0.0)\n",
+    Expanded = "type Tree = Node(label : String, children : List(Tree))\n"
+               "fn swap(p : #(Int, Int)) : #(Int, Int) = match p { #(x, y) -> #(y, x) }\n"
+               "let origin : #(Float, Float) = #(0.0, 0.0)\n",
+    Hashed = fun(Text) ->
+                     [{QualifiedName, Hash, Form}
+                      || #definition{qualified_name = QualifiedName, hash = Hash, form = Form}
+                             <- definitions(Text)]
+             end,
+    ?assertEqual(Hashed(Expanded), Hashed(Aliased)),
+    ?assertEqual(sha({ernest_form, 4, form(Expanded, swap)}), hash(Aliased, swap)),
+    ?assertEqual(4, ern_canonical:form_version()).
+
 %% report Appendix H: a use of Address.call holds the type of the answer
 %% its reply is checked against, and an operator the runtime applies the
 %% type of its operand, at the operator. Two definitions whose forms differ
@@ -913,7 +936,7 @@ malformed_recorded_test() ->
 malformed_interface_test() ->
     {ok, _, Written, _} = ern_typecheck:check_string(['M'], "fn f() : Int = 1\n"),
     #{format := Format} = binary_to_term(ern_interface:encode(#{}, Written)),
-    Interface = {interface, ['M'], not_a_list, [], [], [], [], [], []},
+    Interface = {interface, ['M'], not_a_list, [], [], [], [], [], [], [], []},
     ?assertEqual({error, "compiled by another build of ern"},
                  ern_interface:read(crafted_beam(ern_interface:chunk_name(),
                                                  #{format => Format, interface => Interface}))).

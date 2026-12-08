@@ -12,7 +12,7 @@
 -include_lib("checker/include/ern_types.hrl").
 
 -define(CHUNK, <<"ErnI">>).
--define(FORMAT, 15).
+-define(FORMAT, 16).
 
 -type chunk() :: #{format := pos_integer(), interface := #interface{}, source_hash := binary(),
                    deps := [{[atom()], binary()}], references => [{[atom()], binary()}],
@@ -44,7 +44,7 @@ read(Beam) ->
             %% the values the fields hold are not checked
             try
                 {ok, #{format := ?FORMAT,
-                       interface := {interface, _, _, _, _, _, _, _, _} = Written}
+                       interface := {interface, _, _, _, _, _, _, _, _, _, _} = Written}
                      = Read} = ern_chunk:term(Chunk),
                 {ok, Read#{interface => interface(Written)}}
             catch _:_ ->
@@ -63,13 +63,14 @@ written(Interface) ->
     interface(canonical(Interface, keep)).
 
 interface({interface, Namespace, Types, Values, Lets, PrivateTypes, BackEnd, PrivateValues,
-           Params}) ->
+           Params, Aliases, PrivateNames}) ->
     #interface{namespace = Namespace, types = maps:from_list(Types),
                values = maps:from_list(Values), lets = Lets,
                private_types = maps:from_list(PrivateTypes),
                back_end = maps:from_list(BackEnd),
                private_values = maps:from_list(PrivateValues),
-               params = maps:from_list(Params)}.
+               params = maps:from_list(Params), aliases = maps:from_list(Aliases),
+               private_names = maps:from_list(PrivateNames)}.
 
 %% Report §11.1, Appendix H: the hash of each of an interface's definitions,
 %% `foreign` for a foreign declaration, by qualified name.
@@ -88,9 +89,13 @@ identities(#interface{back_end = BackEnd}) ->
 %% the value of each binding compiled to its value, which a dependent's
 %% code holds (§11.1); and the host's function each exported foreign
 %% declaration of the standard library's names, which a dependent's code
-%% calls (§11.1). It leaves out the module's private functions and
-%% bindings and its parameters' names, which a dependent names only in a
-%% refusal (§11.5), so that a change to them recompiles no dependent.
+%% calls (§11.1).
+%%
+%% It leaves out the module's private functions and bindings, the names of
+%% its private types and aliases, and its parameters' names, which a
+%% dependent names only in a refusal (§11.5), so that a change to them
+%% recompiles no dependent. An exported alias's body is in it, since a
+%% dependent's types are its expansion (§3.12).
 -spec hash(#interface{}) -> binary().
 hash(#interface{values = Values, back_end = BackEnd} = Interface) ->
     Called = fun(QualifiedName, Position) ->
@@ -104,7 +109,8 @@ hash(#interface{values = Values, back_end = BackEnd} = Interface) ->
                 Kept <- [Facts#back_end{identity = undefined, reach = {[], []},
                                         position = Called(QualifiedName, Position)}],
                 Kept =/= #back_end{}},
-    Bodiless = Interface#interface{back_end = Held, private_values = #{}, params = #{}},
+    Bodiless = Interface#interface{back_end = Held, private_values = #{}, params = #{},
+                                   private_names = #{}},
     crypto:hash(sha256, term_to_binary(canonical(Bodiless, strip))).
 
 %% Quantified variables renumbered and maps as sorted lists, so that equal
@@ -113,7 +119,8 @@ hash(#interface{values = Values, back_end = BackEnd} = Interface) ->
 %% annotation changes no dependent.
 canonical(#interface{namespace = Namespace, types = Types, values = Values, lets = Lets,
                      private_types = PrivateTypes, back_end = BackEnd,
-                     private_values = PrivateValues, params = Params},
+                     private_values = PrivateValues, params = Params, aliases = Aliases,
+                     private_names = PrivateNames},
           VariableNames) ->
     {interface, Namespace,
      lists:sort([{QualifiedName, canonical_type(TypeInfo, VariableNames)}
@@ -128,7 +135,22 @@ canonical(#interface{namespace = Namespace, types = Types, values = Values, lets
                  || {QualifiedName, TypeInfo} <- maps:to_list(PrivateTypes)]),
      lists:sort(maps:to_list(BackEnd)),
      lists:sort(maps:to_list(PrivateValues)),
-     lists:sort(maps:to_list(Params))}.
+     lists:sort(maps:to_list(Params)),
+     lists:sort([{QualifiedName, canonical_alias(AliasInfo, VariableNames)}
+                 || {QualifiedName, AliasInfo} <- maps:to_list(Aliases)]),
+     lists:sort(maps:to_list(PrivateNames))}.
+
+%% Report §3.12: an alias's parameters numbered by place, and its body over
+%% the same numbers, the names its declaration writes left out of the hash.
+canonical_alias(#alias_info{params = Params, param_names = ParamNames, body = Body} = AliasInfo,
+                VariableNames) ->
+    Numbers = maps:from_list([{Id, Number} || {Number, {tvar, Id}} <- lists:enumerate(Params)]),
+    AliasInfo#alias_info{params = [{tvar, maps:get(Id, Numbers)} || {tvar, Id} <- Params],
+                         param_names = case VariableNames of
+                                           keep -> ParamNames;
+                                           strip -> []
+                                       end,
+                         body = renumber(Body, Numbers)}.
 
 %% A type's parameters numbered by place, and its constructors' schemes
 %% over the same numbers; the names its declaration writes are left out of

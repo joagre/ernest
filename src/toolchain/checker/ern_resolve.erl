@@ -46,8 +46,9 @@ resolved(Declarations, OwnNamespace, IsNamespace) ->
     {Rewritten, [{Qualifier, Namespace} || {Qualifier, {Namespace, _}} <- WithShortest],
      lists:sort(Errors)}.
 
-%% Report §4.2: the module's own types and constructors, each by its kind
-%% and its name, which the module writes plain.
+%% Report §4.2: the module's own types, aliases and constructors, each by
+%% its kind and its name, which the module writes plain; an alias is named
+%% where a type is (§3.12).
 declared(Declarations) ->
     sets:from_list(lists:append([declared_names(Declaration) || Declaration <- Declarations])).
 
@@ -57,6 +58,8 @@ declared_names(#type_declaration{name = Name, constructors = Constructors}) ->
     [{type, Name}
      | [{constructor, Constructor} || #constructor{name = Constructor} <- Constructors]];
 declared_names(#foreign_type_declaration{name = Name}) ->
+    [{type, Name}];
+declared_names(#alias_declaration{name = Name}) ->
     [{type, Name}];
 declared_names(_) ->
     [].

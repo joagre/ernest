@@ -1021,6 +1021,8 @@ exported(#abstract_declaration{} = Declaration) ->
     Declaration#abstract_declaration{export = true};
 exported(#foreign_type_declaration{} = Declaration) ->
     Declaration#foreign_type_declaration{export = true};
+exported(#alias_declaration{} = Declaration) ->
+    Declaration#alias_declaration{export = true};
 exported(#fn_declaration{} = Declaration) ->
     Declaration#fn_declaration{export = true};
 exported(#foreign_fn_declaration{} = Declaration) ->
@@ -2046,9 +2048,11 @@ component(Segment) ->
         error -> 'None'
     end.
 
-%% A module in scope: the module itself, its exported values and types,
-%% and the constructors of those types, each by the name a person types.
-module_names(#interface{namespace = Namespace, types = Types, values = Values}, TypeState) ->
+%% A module in scope: the module itself, its exported values, types and
+%% aliases, and the constructors of those types, each by the name a person
+%% types.
+module_names(#interface{namespace = Namespace, types = Types, values = Values,
+                         aliases = Aliases}, TypeState) ->
     ModuleText = ern_namespace:text(Namespace),
     %% report §4.5: a member of the module's type, `M.T.f`, or of the
     %% prelude type the module provides, `Int.compare`, is no name
@@ -2059,7 +2063,11 @@ module_names(#interface{namespace = Namespace, types = Types, values = Values}, 
                ern_canonical:member_of(QualifiedName) =:= none,
                Text <- [ern_namespace:text(QualifiedName)]]
         ++ lists:append([type_names(QualifiedName, TypeInfo, TypeState)
-                         || {QualifiedName, TypeInfo} <- maps:to_list(Types)]).
+                         || {QualifiedName, TypeInfo} <- maps:to_list(Types)])
+        %% report §11.2: an alias is listed with `type alias`
+        ++ [name('Type', Text, "type alias " ++ Text)
+            || QualifiedName <- maps:keys(Aliases),
+               Text <- [ern_namespace:text(QualifiedName)]].
 
 %% A type in scope and, unless it is abstract, its constructors, each named
 %% in the type's namespace.
@@ -2351,8 +2359,8 @@ browse(Text, Namespace, Session) ->
                     {'Right', Lines}
             end;
         Found ->
-            #interface{types = InterfaceTypes, values = InterfaceValues} = Last =
-                lists:last(Found),
+            #interface{types = InterfaceTypes, values = InterfaceValues,
+                       aliases = InterfaceAliases} = Last = lists:last(Found),
             ScopeState = ern_typecheck:scope_state(checked_interfaces(Session) ++ [Last],
                                                    prelude()),
             TypeState = session_printing(Session, ScopeState),
@@ -2361,9 +2369,12 @@ browse(Text, Namespace, Session) ->
             %% the value's place there, read once
             Entries = module_docs(Session, Namespace),
             Pages = type_pages(Entries),
-            Types = lists:append([page_lines(QualifiedName, TypeInfo, Pages)
-                                  || {QualifiedName, TypeInfo}
-                                         <- lists:sort(maps:to_list(InterfaceTypes))]),
+            %% report §3.12: an alias beside the types, in the order of
+            %% their names
+            Types = lists:append([page_lines(QualifiedName, Info, Pages)
+                                  || {QualifiedName, Info}
+                                         <- lists:sort(maps:to_list(InterfaceTypes)
+                                                       ++ maps:to_list(InterfaceAliases))]),
             Documented = function_entries(Entries),
             Entry = fun(QualifiedName) ->
                             Written = lists:nthtail(length(Namespace), QualifiedName),
@@ -2372,12 +2383,15 @@ browse(Text, Namespace, Session) ->
             {'Right', Types ++ value_lines(maps:to_list(InterfaceValues), Entry, TypeState)}
     end.
 
-%% Report §11.2, §11.4: a module's type as its page's code block writes it,
-%% whole, its lines as Pages holds them, but for its own name, which is the
-%% session's; its head alone, `type Counter.Msg`, where the session reads no
-%% documentation of the module (module_docs/2).
-page_lines(QualifiedName, TypeInfo, Pages) ->
-    Head = [type_keyword(TypeInfo), "type "],
+%% Report §11.2, §11.4: a module's type or alias as its page's code block
+%% writes it, whole, its lines as Pages holds them, but for its own name,
+%% which is the session's; its head alone, `type Counter.Msg`, where the
+%% session reads no documentation of the module (module_docs/2).
+page_lines(QualifiedName, Info, Pages) ->
+    Head = case Info of
+               #alias_info{} -> "type alias ";
+               #type_info{} -> [type_keyword(Info), "type "]
+           end,
     Plain = unicode:characters_to_binary([Head, atom_to_list(lists:last(QualifiedName))]),
     Size = byte_size(Plain),
     Named = unicode:characters_to_binary([Head, ern_namespace:text(QualifiedName)]),
@@ -2388,9 +2402,21 @@ page_lines(QualifiedName, TypeInfo, Pages) ->
             [Named]
     end.
 
-%% A type the session declares, as its declaration writes it.
+%% A type or an alias the session declares, as its declaration writes it,
+%% `type alias Pair` for an alias (report §11.2).
 type_line(Name, QualifiedName, Session) ->
-    type_keyword(type_info(QualifiedName, Session)) ++ "type " ++ atom_to_list(Name).
+    case alias_info(QualifiedName, Session) of
+        none -> type_keyword(type_info(QualifiedName, Session)) ++ "type " ++ atom_to_list(Name);
+        _ -> "type alias " ++ atom_to_list(Name)
+    end.
+
+%% An alias by its qualified name, as the latest interface that holds it
+%% has it, or none.
+alias_info(QualifiedName, #session{interfaces = Interfaces}) ->
+    case [AliasInfo || #interface{aliases = #{QualifiedName := AliasInfo}} <- Interfaces] of
+        [] -> none;
+        AliasInfos -> lists:last(AliasInfos)
+    end.
 
 %% Report §11.2: the word a type's declaration begins with before `type`,
 %% as its declaration writes it; a built-in type, which the checker holds
@@ -4260,7 +4286,9 @@ reload_done(Before, After, {All, Compiled}, Faulted, SourcelessLines) ->
                              is_map_key(Namespace, Before#session.source_hashes)],
     {Versioned, Previous} = versioned(Before, After, Reloaded),
     initialized(All),
-    {Reached, InputLines, InputsPrevious} = reached_inputs(Versioned, Compiled),
+    {Reached, InputLines, InputsPrevious} =
+        reached_inputs(Versioned, Compiled,
+                       {Previous, changed_aliases(Before, Versioned, Compiled)}),
     {'Right', {keep_session(Reached),
                Lines ++ InputLines ++ previous_lines(Reached, maps:merge(Previous, InputsPrevious))
                ++ Faulted ++ SourcelessLines}}.
@@ -4698,7 +4726,12 @@ with_dependencies(Namespace, ByNamespace, {Order, Seen} = Acc) ->
 %% reload compiled. The session with each new version, the lines that say
 %% each, and each type a new version made the previous version's, by its
 %% new name, with the name it had.
-reached_inputs(#session{beams = Beams, scope = Scope} = Session, Compiled) ->
+%%
+%% Report §3.12, §11.2: so is an input whose alias's expansion names a type
+%% a new version made the previous version's, which Moved and the versions
+%% made so far name, and one that names an alias whose body the reload
+%% changed, Aliased, or of an input compiled again before it.
+reached_inputs(#session{beams = Beams, scope = Scope} = Session, Compiled, {Moved, Aliased}) ->
     Changed = [{Namespace, Identities}
                || #compiled{namespace = Namespace, beam = Beam} <- Compiled,
                   {ok, #{interface := Interface}} <- [ern_interface:read(Beam)],
@@ -4708,10 +4741,36 @@ reached_inputs(#session{beams = Beams, scope = Scope} = Session, Compiled) ->
     Inputs = lists:sort([{Number, [Segment]}
                          || [Segment] := _ <- Beams, is_map_key(Segment, InScope),
                             Number <- [input_number(Segment)], Number =/= none]),
-    {Reached, _, Lines, Previous} =
+    {Reached, _, Lines, Previous, _} =
         lists:foldl(fun({_, Namespace}, Acc) -> reached_input(Namespace, Acc) end,
-                    {Session, Changed, [], #{}}, Inputs),
+                    {Session, Changed, [], #{}, {Moved, Aliased}}, Inputs),
     {Reached, Lines, Previous}.
+
+%% Report §3.12, §11.2: the aliases of the modules the reload compiled whose
+%% bodies its new versions change, one a new version lacks among them, by
+%% qualified name.
+changed_aliases(#session{interfaces = Before}, #session{interfaces = After}, Compiled) ->
+    lists:append([[QualifiedName || QualifiedName := AliasInfo <- Old,
+                                    alias_shape(maps:get(QualifiedName, New, none))
+                                        =/= alias_shape(AliasInfo)]
+                  || #compiled{namespace = Namespace} <- Compiled,
+                     #interface{aliases = Old} <- [latest_interface(Namespace, Before)],
+                     #interface{aliases = New} <- [latest_interface(Namespace, After)]]).
+
+latest_interface(Namespace, Interfaces) ->
+    case [Interface || #interface{namespace = Found} = Interface <- Interfaces,
+                       Found =:= Namespace] of
+        [] -> none;
+        Found -> lists:last(Found)
+    end.
+
+%% An alias's body over its parameters numbered by place, so that one body
+%% compiled twice is one shape.
+alias_shape(#alias_info{params = Params, body = Body}) ->
+    ern_types:replace_variables(Body, #{Id => {tvar, Number}
+                                        || {Number, {tvar, Id}} <- lists:enumerate(Params)});
+alias_shape(none) ->
+    none.
 
 %% The number of an input's namespace segment, the `n` of `$Input<s>_<n>`,
 %% or none.
@@ -4725,7 +4784,7 @@ input_number(Segment) ->
 %% whose hash Changed, each namespace's new identities, no longer holds,
 %% its namespace the longest of Changed that its qualified name begins
 %% with, which is the module or the input that declares it.
-reached_input(Namespace, {Session, Changed, _, _} = Acc) ->
+reached_input(Namespace, {Session, Changed, Lines, Previous, {Moved, Aliased}}) ->
     References = maps:get(references, recorded(Session, Namespace), []),
     IsChanged = fun({QualifiedName, Hash}) ->
                         case [{length(Changing), Identities}
@@ -4736,10 +4795,60 @@ reached_input(Namespace, {Session, Changed, _, _} = Acc) ->
                                                none) =/= Hash
                         end
                 end,
-    case lists:any(IsChanged, References) of
-        true -> compiled_again(Namespace, Acc);
-        false -> Acc
+    Acc = {Session, Changed, Lines, Previous},
+    Own = case latest_interface(Namespace, Session#session.interfaces) of
+              #interface{aliases = Aliases} -> Aliases;
+              none -> #{}
+          end,
+    %% report §3.12: an alias names a type that moved, or the input names
+    %% an alias that changed
+    IsMoved = fun(QualifiedName) ->
+                      is_map_key(QualifiedName, Moved) orelse is_map_key(QualifiedName, Previous)
+              end,
+    Again = lists:any(IsChanged, References)
+        orelse lists:any(IsMoved, lists:append([alias_types(Body)
+                                                || #alias_info{body = Body} <- maps:values(Own)]))
+        orelse lists:any(fun(QualifiedName) -> lists:member(QualifiedName, Aliased) end,
+                         named_aliases(Namespace)),
+    case Again of
+        true ->
+            {Session1, Changed1, Lines1, Previous1} = compiled_again(Namespace, Acc),
+            {Session1, Changed1, Lines1, Previous1, {Moved, maps:keys(Own) ++ Aliased}};
+        false ->
+            {Session, Changed, Lines, Previous, {Moved, Aliased}}
     end.
+
+%% The types an alias's body names, by qualified name.
+alias_types({tcon, QualifiedName, Args}) ->
+    [QualifiedName | lists:append([alias_types(Arg) || Arg <- Args])];
+alias_types({ttuple, Elements}) ->
+    lists:append([alias_types(Element) || Element <- Elements]);
+alias_types({tfn, Params, Effect, Result}) ->
+    lists:append([alias_types(Part) || Part <- [Effect, Result | Params]]);
+alias_types(_) ->
+    [].
+
+%% Report §11.2: the qualified names of the types and aliases a declaring
+%% input names, each unqualified name as the session's names stood at the
+%% input and each qualified one as written, the input's own left out.
+named_aliases(Namespace) ->
+    #input_text{text = Text, scope = Scope} = kept({input_text, Namespace}, none),
+    {declarations, Declarations} = input(Text),
+    Own = [Name || Declaration <- Declarations, kind(Declaration) =/= value,
+                   kind(Declaration) =/= other, {_, Name} <- [declared_name(Declaration)]],
+    Types = maps:get(types, Scope, #{}),
+    Named = ern_ast:walk(fun(#t_named{namespace = [], name = Name}, Acc) ->
+                                 case lists:member(Name, Own) of
+                                     true -> Acc;
+                                     false -> [maps:get(Name, Types, [Name]) | Acc]
+                                 end;
+                            (#t_named{namespace = Written, name = Name}, Acc) ->
+                                 [Written ++ [Name] | Acc];
+                            (_, Acc) ->
+                                 Acc
+                         end, Declarations, []),
+    lists:usort(Named).
+
 
 %% Report §11.2: a declaring input compiled again as `:load` compiles a
 %% module, against the modules at their new versions and the session's
@@ -5963,15 +6072,17 @@ input_site(ErlangModule, Line) ->
 %% Report §11.2: the session is a scope of its own. The interface behind an
 %% input joins the ones the checker is given, and what it declares joins the
 %% scope under the unqualified name, which a later declaration of that name
-%% overwrites. A type declared again with its hash unchanged is the type it
-%% was (redeclared/2): its name names that type again, abstract or not and
-%% deriving `equality` or not as the later declaration writes it (retyped/2).
+%% overwrites, an alias among the types (§3.12). A type declared again with
+%% its hash unchanged is the type it was (redeclared/2): its name names
+%% that type again, abstract or not and deriving `equality` or not as the
+%% later declaration writes it (retyped/2).
 joined(#session{interfaces = Interfaces, scope = Scope} = Session, #interface{} = Declaring) ->
     {Interface, Again} = redeclared(Declaring, Interfaces),
-    #interface{types = InterfaceTypes, values = InterfaceValues} = Interface,
+    #interface{types = InterfaceTypes, values = InterfaceValues, aliases = Aliases} = Interface,
     SessionTypes = maps:get(types, Scope, #{}),
+    %% report §3.12: an alias's name is a type's, and names the alias
     Named = [TypeInfo#type_info.qualified_name || TypeInfo <- Again]
-        ++ maps:keys(InterfaceTypes),
+        ++ maps:keys(InterfaceTypes) ++ maps:keys(Aliases),
     %% a type declared again starts with no members: the earlier type's
     %% belong to it, and its name now names another; a type of the same
     %% hash that its name named already keeps them
@@ -6149,6 +6260,7 @@ name_lines(Names, Type, Env) ->
 kind(#type_declaration{}) -> <<"type">>;
 kind(#abstract_declaration{}) -> <<"abstract type">>;
 kind(#foreign_type_declaration{}) -> <<"foreign type">>;
+kind(#alias_declaration{}) -> <<"type alias">>;
 kind(#fn_declaration{}) -> value;
 kind(#foreign_fn_declaration{}) -> value;
 kind(_) -> other.
@@ -6170,7 +6282,8 @@ declared_name(#foreign_fn_declaration{member_of = MemberOf, name = Name}) -> {Me
 declared_name(#type_declaration{name = Name}) -> {undefined, Name};
 declared_name(#abstract_declaration{declaration = #type_declaration{name = Name}}) ->
     {undefined, Name};
-declared_name(#foreign_type_declaration{name = Name}) -> {undefined, Name}.
+declared_name(#foreign_type_declaration{name = Name}) -> {undefined, Name};
+declared_name(#alias_declaration{name = Name}) -> {undefined, Name}.
 
 local_name(undefined, Name) -> atom_to_list(Name);
 local_name(MemberOf, Name) -> [atom_to_list(MemberOf), ".", atom_to_list(Name)].

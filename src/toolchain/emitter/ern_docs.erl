@@ -79,6 +79,8 @@ doc_key(#abstract_declaration{declaration = #type_declaration{name = Name, param
     {{type, Name, length(Params)}, none};
 doc_key(#foreign_type_declaration{name = Name, params = Params}, _) ->
     {{type, Name, length(Params)}, none};
+doc_key(#alias_declaration{name = Name, params = Params}, _) ->
+    {{type, Name, length(Params)}, none};
 doc_key(#fn_declaration{params = Params, requirement = Requirement} = Declaration, Env) ->
     function_key(Declaration, length(Params) + length(Requirement), Env);
 doc_key(#foreign_fn_declaration{params = Params, scheme = #scheme{requirement = Requirement}}
@@ -165,11 +167,11 @@ doc_meta(#fn_declaration{params = Params, scheme = Scheme}, Declared, Env) ->
     member_meta(ern_typecheck:param_names(Params), Declared, Scheme, Env);
 doc_meta(#foreign_fn_declaration{params = Params, scheme = Scheme}, Declared, Env) ->
     member_meta(ern_typecheck:param_names(Params), Declared, Scheme, Env);
-doc_meta(#type_declaration{constructors = Constructors}, none, _) ->
-    #{items => [constructor_item(Constructor) || Constructor <- Constructors]};
+doc_meta(#type_declaration{constructors = Constructors}, none, Env) ->
+    #{items => [constructor_item(Constructor, Env) || Constructor <- Constructors]};
 doc_meta(#abstract_declaration{declaration = #type_declaration{constructors = Constructors}},
-         none, _) ->
-    #{items => [(constructor_item(Constructor))#{private => true}
+         none, Env) ->
+    #{items => [(constructor_item(Constructor, Env))#{private => true}
                 || Constructor <- Constructors]};
 doc_meta(_, none, _) -> #{}.
 
@@ -185,9 +187,9 @@ member_meta(Names, {TypeQualifiedName, Member}, Scheme, Env) ->
       member => #{type => lists:last(TypeQualifiedName), name => Member,
                   heading => unicode:characters_to_binary(Heading)}}.
 
-constructor_item(#constructor{doc = Doc, name = Name, fields = Fields}) ->
+constructor_item(#constructor{doc = Doc, name = Name, fields = Fields}, Env) ->
     #{kind => constructor, name => Name, doc => doc_or_none(Doc),
-      fields => [#{name => FieldName, type => text(ern_ast:type_text(Annotation, resolved)),
+      fields => [#{name => FieldName, type => text(annotation_text(Annotation, Env)),
                    doc => doc_or_none(FieldDoc)}
                  || #field{doc = FieldDoc, name = FieldName,
                            annotation = Annotation} <- named_fields(Fields)]}.
@@ -210,6 +212,7 @@ doc_exported(#abstract_declaration{export = Export}) -> Export;
 doc_exported(#fn_declaration{export = Export}) -> Export;
 doc_exported(#let_declaration{export = Export}) -> Export;
 doc_exported(#foreign_type_declaration{export = Export}) -> Export;
+doc_exported(#alias_declaration{export = Export}) -> Export;
 doc_exported(#foreign_fn_declaration{export = Export}) -> Export.
 
 doc_of(#type_declaration{doc = Doc}) -> Doc;
@@ -217,13 +220,15 @@ doc_of(#abstract_declaration{doc = Doc}) -> Doc;
 doc_of(#fn_declaration{doc = Doc}) -> Doc;
 doc_of(#let_declaration{doc = Doc}) -> Doc;
 doc_of(#foreign_type_declaration{doc = Doc}) -> Doc;
+doc_of(#alias_declaration{doc = Doc}) -> Doc;
 doc_of(#foreign_fn_declaration{doc = Doc}) -> Doc.
 
 %% The declaration as its page shows it (report §11.4): a function's head,
 %% each parameter named beside its type, and a `let`'s type, from their
 %% schemes, with the restrictions and the requirement every printed type
 %% shows (§11.5, §9.4); the declaration itself for the type forms, an
-%% abstract type without its representation.
+%% abstract type without its representation, each alias a type form names
+%% written as its expansion, in an alias's own body too (§3.12).
 signature(#fn_declaration{name = Name, params = Params, scheme = Scheme}, Prefix, Env) ->
     head(Prefix, Name, Params, Scheme, Env);
 signature(#let_declaration{name = Name, scheme = Scheme}, Prefix, Env) ->
@@ -232,8 +237,11 @@ signature(#let_declaration{name = Name, scheme = Scheme}, Prefix, Env) ->
 signature(#foreign_fn_declaration{name = Name, params = Params, scheme = Scheme}, Prefix,
           Env) ->
     head(Prefix, Name, Params, Scheme, Env);
-signature(#type_declaration{} = Declaration, _, _) ->
-    text(type_text(Declaration));
+signature(#type_declaration{} = Declaration, _, Env) ->
+    text(type_text(Declaration, Env));
+signature(#alias_declaration{name = Name, params = Params, body = Body}, _, Env) ->
+    laid_out(["type alias ", atom_to_list(Name), params_text(Params), " = ",
+              annotation_text(Body, Env)]);
 signature(#abstract_declaration{declaration = #type_declaration{name = TypeName, params = Params,
                                                                 derives = Derives}},
           _, _) ->
@@ -260,14 +268,21 @@ head(Prefix, Name, Params, Scheme, Env) ->
 %% `ern format` lays it out; a type with no constructor ends after its
 %% parameters (§3.5).
 type_text(#type_declaration{name = Name, params = Params, constructors = Constructors,
-                            derives = Derives}) ->
-    Source = ["type ", atom_to_list(Name), params_text(Params),
-              [[" = ", lists:join(" | ", [constructor_text(Constructor)
+                            derives = Derives}, Env) ->
+    laid_out(["type ", atom_to_list(Name), params_text(Params),
+              [[" = ", lists:join(" | ", [constructor_text(Constructor, Env)
                                           || Constructor <- Constructors])]
                || Constructors =/= []],
-              derives_text(Derives)],
+              derives_text(Derives)]).
+
+laid_out(Source) ->
     {ok, Laid} = ern_format:format(unicode:characters_to_binary(Source)),
     string:trim(Laid, trailing, "\n").
+
+%% Report §11.4, §3.12: an annotation as a page writes it, each alias it
+%% names as its expansion.
+annotation_text(Annotation, Env) ->
+    ern_ast:type_text(ern_typecheck:expanded(Annotation, Env), resolved).
 
 derives_text(undefined) -> "";
 derives_text({Word, _}) -> [" derives ", atom_to_list(Word)].
@@ -275,14 +290,14 @@ derives_text({Word, _}) -> [" derives ", atom_to_list(Word)].
 params_text([]) -> "";
 params_text(Params) -> ["(", lists:join(", ", [atom_to_list(Param) || Param <- Params]), ")"].
 
-constructor_text(#constructor{name = Name, fields = none}) ->
+constructor_text(#constructor{name = Name, fields = none}, _Env) ->
     atom_to_list(Name);
-constructor_text(#constructor{name = Name, fields = {positional, Annotation}}) ->
-    [atom_to_list(Name), "(", ern_ast:type_text(Annotation, resolved), ")"];
-constructor_text(#constructor{name = Name, fields = {named, Fields}}) ->
+constructor_text(#constructor{name = Name, fields = {positional, Annotation}}, Env) ->
+    [atom_to_list(Name), "(", annotation_text(Annotation, Env), ")"];
+constructor_text(#constructor{name = Name, fields = {named, Fields}}, Env) ->
     [atom_to_list(Name), "(",
      lists:join(", ",
-                [[atom_to_list(FieldName), " : ", ern_ast:type_text(Annotation, resolved)]
+                [[atom_to_list(FieldName), " : ", annotation_text(Annotation, Env)]
                  || #field{name = FieldName, annotation = Annotation} <- Fields]),
      ")"].
 

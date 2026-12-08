@@ -2549,8 +2549,8 @@ plain_constructor_help_test() ->
 %% report §11.5, §4.2: a dependent that names a constructor of a type
 %% another module keeps private, which that module's interface carries, is
 %% refused as the private type's, in an expression and a pattern alike,
-%% with no namespace to load; a constructor nothing declares, and one of a
-%% private type the interface does not carry, stay unknown. A regression
+%% with no namespace to load, and so is one of a private type the interface
+%% does not carry; a constructor nothing declares stays unknown. A regression
 %% test, written after the code: the constructor was refused as unknown
 %% (the tour's spike, the log's *Two Messages, and the Runtime's Frames
 %% Weighed Again*); it does not cover the prompt, which the shell's tests do
@@ -2576,7 +2576,11 @@ private_constructor_named_by_a_dependent_test() ->
     ?assertMatch({error, [#diagnostic{message = "unknown constructor Plain.Absent",
                                       unknown_namespace = ['Plain']}]},
                  Refused("fn f() : Int = { let _ = Plain.Absent; 1 }\n")),
-    ?assertMatch({error, [#diagnostic{message = "unknown constructor Plain.Kept"}]},
+    %% report §11.5: a constructor of a private type the interface does not
+    %% carry is refused as private too
+    ?assertMatch({error, [#diagnostic{message = "Plain.Kept is a constructor of Plain.Kept, a"
+                                                " type Plain keeps private",
+                                      help = "`export type Kept` in Plain exports it"}]},
                  Refused("fn f() : Int = { let _ = Plain.Kept(1); 1 }\n")).
 
 %% report §3.5, §5.6, §11.5: outside the module that keeps a type private,
@@ -4033,7 +4037,7 @@ type_declarations_test() ->
     ?assertEqual("type T is declared twice", refusal("type T = A\ntype T = B")),
     ?assertEqual("constructor A is declared twice", refusal("type T = A\ntype U = A")),
     ?assertEqual("value f is declared twice", refusal("fn f() = 1\nlet f = 2")),
-    ?assertEqual({"type variable b is not a parameter of T", "`type T(a, b)` declares it"},
+    ?assertEqual({"type variable b is not a parameter of T", "`type T(a, b) = ...` declares it"},
                  refusal_and_help("type T(a) = T(b)")),
     ?assertEqual("unknown type Nope", refusal("fn f(x : Nope) = x")),
     ?assertEqual("List takes 1 type argument, not 2", refusal("fn f(x : List(Int, Int)) = x")),
@@ -4045,40 +4049,37 @@ type_declarations_test() ->
     ?assertEqual("field a is declared twice",
                  refusal("type T = T(a : Int, a : Int)")).
 
-%% report §3.1: there are no type aliases, so a type whose one constructor
-%% is named as a type in scope other than its own is refused at the
-%% constructor, a prelude type, one the module declares, one of the
-%% session's at the prompt (§11.2), and one with a field alike; a
-%% constructor named as its own type is not, nor one of a type of more
-%% constructors, as §4.2 lets a module take a prelude name. A regression
-%% test: `type Word = String` declared a constructor `String` and was
-%% accepted.
+%% report §3.1: a type whose one constructor is named as a type in scope
+%% other than its own is refused at the constructor, a prelude type, one
+%% the module declares, one of the session's at the prompt (§11.2), and
+%% one with a field alike; a constructor named as its own type is not, nor
+%% one of a type of more constructors, as §4.2 lets a module take a
+%% prelude name. A regression test: `type Word = String` declared a
+%% constructor `String` and was accepted.
 %%
-%% The help writes the fix, with the declared type's name and what is
-%% written, `an` before a vowel's name (the log's *The Review's Fixes, First
-%% Round*), where what is written reads as that type, its positional fields
-%% as many as the type's parameters; elsewhere it renames the constructor,
-%% naming where the type is declared. The four lone constructors, `type
-%% Word = String` to `type Config = Map(k : String)`, are regression tests;
-%% the test does not cover a type of the session whose interface the
-%% checker lacks, whose constructor is renamed
+%% The help writes the two fixes, the alias and the wrapper, with the
+%% declared type's head and what is written (§3.12), where what is written
+%% reads as that type, its positional fields as many as the type's
+%% parameters; elsewhere it renames the constructor, naming where the type
+%% is declared. The four lone constructors, `type Word = String` to `type
+%% Config = Map(k : String)`, are regression tests; the test does not
+%% cover a type of the session whose interface the checker lacks, whose
+%% constructor is renamed
 no_alias_test() ->
     Alias = fun(Held, Type) ->
-                "there are no type aliases; a type that holds a " ++ Held ++ " is written `type "
-                    ++ Type ++ " = " ++ Type ++ "(" ++ Held ++ ")`"
+                "a name for " ++ Held ++ " is written `type alias " ++ Type ++ " = " ++ Held
+                    ++ "`, and a new type that holds one `type " ++ Type ++ " = " ++ Type ++ "("
+                    ++ Held ++ ")`"
             end,
     Prelude = fun(Name) -> "rename the constructor; " ++ Name ++ " is the prelude's type" end,
     Refused = [{"type Word = String", "String", Alias("String", "Word")},
                {"type Names = List(String)", "List", Alias("List(String)", "Names")},
                {"type Failure = Down(String)", "Down", Prelude("Down")},
                {"type Config = Map(k : String)", "Map", Prelude("Map")},
-               {"type Count = Int", "Int",
-                "there are no type aliases; a type that holds an Int is written"
-                " `type Count = Count(Int)`"},
+               {"type Count = Int", "Int", Alias("Int", "Count")},
                {"type Words = List", "List", Prelude("List")},
                {"type Pairs = Optional(#(Int, (Int) -> Int))", "Optional",
-                "there are no type aliases; a type that holds an Optional(#(Int, (Int) -> Int))"
-                " is written `type Pairs = Pairs(Optional(#(Int, (Int) -> Int)))`"},
+                Alias("Optional(#(Int, (Int) -> Int))", "Pairs")},
                {"type Shape = Circle(Float)\ntype Drawing = Shape(Int)", "Shape",
                 "rename the constructor; Shape is a type this module declares"},
                {"type Thing = Point\nforeign type Point", "Point",
@@ -4108,15 +4109,17 @@ no_alias_test() ->
                                      ern_typecheck:prelude_env())).
 
 %% report §3.1, §3.5: a constructor of several positional fields that reads
-%% as a type applied, as many fields as the type's parameters, is told
-%% there are no type aliases, and the help writes the wrapper; one that
-%% is no alias is refused at its first `,`, with the two ways to write it,
-%% in a type of one constructor and in a type of several. A regression
-%% test: `type Alias = Either(String, Int)` was told only of the fields
+%% as a type applied, as many fields as the type's parameters, is refused
+%% as named as the type, and the help writes the alias and the wrapper
+%% (§3.12); one that is no alias is refused at its first `,`, with the two
+%% ways to write it, in a type of one constructor and in a type of
+%% several. A regression test: `type Alias = Either(String, Int)` was told
+%% only of the fields
 several_positional_fields_test() ->
     ?assertEqual({"constructor Either is named as the type Either",
-                  "there are no type aliases; a type that holds an Either(String, Int) is written"
-                  " `type Alias = Alias(Either(String, Int))`"},
+                  "a name for Either(String, Int) is written `type alias Alias = Either(String,"
+                  " Int)`, and a new type that holds one `type Alias = Alias(Either(String,"
+                  " Int))`"},
                  refusal_and_help("type Alias = Either(String, Int)")),
     ?assertMatch({error, [#diagnostic{span = {1, 21, _},
                                       message = "a constructor has exactly one positional field",
@@ -9964,13 +9967,14 @@ a_call_as_a_message_writes_it_test() ->
 %% the first it lacks, its `=` written so that it is no declaration of a
 %% type with no constructor (§3.5), and where that would name a parameter
 %% twice, the two counts; types that take as many keep the help that names
-%% the type at the parameters, and a type named so outside a group has none
+%% the type at the parameters, and a type named so outside a group has none.
+%% Report §11.5: the type is named plain, as the module declares it
 a_group_of_two_counts_test() ->
     Forest = "the types of a group take the same parameters: declare `type Forest(a) = ...`",
     {error, Diagnostics} = check("type Tree(a) = Leaf(a) | Node(Forest)\n"
                                  "type Forest = Trees(List(Tree(Int)))\n"),
     ?assertEqual([Forest, Forest], [Help || #diagnostic{help = Help} <- Diagnostics]),
-    ?assertEqual({"M.Forest takes 0 type arguments, not 1", Forest},
+    ?assertEqual({"Forest takes 0 type arguments, not 1", Forest},
                  refusal_and_help("type Tree(a) = Leaf(a) | Node(Forest(a))\n"
                                   "type Forest = Trees(List(Tree(Int)))\n")),
     ?assertEqual("the types of a group take the same parameters: declare `type Thin(x, b) = ...`",
@@ -9987,7 +9991,7 @@ a_group_of_two_counts_test() ->
     ?assertEqual("write `Tree(a)`",
                  element(2, refusal_and_help("type Tree(a) = Leaf(a) | Node(Forest(a))\n"
                                              "type Forest(a) = Trees(List(Tree(Int)))\n"))),
-    ?assertEqual({"M.Box takes 1 type argument, not 0", undefined},
+    ?assertEqual({"Box takes 1 type argument, not 0", undefined},
                  refusal_and_help("type Box(a) = Box(a)\ntype U = U(Box)\n")).
 
 %% report Appendix E.28: Code.running names a function whose result type
@@ -10253,3 +10257,280 @@ own_never_test() ->
     ?assertEqual("the value does not have the declared type: expected Int, found"
                  " Address(Prelude.Never)",
                  refusal(Own ++ "fn f() : Unit = { let q : Int = p; Unit }\n")).
+
+%%
+%% Type aliases, report §3.12
+%%
+
+%% report §3.12, §0: wherever an alias is written as a type it is its
+%% expansion, the arguments in place of the parameters, a second spelling
+%% of one type, an alias its body names expanded too, one declared after
+%% its use among them, and a printed type writes the expansion (§11.5)
+alias_expansion_test() ->
+    Text = "type alias Pair(a) = #(a, a)\n"
+           "type alias Twice(a) = Pair(Pair(a))\n"
+           "type alias Step = (Int) -> Int\n"
+           "export fn swap(p : Pair(Int)) : Pair(Int) = p\n"
+           "export fn t(x : Twice(Int)) : List(Pair(String)) = []\n"
+           "export fn s(f : Step) : Step = f\n"
+           "export fn early(l : Later) : Later = l\n"
+           "type alias Later = List(Int)\n",
+    ?assertEqual("(#(Int, Int)) -> #(Int, Int)", type_of(Text, swap)),
+    ?assertEqual("(#(#(Int, Int), #(Int, Int))) -> List(#(String, String))", type_of(Text, t)),
+    ?assertEqual("((Int) -> Int) -> (Int) -> Int", type_of(Text, s)),
+    ?assertEqual("(List(Int)) -> List(Int)", type_of(Text, early)),
+    %% an alias's value is its expansion's: a tuple
+    ?assertEqual(ok, ok("type alias Pair(a) = #(a, a)\n"
+                        "fn first(p : Pair(Int)) : Int = { let #(x, _) = p; x }\n"
+                        "fn make() : Pair(Int) = #(1, 2)\n")).
+
+%% report §3.12, §3.4: the expansion stands as a type in parentheses does,
+%% so a `receiving` after an alias of a function type is the declared
+%% function's (type_of/2 prints in the prelude's names, `M.Msg`)
+alias_stands_as_one_type_test() ->
+    ?assertEqual("() -> ((Int) -> Int) receiving M.Msg",
+                 type_of("type Msg = Go\n"
+                         "type alias Handler = (Int) -> Int\n"
+                         "export fn f() : Handler receiving Msg ="
+                         " receive { Go -> fn(n : Int) = n }\n", f)).
+
+%% report §3.12, §4.7: a mark on an alias's argument marks its variable
+%% once, whatever the body writes
+alias_mark_once_test() ->
+    ?assertEqual("(#(a=, a=)) -> M.Box(a=)",
+                 type_of("type alias Pair(a) = #(a, a)\n"
+                         "export foreign type Box(k=)\n"
+                         "export foreign fn mk(p : Pair(a=)) : Box(a) = \"m:f/1\"\n", mk)).
+
+%% report §3.12, §11.5: an alias's parameter that its body does not name is
+%% refused at the parameter, with the help that writes a type whose one
+%% constructor holds its body; reported alone (§11.5)
+alias_unnamed_parameter_test() ->
+    ?assertMatch({error, [#diagnostic{message = "the parameter t of Tagged occurs nowhere in its"
+                                                " body",
+                                      help = "a parameter that only tells two types apart is a"
+                                             " type's, `type Tagged(t) = Tagged(Float)`",
+                                      span = {1, 19, _}}]},
+                 check("type alias Tagged(t) = Float\nfn f() : Int = \"x\"\n")).
+
+%% report §3.12, §11.5: an alias that names itself is refused at the name in
+%% its body that leads into the cycle, at the first of the cycle's aliases
+%% in source order, the others in the cycle's order, with the help that
+%% writes a type whose one constructor holds its body; reported alone
+alias_cycle_test() ->
+    ?assertMatch({error, [#diagnostic{message = "the alias Tree names itself",
+                                      help = "a type that holds itself has a constructor,"
+                                             " `type Tree = Tree(List(Tree))`",
+                                      span = {1, 24, _}}]},
+                 check("type alias Tree = List(Tree)\nfn f() : Int = \"x\"\n")),
+    ?assertMatch({error, [#diagnostic{message = "the alias B names itself through C and A",
+                                      help = "a type that holds itself has a constructor,"
+                                             " `type B = B(C)`",
+                                      span = {1, 16, _}}]},
+                 check("type alias B = C\ntype alias A = B\ntype alias C = A\n")),
+    %% report §3.12: a type is recursive through an alias as through its
+    %% expansion
+    ?assertEqual(ok, ok("type Tree = Node(label : String, children : Forest)\n"
+                        "type alias Forest = List(Tree)\n"
+                        "fn size(tree : Tree) : Int = List.size(tree.children)\n")).
+
+%% report §3.12, §11.5: a type variable in an alias's body that is no
+%% parameter has the help that writes the alias's head with it, at the
+%% variable; a mark in the body is refused as in an annotation (§4.7)
+alias_body_variables_test() ->
+    ?assertMatch({error, [#diagnostic{message = "type variable a is not a parameter of Items",
+                                      help = "`type alias Items(a) = ...` declares it",
+                                      span = {1, 25, _}}]},
+                 check("type alias Items = List(a)\n")),
+    ?assertMatch({error, [#diagnostic{message = "the equality mark is written in a foreign"
+                                                " function's parameters alone",
+                                      span = {1, 23, _}}]},
+                 check("type alias P(a) = Map(a=, Int)\n")).
+
+%% report §3.12, §11.5: an error in an expansion that the body shows is
+%% reported in the body, and a use of the alias draws no error of its own
+alias_failed_body_test() ->
+    ?assertMatch({error, [#diagnostic{message = "unknown type Nope", span = {2, 23, _}}]},
+                 check("type alias Pair(a) = #(a, a)\n"
+                       "type alias Bad = Pair(Nope)\n"
+                       "fn f(x : Bad) : Bad = x\n"
+                       "fn g(y : Bad) : Int = 1\n")).
+
+%% report §3.12, §11.5: an alias written with another number of arguments
+%% than it has parameters is refused at its name
+alias_arity_test() ->
+    ?assertMatch({error, [#diagnostic{message = "Pair takes 1 type argument, not 0",
+                                      span = {2, 10, {2, 14}}}]},
+                 check("type alias Pair(a) = #(a, a)\nfn f(x : Pair) : Int = 1\n")),
+    ?assertEqual("Pair takes 1 type argument, not 2",
+                 refusal("type alias Pair(a) = #(a, a)\nfn f(x : Pair(Int, Int)) : Int = 1\n")).
+
+%% report §3.12, §4.4, §11.5: `abstract` on an alias is refused at the
+%% word, its help writing the type that hides what it holds; `derives`
+%% after an alias's body is refused by the parser (ern_parser_tests)
+abstract_alias_test() ->
+    ?assertMatch({error, [#diagnostic{message = "Mat3 is an alias, which has no constructor for"
+                                                " `abstract` to hide",
+                                      help = "a type that hides what it holds has a constructor,"
+                                             " `export abstract type Mat3 = Mat3(...)`",
+                                      span = {1, 8, {1, 16}}}]},
+                 check("export abstract type alias Mat3 = Int\n")).
+
+%% report §3.12, §4.5, §11.5: an alias has no member: one declared on it is
+%% refused at its declared name, with the help that declares it on the type
+%% where the expansion is a type the module declares, and with none
+%% elsewhere
+alias_member_test() ->
+    ?assertMatch({error, [#diagnostic{message = "V is an alias, and takes no member",
+                                      help = "declare it on the type, `fn Vec.+`",
+                                      span = {3, 4, {3, 7}}}]},
+                 check("type Vec = Vec(Int)\ntype alias V = Vec\n"
+                       "fn V.+(a : V, b : V) : V = a\n")),
+    ?assertMatch({error, [#diagnostic{message = "Pair is an alias, and takes no member",
+                                      help = undefined}]},
+                 check("type alias Pair(a) = #(a, a)\n"
+                       "fn Pair.+(a : Pair(Int), b : Pair(Int)) : Pair(Int) = a\n")).
+
+%% report §3.12, §11.5: an alias's name is no constructor: named as a value
+%% or as a pattern it is an unknown constructor, with the help that names
+%% its expansion
+alias_is_no_constructor_test() ->
+    Help = "Point is an alias of #(Int, Int), and has no constructor",
+    ?assertEqual({"unknown constructor Point", Help},
+                 refusal_and_help("type alias Point = #(Int, Int)\n"
+                                  "fn f() : Int = { let _ = Point; 1 }\n")),
+    ?assertEqual({"unknown constructor Point", Help},
+                 refusal_and_help("type alias Point = #(Int, Int)\n"
+                                  "fn f(x : Point) : Int = match x { Point(a) -> a }\n")).
+
+%% report §3.1, §3.12: a constructor named as an alias is refused, with the
+%% alias and the wrapper where what is written reads as the alias, and the
+%% rename elsewhere, `an alias` for an alias
+constructor_named_as_an_alias_test() ->
+    ?assertEqual({"constructor P is named as the alias P",
+                  "a name for P is written `type alias T = P`, and a new type that holds one"
+                  " `type T = T(P)`"},
+                 refusal_and_help("type alias P = Int\ntype T = P\n")),
+    ?assertEqual({"constructor Down is named as the alias Down",
+                  "rename the constructor; Down is an alias this module declares"},
+                 refusal_and_help("type alias Down = Int\ntype T = Down(String)\n")),
+    %% the help writes the type as written, the head's parameters among it
+    ?assertEqual({"constructor List is named as the type List",
+                  "a name for List(a) is written `type alias Names(a) = List(a)`, and a new type"
+                  " that holds one `type Names(a) = Names(List(a))`"},
+                 refusal_and_help("type Names(a) = List(a)\n")).
+
+%% report §4.2, §11.5: an alias's name is a type's: one named `Prelude` is
+%% refused, and an alias and a type of one name are declared twice; report
+%% §4.3: an alias's parameters are distinct type variables
+alias_names_test() ->
+    ?assertEqual("Prelude names the prelude, and an alias may not take it",
+                 refusal("type alias Prelude = Int\n")),
+    ?assertEqual("type P is declared twice", refusal("type alias P = Int\ntype P = Q(Int)\n")),
+    ?assertEqual("type variable a appears twice among the parameters of P",
+                 refusal("type alias P(a, a) = #(a, a)\n")).
+
+%% report §3.9, §3.12, §11.5: a type of a recursive group named at other
+%% parameters through an alias is reported at the alias as written, and
+%% labels the name in the alias's body
+group_through_an_alias_test() ->
+    {error, [#diagnostic{span = Span, help = Help, labels = Labels}]} =
+        check("type Tree(a) = Leaf(a) | Node(Forest)\n"
+              "type alias Forest = List(Tree(Int))\n"),
+    ?assertEqual({{1, 31, {1, 37}}, "write `Tree(a)`"}, {Span, Help}),
+    ?assertEqual([{{2, 26, {2, 35}}, "named here, in the body of Forest"}], Labels).
+
+%% report §3.12, §11.5: where the `receiving` stands in an alias's
+%% expansion, the label says that it is the alias's, and the help writes the
+%% alias with the mailbox type after, and in parentheses where the alias is
+%% the result of a function type the annotation writes
+alias_receiving_label_test() ->
+    Label = "the `receiving` is Handler's, and f receives nothing",
+    {error, [#diagnostic{help = Whole, labels = [{_, WholeLabel}]}]} =
+        check("type Msg = Go\n"
+              "type alias Handler = (Int) -> Int receiving Msg\n"
+              "fn f() : Handler = receive { Go -> fn(n : Int) = n }\n"),
+    ?assertEqual({Label, "write `: Handler receiving Msg`"}, {WholeLabel, Whole}),
+    {error, [#diagnostic{help = Within, labels = [{_, WithinLabel}]}]} =
+        check("type Msg = Go\n"
+              "type alias Handler = (Int) -> Int receiving Msg\n"
+              "fn f() : (Bool) -> Handler ="
+              " receive { Go -> fn(b : Bool) = fn(n : Int) = n }\n"),
+    ?assertEqual({Label, "write f's mailbox type after its result type in parentheses,"
+                         " `: ((Bool) -> Handler) receiving Msg`"},
+                 {WithinLabel, Within}).
+
+%% report §4.2, §3.12: a private alias may stand in an exported
+%% declaration's type, in an exported type's fields and in an exported
+%% alias's body, as its expansion; an exported alias whose body names a
+%% private type is refused as an exported declaration's type is
+private_alias_in_exports_test() ->
+    ?assertEqual(ok, ok("type alias Row = List(Int)\n"
+                        "export fn first(r : Row) : Int = 0\n"
+                        "export type Grid = Grid(rows : List(Row))\n"
+                        "export type alias Rows = List(Row)\n")),
+    ?assertEqual({"Row is exported and its type names Cell, which this module keeps private",
+                  "export Cell, or export it as `export abstract type Cell` so that its"
+                  " constructors stay private"},
+                 refusal_and_help("type Cell = Cell(Int)\nexport type alias Row = List(Cell)\n")).
+
+%% report §11.1, §11.5, §4.2: the interface carries each exported alias, its
+%% body with each alias it names expanded, and the names of the private
+%% aliases and types and of the constructors of each private type it does
+%% not carry, by which a dependent refuses them as private, with the help
+%% that exports each; an exported alias is used as its expansion
+private_alias_named_by_a_dependent_test() ->
+    {ok, _, Interface, _} =
+        ern_typecheck:check_string(['Plain'],
+                                   "type alias Mat3 = List(Int)\n"
+                                   "type alias Hidden = Int\n"
+                                   "type Secret = Secret(Int)\n"
+                                   "foreign type Handle\n"
+                                   "export type alias Pair(a) = #(a, a)\n"
+                                   "export type alias Rows = List(Pair(Mat3))\n"
+                                   "export fn size(rows : Mat3) : Int = List.size(rows)\n"),
+    #interface{aliases = #{['Plain', 'Rows'] := #alias_info{body = Rows}} = Aliases,
+               private_names = PrivateNames} = Interface,
+    ?assertEqual([['Plain', 'Pair'], ['Plain', 'Rows']], lists:sort(maps:keys(Aliases))),
+    ?assertEqual({tcon, ['List'], [{ttuple, [{tcon, ['List'], [{tcon, ['Int'], []}]},
+                                             {tcon, ['List'], [{tcon, ['Int'], []}]}]}]},
+                 Rows),
+    ?assertEqual(#{{type, ['Plain', 'Mat3']} => alias, {type, ['Plain', 'Hidden']} => alias,
+                   {type, ['Plain', 'Secret']} => type, {type, ['Plain', 'Handle']} => foreign,
+                   {constructor, ['Plain', 'Secret']} => ['Plain', 'Secret']},
+                 PrivateNames),
+    Against = fun(Text) -> refusal_and_help_against([Interface], Text) end,
+    ?assertEqual({"Plain.Mat3 is an alias Plain keeps private",
+                  "`export type alias Mat3` in Plain exports it"},
+                 Against("fn f(m : Plain.Mat3) : Int = 1\n")),
+    ?assertEqual({"Plain.Secret is a type Plain keeps private",
+                  "`export type Secret` in Plain exports it"},
+                 Against("fn f(s : Plain.Secret) : Int = 1\n")),
+    %% report §11.5: a private foreign type's help writes `export foreign
+    %% type`, carried by its name alone and carried whole alike, and so does
+    %% the refusal of a field selected of a value of one
+    ?assertEqual({"Plain.Handle is a type Plain keeps private",
+                  "`export foreign type Handle` in Plain exports it"},
+                 Against("fn f(h : Plain.Handle) : Int = 1\n")),
+    {ok, _, Carrying, _} =
+        ern_typecheck:check_string(['Plain'],
+                                   "foreign type Handle\n"
+                                   "export fn wait() : Unit receiving Handle ="
+                                   " receive { _ -> Unit }\n"),
+    ?assertMatch(#interface{private_types = #{['Plain', 'Handle'] := _}}, Carrying),
+    ?assertEqual({"Plain.Handle is a type Plain keeps private",
+                  "`export foreign type Handle` in Plain exports it"},
+                 refusal_and_help_against([Carrying], "fn f(h : Plain.Handle) : Int = 1\n")),
+    ?assertEqual({"Plain.Handle is a type Plain keeps private, and its fields are its module's"
+                  " alone", "`export foreign type Handle` in Plain exports it"},
+                 refusal_and_help_against([Carrying],
+                                          "fn f() = { Plain.wait(); receive { h -> h.x } }\n")),
+    ?assertEqual({"Plain.Secret is a constructor of Plain.Secret, a type Plain keeps private",
+                  "`export type Secret` in Plain exports it"},
+                 Against("fn f() : Int = { let _ = Plain.Secret(1); 1 }\n")),
+    {ok, Declarations} = ern_parser:parse_string("export fn g(p : Plain.Pair(String)) :"
+                                                 " Plain.Rows = []\n"),
+    {ok, _, #interface{values = #{['M', g] := Scheme}}, Env} =
+        ern_typecheck:check(['M'], Declarations, [Interface]),
+    ?assertEqual("(#(String, String)) -> List(#(List(Int), List(Int)))",
+                 ern_types:format_scheme(Scheme, ern_typecheck:type_state(Env))).

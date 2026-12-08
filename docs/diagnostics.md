@@ -411,6 +411,19 @@ example.ern:1:10: expected `type` after `abstract`
   |          ^^
 ```
 
+### `derives` after an alias's body (§3.12)
+
+```ernest-rejected
+type alias Mat3 = Int derives compare
+```
+
+```console
+$ ern build example.ern
+example.ern:1:23: `derives` follows a type's constructors, and the alias Mat3 has none
+1 | type alias Mat3 = Int derives compare
+  |                       ^^^^^^^
+```
+
 ### A type member without its name (§4.2)
 
 ```ernest-rejected
@@ -1233,6 +1246,22 @@ example.ern:1:10: Optional takes 1 type argument, not 2
   |          ^^^^^^^^^^^^^^^^^^
 ```
 
+### An alias given the wrong number of arguments (§3.12)
+
+```ernest-rejected
+type alias Pair(a) = #(a, a)
+
+fn f(p : Pair) : Int = 0
+```
+
+```console
+$ ern build example.ern
+example.ern:3:10: Pair takes 1 type argument, not 0
+2 |
+3 | fn f(p : Pair) : Int = 0
+  |          ^^^^
+```
+
 ### A type nothing declares (§3)
 
 ```ernest-rejected
@@ -1271,6 +1300,46 @@ example.ern:1:10: Supervisor.WatcherMsg is a type Supervisor keeps private
 1 | fn f(x : Supervisor.WatcherMsg) : Int = 0
   |          ^^^^^^^^^^^^^^^^^^^^^
   | = help: `export type WatcherMsg` in Supervisor exports it
+```
+
+### An alias another module keeps private (§3.12, §11.5)
+
+```ernest
+// plain.ern
+type alias Mat3 = List(Int)
+
+export fn size(rows : Mat3) : Int = List.size(rows)
+```
+
+```console
+$ ern build plain.ern
+$ ern shell plain.erc
+Ernest 0.14.0, session 1. :help for help.
+> fn f(m : Plain.Mat3) : Int = 0
+input 1:1:10: Plain.Mat3 is an alias Plain keeps private
+1 | fn f(m : Plain.Mat3) : Int = 0
+  |          ^^^^^^^^^^
+  | = help: `export type alias Mat3` in Plain exports it
+```
+
+### A constructor of a private type that no export names (§4.2, §11.5)
+
+```ernest
+// plain.ern
+type Secret = Secret(Int)
+
+export fn one() : Int = 1
+```
+
+```console
+$ ern build plain.ern
+$ ern shell plain.erc
+Ernest 0.14.0, session 1. :help for help.
+> Plain.Secret(1)
+input 1:1:1: Plain.Secret is a constructor of Plain.Secret, a type Plain keeps private
+1 | Plain.Secret(1)
+  | ^^^^^^^^^^^^^^^
+  | = help: `export type Secret` in Plain exports it
 ```
 
 ### A function another module keeps private (§4.2, §11.5)
@@ -1327,6 +1396,19 @@ example.ern:1:6: Prelude names the prelude, and a type may not take it
   |      ^^^^^^^
 ```
 
+### An alias named `Prelude` (§4.2, §3.12)
+
+```ernest-rejected
+type alias Prelude = Int
+```
+
+```console
+$ ern build example.ern
+example.ern:1:12: Prelude names the prelude, and an alias may not take it
+1 | type alias Prelude = Int
+  |            ^^^^^^^
+```
+
 ### A type declared twice (§4.3)
 
 ```ernest-rejected
@@ -1368,7 +1450,7 @@ $ ern build example.ern
 example.ern:1:13: constructor String is named as the type String
 1 | type Word = String
   |             ^^^^^^
-  | = help: there are no type aliases; a type that holds a String is written `type Word = Word(String)`
+  | = help: a name for String is written `type alias Word = String`, and a new type that holds one `type Word = Word(String)`
 ```
 
 ### A type that holds a prelude type (§3.1)
@@ -1382,7 +1464,7 @@ $ ern build example.ern
 example.ern:1:14: constructor List is named as the type List
 1 | type Names = List(String)
   |              ^^^^^^^^^^^^
-  | = help: there are no type aliases; a type that holds a List(String) is written `type Names = Names(List(String))`
+  | = help: a name for List(String) is written `type alias Names = List(String)`, and a new type that holds one `type Names = Names(List(String))`
 ```
 
 ### A constructor named as the prelude's type (§3.1, §2.3)
@@ -1397,6 +1479,23 @@ example.ern:1:16: constructor Down is named as the type Down
 1 | type Failure = Down(String)
   |                ^^^^^^^^^^^^
   | = help: rename the constructor; Down is the prelude's type
+```
+
+### A constructor named as an alias (§3.1, §3.12)
+
+```ernest-rejected
+type alias Names = List(String)
+
+type Wrap = Names
+```
+
+```console
+$ ern build example.ern
+example.ern:3:13: constructor Names is named as the alias Names
+2 |
+3 | type Wrap = Names
+  |             ^^^^^
+  | = help: a name for Names is written `type alias Wrap = Names`, and a new type that holds one `type Wrap = Wrap(Names)`
 ```
 
 ### A constructor named as another type of the module (§3.1)
@@ -1483,7 +1582,67 @@ $ ern build example.ern
 example.ern:1:16: type variable a is not a parameter of Box
 1 | type Box = Box(a)
   |                ^
-  | = help: `type Box(a)` declares it
+  | = help: `type Box(a) = ...` declares it
+```
+
+### A type variable that is no parameter of an alias (§3.12)
+
+```ernest-rejected
+type alias Items = List(a)
+```
+
+```console
+$ ern build example.ern
+example.ern:1:25: type variable a is not a parameter of Items
+1 | type alias Items = List(a)
+  |                         ^
+  | = help: `type alias Items(a) = ...` declares it
+```
+
+### An alias that names itself (§3.12)
+
+```ernest-rejected
+type alias Tree = List(Tree)
+```
+
+```console
+$ ern build example.ern
+example.ern:1:24: the alias Tree names itself
+1 | type alias Tree = List(Tree)
+  |                        ^^^^
+  | = help: a type that holds itself has a constructor, `type Tree = Tree(List(Tree))`
+```
+
+### Aliases that name one another (§3.12)
+
+```ernest-rejected
+type alias A = List(B)
+
+type alias B = C
+
+type alias C = A
+```
+
+```console
+$ ern build example.ern
+example.ern:1:21: the alias A names itself through B and C
+1 | type alias A = List(B)
+  |                     ^
+  | = help: a type that holds itself has a constructor, `type A = A(List(B))`
+```
+
+### An alias's parameter that its body does not name (§3.12)
+
+```ernest-rejected
+type alias Tagged(t) = Float
+```
+
+```console
+$ ern build example.ern
+example.ern:1:19: the parameter t of Tagged occurs nowhere in its body
+1 | type alias Tagged(t) = Float
+  |                   ^
+  | = help: a parameter that only tells two types apart is a type's, `type Tagged(t) = Tagged(Float)`
 ```
 
 ### A value of a type's previous version at the prompt (§11.2, §8.7)
@@ -1536,6 +1695,25 @@ example.ern:1:33: Flip is named at (b, a) in its own fields, and a type of a rec
 1 | type Flip(a, b) = End(a) | Turn(Flip(b, a))
   |                                 ^^^^^^^^^^
   | = help: write `Flip(a, b)`
+```
+
+### A recursive type named at other than its parameters through an alias (§3.9, §3.12)
+
+```ernest-rejected
+type Tree(a) = Leaf(a) | Node(Forest)
+
+type alias Forest = List(Tree(Int))
+```
+
+```console
+$ ern build example.ern
+example.ern:1:31: Tree is named at Int in its own fields, and a type of a recursive group is named in its fields at the declaring type's parameters alone
+1 | type Tree(a) = Leaf(a) | Node(Forest)
+  |                               ^^^^^^
+...
+3 | type alias Forest = List(Tree(Int))
+  |                          --------- named here, in the body of Forest
+  | = help: write `Tree(a)`
 ```
 
 ## Declarations (report §4)
@@ -1633,6 +1811,25 @@ $ ern build example.ern
 example.ern:1:4: Color is not a type declared in this module
 1 | fn Color.negate(n : Int) : Int = n
   |    ^^^^^^^^^^^^
+```
+
+### A member of an alias (§3.12, §4.5)
+
+```ernest-rejected
+type Vec = Vec(Int)
+
+type alias V = Vec
+
+fn V.+(a : V, b : V) : V = a
+```
+
+```console
+$ ern build example.ern
+example.ern:5:4: V is an alias, and takes no member
+4 |
+5 | fn V.+(a : V, b : V) : V = a
+  |    ^^^
+  | = help: declare it on the type, `fn Vec.+`
 ```
 
 ### A member whose Erlang name the host cannot hold (§11.1)
@@ -1817,6 +2014,28 @@ example.ern:1:24: k receives nothing, and `receiving m` names no parameter's mai
 1 | fn k() : Int receiving m = 5
   |                        ^
   | = help: write k's type without `receiving`
+```
+
+### A `receiving` in an alias's expansion (§3.12, §11.5)
+
+```ernest-rejected
+type Msg = Go
+
+type alias Handler = (Int) -> Int receiving Msg
+
+fn f() : Handler =
+    receive { Go -> fn(n : Int) = n }
+```
+
+```console
+$ ern build example.ern
+example.ern:6:5: `receive` needs a mailbox, and f receives nothing
+4 |
+5 | fn f() : Handler =
+  |          ------- the `receiving` is Handler's, and f receives nothing
+6 |     receive { Go -> fn(n : Int) = n }
+  |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  | = help: write `: Handler receiving Msg`
 ```
 
 ### `receiving m` on a lambda that receives nothing (§4.5)
@@ -2071,6 +2290,23 @@ example.ern:4:13: unknown constructor Quiet
   | = help: Quiet is a type with no constructor; a type of one value is declared `type Quiet = Quiet`
 ```
 
+### An alias named as a value (§3.12)
+
+```ernest-rejected
+type alias Point = #(Int, Int)
+
+fn origin() : Point = Point(#(0, 0))
+```
+
+```console
+$ ern build example.ern
+example.ern:3:23: unknown constructor Point
+2 |
+3 | fn origin() : Point = Point(#(0, 0))
+  |                       ^^^^^^^^^^^^^^
+  | = help: Point is an alias of #(Int, Int), and has no constructor
+```
+
 ### The prelude's `Never` named as a pattern (§3.5)
 
 ```ernest-rejected
@@ -2249,6 +2485,20 @@ example.ern:1:8: Quiet has no constructor for `abstract` to hide
   | = help: write `export type Quiet`
 ```
 
+### An abstract alias (§3.12, §4.4)
+
+```ernest-rejected
+export abstract type alias Mat3 = Int
+```
+
+```console
+$ ern build example.ern
+example.ern:1:8: Mat3 is an alias, which has no constructor for `abstract` to hide
+1 | export abstract type alias Mat3 = Int
+  |        ^^^^^^^^
+  | = help: a type that hides what it holds has a constructor, `export abstract type Mat3 = Mat3(...)`
+```
+
 ### A private type in an exported signature (§4.2)
 
 ```ernest-rejected
@@ -2281,6 +2531,23 @@ example.ern:3:8: f is exported and its type names Quiet, which this module keeps
 3 | export fn f(q : Quiet) : Int = 1
   |        ^^^^^^^^^^^^^^^^^^^^^^^^^
   | = help: export Quiet
+```
+
+### An exported alias that names a private type (§4.2, §3.12)
+
+```ernest-rejected
+type Cell = Cell(Int)
+
+export type alias Row = List(Cell)
+```
+
+```console
+$ ern build example.ern
+example.ern:3:8: Row is exported and its type names Cell, which this module keeps private
+2 |
+3 | export type alias Row = List(Cell)
+  |        ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  | = help: export Cell, or export it as `export abstract type Cell` so that its constructors stay private
 ```
 
 ### A module's own name written qualified where nothing hides it (§4.2)

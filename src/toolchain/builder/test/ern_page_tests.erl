@@ -35,6 +35,20 @@ no_constructor_page_test() ->
                   <<"```ernest\nMap(k=, v)\n```">>, <<"```ernest\ntype Never\n```">>]],
     ?assertEqual(nomatch, binary:match(Prelude, <<"type Int">>)).
 
+%% report §11.4, §3.12: an alias's code block is the alias whole, an alias
+%% its body names written as its expansion
+alias_page_test() ->
+    Source = "/// A pair.\nexport type alias Pair(a) = #(a, a)\n\n"
+             "/// Pairs.\nexport type alias Pairs = List(Pair(Int))\n",
+    {ok, Typed, Interface, Env} = ern_typecheck:check_string(['M'], Source),
+    {ok, _, Beam} = ern_compile:compile(['M'], Typed, Interface, Env),
+    [begin
+         {ok, Page} = ern_page:declaration(Beam, Name, entry),
+         ?assertMatch({_, _}, binary:match(unicode:characters_to_binary(Page), Block))
+     end || {Name, Block} <- [{<<"Pair">>, <<"```ernest\ntype alias Pair(a) = #(a, a)\n```">>},
+                              {<<"Pairs">>,
+                               <<"```ernest\ntype alias Pairs = List(#(Int, Int))\n```">>}]].
+
 %% Appendix E.0 shape rule 6, report §11.4: a doc block's `since` line is
 %% its whole last line, and a sentence that ends in "since" and a number
 %% is text. A regression test: "The seconds elapsed since 1970" was read

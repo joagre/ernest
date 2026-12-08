@@ -112,6 +112,141 @@ foreign_type_listed() ->
                 {60, 90}),
     lacks(Bytes, <<"foreign type Int">>).
 
+%% report §3.12, §11.2: an alias at the prompt. `type alias P` is no whole
+%% input, and the line after it finishes it. A declared alias is printed
+%% with `type alias` and its name, in `:bindings` too, and a printed type
+%% writes the expansion (§11.5). An alias the session declares again
+%% stands for its new body in later inputs, and an earlier input keeps the
+%% type it had; a type a later input declares again leaves an alias naming
+%% the one it named. `abstract` on an alias is refused, its help without
+%% `export`; an alias named as a value is an unknown constructor with the
+%% alias's help; an alias takes no member; and `:doc` writes the alias
+%% whole (§11.4)
+alias_at_the_prompt_test_() ->
+    ern_harness:counted_test({waits, 1}, fun alias_at_the_prompt/0).
+
+alias_at_the_prompt() ->
+    {0, Output} = line_session(["type alias Pair(a) = #(a, a)\n",
+                                "type alias P\n= Int\n",
+                                "let x : Pair(Int) = #(1, 2)\n",
+                                "fn f(p : Pair(String)) : P = 1\n",
+                                ":bindings\n",
+                                "type alias P = String\n",
+                                "fn g(s : P) : P = s\n",
+                                ":type f\n",
+                                "type T = A | B\n",
+                                "type alias U = T\n",
+                                "type T = C\n",
+                                "fn h(u : U) : U = u\n",
+                                "abstract type alias Q = Int\n",
+                                "P(1)\n",
+                                "fn Pair.+(a : Pair(Int), b : Pair(Int)) : Pair(Int) = a\n",
+                                "/// Two of one.\n", "type alias Two(a) = #(a, a)\n",
+                                ":doc Two\n"]),
+    has(Output, <<"> type alias Pair\n"
+                  "> ... type alias P\n"
+                  "> x : #(Int, Int)\n"
+                  "> f : (#(String, String)) -> Int\n"
+                  "> type alias P\ntype alias Pair\nf : (#(String, String)) -> Int\n"
+                  "x : #(Int, Int)\n">>),
+    has(Output, <<"> g : (String) -> String\n"
+                  "> f : (#(String, String)) -> Int\n">>),
+    has(Output, <<"> h : ($Input9.T) -> $Input9.T\n">>),
+    has(Output, <<"input 13:1:1: Q is an alias, which has no constructor for `abstract` to"
+                  " hide\n">>),
+    has(Output, <<"  | = help: a type that hides what it holds has a constructor,"
+                  " `abstract type Q = Q(...)`\n">>),
+    has(Output, <<"input 14:1:1: unknown constructor P\n">>),
+    has(Output, <<"  | = help: P is an alias of String, and has no constructor\n">>),
+    has(Output, <<"input 15:1:4: Pair is an alias, and takes no member\n">>),
+    has(Output, <<"\n    type alias Two(a) = #(a, a)\n\nTwo of one.\n">>).
+
+%% report §11.2: completion offers an alias where a type stands, and lists
+%% a lone one with `type alias`
+alias_listed_test_() ->
+    ern_harness:counted_test({waits, 5}, fun alias_listed/0).
+
+alias_listed() ->
+    Bytes = pty(alone("../bin/ern shell"),
+                [{expect, "> "},
+                 {send, hex("type alias Pairing(a) = #(a, a)\r")},
+                 %% inputs run in order: the answer to `1` comes once the
+                 %% declaration has run, which its echo does not show
+                 {send, hex("1\r")},
+                 {expect, "1 : Int"},
+                 {expect, "> "},
+                 {send, hex("let x : Pairi") ++ "09"},
+                 {expect, "type alias Pairing"},
+                 {send, "03"},
+                 {send, "04"}],
+                {60, 90}),
+    has(Bytes, <<"let x : Pairing">>).
+
+%% report §3.12, §11.2, §11.5: at the prompt, an alias a loaded module
+%% keeps private is refused as private, with the help that exports it, and
+%% so are a private type that no exported declaration names, which the
+%% interface does not carry, and its constructor; an exported alias over
+%% the module's exported type stands for its expansion
+private_alias_at_the_prompt_test_() ->
+    ern_harness:counted_test({waits, 1}, fun private_alias_at_the_prompt/0).
+
+private_alias_at_the_prompt() ->
+    Dir = ern_helpers:tmp("ern_private_alias_"),
+    ok = file:write_file(filename:join(Dir, "plain.ern"),
+                         ["type alias Mat3 = List(Int)\n", "type Secret = Secret(Int)\n",
+                          "export type Msg = Inc | Get\n",
+                          "export type alias Msgs = List(Msg)\n",
+                          "export fn size(rows : Mat3) : Int = List.size(rows)\n"]),
+    {0, Output} = source_root_session(Dir, [":load Plain\n", "fn a(m : Plain.Mat3) : Int = 1\n",
+                                            "fn b(s : Plain.Secret) : Int = 1\n",
+                                            "Plain.Secret(1)\n",
+                                            "let ms : Plain.Msgs = [Plain.Inc]\n",
+                                            ":type Plain.size\n"]),
+    has(Output, <<":1:10: Plain.Mat3 is an alias Plain keeps private\n">>),
+    has(Output, <<"  | = help: `export type alias Mat3` in Plain exports it\n">>),
+    has(Output, <<":1:10: Plain.Secret is a type Plain keeps private\n">>),
+    has(Output, <<"  | = help: `export type Secret` in Plain exports it\n">>),
+    has(Output, <<":1:1: Plain.Secret is a constructor of Plain.Secret, a type Plain keeps"
+                  " private\n">>),
+    has(Output, <<"> ms : List(Plain.Msg)\n">>),
+    has(Output, <<"> Plain.size : (List(Int)) -> Int\n">>).
+
+%% report §3.12, §11.2: `:reload` compiles again an alias of the session
+%% whose expansion names a type the reload changes, a declaration that
+%% names an alias whose body the reload changes, and an alias and a
+%% declaration that name an alias the reload compiles again, each against
+%% the new versions; a declaration that names none of them is not
+reload_through_aliases_test_() ->
+    ern_harness:counted_test({waits, 1}, fun reload_through_aliases/0).
+
+reload_through_aliases() ->
+    Dir = ern_helpers:tmp("ern_reload_aliases_"),
+    Counter = fun(Changed) ->
+                      ["export type Msg = Inc | Get", [" | Reset" || Changed], "\n",
+                       "export type alias Pair = #(Int, ", [case Changed of
+                                                                 true -> "String";
+                                                                 false -> "Int"
+                                                             end], ")\n"]
+              end,
+    ok = file:write_file(filename:join(Dir, "counter.ern"), Counter(false)),
+    {0, Output} = source_root_session(Dir, [":load Counter\n",
+                                            "type alias M = Counter.Msg\n",
+                                            "fn two(p : Counter.Pair) : Int = 2\n",
+                                            "type alias W = M\n",
+                                            "fn use(w : W) : Int = 1\n",
+                                            "fn plain(n : Int) : Int = n\n",
+                                            write_source(Dir, "counter.ern", Counter(true)),
+                                            ":reload\n",
+                                            ":type two\n",
+                                            ":type use\n",
+                                            "use(Counter.Reset)\n"]),
+    has(Output, <<"Counter, compiled again\ninput 2, compiled again\ninput 3, compiled again\n"
+                  "input 4, compiled again\ninput 5, compiled again\n">>),
+    lacks(Output, <<"input 6, compiled again">>),
+    has(Output, <<"> two : (#(Int, String)) -> Int\n"
+                  "> use : (Counter.Msg) -> Int\n"
+                  "> 1 : Int\n">>).
+
 %% report §11.2, §2.3: inside a call of a function whose name begins with
 %% `_`, `Shift-Tab` shows its signature; only a capital begins a
 %% constructor's name. A regression test: the callee was taken for a
@@ -215,7 +350,8 @@ browse_in_the_session_names() ->
 %% that derives compare, one its page lays out over two lines, an abstract
 %% type and a foreign type by their heads, an abstract type's ending in its
 %% `derives` (report §4.4), and a type with no constructor whole, with its
-%% parameters and without (report §3.5); and `:browse Prelude` the
+%% parameters and without (report §3.5), and an alias whole, an alias its
+%% body names written as its expansion (§3.12); and `:browse Prelude` the
 %% prelude's as its page writes them, `Optional`, `Down` and `Never` whole
 %% and a built-in type as §9.1 and §9.2 list it, `Int` and `Map(k=, v)`. A
 %% regression test: each type was its name alone, `type Shapes.Shape`
@@ -234,15 +370,19 @@ browse_type_whole() ->
                          "export abstract type Pile(a) = Pile(List(a)) derives equality\n"
                          "export foreign type Handle(k=, v)\n"
                          "export type Quiet\n"
-                         "export type Void(a, b)\n"),
+                         "export type Void(a, b)\n"
+                         "export type alias Pair(a) = #(a, a)\n"
+                         "export type alias Points = List(Pair(Point))\n"),
     {0, Output} = source_root_session(Dir, ":load Shapes\n:browse Shapes\n:browse Prelude\n"),
     [has(Output, Said)
      || Said <- [<<"> type Shapes.Drawing(a) =\n"
                    "    Drawing(shapes : List(Shape), origin : Point, label : a, scale : Float,"
                    " hidden : Bool)\n"
                    "foreign type Shapes.Handle(k=, v)\n"
+                   "type alias Shapes.Pair(a) = #(a, a)\n"
                    "abstract type Shapes.Pile(a) derives equality\n"
                    "type Shapes.Point = Point(x : Int, y : Int) derives compare\n"
+                   "type alias Shapes.Points = List(#(Point, Point))\n"
                    "type Shapes.Quiet\n"
                    "type Shapes.Shape = Dot | Circle(Float) | Box(width : Float,"
                    " height : Float)\n"
@@ -4033,6 +4173,10 @@ needs_more_test() ->
     ?assert(ern_shell:needs_more(<<"1 +">>)),
     ?assert(ern_shell:needs_more(<<"fn f() =">>)),
     ?assert(ern_shell:needs_more(<<"type Shape = Dot |">>)),
+    %% report §3.12, §11.2: an alias's head alone is no whole input, as a
+    %% type's is (§3.5)
+    ?assert(ern_shell:needs_more(<<"type alias P">>)),
+    ?assertNot(ern_shell:needs_more(<<"type alias P = Int">>)),
     ?assert(ern_shell:needs_more(<<"`a raw string">>)),
     ?assertNot(ern_shell:needs_more(<<"1 + 2">>)),
     ?assertNot(ern_shell:needs_more(<<"fn f() = 1">>)),

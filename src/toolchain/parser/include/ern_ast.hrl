@@ -36,9 +36,14 @@
 %% which the checker refuses (report §3.1, §3.5)
 -record(field, {span, doc, name, annotation}).
 
+-record(alias_declaration, {span, doc, export = false, name, params = [], body, param_spans = [],
+                            name_span}).
+%% A type alias, `type alias Name(a) = Type` (report §3.12): body, the type
+%% its name stands for; param_spans and name_span, as a type declaration's
+
 -record(abstract_declaration, {span, doc, export = false, declaration}).
 %% declaration: the #type_declaration{} whose constructors its module keeps
-%% (report §4.4)
+%% (report §4.4), or the #alias_declaration{} the checker refuses (§11.5)
 
 -record(fn_declaration, {span, doc, export = false, member_of, name, params, result_type, effect,
                          requirement = [], body, scheme, name_span}).

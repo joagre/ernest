@@ -12,6 +12,8 @@ Outside its module an abstract type is without equality unless its declaration e
 
 At the prompt, in line mode and in a startup file, `type T` is a whole input, a type with no constructor, and no longer waits for a line that opens with `=`. The line `= A | B` after it is refused, ``expected an expression instead of `=` ``, with the help ``an input ends with its line; write the `=` at the end of the line before it``, where the two lines declared a type of two constructors. A source file reads them as one declaration, as before.
 
+`type Word = String` is refused as before, and its help writes the alias and the wrapper, ``a name for String is written `type alias Word = String`, and a new type that holds one `type Word = Word(String)` ``, where it said there are no type aliases. A dependent that names a private type no exported declaration names, or its constructor, is refused as private, `Plain.Hidden is a type Plain keeps private`, where the type was unknown. `alias` stays an identifier everywhere but after `type`, so no program stops building.
+
 What changed:
 
 ### The language and the report
@@ -24,6 +26,8 @@ What changed:
 - Another module's abstract type without equality unless its declaration ends in `derives equality` or `derives compare`, and a type that holds one without it, at `==`, `!=` and the equality constraint, where each compared the representation: §3.10, §4.4.
 - `derives equality` on an abstract type, which gives it no member, refused on a type that is not abstract and over a field no other module could compare: §3.5, §4.4.
 - A `type` declaration without `=`, a type with no constructor and no value, `type Quiet` and `type Void(a, b)`, which has no selector, derives nothing and takes no `abstract`: §3.5, §4.3, §4.4, Appendix A.
+- A type alias, `type alias Pair(a) = #(a, a)`, a name for its expansion, which every rule reads, with no hash, no member and no constructor; a type recursive through one as through its expansion: §3.12, §3.9, §4.5, Appendix A, Appendix H.
+- A private alias standing in an exported declaration's type, an exported type's fields and an exported alias's body as its expansion: §4.2.
 - The prelude's `Never` declared, `type Never`, where it was built in, and the rules that rested on its having no value holding of every type with no constructor: a `receive` in a body receiving one refused, a call of a name whose result is one known never to return, and the foreign boundary taking no value of one and passing an address at one that foreign code was never given: §3.7, §5.2, §6.8, §8.4, §9.3.
 
 ### The toolchain and the shell
@@ -41,6 +45,15 @@ What changed:
 - An input that opens with `=`, at the prompt, in line mode and in a startup file, refused with the help ``an input ends with its line; write the `=` at the end of the line before it``: §11.2.
 - A type with no constructor named as a value or as a pattern refused as an unknown constructor with a help, ``Quiet is a type with no constructor; a type of one value is declared `type Quiet = Quiet` `` for the module's or the session's, and `Never is a type with no constructor, and has no value` for any other: §3.5, §11.5.
 - The help for two types of a recursive group that take different numbers of parameters writing ``declare `type Forest(a) = ...` ``, where it wrote ``declare `type Forest(a)` ``, which now declares a type of its own: §3.9.
+- A printed type writing an alias as its expansion, in a diagnostic, at the prompt and in `ern doc`, and an alias's own declaration whole there, `type alias Pair(a) = #(a, a)`: §11.2, §11.4, §11.5.
+- The refusals of an alias, each at its place: one that names itself, `the alias Tree names itself`, a parameter its body does not name, `abstract` on one, `derives` after its body, a member of one, and one named as a value, each with the help that writes the fix: §11.5.
+- A private alias, a private type that no exported declaration names, and that type's constructor, named by a dependent or at the prompt, refused as private, `Plain.Mat3 is an alias Plain keeps private`, where the type and the constructor were unknown: §11.5.
+- The help of a private `foreign type` that another module or the prompt names, or a field selected of a value of one, writing `` `export foreign type Handle` in Plain exports it ``, where it wrote `` `export type Handle` ``, which declares a type with no constructor: §11.5.
+- The help of a constructor named as a type, `type Word = String`, writing the alias and the wrapper, and its rename naming `an alias` for an alias: §3.1.
+- A type written with another number of arguments than it takes named plain where the module or the session declares it, `Forest takes 0 type arguments, not 1`, where it was named qualified, and at the prompt by an internal name: §11.5.
+- The help for a type variable that is no parameter, in a type's fields or an alias's body, writing ``help: `type Box(a) = ...` declares it``, where it wrote `` `type Box(a)` ``, which now declares a type of its own, and the error standing at the variable: §3.9, §11.5.
+- At the prompt, `type alias P = Int` a whole input and `type alias P` none; an alias printed with `type alias` and its name, by `:bindings`, `:browse` and completion; and a reload compiling again an alias of the session whose expansion names a type it changes and a declaration that names an alias whose body it changes or that it compiles again: §11.2.
+- `ern format` laying out an alias's body after its `=` as a `let`'s: §11.6.
 
 ### The library
 

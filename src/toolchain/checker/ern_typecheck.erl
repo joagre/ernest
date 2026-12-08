@@ -26,7 +26,7 @@
          with_interfaces/2, lookup_type/2, identity/2, position/2, reach/2, ground_term/2, shim/2,
          global_scheme/2,
          is_provided/2, described_type/2, let_order/1, settled/2, declared_member/2,
-         foreign_implementation/1, spawned_position/1, to_string_scheme/1,
+         foreign_implementation/1, spawned_position/1, to_string_scheme/1, expanded/2,
          constructor_code/2, compare_ways/3, fields/2, declared_scheme/3, declared_referent/3,
          is_running_never/2,
          declaration_type/2, is_lone_result/1, is_top_let/2, is_foreign/2, declaration_scheme/2,
@@ -112,7 +112,18 @@
               private_values = #{}, back_end = #{}, foreign = #{}, uses = #{}, binder = none,
               definition_type, shortest = [], parameters = #{}, let_locals = #{},
               lambda_parameters = [], function, exported = [],
-              declared_params = #{}, local_fn_params = #{}, place = none, generalized = #{}}).
+              declared_params = #{}, local_fn_params = #{}, place = none, generalized = #{},
+              aliases = #{}, local_aliases = #{}, alias_bodies = #{}, private_names = #{}}).
+%% aliases: every alias in scope by its qualified name, the module's own,
+%% the session's and those the interfaces given export, an #alias_info{}
+%% (report §3.12); local_aliases: the module's own by their names, as
+%% local_types holds its types; alias_bodies: each of the module's own by
+%% its name, its parameters' names and its body as written, which a type
+%% of a recursive group named through it is found in (at_parameters/5)
+%%
+%% private_names: the names the interfaces given keep private and do not
+%% carry, by which a name of one is refused as private (report §11.5)
+%%
 %% place: report §5.2's place the call being checked stands in, a #place{},
 %% or none (never_returns/4, report §11.5)
 %%
@@ -362,8 +373,20 @@ checked(Namespace, Declarations, Interfaces, SessionScope, Prelude, Shortest, Fo
         host_names(Declarations),
         %% report §11.5: the code a diagnostic writes takes its forms from
         %% the start, an unknown type's help in a declaration's among it
+        %% report §11.2: a session type prints unqualified, except one a
+        %% later input has shadowed, which prints as the input that declared it
+        SessionTypes = maps:values(maps:get(types, SessionScope, #{})),
+        %% report §11.5: the module's types and aliases and the session's
+        %% print unqualified, and a prelude type one of them hides as
+        %% `Prelude.x`, in a declaration's error too (arity/5)
+        Shadows = hidden_prelude_types(own_type_names(Declarations)
+                                       ++ [lists:last(Session) || Session <- SessionTypes],
+                                       Seeded),
+        InputNames = maps:get(input_names, SessionScope, #{}),
+        Scoped = ern_types:set_scope(Namespace, SessionTypes, Shadows, InputNames,
+                                     ern_types:set_forms(Forms, Seeded#env.type_state)),
         Env = Seeded#env{session_scope = SessionScope, exported = exported(Declarations, Seeded),
-                         type_state = ern_types:set_forms(Forms, Seeded#env.type_state),
+                         type_state = Scoped,
                          declared_params = maps:merge(Seeded#env.declared_params,
                                                       declared_params(Declarations, Seeded))},
         one_clause(Declarations),
@@ -374,16 +397,7 @@ checked(Namespace, Declarations, Interfaces, SessionScope, Prelude, Shortest, Fo
         {Declared, TypeDiagnostics, Unconstructed} = declare_types(Declarations, Env),
         Env1 = Declared#env{unconstructed = [maps:get(Name, Declared#env.local_types)
                                              || Name := true <- Unconstructed]},
-        %% report §11.2: a session type prints unqualified, except one a
-        %% later input has shadowed, which prints as the input that declared it
-        SessionTypes = maps:values(maps:get(types, SessionScope, #{})),
-        %% report §11.5: the module's types and the session's print
-        %% unqualified, and a prelude type one of them hides as `Prelude.x`
-        Shadows = hidden_prelude_types(maps:keys(Env1#env.local_types)
-                                       ++ [lists:last(Session) || Session <- SessionTypes],
-                                       Env1),
-        TypeState1 = ern_types:set_scope(Namespace, SessionTypes, Shadows,
-                                         maps:get(input_names, SessionScope, #{}),
+        TypeState1 = ern_types:set_scope(Namespace, SessionTypes, Shadows, InputNames,
                                          effect_param_state(Env1)),
         Env2 = mark_abstract(Declarations, Env1#env{type_state = TypeState1}),
         %% report §4.4: `derives equality` that can give no module equality
@@ -424,11 +438,13 @@ hidden_notes(Declarations, Diagnostics, Seeded) ->
     {PreludeTypes, PreludeConstructors} = prelude_names(Seeded),
     PreludeValues = [QualifiedName || {[_] = QualifiedName, _, _, _} <- ern_prelude:values()],
     Types = [Name || #type_declaration{name = Name} <- declared_types(Declarations)],
+    Aliases = [Name || #alias_declaration{name = Name} <- Declarations],
     ConstructorNames = [Name || #type_declaration{constructors = Constructors}
                                     <- declared_types(Declarations),
                                 #constructor{name = Name} <- Constructors],
     Values = [Name || Declaration <- Declarations, Name <- top_value_name(Declaration)],
     Hidden = [{type, Name} || Name <- Types, lists:member([Name], PreludeTypes)]
+        ++ [{alias, Name} || Name <- Aliases, lists:member([Name], PreludeTypes)]
         ++ [{constructor, Name} || Name <- ConstructorNames,
                                    lists:member([Name], PreludeConstructors)]
         ++ [{value, Name} || Name <- Values, lists:member([Name], PreludeValues)],
@@ -441,7 +457,15 @@ hidden_notes(Declarations, Diagnostics, Seeded) ->
 
 declared_types(Declarations) ->
     [Declaration || #type_declaration{} = Declaration <- Declarations]
-        ++ [Declaration || #abstract_declaration{declaration = Declaration} <- Declarations].
+        ++ [Declaration || #abstract_declaration{declaration = #type_declaration{} = Declaration}
+                               <- Declarations].
+
+%% The names of the module's types, foreign types and aliases, which hide
+%% the prelude's types of their names (report §4.2, §3.12).
+own_type_names(Declarations) ->
+    [Name || #type_declaration{name = Name} <- declared_types(Declarations)]
+        ++ [Name || #foreign_type_declaration{name = Name} <- Declarations]
+        ++ [Name || #alias_declaration{name = Name} <- Declarations].
 
 top_value_name(#fn_declaration{member_of = undefined, name = Name}) -> [Name];
 top_value_name(#let_declaration{name = Name}) -> [Name];
@@ -451,7 +475,7 @@ top_value_name(_) -> [].
 %% Each unqualified use of a hidden name, its span and what it names.
 hidden_uses(Declarations, Hidden) ->
     Uses = fun Walk(#t_named{namespace = [], name = Name, span = Span} = Node) ->
-                   [{Span, type, Name} || lists:member({type, Name}, Hidden)]
+                   [{Span, Kind, Name} || Kind <- [type, alias], lists:member({Kind, Name}, Hidden)]
                        ++ Walk(Node#t_named.args);
                Walk(#e_constructor{namespace = [], name = Name, span = Span} = Node) ->
                    [{Span, constructor, Name} || lists:member({constructor, Name}, Hidden)]
@@ -537,39 +561,39 @@ declared_twice(Declarations) ->
                  [{ern_diagnostic:span(First), "first declared here"}], undefined)
     end.
 
-%% Report §3.1: there are no type aliases, so a type whose one constructor
-%% is named as a type in scope other than its own, `type Word = String`, is
-%% an error at the constructor, whose help says so; a type of more
-%% constructors may take a prelude name for one (§4.2). A type in scope is
-%% one the module declares, the session's at the shell's prompt (§11.2), or
-%% the prelude's.
+%% Report §3.1: a type whose one constructor is named as a type or an
+%% alias in scope other than its own, `type Word = String`, is an error at
+%% the constructor; a type of more constructors may take a prelude name for
+%% one (§4.2). A type or an alias in scope is one the module declares, the
+%% session's at the shell's prompt (§11.2), or the prelude's type.
 no_alias(Declarations, Env) ->
-    case [{TypeName, Constructor}
-          || #type_declaration{name = TypeName, constructors = [Constructor]}
+    case [{TypeName, Params, Constructor}
+          || #type_declaration{name = TypeName, params = Params, constructors = [Constructor]}
                  <- declared_types(Declarations),
              #constructor{name = Name} <- [Constructor],
              Name =/= TypeName, type_in_scope(Name, Declarations, Env) =/= none] of
         [] ->
             ok;
-        [{TypeName, #constructor{span = Span, name = Name, fields = Fields}} | _] ->
-            {Where, Count} = type_in_scope(Name, Declarations, Env),
-            %% report §3.1, §11.5: the help writes the wrapper where what is
-            %% written reads as that type, its positional fields as many as
-            %% the type's parameters; elsewhere the name is another type's,
-            %% and the constructor is renamed
+        [{TypeName, Params, #constructor{span = Span, name = Name, fields = Fields}} | _] ->
+            {Kind, Where, Count} = type_in_scope(Name, Declarations, Env),
+            %% report §3.1, §11.5: the help writes the alias and the wrapper
+            %% where what is written reads as that type or alias, its
+            %% positional fields as many as its parameters; elsewhere the
+            %% name is another's, and the constructor is renamed
+            Head = head_text(TypeName, Params),
             Help = case {Fields, Count} of
-                       {none, 0} -> alias_help(TypeName, atom_to_list(Name));
+                       {none, 0} -> alias_help(TypeName, Head, atom_to_list(Name));
                        {{positional, Type}, 1} ->
-                           alias_help(TypeName, atom_to_list(Name) ++ "("
-                                                ++ ern_ast:type_text(Type, written) ++ ")");
+                           alias_help(TypeName, Head, atom_to_list(Name) ++ "("
+                                      ++ ern_ast:type_text(Type, written) ++ ")");
                        {{positionals, Types, _}, Count} when length(Types) =:= Count ->
                            Applied = #t_named{written = [], name = Name, args = Types},
-                           alias_help(TypeName, ern_ast:type_text(Applied, written));
+                           alias_help(TypeName, Head, ern_ast:type_text(Applied, written));
                        _ -> "rename the constructor; " ++ atom_to_list(Name) ++ " is "
-                                ++ where_declared(Where)
+                                ++ where_declared(Kind, Where)
                    end,
-            fail(Span, "constructor " ++ atom_to_list(Name) ++ " is named as the type "
-                 ++ atom_to_list(Name), [], Help)
+            fail(Span, "constructor " ++ atom_to_list(Name) ++ " is named as the "
+                 ++ atom_to_list(Kind) ++ " " ++ atom_to_list(Name), [], Help)
     end.
 
 %% Report §3.5: a constructor has one positional field at most, so several,
@@ -596,6 +620,12 @@ one_positional_field(Declarations) ->
 %% exports every declaration and `export` adds nothing (§11.2), without
 %% `export`.
 abstract_without_constructor(Declarations, Namespace) ->
+    AtPrompt = lists:prefix("$", ern_namespace:text(Namespace)),
+    case [Declaration || #abstract_declaration{declaration = #alias_declaration{}} = Declaration
+                             <- Declarations] of
+        [] -> ok;
+        [Abstract | _] -> abstract_alias(Abstract, AtPrompt)
+    end,
     case [Declaration || #abstract_declaration{declaration = #type_declaration{constructors = []}}
                              = Declaration <- Declarations] of
         [] ->
@@ -604,7 +634,6 @@ abstract_without_constructor(Declarations, Namespace) ->
                                declaration = #type_declaration{name = Name, params = Params}}
          | _] ->
             Text = atom_to_list(Name),
-            AtPrompt = lists:prefix("$", ern_namespace:text(Namespace)),
             Written = [["export " || Export, not AtPrompt], "type ", Text,
                        [["(", lists:join(", ", [atom_to_list(Param) || Param <- Params]), ")"]
                         || Params =/= []]],
@@ -612,6 +641,30 @@ abstract_without_constructor(Declarations, Namespace) ->
                  Text ++ " has no constructor for `abstract` to hide", [],
                  lists:flatten(["write `", Written, "`"]))
     end.
+
+%% Report §3.12, §11.5: an alias has no constructor for `abstract` to hide,
+%% refused at the word, and its help writes a type whose one constructor
+%% holds what the alias names, `export` as the declaration writes it but at
+%% the prompt (§11.2).
+-spec abstract_alias(#abstract_declaration{}, boolean()) -> no_return().
+abstract_alias(#abstract_declaration{span = Span, export = Export,
+                                     declaration = #alias_declaration{name = Name,
+                                                                      params = Params}},
+               AtPrompt) ->
+    Text = atom_to_list(Name),
+    Written = [["export " || Export, not AtPrompt], "abstract type ", head_text(Name, Params),
+               " = ", Text, "(...)"],
+    fail(abstract_word(ern_diagnostic:span(Span)),
+         Text ++ " is an alias, which has no constructor for `abstract` to hide", [],
+         lists:flatten(["a type that hides what it holds has a constructor, `", Written, "`"])).
+
+%% A declaration's head as written, its name and its parameters,
+%% `Pair(a)`, or its name alone where it has none.
+head_text(Name, []) ->
+    atom_to_list(Name);
+head_text(Name, Params) ->
+    lists:flatten([atom_to_list(Name), "(", lists:join(", ", [atom_to_list(Param)
+                                                              || Param <- Params]), ")"]).
 
 %% Report §3.5: whether Type is a type with no constructor, a type declared
 %% with `type` and no `=`, the prelude's Never among them, another module's
@@ -631,20 +684,32 @@ is_no_constructor(Type, #env{type_state = TypeState, unconstructed = Unconstruct
             false
     end.
 
-%% Report §3.1, §11.2: where the type of a name in scope is declared, the
-%% module's own hiding the session's and the session's the prelude's, with
-%% the count of parameters it takes, undefined where its type is not at
-%% hand; none where no type of the name is in scope.
-type_in_scope(Name, Declarations, #env{types = Types} = Env) ->
-    Own = [length(Params) || #type_declaration{name = Declared, params = Params}
-                                 <- declared_types(Declarations), Declared =:= Name]
-        ++ [length(Params) || #foreign_type_declaration{name = Declared, params = Params}
-                                  <- Declarations, Declared =:= Name],
+%% Report §3.1, §11.2: a type or an alias of a name in scope, which it is,
+%% where it is declared, the module's own hiding the session's and the
+%% session's the prelude's, and the count of parameters it takes, undefined
+%% where it is not at hand; none where no type or alias of the name is in
+%% scope.
+type_in_scope(Name, Declarations, #env{types = Types, aliases = Aliases} = Env) ->
+    Own = [{type, length(Params)} || #type_declaration{name = Declared, params = Params}
+                                         <- declared_types(Declarations), Declared =:= Name]
+        ++ [{type, length(Params)} || #foreign_type_declaration{name = Declared, params = Params}
+                                          <- Declarations, Declared =:= Name]
+        ++ [{alias, length(Params)} || #alias_declaration{name = Declared, params = Params}
+                                           <- Declarations, Declared =:= Name],
     case {Own, session_name(types, Name, Env)} of
-        {[Count | _], _} -> {own, Count};
-        {[], {ok, QualifiedName}} -> {session, parameter_count(QualifiedName, Types)};
-        {[], error} when is_map_key([Name], Types) -> {prelude, parameter_count([Name], Types)};
-        {[], error} -> none
+        {[{Kind, Count} | _], _} ->
+            {Kind, own, Count};
+        {[], {ok, QualifiedName}} ->
+            case Aliases of
+                #{QualifiedName := #alias_info{params = Params}} ->
+                    {alias, session, length(Params)};
+                _ ->
+                    {type, session, parameter_count(QualifiedName, Types)}
+            end;
+        {[], error} when is_map_key([Name], Types) ->
+            {type, prelude, parameter_count([Name], Types)};
+        {[], error} ->
+            none
     end.
 
 parameter_count(QualifiedName, Types) ->
@@ -653,17 +718,19 @@ parameter_count(QualifiedName, Types) ->
         _ -> undefined
     end.
 
-where_declared(own) -> "a type this module declares";
-where_declared(session) -> "a type the session declares";
-where_declared(prelude) -> "the prelude's type".
+where_declared(type, own) -> "a type this module declares";
+where_declared(alias, own) -> "an alias this module declares";
+where_declared(type, session) -> "a type the session declares";
+where_declared(alias, session) -> "an alias the session declares";
+where_declared(type, prelude) -> "the prelude's type".
 
-%% Report §3.1, §11.5: the help writes the fix, the type that holds the
-%% other, Held, as written: there are no type aliases; a type that holds a
-%% String is written `type Word = Word(String)`.
-alias_help(TypeName, Held) ->
-    Type = atom_to_list(TypeName),
-    "there are no type aliases; a type that holds " ++ with_article(Held) ++ " is written `type "
-        ++ Type ++ " = " ++ Type ++ "(" ++ Held ++ ")`".
+%% Report §3.1, §11.5: the help writes the two fixes, the alias that names
+%% what is written, Held, and the type that holds it, each with the
+%% declaration's head, Head.
+alias_help(TypeName, Head, Held) ->
+    "a name for " ++ Held ++ " is written `type alias " ++ Head ++ " = " ++ Held
+        ++ "`, and a new type that holds one `type " ++ Head ++ " = " ++ atom_to_list(TypeName)
+        ++ "(" ++ Held ++ ")`".
 
 %% Report §11.1: the host holds a name of at most 255 characters, so a
 %% member whose Erlang function name, its type's name and its own joined by
@@ -721,6 +788,8 @@ declaration_names(#type_declaration{span = Span, name = Name, constructors = Con
 declaration_names(#abstract_declaration{declaration = TypeDeclaration}) ->
     declaration_names(TypeDeclaration);
 declaration_names(#foreign_type_declaration{span = Span, name = Name}) ->
+    [{type, Name, Span}];
+declaration_names(#alias_declaration{span = Span, name = Name}) ->
     [{type, Name, Span}];
 declaration_names(#fn_declaration{span = Span, member_of = MemberOf, name = Name}) ->
     [{value, {MemberOf, Name}, Span}];
@@ -861,7 +930,8 @@ seeded(Interfaces, Env) ->
 -spec without_interface(#interface{}, env()) -> env().
 without_interface(#interface{types = InterfaceTypes, values = Values, lets = Lets,
                              private_types = PrivateTypes, back_end = BackEnd,
-                             private_values = PrivateValues},
+                             private_values = PrivateValues, aliases = Aliases,
+                             private_names = PrivateNames},
                   #env{types = Types, globals = Globals, constructors = Constructors} = Env) ->
     Names = maps:keys(Values),
     ConstructorNames = [QualifiedName || #type_info{constructors = TypeConstructors}
@@ -873,6 +943,8 @@ without_interface(#interface{types = InterfaceTypes, values = Values, lets = Let
             constructors = maps:without(ConstructorNames, Constructors),
             private_types = maps:without(maps:keys(PrivateTypes), Env#env.private_types),
             private_values = maps:without(maps:keys(PrivateValues), Env#env.private_values),
+            aliases = maps:without(maps:keys(Aliases), Env#env.aliases),
+            private_names = maps:without(maps:keys(PrivateNames), Env#env.private_names),
             declared_params = maps:without(Names, Env#env.declared_params),
             back_end = maps:without(Names ++ maps:keys(BackEnd), Env#env.back_end),
             lets = maps:without(Names ++ Lets, Env#env.lets)}.
@@ -886,9 +958,13 @@ without_interface(#interface{types = InterfaceTypes, values = Values, lets = Let
 %% read such a type as a built-in one.
 every_type_declared(Interfaces, Env) ->
     Undeclared = [QualifiedName
-                  || #interface{types = InterfaceTypes, values = Values} <- Interfaces,
+                  || #interface{types = InterfaceTypes, values = Values, aliases = Aliases}
+                         <- Interfaces,
+                     Bodies <- [[Body || #alias_info{body = Body} <- maps:values(Aliases)]],
                      QualifiedName <- lists:usort(type_names({maps:values(Values),
-                                                              maps:values(InterfaceTypes)}, [])),
+                                                              maps:values(InterfaceTypes),
+                                                              Bodies},
+                                                             [])),
                      described_type(QualifiedName, Env) =:= undefined],
     case Undeclared of
         [] -> ok;
@@ -943,7 +1019,8 @@ with_interfaces(Interfaces, Env) ->
 
 add_interface(#interface{namespace = Namespace, types = InterfaceTypes, values = Values,
                          lets = Lets, private_types = PrivateTypes, back_end = BackEnd,
-                         private_values = PrivateValues, params = Params},
+                         private_values = PrivateValues, params = Params, aliases = Aliases,
+                         private_names = PrivateNames},
               #env{types = Types, globals = Globals} = Env) ->
     Constructors = maps:fold(fun(_, #type_info{constructors = TypeConstructors}, Acc) ->
                                  add_constructors(TypeConstructors, Acc)
@@ -952,6 +1029,8 @@ add_interface(#interface{namespace = Namespace, types = InterfaceTypes, values =
             constructors = Constructors,
             private_types = maps:merge(Env#env.private_types, PrivateTypes),
             private_values = maps:merge(Env#env.private_values, PrivateValues),
+            aliases = maps:merge(Env#env.aliases, Aliases),
+            private_names = maps:merge(Env#env.private_names, PrivateNames),
             declared_params = maps:merge(maps:without(maps:keys(Values),
                                                       Env#env.declared_params), Params),
             lets = maps:merge(maps:without(maps:keys(Values), Env#env.lets),
@@ -1023,27 +1102,16 @@ annotation_type(#t_var{name = Name}, AnnotationVariables, Env) ->
     end;
 annotation_type(#t_named{span = Span, namespace = Namespace, name = Name, args = Args},
                 AnnotationVariables, Env) ->
-    {QualifiedName, Arity} = lookup_type_name(Span, Namespace, Name, Env),
-    length(Args) =:= Arity orelse
-        fail(Span, io_lib:format("~s takes ~B type argument~s, not ~B",
-                                 [ern_namespace:text(QualifiedName), Arity, plural(Arity),
-                                  length(Args)])),
-    {ArgTypes, AnnotationVariables1, TypeState} = annotation_types(Args, AnnotationVariables, Env),
-    %% report §3.10, §4.7, §9.2: a parameter declared `k=` puts the
-    %% equality restriction on every variable of its argument, wherever the
-    %% type is written; an argument that holds a function or an address is
-    %% refused at the type's first operation, not here
-    Keys = case lookup_type(QualifiedName, Env) of
-               #type_info{equality = [_ | _] = Equality} ->
-                   [Arg || {Arg, true} <- lists:zip(ArgTypes, Equality)];
-               _ -> []
-           end,
-    Restricted = [{tvar, Id} || Key <- Keys,
-                                lacks_equality(Key, Env#env{type_state = TypeState}) =:= false,
-                                Id <- ern_types:free_variables(Key, TypeState)],
-    TypeState1 = lists:foldl(fun(Type, Acc) -> ern_types:add_restriction(Type, equality, Acc) end,
-                             TypeState, Restricted),
-    {{tcon, QualifiedName, ArgTypes}, AnnotationVariables1, TypeState1};
+    case lookup_type_name(Span, Namespace, Name, Env) of
+        {alias, QualifiedName, AliasInfo} ->
+            alias_type(Span, QualifiedName, AliasInfo, Args, AnnotationVariables, Env);
+        {QualifiedName, Arity} ->
+            arity(Span, QualifiedName, Arity, Args, Env),
+            {ArgTypes, AnnotationVariables1, TypeState} =
+                annotation_types(Args, AnnotationVariables, Env),
+            Type = {tcon, QualifiedName, ArgTypes},
+            {Type, AnnotationVariables1, keys_restricted(Type, Env#env{type_state = TypeState})}
+    end;
 annotation_type(#t_tuple{elements = Elements}, AnnotationVariables, Env) ->
     {Types, AnnotationVariables1, TypeState} = annotation_types(Elements, AnnotationVariables, Env),
     {{ttuple, Types}, AnnotationVariables1, TypeState};
@@ -1057,6 +1125,67 @@ annotation_type(#t_fn{params = Params, result_type = Result, effect = Effect},
         annotation_type(Effect, AnnotationVariables2, Env#env{type_state = TypeState2}),
     {{tfn, ParamTypes, EffectType, ResultType}, AnnotationVariables3, TypeState3}.
 
+%% Report §11.5: a type or an alias written with another number of
+%% arguments than it has parameters is refused at its name, printed as the
+%% module's scope prints it.
+arity(Span, QualifiedName, Arity, Args, #env{type_state = TypeState}) ->
+    length(Args) =:= Arity orelse
+        fail(Span, io_lib:format("~s takes ~B type argument~s, not ~B",
+                                 [ern_types:type_name_text(QualifiedName, TypeState), Arity,
+                                  plural(Arity), length(Args)])).
+
+%% Report §3.12: an alias written as a type is its expansion, its body with
+%% each argument in its parameter's place. An alias whose declaration has
+%% an error stands for a type a use draws no error of its own from (§11.5).
+alias_type(Span, QualifiedName, #alias_info{params = Params, body = Body}, Args,
+           AnnotationVariables, Env) ->
+    arity(Span, QualifiedName, length(Params), Args, Env),
+    {ArgTypes, AnnotationVariables1, TypeState} = annotation_types(Args, AnnotationVariables, Env),
+    case Body of
+        failed ->
+            {Variable, TypeState1} = ern_types:fresh(TypeState),
+            {Variable, AnnotationVariables1, ern_types:unknown_marked(Variable, TypeState1)};
+        _ ->
+            Expansion = expansion(Params, Body, ArgTypes),
+            {Expansion, AnnotationVariables1,
+             keys_restricted(Expansion, Env#env{type_state = TypeState})}
+    end.
+
+%% Report §3.12: an alias's body with each of its parameters' variables
+%% replaced by its argument.
+-spec expansion([ern_types:type()], ern_types:type(), [ern_types:type()]) -> ern_types:type().
+expansion(Params, Body, Args) ->
+    ern_types:replace_variables(Body, maps:from_list(lists:zip([Id || {tvar, Id} <- Params],
+                                                               Args))).
+
+%% Report §3.10, §4.7, §9.2: a parameter declared `k=` puts the equality
+%% restriction on every variable of its argument, wherever the type is
+%% written, an alias's expansion among them (§3.12); an argument that holds
+%% a function or an address is refused at the type's first operation, not
+%% here.
+keys_restricted({tcon, QualifiedName, Args}, Env) ->
+    TypeState = keys_restricted_all(Args, Env),
+    Keys = case lookup_type(QualifiedName, Env) of
+               #type_info{equality = [_ | _] = Equality} ->
+                   [Arg || {Arg, true} <- lists:zip(Args, Equality)];
+               _ -> []
+           end,
+    Restricted = [{tvar, Id} || Key <- Keys,
+                                lacks_equality(Key, Env#env{type_state = TypeState}) =:= false,
+                                Id <- ern_types:free_variables(Key, TypeState)],
+    lists:foldl(fun(Type, Acc) -> ern_types:add_restriction(Type, equality, Acc) end, TypeState,
+                Restricted);
+keys_restricted({ttuple, Elements}, Env) ->
+    keys_restricted_all(Elements, Env);
+keys_restricted({tfn, Params, Effect, Result}, Env) ->
+    keys_restricted_all([Effect, Result | Params], Env);
+keys_restricted(_, #env{type_state = TypeState}) ->
+    TypeState.
+
+keys_restricted_all(Types, Env) ->
+    lists:foldl(fun(Type, TypeState) -> keys_restricted(Type, Env#env{type_state = TypeState}) end,
+                Env#env.type_state, Types).
+
 annotation_types(Syntaxes, AnnotationVariables, Env) ->
     Step = fun(Syntax, {Acc, TypeStateAcc}) ->
                {Type, Acc1, TypeStateAcc1} =
@@ -1067,19 +1196,18 @@ annotation_types(Syntaxes, AnnotationVariables, Env) ->
         lists:mapfoldl(Step, {AnnotationVariables, Env#env.type_state}, Syntaxes),
     {Types, AnnotationVariables1, TypeState}.
 
-lookup_type_name(Span, [], Name, #env{local_types = LocalTypes, types = Types} = Env) ->
-    case LocalTypes of
-        #{Name := QualifiedName} ->
-            {QualifiedName, length((maps:get(QualifiedName, Types))#type_info.params)};
-        _ ->
-            case session_name(types, Name, Env) of
-                {ok, QualifiedName} ->
-                    {QualifiedName, length((maps:get(QualifiedName, Types))#type_info.params)};
-                error ->
-                    case Types of
-                        #{[Name] := #type_info{params = Params}} -> {[Name], length(Params)};
-                        _ -> fail(Span, "unknown type " ++ atom_to_list(Name))
-                    end
+%% Report §4.2, §3.12: the type or the alias a type name names, a type by
+%% its qualified name and the number of its parameters, an alias as {alias,
+%% QualifiedName, #alias_info{}}: unqualified, the module's own, then the
+%% session's at the prompt, then the prelude's.
+lookup_type_name(Span, [], Name, #env{types = Types} = Env) ->
+    case own_type_name(Name, Env) of
+        {ok, QualifiedName} ->
+            type_or_alias(QualifiedName, Env);
+        error ->
+            case Types of
+                #{[Name] := #type_info{params = Params}} -> {[Name], length(Params)};
+                _ -> fail(Span, "unknown type " ++ atom_to_list(Name))
             end
     end;
 lookup_type_name(Span, ['Prelude'], Name, #env{types = Types} = Env) ->
@@ -1093,29 +1221,71 @@ lookup_type_name(Span, ['Prelude'], Name, #env{types = Types} = Env) ->
     end;
 lookup_type_name(Span, ['Prelude' | _] = Namespace, Name, _Env) ->
     prelude_one(Span, Namespace, Name);
-lookup_type_name(Span, Namespace, Name, #env{types = Types} = Env) ->
+lookup_type_name(Span, Namespace, Name, #env{types = Types, aliases = Aliases} = Env) ->
     ernest_qualified(Span, "type", Namespace, Name, Env),
     QualifiedName = Namespace ++ [Name],
-    case Types of
-        #{QualifiedName := #type_info{params = Params}} -> {QualifiedName, length(Params)};
+    case {Types, Aliases} of
+        {#{QualifiedName := #type_info{params = Params}}, _} -> {QualifiedName, length(Params)};
+        {_, #{QualifiedName := AliasInfo}} -> {alias, QualifiedName, AliasInfo};
         _ -> unknown_type(Span, QualifiedName, Env)
     end.
 
+%% The qualified name of the type or the alias an unqualified type name
+%% names in the module or, at the prompt, in the session, or error.
+own_type_name(Name, #env{local_types = LocalTypes, local_aliases = LocalAliases} = Env) ->
+    case {LocalTypes, LocalAliases} of
+        {#{Name := QualifiedName}, _} -> {ok, QualifiedName};
+        {_, #{Name := QualifiedName}} -> {ok, QualifiedName};
+        _ -> session_name(types, Name, Env)
+    end.
+
+type_or_alias(QualifiedName, #env{types = Types, aliases = Aliases}) ->
+    case Aliases of
+        #{QualifiedName := AliasInfo} -> {alias, QualifiedName, AliasInfo};
+        _ -> {QualifiedName, length((maps:get(QualifiedName, Types))#type_info.params)}
+    end.
+
+%% The alias an unqualified name names in the module or the session, where
+%% it names one, or error.
+own_alias(Name, #env{aliases = Aliases} = Env) ->
+    case own_type_name(Name, Env) of
+        {ok, QualifiedName} when is_map_key(QualifiedName, Aliases) ->
+            {ok, maps:get(QualifiedName, Aliases)};
+        _ ->
+            error
+    end.
+
 %% Report §4.2, §11.5: a qualified type nothing declares is unknown, its
-%% namespace one the shell may offer to load; one another module keeps
-%% private, which that module's interface carries since an exported
-%% declaration names it (§11.1), is refused as private.
+%% namespace one the shell may offer to load; a type or an alias another
+%% module keeps private, which that module's interface carries whole since
+%% an exported declaration names it (§11.1) or carries by its name alone,
+%% is refused as private, with the help that writes its declaration's
+%% export, `export foreign type` for a foreign type.
 -spec unknown_type(ern_diagnostic:span(), [atom()], env()) -> no_return().
-unknown_type(Span, QualifiedName, #env{private_types = PrivateTypes} = Env) ->
-    case is_map_key(QualifiedName, PrivateTypes) of
-        true ->
-            Module = lists:droplast(QualifiedName),
-            fail(Span, ern_namespace:text(QualifiedName) ++ " is a type "
+unknown_type(Span, QualifiedName, #env{private_types = PrivateTypes,
+                                        private_names = PrivateNames} = Env) ->
+    Module = lists:droplast(QualifiedName),
+    Private = case {maps:get(QualifiedName, PrivateTypes, none),
+                    maps:get({type, QualifiedName}, PrivateNames, none)} of
+                  {#type_info{} = TypeInfo, _} -> {"a type", type_keyword(TypeInfo)};
+                  {none, foreign} -> {"a type", "foreign type"};
+                  {none, type} -> {"a type", "type"};
+                  {none, alias} -> {"an alias", "type alias"};
+                  {none, none} -> none
+              end,
+    case Private of
+        {Kind, Keyword} ->
+            fail(Span, ern_namespace:text(QualifiedName) ++ " is " ++ Kind ++ " "
                        ++ ern_namespace:text(Module) ++ " keeps private", [],
-                 export_help("type", QualifiedName, Module));
-        false ->
+                 export_help(Keyword, QualifiedName, Module));
+        none ->
             unknown(Span, "type", QualifiedName, Env)
     end.
+
+%% Report §11.5: the keyword that exports a type, `foreign type` for a
+%% foreign type's declaration.
+type_keyword(#type_info{foreign = true}) -> "foreign type";
+type_keyword(#type_info{}) -> "type".
 
 %% Report §11.5: the help of a refused private name writes its export in
 %% the module that declares it, `export fn start` in Plain.
@@ -1199,17 +1369,23 @@ described_type(QualifiedName, #env{types = Types, private_types = PrivateTypes})
 declare_types(Declarations, Env1) ->
     TypeDeclarations = [TypeDeclaration || Declaration <- Declarations,
                                            TypeDeclaration <- type_declaration_of(Declaration)],
+    AliasDeclarations = [Declaration || #alias_declaration{} = Declaration <- Declarations],
     %% pass one: names and arities, so recursive references resolve
     Env2 = lists:foldl(fun declare_type_name/2, Env1, TypeDeclarations),
     Env3 = lists:foldl(fun declare_foreign_type/2, Env2,
                        [Declaration || #foreign_type_declaration{} = Declaration <- Declarations]),
+    %% report §3.12: the aliases' names, then their bodies, each after the
+    %% aliases it names, so that a type's fields read each one's expansion
+    Named = lists:foldl(fun declare_alias_name/2, Env3, AliasDeclarations),
+    alias_errors(AliasDeclarations),
+    {WithAliases, AliasDiagnostics} = declare_aliases(AliasDeclarations, Named),
     %% pass two: constructors, a type of a recursive group named at another
     %% number of arguments than it takes helped by the group
-    Groups = recursive_groups(TypeDeclarations, Env3),
+    Groups = recursive_groups(TypeDeclarations, WithAliases),
     {Env4, Diagnostics, Constructed} =
         lists:foldl(fun(TypeDeclaration, Acc) ->
                         try_declare_constructors(TypeDeclaration, Groups, Acc)
-                    end, {Env3, [], []}, TypeDeclarations),
+                    end, {WithAliases, AliasDiagnostics, []}, TypeDeclarations),
     %% pass three: each recursive group's types named at their parameters,
     %% over the declarations whose constructors declared, so every name resolves
     GroupDiagnostics = check_recursive_groups(lists:reverse(Constructed), Env4),
@@ -1217,6 +1393,159 @@ declare_types(Declarations, Env1) ->
                                           <- TypeDeclarations,
                                       not lists:member(TypeDeclaration, Constructed)},
     {Env4, Diagnostics ++ GroupDiagnostics, Unconstructed}.
+
+%% Report §3.12, §4.2: an alias's name, which the module's type names share,
+%% and its parameters, distinct as a type's are.
+declare_alias_name(#alias_declaration{name_span = NameSpan, name = Name, params = Params,
+                                      param_spans = ParamSpans, body = Body}, Env) ->
+    not_prelude(NameSpan, Name, "an alias"),
+    distinct_parameters(Name, Params, ParamSpans),
+    Env#env{local_aliases = (Env#env.local_aliases)#{Name => Env#env.namespace ++ [Name]},
+            alias_bodies = (Env#env.alias_bodies)#{Name => {Params, Body}}}.
+
+%% Report §3.12, §11.5: an alias's parameter its body does not name, and an
+%% alias that names itself, are errors of what the module declares, each
+%% reported alone, the first in source order: a parameter at the
+%% parameter, and a cycle at the first of its aliases in source order, at
+%% the name in its body that leads into the cycle.
+alias_errors(AliasDeclarations) ->
+    Names = [Name || #alias_declaration{name = Name} <- AliasDeclarations],
+    Graph = digraph:new(),
+    try
+        lists:foreach(fun(Name) -> digraph:add_vertex(Graph, Name) end, Names),
+        lists:foreach(fun(#alias_declaration{name = Name, body = Body}) ->
+                          [digraph:add_edge(Graph, Name, Named)
+                           || #t_named{namespace = [], name = Named} <- named_nodes(Body),
+                              lists:member(Named, Names)]
+                      end, AliasDeclarations),
+        Cyclic = lists:append(digraph_utils:cyclic_strong_components(Graph)),
+        lists:foreach(fun(AliasDeclaration) ->
+                          unnamed_parameter(AliasDeclaration),
+                          alias_cycle(AliasDeclaration, Cyclic, Graph)
+                      end, AliasDeclarations)
+    after
+        digraph:delete(Graph)
+    end.
+
+unnamed_parameter(#alias_declaration{name = Name, params = Params, param_spans = ParamSpans,
+                                     body = Body}) ->
+    Written = [Variable || #t_var{name = Variable} <- variable_nodes(Body)],
+    case [{Param, Span} || {Param, Span} <- lists:zip(Params, ParamSpans),
+                           not lists:member(Param, Written)] of
+        [] ->
+            ok;
+        [{Param, Span} | _] ->
+            fail(Span, "the parameter " ++ atom_to_list(Param) ++ " of " ++ atom_to_list(Name)
+                       ++ " occurs nowhere in its body", [],
+                 "a parameter that only tells two types apart is a type's, `"
+                 ++ held_text(Name, Params, Body) ++ "`")
+    end.
+
+alias_cycle(#alias_declaration{name = Name, params = Params, body = Body}, Cyclic, Graph) ->
+    case lists:member(Name, Cyclic) of
+        false ->
+            ok;
+        true ->
+            %% the first name in the body that leads back to the alias, and
+            %% the aliases between, in the cycle's order
+            [{Node, Through} | _] =
+                [{Node, Through}
+                 || #t_named{namespace = [], name = Named} = Node <- in_source_order(Body),
+                    Through <- [cycle_through(Named, Name, Graph)], Through =/= none],
+            Message = case Through of
+                          [] -> "the alias " ++ atom_to_list(Name) ++ " names itself";
+                          _ -> "the alias " ++ atom_to_list(Name) ++ " names itself through "
+                                   ++ listed_names(Through)
+                      end,
+            fail(ern_ast:span(Node), Message, [],
+                 "a type that holds itself has a constructor, `" ++ held_text(Name, Params, Body)
+                 ++ "`")
+    end.
+
+%% The aliases from Named back to Name, Name left out, or none where Named
+%% leads to no cycle through Name.
+cycle_through(Name, Name, _Graph) ->
+    [];
+cycle_through(Named, Name, Graph) ->
+    case digraph:get_short_path(Graph, Named, Name) of
+        false -> none;
+        Path -> lists:droplast(Path)
+    end.
+
+%% Names listed as a message lists them, `B`, `B and C`, `B, C and D`.
+listed_names([Name]) ->
+    atom_to_list(Name);
+listed_names(Names) ->
+    lists:flatten(lists:join(", ", [atom_to_list(Name) || Name <- lists:droplast(Names)]))
+        ++ " and " ++ atom_to_list(lists:last(Names)).
+
+%% Report §3.12, §11.5: an alias written as a type whose one constructor
+%% holds its body, `type Tree = Tree(List(Tree))`.
+held_text(Name, Params, Body) ->
+    "type " ++ head_text(Name, Params) ++ " = " ++ atom_to_list(Name) ++ "("
+        ++ ern_ast:type_text(Body, written) ++ ")".
+
+%% The named types an annotation holds, in the order they are written.
+in_source_order(Annotation) ->
+    [Node || {_, Node} <- lists:sort([{start_of(ern_ast:span(Node)), Node}
+                                       || Node <- named_nodes(Annotation)])].
+
+start_of(Span) ->
+    {Line, Column, _} = ern_diagnostic:span(Span),
+    {Line, Column}.
+
+%% Report §3.12: the module's aliases' bodies, each after the aliases it
+%% names, which alias_errors/1 has found to name none in a cycle. An error
+%% in a body is collected, and the alias holds no expansion, so that its
+%% uses draw no error of their own (§11.5); so does an alias whose body
+%% names such an alias.
+%%
+%% An alias of the same name an interface the checker holds carries, an
+%% earlier version's of a declaration of the session's compiled again
+%% (§11.2), is declared anew.
+declare_aliases(AliasDeclarations, #env{namespace = Namespace, aliases = Held} = Env) ->
+    ByName = #{Name => AliasDeclaration
+               || #alias_declaration{name = Name} = AliasDeclaration <- AliasDeclarations},
+    Fresh = Env#env{aliases = maps:without([Namespace ++ [Name] || Name := _ <- ByName], Held)},
+    lists:foldl(fun(#alias_declaration{name = Name}, Acc) -> declare_alias(Name, ByName, Acc) end,
+                {Fresh, []}, AliasDeclarations).
+
+declare_alias(Name, ByName, {#env{namespace = Namespace, aliases = Aliases} = Env, Found} = Acc) ->
+    QualifiedName = Namespace ++ [Name],
+    case is_map_key(QualifiedName, Aliases) of
+        true ->
+            Acc;
+        false ->
+            #alias_declaration{params = Params, body = Body} = maps:get(Name, ByName),
+            Before = lists:foldl(fun(#t_named{namespace = [], name = Named}, BeforeAcc)
+                                       when is_map_key(Named, ByName) ->
+                                         declare_alias(Named, ByName, BeforeAcc);
+                                    (_, BeforeAcc) ->
+                                         BeforeAcc
+                                 end, {Env, Found}, named_nodes(Body)),
+            alias_body(QualifiedName, Params, Body, Before)
+    end.
+
+alias_body(QualifiedName, Params, Body, {Env, Found}) ->
+    {Variables, Env1} = parameter_variables(Params, Env),
+    AnnotationVariables = maps:from_list(lists:zip(Params, Variables)),
+    AliasInfo = #alias_info{qualified_name = QualifiedName, params = Variables,
+                            param_names = Params},
+    try declared_field_type(Body, {alias, lists:last(QualifiedName), Params}, AnnotationVariables,
+                            Env1) of
+        {Type, #env{type_state = TypeState} = Env2} ->
+            Expansion = case ern_types:is_unknown(Type, TypeState) of
+                            true -> failed;
+                            false -> Type
+                        end,
+            {add_alias(Env2, AliasInfo#alias_info{body = Expansion}), Found}
+    catch
+        throw:{type_error, #diagnostic{} = Diagnostic} ->
+            {add_alias(Env1, AliasInfo#alias_info{body = failed}), [Diagnostic | Found]}
+    end.
+
+add_alias(#env{aliases = Aliases} = Env, #alias_info{qualified_name = QualifiedName} = AliasInfo) ->
+    Env#env{aliases = Aliases#{QualifiedName => AliasInfo}}.
 
 %% Report §3.9: within a recursive group of the module's types, a type of
 %% the group is named in the group's fields at type variables that are
@@ -1255,12 +1584,22 @@ recursive_groups(TypeDeclarations, #env{local_types = LocalTypes} = Env) ->
     digraph:delete(Graph),
     Groups.
 
-%% The types a declaration's fields name, by qualified name, each once.
+%% The types a declaration's fields name, by qualified name, each once, an
+%% alias's those of its expansion (report §3.12).
 named_types_of(#type_declaration{constructors = Constructors}, Env) ->
     lists:usort([Named || #constructor{fields = Fields} <- Constructors,
                           Annotation <- field_annotations(Fields),
                           Node <- named_nodes(Annotation),
-                          Named <- known_type_name(Node, Env)]).
+                          Named <- names_through(Node, Env)]).
+
+names_through(#t_named{span = Span, namespace = Namespace, name = Name}, Env) ->
+    try lookup_type_name(Span, Namespace, Name, Env) of
+        {alias, _, #alias_info{body = failed}} -> [];
+        {alias, _, #alias_info{body = Body}} -> type_names(Body, []);
+        {QualifiedName, _} -> [QualifiedName]
+    catch
+        throw:{type_error, _} -> []
+    end.
 
 %% The diagnostic of the first name of a group's type at other than the
 %% declaring type's parameters in the declaration's fields, if any.
@@ -1275,9 +1614,66 @@ group_named(#type_declaration{name = Name, params = Params, constructors = Const
         throw:{type_error, #diagnostic{} = Diagnostic} -> [Diagnostic]
     end.
 
-at_parameters(#t_named{span = Span, namespace = Namespace, name = Named, args = Args} = Annotation,
-              Declaring, Params, Group, Env) ->
-    {QualifiedName, _} = lookup_type_name(Span, Namespace, Named, Env),
+at_parameters(#t_named{span = Span, namespace = Namespace, name = Named} = Annotation, Declaring,
+              Params, Group, Env) ->
+    case lookup_type_name(Span, Namespace, Named, Env) of
+        {alias, _, _} -> through_alias(Annotation, Declaring, Params, Group, Env);
+        {QualifiedName, _} ->
+            at_parameters(QualifiedName, Annotation, Declaring, Params, Group, Env)
+    end;
+at_parameters(#t_tuple{elements = Elements}, Declaring, Params, Group, Env) ->
+    lists:foreach(fun(Element) -> at_parameters(Element, Declaring, Params, Group, Env) end,
+                  Elements);
+at_parameters(#t_fn{params = FnParams, result_type = Result, effect = Effect}, Declaring, Params,
+              Group, Env) ->
+    lists:foreach(fun(Part) -> at_parameters(Part, Declaring, Params, Group, Env) end,
+                  [Part || Part <- [Result, Effect | FnParams], Part =/= undefined]);
+at_parameters(_, _, _, _, _) ->
+    ok.
+
+%% Report §3.12, §11.5: a type of a recursive group named through an alias,
+%% at its arguments, and in the module's own alias's body with its arguments
+%% in its parameters' places, where one found in the body is refused at the
+%% alias as written and labels the name in the body.
+through_alias(#t_named{name = Named, args = Args} = Annotation, Declaring, Params, Group,
+              #env{alias_bodies = Bodies} = Env) ->
+    lists:foreach(fun(Arg) -> at_parameters(Arg, Declaring, Params, Group, Env) end, Args),
+    case Bodies of
+        #{Named := {AliasParams, Body}} when Annotation#t_named.namespace =:= [] ->
+            Arguments = maps:from_list(lists:zip(AliasParams, Args)),
+            try
+                at_parameters(substituted(Body, Arguments), Declaring, Params, Group, Env)
+            catch
+                throw:{type_error, #diagnostic{span = Found, labels = Labels} = Diagnostic} ->
+                    case is_within(Found, ern_diagnostic:span(ern_ast:span(Body))) of
+                        true ->
+                            Label = [{Found, "named here, in the body of " ++ atom_to_list(Named)}
+                                     || Labels =:= []],
+                            throw({type_error,
+                                   Diagnostic#diagnostic{
+                                     span = ern_diagnostic:span(ern_ast:span(Annotation)),
+                                     labels = Label ++ Labels}});
+                        false ->
+                            throw({type_error, Diagnostic})
+                    end
+            end;
+        _ ->
+            ok
+    end.
+
+%% A body as written with each of its parameters' variables replaced by
+%% the argument Arguments gives it.
+substituted(#t_var{name = Name} = Variable, Arguments) ->
+    maps:get(Name, Arguments, Variable);
+substituted(Node, Arguments) when is_tuple(Node) ->
+    list_to_tuple(substituted(tuple_to_list(Node), Arguments));
+substituted(Nodes, Arguments) when is_list(Nodes) ->
+    [substituted(Node, Arguments) || Node <- Nodes];
+substituted(Other, _) ->
+    Other.
+
+at_parameters(QualifiedName, #t_named{name = Named, args = Args} = Annotation, Declaring, Params,
+              Group, Env) ->
     case lists:member(QualifiedName, Group) of
         true ->
             Where = case Named =:= Declaring of
@@ -1311,16 +1707,7 @@ at_parameters(#t_named{span = Span, namespace = Namespace, name = Named, args = 
             end;
         false ->
             lists:foreach(fun(Arg) -> at_parameters(Arg, Declaring, Params, Group, Env) end, Args)
-    end;
-at_parameters(#t_tuple{elements = Elements}, Declaring, Params, Group, Env) ->
-    lists:foreach(fun(Element) -> at_parameters(Element, Declaring, Params, Group, Env) end,
-                  Elements);
-at_parameters(#t_fn{params = FnParams, result_type = Result, effect = Effect}, Declaring, Params,
-              Group, Env) ->
-    lists:foreach(fun(Part) -> at_parameters(Part, Declaring, Params, Group, Env) end,
-                  [Part || Part <- [Result, Effect | FnParams], Part =/= undefined]);
-at_parameters(_, _, _, _, _) ->
-    ok.
+    end.
 
 %% Report §11.5: the arguments a type is named at, as the message names
 %% them: one alone, `b`, and several in parentheses, `(b, a)`.
@@ -1431,9 +1818,11 @@ named_nodes(Annotation) ->
                     (_, Acc) -> Acc
                  end, Annotation, []).
 
-%% The qualified name a named type names, or none where it names no type.
+%% The qualified name a named type names, or none where it names no type,
+%% an alias among what names none.
 known_type_name(#t_named{span = Span, namespace = Namespace, name = Name}, Env) ->
     try lookup_type_name(Span, Namespace, Name, Env) of
+        {alias, _, _} -> [];
         {QualifiedName, _} -> [QualifiedName]
     catch
         throw:{type_error, _} -> []
@@ -1552,9 +1941,12 @@ type_declaration_of(_) -> [].
 %% Report §4.2: `Prelude.X` names the prelude's X, so no type is Prelude,
 %% refused at the name. A type declared twice is declared_twice/1's to
 %% refuse, before any is.
-not_prelude(Span, 'Prelude') ->
-    fail(Span, "Prelude names the prelude, and a type may not take it");
-not_prelude(_, _) ->
+not_prelude(Span, Name) ->
+    not_prelude(Span, Name, "a type").
+
+not_prelude(Span, 'Prelude', What) ->
+    fail(Span, "Prelude names the prelude, and " ++ What ++ " may not take it");
+not_prelude(_, _, _) ->
     ok.
 
 %% Report §4.3, §4.7: a type's parameters are distinct type variables; the
@@ -1639,22 +2031,29 @@ constructor_fields({named, Fields}, Declared, AnnotationVariables, Env) ->
                                    end, Env, Fields),
     {{named, Names}, Types, Env1}.
 
-%% Report §3.9, §11.5: a field's type variable that is no parameter is
-%% refused naming the type, and the help writes the declaration's head with
-%% the variable after the parameters it has.
+%% Report §3.9, §3.12, §11.5: a type variable that is no parameter, in a
+%% type's field or an alias's body, is refused naming the declaration, and
+%% the help writes the declaration's head with the variable after the
+%% parameters it has, `type Box(a) = ...` or `type alias Items(a) = ...`.
 declared_field_type(Syntax, {TypeName, Params}, AnnotationVariables, Env) ->
+    declared_field_type(Syntax, {type, TypeName, Params}, AnnotationVariables, Env);
+declared_field_type(Syntax, {Kind, TypeName, Params}, AnnotationVariables, Env) ->
     {Type, AnnotationVariables1, TypeState} = annotation_type(Syntax, AnnotationVariables, Env),
     case maps:keys(AnnotationVariables1) -- maps:keys(AnnotationVariables) of
         [] ->
             {Type, Env#env{type_state = TypeState}};
         [Extra | _] ->
-            Name = atom_to_list(TypeName),
-            Head = Name ++ "(" ++ lists:flatten(lists:join(", ", [atom_to_list(Param)
-                                                                   || Param <- Params ++ [Extra]]))
-                ++ ")",
-            fail(ern_ast:span(Syntax), "type variable " ++ atom_to_list(Extra)
-                                       ++ " is not a parameter of " ++ Name, [],
-                 "`type " ++ Head ++ "` declares it")
+            Keyword = case Kind of
+                          type -> "`type ";
+                          alias -> "`type alias "
+                      end,
+            %% at the variable where it is first written
+            [Variable | _] = [VariableSpan || #t_var{span = VariableSpan, name = Name}
+                                                  <- variable_nodes(Syntax),
+                                              Name =:= Extra],
+            fail(Variable, "type variable " ++ atom_to_list(Extra)
+                           ++ " is not a parameter of " ++ atom_to_list(TypeName), [],
+                 Keyword ++ head_text(TypeName, Params ++ [Extra]) ++ " = ...` declares it")
     end.
 
 %%
@@ -1775,6 +2174,14 @@ value_qualified_name(#env{namespace = Namespace}, MemberOf, Name) ->
 register_value_name(Declaration, #env{local_values = LocalValues} = Env) ->
     {MemberOf, Name} = declaration_key(Declaration),
     Key = local_key(MemberOf, Name),
+    %% report §3.12, §11.5: an alias has no member
+    case MemberOf =/= undefined andalso own_alias(MemberOf, Env) of
+        {ok, #alias_info{body = Body}} ->
+            fail(name_span(Declaration), atom_to_list(MemberOf) ++ " is an alias, and takes no"
+                                         " member", [], alias_member_help(Body, Name, Env));
+        _ ->
+            ok
+    end,
     %% report §11.5: a member of no type it may name is refused at its name
     Declared = MemberOf =:= undefined orelse member_of_type(MemberOf, Env) =/= error,
     Declared orelse fail(name_span(Declaration),
@@ -1789,6 +2196,17 @@ register_value_name(Declaration, #env{local_values = LocalValues} = Env) ->
                   _ -> Env#env.foreign
               end,
     Env#env{local_values = LocalValues#{Key => QualifiedName}, lets = Lets, foreign = Foreign}.
+
+%% Report §3.12, §11.5: the help of a member of an alias declares it on the
+%% type the alias names where the module or the session declares that type.
+alias_member_help({tcon, QualifiedName, _}, Name, Env) ->
+    Type = lists:last(QualifiedName),
+    case own_type_name(Type, Env) of
+        {ok, QualifiedName} -> "declare it on the type, `fn " ++ local_name(Type, Name) ++ "`";
+        _ -> undefined
+    end;
+alias_member_help(_, _, _) ->
+    undefined.
 
 local_key(undefined, Name) -> Name;
 local_key(MemberOf, Name) -> {MemberOf, Name}.
@@ -3027,6 +3445,18 @@ effect_origin(Name, ResultAnnotation, undefined, ResultType, _EffectType, TypeSt
                                    ++ "` without `receiving` declares that " ++ Name
                                    ++ " receives nothing",
                            help = {receiving, Name}};
+        %% report §3.12, §11.5: a `receiving` an alias's expansion holds
+        %% is the alias's, and the mailbox type is written after it, or
+        %% after the result type in parentheses where the alias ends it
+        {alias, Alias, Written, Where} ->
+            Help = case Where of
+                       whole -> {after_alias, Written};
+                       within -> {after_result, Name, ern_ast:type_text(ResultAnnotation, written)}
+                   end,
+            #effect_origin{what = Name, span = Span,
+                           label = "the `receiving` is " ++ Alias ++ "'s, and " ++ Name
+                                   ++ " receives nothing",
+                           help = Help};
         Removed ->
             #effect_origin{what = Name, span = Span,
                            label = "the `receiving` here is the result type's, and " ++ Name
@@ -3044,16 +3474,33 @@ effect_origin(Name, _ResultAnnotation, Effect, _ResultType, EffectType, TypeStat
 %% types that have none, parentheses making no node. A function type a
 %% parameter's or another type's argument holds is not where the chain
 %% goes, and an annotation that ends in no `receiving` is undefined.
+%% Report §3.12: a type name whose type is a function type is an alias,
+%% whose expansion's chain ending in a `receiving` is {alias, Alias,
+%% Written, Where}: its name and the alias as written, the whole annotation
+%% or within its chain.
 ending_receiving_removed(#t_fn{effect = undefined, result_type = Result},
                          {tfn, Params, Effect, ResultType}) ->
     case ending_receiving_removed(Result, ResultType) of
         undefined -> undefined;
+        {alias, Alias, Written, _} -> {alias, Alias, Written, within};
         Removed -> {tfn, Params, Effect, Removed}
     end;
 ending_receiving_removed(#t_fn{}, {tfn, Params, _Effect, ResultType}) ->
     {tfn, Params, none, ResultType};
+ending_receiving_removed(#t_named{written = Written, name = Name} = Annotation,
+                         {tfn, _, _, _} = Type) ->
+    case receives_along(Type) of
+        true -> {alias, ern_namespace:text(Written ++ [Name]),
+                 ern_ast:type_text(Annotation, written), whole};
+        false -> undefined
+    end;
 ending_receiving_removed(_Annotation, _Type) ->
     undefined.
+
+%% Whether a function type's chain of results ends in a `receiving`.
+receives_along({tfn, _, none, Result}) -> receives_along(Result);
+receives_along({tfn, _, _, _}) -> true;
+receives_along(_) -> false.
 
 %% Report §8.1: an exported `main` of no parameters is the entry point a
 %% module's run starts, which `--main` may name otherwise.
@@ -4221,7 +4668,22 @@ reach(#t_tuple{elements = Elements}, compare, MemberOf, Known, Env) ->
     lists:append([reach(Element, compare, MemberOf, Known, Env) || Element <- Elements]);
 reach(#t_named{span = Span, namespace = Namespace, name = Name, args = Args} = Annotation, Member,
       MemberOf, Known, Env) ->
-    {QualifiedName, _} = lookup_type_name(Span, Namespace, Name, Env),
+    case lookup_type_name(Span, Namespace, Name, Env) of
+        %% report §3.12, §11.5: an alias is read as its expansion, written
+        %% where the alias stands, and one whose declaration has an error
+        %% draws no error of its own
+        {alias, _, #alias_info{body = failed}} ->
+            [];
+        {alias, _, AliasInfo} ->
+            Expansion = expansion_syntax(ern_ast:span(Annotation), AliasInfo, Args, Env),
+            reach(Expansion, Member, MemberOf, Known, Env);
+        {QualifiedName, _} ->
+            reach_named(QualifiedName, Annotation, Member, MemberOf, Known, Env)
+    end;
+reach(Annotation, Member, MemberOf, _Known, Env) ->
+    cannot_derive(MemberOf, Annotation, Member, Env).
+
+reach_named(QualifiedName, #t_named{args = Args} = Annotation, Member, MemberOf, Known, Env) ->
     case member_requirement(QualifiedName, Member, Known, Env) of
         none ->
             %% report §4.2, §11.5: a member another module keeps private is
@@ -4232,9 +4694,70 @@ reach(#t_named{span = Span, namespace = Namespace, name = Name, args = Args} = A
             lists:append([reach(Argument, Needed, MemberOf, Known, Env)
                           || {ArgumentRoute, Needed} <- Routes,
                              Argument <- argument_at(Args, ArgumentRoute)])
+    end.
+
+%% Report §3.12, §11.4: an alias's expansion at its arguments Args as a type
+%% is written, each type named as the module names it, the module's own and
+%% the prelude's plain, `Prelude.` before a prelude type the module or the
+%% session hides, and any other's whole; each node but the arguments at
+%% Span, where the alias stands.
+-spec expansion_syntax(ern_diagnostic:span(), #alias_info{}, [tuple()], env()) -> tuple().
+expansion_syntax(Span, #alias_info{params = Params, body = Body}, Args, Env) ->
+    written_type(Body, Span, maps:from_list(lists:zip([Id || {tvar, Id} <- Params], Args)), Env).
+
+written_type({tvar, Id}, _Span, Arguments, _Env) ->
+    maps:get(Id, Arguments);
+written_type({tcon, QualifiedName, Args}, Span, Arguments, Env) ->
+    Namespace = written_namespace(QualifiedName, Env),
+    #t_named{span = Span, namespace = Namespace, written = Namespace,
+             name = lists:last(QualifiedName),
+             args = [written_type(Arg, Span, Arguments, Env) || Arg <- Args]};
+written_type({ttuple, Elements}, Span, Arguments, Env) ->
+    #t_tuple{span = Span, elements = [written_type(Element, Span, Arguments, Env)
+                                      || Element <- Elements]};
+written_type({tfn, Params, Effect, Result}, Span, Arguments, Env) ->
+    #t_fn{span = Span, params = [written_type(Param, Span, Arguments, Env) || Param <- Params],
+          result_type = written_type(Result, Span, Arguments, Env),
+          effect = case Effect of
+                       none -> undefined;
+                       _ -> written_type(Effect, Span, Arguments, Env)
+                   end}.
+
+%% Report §11.4, §3.12: an annotation as a page writes it, each alias it
+%% names written as its expansion (expansion_syntax/4).
+-spec expanded(tuple(), env()) -> tuple().
+expanded(#t_named{span = Span, namespace = Namespace, name = Name, args = Args} = Node, Env) ->
+    Expanded = [expanded(Arg, Env) || Arg <- Args],
+    try lookup_type_name(Span, Namespace, Name, Env) of
+        {alias, _, #alias_info{body = Body} = AliasInfo} when Body =/= failed ->
+            expansion_syntax(Span, AliasInfo, Expanded, Env);
+        _ ->
+            Node#t_named{args = Expanded}
+    catch
+        throw:{type_error, _} -> Node#t_named{args = Expanded}
     end;
-reach(Annotation, Member, MemberOf, _Known, Env) ->
-    cannot_derive(MemberOf, Annotation, Member, Env).
+expanded(#t_tuple{elements = Elements} = Node, Env) ->
+    Node#t_tuple{elements = [expanded(Element, Env) || Element <- Elements]};
+expanded(#t_fn{params = Params, result_type = Result, effect = Effect} = Node, Env) ->
+    Node#t_fn{params = [expanded(Param, Env) || Param <- Params],
+              result_type = expanded(Result, Env),
+              effect = case Effect of
+                           undefined -> undefined;
+                           _ -> expanded(Effect, Env)
+                       end};
+expanded(Other, _Env) ->
+    Other.
+
+written_namespace([Name], Env) ->
+    case own_type_name(Name, Env) of
+        error -> [];
+        {ok, _} -> ['Prelude']
+    end;
+written_namespace(QualifiedName, #env{namespace = Namespace}) ->
+    case lists:droplast(QualifiedName) of
+        Namespace -> [];
+        Other -> Other
+    end.
 
 %% Report §3.5: a field whose type has no compare is an error at the
 %% declaration, at that field, with the help that declares the member or
@@ -4438,8 +4961,8 @@ ordering(Name, Span, Env) ->
 
 %% Report §4.2: the prelude's name as the module may write it, `Prelude.`
 %% before it where the module or the session hides it.
-prelude_namespace(types, Name, #env{local_types = LocalTypes} = Env) ->
-    hidden_namespace(is_map_key(Name, LocalTypes) orelse session_name(types, Name, Env) =/= error);
+prelude_namespace(types, Name, Env) ->
+    hidden_namespace(own_type_name(Name, Env) =/= error);
 prelude_namespace(constructors, Name, #env{local_constructors = LocalConstructors} = Env) ->
     hidden_namespace(is_map_key(Name, LocalConstructors)
                 orelse session_name(constructors, Name, Env) =/= error).
@@ -5289,11 +5812,11 @@ reached_type(Span, QualifiedName, Shown,
             fail(Span, Shown ++ " is abstract, and its fields are its module's alone");
         {#{QualifiedName := TypeInfo}, _} ->
             TypeInfo;
-        {_, #{QualifiedName := _}} ->
+        {_, #{QualifiedName := TypeInfo}} ->
             Module = lists:droplast(QualifiedName),
             fail(Span, Shown ++ " is a type " ++ ern_namespace:text(Module)
                        ++ " keeps private, and its fields are its module's alone", [],
-                 export_help("type", QualifiedName, Module));
+                 export_help(type_keyword(TypeInfo), QualifiedName, Module));
         _ ->
             %% report §11.1: a type no interface declares is the
             %% toolchain's own defect, not a type without fields
@@ -7347,6 +7870,8 @@ help(undefined, _Need) -> "give the function its mailbox type with `receiving`";
 help(#effect_origin{help = {receiving, Name}}, Need) -> receiving_help(Name, Need);
 help(#effect_origin{help = {after_result, Name, Result}}, Need) ->
     after_result_help(Name, Result, Need);
+help(#effect_origin{help = {after_alias, Written}}, Need) ->
+    after_alias_help(Written, Need);
 help(#effect_origin{help = Help}, _Need) -> Help.
 
 receiving_help(Name, {mailbox, Text}) ->
@@ -7364,6 +7889,14 @@ after_result_help(Name, Result, clauses) ->
         " type in parentheses, `: (" ++ Result ++ ") receiving ...`";
 after_result_help(Name, Result, any) ->
     after_result_help(Name, Result, {mailbox, "e"}).
+
+%% Report §3.12, §11.5: the mailbox type after the alias as written.
+after_alias_help(Written, {mailbox, Text}) ->
+    "write `: " ++ Written ++ " receiving " ++ Text ++ "`";
+after_alias_help(Written, clauses) ->
+    "write `: " ++ Written ++ " receiving ...`, the type of the messages it takes";
+after_alias_help(Written, any) ->
+    after_alias_help(Written, {mailbox, "e"}).
 
 infer_named(Expr, Names, FieldTypes, Constructed, Base, FieldSets, none, Env)
   when Base =/= undefined ->
@@ -8924,8 +9457,8 @@ own_shortest(_, _) ->
 is_prelude_hidden("name", Name, #env{locals = Locals, local_values = LocalValues} = Env) ->
     is_map_key(Name, Locals) orelse is_map_key(Name, LocalValues)
         orelse session_name(values, Name, Env) =/= error;
-is_prelude_hidden("type", Name, #env{local_types = LocalTypes} = Env) ->
-    is_map_key(Name, LocalTypes) orelse session_name(types, Name, Env) =/= error;
+is_prelude_hidden("type", Name, Env) ->
+    own_type_name(Name, Env) =/= error;
 is_prelude_hidden("constructor", Name, #env{local_constructors = LocalConstructors} = Env) ->
     is_map_key(Name, LocalConstructors) orelse session_name(constructors, Name, Env) =/= error.
 
@@ -9206,10 +9739,16 @@ lookup_constructor(Span, Namespace, Name, _Site,
 %% module keeps private, which that module's interface carries (§11.1), is
 %% refused as the private type's, as the type itself is (unknown_type/3).
 -spec unknown_constructor(ern_diagnostic:span(), [atom()], env()) -> no_return().
-unknown_constructor(Span, QualifiedName, #env{private_types = PrivateTypes} = Env) ->
-    case [TypeQualifiedName
-          || TypeQualifiedName := #type_info{constructors = Constructors} <- PrivateTypes,
-             lists:keymember(QualifiedName, #constructor_info.qualified_name, Constructors)] of
+unknown_constructor(Span, QualifiedName, #env{private_types = PrivateTypes,
+                                               private_names = PrivateNames} = Env) ->
+    Named = case PrivateNames of
+                #{{constructor, QualifiedName} := Of} -> [Of];
+                _ -> []
+            end,
+    case Named ++ [TypeQualifiedName
+                   || TypeQualifiedName := #type_info{constructors = Constructors} <- PrivateTypes,
+                      lists:keymember(QualifiedName, #constructor_info.qualified_name,
+                                      Constructors)] of
         [TypeQualifiedName | _] ->
             Module = lists:droplast(TypeQualifiedName),
             fail(Span, ern_namespace:text(QualifiedName) ++ " is a constructor of "
@@ -9223,8 +9762,16 @@ unknown_constructor(Span, QualifiedName, #env{private_types = PrivateTypes} = En
                        false -> other
                    end,
             TypeQualifiedName = keyed_namespace(Namespace) ++ [lists:last(QualifiedName)],
-            case no_constructor_help(ern_namespace:text(QualifiedName), {Kind, TypeQualifiedName},
-                                     Env) of
+            Written = ern_namespace:text(QualifiedName),
+            Help = case no_constructor_help(Written, {Kind, TypeQualifiedName}, Env) of
+                       undefined ->
+                           alias_constructor_help(Written,
+                                                  maps:get(TypeQualifiedName, Env#env.aliases,
+                                                           none), Env);
+                       NoConstructor ->
+                           NoConstructor
+                   end,
+            case Help of
                 undefined -> unknown(Span, "constructor", QualifiedName, Env);
                 Help -> fail(Span, "unknown constructor " ++ ern_namespace:text(QualifiedName), [],
                              Help)
@@ -9311,11 +9858,35 @@ unknown_plain_constructor(Span, Name, Site, #env{constructors = Constructors, ty
                {undefined, [QualifiedName]} ->
                    "write `" ++ ern_namespace:text(QualifiedName) ++ "`";
                {undefined, _} ->
-                   no_constructor_help(atom_to_list(Name), named_type(Name, Env), Env);
+                   case no_constructor_help(atom_to_list(Name), named_type(Name, Env), Env) of
+                       undefined ->
+                           Alias = case own_alias(Name, Env) of
+                                       {ok, AliasInfo} -> AliasInfo;
+                                       error -> none
+                                   end,
+                           alias_constructor_help(atom_to_list(Name), Alias, Env);
+                       NoConstructor ->
+                           NoConstructor
+                   end;
                {Named, _} ->
                    Named
            end,
     fail(Span, Message, [], Help).
+
+%% Report §3.12, §11.5: an alias's name is no constructor, and the help of
+%% one written as a value or a pattern, Written as the message writes it,
+%% says what the alias names, its parameters' variables under their
+%% declared names; undefined where the name names no alias, or one whose
+%% declaration has an error.
+alias_constructor_help(Written, #alias_info{params = Params, param_names = Names, body = Body},
+                       #env{type_state = TypeState}) when Body =/= failed ->
+    Ids = [Id || {tvar, Id} <- Params],
+    Scheme = #scheme{quantified = [{Id, []} || Id <- Ids], type = Body,
+                     names = maps:from_list(lists:zip(Ids, Names))},
+    Written ++ " is an alias of " ++ ern_types:format_scheme(Scheme, TypeState)
+        ++ ", and has no constructor";
+alias_constructor_help(_, _, _) ->
+    undefined.
 
 %% Report §11.5: the help an unknown name of What's kind has by the name
 %% alone, QualifiedName as it resolved, in place of any other: another
@@ -9419,12 +9990,54 @@ interface_of(Declarations, #env{namespace = Namespace, types = Types, globals = 
                              {true, QualifiedName} <- [exported_value(Declaration, Env)]],
     Derived = [Name || #type_declaration{name = Name, derives = {compare, _}}
                            <- declared_types(Declarations)],
+    %% report §3.12, §11.1: an exported alias with its expansion, which
+    %% names no alias
+    ExportedAliases = maps:from_list([{QualifiedName, maps:get(QualifiedName, Env#env.aliases)}
+                                      || #alias_declaration{export = true, name = Name}
+                                             <- Declarations,
+                                         QualifiedName <- [Namespace ++ [Name]]]),
+    PrivateTypes = private_types(ExportedTypes, ExportedValues, ExportedAliases, Env),
     #interface{namespace = Namespace, types = ExportedTypes, values = ExportedValues, lets = Lets,
-               private_types = private_types(ExportedTypes, ExportedValues, Env),
+               private_types = PrivateTypes,
                private_values = maps:from_list(lists:append([private_value(Declaration, Derived,
                                                                            Env)
                                                              || Declaration <- Declarations])),
-               params = maps:with(maps:keys(ExportedValues), Env#env.declared_params)}.
+               params = maps:with(maps:keys(ExportedValues), Env#env.declared_params),
+               aliases = ExportedAliases,
+               private_names = private_names(Declarations, PrivateTypes, Env)}.
+
+%% Report §11.1, §11.5: the names of the module's private types and aliases
+%% its interface does not carry, and of the constructors of each private
+%% type it does not carry whole, a type it carries in private_types/4
+%% among them, whose constructors are its module's alone; by these a
+%% dependent and the prompt refuse such a name as private.
+private_names(Declarations, PrivateTypes, #env{namespace = Namespace, types = Types}) ->
+    Private = [Namespace ++ [Name]
+               || Declaration <- Declarations,
+                  {false, Name} <- [type_exported(Declaration)]],
+    Foreign = [Namespace ++ [Name]
+               || #foreign_type_declaration{export = false, name = Name} <- Declarations],
+    maps:from_list(
+      [{{type, QualifiedName}, case lists:member(QualifiedName, Foreign) of
+                                   true -> foreign;
+                                   false -> type
+                               end}
+       || QualifiedName <- Private, not is_map_key(QualifiedName, PrivateTypes)]
+      ++ [{{constructor, ConstructorName}, QualifiedName}
+          || QualifiedName <- Private,
+             #type_info{constructors = Constructors} <- [maps:get(QualifiedName, Types, undefined)],
+             #constructor_info{qualified_name = ConstructorName} <- Constructors]
+      ++ [{{type, Namespace ++ [Name]}, alias} || #alias_declaration{export = false, name = Name}
+                                                     <- Declarations]).
+
+%% Whether a type's declaration exports it, and its name; none for any
+%% other declaration.
+type_exported(#type_declaration{export = Export, name = Name}) -> {Export, Name};
+type_exported(#abstract_declaration{export = Export,
+                                     declaration = #type_declaration{name = Name}}) ->
+    {Export, Name};
+type_exported(#foreign_type_declaration{export = Export, name = Name}) -> {Export, Name};
+type_exported(_) -> none.
 
 %% Report §11.5: the names the module's own functions' declarations give
 %% their parameters, by qualified name, as §11.4 names them (param_names/1).
@@ -9477,7 +10090,7 @@ private_value(_, _, _) ->
 %% name, and a mailbox type, wherever an arrow's effect in an exported
 %% value's type or in an exported type's field names it, since a spawn of
 %% the function makes an address of it (§6.2).
-private_types(ExportedTypes, ExportedValues,
+private_types(ExportedTypes, ExportedValues, ExportedAliases,
               #env{local_types = LocalTypes, types = Types} = Env) ->
     OwnTypes = maps:values(LocalTypes),
     Private = fun(QualifiedName) ->
@@ -9487,7 +10100,9 @@ private_types(ExportedTypes, ExportedValues,
     Named = lists:append([tcons(scheme_type(Scheme, Env), among)
                           || Scheme <- maps:values(ExportedValues)]
                          ++ [constructor_tcons(TypeInfo, Env, among)
-                             || TypeInfo <- maps:values(ExportedTypes)]),
+                             || TypeInfo <- maps:values(ExportedTypes)]
+                         ++ [tcons(Body, among)
+                             || #alias_info{body = Body} <- maps:values(ExportedAliases)]),
     reached_private(Named, Private, Types, Env, #{}).
 
 reached_private([], _Private, _Types, _Env, Acc) ->
@@ -9522,7 +10137,13 @@ check_exports(Declarations,
                   || Declaration <- Declarations]).
 
 %% The types an exported declaration names, which cross the boundary with
-%% it.
+%% it; an exported alias's, those of its expansion (report §3.12, §4.2).
+named_types(#alias_declaration{export = true, name = Name}, _Globals, _Types,
+            #env{namespace = Namespace, aliases = Aliases}) ->
+    case maps:get(Namespace ++ [Name], Aliases) of
+        #alias_info{body = failed} -> [];
+        #alias_info{body = Body} -> tcons(Body, aside)
+    end;
 named_types(Declaration, Globals, Types, Env) ->
     case {exported_value(Declaration, Env), exported_type(Declaration, Env)} of
         {{true, QualifiedName}, _} ->
@@ -9558,6 +10179,7 @@ declared_text(#type_declaration{name = Name}) -> atom_to_list(Name);
 declared_text(#abstract_declaration{declaration = #type_declaration{name = Name}}) ->
     atom_to_list(Name);
 declared_text(#foreign_type_declaration{name = Name}) -> atom_to_list(Name);
+declared_text(#alias_declaration{name = Name}) -> atom_to_list(Name);
 declared_text(Declaration) -> declaration_name(Declaration).
 
 scheme_type(#scheme{type = Type}, Env) -> resolve_type(Type, Env);
@@ -9588,6 +10210,7 @@ tcons(_, _) ->
 exported(Declarations, Env) ->
     [QualifiedName || Declaration <- Declarations,
                       {true, QualifiedName} <- [exported_type(Declaration, Env),
+                                                exported_alias(Declaration, Env),
                                                 exported_value(Declaration, Env)]].
 
 exported_type(#type_declaration{export = true, name = Name}, Env) ->
@@ -9598,6 +10221,11 @@ exported_type(#abstract_declaration{export = true, declaration = #type_declarati
 exported_type(#foreign_type_declaration{export = true, name = Name}, Env) ->
     {true, Env#env.namespace ++ [Name]};
 exported_type(_, _) -> false.
+
+%% Report §3.12: an alias the declaration exports, by its qualified name.
+exported_alias(#alias_declaration{export = true, name = Name}, Env) ->
+    {true, Env#env.namespace ++ [Name]};
+exported_alias(_, _) -> false.
 
 exported_value(#fn_declaration{export = true, member_of = MemberOf, name = Name}, Env) ->
     {true, value_qualified_name(Env, MemberOf, Name)};

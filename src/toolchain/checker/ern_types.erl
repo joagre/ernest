@@ -11,8 +11,8 @@
          mismatch_pair/3, format/2, format_annotation/2, format_pair/4, format_pair/5,
          instance_names/3, named_as_declared/2, value_variables/2, value_args/3, args_in_value/3,
          set_scope/5, printing/1, from_root/2, set_forms/2, code_namespace/2, as_code/1,
-         set_effect_params/2, with_in_scope/2, format_scheme/2, format_with_requirement/3,
-         format_call/4, format_params/3, format_error/1]).
+         set_effect_params/2, with_in_scope/2, type_name_text/2, format_scheme/2,
+         format_with_requirement/3, format_call/4, format_params/3, format_error/1]).
 
 -export_type([type_state/0, type/0, effect/0, qualified_name/0, id/0, restrictions/0]).
 
@@ -827,6 +827,12 @@ set_effect_params(EffectParams, TypeState) ->
 -spec with_in_scope([{atom(), type()}], type_state()) -> type_state().
 with_in_scope(InScope, TypeState) ->
     TypeState#type_state{in_scope = InScope}.
+
+%% Report §11.5: a type's or an alias's name as a diagnostic prints it
+%% (type_name/2).
+-spec type_name_text(qualified_name(), type_state()) -> string().
+type_name_text(QualifiedName, TypeState) ->
+    type_name(QualifiedName, TypeState).
 
 %% Report §11.5: a type name plain where the module or the session
 %% declares it, a prelude type that one of theirs hides as `Prelude.x`, and

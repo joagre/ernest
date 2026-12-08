@@ -360,6 +360,15 @@ declaration(#abstract_declaration{export = Export,
             Code) ->
     [export(Export), token(abstract), space(), type_declaration(Params, Constructors, Code),
      derives(Derives)];
+%% Report §11.6: an alias's body after its `=` stays on its line where it
+%% fits, as a `let`'s does; `abstract` before one, which the checker
+%% refuses, is laid out as written.
+declaration(#alias_declaration{export = Export} = Declaration, Code) ->
+    [export(Export), alias_declaration(Declaration, Code)];
+declaration(#abstract_declaration{export = Export,
+                                  declaration = #alias_declaration{} = Declaration},
+            Code) ->
+    [export(Export), token(abstract), space(), alias_declaration(Declaration, Code)];
 declaration(#foreign_type_declaration{export = Export, params = Params, equality = Equality},
             _Code) ->
     ParamsTemplate = case Params of
@@ -374,6 +383,14 @@ declaration(#foreign_fn_declaration{export = Export, member_of = MemberOf, param
     [export(Export), token(foreign), space(), token(fn), space(), name(MemberOf),
      head(Params, ResultType, Effect, [], Code), space(), token('='),
      {nest, 4, [hardline, token(string)]}].
+
+alias_declaration(#alias_declaration{params = Params, body = Body}, Code) ->
+    ParamsTemplate = case Params of
+                         [] -> [];
+                         _ -> bracket(token('('), [token() || _ <- Params], ')')
+                     end,
+    [token(type), space(), token(ident), space(), token(), ParamsTemplate, space(), token('='),
+     {body, type(Body, Code)}].
 
 export(true) -> [token(export), space()];
 export(false) -> [].

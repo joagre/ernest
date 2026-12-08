@@ -97,11 +97,13 @@ Types are the terms of `src/toolchain/checker/include/ern_types.hrl`. Each type 
 
 A module is checked in this order:
 
-1. `declare_types`: the types and their constructors (§3.5), `mark_abstract`, which marks each type's `abstract` and `derives`, `derived_equality`, which refuses a `derives equality` that can give no module equality (§4.4), and `check_recursive_groups` (§3.9).
+1. `declare_types`: the aliases, each refused cycle and unnamed parameter first (`alias_errors/1`) and each body then after the aliases it names (`declare_aliases/2`, §3.12), the types and their constructors (§3.5), `mark_abstract`, which marks each type's `abstract` and `derives`, `derived_equality`, which refuses a `derives equality` that can give no module equality (§4.4), and `check_recursive_groups` (§3.9).
 2. `check_values`: the value declarations in dependency groups (§4.2), each checked by `check_group` when `run_group` reaches it or `demand` asks for it (§4.8), and `let_cycles` after each (§8.5).
 3. `post_checks`, per definition, which the module's header comment lists; then `ern_bound:check/2` reads each top-level definition for a spawn on a peer (§3.11) and a `Code.running` (E.28).
 4. `check_abstract` and `check_exports` (§4.2, §4.4).
-5. `interface_of`: the exported types and values, and the private types they name (`private_types/3`, §4.2, §11.1).
+5. `interface_of`: the exported types, aliases and values, the private types they name (`private_types/4`, §4.2, §11.1), and the names of the private aliases and types it does not carry, with their constructors', by which a dependent refuses them as private (`private_names/3`, §11.5).
+
+An alias is expanded where a type is written: `annotation_type/3` reads its name through the environment's `aliases`, each an `#alias_info{}` whose body is an internal type, and gives the expansion; nothing after the checker sees an alias (§3.12). `expanded/2` gives a written type with its aliases expanded, for `ern_docs`.
 
 A requirement (§4.9) is held in these places:
 
@@ -373,7 +375,7 @@ The shell is an Ernest program over `Terminal`: `src/shell/ernest/shell.ern`, th
 
 - `:load` places each module after the modules it uses (`#placing{}`, `needed_placed/3`, `dependency_placed/3`, `in_dependency_order/1`). A module is compiled (`compile_unit/5`), taken from its current compiled form (`current_form/4`, `compiled_unit/5`, `install_one/2`), or taken as a unit the node holds of the same code.
 - `:reload` brings each version beside the previous one and compiles again what `ern build` would (`stale_users/3`). A changed type moves to the previous version's namespace, `Counter$1` (`versioned/3`, `returned/3`), whose interface `#session.previous` holds and whose unit `#session.units` names.
-- `:reload` compiles again each declaring input whose forms reference a changed hash (`reached_inputs/2`, `compiled_again/2`, `input_text/2`, `out_of_scope/3`). A version names its sites under its own namespace (`site_namespace/2`).
+- `:reload` compiles again each declaring input whose forms reference a changed hash, whose alias's expansion names a type that moved, or that names an alias whose body changed or that it compiled again (`reached_inputs/3`, `changed_aliases/3`, `compiled_again/2`, `input_text/2`, `out_of_scope/3`, §3.12). A version names its sites under its own namespace (`site_namespace/2`).
 - A load evaluates each module's bindings in an evaluator (`evaluate/4`, `ern_rt:evaluate/3`), and a reload tells every other session of the node what it compiled again (`reload_said/2`, `reloaded_by/3`). An input runs in a process chained to the session, and the file's entry point in one that heads a spawn chain of its own (`ern_rt:spawn_root/2`); the session marks its own processes (`ern_rt:own/1`, §11.2). A refused load is undone by `withdraw/2`, and a module refused again makes no unit (`kept_or_fresh/5`).
 - A load reads the operator's sources through the session's local half, by the access the build reads in the load's extent (`source_access/1`, `ern_build:read_through/2`).
 - A session's declarations are named under its namespace, `$Session<s>`, and its inputs and holders are `$Input<s>_<n>` and `$Bindings<s>_<n>` (`session_namespace/1`, `input_namespace/2`, `redeclared/2`). A type declared again with its hash unchanged takes the later declaration's `abstract` and `derives` (`redeclared/2`, `retyped/2`, §11.2). 

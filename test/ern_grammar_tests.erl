@@ -51,6 +51,8 @@ rules() ->
 %% grammar that decide it.
 decided() ->
     [{'Stmts', "fn", "an identifier or type name after `fn` makes it a declaration"},
+     %% report §3.12
+     {'Declaration', "type", "`alias` after it makes an alias"},
      {'Type', "(", "is an `FnType` when `->` follows its `)`"},
      {'FnResult', "(", "is an `FnType` when `->` follows its `)`"},
      {'TypeAtom', typename, "of a type in `TypeAtom`"},

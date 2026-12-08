@@ -210,15 +210,17 @@ began on a line above among them, as the lexer passes them over."
        1 'font-lock-function-name-face)
       (,(concat "\\_<let\\_>[ \t]+\\(?:" upper "\\.\\)?\\(" lower "\\)")
        1 'font-lock-variable-name-face)
-      (,(concat "\\_<\\(?:abstract[ \t]+\\|foreign[ \t]+\\)?type\\_>[ \t]+\\("
-                upper "\\)")
+      (,(concat "\\_<\\(?:abstract[ \t]+\\|foreign[ \t]+\\)?type\\_>[ \t]+"
+                "\\(?:alias[ \t]+\\)?\\(" upper "\\)")
        1 'font-lock-type-face)
       ;; reserved words and the two word literals
       (,(regexp-opt ernest-reserved-words 'symbols) . 'font-lock-keyword-face)
-      ;; `needs' and `derives' are words only where they stand, before a
-      ;; member and before `compare' or `equality' (report §2.4)
+      ;; `needs', `derives' and `alias' are words only where they stand,
+      ;; before a member, before `compare' or `equality', and after `type'
+      ;; (report §2.4)
       (,(concat "\\_<\\(needs\\)[ \t]+" lower "\\.") 1 'font-lock-keyword-face)
       ("\\_<\\(derives\\)[ \t]+\\(?:compare\\|equality\\)\\_>" 1 'font-lock-keyword-face)
+      ("\\_<type[ \t]+\\(alias\\)\\_>" 1 'font-lock-keyword-face)
       (,(regexp-opt ernest-constants 'symbols) . 'font-lock-constant-face)
       ;; a qualified name: every uppercase segment is a namespace or a type
       (,(concat "\\_<" upper "\\(?:\\." upper "\\)*") . 'font-lock-type-face)

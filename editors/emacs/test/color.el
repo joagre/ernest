@@ -31,10 +31,11 @@ export fn merge(left : List(a), right : List(a), less : (a, a) -> Bool) : List(a
 export fn Int.<>(a : Int, b : Int) : Int = a
 
 /* a note */ /// after a note, a doc comment as the lexer reads it
-type Task = Task(needs : List(String), done : Bool) derives compare
+type Task = Task(needs : List(String), alias : String, done : Bool) derives compare
 export abstract type Name = Name(String) derives equality
 fn largest(list : List(a)) : Optional(a) needs a.compare = List.last(list)
 export type Quiet
+export type alias Pair(a) = #(a, a)
 "
   "A buffer holding one of everything the keywords claim to paint.")
 
@@ -83,6 +84,11 @@ export type Quiet
   (ernest-color-painted "type Quiet" 'font-lock-keyword-face)
   (ernest-color-painted "Quiet" 'font-lock-type-face)
   (ernest-color-painted "needs a.compare" 'font-lock-keyword-face)
+  ;; `alias' is a word after `type' alone (report §2.4, §3.12): a field
+  ;; named `alias' is no keyword
+  (ernest-color-painted "alias Pair" 'font-lock-keyword-face)
+  (ernest-color-painted "Pair(a)" 'font-lock-type-face)
+  (ernest-color-painted "alias :" nil)
   ;; neither the apostrophe in the comment above nor the backslash that
   ;; ends the raw string may leave the rest of the buffer inside a string
   (goto-char (point-min))

@@ -554,10 +554,10 @@ after_clause_comes_last_test() ->
                                          " | after 1000 -> 0 | after 2000 -> 1 }")).
 
 %% report §3.1, §3.5: a constructor's several positional fields parse,
-%% with where the first `,` stands, for the checker, which tells an alias
-%% from them and refuses the rest (ern_typecheck_tests). A regression test:
-%% the parser refused them first, so `type Alias = Either(String, Int)` was
-%% never told there are no type aliases
+%% with where the first `,` stands, for the checker, which tells a type
+%% applied from them and refuses the rest (ern_typecheck_tests). A
+%% regression test: the parser refused them first, so `type Alias =
+%% Either(String, Int)` was told only of the fields
 several_positional_fields_test() ->
     ?assertMatch({ok, [#type_declaration{
                            constructors = [#constructor{
@@ -571,6 +571,31 @@ several_positional_fields_test() ->
                            constructors = [#constructor{name = 'Dot'},
                                            #constructor{fields = {positionals, [_, _, _], _}}]}]},
                  ern_parser:parse_string("type Shape = Dot | Box(Int, Int, Int)")).
+
+%% report §3.12, Appendix A: `type alias Name(a) = Type` parses to an alias
+%% declaration whose body is a type, exported, abstract for the checker to
+%% refuse, and with no parameter; report §2.4: `alias` is a word after
+%% `type` alone, and an identifier elsewhere; report §11.2: the head alone
+%% is no whole declaration; report §11.5: `derives` after its body is
+%% refused at `derives`
+alias_declaration_test() ->
+    ?assertMatch({ok, [#alias_declaration{name = 'Pair', params = [a], export = true,
+                                          body = #t_tuple{elements = [#t_var{name = a},
+                                                                      #t_var{name = a}]},
+                                          name_span = {1, 19, _}}]},
+                 ern_parser:parse_string("export type alias Pair(a) = #(a, a)")),
+    ?assertMatch({ok, [#alias_declaration{name = 'Step', params = [], body = #t_fn{}}]},
+                 ern_parser:parse_string("type alias Step = (Int) -> Int")),
+    ?assertMatch({ok, [#abstract_declaration{declaration = #alias_declaration{name = 'Q'}}]},
+                 ern_parser:parse_string("abstract type alias Q = Int")),
+    ?assertMatch({ok, [#let_declaration{name = alias}]}, ern_parser:parse_string("let alias = 1")),
+    ?assertMatch({ok, [#type_declaration{name = 'Alias'}]},
+                 ern_parser:parse_string("type Alias = Alias(Int)")),
+    ?assertMatch({error, #diagnostic{incomplete = true}}, ern_parser:parse_string("type alias P")),
+    ?assertMatch({error, #diagnostic{message = "`derives` follows a type's constructors, and the"
+                                               " alias Mat3 has none",
+                                     span = {1, 23, _}}},
+                 ern_parser:parse_string("type alias Mat3 = Int derives compare")).
 
 %% report §5.10: a constructor pattern that holds more than one pattern
 %% naming no field, `V(p, q)`, which Appendix A does not derive, is read,

@@ -23,7 +23,7 @@ entry that decided it; how it came to be is the log's.
 ## Where we are
 
 **Ernest 0.13.0 is the last release.** The next is 0.14.0, its milestone below, and its next
-item is 244, a type alias. Milestone 0.15.0 follows it.
+item is 245, the tree written with items 242 to 244. Milestone 0.15.0 follows it.
 Ernest stays at 0.x, with no promise of stability, and 1.0 has no date (the log's *Ernest
 Stays at 0.x*).
 
@@ -37,38 +37,17 @@ ernest-matrix's Design Read*). Items 242 to 244 (the log's *Three Changes to Typ
 Milestone 0.14.0*) each open with its proposal under `proposals/`, read against each owner it
 touches, and its sentences take a cold reading. Item 167 waits for OTP's answer to report 28,
 to be filed on 2026-12-28 (`docs/otp_bugs.md`), and item 185 for its date, around
-2027-01-28. Items 231 to 243 are built.
-
-- **244. A type alias** (the log's *A Type Alias, Taken in Principle*):
-  `type alias Name(a, b) = Type`, `alias` read by position. A printed type is the
-  expansion, in a diagnostic, `:type` and `ern doc` alike. An alias takes no namespace and
-  no member, every parameter occurs in its body, and it is always fully applied. A
-  `foreign fn` whose signature writes one is checked as its expansion, and a hash is over
-  the expansion. The help for `type Word = String` writes both forms, the alias for a name
-  and the wrapper for a new type. Its proposal is
-  [`proposals/alias/`](proposals/alias/proposal.md), read against its owners and read cold
-  (the log's *A Type Alias's Proposal, Read Against Its Owners and Read Cold*).
-
-  Its four points are decided (the log's *A Type Alias's Four Points*): a private alias may
-  stand in an exported declaration's type, an exported type's fields and an exported alias's
-  body, as its expansion; a private alias that another module names is refused as private;
-  so are a private type that no exported declaration names and its constructor, built
-  beside it; and the texts. The user called the proposal ready on 2026-12-08. Its sentences
-  stand in the working tree's report and `docs/soundness.md`, read cold in place, with a
-  fifth point the reading brought, that a session alias follows a reload as a declaration
-  does (the log's *A Type Alias's Sentences, Read Cold*), and are committed with the build.
-  Left: the build, by one agent from the README's *For the build* beside the proposal,
-  which `make test-full` closes.
+2027-01-28. Items 231 to 244 are built.
 
 - **245. The tree written with items 242 to 244** (the log's *The Tree Written With Items
-  242 to 244*), once 244 is built. The repository's
-  Ernest is read for each place where one of the three items' forms is what a reader would
-  now write, and each is changed: an abstract type whose representation's equality is the
-  value's and that derives none, a type with no value written as a wrapper, and a type
-  written out whole at site after site where an alias would name it. Read: the standard
-  library, the shell, the tools, the examples, the tour, and the code blocks of the guide,
-  the README, the report and the site. A test fixture changes only where it does not test
-  the form it writes. A form the reading finds missing goes to `language_feedback.md`.
+  242 to 244*). The repository's Ernest is read for each place where one of the three
+  items' forms is what a reader would now write, and each is changed: an abstract type
+  whose representation's equality is the value's and that derives none, a type with no
+  value written as a wrapper, and a type written out whole at site after site where an
+  alias would name it. Read: the standard library, the shell, the tools, the examples, the
+  tour, and the code blocks of the guide, the README, the report and the site. A test
+  fixture changes only where it does not test the form it writes. A form the reading finds
+  missing goes to `language_feedback.md`.
 
 - **228. The guide's first service on two nodes**, the release review before 0.13.0's *N
   20*, in `findings.md` as it stood at `317f9c9a` (the log's *The Review's Family of the
@@ -148,6 +127,8 @@ to be filed on 2026-12-28 (`docs/otp_bugs.md`), and item 185 for its date, aroun
 
 - **243. A type with no constructor**, built (the log's *A Type With No Constructor,
   Built*).
+
+- **244. A type alias**, built (the log's *A Type Alias, Built*).
 
 ---
 

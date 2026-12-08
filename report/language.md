@@ -55,7 +55,7 @@ Five principles. Principles 2 to 5 are constructive. Principle 1 overrides where
    - rebuilds what a pattern already holds: `as`;
    - writes a record's field and beside it the same name again, as the declaration of that name in one namespace, as the name in scope that gives the field its value, or as the variable a pattern binds to it: the fill, the pun.
 
-   The second case: the reader of principle 1 predicts the second spelling, as `e.f`, a number's literal forms and the raw string.
+   The second case: the reader of principle 1 predicts the second spelling, as `e.f`, a number's literal forms, the raw string and a type alias.
 
    The third case: the second spelling promises what the first cannot: a member no caller chooses, a monitor from the process's start, an order that follows its type's declaration.
 
@@ -142,7 +142,7 @@ Eighteen, grouped by role:
 | Visibility           | `export`                                               |
 | Literals             | `true`, `false`                                        |
 
-`needs` and `derives` are words of Appendix A read by position, as a bitstring's specifiers are (§5.11), and identifiers everywhere else: `needs` after a `fn` declaration's parameters or result type (§4.9), and `derives` after a type declaration's last constructor (§3.5). So are `compare`, `equality`, `negate` and `show`, identifiers everywhere else: `compare` and `equality` after `derives`; `compare` and `negate` after the dot of a member's declared name, `fn Coin.compare` (§4.5); and `compare`, `negate` and `show` after the dot of a requirement's member, `needs a.show` (§4.9).
+`needs`, `derives` and `alias` are words of Appendix A read by position, as a bitstring's specifiers are (§5.11), and identifiers everywhere else: `needs` after a `fn` declaration's parameters or result type (§4.9), `derives` after a type declaration's last constructor (§3.5), and `alias` after `type` (§3.12). So are `compare`, `equality`, `negate` and `show`, identifiers everywhere else: `compare` and `equality` after `derives`; `compare` and `negate` after the dot of a member's declared name, `fn Coin.compare` (§4.5); and `compare`, `negate` and `show` after the dot of a requirement's member, `needs a.show` (§4.9).
 
 ### 2.5 Literals
 
@@ -239,9 +239,11 @@ A parenthesized list of types is an `FnType` or a `ParenType` as Appendix A deci
 | `Bytes`  | a sequence of octets                       |
 | `Bool`   | `true` or `false`                          |
 
-A Unicode scalar value is a code point other than a surrogate, U+0000 through U+10FFFF without U+D800 through U+DFFF. The prelude declares (§9.3) `Unit`, the one-value type, whose only value is `Unit`, and `Never`, a type with no constructor (§3.5). There are no type aliases.
+A Unicode scalar value is a code point other than a surrogate, U+0000 through U+10FFFF without U+D800 through U+DFFF. The prelude declares (§9.3) `Unit`, the one-value type, whose only value is `Unit`, and `Never`, a type with no constructor (§3.5).
 
-A type whose one constructor is named as a type in scope other than its own is an error: `type Word = String` declares a constructor `String`, and is refused, and so is `type Names = List(String)`. Where what is written reads as that type, its positional fields as many as the type's parameters, the help writes the wrapper: `` there are no type aliases; a type that holds a List(String) is written `type Names = Names(List(String))` ``. Elsewhere, `type Failure = Down(String)`, the help is `rename the constructor; Down is the prelude's type`, or, for a type the module declares, `rename the constructor; A is a type this module declares`. `type Heading = Up | Down | Idle` builds, as §4.2 lets a module take a prelude name.
+A type whose one constructor is named as a type or an alias in scope other than its own is an error: `type Word = String` declares a constructor `String`, and is refused, and so is `type Names = List(String)`. Where what is written reads as that type or alias, its positional fields as many as its parameters, the help writes the alias and the wrapper, the type as written: `` a name for List(String) is written `type alias Names = List(String)`, and a new type that holds one `type Names = Names(List(String))` ``.
+
+Elsewhere, `type Failure = Down(String)`, the help is `rename the constructor; Down is the prelude's type`, or, for a type or an alias the module or the session declares, `rename the constructor; A is a type this module declares`, `the session declares` at the prompt and `an alias` for an alias. `type Heading = Up | Down | Idle` builds, as §4.2 lets a module take a prelude name.
 
 **Integer arithmetic.** Exact, and bounded by the host's integers alone (§10). `/` truncates toward zero: `-7 / 3 = -2`. `%` satisfies `(a / b) * b + (a % b) == a`, so `-7 % 3 = -1`. `/` and `%` with a zero divisor fault with `Fault("division by zero")`. `Int.div` and `Int.rem` (Appendix E.8) truncate the same way and return `Optional(Int)` (§9.3) in place of the zero-divisor fault: `Int.rem(-7, 3)` is `Some(-1)`.
 
@@ -396,11 +398,23 @@ Any other expression is refused, a function that came as a parameter, in a messa
 
 No other operation is checked, and nothing is looked through at a send. The values an adapted address's function captured cross as its payload and are touched only on the node that made it, where the function runs (§6.5). A value crosses carrying nothing of its type, and needs no code on the node it reaches. A program holds an address of another node's process only from a find, a spawn or a compute, or inside a message or a call's answer.
 
+### 3.12 Type aliases
+
+`type alias Name(a, b) = Type` declares a *type alias*: wherever `Name(A, B)` is written as a type, it is `Type` with `A` and `B` in place of `a` and `b`, its *expansion*. `type alias Mat3 = Grid.Grid(Grid.Three, Grid.Three, Grid.F32, Float)`, `type alias Pair(a) = #(a, a)`. The expansion, and each argument where the body holds it, stands as a type in parentheses does (§3.4): with `type alias Handler = (Int) -> Int`, `fn f() : Handler receiving M` receives `M`. An alias is no type, and every rule reads its expansion.
+
+An alias's parameters are distinct type variables, and each occurs in its body. Its body names no other type variable. A mark is refused in its body as in an annotation (§4.7). A mark on an argument marks its variable once, whatever the body writes. An alias is written with as many arguments as it has parameters.
+
+Its body names the types and aliases in scope where it is declared. An alias whose body names it, directly or through other aliases, is an error: `type alias Tree = List(Tree)`. A type is recursive through an alias as through its expansion: `type Tree = Node(Forest)` with `type alias Forest = List(Tree)`.
+
+An error in an expansion that the alias's body shows is reported in the body, and one that a use shows, a type of a recursive group named at other parameters (§3.9) among them, at the alias as written there (§11.5).
+
+An alias is no namespace and has no member (§4.5), and its name is no constructor.
+
 ## 4. Declarations and Scope
 
 ```
 Program     = { Declaration } .
-Declaration = [ "export" ] ( TypeDecl | AbstractDecl | FnDecl | LetDecl | ForeignDecl ) .
+Declaration = [ "export" ] ( TypeDecl | AliasDecl | AbstractDecl | FnDecl | LetDecl | ForeignDecl ) .
 ForeignDecl = "foreign" ( "type" typename [ "(" ForeignVar { "," ForeignVar } ")" ]
             | "fn" DeclName "(" [ ForeignParam { "," ForeignParam } ] ")" Return "=" string ) .
 ForeignVar  = typevar [ "=" ] .
@@ -409,6 +423,7 @@ TypeDecl    = "type" typename [ "(" typevar { "," typevar } ")" ]
               [ "=" Constructor { "|" Constructor } [ "derives" ( "compare" | "equality" ) ] ] .
 Constructor = conname [ "(" ( Type { "," Type } | Field { "," Field } ) ")" ] .
 Field       = ident ":" Type .
+AliasDecl   = "type" "alias" typename [ "(" typevar { "," typevar } ")" ] "=" Type .
 AbstractDecl  = "abstract" TypeDecl .
 FnDecl      = "fn" DeclName "(" [ Param { "," Param } ] ")" [ Return ] [ Requirement ] "=" Expr .
 Requirement = "needs" Need { "," Need } .
@@ -428,9 +443,9 @@ A *module* is one source file, ending in `.ern`: the unit of compilation and of 
 
 **Files are namespaces.** A file at `a/b/c.ern` under the source root provides the namespace `A.B.C`. A path segment is one or more words joined by `_` (§11.1), and the namespace segment is each word with its first letter uppercased and the `_` dropped: `http.ern` is `Http`, `httpv2.ern` is `Httpv2`, `ordered_set.ern` is `OrderedSet`, and `net/http_client.ern` is `Net.HttpClient`. A namespace segment's words begin at its uppercase letters: `OrderedSet` is the file `ordered_set.ern`. The top of the hierarchy, where the prelude lives, is provided by the runtime, not by user code.
 
-**Declarations are local; `export` marks the boundary.** A declaration is written with its local name. `fn parse` in `net/http.ern` is exported as `Net.Http.parse` when marked `export`; otherwise it is private to its module. A use site may write a declaration's qualified name, in its shortest resolving form (**Qualified lookup**): elsewhere for an exported one, and within its own module only where a binding hides the declaration's plain name, `Http.parse` in `net/http.ern`, as `Prelude.` is written only where the module hides the prelude's. A module's own type or constructor, which no binding hides, is written plain within it (**Qualified lookup**). A declaration never writes its own name qualified. Two declarations of one name in a module are an error, exported or not: `fn f` beside `let f`.
+**Declarations are local; `export` marks the boundary.** A declaration is written with its local name. `fn parse` in `net/http.ern` is exported as `Net.Http.parse` when marked `export`; otherwise it is private to its module. A use site may write a declaration's qualified name, in its shortest resolving form (**Qualified lookup**): elsewhere for an exported one, and within its own module only where a binding hides the declaration's plain name, `Http.parse` in `net/http.ern`, as `Prelude.` is written only where the module hides the prelude's. A module's own type, alias or constructor, which no binding hides, is written plain within it (**Qualified lookup**). A declaration never writes its own name qualified. Two declarations of one name in a module are an error, exported or not: `fn f` beside `let f`.
 
-The type of an exported declaration, and the field types of an exported type that is not abstract, may not name a type the module keeps private. A function's mailbox type is exempt: an exported entry point may receive a private message type. A type whose values cross the boundary but whose constructors do not is an `abstract type` (§4.4). There is no export list and no `import`.
+The type of an exported declaration, the field types of an exported type that is not abstract, and the body of an exported alias may not name a type the module keeps private. An alias the module keeps private may stand in each, as its expansion (§3.12). A function's mailbox type is exempt: an exported entry point may receive a private message type. A type whose values cross the boundary but whose constructors do not is an `abstract type` (§4.4). There is no export list and no `import`.
 
 **Taken namespaces.** The prelude's namespaces are taken, `Prelude` and the name of every type whose namespace §9 fills, as `Int` and `Address`, and so is each namespace of the standard library: `address.ern` at the source root is an error, and so is `io.ern`. A prelude type whose namespace §9 fills with nothing takes no namespace: `down.ern` at the source root provides the namespace `Down`, and the type `Down` is still the prelude's.
 
@@ -462,7 +477,7 @@ The namespace belongs to the file that declares the type, and the module of that
 
 The sharing is by the exact name: `main.ern` declaring `STACK` beside `main/stack.ern` shares nothing, and a module may declare two types whose names differ only in case.
 
-**Unqualified lookup.** An unqualified name in a body is looked up first among the names bound around it, the innermost first: parameters, `let` bindings, pattern and `receive` variables, and local `fn`s. It is then looked up in the module's declarations, exported or not, then in the prelude. A name not found there is written qualified. A type's member is no name a body writes: an operator reaches it (§4.5). A module may declare a type, a constructor, a function or a value with a prelude name, and the name then means the local one throughout the module.
+**Unqualified lookup.** An unqualified name in a body is looked up first among the names bound around it, the innermost first: parameters, `let` bindings, pattern and `receive` variables, and local `fn`s. It is then looked up in the module's declarations, exported or not, then in the prelude. A name not found there is written qualified. A type's member is no name a body writes: an operator reaches it (§4.5). A module may declare a type, an alias, a constructor, a function or a value with a prelude name, and the name then means the local one throughout the module.
 
 A dotted name's first segment is a namespace, and a member stands in no expression (§4.5): in a module that declares `type List` with a member `List.<>`, `List.map` is the standard library's `map`, and `<>` on the module's own `List` is its member.
 
@@ -474,13 +489,13 @@ The root is one namespace. The modules of the source root and of each load path 
 
 So `Command.parse` in `Ernest.Shell` names `Ernest.Shell.Command.parse`, `Region.Region` in `Ernest.Shell.Complete` names its sibling's type, `Shell.attach` there names its parent's function, and `Io.println` anywhere names the standard library's. The lookup finds a namespace where a module's file stands at its path, or anywhere under its directory: from `Top.User`, `Net.Http.get` names `Top.Net.Http.get` where `top/net/http.ern` stands and no `top/net.ern` does. A directory that holds no module is passed over. A first segment found nowhere is an error, as a module that does not exist is. A shell's input resolves as §11.2 says.
 
-A name written longer than its shortest resolving form, `Ernest.Shell.Command.parse` where `Command.parse` resolves to it, is an error at the name, whose help names the short one. A module's own type or constructor written qualified and `Prelude.x` where the plain `x` is the prelude's (**Declarations are local**) are two cases of it. A trace and a site print a name whole, from the root. What `ern doc`, the shell and a diagnostic print is §11.4's, §11.2's and §11.5's.
+A name written longer than its shortest resolving form, `Ernest.Shell.Command.parse` where `Command.parse` resolves to it, is an error at the name, whose help names the short one. A module's own type, alias or constructor written qualified and `Prelude.x` where the plain `x` is the prelude's (**Declarations are local**) are two cases of it. A trace and a site print a name whole, from the root. What `ern doc`, the shell and a diagnostic print is §11.4's, §11.2's and §11.5's.
 
-`Prelude` names the prelude's own namespace: `Prelude.Some` is the prelude's `Some` in a module that declares its own. It takes one name the prelude declares and nothing else. No module and no type is named `Prelude`. Within a module, type names are unique and constructor names are unique across its types.
+`Prelude` names the prelude's own namespace: `Prelude.Some` is the prelude's `Some` in a module that declares its own. It takes one name the prelude declares and nothing else. No module, no type and no alias is named `Prelude`. Within a module, type names, an alias's among them (§3.12), are unique, and constructor names are unique across its types.
 
 ### 4.3 Type declarations
 
-`type` declares a sum type, with its constructors or with none (§3.5). A type's parameters are distinct type variables. A constructor has the visibility of its type.
+`type` declares a sum type, with its constructors or with none (§3.5). `type alias` declares a type alias, §3.12. A type's parameters are distinct type variables. A constructor has the visibility of its type.
 
 ### 4.4 Abstract types
 
@@ -1329,7 +1344,7 @@ Each `T.f` this section lists is a member (§4.5), which `T`'s module provides: 
 
 ```
 Program     = { Declaration } .
-Declaration = [ "export" ] ( TypeDecl | AbstractDecl | FnDecl | LetDecl | ForeignDecl ) .
+Declaration = [ "export" ] ( TypeDecl | AliasDecl | AbstractDecl | FnDecl | LetDecl | ForeignDecl ) .
 ForeignDecl = "foreign" ( "type" typename [ "(" ForeignVar { "," ForeignVar } ")" ]
             | "fn" DeclName "(" [ ForeignParam { "," ForeignParam } ] ")" Return "=" string ) .
 ForeignVar  = typevar [ "=" ] .
@@ -1339,6 +1354,7 @@ TypeDecl    = "type" typename [ "(" typevar { "," typevar } ")" ]
               [ "=" Constructor { "|" Constructor } [ "derives" ( "compare" | "equality" ) ] ] .
 Constructor = conname [ "(" ( Type { "," Type } | Field { "," Field } ) ")" ] .
 Field       = ident ":" Type .
+AliasDecl   = "type" "alias" typename [ "(" typevar { "," typevar } ")" ] "=" Type .
 AbstractDecl  = "abstract" TypeDecl .
 
 FnDecl      = "fn" DeclName "(" [ Param { "," Param } ] ")" [ Return ] [ Requirement ] "=" Expr .
@@ -1402,7 +1418,7 @@ FieldPats   = [ FieldPat { "," FieldPat } ] .
 FieldPat    = ident "=" Pattern | "=" ident .
 ```
 
-`binop`, `userop`, and `literal` are defined in §2, along with the other lexical categories; `binop` precedence follows the table there. Every nonterminal is decided by its first token, or by the later token this paragraph names: `let` begins a binding, `fn` a declaration or lambda (an identifier or type name after `fn` makes it a declaration, `(` a lambda), `{` a block, `[` a list, `#(` a tuple, `(` a call or a parenthesized expression or pattern, `<<` a bitstring.
+`binop`, `userop`, and `literal` are defined in §2, along with the other lexical categories; `binop` precedence follows the table there. Every nonterminal is decided by its first token, or by the later token this paragraph names: `let` begins a binding, `fn` a declaration or lambda (an identifier or type name after `fn` makes it a declaration, `(` a lambda), `type` a `TypeDecl` or an `AliasDecl` (`alias` after it makes an alias), `{` a block, `[` a list, `#(` a tuple, `(` a call or a parenthesized expression or pattern, `<<` a bitstring.
 
 After a primary, `.` and an `ident` select a field (§3.5): a lowercase first segment is a value, so `s.upper` selects, while an uppercase one begins a `QName`, `Net.Http.parse`. An `ident`, `.` and `compare` or `negate`, `a.compare`, parse as a selection, which selects nothing where §3.5 says. The expression after `..` in `Fields` names a namespace where §5.6 says so, and the parser reads one form. In a qualified name, of a value in `QName`, of a type in `TypeAtom`, or of a constructor in `AtomPat`, after each uppercase token the next token decides: `.` continues the qualification, and otherwise the segment is final. In `QName` a final `ident` names a function or a value, and a `conname` a constructor.
 
@@ -1527,7 +1543,7 @@ Every technical term this report introduces, with a gloss and the section that d
 - **code replacement** — a running process going on in a new function it received in a message. §6.10.
 - **code table** — a node's table from each definition's hash to the unit and function that hold it. §10.
 - **compare** — the member that defines a type's order, `fn T.compare`, and the prelude function that reaches the operand type's as `<` does, the one way an order is used as an `Ordering`. §3.10, §9.6.
-- **compiled interface** — what a compiled module records of what it exports, their types and schemes, and the hash of each of its definitions, against which a module that uses it is checked. §3.9, §11.1.
+- **compiled interface** — what a compiled module records of what it exports, their types and schemes, the hash of each of its definitions and the names it keeps private, against which a module that uses it is checked. §3.9, §11.1.
 - **compute** — `Peer.compute` or `Peer.computeAnywhere`: a function run in a process on a peer for its value. §6.7, §8.7, Appendix E.27.
 - **concat operator** — `<>`, resolved per type. §4.8.
 - **configuration directory** — the directory `--config-dir` names, which holds a node's `ernest.conf`, its key, its `ernest.pid` and its `startup` file. §8.3, §12.5, §11.2, §11.3.
@@ -1553,6 +1569,7 @@ Every technical term this report introduces, with a gloss and the section that d
 - **equality constraint** — the restriction on a type variable compared with `==`, or on a foreign type's parameter written `k=`. §3.10, §4.7.
 - **evaluator** — the process of the runtime's own in which a load evaluates a module's bindings, which ends with them unless it owns what a binding opened. §11.2, Appendix E.28.
 - **exchange** — the frames by which a spawn or a compute carries to a peer the definitions of its function's reach that the peer lacks: the request for a reach, the reach, the lacks and the code frames. §8.7, §12.7.
+- **expansion** — the type a type alias names at its arguments. §3.12.
 - **family** — of an address, IPv4 or IPv6; a listener takes connections of its own address's, and a node runs over its listener's. §12.5, Appendix E.18.
 - **fault** — the end, with the reason `Fault(cause)`, of the process that meets it, or that process's restart where it restarts (§6.9). §6.3, §7.3, §7.4.
 - **field selection** — `e.f`, the named field `f` of `e`, where the type has a constructor and every one has it. §3.5.
@@ -1685,6 +1702,7 @@ Every technical term this report introduces, with a gloss and the section that d
 - **top-level binding** — a value bound at file scope by a `let`. §4.6, §8.5.
 - **trace** — the host's stack where a fault arose, at the moment it did, as text, a frame a line as Appendix E.21 writes it; a fault's report shows it and `Down` leaves it out. §7.3, §11.2, Appendix E.21.
 - **tuple** — a positional product, `#(a, b)`, `#(a, b, c)`. §3.2.
+- **type alias** — a name for a type, declared with `type alias`; every rule reads the type it names, its expansion. §3.12.
 - **type scheme** — a type with its quantified variables and their inferred restrictions, as a generalized binding has. §3.9.
 - **type variable** — a lowercase identifier in type position, over which a definition is generalized as §3.9 says. §3.9.
 - **type with no constructor** — a type declared with `type` and no `=`; it has no value. §3.5.

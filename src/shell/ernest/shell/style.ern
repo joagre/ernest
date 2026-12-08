@@ -54,9 +54,9 @@ export fn quiet(text : String, color : Markdown.Output) : String =
 
 /// A name in a listing or a brief, the name bold: `name : type`, a
 /// function's declaration `List.map(list : List(a), ...) : List(b)`, or a
-/// type's `type Down = ...`. The name is the last word before the first
-/// `(`, ` : ` or ` = `, or before a type declaration's end; any other line,
-/// a command's, has no name.
+/// type's `type Down = ...` or an alias's `type alias Pair`. The name is
+/// the last word before the first `(`, ` : ` or ` = `, or before a type
+/// declaration's end; any other line, a command's, has no name.
 export fn named(text : String, color : Markdown.Output) : String = {
     let found = List.filterMap(["(", " : ", " = "], fn(mark) = String.indexOf(text, mark));
     let declared =
@@ -150,6 +150,15 @@ let names =
               run = fn() =
                   Test.equal(named("List.map : (a) -> b", Markdown.Styled),
                              "\u{1b}[1mList.map\u{1b}[22m : (a) -> b"))
+
+// Report §11.2: a declared alias is listed with `type alias` and its name
+let aliasNames =
+    Test.Case(name = "an alias's name is bold, and not the word alias",
+              run = fn() =
+                  Test.equal(#(named("type alias Pair", Markdown.Styled),
+                               named("type alias Geo.Pair(a) = #(a, a)", Markdown.Styled)),
+                             #("type alias \u{1b}[1mPair\u{1b}[22m",
+                               "type alias \u{1b}[1mGeo.Pair\u{1b}[22m(a) = #(a, a)")))
 
 let marksWithout =
     Test.Case(name = "without color the marked parameter is between asterisks",

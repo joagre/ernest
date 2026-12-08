@@ -1,0 +1,46 @@
+//
+// Type aliases
+//
+// A program that names its types with aliases (report §3.12): a pair of
+// any type, a function type, a recursive type through an alias, and a type
+// that derives compare over a field an alias names. Each alias is its
+// expansion, so a pair is a tuple and a forest is a list.
+//
+
+type alias Pair(a) = #(a, a)
+
+type alias Step = (Int) -> Int
+
+type Tree = Node(label : String, children : Forest)
+
+type alias Forest = List(Tree)
+
+type Score = Score(Pair(Int)) derives compare
+
+fn swap(pair : Pair(a)) : Pair(a) =
+    match pair {
+        #(first, second) -> #(second, first)
+    }
+
+fn twice(step : Step) : Step =
+    fn(n : Int) = step(step(n))
+
+fn size(tree : Tree) : Int =
+    List.foldLeft(tree.children, 1, fn(total : Int, child : Tree) = total + size(child))
+
+export fn main() : Unit = {
+    let #(left, right) = swap(#(1, 2));
+    Io.println("\{left} \{right}");
+    let add3 = twice(fn(n : Int) = n + 3);
+    let six = add3(0);
+    Io.println("\{six}");
+    let forest : Forest = [Node(label = "leaf", children = [])];
+    let tree = Node(label = "root", children = forest);
+    let count = size(tree);
+    Io.println("\{count}");
+    let sorted = List.sort([Score(#(2, 1)), Score(#(1, 5))]);
+    match sorted {
+        [Score(#(first, _)), _] -> Io.println("\{first}")
+      | _ -> Io.println("unsorted")
+    }
+}

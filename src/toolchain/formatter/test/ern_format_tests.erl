@@ -582,6 +582,19 @@ nested_clauses_test() ->
            "      | B -> 2",
            "    })"]).
 
+%% report §11.6, §3.12: an alias's body after its `=` stays on its line
+%% when it fits, and otherwise begins the next line, a step in; one space
+%% stands between the words of its head, and an abstract one is kept as
+%% written, for the checker to refuse
+alias_test() ->
+    laid_as(["type alias Pair(a) = #(a, a)"], ["type alias   Pair(a)=#(a,a)"]),
+    laid_as(["type alias VeryLongNameForAnAliasThatIsQuiteLong(a) =",
+             "    Map(String, List(#(a, a, Optional(List(String)))))"],
+            ["type alias VeryLongNameForAnAliasThatIsQuiteLong(a) = Map(String, List(#(a, a,"
+             " Optional(List(String)))))"]),
+    fixed(["export abstract type alias Q = Int"]),
+    fixed(["/// A step.", "export type alias Step = (Int) -> Int receiving String"]).
+
 %% report §11.6: a lambda's body after its `=` stays on its line whole or
 %% up to a brace that ends its first line, and otherwise begins the next
 %% line, a step in; a lambda has no other rule of its own
