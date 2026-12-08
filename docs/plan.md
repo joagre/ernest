@@ -37,7 +37,7 @@ ernest-matrix's Design Read*). Items 242 to 244 (the log's *Three Changes to Typ
 Milestone 0.14.0*) each open with its proposal under `proposals/`, read against each owner it
 touches, and its sentences take a cold reading. Item 167 waits for OTP's answer to report 28,
 to be filed on 2026-12-28 (`docs/otp_bugs.md`), and item 185 for its date, around
-2027-01-28. Items 228 to 247 are built.
+2027-01-28. Items 228 to 248 are built.
 
 - **228. The guide's first service on two nodes**, built (the log's *The Guide's First
   Service on Two Nodes, Built*).
@@ -53,6 +53,9 @@ to be filed on 2026-12-28 (`docs/otp_bugs.md`), and item 185 for its date, aroun
 
 - **247. An archive's dot files, unpacked**, issue 71 of the tracker, built (the log's *An
   Archive's Dot Files, Unpacked, Built*).
+
+- **248. A package the job did not read, named**, issue 72 of the tracker, built (the log's
+  *A Package the Job Did Not Read, Named, Built*).
 
 - **167. The map's square** (the log's *The Raise's Walk Reported* and *The Sentence Alone
   for the Square*). A raise reads a recursion beneath it whole, OTP's defect

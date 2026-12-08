@@ -1211,7 +1211,7 @@ run(Options, [File | Words], ErrorDevice) ->
     Say = ern_build:verbose(Options, ErrorDevice),
     %% report §11.2, §11.9: --verbose says the root package first
     ern_build:package_said(Options, Say),
-    {Namespace, LoadPath, Loaded} = program(File, Options, Say),
+    {Namespace, LoadPath, Loaded} = program(File, Options, Say, "run"),
     as_node(Options, LoadPath, Say,
             fun(Node) -> run_entry(Options, Namespace, Loaded, Arguments, ErrorDevice, Node) end);
 run(Options, [], ErrorDevice) ->
@@ -1275,7 +1275,7 @@ test(Options, [Path], ErrorDevice) ->
                         report_tree(tree_tests(Files, Options, Say, ErrorDevice, Node))
                     end);
         regular ->
-            {Namespace, LoadPath, Loaded} = program(Path, Options, Say),
+            {Namespace, LoadPath, Loaded} = program(Path, Options, Say, "test"),
             as_node(Options, LoadPath, Say,
                     fun(Node) ->
                         tallied(run_tests(Namespace, Loaded,
@@ -1289,7 +1289,7 @@ test(Options, [Path], ErrorDevice) ->
 %% Report §11.2, §8.7: the root of each module of Files, once each, in
 %% their order, a `.erc` at the path of the namespace it holds; one that
 %% does not read or stands elsewhere gives none, and its run refuses it at
-%% its turn (program/3).
+%% its turn (program/4).
 module_roots(Files) ->
     lists:foldl(fun(File, Roots) ->
                         Absolute = ern_build:absolute(File),
@@ -1329,7 +1329,7 @@ module_root(File) ->
 tree_tests([], _Options, _Say, _ErrorDevice, _Node) ->
     [];
 tree_tests([File | Files], Options, Say, ErrorDevice, Node) ->
-    {Namespace, LoadPath, Loaded} = program(File, Options, Say),
+    {Namespace, LoadPath, Loaded} = program(File, Options, Say, none),
     %% report §11.2: a module's doc examples are cases as its tests are
     {Examples, _} = Cases = examples(Namespace, LoadPath, Loaded, Say),
     case erlang:function_exported(ern_namespace:erlang_module(Namespace), '$tests', 0)
@@ -1543,7 +1543,7 @@ shell(Options, Rest, ErrorDevice) ->
                 {init_fun([ErlangModule]), GivenLoadPath};
             [File] ->
                 given_file(File),
-                {Namespace, FileLoadPath, Loaded} = program(File, Options, Say),
+                {Namespace, FileLoadPath, Loaded} = program(File, Options, Say, "shell"),
                 Entry = shell_entry(Options, Namespace),
                 ern_shell:loaded(#loaded{load_path = FileLoadPath,
                                          source_root = shell_source_root(Options, File),
@@ -1863,8 +1863,11 @@ given_file(File) ->
 
 %% The module of a `.erc` that is a regular file, its load path, and every
 %% module loaded for it: the file's own dependencies first (report §11.2,
-%% §4.2), each said by Say as it is read (--verbose).
-program(File, Options, Say) ->
+%% §4.2), each said by Say as it is read (--verbose). Job is the job the
+%% command line named the file to, and none for a file a directory's tests
+%% found, whose refusal of a module found nowhere names no package above
+%% it (unread/3).
+program(File, Options, Say, Job) ->
     filename:extension(File) =:= ".erc" orelse ern_build:fail(not_compiled(File)),
     Absolute = ern_build:absolute(File),
     Beam = compiled(File),
@@ -1893,7 +1896,8 @@ program(File, Options, Say) ->
     end,
     LoadPath = ern_build:with_root(ModuleRoot, Given),
     host_path(LoadPath),
-    {Namespace, LoadPath, load(Namespace, [], LoadPath, [], reading(program, Say))}.
+    {Namespace, LoadPath,
+     load(Namespace, [], LoadPath, [], reading(program, Say, unread(Job, File, Options)))}.
 
 %% Report §11.1, §11.2: each component of a `.erc`'s path from its root,
 %% Relative, of the path shape, the refusal naming the file from the
@@ -2571,22 +2575,27 @@ entry_site(Namespace, Function) ->
 %% How a load reads: Reader is the program, which loads the modules a
 %% module uses, or the node, which reads every module of its load path
 %% (§8.7); beside it the standard library's hash, which each module read is
-%% checked against, and Say, which says each module read (§11.2, --verbose).
+%% checked against, Say, which says each module read (§11.2, --verbose),
+%% and Unread, the job and the file it was given where the job read no
+%% package that file stands in, and none otherwise (unread/3).
 reading(Reader, Say) ->
-    {Reader, ern_build:stdlib_hash(), Say}.
+    reading(Reader, Say, none).
+
+reading(Reader, Say, Unread) ->
+    {Reader, ern_build:stdlib_hash(), Say, Unread}.
 
 %% Load a module and, first, its dependencies, each once; the result lists
 %% modules most recently loaded first, so dependencies come last. Waiting
 %% are the modules whose loads wait on Namespace's, the one that uses it
 %% first, and none for one loaded for itself.
-load(Namespace, Waiting, LoadPath, Loaded, {Reader, StdlibHash, Say} = Reading) ->
+load(Namespace, Waiting, LoadPath, Loaded, {Reader, StdlibHash, Say, Unread} = Reading) ->
     ErlangModule = ern_namespace:erlang_module(Namespace),
     case lists:member(ErlangModule, Loaded) of
         true ->
             Loaded;
         false ->
             no_cycle(Namespace, Waiting),
-            File = compiled_file(Namespace, Waiting, LoadPath, Reader),
+            File = compiled_file(Namespace, Waiting, LoadPath, Reader, Unread),
             Beam = ern_build:read(File),
             #{deps := DependencyHashes} = Chunk = held_chunk(Namespace, File, Beam, Reader),
             same_build(File, Chunk),
@@ -2650,7 +2659,7 @@ say_read(Say, Namespace, File) ->
 %% each said by Say as it is read (§11.2, --verbose); report §11.9: a
 %% named package's build provides no other namespace, and a module at a
 %% package's namespace under another root is refused as it is found
-%% (ern_build:compiled_on/1, compiled_file/4).
+%% (ern_build:compiled_on/1, compiled_file/5).
 whole_build(LoadPath, Say) ->
     Namespaces = [placed(Root, File, Beam, Namespace)
                   || {Root, File} <- ern_build:compiled_on(LoadPath),
@@ -2732,7 +2741,7 @@ placed(Root, File, Beam, Namespace) ->
 %% namespace of an installed package not built, the ending that names `ern
 %% install` (ern_build:not_built/2). The program's own load comes first, so
 %% a module its reach lacks is refused with the program's text.
-compiled_file(Namespace, Waiting, LoadPath, Reader) ->
+compiled_file(Namespace, Waiting, LoadPath, Reader, Unread) ->
     Path = ern_namespace:module_path(Namespace),
     Relative = Path ++ ".erc",
     {none, Roots} = ern_build:looked_in(Path, none, LoadPath),
@@ -2745,15 +2754,73 @@ compiled_file(Namespace, Waiting, LoadPath, Reader) ->
             end;
         [] ->
             ern_build:fail(["no module ", ern_namespace:text(Namespace), used_by(Waiting),
-                            " on the load path", read_by(Reader),
-                            ern_build:not_built(Path, LoadPath)])
+                            " on the load path", nowhere_ending(Reader, Unread, Path, LoadPath)])
     end.
 
 used_by([]) -> "";
 used_by([User | _]) -> [", which ", ern_namespace:text(User), " uses,"].
 
-read_by(program) -> "";
-read_by(node) -> "; a node started with --config-dir reads every module of its load path".
+%% Report §11.2: the ending of the refusal of a module found nowhere, for
+%% the node its rule and for either the `ern install` of a package not
+%% built; and for a program that ends in neither, where its job read no
+%% package the file it was given stands in, the ending that names that
+%% package (unread_package/1).
+nowhere_ending(node, _Unread, Path, LoadPath) ->
+    ["; a node started with --config-dir reads every module of its load path",
+     ern_build:not_built(Path, LoadPath)];
+nowhere_ending(program, Unread, Path, LoadPath) ->
+    case ern_build:not_built(Path, LoadPath) of
+        "" -> unread_package(Unread);
+        NotBuilt -> NotBuilt
+    end.
+
+%% Report §11.2, §11.9: the job Job and the file File it was given where
+%% the job read no root package of its own, the installation's aside, so
+%% that it was started outside any package and given no `--package-dir`,
+%% which gives one (root_package/3); none otherwise, and for a file a
+%% directory's tests found, since only a file the command line names is
+%% looked above.
+unread(none, _File, _Options) ->
+    none;
+unread(Job, File, Options) ->
+    case lists:keymember(root_package, 1, Options) of
+        true -> none;
+        false -> {Job, File}
+    end.
+
+%% Report §11.2: the ending of a refusal of a module found nowhere that
+%% names what the job read, the installation's package or none, and the
+%% nearest directory File stands under that holds the name `package.conf`
+%% (package_above/1), each path as §11.5 writes it; nothing where no
+%% directory above File holds one. The look is made for the refusal alone.
+unread_package(none) ->
+    "";
+unread_package({Job, File}) ->
+    case package_above(filename:dirname(ern_build:absolute(File))) of
+        none ->
+            "";
+        Dir ->
+            Read = case is_manifest(ern_tree:build("package")) of
+                       true -> "the installation's package";
+                       false -> "no package"
+                   end,
+            ["; started outside any package, ern ", Job, " read ", Read, ", and --package-dir ",
+             ern_build:shown(Dir), " reads the one ", ern_build:shown(File), " stands in"]
+    end.
+
+%% The nearest of Dir and the directories above it, to the file system's
+%% root, that holds the name `package.conf`, whatever it reaches, as a
+%% job's root package holds its manifest (report §11.9); none where none
+%% does.
+package_above(Dir) ->
+    case {is_manifest(Dir), filename:dirname(Dir)} of
+        {true, _} -> Dir;
+        {false, Dir} -> none;
+        {false, Parent} -> package_above(Parent)
+    end.
+
+is_manifest(Dir) ->
+    element(1, file:read_link_info(filename:join(Dir, "package.conf"), [raw])) =:= ok.
 
 %% Report §11.2: the interface chunk of a module's compiled form; a file
 %% found by a module's namespace that holds another is no module of that

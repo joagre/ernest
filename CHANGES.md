@@ -60,6 +60,7 @@ What changed:
 - A refused load killing a process its evaluation's chain was spawning as the refusal came, which could run on: §11.2, Appendix E.28.
 - An input that begins with `type`, `export`, `abstract` or `foreign` read as an expression where the word ends the input or the next token can continue an expression that begins with a name, `type` by itself a name that `Enter` runs where it waited for a line, and as a declaration otherwise: §11.2.
 - `ern unpack`, and `ern install` of an archive, writing a member whose own name begins with a dot, `ebin/.gitignore`, where `ern install dir` passes it over, said by the report: §11.9.
+- `ern run`, `ern test` and `ern shell` given a file, started outside any package, ending the refusal of a module found nowhere with what they read and `--package-dir` with the directory above the file that holds `package.conf`, `; started outside any package, ern run read the installation's package, and --package-dir app reads the one app/build/app.erc stands in`: §11.2.
 
 ### The library
 

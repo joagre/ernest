@@ -13333,3 +13333,139 @@ installation_package_not_built() ->
      || {Job, Given, User} <- [{"run", "ip_main.erc", "IpMain"},
                                {"test", "ip_checked.erc", "IpChecked"},
                                {"shell", "ip_main.erc", "IpMain"}]].
+
+%%
+%% A package the job did not read, report §11.2
+%%
+
+%% The package `app` under Dir, whose manifest names the package `leaf`,
+%% built under its `lib` with its `hello()`; its `src/app.ern` prints
+%% `Leaf.hello()`, and its `src/uses.ern` calls `Gone.two()`, whose
+%% compiled form is removed: each built into `app/build`. Answers the
+%% package's directory.
+leaf_app(Dir) ->
+    App = filename:join(Dir, "app"),
+    write(App, "package.conf", manifest_of([{"leaf", "1.0.0"}])),
+    named_package(App, "leaf", "1.0.0", "leaf"),
+    write(App, "src/app.ern", "export fn main() : Unit =\n    Io.println(Leaf.hello())\n"),
+    write(App, "src/uses.ern",
+          "export fn main() : Unit =\n    Io.println(Int.toString(Gone.two()))\n"),
+    write(App, "src/gone.ern", "export fn two() : Int =\n    2\n"),
+    in_directory(App, fun() -> ?assertEqual(0, ern_err(["build", "src"])) end),
+    ok = file:delete(filename:join(App, "build/gone.erc")),
+    App.
+
+%% report §11.2, §11.9, §11.5: `ern run`, `ern test` and `ern shell` given a
+%% file, started outside any package and given no `--package-dir`, refuse a
+%% module found nowhere with what they read, here no package, since the
+%% repository's build holds no installation's package, and the nearest
+%% directory above the file that holds `package.conf`, each job naming
+%% itself; started under that directory where it holds no manifest, the
+%% file given outside the working directory, both paths are written whole;
+%% given `--package-dir`, the job runs
+unread_package_test_() ->
+    {timeout, 60, fun unread_package/0}.
+
+unread_package() ->
+    Dir = tmp(),
+    App = leaf_app(Dir),
+    Ending = fun(Job, Package, File) ->
+                 iolist_to_binary(["ern ", Job, ": no module Leaf, which App uses, on the load"
+                                   " path; started outside any package, ern ", Job,
+                                   " read no package, and --package-dir ", Package,
+                                   " reads the one ", File, " stands in\n"])
+             end,
+    [?assertEqual({Job, {1, <<>>, Ending(Job, "app", "app/build/app.erc")}},
+                  {Job, streams_in(Dir, [Job, "app/build/app.erc"])})
+     || Job <- ["run", "test", "shell"]],
+    ?assertEqual({0, <<"leaf\n">>, <<>>},
+                 streams_in(Dir, ["run", "--package-dir", "app", "app/build/app.erc"])),
+    ?assertEqual({1, <<>>, Ending("run", App, App ++ "/build/app.erc")},
+                 streams_in(filename:join(App, "src"), ["run", "../build/app.erc"])).
+
+%% A job's status and what it wrote on its two streams (streams_of/1), run
+%% with Dir the working directory.
+streams_in(Dir, Args) ->
+    in_directory(Dir, fun() -> streams_of(Args) end).
+
+%% report §11.2: the refusal of a module found nowhere gains no ending
+%% where the job was started in a package, where it was given
+%% `--package-dir`, where no directory above the file holds `package.conf`,
+%% and under `ern test` given a directory, whose files the command line
+%% does not name; started outside the package, the same refusal gains it
+unread_package_none_test_() ->
+    {timeout, 60, fun unread_package_none/0}.
+
+unread_package_none() ->
+    Dir = tmp(),
+    App = leaf_app(Dir),
+    Plain = <<"ern run: no module Gone, which Uses uses, on the load path\n">>,
+    ?assertEqual({1, <<>>, Plain}, streams_in(App, ["run", "build/uses.erc"])),
+    ?assertEqual({1, <<>>, Plain},
+                 streams_in(Dir, ["run", "--package-dir", "app", "app/build/uses.erc"])),
+    ?assertEqual({1, <<>>, <<"ern run: no module Gone, which Uses uses, on the load path; started"
+                             " outside any package, ern run read no package, and --package-dir"
+                             " app reads the one app/build/uses.erc stands in\n">>},
+                 streams_in(Dir, ["run", "app/build/uses.erc"])),
+    ?assertEqual({1, <<>>, <<"ern test: no module Leaf, which App uses, on the load path\n">>},
+                 streams_in(Dir, ["test", "app/build"])),
+    Lone = tmp(),
+    write(Lone, "src/uses.ern",
+          "export fn main() : Unit =\n    Io.println(Int.toString(Gone.two()))\n"),
+    write(Lone, "src/gone.ern", "export fn two() : Int =\n    2\n"),
+    in_directory(Lone, fun() ->
+                           ?assertEqual(0, ern_err(["build", "--build-root", "build", "src"]))
+                       end),
+    ok = file:delete(filename:join(Lone, "build/gone.erc")),
+    ?assertEqual({1, <<>>, Plain},
+                 streams_in(filename:dirname(Lone),
+                            ["run", filename:basename(Lone) ++ "/build/uses.erc"])).
+
+%% report §11.2, §11.9: started outside any package where the installation
+%% holds a package, the ending names the installation's package; and a
+%% refusal that ends in `ern install`'s ending, of an installed package not
+%% built, keeps that alone, though a directory above the file holds
+%% `package.conf`
+unread_package_installation_test_() ->
+    {timeout, 120, fun unread_package_installation/0}.
+
+unread_package_installation() ->
+    Tree = installed_epx(),
+    Work = tmp(),
+    leaf_app(Work),
+    ?assertEqual({1, "", "ern run: no module Leaf, which App uses, on the load path; started"
+                  " outside any package, ern run read the installation's package, and"
+                  " --package-dir app reads the one app/build/app.erc stands in\n"},
+                 installed_ern(Tree, Work, "run app/build/app.erc")),
+    installation_programs(filename:join(Work, "app")),
+    ?assertEqual({0, "", ""}, installed_ern(Tree, Work, "build --source-root app app/ip_main.ern")),
+    ok = file:del_dir_r(installation_package(Tree) ++ "/lib/ip_epx/build"),
+    ?assertEqual({1, "", "ern run: no module IpEpx, which IpMain uses, on the load path; ip_epx"
+                  " 0.3.0 is installed and not built; ern install builds it\n"},
+                 installed_ern(Tree, Work, "run app/ip_main.erc")).
+
+%% report §11.2, §8.7: a refusal that ends in a node's rule, of a module the
+%% program does not use and a node started with `--config-dir` reads, keeps
+%% that alone, though the job started outside any package and a directory
+%% above the file holds `package.conf`; one of a module the program uses,
+%% which its own load refuses first, gains the ending under a node too
+unread_package_node_test_() ->
+    {timeout, 120, fun unread_package_node/0}.
+
+unread_package_node() ->
+    Work = tmp(),
+    App = leaf_app(Work),
+    write(App, "src/lone.ern", "export fn main() : Unit =\n    Io.println(\"lone\")\n"),
+    in_directory(App, fun() -> ?assertEqual(0, ern_err(["build", "src/lone.ern"])) end),
+    ok = file:delete(filename:join(App, "build/uses.erc")),
+    ?assertEqual(0, ern_err(["config", "--config-dir", filename:join(Work, "node")])),
+    ?assertEqual({0, "lone\n", ""},
+                 installed_ern(ern_tree:tree(), Work, "run app/build/lone.erc")),
+    ?assertEqual({1, "", "ern run: no module Leaf, which App uses, on the load path; a node"
+                  " started with --config-dir reads every module of its load path\n"},
+                 installed_ern(ern_tree:tree(), Work,
+                               "run --config-dir node app/build/lone.erc")),
+    ?assertEqual({1, "", "ern run: no module Leaf, which App uses, on the load path; started"
+                  " outside any package, ern run read no package, and --package-dir app reads"
+                  " the one app/build/app.erc stands in\n"},
+                 installed_ern(ern_tree:tree(), Work, "run --config-dir node app/build/app.erc")).
