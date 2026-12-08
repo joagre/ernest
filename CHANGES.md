@@ -59,6 +59,7 @@ What changed:
 - `ern test` killing every process a case started, directly or through one it started, as the case's process ends, before the case's line, so that a later case meets none of them, a later deadlock is found where a server a case left listening had hidden it and the run waited for ever, and a fault of a case's processes never counts, its line naming the case alone where `, which had ended` marked one that counted: §11.2, §11.8.
 - A refused load killing a process its evaluation's chain was spawning as the refusal came, which could run on: §11.2, Appendix E.28.
 - An input that begins with `type`, `export`, `abstract` or `foreign` read as an expression where the word ends the input or the next token can continue an expression that begins with a name, `type` by itself a name that `Enter` runs where it waited for a line, and as a declaration otherwise: §11.2.
+- `ern unpack`, and `ern install` of an archive, writing a member whose own name begins with a dot, `ebin/.gitignore`, where `ern install dir` passes it over, said by the report: §11.9.
 
 ### The library
 

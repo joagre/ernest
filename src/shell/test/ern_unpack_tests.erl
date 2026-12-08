@@ -121,6 +121,41 @@ priv_beam() ->
     {ok, ern_leaf_priv, Beam} = compile:forms(Forms, []),
     Beam.
 
+%% report §11.9: a file or a directory whose own name begins with a dot is
+%% unpacked as any other, a file of `src` and of `ebin`, and a directory of
+%% `priv` with a file in it, where the copy of `ern install dir` passes each
+%% over (ern_installation_tests:dot_names/0); the package's module builds,
+%% and a program over it finds it
+dot_names_test() ->
+    in_root(fun() ->
+        Source = <<"export fn one() : Int =\n    1\n">>,
+        Archive = package_archive("leaf", "1.2.0",
+                                  [{<<"leaf-1.2.0/src/leaf.ern">>, $0, 8#644, Source},
+                                   {<<"leaf-1.2.0/src/.hidden">>, $0, 8#644, <<"hidden">>},
+                                   {<<"leaf-1.2.0/ebin/.gitignore">>, $0, 8#644, <<"*.beam\n">>},
+                                   {<<"leaf-1.2.0/priv/.well-known/">>, $5, 8#755, <<>>},
+                                   {<<"leaf-1.2.0/priv/.well-known/x">>, $0, 8#644, <<"x">>}]),
+        put_archive("leaf", "1.2.0", Archive),
+        manifest([{"leaf", "1.2.0", none, digest(Archive)}]),
+        ?assertEqual({0, <<>>}, unpack()),
+        ?assertEqual([{"lib/leaf", directory, none},
+                      {"lib/leaf/VERSION", regular, <<"1.2.0\n">>},
+                      {"lib/leaf/ebin", directory, none},
+                      {"lib/leaf/ebin/.gitignore", regular, <<"*.beam\n">>},
+                      {"lib/leaf/package.conf", regular, manifest_text([])},
+                      {"lib/leaf/priv", directory, none},
+                      {"lib/leaf/priv/.well-known", directory, none},
+                      {"lib/leaf/priv/.well-known/x", regular, <<"x">>},
+                      {"lib/leaf/src", directory, none},
+                      {"lib/leaf/src/.hidden", regular, <<"hidden">>},
+                      {"lib/leaf/src/leaf.ern", regular, Source}],
+                     [{Path, Type, Bytes} || {Path, Type, _Mode, Bytes} <- tree("lib/leaf")]),
+        write("given.ern", <<"export fn main() : Unit =\n"
+                             "    Io.println(Int.toString(Leaf.one()))\n">>),
+        ?assertEqual({0, <<>>}, printed(["build", "given.ern"])),
+        ?assertEqual({0, <<"1\n">>}, printed(["run", "given.erc"]))
+    end).
+
 %%
 %% The refusals
 %%

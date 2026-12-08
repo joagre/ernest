@@ -898,7 +898,7 @@ A module of a package that does not compile fails as §11.1 says: a module that 
 
 It reads the archive from `lib`, under the entry's name, `-`, its version and `.tar.gz`: `lib/epx-0.2.1.tar.gz`. The archive is a tar archive compressed by gzip, read as the host's `erl_tar` reads one. Its members all stand in one directory, named as the archive is without `.tar.gz`, `epx-0.2.1`. That directory is a package whose `VERSION` says the entry's version.
 
-A member's name is that directory's name, alone or with segments after it, joined by `/`, none `..`. An empty segment and a `.` name nothing, wherever they stand in a name. A directory a member stands in need not be a member, and the archive holds it all the same. Where two members have one name, the last stands.
+A member's name is that directory's name, alone or with segments after it, joined by `/`, none `..`. An empty segment and a `.` name nothing, wherever they stand in a name. A directory a member stands in need not be a member, and the archive holds it all the same. Where two members have one name, the last stands. A file or a directory whose own name begins with a dot is unpacked as any other, `leaf-1.0.0/ebin/.gitignore`, where the copy of `ern install dir` passes it over.
 
 A member is a directory or a regular file, tar's contiguous file among them. An archive that holds a symbolic link, a hard link, a named pipe or a device is refused. A member of a kind the host does not know is passed over, whatever its name, a pax global header among them, which `git archive` writes.
 
