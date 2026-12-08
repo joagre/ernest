@@ -22,14 +22,14 @@ entry that decided it; how it came to be is the log's.
 
 ## Where we are
 
-**Ernest 0.13.0 is the last release.** The next is 0.14.0, its milestone below, whose items
-left, 167 and 185, wait for their dates. Milestone 0.15.0 follows it.
+**Ernest 0.13.0 is the last release.** The next is 0.14.0, its milestone below, and its next
+item is 246, reserved words by one rule. Milestone 0.15.0 follows it.
 Ernest stays at 0.x, with no promise of stability, and 1.0 has no date (the log's *Ernest
 Stays at 0.x*).
 
 ---
 
-## Milestone 0.14.0 (the tracker's issues, three changes to types, the map's square and the shell's cap read)
+## Milestone 0.14.0 (the tracker's issues, three changes to types, reserved words, the map's square and the shell's cap read)
 
 The items stand in the order they are taken (the log's *Milestone 0.14.0's Order*), and an
 issue ernest-matrix files stands before the next of them (the log's *Three Lines of
@@ -47,6 +47,16 @@ to be filed on 2026-12-28 (`docs/otp_bugs.md`), and item 185 for its date, aroun
 
 - **230. What a test started ends with it**, built (the log's *What a Test Started Ends With
   It, Built*).
+
+- **246. Reserved words by one rule** (the log's *Reserved Words by One Rule*). `type`,
+  `export`, `abstract`, `foreign` and `receiving` are read by position, as `alias`, `needs`
+  and `derives` are, and §2.4 shows its thirteen reserved words and its eight read by position
+  side by side. §2.4 is written first, and the cold reading of its sentences has a veto: where
+  the reader, given §2.4 alone, finds the rule harder to apply to a word than a list, the item
+  comes back to the user. Then the lexer, the parser, the formatter, the Emacs mode, the
+  site's highlighter and their tests take the five as they take `alias`, `needs` and
+  `derives`, and the prompt reads the token after `type`, `export`, `abstract` or `foreign` at
+  an input's start; no tool is rewritten (the log entry's *What it costs*).
 
 - **167. The map's square** (the log's *The Raise's Walk Reported* and *The Sentence Alone
   for the Square*). A raise reads a recursion beneath it whole, OTP's defect
