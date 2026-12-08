@@ -4,7 +4,7 @@ What each file here is, and which is current. The plan's item 243.
 
 | File | What it is | Status |
 |---|---|---|
-| [`proposal.md`](proposal.md) | the question, what one writes, the design in fourteen points, the texts, the report's sentences, the guide's paragraph, what stops building, what the rule does not hold, what was weighed and not taken, and the three points to decide | current; it matures: taken in principle on 2026-12-07, read against its owners and read cold on 2026-12-08 |
+| [`proposal.md`](proposal.md) | the question, what one writes, the design in fourteen points, the texts, the report's sentences, the guide's paragraph, what stops building, what the rule does not hold, what was weighed and not taken, and the three points decided | current; it matures: taken in principle on 2026-12-07, read against its owners and read cold on 2026-12-08, its three points decided that day |
 | `probes/bare.ern` | `type Feature` with no `=` | `ern build bare.ern`: refused today, `` expected `=` `` |
 | `probes/wrapper.ern` | a `receive` in a function `receiving Feature`, over `type Feature = Feature(Never)` | `ern build wrapper.ern`: builds |
 | `probes/never.ern` | the same function `receiving Never` | refused by §6.8 |
@@ -40,7 +40,7 @@ Read on 2026-12-08. Each owner the proposal touches, and what it gains or loses 
 - **§8.4.** Gains that such a type matches no value, and its exception for an address foreign code was never given names every such type.
 - **§9.1, §9.3.** `Never` moves from the first to the second.
 - **§11.2.** Stands. Its rule for `Enter` makes `type T` a whole input, which changes what the prompt does with a second line that opens with `=`. A type declared again with other constructors is another type, as today.
-- **§11.4, §11.6.** Stand: a type declaration stands whole, and `type T` is one line. §11.4 does not say how a built-in type is written on the prelude's page, which writes `type Int`.
+- **§11.4, §11.6.** Stand: a type declaration stands whole, and `type T` is one line. §11.4 gains how a built-in type is written on the prelude's page, which writes `type Int` today.
 - **§11.5.** Its line on §5.2's refusal names `Never` once, and follows. Its help for a type with no `compare` writes `derives compare`, which such a type does not take, and its list of the errors reported alone gains the refusal of `abstract`.
 - **Appendix E.** Stands: no listing declares such a type, and each that names `Never` picks it.
 - **Appendix F.** *`Never`*, *sum type* and *field selection* are rewritten, and *a type with no constructor* is a new entry.
@@ -68,7 +68,7 @@ Read on 2026-12-08 by one reader with the proposal, the report, `docs/soundness.
 
 - **§5.9's sentence was false.** It said that a clause at such a position is not redundant, and a second `Left(_)` is. It now says, in §5.9's words, that the position is taken to hold a value.
 - **Two helps of today name what such a type refuses:** `derives compare` where `<` needs a `compare`, and `export abstract type` where an exported signature names a private type.
-- **A built-in type is printed `type Int`** by `:browse Prelude` and on the prelude's page, a line that after the item reads as a type with no constructor. The second point to decide.
+- **A built-in type is printed `type Int`** by `:browse Prelude` and on the prelude's page, a line that after the item reads as a type with no constructor. The second point decided.
 - **The phrase fits a built-in type too.** It is now a term, defined in §3.5 and held by Appendix F, and each sentence that uses it elsewhere cites §3.5.
 - **§3.5's paragraph carried §3.7's sentence whole,** three rules in one, of which "unifies with itself alone" is false of `T(a)`. It now says that the type stands for no other.
 - **The guide's paragraph gave a reason that is false of a tag:** a type argument no field holds is not held, so a `foreign type` there binds nothing to its node. The paragraph now shows its declarations, and says of a foreign type only that foreign code makes its values.

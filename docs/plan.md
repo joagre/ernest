@@ -49,11 +49,11 @@ to be filed on 2026-12-28 (`docs/otp_bugs.md`), and item 185 for its date, aroun
   read against its owners and read cold (the log's *A Type With No Constructor's Proposal,
   Read Against Its Owners and Read Cold*).
 
-  To decide with the user, the three points of the proposal's *To decide*, each with the
-  session's recommendation: a `match` takes a position of such a type to hold a value, as
-  today; a built-in type is printed as §9.1 lists it, `Int` and not `type Int`; and the
-  texts. The user then calls the proposal ready, its sentences are written in the report
-  and read cold, and the build follows.
+  Its three open points are decided (the log's *A Type With No Constructor's Three
+  Points*): a `match` takes a position of such a type to hold a value, as today; a built-in
+  type is printed as §9.1 lists it, `Int` and not `type Int`; and the texts. It waits for
+  the user to call the proposal ready. Its sentences are then written in the report and
+  read cold, and the build follows.
 
 - **244. A type alias** (the log's *A Type Alias, Taken in Principle*):
   `type alias Name(a, b) = Type`, `alias` read by position. A printed type is the

@@ -1,6 +1,6 @@
 # A type with no constructor
 
-Status: it matures. Taken in principle with the user on 2026-12-07 (the log's *A Type With No Constructor, and `Never` Declared*), the plan's item 243, second of the three changes to types in Milestone 0.14.0. Read against each owner it touches and read cold on 2026-12-08, which the directory's README holds. Three points wait for the user (*To decide*).
+Status: it matures. Taken in principle with the user on 2026-12-07 (the log's *A Type With No Constructor, and `Never` Declared*), the plan's item 243, second of the three changes to types in Milestone 0.14.0. Read against each owner it touches and read cold on 2026-12-08, which the directory's README holds, and its three open points decided with the user that day (*Decided*).
 
 The runs are on the checkout at `4e22cc5a`. The probes are in [`probes/`](probes/), and the README says what each shows.
 
@@ -74,7 +74,7 @@ quiet.ern:4:5: wait is declared with mailbox Quiet, a type with no constructor, 
 
 9. **Equality, sending and generalization follow from what the type holds.** It holds nothing (§3.10), so it has equality, is not bound to its node (§3.11), and does not stop a binding's generalization (§4.6). As a type argument no field holds, `Length(Meters)`, it is not read at all.
 
-10. **A `match` takes such a type to hold a value.** A position of such a type is covered by `_` or a variable alone, so `match e { Right(n) -> n }` on an `Either(Never, Int)` is missing `Left(_)`, as today. The check asks for a type's constructors only where a pattern names one, and no pattern names one of such a type, so it needs no change. §5.9 calls a clause redundant when it can match no value, which read to the letter refuses the `Left(_)` that the check requires. It gains a sentence (*To decide*, point 1).
+10. **A `match` takes such a type to hold a value.** A position of such a type is covered by `_` or a variable alone, so `match e { Right(n) -> n }` on an `Either(Never, Int)` is missing `Left(_)`, as today. The check asks for a type's constructors only where a pattern names one, and no pattern names one of such a type, so it needs no change. §5.9 calls a clause redundant when it can match no value, which read to the letter refuses the `Left(_)` that the check requires. It gains a sentence (*Decided*, point 1).
 
 11. **A member may be declared.** `fn Quiet.compare` builds in the type's module, as it does for any type, and is never called.
 
@@ -82,7 +82,7 @@ quiet.ern:4:5: wait is declared with mailbox Quiet, a type with no constructor, 
 
 13. **Where an input ends at a line.** `type T` is a whole input. Today the prompt takes another line after it, so `type T`, then `= A | B`, declares a type of two constructors. After the item the first line declares `T`, and the second is refused, with a help. Line mode and a startup file take their inputs by the same rule (§11.2). In a source file `type T` followed by a line that opens with `=` is one declaration, as today. `ern format` writes a type's `=` on its first line, but after a line comment that follows the name, `type U // why`, where it opens the next.
 
-14. **What is printed.** `type Quiet`, whole, in `ern doc`'s code block and in `:browse`. The session answers a type's declaration with its keyword and its name (§11.2), `type Shape` for a `Shape` of two constructors, and so for one of none. `:browse Prelude` and the prelude's page write a built-in type as `type Int` today, which after the item reads as a type with no constructor beside `type Never`, which is one (*To decide*, point 2).
+14. **What is printed.** `type Quiet`, whole, in `ern doc`'s code block and in `:browse`. The session answers a type's declaration with its keyword and its name (§11.2), `type Shape` for a `Shape` of two constructors, and so for one of none. `:browse Prelude`, `:doc Int` and the prelude's page write a built-in type as `type Int` today, which after the item would read as a type with no constructor beside `type Never`, which is one. They write it as §9.1 and §9.2 list it, `Int`, `Address(m)`, `Map(k=, v)` (*Decided*, point 2).
 
 ## The texts
 
@@ -103,16 +103,18 @@ Quiet has no constructor for `abstract` to hide
 `derives` follows a type's constructors, and Quiet has none
 ```
 
-The help writes the declaration without `abstract`. The second text is for `derives` after a declaration without `=`, where the text would otherwise be `expected a declaration`.
+The help writes the declaration as written, without `abstract`. For one written without `export` this refusal comes before that of an abstract type that is not exported. The second text is for `derives` after a declaration without `=`, where the text would otherwise be `expected a declaration`.
 
-Where the type is named as a value or as a pattern, today's text gains a help:
+Where the type is named as a value or as a pattern, today's text gains a help. The first is for a type the module or the session declares, and the second for any other, the prelude's `Never` among them:
 
 ```
 unknown constructor Quiet
   help: Quiet is a type with no constructor; a type of one value is declared `type Quiet = Quiet`
+unknown constructor Never
+  help: Never is a type with no constructor, and has no value
 ```
 
-An input that opens with `=`, at the prompt, in line mode and in a startup file:
+An input that opens with `=`, at the prompt, in line mode and in a startup file, whatever input stood before it:
 
 ```
 expected an expression instead of `=`
@@ -192,6 +194,10 @@ Appendix A's closing prose, which lists what parses and a section refuses, gains
 type Never // no constructor, §3.5; the mailbox type where nothing fixed one, §6.8
 ```
 
+§11.4, after "an abstract type's without its constructors, `abstract type Stack(a) derives equality`":
+
+> , and a built-in type as §9 lists it, `Map(k=, v)`
+
 §11.5, in the line on §5.2's refusal, "of a mismatch where the call answers `Never`" reads "a type with no constructor".
 
 §11.5, in the help for a type with no `compare`, for "each without its `derives compare` for a foreign type":
@@ -246,15 +252,17 @@ Nothing a program of 0.13.0 writes. What changes is point 13's: at the prompt, i
 
 ## Weighed and not taken
 
-- **A `match` that knows the type.** A constructor whose field is of a type with no constructor would need no clause, and a clause for it would be redundant, so `match e { Right(n) -> n }` on an `Either(Never, Int)` would build. It is what principle 3 asks, a clause no value reaches refused. It also refuses every clause on a scrutinee of such a type, and the grammar has no `match` without a clause. *To decide*, point 1.
+- **A `match` that knows the type.** A constructor whose field is of a type with no constructor would need no clause, and a clause for it would be redundant, so `match e { Right(n) -> n }` on an `Either(Never, Int)` would build. It is what principle 3 asks, a clause no value reaches refused. It also refuses every clause on a scrutinee of such a type, and the grammar has no `match` without a clause. *Decided*, point 1.
 - **`abstract type T` accepted.** A second spelling of `type T` that hides nothing.
 - **`derives` accepted, a `compare` that answers `Equal`.** A member over no value.
 - **A term of one word, *empty type*.** §3.1 uses the words today. A reader takes it for any type without a value, `Feature(Never)` among them, which the rules do not mean.
 - **The receive's texts in one form for every type,** `Never` among them, `with mailbox Never, a type with no constructor`. `Never` is the type a first user meets there, through a spawn nothing fixed, and its name says it.
 - **The session's answer to a type's declaration written whole,** so that `type T` alone says that `T` has no constructor. It is a line for every type declared, long for a long one, where the help at the refused `=` says what happened.
 
-## To decide
+## Decided
 
-1. **What a `match` does at such a type** (point 10). Recommended: as today, with §5.9's sentence. Principle 5 decides: the check is the one that stands, and nothing in the tree matches at such a type. The other reading is what principle 3 asks, and it can be taken later, when a program matches at such a type at site after site.
-2. **How a built-in type is printed** (point 14). `:browse Prelude` and the prelude's page write `type Int`, `type Address(m)` and `type Map(k=, v)`, and the report does not say how. Recommended: as §9.1 lists it, `Int`, `Address(m)`, `Map(k=, v)`, with §11.4's sentence. No `type` then stands where no `type` declares, and `type Never` there says what it is.
-3. **The texts** above: the two of the receive, the two at the declaration, and the two helps.
+The three points the readings left open, each decided with the user on 2026-12-08 as the session recommended.
+
+1. **A `match` takes a position of such a type to hold a value** (point 10), as today, with §5.9's sentence. Principle 5 decides: it is the check that stands, and nothing in the tree matches at such a type. Not taken: a `match` that knows the type, which principle 3 asks and which can be taken later, when a program matches at such a type at site after site.
+2. **A built-in type is printed as §9.1 and §9.2 list it** (point 14), `Int`, `Address(m)`, `Map(k=, v)`, by `:browse Prelude`, `:doc` and the prelude's page, with §11.4's clause. Principle 1 decides: a reader who has learned `type T` reads `type Int` as one. Not taken: `type Int` kept and stated.
+3. **The texts** of *The texts*, as written there.
