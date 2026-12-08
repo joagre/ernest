@@ -54,8 +54,11 @@ to be filed on 2026-12-28 (`docs/otp_bugs.md`), and item 185 for its date, aroun
   body, as its expansion; a private alias that another module names is refused as private;
   so are a private type that no exported declaration names and its constructor, built
   beside it; and the texts. The user called the proposal ready on 2026-12-08. Its sentences
-  are written next in the working tree's report and `docs/soundness.md` and read cold in
-  place, and the build follows.
+  stand in the working tree's report and `docs/soundness.md`, read cold in place, with a
+  fifth point the reading brought, that a session alias follows a reload as a declaration
+  does (the log's *A Type Alias's Sentences, Read Cold*), and are committed with the build.
+  Left: the build, by one agent from the README's *For the build* beside the proposal,
+  which `make test-full` closes.
 
 - **245. The tree written with items 242 to 244** (the log's *The Tree Written With Items
   242 to 244*), once 244 is built. The repository's

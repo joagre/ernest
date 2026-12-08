@@ -4,7 +4,7 @@ What each file here is, and which is current. The plan's item 244. The new secti
 
 | File | What it is | Status |
 |---|---|---|
-| [`proposal.md`](proposal.md) | the question, what one writes, the design in fifteen points, the texts, the report's sentences, the guide's paragraphs, what stops building, what the rule does not hold, what was weighed and not taken, and the four points decided | current; it matures: taken in principle on 2026-12-07, read against its owners and read cold on 2026-12-08, its points decided that day |
+| [`proposal.md`](proposal.md) | the question, what one writes, the design in fifteen points, the texts, the report's sentences, the guide's paragraphs, what stops building, what the rule does not hold, what was weighed and not taken, and the five points decided | current; ready: taken in principle on 2026-12-07, read against its owners and read cold on 2026-12-08, its points decided that day, called ready by the user, and its sentences read cold in the report |
 | `probes/alias.ern` | `type alias Pair(a) = #(a, a)` | `ern build alias.ern`: refused today at `alias`, with the help `` a type name begins with an uppercase letter: `Alias` `` |
 | `probes/word.ern`, `probes/names.ern` | `type Word = String` and `type Names = List(String)` | refused by §3.1, the help writing the wrapper alone |
 | `probes/box.ern` | `type Box = Box(a)` | refused, its help `` `type Box(a)` declares it ``, a whole declaration since item 243 |
@@ -40,7 +40,7 @@ Read on 2026-12-08. Each owner the proposal touches, and what it gains or loses 
 - **§8.7.** Stands. A service's message type is hashed as a type written whole (Appendix H), the expansion.
 - **§9.** Stands: the prelude declares no alias.
 - **Appendix B.** Stands.
-- **Appendix E.** Rule 1 of E.0 says "No aliases" of a function's second name, and is reworded; shape rule 7 lists an exported alias as a type. No listing declares an alias; item 245 reads the library for where one would serve.
+- **Appendix E.** Shape rule 1 of E.0 says "No aliases" of a function's second name, and is reworded; shape rule 7 lists an exported alias as a type. No listing declares an alias; item 245 reads the library for where one would serve.
 - **Appendix F.** Gains *type alias* and *expansion*.
 - **Appendix H.** An alias is no definition, and is left out of the form, each type the form holds being its expansion. No form changes, and the version stays 4.
 - **§11.1.** The interface gains each exported alias, its body expanded, each private alias's name, and the constructors' names of each private type it does not carry whole (*Decided*, points 2 and 4). A unit's positions are its definitions', and an alias takes none.
@@ -91,3 +91,41 @@ Not taken as offered at first: the interface carrying a private alias's name, so
 Found sound: that nothing stops building; the texts quoted of today; the mailbox's exemption for an exported alias's body; an alias of an alias, of a type variable, of `Never` as a mailbox type, and of a function type whose parameter stands after `receiving`; a recursive group through an alias and `docs/soundness.md`'s 6.9; an alias over an abstract type and a `derives compare` over a field written with one; an alias named as a prelude type, a constructor or a module; the helps' declarations, which build; the prompt's answers and `Enter`; the hash, version 4; the formatter's layout of a long type; Appendix A, §2.4, Appendix F, E.0's rule 1 and the guide's paragraphs.
 
 The cold reading ran on Fable 5.2 at high and took 13 minutes.
+
+## The report's sentences, read cold
+
+The sentences were written in the report on 2026-12-08 and read there by a second reader, with the report and `docs/soundness.md` alone, who decided thirty cases from the text, twenty-seven of them cleanly. What it found, each mended in the report and in the proposal:
+
+- **A session alias named a type's previous version after a reload,** as a binding does, while a declaration of the session's is compiled again against the new version. `fn show(m : C)` with a pattern of the new version then failed and left scope, where `m : Counter.Msg` survived; and no declaration followed a module's alias whose body a reload changed, since an alias has no hash. The user decided that a session alias follows a reload as a declaration does (*Decided*, point 5), and the reload's line for an alias goes.
+- **§11.1 did not carry a private type's name,** which §11.5 now refuses as private; a private `foreign type` has no hash to carry it. It carries the name of each private type and alias.
+- **Places an alias made incomplete:** §4.2's "a module's own type or constructor", twice; completion, which offered values in an alias's body (the code offers types wherever the parser expects one, which the sentence now says); an input that is one name, whose type read as written with the alias; the member's help, which left the prompt out; and Appendix F's *compiled interface*.
+- **Silent where a first user meets it:** the text of a type written with another number of arguments, now an item of §11.5, `Pair takes 1 type argument, not 0`; and §11.6's brackets, which named no type's arguments, though the formatter breaks them.
+- **Said twice:** where a recursive group's error through an alias is reported, in 3.12 and §11.5; §11.5 keeps the label alone. The alias's rule in §11.6 joins the rule for a lambda's and a `let`'s body.
+- **Tightness:** 3.12's list of where a type is written, its sentence of three rules, its last sentence and §4.2's "which"; and `docs/soundness.md`'s two sentences on the host's alias.
+
+Placed beyond the proposal's words at writing, each now in it: E.0's rule is shape rule 1; §11.2's **Scope** takes its paragraph after its second, which says how a type declared again prints; an alias is named `Prelude` no more than a type is; and three paragraphs are split at the documents' ceiling of 150 words.
+
+Found sound: the grammar, decided by the token after `type`, the reserved words still eighteen; 3.12's core, the expansion as one type, the cycle, the parameter, the one mark and recursion through an alias; §3.1's refusal and its helps; the privacy rule with §11.1; the texts; "as its expansion" in §11.4, §11.5, §12.3 and Appendix H; and `docs/soundness.md`'s clause, every expansion a finite type.
+
+The reading ran on Fable 5.2 at high and took 11 minutes.
+
+## For the build
+
+The report's sentences, in `report/language.md`, `report/toolchain.md`, `report/library.md` and `docs/soundness.md`, stand in the working tree and are committed with the code that holds them. What the code needs, as the readings left it:
+
+- **The parser.** `declaration/2` sends `type` to `type_declaration/3`, which reads an alias where `alias` and a type name follow `type`, into a record of its own in `ern_ast.hrl`; its body is read as a field's type is, by `field_type/1`, which refuses a mark. `abstract` before an alias and `derives` after its body have the proposal's texts. `alias` stays an identifier everywhere else.
+- **The resolver.** `ern_resolve:declared_names/1` lists an alias's name as a type's, and the names in its body are resolved as a field's are.
+- **The checker.** `lookup_type_name/4` finds an alias, and `annotation_type/3` puts its arguments in its body, the expansion standing as one type (point 3) and a mark on an argument marking its variable once (point 4); a field's type takes that path through `declared_field_type/4`, and a `foreign fn`'s signature through `signature_shape/3`. `recursive_groups/2` reads through an alias to the types its expansion names. New: an alias's own checks, its parameters, its body's variables and a cycle, each reported alone. The refusal of a member of a type the module does not declare, of an unknown constructor, and of a constructor named as a type, each gain an alias; §3.1's help writes the type as written, its head's parameters among it, `type alias Names(a) = List(a)`, where today's drops them. The effect error's label and help at an alias, and §3.9's label in an alias's body, are new.
+- **Privacy.** `private_type_diagnostic/3` gains an exported alias's body; a private alias may stand in an exported declaration's type, an exported type's fields and an exported alias's body. Another module or the prompt that names a private alias, a private type that no exported declaration names, a private `foreign type`, or a private type's constructor, is refused as private; today the second, the third and a constructor of a type the interface does not carry whole are `unknown` there.
+- **The interface.** `ern_interface.erl` carries each exported alias, its body expanded, which a dependent's checker expands; the name of each private type and alias; and the constructors' names of each private type it does not carry whole. `hash/1` leaves the names out, as it leaves out the private functions. A change to an exported alias's body changes the interface, so a dependent is recompiled (§11.1).
+- **Two texts of today.** The text for a type written with another number of arguments names the type as §11.5 prints a name, `Pair takes 1 type argument, not 0`, where it writes `Argq.Pair` and `$Input1_1.Pair` today. The help for a field's type variable that is no parameter writes `` `type Box(a) = ...` declares it ``.
+- **The canonical form, the emitter and the runtime.** No change expected: each reads the checker's types, the expansions. No hash changes, and the form's version stays 4: a test holds that a program written with an alias hashes as the one written with the expansion.
+- **What is printed.** A printed type is the expansion wherever §11.2, §11.4 and §11.5 print one. `ern_docs:signature/3` writes an alias's declaration whole, its body expanded where it names another alias, and a type's fields written with an alias as the expansion.
+- **The shell.** `type alias P = Int` is a whole input and `type alias P` is not. The answer to a declaration, `:bindings` and a lone completion candidate write `type alias P`; `:browse` writes an exported alias as its page does. An alias declared again, and a type declared again under an alias, as §11.2's **Scope** says. At a reload, an alias of the session whose expansion names a changed type is compiled again, and so is a declaration of the session's that names an alias whose body the reload changes or that it compiles again, as **Loading and reloading** says. The listing's painting in `shell/style.ern` takes `type alias Pair = ...`.
+- **The formatter.** `ern_format:declaration/2` lays out an alias, §11.6.
+- **The Emacs mode.** Paints `alias` after `type`, with a test.
+- **What follows.** The guide's §2.3 and §7.2 paragraphs and the FAQ's line, as the proposal's *The guide* writes them; `docs/diagnostics.md` by `make diagnostics`; `docs/architecture.md` where it names what changed; and `CHANGES.md`'s section for 0.14.0, which says the form, that a printed type writes the expansion, the help of `type Word = String`, and that a private type and its constructor are refused as private where they were unknown.
+- **The tests.** One for each of the design's points and each text, the probes here among their programs, each citing its section: §0, §2.4, §3.1, 3.12, §4.2, §4.3, §11.1, §11.2, §11.4, §11.5, §11.6, §12.3, Appendix A and Appendix H.
+- **What comes back to the user.** A place where the expansion as one type, or a private name refused as private, changes what a program of 0.13.0 does or prints.
+
+`make test-full` closes it.
