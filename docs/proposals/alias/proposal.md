@@ -1,8 +1,8 @@
 # A type alias
 
-Status: it matures. Taken in principle with the user on 2026-12-07 (the log's *A Type Alias, Taken in Principle*), the plan's item 244, third of the three changes to types in Milestone 0.14.0. Read against each owner it touches and read cold on 2026-12-08, which the directory's README holds. Three points wait for the user (*To decide*).
+Status: it matures. Taken in principle with the user on 2026-12-07 (the log's *A Type Alias, Taken in Principle*), the plan's item 244, third of the three changes to types in Milestone 0.14.0. Read against each owner it touches and read cold on 2026-12-08, which the directory's README holds, and its three open points decided with the user that day, with a fourth that the second brought (*Decided*).
 
-The runs are on the checkout at `0a6eae6d`. The probes are in [`probes/`](probes/), and the README says what each shows.
+The new section of the report is written 3.12, without its sign, until it stands, since the documents' check reads a `§` as a citation of the report as it is. The runs are on the checkout at `0a6eae6d`. The probes are in [`probes/`](probes/), and the README says what each shows.
 
 ## The question
 
@@ -51,7 +51,7 @@ size.ern:4:5: the body does not have the declared result type: expected Grid.Gri
 
 7. **Where an error inside an expansion is reported.** An error that the body alone shows, an unknown type or a wrong count of arguments, is reported in the body, at the declaration. One that a use shows is reported at the alias as written there, and prints the expansion. For a type of a recursive group named at other parameters (§3.9), `Node(Forest)` over `type alias Forest = List(Tree(Int))`, the name in the body is labeled too, so that §3.9's help, ``write `Tree(a)` ``, has its place. A use of an alias whose declaration has an error draws no error of its own, as a use of a definition whose check failed does not (§11.5).
 
-8. **Visibility.** An alias is exported or private as any declaration (§4.2). An exported alias's body names no type the module keeps private, which §4.2's rule for an exported declaration's type gives with today's text: `Mat3 is exported and its type names Cell, which this module keeps private`. A private alias may stand in an exported declaration's type, an exported type's fields and an exported alias's body, each of which is its expansion (*To decide*, point 1). Named by another module, a private alias is unknown there, as a private type the compiled form does not carry is (§11.5; *To decide*, point 2).
+8. **Visibility.** An alias is exported or private as any declaration (§4.2). An exported alias's body names no type the module keeps private, which §4.2's rule for an exported declaration's type gives with today's text: `Mat3 is exported and its type names Cell, which this module keeps private`. A private alias may stand in an exported declaration's type, an exported type's fields and an exported alias's body, each of which is its expansion (*Decided*, point 1). Named by another module, a private alias is refused as private, as a private function is (*Decided*, point 2). So, built beside it, are a private type that no exported declaration names and its constructor, which today are unknown there, `unknown type Plain.Hidden` and `unknown constructor Plain.Hidden` (*Decided*, point 4).
 
 9. **A name of the module's types.** An alias's name is unique among the module's types (§4.2), and may take a prelude type's name, as a type may. §3.1's refusal of a type whose one constructor is named as a type in scope holds of an alias's name too: `type Wrap = Names` reads as an alias of `Names`, and the help writes one, `Names` as written.
 
@@ -59,11 +59,11 @@ size.ern:4:5: the body does not have the declared result type: expected Grid.Gri
 
 11. **What is printed.** A printed type is the expansion: in a diagnostic, its message, its labels and its helps; at the shell, a value's type, `:type`, `:bindings`, `:browse`, completion, a signature and `Shift-Tab`; in `ern doc`, a function's head, a binding's type and the fields of a type's declaration; and in a fault the foreign boundary's check raises (§12.3). An alias's own declaration is printed whole, its body expanded where it names another alias: one that `grid.ern` declares is `type alias Mat3 = Grid(Three, Three, F32, Float)` on its page. The session answers its declaration with `type alias` and its name, `type alias Pair`, as it answers a type's with `type Shape` (§11.2), and `:bindings` and completion write it so.
 
-12. **The interface.** A module's compiled interface carries each exported alias, its parameters and its body, each alias the body names written as its expansion, by which a dependent expands it (§11.1). Every type the interface carries is an expansion, and a private alias leaves nothing in it.
+12. **The interface.** A module's compiled interface carries each exported alias, its parameters and its body, each alias the body names written as its expansion, by which a dependent expands it (§11.1). Every type the interface carries is an expansion. Of a private alias it carries the name alone, and of a private type it does not carry whole its constructors' names, each left out of the interface's hash, so that a change to them recompiles no dependent (*Decided*, points 2 and 4).
 
 13. **In a hash nothing changes.** An alias is no definition and has no form (Appendix H). A type a form holds is the expansion, and annotations are left out of the form today, so a program written with an alias hashes as the one written with the expansion. The form's version stays 4, and the item is additive.
 
-14. **At the prompt.** `type alias P = Int` is a whole input. `type alias P` is not, since the grammar expects its `=`, so `Enter` takes another line, and `= Int` there finishes it (§11.2). An alias declared again stands for its new body in later inputs, and what earlier inputs declared keeps the types it had. A later input that declares again a type the alias's body names leaves the alias naming the one it named, as in OCaml's toplevel. A reload that changes a type an alias of the session names says so, as it says it of a binding (§11.2.8).
+14. **At the prompt.** `type alias P = Int` is a whole input. `type alias P` is not, since the grammar expects its `=`, so `Enter` takes another line, and `= Int` there finishes it (§11.2). An alias declared again stands for its new body in later inputs, and what earlier inputs declared keeps the types it had. A later input that declares again a type the alias's body names leaves the alias naming the one it named, as in OCaml's toplevel. A reload that changes a type an alias of the session names says so, as it says it of a binding (§11.2's **Loading and reloading**).
 
 15. **The formatter.** An alias's body stays on its `=`'s line when it fits, and otherwise begins the next line a step in, as a `let`'s does (§11.6). A type's arguments, a tuple type's and a function type's parameters already break one a line, so a long body needs no rule of its own.
 
@@ -123,7 +123,18 @@ unknown constructor Point
 
 The effect error whose annotation ends in a `receiving` (§11.5) labels it ``the `receiving` here is the result type's, and f receives nothing``. Where the `receiving` stands in an alias's expansion, `fn f() : Handler` over `type alias Handler = (Int) -> Int receiving Msg`, the label at the alias reads ``the `receiving` is Handler's, and f receives nothing``, and the help writes the alias with the mailbox type after, ``write `: Handler receiving Msg` ``.
 
-A reload that changes a type an alias of the session names, as §11.2.8's line for a binding: `Counter.Msg changed: the alias C names its previous version, Counter$1.Msg`, and `went` for a type the new version does not declare.
+Another module that names a private alias, a private type or a private type's constructor, the second and third today's for a private type an exported declaration names, and now for every private type:
+
+```
+Plain.Mat3 is an alias Plain keeps private
+  help: `export type alias Mat3` in Plain exports it
+Plain.Hidden is a type Plain keeps private
+  help: `export type Hidden` in Plain exports it
+Plain.Hidden is a constructor of Plain.Hidden, a type Plain keeps private
+  help: `export type Hidden` in Plain exports it
+```
+
+A reload that changes a type an alias of the session names, as §11.2's **Loading and reloading** writes its line for a binding: `Counter.Msg changed: the alias C names its previous version, Counter$1.Msg`, and `went` for a type the new version does not declare.
 
 ## What the report gains
 
@@ -142,7 +153,7 @@ Appendix A's paragraph on what decides a nonterminal gains, among its later toke
 
 §2.4, for "`needs` and `derives` are words ... and `derives` after a type declaration's last constructor (§3.5)":
 
-> `needs`, `derives` and `alias` are words of Appendix A read by position, as a bitstring's specifiers are (§5.11), and identifiers everywhere else: `needs` after a `fn` declaration's parameters or result type (§4.9), `derives` after a type declaration's last constructor (§3.5), and `alias` after `type` (§3.12).
+> `needs`, `derives` and `alias` are words of Appendix A read by position, as a bitstring's specifiers are (§5.11), and identifiers everywhere else: `needs` after a `fn` declaration's parameters or result type (§4.9), `derives` after a type declaration's last constructor (§3.5), and `alias` after `type` (3.12).
 
 §3.1 loses "There are no type aliases." Its next paragraph reads:
 
@@ -150,7 +161,7 @@ Appendix A's paragraph on what decides a nonterminal gains, among its later toke
 
 The paragraph's last sentence stands. The session's help is today's, which the report did not hold.
 
-§3.12, a new section after §3.11:
+3.12, a new section after §3.11:
 
 > ### 3.12 Type aliases
 >
@@ -166,39 +177,40 @@ The paragraph's last sentence stands. The session's help is today's, which the r
 
 §4.2, for "The type of an exported declaration, and the field types of an exported type that is not abstract, may not name a type the module keeps private.":
 
-> The type of an exported declaration, the field types of an exported type that is not abstract, and the body of an exported alias may not name a type the module keeps private. An alias the module keeps private may stand in each, which reads its expansion (§3.12).
+> The type of an exported declaration, the field types of an exported type that is not abstract, and the body of an exported alias may not name a type the module keeps private. An alias the module keeps private may stand in each, which reads its expansion (3.12).
 
 §4.2, for "Within a module, type names are unique and constructor names are unique across its types.":
 
-> Within a module, type names, an alias's among them (§3.12), are unique, and constructor names are unique across its types.
+> Within a module, type names, an alias's among them (3.12), are unique, and constructor names are unique across its types.
 
 §4.2 **Unqualified lookup**, for "A module may declare a type, a constructor, a function or a value with a prelude name": "a type, an alias, a constructor, a function or a value".
 
 §4.3 gains, after its first sentence:
 
-> `type alias` declares a type alias, §3.12.
+> `type alias` declares a type alias, 3.12.
 
 §11.1's list of what a compiled module carries gains, after the inferred types of its exported declarations:
 
-> - each exported alias, its parameters and its body, each alias the body names written as its expansion (§3.12);
+> - each exported alias, its parameters and its body, each alias the body names written as its expansion (3.12);
+> - the name of each alias it keeps private, and the names of the constructors of each private type it does not carry whole, by which a dependent refuses them as private (§11.5);
 
-§11.2.3, `:bindings`, for "lists what the session declares, with their types": "lists what the session declares, each as **Printing** prints its declaration". `:browse`, for "a type as its page's code block writes it (§11.4)": "a type or an alias as its page's code block writes it (§11.4)".
+§11.2's **Commands**, `:bindings`, for "lists what the session declares, with their types": "lists what the session declares, each as **Printing** prints its declaration". `:browse`, for "a type as its page's code block writes it (§11.4)": "a type or an alias as its page's code block writes it (§11.4)".
 
-§11.2.4, for "and a type declaration with its keyword and its name":
+§11.2's **Printing**, for "and a type declaration with its keyword and its name":
 
 > , a type declaration with its keyword and its name, and an alias with `type alias` and its name
 
-§11.2.6 gains, after its first paragraph:
+§11.2's **Scope** gains, after its first paragraph:
 
 > An alias the session declares again stands for its new body in later inputs, and what earlier inputs declared keeps the types it had. A type that a later input declares again leaves an alias naming the one it named.
 
-§11.2.8, after "The reload names each binding of the session whose type names such a type, `Counter.Msg changed: the binding c is of its previous version, Counter$1.Msg`":
+§11.2's **Loading and reloading**, after "The reload names each binding of the session whose type names such a type, `Counter.Msg changed: the binding c is of its previous version, Counter$1.Msg`":
 
 > , and each alias of the session whose body names one, `Counter.Msg changed: the alias C names its previous version, Counter$1.Msg`
 
-§11.2.10, for "a type after `:`": "a type or an alias after `:`"; and for "a name with its type": "a name with its type, a type with its keyword, `type Shape`, and an alias with `type alias`".
+§11.2's **Completion**, for "a type after `:`": "a type or an alias after `:`"; and for "a name with its type": "a name with its type, a type with its keyword, `type Shape`, and an alias with `type alias`".
 
-§11.2.11, for "A name that is both a type and a module": "A name that is both a type or an alias and a module".
+§11.2's **Documentation**, for "A name that is both a type and a module": "A name that is both a type or an alias and a module".
 
 §11.4, for "or a type declaration standing whole in §11.6's layout":
 
@@ -206,11 +218,17 @@ The paragraph's last sentence stands. The session's help is today's, which the r
 
 and after "Every other name in a declaration is printed as §11.5 prints one in a diagnostic of that module.":
 
-> An alias a declaration names is written as its expansion (§3.12), in an alias's own body too.
+> An alias a declaration names is written as its expansion (3.12), in an alias's own body too.
 
 §11.5 gains, before "A printed type elides an effect variable bound to none (§3.9).":
 
-> A printed type writes an alias as its expansion (§3.12).
+> A printed type writes an alias as its expansion (3.12).
+
+§11.5's paragraph on a private name, for "A type a module keeps private and its compiled form carries (§11.1), named by a dependent or at the shell's prompt, is refused as `Plain.Msg is a type Plain keeps private`, and a private function or binding, which the form always carries, as `Plain.start is a function Plain keeps private`, `a binding` for a binding; a type the form does not carry is unknown there (§4.2, §11.2). A constructor of a private type the compiled form carries is refused as `Plain.Add is a constructor of Plain.Msg, a type Plain keeps private`, and one of a type it does not carry is unknown.":
+
+> A type a module keeps private, named by a dependent or at the shell's prompt, is refused as `Plain.Msg is a type Plain keeps private`, an alias as `Plain.Mat3 is an alias Plain keeps private`, a private function or binding as `Plain.start is a function Plain keeps private`, `a binding` for a binding, and a constructor of a private type as `Plain.Add is a constructor of Plain.Msg, a type Plain keeps private` (§4.2, §11.2).
+
+Its help's list, "`export let`, `export type` and, for a foreign function, `export foreign fn` alike", gains `export type alias`.
 
 §11.5, for "A diagnostic prints the name of a type, a function, a binding or a constructor plain": "the name of a type, an alias, a function, a binding or a constructor".
 
@@ -232,19 +250,19 @@ and after "Every other name in a declaration is printed as §11.5 prints one in 
 
 §12.2, "the call's alias", reads "the host's alias for the call"; §12.6, "a frame that carries an alias of its own", reads "a frame that carries a host's alias of its own". The host's word stands where §12.6 writes "the host's alias", and `alias` alone is the type alias.
 
-§12.3, for "Each names the declared type.": "Each names the declared type, an alias as its expansion (§3.12)."
+§12.3, for "Each names the declared type.": "Each names the declared type, an alias as its expansion (3.12)."
 
-Appendix F: *type alias* is a new entry, "a name for a type, declared with `type alias`; every rule reads the type it names, its expansion. §3.12."; and *expansion*, "the type a type alias names at its arguments. §3.12."
+Appendix F: *type alias* is a new entry, "a name for a type, declared with `type alias`; every rule reads the type it names, its expansion. 3.12."; and *expansion*, "the type a type alias names at its arguments. 3.12."
 
 Appendix H, **What is hashed**, for "a `foreign fn` and a `foreign type` are no definitions and have no hash":
 
 > a `foreign fn`, a `foreign type` and a type alias are no definitions and have no hash
 
-Appendix H, **What is left out**, gains: "an alias, each type the form holds being its expansion (§3.12)".
+Appendix H, **What is left out**, gains: "an alias, each type the form holds being its expansion (3.12)".
 
 Appendix E.0's rule 1, "No aliases, no argument-order variants", means a function under a second name, and after the item reads as a type alias. It reads "No second name for a function, no argument-order variants". Shape rule 7, "A type a module exports is listed in its section", reads "A type or an alias a module exports".
 
-`docs/soundness.md`, section 3's first paragraph, which lists the conveniences the calculus leaves out, gains: a type alias is its expansion (§3.12). No rule of the calculus changes.
+`docs/soundness.md`, section 3's first paragraph, which lists the conveniences the calculus leaves out, gains: a type alias is its expansion (3.12). No rule of the calculus changes.
 
 The sentences are written in the working tree's report and read cold there once the user calls the proposal ready, and are committed with the build.
 
@@ -252,11 +270,11 @@ The sentences are written in the working tree's report and read cold there once 
 
 §2.3's paragraph on a wrapper reads:
 
-> A type that holds a string is a wrapper, `type Word = Word(String)`, a new type: a `String` is no `Word`, and a function that takes a `Word` takes no `String`. A name for a type that is long to write is an alias, `type alias Counts = Map(String, Int)`: `Counts` is `Map(String, Int)` wherever it is written, and the compiler prints `Map(String, Int)`. `type Word = String` is refused, since it would declare a nullary constructor named `String`, and its help writes both forms (report §3.1, §3.12).
+> A type that holds a string is a wrapper, `type Word = Word(String)`, a new type: a `String` is no `Word`, and a function that takes a `Word` takes no `String`. A name for a type that is long to write is an alias, `type alias Counts = Map(String, Int)`: `Counts` is `Map(String, Int)` wherever it is written, and the compiler prints `Map(String, Int)`. `type Word = String` is refused, since it would declare a nullary constructor named `String`, and its help writes both forms (report §3.1, 3.12).
 
 §7.2 gains, after its paragraph on tags:
 
-> A module that writes another module's type at site after site names it once, with an alias: `type alias Distance = Length.Length(Length.Meters)`. A `Distance` goes to `Length.add` as it is, where a wrapper would be taken apart first. An alias is no type, so `type alias Miles = Float` beside `type alias Kilometers = Float` tells nothing apart: that is the tags' job (report §3.12).
+> A module that writes another module's type at site after site names it once, with an alias: `type alias Distance = Length.Length(Length.Meters)`. A `Distance` goes to `Length.add` as it is, where a wrapper would be taken apart first. An alias is no type, so `type alias Miles = Float` beside `type alias Kilometers = Float` tells nothing apart: that is the tags' job (report 3.12).
 
 `guide/faq.md` drops "type aliases" from what Gleam has that Ernest lacks.
 
@@ -275,14 +293,15 @@ Nothing. `type alias` is refused today at `alias` (`probes/alias.ern`), and `ali
 - **A parameter the body does not name, accepted.** `Tagged(Meters)` and `Tagged(Feet)` would be one type, which the reader takes for two.
 - **`abstract type alias` as a hidden name.** A second spelling of `abstract type T = T(...)`.
 - **An alias in a block.** A type is declared at top level, and so is an alias.
-- **A private alias refused in an exported signature.** The signature's type is its expansion, which names nothing private, and `ern doc` prints it. *To decide*, point 1.
-- **A private alias's name carried in the interface,** so that another module that names it is told `Plain.Mat3 is an alias Plain keeps private` and how to export it. *To decide*, point 2.
+- **A private alias refused in an exported signature.** The signature's type is its expansion, which names nothing private, and `ern doc` prints it. *Decided*, point 1.
+- **`unknown` kept for a private alias,** and for a private type that no exported declaration names and its constructor, which the log's *A Private Name Is Refused as Private* of 2026-10-31 had closed for a function. *Decided*, points 2 and 4.
 - **The help at a value writing no expansion,** `Point is a type alias, and has no constructor`. The expansion tells the reader what to write instead, `#(1, 2)` for `Point(1, 2)`.
 
-## To decide
+## Decided
 
-Three points, each with the session's recommendation.
+The three points the readings left open, each decided with the user on 2026-12-08 as the session recommended, and a fourth that the second brought.
 
-1. **A private alias in an exported declaration's type, an exported type's fields and an exported alias's body** (point 8). Recommended: allowed, as its expansion. Principle 5 decides: what §4.2 reads is a type, and it is the expansion, so the rule needs no case for an alias, and the caller and the page see the expansion. Against it, principle 1: a reader of the source sees a private name in an exported signature, which §4.2 refuses for a private type. Not recommended: refused, which makes the module export an alias its callers never see printed.
-2. **A private alias named by another module** (point 8). Recommended: unknown there, as a private type the compiled form does not carry is today, `unknown type Plain.Mat3`, with a nearest name's help where one is near (§11.5). Principle 5 decides: the interface carries what a dependent checks and prints, and a private alias is neither. Against it, a first user who forgets `export` on an alias is told nothing of it; so is one who forgets it on a type that no exported declaration names, today. Not recommended: the interface carries each private alias's name, so that the refusal reads `Plain.Mat3 is an alias Plain keeps private` with the help ``help: `export type alias Mat3` in Plain exports it``; were it taken, a private type the form does not carry would want the same.
-3. **The texts** of *The texts*, as written there.
+1. **A private alias may stand in an exported declaration's type, an exported type's fields and an exported alias's body** (point 8), as its expansion. Principle 1 is not in play: neither choice changes what a program means, only whether it is refused or asks a line more, an `export` on the alias, and there principles 2 to 5 decide and the report states the departure (§0), in §4.2's sentence. Principle 5 decides: what §4.2 reads is a type, and an alias is none. Not taken: refused, which makes a module export an alias its callers never see printed.
+2. **A private alias that another module names is refused as private** (point 8), `Plain.Mat3 is an alias Plain keeps private`, the interface carrying its name. Principle 2 decides, as in the log's *A Private Name Is Refused as Private* of 2026-10-31: one answer for every private name a module holds, and `unknown` for what no module holds. Not taken: unknown there, as a private type that no exported declaration names is today.
+3. **The texts** of *The texts*, as written there, the help at a value writing the expansion.
+4. **A private type that no exported declaration names, and its constructor, are refused as private too** (point 8), built in this item beside the alias, since §11.5's paragraph holds them together. The interface holds such a type's hash by its qualified name already (`ern_canonical:interface/2`), and carries its constructors' names. Principle 2 decides, as for point 2. Not taken: `unknown` kept for them, with a line in the known issues.
