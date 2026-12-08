@@ -1,6 +1,8 @@
 # Known issues
 
-What is known to be wrong or missing and not planned: a corner that must be built on purpose to be met, one line each, with how it was met and when. A line becomes an item of [`plan.md`](plan.md) when the user takes it up, and goes when it is fixed. A defect of OTP's that Ernest meets is [`otp_bugs.md`](otp_bugs.md)'s, and what writing Ernest has felt is [`language_feedback.md`](language_feedback.md)'s. The lines stand in families by what meets them, and a new line goes in its family.
+What is known to be wrong or missing in Ernest and not planned, written down so that nothing known goes unsaid. Each line is a corner that a program must be built on purpose to meet, or a fact of Ernest's own tests, tools and site, with how it was met and when. What a first user meets is fixed when found, or is an item of [`plan.md`](plan.md).
+
+A line becomes an item of the plan when the user takes it up, and goes when it is fixed. A defect of OTP's that Ernest meets is [`otp_bugs.md`](otp_bugs.md)'s, and what writing Ernest has felt is [`language_feedback.md`](language_feedback.md)'s. The lines stand in families by what meets them, and a new line goes in its family.
 
 ## The language and its checker
 
