@@ -1,0 +1,7 @@
+fn wait() : Unit receiving Never =
+    receive { _ -> Unit }
+
+fn main() = {
+    let p = spawn(wait);
+    Io.println("spawned")
+}

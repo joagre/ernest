@@ -1,0 +1,123 @@
+$ ern build bare.ern
+bare.ern:3:1: expected `=` instead of the reserved word `fn`
+2 |
+3 | fn main() = Io.println("x")
+  | ^^
+
+exit 1
+
+$ ern build wrapper.ern
+exit 0
+
+$ ern build never.ern
+never.ern:2:5: wait is declared with mailbox Never and cannot receive
+1 | fn wait() : Unit receiving Never =
+  |                            ----- wait is declared `receiving Never` here
+2 |     receive { _ -> Unit }
+  |     ^^^^^^^^^^^^^^^^^^^^^
+  | = help: give wait another mailbox type with `receiving`; to wait a time, write `Clock.sleep(ms)`
+
+exit 1
+
+$ ern build calls.ern
+calls.ern:9:40: `stop()` never returns, so the list is never made
+8 |     Io.println(Int.toString(List.size([halt()])));
+9 |     Io.println(Int.toString(List.size([stop()])))
+  |                                        ---- stop : () -> Never
+  |                                        ^^^^^^
+
+exit 1
+
+$ ern build cover.ern
+cover.ern:2:5: match on Either(Never, Int) is not exhaustive; missing Left(_)
+1 | fn f(e : Either(Never, Int)) : Int =
+2 |     match e { Right(n) -> n }
+  |     ^^^^^^^^^^^^^^^^^^^^^^^^^
+
+exit 1
+
+$ ern build covered.ern
+exit 0
+
+$ ern build own_never.ern
+own_never.ern:9:19: the value does not have the declared type: expected Int, found Address(Prelude.Never)
+8 | export fn main() = {
+9 |     let q : Int = p;
+  |             --- declared Int here
+  |                   ^
+
+exit 1
+
+$ ern build boundary.ern
+exit 0
+
+$ ern build tag.ern
+exit 0
+
+$ ern run covered.erc
+1
+exit 0
+
+$ ern run boundary.erc
+an Address(Never) passed
+Boundary.main faulted: the return of foreign function erlang:self/0 does not match Address(Boundary.Feature): is <0.149.0>
+    Boundary.main:12
+exit 1
+
+$ ern run tag.erc
+Tag.Tagged(1)
+exit 0
+
+$ ern shell, the lines `type T`, `= A | B` and `:type A`
+Ernest 0.14.0-dev, session 1. :help for help.
+> ... type T
+> A : T
+> 
+
+$ ern build length.ern && ern build length_main.ern
+length_main.ern:3:48: the argument does not fit Length.add: expected Length.Length(Length.Meters), found Length.Length(Length.Feet)
+2 |     let sum = Length.add(Length.meters(1.0), Length.meters(2.0));
+3 |     let mixed = Length.add(Length.meters(1.0), Length.feet(3.0));
+  |                 ---------- Length.add : (Length.Length(unit), Length.Length(unit)) -> Length.Length(unit)
+  |                                                ^^^^^^^^^^^^^^^^
+  | = help: the types differ at Length.Meters and Length.Feet
+
+exit 1
+
+$ ern format comment.ern && cat comment.ern
+type U // why
+= C | D
+
+$ ern shell, the lines `= A | B`, `type Shape = Circle | Square` and `Shape`
+Ernest 0.14.0-dev, session 1. :help for help.
+> input 1:1:1: expected an expression instead of `=`
+1 | = A | B
+  | ^
+> type Shape
+> input 3:1:1: unknown constructor Shape
+1 | Shape
+  | ^^^^^
+> 
+
+$ ern shell, `:browse Prelude`, its types
+> type Address(m)
+type Bool
+type Bytes
+type Char
+type Down = Down(process : Process, reason : Reason, site : String)
+type Either(e, a) = Left(e) | Right(a)
+type Float
+type Int
+type List(a)
+type Map(k=, v)
+type Never
+type Optional(a) = None | Some(a)
+type Ordering = Less | Equal | Greater
+type Path = Path(String)
+type Process
+type Reason = Returned | Killed | ProgramEnd | Fault(String) | Unknown | Unreachable | Restarted
+type Reply(a)
+type RestartLimit = RestartLimit(restarts : Int, within : Int) | Unlimited
+type Set(a=)
+type String
+type Unit = Unit

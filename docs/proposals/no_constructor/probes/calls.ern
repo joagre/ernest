@@ -1,0 +1,10 @@
+type Feature = Feature(Never)
+
+fn stop() : Never = stop()
+
+fn halt() : Feature = halt()
+
+fn main() = {
+    Io.println(Int.toString(List.size([halt()])));
+    Io.println(Int.toString(List.size([stop()])))
+}

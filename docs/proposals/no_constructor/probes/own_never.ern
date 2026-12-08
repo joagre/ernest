@@ -1,0 +1,11 @@
+type Never = Never(Int)
+
+let p = spawn(fn() = Io.println("x"))
+
+fn wait() : Unit receiving Never =
+    receive { Never(n) -> Io.println(Int.toString(n)) }
+
+export fn main() = {
+    let q : Int = p;
+    Io.println("x")
+}

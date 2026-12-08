@@ -45,9 +45,15 @@ to be filed on 2026-12-28 (`docs/otp_bugs.md`), and item 185 for its date, aroun
   constructor", §6.8's `receive`, §5.2's call that never returns and §8.4's address from
   foreign code; a rule that picks `Never` keeps its name. Such a type matches no value at
   the foreign boundary, has no selector (§3.5), takes no `derives`, and is refused as
-  `abstract`. The guide gains a paragraph on a phantom parameter and its tag, which the
-  item's proposal reads against the log's *What `dimensions` Is For, and a Name Given as a
-  Value*.
+  `abstract`. Its proposal is [`proposals/no_constructor/`](proposals/no_constructor/proposal.md),
+  read against its owners and read cold (the log's *A Type With No Constructor's Proposal,
+  Read Against Its Owners and Read Cold*).
+
+  To decide with the user, the three points of the proposal's *To decide*, each with the
+  session's recommendation: a `match` takes a position of such a type to hold a value, as
+  today; a built-in type is printed as §9.1 lists it, `Int` and not `type Int`; and the
+  texts. The user then calls the proposal ready, its sentences are written in the report
+  and read cold, and the build follows.
 
 - **244. A type alias** (the log's *A Type Alias, Taken in Principle*):
   `type alias Name(a, b) = Type`, `alias` read by position. A printed type is the
