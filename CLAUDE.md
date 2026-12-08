@@ -59,7 +59,7 @@ Each fact has one owner, and every other document points at it.
 - **The log is searched before a finding is argued**, for the decision the finding may sharpen or reverse.
 - **Work in proportion.** Read the code before running anything. What the reading shows to be deterministic is verified once, and only what is intermittent is run again. The checks an item gets are sized to what it changes.
 - **A published specification or a general-purpose engine is a library's work.** A program that finds itself writing one stops, and the user decides whether a library is written.
-- **`make test` runs before a commit**, `make test-docs` for documents alone, and `make test-full` before the commit that closes an item that changed code. Commit only after the check passes, on make's own exit status.
+- **`make test` runs before a commit**, `make test-docs` for documents alone, and `make test-full` before the commit that closes an item that changed code. Commit only after the check passes, on make's own exit status. A new file is made known with `git add -N` before the check runs, since the checks read what git tracks.
 - **Every report section has a test** whose comment cites it.
 - **The plan holds no stale sentence and no open question.** A step sweeps what it makes redundant in its own commit, and a question that waits for the user is a named decision in a milestone.
 - **The report's section numbers never change.**
