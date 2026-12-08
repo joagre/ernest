@@ -50,10 +50,11 @@ to be filed on 2026-12-28 (`docs/otp_bugs.md`), and item 185 for its date, aroun
   Read Against Its Owners and Read Cold*).
 
   Its three open points are decided (the log's *A Type With No Constructor's Three
-  Points*): a `match` takes a position of such a type to hold a value, as today; a built-in
-  type is printed as §9.1 lists it, `Int` and not `type Int`; and the texts. It waits for
-  the user to call the proposal ready. Its sentences are then written in the report and
-  read cold, and the build follows.
+  Points*), and the user called the proposal ready. Its sentences stand in the working
+  tree's report and `docs/soundness.md`, read cold in place (the log's *A Type With No
+  Constructor's Sentences, Read Cold*), and are committed with the build. Left: the build,
+  by one agent from the README's *For the build* beside the proposal, which `make
+  test-full` closes.
 
 - **244. A type alias** (the log's *A Type Alias, Taken in Principle*):
   `type alias Name(a, b) = Type`, `alias` read by position. A printed type is the

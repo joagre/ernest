@@ -79,3 +79,39 @@ Read on 2026-12-08 by one reader with the proposal, the report, `docs/soundness.
 One finding did not hold: that today's answer of a `match` must be built on purpose once `Never` is declared. `ern_exhaust:complete/2` gives it unchanged.
 
 Found sound: that no hash changes, read from a compiled unit's forms; the boundary, a selector, equality, a `Map`'s key, a service's message type and generalization over `Never` and the wrapper; a private type of another module as a mailbox type, whose constructors the interface carries; and the grammar, decided by one token.
+
+## The report's sentences, read cold
+
+The sentences were written in the report on 2026-12-08 and read there by a second reader, with the report and `docs/soundness.md` alone, who decided twenty-two cases from the text. It decided seventeen cleanly. What it found, each mended in the report and in the proposal:
+
+- **§3.5's defining sentence fit a `foreign type T`,** which is a declaration without `=` too. It now says a `type` declaration.
+- **Nothing said that `Void(Int)` is one,** for `type Void(a)`. §3.5 shows the form with a parameter and says "at any arguments".
+- **The selector's rule was true of such a type and taken back a sentence later.** The rule now asks that the type has a constructor.
+- **§3.5 said a rule of §5.2 and §9.6 again,** that a function that never returns may have a type variable as its result. It now says that such a type stands for no other.
+- **A help of today writes a type's head,** ``declare `type Forest(a)` ``, which is now a declaration of its own. It writes ``declare `type Forest(a) = ...` ``.
+- **Texts the report did not hold:** the help for an input that opens with `=`, now §11.2's, and the three other texts, now an item of §11.5.
+- **Small:** §6.8's "as `Never` is" could be read of the function; Appendix H's "its constructor's reference" used the word in another sense; and §6.8 cited §8.6 for the entry process, where §8.1 says it.
+
+Left as it is: §0's principle 3 names "a clause no value reaches" among what the compiler refuses, and §5.9 now requires one at such a type, which the log's *A Type With No Constructor's Three Points* decided. Three other sentences write a type's head as shorthand and stay true.
+
+All three changed places of `docs/soundness.md` were found true, and no other sentence of it rests on `Never` being built in.
+
+## For the build
+
+The report's sentences, in `report/language.md`, `report/toolchain.md` and `docs/soundness.md`, stand in the working tree and are committed with the code that holds them. What the code needs, as the readings left it:
+
+- **The parser.** `type_declaration/3` takes a declaration without `=`, its constructors the empty list. `derives` after one has the text of the proposal's *The texts*.
+- **The prelude.** `Never` leaves `ern_prelude:builtin_types/0` for `declared_types/0`, `type Never`, with its doc block, and each `is_builtin/1` loses it. `ern_canonical`'s `?NEVER_FORM` stands: a prelude type is referenced by name.
+- **The checker.** The three tests that rest on emptiness, `clause_mailbox/3`, `never_given/3` and `never_returning/3`, with the `receive` that `unfixed_mailboxes/2` reads at `Never`, hold of every declared type with no constructor, another module's among them. The sites that make a variable `Never`, or name the initializer's and the entry's mailbox, keep it. A type with no constructor has no selector. `abstract` on one is refused with the declaration errors that are reported alone, before the refusal of an abstract type that is not exported.
+- **The emitter and the runtime.** A declared type with no constructor takes the descriptor `never`, as the prelude's `Never` does, in `ern_descriptor.erl` and in `ern_emitter.erl`, so that the boundary's check takes no value for it and lets through an address at it.
+- **The exhaustiveness check.** No change is expected: `ern_exhaust:complete/2` asks for a type's constructors only where a pattern names one. The tests hold §5.9's sentence.
+- **A help of today.** The help for a group's types that take different numbers of parameters writes ``declare `type Forest(a) = ...` ``.
+- **The texts,** the proposal's: the receive's two, the two at the declaration, the help for the type's name as a value or a pattern in its two forms, the help for an input that opens with `=`, and the two helps that lose a clause.
+- **What is printed.** `ern doc`, `:browse` and `:doc` write `type Quiet` whole, and a built-in type as §9.1 and §9.2 list it, `Int`, `Address(m)`, `Map(k=, v)`.
+- **The formatter and the interface.** Each takes a type with no constructor. The interface's format moves only where its shape does.
+- **What follows.** The guide's §7.2 paragraph and §8.5's sentence, as the proposal's *The guide* writes them; the Emacs mode's tests; `docs/diagnostics.md` by `make diagnostics`; `docs/architecture.md` where it names what changed; and `CHANGES.md`'s section for 0.14.0, which says the form, that `Never` is declared, how a built-in type is printed, and where an input now ends.
+- **The tests.** One for each of the design's points and each text, the probes here among their programs, each citing its section: §3.5, §4.4, §5.2, §5.9, §6.8, §8.4, §9.3, §11.4, Appendix A and Appendix H.
+- **What comes back to the user.** A place in the tree where `Never` being declared changes what a program of 0.13.0 does or prints, other than the prelude's page.
+
+`make test-full` closes it.
+

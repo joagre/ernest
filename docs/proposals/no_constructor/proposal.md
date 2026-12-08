@@ -1,6 +1,6 @@
 # A type with no constructor
 
-Status: it matures. Taken in principle with the user on 2026-12-07 (the log's *A Type With No Constructor, and `Never` Declared*), the plan's item 243, second of the three changes to types in Milestone 0.14.0. Read against each owner it touches and read cold on 2026-12-08, which the directory's README holds, and its three open points decided with the user that day (*Decided*).
+Status: it matures. Taken in principle with the user on 2026-12-07 (the log's *A Type With No Constructor, and `Never` Declared*), the plan's item 243, second of the three changes to types in Milestone 0.14.0. Read against each owner it touches and read cold on 2026-12-08, which the directory's README holds, and its three open points decided with the user that day (*Decided*). The user called it ready that day.
 
 The runs are on the checkout at `4e22cc5a`. The probes are in [`probes/`](probes/), and the README says what each shows.
 
@@ -66,7 +66,7 @@ quiet.ern:4:5: wait is declared with mailbox Quiet, a type with no constructor, 
 
 5. **At the foreign boundary such a type matches no value.** A foreign function whose result it is faults whenever it returns, as one whose result is a type variable no parameter names (§8.4). `Never` is so today.
 
-6. **No selector.** §3.5 gives a type the selector `f` when every one of its constructors has a named field `f`, which a type with no constructor satisfies for every `f`. It gains its clause: such a type has no selector.
+6. **No selector.** §3.5 gives a type the selector `f` when every one of its constructors has a named field `f`, which a type with no constructor satisfies for every `f`. It gains its clause: a type that has a constructor.
 
 7. **No `derives`.** The grammar gives `derives` after a constructor alone, and there is nothing to derive over. `type Quiet derives compare` is a syntax error with a text of its own. Where `<` needs a `compare` of such a type, the help names `fn Quiet.compare` alone.
 
@@ -140,17 +140,19 @@ Appendix A's closing prose, which lists what parses and a section refuses, gains
 
 §3.5, a paragraph after the one on a second positional field:
 
-> A declaration without `=` declares *a type with no constructor*: `type Quiet`. Such a type has no value. It stands for no other type: a call that stands at any type is of a function whose result is a type variable, as `fault`'s is (§9.6).
+> A `type` declaration without `=` declares a *type with no constructor*: `type Quiet`, `type Void(a)`. Such a type has no value, at any arguments, and stands for no other type.
 
 §3.5, for "A type declaration may end in `derives compare`":
 
 > A type declaration with constructors may end in `derives compare`
 
-§3.5, the paragraph on a selector, after "A positional field has no selector.":
+§3.5, the paragraph on a selector, for "A type has the selector `f` when every one of its constructors has a named field `f`":
 
-> A type with no constructor has no selector.
+> A type has the selector `f` when it has a constructor and every one of its constructors has a named field `f`
 
-§3.7 loses `Never` and the sentences on it:
+§3.5's help for a group's types, ``declare `type Forest(a)` ``, writes a line that is now a declaration of its own, and reads ``declare `type Forest(a) = ...` ``.
+
+§3.7 loses `Never` and the sentences on it. That a function that never returns may have a type variable as its result is §5.2's and §9.6's:
 
 > `Address(m)` is an address of a process that receives `m`. `Reply(a)` is a one-shot address for the answer to a request, §6.6. The prelude types are listed in §9.
 
@@ -176,9 +178,9 @@ Appendix A's closing prose, which lists what parses and a section refuses, gains
 
 §6.2, "`n` is *unfixed*, and is `Never` (§9.1)" cites §9.3.
 
-§6.8, the first paragraph. The second, on where `Never` is the mailbox type, stands, and so does the heading:
+§6.8, the first paragraph. The second, on where `Never` is the mailbox type, stands, its citation for the entry process §8.1 and not §8.6, and so does the heading:
 
-> A function receiving a type with no constructor (§3.5), as `Never` is, can send but never receive a message: a `receive` written in a body receiving one is a type error, and such a body waits a time with `Clock.sleep` (Appendix E.15). A function whose mailbox type is a variable, called at such a type, waits in its `receive` for a message that cannot come, and where nothing else can run the entry process faults with `Fault("deadlock")` (§8.6). No other wait of a process whose function receives such a type meets a fault that stands in its mailbox, one in the wrap of a `monitor` it asked for among them (§6.9): the process meets it as its function returns (§6.3).
+> A function receiving a type with no constructor (§3.5), `Never` among them, can send but never receive a message: a `receive` written in a body receiving one is a type error, and such a body waits a time with `Clock.sleep` (Appendix E.15). A function whose mailbox type is a variable, called at such a type, waits in its `receive` for a message that cannot come, and where nothing else can run the entry process faults with `Fault("deadlock")` (§8.6). No other wait of a process whose function receives such a type meets a fault that stands in its mailbox, one in the wrap of a `monitor` it asked for among them (§6.9): the process meets it as its function returns (§6.3).
 
 §8.4, **What is checked**, after the paragraph on `Unit`:
 
@@ -194,6 +196,10 @@ Appendix A's closing prose, which lists what parses and a section refuses, gains
 type Never // no constructor, §3.5; the mailbox type where nothing fixed one, §6.8
 ```
 
+§11.2, after its rule for `Enter`:
+
+> An input that opens with `=`, as the line after a `type T` that Enter ran, is refused with the help ``an input ends with its line; write the `=` at the end of the line before it``, at a terminal, in line mode and in a startup file.
+
 §11.4, after "an abstract type's without its constructors, `abstract type Stack(a) derives equality`":
 
 > , and a built-in type as §9 lists it, `Map(k=, v)`
@@ -204,15 +210,19 @@ type Never // no constructor, §3.5; the mailbox type where nothing fixed one, �
 
 > each without its `derives compare` for a foreign type and for a type with no constructor
 
-§11.5's list of the errors in what a module declares, each reported alone, gains an abstract type with no constructor.
+§11.5's list of the errors in what a module declares, each reported alone, gains an abstract type with no constructor. Its helps gain an item with the three other texts of *The texts*: the type's name as a value or a pattern, `abstract` on such a type, and `derives` after it.
 
-Appendix F: *a type with no constructor* is a new entry, "declared with `type` and no `=`; it has no value. §3.5."; *`Never`* is "the prelude's type with no constructor; as a mailbox type, a process that cannot receive. §3.5, §6.8, §9.3."; *sum type* is "a type declared with `type` (§4.3), with its constructors or with none. §3.5."; and *field selection* ends "where the type has a constructor and every one has it".
+Appendix F: *type with no constructor* is a new entry, "a type declared with `type` and no `=`; it has no value. §3.5."; *`Never`* is "the prelude's type with no constructor; as a mailbox type, a process that cannot receive. §3.5, §6.8, §9.3."; *sum type* is "a type declared with `type` (§4.3), with its constructors or with none. §3.5."; and *field selection* ends "where the type has a constructor and every one has it".
 
 Appendix H, in the sentence on what a type holds, after "its fields in declared order":
 
 > , and the empty list for a type with no constructor
 
+Appendix H's "A type applied to its arguments names its constructor's reference" reads "the type's reference".
+
 `docs/soundness.md`: section 3's grammar of types loses `Never`'s production, since `Never` is a declared type, and says there why such a type has no value: no construction makes one, the boundary's check takes none (§8.4), and where no check stands section 2's assumptions give none. Section 2's sentence that quotes §8.4's exception follows it. The three rules changed each refuse more, or let through an address nothing is sent to, so no argument changes.
+
+The sentences stand in the working tree's report, written on 2026-12-08 and read cold in place, and are committed with the build.
 
 ## The guide
 
