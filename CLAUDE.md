@@ -57,6 +57,7 @@ Each fact has one owner, and every other document points at it.
 - **Writing Ernest tests the language.** A workaround, a second way, a helper that belongs in the library or a form repeated at site after site is said at once, and gets its entry in [`docs/language_feedback.md`](docs/language_feedback.md).
 - **The tracker's open issues are listed as each item of the plan opens.** One that no message announced is read as [`docs/clean_room.md`](docs/clean_room.md)'s *The reading here* says.
 - **The log is searched before a finding is argued**, for the decision the finding may sharpen or reverse.
+- **A run is waited on by its process number or its end**, never by a pattern, which matches the waiting shell too.
 - **Work in proportion.** Read the code before running anything. What the reading shows to be deterministic is verified once, and only what is intermittent is run again. The checks an item gets are sized to what it changes.
 - **A published specification or a general-purpose engine is a library's work.** A program that finds itself writing one stops, and the user decides whether a library is written.
 - **`make test` runs before a commit**, `make test-docs` for documents alone, and `make test-full` before the commit that closes an item that changed code. Commit only after the check passes, on make's own exit status. A new file is made known with `git add -N` before the check runs, since the checks read what git tracks.
