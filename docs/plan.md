@@ -101,7 +101,7 @@ touches, and its sentences take a cold reading. Items 228 to 248 are built.
 
 ---
 
-## Milestone 0.15.0 (what a purge needs, `:trace f` and the map's square)
+## Milestone 0.15.0 (what a purge needs, `:trace f`, the map's square, the shell's lock and a listener that outlives its run)
 
 Item 2 is taken first (the log's *Items 1 and 2 Move to Milestone 0.15.0*). Whether and when
 item 1 is built is decided after it, since a node that lets go of a version changes what
@@ -132,6 +132,24 @@ filed on or after 2026-12-28 (`docs/otp_bugs.md`).
   Its proposal is [`proposals/trace/`](proposals/trace/proposal.md), its six points decided
   (the log's *The Trace's Six Points*). It matures: it is read against each owner it touches
   before the user calls it ready, and the build's five probes come first.
+
+- **249. The shell's lock taken as it is let go** (the log's *Two Known Issues Taken Up*). A
+  shell session that waits for its node's lock, at its start, a load, a reload or a detach,
+  takes it up to 8 s after another session lets it go, since the host's `global:trans/3`
+  tries a taken lock again after a random sleep that doubles from 0.25 s to 8 s
+  (`ern_shell:node_locked/1`): 5.6 s after a lock held 14 s, 2026-11-28. A waiting session
+  takes the lock as it is let go, with no sleep.
+
+- **250. A listener that outlives its run** (the log's *Two Known Issues Taken Up*). A
+  listener opened in a function that `restarting` or a supervisor runs again lives on after
+  the run's fault, since a restart is no death (§6.9, E.18), so the next run's listen on its
+  port answers `Other("address already in use")`, and no process holds the old listener's
+  address while the process lives. The guide and the examples open a listener outside the
+  function run again, and a first user writing a supervised server meets it.
+
+  To decide with the user, with the session's recommendation once the case is run: whether
+  a restart ends what its run opened, or the report states the rule and names the guide's
+  form as the way.
 
 - **167. The map's square** (the log's *The Raise's Walk Reported* and *The Sentence Alone
   for the Square*). A raise reads a recursion beneath it whole, OTP's defect
