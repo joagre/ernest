@@ -37,14 +37,17 @@ export fn main() : Unit =
     }
 
 // Node b's entry point, run with --main: its own process, offered as the service, is the
-// counter.
-export fn serve() : Unit receiving CounterMsg = {
+// counter, and counts only once it holds the service, since a process that holds none is
+// one nothing can reach.
+export fn serve() : Unit receiving CounterMsg =
     match Peer.offer(service, self()) {
-        Right(Unit) -> Io.println("offered")
-      | Left(holder) -> Io.println("the service is held by " <> Io.show(holder))
-    };
-    count(0)
-}
+        Right(Unit) -> {
+            Io.println("offered");
+            count(0)
+        }
+      | Left(holder) ->
+            Io.println("the service is held by " <> Io.show(holder))
+    }
 
 fn count(total : Int) : Unit receiving CounterMsg =
     receive {

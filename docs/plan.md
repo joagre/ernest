@@ -23,7 +23,7 @@ entry that decided it; how it came to be is the log's.
 ## Where we are
 
 **Ernest 0.13.0 is the last release.** The next is 0.14.0, its milestone below, and its next
-item is 228, the guide's first service on two nodes. Milestone 0.15.0 follows it.
+item is 229, ask every one, wait for all. Milestone 0.15.0 follows it.
 Ernest stays at 0.x, with no promise of stability, and 1.0 has no date (the log's *Ernest
 Stays at 0.x*).
 
@@ -37,13 +37,10 @@ ernest-matrix's Design Read*). Items 242 to 244 (the log's *Three Changes to Typ
 Milestone 0.14.0*) each open with its proposal under `proposals/`, read against each owner it
 touches, and its sentences take a cold reading. Item 167 waits for OTP's answer to report 28,
 to be filed on 2026-12-28 (`docs/otp_bugs.md`), and item 185 for its date, around
-2027-01-28. Items 231 to 245 are built.
+2027-01-28. Items 228 and 231 to 245 are built.
 
-- **228. The guide's first service on two nodes**, the release review before 0.13.0's *N
-  20*, in `findings.md` as it stood at `317f9c9a` (the log's *The Review's Family of the
-  Guide's First Pages*): the guide's §8.2 opens with an offer and a find alone, as
-  `examples/remote_counter.ern` has them, and grows the store from it. The recut is read by
-  a newcomer before it stands.
+- **228. The guide's first service on two nodes**, built (the log's *The Guide's First
+  Service on Two Nodes, Built*).
 
 - **229. Ask every one, wait for all**, the same review's *N 32*, *M 18* and *N 33* (the
   log's *The Review's Filed Lines*): a two-phase commit's coordinator took 47 lines for the

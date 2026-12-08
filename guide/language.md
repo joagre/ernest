@@ -1487,7 +1487,7 @@ $ ern run hourly.erc
 this hour: Some(5)
 ```
 
-`counter` is an `Address(CounterMsg)`, so `send(counter, Ticked(0))` is refused as §0's send of a `String` is, and the loop takes each request inside `Request`. `Clock.alarm` puts the tick in the counter's own mailbox, as *Whatever arrives later is delivered so too* says below. A service offered to other nodes has the same two types (§8.2).
+`counter` is an `Address(CounterMsg)`, so `send(counter, Ticked(0))` is refused as §0's send of a `String` is, and the loop takes each request inside `Request`. `Clock.alarm` puts the tick in the counter's own mailbox, as *Whatever arrives later is delivered so too* says below. A service offered to other nodes may have the same two types, as the store of §8.2's *The program's end* does.
 
 **One process behind them all.** Addresses have no equality, since an adapted address holds a function. The process behind an address has: `Process.fromAddress(a)` is the same `Process` (§5.2) through every adapted address, which can key a `Map` or be kept in a `Set` and to which nothing can be sent.
 
@@ -2708,9 +2708,9 @@ The pieces arrive in the order their computes end, so each carries its number, a
 
 ### 8.2 Services across nodes
 
-The parts of this section up to *A service that comes back* are what a first service on two nodes needs. Those from *A loss* on say what a node does when a peer stands still or is lost, and can be read when a program must survive that.
+The first parts of this section offer a counter as a service on one node and find it from another. *The program's end* grows the program so that its count outlives a stop, and *A service that comes back* is how a client reaches a service that was stopped and started again. The parts from *A loss* on say what a node does when a peer stands still or is lost, in what order messages arrive, and what a find meets across two builds, and can be read when a program needs them.
 
-On one node a service is a top-level binding that holds an address (§6.5). A peer cannot name a program's bindings, so a service that peers reach is offered as a `Peer.Service`, its name and its message type, declared where the type is:
+On one node a service is a top-level binding that holds an address (§6.5). A binding names an address on its own node alone, so a service that peers reach is offered as a `Peer.Service`, a name and a message type, which `counter.ern` declares beside the type for the store and the desk to share:
 
 ```ernest
 // counter.ern
@@ -2718,6 +2718,83 @@ export type Msg = Add(Int) | Get(Reply(Int))
 
 export let service : Peer.Service(Msg) = Peer.service("counter")
 ```
+
+The store offers its own process as the service, and the desk finds it and calls it:
+
+```ernest
+// store.ern
+export fn main() : Unit receiving Counter.Msg =
+    match Peer.offer(Counter.service, self()) {
+        Right(Unit) -> {
+            Io.println("offered");
+            count(0)
+        }
+      | Left(holder) ->
+            Io.println("the service is held by " <> Io.show(holder))
+    }
+
+fn count(total : Int) : Unit receiving Counter.Msg =
+    receive {
+        Counter.Add(amount) ->
+            count(total + amount)
+      | Counter.Get(reply) -> {
+            answer(reply, total);
+            count(total)
+        }
+    }
+```
+
+```ernest
+// desk.ern
+export fn main() : Unit =
+    match Peer.find(Counter.service, 5000) {
+        Right(counter) -> {
+            send(counter, Counter.Add(5));
+            match Address.call(counter, Counter.Get, 1000) {
+                Some(total) -> Io.println("the counter is at \{total}")
+              | None -> Io.println("no answer")
+            }
+        }
+      | Left(error) ->
+            Io.println("no store: " <> Io.errorText(error))
+    }
+```
+
+The three files stand in a new directory, and `ern build .` builds them there, since a program of several modules builds its directory (§7.1). Run without `--config-dir`, the desk has no peers:
+
+```console
+$ ern run desk.erc
+no store: not listed
+```
+
+Run so, the store prints `offered` and faults with `deadlock`, since no node can reach it (§5.4).
+
+On two nodes the desk finds the store. The store's configuration directory is made with `ern config --config-dir store --listen 127.0.0.1:8655`, and the desk's with `ern config --config-dir desk`, with no `--listen`, since it only dials. `ern config --config-dir desk --peer-dir store` lists the store in the desk's, and `ern config --config-dir store --peer-dir desk` the desk in the store's. `"services": {"counter": ["store"]}` is written by hand into `desk/ernest.conf`, in place of its `"services": {}`. The store runs in a terminal of its own:
+
+```console
+$ ern run --config-dir store store.erc
+listening on 127.0.0.1:8655
+offered
+the peer desk connected
+the peer desk ended
+```
+
+The desk runs in another, as the node `desk`, and `ern stop` ends the store:
+
+```console
+$ ern run --config-dir desk desk.erc
+the peer store connected
+the counter is at 5
+$ ern stop --config-dir store
+```
+
+`Peer.offer(service, address)` lets the store's peers find the address as the service for as long as its process lives. A service has one holder on a node: the offer answers `Right(Unit)` where it took the service, and `Left(holder)`, that process, where a living process holds it already. In the first store no process can hold it, since nothing else offers it; the counter of *The program's end* meets one after a `:reload`.
+
+`Peer.find(service, ms)` asks the peers the desk's `ernest.conf` lists under `"counter"`, in that order, and answers the first address offered under the name at the service's message type; a peer out of reach, offering nothing, or offering the name at another type is passed over, and where none offers it the find answers the last failure met, or `Left(Io.Timeout)`. Where a service lives is the configuration's, and no find names a node.
+
+The address found is used as any other: `send`, `Address.call`, `monitor` and `kill` reach the store's process as they reach one here, nothing checks a message on arrival, since the find compared the service's type, and the address is as good on a third node it is sent to (report §8.4, §8.7).
+
+**The program's end.** The first store's count ends with it at a stop: started again, it counts from 0. The grown store changes three things. Its counter is a process of its own, which a service binding holds (§6.5), so that a `:reload` at the shell's prompt starts the new version's counter beside the old (§9.3). The counter's mailbox type holds the end's message and a holder's `Down` beside the requests, so it offers an adapted address. Told of the end, the counter keeps its count in a file, which it reads at its next start:
 
 ```ernest
 // store.ern
@@ -2730,15 +2807,12 @@ let counter : Address(Msg) = spawn(fn() = {
     serve()
 })
 
-// The counter offered as the service, each request wrapped in `Request`, and told of the
-// program's end through `Os.subscribeTermination` (*The end*, below),
-// and counting on from the count kept. Where a process holds the service,
-// the counter waits for its end, its requests waiting in its mailbox, and
-// offers again, so that it reads the count the holder kept last.
 fn serve() : Unit receiving Msg =
     match Peer.offer(Counter.service, adapted(self(), Request)) {
-        Right(_) ->
+        Right(Unit) -> {
+            Io.println("offered");
             count(kept())
+        }
       | Left(holder) -> {
             monitor(holder, HolderEnded);
             receive {
@@ -2765,9 +2839,6 @@ fn count(total : Int) : Unit receiving Msg =
         }
     }
 
-// The count at the last end, read from the file `count`: 0 where there is
-// none, at the first start, and a fault where it holds no number, since
-// nothing of the store's wrote it.
 fn kept() : Int =
     match Fs.read(Path("count"), 1000) {
         Right(bytes) ->
@@ -2781,8 +2852,6 @@ fn kept() : Int =
             fault("the file count cannot be read: " <> Io.errorText(error))
     }
 
-// The count written beside the file `count` and renamed over it, so that
-// the file holds the old count or the new, whole.
 fn keep(total : Int) : Either(Io.Error, Unit) = {
     let _ <- Fs.write(Path("count.new"), String.toUtf8(Int.toString(total)), 1000);
     Fs.rename(Path("count.new"), Path("count"), 1000)
@@ -2796,23 +2865,61 @@ export fn main() : Unit receiving Ended = {
 }
 ```
 
-```ernest
-// desk.ern
-export fn main() : Unit =
-    match Peer.find(Counter.service, 5000) {
-        Right(counter) -> {
-            send(counter, Counter.Add(5));
-            match Address.call(counter, Counter.Get, 1000) {
-                Some(total) -> Io.println("the counter is at \{total}")
-              | None -> Io.println("no answer")
-            }
-        }
-      | Left(error) ->
-            Io.println("no store: " <> Io.errorText(error))
-    }
+`store.ern` is replaced by the grown one and built again. The store runs, the desk runs, the store is stopped from the desk's terminal and started again in its own, and the desk runs again; the file `count` appears in the directory the store runs from. The desk's terminal shows the count kept:
+
+```console
+$ ern run --config-dir desk desk.erc
+the peer store connected
+the counter is at 5
+$ ern stop --config-dir store
+$ ern run --config-dir desk desk.erc
+the peer store connected
+the counter is at 10
+$ ern stop --config-dir store
 ```
 
-`board.ern` reaches the store through a proxy, which *A service that comes back*, below, teaches:
+The store's terminal shows its two runs, the counter offering before the node listens, since a node listens only once the bindings have their values (report §8.7):
+
+```console
+$ ern run --config-dir store store.erc
+offered
+listening on 127.0.0.1:8655
+the peer desk connected
+the peer desk ended
+the end waits for 1 subscriber: Store.counter:6
+the subscriber Store.counter:6 answered
+$ ern run --config-dir store store.erc
+offered
+listening on 127.0.0.1:8655
+the peer desk connected
+the peer desk ended
+the end waits for 1 subscriber: Store.counter:6
+the subscriber Store.counter:6 answered
+```
+
+`adapted(self(), Request)` is an address of `Counter.Msg` whose messages arrive in the counter's mailbox wrapped in `Request` (§5.5), so a peer sees the protocol alone.
+
+`ern stop` is termination, as a service manager's stop is ([*Running Ernest*, section 1.5](deployment.md#15-under-a-service-manager)), and the counter is told of it: `Os.subscribeTermination(Terminating)` subscribes the calling process, and at the end the runtime puts `Terminating(reply)` in its mailbox, waits until the reply is answered, and only then ends the program. Every end tells the subscribers, a return of `main`, an `Os.exit` and a termination alike, except the caller of the `Os.exit` that began it, which is neither told nor waited for (report §8.6).
+
+While the end waits every process runs on, and a peer still finds and calls the store. The runtime sets no time on the wait: a second `ern stop`, and the interrupt, end the program at once. `ern stop` itself returns once the node has ended, so a script that restarts a node writes `ern stop --config-dir store && ern run --config-dir store store.erc`.
+
+The runtime says on standard error whom the end waits for, each subscriber by its spawn site, and each as it answers, as the store's console shows, for a program run with `--config-dir` and without alike; where a second termination cuts the wait short, a second `ern stop` for a node, it names the subscribers whose answers it had not taken (report §8.6, report §11.2, Appendix E.23).
+
+At the end the counter writes its total to `count.new` beside the kept file, renames it over `count`, answers, and ends; a rename replaces a file whole, so a reader of `count` sees the old count or the new, whole, and never a part (report Appendix E.17). Where it cannot keep the count it says so with `Io.log`, which writes a line to standard error as `Io.printlnError` does, the time first where the job's lines carry one (report Appendix E.1).
+
+Neither the write nor the rename waits for the disk, and a power loss may undo either. A count that must survive one is synced: written beside its place, `Fs.sync` of the file, `Fs.rename` over the old, and `Fs.sync` of the directory, `Fs.sync(Path("."), 1000)`, each sync answering once the host has written what it names to the disk (report Appendix E.17).
+
+What the program keeps is its own: the runtime holds no state and reads none back, a state of more parts is written in the form the program chooses, `Json` (report Appendix G.6) among them, and where a new build changes the shape, the program's own code reads the old one.
+
+No file `count` is the first start, and 0, and a file that holds no number was written by nothing of the store's, so the counter faults with its cause rather than begin at 0 unsaid.
+
+After a `:reload` the new version's counter finds the service held by the old one, `Left(holder)`: it monitors the holder, waits for its end with its requests left in its mailbox, and offers again; it reads what was kept only once it holds the service, so it reads what the holder wrote last.
+
+The store's `main` offers nothing and subscribes to nothing: it waits for its counter's end, so a fault that ends the counter ends the store too. A program that is to keep running waits so for what it serves, or, where it waits on nothing else, for the end's own message; a `Clock.sleep` would end it on time, not on purpose.
+
+**A service that comes back.** When the store is stopped and started again the address the desk found is dead: it died with its process, and an address names one start of its node, so no address of the store's survives a new start (report §8.7).
+
+A client that is to go on calling the counter finds it again, or holds a *proxy* for the service from the library `Proxy` (report Appendix G.7), as `board.ern` does:
 
 ```ernest
 // board.ern
@@ -2826,71 +2933,17 @@ export fn main() : Unit = {
 }
 ```
 
-```console
-$ ern run desk.erc
-no store: not listed
-```
+The board is built beside the desk and runs as the node `desk`, `ern run --config-dir desk board.erc`. `Proxy` is on the load path as every library of the toolchain's is (§9.1), and a node reads its load path at its start (§8.1), so the board holds the library with no flag.
 
-On two nodes the desk finds the store. The store's directory is made with `ern config --config-dir store --listen 127.0.0.1:8655`, and the desk's with `ern config --config-dir desk`, with no `--listen`, since it only dials; `--peer-dir` lists each in the other's file, and the desk's names the service, `"services": {"counter": ["store"]}`. The store runs in a terminal of its own:
+`Proxy.start(Counter.service, 5000)` answers the proxy's address, an `Address(Counter.Msg)`, `5000` the milliseconds each of its finds may take. Behind it the proxy's process finds the service and forwards each message to the service found. When that service ends or its node is lost, the proxy finds it again at the next message, on whichever listed peer offers it, one find under way at a time. The proxy's process ends with the one that called `start`; at the shell's prompt that is the input's process, which lives while a name it bound is in scope (report §11.2).
 
-```console
-$ ern run --config-dir store store.erc
-listening on 127.0.0.1:8655
-the peer desk connected
-the peer desk ended
-the peer desk connected
-the peer desk ended
-the end waits for 1 subscriber: Store.counter:6
-the subscriber Store.counter:6 answered
-```
+A find that answers `Io.OtherType`, the service offered at another type (*Two builds*, below), faults the process, and the fault's line names the service: that is what the board of an older build sees against a store whose protocol changed.
 
-The desk and the board run in another, each as the node `desk`, and `ern stop` ends the store:
-
-```console
-$ ern run --config-dir desk desk.erc
-the peer store connected
-the counter is at 5
-$ ern run --config-dir desk board.erc
-the peer store connected
-the counter is at 10
-$ ern stop --config-dir store
-```
-
-`Peer.offer(service, address)` lets the store's peers find the counter as the service for as long as its process lives. The counter offers `adapted(self(), Request)`, an address of `Counter.Msg` whose messages arrive in its mailbox wrapped in `Request` (§5.5), so a peer sees the protocol alone and the counter's own type holds the end's message and a holder's `Down` beside it.
-
-A service has one holder on a node: the offer answers `Right(Unit)` where it took the service, and `Left(holder)`, that process, where a living process holds it already, as the previous version's counter does after `:reload` (§9.3). The counter then monitors the holder, waits for its end with its requests left in its mailbox, and offers again; it reads what was kept only once it holds the service, so it reads what the holder wrote last. A `restarting` loop keeps its address and its offer through its restarts (report §6.9).
-
-`Peer.find(service, ms)` asks the peers the desk's `ernest.conf` lists under `"counter"`, in that order, and answers the first address offered under the name at the service's message type; a peer out of reach, offering nothing, or offering the name at another type is passed over, and where none offers it the find answers the last failure met, or `Left(Io.Timeout)`. Where a service lives is the configuration's: `"services": {"counter": ["store"]}` on the desk, and no find names a node.
-
-The address found is used as any other: `send`, `Address.call`, `monitor` and `kill` reach the store's process as they reach one here, nothing checks a message on arrival, since the find compared the service's type, and the address is as good on a third node it is sent to (report §8.4, §8.7). `monitorRestarts` reaches it too: a restart monitor on a process of another node is told of each of its restarts, by the runtime's own frames, before anything the new run sends, and of its end and of a loss as `monitor` is (report §6.9, §8.7). [`examples/lease_broker.ern`](../examples/lease_broker.ern) runs its broker and its clients on two nodes so.
-
-**The end.** `ern stop` is termination, as a service manager's stop is ([*Running Ernest*, section 1.5](deployment.md#15-under-a-service-manager)), and the counter itself is told of it: `Os.subscribeTermination(Terminating)` subscribes the calling process, and at the end the runtime puts `Terminating(reply)` in its mailbox, waits until the reply is answered, and only then ends the program. Every end tells the subscribers, a return of `main`, an `Os.exit` and a termination alike, except the caller of the `Os.exit` that began it, which is neither told nor waited for (report §8.6).
-
-Told, the counter writes its total to `count.new` beside the kept file, renames it over `count`, answers, and ends; a rename replaces a file whole, so a reader of `count` sees the old count or the new, whole, and never a part (report Appendix E.17). Where it cannot keep the count it says so with `Io.log`, which writes a line to standard error as `Io.printlnError` does, the time first where the job's lines carry one (report Appendix E.1).
-
-Neither the write nor the rename waits for the disk, and a power loss may undo either. A count that must survive one is synced: written beside its place, `Fs.sync` of the file, `Fs.rename` over the old, and `Fs.sync` of the directory, `Fs.sync(Path("."), 1000)`, each sync answering once the host has written what it names to the disk (report Appendix E.17).
-
-It reads `count` when it begins to count: no file is the first start, and 0, and a file that holds no number was written by nothing of the store's, so the counter faults with its cause rather than begin at 0 unsaid.
-
-While the end waits every process runs on, and a peer still finds and calls the store. Nothing of the runtime's times the wait: a second `ern stop`, and the interrupt, end the program at once. `ern stop` itself returns once the node has ended, so a script that restarts a node writes `ern stop --config-dir foo && ern run --config-dir foo store.erc`.
-
-The runtime says on standard error whom the end waits for, each subscriber by its spawn site, `the end waits for 1 subscriber: Store.counter:6`, and each as it answers, `the subscriber Store.counter:6 answered`, for a node and for a program that is none alike; where a second termination cuts the wait short, a second `ern stop` for a node, it names the subscribers whose answers it had not taken (report §8.6, report §11.2, Appendix E.23).
-
-What the program keeps is its own: the runtime holds no state and reads none back, a state of more parts is written in the form the program chooses, `Json` (report Appendix G.6) among them, and where a new build changes the shape, the program's own code reads the old one.
-
-The store's `main` offers nothing and subscribes to nothing: it waits for its counter's end, so the store ends with a counter that faults. A program that is to keep running waits so for what it serves, or, where it waits on nothing else, for the end's own message; a `Clock.sleep` would end it on time, not on purpose.
-
-**A service that comes back.** When the store is stopped and started again the address the desk found is dead: it died with its process, and each start of a node is a number of its own in every address (report §8.7).
-
-A client that is to go on calling the counter finds it again, or holds a *proxy* for the service from the library `Proxy` (report Appendix G.7), on the load path as every library of the toolchain's is (§9.1), so the board's node, which reads its load path at its start (§8.1), holds the library with no flag.
-
-`Proxy.start(Counter.service, 5000)` in `board.ern` answers the proxy's address, an `Address(Counter.Msg)`, `5000` the milliseconds each of its finds may take. Behind it the proxy's process finds the service and forwards each message to the service found. When that service ends or its node is lost, the proxy finds it again at the next message, on whichever listed peer offers it, one find under way at a time. The proxy's process ends with the one that called `start`; at the shell's prompt that is the input's process, which lives while a name it bound is in scope (report §11.2).
-
-A find that answers `Io.OtherType`, the service offered at another type, faults the process, and the fault's line names the service: that is what the board of an older build sees against a store whose protocol changed.
-
-A message that comes while the service is away, and whose find fails, goes to the last address held, where it is lost as a message to an ended process is, or reaches the service where its node is back in reach (report Appendix G.7); so a call through the proxy's address answers `None` at its own time, which says nothing of whether the request ran (report §8.7), and a client asks again with a request that is harmless run twice.
+A message sent through the proxy while the service is away, where the proxy's find fails, goes to the last address the proxy held: it is lost there as a message to an ended process is, or reaches the service where its node is back in reach (report Appendix G.7); so a call through the proxy's address answers `None` at its own time, which says nothing of whether the request ran (report §8.7), and a client asks again with a request that is harmless run twice.
 
 The proxy is one process more on the message's way, so a message through it may pass one sent to the service directly; a program that is to monitor the service holds the address `Peer.find` gives.
+
+A `restarting` loop keeps its address and its offer through its restarts (report §6.9). A restart monitor, `monitorRestarts`, on a process of another node is told of each of its restarts, by the runtime's own frames, before anything the new run sends, and of its end and of a loss (*A loss*, below) as `monitor` is (report §6.9, §8.7). [`examples/lease_broker.ern`](../examples/lease_broker.ern) runs its broker and its clients on two nodes so.
 
 **A loss.** A loss is a connection that breaks or a peer that falls silent. A node that ends in order is no loss to the peers connected then: a monitor on its processes gives `ProgramEnd`, and a `callForever` on one of them faults with `callee ended with its program`. What such an end may drop is **A node's end waits for neither**, below. A peer that fell silent is found silent in 45 to 75 seconds and given up when the host closes the connection (the deployment guide's §2.3), and one whose connection closed is given up at once (report §8.7, report §12.6).
 
@@ -2912,7 +2965,7 @@ A process that must go on serving sends a large message, or one to a peer that m
 
 **Order.** What one process sends another arrives in the order it was sent, through whichever addresses, with two exceptions. A message to an adapted address made on another node is wrapped on that node, a step more, so a message sent straight after it to the target's own address can arrive first (report §6.5, §8.7). A message foreign code sends to an address the program gave it is checked on its way (§8.5), a step more too, so what the same process sends after it another way can arrive first, and a `receive` with `after 0` straight after the foreign function can find nothing (report §8.4). A protocol that must keep the order sends both through the same address.
 
-**Two builds.** A service holds the hash of its message type beside its name, and the find asks each peer for what it offers under the name and compares the hash: a peer that offers `counter` at another type is passed over as one offering nothing is, and where every listed peer does, the find answers `Left(Io.OtherType)`. A store built with one constructor more in `Counter.Msg` is, to a desk of the earlier build, a service it cannot find, never one that reads its messages wrongly; the desk is rebuilt and started again.
+**Two builds.** A service holds the hash of its message type beside its name, and a find passes over a peer that offers the name at another type, as `Peer.find`'s paragraph above says; where every listed peer does, the find answers `Left(Io.OtherType)`. A store built with one constructor more in `Counter.Msg` is, to a desk of the earlier build, a service it cannot find, never one that reads its messages wrongly; the desk is rebuilt and started again.
 
 Nodes of different builds connect, since the *handshake*, the opening of a connection, proves the floor and not the build (report §8.7).
 
@@ -3009,7 +3062,7 @@ total: Some(5)
 
 `countAloud` is the new loop, written beside the old. `Code.running(count)` lists the one counter, which waits in `count`'s `receive`; the call to `Get` before it makes sure the counter is there and not still starting. `next(total)` carries the total from the old loop to the new. The order of the moves is the program's, and nothing of the runtime orders them. A process still on the old loop may spawn others on it after the move, which a later `Code.running(count)` lists, so the move is made again until it finds none.
 
-A new loop whose state has another type is given by a lambda at `next` that makes the new state of the old, `Upgrade(next = fn(total) = countBoth(total, 0))`. A process keeps its mailbox type for life, so a server whose message type changes is a new process of the new build, started from the old one's state. The old one gives its state up in answer to a request of its own protocol, or writes it to a file the new one reads, as §8.2's store keeps its count. The clients are then given the new process's address, or find it again as a service (§8.2).
+A new loop whose state has another type is given by a lambda at `next` that makes the new state of the old, `Upgrade(next = fn(total) = countBoth(total, 0))`. A process keeps its mailbox type for life, so a server whose message type changes is a new process of the new build, started from the old one's state. The old one gives its state up in answer to a request of its own protocol, or writes it to a file the new one reads, as the store of §8.2's *The program's end* keeps its count. The clients are then given the new process's address, or find it again as a service (§8.2).
 
 On a peer, the move is made at the peer's own prompt, from a shell attached to it (§9.2). Its inputs run on the peer, and `:reload`, or `:load` for a module the peer does not hold, sends the new build's source there as text, which the peer compiles as its own (report §11.2). A function of the new build called at that prompt runs `Code.running` on the peer and sends each counter its `Upgrade` there, so no function value crosses in a message (§8.3). With a counter of `examples/upgrade`'s first build on the peer `b`, and `ops` the operator's node, which `b` lists, the second build's `moved` moves the counters of its node and answers how many, the session the deployment guide's §6.3 shows: `:reload` at `b`'s prompt, and `Counter.moved()` answering `1 : Int` and then `0 : Int`.
 
@@ -3385,7 +3438,7 @@ A name completed alone is shown under the line with its type, and a second `Tab`
 
 `:reload` compiles and loads again each loaded module whose source has changed, and with it each loaded module that uses one or whose code references a definition the change changes; where one of them does not compile, `:reload` loads none of them. A declaration of the session's that references what changed is compiled again too, and one that no longer compiles leaves scope while the reload goes on (report §11.2).
 
-Both evaluate a module's top-level bindings, so a service it declares starts, and after a reload a service of the new version runs beside the old. One that offers a service, as §8.2's counter does, finds the service held by the old one, and waits on the old one's end to take it.
+Both evaluate a module's top-level bindings, so a service it declares starts, and after a reload a service of the new version runs beside the old. One that offers a service, as the counter of §8.2's *The program's end* does, finds the service held by the old one, and waits on the old one's end to take it.
 
 `kill(Process.fromAddress(old))`, `old` the old one's address, which a binding made before the reload holds, ends the old one, as does a request of its protocol that makes it write what it keeps and end; the service moves to the new one at the old one's `Down`. What the old one counted since it last wrote is lost at a `kill`, which is why a service that must lose nothing writes at each change, or on request.
 

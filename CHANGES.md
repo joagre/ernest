@@ -60,6 +60,10 @@ What changed:
 - `Uri.parseQuery` and `Uri.queryToString`, a query's name and value pairs read and written as the URL Standard's `application/x-www-form-urlencoded` has them: Appendix G.12.
 - `OrderedSet.Set`, `OrderedMap.Map`, `Clock.Alarm`, `Random.Seed` and `Peer.Service` deriving equality, so that another module compares each as before: Appendix E.13, E.15, E.25, E.26, E.27.
 
+### The guides
+
+- A first service on two nodes, a process offered and found, before the store that keeps its count across a stop grows from it: `guide/language.md`, §8.2.
+
 ## 0.13.0, 2026-12-06
 
 Ernest 0.13.0 is the release in which a fault no `receive` reaches is no longer lost, and a package is installed once. A fault that stands in a mailbox is met at a `receive` or as its process's function returns. `ern install` installs a package for every directory, and `Http` is a package now, `http`. About thirty slips of another language's spelling are answered with Ernest's, and a call that never returns is refused where it is given as a value. A file is read through one open, the `Forever` forms answer `Left(Closed)` where they faulted, a call's wait costs the same however many messages wait, and `Regex` matches a text by the host's `re`.

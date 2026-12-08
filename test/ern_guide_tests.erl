@@ -520,7 +520,8 @@ work_on_a_peer_test_() ->
     ern_harness:nodes_test({waits, 10}, fun work_on_a_peer/1).
 
 work_on_a_peer(Base) ->
-    built(Base, tree_of("square.ern")),
+    [Square] = trees_of("square.ern"),
+    built(Base, Square),
     [[{"run --config-dir a square.erc" = RunWords, RunShown},
       {"stop --config-dir foo" = StopWords, []}]] = node_consoles(<<"### 8.1 ">>),
     ListenFoo = ern_harness:address(ern_harness:free_port()),
@@ -541,39 +542,48 @@ work_on_a_peer(Base) ->
                   <<"the peer a ended">>],
                  stamped(Err)).
 
-%% guide/language.md §8.2; report §8.6, §8.7, §11.2, §11.3, Appendix E.23,
-%% E.27, G.7: the section's store, desk and board run on two nodes from one
-%% directory, as the two consoles after its programs show them. The
-%% store's directory is made listening on a port the harness found free,
-%% in place of the guide's 8655, and the desk's with no `listen`, each
-%% listed in the other's by `--peer-dir` and the desk's naming the
+%% guide/language.md §8.2; report §8.6, §8.7, §11.2, §11.3, Appendix E.17,
+%% E.23, E.27: the section's first store and its desk run on two nodes from
+%% one directory, as the two consoles after the first programs show them,
+%% and then its grown store and the desk, as the desk's console and the
+%% store's after the grown store show them. The section's two source
+%% trees that hold `store.ern`, the first and the grown, are built in turn
+%% in that directory, the grown one over the first and beside the first's
+%% desk.
+%% The store's directory is made listening on a port the harness found
+%% free, in place of the guide's 8655, and the desk's with no `listen`,
+%% each listed in the other's by `--peer-dir` and the desk's naming the
 %% service, as the section says.
 %%
-%% The store, run with `--config-dir`, says each line its console shows,
-%% each without its time, and prints nothing; the desk finds the counter and
-%% the board reaches it through a proxy, each run printing the lines its
-%% console shows, standard output and standard error each in its own order;
-%% and `ern stop` ends the store by termination. Each run waits on what
-%% comes before it: the desk on the store's listening line, the board on the
-%% store's saying that the desk ended.
+%% Each run of the store, with `--config-dir`, prints `offered` and says
+%% each other line its console shows, each without its time; each run of
+%% the desk prints the lines its console shows, standard output and
+%% standard error each in its own order; and `ern stop` ends the store by
+%% termination. The grown store keeps its count in the file `count` of the
+%% directory it runs from, so the desk's run against its second start finds
+%% the count its first kept. Each desk run waits on the `offered` of the
+%% store it calls, and each stop on the store's saying that the desk ended.
 %%
 %% A regression test, written after the programs; it does not cover the
 %% store's lines against the desk's, which two terminals do not order, nor
-%% that the store's counter has offered the service when the desk, a host
-%% started once the store listens, asks for it, which nothing the store
-%% says shows. Its limit is the sum of its twelve waits, each bounded by
-%% the harness's time for one wait: the build, four `ern config` jobs, the
-%% store's listening, two runs, the desk's end on the store, the stop, the
-%% store's end and what it said
+%% the store's standard output against its standard error, so it holds
+%% the grown store's `offered` before its listening line, as its console
+%% shows it, as it holds the first store's after. Its limit is the sum of
+%% its twenty-four waits, each bounded by the harness's time for one wait:
+%% two builds, four `ern config` jobs, and for each of the store's three
+%% runs its `offered`, the desk's run, the desk's end on the store, the
+%% stop, the store's end and what it said
 services_across_nodes_test_() ->
-    ern_harness:nodes_test({waits, 12}, fun services_across_nodes/1).
+    ern_harness:nodes_test({waits, 24}, fun services_across_nodes/1).
 
 services_across_nodes(Base) ->
-    built(Base, tree_of("store.ern")),
-    [[{StoreWords, StoreShown}],
+    [First, Grown] = trees_of("store.ern"),
+    [[{StoreWords, FirstShown}],
      [{"run --config-dir desk desk.erc" = DeskWords, DeskShown},
-      {"run --config-dir desk board.erc" = BoardWords, BoardShown},
-      {"stop --config-dir store" = StopWords, []}]] = node_consoles(<<"### 8.2 ">>),
+      {"stop --config-dir store" = StopWords, []}],
+     [{DeskWords, DeskShown}, {StopWords, []}, {DeskWords, DeskAgainShown}, {StopWords, []}],
+     [{StoreWords, GrownShown}, {StoreWords, AgainShown}]]
+        = node_consoles(<<"### 8.2 ">>),
     Port = ern_harness:free_port(),
     Listen = ern_harness:address(Port),
     [Store, Desk] = [filename:join(Base, Name) || Name <- ["store", "desk"]],
@@ -588,17 +598,24 @@ services_across_nodes(Base) ->
                                Conf#{<<"services">> => #{<<"counter">> => [<<"store">>]}}
                            end),
     Ern = filename:absname("../bin/ern"),
-    {_, Wait} = ern_harness:launched(Store, ["cd ", Base, " && ", Ern, " ", StoreWords]),
-    ern_harness:says(Store, "listening on "),
-    ran(Base, DeskWords, DeskShown),
-    ern_harness:says(Store, "the peer desk ended"),
-    ran(Base, BoardWords, BoardShown),
-    ?assertEqual({0, "", ""}, ern_deployment_tests:job(Base, StopWords)),
-    ?assertEqual(143, Wait()),
-    {Out, Err} = ern_harness:said(Store),
-    ?assertEqual("", Out),
-    ?assertEqual([binary:replace(Line, <<"127.0.0.1:8655">>, Listen) || Line <- StoreShown],
-                 stamped(Err)).
+    Served = fun(StoreShown, Shown) ->
+                 {_, Wait} = ern_harness:launched(Store, ["cd ", Base, " && ", Ern, " ",
+                                                          StoreWords]),
+                 ern_harness:prints(Store, "offered"),
+                 ran(Base, DeskWords, Shown),
+                 ern_harness:says(Store, "the peer desk ended"),
+                 ?assertEqual({0, "", ""}, ern_deployment_tests:job(Base, StopWords)),
+                 ?assertEqual(143, Wait()),
+                 {Out, Err} = ern_harness:said(Store),
+                 same_streams(join([binary:replace(Line, <<"127.0.0.1:8655">>, Listen)
+                                    || Line <- StoreShown]),
+                              unicode:characters_to_binary(Out), join(stamped(Err)))
+             end,
+    built(Base, First),
+    Served(FirstShown, DeskShown),
+    built(Base, Grown),
+    Served(GrownShown, DeskShown),
+    Served(AgainShown, DeskAgainShown).
 
 %% guide/language.md §9.6; report §11.1, §11.7, §11.9: the section replayed
 %% in an empty directory as a reader follows it, its blocks in order. Each
@@ -740,11 +757,9 @@ cut_digests(Text) ->
         nomatch -> []
     end.
 
-%% The files of the guide's source tree that holds File.
-tree_of(File) ->
-    [Files] = [Files || {modules, #{files := Files}} <- units(?GUIDE),
-                        lists:keymember(File, 1, Files)],
-    Files.
+%% The files of each of the guide's source trees that hold File, in order.
+trees_of(File) ->
+    [Files || {modules, #{files := Files}} <- units(?GUIDE), lists:keymember(File, 1, Files)].
 
 %% Files written under Base and built there, Base their source root.
 built(Base, Files) ->
@@ -1200,7 +1215,11 @@ file_of(Code) ->
 
 %% The next fenced block, when it is a console: the job, its options, the
 %% module its `$ ern run`, `test` or `shell` line runs and the words after
-%% it, and the lines it shows that are not commands.
+%% it, and the lines it shows that are not commands. A console whose first
+%% command starts a node launches nothing, since a test of its own runs it
+%% (node_consoles/1).
+launch([#block{info = <<"console">>, code = [<<"$ ern run --config-dir ", _/binary>> | _]} | _]) ->
+    none;
 launch([#block{info = <<"console">>, code = Lines} | _]) ->
     Commands = [Line || <<"$ ", _/binary>> = Line <- Lines],
     Output = [Line || Line <- Lines, not lists:member(Line, Commands)],
