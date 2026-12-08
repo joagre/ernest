@@ -22,22 +22,19 @@ entry that decided it; how it came to be is the log's.
 
 ## Where we are
 
-**Ernest 0.13.0 is the last release.** The next is 0.14.0, its milestone below, and its
-items to come, 167 and 185, wait for their dates (below). Milestone 0.15.0 follows it.
-Ernest stays at 0.x, with no promise of stability, and 1.0 has no date (the log's *Ernest
-Stays at 0.x*).
+**Ernest 0.13.0 is the last release.** The next is 0.14.0, whose milestone below is built,
+so its release comes next. Milestone 0.15.0 follows it. Ernest stays at 0.x, with no promise
+of stability, and 1.0 has no date (the log's *Ernest Stays at 0.x*).
 
 ---
 
-## Milestone 0.14.0 (the tracker's issues, three changes to types, reserved words, the map's square and the shell's cap read)
+## Milestone 0.14.0 (the tracker's issues, three changes to types and reserved words)
 
 The items stand in the order they are taken (the log's *Milestone 0.14.0's Order*), and an
 issue ernest-matrix files stands before the next of them (the log's *Three Lines of
 ernest-matrix's Design Read*). Items 242 to 244 (the log's *Three Changes to Types in
 Milestone 0.14.0*) each open with its proposal under `proposals/`, read against each owner it
-touches, and its sentences take a cold reading. Item 167 waits for OTP's answer to report 28,
-to be filed on 2026-12-28 (`docs/otp_bugs.md`), and item 185 for its date, around
-2027-01-28. Items 228 to 248 are built.
+touches, and its sentences take a cold reading. Items 228 to 248 are built.
 
 - **228. The guide's first service on two nodes**, built (the log's *The Guide's First
   Service on Two Nodes, Built*).
@@ -56,29 +53,6 @@ to be filed on 2026-12-28 (`docs/otp_bugs.md`), and item 185 for its date, aroun
 
 - **248. A package the job did not read, named**, issue 72 of the tracker, built (the log's
   *A Package the Job Did Not Read, Named, Built*).
-
-- **167. The map's square** (the log's *The Raise's Walk Reported* and *The Sentence Alone
-  for the Square*). A raise reads a recursion beneath it whole, OTP's defect
-  (`docs/otp_bugs.md`, report 28), so `List.map` over 80,000 texts that `String.toInt`
-  refuses takes 2.7 seconds, against 5 milliseconds where each is an integer. §10 states the
-  cost. Where a release of OTP that Ernest requires bounds the walk, the item closes on a
-  log line.
-
-  To decide with the user otherwise, between two mechanisms and neither. The primitives
-  that answer a refusal the host raises check first, `String.toIntBase`, `Bytes.fromHex`
-  and `Float.div`: a refusal then takes no raise, each conversion that succeeds pays a
-  scan, and `Json.parse` and a foreign function's raise stay. Or `List`'s recursions
-  become loops, which covers every raise in a function `List` calls and leaves a program's
-  own recursion. Neither closes the square, and each is weighed against E.0 rule 1 and
-  against keeping no code only for speed.
-
-- **185. The shell's cap read** (the log's *The Site's Deployment Built*, and ernest-httpd's
-  log's *The shell's cap at 40*). The server's journal is read as `httpd` through the rule
-  of `sudo`, for the lines of the server's design's *The sessions* that a shell's start or
-  refusal writes: the shells turned away at 40, whether 20 would have held, by the starts
-  made while 20 or more ran, and the most at once. `shell.most-at-once` in
-  `site/deploy/config.json` and the slice's `CPUQuota` are sized again from them, with the
-  machine's size, which the user decides that day, 8 GB or 4.
 
 - **231. A package's manual pages, installed**, issues 56 and 62 of the tracker, built (the
   log's *A Package's Manual Pages, Installed, Built*).
@@ -125,11 +99,12 @@ to be filed on 2026-12-28 (`docs/otp_bugs.md`), and item 185 for its date, aroun
 
 ---
 
-## Milestone 0.15.0 (what a purge needs and `:trace f`)
+## Milestone 0.15.0 (what a purge needs, `:trace f` and the map's square)
 
 Item 2 is taken first (the log's *Items 1 and 2 Move to Milestone 0.15.0*). Whether and when
 item 1 is built is decided after it, since a node that lets go of a version changes what
-"every version the node holds" means.
+"every version the node holds" means. Item 167 waits for OTP's answer to report 28, to be
+filed on or after 2026-12-28 (`docs/otp_bugs.md`).
 
 - **2. What a purge needs**: a way for a node to hold less of the code no one uses (§11.2
   *What a node holds*). It is decided from the *What this proposes* of
@@ -155,3 +130,18 @@ item 1 is built is decided after it, since a node that lets go of a version chan
   Its proposal is [`proposals/trace/`](proposals/trace/proposal.md), its six points decided
   (the log's *The Trace's Six Points*). It matures: it is read against each owner it touches
   before the user calls it ready, and the build's five probes come first.
+
+- **167. The map's square** (the log's *The Raise's Walk Reported* and *The Sentence Alone
+  for the Square*). A raise reads a recursion beneath it whole, OTP's defect
+  (`docs/otp_bugs.md`, report 28), so `List.map` over 80,000 texts that `String.toInt`
+  refuses takes 2.7 seconds, against 5 milliseconds where each is an integer. §10 states the
+  cost. Where a release of OTP that Ernest requires bounds the walk, the item closes on a
+  log line.
+
+  To decide with the user otherwise, between two mechanisms and neither. The primitives
+  that answer a refusal the host raises check first, `String.toIntBase`, `Bytes.fromHex`
+  and `Float.div`: a refusal then takes no raise, each conversion that succeeds pays a
+  scan, and `Json.parse` and a foreign function's raise stay. Or `List`'s recursions
+  become loops, which covers every raise in a function `List` calls and leaves a program's
+  own recursion. Neither closes the square, and each is weighed against E.0 rule 1 and
+  against keeping no code only for speed.
