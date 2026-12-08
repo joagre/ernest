@@ -53,8 +53,9 @@ to be filed on 2026-12-28 (`docs/otp_bugs.md`), and item 185 for its date, aroun
   stand in an exported declaration's type, an exported type's fields and an exported alias's
   body, as its expansion; a private alias that another module names is refused as private;
   so are a private type that no exported declaration names and its constructor, built
-  beside it; and the texts. It waits for the user to call the proposal ready. Its sentences
-  are then written in the report and read cold, and the build follows.
+  beside it; and the texts. The user called the proposal ready on 2026-12-08. Its sentences
+  are written next in the working tree's report and `docs/soundness.md` and read cold in
+  place, and the build follows.
 
 - **245. The tree written with items 242 to 244** (the log's *The Tree Written With Items
   242 to 244*), once 244 is built. The repository's

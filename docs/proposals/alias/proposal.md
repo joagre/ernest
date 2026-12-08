@@ -1,6 +1,6 @@
 # A type alias
 
-Status: it matures. Taken in principle with the user on 2026-12-07 (the log's *A Type Alias, Taken in Principle*), the plan's item 244, third of the three changes to types in Milestone 0.14.0. Read against each owner it touches and read cold on 2026-12-08, which the directory's README holds, and its three open points decided with the user that day, with a fourth that the second brought (*Decided*).
+Status: it matures. Taken in principle with the user on 2026-12-07 (the log's *A Type Alias, Taken in Principle*), the plan's item 244, third of the three changes to types in Milestone 0.14.0. Read against each owner it touches and read cold on 2026-12-08, which the directory's README holds, and its three open points decided with the user that day, with a fourth that the second brought (*Decided*). The user called it ready that day.
 
 The new section of the report is written 3.12, without its sign, until it stands, since the documents' check reads a `§` as a citation of the report as it is. The runs are on the checkout at `0a6eae6d`. The probes are in [`probes/`](probes/), and the README says what each shows.
 
