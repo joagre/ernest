@@ -45,7 +45,16 @@ to be filed on 2026-12-28 (`docs/otp_bugs.md`), and item 185 for its date, aroun
   no member, every parameter occurs in its body, and it is always fully applied. A
   `foreign fn` whose signature writes one is checked as its expansion, and a hash is over
   the expansion. The help for `type Word = String` writes both forms, the alias for a name
-  and the wrapper for a new type.
+  and the wrapper for a new type. Its proposal is
+  [`proposals/alias/`](proposals/alias/proposal.md), read against its owners and read cold
+  (the log's *A Type Alias's Proposal, Read Against Its Owners and Read Cold*).
+
+  To decide with the user, the three points of the proposal's *To decide*, each with the
+  session's recommendation: a private alias may stand in an exported declaration's type, an
+  exported type's fields and an exported alias's body, as its expansion; a private alias
+  that another module names is unknown there, as a private type the compiled form does not
+  carry is; and the texts. The user then calls the proposal ready, its sentences are written
+  in the report and read cold, and the build follows.
 
 - **245. The tree written with items 242 to 244** (the log's *The Tree Written With Items
   242 to 244*), once 244 is built. The repository's

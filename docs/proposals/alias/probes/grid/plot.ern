@@ -1,0 +1,16 @@
+/// Today: the type written whole at every site.
+
+fn rotate(angle : Float) : Grid.Grid(Grid.Three, Grid.Three, Grid.F32, Float) =
+    Grid.identity()
+
+fn scale(factor : Float) : Grid.Grid(Grid.Three, Grid.Three, Grid.F32, Float) =
+    Grid.identity()
+
+fn view(
+    rotation : Grid.Grid(Grid.Three, Grid.Three, Grid.F32, Float),
+    scaling : Grid.Grid(Grid.Three, Grid.Three, Grid.F32, Float)
+) : Grid.Grid(Grid.Three, Grid.Three, Grid.F32, Float) =
+    Grid.multiply(rotation, scaling)
+
+export fn main() =
+    Io.println(Int.toString(Grid.size(view(rotate(1.0), scale(2.0)))))

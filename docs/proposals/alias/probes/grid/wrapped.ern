@@ -1,0 +1,17 @@
+/// Today: a wrapper names the type, and is taken apart at every call of the library.
+
+type Mat3 = Mat3(Grid.Grid(Grid.Three, Grid.Three, Grid.F32, Float))
+
+fn rotate(angle : Float) : Mat3 =
+    Mat3(Grid.identity())
+
+fn scale(factor : Float) : Mat3 =
+    Mat3(Grid.identity())
+
+fn view(Mat3(rotation) : Mat3, Mat3(scaling) : Mat3) : Mat3 =
+    Mat3(Grid.multiply(rotation, scaling))
+
+export fn main() = {
+    let Mat3(m) = view(rotate(1.0), scale(2.0));
+    Io.println(Int.toString(Grid.size(m)))
+}
