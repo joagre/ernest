@@ -431,13 +431,17 @@ requirement(Members) ->
 derives(undefined) -> [];
 derives(_) -> [space(), token(ident), space(), token()].
 
+%% Report §3.5: a type with no constructor ends after its parameters.
 type_declaration(Params, Constructors, Code) ->
     ParamsTemplate = case Params of
                          [] -> [];
                          _ -> bracket(token('('), [token() || _ <- Params], ')')
                      end,
-    [token(type), space(), token(), ParamsTemplate, space(), token('='),
-     alternatives(Constructors, Code)].
+    case Constructors of
+        [] -> [token(type), space(), token(), ParamsTemplate];
+        _ -> [token(type), space(), token(), ParamsTemplate, space(), token('='),
+              alternatives(Constructors, Code)]
+    end.
 
 %% A type of one alternative keeps it on its line; alternatives that run
 %% past the line break after the `=` and stand one a line, each further

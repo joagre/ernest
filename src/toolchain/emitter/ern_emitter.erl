@@ -2369,7 +2369,7 @@ linked_type(Reference, #emit_context{unit = #unit{link = #link{types = Types}}})
 
 is_builtin(Name) ->
     lists:member(Name, ['Int', 'Float', 'Bool', 'Char', 'String', 'Bytes', 'Address', 'Reply',
-                        'Process', 'Never', 'List', 'Map', 'Set']).
+                        'Process', 'List', 'Map', 'Set']).
 
 %% The type variables a form holds, each once where it is first met.
 type_variables({variable, Number} = Variable) when is_integer(Number) -> [Variable];
@@ -2731,6 +2731,10 @@ described({applied, {named, ['Reply']}, [AnswerType]}, Seen, Scope, Context) ->
     {reply, described(AnswerType, Seen, Scope, Context),
      cause("reply does not match ", AnswerType, Context)};
 described({applied, {named, ['Process']}, []}, _, _, _) -> process;
+%% report §8.4: the prelude's Never, which as_never/2 writes in a foreign
+%% function's result where the link may hold no reference to it, by its
+%% name; any other type with no constructor is described from its form
+%% below, as one
 described({applied, {named, ['Never']}, []}, _, _, _) -> never;
 described({applied, {named, ['List']}, [ElementType]}, Seen, Scope, Context) ->
     {list, described(ElementType, Seen, Scope, Context)};
@@ -2748,6 +2752,10 @@ described({applied, Reference, Args} = Type, Seen, {_, Abstract} = Scope, Contex
                     %% report §8.4, Appendix E.1: unchecked, as a type
                     %% variable is, and shown as the host writes its term
                     foreign;
+                {_, {_, []}} ->
+                    %% report §3.5, §8.4: a type with no constructor has no
+                    %% value, and an address at it lets no message through
+                    never;
                 {QualifiedName, {_, Constructors}} ->
                     Id = map_size(Seen) + 1,
                     Sum = {con, ern_descriptor:constructor_namespace(QualifiedName),

@@ -149,6 +149,19 @@ type_form_test() ->
                   [{'Pair', {positional, {tuple, [{variable, 1}, {variable, 2}]}}}]},
                  form("type Pair(a, b) = Pair(#(a, b))", 'Pair')).
 
+%% report Appendix H, §3.5, §9.3: a type with no constructor holds the
+%% empty list, and a type applied to its arguments names the type's
+%% reference; the prelude's Never, a declared type, is named by its
+%% qualified name, as a built-in type is, so a form that names it is the
+%% one it was when Never was built in (mailbox_hash_test)
+no_constructor_form_test() ->
+    Text = "type Void(a, b)\nfn f(v : Void(Int, Never)) : Int = 1\n",
+    Expected = {type, ['T', 'Void'], 2, false, none, []},
+    ?assertEqual(Expected, form(Text, 'Void')),
+    ?assertEqual(sha({ernest_form, 4, Expected}), hash(Text, 'Void')),
+    ?assert(holds({applied, {hash, hash(Text, 'Void')}, [applied('Int'), applied('Never')]},
+                  form(Text, f))).
+
 %% report Appendix H, §3.5, §3.10: a derived compare is hashed as the
 %% written one Appendix H states, its fields compared by the prelude's
 %% `compare` at their types: the two forms are one term. A regression test,

@@ -134,20 +134,6 @@ builtin_types() ->
       }
       ```
       """/utf8>>},
-     {'Never', 0,
-      <<"""
-      The type with no values. A process whose mailbox type is `Never`
-      receives nothing, and nothing can be sent to its address.
-
-      ### Examples
-
-      ```ernest
-      {
-          let silent : Address(Never) = spawn(fn() = Io.println("hello"));
-          kill(Process.fromAddress(silent))
-      }
-      ```
-      """/utf8>>},
      {'Process', 0,
       <<"""
       The identity of a process, with equality and no ordering; nothing can
@@ -209,6 +195,20 @@ is_builtin(_) -> false.
 -spec declared_types() -> string().
 declared_types() ->
     """
+    /// A type with no constructor, and so no value (report §3.5). A process
+    /// whose mailbox type is `Never` receives nothing, and nothing can be sent
+    /// to its address; it is the mailbox type of a process where nothing fixed
+    /// one (report §6.8).
+    ///
+    /// ### Examples
+    ///
+    /// ```ernest
+    /// {
+    ///     let silent : Address(Never) = spawn(fn() = Io.println("hello"));
+    ///     kill(Process.fromAddress(silent))
+    /// }
+    /// ```
+    type Never
     /// The type of a value that says nothing: the result of a function whose
     /// work is its effect. Its one value is written `Unit`.
     ///
@@ -758,12 +758,14 @@ declaration(QualifiedName, Params, Env) ->
                                                  ern_typecheck:type_state(Env)),
     unicode:characters_to_binary([ern_namespace:text(QualifiedName), Head, Marked, Rest]).
 
-%% A built-in type as the report's §9.1 and §9.2 write it.
-type_signature('Address', 1) -> <<"type Address(m)">>;
-type_signature('Map', 2) -> <<"type Map(k=, v)">>;
-type_signature('Set', 1) -> <<"type Set(a=)">>;
-type_signature(Name, 1) -> <<"type ", (atom_to_binary(Name))/binary, "(a)">>;
-type_signature(Name, 0) -> <<"type ", (atom_to_binary(Name))/binary>>.
+%% Report §11.4: a built-in type as the report's §9.1 and §9.2 list it, its
+%% name and its parameters, so that no `type` reads as a declaration without
+%% `=`, a type with no constructor (§3.5).
+type_signature('Address', 1) -> <<"Address(m)">>;
+type_signature('Map', 2) -> <<"Map(k=, v)">>;
+type_signature('Set', 1) -> <<"Set(a=)">>;
+type_signature(Name, 1) -> <<(atom_to_binary(Name))/binary, "(a)">>;
+type_signature(Name, 0) -> atom_to_binary(Name).
 
 %% Each declared type's source lines, without its doc block, by name.
 declaration_texts(Source) ->

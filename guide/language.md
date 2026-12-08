@@ -2193,6 +2193,27 @@ ticket.ern:1:55: Ticket cannot derive equality: () -> Int has no equality
   | = help: remove `derives equality`; no other module can compare a Ticket
 ```
 
+A type may take a parameter that none of its fields holds. Such a parameter only tells two types apart:
+
+```ernest
+export type Meters
+
+export type Feet
+
+export abstract type Length(unit) = Length(Float)
+
+export fn meters(n : Float) : Length(Meters) =
+    Length(n)
+
+export fn feet(n : Float) : Length(Feet) =
+    Length(n)
+
+export fn add(Length(a) : Length(unit), Length(b) : Length(unit)) : Length(unit) =
+    Length(a + b)
+```
+
+`Length.add(Length.meters(1.0), Length.feet(3.0))` is refused, `the types differ at Length.Meters and Length.Feet`. `Meters` and `Feet` are *tags*. Each is declared without `=`, a type with no constructor, of which no program holds a value, as the prelude's `Never` is (§4.1; report §3.5). A tag that a function is given as a value, so that its caller names the type by passing it, has one constructor, `type Meters = Meters`. A `foreign type` (§8.5) is no tag: it says that foreign code makes its values.
+
 A member is no value. It is reached by its operator or by `compare`, and its name stands in its declaration and in a requirement (§7.3): in an expression it is refused, `Rank.compare(a, b)` being written `compare(a, b)`, and where a function is wanted a lambda passes the operation (report §4.5). A member that another module's operator reaches is exported as a function is, `export fn Rank.compare`; without `export` it is its own module's alone (report §4.2).
 
 ### 7.3 Code written once over several representations
@@ -3073,7 +3094,7 @@ export foreign fn toList(table : Table(k, v)) : List(#(k, v)) =
     "ets:tab2list/1"
 ```
 
-External callers write `Ets.Table` and `Ets.toList`. `foreign type` declares a type whose values only foreign functions make and read; Ernest has no constructor for it and cannot match it. `foreign fn` binds a name to a function on the other side, here Erlang's `ets:tab2list/1`, written as Erlang names a function: module, `:`, name, `/` and the number of arguments.
+External callers write `Ets.Table` and `Ets.toList`. `foreign type` declares a type whose values only foreign functions make and read; Ernest cannot construct it or match it. `foreign fn` binds a name to a function on the other side, here Erlang's `ets:tab2list/1`, written as Erlang names a function: module, `:`, name, `/` and the number of arguments.
 
 The `=` in `k=` says the keys need equality, since `ets` compares them: a table keyed by functions is a type error at its first operation, as a `Map` is (report §4.7). A `foreign fn` whose Erlang compares the values of a type variable marks the variable the same way, once, in its parameters, the one mark a program writes (§2.5): `foreign fn member(element : a=, list : List(a)) : Bool = "lists:member/2"` cannot be given a function.
 

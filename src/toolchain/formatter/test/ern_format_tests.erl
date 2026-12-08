@@ -725,6 +725,16 @@ types_test() ->
            "    /// Up.",
            "    y : Int)"]).
 
+%% report §3.5, §11.6: a type with no constructor ends after its
+%% parameters, its doc block above it; a type's `=` stands on its first
+%% line, and opens the next after a line comment that follows the name
+no_constructor_test() ->
+    fixed(["type Quiet"]),
+    fixed(["/// A tag.", "export type Void(a, b)", "", "type Feet"]),
+    laid_as(["export type Void(a, b)"], ["export   type Void( a,b )"]),
+    laid_as(["type T = A | B"], ["type T", "= A | B"]),
+    fixed(["type U // why", "= A | B"]).
+
 %% report §11.6: a comment stays beside the token it was beside: a line
 %% comment ends its line, one on a line of its own stands at the code's
 %% indentation, and one before a closing brace with the content before it;

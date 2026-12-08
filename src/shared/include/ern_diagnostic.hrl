@@ -37,10 +37,11 @@
 %%   its kind that the namespace of an unknown qualified name exports
 %%   (§11.5), which is the help where none of §4.2's or the shell's `:load`
 %%   stands (ern_build:nearest_hinted/1); `undefined` where none is near.
-%% uncompared: {Namespace, Name, Foreign}, another module's type Name, of
-%%   the module Namespace, that a refusal needs an order of and that has
-%%   none, foreign or not, whose help names where to give it one where the
-%%   job or the session compiles the module's source (§11.5,
+%% uncompared: {Namespace, Name, Underivable}, another module's type Name,
+%%   of the module Namespace, that a refusal needs an order of and that has
+%%   none, and whether it derives nothing, a foreign type or a type with no
+%%   constructor, whose help names where to give it one where the job or the
+%%   session compiles the module's source (§11.5,
 %%   ern_build:compare_hinted/2); `undefined` for every other failure.
 %% lowercase_module: {Segment, Field}, an unknown name before a field's
 %%   selection with its first letter in uppercase, as text, which makes no

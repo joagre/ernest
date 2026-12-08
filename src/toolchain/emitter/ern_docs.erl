@@ -257,11 +257,14 @@ head(Prefix, Name, Params, Scheme, Env) ->
     text([Prefix, atom_to_list(Name), Head, Marked, Rest]).
 
 %% Report §11.4, §11.6: the declaration whole, its `derives` among it, as
-%% `ern format` lays it out.
+%% `ern format` lays it out; a type with no constructor ends after its
+%% parameters (§3.5).
 type_text(#type_declaration{name = Name, params = Params, constructors = Constructors,
                             derives = Derives}) ->
-    Source = ["type ", atom_to_list(Name), params_text(Params), " = ",
-              lists:join(" | ", [constructor_text(Constructor) || Constructor <- Constructors]),
+    Source = ["type ", atom_to_list(Name), params_text(Params),
+              [[" = ", lists:join(" | ", [constructor_text(Constructor)
+                                          || Constructor <- Constructors])]
+               || Constructors =/= []],
               derives_text(Derives)],
     {ok, Laid} = ern_format:format(unicode:characters_to_binary(Source)),
     string:trim(Laid, trailing, "\n").

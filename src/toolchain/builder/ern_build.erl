@@ -2022,13 +2022,14 @@ unknown_hinted(Diagnostic, Took, IsFound, Beginnings, LoadPath) ->
 
 %% Report §11.5: Diagnostic, a refusal that needs an order of another
 %% module's type that has none, with the help that names where to give it
-%% one, `export fn` and in a foreign type's without `derives compare`,
-%% where the file Took names for the module is its source, which the job
-%% or the session compiles; any other diagnostic as it is.
+%% one, `export fn` and in a foreign type's and a type with no
+%% constructor's without `derives compare`, where the file Took names for
+%% the module is its source, which the job or the session compiles; any
+%% other diagnostic as it is.
 -spec compare_hinted(ern_diagnostic:diagnostic(),
                      fun(([atom()]) -> {ok, file:filename()} | none)) ->
           ern_diagnostic:diagnostic().
-compare_hinted(#diagnostic{uncompared = {Module, Name, Foreign}} = Diagnostic, Took) ->
+compare_hinted(#diagnostic{uncompared = {Module, Name, Underivable}} = Diagnostic, Took) ->
     case Took(Module) of
         {ok, File} ->
             case filename:extension(File) of
@@ -2036,7 +2037,7 @@ compare_hinted(#diagnostic{uncompared = {Module, Name, Foreign}} = Diagnostic, T
                     Text = atom_to_list(Name),
                     Diagnostic#diagnostic{help = "give " ++ Text ++ " a compare in "
                                                  ++ path_text(File) ++ ", "
-                                                 ++ ern_typecheck:compare_ways(Text, Foreign,
+                                                 ++ ern_typecheck:compare_ways(Text, Underivable,
                                                                               "export fn")};
                 _ ->
                     Diagnostic

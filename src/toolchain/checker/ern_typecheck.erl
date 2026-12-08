@@ -98,6 +98,9 @@
 %% failed: the qualified names of the module's definitions whose check
 %% failed, whose uses draw no error of their own from what the failed
 %% signature leaves open (report §11.5, used_instance/3)
+%% unconstructed: the qualified names of the module's types whose
+%% constructors failed to declare, which hold none and are no type with no
+%% constructor (report §3.5, is_no_constructor/2)
 -record(env, {namespace = [], types = #{}, constructors = #{}, globals = #{}, lets = #{},
               local_types = #{}, local_constructors = #{}, local_values = #{}, session_scope = #{},
               locals = #{}, effect = none, type_state, pending = [], deferred = [], standing = [],
@@ -105,8 +108,8 @@
               effect_origin = undefined, declared_none = false, receiving_use = undefined,
               groups = #{}, typed = [], diagnostics = [], let_order = [],
               generalizing = false, provided = [], inferring = [], requirement = [], failed = [],
-              signature = [], definition, private_types = #{}, private_values = #{},
-              back_end = #{}, foreign = #{}, uses = #{}, binder = none,
+              unconstructed = [], signature = [], definition, private_types = #{},
+              private_values = #{}, back_end = #{}, foreign = #{}, uses = #{}, binder = none,
               definition_type, shortest = [], parameters = #{}, let_locals = #{},
               lambda_parameters = [], function, exported = [],
               declared_params = #{}, local_fn_params = #{}, place = none, generalized = #{}}).
@@ -367,7 +370,10 @@ checked(Namespace, Declarations, Interfaces, SessionScope, Prelude, Shortest, Fo
         declared_twice(Declarations),
         no_alias(Declarations, Env),
         one_positional_field(Declarations),
-        {Env1, TypeDiagnostics, Unconstructed} = declare_types(Declarations, Env),
+        abstract_without_constructor(Declarations, Namespace),
+        {Declared, TypeDiagnostics, Unconstructed} = declare_types(Declarations, Env),
+        Env1 = Declared#env{unconstructed = [maps:get(Name, Declared#env.local_types)
+                                             || Name := true <- Unconstructed]},
         %% report §11.2: a session type prints unqualified, except one a
         %% later input has shadowed, which prints as the input that declared it
         SessionTypes = maps:values(maps:get(types, SessionScope, #{})),
@@ -581,6 +587,48 @@ one_positional_field(Declarations) ->
             fail(Comma, "a constructor has exactly one positional field", [],
                  "name the fields, `" ++ Text ++ "(x : ..., y : ...)`, or hold a tuple, `" ++ Text
                  ++ "(#(..., ...))`")
+    end.
+
+%% Report §4.4, §3.5, §11.5: an abstract type with no constructor hides
+%% nothing, an error of what the module declares, reported alone and so
+%% before an abstract type the module keeps private is; its help writes
+%% the declaration without the word, and at the prompt, where the shell
+%% exports every declaration and `export` adds nothing (§11.2), without
+%% `export`.
+abstract_without_constructor(Declarations, Namespace) ->
+    case [Declaration || #abstract_declaration{declaration = #type_declaration{constructors = []}}
+                             = Declaration <- Declarations] of
+        [] ->
+            ok;
+        [#abstract_declaration{span = Span, export = Export,
+                               declaration = #type_declaration{name = Name, params = Params}}
+         | _] ->
+            Text = atom_to_list(Name),
+            AtPrompt = lists:prefix("$", ern_namespace:text(Namespace)),
+            Written = [["export " || Export, not AtPrompt], "type ", Text,
+                       [["(", lists:join(", ", [atom_to_list(Param) || Param <- Params]), ")"]
+                        || Params =/= []]],
+            fail(abstract_word(ern_diagnostic:span(Span)),
+                 Text ++ " has no constructor for `abstract` to hide", [],
+                 lists:flatten(["write `", Written, "`"]))
+    end.
+
+%% Report §3.5: whether Type is a type with no constructor, a type declared
+%% with `type` and no `=`, the prelude's Never among them, another module's
+%% or the session's alike; a built-in and a foreign type have values, and a
+%% type whose constructors failed to declare is none.
+-spec is_no_constructor(ern_types:type(), env()) -> boolean().
+is_no_constructor(Type, #env{type_state = TypeState, unconstructed = Unconstructed} = Env) ->
+    case ern_types:resolve(Type, TypeState) of
+        {tcon, QualifiedName, _} ->
+            case described_type(QualifiedName, Env) of
+                #type_info{foreign = false, constructors = []} ->
+                    not lists:member(QualifiedName, Unconstructed);
+                _ ->
+                    false
+            end;
+        _ ->
+            false
     end.
 
 %% Report §3.1, §11.2: where the type of a name in scope is declared, the
@@ -1305,7 +1353,8 @@ at_parameters_help(Named, Params, First, Listed) ->
 %% Report §3.9: the help of two types of a recursive group that take
 %% different numbers of parameters, each with its parameters' names: the
 %% declaration of the one that takes fewer, with its own parameters and
-%% after them the other's from the first it lacks, and where that names a
+%% after them the other's from the first it lacks, its `=` written so that
+%% it reads as no type with no constructor (§3.5), and where that names a
 %% parameter twice, the two counts, the fewer first.
 group_help({_, FirstParams} = First, {_, SecondParams} = Second)
   when length(FirstParams) > length(SecondParams) ->
@@ -1317,7 +1366,7 @@ group_help({FewerName, FewerParams}, {OtherName, OtherParams}) ->
         true ->
             Same ++ "declare `type " ++ atom_to_list(FewerName) ++ "("
                 ++ lists:flatten(lists:join(", ", [atom_to_list(Param) || Param <- Params]))
-                ++ ")`";
+                ++ ") = ...`";
         false ->
             Same ++ atom_to_list(FewerName) ++ " takes " ++ integer_to_list(length(FewerParams))
                 ++ " and " ++ atom_to_list(OtherName) ++ " "
@@ -3099,9 +3148,9 @@ post_checks(Declaration,
 %%
 %% Report §6.8: a `receive` with a pattern clause whose mailbox type is now
 %% Never waits for what cannot come, and is refused, named for the function
-%% whose mailbox type the end made Never, and as one at Never is where the
-%% body made it so; one an enclosing definition holds is read at that one's
-%% end.
+%% whose mailbox type the end made Never, and as one at a type with no
+%% constructor, Never among them, is where the body made it so; one an
+%% enclosing definition holds is read at that one's end.
 unfixed_mailboxes(Type, #env{mailboxes = Mailboxes, receives = Receives,
                              type_state = TypeState} = Env) ->
     Called = called_variables(Type, TypeState),
@@ -3113,15 +3162,14 @@ unfixed_mailboxes(Type, #env{mailboxes = Mailboxes, receives = Receives,
     Never = lists:foldl(fun({Id, _}, Acc) -> bound(?NEVER, {tvar, Id}, Acc) end, Env, Ended),
     lists:foreach(fun({Span, Mailbox, _}) ->
                       case ern_types:resolve(Mailbox, TypeState) of
-                          ?NEVER ->
-                              never_receives(Span, undefined);
                           {tvar, Id} ->
                               case lists:keyfind(Id, 1, Ended) of
                                   {Id, What} -> never_waits(Span, What);
                                   false -> ok
                               end;
-                          _ ->
-                              ok
+                          Resolved ->
+                              not is_no_constructor(Resolved, Env)
+                                  orelse never_receives(Span, Resolved, undefined, Env)
                       end
                   end, lists:reverse(Receives)),
     TypeState1 = Never#env.type_state,
@@ -4944,7 +4992,7 @@ no_member(Span, Type, Member, Need, Outer, #env{type_state = TypeState, namespac
               {tcon, QualifiedName, _} ->
                   case lists:droplast(QualifiedName) =:= Namespace of
                       true -> {own, atom_to_list(lists:last(QualifiedName)),
-                               is_foreign_type(QualifiedName, Types)};
+                               is_underivable(QualifiedName, Types)};
                       false -> {other, QualifiedName}
                   end;
               {tfn, _, _, _} ->
@@ -4953,8 +5001,8 @@ no_member(Span, Type, Member, Need, Outer, #env{type_state = TypeState, namespac
                   other
           end,
     Help = case {Own, Member} of
-               {{own, Name, Foreign}, compare} -> "give " ++ Name ++ " a compare, "
-                                                  ++ compare_ways(Name, Foreign, "fn");
+               {{own, Name, Underivable}, compare} -> "give " ++ Name ++ " a compare, "
+                                                      ++ compare_ways(Name, Underivable, "fn");
                {{own, Name, _}, _} -> "declare `fn " ++ Name ++ "." ++ MemberText ++ "`";
                {function, _} -> undefined;
                _ -> "hold it in a type of your own that declares `" ++ MemberText ++ "`"
@@ -4964,7 +5012,7 @@ no_member(Span, Type, Member, Need, Outer, #env{type_state = TypeState, namespac
     Uncompared = case {Own, Member} of
                      {{other, [_, _ | _] = Other}, compare} ->
                          {lists:droplast(Other), lists:last(Other),
-                          is_foreign_type(Other, Types)};
+                          is_underivable(Other, Types)};
                      _ ->
                          undefined
                  end,
@@ -4975,18 +5023,19 @@ no_member(Span, Type, Member, Need, Outer, #env{type_state = TypeState, namespac
                                    help = Help, uncompared = Uncompared}}).
 
 %% Report §11.5: the ways to give the type Name a compare, `derives compare`
-%% on its declaration but where it is foreign, Foreign, and its member
-%% declared with Keyword, `fn` or `export fn`.
+%% on its declaration but where it can derive nothing, Underivable, and its
+%% member declared with Keyword, `fn` or `export fn`.
 -spec compare_ways(string(), boolean(), string()) -> string().
-compare_ways(Name, Foreign, Keyword) ->
-    lists:append(["`derives compare` on its declaration or " || not Foreign])
+compare_ways(Name, Underivable, Keyword) ->
+    lists:append(["`derives compare` on its declaration or " || not Underivable])
         ++ "`" ++ Keyword ++ " " ++ Name ++ ".compare`".
 
-%% Report §3.5, §4.7: a foreign type derives nothing, having no
-%% constructors to compare.
-is_foreign_type(QualifiedName, Types) ->
+%% Report §3.5, §4.7: a foreign type and a type with no constructor derive
+%% nothing, having no constructors to compare.
+is_underivable(QualifiedName, Types) ->
     case Types of
-        #{QualifiedName := #type_info{foreign = Foreign}} -> Foreign;
+        #{QualifiedName := #type_info{foreign = true}} -> true;
+        #{QualifiedName := #type_info{constructors = []}} -> true;
         _ -> false
     end.
 
@@ -6231,7 +6280,8 @@ never_returns(none, _Call, _Typed, _Env) ->
 %% it, `variable` where its result is a type variable it is generalized
 %% over that stands nowhere else in its type, its mailbox type counted and
 %% its requirement no part of it (§4.9), as the prelude's `fault`'s is, and
-%% `never` where its result is Never; false for any other callee. A
+%% `never` where its result is a type with no constructor, Never among them
+%% (is_no_constructor/2); false for any other callee. A
 %% parameter, a pattern's binding and a block's `let` of no lambda bind
 %% none of them, and a name whose check failed is none where its signature
 %% leaves the result open (§11.5).
@@ -6246,8 +6296,8 @@ never_returning(#e_var{} = Callee, ResultType, #env{type_state = TypeState} = En
                         andalso is_lone_result(Type)
                         andalso not ern_types:is_unknown(ResultType, TypeState)
                         andalso variable;
-                {tfn, _, _, ?NEVER} ->
-                    never;
+                {tfn, _, _, Result} ->
+                    is_no_constructor(Result, Env) andalso never;
                 _ ->
                     false
             end
@@ -7213,34 +7263,48 @@ is_free_standing(Effect, Held, TypeState) ->
             false
     end.
 
-%% Report §6.8, §4.6: a receive where the mailbox is Never, in a function
-%% or in a top-level initializer.
--spec never_receives(ern_diagnostic:span(), term()) -> no_return().
-never_receives(Span, #effect_origin{what = top_let, help = Help} = Origin) ->
-    fail(Span, "a top-level initializer runs with mailbox Never and cannot receive",
-         labels(Origin), Help);
-never_receives(Span, #effect_origin{what = Name} = Origin) ->
+%% Report §6.8, §4.6: a receive where the mailbox is a type with no
+%% constructor, Mailbox, in a function or in a top-level initializer.
+-spec never_receives(ern_diagnostic:span(), ern_types:type(), term(), env()) -> no_return().
+never_receives(Span, Mailbox, #effect_origin{what = top_let, help = Help} = Origin, Env) ->
+    fail(Span, "a top-level initializer runs with mailbox " ++ mailbox_text(Mailbox, Env)
+               ++ " and cannot receive", labels(Origin), Help);
+never_receives(Span, Mailbox, #effect_origin{what = Name} = Origin, Env) ->
     %% report §11.5: the function named, and the `receiving` that fixed its
     %% mailbox labeled
-    fail(Span, Name ++ " is declared with mailbox Never and cannot receive", labels(Origin),
+    fail(Span, Name ++ " is declared with mailbox " ++ mailbox_text(Mailbox, Env)
+               ++ " and cannot receive", labels(Origin),
          "give " ++ Name ++ " another mailbox type with `receiving`; to wait a time, write"
          " `Clock.sleep(ms)`");
-never_receives(Span, _) ->
-    fail(Span, "a function with mailbox Never cannot receive", [],
-         "to wait a time, write `Clock.sleep(ms)`").
+never_receives(Span, Mailbox, _, Env) ->
+    fail(Span, unnamed_receives_text(Mailbox, Env), [], "to wait a time, write `Clock.sleep(ms)`").
 
 %% Report §6.8, §11.5: a lambda whose `receive` the type expected of it
-%% gives mailbox Never is refused at the `receive`, what fixed the type
-%% labeled, and the wait for a time its help, since the mailbox type is
-%% not the lambda's to change.
-never_given(Receives, Origin, #env{type_state = TypeState}) when Origin =/= undefined ->
+%% gives a type with no constructor as its mailbox is refused at the
+%% `receive`, what fixed the type labeled, and the wait for a time its
+%% help, since the mailbox type is not the lambda's to change.
+never_given(Receives, Origin, #env{type_state = TypeState} = Env) when Origin =/= undefined ->
     lists:foreach(fun({Span, Mailbox, _}) ->
-                      ern_types:resolve(Mailbox, TypeState) =/= ?NEVER
-                          orelse fail(Span, "a function with mailbox Never cannot receive",
-                                      labels(Origin), "to wait a time, write `Clock.sleep(ms)`")
+                      Resolved = ern_types:resolve(Mailbox, TypeState),
+                      not is_no_constructor(Resolved, Env)
+                          orelse fail(Span, unnamed_receives_text(Resolved, Env), labels(Origin),
+                                      "to wait a time, write `Clock.sleep(ms)`")
                   end, lists:reverse(Receives));
 never_given(_Receives, _Origin, _Env) ->
     ok.
+
+unnamed_receives_text(Mailbox, Env) ->
+    "a function with mailbox " ++ mailbox_text(Mailbox, Env) ++ " cannot receive".
+
+%% Report §6.8, §11.5: a receive's mailbox that is a type with no
+%% constructor, as its refusal names it: the prelude's Never by its name,
+%% the type a first user meets there, and any other with what it is.
+mailbox_text(Mailbox, #env{type_state = TypeState}) ->
+    Text = ern_types:format(Mailbox, TypeState),
+    case Mailbox of
+        ?NEVER -> Text;
+        _ -> Text ++ ", a type with no constructor,"
+    end.
 
 %% Report §6.8, §6.2, §8.1, §11.5, Appendix E.21: a receive whose mailbox
 %% the definition's end makes Never, in the function a spawn or a run is
@@ -7648,15 +7712,17 @@ is_own_type(QualifiedName, #env{local_types = LocalTypes}) ->
     maps:get(lists:last(QualifiedName), LocalTypes, undefined) =:= QualifiedName.
 
 %% The field types of a declared type's constructors, its arguments in
-%% place of its parameters; none for a built-in or a foreign type. A
-%% private type of another module that its exported declarations name is
-%% read from the interface that carries it (report §11.1). A type with no
+%% place of its parameters, and the empty list for a type with no
+%% constructor, which holds nothing at any arguments (report §3.5, §3.10,
+%% §3.11, §4.6); none for a built-in or a foreign type. A private type of
+%% another module that its exported declarations name is read from the
+%% interface that carries it (report §11.1). A type with no
 %% declaration at all is the toolchain's own defect, and the check fails
 %% closed rather than read it as a built-in one.
 -spec declared_fields([atom()], [ern_types:type()], env()) -> {ok, [ern_types:type()]} | none.
 declared_fields(QualifiedName, Args, Env) ->
     case described_type(QualifiedName, Env) of
-        #type_info{foreign = false, params = Params, constructors = [_ | _] = Constructors}
+        #type_info{foreign = false, params = Params, constructors = Constructors}
           when length(Params) =:= length(Args) ->
             Replacements = maps:from_list([{Id, Arg}
                                            || {{tvar, Id}, Arg} <- lists:zip(Params, Args)]),
@@ -7717,15 +7783,14 @@ first_found(Find, [Type | Types]) ->
 %% A `receive`, which has a pattern clause (§6.3): the enclosing
 %% function's effect must be a mailbox type, which the clauses' patterns
 %% are typed against, and process-only where they fix no type (report
-%% §3.9). Report §6.8: a `receive` where the mailbox is Never is refused
-%% now, and where it is a variable as the definition ends (receives).
+%% §3.9). Report §6.8: a `receive` where the mailbox is a type with no
+%% constructor, Never among them, is refused now, and where it is a
+%% variable as the definition ends (receives).
 clause_mailbox(Span, Clauses, #env{effect_origin = Origin} = Env) ->
     case ern_types:resolve(Env#env.effect, Env#env.type_state) of
         none ->
             fail(Span, "`receive` needs a mailbox, and " ++ what(Origin) ++ " receives nothing",
                  labels(Origin), help(Origin, patterns_mailbox(Clauses, Env)));
-        ?NEVER ->
-            never_receives(Span, Origin);
         {tvar, _} = Variable ->
             {Mailbox, TypeState} = ern_types:fresh(Env#env.type_state, [process_only]),
             Env1 = bound(Variable, Mailbox, Env#env{type_state = TypeState}),
@@ -7733,6 +7798,7 @@ clause_mailbox(Span, Clauses, #env{effect_origin = Origin} = Env) ->
                                    Env1#env{receives = [{Span, Mailbox, Env1#env.function}
                                                         | Env1#env.receives]})};
         Type ->
+            not is_no_constructor(Type, Env) orelse never_receives(Span, Type, Origin, Env),
             {Type, use_recorded(decided, Span, Env)}
     end.
 
@@ -9110,7 +9176,7 @@ lookup_constructor(Span, ['Prelude'], Name, _Site, #env{constructors = Construct
             hidden(Span, [Name], is_prelude_hidden("constructor", Name, Env)),
             ConstructorInfo;
         _ ->
-            unknown(Span, "constructor", ['Prelude', Name], Env)
+            unknown_constructor(Span, ['Prelude', Name], Env)
     end;
 lookup_constructor(Span, ['Prelude' | _] = Namespace, Name, _Site, _Env) ->
     prelude_one(Span, Namespace, Name);
@@ -9151,7 +9217,56 @@ unknown_constructor(Span, QualifiedName, #env{private_types = PrivateTypes} = En
                        ++ ern_namespace:text(Module) ++ " keeps private", [],
                  export_help("type", TypeQualifiedName, Module));
         [] ->
-            unknown(Span, "constructor", QualifiedName, Env)
+            Namespace = lists:droplast(QualifiedName),
+            Kind = case Namespace =:= Env#env.namespace of
+                       true -> declared;
+                       false -> other
+                   end,
+            TypeQualifiedName = keyed_namespace(Namespace) ++ [lists:last(QualifiedName)],
+            case no_constructor_help(ern_namespace:text(QualifiedName), {Kind, TypeQualifiedName},
+                                     Env) of
+                undefined -> unknown(Span, "constructor", QualifiedName, Env);
+                Help -> fail(Span, "unknown constructor " ++ ern_namespace:text(QualifiedName), [],
+                             Help)
+            end
+    end.
+
+%% Report §3.5, §11.5: the help of an unknown constructor whose name, as
+%% the message writes it, Written, names a type with no constructor, given
+%% with `declared` where the module or the session declares the type and
+%% `other` where it does not (named_type/2): a declared one has the help
+%% that writes a type of one value, and any other, the prelude's Never
+%% among them, the help that says it has none; undefined where the name
+%% names no such type.
+no_constructor_help(Written, {Kind, TypeQualifiedName}, #env{types = Types} = Env) ->
+    case is_map_key(TypeQualifiedName, Types)
+         andalso is_no_constructor({tcon, TypeQualifiedName, []}, Env) of
+        true when Kind =:= declared ->
+            Name = atom_to_list(lists:last(TypeQualifiedName)),
+            Written ++ " is a type with no constructor; a type of one value is declared `type "
+                ++ Name ++ " = " ++ Name ++ "`";
+        true ->
+            Written ++ " is a type with no constructor, and has no value";
+        false ->
+            undefined
+    end;
+no_constructor_help(_Written, none, _Env) ->
+    undefined.
+
+%% Report §4.2, §11.2: the type a name written alone names, the module's
+%% own hiding the session's and the session's the prelude's, `declared`
+%% for the module's or the session's and `other` for the prelude's; none
+%% where it names no type.
+named_type(Name, #env{local_types = LocalTypes, types = Types} = Env) ->
+    case LocalTypes of
+        #{Name := QualifiedName} ->
+            {declared, QualifiedName};
+        _ ->
+            case session_name(types, Name, Env) of
+                {ok, QualifiedName} -> {declared, QualifiedName};
+                error when is_map_key([Name], Types) -> {other, [Name]};
+                error -> none
+            end
     end.
 
 %% Report §4.2, §11.5: a plain constructor nothing declares is unknown,
@@ -9168,11 +9283,13 @@ unknown_constructor(Span, QualifiedName, #env{private_types = PrivateTypes} = En
 %% construction without arguments where a local of its name with its first
 %% letter in lowercase is in scope, has the help that writes that name,
 %% where it is no reserved word, in place of the help that writes a
-%% constructor qualified.
+%% constructor qualified. Report §3.5: where none of these stands, a name
+%% of a type with no constructor has the help that says so
+%% (no_constructor_help/3).
 -spec unknown_plain_constructor(ern_diagnostic:span(), atom(),
                                 whole | {expression, term()} | pattern, env()) -> no_return().
 unknown_plain_constructor(Span, Name, Site, #env{constructors = Constructors, types = Types,
-                                                 locals = Locals}) ->
+                                                 locals = Locals} = Env) ->
     Message = "unknown constructor " ++ atom_to_list(Name),
     Writable = [QualifiedName
                 || [_, _ | _] = QualifiedName := #constructor_info{type_qualified_name = Type}
@@ -9193,6 +9310,8 @@ unknown_plain_constructor(Span, Name, Site, #env{constructors = Constructors, ty
                    "a value's name begins with a lowercase letter, `" ++ Lowercase ++ "`";
                {undefined, [QualifiedName]} ->
                    "write `" ++ ern_namespace:text(QualifiedName) ++ "`";
+               {undefined, _} ->
+                   no_constructor_help(atom_to_list(Name), named_type(Name, Env), Env);
                {Named, _} ->
                    Named
            end,
@@ -9419,12 +9538,14 @@ named_types(Declaration, Globals, Types, Env) ->
     end.
 
 %% Report §4.2, §4.4, §11.5: the help exports the type, or, where it is a
-%% declared type, exports it abstract, which keeps its constructors; an
-%% abstract type is exported (§4.4), so both fixes export it.
+%% declared type with constructors, exports it abstract, which keeps them;
+%% an abstract type is exported (§4.4), so both fixes export it. A type
+%% with no constructor has none to keep (§3.5).
 private_type_diagnostic(Declaration, QualifiedName, Types) ->
     Text = atom_to_list(lists:last(QualifiedName)),
     Help = case maps:get(QualifiedName, Types) of
                #type_info{foreign = true} -> "export " ++ Text;
+               #type_info{constructors = []} -> "export " ++ Text;
                #type_info{} -> "export " ++ Text ++ ", or export it as `export abstract type "
                                ++ Text ++ "` so that its constructors stay private"
            end,

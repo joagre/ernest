@@ -372,9 +372,15 @@ which open a body, and `<<' and `>>', which are brackets.")
             (setq found t))))
       found)))
 
+(defconst ernest--type-declaration-re
+  "\\(?:export[ \t]+\\)?\\(?:foreign[ \t]+\\|abstract[ \t]+\\)*type\\_>"
+  "How a type's declaration opens, in column zero (report §4.3).")
+
 (defun ernest--in-head-p ()
   "Whether this line carries a declaration's head on, its `=' not yet reached.
-A signature broken over lines is the only place this happens."
+A signature broken over lines is the only place this happens.  A type's
+head may have no `=' (report §3.5, §3.8), and ends with its line
+outside its parameters' parentheses."
   (save-excursion
     (beginning-of-line)
     (let ((here (point))
@@ -382,7 +388,9 @@ A signature broken over lines is the only place this happens."
       (and (< start here)
            (save-excursion
              (goto-char start)
-             (looking-at-p ernest--declaration-re))
+             (and (looking-at-p ernest--declaration-re)
+                  (not (and (looking-at-p ernest--type-declaration-re)
+                            (zerop (car (syntax-ppss here)))))))
            (not (ernest--head-ended-p start here))))))
 
 (defun ernest--result-open ()

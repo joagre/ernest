@@ -34,6 +34,7 @@ export fn Int.<>(a : Int, b : Int) : Int = a
 type Task = Task(needs : List(String), done : Bool) derives compare
 export abstract type Name = Name(String) derives equality
 fn largest(list : List(a)) : Optional(a) needs a.compare = List.last(list)
+export type Quiet
 "
   "A buffer holding one of everything the keywords claim to paint.")
 
@@ -78,6 +79,9 @@ fn largest(list : List(a)) : Optional(a) needs a.compare = List.last(list)
   (ernest-color-painted "needs :" nil)
   (ernest-color-painted "derives compare" 'font-lock-keyword-face)
   (ernest-color-painted "derives equality" 'font-lock-keyword-face)
+  ;; a type with no constructor, declared without `=' (report §3.5)
+  (ernest-color-painted "type Quiet" 'font-lock-keyword-face)
+  (ernest-color-painted "Quiet" 'font-lock-type-face)
   (ernest-color-painted "needs a.compare" 'font-lock-keyword-face)
   ;; neither the apostrophe in the comment above nor the backslash that
   ;; ends the raw string may leave the rest of the buffer inside a string

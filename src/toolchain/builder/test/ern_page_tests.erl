@@ -16,6 +16,25 @@ declaration_test() ->
     ?assertMatch({_, _}, binary:match(Text, <<"String.trim(text : String) : String">>)),
     ?assertEqual(none, ern_page:declaration(Beam, <<"nosuchname">>, entry)).
 
+%% report §11.4, §3.5: a type with no constructor's code block is its
+%% declaration whole, with its parameters and without; and the prelude's
+%% page writes a built-in type as §9.1 and §9.2 list it, `Int`,
+%% `Address(m)` and `Map(k=, v)`, and its declared Never whole
+no_constructor_page_test() ->
+    Source = "/// A tag.\nexport type Meters\n\n/// Two tags.\nexport type Void(a, b)\n",
+    {ok, Typed, Interface, Env} = ern_typecheck:check_string(['M'], Source),
+    {ok, _, Beam} = ern_compile:compile(['M'], Typed, Interface, Env),
+    [begin
+         {ok, Page} = ern_page:declaration(Beam, Name, entry),
+         ?assertMatch({_, _}, binary:match(unicode:characters_to_binary(Page), Block))
+     end || {Name, Block} <- [{<<"Meters">>, <<"```ernest\ntype Meters\n```">>},
+                              {<<"Void">>, <<"```ernest\ntype Void(a, b)\n```">>}]],
+    Prelude = unicode:characters_to_binary(ern_page:prelude_page()),
+    [?assertMatch({_, _}, binary:match(Prelude, Block))
+     || Block <- [<<"```ernest\nInt\n```">>, <<"```ernest\nAddress(m)\n```">>,
+                  <<"```ernest\nMap(k=, v)\n```">>, <<"```ernest\ntype Never\n```">>]],
+    ?assertEqual(nomatch, binary:match(Prelude, <<"type Int">>)).
+
 %% Appendix E.0 shape rule 6, report §11.4: a doc block's `since` line is
 %% its whole last line, and a sentence that ends in "since" and a number
 %% is text. A regression test: "The seconds elapsed since 1970" was read

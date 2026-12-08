@@ -9961,18 +9961,19 @@ a_call_as_a_message_writes_it_test() ->
 %% that error, and the error of a type of the group named with another
 %% number of arguments than it takes, have the help that declares the one
 %% that takes fewer, its own parameters and after them the other's from
-%% the first it lacks, and where that would name a parameter twice, the two
-%% counts; types that take as many keep the help that names the type at
-%% the parameters, and a type named so outside a group has none
+%% the first it lacks, its `=` written so that it is no declaration of a
+%% type with no constructor (§3.5), and where that would name a parameter
+%% twice, the two counts; types that take as many keep the help that names
+%% the type at the parameters, and a type named so outside a group has none
 a_group_of_two_counts_test() ->
-    Forest = "the types of a group take the same parameters: declare `type Forest(a)`",
+    Forest = "the types of a group take the same parameters: declare `type Forest(a) = ...`",
     {error, Diagnostics} = check("type Tree(a) = Leaf(a) | Node(Forest)\n"
                                  "type Forest = Trees(List(Tree(Int)))\n"),
     ?assertEqual([Forest, Forest], [Help || #diagnostic{help = Help} <- Diagnostics]),
     ?assertEqual({"M.Forest takes 0 type arguments, not 1", Forest},
                  refusal_and_help("type Tree(a) = Leaf(a) | Node(Forest(a))\n"
                                   "type Forest = Trees(List(Tree(Int)))\n")),
-    ?assertEqual("the types of a group take the same parameters: declare `type Thin(x, b)`",
+    ?assertEqual("the types of a group take the same parameters: declare `type Thin(x, b) = ...`",
                  element(2, refusal_and_help("type Thin(x) = Thin(Wide(x, x)) | End(x)\n"
                                              "type Wide(a, b) = Stop(#(a, b)) | Go(Thin(a))\n"))),
     %% the declaration would name `b` twice, so the help names the counts
@@ -10054,3 +10055,201 @@ a_component_without_compare_test() ->
                                              "fn f(a : #(Handle, Int)) : Bool = a < a\n"))),
     ?assertEqual("hold it in a type of your own that declares `compare`",
                  element(2, refusal_and_help("fn f(a : #(Foreign.Term, Int)) : Bool = a < a\n"))).
+
+%%
+%% A type with no constructor (report §3.5)
+%%
+
+%% The first diagnostic's message and help of Importer, the module M,
+%% checked against the interface of Exporter, the module A, as a dependent
+%% reads it from the `.erc` (report §11.1).
+imported_refusal_and_help(Exporter, Importer) ->
+    {error, [#diagnostic{message = Message, help = Help} | _]} =
+        checked_against(Exporter, Importer),
+    {Message, Help}.
+
+%% report §3.5, §4.3, Appendix A: `type` without `=` declares a type with
+%% no constructor, with parameters or without, exported or not, which an
+%% annotation names and another module names through the interface; its
+%% interface's type holds no constructor
+no_constructor_declared_test() ->
+    ?assertEqual(ok, ok("type Quiet\nexport type Void(a, b)\n"
+                        "fn f(q : Quiet, v : Void(Int, Quiet)) : Int = 1\n")),
+    {ok, _, #interface{types = Types}, _} =
+        ern_typecheck:check_string(['A'], "export type Void(a, b)\n"),
+    ?assertMatch(#{['A', 'Void'] := #type_info{params = [_, _], constructors = [],
+                                              foreign = false, abstract = false}}, Types),
+    ?assertEqual(ok, imported("export type Quiet\n", "fn f(q : A.Quiet) : Int = 1\n")).
+
+%% report §6.8, §11.5: a `receive` in a body receiving a type with no
+%% constructor is refused, where `receiving` writes it, where the type
+%% expected of a lambda gives it, and where the body made a mailbox it
+%% left open so, another module's type among them, each text naming the
+%% type and what it is; `Clock.sleep` waits there, and a type whose
+%% constructor holds Never is read by its declaration and receives
+no_constructor_receives_nothing_test() ->
+    Quiet = "type Quiet\n",
+    Wait = "to wait a time, write `Clock.sleep(ms)`",
+    Unnamed = "a function with mailbox Quiet, a type with no constructor, cannot receive",
+    ?assertEqual({"wait is declared with mailbox Quiet, a type with no constructor, and cannot"
+                  " receive",
+                  "give wait another mailbox type with `receiving`; to wait a time, write"
+                  " `Clock.sleep(ms)`"},
+                 refusal_and_help(Quiet ++ "fn wait() : Unit receiving Quiet ="
+                                           " receive { _ -> Unit }\n")),
+    ?assertMatch(#diagnostic{labels = [{{2, 28, _}, "wait is declared `receiving Quiet` here"}]},
+                 diagnostic(Quiet ++ "fn wait() : Unit receiving Quiet = receive { _ -> Unit }\n")),
+    ?assertEqual({Unnamed, Wait},
+                 refusal_and_help(Quiet ++ "export fn f() : Unit = {\n"
+                                           "    let a : Address(Quiet) ="
+                                           " spawn(fn() = receive { x -> Unit });\n"
+                                           "    Unit\n}\n")),
+    ?assertEqual({Unnamed, Wait},
+                 refusal_and_help(Quiet ++ "fn wait() = {\n"
+                                           "    receive { _ -> Unit };\n"
+                                           "    let me : Address(Quiet) = self();\n"
+                                           "    Unit\n}\n")),
+    ?assertEqual({"wait is declared with mailbox A.Quiet, a type with no constructor, and cannot"
+                  " receive",
+                  "give wait another mailbox type with `receiving`; to wait a time, write"
+                  " `Clock.sleep(ms)`"},
+                 imported_refusal_and_help("export type Quiet\n",
+                                           "fn wait() : Unit receiving A.Quiet ="
+                                           " receive { _ -> Unit }\n")),
+    ?assertEqual(ok, ok(Quiet ++ "fn pause() : Unit receiving Quiet = Clock.sleep(1)\n")),
+    ?assertEqual(ok, ok("type Feature = Feature(Never)\n"
+                        "fn wait() : Unit receiving Feature = receive { _ -> Unit }\n")).
+
+%% report §5.2, §11.5: a call of a name whose result is a type with no
+%% constructor is known never to return, another module's among them,
+%% labeled with the name's type; one whose result is a type whose
+%% constructor holds Never is not
+no_constructor_never_returns_test() ->
+    ?assertMatch(#diagnostic{message = "`halt()` never returns, so the list is never made",
+                             labels = [{_, "halt : () -> Quiet"}]},
+                 diagnostic("type Quiet\nfn halt() : Quiet = halt()\n"
+                            "fn f() : Int = List.size([halt()])\n")),
+    ?assertEqual("`A.halt()` never returns, so the list is never made",
+                 imported("export type Quiet\nexport fn halt() : Quiet = halt()\n",
+                          "fn f() : Int = List.size([A.halt()])\n")),
+    ?assertEqual(ok, ok("type Feature = Feature(Never)\nfn halt() : Feature = halt()\n"
+                        "fn f() : Int = List.size([halt()])\n")).
+
+%% report §4.4, §11.5: `abstract` on a type with no constructor is refused,
+%% the help the declaration without the word, an error of what the module
+%% declares, reported alone and before the refusal of an abstract type the
+%% module keeps private
+no_constructor_abstract_test() ->
+    ?assertEqual({"Quiet has no constructor for `abstract` to hide", "write `type Quiet`"},
+                 refusal_and_help("abstract type Quiet\n")),
+    ?assertEqual({"Void has no constructor for `abstract` to hide",
+                  "write `export type Void(a, b)`"},
+                 refusal_and_help("export abstract type Void(a, b)\n")),
+    Hides = "Quiet has no constructor for `abstract` to hide",
+    ?assertMatch({error, [#diagnostic{span = {2, 8, {2, 16}}, message = Hides}]},
+                 check("abstract type Stack(a) = Stack(List(a))\n"
+                       "export abstract type Quiet\n"
+                       "fn f() : Int = \"one\"\n")).
+
+%% report §3.5, §11.5: a type with no constructor named as a value or as a
+%% pattern is an unknown constructor, with the help that writes a type of
+%% one value for a type the module declares, its own `Never` among them,
+%% and the help that it has no value for any other, the prelude's Never
+%% and another module's type; a type with constructors keeps today's text
+no_constructor_named_as_a_value_test() ->
+    Declared = "Quiet is a type with no constructor; a type of one value is declared"
+               " `type Quiet = Quiet`",
+    ?assertEqual({"unknown constructor Quiet", Declared},
+                 refusal_and_help("type Quiet\nfn f() = { let q = Quiet; Unit }\n")),
+    ?assertEqual({"unknown constructor Quiet", Declared},
+                 refusal_and_help("type Quiet\nfn f(n : Int) : Int ="
+                                  " match n { Quiet -> 1 | _ -> 2 }\n")),
+    ?assertEqual({"unknown constructor Never",
+                  "Never is a type with no constructor; a type of one value is declared"
+                  " `type Never = Never`"},
+                 refusal_and_help("type Never\nfn f() = { let q = Never; Unit }\n")),
+    Prelude = "Never is a type with no constructor, and has no value",
+    ?assertEqual({"unknown constructor Never", Prelude},
+                 refusal_and_help("fn f() = { let q = Never; Unit }\n")),
+    ?assertEqual({"unknown constructor Never", Prelude},
+                 refusal_and_help("fn f(n : Int) : Int = match n { Never -> 1 | _ -> 2 }\n")),
+    ?assertEqual({"unknown constructor Prelude.Never",
+                  "Prelude.Never is a type with no constructor, and has no value"},
+                 refusal_and_help("fn f() = { let q = Prelude.Never; Unit }\n")),
+    ?assertEqual({"unknown constructor A.Quiet", "A.Quiet is a type with no constructor, and has"
+                                                 " no value"},
+                 imported_refusal_and_help("export type Quiet\n",
+                                           "fn f() = { let q = A.Quiet; Unit }\n")),
+    ?assertEqual({"unknown constructor Shape", undefined},
+                 refusal_and_help("type Shape = Circle | Square\n"
+                                  "fn f() = { let s = Shape; Unit }\n")).
+
+%% report §3.5: a type with no constructor has no selector
+no_constructor_has_no_selector_test() ->
+    ?assertEqual("Quiet has no field x", refusal("type Quiet\nfn f(q : Quiet) = q.x\n")).
+
+%% report §3.10, §3.11, §4.6: a type with no constructor holds nothing at
+%% any arguments, so it has equality, crosses to another node and leaves
+%% a top-level `let` generalized, where a type whose field holds the same
+%% argument has none and does neither
+no_constructor_holds_nothing_test() ->
+    Function = "(Int) -> Int",
+    ?assertEqual(ok, ok("type Void(a)\nfn eq(a : Void(" ++ Function ++ "), b : Void("
+                        ++ Function ++ ")) : Bool = a == b\n")),
+    ?assertEqual("`==` is not defined on Box((Int) -> Int), which contains a function",
+                 refusal("type Box(a) = Box(a)\nfn eq(a : Box(" ++ Function ++ "), b : Box("
+                         ++ Function ++ ")) : Bool = a == b\n")),
+    ?assertEqual(ok, peer_ok("export type Void(a)\n"
+                             "export let service : Peer.Service(Void(" ++ Function ++ ")) ="
+                             " Peer.service(\"void\")\n")),
+    Env = ern_typecheck:prelude_env(),
+    ?assertEqual(false, ern_bound:binds({tcon, ['Never'], []}, Env)),
+    ?assertEqual(ok, ok("type Void(a)\nfn voids() : List(Void(Address(Int))) = []\n"
+                        "let start = #(voids(), [])\n")),
+    ?assertEqual("the type of start, #(List(Optional(Address(Int))), List(a)), is not determined,"
+                 " and a top-level `let` whose initializer is no value is not generalized where its"
+                 " type holds an address",
+                 refusal("fn somes() : List(Optional(Address(Int))) = []\n"
+                         "let start = #(somes(), [])\n")).
+
+%% report §3.5, §11.5: a type with no constructor derives nothing, so the
+%% help for an order it lacks names its member alone, which may be
+%% declared; an exported signature that names it private has the help that
+%% exports it, and does not offer `abstract`
+no_constructor_helps_test() ->
+    ?assertEqual({"`<` needs Quiet.compare, and Quiet has no compare",
+                  "give Quiet a compare, `fn Quiet.compare`"},
+                 refusal_and_help("type Quiet\nfn f(a : Quiet, b : Quiet) : Bool = a < b\n")),
+    ?assertEqual(ok, ok("type Quiet\nfn Quiet.compare(a : Quiet, b : Quiet) : Ordering = Equal\n"
+                        "fn f(a : Quiet, b : Quiet) : Bool = a < b\n")),
+    ?assertEqual({"f is exported and its type names Quiet, which this module keeps private",
+                  "export Quiet"},
+                 refusal_and_help("type Quiet\nexport fn f(q : Quiet) : Int = 1\n")).
+
+%% report §5.9: a position of a type with no constructor is taken to hold
+%% a value, so a match on an Either(Never, Int) or an Either(Quiet, Int)
+%% without Left(_) is missing it, one with it builds, its clause no
+%% redundant one, and `_` or a variable alone covers such a type
+no_constructor_coverage_test() ->
+    [?assertEqual("match on Either(" ++ Text ++ ", Int) is not exhaustive; missing Left(_)",
+                  refusal("type Quiet\nfn f(e : Either(" ++ Type ++ ", Int)) : Int ="
+                          " match e { Right(n) -> n }\n"))
+     || {Type, Text} <- [{"Never", "Never"}, {"Quiet", "Quiet"}]],
+    ?assertEqual(ok, ok("type Quiet\nfn f(e : Either(Quiet, Int)) : Int ="
+                        " match e { Right(n) -> n | Left(_) -> 0 }\n"
+                        "fn g(q : Quiet) : Int = match q { _ -> 1 }\n"
+                        "fn h(q : Quiet) : Int = match q { x -> 1 }\n")).
+
+%% report §4.2, §9.3: the prelude's Never is a declared type, which a
+%% module may declare its own of, its own then receiving, and the
+%% prelude's is printed `Prelude.Never`, the mailbox type of a spawn
+%% nothing fixed (§6.2)
+own_never_test() ->
+    Own = "type Never = Never(Int)\n"
+          "let p = spawn(fn() = Io.println(\"x\"))\n"
+          "fn wait() : Unit receiving Never =\n"
+          "    receive { Never(n) -> Io.println(Int.toString(n)) }\n",
+    ?assertEqual(ok, ok(Own)),
+    ?assertEqual("the value does not have the declared type: expected Int, found"
+                 " Address(Prelude.Never)",
+                 refusal(Own ++ "fn f() : Unit = { let q : Int = p; Unit }\n")).

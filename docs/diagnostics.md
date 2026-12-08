@@ -338,6 +338,20 @@ input 1:1:3: expected end of input instead of `)`
   |   ^
 ```
 
+### An input at the shell that opens with `=` (§11.2)
+
+```console
+$ ern shell
+Ernest 0.14.0, session 1. :help for help.
+> type T
+type T
+> = A | B
+input 2:1:1: expected an expression instead of `=`
+1 | = A | B
+  | ^
+  | = help: an input ends with its line; write the `=` at the end of the line before it
+```
+
 ### Something that begins no declaration (§4.1)
 
 ```ernest-rejected
@@ -2037,6 +2051,45 @@ example.ern:2:13: unknown constructor Red
   |             ^^^
 ```
 
+### A type with no constructor named as a value (§3.5)
+
+```ernest-rejected
+type Quiet
+
+fn f() : Unit = {
+    let q = Quiet;
+    Unit
+}
+```
+
+```console
+$ ern build example.ern
+example.ern:4:13: unknown constructor Quiet
+3 | fn f() : Unit = {
+4 |     let q = Quiet;
+  |             ^^^^^
+  | = help: Quiet is a type with no constructor; a type of one value is declared `type Quiet = Quiet`
+```
+
+### The prelude's `Never` named as a pattern (§3.5)
+
+```ernest-rejected
+fn f(n : Int) : Int =
+    match n {
+        Never -> 1
+      | _ -> 2
+    }
+```
+
+```console
+$ ern build example.ern
+example.ern:3:9: unknown constructor Never
+2 |     match n {
+3 |         Never -> 1
+  |         ^^^^^
+  | = help: Never is a type with no constructor, and has no value
+```
+
 ### A constructor of another module's type written plain (§4.2, §11.5)
 
 ```ernest-rejected
@@ -2182,6 +2235,20 @@ example.ern:1:1: Box is an abstract type the module keeps private, which hides i
   | = help: export it, or declare it `type`
 ```
 
+### An abstract type with no constructor (§4.4, §3.5)
+
+```ernest-rejected
+export abstract type Quiet
+```
+
+```console
+$ ern build example.ern
+example.ern:1:8: Quiet has no constructor for `abstract` to hide
+1 | export abstract type Quiet
+  |        ^^^^^^^^
+  | = help: write `export type Quiet`
+```
+
 ### A private type in an exported signature (§4.2)
 
 ```ernest-rejected
@@ -2197,6 +2264,23 @@ example.ern:3:8: f is exported and its type names Box, which this module keeps p
 3 | export fn f() : Box = Box(1)
   |        ^^^^^^^^^^^^^^^^^^^^^
   | = help: export Box, or export it as `export abstract type Box` so that its constructors stay private
+```
+
+### A private type with no constructor in an exported signature (§4.2, §3.5)
+
+```ernest-rejected
+type Quiet
+
+export fn f(q : Quiet) : Int = 1
+```
+
+```console
+$ ern build example.ern
+example.ern:3:8: f is exported and its type names Quiet, which this module keeps private
+2 |
+3 | export fn f(q : Quiet) : Int = 1
+  |        ^^^^^^^^^^^^^^^^^^^^^^^^^
+  | = help: export Quiet
 ```
 
 ### A module's own name written qualified where nothing hides it (§4.2)
@@ -3052,6 +3136,24 @@ example.ern:2:5: `<` needs Set(Int).compare, and Set(Int) has no compare
   | = help: hold it in a type of your own that declares `compare`
 ```
 
+### An ordering operator on a type with no constructor (§3.10, §3.5)
+
+```ernest-rejected
+type Quiet
+
+fn less(a : Quiet, b : Quiet) : Bool =
+    a < b
+```
+
+```console
+$ ern build example.ern
+example.ern:4:5: `<` needs Quiet.compare, and Quiet has no compare
+3 | fn less(a : Quiet, b : Quiet) : Bool =
+4 |     a < b
+  |     ^^^^^
+  | = help: give Quiet a compare, `fn Quiet.compare`
+```
+
 ### Operands of two types (§4.8)
 
 ```ernest-rejected
@@ -3691,6 +3793,19 @@ example.ern:1:54: `derives` names one of compare and equality
 1 | export abstract type Coin = Coin(Int) derives compare, equality
   |                                                      ^
   | = help: `derives compare` gives an abstract type its equality too
+```
+
+### `derives` after a type with no constructor (§3.5)
+
+```ernest-rejected
+type Quiet derives compare
+```
+
+```console
+$ ern build example.ern
+example.ern:1:12: `derives` follows a type's constructors, and Quiet has none
+1 | type Quiet derives compare
+  |            ^^^^^^^
 ```
 
 ### `derives equality` on a type that is not abstract (§4.4)
@@ -5067,6 +5182,28 @@ example.ern:2:5: f is declared with mailbox Never and cannot receive
 2 |     receive {
   |     ^^^^^^^^^
   | = help: give f another mailbox type with `receiving`; to wait a time, write `Clock.sleep(ms)`
+```
+
+### `receive` in a function whose mailbox is a type with no constructor (§6.8, §3.5)
+
+```ernest-rejected
+type Quiet
+
+fn wait() : Unit receiving Quiet =
+    receive {
+        _ -> Unit
+    }
+```
+
+```console
+$ ern build example.ern
+example.ern:4:5: wait is declared with mailbox Quiet, a type with no constructor, and cannot receive
+2 |
+3 | fn wait() : Unit receiving Quiet =
+  |                            ----- wait is declared `receiving Quiet` here
+4 |     receive {
+  |     ^^^^^^^^^
+  | = help: give wait another mailbox type with `receiving`; to wait a time, write `Clock.sleep(ms)`
 ```
 
 ### `receive` in a spawned function whose mailbox nothing fixes (§6.8, §6.2)

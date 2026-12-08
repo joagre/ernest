@@ -29,6 +29,7 @@
     ("lambda_result.ern" . "12")        ; a lambda's result type on its own line
     ("list.ern" . "13")                 ; a match in a list in a call
     ("minus.ern" . "15")                ; a negative element after a comma
+    ("no_constructor.ern" . "0")        ; a type with no constructor, report §3.5
     ("pipe.ern" . "4")                  ; lines an operator carries on
     ("prose.ern" . "0")                 ; an apostrophe in a comment
     ("raw.ern" . "kept")                ; an unclosed raw string

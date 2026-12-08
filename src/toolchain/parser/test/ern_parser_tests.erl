@@ -847,6 +847,46 @@ type_declaration_test() ->
     ?assertMatch([#field{annotation = #t_fn{}}, #field{annotation = #t_fn{effect = #t_named{}}}],
                  Fields).
 
+%% report §3.5, §4.3, Appendix A: a type declaration without `=` declares a
+%% type with no constructor, with parameters or without, exported or not,
+%% and ends after its parameters; in a source file a line that opens with
+%% `=` after it carries the declaration on (§11.2), and an abstract one
+%% parses, which §4.4 refuses
+no_constructor_declaration_test() ->
+    ?assertMatch(#type_declaration{export = false, name = 'Quiet', params = [],
+                                   constructors = [], derives = undefined},
+                 declaration("type Quiet")),
+    ?assertMatch(#type_declaration{export = true, name = 'Void', params = [a, b],
+                                   constructors = []},
+                 declaration("export type Void(a, b)")),
+    ?assertMatch([#type_declaration{name = 'Meters', constructors = []},
+                  #type_declaration{name = 'Feet', constructors = []},
+                  #fn_declaration{name = f}],
+                 declarations("type Meters\ntype Feet\nfn f() : Int = 1\n")),
+    ?assertMatch(#type_declaration{name = 'T', constructors = [#constructor{name = 'A'},
+                                                               #constructor{name = 'B'}]},
+                 declaration("type T\n= A | B\n")),
+    ?assertMatch(#abstract_declaration{declaration = #type_declaration{name = 'Quiet',
+                                                                       constructors = []}},
+                 declaration("abstract type Quiet")).
+
+%% report §3.5, Appendix A: no declaration opens with a type name, so one
+%% after a type's head is a constructor whose `=` was left out, refused as
+%% the `=` expected
+type_name_after_a_head_test() ->
+    ?assertEqual("expected `=` instead of the type name `Red`",
+                 refusal("type Color Red | Green")),
+    ?assertEqual("expected `=` instead of the type name `Pair`",
+                 refusal("type Pair(a) Pair(#(a, a))")).
+
+%% report §3.5, §11.5: `derives` follows a type's constructors, and one
+%% without has the text that says so
+derives_without_constructors_test() ->
+    ?assertEqual({"`derives` follows a type's constructors, and Quiet has none", undefined},
+                 refusal_and_help("type Quiet derives compare")),
+    ?assertEqual("`derives` follows a type's constructors, and Void has none",
+                 refusal("export abstract type Void(a) derives equality")).
+
 %% report §4.4: an abstract type is a type declaration marked `abstract`, and
 %% has no signature
 abstract_declaration_test() ->
@@ -2032,6 +2072,18 @@ there_is_no_import_test() ->
                  expression_refusal_and_help("f() import List")),
     ?assertEqual("a call is written `f(x)`, and statements are separated by `;`",
                  expression_help("imports List")).
+
+%% report §11.2: an input at the prompt, read as an expression or as a
+%% statement, that opens with `=`, as the line after a `type T` that Enter
+%% ran, is refused with the help that writes the `=` at the end of the line
+%% before it, whatever follows the `=`
+an_input_opening_with_equals_test() ->
+    Refused = {"expected an expression instead of `=`",
+               "an input ends with its line; write the `=` at the end of the line before it"},
+    ?assertEqual(Refused, expression_refusal_and_help("= A | B")),
+    {error, #diagnostic{message = Message, help = Help}} = ern_parser:parse_statement("= A | B"),
+    ?assertEqual(Refused, {Message, Help}),
+    ?assertEqual(Refused, expression_refusal_and_help("=1")).
 
 %% report §11.5, §4.2: an input at the prompt that begins with the name
 %% `import` has the help that there is no `import` whatever follows the

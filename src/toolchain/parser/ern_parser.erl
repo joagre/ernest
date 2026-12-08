@@ -113,6 +113,12 @@ parse_one(Text, Options, Parse, EndsIn) ->
 prompt_helped(expression, [{ident, _, Name} | _], Diagnostic)
   when Name =:= import; Name =:= open ->
     Diagnostic#diagnostic{help = no_module_word_help(Name)};
+%% Report §11.2: an input ends with its line where the parser can finish
+%% it, so one that opens with `=` was meant as the end of the line before
+%% it, `type T` among them, whatever input stood before it.
+prompt_helped(expression, [{'=', _} | _], Diagnostic) ->
+    Diagnostic#diagnostic{help = "an input ends with its line; write the `=` at the end of the"
+                                 " line before it"};
 prompt_helped(_, _, Diagnostic) ->
     Diagnostic.
 
@@ -438,13 +444,29 @@ comment_help() ->
 doc([{doc, _, Text} | Rest]) -> {Text, Rest};
 doc(Tokens) -> {undefined, Tokens}.
 
+%% Report §3.5, Appendix A's TypeDecl: without `=` the type has no
+%% constructor, and its declaration ends after its parameters.
 type_declaration([{type, Position} | Rest], Doc, Export) ->
     {Name, Rest1} = expect_typename(Rest),
     NameSpan = ern_diagnostic:span(span_through(ern_lexer:position(hd(Rest)), Rest, Rest1)),
     {Parameters, Rest2} = optional_typevars(Rest1),
-    Rest3 = expect(Rest2, '='),
-    {Constructors, Rest4} = constructors(Rest3),
-    {Derives, Rest5} = optional_derives(Rest4),
+    {Constructors, Derives, Rest5} =
+        case Rest2 of
+            [{'=', _} | Rest3] ->
+                {Declared, Rest4} = constructors(Rest3),
+                {Derived, AfterDerives} = optional_derives(Rest4),
+                {Declared, Derived, AfterDerives};
+            [{ident, DerivesPosition, derives} | _] ->
+                %% report §3.5, §11.5: there is nothing to derive over
+                fail(DerivesPosition, "`derives` follows a type's constructors, and "
+                                      ++ atom_to_list(Name) ++ " has none");
+            [{typename, _, _} | _] ->
+                %% report §3.5, Appendix A: no declaration opens with a type
+                %% name, so one here is a constructor whose `=` was left out
+                expect(Rest2, '=');
+            _ ->
+                {[], undefined, Rest2}
+        end,
     spanned({#type_declaration{span = Position, doc = Doc, export = Export, name = Name,
                                params = [Parameter || {Parameter, _} <- Parameters],
                                param_spans = [Span || {_, Span} <- Parameters],

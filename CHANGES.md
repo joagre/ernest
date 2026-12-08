@@ -10,6 +10,8 @@ So is `let start = #(Random.seed(7), [])`, an abstract type with no parameter st
 
 Outside its module an abstract type is without equality unless its declaration ends in `derives equality` or `derives compare`. With `export abstract type Stack(a) = Stack(List(a))` in `stack.ern`, another module's `a == b` on two stacks is refused, `` `==` is not defined on Stack.Stack(Int), an abstract type that derives no equality ``, with the help ``end Stack's declaration in stack.ern with `derives equality` ``, and so are `!=`, `Test.equal`, `List.contains`, a `Map` keyed by stacks and a type that holds one, where each compared the representation. The declaration that ends in `derives equality` builds them as before. `OrderedSet.Set`, `OrderedMap.Map`, `Clock.Alarm`, `Random.Seed` and `Peer.Service` derive it, so a program that compares one is unchanged. A module's compiled interface is of a new format, so its modules are built again.
 
+At the prompt, in line mode and in a startup file, `type T` is a whole input, a type with no constructor, and no longer waits for a line that opens with `=`. The line `= A | B` after it is refused, ``expected an expression instead of `=` ``, with the help ``an input ends with its line; write the `=` at the end of the line before it``, where the two lines declared a type of two constructors. A source file reads them as one declaration, as before.
+
 What changed:
 
 ### The language and the report
@@ -21,6 +23,8 @@ What changed:
 - A node being any running runtime, a run without `--config-dir` among them, and each rule of a node with a configuration directory alone saying so, where a run without one was no node: §8.3.
 - Another module's abstract type without equality unless its declaration ends in `derives equality` or `derives compare`, and a type that holds one without it, at `==`, `!=` and the equality constraint, where each compared the representation: §3.10, §4.4.
 - `derives equality` on an abstract type, which gives it no member, refused on a type that is not abstract and over a field no other module could compare: §3.5, §4.4.
+- A `type` declaration without `=`, a type with no constructor and no value, `type Quiet` and `type Void(a, b)`, which has no selector, derives nothing and takes no `abstract`: §3.5, §4.3, §4.4, Appendix A.
+- The prelude's `Never` declared, `type Never`, where it was built in, and the rules that rested on its having no value holding of every type with no constructor: a `receive` in a body receiving one refused, a call of a name whose result is one known never to return, and the foreign boundary taking no value of one and passing an address at one that foreign code was never given: §3.7, §5.2, §6.8, §8.4, §9.3.
 
 ### The toolchain and the shell
 
@@ -33,6 +37,10 @@ What changed:
 - An abstract type's line in `ern doc` and `:browse` ending in its `derives`, `abstract type Stack(a) derives equality`, where the line of one that derives `compare` did not say so: §11.2, §11.4.
 - A type declared again at the prompt with its hash unchanged taking the later declaration's `abstract` and `derives equality`, so that after `abstract type V = V(Int)` and then `type V = V(Int)` the constructor `V(1)` builds, where it was refused: §11.2.
 - `derives show` refused as `` `derives` names compare or equality, not the name `show` ``, where it said `compare and nothing else`, and two words after `derives` as `` `derives` names one of compare and equality ``, where it said `expected a declaration`: §3.5.
+- `:browse Prelude`, `:doc` and the prelude's page writing a built-in type as §9.1 and §9.2 list it, `Int`, `Address(m)` and `Map(k=, v)`, where they wrote `type Int`, and `Never` whole, `type Never`: §11.2, §11.4.
+- An input that opens with `=`, at the prompt, in line mode and in a startup file, refused with the help ``an input ends with its line; write the `=` at the end of the line before it``: §11.2.
+- A type with no constructor named as a value or as a pattern refused as an unknown constructor with a help, ``Quiet is a type with no constructor; a type of one value is declared `type Quiet = Quiet` `` for the module's or the session's, and `Never is a type with no constructor, and has no value` for any other: §3.5, §11.5.
+- The help for two types of a recursive group that take different numbers of parameters writing ``declare `type Forest(a) = ...` ``, where it wrote ``declare `type Forest(a)` ``, which now declares a type of its own: §3.9.
 
 ### The library
 

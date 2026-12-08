@@ -88,7 +88,6 @@ descriptor({tcon, ['Address'], [MessageType]}, Seen, Scope) ->
 descriptor({tcon, ['Reply'], [AnswerType]}, Seen, Scope) ->
     {reply, descriptor(AnswerType, Seen, Scope), none};
 descriptor({tcon, ['Process'], []}, _, _) -> process;
-descriptor({tcon, ['Never'], []}, _, _) -> never;
 descriptor({tcon, ['List'], [ElementType]}, Seen, Scope) ->
     {list, descriptor(ElementType, Seen, Scope)};
 descriptor({tcon, ['Map'], [KeyType, ValueType]}, Seen, Scope) ->
@@ -105,6 +104,10 @@ descriptor({tcon, QualifiedName, Args} = Type, Seen, #scope{env = Env} = Scope) 
                     %% report §8.4, Appendix E.1: unchecked, as a type
                     %% variable is, and shown as the host writes its term
                     foreign;
+                #type_info{constructors = []} ->
+                    %% report §3.5, §8.4: a type with no constructor, the
+                    %% prelude's Never among them, has no value
+                    never;
                 #type_info{constructors = Constructors, abstract = Abstract} ->
                     Id = map_size(Seen) + 1,
                     Sum = {con, constructor_namespace(QualifiedName),

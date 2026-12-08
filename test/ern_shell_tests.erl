@@ -214,10 +214,11 @@ browse_in_the_session_names() ->
 %% session's: one of constructors with named and positional fields, one
 %% that derives compare, one its page lays out over two lines, an abstract
 %% type and a foreign type by their heads, an abstract type's ending in its
-%% `derives` (report §4.4); and `:browse Prelude` the
-%% prelude's as its page writes them, `Optional` and `Down` whole and a
-%% built-in type by its head. A regression test: each type was its name
-%% alone, `type Shapes.Shape`
+%% `derives` (report §4.4), and a type with no constructor whole, with its
+%% parameters and without (report §3.5); and `:browse Prelude` the
+%% prelude's as its page writes them, `Optional`, `Down` and `Never` whole
+%% and a built-in type as §9.1 and §9.2 list it, `Int` and `Map(k=, v)`. A
+%% regression test: each type was its name alone, `type Shapes.Shape`
 browse_type_whole_test_() ->
     ern_harness:counted_test({waits, 1}, fun browse_type_whole/0).
 
@@ -231,7 +232,9 @@ browse_type_whole() ->
                          " origin : Point, label : a, scale : Float, hidden : Bool)\n"
                          "export abstract type Stack(a) = Stack(List(a))\n"
                          "export abstract type Pile(a) = Pile(List(a)) derives equality\n"
-                         "export foreign type Handle(k=, v)\n"),
+                         "export foreign type Handle(k=, v)\n"
+                         "export type Quiet\n"
+                         "export type Void(a, b)\n"),
     {0, Output} = source_root_session(Dir, ":load Shapes\n:browse Shapes\n:browse Prelude\n"),
     [has(Output, Said)
      || Said <- [<<"> type Shapes.Drawing(a) =\n"
@@ -240,12 +243,17 @@ browse_type_whole() ->
                    "foreign type Shapes.Handle(k=, v)\n"
                    "abstract type Shapes.Pile(a) derives equality\n"
                    "type Shapes.Point = Point(x : Int, y : Int) derives compare\n"
+                   "type Shapes.Quiet\n"
                    "type Shapes.Shape = Dot | Circle(Float) | Box(width : Float,"
                    " height : Float)\n"
-                   "abstract type Shapes.Stack(a)\n">>,
+                   "abstract type Shapes.Stack(a)\n"
+                   "type Shapes.Void(a, b)\n">>,
                  <<"\ntype Down = Down(process : Process, reason : Reason, site : String)\n">>,
-                 <<"\ntype Map(k=, v)\n">>,
-                 <<"\ntype Optional(a) = None | Some(a)\n">>]].
+                 <<"\nInt\n">>,
+                 <<"\nMap(k=, v)\n">>,
+                 <<"\ntype Never\n">>,
+                 <<"\ntype Optional(a) = None | Some(a)\n">>]],
+    lacks(Output, <<"type Int">>).
 
 %% report §11.2, §11.4: `:browse` writes a parameter written as a pattern as
 %% its page's code block does, `_ : Money`, beside one written by its name.
@@ -432,6 +440,34 @@ startup() ->
     has(Output, <<"[...] : List(List(Int))">>),
     %% what a startup input answered was not printed
     lacks(Output, <<"1 : Int">>).
+
+%% report §11.2, §3.5: `type T` is a whole input, so the line after it that
+%% opens with `=` is an input of its own, refused with the help that writes
+%% the `=` at the end of the line before, in line mode and in a startup file
+%% alike, and `T` is the session's type with no constructor, named as a
+%% value with the help that writes a type of one value; report §4.4:
+%% `abstract` on one is refused, its help written without `export`, which
+%% adds nothing at the prompt, and report §11.4: `:doc` writes it whole
+an_input_ends_with_its_line_test_() ->
+    ern_harness:counted_test({waits, 1}, fun an_input_ends_with_its_line/0).
+
+an_input_ends_with_its_line() ->
+    Home = fresh_home(),
+    startup_file(filename:join([Home, ".ernest", "startup"]), "type U\n= C | D\n"),
+    {0, Output} = line_session(Home, "", "type T\n= A | B\nT\nU\nabstract type Q\n:doc T\n"),
+    Help = <<"  | = help: an input ends with its line; write the `=` at the end of the line"
+             " before it\n">>,
+    has(Output, <<"startup:2:1: expected an expression instead of `=`\n">>),
+    has(Output, <<"> input 2:1:1: expected an expression instead of `=`\n">>),
+    ?assertEqual(2, ern_pty:count(Output, Help)),
+    has(Output, <<"> input 3:1:1: unknown constructor T\n">>),
+    has(Output, <<"  | = help: T is a type with no constructor; a type of one value is declared"
+                  " `type T = T`\n">>),
+    has(Output, <<"  | = help: U is a type with no constructor; a type of one value is declared"
+                  " `type U = U`\n">>),
+    has(Output, <<"> input 5:1:1: Q has no constructor for `abstract` to hide\n">>),
+    has(Output, <<"  | = help: write `type Q`\n">>),
+    has(Output, <<"\n    type T\n">>).
 
 %% report §11.2: a startup input's refusal and fault are named by its file
 %% and line, as its diagnostic is, and so is the spawn site of a process it
@@ -6454,10 +6490,10 @@ doc_every_name() ->
     has(Output, <<"> Ernest module M\n\n*Since 0.1.0.*\n\n"
                   "A little module.">>),
     %% a namespace lists what it holds, and a type that is a module too
-    %% shows both
+    %% shows both, a built-in type as §9.1 lists it (report §11.4)
     has(Output, <<"> namespace Net\n\n">>),
     has(Output, <<"`Net.Http.get : () -> Int`">>),
-    has(Output, <<"    type List(a)">>),
+    has(Output, <<"> List\n\n    List(a)\n">>),
     has(Output, <<"\nErnest module List\n">>).
 
 %% report §11.2, §6.9: a spawn site in the session is written as the

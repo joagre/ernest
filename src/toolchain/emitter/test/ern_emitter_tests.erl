@@ -5453,6 +5453,42 @@ never_given_address_test() ->
                      "    Io.println(Bool.toString(Process.fromAddress(handle())\n"
                      "                             == Process.fromAddress(self())))\n")).
 
+%% report §8.4, §3.5: a type with no constructor matches no value, so a
+%% foreign function whose result it is faults whenever it returns, and a
+%% process of the program's whose address foreign code was never given
+%% passes as an address at it, as at the prelude's Never; a type whose
+%% constructor holds Never is read by its declaration, and the same
+%% address faults there
+no_constructor_boundary_test() ->
+    Quiet = "type Quiet\n"
+            "type Feature = Feature(Never)\n"
+            "foreign fn handle() : Address(Quiet) =\n"
+            "    \"erlang:self/0\"\n"
+            "foreign fn quiet() : Quiet =\n"
+            "    \"erlang:self/0\"\n"
+            "foreign fn feature() : Address(Feature) =\n"
+            "    \"erlang:self/0\"\n",
+    ?assertEqual({ok, <<"true\n">>},
+                 ern_program:run(
+                     Quiet ++ "export fn main() : Unit receiving Int =\n"
+                              "    Io.println(Bool.toString(Process.fromAddress(handle())\n"
+                              "                             == Process.fromAddress(self())))\n")),
+    {Value, Printed} = ern_program:run(Quiet ++ "export fn main() : Unit = {\n"
+                                                "    let _ = handle();\n"
+                                                "    Io.println(\"passed\");\n"
+                                                "    let _ = quiet();\n"
+                                                "    Unit\n}\n"),
+    ?assertEqual(<<"passed\n">>, Printed),
+    ?assertMatch(<<"the return of foreign function erlang:self/0 does not match M.Quiet: is <",
+                   _/binary>>,
+                 cause_of(Value)),
+    {Address, _} = ern_program:run(Quiet ++ "export fn main() : Unit = {\n"
+                                            "    let _ = feature();\n"
+                                            "    Unit\n}\n"),
+    ?assertMatch(<<"the return of foreign function erlang:self/0 does not match"
+                   " Address(M.Feature): is <", _/binary>>,
+                 cause_of(Address)).
+
 %% report §8.4, §6.9, §6.3, §6.6: a foreign message that does not match
 %% takes its place in the receiver's mailbox as a fault, which lands at the
 %% `receive` that reaches it as a fault of the receiver's own, so that

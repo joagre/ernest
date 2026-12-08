@@ -44,7 +44,7 @@ It does not argue the following.
 - What a function that crossed returns to foreign code crosses into foreign code as a foreign function's argument does, an address in it behind its check and a function in it wrapped, so a message foreign code sends to an address a function returned to it is checked on delivery (§8.4). At a type variable a parameter's type names it crosses as it is, under the first promise.
 - An address of the program's that foreign code gives back is the program's own at a type whose hash is that of the type it crossed at (§8.4, §8.7), and foreign at any other, where what is sent to it is checked as a message foreign code sends (§8.4). Where the type it crossed at holds no type variable, that type is its process's, or a type an adapted address's function takes, and the check is against it; where it holds one, the first promise has the address come back only at the type the program held it at, which is one of those.
 
-  A process of the program's whose address foreign code was never given is a bad value where foreign code gives it as an address, except as an `Address(Never)`, through which no message passes (§8.4), so no address Ernest code holds lets a message of another type reach a mailbox.
+  A process of the program's whose address foreign code was never given is a bad value where foreign code gives it as an address, except as an `Address(m)` whose `m` is a type with no constructor (§3.5), through which no message passes (§8.4), so no address Ernest code holds lets a message of another type reach a mailbox.
 
 ## 3. The calculus
 
@@ -53,12 +53,12 @@ The calculus is the language without its conveniences. The pipe is a call (§5.7
 **Types and effects.**
 
 ```
-τ ::= B | α | T(τ, …) | #(τ, τ, …) | (τ, …) -> τ receiving ε | Address(τ) | Reply(τ) | Never
+τ ::= B | α | T(τ, …) | #(τ, τ, …) | (τ, …) -> τ receiving ε | Address(τ) | Reply(τ)
 ε ::= none | τ
 σ ::= ∀ α, … . τ
 ```
 
-`B` is a base type of §3.1. `T` is a declared, a built-in or a foreign type, `List` among them. An effect is none or a type, the mailbox type; none is no type (§3.9), and `(τ) -> τ receiving none` is what the report writes without `receiving`. A type variable `α` may stand in an effect position. A scheme `σ` gives each of its variables a set of restrictions among *equality* and *process-only* (§3.9), and an instance must meet them. A requirement (§4.9) is no part of a scheme.
+`B` is a base type of §3.1. `T` is a declared, a built-in or a foreign type, `List` among them. A type with no constructor (§3.5), the prelude's `Never` among them, has no value: no construction makes one, the boundary's check takes none (§8.4), and where no check stands, what section 2 assumes of the runtime, of the standard library and of other foreign code gives none. An effect is none or a type, the mailbox type; none is no type (§3.9), and `(τ) -> τ receiving none` is what the report writes without `receiving`. A type variable `α` may stand in an effect position. A scheme `σ` gives each of its variables a set of restrictions among *equality* and *process-only* (§3.9), and an instance must meet them. A requirement (§4.9) is no part of a scheme.
 
 **Expressions and values.**
 

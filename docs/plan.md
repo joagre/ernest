@@ -23,7 +23,7 @@ entry that decided it; how it came to be is the log's.
 ## Where we are
 
 **Ernest 0.13.0 is the last release.** The next is 0.14.0, its milestone below, and its next
-item is 243, a type with no constructor. Milestone 0.15.0 follows it.
+item is 244, a type alias. Milestone 0.15.0 follows it.
 Ernest stays at 0.x, with no promise of stability, and 1.0 has no date (the log's *Ernest
 Stays at 0.x*).
 
@@ -37,24 +37,7 @@ ernest-matrix's Design Read*). Items 242 to 244 (the log's *Three Changes to Typ
 Milestone 0.14.0*) each open with its proposal under `proposals/`, read against each owner it
 touches, and its sentences take a cold reading. Item 167 waits for OTP's answer to report 28,
 to be filed on 2026-12-28 (`docs/otp_bugs.md`), and item 185 for its date, around
-2027-01-28. Items 231 to 242 are built.
-
-- **243. A type with no constructor** (the log's *A Type With No Constructor, and `Never`
-  Declared*): `type T` declares a type with no constructor and no value, and `Never` is the
-  prelude's, `type Never` in §9.3. A rule that rests on emptiness reads "a type with no
-  constructor", §6.8's `receive`, §5.2's call that never returns and §8.4's address from
-  foreign code; a rule that picks `Never` keeps its name. Such a type matches no value at
-  the foreign boundary, has no selector (§3.5), takes no `derives`, and is refused as
-  `abstract`. Its proposal is [`proposals/no_constructor/`](proposals/no_constructor/proposal.md),
-  read against its owners and read cold (the log's *A Type With No Constructor's Proposal,
-  Read Against Its Owners and Read Cold*).
-
-  Its three open points are decided (the log's *A Type With No Constructor's Three
-  Points*), and the user called the proposal ready. Its sentences stand in the working
-  tree's report and `docs/soundness.md`, read cold in place (the log's *A Type With No
-  Constructor's Sentences, Read Cold*), and are committed with the build. Left: the build,
-  by one agent from the README's *For the build* beside the proposal, which `make
-  test-full` closes.
+2027-01-28. Items 231 to 243 are built.
 
 - **244. A type alias** (the log's *A Type Alias, Taken in Principle*):
   `type alias Name(a, b) = Type`, `alias` read by position. A printed type is the
@@ -63,6 +46,16 @@ to be filed on 2026-12-28 (`docs/otp_bugs.md`), and item 185 for its date, aroun
   `foreign fn` whose signature writes one is checked as its expansion, and a hash is over
   the expansion. The help for `type Word = String` writes both forms, the alias for a name
   and the wrapper for a new type.
+
+- **245. The tree written with items 242 to 244** (the log's *The Tree Written With Items
+  242 to 244*), once 244 is built. The repository's
+  Ernest is read for each place where one of the three items' forms is what a reader would
+  now write, and each is changed: an abstract type whose representation's equality is the
+  value's and that derives none, a type with no value written as a wrapper, and a type
+  written out whole at site after site where an alias would name it. Read: the standard
+  library, the shell, the tools, the examples, the tour, and the code blocks of the guide,
+  the README, the report and the site. A test fixture changes only where it does not test
+  the form it writes. A form the reading finds missing goes to `language_feedback.md`.
 
 - **228. The guide's first service on two nodes**, the release review before 0.13.0's *N
   20*, in `findings.md` as it stood at `317f9c9a` (the log's *The Review's Family of the
@@ -139,6 +132,9 @@ to be filed on 2026-12-28 (`docs/otp_bugs.md`), and item 185 for its date, aroun
 
 - **242. Equality stops at another module's abstract type**, built (the log's *Equality
   Stops at Another Module's Abstract Type, Built*).
+
+- **243. A type with no constructor**, built (the log's *A Type With No Constructor,
+  Built*).
 
 ---
 

@@ -239,7 +239,7 @@ A parenthesized list of types is an `FnType` or a `ParenType` as Appendix A deci
 | `Bytes`  | a sequence of octets                       |
 | `Bool`   | `true` or `false`                          |
 
-A Unicode scalar value is a code point other than a surrogate, U+0000 through U+10FFFF without U+D800 through U+DFFF. The prelude declares `Unit`, the one-value type, §9.3; its only value is `Unit`. The empty type is `Never`, §3.7. There are no type aliases.
+A Unicode scalar value is a code point other than a surrogate, U+0000 through U+10FFFF without U+D800 through U+DFFF. The prelude declares (§9.3) `Unit`, the one-value type, whose only value is `Unit`, and `Never`, a type with no constructor (§3.5). There are no type aliases.
 
 A type whose one constructor is named as a type in scope other than its own is an error: `type Word = String` declares a constructor `String`, and is refused, and so is `type Names = List(String)`. Where what is written reads as that type, its positional fields as many as the type's parameters, the help writes the wrapper: `` there are no type aliases; a type that holds a List(String) is written `type Names = Names(List(String))` ``. Elsewhere, `type Failure = Down(String)`, the help is `rename the constructor; Down is the prelude's type`, or, for a type the module declares, `rename the constructor; A is a type this module declares`. `type Heading = Up | Down | Idle` builds, as §4.2 lets a module take a prelude name.
 
@@ -279,11 +279,13 @@ type Snapshot = Snapshot(directory : Path, seen : Map(Path, Int))
 
 Where §3.1 does not refuse the constructor, a second positional field is refused at the first `,`, `a constructor has exactly one positional field`, with the help ``name the fields, `V(x : ..., y : ...)`, or hold a tuple, `V(#(..., ...))` ``.
 
-A type declaration may end in `derives compare`: `type Date = Date(year : Int, month : Int, day : Int) derives compare`. The type then has the member `compare` (§4.5), which orders two values by constructor in declaration order and then by field from left to right, each by its type's `compare` (§3.10). A field whose type has no `compare` is an error at the declaration: `type Task = Task(due : Date, tags : Set(String)) derives compare` is refused, `Task.compare cannot be derived: Set(String) has no compare`. A field whose type has its `compare` at other arguments than the field's (§4.8) is refused at the field as §4.9 refuses a call, `compare` named as what needs it.
+A `type` declaration without `=` declares a *type with no constructor*: `type Quiet`, `type Void(a)`. Such a type has no value, at any arguments, and stands for no other type.
+
+A type declaration with constructors may end in `derives compare`: `type Date = Date(year : Int, month : Int, day : Int) derives compare`. The type then has the member `compare` (§4.5), which orders two values by constructor in declaration order and then by field from left to right, each by its type's `compare` (§3.10). A field whose type has no `compare` is an error at the declaration: `type Task = Task(due : Date, tags : Set(String)) derives compare` is refused, `Task.compare cannot be derived: Set(String) has no compare`. A field whose type has its `compare` at other arguments than the field's (§4.8) is refused at the field as §4.9 refuses a call, `compare` named as what needs it.
 
 For a type with parameters, the member has the requirement (§4.9) `needs` of each parameter the comparison reaches: `type Pair(a, b) = Pair(first : a, second : b) derives compare` gives `Pair.compare` the requirement `needs a.compare, b.compare`. `derives` names `compare` or `equality` (§4.4).
 
-A named field is *selected* with `e.f`: the field `f` of the value `e`, `snapshot.seen`. A type has the selector `f` when every one of its constructors has a named field `f`, and they have one type once the operand type's arguments stand for its parameters, which is the selector's; on any other type `e.f` is a type error. A positional field has no selector. Outside the module that declares an abstract type, its fields have no selectors, as its constructors are not visible there (§4.4). Outside the module that keeps a type private, its fields have no selectors either (§4.2). The type of `e` is found as an operator's operand type is (§4.8). `a.member`, where `a` is a type variable of the signature and no value named `a` is in scope, selects nothing and is refused.
+A named field is *selected* with `e.f`: the field `f` of the value `e`, `snapshot.seen`. A type has the selector `f` when it has a constructor and every one of its constructors has a named field `f`, and they have one type once the operand type's arguments stand for its parameters, which is the selector's; on any other type `e.f` is a type error. A positional field has no selector. Outside the module that declares an abstract type, its fields have no selectors, as its constructors are not visible there (§4.4). Outside the module that keeps a type private, its fields have no selectors either (§4.2). The type of `e` is found as an operator's operand type is (§4.8). `a.member`, where `a` is a type variable of the signature and no value named `a` is in scope, selects nothing and is refused.
 
 A field selection whose operand's type is a type variable of the signature (§4.8) is reported naming the variable, the declaration whose signature writes it, and the field, `a value of k, a type variable of merge's signature, has no field compare`. Where the requirement names the field's member at that variable (§4.9), the help line writes what reaches it, ``under `needs k.compare`, write `compare(..., ...)` ``. A selector its operand's type lacks is reported at the selector, naming a constructor without the field where another has it and the type where none has, and saying of an abstract type outside its module that it is abstract and of a type another module keeps private that it is private (§11.5).
 
@@ -293,11 +295,11 @@ A sum type whose constructors may be mentioned only in the module that declares 
 
 ### 3.7 Built-in types
 
-`Address(m)` is an address of a process that receives `m`. `Reply(a)` is a one-shot address for the answer to a request, §6.6. `Never` is the type with no values. It is an ordinary type and unifies with itself alone; a function that never returns may have a type variable as its result, as `fault` has (§9.6); its call then stands at any type, but where §5.2 refuses it. The prelude types are listed in §9.
+`Address(m)` is an address of a process that receives `m`. `Reply(a)` is a one-shot address for the answer to a request, §6.6. The prelude types are listed in §9.
 
 ### 3.8 Foreign types
 
-A type declared `foreign type T` has no constructors: its values are made and used only by foreign functions, §4.7, and can otherwise be held, passed, and sent. Its equality is §3.10's. A host value of no other Ernest type enters Ernest through a foreign type alone, each with the runtime's exact equality: `foreign type T` declared by a module, and the foreign type of any host value, `Foreign.Term` (Appendix E.12).
+The values of a type declared `foreign type T` are made and used only by foreign functions, §4.7, and can otherwise be held, passed, and sent. Its equality is §3.10's. A host value of no other Ernest type enters Ernest through a foreign type alone, each with the runtime's exact equality: `foreign type T` declared by a module, and the foreign type of any host value, `Foreign.Term` (Appendix E.12).
 
 A foreign type is bound to its node (§3.11).
 
@@ -313,7 +315,7 @@ Within a recursive group of types, a type of the group is named in the group's f
 
 A recursive call's argument at another type than the definition's own is reported as not fitting the callee at its own type, with a help line naming the fix: a second function for the call at another type. A type of a recursive group named in its fields at other than the declaring type's parameters is reported at that name, with a help line naming the fix: the type named at those parameters, `Nest(a)`, and, where the type it was named at takes one argument, that type holding it, `List(Nest(a))`.
 
-Where the type named and the type declaring it take different numbers of parameters, that error, and the error of a type of the group named in the group's fields with another number of arguments than it takes, has instead the help that names the declaration of the one that takes fewer, with its own parameters and after them the other's from the first it lacks: ``the types of a group take the same parameters: declare `type Forest(a)` ``. Where that declaration would name a parameter twice, the help names the two counts: ``the types of a group take the same parameters: Thin takes 1 and Wide 2``.
+Where the type named and the type declaring it take different numbers of parameters, that error, and the error of a type of the group named in the group's fields with another number of arguments than it takes, has instead the help that names the declaration of the one that takes fewer, with its own parameters and after them the other's from the first it lacks: ``the types of a group take the same parameters: declare `type Forest(a) = ...` ``. Where that declaration would name a parameter twice, the help names the two counts: ``the types of a group take the same parameters: Thin takes 1 and Wide 2``.
 
 **Effect polymorphism.** The mailbox type of a function type may be a type variable, an *effect variable*, generalized with the others: `fn apply(f, x) = f(x)` has type `((a) -> b receiving e, a) -> b receiving e`. At a call site an effect variable binds to a mailbox type or to none: `apply(fn(x) = self(), 5)` binds `e` to the caller's mailbox type, `apply(fn(x) = x + 1, 5)` binds `e` to none. None is the absence of `receiving`; it is not a type. A mailbox type bound this way becomes the caller's.
 
@@ -403,8 +405,8 @@ ForeignDecl = "foreign" ( "type" typename [ "(" ForeignVar { "," ForeignVar } ")
             | "fn" DeclName "(" [ ForeignParam { "," ForeignParam } ] ")" Return "=" string ) .
 ForeignVar  = typevar [ "=" ] .
 ForeignParam = ident ":" ListedType .
-TypeDecl    = "type" typename [ "(" typevar { "," typevar } ")" ] "="
-              Constructor { "|" Constructor } [ "derives" ( "compare" | "equality" ) ] .
+TypeDecl    = "type" typename [ "(" typevar { "," typevar } ")" ]
+              [ "=" Constructor { "|" Constructor } [ "derives" ( "compare" | "equality" ) ] ] .
 Constructor = conname [ "(" ( Type { "," Type } | Field { "," Field } ) ")" ] .
 Field       = ident ":" Type .
 AbstractDecl  = "abstract" TypeDecl .
@@ -478,11 +480,11 @@ A name written longer than its shortest resolving form, `Ernest.Shell.Command.pa
 
 ### 4.3 Type declarations
 
-`type` declares a sum type with its constructors. A type's parameters are distinct type variables. A constructor has the visibility of its type.
+`type` declares a sum type, with its constructors or with none (§3.5). A type's parameters are distinct type variables. A constructor has the visibility of its type.
 
 ### 4.4 Abstract types
 
-`abstract type T = ...` declares a type whose constructors may appear only in the module that declares it. Every definition of that module may use them, a private one or a test included; another module sees the type and not its constructors. An abstract type is exported: one the module keeps private is an error.
+`abstract type T = ...` declares a type whose constructors may appear only in the module that declares it. Every definition of that module may use them, a private one or a test included; another module sees the type and not its constructors. An abstract type is exported: one the module keeps private is an error. An abstract type with no constructor (§3.5) is an error.
 
 ```ernest
 // stack.ern  (namespace Stack)
@@ -675,7 +677,7 @@ Strict, left to right, arguments before the call. A callee is evaluated before i
 
 `f(x, y)` supplies all arguments. A call with the wrong number of arguments is a type error at the call; a call never yields a partially applied function. An expression whose value is a function can be called directly, `makeAdder(3)(4)`.
 
-A call, a pipe's among them (§5.7), is known never to return where it is of a name that a `fn`, a `foreign fn`, a top-level `let` or a block's `let` of a lambda binds, written outside the group inferred with it (§3.9), and the name's result is `Never` or a type variable the name is generalized over that stands nowhere else in its type, as `fault`'s is (§9.6).
+A call, a pipe's among them (§5.7), is known never to return where it is of a name that a `fn`, a `foreign fn`, a top-level `let` or a block's `let` of a lambda binds, written outside the group inferred with it (§3.9), and the name's result is a type with no constructor (§3.5) or a type variable the name is generalized over that stands nowhere else in its type, as `fault`'s is (§9.6).
 
 Such a call is an error where it is given as an argument of a call or a constructor, as a callee, as an operand of an operator but the right one of `&&` and `||`, as an element of a tuple, a list or a bitstring, or as a field's value or the base of an update (§5.6). It is none as a scrutinee, an `if`'s condition, a guard, the time of an `after`, a segment's `size`, a `let`'s initializer or a statement. With `fn tick(n : Int) = tick(n + 1)`, `spawn(tick(0))` is refused, and `spawn(fn() = tick(0))` starts the process.
 
@@ -753,6 +755,8 @@ The clauses together must cover the type, and a `match` that does not is a type 
 A clause, or an alternative of one, is *redundant* when it can match no value the clauses and alternatives before it leave unmatched, and a redundant clause is a type error: `n -> n | 0 -> 1`. A guard is read neither for redundancy nor for coverage. For coverage a guarded clause is taken to match no value.
 
 For redundancy, a bitstring pattern in an earlier clause is taken to match no value, and one in the clause being judged to match any value. A guarded clause before the one being judged is taken to match no value, so `n when n > 0 -> 1 | n -> 0` is not redundant.
+
+For coverage and for redundancy a position of a type with no constructor (§3.5) is taken to hold a value: `match e { Right(n) -> n }` on an `Either(Never, Int)` is missing `Left(_)`.
 
 A guard is a `Bool` expression that receives nothing and sees the pattern's variables and the enclosing scope. A guard that is `false` falls through to the next clause; a guard that faults faults the process. A `receive` guard falls through likewise, and is restricted further (§6.3).
 
@@ -844,7 +848,7 @@ The one silence in the language is an act on what has ended, or cannot be reache
 
 `spawn(f)` starts a process on the running node that runs `f()` and returns its address. `self()` inside `f` is the new process's address. The mailbox type `n` of `f` appears in `Address(n)` and so is a type (§3.9). An `f` that receives nothing fits, as such a function fits wherever one receiving `n` is expected, and `n` is then what the context makes it: a process that never receives is spawned as any other, and what is sent to its address waits in a mailbox nothing reads.
 
-Where nothing has fixed `n` by the end of the definition the spawn is written in (§4.8), or of the shell's input (§11.2), and no call fixes it (below), `n` is *unfixed*, and is `Never` (§9.1): a top-level `let p = spawn(fn() = Io.println("x"))` binds `p : Address(Never)`, to which nothing can be sent. Definitions that name one another end together (§3.9), and where a name in scope around the definition holds `n`, the same is asked at the end of the definition around it.
+Where nothing has fixed `n` by the end of the definition the spawn is written in (§4.8), or of the shell's input (§11.2), and no call fixes it (below), `n` is *unfixed*, and is `Never` (§9.3): a top-level `let p = spawn(fn() = Io.println("x"))` binds `p : Address(Never)`, to which nothing can be sent. Definitions that name one another end together (§3.9), and where a name in scope around the definition holds `n`, the same is asked at the end of the definition around it.
 
 A variable that a parameter's type holds, the definition's own parameter or a parameter of a function the definition answers, at any depth, or that is the definition's own mailbox type, is fixed by each call and keeps: `fn start(f) = spawn(f)` has type `(() -> Unit receiving n) -> Address(n)`. One that only a function inside a value the definition answers holds, a tuple's, a list's or a constructor's, is unfixed. A function such a value holds by its top-level name keeps its own variable: `#(start, 1)`. In a top-level `let` that is not generalized, a variable so kept is refused as §4.6 says.
 
@@ -925,9 +929,9 @@ Work on a peer is a process spawned there, `Peer.spawn(name, f, ms)`, or a funct
 
 ### 6.8 `Never`
 
-A function receiving `Never` can send but never receive a message: a `receive` written in a body receiving `Never` is a type error, and such a body waits a time with `Clock.sleep` (Appendix E.15). A function whose mailbox type is a variable, called at `Never`, waits in its `receive` for a message that cannot come, and where nothing else can run the entry process faults with `Fault("deadlock")` (§8.6). No other wait of a process whose function receives `Never` meets a fault that stands in its mailbox, one in the wrap of a `monitor` it asked for among them (§6.9): the process meets it as its function returns (§6.3).
+A function receiving a type with no constructor (§3.5), `Never` among them, can send but never receive a message: a `receive` written in a body receiving one is a type error, and such a body waits a time with `Clock.sleep` (Appendix E.15). A function whose mailbox type is a variable, called at such a type, waits in its `receive` for a message that cannot come, and where nothing else can run the entry process faults with `Fault("deadlock")` (§8.6). No other wait of a process whose function receives such a type meets a fault that stands in its mailbox, one in the wrap of a `monitor` it asked for among them (§6.9): the process meets it as its function returns (§6.3).
 
-`Never` is the mailbox type of a top-level initializer (§4.6), of the entry process where the entry point receives nothing (§8.6), and of a spawned function's process where nothing fixed it (§6.2); `self()` there is an `Address(Never)`, to which nothing can be sent. A function that receives nothing, `main` or the function a spawn runs among them, writes no mark, and is called from any process.
+`Never` is the mailbox type of a top-level initializer (§4.6), of the entry process where the entry point receives nothing (§8.1), and of a spawned function's process where nothing fixed it (§6.2); `self()` there is an `Address(Never)`, to which nothing can be sent. A function that receives nothing, `main` or the function a spawn runs among them, writes no mark, and is called from any process.
 
 ### 6.9 Death
 
@@ -1057,9 +1061,11 @@ Everything else is checked where it crosses. A foreign function's return is chec
 
 A foreign function's return declared `Unit` that is the atom `ok` is `Unit`: the check takes it, and a foreign function of the standard library's, which is not checked, answers `Unit` itself. A function value's result declared `Unit` takes `ok` at its top as a return does. Nothing else takes `ok`: a message, a reply, an argument, and a `Unit` within another value are `'Unit'` alone.
 
+A type with no constructor (§3.5) matches no value: a foreign function whose result it is faults whenever it returns.
+
 **Addresses and answers.** An address that foreign code gives, in a return, a reply, a message, or an argument it calls an Ernest function with, is *foreign* unless it names a process of the program. An address of the program's that foreign code gives back is the program's own at the type it crossed at, and foreign at any other. What is sent to it at another type is checked as a message foreign code sends. A type is the type an address crossed at where the two have one hash (Appendix H) once every type variable in each is written as the same variable.
 
-A process of the program's whose address foreign code was never given, one it names by its own `self()` in a `foreign fn` or by a `Process` it was given, is a bad value where foreign code gives it as an address, except as an `Address(Never)`, through which no message passes.
+A process of the program's whose address foreign code was never given, one it names by its own `self()` in a `foreign fn` or by a `Process` it was given, is a bad value where foreign code gives it as an address, except as an `Address(m)` whose `m` is a type with no constructor (§3.5), through which no message passes.
 
 A message sent to a foreign address, an answer given to a `Reply` foreign code gave, a foreign function's argument, and what a function that crossed returns to foreign code cross into foreign code: a message foreign code sends to an address in one is checked on delivery. That check lasts until the process the address names ends, and there is one for each distinct address that has crossed, at each type it crossed at. Foreign code is given a different address for each check, and the type an address crossed at is its check's. An address made by `adapted` is distinct by the address it adapts, by its function and by the values its function captured. A foreign address goes back as foreign code gave it, and gains no check of its own. No answer is checked but the reply foreign code gives a call (**What is checked**).
 
@@ -1222,7 +1228,6 @@ A type is the prelude's when the language's rules name it without a namespace, a
 Int, Float, Char, String, Bytes, Bool // §3.1
 Address(m) // an address of a process that receives m
 Reply(a) // a one-shot address, §6.6
-Never // the type with no values
 Process // the identity of a process, Appendix E.21
 ```
 
@@ -1241,6 +1246,8 @@ A parameter written with `=` requires equality of its argument, as a foreign typ
 ### 9.3 Declared types
 
 ```ernest-prelude
+type Never // no constructor, §3.5; the mailbox type where nothing fixed one, §6.8
+
 type Unit = Unit // the one-value type; carries no information
 
 type Optional(a) = None | Some(a) // compare where a has one, None before Some, §3.10
@@ -1328,8 +1335,8 @@ ForeignDecl = "foreign" ( "type" typename [ "(" ForeignVar { "," ForeignVar } ")
 ForeignVar  = typevar [ "=" ] .
 ForeignParam = ident ":" ListedType .
 
-TypeDecl    = "type" typename [ "(" typevar { "," typevar } ")" ] "="
-              Constructor { "|" Constructor } [ "derives" ( "compare" | "equality" ) ] .
+TypeDecl    = "type" typename [ "(" typevar { "," typevar } ")" ]
+              [ "=" Constructor { "|" Constructor } [ "derives" ( "compare" | "equality" ) ] ] .
 Constructor = conname [ "(" ( Type { "," Type } | Field { "," Field } ) ")" ] .
 Field       = ident ":" Type .
 AbstractDecl  = "abstract" TypeDecl .
@@ -1399,7 +1406,7 @@ FieldPat    = ident "=" Pattern | "=" ident .
 
 After a primary, `.` and an `ident` select a field (§3.5): a lowercase first segment is a value, so `s.upper` selects, while an uppercase one begins a `QName`, `Net.Http.parse`. An `ident`, `.` and `compare` or `negate`, `a.compare`, parse as a selection, which selects nothing where §3.5 says. The expression after `..` in `Fields` names a namespace where §5.6 says so, and the parser reads one form. In a qualified name, of a value in `QName`, of a type in `TypeAtom`, or of a constructor in `AtomPat`, after each uppercase token the next token decides: `.` continues the qualification, and otherwise the segment is final. In `QName` a final `ident` names a function or a value, and a `conname` a constructor.
 
-A constructor's fields are positional or named by whether `=` or `:` follows the first identifier, or `=` stands before it. When a constructor name is immediately followed by a parenthesized constructor argument, one expression or fields, the parser consumes that argument in the constructor branch of `QName`; a single-positional construction has the semantics of calling the constructor's function value. Empty parentheses after a constructor name, or two expressions or more, are a call of its value (§5.6). `conname` and `typename` are one token class; which one a segment is follows from its position. A `Constructor` that lists more than one `Type` parses, and §3.1 or §3.5 refuses it. A constructor pattern that lists more than one `Pattern` parses, and §5.10 refuses it.
+A constructor's fields are positional or named by whether `=` or `:` follows the first identifier, or `=` stands before it. When a constructor name is immediately followed by a parenthesized constructor argument, one expression or fields, the parser consumes that argument in the constructor branch of `QName`; a single-positional construction has the semantics of calling the constructor's function value. Empty parentheses after a constructor name, or two expressions or more, are a call of its value (§5.6). `conname` and `typename` are one token class; which one a segment is follows from its position. A `Constructor` that lists more than one `Type` parses, and §3.1 or §3.5 refuses it. An `AbstractDecl` whose `TypeDecl` has no `=` parses, and §4.4 refuses it. A constructor pattern that lists more than one `Pattern` parses, and §5.10 refuses it.
 
 A parenthesized list of types is an `FnType` when `->` follows its `)`, and otherwise a `ParenType` (§3). In a `ListedType`, a type variable followed by `=` is marked (§3). A `receiving` after a function type belongs to that type (§3), and a function type that ends in a `receiving` takes no second: a function's mailbox type after a result that is a function type is written after that type in parentheses, `(A) -> ((B) -> C receiving M) receiving N`, in a `Return` as in a type, `: ((A) -> B receiving M) receiving N`.
 
@@ -1548,7 +1555,7 @@ Every technical term this report introduces, with a gloss and the section that d
 - **exchange** — the frames by which a spawn or a compute carries to a peer the definitions of its function's reach that the peer lacks: the request for a reach, the reach, the lacks and the code frames. §8.7, §12.7.
 - **family** — of an address, IPv4 or IPv6; a listener takes connections of its own address's, and a node runs over its listener's. §12.5, Appendix E.18.
 - **fault** — the end, with the reason `Fault(cause)`, of the process that meets it, or that process's restart where it restarts (§6.9). §6.3, §7.3, §7.4.
-- **field selection** — `e.f`, the named field `f` of `e`, where every constructor of the type has it. §3.5.
+- **field selection** — `e.f`, the named field `f` of `e`, where the type has a constructor and every one has it. §3.5.
 - **fill** — `C(..N)`, a construction whose fields not given are the declarations of their names in the namespace `N`. §5.6.
 - **find** — `Peer.find`: the peers listed under a service's name asked, in the order listed, for the address offered under it. §8.7, Appendix E.27.
 - **floor** — one major and minor release of `ern` on one major release of OTP, or one development build of `ern`, on which nodes of different builds connect. §8.7, §12.5.
@@ -1595,7 +1602,7 @@ Every technical term this report introduces, with a gloss and the section that d
 - **named field** — a field on a constructor identified by name, not position. §3.5.
 - **named package** — a package the root package's manifest names, which stands under the root package's `lib`. §11.9.
 - **namespace** — the dotted prefix of a name; equal to the module's path. §4.2.
-- **`Never`** — the type with no values; as a mailbox type, a process that cannot receive. §3.7, §6.8.
+- **`Never`** — the prelude's type with no constructor; as a mailbox type, a process that cannot receive. §3.5, §6.8, §9.3.
 - **node** — one running runtime, identified by its key where it is started with a configuration directory. §8.3, §8.7.
 - **offer** — a service made findable by `Peer.offer`, for as long as its process lives. Appendix E.27.
 - **open file** — a process that holds a file open for reading, whose address `Fs.open` answers. Appendix E.17.
@@ -1665,7 +1672,7 @@ Every technical term this report introduces, with a gloss and the section that d
 - **structural equality** — the meaning of `==`: two values are equal when they are built by the same constructor from equal parts, and a foreign type's and a `Process`'s equality is exact. §3.10.
 - **subscriber** — a process that asked to be told: of the program's end, by `Os.subscribeTermination`, told and waited for at the end; of the terminal's events; of faults. §8.6, §12.1, Appendix E.21, E.23.
 - **subscription** — a process's standing request to be told of the terminal's events, of faults, or of the program's end, ended when the process dies or restarts, or at its own call of `Os.exit`. §6.9, §8.6, §12.1, Appendix E.21, E.23.
-- **sum type** — a type with one or more constructors. §3.5.
+- **sum type** — a type declared with `type` (§4.3), with its constructors or with none. §3.5.
 - **supervisor** — a process that restarts a group of processes, its children, together; the standard library's `Supervisor`. Appendix E.22.
 - **system module** — the standard library module that holds a system reference, through which a program uses it. §8.2, Appendix E.0.
 - **system process** — a process the runtime starts and keeps, its implementation foreign, its address a system reference. §8.2, §8.4.
@@ -1680,6 +1687,7 @@ Every technical term this report introduces, with a gloss and the section that d
 - **tuple** — a positional product, `#(a, b)`, `#(a, b, c)`. §3.2.
 - **type scheme** — a type with its quantified variables and their inferred restrictions, as a generalized binding has. §3.9.
 - **type variable** — a lowercase identifier in type position, over which a definition is generalized as §3.9 says. §3.9.
+- **type with no constructor** — a type declared with `type` and no `=`; it has no value. §3.5.
 - **unfixed** — a type variable nothing has fixed by the end of its definition, or of the shell's input, that no call fixes (§6.2); a spawned function's mailbox type that is one is `Never`. §3.11, §6.2.
 - **`Unit`** — the type with the single value `Unit`. §3.1, §9.3.
 - **unit** — a compiled module of the host's that holds definitions, which nothing in a program names. §10, §11.1, §11.2.
