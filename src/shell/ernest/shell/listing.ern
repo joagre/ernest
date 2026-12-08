@@ -4,6 +4,9 @@
 /// limit that stood when the listing began. Pure, and tested by `ern test`;
 /// the session reads the processes and names their callees.
 
+// A call: its callee and the moment it began.
+type alias Call = #(Process, Int)
+
 /// The lines for the processes, each with its status as `Process.status`
 /// answered it, all read after the moment `began` and before `now`, as
 /// `Clock.monotonic` counts them; `named` gives a callee as a line writes
@@ -83,9 +86,7 @@ fn cycleLines(ordered : List(#(Process, Process.Status)), began : Int, now : Int
 
 // A call without limit that began before the listing did, by its process:
 // its callee and the moment it began.
-fn standing(process : Process,
-            status : Process.Status,
-            began : Int) : Optional(#(Process, #(Process, Int))) =
+fn standing(process : Process, status : Process.Status, began : Int) : Optional(#(Process, Call)) =
     match status.activity {
         Process.Calling(callee = Some(callee), limited = false, =since) when since < began ->
             Some(#(process, #(callee, since)))
@@ -95,8 +96,7 @@ fn standing(process : Process,
 
 // The cycles the calls close, each walked once, the walks begun in the
 // order of `processes`.
-fn cycles(calls : Map(Process, #(Process, Int)),
-          processes : List(Process)) : List(List(Process)) = {
+fn cycles(calls : Map(Process, Call), processes : List(Process)) : List(List(Process)) = {
     let #(_, found) = List.foldLeft(processes, #(Set.empty, []), fn(#(seen, found), process) = {
         let #(seen, closed) = walked(calls, process, seen, []);
         #(seen, found <> closed)
@@ -107,7 +107,7 @@ fn cycles(calls : Map(Process, #(Process, Int)),
 // The walk along the calls from `process`, `path` the processes it has
 // passed, the latest first: each process it reaches put among the seen,
 // and the cycle it closes where it comes back to a process of its path.
-fn walked(calls : Map(Process, #(Process, Int)),
+fn walked(calls : Map(Process, Call),
           process : Process,
           seen : Set(Process),
           path : List(Process)) : #(Set(Process), List(List(Process))) =
@@ -139,14 +139,14 @@ fn place(process : Process, places : Map(Process, Int)) : Int =
 // Report §11.2: a cycle's line, the age of its youngest call and its
 // processes' sites.
 fn cycleLine(cycle : List(Process),
-             calls : Map(Process, #(Process, Int)),
+             calls : Map(Process, Call),
              sites : Map(Process, String),
              now : Int) : String = {
     let begun =
         List.filterMap(cycle,
                        fn(process) =
                            Optional.map(Map.get(calls, process), fn(#(_, since)) = since));
-    let youngest = match List.maximumBy(begun, fn(since) = since) {
+    let youngest = match List.maximum(begun) {
         Some(since) -> since
       | None -> fault("a cycle holds one call at least")
     };

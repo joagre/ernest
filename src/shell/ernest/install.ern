@@ -27,6 +27,9 @@
 // package's name.
 type Command = Install(Optional(String)) | Uninstall(String)
 
+// Each package with the packages its manifest names.
+type alias Uses = List(#(String, List(String)))
+
 // The build of the installation's packages: passed; refused, every refusal
 // a line; or failed, with the packages a module of whose did not compile,
 // in the order they were built, the packages each package's manifest
@@ -35,7 +38,7 @@ type Command = Install(Optional(String)) | Uninstall(String)
 type Built =
     Passed
   | Refused(List(String))
-  | Failed(broken : List(String), uses : List(#(String, List(String))), uncompiled : List(String))
+  | Failed(broken : List(String), uses : Uses, uncompiled : List(String))
 
 // A manual page of a module of the installed packages, as the host gives
 // it: where it stands in `share/man/man3`, and its text, laid out where the
@@ -498,12 +501,10 @@ fn replaced(entries : List(Unpack.Rules.Entry),
 
 // The packages the package `name` uses, directly or through another, by
 // what each package's manifest names.
-fn reached(uses : List(#(String, List(String))), name : String) : List(String) =
+fn reached(uses : Uses, name : String) : List(String) =
     reachedFrom(uses, [name], [])
 
-fn reachedFrom(uses : List(#(String, List(String))),
-               pending : List(String),
-               seen : List(String)) : List(String) =
+fn reachedFrom(uses : Uses, pending : List(String), seen : List(String)) : List(String) =
     match pending {
         [] ->
             seen
@@ -584,7 +585,7 @@ fn renamed(from : Path, to : Path) : Either(String, Unit) =
 // come.
 fn finished(kept : Kept,
             changed : Either(String, Unit),
-            lines : (List(String), List(#(String, List(String)))) -> List(String),
+            lines : (List(String), Uses) -> List(String),
             said : String) : Either(List(String), Unit) =
     match changed {
         Left(refusal) ->

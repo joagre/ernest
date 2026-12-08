@@ -82,6 +82,9 @@
 ///
 /// since 0.1.0
 
+// A request's reply: the error, or what it asked for.
+type alias IoReply(a) = Reply(Either(Io.Error, a))
+
 /// What a listener's process takes. Its constructors are hidden, so a program
 /// uses `Tcp.accept`, `Tcp.acceptForever`, `Tcp.port` and `Tcp.closeListener`
 /// on it (report Appendix E.18).
@@ -100,9 +103,9 @@
 /// // => Right(Unit)
 /// ```
 export abstract type ListenerMsg =
-    Accept(ms : Int, owner : Process, reply : Reply(Either(Io.Error, Address(SocketMsg))))
-  | AcceptForever(owner : Process, reply : Reply(Either(Io.Error, Address(SocketMsg))))
-  | Port(Reply(Either(Io.Error, Int)))
+    Accept(ms : Int, owner : Process, reply : IoReply(Address(SocketMsg)))
+  | AcceptForever(owner : Process, reply : IoReply(Address(SocketMsg)))
+  | Port(IoReply(Int))
   | CloseListener(Reply(Unit))
 
 /// What a connected socket's process takes. Its constructors are hidden, so a
@@ -120,13 +123,13 @@ export abstract type ListenerMsg =
 ///
 /// since 0.2.0
 export abstract type SocketMsg =
-    Read(ms : Int, reply : Reply(Either(Io.Error, Bytes)))
-  | ReadForever(Reply(Either(Io.Error, Bytes)))
-  | Write(bytes : Bytes, ms : Int, reply : Reply(Either(Io.Error, Unit)))
+    Read(ms : Int, reply : IoReply(Bytes))
+  | ReadForever(IoReply(Bytes))
+  | Write(bytes : Bytes, ms : Int, reply : IoReply(Unit))
   | Close(Reply(Unit))
   | Give(owner : Process)
-  | Remote(Reply(Either(Io.Error, Endpoint)))
-  | Local(Reply(Either(Io.Error, Endpoint)))
+  | Remote(IoReply(Endpoint))
+  | Local(IoReply(Endpoint))
 
 /// One end of a connection: the host's address as text, and the port.
 ///
@@ -156,27 +159,24 @@ export type Verification = Verified(Path) | Unverified
 
 // What TCP's system process takes.
 type Msg =
-    Listen(host : String,
-           port : Int,
-           owner : Process,
-           reply : Reply(Either(Io.Error, Address(ListenerMsg))))
+    Listen(host : String, port : Int, owner : Process, reply : IoReply(Address(ListenerMsg)))
   | ListenTls(host : String,
               port : Int,
               certificate : Path,
               key : Path,
               owner : Process,
-              reply : Reply(Either(Io.Error, Address(ListenerMsg))))
+              reply : IoReply(Address(ListenerMsg)))
   | Connect(host : String,
             port : Int,
             ms : Int,
             owner : Process,
-            reply : Reply(Either(Io.Error, Address(SocketMsg))))
+            reply : IoReply(Address(SocketMsg)))
   | ConnectTls(host : String,
                port : Int,
                verification : Verification,
                ms : Int,
                owner : Process,
-               reply : Reply(Either(Io.Error, Address(SocketMsg))))
+               reply : IoReply(Address(SocketMsg)))
 
 // Report §8.2: the system reference, the runtime's address of the TCP process,
 // bound at each start.

@@ -132,6 +132,9 @@ export type Kind = File | Directory | Link | Other
 export type Entry =
     Entry(path : Path, modified : Int, size : Int, kind : Kind, mode : Int, user : Int)
 
+// A request's reply: the error, or what it asked for.
+type alias IoReply(a) = Reply(Either(Io.Error, a))
+
 /// What an open file's process takes. Its constructors are hidden, so a
 /// program uses `Fs.readAt`, `Fs.statOpen` and `Fs.close` on it (report
 /// Appendix E.17).
@@ -152,29 +155,29 @@ export type Entry =
 ///
 /// since 0.13.0
 export abstract type FileMsg =
-    ReadAt(offset : Int, count : Int, reply : Reply(Either(Io.Error, Bytes)))
-  | StatOpen(Reply(Either(Io.Error, Entry)))
+    ReadAt(offset : Int, count : Int, reply : IoReply(Bytes))
+  | StatOpen(IoReply(Entry))
 
 // What the file system takes.
 type Msg =
-    Read(path : Path, reply : Reply(Either(Io.Error, Bytes)))
-  | Open(path : Path, ms : Int, owner : Process, reply : Reply(Either(Io.Error, Address(FileMsg))))
-  | Write(path : Path, bytes : Bytes, reply : Reply(Either(Io.Error, Unit)))
-  | Append(path : Path, bytes : Bytes, reply : Reply(Either(Io.Error, Unit)))
-  | ListEntries(path : Path, reply : Reply(Either(Io.Error, List(Entry))))
-  | Stat(path : Path, reply : Reply(Either(Io.Error, Entry)))
-  | MakeDir(path : Path, reply : Reply(Either(Io.Error, Unit)))
-  | Remove(path : Path, reply : Reply(Either(Io.Error, Unit)))
-  | Rename(source : Path, destination : Path, reply : Reply(Either(Io.Error, Unit)))
-  | Copy(source : Path, destination : Path, reply : Reply(Either(Io.Error, Unit)))
-  | MakeSymlink(path : Path, target : Path, reply : Reply(Either(Io.Error, Unit)))
-  | MakeHardLink(path : Path, target : Path, reply : Reply(Either(Io.Error, Unit)))
-  | ReadLink(path : Path, reply : Reply(Either(Io.Error, Optional(Path))))
-  | MakeFile(path : Path, bytes : Bytes, reply : Reply(Either(Io.Error, Unit)))
-  | MakeTempDir(parent : Path, reply : Reply(Either(Io.Error, Path)))
-  | SetModified(path : Path, modified : Int, reply : Reply(Either(Io.Error, Unit)))
-  | SetMode(path : Path, mode : Int, reply : Reply(Either(Io.Error, Unit)))
-  | Sync(path : Path, reply : Reply(Either(Io.Error, Unit)))
+    Read(path : Path, reply : IoReply(Bytes))
+  | Open(path : Path, ms : Int, owner : Process, reply : IoReply(Address(FileMsg)))
+  | Write(path : Path, bytes : Bytes, reply : IoReply(Unit))
+  | Append(path : Path, bytes : Bytes, reply : IoReply(Unit))
+  | ListEntries(path : Path, reply : IoReply(List(Entry)))
+  | Stat(path : Path, reply : IoReply(Entry))
+  | MakeDir(path : Path, reply : IoReply(Unit))
+  | Remove(path : Path, reply : IoReply(Unit))
+  | Rename(source : Path, destination : Path, reply : IoReply(Unit))
+  | Copy(source : Path, destination : Path, reply : IoReply(Unit))
+  | MakeSymlink(path : Path, target : Path, reply : IoReply(Unit))
+  | MakeHardLink(path : Path, target : Path, reply : IoReply(Unit))
+  | ReadLink(path : Path, reply : IoReply(Optional(Path)))
+  | MakeFile(path : Path, bytes : Bytes, reply : IoReply(Unit))
+  | MakeTempDir(parent : Path, reply : IoReply(Path))
+  | SetModified(path : Path, modified : Int, reply : IoReply(Unit))
+  | SetMode(path : Path, mode : Int, reply : IoReply(Unit))
+  | Sync(path : Path, reply : IoReply(Unit))
 
 // Report §8.2: the system reference, the runtime's address of the file system,
 // bound at each start.
@@ -632,7 +635,7 @@ export fn sync(path : Path, ms : Int) : Either(Io.Error, Unit) =
 // caller holds the time, by `Address.call`: the file system's process never
 // ends, and for a request whose host operation it makes itself, which
 // cannot be stopped from inside it, it could hold no time of its own.
-fn asked(request : (Reply(Either(Io.Error, a))) -> Msg, ms : Int) : Either(Io.Error, a) =
+fn asked(request : (IoReply(a)) -> Msg, ms : Int) : Either(Io.Error, a) =
     timed(ms, fn() = Optional.withDefault(Address.call(reference, request, ms), Left(Io.Timeout)))
 
 // Report Appendix E.0 shape rule 8, E.17: a wait given 0, or less, has run
@@ -656,7 +659,7 @@ foreign fn callLimited(address : Address(m), request : (Reply(a)) -> m) : Option
 // as `asked` does, and the open file can end, so `Left(Closed)` is told
 // from `Left(Timeout)`, which `Address.call`'s one `None` cannot do.
 foreign fn callTimed(file : Address(FileMsg),
-                     request : (Reply(Either(Io.Error, a))) -> FileMsg,
+                     request : (IoReply(a)) -> FileMsg,
                      ms : Int) : Either(Io.Error, a) =
     "ern_rt:call_timed/3"
 

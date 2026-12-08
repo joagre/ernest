@@ -136,6 +136,9 @@ export type Signal = Termination | Hangup | Interrupt
 /// ```
 export type Finished = Finished(status : Int, stdout : Bytes, stderr : Bytes)
 
+// A request's reply: the error, or what it asked for.
+type alias IoReply(a) = Reply(Either(Io.Error, a))
+
 /// What a running program's process takes. Its constructors are hidden, so a
 /// program uses `Os.read`, `Os.readForever`, `Os.write`, `Os.resize`,
 /// `Os.signal`, `Os.closeInput` and `Os.give` on it (report Appendix E.23).
@@ -149,22 +152,22 @@ export type Finished = Finished(status : Int, stdout : Bytes, stderr : Bytes)
 /// Os.start(Os.command("cat", []))
 /// ```
 export abstract type ProgramMsg =
-    Read(ms : Int, reply : Reply(Either(Io.Error, Output)))
-  | ReadForever(Reply(Either(Io.Error, Output)))
-  | Write(bytes : Bytes, ms : Int, reply : Reply(Either(Io.Error, Unit)))
-  | Resize(size : Terminal.Size, reply : Reply(Either(Io.Error, Unit)))
-  | SendSignal(signal : Signal, reply : Reply(Either(Io.Error, Unit)))
+    Read(ms : Int, reply : IoReply(Output))
+  | ReadForever(IoReply(Output))
+  | Write(bytes : Bytes, ms : Int, reply : IoReply(Unit))
+  | Resize(size : Terminal.Size, reply : IoReply(Unit))
+  | SendSignal(signal : Signal, reply : IoReply(Unit))
   | CloseInput(Reply(Unit))
   | Give(owner : Process)
 
 // What Os's system process takes: a program to start, with pipes or under a
 // terminal of the size, with the process whose death kills it.
 type Msg =
-    Start(command : Command, owner : Process, reply : Reply(Either(Io.Error, Address(ProgramMsg))))
+    Start(command : Command, owner : Process, reply : IoReply(Address(ProgramMsg)))
   | StartTerminal(command : Command,
                   size : Terminal.Size,
                   owner : Process,
-                  reply : Reply(Either(Io.Error, Address(ProgramMsg))))
+                  reply : IoReply(Address(ProgramMsg)))
 
 // What the keeper of a program `run` runs takes: the caller's ask that it
 // say once it watches the caller, and the caller's restart or end.

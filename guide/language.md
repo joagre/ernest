@@ -769,20 +769,22 @@ The counter becomes functions in a file of its own. A file is a module named aft
 
 ```ernest
 // words.ern
+type alias Counts = Map(String, Int)
+
 export fn words(text : String) : List(String) =
     String.words(String.toLower(text))
 
-export fn count(text : String) : Map(String, Int) =
+export fn count(text : String) : Counts =
     words(text) |> List.foldLeft(Map.empty, fn(counts, w) = add(counts, w, 1))
 
-export fn add(counts : Map(String, Int), word : String, amount : Int) : Map(String, Int) =
+export fn add(counts : Counts, word : String, amount : Int) : Counts =
     Map.update(counts, word, fn(old) = Optional.withDefault(old, 0) + amount)
 
-export fn top(counts : Map(String, Int), limit : Int) : List(#(String, Int)) =
+export fn top(counts : Counts, limit : Int) : List(#(String, Int)) =
     Map.toList(counts) |> List.sortBy(fn(#(word, count)) = #(-count, word)) |> List.take(limit)
 ```
 
-`words` lowers the text and splits it at its whitespace (report Appendix E.5). `count` folds the words into a map with `add`. `top` sorts the pairs by count, most first and by word where counts are equal, and keeps `limit` of them.
+`Counts` is §2.3's alias, and the shell prints the type it names. `words` lowers the text and splits it at its whitespace (report Appendix E.5). `count` folds the words into a map with `add`. `top` sorts the pairs by count, most first and by word where counts are equal, and keeps `limit` of them.
 
 `List.sortBy` orders the pairs by a key, which the lambda makes of each pair, its parameter a pattern that takes the pair apart. The key is a tuple, the count made negative, so that the larger comes first, beside the word. A tuple is ordered component by component from the left, as a list is, where each component's type is ordered, so the word decides between equal counts (report §3.10, Appendix E.2).
 
@@ -1210,9 +1212,9 @@ A tally is a process that holds the counts and adds to them. `words.ern` continu
 
 ```ernest
 // words.ern, continued
-export type TallyMsg = Add(Map(String, Int)) | Top(limit : Int, reply : Reply(List(#(String, Int))))
+export type TallyMsg = Add(Counts) | Top(limit : Int, reply : Reply(List(#(String, Int))))
 
-export fn tally(counts : Map(String, Int)) : Unit receiving TallyMsg =
+export fn tally(counts : Counts) : Unit receiving TallyMsg =
     receive {
         Add(more) ->
             tally(Map.fold(more, counts, add))
@@ -1590,7 +1592,7 @@ Several texts are counted at once, by a worker each, and the tally totals them. 
 
 ```ernest
 // words.ern, continued
-type MainMsg = Counted(Either(Reason, Map(String, Int)))
+type MainMsg = Counted(Either(Reason, Counts))
 
 export fn main() : Unit receiving MainMsg = {
     let totals = spawn(fn() = tally(Map.empty));

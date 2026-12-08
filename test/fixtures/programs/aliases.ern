@@ -31,16 +31,16 @@ fn size(tree : Tree) : Int =
 export fn main() : Unit = {
     let #(left, right) = swap(#(1, 2));
     Io.println("\{left} \{right}");
-    let add3 = twice(fn(n : Int) = n + 3);
-    let six = add3(0);
-    Io.println("\{six}");
+    let addSix = twice(fn(n : Int) = n + 3);
+    let six = addSix(0);
+    Io.println(Int.toString(six));
     let forest : Forest = [Node(label = "leaf", children = [])];
     let tree = Node(label = "root", children = forest);
     let count = size(tree);
-    Io.println("\{count}");
+    Io.println(Int.toString(count));
     let sorted = List.sort([Score(#(2, 1)), Score(#(1, 5))]);
     match sorted {
-        [Score(#(first, _)), _] -> Io.println("\{first}")
+        [Score(#(first, _)), _] -> Io.println(Int.toString(first))
       | _ -> Io.println("unsorted")
     }
 }

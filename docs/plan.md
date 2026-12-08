@@ -23,7 +23,7 @@ entry that decided it; how it came to be is the log's.
 ## Where we are
 
 **Ernest 0.13.0 is the last release.** The next is 0.14.0, its milestone below, and its next
-item is 245, the tree written with items 242 to 244. Milestone 0.15.0 follows it.
+item is 228, the guide's first service on two nodes. Milestone 0.15.0 follows it.
 Ernest stays at 0.x, with no promise of stability, and 1.0 has no date (the log's *Ernest
 Stays at 0.x*).
 
@@ -37,17 +37,7 @@ ernest-matrix's Design Read*). Items 242 to 244 (the log's *Three Changes to Typ
 Milestone 0.14.0*) each open with its proposal under `proposals/`, read against each owner it
 touches, and its sentences take a cold reading. Item 167 waits for OTP's answer to report 28,
 to be filed on 2026-12-28 (`docs/otp_bugs.md`), and item 185 for its date, around
-2027-01-28. Items 231 to 244 are built.
-
-- **245. The tree written with items 242 to 244** (the log's *The Tree Written With Items
-  242 to 244*). The repository's Ernest is read for each place where one of the three
-  items' forms is what a reader would now write, and each is changed: an abstract type
-  whose representation's equality is the value's and that derives none, a type with no
-  value written as a wrapper, and a type written out whole at site after site where an
-  alias would name it. Read: the standard library, the shell, the tools, the examples, the
-  tour, and the code blocks of the guide, the README, the report and the site. A test
-  fixture changes only where it does not test the form it writes. A form the reading finds
-  missing goes to `language_feedback.md`.
+2027-01-28. Items 231 to 245 are built.
 
 - **228. The guide's first service on two nodes**, the release review before 0.13.0's *N
   20*, in `findings.md` as it stood at `317f9c9a` (the log's *The Review's Family of the
@@ -129,6 +119,9 @@ to be filed on 2026-12-28 (`docs/otp_bugs.md`), and item 185 for its date, aroun
   Built*).
 
 - **244. A type alias**, built (the log's *A Type Alias, Built*).
+
+- **245. The tree written with items 242 to 244**, built (the log's *The Tree Written With
+  Items 242 to 244, Built*).
 
 ---
 

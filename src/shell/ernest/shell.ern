@@ -186,6 +186,9 @@ type StartupInput = StartupInput(file : String, line : Int, input : String)
 type HistoryRead =
     HistoryRead(earlier : List(String), historyFile : Optional(String), notes : List(String))
 
+// A request's reply: the error, or what it asked for.
+type alias IoReply(a) = Reply(Either(Io.Error, a))
+
 // Its session sends `Attached` once it has its screen, a call, with the
 // session's process, the address the terminal's events go to at a
 // terminal, and its screen's process, which what the shell's own node
@@ -211,13 +214,13 @@ export abstract type LocalMsg =
              reply : Reply(Unit))
   | Write(text : String, ending : String)
   | Drain(Reply(Unit))
-  | Remember(input : String, reply : Reply(Either(Io.Error, Unit)))
-  | Output(path : Path, reply : Reply(Either(Io.Error, Unit)))
-  | Append(path : Path, bytes : Bytes, reply : Reply(Either(Io.Error, Unit)))
+  | Remember(input : String, reply : IoReply(Unit))
+  | Output(path : Path, reply : IoReply(Unit))
+  | Append(path : Path, bytes : Bytes, reply : IoReply(Unit))
   | ReadLine(lines : Address(Optional(String)))
-  | Read(path : Path, reply : Reply(Either(Io.Error, Bytes)))
-  | Stat(path : Path, reply : Reply(Either(Io.Error, Fs.Entry)))
-  | ListEntries(path : Path, reply : Reply(Either(Io.Error, List(Fs.Entry))))
+  | Read(path : Path, reply : IoReply(Bytes))
+  | Stat(path : Path, reply : IoReply(Fs.Entry))
+  | ListEntries(path : Path, reply : IoReply(List(Fs.Entry)))
   | Pressed(Terminal.Event)
   | SessionEnded(Down)
   | EntryEnded(Down)
@@ -2485,8 +2488,7 @@ fn nextRead() : Unit receiving LinesMsg =
 // Report §11.2: what the local half answers for a file of the shell's own
 // node, as the host's file function answers there, or `Timeout` where no
 // answer comes.
-fn askLocal(local : Address(LocalMsg),
-            request : (Reply(Either(Io.Error, a))) -> LocalMsg) : Either(Io.Error, a) =
+fn askLocal(local : Address(LocalMsg), request : (IoReply(a)) -> LocalMsg) : Either(Io.Error, a) =
     Optional.withDefault(Address.call(local, request, localMs()), Left(Io.Timeout))
 
 // How long to wait for the local half to answer for a file: as long as it

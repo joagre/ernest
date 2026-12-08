@@ -96,6 +96,9 @@ export type Inline =
   /// A hard line break.
   | Break
 
+// A table's row: each cell's inlines.
+type alias TableRow = List(List(Inline))
+
 /// A block of a document.
 ///
 /// ### Examples
@@ -123,7 +126,7 @@ export type Block =
   | Raw(List(String))
   /// A table: its columns, and its rows, each a cell's inlines for every
   /// column.
-  | Table(columns : List(Column), rows : List(List(List(Inline))))
+  | Table(columns : List(Column), rows : List(TableRow))
 
 /// A table's column: its heading's text, and how its cells are aligned.
 ///
@@ -933,7 +936,7 @@ fn alignmentOf(cell : String) : Optional(Alignment) = {
 // block, each with a cell for every column.
 fn tableRows(lines : List(String),
              count : Int,
-             acc : List(List(List(Inline)))) : #(List(List(List(Inline))), List(String)) =
+             acc : List(TableRow)) : #(List(TableRow), List(String)) =
     match lines {
         line :: rest when !isBlank(line) && !interrupts(line) ->
             tableRows(rest, count, fitted(List.map(cellTexts(line), inlines), count) :: acc)
@@ -943,7 +946,7 @@ fn tableRows(lines : List(String),
 
 // A row with a cell for every column: an empty one for each it lacks, and
 // none for those beyond.
-fn fitted(row : List(List(Inline)), count : Int) : List(List(Inline)) =
+fn fitted(row : TableRow, count : Int) : TableRow =
     List.take(row, count) <> List.repeat([], count - List.size(row))
 
 //
@@ -1317,9 +1320,7 @@ fn rendered(block : Block, width : Int, output : Output) : List(String) =
 
 // A table's lines, each cell as the output shows inlines and the headings
 // bold with styles, as a heading's text is.
-fn tableLines(columns : List(Column),
-              rows : List(List(List(Inline))),
-              output : Output) : List(String) = {
+fn tableLines(columns : List(Column), rows : List(TableRow), output : Output) : List(String) = {
     let headings =
         List.map(columns, fn(column) = oneLine(written(headingPieces(column.text, output))));
     let body =
@@ -1721,7 +1722,7 @@ fn roffed(block : Block) : List(String) =
 // A table laid out as `render` lays it out, its headings bold: a cell takes
 // the columns its text takes on the page, where roff's escapes and fonts
 // take none, as a styled rendering's escapes take none.
-fn roffTable(columns : List(Column), rows : List(List(List(Inline)))) : List(String) = {
+fn roffTable(columns : List(Column), rows : List(TableRow)) : List(String) = {
     let headings = List.map(columns, roffHeading);
     let body = List.map(rows, fn(row) = List.map(fitted(row, List.size(columns)), roffCell));
     columned(List.map(columns, fn(column) = column.alignment), headings, body)

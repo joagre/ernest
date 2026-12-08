@@ -50,6 +50,10 @@ type Stretch = Stretch(module : Int, first : Int, last : Int)
 // A clone: its tokens and its two stretches.
 type Clone = Clone(tokens : Int, one : Stretch, other : Stretch)
 
+// Paired windows, by their two modules and the offset from the one to the
+// other: the places in the first each pair starts at.
+type alias Runs = Map(#(Int, Int, Int), List(Int))
+
 // The languages, and the shortest clone each lists, in tokens.
 let languages : List(Language) =
     [Language(name = "Ernest",
@@ -263,16 +267,12 @@ fn rolled(leaving : List(Int),
 // from the one to the other, with the place it starts at in the first; a
 // window met once, or in more places than `crowded`, pairs none, and nor
 // do two places of a module that overlap.
-fn paired(runs : Map(#(Int, Int, Int), List(Int)),
-          places : List(#(Int, Int)),
-          size : Int) : Map(#(Int, Int, Int), List(Int)) = {
+fn paired(runs : Runs, places : List(#(Int, Int)), size : Int) : Runs = {
     let count = List.size(places);
     if count < 2 || count > crowded then runs else pairedFrom(runs, List.sort(places), size)
 }
 
-fn pairedFrom(runs : Map(#(Int, Int, Int), List(Int)),
-              places : List(#(Int, Int)),
-              size : Int) : Map(#(Int, Int, Int), List(Int)) =
+fn pairedFrom(runs : Runs, places : List(#(Int, Int)), size : Int) : Runs =
     match places {
         [] ->
             runs

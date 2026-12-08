@@ -38,6 +38,9 @@ export type Name = Name(text : String, kind : Kind, shown : String)
 /// `List.filterMap`. A completion whose word is empty changes nothing.
 export type Completion = Completion(word : String, candidates : List(Name))
 
+// What lists a directory of the source root.
+type alias Lister = (Path) -> Either(Io.Error, List(Fs.Entry))
+
 /// The completion that changes nothing.
 export let nothing = Completion(word = "", candidates = [])
 
@@ -52,8 +55,7 @@ export let nothing = Completion(word = "", candidates = [])
 export fn completion(line : String,
                      cursor : Int,
                      sourceRoot : Path,
-                     entries : (Path) -> Either(Io.Error, List(Fs.Entry)))
-    : #(Completion, String) = {
+                     entries : Lister) : #(Completion, String) = {
     let typedWord = word(String.slice(line, 0, cursor));
     if String.startsWith(line, ":") && cursor <= Command.wordEnd(line) then {
         // the command's word as far as the cursor, as a name's is: what
@@ -131,7 +133,7 @@ fn argument(line : String,
             cursor : Int,
             typedWord : String,
             sourceRoot : Path,
-            entries : (Path) -> Either(Io.Error, List(Fs.Entry))) : Completion = {
+            entries : Lister) : Completion = {
     let end = Command.wordEnd(line);
     let wordIndex = cursor - String.size(typedWord);
     let before = String.slice(line, end, wordIndex);
@@ -178,7 +180,7 @@ fn argumentSlot(completes : Command.Completes) : Slot =
 fn argumentNames(completes : Command.Completes,
                  typedWord : String,
                  sourceRoot : Path,
-                 entries : (Path) -> Either(Io.Error, List(Fs.Entry))) : List(Name) =
+                 entries : Lister) : List(Name) =
     match completes {
         // report §11.2: what `:browse` alone lists, each listed by its name
         // alone and completed whole; the namespaces they are in, `Http`
@@ -206,9 +208,7 @@ fn argumentNames(completes : Command.Completes,
 // root a directory at a time: the one the typed word's finished segments
 // name, so that a large root is never walked whole. A directory is a
 // namespace and a `.ern` file a module, each named by §11.1's path shape.
-fn sourceModules(typedWord : String,
-                 sourceRoot : Path,
-                 entries : (Path) -> Either(Io.Error, List(Fs.Entry))) : List(Name) = {
+fn sourceModules(typedWord : String, sourceRoot : Path, entries : Lister) : List(Name) = {
     let finished = List.dropLast(String.split(typedWord, "."), 1);
     // a finished segment that is no namespace's names no directory
     let directory =
