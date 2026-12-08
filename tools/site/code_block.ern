@@ -44,11 +44,14 @@ type Token = Token(before : String, kind : Kind, text : String, at : Position)
 
 type Position = Position(line : Int, column : Int)
 
-// A token's kind, the lexer's category (report §2): a reserved word, an
-// operator or a delimiter, a name, a type's or a constructor's name, a
-// literal of each type, a comment, and a doc block.
+// A token's kind, the lexer's category (report §2): a reserved word, a
+// word read by its position where it stands, which the lexer gives as a
+// name (report §2.4, positioned/2), an operator or a delimiter, a name, a
+// type's or a constructor's name, a literal of each type, a comment, and a
+// doc block.
 type Kind =
     Reserved
+  | Positional
   | Symbol
   | Name
   | TypeName
@@ -212,11 +215,11 @@ fn paragraphKind(lines : List(String)) : Paragraph = {
     };
     match List.map(List.take(found, 2), fn(token) = #(token.kind, token.text)) {
         _ when isContinuing(found) -> Continued
-      | [#(Reserved, "export"), #(Reserved, "let")] -> LetDeclaration
+      | [#(Positional, "export"), #(Reserved, "let")] -> LetDeclaration
       | [#(Reserved, "let"), #(Name, _)] -> LetDeclaration
       | [#(Reserved, "fn"), #(Name, _)] -> Declaration
       | [#(Reserved, "fn"), #(TypeName, _)] -> Declaration
-      | #(Reserved, word) :: _ when List.contains(declaring, word) -> Declaration
+      | #(Positional, word) :: _ when List.contains(declaring, word) -> Declaration
       | _ -> Body
     }
 }
@@ -358,7 +361,7 @@ fn isProgram(info : String) : Bool =
 // (report Appendix A).
 fn typesDeclared(found : List(Token)) : List(String) =
     match found {
-        Token(kind = Reserved, text = "type") :: Token(kind = TypeName, =text) :: rest ->
+        Token(kind = Positional, text = "type") :: Token(kind = TypeName, =text) :: rest ->
             text :: typesDeclared(rest)
       | _ :: rest ->
             typesDeclared(rest)
@@ -487,7 +490,8 @@ fn isJoined(dot : Token, next : Token) : Bool =
         && (next.kind == Name || next.kind == TypeName)
 
 // The lexer's tokens of the code, each with the text before it, and the
-// text after the last; none where the lexer refuses the code.
+// text after the last, each word read by its position marked where it
+// stands; none where the lexer refuses the code.
 fn tokens(code : String) : Optional(#(List(Token), String)) =
     Optional.map(lexed(code), fn(lexemes) = {
         let start = #([], String.toList(code), Position(line = 1, column = 1));
@@ -501,8 +505,79 @@ fn tokens(code : String) : Optional(#(List(Token), String)) =
                       at = lexeme.at);
             #(each :: acc, later, ended)
         });
-        #(List.reverse(found), String.fromList(rest))
+        #(positioned(List.reverse(found), None), String.fromList(rest))
     })
+
+// The tokens with each word read by its position `Positional` where it
+// stands, by the code token before it and the two after it, a comment or a
+// doc block passed over (report §2.4); the word is a name elsewhere.
+fn positioned(found : List(Token), before : Optional(#(Kind, String))) : List(Token) =
+    match found {
+        [] ->
+            []
+      | token :: rest when token.kind == Comment || token.kind == DocBlock ->
+            token :: positioned(rest, before)
+      | token :: rest -> {
+            let isWord = token.kind == Name && isPositional(before, token.text, codeAfter(rest, 2));
+            let kind = if isWord then Positional else token.kind;
+            Token(..token, =kind) :: positioned(rest, Some(#(token.kind, token.text)))
+        }
+    }
+
+// The first `count` code tokens, each its kind and its text, comments and
+// doc blocks passed over.
+fn codeAfter(found : List(Token), count : Int) : List(#(Kind, String)) =
+    match found {
+        _ when count == 0 -> []
+      | [] -> []
+      | token :: rest when token.kind == Comment || token.kind == DocBlock -> codeAfter(rest, count)
+      | token :: rest -> #(token.kind, token.text) :: codeAfter(rest, count - 1)
+    }
+
+// Whether the name `word` is a word read by its position, by the code token
+// before it and those after it (report §2.4): `type` before a type's name
+// or `alias`, `abstract` before `type`, `foreign` before `type` or `fn`,
+// `export` before what it exports, `alias` after `type`, `derives` before
+// `compare` or `equality`, `needs` before a member, and `receiving` after a
+// type and before one.
+fn isPositional(previous : Optional(#(Kind, String)),
+                word : String,
+                following : List(#(Kind, String))) : Bool =
+    match #(word, following) {
+        #("type", #(TypeName, _) :: _) -> true
+      | #("type", #(Name, "alias") :: _) -> true
+      | #("abstract", #(Name, "type") :: _) -> true
+      | #("foreign", #(Name, "type") :: _) -> true
+      | #("foreign", #(Reserved, "fn") :: _) -> true
+      | #("export", #(Name, next) :: _) -> List.contains(["type", "abstract", "foreign"], next)
+      | #("export", #(Reserved, next) :: _) -> next == "fn" || next == "let"
+      | #("alias", _) -> previous == Some(#(Name, "type"))
+      | #("derives", #(Name, next) :: _) -> next == "compare" || next == "equality"
+      | #("needs", #(Name, _) :: #(Symbol, ".") :: _) -> true
+      | #("receiving", next :: _) -> endsType(previous) && beginsType(next)
+      | _ -> false
+    }
+
+// Whether a type may end with the token: a name, a type's or a variable's,
+// or a `)`.
+fn endsType(token : Optional(#(Kind, String))) : Bool =
+    match token {
+        Some(#(TypeName, _)) -> true
+      | Some(#(Name, _)) -> true
+      | Some(#(Symbol, ")")) -> true
+      | _ -> false
+    }
+
+// Whether a type may begin with the token: a name, a type's or a
+// variable's, a `(` or a `#(`.
+fn beginsType(token : #(Kind, String)) : Bool =
+    match token {
+        #(TypeName, _) -> true
+      | #(Name, _) -> true
+      | #(Symbol, "(") -> true
+      | #(Symbol, "#(") -> true
+      | _ -> false
+    }
 
 // The characters from `at` up to `until`, the rest, and where the rest
 // begins; a line feed ends a line, and a column is a character, as the
@@ -552,12 +627,13 @@ fn span(class : String, text : String) : String = {
 fn written(text : String) : String =
     Template.escaped(text)
 
-// The classes the stylesheet colors: the reserved words and `true` and
-// `false`, the types' and the constructors' names, the literals of text,
-// and the comments.
+// The classes the stylesheet colors: the reserved words, the words read
+// by their position where they stand, and `true` and `false`, the types'
+// and the constructors' names, the literals of text, and the comments.
 fn class(kind : Kind) : Optional(String) =
     match kind {
         Reserved -> Some("tok-keyword")
+      | Positional -> Some("tok-keyword")
       | BoolLiteral -> Some("tok-keyword")
       | TypeName -> Some("tok-type")
       | StringLiteral -> Some("tok-string")
@@ -575,3 +651,59 @@ fn class(kind : Kind) : Optional(String) =
 // (tools/ern_lexemes.erl).
 foreign fn lexed(code : String) : Optional(List(Lexeme)) =
     "ern_lexemes:lexed/1"
+
+//
+// Tests
+//
+
+/// A word read by its position is colored where it stands, and is a name
+/// everywhere else, a field, a parameter or a variable (report §2.4).
+let marksWordsByPosition =
+    Test.Case(name = "marks a word read by its position where it stands alone", run = fn() = {
+        let code =
+            String.join(["export abstract type Event = Event(type : String) derives equality",
+                         "foreign type Pid",
+                         "export foreign fn self() : Pid = \"erlang:self/0\"",
+                         "type alias Pair(alias) = #(alias, alias)",
+                         "export let export = 1",
+                         "fn f(g : (Int) -> Int receiving m) : Int receiving m needs m.compare =",
+                         "    g(1)",
+                         "fn h(receiving : Int) : Int =",
+                         "    receiving + needs.derives"],
+                        "\n");
+        let words =
+            ["type", "alias", "abstract", "foreign", "export", "derives", "needs", "receiving"];
+        let found = match tokens(code) {
+            Some(#(found, _)) -> found
+          | None -> []
+        };
+        Test.equal(List.filterMap(found,
+                                  fn(token) =
+                                      if List.contains(words, token.text) then
+                                          Some(#(token.text, token.kind == Positional))
+                                      else
+                                          None),
+                   [#("export", true),
+                    #("abstract", true),
+                    #("type", true),
+                    #("type", false),
+                    #("derives", true),
+                    #("foreign", true),
+                    #("type", true),
+                    #("export", true),
+                    #("foreign", true),
+                    #("type", true),
+                    #("alias", true),
+                    #("alias", false),
+                    #("alias", false),
+                    #("alias", false),
+                    #("export", true),
+                    #("export", false),
+                    #("receiving", true),
+                    #("receiving", true),
+                    #("needs", true),
+                    #("receiving", false),
+                    #("receiving", false),
+                    #("needs", false),
+                    #("derives", false)])
+    })

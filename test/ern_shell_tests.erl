@@ -4186,6 +4186,52 @@ needs_more_test() ->
     ?assertNot(ern_shell:needs_more(<<"1 + * 2">>)),
     ?assertNot(ern_shell:needs_more(<<"\"a string">>)).
 
+%% report §11.2's **Inputs**, §2.4: an input that begins with `type`,
+%% `export`, `abstract` or `foreign` is an expression where the word ends
+%% the input or the next token can continue an expression that begins
+%% with a name, which runs at once when it is whole, the word by itself
+%% among them, and a declaration otherwise, which takes another line while
+%% it is unfinished; a comment after the word is no token
+words_read_by_position_need_more_test() ->
+    [?assertNot(ern_shell:needs_more(Text))
+     || Text <- [<<"type">>, <<"export">>, <<"abstract">>, <<"foreign">>, <<"type + 1">>,
+                 <<"receiving">>, <<"type // a comment">>, <<"type.size">>, <<"type(1)">>,
+                 <<"export 1">>, <<"foreign 1">>, <<"type point = P">>]],
+    [?assert(ern_shell:needs_more(Text))
+     || Text <- [<<"type Point(a">>, <<"type Point =">>, <<"type alias">>, <<"export type">>,
+                 <<"export fn f() =">>, <<"abstract type">>, <<"foreign fn">>,
+                 <<"foreign type">>, <<"type +">>, <<"type(">>, <<"type /* a */ Point(a">>]].
+
+%% report §11.2's **Inputs**, §2.4: at the prompt `type`, `export`,
+%% `abstract` and `foreign` by themselves are names, unknown until a `let`
+%% binds one, and so before a token that continues an expression that
+%% begins with a name; an input wrong both ways, `type` before a lowercase
+%% name or `export 1`, is refused as a declaration
+words_read_by_position_at_the_prompt_test_() ->
+    ern_harness:counted_test({waits, 1}, fun words_read_by_position_at_the_prompt/0).
+
+words_read_by_position_at_the_prompt() ->
+    {0, Output} = line_session("type\nlet type = 1\ntype\ntype Point = Point(Int)\n"
+                               "export fn f() : Int = type\nabstract type Q = Q(Int)\n"
+                               "foreign type Pid\nforeign fn h() : Pid = \"erlang:self/0\"\n"
+                               "export\nabstract\nforeign\ntype point = P\nexport 1\n"
+                               "foreign 1\ntype.size\n"),
+    [has(Output, Said)
+     || Said <- [<<"> input 1:1:1: unknown name type\n">>, <<"> type : Int\n">>,
+                 <<"> 1 : Int\n">>, <<"> type Point\n">>, <<"> f : () -> Int\n">>,
+                 <<"> abstract type Q\n">>, <<"> foreign type Pid\n">>,
+                 <<"> h : () -> Pid\n">>, <<"> input 9:1:1: unknown name export\n">>,
+                 <<"> input 10:1:1: unknown name abstract\n">>,
+                 <<"> input 11:1:1: unknown name foreign\n">>,
+                 <<"> input 12:1:6: expected a type name instead of the name `point`\n">>,
+                 <<"= help: a type name begins with an uppercase letter: `Point`\n">>,
+                 <<"> input 13:1:8: expected a declaration (`type`, `abstract`, `fn`, `let`,"
+                   " `foreign`) instead of the integer `1`\n">>,
+                 <<"> input 14:1:9: expected `type` or `fn` after `foreign` instead of the"
+                   " integer `1`\n">>,
+                 <<"> input 15:1:6: Int has no field size\n">>]],
+    lacks(Output, <<"cannot follow an expression">>).
+
 %% report §11.2: a `)`, `]` or `}` typed shows the bracket it closes, the
 %% `(` of a `#(` among them, as the compiler's lexer reads the input, in
 %% graphemes as the editor counts; one that closes another kind, or none,

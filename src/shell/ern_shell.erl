@@ -670,14 +670,44 @@ command_word(Path) ->
 %% the declarations and a `let` with a pattern, as `input/1` tries them: an
 %% input that could still become any of them is unfinished. One whose last
 %% token is a `.` is run, since no further line makes it a field's
-%% selection (§11.5), though completion reads it as unfinished. A line
-%% being typed makes no name (slot/1).
+%% selection (§11.5), though completion reads it as unfinished. Report
+%% §11.2's **Inputs**: one that begins with `type`, `export`, `abstract`
+%% or `foreign` and is read as an expression is no declaration, so `type`
+%% by itself is run. A line being typed makes no name (slot/1).
 -spec needs_more(binary()) -> boolean().
 needs_more(Text) ->
     not is_dot_last(Text)
         andalso (unfinished(ern_parser:parse_expr(Text, [no_new_names]))
-                 orelse unfinished(ern_parser:parse_string(Text, [no_new_names]))
+                 orelse (may_declare(Text)
+                         andalso unfinished(ern_parser:parse_string(Text, [no_new_names])))
                  orelse unfinished(ern_parser:parse_statement(Text, [no_new_names]))).
+
+%% Report §11.2's **Inputs**: whether the text may be read as
+%% declarations, which it may not where it begins with a word a
+%% declaration begins with, read by its position (§2.4), and is read as
+%% an expression.
+may_declare(Text) ->
+    case ern_lexer:tokenize(Text, [no_new_names]) of
+        {ok, Tokens} -> not is_word_expression(Tokens);
+        _ -> true
+    end.
+
+%% Report §11.2's **Inputs**: whether Tokens begin with `type`, `export`,
+%% `abstract` or `foreign` and are read as an expression, where that word
+%% ends the input or the token after it can continue an expression that
+%% begins with a name, as in `type` and `type.size`. A comment is no token.
+is_word_expression([{ident, _, Word}, Next | _]) ->
+    lists:member(Word, [type, export, abstract, foreign])
+        andalso (element(1, Next) =:= eof orelse ern_parser:continues_name(Next));
+is_word_expression(_) ->
+    false.
+
+%% Report §11.2's **Inputs**: whether Tokens begin with `type`, `export`,
+%% `abstract` or `foreign` and are read as a declaration.
+is_word_declaration([{ident, _, Word} | _] = Tokens) ->
+    lists:member(Word, [type, export, abstract, foreign]) andalso not is_word_expression(Tokens);
+is_word_declaration(_) ->
+    false.
 
 %% Whether the text's last token is a `.`, read as a line being typed is,
 %% so that no name is made of it.
@@ -977,7 +1007,9 @@ pattern_let(Text, Read) ->
 %% a declaration a person got wrong, and the declaration parser's error is
 %% the one that names what is wrong; anything else is an expression, whose
 %% error names it. `fn` begins a lambda as well, and begins a declaration
-%% only when a name follows it, a member's type name among them (§4.8).
+%% only when a name follows it, a member's type name among them (§4.8);
+%% `type`, `export`, `abstract` and `foreign` begin one unless the input
+%% is read as an expression (§11.2's **Inputs**).
 reported_diagnostic(Text, Read, Diagnostic, DeclarationDiagnostic) ->
     case ern_lexer:tokenize(Text, Read) of
         {ok, Tokens} ->
@@ -991,8 +1023,8 @@ reported_diagnostic(Text, Read, Diagnostic, DeclarationDiagnostic) ->
 
 declaration_start([{'fn', _}, {ident, _, _} | _]) -> true;
 declaration_start([{'fn', _}, {typename, _, _} | _]) -> true;
-declaration_start([{Word, _} | _]) -> lists:member(Word, [type, abstract, foreign, export, 'let']);
-declaration_start(_) -> false.
+declaration_start([{'let', _} | _]) -> true;
+declaration_start(Tokens) -> is_word_declaration(Tokens).
 
 %% Report §11.2: what an input declares is the session's from then on, so
 %% every declaration of an input is exported; a later input reaches it as it

@@ -84,9 +84,10 @@
 ;;; checks them against the lexer's.
 
 (defconst ernest-reserved-words
-  '("type" "abstract" "receiving" "foreign" "match" "when" "receive" "after"
-    "or" "as" "if" "then" "else" "fn" "let" "export")
-  "Ernest's reserved words, report §2.4, but `true' and `false'.")
+  '("match" "when" "receive" "after" "or" "as" "if" "then" "else" "fn" "let")
+  "Ernest's reserved words, report §2.4, but `true' and `false'.
+The words read by their position, `type', `export' and the rest, are
+painted where they stand, by `ernest-font-lock-keywords'.")
 
 (defconst ernest-operators
   '("->" "<-" "::" "<>" "|>" "==" "!=" "<=" ">=" "&&" "||" "..")
@@ -200,6 +201,41 @@ began on a line above among them, as the lexer passes them over."
             (t (setq result nil))))
     result))
 
+(defun ernest--type-end-before-p (position)
+  "Whether a type may end just before POSITION.
+That is a `)' or a name, a type's or a variable's, which no reserved
+word is (report §2.4): only white space may stand between."
+  (save-excursion
+    (goto-char position)
+    (skip-chars-backward " \t\n")
+    (or (eq (char-before) ?\))
+        (let ((end (point)))
+          (skip-syntax-backward "w_")
+          (and (< (point) end)
+               (looking-at-p "[A-Za-z_]")
+               (not (member (buffer-substring-no-properties (point) end)
+                            (append ernest-reserved-words ernest-constants))))))))
+
+(defun ernest--receiving-p (position)
+  "Whether the `receiving' at POSITION is the word, not a name.
+It is a word after a type and before one (report §2.4, §3.4): `Int
+receiving Msg', where a name, a `(' or a `#(' follows it and no
+reserved word does; a name elsewhere, `f(receiving)'."
+  (save-excursion
+    (goto-char (+ position (length "receiving")))
+    (skip-chars-forward " \t\n")
+    (and (looking-at-p "[A-Za-z_(#]")
+         (not (looking-at-p (regexp-opt ernest-reserved-words 'symbols)))
+         (ernest--type-end-before-p position))))
+
+(defun ernest--receiving-matcher (limit)
+  "Find the next `receiving' before LIMIT that is the word, for font lock."
+  (let ((found nil))
+    (while (and (not found) (re-search-forward "\\_<receiving\\_>" limit t))
+      (when (save-match-data (ernest--receiving-p (match-beginning 0)))
+        (setq found t)))
+    found))
+
 (defconst ernest-font-lock-keywords
   (let ((upper "[A-Z][A-Za-z0-9_]*")
         (lower "[a-z_][A-Za-z0-9_]*"))
@@ -215,12 +251,21 @@ began on a line above among them, as the lexer passes them over."
        1 'font-lock-type-face)
       ;; reserved words and the two word literals
       (,(regexp-opt ernest-reserved-words 'symbols) . 'font-lock-keyword-face)
-      ;; `needs', `derives' and `alias' are words only where they stand,
-      ;; before a member, before `compare' or `equality', and after `type'
-      ;; (report §2.4)
+      ;; the words read by their position are words only where they
+      ;; stand (report §2.4): `type' before a type's name or `alias',
+      ;; `abstract' before `type', `foreign' before `type' or `fn',
+      ;; `export' before what it exports, `needs' before a member,
+      ;; `derives' before `compare' or `equality', `alias' after `type',
+      ;; and `receiving' after a type and before one
+      ("\\_<\\(type\\)[ \t]+\\(?:alias\\_>\\|[A-Z]\\)" 1 'font-lock-keyword-face)
+      ("\\_<\\(abstract\\)[ \t]+type\\_>" 1 'font-lock-keyword-face)
+      ("\\_<\\(foreign\\)[ \t]+\\(?:type\\|fn\\)\\_>" 1 'font-lock-keyword-face)
+      ("\\_<\\(export\\)[ \t]+\\(?:type\\|abstract\\|foreign\\|fn\\|let\\)\\_>"
+       1 'font-lock-keyword-face)
       (,(concat "\\_<\\(needs\\)[ \t]+" lower "\\.") 1 'font-lock-keyword-face)
       ("\\_<\\(derives\\)[ \t]+\\(?:compare\\|equality\\)\\_>" 1 'font-lock-keyword-face)
       ("\\_<type[ \t]+\\(alias\\)\\_>" 1 'font-lock-keyword-face)
+      (ernest--receiving-matcher 0 'font-lock-keyword-face)
       (,(regexp-opt ernest-constants 'symbols) . 'font-lock-constant-face)
       ;; a qualified name: every uppercase segment is a namespace or a type
       (,(concat "\\_<" upper "\\(?:\\." upper "\\)*") . 'font-lock-type-face)
@@ -417,12 +462,16 @@ on a line of its own where it does not fit beside them (report §11.6)."
           open)))))
 
 (defun ernest--operator-line-p ()
-  "Whether this line opens with an operator that carries the line above on."
+  "Whether this line opens with an operator that carries the line above on.
+A `receiving' carries a signature on only after a type, and is a name
+elsewhere (report §2.4)."
   (save-excursion
     (back-to-indentation)
     (and (looking-at-p ernest--continuation-re)
          (not (ernest--clause-bar-p))
-         (not (ernest--after-separator-p)))))
+         (not (ernest--after-separator-p))
+         (or (not (looking-at-p "receiving\\_>"))
+             (ernest--receiving-p (point))))))
 
 (defun ernest--continues-p ()
   "Whether this line carries the line above on rather than starting something.
@@ -443,9 +492,13 @@ logical line, one step in."
 
 (defun ernest--declaration-p ()
   "Whether point, at a line's first token, opens a declaration.
-`fn' before a bracket opens a lambda, not a declaration."
+`fn' before a bracket opens a lambda, not a declaration, and `type'
+alone opens one only before a type's name or `alias', being a name
+elsewhere (report §2.4)."
   (and (looking-at-p ernest--declaration-re)
-       (not (looking-at-p "fn[ \t]*("))))
+       (not (looking-at-p "fn[ \t]*("))
+       (or (not (looking-at-p "type\\_>"))
+           (looking-at-p "type[ \t]+\\(?:alias\\_>\\|[A-Z]\\)"))))
 
 (defun ernest--anchor-base (&optional carried open)
   "The base column of the logical line point is on.

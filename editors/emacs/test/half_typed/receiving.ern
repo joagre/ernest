@@ -1,0 +1,6 @@
+fn size(type : Int, receiving : Bool) : Int =
+    match type {
+        0 when
+        receiving -> 1
+      | _ ->
+            type

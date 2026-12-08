@@ -9007,7 +9007,10 @@ a_capital_local_test() ->
     ?assertEqual(undefined, Help("fn f(total : Int) : Int = Total(1)\n")),
     ?assertEqual(undefined, Help("fn f(x : Optional(Int)) : Int ="
                                  " match x { Some(Total) -> 1 | None -> 0 }\n")),
-    ?assertEqual(undefined, Help("fn f(Type : Int) : Int = 1\n")),
+    ?assertEqual(undefined, Help("fn f(When : Int) : Int = 1\n")),
+    %% report §2.4: `type` is a name outside a declaration's start
+    ?assertEqual("a value's name begins with a lowercase letter, `type`",
+                 Help("fn f(Type : Int) : Int = 1\n")),
     ?assertEqual("a value's name begins with a lowercase letter, `size`",
                  Help("fn f(Size : Int) : Int = 1\n")),
     ?assertEqual("a value's name begins with a lowercase letter, `timeout`",

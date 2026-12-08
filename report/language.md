@@ -131,18 +131,19 @@ A qualified name is a sequence of uppercase-starting segments followed by a fina
 
 ### 2.4 Reserved words
 
-Eighteen, grouped by role:
+Thirteen words are reserved. Eight more are words only at the places below, and are identifiers everywhere else.
 
-| Role                 | Words                                                  |
-|----------------------|--------------------------------------------------------|
-| Types                | `type`, `abstract`, `receiving`, `foreign`             |
-| Pattern matching     | `match`, `when`, `receive`, `after`, `as`, `or`        |
-| Control flow         | `if`, `then`, `else`                                   |
-| Bindings             | `fn`, `let`                                            |
-| Visibility           | `export`                                               |
-| Literals             | `true`, `false`                                        |
+| Role             | Reserved                                        | Read by position                                                     |
+|------------------|-------------------------------------------------|----------------------------------------------------------------------|
+| Declarations     | `fn`, `let`                                     | `type`, `alias`, `abstract`, `foreign`, `export`, `derives`, `needs` |
+| Types            |                                                 | `receiving`                                                          |
+| Pattern matching | `match`, `when`, `receive`, `after`, `as`, `or` |                                                                      |
+| Control flow     | `if`, `then`, `else`                            |                                                                      |
+| Literals         | `true`, `false`                                 |                                                                      |
 
-`needs`, `derives` and `alias` are words of Appendix A read by position, as a bitstring's specifiers are (§5.11), and identifiers everywhere else: `needs` after a `fn` declaration's parameters or result type (§4.9), `derives` after a type declaration's last constructor (§3.5), and `alias` after `type` (§3.12). So are `compare`, `equality`, `negate` and `show`, identifiers everywhere else: `compare` and `equality` after `derives`; `compare` and `negate` after the dot of a member's declared name, `fn Coin.compare` (§4.5); and `compare`, `negate` and `show` after the dot of a requirement's member, `needs a.show` (§4.9).
+`type`, `abstract`, `foreign` and `export` are read among the words that begin a top-level declaration, before its name (§4); `alias` after `type` (§3.12); `derives` after a type declaration's last constructor (§3.5); `needs` after a `fn` declaration's parameters or result type (§4.9); and `receiving` after a function type's result (§3.4).
+
+Some names have a meaning at a place, and each is an identifier everywhere else: `compare` and `equality` after `derives`; `compare` and `negate` after the dot of a member's declared name, `fn Coin.compare` (§4.5); `compare`, `negate` and `show` after the dot of a requirement's member, `needs a.show` (§4.9); and the specifiers `size`, `bytes`, `int`, `float`, `utf8`, `utf16`, `utf32`, `big`, `little`, `signed` and `unsigned` after a bitstring segment's `:` or `-` (§5.11).
 
 ### 2.5 Literals
 
@@ -1420,7 +1421,7 @@ FieldPat    = ident "=" Pattern | "=" ident .
 
 `binop`, `userop`, and `literal` are defined in §2, along with the other lexical categories; `binop` precedence follows the table there. Every nonterminal is decided by its first token, or by the later token this paragraph names: `let` begins a binding, `fn` a declaration or lambda (an identifier or type name after `fn` makes it a declaration, `(` a lambda), `type` a `TypeDecl` or an `AliasDecl` (`alias` after it makes an alias), `{` a block, `[` a list, `#(` a tuple, `(` a call or a parenthesized expression or pattern, `<<` a bitstring.
 
-After a primary, `.` and an `ident` select a field (§3.5): a lowercase first segment is a value, so `s.upper` selects, while an uppercase one begins a `QName`, `Net.Http.parse`. An `ident`, `.` and `compare` or `negate`, `a.compare`, parse as a selection, which selects nothing where §3.5 says. The expression after `..` in `Fields` names a namespace where §5.6 says so, and the parser reads one form. In a qualified name, of a value in `QName`, of a type in `TypeAtom`, or of a constructor in `AtomPat`, after each uppercase token the next token decides: `.` continues the qualification, and otherwise the segment is final. In `QName` a final `ident` names a function or a value, and a `conname` a constructor.
+After a primary, `.` and an `ident` select a field (§3.5): a lowercase first segment is a value, so `s.upper` selects, while an uppercase one begins a `QName`, `Net.Http.parse`. An `ident`, `.` and `compare` or `negate`, `a.compare`, parse as a selection, which selects nothing where §3.5 says. The expression after `..` in `Fields` names a namespace where §5.6 says so, and the parser reads one form. In a qualified name, of a value in `QName`, of a type in `TypeAtom`, or of a constructor in `AtomPat`, after each uppercase token the next token decides: `.` continues the qualification, and otherwise the segment is final. In `QName` a final `ident` names a function or a value, and a `conname` a constructor. The token after a `.` stands on the `.`'s line, and one on a later line is refused (§11.5).
 
 A constructor's fields are positional or named by whether `=` or `:` follows the first identifier, or `=` stands before it. When a constructor name is immediately followed by a parenthesized constructor argument, one expression or fields, the parser consumes that argument in the constructor branch of `QName`; a single-positional construction has the semantics of calling the constructor's function value. Empty parentheses after a constructor name, or two expressions or more, are a call of its value (§5.6). `conname` and `typename` are one token class; which one a segment is follows from its position. A `Constructor` that lists more than one `Type` parses, and §3.1 or §3.5 refuses it. An `AbstractDecl` whose `TypeDecl` has no `=` parses, and §4.4 refuses it. A constructor pattern that lists more than one `Pattern` parses, and §5.10 refuses it.
 

@@ -35,6 +35,27 @@ no_constructor_page_test() ->
                   <<"```ernest\nMap(k=, v)\n```">>, <<"```ernest\ntype Never\n```">>]],
     ?assertEqual(nomatch, binary:match(Prelude, <<"type Int">>)).
 
+%% report §11.4, §2.4: a function, a binding and a field named by a word
+%% read by its position have their entries as any other name has, the
+%% words at their places in each signature
+words_read_by_position_page_test() ->
+    Source = "/// An event.\nexport type Event = Event(type : String)\n\n"
+             "/// Its type.\nexport fn type(export : Event) : String = export.type\n\n"
+             "/// Applies.\nexport fn receiving(f : (Int) -> Int receiving m, foreign : Int) : Int"
+             " receiving m = f(foreign)\n\n"
+             "/// A value.\nexport let abstract = 3\n",
+    {ok, Typed, Interface, Env} = ern_typecheck:check_string(['M'], Source),
+    {ok, _, Beam} = ern_compile:compile(['M'], Typed, Interface, Env),
+    [begin
+         {ok, Page} = ern_page:declaration(Beam, Name, entry),
+         ?assertMatch({_, _}, binary:match(unicode:characters_to_binary(Page), Block))
+     end || {Name, Block} <- [{<<"Event">>, <<"type Event = Event(type : String)">>},
+                              {<<"type">>, <<"M.type(export : Event) : String">>},
+                              {<<"receiving">>,
+                               <<"M.receiving(f : (Int) -> Int receiving m, foreign : Int) : Int"
+                                 " receiving m">>},
+                              {<<"abstract">>, <<"M.abstract : Int">>}]].
+
 %% report §11.4, §3.12: an alias's code block is the alias whole, an alias
 %% its body names written as its expansion
 alias_page_test() ->

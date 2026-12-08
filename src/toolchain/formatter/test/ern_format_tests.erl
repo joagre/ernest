@@ -582,6 +582,44 @@ nested_clauses_test() ->
            "      | B -> 2",
            "    })"]).
 
+%% report §2.4, §11.6: `type`, `export`, `abstract`, `foreign` and
+%% `receiving` are laid out at their places as the words they are there,
+%% and as names everywhere else
+words_read_by_position_test() ->
+    laid_as(["export abstract type Event(type) = Event(type : type, export : Int)",
+             "",
+             "export foreign type Pid",
+             "",
+             "foreign fn self() : Pid =",
+             "    \"erlang:self/0\"",
+             "",
+             "type alias Pair(receiving) = #(receiving, receiving)",
+             "",
+             "let abstract = 3",
+             "",
+             "fn type(foreign : (Int) -> Int receiving m) : Int receiving m =",
+             "    foreign(abstract)",
+             "",
+             "fn kind(e : Event(String)) : String =",
+             "    match e {",
+             "        Event(type = t, =export) -> t",
+             "    }",
+             "",
+             "fn made(type : String) : Event(String) = {",
+             "    let receiving = Event(=type, export = 1);",
+             "    let foreign = receiving.type;",
+             "    Event(type = \"\\{foreign}\", export = receiving.export)",
+             "}"],
+            ["export   abstract type Event(type)=Event(type:type,export:Int)",
+             "export foreign   type Pid",
+             "foreign fn self():Pid=\"erlang:self/0\"",
+             "type   alias Pair(receiving)=#(receiving,receiving)",
+             "let abstract=3",
+             "fn type(foreign:(Int)->Int receiving m):Int   receiving m=foreign(abstract)",
+             "fn kind(e:Event(String)):String=match e{Event(type=t,=export)->t}",
+             "fn made(type:String):Event(String)={let receiving=Event(=type,export=1);",
+             "let foreign=receiving.type;Event(type=\"\\{foreign}\",export=receiving.export)}"]).
+
 %% report §11.6, §3.12: an alias's body after its `=` stays on its line
 %% when it fits, and otherwise begins the next line, a step in; one space
 %% stands between the words of its head, and an abstract one is kept as

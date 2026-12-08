@@ -9,13 +9,16 @@
 -module(ern_parser).
 
 -export([parse/1, parse_string/1, parse_string/2, parse_expr/1, parse_expr/2, parse_statement/1,
-         parse_statement/2, parse_type/1, fenced/1, line_count/1, pattern_text/1]).
+         parse_statement/2, parse_type/1, fenced/1, line_count/1, continues_name/1,
+         pattern_text/1]).
 
 -include_lib("parser/include/ern_ast.hrl").
 -include_lib("parser/include/ern_fence.hrl").
 -include_lib("shared/include/ern_diagnostic.hrl").
 
--define(DECLARATION_START, [export, type, abstract, fn, 'let', foreign]).
+%% Report §2.4: the words a top-level declaration begins with that are read
+%% by their position, identifiers everywhere else.
+-define(DECLARATION_WORDS, [export, type, abstract, foreign]).
 -define(SPECS, [bytes, int, float, utf8, utf16, utf32, big, little, signed, unsigned]).
 
 -spec parse([ern_lexer:token()]) -> {ok, [tuple()]} | {error, ern_diagnostic:diagnostic()}.
@@ -269,9 +272,10 @@ doc_end({Line, _, _, _}, Text) ->
 %% constructor or a field; anywhere else it documents nothing and is an
 %% error. InType is true inside a type or abstract type declaration, where
 %% no expression can occur. Depth counts the open brackets, so that only a
-%% declaration keyword outside every bracket is top-level, or ends a type.
-%% The brackets counted are those inside which a declaration's word or a
-%% documented part stands in a module that parses: a block's braces, whose
+%% declaration's word outside every bracket is top-level, or ends a type;
+%% `type` begins a type's declaration only before a token that may follow
+%% it in one (report §2.4). The brackets counted are those inside which a
+%% declaration's word or a documented part stands: a block's braces, whose
 %% `let` and `fn` declare nothing at the top level, and the parentheses of
 %% a type's parameters, its fields and a tuple type, whose type names are
 %% no constructors; no such word stands directly inside a list's brackets
@@ -297,11 +301,13 @@ check_docs_attached([{doc, Position, Text}, Next | Rest], InType, Depth) ->
 check_docs_attached([Token | Rest], InType, Depth) ->
     {InType1, Depth1} =
         case ern_lexer:symbol(Token) of
-            type -> {true, Depth};
             Symbol when Symbol =:= '('; Symbol =:= '#('; Symbol =:= '{' -> {InType, Depth + 1};
             Symbol when Symbol =:= ')'; Symbol =:= '}' -> {InType, Depth - 1};
-            Symbol when Depth =:= 0 ->
-                {InType andalso not lists:member(Symbol, ?DECLARATION_START), Depth};
+            _ when Depth =:= 0 ->
+                {is_type_head([Token | Rest])
+                 orelse (InType andalso not is_declaration_head([Token | Rest])
+                         andalso not lists:member(ern_lexer:symbol(Token), [fn, 'let'])),
+                 Depth};
             _ -> {InType, Depth}
         end,
     check_docs_attached(Rest, InType1, Depth1);
@@ -346,9 +352,40 @@ earlier_error(Tokens, {AboveLine, AboveColumn, _}, DocDiagnostic) ->
         throw:{parse_error, _} -> DocDiagnostic
     end.
 
-%% `fn` before a bracket opens a lambda, not a declaration.
+%% `fn` before a bracket opens a lambda, not a declaration. Report §2.4: a
+%% word a declaration begins with, read by its position, begins one
+%% directly under a doc block at the top level, whatever follows it, as it
+%% does at a declaration's place (declaration/2), so that the declaration
+%% is refused where it is wrong.
 is_declaration_start({fn, _}, [{'(', _} | _]) -> false;
-is_declaration_start(Token, _) -> lists:member(ern_lexer:symbol(Token), ?DECLARATION_START).
+is_declaration_start({ident, _, Word}, _) -> lists:member(Word, ?DECLARATION_WORDS);
+is_declaration_start(Token, _) -> lists:member(ern_lexer:symbol(Token), [fn, 'let']).
+
+%% Report §2.4, Appendix A: whether Tokens begin with a word a
+%% declaration begins with that is read by its position, `type`,
+%% `export`, `abstract` or `foreign`, and a token that may follow that
+%% word in a declaration, as in `type Point`.
+is_declaration_head([{ident, _, type} | _] = Tokens) ->
+    is_type_head(Tokens);
+is_declaration_head([{ident, _, export}, Next | _]) ->
+    case Next of
+        {ident, _, Word} -> lists:member(Word, [type, abstract, foreign]);
+        _ -> lists:member(ern_lexer:symbol(Next), [fn, 'let'])
+    end;
+is_declaration_head([{ident, _, abstract}, {ident, _, type} | _]) ->
+    true;
+is_declaration_head([{ident, _, foreign}, {ident, _, type} | _]) ->
+    true;
+is_declaration_head([{ident, _, foreign}, {fn, _} | _]) ->
+    true;
+is_declaration_head(_) ->
+    false.
+
+%% Appendix A's TypeDecl and AliasDecl: `type` before a type name or
+%% `alias`.
+is_type_head([{ident, _, type}, {typename, _, _} | _]) -> true;
+is_type_head([{ident, _, type}, {ident, _, alias} | _]) -> true;
+is_type_head(_) -> false.
 
 %%
 %% Program and declarations
@@ -372,19 +409,21 @@ ended(#binding{expr = Expr}) -> Expr;
 ended(#fn_declaration{body = Body}) -> Body;
 ended(Expr) -> Expr.
 
-%% Ended is the expression the declaration before ends in, or none.
+%% Ended is the expression the declaration before ends in, or none. Report
+%% §2.4: `export`, `type`, `abstract` and `foreign` are read here by their
+%% position, at a declaration's place, whatever follows them.
 declaration(Tokens, Ended) ->
     {Doc, Tokens1} = doc(Tokens),
     {Export, Tokens2} = case Tokens1 of
-                            [{export, _} | Rest] -> {true, Rest};
+                            [{ident, _, export} | Rest] -> {true, Rest};
                             _ -> {false, Tokens1}
                         end,
     case Tokens2 of
-        [{type, _} | _] -> type_declaration(Tokens2, Doc, Export);
-        [{abstract, _} | _] -> abstract_declaration(Tokens2, Doc, Export);
+        [{ident, _, type} | _] -> type_declaration(Tokens2, Doc, Export);
+        [{ident, _, abstract} | _] -> abstract_declaration(Tokens2, Doc, Export);
         [{fn, _} | _] -> fn_declaration(Tokens2, Doc, Export);
         [{'let', _} | _] -> let_declaration(Tokens2, Doc, Export);
-        [{foreign, _} | _] -> foreign_declaration(Tokens2, Doc, Export);
+        [{ident, _, foreign} | _] -> foreign_declaration(Tokens2, Doc, Export);
         [{'<-', _} = Token | _] ->
             expected_instead("a declaration", Token);
         [Token | _] ->
@@ -447,9 +486,9 @@ doc(Tokens) -> {undefined, Tokens}.
 %% Report §3.5, Appendix A's TypeDecl: without `=` the type has no
 %% constructor, and its declaration ends after its parameters. `alias`
 %% after `type` makes an alias (§2.4, §3.12).
-type_declaration([{type, Position}, {ident, _, alias} | Rest], Doc, Export) ->
+type_declaration([{ident, Position, type}, {ident, _, alias} | Rest], Doc, Export) ->
     alias_declaration(Position, Rest, Doc, Export);
-type_declaration([{type, Position} | Rest], Doc, Export) ->
+type_declaration([{ident, Position, type} | Rest], Doc, Export) ->
     {Name, Rest1} = expect_typename(Rest),
     NameSpan = ern_diagnostic:span(span_through(ern_lexer:position(hd(Rest)), Rest, Rest1)),
     {Parameters, Rest2} = optional_typevars(Rest1),
@@ -599,9 +638,10 @@ field_type(Tokens) ->
     unmarked(Type, Rest),
     {Type, Rest}.
 
-abstract_declaration([{abstract, Position} | Rest], Doc, Export) ->
+abstract_declaration([{ident, Position, abstract} | Rest], Doc, Export) ->
     {TypeDeclaration, Rest1} = case Rest of
-                                   [{type, _} | _] -> type_declaration(Rest, undefined, false);
+                                   [{ident, _, type} | _] ->
+                                       type_declaration(Rest, undefined, false);
                                    [Token | _] -> fail(ern_lexer:position(Token),
                                                        "expected `type` after `abstract`")
                                end,
@@ -631,7 +671,8 @@ optional_requirement(Tokens) ->
 
 %% Appendix A's Need, the member a requirement names: a type variable, `.`,
 %% and compare, negate, an operator or show (report §4.9, §4.8, E.1).
-member([{ident, Position, Variable}, {'.', _}, {ident, NamePosition, Name} | Rest]) ->
+member([{ident, Position, Variable}, {'.', _}, {ident, NamePosition, Name} = Token | Rest]) ->
+    on_dot_line(Token, "expected " ++ members_text(requirement) ++ " after `.`"),
     %% report §11.5: the error covers the member as written, `a.zero`
     {Line, Column, _, _} = Position,
     {_, _, End, _} = NamePosition,
@@ -640,11 +681,12 @@ member([{ident, Position, Variable}, {'.', _}, {ident, NamePosition, Name} | Res
     lists:member(Name, [compare, negate, show]) orelse fail({Line, Column, End}, Unnamed),
     spanned({#member{span = Position, member_of = Variable, name = Name}, Rest});
 member([{ident, Position, Variable}, {'.', _}, Token | Rest]) ->
+    Expected = "expected " ++ members_text(requirement) ++ " after `.`",
+    on_dot_line(Token, Expected),
     %% report §2.6: the message names the six operators that may be
     %% members, since `<` is an operator too
     is_userop(Token)
-        orelse fail(ern_lexer:position(Token), "expected " ++ members_text(requirement)
-                                               ++ " after `.` instead of " ++ describe(Token)),
+        orelse fail(ern_lexer:position(Token), Expected ++ " instead of " ++ describe(Token)),
     spanned({#member{span = Position, member_of = Variable,
                      name = ern_lexer:symbol(Token)}, Rest});
 member([{ident, _, Variable}, Token | _]) ->
@@ -660,7 +702,8 @@ member([Token | _]) ->
 %% operand's type; a type's other operations are functions of its module.
 declaration_name([{ident, _, Name} | Rest]) ->
     {undefined, Name, Rest};
-declaration_name([{typename, _, MemberOf}, {'.', _}, {ident, Position, Name} | Rest]) ->
+declaration_name([{typename, _, MemberOf}, {'.', _}, {ident, Position, Name} = Token | Rest]) ->
+    on_dot_line(Token, "expected " ++ members_text(declaration) ++ " after `.`"),
     NoMember = atom_to_list(Name) ++ " cannot be a member of " ++ atom_to_list(MemberOf)
                ++ ": a member is " ++ members_text(declaration),
     Help = "a type's other operations are functions of its module: write `fn "
@@ -668,11 +711,12 @@ declaration_name([{typename, _, MemberOf}, {'.', _}, {ident, Position, Name} | R
     lists:member(Name, [compare, negate]) orelse fail(Position, NoMember, Help),
     {MemberOf, Name, Rest};
 declaration_name([{typename, _, MemberOf}, {'.', _}, Token | Rest]) ->
+    Expected = "expected " ++ members_text(declaration) ++ " after `.`",
+    on_dot_line(Token, Expected),
     %% report §2.6: the message names the six operators that may be
     %% members, since `<` is an operator too
     is_userop(Token)
-        orelse fail(ern_lexer:position(Token), "expected " ++ members_text(declaration)
-                                               ++ " after `.` instead of " ++ describe(Token)),
+        orelse fail(ern_lexer:position(Token), Expected ++ " instead of " ++ describe(Token)),
     {MemberOf, ern_lexer:symbol(Token), Rest};
 declaration_name([{typename, _, _} = Token | _]) ->
     fail(ern_lexer:position(Token), "expected a name instead of " ++ describe(Token),
@@ -683,8 +727,9 @@ declaration_name([Token | _]) ->
 %% Report §4.5, §4.6, Appendix A's LetDecl: a `let` declares no member.
 let_name([{ident, _, Name} | Rest]) ->
     {Name, Rest};
-let_name([{typename, Position, MemberOf}, {'.', _}, {ident, _, Name} | _])
+let_name([{typename, Position, MemberOf}, {'.', _}, {ident, _, Name} = Token | _])
   when Name =/= compare, Name =/= negate ->
+    on_dot_line(Token, "expected a name after `.`"),
     fail(Position, "a `let` declares no member of " ++ atom_to_list(MemberOf),
          "a type's values are named in its module, as its functions are:"
          " write `let " ++ atom_to_list(Name) ++ "`");
@@ -758,15 +803,17 @@ mark_span({Line, Column, _}, {_, _, End, _}) ->
 %% or a requirement's `needs`, ends no type the grammar derives, so it is
 %% refused over the variable and its mark, in the words of a foreign
 %% function's result under `result` and of any other annotation under
-%% `plain`. A `needs` is a requirement's where a name follows it, and an
-%% expression's, a body that names `needs`, where none does.
+%% `plain`. Report §2.4: a `needs` is a requirement's where a member
+%% follows it, `needs a.show`, and a `receiving` a function's where a type
+%% follows it and the annotation's end after that type; either is an
+%% expression's, a body that names it, where not.
 unmarked_before_body({#t_var{span = Span, name = Name},
                       [{'=', MarkPosition}, Next | Rest]} = Parsed, Marks) ->
     IsMark = case {Next, Rest} of
                  {{'=', _}, _} -> true;
-                 {{receiving, _}, _} -> true;
+                 {{ident, _, receiving}, _} -> is_annotation_ended(type_or_none(Rest, Marks));
                  {{'<-', _}, _} -> true;
-                 {{ident, _, needs}, [{ident, _, _} | _]} -> true;
+                 {{ident, _, needs}, [{ident, _, _}, {'.', _} | _]} -> true;
                  _ -> false
              end,
     case IsMark of
@@ -775,6 +822,20 @@ unmarked_before_body({#t_var{span = Span, name = Name},
     end;
 unmarked_before_body(Parsed, _) ->
     Parsed.
+
+%% The type at the start of Tokens and the rest, or none where no type
+%% begins there.
+type_or_none(Tokens, Marks) ->
+    try type(Tokens, Marks)
+    catch throw:{parse_error, _} -> none
+    end.
+
+%% Whether what follows a type ends an annotation: a body's or a binding's
+%% `=`, a binding's `<-` or a requirement's `needs`.
+is_annotation_ended({_, [{'=', _} | _]}) -> true;
+is_annotation_ended({_, [{'<-', _} | _]}) -> true;
+is_annotation_ended({_, [{ident, _, needs} | _]}) -> true;
+is_annotation_ended(_) -> false.
 
 %% Report §4.5, Appendix A's Return: a result annotation is written `: T`,
 %% as a parameter's is. Marks is `result` in a foreign function and `plain`
@@ -790,7 +851,7 @@ optional_result_type([{'->', Position} | _], _Marks) ->
 optional_result_type([{':', _} | Rest], Marks) ->
     {Type, Rest1} = unmarked_before_body(type(Rest, Marks), Marks),
     case Rest1 of
-        [{receiving, Position} | Rest2] ->
+        [{ident, Position, receiving} | Rest2] ->
             %% Appendix A: a function type's `receiving` is its own, so the
             %% function's mailbox type after one is written around the type
             %% in parentheses, the one spelling (principle 2)
@@ -832,7 +893,7 @@ let_declaration([{'let', Position} | Rest], Doc, Export) ->
                               annotation = Annotation, body = Body},
              Rest4}).
 
-foreign_declaration([{foreign, Position}, {type, _} | Rest], Doc, Export) ->
+foreign_declaration([{ident, Position, foreign}, {ident, _, type} | Rest], Doc, Export) ->
     {Name, Rest1} = expect_typename(Rest),
     NameSpan = ern_diagnostic:span(span_through(ern_lexer:position(hd(Rest)), Rest, Rest1)),
     {Parameters, Rest2} = case Rest1 of
@@ -848,7 +909,7 @@ foreign_declaration([{foreign, Position}, {type, _} | Rest], Doc, Export) ->
                                        equality = [Equality || {_, _, Equality} <- Parameters],
                                        name_span = NameSpan},
              Rest2});
-foreign_declaration([{foreign, Position}, {fn, _} | Rest], Doc, Export) ->
+foreign_declaration([{ident, Position, foreign}, {fn, _} | Rest], Doc, Export) ->
     {MemberOf, Name, Rest1} = declaration_name(Rest),
     NameSpan = ern_diagnostic:span(span_through(ern_lexer:position(hd(Rest)), Rest, Rest1)),
     Rest2 = expect(Rest1, '('),
@@ -878,7 +939,7 @@ foreign_declaration([{foreign, Position}, {fn, _} | Rest], Doc, Export) ->
             fail(ern_lexer:position(Token),
                  "expected the implementation name as a string instead of " ++ describe(Token))
     end;
-foreign_declaration([{foreign, _}, Token | _], _Doc, _Export) ->
+foreign_declaration([{ident, _, foreign}, Token | _], _Doc, _Export) ->
     fail(ern_lexer:position(Token),
          "expected `type` or `fn` after `foreign` instead of " ++ describe(Token)).
 
@@ -972,7 +1033,7 @@ listed_type(Tokens, Marks) ->
 parenthesized(Position, Params, [{'->', _} | Rest], Marks) ->
     {ResultType, Rest1} = type(Rest, Marks),
     case Rest1 of
-        [{receiving, ReceivingPosition} | Rest2] ->
+        [{ident, ReceivingPosition, receiving} | Rest2] ->
             not is_bare_effectful_function(ResultType) orelse
                 fail(ReceivingPosition, "a second `receiving` after a function type's own",
                      "write the function's mailbox type after its result in parentheses,"
@@ -1020,11 +1081,14 @@ parenthesized(_, _, [Token | _], _Marks) ->
 qualified([{typename, _, First} | Rest]) ->
     qualified(Rest, [], First).
 
-qualified([{'.', _}, {typename, _, Next} | Rest], Namespace, Current) ->
+qualified([{'.', _}, {typename, _, Next} = Token | Rest], Namespace, Current) ->
+    on_dot_line(Token, "expected a name after `.`"),
     qualified(Rest, Namespace ++ [Current], Next);
-qualified([{'.', _}, {ident, _, Name} | Rest], Namespace, Current) ->
+qualified([{'.', _}, {ident, _, Name} = Token | Rest], Namespace, Current) ->
+    on_dot_line(Token, "expected a name after `.`"),
     {{value, Namespace ++ [Current], Name}, Rest};
 qualified([{'.', _}, Token | Rest], Namespace, Current) ->
+    on_dot_line(Token, "expected a name after `.`"),
     %% report §11.5: a `.` before a `}`, the end of the input or a later
     %% line ended a statement
     Help = case is_after_closing_dot(Token) of
@@ -1095,15 +1159,21 @@ expr(Tokens, Place) ->
     {Expr, Rest}.
 
 %% `f x` where `f(x)` was meant: an operand directly after an expression,
-%% with the help it has there (report §11.5).
+%% with the help it has there (report §11.5). Report §2.4: `export`,
+%% `type`, `abstract` and `foreign` after an expression end it, since no
+%% name continues one, and begin the next declaration where one may stand
+%% (declaration/2), or are refused by what stands there.
 refuse_juxtaposition(After, [Token | _] = Tokens) ->
-    case is_operand(Token) of
+    case is_operand(Token) andalso not is_declaration_word(Token) of
         true ->
             fail(ern_lexer:position(Token), describe(Token) ++ " cannot follow an expression",
                  after_expression_help(After, Tokens));
         false ->
             ok
     end.
+
+is_declaration_word({ident, _, Word}) -> lists:member(Word, ?DECLARATION_WORDS);
+is_declaration_word(_) -> false.
 
 %% A name, a type name or a literal.
 is_operand(Token) ->
@@ -1255,6 +1325,14 @@ binexpr_loop(Left, [{Operator, Position} | Rest] = Tokens, Min) ->
 binexpr_loop(Left, Tokens, _Min) ->
     {Left, Tokens}.
 
+%% Report §11.2's **Inputs**: whether Token can continue an expression
+%% that begins with a name: a call's `(`, a selection's `.` or a binary
+%% operator (calls/2, binexpr_loop/3).
+-spec continues_name(ern_lexer:token()) -> boolean().
+continues_name(Token) ->
+    Symbol = ern_lexer:symbol(Token),
+    Symbol =:= '(' orelse Symbol =:= '.' orelse precedence(Symbol) =/= none.
+
 precedence('*') -> {7, left};
 precedence('/') -> {7, left};
 precedence('%') -> {7, left};
@@ -1314,7 +1392,8 @@ calls(Callee, [{'(', _} | Rest]) ->
     {Call, Rest2} = spanned({#e_call{span = ern_ast:span(Callee), callee = Callee, args = Args},
                              Closed}),
     calls(Call, Rest2);
-calls(Expr, [{'.', _}, {ident, FieldPosition, Field} | Rest]) ->
+calls(Expr, [{'.', _}, {ident, FieldPosition, Field} = Token | Rest]) ->
+    on_dot_line(Token, "expected a field's name"),
     %% report §3.5: a field selected from the value before it
     Unspanned = #e_selection{span = ern_ast:span(Expr), expr = Expr, field = Field,
                              field_span = ern_diagnostic:span(FieldPosition)},
@@ -1326,6 +1405,7 @@ calls(Expr, [{'.', _}, Token | _] = Tokens) ->
     %% field's name stands names nothing; report §11.5: a `}`, the end of
     %% the input and a later line's first token after the `.` end a
     %% statement with a `.`, as Erlang ends a form
+    on_dot_line(Token, "expected a field's name"),
     case {is_userop(Token), reserved_word(Token), is_after_closing_dot(Token)} of
         {true, _, _} -> member_after(Expr, Token);
         {false, _, true} ->
@@ -1364,6 +1444,17 @@ is_after_closing_dot(Token) -> is_first_of_line(Token).
 is_first_of_line(Token) ->
     {Line, _, _, {PreviousLine, _}} = ern_lexer:position(Token),
     Line > PreviousLine.
+
+%% Report Appendix A, §11.5: the token after a `.` stands on the `.`'s
+%% line, and one on a later line is refused at it, Expected saying what
+%% stands after the `.` there, with the help for a statement ended with a
+%% `.`; a comment between them, which is no token, does not join them.
+on_dot_line({eof, _}, _Expected) ->
+    ok;
+on_dot_line(Token, Expected) ->
+    is_first_of_line(Token)
+        andalso fail(ern_lexer:position(Token), instead(Expected, Token), closing_dot_help()),
+    ok.
 
 closing_dot_help() ->
     "nothing ends with `.`, and statements are separated by `;`".
@@ -1680,6 +1771,7 @@ path_segments([{'.', _} | Rest], update, #expected_field{namespace = Namespace,
                                                          constructor_name = Name} = Expected,
               SoFar) ->
     Typed = Expected#expected_field{segments = lists:reverse(SoFar)},
+    on_dot_line(hd(Rest), "expected a field's name"),
     ParseSegment = fun() -> tagging(Typed, fun() -> expect_ident_position(Rest) end) end,
     {Segment, _, Rest1} = within(Namespace, Name, none, ParseSegment),
     path_segments(Rest1, update, Expected, [Segment | SoFar]);

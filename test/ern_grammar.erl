@@ -40,14 +40,16 @@ read_blocks() ->
 prose() ->
     lists:last(string:split(appendix(), "```", all)).
 
-%% §2.4's reserved words, every word its table quotes.
+%% §2.4's reserved words, every word its table quotes in its Reserved
+%% column, the second; the words its third column reads by position are
+%% identifiers.
 -spec reserved() -> [string()].
 reserved() ->
     [_, FromSection] = string:split(language(), "### 2.4 Reserved words"),
     [Section | _] = string:split(FromSection, "### 2.5"),
     Rows = [Line || Line <- string:split(Section, "\n", all), lists:prefix("|", Line)],
-    [Word || Row <- Rows, {Index, Word} <- lists:enumerate(string:split(Row, "`", all)),
-             Index rem 2 =:= 0].
+    [Word || Row <- Rows, [_, _, Cell | _] <- [string:split(Row, "|", all)],
+             {Index, Word} <- lists:enumerate(string:split(Cell, "`", all)), Index rem 2 =:= 0].
 
 %% The nonterminals an expression names.
 -spec nonterminals(expression()) -> [atom()].

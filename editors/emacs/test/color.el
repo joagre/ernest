@@ -36,6 +36,12 @@ export abstract type Name = Name(String) derives equality
 fn largest(list : List(a)) : Optional(a) needs a.compare = List.last(list)
 export type Quiet
 export type alias Pair(a) = #(a, a)
+export foreign type Pid
+foreign fn self() : Pid = \"erlang:self/0\"
+export let answer = 42
+fn call(f : (Int) -> Int receiving m) : Int receiving m = f(1)
+type Event = Event(type : String, receiving : Int, export : Int, abstract : Int, foreign : Int)
+fn named(type : Int, x : receiving) : receiving = if type > 0 then receiving else x
 "
   "A buffer holding one of everything the keywords claim to paint.")
 
@@ -89,6 +95,25 @@ export type alias Pair(a) = #(a, a)
   (ernest-color-painted "alias Pair" 'font-lock-keyword-face)
   (ernest-color-painted "Pair(a)" 'font-lock-type-face)
   (ernest-color-painted "alias :" nil)
+  ;; `type', `abstract', `foreign', `export' and `receiving' are words
+  ;; only where they stand (report §2.4), and names everywhere else
+  (ernest-color-painted "abstract type" 'font-lock-keyword-face)
+  (ernest-color-painted "export foreign" 'font-lock-keyword-face)
+  (ernest-color-painted "foreign type Pid" 'font-lock-keyword-face)
+  (ernest-color-painted "type Pid" 'font-lock-keyword-face)
+  (ernest-color-painted "foreign fn self" 'font-lock-keyword-face)
+  (ernest-color-painted "export let" 'font-lock-keyword-face)
+  (ernest-color-painted "receiving m)" 'font-lock-keyword-face)
+  (ernest-color-painted "receiving m =" 'font-lock-keyword-face)
+  (ernest-color-painted "type : String" nil)
+  (ernest-color-painted "receiving : Int" nil)
+  (ernest-color-painted "export : Int" nil)
+  (ernest-color-painted "abstract : Int" nil)
+  (ernest-color-painted "foreign : Int" nil)
+  (ernest-color-painted "type > 0" nil)
+  (ernest-color-painted "receiving) :" nil)
+  (ernest-color-painted "receiving =" nil)
+  (ernest-color-painted "receiving else" nil)
   ;; neither the apostrophe in the comment above nor the backslash that
   ;; ends the raw string may leave the rest of the buffer inside a string
   (goto-char (point-min))

@@ -329,6 +329,8 @@ braced(Node, Code) ->
 %% The first pass: a template of the layout, in source order
 %%
 
+%% A token of the kind Symbol; a word read by its position, `type`,
+%% `export` or `derives`, is an `ident` (report §2.4).
 token(Symbol) -> {token, Symbol}.
 token() -> {token, any}.
 space() -> <<" ">>.
@@ -358,7 +360,7 @@ declaration(#abstract_declaration{export = Export,
                                                                   constructors = Constructors,
                                                                   derives = Derives}},
             Code) ->
-    [export(Export), token(abstract), space(), type_declaration(Params, Constructors, Code),
+    [export(Export), token(ident), space(), type_declaration(Params, Constructors, Code),
      derives(Derives)];
 %% Report §11.6: an alias's body after its `=` stays on its line where it
 %% fits, as a `let`'s does; `abstract` before one, which the checker
@@ -368,7 +370,7 @@ declaration(#alias_declaration{export = Export} = Declaration, Code) ->
 declaration(#abstract_declaration{export = Export,
                                   declaration = #alias_declaration{} = Declaration},
             Code) ->
-    [export(Export), token(abstract), space(), alias_declaration(Declaration, Code)];
+    [export(Export), token(ident), space(), alias_declaration(Declaration, Code)];
 declaration(#foreign_type_declaration{export = Export, params = Params, equality = Equality},
             _Code) ->
     ParamsTemplate = case Params of
@@ -377,10 +379,10 @@ declaration(#foreign_type_declaration{export = Export, params = Params, equality
                                       [[token() | [token('=') || Written]]
                                        || {_, Written} <- lists:zip(Params, Equality)], ')')
                      end,
-    [export(Export), token(foreign), space(), token(type), space(), token(), ParamsTemplate];
+    [export(Export), token(ident), space(), token(ident), space(), token(), ParamsTemplate];
 declaration(#foreign_fn_declaration{export = Export, member_of = MemberOf, params = Params,
                                     result_type = ResultType, effect = Effect}, Code) ->
-    [export(Export), token(foreign), space(), token(fn), space(), name(MemberOf),
+    [export(Export), token(ident), space(), token(fn), space(), name(MemberOf),
      head(Params, ResultType, Effect, [], Code), space(), token('='),
      {nest, 4, [hardline, token(string)]}].
 
@@ -389,10 +391,10 @@ alias_declaration(#alias_declaration{params = Params, body = Body}, Code) ->
                          [] -> [];
                          _ -> bracket(token('('), [token() || _ <- Params], ')')
                      end,
-    [token(type), space(), token(ident), space(), token(), ParamsTemplate, space(), token('='),
+    [token(ident), space(), token(ident), space(), token(), ParamsTemplate, space(), token('='),
      {body, type(Body, Code)}].
 
-export(true) -> [token(export), space()];
+export(true) -> [token(ident), space()];
 export(false) -> [].
 
 name(undefined) -> token();
@@ -430,7 +432,7 @@ result_type(ResultType, Effect, Code) ->
     [space(), token('->'), space(), type(ResultType, Code), receiving(Effect, Code)].
 
 receiving(undefined, _Code) -> [];
-receiving(Effect, Code) -> [space(), token(receiving), space(), type(Effect, Code)].
+receiving(Effect, Code) -> [space(), token(ident), space(), type(Effect, Code)].
 
 annotation(undefined, _) -> [];
 annotation(Annotation, Code) -> [space(), token(':'), space(), type(Annotation, Code)].
@@ -455,8 +457,8 @@ type_declaration(Params, Constructors, Code) ->
                          _ -> bracket(token('('), [token() || _ <- Params], ')')
                      end,
     case Constructors of
-        [] -> [token(type), space(), token(), ParamsTemplate];
-        _ -> [token(type), space(), token(), ParamsTemplate, space(), token('='),
+        [] -> [token(ident), space(), token(), ParamsTemplate];
+        _ -> [token(ident), space(), token(), ParamsTemplate, space(), token('='),
               alternatives(Constructors, Code)]
     end.
 

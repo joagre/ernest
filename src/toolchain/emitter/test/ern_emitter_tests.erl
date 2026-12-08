@@ -194,6 +194,47 @@ type_pass_crash_compiled_again_test() ->
                  compile:noenv_forms(Forms, [return_errors])),
     ?assertEqual({ok, <<"#(0, 0)\n">>}, ern_program:run(Text)).
 
+%% report §2.4: a function, a top-level `let`, a record's field, a
+%% parameter, a block's local, a pattern's variable and a type variable
+%% named `type`, `export`, `abstract`, `foreign` or `receiving` compile and
+%% run, each its own host atom or variable
+words_read_by_position_run_test() ->
+    Text = "type Event = Event(type : String, export : Int, abstract : Int, foreign : Int,\n"
+           "                   receiving : Int)\n"
+           "\n"
+           "type Box(receiving) = Box(receiving)\n"
+           "\n"
+           "let abstract = 3\n"
+           "\n"
+           "let foreign = 4\n"
+           "\n"
+           "fn type(export : Int) : Int =\n"
+           "    export + 1\n"
+           "\n"
+           "fn export(type : Box(Int)) : Int =\n"
+           "    match type {\n"
+           "        Box(receiving) -> receiving\n"
+           "    }\n"
+           "\n"
+           "fn receiving(f : (Int) -> Int receiving m, abstract : Int) : Int receiving m =\n"
+           "    f(abstract)\n"
+           "\n"
+           "fn kind(e : Event) : String =\n"
+           "    match e {\n"
+           "        Event(type = t, export = 2, =foreign) -> \"\\{t} \\{foreign}\"\n"
+           "      | _ -> \"other\"\n"
+           "    }\n"
+           "\n"
+           "export fn main() : Unit = {\n"
+           "    let receiving = receiving(type, abstract);\n"
+           "    let type = \"click\";\n"
+           "    let e = Event(=type, export = 2, =abstract, =foreign, =receiving);\n"
+           "    Io.println(\"\\{e.type} \\{receiving} \\{e.receiving}\");\n"
+           "    Io.println(kind(e));\n"
+           "    Io.println(Int.toString(export(Box(e.abstract)) + e.foreign))\n"
+           "}\n",
+    ?assertEqual({ok, <<"click 4 4\nclick 4\n7\n">>}, ern_program:run(Text)).
+
 %% report §3.5, §4.8, §5.8, §11.1, and docs/otp_bugs.md's report 27, the
 %% compiler's destructive update pass growing a literal binary in place: a
 %% field selected from an `if` whose arm the host's compiler can tell

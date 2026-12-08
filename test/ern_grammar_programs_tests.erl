@@ -413,7 +413,7 @@ sum(Lengths) ->
 %% quoted terminal is a reserved word or a delimiter, or a word §2.4 does
 %% not reserve, which the lexer reads as an identifier; a category is one
 %% of a few spellings of it, among them identifiers that are words of the
-%% grammar elsewhere.
+%% grammar elsewhere, the eight §2.4 reads by position among them.
 token(Text, Grammar) when is_list(Text) ->
     case is_word(Text) andalso not lists:member(Text, Grammar#grammar.reserved) of
         true -> {ident, Text};
@@ -431,7 +431,8 @@ is_digit(Char) -> Char >= $0 andalso Char =< $9.
 
 spellings(ident) ->
     ["x", "y", "go", "acc2", "_x", "a_b", "size", "compare", "negate", "show", "int", "big",
-     "utf8", "signed"];
+     "utf8", "signed", "type", "alias", "abstract", "foreign", "export", "derives", "needs",
+     "receiving"];
 spellings(typename) ->
     ["T", "Foo", "Int", "B2", "Ab_c"];
 spellings(int) ->
@@ -447,10 +448,24 @@ spellings(interpolation) ->
      "\"\\{_x}\x{e9}\""].
 
 %% The tokens as source text, whitespace between each two: mostly a
-%% space, sometimes a line break, a blank line or a tab.
+%% space, sometimes a line break, a blank line or a tab, and no line break
+%% after a `.`, since the token after a `.` stands on its line (report
+%% Appendix A, §11.5).
 text(Tokens) ->
     Texts = [Text || {_, Text} <- Tokens],
-    unicode:characters_to_binary(lists:join(" ", [[gap(), Text] || Text <- Texts])).
+    Before = [none | Texts],
+    unicode:characters_to_binary(lists:join(" ", [[gap(Previous), Text]
+                                                  || {Previous, Text}
+                                                         <- lists:zip(lists:droplast(Before),
+                                                                      Texts)])).
+
+gap(".") ->
+    case gap() of
+        "\t" -> "\t";
+        _ -> ""
+    end;
+gap(_) ->
+    gap().
 
 gap() ->
     case rand:uniform(100) of

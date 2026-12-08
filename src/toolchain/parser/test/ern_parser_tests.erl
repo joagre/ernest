@@ -332,12 +332,12 @@ result_annotation_test() ->
 reserved_word_named_test() ->
     Reserved = fun(Word) -> "`" ++ Word ++ "` is a reserved word, and names nothing" end,
     ?assertEqual(Reserved("match"), refusal("let match = 1")),
-    ?assertEqual(Reserved("type"), refusal("fn f(type : Int) = 1")),
+    ?assertEqual(Reserved("as"), refusal("fn f(as : Int) = 1")),
     ?assertEqual(Reserved("true"), refusal("let true = 1")),
     ?assertEqual(Reserved("when"), refusal("type T = T(when : Int)")),
     ?assertEqual(Reserved("after"), refusal("fn f(x : Int) : Int = match x { y as after -> 1 }")),
     ?assertEqual(Reserved("after"), refusal("fn f() : Int = List.after")),
-    ?assertEqual(Reserved("foreign"), refusal("type foreign = A")),
+    ?assertEqual(Reserved("else"), refusal("type else = A")),
     ?assertEqual(Reserved("after"), refusal("fn f(p : Int) : Int = p.after")),
     ?assertEqual("expected `type` or `fn` after `foreign` instead of the reserved word `let`",
                  refusal("foreign let x = 1")).
@@ -632,6 +632,138 @@ several_positional_patterns_test() ->
     ?assertMatch(#p_constructor{args = {named, [_, _]}}, pattern_of("A(x = a, y = b)")),
     ?assertMatch(#p_tuple{elements = [#p_constructor{name = 'A'}, #p_constructor{name = 'B'}]},
                  pattern_of("#(A(x), B(y))")).
+
+%% report §2.4: `type`, `export`, `abstract`, `foreign` and `receiving` are
+%% identifiers outside their places, each a variable, a function's and a
+%% `let`'s name, a parameter, a record's field, selected, given, punned
+%% and matched, a pattern's variable, a type variable, a hole's name and a
+%% block's local
+words_read_by_position_as_names_test() ->
+    Words = [type, export, abstract, foreign, receiving],
+    [begin
+         Text = atom_to_list(Word),
+         ?assertMatch(#e_var{name = Word}, expression(Text)),
+         ?assertMatch(#fn_declaration{name = Word, params = [#param{pattern = #p_var{name = Word}}],
+                                      body = #e_var{name = Word}},
+                      declaration("fn " ++ Text ++ "(" ++ Text ++ " : Int) : Int = " ++ Text)),
+         ?assertMatch(#let_declaration{name = Word}, declaration("let " ++ Text ++ " = 1")),
+         ?assertMatch(#type_declaration{
+                         constructors = [#constructor{fields = {named, [#field{name = Word}]}}]},
+                      declaration("type Event = Event(" ++ Text ++ " : String)")),
+         ?assertMatch(#e_selection{field = Word}, expression("e." ++ Text)),
+         ?assertMatch(#e_constructor{args = {named, [#field_set{name = Word,
+                                                                expr = #e_literal{}}]}},
+                      expression("Event(" ++ Text ++ " = \"click\")")),
+         ?assertMatch(#e_constructor{args = {named, [#field_set{name = Word,
+                                                                expr = #e_var{name = Word}}]}},
+                      expression("Event(=" ++ Text ++ ")")),
+         ?assertMatch(#p_constructor{args = {named, [#field_pattern{name = Word,
+                                                                    pattern = #p_var{name = t}}]}},
+                      pattern_of("Event(" ++ Text ++ " = t)")),
+         ?assertMatch(#p_var{name = Word}, pattern_of(Text)),
+         ?assertMatch(#t_named{args = [#t_var{name = Word}]}, type_of("List(" ++ Text ++ ")")),
+         ?assertMatch(#e_interpolation{parts = [#e_var{name = Word}]},
+                      expression("\"\\{" ++ Text ++ "}\"")),
+         ?assertMatch(#e_interpolation{parts = [#e_selection{field = Word}]},
+                      expression("\"\\{r." ++ Text ++ "}\"")),
+         ?assertMatch(#e_block{statements = [#binding{pattern = #p_var{name = Word}},
+                                             #e_var{name = Word}]},
+                      expression("{ let " ++ Text ++ " = 1; " ++ Text ++ " }"))
+     end || Word <- Words],
+    %% a type variable named `receiving`, or `type`, in a result type and
+    %% as the mailbox type after the word
+    ?assertMatch(#fn_declaration{result_type = #t_var{name = receiving},
+                                 effect = #t_var{name = receiving}},
+                 declaration("fn f(x : receiving) : receiving receiving receiving = x")),
+    ?assertMatch(#t_fn{result_type = #t_var{name = receiving}, effect = #t_var{name = type}},
+                 type_of("(type) -> receiving receiving type")),
+    ?assertMatch(#type_declaration{params = [type, receiving]},
+                 declaration("type Box(type, receiving) = Box(type, receiving)")).
+
+%% report §2.4, Appendix A: `export`, `type`, `abstract` and `foreign` are
+%% read at the start of each declaration they begin, `alias` after `type`,
+%% and `receiving` after a function type's result and a result annotation
+words_read_at_their_places_test() ->
+    ?assertMatch([#type_declaration{export = true, name = 'T'},
+                  #abstract_declaration{export = true,
+                                        declaration = #type_declaration{name = 'S'}},
+                  #alias_declaration{export = true, name = 'P'},
+                  #abstract_declaration{declaration = #alias_declaration{name = 'Q'}},
+                  #foreign_type_declaration{export = true, name = 'Pid'},
+                  #foreign_fn_declaration{export = true, name = self},
+                  #fn_declaration{export = true, name = f,
+                                  effect = #t_named{name = 'M'},
+                                  params = [#param{annotation = #t_fn{effect = #t_var{name = m}}}]},
+                  #let_declaration{export = true, name = x}],
+                 declarations("export type T = T\n"
+                              "export abstract type S = S(Int)\n"
+                              "export type alias P = Int\n"
+                              "abstract type alias Q = Int\n"
+                              "export foreign type Pid\n"
+                              "export foreign fn self() : Pid = \"erlang:self/0\"\n"
+                              "export fn f(g : (Int) -> Int receiving m) : Int receiving M = 1\n"
+                              "export let x = 1\n")).
+
+%% report §2.4, Appendix A: a declaration whose body ends in an expression
+%% ends there, and `type`, `export`, `abstract` or `foreign` on the next
+%% line begins the next declaration, a doc block above it among them; a
+%% body that ends with the name `type` is followed by a doc block and a
+%% declaration; a `type` in a body before a doc block makes no type of it
+words_after_a_body_test() ->
+    ?assertMatch([#fn_declaration{body = #e_var{name = x}}, #type_declaration{name = 'T'},
+                  #let_declaration{body = #e_call{}}, #fn_declaration{export = true},
+                  #fn_declaration{body = #e_var{name = y}}, #abstract_declaration{},
+                  #fn_declaration{body = #e_literal{}}, #foreign_type_declaration{},
+                  #let_declaration{body = #e_var{name = z}}, #foreign_fn_declaration{},
+                  #fn_declaration{body = #e_var{name = type}},
+                  #alias_declaration{name = 'A'}],
+                 declarations("fn f() = x\ntype T = T\n"
+                              "let a = g(1)\nexport fn h() = 1\n"
+                              "fn i() = y\nabstract type S = S(Int)\n"
+                              "fn j() = 1\nforeign type Pid\n"
+                              "let b = z\nforeign fn self() : Pid = \"erlang:self/0\"\n"
+                              "fn k(type : Int) = type\ntype alias A = Int\n")),
+    ?assertMatch([#fn_declaration{body = #e_var{name = x}},
+                  #type_declaration{doc = <<"T.">>, name = 'T'},
+                  #fn_declaration{body = #e_var{name = y}},
+                  #fn_declaration{doc = <<"Exported.">>, export = true},
+                  #fn_declaration{body = #e_literal{}},
+                  #abstract_declaration{doc = <<"S.">>},
+                  #let_declaration{body = #e_var{name = z}},
+                  #foreign_type_declaration{doc = <<"Pid.">>}],
+                 declarations("fn f() = x\n/// T.\ntype T = T\n"
+                              "fn g() = y\n/// Exported.\nexport fn h() = 1\n"
+                              "fn i() = 1\n/// S.\nabstract type S = S(Int)\n"
+                              "let a = z\n/// Pid.\nforeign type Pid\n")),
+    ?assertMatch([#fn_declaration{body = #e_var{name = type}},
+                  #fn_declaration{doc = <<"G.">>, name = g}],
+                 declarations("fn f(type : Int) : Int = type\n/// G.\nfn g() : Int = 1\n")),
+    ?assertMatch([#fn_declaration{body = #e_var{name = type}},
+                  #type_declaration{doc = <<"T.">>, name = 'T'}],
+                 declarations("fn f(type : Int) : Int = type\n/// T.\ntype T = T\n")),
+    %% a doc block above an uppercase name inside a body documents nothing,
+    %% though a `type` stands before it
+    ?assertEqual("a doc block documents nothing here",
+                 refusal("fn f(type : Int) : Int = g(type,\n/// X.\nX)\n")).
+
+%% report §2.4, §4.7: a `receiving` after a marked variable is the
+%% function's where a type follows it and the annotation ends after that
+%% type, and the mark is refused; elsewhere it is a body that names
+%% `receiving`, and `needs` so where no member follows it
+mark_before_a_word_read_by_position_test() ->
+    Mark = "the equality mark is written in a foreign function's parameters alone",
+    ?assertEqual(Mark, refusal("fn f() : a= receiving M = 1")),
+    ?assertEqual(Mark, refusal("fn f() : a= needs a.show = 1")),
+    ?assertMatch([#fn_declaration{result_type = #t_var{name = a},
+                                  body = #e_var{name = receiving}}],
+                 declarations("fn f() : a = receiving")),
+    ?assertMatch([#fn_declaration{body = #e_var{name = receiving}}, #type_declaration{}],
+                 declarations("fn f() : a = receiving\ntype T = T")),
+    ?assertMatch([#fn_declaration{body = #e_var{name = needs}}, #fn_declaration{export = true}],
+                 declarations("fn f() : a = needs\nexport fn g() = 1")),
+    ?assertMatch(#e_block{statements = [#binding{expr = #e_call{callee = #e_var{name = receiving}}},
+                                        _]},
+                 expression("{ let x : a = receiving(y); x }")).
 
 %% report §5.11: there is no `unit`; a size counts bits, and octets for
 %% `bytes`, and the error says to write it so. A regression test: `unit`
@@ -1219,7 +1351,7 @@ reserved_word_in_hole_test() ->
     Reserved = fun(Word) -> {"`" ++ Word ++ "` is a reserved word, and names nothing", undefined}
                end,
     ?assertEqual(Reserved("after"), refusal_and_help("fn f() : String = \"x \\{after}\"")),
-    ?assertEqual(Reserved("type"), refusal_and_help("fn f() : String = \"x \\{type}\"")),
+    ?assertEqual(Reserved("when"), refusal_and_help("fn f() : String = \"x \\{when}\"")),
     ?assertEqual(Reserved("after"), refusal_and_help("fn f(r) : String = \"x \\{r.after}\"")),
     ?assertEqual(Reserved("if"), refusal_and_help("fn f() : String = \"x \\{Config.if}\"")),
     ?assertEqual(Reserved("true"), refusal_and_help("fn f() : String = \"x \\{true}\"")),
@@ -1227,7 +1359,7 @@ reserved_word_in_hole_test() ->
     ?assertMatch({error, #diagnostic{span = {1, 24, {1, 29}}}},
                  ern_parser:parse_string("fn f() : String = \"x \\{after}\"")),
     ?assertMatch({error, #diagnostic{span = {1, 27, {1, 31}}}},
-                 ern_parser:parse_string("fn f(r) : String = \"x \\{r.type}\"")),
+                 ern_parser:parse_string("fn f(r) : String = \"x \\{r.then}\"")),
     ?assertEqual("a string in a pattern holds no hole",
                  refusal("fn f(s) = match s { \"a\\{after}\" -> 1 | _ -> 2 }")).
 
@@ -2486,8 +2618,7 @@ a_send_bang_test() ->
 %% the input or the first token of a later line, follows a statement ended
 %% with a `.` as Erlang ends a form; such an input ends where the grammar
 %% expects more, which completion reads, though the prompt runs it
-%% (§11.2). A name on a later line is the field selected, and a type name
-%% on the `.`'s line keeps its refusal
+%% (§11.2). A type name on the `.`'s line keeps its refusal
 a_closing_dot_test() ->
     Help = "nothing ends with `.`, and statements are separated by `;`",
     ?assertEqual({"expected a field's name instead of the type name `Io`", Help},
@@ -2497,16 +2628,57 @@ a_closing_dot_test() ->
                  refusal_and_help("fn f() : Unit = { Io.println(\"a\"). }")),
     ?assertEqual({"expected a field's name instead of the end of input", Help},
                  refusal_and_help("fn f() : Unit = Io.println(\"a\").")),
-    ?assertEqual({"`export` is a reserved word, and names nothing", Help},
-                 refusal_and_help("fn f() : Int = 1.\nexport fn g() : Int = 2")),
+    ?assertEqual({"`fn` is a reserved word, and names nothing", Help},
+                 refusal_and_help("fn f() : Int = 1.\nfn g() : Int = 2")),
     ?assertEqual({"expected a name after `.` instead of the end of input", Help},
                  refusal_and_help("fn f() : Int = Io.")),
     ?assert(is_incomplete_expression("Io.println(\"a\").")),
-    ?assertMatch(#e_selection{field = y}, expression("x.\ny")),
     ?assertEqual({"expected end of input instead of `.`", undefined},
                  expression_refusal_and_help("x.Y")),
     ?assertEqual({"`let` is a reserved word, and names nothing", undefined},
                  expression_refusal_and_help("x.let")).
+
+%% report Appendix A, §11.5: the token after a `.` stands on the `.`'s
+%% line, and one on a later line is refused at it with the help for a
+%% closing `.`, wherever the `.` stands: a selection, a qualified name of
+%% a value, a type or a constructor, a member's declared name, a
+%% requirement's member and an update's path; a comment between them does
+%% not join them. A `.` that begins its line selects, and `..` is no `.`.
+%% A regression test: `42.` before `export fn` or `type` on the next line
+%% selected a field `export`, or refused `type Color` as an expression
+the_token_after_a_dot_test() ->
+    Help = "nothing ends with `.`, and statements are separated by `;`",
+    Field = fun(Word) ->
+                    {"expected a field's name instead of the name `" ++ Word ++ "`", Help}
+            end,
+    Name = fun(Word) ->
+                   {"expected a name after `.` instead of the name `" ++ Word ++ "`", Help}
+           end,
+    ?assertEqual(Field("export"),
+                 refusal_and_help("fn answer() : Int = 42.\nexport fn main() : Unit = {}")),
+    ?assertEqual(Field("type"), refusal_and_help("fn answer() : Int = 42.\ntype Color = Red")),
+    ?assertEqual(Field("abstract"),
+                 refusal_and_help("let x = 1.\nabstract type S = S(Int)")),
+    ?assertEqual(Field("foreign"), refusal_and_help("let x = a.\nforeign type Pid")),
+    ?assertEqual(Field("y"), expression_refusal_and_help("x.\ny")),
+    ?assertEqual(Field("y"), expression_refusal_and_help("x. // a comment\ny")),
+    ?assertEqual(Field("y"), expression_refusal_and_help("x. /* a\ncomment */ y")),
+    ?assertEqual(Name("println"), expression_refusal_and_help("Io.\nprintln(1)")),
+    ?assertEqual({"expected a name after `.` instead of the type name `Http`", Help},
+                 expression_refusal_and_help("Net.\nHttp.parse(x)")),
+    ?assertEqual({"expected a name after `.` instead of the type name `Map`", Help},
+                 refusal_and_help("let m : Map.\nMap(Int, Int) = x")),
+    ?assertEqual({"expected a name after `.` instead of the type name `Some`", Help},
+                 expression_refusal_and_help("match x { Optional.\nSome(y) -> y }")),
+    ?assertMatch({_, Help}, refusal_and_help("fn Coin.\ncompare(a : Coin, b : Coin) : Int = 0")),
+    ?assertMatch({_, Help}, refusal_and_help("fn f(x : a) : Int needs a.\nshow = 0")),
+    ?assertEqual(Field("indexed"),
+                 expression_refusal_and_help("Stats(..s, stats.\nindexed = 1)")),
+    ?assertMatch(#e_selection{field = port, expr = #e_var{name = config}},
+                 expression("config\n.port")),
+    ?assertMatch(#e_selection{field = y}, expression("x . y")),
+    ?assertMatch(#e_constructor{base = #e_var{name = p}},
+                 expression("Point(..\np, x = 1)")).
 
 %% report §11.5, §3.2, §5.10: an integer after a `.` that follows an
 %% expression takes a tuple's component as another language does, and is

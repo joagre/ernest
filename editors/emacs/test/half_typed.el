@@ -34,6 +34,7 @@
     ("prose.ern" . "0")                 ; an apostrophe in a comment
     ("raw.ern" . "kept")                ; an unclosed raw string
     ("rawif.ern" . "0")                 ; a raw string's line in column zero
+    ("receiving.ern" . "8")             ; `type' and `receiving' as names, report §2.4
     ("result.ern" . "8")                ; a local fn's result type on its own line
     ("then.ern" . "4"))                 ; a then under its if
   "The column a fresh line at the end of each buffer must be given.

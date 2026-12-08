@@ -81,20 +81,22 @@ bidirectional_refused_test() ->
                  tokens(["// ", 16#200D, 16#E9, "\n\"a", 16#200D, 16#E9, "b\""])),
     ?assertMatch([{string, <<"a", 16#202E/utf8, "b">>}], tokens("\"a\\u{202E}b\"")).
 
-%% report §2.4
+%% report §2.4: the thirteen reserved words, `true` and `false` tokens of
+%% their own
 reserved_words_test() ->
-    ?assertEqual([type, abstract, receiving, foreign, match, 'when', 'receive', 'after', 'or',
-                  as, 'if', then, 'else', fn, 'let', export],
-                 tokens("type abstract receiving foreign match when receive after or as "
-                        "if then else fn let export")).
+    ?assertEqual([match, 'when', 'receive', 'after', 'or', as, 'if', then, 'else', fn, 'let',
+                  {bool, true}, {bool, false}],
+                 tokens("match when receive after or as if then else fn let true false")).
 
-%% report §2.4: `needs`, `derives`, `compare`, `negate` and `show` are
-%% identifiers, which the parser reads as Appendix A's words where they
-%% stand
+%% report §2.4: the eight words read by position, and `compare`, `negate`
+%% and `show`, are identifiers, which the parser reads as Appendix A's
+%% words where they stand
 words_read_by_position_test() ->
-    ?assertEqual([{ident, needs}, {ident, derives}, {ident, compare}, {ident, negate},
-                  {ident, show}],
-                 tokens("needs derives compare negate show")).
+    ?assertEqual([{ident, type}, {ident, alias}, {ident, abstract}, {ident, foreign},
+                  {ident, export}, {ident, derives}, {ident, needs}, {ident, receiving},
+                  {ident, compare}, {ident, negate}, {ident, show}],
+                 tokens("type alias abstract foreign export derives needs receiving "
+                        "compare negate show")).
 
 %% report §2.4, §2.5
 literals_true_false_test() ->
@@ -398,7 +400,7 @@ token_spans_test() ->
 %% report Appendix B, the language guide §1
 hello_program_test() ->
     Source = "export fn main() : Unit = Io.println(\"hello, world\")",
-    ?assertEqual([export, fn, {ident, main}, '(', ')', ':', {typename, 'Unit'},
+    ?assertEqual([{ident, export}, fn, {ident, main}, '(', ')', ':', {typename, 'Unit'},
                   '=', {typename, 'Io'}, '.', {ident, println}, '(',
                   {string, <<"hello, world">>}, ')'],
                  tokens(Source)).
@@ -508,12 +510,21 @@ malformed_hole_test() ->
 reserved_word_in_hole_test() ->
     {ok, [{interpolation, _, [<<"a ">>, {hole, _, [{'after', {1, 6, {1, 11}, _}}]}]}, {eof, _}]} =
         ern_lexer:tokenize("\"a \\{after}\""),
-    {ok, [{interpolation, _, [{hole, _, [{ident, _, r}, {'.', _}, {type, {1, 6, {1, 10}, _}}]}]},
-          {eof, _}]} = ern_lexer:tokenize("\"\\{r.type}\""),
+    {ok, [{interpolation, _, [{hole, _, [{ident, _, r}, {'.', _}, {'when', {1, 6, {1, 10}, _}}]}]},
+          {eof, _}]} = ern_lexer:tokenize("\"\\{r.when}\""),
     {ok, [{interpolation, _, [{hole, _, [{typename, _, 'Config'}, {'.', _}, {'if', _}]}]},
           {eof, _}]} = ern_lexer:tokenize("\"\\{Config.if}\""),
     {ok, [{interpolation, _, [{hole, _, [{bool, _, true}]}]}, {eof, _}]} =
         ern_lexer:tokenize("\"\\{true}\"").
+
+%% report §2.4, §2.5: a word read by its position is a name, and a hole
+%% holds it as one, alone or as a field
+word_read_by_position_in_hole_test() ->
+    {ok, [{interpolation, _, [{hole, _, [{ident, {1, 4, {1, 8}, _}, type}]}]}, {eof, _}]} =
+        ern_lexer:tokenize("\"\\{type}\""),
+    {ok, [{interpolation, _, [{hole, _, [{ident, _, r}, {'.', _},
+                                          {ident, {1, 6, {1, 15}, _}, receiving}]}]},
+          {eof, _}]} = ern_lexer:tokenize("\"\\{r.receiving}\"").
 
 %% report §2.5: a raw string takes `\{` as written, and a character
 %% literal has no hole, `\{` being an unknown escape there

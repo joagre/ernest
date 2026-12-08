@@ -272,7 +272,7 @@ A block groups statements between `{` and `}`, separated by `;`. Its value is th
 
 Shadowing is allowed: a later `let` with the same name hides the earlier one from the next statement on. The original value is unchanged where it was already used; there is no mutation.
 
-A name begins with a lowercase letter or `_`, and eighteen words are reserved and name nothing: `type`, `abstract`, `receiving`, `foreign`, `match`, `when`, `receive`, `after`, `as`, `or`, `if`, `then`, `else`, `fn`, `let`, `export`, `true` and `false` (report §2.4). Five more, `needs`, `derives`, `compare`, `negate` and `show`, are words only where they stand, in the forms §2.5 and §7.3 teach, and names everywhere else (report §2.4).
+A name begins with a lowercase letter or `_`, and thirteen words are reserved and name nothing: `match`, `when`, `receive`, `after`, `as`, `or`, `if`, `then`, `else`, `fn`, `let`, `true` and `false` (report §2.4). The words of a declaration and a type, `type`, `alias`, `abstract`, `foreign`, `export`, `derives`, `needs` and `receiving`, and `compare`, `equality`, `negate` and `show`, are words only where they stand and names everywhere else, so a record may have a field `type` (report §2.4).
 
 **Top-level bindings.** A `let` at the top level, outside any `fn`, is a *top-level binding*, whose value is set once, before `main` starts. Its name is lowercase like any value's; an uppercase name is a type or a constructor. `export` makes it visible to other modules.
 

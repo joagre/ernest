@@ -29,6 +29,8 @@ What changed:
 - A type alias, `type alias Pair(a) = #(a, a)`, a name for its expansion, which every rule reads, with no hash, no member and no constructor; a type recursive through one as through its expansion: §3.12, §3.9, §4.5, Appendix A, Appendix H.
 - A private alias standing in an exported declaration's type, an exported type's fields and an exported alias's body as its expansion: §4.2.
 - The prelude's `Never` declared, `type Never`, where it was built in, and the rules that rested on its having no value holding of every type with no constructor: a `receive` in a body receiving one refused, a call of a name whose result is one known never to return, and the foreign boundary taking no value of one and passing an address at one that foreign code was never given: §3.7, §5.2, §6.8, §8.4, §9.3.
+- `type`, `export`, `abstract`, `foreign` and `receiving` read at their places, as `alias`, `needs` and `derives` are, and identifiers everywhere else, so that a record may have a field `type` and a hole may hold `\{type}`, where each was reserved; thirteen words reserved: §2.4.
+- A `.` that ends a line refused, the token after it standing on the same line, in a selection and a qualified name alike, so that a function ended with `.` has the help for it where the next line begins a declaration: Appendix A, §11.5.
 
 ### The toolchain and the shell
 
@@ -56,6 +58,7 @@ What changed:
 - `ern format` laying out an alias's body after its `=` as a `let`'s: §11.6.
 - `ern test` killing every process a case started, directly or through one it started, as the case's process ends, before the case's line, so that a later case meets none of them, a later deadlock is found where a server a case left listening had hidden it and the run waited for ever, and a fault of a case's processes never counts, its line naming the case alone where `, which had ended` marked one that counted: §11.2, §11.8.
 - A refused load killing a process its evaluation's chain was spawning as the refusal came, which could run on: §11.2, Appendix E.28.
+- An input that begins with `type`, `export`, `abstract` or `foreign` read as an expression where the word ends the input or the next token can continue an expression that begins with a name, `type` by itself a name that `Enter` runs where it waited for a line, and as a declaration otherwise: §11.2.
 
 ### The library
 
@@ -67,6 +70,7 @@ What changed:
 
 - A first service on two nodes, a process offered and found, before the store that keeps its count across a stop grows from it: `guide/language.md`, §8.2.
 - The word counter and the work spread over the peers waiting on `Process.runEach`, and the library that waits asking every server at once for the first answer: `guide/language.md`, §4.5, §5.6, §8.1.
+- The thirteen reserved words, and the words of a declaration and a type that are names everywhere else: `guide/language.md`, §2.2.
 
 ## 0.13.0, 2026-12-06
 

@@ -161,7 +161,11 @@ declared_private([{fn, _}, {ident, _, _} = Name | Rest], 0, Before) ->
         _ -> [Name | declared_private(Rest, 0, [])]
     end;
 declared_private([Token | Rest], Depth, Before) ->
-    Kind = element(1, Token),
+    %% report §2.4: `export` and `foreign` are identifiers to the lexer
+    Kind = case Token of
+               {ident, _, Word} when Word =:= export; Word =:= foreign -> Word;
+               _ -> element(1, Token)
+           end,
     Opens = lists:member(Kind, ['(', '[', '{', '#(', '<<']),
     Closes = lists:member(Kind, [')', ']', '}', '>>']),
     Nested = Depth + if Opens -> 1; Closes -> -1; true -> 0 end,
