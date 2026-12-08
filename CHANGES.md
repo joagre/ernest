@@ -54,6 +54,8 @@ What changed:
 - The help for a type variable that is no parameter, in a type's fields or an alias's body, writing ``help: `type Box(a) = ...` declares it``, where it wrote `` `type Box(a)` ``, which now declares a type of its own, and the error standing at the variable: §3.9, §11.5.
 - At the prompt, `type alias P = Int` a whole input and `type alias P` none; an alias printed with `type alias` and its name, by `:bindings`, `:browse` and completion; and a reload compiling again an alias of the session whose expansion names a type it changes and a declaration that names an alias whose body it changes or that it compiles again: §11.2.
 - `ern format` laying out an alias's body after its `=` as a `let`'s: §11.6.
+- `ern test` killing every process a case started, directly or through one it started, as the case's process ends, before the case's line, so that a later case meets none of them, a later deadlock is found where a server a case left listening had hidden it and the run waited for ever, and a fault of a case's processes never counts, its line naming the case alone where `, which had ended` marked one that counted: §11.2, §11.8.
+- A refused load killing a process its evaluation's chain was spawning as the refusal came, which could run on: §11.2, Appendix E.28.
 
 ### The library
 

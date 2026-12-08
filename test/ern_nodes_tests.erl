@@ -4132,40 +4132,43 @@ flushed_and_ended(Run, Socket, Status) ->
     ?assertMatch({Status, _}, ern_harness:collected(Run, 1)).
 
 %% report §11.8, §11: `ern test` ends by a termination that cut short the
-%% end of a launch, and runs no later launch. Here the first of two modules
-%% leaves a subscriber of Os.subscribeTermination that never answers, so
-%% that its tests' launch's end waits; once standard error says so, a
-%% termination cuts the wait, and the job ends by it, 143, the second
-%% module's name and lines never written.
+%% end of a launch, and runs no later launch. Here the initializers of the
+%% first of two modules start a subscriber of Os.subscribeTermination that
+%% never answers, so that its tests' launch's end waits; once standard
+%% error says so, a termination cuts the wait, and the job ends by it, 143,
+%% the second module's name and lines never written. The subscriber is the
+%% initializers', since one a test started is killed as the test ends
+%% (§11.2).
 test_ends_at_a_cut_wait_test_() ->
     ern_harness:nodes_test({waits, 4}, fun test_ends_at_a_cut_wait/1).
 
 test_ends_at_a_cut_wait(Base) ->
     Root = two_modules(filename:join(Base, "build"), <<"
-// Report §8.6, §11.2: a test that leaves a subscriber of Os.subscribeTermination
-// that never answers, so that the end of its launch waits for it.
+// Report §8.6, §11.2: a subscriber of Os.subscribeTermination that never
+// answers, which the initializers start, so that the end of the launch waits
+// for it, and a test that passes once it has subscribed.
 
-type Msg = Subscribed
+type SubscriberMsg = Ready(Reply(Unit)) | Terminating(Reply(Unit))
 
-type SubscriberMsg = Terminating(Reply(Unit))
+let subscriber : Address(SubscriberMsg) = spawn(subscribed)
 
-let waits : Test.Case(Msg) = Test.Case(name = \"waits\", run = fn() = {
-    let me = self();
-    let _ = spawn(fn() = subscriber(me));
-    receive {
-        Subscribed -> Test.Passed
-    }
+let waits = Test.Case(name = \"waits\", run = fn() = {
+    Address.callForever(subscriber, Ready);
+    Test.Passed
 })
 
-fn subscriber(test : Address(Msg)) : Unit receiving SubscriberMsg = {
+fn subscribed() : Unit receiving SubscriberMsg = {
     Os.subscribeTermination(Terminating);
-    send(test, Subscribed);
     unanswered()
 }
 
 fn unanswered() : Unit receiving SubscriberMsg =
     receive {
-        Terminating(_) -> unanswered()
+        Ready(reply) -> {
+            answer(reply, Unit);
+            unanswered()
+        }
+      | Terminating(_) -> unanswered()
     }
 "/utf8>>),
     Dir = filename:join(Base, "job"),
@@ -4185,49 +4188,51 @@ fn unanswered() : Unit receiving SubscriberMsg =
 %% megabyte to a standard output whose reader takes nothing, and passes, so
 %% that its launch's end stalls in its flush: one termination ends the
 %% flush at once, and the job ends by it, 143, while the reader has read
-%% nothing. The end shows as the connection the test's process of its own
-%% held closed. The second module's test, which would connect too, never
-%% does.
+%% nothing. The end shows as the connection closed that a process the
+%% initializers started held, since one the test started is killed as the
+%% test ends (§11.2). The second module's test, which would connect too,
+%% never does.
 test_ends_at_an_ended_flush_test_() ->
     ern_harness:nodes_test({waits, 4}, fun test_ends_at_an_ended_flush/1).
 
 test_ends_at_an_ended_flush(Base) ->
     Root = two_modules(filename:join(Base, "build"), [<<"
-// Report §8.6, §11.2: a test whose process of its own holds a connection to
-// the port ERN_HOLD_PORT names until its launch's end, and that writes a
-// megabyte to standard output and passes.
+// Report §8.6, §11.2: a process the initializers start, which holds a
+// connection to the port ERN_HOLD_PORT names until its launch's end, and a
+// test that passes once it is connected, having written a megabyte to
+// standard output.
 
-type Msg = Connected
+type HolderMsg = Ready(Reply(Unit))
 
-let writes : Test.Case(Msg) = Test.Case(name = \"writes\", run = fn() = {
-    let me = self();
-    let _ = spawn(fn() = hold(me));
-    receive {
-        Connected -> Unit
-    };
+let holder : Address(HolderMsg) = spawn(hold)
+
+let writes = Test.Case(name = \"writes\", run = fn() = {
+    Address.callForever(holder, Ready);
     Io.write(Bytes.repeat(<<120>>, 1048576));
     Test.Passed
 })
 
-fn hold(test : Address(Msg)) : Unit receiving Msg =
+fn hold() : Unit receiving HolderMsg =
     match Optional.andThen(Os.getEnv(\"ERN_HOLD_PORT\"), String.toInt) {
-        Some(port) -> held(Tcp.connect(\"127.0.0.1\", port, waitMs()), test)
+        Some(port) -> held(Tcp.connect(\"127.0.0.1\", port, waitMs()))
       | None -> Io.printlnError(\"no port in ERN_HOLD_PORT\")
     }
 
-// Once connected, waits for a message that never comes, until the end of
-// its launch ends it and closes the connection.
-fn held(connected : Either(Io.Error, Address(Tcp.SocketMsg)),
-        test : Address(Msg)) : Unit receiving Msg =
+// Once connected, answers that it is, until the end of its launch ends it
+// and closes the connection.
+fn held(connected : Either(Io.Error, Address(Tcp.SocketMsg))) : Unit receiving HolderMsg =
     match connected {
-        Right(_) -> {
-            send(test, Connected);
-            receive {
-                Connected -> Unit
-            }
-        }
+        Right(_) -> answering()
       | Left(error) ->
             Io.printlnError(\"not connected: \" <> Io.show(error))
+    }
+
+fn answering() : Unit receiving HolderMsg =
+    receive {
+        Ready(reply) -> {
+            answer(reply, Unit);
+            answering()
+        }
     }
 "/utf8>>, ern_harness:wait_ms_declaration()]),
     {ok, Listener} = gen_tcp:listen(0, [binary, {active, false}, {ip, {127, 0, 0, 1}}]),

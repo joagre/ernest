@@ -3589,16 +3589,14 @@ deadlock_lines(Name, Opening) ->
 %% trace.
 %%
 %% The client's own fault, carried from the test's (§6.6), is every other
-%% fault of §11.2: written on standard error where it comes before the
-%% entry process's end, and not written where it comes after it (§8.6).
-%% Its line names the case that started the client, and says the case had
-%% ended, since the test's end brings it, that fault counted on the count's
-%% line (§11.2, §11.8). Nothing orders the client's fault and the entry
-%% process's end, so standard error holds the client's line or nothing.
+%% fault of §11.2: written on standard error where it comes before the kill
+%% that ends the processes the case started, and its line names the case;
+%% it counts nothing (§11.8). Nothing orders the client's fault and the
+%% kill, so standard error holds the client's line or nothing.
 %%
 %% A regression test, written after the code. It does not cover a doc
-%% example's case, which runs as a program of its own, which of the three
-%% a run takes, or a fault written after the entry process's end
+%% example's case, which runs as a program of its own, or which of the two
+%% a run takes
 deadlock_line_on_a_test_test() ->
     Dir = tmp(),
     write(Dir, "src/asks.ern",
@@ -3616,27 +3614,22 @@ deadlock_line_on_a_test_test() ->
     {1, Said, Errors} = streams_of(["test", Dir ++ "/build/asks.erc"]),
     Client = <<"the process of Asks.stuck:8 faulted: deadlock, the fault of the callee stuck, "
                "started by the case \"stuck\"">>,
-    Frame = <<"\n    Asks.client:3\n">>,
-    Ended = <<Client/binary, ", which had ended", Frame/binary>>,
-    ?assertMatch(Fault when Fault =:= <<>>; Fault =:= Ended, Errors),
-    Outside = case Errors of
-                  Ended -> <<", 1 fault outside a case">>;
-                  _ -> <<>>
-              end,
+    Faulted = <<Client/binary, "\n    Asks.client:3\n">>,
+    ?assertMatch(Fault when Fault =:= <<>>; Fault =:= Faulted, Errors),
     {_, Listed} = deadlock_listed(<<"stuck: faulted: deadlock\n">>, "Asks.stuck", Said),
     ?assertEqual(<<"    1 process of Asks.stuck:8 waits in Asks.client:3 on stuck\n"
-                   "1 case, 1 failed", Outside/binary, "\n">>,
+                   "1 case, 1 failed\n">>,
                  Listed).
 
-%% report §11.2, §11.8, §6.9: a case has ended once its process has, so the
-%% fault its end brings, of a process that waits on the case's process in
-%% `callForever` as the case returns, names the case as one that had ended
-%% and counts as a fault outside a case, judged in the order the runtime
-%% handles the two ends. A process the case started holds the program's end
-%% until the client has ended (Appendix E.23), so that the fault is met
-%% before the end. A regression test, written after the fix: the runner
-%% judged by its own row of the case, which it clears from another process,
-%% and did not count the fault in some runs
+%% report §11.2, §11.8, §6.9: the fault a case's end brings, of a process
+%% the case started that waits on the case's process in `callForever` as
+%% the case returns, counts nothing, whether it comes before the kill that
+%% ends the case's processes or the kill comes first; where it is written,
+%% its line names the case alone. The client's starter subscribes to the
+%% program's end and holds it until the client has ended (Appendix E.23),
+%% which met the fault before the end while the two outlived their case;
+%% the kill ends both now. Written before the code, under which the fault
+%% counted as one after its case had ended
 fault_after_its_case_test() ->
     Dir = tmp(),
     write(Dir, "src/waits.ern",
@@ -3656,12 +3649,13 @@ fault_after_its_case_test() ->
           "    receive { Get(_) -> Test.Passed }\n"
           "})\n"),
     ?assertEqual(0, ern(["build", "--build-root", Dir ++ "/build", Dir ++ "/src"])),
-    {1, Said, Errors} = streams_of(["test", Dir ++ "/build/waits.erc"]),
-    ?assertMatch({_, _}, binary:match(Errors, <<"the process of Waits.keeper:8 faulted: callee"
-                                                " returned without answering, the callee waited,"
-                                                " started by the case \"waited\", which had"
-                                                " ended\n">>)),
-    ?assertEqual(<<"waited: passed\n1 case, 0 failed, 1 fault outside a case\n">>, Said).
+    {0, Said, Errors} = streams_of(["test", Dir ++ "/build/waits.erc"]),
+    ?assertMatch(Fault when Fault =:= <<>>;
+                            Fault =:= <<"the process of Waits.keeper:8 faulted: callee returned"
+                                        " without answering, the callee waited, started by the"
+                                        " case \"waited\"\n">>,
+                 untraced(Errors)),
+    ?assertEqual(<<"waited: passed\n1 case, 0 failed\n">>, Said).
 
 %%
 %% ern run and ern test, report §11.2
@@ -3680,29 +3674,32 @@ test_runner_unicode_test() ->
     ?assertMatch({_, _}, binary:match(Output, <<"dash: failed: a — b\n"/utf8>>)).
 
 %% report §8.6, §11.2, Appendix E.23: under `ern test` a program is told of
-%% its end as one `ern run` runs is: a subscriber a test spawned is told
-%% once the tests have run, and the run ends once it has answered. Written
-%% after the code.
+%% its end as one `ern run` runs is: a subscriber the initializers started
+%% is told once the tests have run, and the run ends once it has answered.
+%% Written after the code. The subscriber is the initializers', since one a
+%% test started is killed as the test ends (§11.2).
 %%
-%% The case passes once the subscriber has said it has subscribed, since
-%% nothing orders a spawned process's acts before its spawner's next
-%% (§6.2): an end begun as the case passes can find no subscription. So
-%% the test no longer covers an end that races a subscription
+%% The case passes once the subscriber has answered that it has
+%% subscribed, since nothing orders a spawned process's acts before its
+%% spawner's next (§6.2): an end begun as the case passes could find no
+%% subscription. So the test does not cover an end that races a
+%% subscription
 test_told_of_the_end_test() ->
     Dir = tmp(),
     File = write(Dir, "told.ern",
-                 "type Msg = Ready | Terminating(Reply(Unit))\n"
-                 "fn keeper(spawner : Address(Msg)) : Unit receiving Msg = {\n"
+                 "type Msg = Ready(Reply(Unit)) | Terminating(Reply(Unit))\n"
+                 "fn keeper() : Unit receiving Msg = {\n"
                  "    Os.subscribeTermination(Terminating);\n"
-                 "    send(spawner, Ready);\n"
-                 "    receive {\n"
-                 "        Terminating(reply) -> { Io.println(\"told\"); answer(reply, Unit) }\n"
-                 "    }\n"
+                 "    kept()\n"
                  "}\n"
+                 "fn kept() : Unit receiving Msg = receive {\n"
+                 "    Ready(reply) -> { answer(reply, Unit); kept() }\n"
+                 "  | Terminating(reply) -> { Io.println(\"told\"); answer(reply, Unit) }\n"
+                 "}\n"
+                 "let held = spawn(keeper)\n"
                  "let started = Test.Case(name = \"started\", run = fn() = {\n"
-                 "    let me = self();\n"
-                 "    let _ = spawn(fn() = keeper(me));\n"
-                 "    receive { Ready -> Test.Passed }\n"
+                 "    Address.callForever(held, Ready);\n"
+                 "    Test.Passed\n"
                  "})\n"),
     ?assertEqual(0, ern(["build", "--source-root", Dir, File])),
     %% standard error is the test's too, where the end's lines go
@@ -3710,8 +3707,8 @@ test_told_of_the_end_test() ->
     Output = captured(),
     [?assertMatch({_, _}, binary:match(Output, Line))
      || Line <- [<<"started: passed\n">>, <<"told\n">>,
-                 <<"the end waits for 1 subscriber: Told.started:11\n">>,
-                 <<"the subscriber Told.started:11 answered\n">>]].
+                 <<"the end waits for 1 subscriber: Told.held:10\n">>,
+                 <<"the subscriber Told.held:10 answered\n">>]].
 
 %% report Appendix E.24, §11.2: a test runs in a process whose mailbox type
 %% is its own, so one may receive what a process it spawned sends it.
@@ -3811,10 +3808,13 @@ service_fault_fails_the_run_test() ->
     ?assertMatch({_, _}, binary:match(unicode:characters_to_binary(Errors),
                                       <<"the process of Svc.house:8 faulted, restarted: boom">>)).
 
-%% report §11.2, Appendix E.24: a fault a process `Test.faults` started
-%% meets, or one a case started, directly or through a process it started,
-%% while the case runs, fails nothing. Written after the code, so a
-%% regression test
+%% report §11.2, §11.8, Appendix E.24: a fault a process `Test.faults`
+%% started meets, or one a case started, directly or through a process it
+%% started, fails nothing: here the inner process's fault has no order with
+%% the case's end, and counts nothing whether it comes before the case's
+%% end, after it, or never, the kill coming first. Written after the code,
+%% so a regression test; the inner process's fault once counted where it
+%% came after its case's end
 met_fault_fails_nothing_test() ->
     Dir = tmp(),
     Expected = write(Dir, "expected.ern",
@@ -3823,18 +3823,21 @@ met_fault_fails_nothing_test() ->
                      "    Test.faults(fn() = fault(\"boom\"), \"boom\"))\n"
                      "let provoked = Test.Case(name = \"provoked\", run = fn() = {\n"
                      "    let _ = spawnMonitored(fn() = {\n"
-                     "        let _ = spawnMonitored(fn() = fault(\"provoked\"), Ended);\n"
-                     "        receive { Ended(_) -> fault(\"provoked\") }\n"
+                     "        let _ = spawn(fn() = fault(\"provoked\"));\n"
+                     "        fault(\"provoked\")\n"
                      "    }, Ended);\n"
                      "    receive { Ended(_) -> Test.Passed }\n"
                      "})\n"),
     ?assertEqual(0, ern(["build", "--source-root", Dir, Expected])),
     ?assertEqual(0, ern(["test", filename:join(Dir, "expected.erc")])).
 
-%% report §11.2, §11.8: a fault of a process a case started, once its case
-%% has ended, is reported, and the job exits with status 1 though every case
-%% passed. Written after the code, so a regression test
-fault_after_its_case_fails_the_run_test() ->
+%% report §11.2, §11.8, §6.9: a process a case left waiting is killed as
+%% the case's process ends, and the case has ended once it has, so a later
+%% case finds it ended: its send reaches no one, nothing faults, and the
+%% job exits with status 0. Written before the code, under which the
+%% process faulted as the later case woke it and the job exited with
+%% status 1
+fault_after_its_case_fails_nothing_test() ->
     Dir = tmp(),
     After = write(Dir, "after.ern",
                   "type Go = Go\n"
@@ -3854,10 +3857,8 @@ fault_after_its_case_fails_the_run_test() ->
                   "      | None -> Test.Failed(\"none parked\")\n"
                   "    })\n"),
     ?assertEqual(0, ern(["build", "--source-root", Dir, After])),
-    {AfterErrors, AfterStatus} = standard_error_of(["test", filename:join(Dir, "after.erc")]),
-    ?assertEqual(1, AfterStatus),
-    ?assertMatch({_, _}, binary:match(unicode:characters_to_binary(AfterErrors),
-                                      <<"faulted: after its case">>)).
+    ?assertEqual({0, <<"parks: passed\nwakes: passed\n2 cases, 0 failed\n">>, <<>>},
+                 streams_of(["test", filename:join(Dir, "after.erc")])).
 
 %% report §11.2, Appendix E.0 shape rule 6: `ern test` runs the module's
 %% doc examples after its tests, each a case named by the declaration it
@@ -5680,43 +5681,54 @@ test_names_test() ->
     ?assertMatch({_, _}, binary:match(Output, <<"ern test: two tests are named \"adds two\"">>)),
     ?assertEqual(nomatch, binary:match(Output, <<"failed">>)).
 
-%% report §11.2, §11.8: the line of a fault of a process a case started
-%% names the case, and once the case has ended says so, a fault that
-%% counts; one of a process the initializers started has its plain line,
-%% and counts. Each job that ran a case ends with one line that counts
-%% them, `failed` and the faults outside a case among them, so that a run
-%% whose cases all passed ends with status 1 where such a fault counted.
-%% The case that ends the process the first case left waits on its end,
-%% and the initializers' process is waited on by the case, so that each
-%% fault is reported before the job ends. Written before the code, which
-%% counted nothing and named no case
+%% report §11.2, §11.8, §6.9: as a case's process ends, every process the
+%% case started, directly or through one it started, is killed, and the
+%% case has ended once they have, so the next case runs after their ends:
+%% here the first case leaves two processes waiting, one started by the
+%% other, and a keeper the initializers started monitors each while it
+%% lives; the next case asks the keeper, which answers once both `Down`s
+%% have come, each with the reason `Killed`.
+%%
+%% A fault of a process the initializers started has its plain line, and
+%% counts, so that a run whose cases all passed ends with status 1; the
+%% case waits on that process's end, so that the fault is reported before
+%% the job ends. Each job that ran a case ends with one line that counts
+%% them, `failed` and the faults outside a case among them. Written before
+%% the code, which left the two running until the module's run ended
 test_count_and_case_test() ->
     Dir = tmp(),
     write(Dir, "src/leaves.ern",
           "type Go = Go\n"
-          "type Held = Hold(#(Address(Go), Reply(Unit))) | Release(Reply(Address(Go)))\n"
-          "type Watch = Gone(Down)\n"
-          "export fn id(n : Int) : Int = n\n"
-          "fn keeping(held : List(Address(Go))) : Unit receiving Held =\n"
+          "type Ready = Ready\n"
+          "type Kept = Hold(#(Process, Reply(Unit))) | Reasons(Reply(List(Reason))) | Gone(Down)\n"
+          "fn keeping(reasons : List(Reason)) : Unit receiving Kept =\n"
           "    receive {\n"
-          "        Hold(#(p, reply)) -> { answer(reply, Unit); keeping([p]) }\n"
-          "      | Release(reply) -> {\n"
-          "            List.forEach(held, fn(p) = answer(reply, p));\n"
-          "            keeping([])\n"
+          "        Hold(#(p, reply)) -> {\n"
+          "            monitor(p, Gone);\n"
+          "            answer(reply, Unit);\n"
+          "            keeping(reasons)\n"
           "        }\n"
+          "      | Gone(down) -> keeping(down.reason :: reasons)\n"
+          "      | Reasons(reply) -> both(reply, reasons)\n"
           "    }\n"
+          "fn both(reply : Reply(List(Reason)), reasons : List(Reason)) : Unit receiving Kept =\n"
+          "    if List.size(reasons) == 2 then answer(reply, reasons)\n"
+          "    else receive { Gone(down) -> both(reply, down.reason :: reasons) }\n"
           "let keeper = spawn(fn() = keeping([]))\n"
-          "let leaves = Test.Case(name = \"leaves one running\", run = fn() = {\n"
-          "    let p = spawn(fn() = receive { Go -> { let _ = 1 / id(0); Unit } });\n"
-          "    Address.callForever(keeper, fn(reply) = Hold(#(p, reply)));\n"
-          "    Test.Passed\n"
+          "fn held(p : Address(Go)) : Unit =\n"
+          "    Address.callForever(keeper, fn(reply) = Hold(#(Process.fromAddress(p), reply)))\n"
+          "fn outer(starter : Address(Ready)) : Unit receiving Go = {\n"
+          "    held(spawn(fn() = receive { Go -> Unit }));\n"
+          "    send(starter, Ready);\n"
+          "    receive { Go -> Unit }\n"
+          "}\n"
+          "let leaves = Test.Case(name = \"leaves two waiting\", run = fn() = {\n"
+          "    let me = self();\n"
+          "    let p = spawn(fn() = outer(me));\n"
+          "    receive { Ready -> { held(p); Test.Passed } }\n"
           "})\n"
-          "let ends = Test.Case(name = \"ends it\", run = fn() : Test.Result receiving Watch = {\n"
-          "    let p = Address.callForever(keeper, Release);\n"
-          "    monitor(Process.fromAddress(p), Gone);\n"
-          "    send(p, Go);\n"
-          "    receive { Gone(_) -> Test.Passed }\n"
-          "})\n"),
+          "let sees = Test.Case(name = \"sees both killed\", run = fn() =\n"
+          "    Test.equal(Address.callForever(keeper, Reasons), [Killed, Killed]))\n"),
     write(Dir, "src/init.ern",
           "type Watch = Gone(Down)\n"
           "export fn id(n : Int) : Int = n\n"
@@ -5726,17 +5738,113 @@ test_count_and_case_test() ->
           "    receive { Gone(_) -> Test.Passed }\n"
           "})\n"),
     ?assertEqual(0, ern(["build", "--build-root", Dir ++ "/build", Dir ++ "/src"])),
-    {1, Left, LeftErrors} = streams_of(["test", Dir ++ "/build/leaves.erc"]),
-    ?assertEqual(<<"leaves one running: passed\n"
-                   "ends it: passed\n"
-                   "2 cases, 0 failed, 1 fault outside a case\n">>, Left),
-    ?assertEqual(<<"the process of Leaves.leaves:15 faulted: division by zero, started by the"
-                   " case \"leaves one running\", which had ended\n">>,
-                 untraced(LeftErrors)),
+    ?assertEqual({0, <<"leaves two waiting: passed\n"
+                       "sees both killed: passed\n"
+                       "2 cases, 0 failed\n">>, <<>>},
+                 streams_of(["test", Dir ++ "/build/leaves.erc"])),
     {1, Initialized, InitErrors} = streams_of(["test", Dir ++ "/build/init.erc"]),
     ?assertEqual(<<"waits: passed\n1 case, 0 failed, 1 fault outside a case\n">>, Initialized),
     ?assertEqual(<<"the process of Init.started:3 faulted: division by zero\n">>,
                  untraced(InitErrors)).
+
+%% report §11.2, §8.6: a server a case left accepting on a listener is
+%% killed with the listener as the case's process ends, so that its
+%% pending accept no longer keeps a later case's deadlock from being
+%% found: the later case, a `receive` with nothing to wake it, faults with
+%% `deadlock`, and its report lists no process of the earlier case. The
+%% first case passes once the server listens. A regression test, written
+%% before the code, under which the run waited for ever; the job runs
+%% bounded (bounded_job/2)
+test_leaves_a_listener_test_() ->
+    {timeout, 60, fun test_leaves_a_listener/0}.
+
+test_leaves_a_listener() ->
+    Dir = tmp(),
+    File = write(Dir, "serves.ern",
+                 "type Up = Up\n"
+                 "fn serve(starter : Address(Up)) : Unit = match Tcp.listen(\"127.0.0.1\", 0) {\n"
+                 "    Right(listener) -> {\n"
+                 "        send(starter, Up);\n"
+                 "        let _ = Tcp.acceptForever(listener);\n"
+                 "        Unit\n"
+                 "    }\n"
+                 "  | Left(error) -> fault(Io.show(error))\n"
+                 "}\n"
+                 "let listens = Test.Case(name = \"listens\", run = fn() = {\n"
+                 "    let me = self();\n"
+                 "    let _ = spawn(fn() = serve(me));\n"
+                 "    receive { Up -> Test.Passed }\n"
+                 "})\n"
+                 "let waits = Test.Case(name = \"waits\", run = fn() : Test.Result receiving Up =\n"
+                 "    receive { _ -> Test.Passed })\n"),
+    ?assertEqual(0, ern(["build", "--source-root", Dir, File])),
+    {1, Said, Errors} = bounded_job(["test", filename:join(Dir, "serves.erc")], 30000),
+    ?assertEqual(<<>>, Errors),
+    <<"listens: passed\n", Waited/binary>> = Said,
+    {_, Listed} = deadlock_listed(<<"waits: faulted: deadlock\n">>, "Serves.waits", Waited),
+    ?assertEqual(<<"2 cases, 1 failed\n">>, Listed).
+
+%% A job run as streams_of/1 runs it, given Ms milliseconds to end: where
+%% it has not ended by then, termination ends its run (report §8.6) and the
+%% test fails, so that a run that waits for ever fails its test rather than
+%% outliving it.
+bounded_job(Args, Ms) ->
+    Self = self(),
+    {Job, MonitorRef} = spawn_monitor(fun() -> Self ! {self(), streams_of(Args)} end),
+    receive
+        {Job, Streams} ->
+            receive {'DOWN', MonitorRef, process, Job, _} -> Streams end;
+        {'DOWN', MonitorRef, process, Job, Reason} ->
+            erlang:error({job_ended, Reason})
+    after Ms ->
+        ok = ern_rt:signal(sigterm),
+        receive {'DOWN', MonitorRef, process, Job, _} -> ok end,
+        erlang:error({job_waited_beyond, Ms, Args})
+    end.
+
+%% report §11.2, §6.9: every process a case started, directly or through
+%% one it started, is killed as the case's process ends, however fast its
+%% chain spawns: each of five cases starts a relay, whose every process
+%% starts the next and returns, and the case after it finds no process of
+%% the relay alive, by the spawn site `Process.status` gives. A spawn on
+%% its way as the kill begins, its spawner killed or ended of itself,
+%% starts nothing, though a look for the case's chain missed it. A
+%% regression test, written before the fix, under which the module failed
+%% in 20 runs of 20, a relay outliving its case
+test_ends_a_relay_test() ->
+    Dir = tmp(),
+    File = write(Dir, "relays.ern",
+                 "fn relay() : Unit = {\n"
+                 "    let _ = spawn(relay);\n"
+                 "    Unit\n"
+                 "}\n"
+                 "fn relaying() : Int =\n"
+                 "    List.size(List.filter(Process.live(), fn(p) = match Process.status(p) {\n"
+                 "        Some(status) -> String.startsWith(status.site, \"Relays.relay:\")\n"
+                 "      | None -> false\n"
+                 "    }))\n"
+                 "fn starts(name : String) : Test.Case(Never) =\n"
+                 "    Test.Case(name = name, run = fn() = {\n"
+                 "        let _ = spawn(relay);\n"
+                 "        Test.Passed\n"
+                 "    })\n"
+                 "fn finds(name : String) : Test.Case(Never) =\n"
+                 "    Test.Case(name = name, run = fn() = Test.equal(relaying(), 0))\n"
+                 "let one = starts(\"one\")\n"
+                 "let afterOne = finds(\"none after one\")\n"
+                 "let two = starts(\"two\")\n"
+                 "let afterTwo = finds(\"none after two\")\n"
+                 "let three = starts(\"three\")\n"
+                 "let afterThree = finds(\"none after three\")\n"
+                 "let four = starts(\"four\")\n"
+                 "let afterFour = finds(\"none after four\")\n"
+                 "let five = starts(\"five\")\n"
+                 "let afterFive = finds(\"none after five\")\n"),
+    ?assertEqual(0, ern(["build", "--source-root", Dir, File])),
+    Said = iolist_to_binary([[Name, ": passed\nnone after ", Name, ": passed\n"]
+                             || Name <- ["one", "two", "three", "four", "five"]]),
+    ?assertEqual({0, <<Said/binary, "10 cases, 0 failed\n">>, <<>>},
+                 streams_of(["test", filename:join(Dir, "relays.erc")])).
 
 %% report §11.2, §11.8: a directory's job ends with one line for every
 %% module's cases and the faults outside them, an initializer's own fault
@@ -6895,8 +7003,8 @@ fault_test() ->
 %% faults with the callee's cause unchanged, which `Test.faults` matches,
 %% and the line of the caller's fault names the callee's site after the
 %% cause, `ern run`'s and `ern test`'s alike, a test's own line among them,
-%% the callee's own line its cause alone, and under `ern test` the running
-%% case that started it (§11.2). A regression test, written after
+%% the callee's own line its cause alone, and under `ern test` the case
+%% that started it (§11.2). A regression test, written after
 %% the code, where the cause carried the site; the peer after the cause, a
 %% compute's, is ern_nodes_tests'
 callee_fault_line_test() ->

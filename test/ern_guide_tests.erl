@@ -347,7 +347,7 @@ quoted_runs(Base) ->
                                  {<<"`ern run` prints the fault, `">>, Faulted},
                                  {<<"prints its site and `killed`, `">>, Killed},
                                  {<<"names any fault that counted outside a case, `">>, Tested},
-                                 {<<"whose line names the test, `">>, Tested},
+                                 {<<"and its line names the test, `">>, Tested},
                                  {<<"where the two are equal, and otherwise `">>, Answered},
                                  {<<"naming what came instead, `">>, Answered},
                                  {<<"One key listed under two names is refused, `">>, OneKey},
@@ -398,7 +398,8 @@ not_loaded(Base) ->
 %% and a service at a type that holds a function, with the module it
 %% names; an entry process that faults and one killed, the kill ending its
 %% sleep; and a module of tests, whose cases wait for the processes they
-%% start or poke to end, so that each fault comes while its case runs, and
+%% start or poke to end, so that each fault comes before its case ends,
+%% and is written rather than ended by the kill at the case's end, and
 %% whose `main` prints what `Test.equal` and `Test.faults` answer.
 quoted_programs() ->
     [{"skip.ern",

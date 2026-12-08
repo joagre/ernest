@@ -22,8 +22,8 @@ entry that decided it; how it came to be is the log's.
 
 ## Where we are
 
-**Ernest 0.13.0 is the last release.** The next is 0.14.0, its milestone below, and its next
-item is 230, what a test started ends with it. Milestone 0.15.0 follows it.
+**Ernest 0.13.0 is the last release.** The next is 0.14.0, its milestone below, whose items
+left, 167 and 185, wait for their dates. Milestone 0.15.0 follows it.
 Ernest stays at 0.x, with no promise of stability, and 1.0 has no date (the log's *Ernest
 Stays at 0.x*).
 
@@ -37,7 +37,7 @@ ernest-matrix's Design Read*). Items 242 to 244 (the log's *Three Changes to Typ
 Milestone 0.14.0*) each open with its proposal under `proposals/`, read against each owner it
 touches, and its sentences take a cold reading. Item 167 waits for OTP's answer to report 28,
 to be filed on 2026-12-28 (`docs/otp_bugs.md`), and item 185 for its date, around
-2027-01-28. Items 228, 229 and 231 to 245 are built.
+2027-01-28. Items 228 to 245 are built.
 
 - **228. The guide's first service on two nodes**, built (the log's *The Guide's First
   Service on Two Nodes, Built*).
@@ -45,11 +45,8 @@ to be filed on 2026-12-28 (`docs/otp_bugs.md`), and item 185 for its date, aroun
 - **229. Ask every one, wait for all**, built (the log's *Ask Every One, Wait for All,
   Built*).
 
-- **230. What a test started ends with it**, the release review before 0.13.0's *N 36*: a
-  deadlock's report under `ern test` lists what earlier cases left running, and a case has no
-  way to end what it started. The runtime knows what each case started, since §11.8 counts
-  their faults by case. The item weighs `ern test` ending them as the case ends, with a
-  recommendation for the user.
+- **230. What a test started ends with it**, built (the log's *What a Test Started Ends With
+  It, Built*).
 
 - **167. The map's square** (the log's *The Raise's Walk Reported* and *The Sentence Alone
   for the Square*). A raise reads a recursion beneath it whole, OTP's defect

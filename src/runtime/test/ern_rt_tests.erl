@@ -4,8 +4,8 @@
 -module(ern_rt_tests).
 
 -export([evaluated/0, interrupt_waited/1, constant_bound/0, kept_table/0, closed_table/0,
-         kept_proxy/0, ended_proxy/0, ran_program/0, closed_listener/0, kept_listener/0,
-         kept_file/1, exited_program/0, closed_connection/1, queued_input/2]).
+         kept_proxy/0, ended_proxy/0, ran_program/0, relayed_then_faulted/0, closed_listener/0,
+         kept_listener/0, kept_file/1, exited_program/0, closed_connection/1, queued_input/2]).
 
 -include_lib("eunit/include/eunit.hrl").
 -include_lib("runtime/include/ern_rt.hrl").
@@ -1135,6 +1135,42 @@ is_ended(Evaluator, Deadline) ->
         false
     end.
 
+%% report §11.2, §6.9, Appendix E.28: a refused load kills every process
+%% its evaluation started, directly or through one it started, however
+%% fast its chain spawns: a binding starts a relay, whose every process
+%% starts the next and returns, and faults, and once each of ten loads
+%% answers, no process of the relay lives. A spawn on its way as the kill
+%% begins, its spawner killed or ended of itself, starts nothing, though a
+%% look for the evaluation's chain missed it. The main process's own spawn
+%% before each count is answered once the reaper has taken the spawns
+%% asked before it, so that a process it took after the load answered,
+%% and ended before it ran, is no longer listed. A regression test,
+%% written before the fix, under which a relay outlived its load
+refused_load_ends_a_relay_test() ->
+    Self = self(),
+    Unit = unit_calling('ern@zz_relay_refused', relayed_then_faulted),
+    Relay = fun(Process) ->
+                case ern_rt:status(Process) of
+                    {'Some', {'Status', <<"R.relay:1">>, _, _, _}} -> true;
+                    _ -> false
+                end
+            end,
+    try
+        ok = ern_rt:run_main(
+               fun() ->
+                   Self ! {left, [begin
+                                      {ended, _, {faulted, _, _}} =
+                                          ern_rt:evaluate_load([Unit], <<"S.load:1">>),
+                                      _ = ern_rt:spawn(fun() -> ok end, <<"S.counts:1">>),
+                                      length(lists:filter(Relay, ern_rt:processes()))
+                                  end || _ <- lists:seq(1, 10)]}
+               end, <<"main">>, ern_helpers:quiet())
+    after
+        code:purge(Unit),
+        code:delete(Unit)
+    end,
+    ?assertEqual(lists:duplicate(10, 0), ern_waits:wait(left)).
+
 %% report Appendix E.28, E.18, E.23: a load's evaluator that owns a listener
 %% a binding opened lives on until each process it owns has ended: a running
 %% program given to it meanwhile is found once the listener is closed, and
@@ -1386,6 +1422,16 @@ ran_program() ->
 %% `Os.workingDirectory`.
 command(Program) ->
     {'Command', Program, [], <<>>, {'Inherited', []}, {'Path', ern_os:working_directory()}}.
+
+%% The binding of refused_load_ends_a_relay_test's unit: a relay started,
+%% each of whose processes starts the next and returns, and a fault.
+-spec relayed_then_faulted() -> no_return().
+relayed_then_faulted() ->
+    _ = relay(),
+    erlang:error(badarith).
+
+relay() ->
+    ern_rt:spawn(fun relay/0, <<"R.relay:1">>).
 
 -spec closed_listener() -> ok.
 closed_listener() ->

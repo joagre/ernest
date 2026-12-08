@@ -52,7 +52,7 @@
          reply_process/1, is_reply/1,
          monitor/2, monitor_restarts/2, demonitor/1, kill/1, killed/2,
          peer_restarted/1, waiting/1, left_waiting/1, wait_for_deliveries/0, started_by/1,
-         processes/0, own/1, own_input/1,
+         kill_started/1, processes/0, own/1, own_input/1,
          screen/2, drop_screens/1, root_of/1, capture_writes/0, captured/1, log_stamp/0,
          status/1,
          writes_through/1, faults/1, termination/1, optional/1,
@@ -236,8 +236,10 @@
 %% Runner, Launch}, once the wait is over, {wait_over}, each termination's
 %% word the runner took before then, {{taken, Word}}, the utilization the
 %% program set with `Peer.setUtilization`, {utilization, Utilization}
-%% (Appendix E.27), and, report §8.7, from the moment the end ends the
-%% program's processes, {program_ended} (ended_program/2)
+%% (Appendix E.27), report §11.2, each root whose chain a case's end or a
+%% refused load kills, {{chain_killed, Root}} (kill_started/1), and,
+%% report §8.7, from the moment the end ends the program's processes,
+%% {program_ended} (ended_program/2)
 -define(LAUNCH, ern_launch).
 %% Report §12.1, §11.2: each root of a session's on a node a shell is
 %% attached to, {Root, Sink}, Sink the function its processes' writes to
@@ -1985,8 +1987,13 @@ peer_spawned(From, Ref, Unit, Bindings, Function, Site, Chain, Reaper) ->
             Reaper
     end.
 
-%% A process spawned on request given its row, let go where its chain
-%% lets it run, and monitored as the spawn asked (spawned/7).
+%% A process spawned on request given its row, let go where its spawn
+%% stands and its chain lets it run (is_standing/3, is_noted/2); else
+%% ended, as killed, before it runs, and so reported to no one, told to a
+%% monitor made with the spawn as `Killed`, and dead before an end counts
+%% the processes it ends (ended_program/2). A spawner of this node that
+%% lives is answered its address all the same. It is monitored as the
+%% spawn asked (spawned/7).
 rowed(Pid, From, Ref, Site, SpawnMonitors, Chain, Reaper) ->
     {Root, Peer, Expected, Own} = case Chain of
                                       {chained, Parent} -> {root(Parent, Pid), none, false, none};
@@ -1998,16 +2005,41 @@ rowed(Pid, From, Ref, Site, SpawnMonitors, Chain, Reaper) ->
     ets:insert(?PROCESSES, #process_row{pid = Pid, site = Site, spawn_order = next_spawn_order(),
                                         root = Root, peer = Peer, expected = Expected,
                                         own = Own}),
-    case is_noted(Chain, Pid) of
+    case is_standing(Chain, From, Root) andalso is_noted(Chain, Pid) of
         true ->
             Pid ! Ref,
             From ! {Ref, Pid};
         false ->
             exit(Pid, {ern, killed}),
-            From ! {Ref, over}
+            From ! {Ref, case Chain of
+                             {compute, _, _, _} -> over;
+                             _ -> Pid
+                         end}
     end,
     lists:foldl(fun({Caller, Monitor}, Acc) -> monitor_asked(Pid, Caller, From, Monitor, Acc) end,
                 Reaper, SpawnMonitors).
+
+%% Report §11.2, §6.9: whether a spawn of this node stands, asked once the
+%% process's row is written and before it runs. A case's end and a refused
+%% load mark each root before they look for its chain (kill_started/1), so
+%% that a process given a marked root never runs, and one given it before
+%% the mark is found by the first look and killed: a spawn on its way as
+%% the kill begins, its spawner killed or ending of itself, starts nothing.
+%%
+%% Nor does a spawn whose asker has ended, since no one holds the
+%% process's address: a spawner killed while its spawn was on its way, the
+%% asker of a chain's head or of a load's evaluator, and a delivery ended
+%% with its recipient (abandoned/1), whose spawn heads a chain of its own
+%% once the reaper has taken the recipient's end, which no mark reaches. A
+%% peer's spawn runs on where the worker that asked has gone, as where its
+%% connection was lost (Appendix E.27), and a compute where its note stands
+%% (is_noted/2).
+is_standing({chained, _}, From, Root) ->
+    erlang:is_process_alive(From) andalso not ets:member(?LAUNCH, {chain_killed, Root});
+is_standing(root, From, _) -> erlang:is_process_alive(From);
+is_standing(evaluator, From, _) -> erlang:is_process_alive(From);
+is_standing({peer, _}, _, _) -> true;
+is_standing({compute, _, _, _}, _, _) -> true.
 
 %% Report Appendix E.17, E.18, E.23: a listener, a socket, a running
 %% program or an open file, which its system process starts, is a process
@@ -2796,7 +2828,8 @@ waited_deliveries(Deliveries) ->
 %% Report §11.2, §6.9: the live processes Root started, directly or through
 %% one it started, whether that one lives or not, each with its spawn site,
 %% in the order they were spawned: those whose root is Root, which a
-%% refused load kills (withdraw_load/2). Root itself is not among them.
+%% refused load and a case's end kill (kill_started/1). Root itself is not
+%% among them.
 -spec started_by(pid()) -> [{pid(), binary()}].
 started_by(Root) ->
     Rows = try ets:match_object(?PROCESSES, #process_row{root = Root, _ = '_'})
@@ -2810,21 +2843,33 @@ started_by(Root) ->
 %% Report §11.2, §6.9, Appendix E.28: the processes each of Roots started,
 %% directly or through one it started (started_by/1), killed and waited for,
 %% each root's in the order they were spawned, and their spawn sites; asked
-%% again once they have ended, since one may start another before its kill
-%% reaches it, until none is left. A refused load undoes what its
-%% evaluators started so (withdraw_load/2).
+%% again once they have ended, until none is left. A refused load undoes
+%% what its evaluators started so (withdraw_load/2), and `ern test` what a
+%% case started as the case's process ends (ern_cli:run_test/3).
+%%
+%% Each root is marked first, for the launch's life, so that a spawn the
+%% reaper takes once the mark is written, which a look may miss, is ended
+%% before it runs, whoever asked for it, and every process given the root
+%% before is found by the first look (is_standing/3).
 -spec kill_started([pid()]) -> [binary()].
 kill_started(Roots) ->
+    try ets:insert(?LAUNCH, [{{chain_killed, Root}} || Root <- Roots])
+    catch error:badarg -> true
+    end,
+    started_killed(Roots).
+
+started_killed(Roots) ->
     case [Process || Root <- Roots, Process <- started_by(Root)] of
         [] ->
             [];
         Started ->
             kill_all([Pid || {Pid, _} <- Started]),
-            [Site || {_, Site} <- Started] ++ kill_started(Roots)
+            [Site || {_, Site} <- Started] ++ started_killed(Roots)
     end.
 
 %% Report §6.9: each process killed, and waited for, so that a refused
-%% load answers once what it killed has ended (§11.2).
+%% load answers, and a case has ended, once what it killed has ended
+%% (§11.2).
 -spec kill_all([pid()]) -> ok.
 kill_all(Pids) ->
     MonitorRefs = [erlang:monitor(process, Pid) || Pid <- Pids],

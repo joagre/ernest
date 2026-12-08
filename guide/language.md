@@ -2119,7 +2119,7 @@ A test's `run` is `() -> Test.Result receiving m`: it runs in a process whose ma
 
 No option picks one case. A test is a value, so one its module exports runs alone at the shell's prompt once the module is loaded: declared `export let addsTwo`, it is run by `Checks.addsTwo.run()`, which answers `Test.Passed`.
 
-A fault of a process `Test.faults` started does not count, nor one of a process a test started while that test runs, whose line names the test, `, started by the case "adds two"`; a fault of a service the module's bindings started does (report §11.8). A process a test started outlives the test and runs on while the module's run goes on, so a later test may meet it, among a deadlock's waiting processes (§5.4).
+A process a test started, directly or through one it started, is killed as the test's process ends, so a later test never meets it (report §11.2). Its fault does not count, nor does one of a process `Test.faults` started, and its line names the test, `, started by the case "adds two"`; a fault of a service the module's bindings started does (report §11.8).
 
 It then runs the module's doc examples as cases (report §11.2). A doc example is an `ernest` block in a declaration's doc block, the `///` lines above it, and is named by the declaration, `Checks.add example 1`, or one in the module's own doc block by the module, `module Checks example 1`. One whose last line is `// => v`, alone on its line, passes where `Io.show` of its value is `v`; one without the line is reported `compiled` where it compiles. An example that declares a function or a value of its own writes its declarations first and a blank line after them, and what follows is its body.
 

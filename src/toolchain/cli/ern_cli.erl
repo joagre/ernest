@@ -2233,11 +2233,11 @@ ended_reason({gone, _}) -> none.
 %% Every other fault is reported as `ern run` reports it, and counts as a
 %% fault outside a case, since §11.8 has `ern test` exit with status 1
 %% where any process faulted during the run, but one a case started,
-%% directly or through one it started, while the case runs, and those
-%% `Test.faults` started, which reach no report (Appendix E.24); the trace
-%% of a fault one of those met that was not the one asked for is kept for
-%% the case's line (run_test/3). The line of a process a case started ends
-%% by naming the case (reported/4).
+%% directly or through one it started, which is killed as the case's
+%% process ends (run_test/3), and those `Test.faults` started, which reach
+%% no report (Appendix E.24); the trace of a fault one of those met that
+%% was not the one asked for is kept for the case's line. The line of a
+%% process a case started ends by naming the case (reported/4).
 %%
 %% A signal the job took during the launch makes its outcome the signal's,
 %% whatever began the end (ern_signals:taken/0).
@@ -2300,29 +2300,20 @@ cases_launch(Cases, Entry, Site, Init, ErrorDevice, Node) ->
 
 %% Report §11.2, §11.8: a fault reported as `ern run` reports it, beside a
 %% case's line, and counted as a fault outside a case, but where the
-%% process is one a case that runs started, directly or through one it
-%% started, whose root the case is (run_test/3). The line of a process a
-%% case started ends by naming the case, as a string literal is written
-%% (§2.5), and, where the case has ended, saying so: that fault counts. A
-%% case's name stands for the launch, as the runner's list of the tests
-%% holds it (tests_entry/4), since a process of its chain may fault until
-%% the end.
+%% process is one a case started, directly or through one it started,
+%% whose root the case is (run_test/3): that fault counts nothing, and its
+%% line ends by naming the case, as a string literal is written (§2.5).
 %%
-%% A case has ended once its process has (§6.9): the reaper, which
-%% applies the reporter, removes a process's row as it handles the
-%% process's end, so whether the case's process keeps its row is judged in
-%% the reaper's order of ends, where the runner's own row, which the runner
-%% clears from its own process, would order nothing against the report.
+%% A case's name stands for the launch, as the runner's list of the tests
+%% holds it (tests_entry/4): the reaper, which applies the reporter, may
+%% report a fault of the case's chain after the kill that ends the chain
+%% has returned, as it reports a fault however late it learns of it.
 reported(Running, Report, {'FaultReport', Process, _, _, _, _, _, _, _, _} = FaultReport, Peer) ->
-    Root = ern_rt:root_of(Process),
-    Case = ets:lookup(Running, {'case', Root}),
-    IsRunning = Case =/= [] andalso ern_rt:is_started(Root),
-    IsRunning orelse ets:update_counter(Running, outside, 1, {outside, 0}),
-    Suffix = case Case of
+    Suffix = case ets:lookup(Running, {'case', ern_rt:root_of(Process)}) of
                  [{_, Name}] ->
-                     [", started by the case ", ern_show:show(string, Name),
-                      [", which had ended" || not IsRunning]];
+                     [", started by the case ", ern_show:show(string, Name)];
                  [] ->
+                     ets:update_counter(Running, outside, 1, {outside, 0}),
                      []
              end,
     Report(FaultReport, Peer, Suffix).
@@ -2368,15 +2359,19 @@ tests_entry(ErlangModule, HasExamples, Caller, Running) ->
 %% One test, Test.Case(name, run) in declared field order, in a process of
 %% its own, monitored from its start so that a fault is reported, however
 %% soon it comes, and not taken for the entry process's (report §6.9). A
-%% deadlock while it runs is its fault (§11.2). Its line goes through
-%% standard output's process, after what the test wrote there, a fault's
-%% cause followed by the callee or the peer it was carried from, and the
-%% trace of its fault beneath it, both of which the reporter kept in its
-%% row; Appendix E.24: a case that failed carries beneath its line the
-%% trace of the first fault its `Test.faults` met that was not the one
-%% asked for. A trace is written by Frames, which names a doc example's
-%% frames as its case is (ern_examples); whether it passed, or, for an
-%% example that only compiles, compiled, is returned.
+%% deadlock while it runs is its fault (§11.2). As its process ends, every
+%% process it started, directly or through one it started, is killed and
+%% waited for, so that the case has ended once they have, and no later
+%% case meets one (§11.2, ern_rt:kill_started/1).
+%%
+%% Its line goes through standard output's process then, after what the
+%% test wrote there, a fault's cause followed by the callee or the peer it
+%% was carried from, and the trace of its fault beneath it, both of which
+%% the reporter kept in its row; Appendix E.24: a case that failed carries
+%% beneath its line the trace of the first fault its `Test.faults` met that
+%% was not the one asked for. A trace is written by Frames, which names a
+%% doc example's frames as its case is (ern_examples); whether it passed,
+%% or, for an example that only compiles, compiled, is returned.
 run_test({'Case', Name, Run}, Running, Frames) ->
     Self = erlang:self(),
     Ref = make_ref(),
@@ -2398,7 +2393,12 @@ run_test({'Case', Name, Run}, Running, Frames) ->
                       returned(Ref, <<"failed: ", (ern_show:controls(Text, line))/binary>>);
                   {Ref, down, {'Down', _, Reason, _}} -> ended(Reason)
               end,
+    %% report §8.6: no deadlock is the ended case's; the kill is a source
+    %% until the launch's killer has carried it out, and a killed process's
+    %% end follows at once, so none is found while this process waits for
+    %% the ends (ern_rt:killed/2)
     ok = ern_rt:deadlock_victim(none),
+    _ = ern_rt:kill_started([Pid]),
     Unasked = case ets:take(Running, {unasked, Pid}) of
                   [{_, UnaskedTrace}] -> UnaskedTrace;
                   [] -> <<>>
