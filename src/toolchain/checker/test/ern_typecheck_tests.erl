@@ -4758,6 +4758,26 @@ run_mailbox_is_never_test() ->
                          "}\n", echo)),
     ?assertEqual("() -> Either(Reason, Int)", type_of("export fn f() = Process.run(fn() = 5)", f)).
 
+%% report Appendix E.21, §6.2, §6.8: the function `Process.runEach` runs on
+%% each element has the mailbox type `Process.run`'s has, Never where
+%% nothing fixed it, so a `receive` with a pattern clause in it is refused,
+%% the message naming the function it is; one a pattern fixes keeps, and a
+%% function that receives nothing runs at Never
+run_each_mailbox_is_never_test() ->
+    Run = "export fn main() : Unit = {\n"
+          "    let r : List(Either(Reason, Int)) =\n"
+          "        Process.runEach([1], fn(n) = receive { x -> n });\n"
+          "    Io.println(Io.show(r))\n}\n",
+    ?assertEqual({"the function given to Process.runEach runs with mailbox Never and cannot"
+                  " receive",
+                  "the wait can never end, since nothing has the type Never; give the mailbox"
+                  " the messages' type, in a pattern or with `receiving`"},
+                 refusal_and_help(Run)),
+    ?assertEqual("() -> List(Either(Reason, Address(Never)))",
+                 type_of("export fn f() = Process.runEach([1], fn(_) = self())", f)),
+    ?assertEqual(ok, ok("export fn f() : List(Either(Reason, Int)) =\n"
+                        "    Process.runEach([1], fn(_) = receive { n -> n })\n")).
+
 %% report §6.2, §3.11, §4.6: a spawned function's mailbox type that nothing
 %% fixed by the end of the definition, which no parameter's type holds and
 %% which is not the definition's own mailbox type, is Never: a top-level

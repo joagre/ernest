@@ -641,14 +641,14 @@ head_patterns(Params, {scheme, _, _, Requirement}, Context) ->
 
 %% Report §6.9, Appendix E.21: whether a declaration of the standard
 %% library's runs a function in a process whose site is where the
-%% declaration's call is written, as a spawn's is: `Process.run`. Its
-%% function takes that site as its last parameter, which the program does
-%% not write and every call and value of it passes (caller_site/3), and its
-%% body reads by `Process.callerSite`. Appendix H names it by its qualified
-%% name wherever it is referenced.
+%% declaration's call is written, as a spawn's is: `Process.run` and
+%% `Process.runEach`. Its function takes that site as its last parameter,
+%% which the program does not write and every call and value of it passes
+%% (caller_site/3), and its body reads by `Process.callerSite`. Appendix H
+%% names it by its qualified name wherever it is referenced.
 -spec caller_sited([atom() | binary()]) -> boolean().
 caller_sited(QualifiedName) ->
-    QualifiedName =:= ['Process', run].
+    lists:member(QualifiedName, [['Process', run], ['Process', runEach]]).
 
 %% Report Appendix E.21: the parameters a declaration's function takes for
 %% its caller's site after its others, one where it is caller-sited and

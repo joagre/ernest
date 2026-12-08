@@ -1847,8 +1847,9 @@ expected_fault_not_reported() ->
 
 %% report §11.2, §6.9, Appendix E.21: the process `Process.run` starts in
 %% a session's input has the input's site, as a spawn there has, where
-%% `run` is called and where it is named as a value. A regression test,
-%% written after the code
+%% `run` is called and where it is named as a value, and so does each
+%% process `Process.runEach` starts. A regression test, written after the
+%% code
 run_site_test_() ->
     ern_harness:counted_test({waits, 1}, fun run_site/0).
 
@@ -1856,9 +1857,11 @@ run_site() ->
     {0, Output} = line_session("fn site() : String = Optional.withDefault(Optional.map("
                                "Process.status(Process.current()), fn(s) = s.site), \"\")\n"
                                "Process.run(site)\n"
-                               "List.map([site], Process.run)\n"),
+                               "List.map([site], Process.run)\n"
+                               "Process.runEach([1], fn(_) = site())\n"),
     has(Output, <<"> Right(\"$Session1.input 2:1\")">>),
-    has(Output, <<"> [Right(\"$Session1.input 3:1\")]">>).
+    has(Output, <<"> [Right(\"$Session1.input 3:1\")]">>),
+    has(Output, <<"> [Right(\"$Session1.input 4:1\")]">>).
 
 %% report §11.2, Appendix E.17: the history's directory is its owner's
 %% alone, made so before the history is written, and one an earlier

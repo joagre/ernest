@@ -1152,6 +1152,8 @@ process_scenarios() ->
     ProcessOwned = Process(owned),
     ProcessPeer = Process(peer),
     ProcessRun = Process(run),
+    ProcessRunEach = Process(runEach),
+    Ten = lists:seq(1, 10),
     Me = fun() -> ProcessFromAddress(ern_rt:self()) end,
     %% a call's reply as the runtime makes it, a reference and the caller
     %% (report §12.2)
@@ -1189,6 +1191,16 @@ process_scenarios() ->
        fun() ->
                {_, Ref} = spawn_monitor(fun() -> exit({value, 'Unit'}) end),
                receive {'DOWN', Ref, _, _, {value, Value}} -> Value end
+       end}},
+     %% the site last (E.21); the host's monitored process for each of ten
+     %% elements, all spawned before any is waited for, each exit carrying
+     %% its value, gathered in the list's order
+     {<<"Process.runEach">>,
+      {fun() -> ProcessRunEach(Ten, fun(Number) -> Number end, <<"ern_measure:runEach">>) end,
+       fun() ->
+               Refs = [element(2, spawn_monitor(fun() -> exit({value, Number}) end))
+                       || Number <- Ten],
+               [receive {'DOWN', Ref, _, _, {value, Value}} -> Value end || Ref <- Refs]
        end}}].
 
 %% Supervisor.child's group, which nothing owns, is killed before its

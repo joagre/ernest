@@ -59,10 +59,12 @@ What changed:
 
 - `Uri.parseQuery` and `Uri.queryToString`, a query's name and value pairs read and written as the URL Standard's `application/x-www-form-urlencoded` has them: Appendix G.12.
 - `OrderedSet.Set`, `OrderedMap.Map`, `Clock.Alarm`, `Random.Seed` and `Peer.Service` deriving equality, so that another module compares each as before: Appendix E.13, E.15, E.25, E.26, E.27.
+- `Process.runEach(xs, f)`, `f` run on each element in a process of its own, all at once, and what each ended with answered in the list's order once every one has ended, as `Process.run` answers it: Appendix E.21.
 
 ### The guides
 
 - A first service on two nodes, a process offered and found, before the store that keeps its count across a stop grows from it: `guide/language.md`, §8.2.
+- The word counter and the work spread over the peers waiting on `Process.runEach`, and the library that waits asking every server at once for the first answer: `guide/language.md`, §4.5, §5.6, §8.1.
 
 ## 0.13.0, 2026-12-06
 

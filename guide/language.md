@@ -1029,58 +1029,72 @@ A `Put` answers the first caller waiting, and a `Take` answers at once or keeps 
 
 A kept reply outlives a caller that ends. `Process.fromReply(reply)` is the caller's `Process`, the identity of a process, which §5.2 teaches, and which the server may monitor to drop the reply of a caller that has ended (report §6.6).
 
-**A library that waits.** A function that receives is tied to the mailbox type of the process it runs in, so a function that must wait on messages of its own, from whatever process calls it, runs in a process of its own. `Process.run(f)`, which §5.2 teaches, runs a function in one, whose mailbox type is the function's, and answers its value or how the process ended, §5.2's `Reason`, so the caller's mailbox is left as it was. `gathered` runs `f` on each number in a process of its own and collects the pieces as they come:
+**A library that waits.** A function that receives is tied to the mailbox type of the process it runs in, so a function that must wait on messages of its own, from whatever process calls it, runs in a process of its own. `Process.run(f)`, which §5.2 teaches, runs a function in one, whose mailbox type is the function's, and answers its value or how the process ended, §5.2's `Reason`, so the caller's mailbox is left as it was. `first` asks every server at once, through a helper each that makes the call and sends home what it answered, and answers the first `Some`, or `None` once every helper has answered `None`:
 
 ```ernest
-// gather.ern
-export type Piece(a) = Piece(n : Int, value : a)
+// ask.ern
+type AskingMsg(a) = Answered(Optional(a))
 
-type Ran(a) = Ran(n : Int, outcome : Either(Reason, a))
-
-export fn gathered(numbers : List(Int), f : (Int) -> a receiving e) : List(Piece(a)) =
-    match Process.run(fn() = collecting(numbers, f)) {
-        Right(pieces) -> pieces
-      | Left(reason) -> fault("the gathering ended: " <> Io.show(reason))
+export fn first(servers : List(Address(m)), request : (Reply(a)) -> m, ms : Int) : Optional(a) =
+    match Process.run(fn() = asking(servers, request, ms)) {
+        Right(found) -> found
+      | Left(reason) -> fault("the asking ended: " <> Io.show(reason))
     }
 
-fn collecting(numbers : List(Int), f : (Int) -> a receiving e) : List(Piece(a)) receiving Ran(a) = {
+fn asking(servers : List(Address(m)),
+          request : (Reply(a)) -> m,
+          ms : Int) : Optional(a) receiving AskingMsg(a) = {
     let me = self();
-    List.forEach(numbers, fn(n) = {
-        let _ = spawn(fn() = send(me, Ran(=n, outcome = Process.run(fn() = f(n)))));
+    List.forEach(servers, fn(server) = {
+        let _ = spawn(fn() = send(me, Answered(Address.call(server, request, ms))));
         Unit
     });
-    gather(List.size(numbers), [])
+    firstAnswer(List.size(servers))
 }
 
-// Each helper sends one message, its number's value or the end that took its
-// place, so the gather ends once every helper has been heard from.
-fn gather(running : Int, pieces : List(Piece(a))) : List(Piece(a)) receiving Ran(a) =
-    if running == 0 then
-        pieces
+// Each helper sends one message, so the wait ends at the first `Some`, or
+// once every helper has been heard from.
+fn firstAnswer(left : Int) : Optional(a) receiving AskingMsg(a) =
+    if left == 0 then
+        None
     else receive {
-        Ran(=n, outcome = Right(value)) -> gather(running - 1, Piece(=n, =value) :: pieces)
-      | Ran(outcome = Left(_)) -> gather(running - 1, pieces)
+        Answered(Some(found)) -> Some(found)
+      | Answered(None) -> firstAnswer(left - 1)
     }
 ```
 
 ```ernest
-// collect.ern
-export fn main() : Unit =
-    Gather.gathered([3, 1, 2], fn(n) = n * n)
-        |> List.sortBy(fn(piece) = piece.n)
-        |> List.forEach(fn(piece) = Io.println("\{piece.n}: \{piece.value}"))
+// lookup.ern
+type ServerMsg = Lookup(Reply(String))
+
+fn answering(word : String) : Unit receiving ServerMsg =
+    receive {
+        Lookup(reply) -> {
+            answer(reply, word);
+            answering(word)
+        }
+    }
+
+// Keeps every reply and answers none.
+fn keeping(kept : List(Reply(String))) : Unit receiving ServerMsg =
+    receive {
+        Lookup(reply) -> keeping(reply :: kept)
+    }
+
+export fn main() : Unit = {
+    let servers = [spawn(fn() = keeping([])), spawn(fn() = answering("hello"))];
+    Io.println(Io.show(Ask.first(servers, Lookup, 1000)))
+}
 ```
 
 ```console
-$ ern build gather.ern
-$ ern build collect.ern
-$ ern run collect.erc
-1: 1
-2: 4
-3: 9
+$ ern build ask.ern
+$ ern build lookup.ern
+$ ern run lookup.erc
+Some("hello")
 ```
 
-`Ran` is the library's own and stays private: the caller sees `gathered`'s signature and nothing of how it waits. `collecting` receives a `Ran(a)`, and `gathered`, which runs it in a process of its own, receives nothing. `gather` ends on what it waits for, one message from each helper, and needs no deadline of its own. A helper whose `f` faults sends the `Left` that says so, and no piece is gathered for its number. A gathering that ends without its value faults its caller, by `fault` (§6.3).
+`AskingMsg` is the library's own and stays private: the caller sees `first`'s signature and nothing of how it waits. `asking` receives an `AskingMsg(a)`, and `first`, which runs it in a process of its own, receives nothing. `firstAnswer` ends on what it waits for and needs no deadline of its own, since each call has `ms`. The answers after the first wait in the mailbox of the process `Process.run` started, and go with it as it ends, so the caller's mailbox never sees them. A helper whose call ends after that sends to a process that has ended, which drops it (report §6.2). An asking that ends without its value faults its caller, by `fault` (§6.3).
 
 **Pacing.** A mailbox has no limit. A process that sends faster than its receiver takes messages fills the receiver's mailbox, and the node's memory with it. A call paces its caller, since the caller waits for each answer before it asks again. A stream of messages is paced by a window of credits: the receiver grants a number of messages, and the sender waits for the next grant when it has sent them.
 
@@ -1344,7 +1358,9 @@ type Down = Down(process : Process, reason : Reason, site : String)
 type Reason = Returned | Killed | ProgramEnd | Fault(String) | Unknown | Unreachable | Restarted
 ```
 
-`monitor(child, wrap)` puts `wrap(d)` in the watcher's mailbox when the process `child` dies, or at once if it is dead already, with the reason `Unknown`, since the runtime keeps nothing of a process that has ended. `child` is a `Process`: watching a process needs no permission to send to it, so a server watches the clients it holds no address to. A process a program starts is watched from its start with `spawnMonitored(f, wrap)`, `spawn` and `monitor` in one step, so that no end comes before the watch. `monitorRestarts(child, wrap)` watches as `monitor` does and is told of each restart in place too, with the reason `Restarted` (§6.5). `demonitor(child)` ends every watch the caller holds on `child`; a `Down` already in its mailbox stays, and none comes after (report §6.9).
+`monitor(child, wrap)` puts `wrap(d)` in the watcher's mailbox when the process `child` dies, or at once if it is dead already, with the reason `Unknown`, since the runtime keeps nothing of a process that has ended. `child` is a `Process`: watching a process needs no permission to send to it, so a server watches the clients it holds no address to. A process a program starts is watched from its start with `spawnMonitored(f, wrap)`, `spawn` and `monitor` in one step, so that no end comes before the watch. `monitorRestarts(child, wrap)` watches as `monitor` does and is told of each restart in place too, with the reason `Restarted` (§6.5).
+
+`demonitor(child)` ends every watch the caller holds on `child`; a `Down` already in its mailbox stays, and none comes after (report §6.9). A watcher that watches `child` again tells such a `Down` from the new watch's by a wrap that carries what each watch is for, `fn(d) = Watched(round, d)`, and a guard on it where it receives.
 
 `wrap` is the monitor's *wrap*, the function that makes the watcher's message from the runtime's `Down`: in ping-pong, `PongDone` is a constructor of `MainMsg` that carries one. A `Down` says the process ended, not that it succeeded; its `process` says which, its `reason` says how, and its `site` says where it was spawned, the top-level declaration and the line of the spawn, `Counter.main:19`.
 
@@ -1592,39 +1608,18 @@ Several texts are counted at once, by a worker each, and the tally totals them. 
 
 ```ernest
 // words.ern, continued
-type MainMsg = Counted(Either(Reason, Counts))
-
-export fn main() : Unit receiving MainMsg = {
+export fn main() : Unit = {
     let totals = spawn(fn() = tally(Map.empty));
-    countAll(totals, ["the cat and the hat", "the bat and the ball", "a cat"]);
+    let texts = ["the cat and the hat", "the bat and the ball", "a cat"];
+    List.forEach(Process.runEach(texts, count), fn(outcome) = match outcome {
+        Right(counts) -> send(totals, Add(counts))
+      | Left(reason) -> Io.println("a worker ended: " <> Io.show(reason))
+    });
     match Address.call(totals, fn(reply) = Top(limit = 3, =reply), 1000) {
         Some(best) -> List.forEach(best, fn(#(w, c)) = Io.println("\{w} \{c}"))
       | None -> Io.println("the tally did not answer")
     }
 }
-
-fn countAll(totals : Address(TallyMsg), texts : List(String)) : Unit receiving MainMsg = {
-    let me = self();
-    List.forEach(texts, fn(text) = {
-        let _ = spawn(fn() = send(me, Counted(Process.run(fn() = count(text)))));
-        Unit
-    });
-    collect(totals, List.size(texts))
-}
-
-fn collect(totals : Address(TallyMsg), left : Int) : Unit receiving MainMsg =
-    if left == 0 then
-        Unit
-    else receive {
-        Counted(Right(counts)) -> {
-            send(totals, Add(counts));
-            collect(totals, left - 1)
-        }
-      | Counted(Left(reason)) -> {
-            Io.println("a worker ended: " <> Io.show(reason));
-            collect(totals, left - 1)
-        }
-    }
 ```
 
 ```console
@@ -1635,7 +1630,7 @@ and 2
 cat 2
 ```
 
-Each worker counts one text, and the map goes to `main`, not to the tally. Messages are ordered per sender only (§5.1), so an `Add` a worker sent to the tally could arrive after the `Top` that `main` sends; sent by `main`, they arrive in order. `main` cannot wait in `Process.run` for one text while the others count, so a helper process waits for each and sends `main` its answer, the map or how the worker ended (§5.2). One message comes for each text, and `collect` counts them; a worker that faults is counted as done and reported.
+`Process.runEach(texts, count)` runs `count` on each text in a process of its own, all at once, and once every one has ended answers what each ended with, in the order of the texts: the map, or how the worker ended, as `Process.run` answers it (§5.2). `main` waits in it and receives nothing. Each worker counts one text, and the map goes to `main`, not to the tally. Messages are ordered per sender only (§5.1), so an `Add` a worker sent to the tally could arrive after the `Top` that `main` sends; sent by `main`, they arrive in order. A worker that faults is reported.
 
 ### 5.7 Exercise
 
@@ -1780,7 +1775,7 @@ A process that is killed, or that ends with the program, has not faulted. A dead
 
 Beneath a fault's line `ern run` writes the fault's trace, where the fault arose, a frame a line, the innermost first: the host's division, in `average` at line 4, which `worker` called at line 7. A frame of the program is named as a spawn site is, a lambda's by the declaration it is written in, and the trace goes no deeper than the program's outermost frame, the runtime's own frames left out except where the cause names a host error, a failure of the runtime or a foreign function's raise (report §7.4, Appendix E.21). A function whose last act is a call leaves no frame, since the call takes its place, as a tail call does in §4.1, so the lambda that called `worker` is not among them: a trace shows where the process stood, not every call that led there.
 
-A trace keeps twelve lines, and a deeper stack's ends with a thirteenth that counts the frames left out, `... 6 more frames`. A run of identical lines is one line, so a function that calls itself shows one frame, whatever its depth. A frame of the standard library's own Ernest names its line in the library's source, `Process.run:349` in §6.4's trace. The repository holds that source and an installation does not ship it, so a reader does not follow the frame (report Appendix E.21).
+A trace keeps twelve lines, and a deeper stack's ends with a thirteenth that counts the frames left out, `... 6 more frames`. A run of identical lines is one line, so a function that calls itself shows one frame, whatever its depth. A frame of the standard library's own Ernest names its line in the library's source, `Process.run:366` in §6.4's trace. The repository holds that source and an installation does not ship it, so a reader does not follow the frame (report Appendix E.21).
 
 Where standard error goes to a file or a pipe, and not to a service manager's journal (§9.5), each line begins with the time of the fault (report §11.2).
 
@@ -1818,7 +1813,7 @@ $ ern run tasks.erc
 the process of Tasks.supervise:6 faulted: division by zero
     erlang:'div'/2
     Tasks.supervise:6
-    Process.run:349
+    Process.run:366
 0: failed, division by zero
 5: 20
 all jobs done
@@ -2684,27 +2679,20 @@ Another rule is another function beside it; none is a line of `ernest.conf`. A p
 
 A program that knows how busy it is better than its node's measure does, by a queue's depth or work it has promised, says so with `Peer.setUtilization`, a number at or above 0.0 on the same scale: from then on its node tells its peers that number, and answers it to a `Peer.utilization`, until the program sets it again or its run ends. A number below 0.0 faults the caller (report Appendix E.27).
 
-**Many at once.** A compute is a call, and its caller waits for it. Work spread over the peers at once is §4.5's `gathered` with a compute as the work: a process for each piece, which runs its piece under `Process.run` and sends home what that answers, so that a fault comes home too, as a `Left` (§5.2). `Placed.computed` is the work, so a piece that finds no peer runs here:
+**Many at once.** A compute is a call, and its caller waits for it. Work spread over the peers at once is `Process.runEach` with a compute as the work: a process for each piece, all at once, each outcome at its piece's place in the list, a fault among them as a `Left` (§5.6). `Placed.computed` is the work, so a piece that finds no peer runs here:
 
 ```ernest
-// gathered.ern
+// spread.ern
 export fn main() : Unit =
-    Gather.gathered([3, 1, 2], Placed.computed)
-        |> List.sortBy(fn(piece) = piece.n)
-        |> List.forEach(fn(piece) = {
-            let value = Io.show(piece.value);
-            Io.println("\{piece.n}: \{value}")
-        })
+    Io.println(Io.show(Process.runEach([3, 1, 2], Placed.computed)))
 ```
 
 ```console
-$ ern run gathered.erc
-1: Right(1)
-2: Right(4)
-3: Right(9)
+$ ern run spread.erc
+[Right(Right(9)), Right(Right(1)), Right(Right(4))]
 ```
 
-The pieces arrive in the order their computes end, so each carries its number, and `main` sorts them. A helper whose compute faulted sends no piece: its number is missing from the list, and `ern run` reports the fault, as it reports every fault (§6.3).
+The outer `Right` says the piece's process returned, and the inner one is the compute's answer. A piece whose compute faulted stands as `Left(Fault(cause))`, and `ern run` reports the fault, as it reports every fault (§6.3).
 
 ### 8.2 Services across nodes
 

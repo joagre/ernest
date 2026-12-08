@@ -784,9 +784,9 @@ is_address(_) -> false.
 spawn(Function, Site) ->
     spawn_with_monitors(Function, Site, [], chained).
 
-%% Appendix E.21: the site of a call of Process.run, which the compiler
-%% passes Process.run and reads in place of this function in its body
-%% (ern_emitter:caller_sited/1), so that it is never called.
+%% Appendix E.21: the site of a call of Process.run or Process.runEach,
+%% which the compiler passes each and reads in place of this function in
+%% its body (ern_emitter:caller_sited/1), so that it is never called.
 -spec caller_site() -> no_return().
 caller_site() ->
     erlang:error(caller_site_outside_run).

@@ -14,7 +14,8 @@
 ///
 /// `run` runs a function in a process of its own and answers its value or how
 /// the process ended, for a worker whose end the caller reads as data: a fault
-/// in it ends the worker and not the caller.
+/// in it ends the worker and not the caller. `runEach` runs a function on each
+/// element of a list so, all at once, and answers once every one has ended.
 ///
 /// ## Examples
 ///
@@ -67,9 +68,9 @@ export type Status = Status(site : String, queued : Int, activity : Activity, me
 /// wait on a peer and each request of the library's that takes a time,
 /// `Tcp.read` among them, and for a restart's wait, and `false` for
 /// `Address.callForever`, a request that takes none, `Io.readLine` among them,
-/// `Process.run` and a load. `since` is the moment the call was made, or the
-/// wait for a load's evaluator, a peer's answer or a restart's watchers began,
-/// as `Clock.monotonic` counts it.
+/// `Process.run`, `Process.runEach` and a load. `since` is the moment the call
+/// was made, or the wait for a load's evaluator, a peer's answer or a
+/// restart's watchers began, as `Clock.monotonic` counts it.
 ///
 /// A process that waits is `Running` while the host works in it. The host works
 /// in every process of a node for a moment when code is let go there (report
@@ -165,6 +166,22 @@ export type Callee = Faulted(site : String) | Ended(site : String)
 // the end or restart of the caller. The judge is a process of its own,
 // since `run` receives nothing in its caller's process.
 type JudgeMsg(a) = Run(Reply(Either(Reason, a))) | Finished(a) | RunEnded(Down) | CallerEnded(Down)
+
+// What the process that judges a call of `runEach` takes: the call for its
+// answer, the value a runner returned and the end of a runner, each with
+// the runner's place in the list, and the end or restart of the caller.
+type EachMsg(b) =
+    RunEach(Reply(List(Either(Reason, b))))
+  | FinishedAt(index : Int, value : b)
+  | EndedAt(index : Int, down : Down)
+  | EachCallerEnded(Down)
+
+// A runner's place in the list and what it ended with, as `run` answers it.
+type alias Outcome(b) = #(Int, Either(Reason, b))
+
+// What came first of a runner that returned, the value it sent or its end,
+// the other still on its way (report §6.9).
+type Halfway(b) = ValueCame(b) | EndCame
 
 /// The process behind the address, through every adapted address and every check
 /// (report §8.4). Two addresses of one process give equal processes, though addresses
@@ -377,13 +394,125 @@ fn judged(reply : Reply(Either(Reason, a)), running : Address(m)) : Unit receivi
             kill(fromAddress(running))
     }
 
-// Report §6.9: `spawnMonitored` at the site given, `run`'s caller's.
+/// Runs `f(x)` for each element `x` of `xs`, each in a process of its own,
+/// all at once and in no order among them, and answers what each ended with,
+/// as `run` answers it, in the order of `xs`, once every one has ended.
+/// `runEach([], f)` answers `[]` and starts no process.
+///
+/// The caller waits for every end however long it takes, as direct calls of
+/// `f` would, and receives nothing. Each process is as `run`'s: its site is
+/// where `runEach` is written, it owns what its `f` opens, and it is killed
+/// where the caller ends or restarts first (report Appendix E.21).
+///
+/// ### Examples
+///
+/// ```ernest
+/// Process.runEach([1, 2, 3], fn(n) = n * 10)
+/// // => [Right(10), Right(20), Right(30)]
+/// ```
+///
+/// ```ernest
+/// Process.runEach([false, true], fn(killed) = if killed then kill(Process.current()) else Unit)
+/// // => [Right(Unit), Left(Killed)]
+/// ```
+///
+/// ### See also
+///
+/// `run`, for one function.
+///
+/// since 0.14.0
+export fn runEach(xs : List(a), f : (a) -> b receiving m) : List(Either(Reason, b)) = {
+    let site = callerSite();
+    let caller = current();
+    match xs {
+        [] ->
+            []
+      | _ -> {
+            let judge = spawn(fn() = {
+                monitorRestarts(caller, EachCallerEnded);
+                receive {
+                    RunEach(reply) -> {
+                        let home = self();
+                        // Report Appendix E.21: each runner's function is written
+                        // here, so that a trace through it holds `runEach`'s frame.
+                        let runners = List.map(List.indexed(xs), fn(#(index, x)) = {
+                            let work = fn() = send(home, FinishedAt(=index, value = f(x)));
+                            fromAddress(spawnMonitoredAt(work,
+                                                         fn(down) = EndedAt(=index, =down),
+                                                         site))
+                        });
+                        judgedEach(reply, runners)
+                    }
+                  | EachCallerEnded(_) ->
+                        Unit
+                }
+            });
+            Address.callForever(judge, RunEach)
+        }
+    }
+}
+
+// The judge's wait for the end of every runner: the answer, in the list's
+// order; or each runner's kill where the caller ends or restarts first,
+// whose call no one answers then.
+fn judgedEach(reply : Reply(List(Either(Reason, b))),
+              runners : List(Process)) : Unit receiving EachMsg(b) =
+    match gathered(List.size(runners), [], Map.empty) {
+        Some(outcomes) ->
+            answer(reply,
+                   List.map(List.sortBy(outcomes, fn(#(index, _)) = index),
+                            fn(#(_, outcome)) = outcome))
+      | None ->
+            List.forEach(runners, fn(runner) = kill(runner))
+    }
+
+// The outcomes of the `left` runners not yet answered, added to `outcomes`,
+// or `None` where the caller ends or restarts first. A `Down` keeps no order
+// with the messages its process sent (report §6.9), so a runner that returned
+// is answered once both its end and the value it sent before it have come,
+// `halfway` holding the one that came first. The end of a runner that did
+// not return is its answer, though it sent its value.
+fn gathered(left : Int,
+            outcomes : List(Outcome(b)),
+            halfway : Map(Int, Halfway(b))) : Optional(List(Outcome(b))) receiving EachMsg(b) =
+    if left == 0 then
+        Some(outcomes)
+    else receive {
+        FinishedAt(=index, =value) ->
+            match Map.get(halfway, index) {
+                Some(EndCame) ->
+                    gathered(left - 1,
+                             #(index, Right(value)) :: outcomes,
+                             Map.remove(halfway, index))
+              | _ ->
+                    gathered(left, outcomes, Map.put(halfway, index, ValueCame(value)))
+            }
+      | EndedAt(=index, =down) ->
+            match #(down.reason, Map.get(halfway, index)) {
+                #(Returned, Some(ValueCame(value))) ->
+                    gathered(left - 1,
+                             #(index, Right(value)) :: outcomes,
+                             Map.remove(halfway, index))
+              | #(Returned, _) ->
+                    gathered(left, outcomes, Map.put(halfway, index, EndCame))
+              | #(reason, _) ->
+                    gathered(left - 1,
+                             #(index, Left(reason)) :: outcomes,
+                             Map.remove(halfway, index))
+            }
+      | EachCallerEnded(_) ->
+            None
+    }
+
+// Report §6.9: `spawnMonitored` at the site given, the caller's of `run`
+// or `runEach`.
 foreign fn spawnMonitoredAt(f : () -> Unit receiving m,
                             wrap : (Down) -> n,
                             site : String) : Address(m) receiving n =
     "ern_rt:spawn_monitored/3"
 
-// Report §6.9: where the call of `run` is written, which the compiler
-// passes `run` as it passes `spawn` its site, and reads here in its place.
+// Report §6.9: where the call of `run` or `runEach` is written, which the
+// compiler passes each as it passes `spawn` its site, and reads here in its
+// place.
 foreign fn callerSite() : String =
     "ern_rt:caller_site/0"

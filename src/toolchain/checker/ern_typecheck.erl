@@ -3659,14 +3659,15 @@ called_variables(Type, TypeState) ->
 %% Report §6.2, §3.11, Appendix E.21: the mailbox type of the function a
 %% spawn, a compute or a run is given, at the instance of its name,
 %% wherever the name is used, with the words a refusal names the function
-%% by; none for any other name.
+%% by; none for any other name. `Process.runEach`'s function takes an
+%% element, and each other takes none.
 spawned_mailbox(Referent, {tfn, Params, _, _}) ->
     case spawned_position(Referent) of
         none ->
             [];
         {Position, What} ->
             case lists:nth(Position, Params) of
-                {tfn, [], Mailbox, _} -> [{Mailbox, What}];
+                {tfn, _, Mailbox, _} -> [{Mailbox, What}];
                 _ -> []
             end
     end;
@@ -3692,7 +3693,8 @@ spawned_call(_Callee, _Args) ->
 %% the checker resolved the name, and the words a refusal names it by:
 %% `spawn`'s, `spawnMonitored`'s, and `Peer`'s spawns' and computes', after
 %% the peer's name where one is taken, are a spawned function, and
-%% `Process.run`'s and `Test.faults`'s are named as given to them.
+%% `Process.run`'s, `Process.runEach`'s and `Test.faults`'s are named as
+%% given to them.
 -spec spawned_position(term()) -> {pos_integer(), string()} | none.
 spawned_position({prelude, [spawn]}) -> {1, "a spawned function"};
 spawned_position({prelude, [spawnMonitored]}) -> {1, "a spawned function"};
@@ -3706,6 +3708,9 @@ spawned_position(#remote_declaration{namespace = ['Peer'], member_of = undefined
     end;
 spawned_position(#remote_declaration{namespace = ['Process'], member_of = undefined, name = run}) ->
     {1, "the function given to Process.run"};
+spawned_position(#remote_declaration{namespace = ['Process'], member_of = undefined,
+                                     name = runEach}) ->
+    {2, "the function given to Process.runEach"};
 spawned_position(#remote_declaration{namespace = ['Test'], member_of = undefined, name = faults}) ->
     {1, "the function given to Test.faults"};
 spawned_position(_) -> none.

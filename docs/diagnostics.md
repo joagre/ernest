@@ -5489,7 +5489,7 @@ example.ern:1:22: a spawned function runs with mailbox Never and cannot receive
   | = help: the wait can never end, since nothing has the type Never; give the mailbox the messages' type, in a pattern or with `receiving`
 ```
 
-### `receive` in the function given to `Process.run` whose mailbox nothing fixes (§6.8, Appendix E.21)
+### `receive` in the function given to `Process.run` or `Process.runEach` whose mailbox nothing fixes (§6.8, Appendix E.21)
 
 ```ernest-rejected
 export fn main() : Unit = {

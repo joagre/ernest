@@ -1292,6 +1292,180 @@ process_run_caller_ends_test() ->
         #{stderr => fun(_) -> ok end}),
     ?assertEqual(<<"[]\nKilled\nKilled\n">>, Output).
 
+%% Appendix E.21, report §6.9, §7.3: `Process.runEach` answers what each
+%% process ended with, as `Process.run` answers it, in the order of the
+%% list: a value, a fault and a kill. The fault is the runner's own,
+%% reported under the site where `runEach` is written, its trace holding
+%% the library's frame beneath the function's, and each runner's site is
+%% that one, where `runEach` is called and where it is named as a value.
+%% The empty list answers `[]`
+process_run_each_test() ->
+    Self = self(),
+    Faults = fun({'FaultReport', _, Site, Cause, _, Trace, _, _, _, _}, _) ->
+                     Frames = binary:split(Trace, <<"\n">>, [global, trim_all]),
+                     Self ! {fault, Site, Cause, lists:last(Frames)}
+             end,
+    {ok, Output} = ern_program:run(['M'],
+        "fn worked(n : Int) : Int =\n"
+        "    if n == 0 then fault(\"boom\")\n"
+        "    else if n < 0 then { kill(Process.current()); n }\n"
+        "    else n\n"
+        "fn site(n : Int) : String =\n"
+        "    \"\\{n} \" <> Optional.withDefault(Optional.map(Process.status(Process.current()),\n"
+        "                                                fn(status) = status.site), \"\")\n"
+        "export fn main() : Unit = {\n"
+        "    Io.println(Io.show(Process.runEach([1, 0, -1, 2], worked)));\n"
+        "    Io.println(Io.show(Process.runEach([], worked)));\n"
+        "    Io.println(Io.show(Process.runEach([1, 2], site)));\n"
+        "    let each = Process.runEach;\n"
+        "    Io.println(Io.show(each([3], site)))\n"
+        "}\n",
+        #{faults => Faults, stderr => fun(_) -> ok end}),
+    ?assertEqual(<<"[Right(1), Left(Fault(\"boom\")), Left(Killed), Right(2)]\n"
+                   "[]\n"
+                   "[Right(\"1 M.main:11\"), Right(\"2 M.main:11\")]\n"
+                   "[Right(\"3 M.main:12\")]\n">>, Output),
+    ?assertMatch([{<<"M.main:9">>, <<"boom">>, <<"Process.runEach:", _/binary>>}],
+                 [receive {fault, Site, Cause, Outermost} -> {Site, Cause, Outermost}
+                  after 0 -> none
+                  end]).
+
+%% Appendix E.21: `Process.runEach([], f)` starts no process, the library's
+%% own among them, and answers `[]`, where one element has the caller ask
+%% the reaper for the library's process, which starts the runner. The
+%% caller's sends are traced, a spawn being an ask of the reaper's
+process_run_each_empty_starts_none_test() ->
+    RunEach = ern_named:function('ern@process', runEach),
+    ?assertEqual({[], 0},
+                 spawns_traced(fun() -> RunEach([], fun(_) -> 0 end, <<"M.main:1">>) end)),
+    ?assertEqual({[{'Right', 1}], 1},
+                 spawns_traced(fun() -> RunEach([1], fun(N) -> N end, <<"M.main:1">>) end)).
+
+%% What Run answered as a program's main and the spawns its process asked
+%% the reaper for (ern_rt:spawn_with_monitors/4), every trace message of
+%% the run delivered before the answer was sent.
+spawns_traced(Run) ->
+    Self = self(),
+    ok = ern_rt:run_main(
+           fun() ->
+               erlang:trace(self(), true, [send, {tracer, Self}]),
+               Answer = Run(),
+               erlang:trace(self(), false, [send]),
+               Delivered = erlang:trace_delivered(self()),
+               receive {trace_delivered, _, Delivered} -> ok end,
+               Self ! {ran, Answer}
+           end, <<"main">>, ern_helpers:quiet()),
+    receive
+        {ran, Answer} -> {Answer, spawns_counted(0)}
+    after 5000 -> error(no_run)
+    end.
+
+spawns_counted(Count) ->
+    receive
+        {trace, _, send, Message, _} when element(1, Message) =:= spawn ->
+            spawns_counted(Count + 1);
+        {trace, _, send, _, _} ->
+            spawns_counted(Count)
+    after 0 -> Count
+    end.
+
+%% Appendix E.21: the processes `Process.runEach` starts all run at once:
+%% each waits until every one has told the hub it runs, so runners run one
+%% after another would wait for ever, and the run would end in a deadlock
+%% (report §8.6)
+process_run_each_at_once_test() ->
+    {ok, Output} = ern_program:run(['M'],
+        "type HubMsg = Arrived(Address(RunnerMsg))\n"
+        "type RunnerMsg = Go\n"
+        "fn hub(waiting : Int, arrived : List(Address(RunnerMsg))) : Unit receiving HubMsg =\n"
+        "    if waiting == 0 then\n"
+        "        List.forEach(arrived, fn(runner) = send(runner, Go))\n"
+        "    else receive { Arrived(runner) -> hub(waiting - 1, runner :: arrived) }\n"
+        "export fn main() : Unit = {\n"
+        "    let hub = spawn(fn() = hub(3, []));\n"
+        "    Io.println(Io.show(Process.runEach([1, 2, 3], fn(n) = {\n"
+        "        send(hub, Arrived(self()));\n"
+        "        receive { Go -> n }\n"
+        "    })))\n"
+        "}\n",
+        #{stderr => fun(_) -> ok end}),
+    ?assertEqual(<<"[Right(1), Right(2), Right(3)]\n">>, Output).
+
+%% Appendix E.21, report §6.9: the processes `Process.runEach` started are
+%% killed where its caller ends while it waits, and where its caller
+%% restarts, here at its sibling's fault under OneForAll (Appendix E.22);
+%% `Process.owned` does not list them among the caller's. Each runner's
+%% `Down` names the site where `runEach` is written. The caller waits on
+%% the library's process beside the runners, its callee with no limit,
+%% whose site is in `runEach`'s body and which `Process.live` lists
+process_run_each_caller_ends_test() ->
+    {ok, Output} = ern_program:run(['M'],
+        "type Msg = Started(Process) | Ended(Down)\n"
+        "type ChildMsg = Go(Address(Msg)) | Boom\n"
+        "type Waits = Waits\n"
+        "let sup : Address(Supervisor.GroupMsg) = spawn(Supervisor.group(Supervisor.OneForAll,\n"
+        "    RestartLimit(restarts = 3, within = 5000)))\n"
+        "let a : Address(ChildMsg) = spawn(Supervisor.child(sup, runs))\n"
+        "let b : Address(ChildMsg) = spawn(Supervisor.child(sup, runs))\n"
+        "fn started(main : Address(Msg)) : Unit receiving Waits = {\n"
+        "    send(main, Started(Process.current()));\n"
+        "    receive { Waits -> Unit }\n"
+        "}\n"
+        "fn runs() : Unit receiving ChildMsg = receive {\n"
+        "    Go(main) -> {\n"
+        "        let _ = Process.runEach([1, 2], fn(_) = started(main));\n"
+        "        Unit\n"
+        "    }\n"
+        "  | Boom -> fault(\"boom\")\n"
+        "}\n"
+        "fn ended(workers : List(Process)) : Unit receiving Msg = {\n"
+        "    List.forEach(workers, fn(worker) = monitor(worker, Ended));\n"
+        "    List.forEach(workers, fn(_) = receive {\n"
+        "        Ended(down) -> Io.println(\"\\{down.site} \" <> Io.show(down.reason))\n"
+        "    })\n"
+        "}\n"
+        "fn workers(count : Int) : List(Process) receiving Msg =\n"
+        "    if count == 0 then [] else receive {\n"
+        "        Started(process) -> process :: workers(count - 1)\n"
+        "      | Ended(_) -> workers(count)\n"
+        "    }\n"
+        "fn judge(caller : Process) : String =\n"
+        "    match Optional.map(Process.status(caller), fn(status) = status.activity) {\n"
+        "        Some(Process.Calling(callee = Some(callee), limited = false)) -> {\n"
+        "            let listed = List.contains(Process.live(), callee);\n"
+        "            match Process.status(callee) {\n"
+        "                Some(status) ->\n"
+        "                    Io.show(#(String.startsWith(status.site, \"Process.runEach:\"),"
+        " listed))\n"
+        "              | None -> \"the judge has ended\"\n"
+        "            }\n"
+        "        }\n"
+        "      | activity -> Io.show(activity)\n"
+        "    }\n"
+        "export fn main() : Unit receiving Msg = {\n"
+        "    let main = self();\n"
+        "    let caller = spawn(fn() = {\n"
+        "        let _ = Process.runEach([1, 2], fn(_) = started(main));\n"
+        "        Unit\n"
+        "    });\n"
+        "    let killed = workers(2);\n"
+        "    Io.println(judge(Process.fromAddress(caller)));\n"
+        "    Io.println(Io.show(Process.owned(Process.fromAddress(caller))));\n"
+        "    kill(Process.fromAddress(caller));\n"
+        "    ended(killed);\n"
+        "    send(a, Go(main));\n"
+        "    let restarted = workers(2);\n"
+        "    send(b, Boom);\n"
+        "    ended(restarted)\n"
+        "}\n",
+        #{stderr => fun(_) -> ok end}),
+    ?assertEqual(<<"#(true, true)\n"
+                   "[]\n"
+                   "M.main:45 Killed\n"
+                   "M.main:45 Killed\n"
+                   "M.runs:14 Killed\n"
+                   "M.runs:14 Killed\n">>, Output).
+
 %% Appendix E.18: a write answers Right(Unit) once the socket has taken the
 %% bytes, and Left(Closed) once the connection has closed; the far end's
 %% close is learned here by a read, so that the answer does not depend on

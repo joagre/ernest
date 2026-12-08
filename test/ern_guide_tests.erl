@@ -5,8 +5,8 @@
 %% source tree; blocks that name the same file are its parts, in order, and
 %% one headed `// words.ern, continued` adds to the file as it stood
 %% before, however many headings back. A tree takes beside its own files
-%% each file an earlier heading wrote whose module its files name,
-%% `Gather.` of `gather.ern`, as the file stood. An `erlang` block that
+%% each file an earlier tree wrote whose module its files name, `Placed.`
+%% of `placed.ern`, as the file stood. An `erlang` block that
 %% begins `-module(name).` joins them as `name.erl`, compiled with `erlc`
 %% beside the compiled modules, where report §11.2 has `ern` find it.
 %%
@@ -1167,7 +1167,7 @@ used(Own, Seen) ->
                      not lists:keymember(Name, 1, Own),
                      lists:any(fun({_, OwnCode}) -> names_module(OwnCode, Name) end, Own)].
 
-%% Whether Code names the module of File, `gather.ern`'s `Gather.`.
+%% Whether Code names the module of File, `placed.ern`'s `Placed.`.
 names_module(Code, File) ->
     Segments = [string:titlecase(Segment)
                 || Segment <- string:split(filename:rootname(File), "/", all)],
