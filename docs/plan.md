@@ -137,6 +137,11 @@ the milestone on 2026-12-09 (the log's *Milestone 0.14.0's Ten Items in Order*).
   the release's tag. The installation stays as it is (the log's *A Library Frame's Line
   Joins Item 251*).
 
+  So do the facts the guide and the deployment guide state and the report does not, the tour
+  read beside them: each page is read for such facts, as item 260 read the module pages, and
+  each is read against the code before its section gains the sentence (the log's *The
+  Guides' Facts Join Item 251*).
+
 - **252. The helps the known issues name** (the log's *What Becomes of a Known Issue*). Each
   line of `docs/known_issues.md` whose help or error's text misleads is mended, the texts
   decided with the user, each with the session's recommendation; each line mended goes.
