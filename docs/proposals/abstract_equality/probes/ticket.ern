@@ -1,2 +1,0 @@
-fn main() =
-    Io.println(Io.show(Stack.ticket(1) == Stack.ticket(1)))

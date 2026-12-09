@@ -1,3 +1,0 @@
-type Names = List(String)
-
-export fn main() = Io.println("x")

@@ -1,9 +1,0 @@
-type Feature = Feature(Never)
-
-fn wait() : Unit receiving Feature =
-    receive { _ -> Unit }
-
-fn main() = {
-    let p = spawn(wait);
-    Io.println("spawned")
-}

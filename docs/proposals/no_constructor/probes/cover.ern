@@ -1,4 +1,0 @@
-fn f(e : Either(Never, Int)) : Int =
-    match e { Right(n) -> n }
-
-fn main() = Io.println(Int.toString(f(Right(1))))

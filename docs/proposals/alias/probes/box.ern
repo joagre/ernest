@@ -1,3 +1,0 @@
-type Box = Box(a)
-
-export fn main() = Io.println("x")

@@ -1,3 +1,0 @@
-type alias Pair(a) = #(a, a)
-
-export fn main() = Io.println("x")

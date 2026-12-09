@@ -1,7 +1,0 @@
-export abstract type F32 = F32(Never)
-
-export type Tagged(tag) = Tagged(Int)
-
-export fn f32(n : Int) : Tagged(F32) = Tagged(n)
-
-export fn main() = Io.println(Io.show(f32(1)))

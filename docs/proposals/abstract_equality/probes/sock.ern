@@ -1,2 +1,0 @@
-fn same(a : Tcp.SocketMsg, b : Tcp.SocketMsg) : Bool =
-    a == b

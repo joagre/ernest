@@ -1,6 +1,0 @@
-/// Today: an element type no value has, which the library owns.
-
-fn wrong() : Grid.Grid(Grid.Three, Grid.Three, Grid.F32, Int) =
-    Grid.identity()
-
-export fn main() = Io.println(Int.toString(Grid.size(wrong())))

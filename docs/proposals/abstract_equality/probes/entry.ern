@@ -1,4 +1,0 @@
-export abstract type Entry = Entry(key : Key.Key, n : Int) derives compare
-
-export fn make(text : String, n : Int) : Entry =
-    Entry(key = Key.make(text), =n)

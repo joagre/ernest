@@ -1,5 +1,0 @@
-export fn main() = {
-    let sum = Length.add(Length.meters(1.0), Length.meters(2.0));
-    let mixed = Length.add(Length.meters(1.0), Length.feet(3.0));
-    Io.println("x")
-}

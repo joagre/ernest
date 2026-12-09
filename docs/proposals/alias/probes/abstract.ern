@@ -1,3 +1,0 @@
-export abstract type alias Mat3 = List(Float)
-
-export fn main() = Io.println("x")
