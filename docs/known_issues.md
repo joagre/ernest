@@ -4,6 +4,8 @@ What is known to be wrong or missing in Ernest and not planned, written down so 
 
 A line becomes an item of the plan when the user takes it up, and goes when it is fixed. A defect of OTP's that Ernest meets is [`otp_bugs.md`](otp_bugs.md)'s, and what writing Ernest has felt is [`language_feedback.md`](language_feedback.md)'s. The lines stand in families by what meets them, and a new line goes in its family.
 
+A line leaves by its kind (the log's *What Becomes of a Known Issue*). Where the report is silent, or promises more than the code does, the report gains a sentence that states what the code does, and a help or an error's text that misleads is mended, each in a batch item of the plan. A defect in the code is taken by the next item that changes that code, whose build reads the lines of its family and mends what it can at a fraction of its cost. A defect of OTP's goes when OTP mends it, and a line decided not built stays as the decision. The release review reads each line against the code, and the file shrinks between releases.
+
 ## The language and its checker
 
 - A call of a function within its own recursive group is typed before the group is generalized (§3.9), so §5.2 does not refuse it where it never returns: `fn acceptor(n : Int) = { let _ = spawn(acceptor(n + 1)); handle(n) }`, `handle` never returning, builds, and `acceptor` recurses in its caller and starts no process. Nor does it refuse such a call bound first, `{ let p = tick(0); spawn(p) }`, or ending a branch, `spawn(if c then tick(0) else tick(1))`, or a call of a parameter whose result is `Never`, `fn run(stop : (String) -> Never) = Some(stop("x"))`. Read cold 2026-12-04 (the log's *A Call That Never Returns, Given as an Argument*).

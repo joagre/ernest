@@ -101,7 +101,7 @@ touches, and its sentences take a cold reading. Items 228 to 248 are built.
 
 ---
 
-## Milestone 0.15.0 (what a purge needs, `:trace f`, the map's square, the shell's lock and a listener that outlives its run)
+## Milestone 0.15.0 (what a purge needs, `:trace f`, the map's square, the shell's lock, a listener that outlives its run, and the known issues' silences and helps)
 
 Item 2 is taken first (the log's *Items 1 and 2 Move to Milestone 0.15.0*). Whether and when
 item 1 is built is decided after it, since a node that lets go of a version changes what
@@ -150,6 +150,17 @@ filed on or after 2026-12-28 (`docs/otp_bugs.md`).
   To decide with the user, with the session's recommendation once the case is run: whether
   a restart ends what its run opened, or the report states the rule and names the guide's
   form as the way.
+
+- **251. The report states what the code does** (the log's *What Becomes of a Known Issue*).
+  Each line of `docs/known_issues.md` where the report is silent, or promises more than the
+  code does, is answered by a sentence that states what the code does, the narrower promise,
+  or by a mend where that promise is not worth making. The sentences take a cold reading,
+  and a rule of §3 to §9 rewrites its paragraph of `docs/soundness.md`; each line answered
+  goes.
+
+- **252. The helps the known issues name** (the log's *What Becomes of a Known Issue*). Each
+  line of `docs/known_issues.md` whose help or error's text misleads is mended, the texts
+  decided with the user, each with the session's recommendation; each line mended goes.
 
 - **167. The map's square** (the log's *The Raise's Walk Reported* and *The Sentence Alone
   for the Square*). A raise reads a recursion beneath it whole, OTP's defect

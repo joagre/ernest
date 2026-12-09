@@ -17,6 +17,7 @@ What a release runs to be ready, and nothing else. Between releases an item clos
    - **The code:** C and E in their parts, each part over what changed in it since the last release, or since the last full review where that is later, and a part with no change unread; and S, a reader of its own, over what changed in what it reads.
    - **The guide:** U, when a rule of the report changed since the last release, over the sections of the guide that teach what changed.
    - **The argument:** K, when a rule [`soundness.md`](../soundness.md) covers changed since the last release, over the argument's paragraphs for those rules beside the report's sections: every step that does not follow from the rule it cites.
+   - **The known issues:** one reader over each line of [`known_issues.md`](../known_issues.md) against the code at the commit the review starts on, a probe run where reading leaves a line open: each line still true, a fixed one gone, and one whose kind has a way out sent that way (the log's *What Becomes of a Known Issue*).
    - **The round:** K, once the findings are made, over the diff from the commit the review started on to the release's commit of the report, the guide, the tour and `README.md`, the lines the review's own rounds wrote and no reader has read (the log's *The Release Review Read Back*).
 
    For a patch, a reader runs only where the patch changed what it reads, the newcomer where it changed the guide or the tour.
