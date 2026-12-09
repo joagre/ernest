@@ -96,12 +96,14 @@ Young: the [releases page](https://github.com/joagre/ernest/releases) names the 
 
 On Linux, with Erlang/OTP 29 on your `PATH`, GNU make and a C compiler. On Debian and Ubuntu the last two are the packages `make` and `gcc`. The `erlang` package of Ubuntu 26.10 and of Debian unstable is OTP 29, `sudo apt install erlang`; that of Debian 13 and of an earlier Ubuntu is older, and OTP 29 is built from its source as below. On Linux a node needs a kernel of 5.3 or later. Ernest is tested on Linux; on macOS the same steps are expected to work. To try Ernest before installing anything, the front page of [ernest-lang.org](https://ernest-lang.org) runs a shell in the browser.
 
-From a release, the way to install it: download `ern-<version>.tar.gz` and its checksum, `ern-<version>.tar.gz.sha256`, the newest on the [releases page](https://github.com/joagre/ernest/releases/latest), and in the directory that holds them run:
+From the newest release, 0.13.0, the way to install it, its archive checked, unpacked, built and installed:
 
 ```
-sha256sum -c ern-<version>.tar.gz.sha256
-tar xzf ern-<version>.tar.gz
-cd ern-<version>
+curl -LO https://github.com/joagre/ernest/releases/download/v0.13.0/ern-0.13.0.tar.gz
+curl -LO https://github.com/joagre/ernest/releases/download/v0.13.0/ern-0.13.0.tar.gz.sha256
+sha256sum -c ern-0.13.0.tar.gz.sha256
+tar xzf ern-0.13.0.tar.gz
+cd ern-0.13.0
 make
 sudo make install           # into /usr/local
 cp /usr/local/share/doc/ernest/examples/hello.ern .
@@ -112,7 +114,7 @@ man ern                     # the toolchain
 man Ernest.List             # a module
 ```
 
-The archive holds the source, which `make` compiles with OTP 29, and its own README says where to begin. What each release changes, and what a program written for the one before must change, is [`CHANGES.md`](CHANGES.md).
+The archive holds the source, which `make` compiles with OTP 29, and its own README says where to begin; every release is on the [releases page](https://github.com/joagre/ernest/releases). What each release changes, and what a program written for the one before must change, is [`CHANGES.md`](CHANGES.md).
 
 Where a distribution's own packages hold an older release, OTP 29 is built from its source: download the source archive from [erlang.org/downloads](https://www.erlang.org/downloads), unpack it, and in the directory it unpacks to run:
 
