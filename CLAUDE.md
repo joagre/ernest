@@ -30,7 +30,7 @@ Each fact has one owner, and every other document points at it.
 - Work in the main checkout, on `main`, with no worktree and no branch.
 - All development runs on the main machine. Another machine only tests nodes across a network.
 - An untracked file the session did not write is the user's. Do not edit it, commit it or build on it.
-- A commit names its paths, `git commit -F message -- path...`, and leaves the index as the user left it. Its message says what changed and points to the log for why. It carries no attribution line.
+- A commit names its paths, `git commit -F message -- path...`, and leaves the index as the user left it. Its message opens with a line of at most 70 characters that says what changed; after a blank line its body says it in full and points to the log for why. It carries no attribution line.
 - Push only when the user says so.
 - Another repository is written only as [`docs/clean_room.md`](docs/clean_room.md) says.
 
