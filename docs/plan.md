@@ -132,6 +132,11 @@ the milestone on 2026-12-09 (the log's *Milestone 0.14.0's Ten Items in Order*).
   and a rule of §3 to §9 rewrites its paragraph of `docs/soundness.md`; each line answered
   goes.
 
+  The nine facts a module page states and the report does not, which the log's *The Module
+  Pages Read for Their Voice, Built* lists, are answered the same way: each is read against
+  the code, and its section gains the sentence (the log's *The Pages' Nine Facts Join Item
+  251*).
+
 - **252. The helps the known issues name** (the log's *What Becomes of a Known Issue*). Each
   line of `docs/known_issues.md` whose help or error's text misleads is mended, the texts
   decided with the user, each with the session's recommendation; each line mended goes.
