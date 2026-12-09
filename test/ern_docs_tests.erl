@@ -583,7 +583,7 @@ pages_test() ->
               || Index <- Indexes, Link <- page_links(ern_repository:read(Index))],
     ?assertEqual(lists:sort(Pages ++ Indexes -- [Top]), lists:sort(Linked)).
 
-%% docs/reviews/release.md, step 5, report §11.2: `make version V=x.y.z`'s
+%% docs/reviews/release.md's *The release*, report §11.2: `make version V=x.y.z`'s
 %% script, tools/version.sh, run over a copy of the files it rewrites, sets
 %% VERSION and the lines the tests hold to it, the documents' start lines
 %% (start_lines_test), the report's third lines (report_versions_test) and

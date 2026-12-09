@@ -355,7 +355,7 @@ make site TAG=v0.x.y
 make version V=x.y.z
                 # set VERSION, the release the checkout works toward, and every line the
                 # tests hold to it, which tools/version.sh's header lists; the next make doc writes the pages again with
-                # the version (docs/reviews/release.md, step 5)
+                # the version (docs/reviews/release.md's *The release*)
 make units      # link each unit of src/stdlib/, src/shell/ and src/libs/, its .erc,
                 # into build/units/ under its module's name, which make dialyzer and
                 # make xref read

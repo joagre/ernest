@@ -274,7 +274,7 @@ named_doc(#fn_declaration{member_of = undefined, name = Name, doc = Doc}) -> {Na
 named_doc(#foreign_fn_declaration{member_of = undefined, name = Name, doc = Doc}) -> {Name, Doc};
 named_doc(_) -> {none, none}.
 
-%% docs/reviews/release.md, step 5, report §12.5, Appendix H: a patch release
+%% docs/reviews/release.md's *The release*, report §12.5, Appendix H: a patch release
 %% adds nothing and stands on its minor's floor: where VERSION names a
 %% release no tag holds yet, a patch of the last tag's minor, the library's
 %% listings, the form's version and the protocol's version are the last

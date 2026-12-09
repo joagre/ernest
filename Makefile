@@ -253,7 +253,7 @@ release: all
 
 # VERSION, the release the checkout works toward, set to V, x.y.z, with
 # every line a test holds to it: tools/version.sh writes the documents'
-# start lines and the session fixtures' (docs/reviews/release.md, step 5).
+# start lines and the session fixtures' (docs/reviews/release.md's *The release*).
 # The pages name the version text on their last line, and the next make doc
 # writes them again, the toolchain's own code having been built anew.
 version:
