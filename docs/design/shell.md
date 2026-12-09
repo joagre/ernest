@@ -266,7 +266,7 @@ The session writes a row of its screen for the root of its processes (§12.1 *A 
 
 Every sink sends `Wrote` to the screen's process by its host identity, which the session and the local half give the front end as a `Process`, as a drain sends `Flush` (§4.7, §8.4). So what standard output or standard error has taken stands in the screen's mailbox before any drain that follows it, the end's among them (the log's *The End's Lines Reach the Screen*).
 
-The screen keeps a character cut across two writes until its end comes, one cut to a screen whichever stream wrote, and it goes with the screen.
+The screen decodes a sink's bytes through `String.fromUtf8Piece`, keeping a character cut across two writes until its end comes, one cut to a screen whichever stream wrote, and it goes with the screen.
 
 Once the program's end has waited for its subscribers (§8.6), the runtime drains the screen as a prompt does, so that what a subscriber wrote after a plain shell's session ended is written before the screen ends with the program; the local half writes it, living until the end. The runner's wait on the screen ends too at the end of the runtime's standard output, which a termination during the flush kills, so that no drain of the screen's holds an end at once (`ern_shell:flush_screen/0`; the log's *The Shell Ends at Once*).
 

@@ -277,14 +277,21 @@ make service    # a program run by the host's service manager, a user's systemd 
                 # part of make test-full
 make flakes MINUTES=n
                 # the flake hunt, tools/flakes.ern: build, then the nine parts make test
-                # runs the emitter's, the runtime's and the command line's tests in, side
-                # by side beside LOOPS=n busy loops, each part's tests round after round
-                # in one host until MINUTES have passed; each test that does not pass is
-                # named on the terminal and recorded in build/flakes/<part>.txt, its
-                # host's standard error in build/flakes/<part>.err; an interrupt leaves
-                # the rounds' directory under TMPDIR; the program's header, the
-                # Makefile's comment and src/runtime/test/ern_flakes.erl say the rest;
-                # run by hand, and part of neither make test-full nor a review
+                # runs the emitter's, the runtime's and the command line's tests in,
+                # emitter-0 to cli-2, make's FLAKE_PARTS, side by side beside LOOPS=n
+                # busy loops, each part's tests round after round in one host until
+                # MINUTES have passed, each round in a directory of its own under the
+                # rounds' directory; each host is told its part, the records' directory,
+                # the moment no round begins and the rounds' directory as
+                # ERN_FLAKES_PART, ERN_FLAKES_RECORDS, ERN_FLAKES_UNTIL and
+                # ERN_FLAKES_ROUNDS; each test that does not pass is named on the
+                # terminal and recorded in build/flakes/<part>.txt, each round's seconds
+                # in <part>.rounds, its host's standard error in <part>.err and its
+                # crash dump in <part>.dump there, which the hunt removes before it
+                # starts, and nothing else there; an interrupt leaves the rounds'
+                # directory under TMPDIR; the program's header, the Makefile's comment
+                # and src/runtime/test/ern_flakes.erl say the rest; run by hand, and
+                # part of neither make test-full nor a review
 make bench      # the benchmark: test/Makefile's parts in order, each a harness under
                 # test/bench/ whose header says what it measures and how, its tables in
                 # test/build/bench/: core, a few operations in Ernest beside the same in
