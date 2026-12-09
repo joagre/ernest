@@ -37,7 +37,7 @@ Five principles measure a design, and a rule holds as its section states it. Pri
 
 1. Least surprise decides.
 
-   A design surprises when a reader who knows the rest of Ernest would predict different code from the same requirement. The resulting code decides, not the rule.
+   A design surprises when a reader who knows the rest of Ernest would predict different code from the same requirement. Surprise is measured in the code that results, not in the rule.
 
    The reader knows Ernest first. Where Ernest's own rules do not decide, the reader knows types as Standard ML and OCaml have them, and values and processes as Erlang has them, and no other language. Where Standard ML and OCaml differ, the reader predicts neither, and the report states the rule. Of a protocol, a format or a tool that the report names, the reader knows its specification, and no other. Where Ernest departs from what that reader predicts, the report states the departure as a rule.
 
@@ -61,7 +61,7 @@ Five principles measure a design, and a rule holds as its section states it. Pri
 
    The count is the language's, its concepts, its primitives and its reserved words; the standard library is bounded by Appendix E.0's rules, and a function they admit stands in the module of the type a reader looks in. How many programs ask for a feature decides nothing, for it or against it: a count measures a cost and is no reason for a rule.
 
-   A type carries what keeps values and messages safe, the type of what a function receives among it, and nothing of what a function does.
+   A type carries what keeps values and messages safe, a function's mailbox type included, and nothing of what a function does.
 
    A feature costs a program that does not use it nothing: no argument, no word, and no name of it is written there. Every function the prelude or a library names is a value, taken, passed and stored as any function is.
 
