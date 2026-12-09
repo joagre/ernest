@@ -23,7 +23,7 @@ entry that decided it; how it came to be is the log's.
 ## Where we are
 
 **Ernest 0.13.0 is the last release.** The next is 0.14.0, whose milestone below is built
-but for items 249 to 252, 254, 255, 257, 258 and 260, so its release comes after them. Once it is out, each application's session writes its tree with
+but for items 250 to 252, 254, 255, 257, 258 and 260, so its release comes after them. Once it is out, each application's session writes its tree with
 items 242 to 244, as item 245 wrote Ernest's, and releases on 0.14.0, the same day as Ernest's
 release (the log's *Every Tree Written With Items 242 to 244*). Milestone 0.15.0 follows it. Ernest stays at 0.x, with no promise
 of stability, and 1.0 has no date (the log's *Ernest Stays at 0.x*).
@@ -36,7 +36,7 @@ The items stand in the order they are taken (the log's *Milestone 0.14.0's Order
 issue ernest-matrix files stands before the next of them (the log's *Three Lines of
 ernest-matrix's Design Read*). Items 242 to 244 (the log's *Three Changes to Types in
 Milestone 0.14.0*) each open with its proposal under `proposals/`, read against each owner it
-touches, and its sentences take a cold reading. Items 228 to 248, 253, 256 and 259 are built. Items 249 to 252, 254 to 258 and 260 joined
+touches, and its sentences take a cold reading. Items 228 to 249, 253, 256 and 259 are built. Items 249 to 252, 254 to 258 and 260 joined
 the milestone on 2026-12-09 (the log's *Milestone 0.14.0's Ten Items in Order*).
 
 - **228. The guide's first service on two nodes**, built (the log's *The Guide's First
@@ -108,12 +108,8 @@ the milestone on 2026-12-09 (the log's *Milestone 0.14.0's Ten Items in Order*).
 - **256. What the code glossary alone holds, moved to its notes**, built (the log's *What
   the Code Glossary Alone Holds, Moved*).
 
-- **249. The shell's lock taken as it is let go** (the log's *Two Known Issues Taken Up*). A
-  shell session that waits for its node's lock, at its start, a load, a reload or a detach,
-  takes it up to 8 s after another session lets it go, since the host's `global:trans/3`
-  tries a taken lock again after a random sleep that doubles from 0.25 s to 8 s
-  (`ern_shell:node_locked/1`): 5.6 s after a lock held 14 s, 2026-11-28. A waiting session
-  takes the lock as it is let go, with no sleep.
+- **249. The shell's lock taken as it is let go**, built (the log's *The Shell's Lock
+  Taken as It Is Let Go, Built*).
 
 - **255. The comments that restate the report, listed** (the log's *The Comments That
   Restate the Report, Measured*). A listing for the release review's readers prints each run

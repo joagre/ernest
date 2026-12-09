@@ -16,7 +16,7 @@
 %% The shape is docs/design/shell.md's.
 -module(ern_shell).
 
--export([loaded/1, start/6, number/1, reloaded_by/3, is_entry/1, spawn_program/0,
+-export([loaded/1, start/6, number/1, reloaded_by/3, node_locked/1, is_entry/1, spawn_program/0,
          config_startup/0,
          given_source_root/0, attach_to/0, say_end/1, is_same_file/2, command_word/1,
          needs_more/1,
@@ -40,11 +40,11 @@
 -include_lib("kernel/include/file.hrl").
 
 %% Report §8.6: each receive that can wait, by its kind (docs/code_style.md): the
-%% wait for the table's holder, a process of the toolchain's own the look
-%% does not read, and the holder's own.
+%% waits for the table's holder, a process of the toolchain's own the look
+%% does not read, for the table and for the node's lock, and the holder's own.
 -receives({ernest_wait, [bound_lives/1]}).
--receives({foreign_wait, [made_table/0]}).
--receives({own_process, [flush_screen/0, hold_table/1]}).
+-receives({foreign_wait, [made_table/0, lock_granted/2]}).
+-receives({own_process, [flush_screen/0, keep_lock/2]}).
 
 -define(UNIT, {tcon, ['Unit'], []}).
 
@@ -268,7 +268,8 @@ prelude() ->
 %% (input_site/2), and what detached sessions left (collect_detached/0).
 %%
 %% The table is made at its first need by a process of its own that holds
-%% it for the host's life, since sessions come and go on a node.
+%% it for the host's life, since sessions come and go on a node, and that
+%% keeps the node's lock (node_locked/1).
 table() ->
     case ets:whereis(?MODULE) of
         undefined -> made_table();
@@ -291,15 +292,52 @@ made_table() ->
         ern_rt:left_foreign()
     end.
 
-%% The holder waits for nothing: the table is its owner's, and lives as
-%% long as it does, which is the host's life.
+%% The table is its owner's, and lives as long as it does, which is the
+%% host's life, and the node's lock is its holder's to keep meanwhile
+%% (keep_lock/2).
 hold_table(Caller) ->
     try ets:new(?MODULE, [named_table, public]) of
         ?MODULE ->
             Caller ! {erlang:self(), made},
-            receive after infinity -> ok end
+            keep_lock(none, queue:new())
     catch
         error:badarg -> ok
+    end.
+
+%% Report §11.2: the node's lock, taken by one process at a time and
+%% granted in the order asked, the next ask as its taker lets it go or
+%% ends, so that a wait is the work before it and nothing more. Each taker
+%% is monitored from its ask, and one that ends while it waits leaves the
+%% queue. A taker is known by the tag its ask carries, its monitor of the
+%% keeper.
+keep_lock(none, Waiting) ->
+    receive
+        {lock, Taker, Tag} -> keep_lock(granted(lock_asked(Taker, Tag)), Waiting)
+    end;
+keep_lock({_, HeldTag, Monitor} = Taken, Waiting) ->
+    receive
+        {lock, Taker, Tag} ->
+            keep_lock(Taken, queue:in(lock_asked(Taker, Tag), Waiting));
+        {HeldTag, let_go} ->
+            erlang:demonitor(Monitor, [flush]),
+            granted_next(Waiting);
+        {'DOWN', Monitor, process, _, _} ->
+            granted_next(Waiting);
+        {'DOWN', Ended, process, _, _} ->
+            keep_lock(Taken, queue:filter(fun({_, _, Waiter}) -> Waiter =/= Ended end, Waiting))
+    end.
+
+lock_asked(Taker, Tag) ->
+    {Taker, Tag, erlang:monitor(process, Taker)}.
+
+granted({Taker, Tag, _} = Asked) ->
+    Taker ! {Tag, granted},
+    Asked.
+
+granted_next(Waiting) ->
+    case queue:out(Waiting) of
+        {{value, Asked}, Rest} -> keep_lock(granted(Asked), Rest);
+        {empty, Rest} -> keep_lock(none, Rest)
     end.
 
 %% A row of the session the calling process acts in, by the root of its
@@ -547,10 +585,38 @@ node_load(Session, Load) ->
     node_locked(fun() -> Load(synced(Session)) end).
 
 %% Report §11.2: what is done to the node's rows that every session writes,
-%% one at a time on the node: the host's lock on the node, each process its
-%% own requester.
+%% one at a time on the node, under the node's lock, which the holder of
+%% the table keeps (keep_lock/2). The calling process waits for it alone,
+%% takes it as it is let go, runs Work, and lets it go however Work ends;
+%% one that ends meanwhile lets it go by its end. No Work takes it again,
+%% which would wait for itself.
+-spec node_locked(fun(() -> T)) -> T.
 node_locked(Work) ->
-    global:trans({?MODULE, erlang:self()}, Work, [node()]).
+    table(),
+    Keeper = ets:info(?MODULE, owner),
+    Tag = erlang:monitor(process, Keeper),
+    Keeper ! {lock, erlang:self(), Tag},
+    lock_granted(Keeper, Tag),
+    try
+        Work()
+    after
+        Keeper ! {Tag, let_go},
+        erlang:demonitor(Tag, [flush])
+    end.
+
+lock_granted(Keeper, Tag) ->
+    %% report §8.6: the keeper is no process the look reads, so the wait
+    %% is inside foreign code for it, as the wait for the table is
+    %% (made_table/0)
+    ern_rt:entered_foreign(),
+    try
+        receive
+            {Tag, granted} -> ok;
+            {'DOWN', Tag, process, Keeper, Reason} -> erlang:error({lock_keeper_ended, Reason})
+        end
+    after
+        ern_rt:left_foreign()
+    end.
 
 %% Report §11.2: the session as it stands, which completion reads. The
 %% reader asks for the names while an input runs, when the session is busy

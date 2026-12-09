@@ -93,3 +93,48 @@ input_checked_against_the_prelude_built_once_test() ->
     ?assertEqual(['Right', 'Right', 'Right'], Answers),
     ?assertEqual(0, Built),
     ?assert(Words < 5000).
+
+%% report §11.2: the node makes one load or reload at a time, and one that
+%% comes while another session's runs waits for it to end. The node's
+%% lock is granted in the order its keeper received the asks, the next as
+%% the holder lets it go or ends, and a waiter that ends leaves the queue.
+%% Other tests' sessions may take the lock meanwhile, so the order is read
+%% among this test's takers alone; that the next takes it with no wait
+%% between is not read here, since a time would bound it
+node_lock_taken_in_order_as_it_is_let_go_test() ->
+    ok = ern_shell:node_locked(fun() -> ok end),
+    Keeper = ets:info(ern_shell, owner),
+    Session = trace:session_create(?MODULE, self(), []),
+    1 = trace:process(Session, Keeper, true, ['receive']),
+    try
+        A = lock_taker(Keeper, a),
+        ?assertEqual({taken, a, A}, next_taken()),
+        B = lock_taker(Keeper, b),
+        W = lock_taker(Keeper, w),
+        C = lock_taker(Keeper, c),
+        exit(W, kill),
+        A ! go,
+        ?assertEqual({taken, b, B}, next_taken()),
+        exit(B, kill),
+        ?assertEqual({taken, c, C}, next_taken()),
+        MonitorRef = erlang:monitor(process, C),
+        C ! go,
+        receive {'DOWN', MonitorRef, process, C, normal} -> ok end
+    after
+        trace:session_destroy(Session)
+    end.
+
+%% A process that asks for the node's lock, says it took it, and lets it
+%% go when told, given once the keeper has received its ask.
+lock_taker(Keeper, Name) ->
+    Self = self(),
+    Taker = spawn(fun() ->
+                          ern_shell:node_locked(fun() ->
+                                                        Self ! {taken, Name, self()},
+                                                        receive go -> ok end
+                                                end)
+                  end),
+    receive {trace, Keeper, 'receive', {lock, Taker, _}} -> Taker end.
+
+next_taken() ->
+    receive {taken, _, _} = Taken -> Taken end.
