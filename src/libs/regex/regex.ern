@@ -9,9 +9,9 @@
 /// The library stands on every job's load path, so a program names it with
 /// no option (report Appendix G).
 ///
-/// **Once.** A pattern a program writes is compiled once, at a top-level
-/// `let` (report §8.5), as the first example does: a mistyped pattern then
-/// ends the program before `main`, under the binding's name and line.
+/// **Once.** A pattern a program writes is compiled once, at a top-level `let`
+/// (report §8.5): a mistyped pattern then ends the program before `main`, under
+/// the binding's name and line.
 ///
 /// **The pattern language** is PCRE2's, as the host has it, compiled to
 /// match code points and not bytes. A match may begin or end inside a
@@ -98,9 +98,8 @@ export foreign type Pattern
 export type Error = Error(
     /// The host's message, `missing closing parenthesis`.
     message : String,
-    /// The index of the grapheme the host points at, counted as
-    /// `String.slice` counts (report Appendix E.5); the pattern's size where
-    /// the host points past its end.
+    /// The index of the grapheme the host points at, counted as `String.slice`
+    /// counts; the pattern's size where the host points past its end.
     at : Int)
 
 /// A match: the text the pattern matched, and one entry for each group of
@@ -127,8 +126,8 @@ export type Match = Match(
 /// The pattern `text` writes, or `Left` with the host's message and the
 /// grapheme it points at, for a text that is no pattern.
 ///
-/// The pattern language is PCRE2's, compiled to match code points, its
-/// settings written in it, as the module's page says.
+/// The pattern language is PCRE2's, compiled to match code points, its settings
+/// written in it.
 ///
 /// ### Examples
 ///
@@ -169,8 +168,8 @@ fn graphemeAt(graphemes : List(String), offset : Int) : Int =
 ///
 /// ### Errors
 ///
-/// Faults where the match passes the host's limit, with the cause `the
-/// match passed the host's limit` (report §7.4).
+/// Faults where the match passes the host's limit, with the cause `the match
+/// passed the host's limit`.
 ///
 /// ### Examples
 ///
@@ -209,11 +208,10 @@ foreign fn hasMatch(text : String, pattern : Pattern) : Answer(Bool) =
 ///
 /// ### Errors
 ///
-/// Faults where the match passes the host's limit, with the cause `the
-/// match passed the host's limit`, and where the match or one of its groups
-/// begins or ends inside a code point, as `\C`, which matches one byte,
-/// does, with the cause `the pattern matched part of a character` (report
-/// §7.4).
+/// Faults where the match passes the host's limit, with the cause `the match
+/// passed the host's limit`. Faults where the match or one of its groups begins
+/// or ends inside a code point, as `\C`, which matches one byte, does, with the
+/// cause `the pattern matched part of a character`.
 ///
 /// ### Examples
 ///
@@ -242,10 +240,10 @@ foreign fn every(text : String, pattern : Pattern) : Answer(#(List(#(String, Mat
     "ern_regex:every/2"
 
 /// Every match of `pattern` in `text`, in the text's order, empty ones
-/// among them; `[]` where it matches nowhere.
+/// included; `[]` where it matches nowhere.
 ///
-/// The next match is looked for where a match ends, and after an empty
-/// match a code point on, or past a CR LF where the pattern's newline
+/// The next match is looked for where a match ends. After an empty match it is
+/// looked for a code point on, or past a CR LF where the pattern's newline
 /// convention makes the two one: `x*` finds three matches in `"aé"`, each
 /// empty.
 ///
@@ -270,8 +268,8 @@ export fn findAll(text : String, pattern : Pattern) : List(Match) = {
     List.map(matches, fn(#(_, each)) = each)
 }
 
-/// `text` with every match of `pattern`, an empty one among them, replaced
-/// by what `f` answers for it.
+/// `text` with every match of `pattern`, an empty one included, replaced by
+/// what `f` answers for it.
 ///
 /// `f` is called once for each match, in the text's order, and its answer
 /// is written as it stands: a `&` or a `\1` in it is that text.
@@ -305,11 +303,11 @@ export fn replace(text : String,
     List.foldLeft(matches, "", fn(acc, #(before, each)) = acc <> before <> f(each)) <> rest
 }
 
-/// The parts of `text` between the matches of `pattern`, in order, and no
-/// group's capture among them.
+/// The parts of `text` between the matches of `pattern`, in order, without
+/// the groups' captures.
 ///
 /// An empty part is kept, at the end too, and a text the pattern matches
-/// nowhere is one part, `""` among them. An empty match splits only where
+/// nowhere is one part, `""` too. An empty match splits only where
 /// the part before it is not empty: `x*` splits `"ab"` into `"a"`, `"b"`
 /// and `""`.
 ///

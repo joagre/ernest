@@ -90,9 +90,9 @@ foreign fn made(table : Table(k, v)) : Table(k, v) =
 
 /// How many tables the process made that it still owns: each it made and
 /// has not seen closed. 0 once the process has ended, its tables ending
-/// with it, and for a process on another node. A shell says each table of
-/// an input's process that ends, by `Ets.new`, which stands as a table's
-/// site (report §11.2).
+/// with it, and for a process on another node. Where an input's process
+/// ends, a shell names each table it owned by its site, `Ets.new` (report
+/// §11.2).
 ///
 /// ### Examples
 ///
@@ -206,7 +206,7 @@ foreign fn rawDeleteAllObjects(table : Table(k, v)) : Bool =
     "ets:delete_all_objects/1"
 
 /// Ends the table and frees what it held. Every operation on it afterwards
-/// faults, in every process that holds it, a second `close` among them.
+/// faults, in every process that holds it, a second `close` too.
 ///
 /// ### Errors
 ///

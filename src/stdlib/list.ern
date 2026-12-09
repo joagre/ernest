@@ -136,10 +136,10 @@ export fn get(list : List(a), index : Int) : Optional(a) =
       | head :: rest -> if index == 0 then Some(head) else get(rest, index - 1)
     }
 
-/// The list without the element at `index`, counting from 0, as `get`
-/// counts. A list with no element there, past its end or at an index below
-/// 0, is answered as it was. The list is walked to the index. To remove an
-/// element by its value, `filter` keeps the others.
+/// The list without the element at `index`, counting from 0. A list with no
+/// element there, past its end or at an index below 0, is answered as it
+/// was. The list is walked to the index. To remove an element by its value,
+/// `filter` keeps the others.
 ///
 /// ### Examples
 ///
@@ -218,8 +218,7 @@ export fn foldLeft(list : List(a), acc : b, step : (b, a) -> b receiving e) : b 
 
 /// The elements folded into one value, from the last. `step(acc, x)` is
 /// called with the given `acc` for the last element, and with what `step`
-/// answered for the one after it for the rest. The accumulator comes first,
-/// as in `foldLeft`. The empty list answers `acc`.
+/// answered for the one after it for the rest. The empty list answers `acc`.
 ///
 /// ### Examples
 ///
@@ -236,8 +235,8 @@ export fn foldRight(list : List(a), acc : b, step : (b, a) -> b receiving e) : b
 /// The accumulator after the last element, and the list of what `step` maps
 /// each element to, in order. `step(acc, x)` answers `#(next, y)`: the
 /// accumulator for the element after `x`, and what `x` maps to. It is called on
-/// each element in order, as in `foldLeft`, first with the given `acc`. The
-/// empty list answers `#(acc, [])`.
+/// each element in order, first with the given `acc`. The empty list answers
+/// `#(acc, [])`.
 ///
 /// ### Examples
 ///

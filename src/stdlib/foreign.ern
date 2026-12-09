@@ -39,8 +39,7 @@
 /// since 0.1.0
 
 /// Any value of the runtime, which the language does not inspect. It is a
-/// foreign type, so its `==` is the runtime's exact equality (report
-/// §3.10).
+/// foreign type, so its `==` is the runtime's exact equality.
 ///
 /// ### Examples
 ///
@@ -90,8 +89,7 @@ export foreign fn toFloat(value : Term) : Optional(Float) =
 export foreign fn toString(value : Term) : Optional(String) =
     "ern_foreign:to_string/1"
 
-/// The `Bytes` it is, or `None`: any binary, UTF-8 or not, a `String`
-/// among them.
+/// The `Bytes` it is, or `None`: any binary, UTF-8 or not.
 ///
 /// ### Examples
 ///

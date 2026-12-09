@@ -16,11 +16,11 @@
 /// neither written nor read, and neither is a text without its padding.
 ///
 /// **Reading.** `decode` reads the texts `encode` writes and no other. It
-/// answers `None` for a character outside the alphabet, white space and
-/// line breaks among them; for a count of characters that is no multiple of
-/// four; for a `=` anywhere but as the last one or two characters; and for
-/// a last character before a `=` that sets a bit the bytes do not use, as
-/// `Zh==` does, where `encode` writes `Zg==`. `decode(encode(bytes))` is
+/// answers `None` for a character outside the alphabet, white space and line
+/// breaks included, and for a count of characters that is no multiple of four.
+/// It answers `None` for a `=` anywhere but as the last one or two characters,
+/// and for a last character before a `=` that sets a bit the bytes do not use,
+/// as `Zh==` does, where `encode` writes `Zg==`. `decode(encode(bytes))` is
 /// `Some(bytes)`.
 ///
 /// ## Examples
@@ -41,7 +41,7 @@
 ///
 /// ## See also
 ///
-/// `Bytes` (Appendix E.20) for the bytes in hexadecimal.
+/// `Bytes` for the bytes in hexadecimal.
 ///
 /// since 0.9.0
 

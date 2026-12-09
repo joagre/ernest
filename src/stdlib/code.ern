@@ -1,19 +1,19 @@
 /// A node's code after its start: a compiled module loaded by the program, a
 /// module's definitions by their hashes, and the processes running a function.
 ///
-/// A program uses it to move what runs to new code without a restart: it loads
+/// A program uses it to move what runs to new code without a restart. It loads
 /// a module built after the node started, and sends each process that runs an
 /// old function the message by which the process replaces its own code (report
-/// §6.10). Code that a peer lacks crosses with a spawn, and needs no load
-/// (report §8.7).
+/// §6.10). Code that a peer lacks crosses with a spawn, and needs no load.
 ///
 /// A unit a load makes is held for the node's life, as every unit is, and adds
 /// to the host's counts of module names, export entries, function entries and
 /// atoms, which never fall while the node runs (report §11.2).
 ///
 /// `running` is called where it is named, as `Peer.spawn` is, with the name of
-/// a top-level `fn` whose result type is `Unit`, and answers the processes
-/// that run that function at the moment of the call (report §3.11).
+/// a top-level `fn` whose result type is `Unit` or a type variable, and
+/// answers the processes that run that function at the moment of the call
+/// (report §3.11).
 ///
 /// ## Examples
 ///
@@ -71,22 +71,20 @@
 /// The bindings are evaluated in the order `ern run` evaluates a program's
 /// before `main`, each in a body of mailbox type `Never` (report §8.5), in a
 /// process of the runtime's own, the load's evaluator, while the calling process
-/// waits. The evaluator lives on while it owns what a binding opened, a
-/// listener, a socket, a running program, a table or a proxy, and keeps it, as
-/// a shell's load's does: until each process among them has ended, a program's
-/// once the program has exited and a socket's once its connection has closed
-/// counting as ended, and until the program's end where it owns a table
-/// (report §11.2, Appendix E.28).
+/// waits. The evaluator lives on while it owns what a binding opened: a
+/// listener, a socket, a running program, a table or a proxy. It lives until
+/// each process it owns has ended, a program once it has exited and a socket
+/// once its connection has closed, and until the program's end where it owns a
+/// table (report Appendix E.28).
 ///
-/// A file that is no `.erc` of this `ern`, one whose code the host will not load
-/// among them, one compiled against another interface than the node holds, a
-/// module of a cycle through the load path (report §4.1), a directory, and a
-/// file at a module's path that holds another module (report §11.2) answer
-/// `Left(Invalid)`; a path with no file, and a
-/// module the load path lacks, `Left(NotFound)`; a path that names a named
-/// pipe, a device or a socket, which is not opened, `Left(NotAFile)`; and a
-/// file the host cannot read answers the host's error, `Left(Denied)` among
-/// them.
+/// A file that is no `.erc` of this `ern`, such as one whose code the host will
+/// not load, answers `Left(Invalid)`. So do a file compiled against another
+/// interface than the node holds, a module of a cycle through the load path
+/// (report §4.1), a directory, and a file at a module's path that holds another
+/// module. A path with no file, and a module the load path lacks, answer
+/// `Left(NotFound)`. A path that names a named pipe, a device or a socket
+/// answers `Left(NotAFile)`, and is not opened. A file the host cannot read
+/// answers the host's error, such as `Left(Denied)`.
 ///
 /// A binding that faults answers `Left(Other(text))`, `text` the fault as
 /// `ern run` reports it, `Init.bad:3 faulted: division by zero`: nothing is
@@ -112,7 +110,7 @@ export foreign fn load(path : Path) : Either(Io.Error, Unit) =
 /// names no file `Left(NotFound)`, and one that names a named pipe, a device or
 /// a socket, which is not opened, `Left(NotAFile)`. A file whose code alone the
 /// host will not load answers its definitions all the same, which its forms
-/// give (report §11).
+/// give.
 ///
 /// ### Examples
 ///
@@ -123,21 +121,21 @@ export foreign fn load(path : Path) : Either(Io.Error, Unit) =
 export foreign fn hashes(path : Path) : Either(Io.Error, List(#(String, String))) =
     "ern_code:hashes/1"
 
-/// The addresses of the processes on this node whose stack holds a frame of `f`,
-/// or of an earlier definition of its name whose mailbox type is `f`'s, on any
-/// version of its module the node holds, at the moment of the call, in
-/// unspecified order (report Appendix E.28). `f` is the name of a
-/// top-level `fn` of any arity whose result type is `Unit`; where it receives,
-/// `receiving m`, `m` holds no type variable, and every process listed has the
-/// mailbox type `m`. For one that receives nothing, and for one that is
-/// process-only, whose `receive` fixes no type (report §3.9), `m` is `Never`.
-/// A process spawned from a lambda written in `f` runs that lambda, and is not
-/// listed.
+/// The addresses, in unspecified order, of the processes on this node whose
+/// stack holds a frame of `f`, or of an earlier definition of its name whose
+/// mailbox type is `f`'s, at the moment of the call. A frame on any version of
+/// its module the node holds counts. `f` is the name of a top-level `fn` of any
+/// arity whose result type is `Unit` or a type variable that stands nowhere
+/// else in its type; where it receives, `receiving m`, `m` holds no type
+/// variable, and every process listed has the mailbox type `m`.
+/// For one that receives nothing, and for one that is process-only, whose
+/// `receive` fixes no type (report §3.9), `m` is `Never`. A process spawned
+/// from a lambda written in `f` runs that lambda, and is not listed.
 ///
 /// The list is a snapshot: a process may have left `f`, or ended, by the time
 /// it is sent to. The host keeps at most the innermost 64 frames of a stack,
 /// and keeps consecutive frames that return to one call as one, so a process
-/// whose such frame lies beneath the 64 kept is not listed (report §10).
+/// whose such frame lies beneath the 64 kept is not listed.
 /// `running` is called where it is named, and is no value (report §3.11).
 ///
 /// ### Examples

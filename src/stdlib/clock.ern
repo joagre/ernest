@@ -12,11 +12,11 @@
 /// `Alarm`, which `cancel` can end before it fires. A fired alarm's message is
 /// in the mailbox or on its way, and no cancel takes it back. A periodic tick
 /// is set again each time the one before is handled. A restart of the process
-/// that set an alarm cancels it (report §6.9).
+/// that set an alarm cancels it.
 ///
 /// **Alarms arrive in the mailbox.** An alarm is delivered into the caller's
 /// mailbox, so `alarm` and `alarmAt` carry `receiving m`, the caller's mailbox
-/// type; reading the time names no mailbox (report §6.1).
+/// type; reading the time names no mailbox.
 ///
 /// ## Examples
 ///
@@ -43,8 +43,8 @@ type Msg =
   | Cancel(alarm : Foreign.Term, reply : Reply(Bool))
 
 /// An alarm that `alarm` or `alarmAt` set, which the clock holds until it
-/// fires, is canceled, or its process ends. It is bound to its node, and `==`
-/// is the runtime's on it: an alarm equals itself alone (report §3.10, §3.11).
+/// fires, is canceled, or its process ends. It is bound to its node (report
+/// §3.11), and `==` is the runtime's on it: an alarm equals itself alone.
 ///
 /// ### Examples
 ///
@@ -106,11 +106,11 @@ export foreign fn monotonicMicros() : Int =
     "ern_rt:monotonic_micros/0"
 
 /// Waits `ms` milliseconds, counted as `monotonic` counts them, and takes no
-/// message: the mailbox is as it was. A restart asked for (report §6.9)
-/// reaches the wait as it reaches a `receive`, and so does a fault that an
-/// adapted address's function met on its way to this process (report §6.5),
-/// or a foreign message that does not match (report §8.4). A time below 0 is
-/// 0, and a time has no upper bound (report §7.4).
+/// message: the mailbox is as it was. A restart asked for reaches the wait as
+/// it reaches a `receive` (report §6.9). So does a fault that the function of
+/// an adapted address met on its way to this process (report §6.5), and a
+/// foreign message that does not match (report §8.4). A time below 0 is 0, and
+/// a time has no upper bound.
 ///
 /// ### Examples
 ///
@@ -196,9 +196,8 @@ export fn cancel(alarm : Alarm) : Bool = {
 
 /// The time, in milliseconds since the epoch, as RFC 3339 writes it, in UTC to
 /// the millisecond: `2026-10-24T09:21:03.512Z`, as `ern run` writes a time on
-/// its lines (report §11.2). A time before the year 0 is written as the host
-/// writes it, with its year's sign: `-0001-12-31T23:59:59.999Z`. A time
-/// outside the years -9999 to 9999 faults.
+/// its lines. A time before the year 0 is written as the host writes it, with
+/// its year's sign: `-0001-12-31T23:59:59.999Z`.
 ///
 /// ### Errors
 ///

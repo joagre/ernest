@@ -68,7 +68,7 @@ export fn Float.*(left : Float, right : Float) : Float =
 ///
 /// ### Errors
 ///
-/// Faults where the result would not be finite, a `divisor` of 0.0 among them,
+/// Faults where the result would not be finite, as for a `divisor` of 0.0,
 /// with the cause `float arithmetic error`.
 export fn Float./(dividend : Float, divisor : Float) : Float =
     dividend / divisor
@@ -132,9 +132,9 @@ export foreign fn div(dividend : Float, divisor : Float) : Optional(Float) =
     "ern_float:divide/2"
 
 /// The shortest digits that read back as the same value, always with a
-/// fraction: `100.0`, not `100`. From 0.0001 to below 1.0e16 they are written
-/// plain, and beyond as one digit, the point, the rest and the exponent:
-/// `1.0e16`.
+/// fraction: `100.0`, not `100`. From 0.0001 to below 1.0e16 in magnitude,
+/// and at `0.0`, they are written plain, and beyond as one digit, the point,
+/// the rest and the exponent: `1.0e16`.
 ///
 /// ### Examples
 ///
@@ -194,7 +194,7 @@ export foreign fn ceil(float : Float) : Int =
     "erlang:ceil/1"
 
 /// The square root, or `None` for a number below zero. It is never `None` for
-/// zero and above, a sum of squares among them.
+/// zero and above, a sum of squares included.
 ///
 /// ### Examples
 ///

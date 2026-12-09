@@ -51,9 +51,9 @@ export type Size = Size(rows : Int, columns : Int)
 /// interrupt, a paste, or a new size (report §12.1).
 ///
 /// A key the terminal sends as one character is `Key` of it, a control
-/// character among them: Enter is `Key('\r')`, or `Key('\n')` where the
-/// terminal sends a line feed, Backspace `Key('\u{7f}')` or `Key('\u{8}')`, and
-/// Tab `Key('\t')`. An escape sequence the runtime does not name arrives as
+/// character too: Enter is `Key('\r')`, or `Key('\n')` where the terminal sends
+/// a line feed, Backspace `Key('\u{7f}')` or `Key('\u{8}')`, and Tab
+/// `Key('\t')`. An escape sequence the runtime does not name arrives as
 /// `Escape` and the characters after it.
 ///
 /// ### Examples
@@ -103,9 +103,9 @@ foreign fn system(name : Foreign.Term) : Address(Msg) =
 ///
 /// A process holds one subscription: a second call replaces the first, and the
 /// keys come wrapped the new way from then on. A subscription ends when its
-/// process dies or restarts (report §6.9). The terminal applies each
-/// subscriber's `wrap` itself, in order, so a `wrap` that does not finish
-/// delays that subscriber's keys and no other's.
+/// process dies or restarts. The terminal applies each subscriber's `wrap`
+/// itself, in order, so a `wrap` that does not finish delays that subscriber's
+/// keys and no other's.
 ///
 /// ### Errors
 ///
@@ -137,7 +137,7 @@ export foreign fn size() : Either(Io.Error, Size) =
 /// A grapheme takes two columns where it is East Asian Wide or Fullwidth, of
 /// emoji presentation, or an extended pictographic character followed by
 /// U+FE0F. It takes none where it is only combining marks, format characters
-/// and controls, a tab among them, whose width is the caller's to decide. Any
+/// and controls, such as a tab, whose width is the caller's to decide. Any
 /// other grapheme takes one. An escape sequence takes none, so styled text
 /// counts as its text does.
 ///

@@ -107,8 +107,8 @@ export foreign fn toList(bytes : Bytes) : List(Int) =
     "erlang:binary_to_list/1"
 
 /// The `Bytes` of those numbers, or `None` where one is outside 0 to 255. It
-/// is never `None` for numbers that are each from 0 to 255, those `toList`
-/// answers among them.
+/// is never `None` for numbers that are each from 0 to 255, such as those
+/// `toList` answers.
 ///
 /// ### Examples
 ///
@@ -228,7 +228,7 @@ foreign fn parts(bytes : Bytes, separator : Bytes, options : List(Foreign.Term))
 /// The bytes before the first occurrence of `separator` and the bytes after
 /// it, or `None` where `separator` does not occur: `<<1, 0, 2, 0, 3>>` split
 /// once at `<<0>>` is `Some(#(<<1>>, <<2, 0, 3>>))`. An empty `separator`
-/// answers `None`, as `split` gives `[bytes]` for it.
+/// answers `None`.
 ///
 /// ### Examples
 ///

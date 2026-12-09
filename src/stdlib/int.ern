@@ -199,7 +199,7 @@ fn power(base : Int, exponent : Int, acc : Int) : Int =
 /// ### Errors
 ///
 /// Faults where `base` is outside 2 to 36, with the cause `a base is from 2
-/// to 36` (report §7.4).
+/// to 36`.
 ///
 /// ### Examples
 ///

@@ -1,14 +1,13 @@
 /// The SHA-1 and SHA-256 digests of bytes, bytes from the host's strong
 /// random source, and the exclusive or of two byte strings.
 ///
-/// Use `sha256` for a digest that a forger must not match, a downloaded
-/// file's checksum among them. Use `sha1` only where a protocol names SHA-1,
-/// as WebSocket's opening handshake does (RFC 6455), since two inputs with one
+/// Use `sha256` for a digest that a forger must not match, such as a downloaded
+/// file's checksum. Use `sha1` only where a protocol names SHA-1, as
+/// WebSocket's opening handshake does (RFC 6455), since two inputs with one
 /// SHA-1 digest have been found. Use `randomBytes` for what must not be
 /// guessed, a key, a token or a cookie; numbers a program draws for a
 /// simulation or a test, which a seed repeats, are `Random`'s. Use `bitXor`
-/// where a protocol masks bytes with others, as a WebSocket frame's mask
-/// does (RFC 6455).
+/// where a protocol masks bytes with others, as a WebSocket frame's mask does.
 ///
 /// The library stands on every job's load path, so a program names it with
 /// no option (report Appendix G).
@@ -80,15 +79,14 @@ export fn sha1(bytes : Bytes) : Bytes =
 export fn sha256(bytes : Bytes) : Bytes =
     hash(Foreign.atom("sha256"), bytes)
 
-/// `count` bytes from the host's strong random source, each of the 256
-/// values as likely as any other. A count below 0 is 0, which answers no
-/// bytes (report §7.4).
+/// `count` bytes from the host's strong random source, each of the 256 values
+/// as likely as any other. A count below 0 is 0, which answers no bytes.
 ///
 /// ### Errors
 ///
-/// Faults where the host's generator fails for lack of entropy, a limit of
-/// the host the program did not cause (report §7.4), with the cause `foreign
-/// function crypto:strong_rand_bytes/1 raised error:low_entropy`.
+/// Faults where the host's generator fails for lack of entropy, a limit of the
+/// host the program did not cause, with the cause `foreign function
+/// crypto:strong_rand_bytes/1 raised error:low_entropy`.
 ///
 /// ### Examples
 ///
@@ -105,10 +103,9 @@ export fn randomBytes(count : Int) : Bytes =
 ///
 /// ### Errors
 ///
-/// Faults where `left` and `right` are of different sizes, a request the
-/// caller alone could have kept (report §7.4), with the cause `the byte
-/// strings are of different sizes, 1 and 2 bytes`, the sizes of `left` and
-/// `right`.
+/// Faults where `left` and `right` are of different sizes, a request the caller
+/// alone could have kept, with the cause `the byte strings are of different
+/// sizes, 1 and 2 bytes`, the sizes of `left` and `right`.
 ///
 /// ### Examples
 ///

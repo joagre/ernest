@@ -6,11 +6,12 @@
 /// given as it was.
 ///
 /// **Letters, not bytes.** A string is counted and indexed in graphemes, each
-/// what a reader sees as one letter. `size`, `slice`, `indexOf`, `lastIndexOf`,
-/// `padStart` and `padEnd` count graphemes, so `"é"` has size 1 whether its
-/// accent is a letter of its own or a mark after an `e`. Every search matches
-/// whole graphemes: `String.contains("e\u{301}", "e")` is `false`, since the
-/// `e` there is part of a larger letter (report Appendix E.5).
+/// what a reader sees as one letter. `size`, `slice`, `drop`, `indexOf`,
+/// `lastIndexOf`, `padStart` and `padEnd` count graphemes, so `"é"` has size 1
+/// whether its accent is a letter of its own or a mark after an `e`. Every
+/// search matches whole graphemes: `String.contains("e\u{301}", "e")` is
+/// `false`, since the `e` there is part of a larger letter
+/// (report Appendix E.5).
 ///
 /// **Chars.** `toList` gives the string's `Char`s, one Unicode scalar value
 /// each, and `fromList` builds a string from them. A grapheme may be several
@@ -392,9 +393,9 @@ export foreign fn toUpper(text : String) : String =
     "ern_string:to_upper/1"
 
 /// `text` with the letters `A` to `Z` in lower case and every other code
-/// point as written, a protocol's word compared in any case among them: a
-/// letter of another script stays as it is, and so does the Kelvin sign,
-/// U+212A, which `toLower` writes as `"k"`.
+/// point as written. A letter of another script stays as it is, and so does
+/// the Kelvin sign, U+212A, which `toLower` writes as `"k"`. It lowers a
+/// protocol's word to compare it in any case.
 ///
 /// ### Examples
 ///
@@ -507,8 +508,7 @@ fn parts(text : String, separator : String, acc : List(String)) : List(String) =
 
 /// The text before the first occurrence of `separator` and the text after it,
 /// or `None` where `separator` does not occur: `"a=b=c"` split once at `"="` is
-/// `Some(#("a", "b=c"))`. An empty `separator` answers `None`, as `split`
-/// gives `[text]` for it.
+/// `Some(#("a", "b=c"))`. An empty `separator` answers `None`.
 ///
 /// ### Examples
 ///
@@ -545,9 +545,9 @@ foreign fn concatenated(parts : List(String)) : String =
     "erlang:iolist_to_binary/1"
 
 /// Reads `text` as a decimal integer. It answers `Some(n)` where `text` is
-/// digits with an optional leading `-`. Other text answers `None`, text with a
-/// space, a `+`, an `_` or a point among it, and so does an integer the host
-/// cannot hold. A text it refuses costs the host's raise, which beneath a
+/// digits with an optional leading `-`. Other text answers `None`, such as
+/// text with a space, a `+`, an `_` or a point, and so does an integer the
+/// host cannot hold. A text it refuses costs the host's raise, which beneath a
 /// recursion whose call is not in tail position costs the recursion's depth
 /// (report §10).
 ///
@@ -562,10 +562,10 @@ export fn toInt(text : String) : Optional(Int) =
 
 /// Reads `text` as an integer in `base`, from 2 to 36. It answers `Some(n)`
 /// where `text` is digits and letters of the base, in either case, with an
-/// optional leading `-`. Other text answers `None`, a leading `+` among it, and
-/// so do a base outside 2 to 36 and an integer the host cannot hold. A text it
-/// refuses costs the host's raise, which beneath a recursion whose call is not
-/// in tail position costs the recursion's depth (report §10).
+/// optional leading `-`. Other text, such as one with a leading `+`, answers
+/// `None`, and so do a base outside 2 to 36 and an integer the host cannot
+/// hold. A text it refuses costs the host's raise, which beneath a recursion
+/// whose call is not in tail position costs the recursion's depth (report §10).
 ///
 /// ### Examples
 ///
@@ -595,7 +595,7 @@ export fn toBool(text : String) : Optional(Bool) =
 /// a point and digits after it, `"2.5"`, with an exponent, `"1e10"`, or with
 /// both, and an optional leading `-`. A whole number, `"1"`, answers `None`, as
 /// do `"2."`, `".5"`, a `+` or an `_`, other text, and a value too large for a
-/// `Float`. A value too small to hold is the nearest `Float`, `0.0` among them
+/// `Float`. A value too small to hold is the nearest `Float`, `0.0` included
 /// (report §2.5, §3.1). A text it refuses costs the host's raise, which beneath
 /// a recursion whose call is not in tail position costs the recursion's depth
 /// (report §10).

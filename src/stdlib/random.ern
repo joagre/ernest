@@ -7,7 +7,7 @@
 /// **A seed is carried.** `seed` makes a `Seed` from a number, and each draw
 /// answers the seed to draw with next and a number. There is no hidden state
 /// and no process, so a draw depends on its seed alone (report Appendix E.13), and
-/// the same seed gives the same sequence on every node and every version. A
+/// the same seed gives the same sequence on every node. A
 /// program that wants a sequence that differs between runs seeds from
 /// `Clock.now()`.
 ///
@@ -58,8 +58,7 @@ export fn seed(int : Int) : Seed =
 ///
 /// ### Errors
 ///
-/// Faults where `bound` is below 1, with the cause `a bound is 1 or above`
-/// (report §7.4).
+/// Faults where `bound` is below 1, with the cause `a bound is 1 or above`.
 ///
 /// ### Examples
 ///

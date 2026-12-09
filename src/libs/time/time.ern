@@ -2,10 +2,10 @@
 /// time of a date and a time of day.
 ///
 /// Use it where a program reads or writes a date. A time is milliseconds since
-/// the epoch, as `Clock.now` answers it (report Appendix E.15): `toCivil`
-/// reads its date and time of day, `fromCivil` makes the time from them, and
-/// `weekday` names the day of a date. A text form of a date is its format's,
-/// written over `toCivil`: `Clock.toString` writes RFC 3339's.
+/// the epoch, as `Clock.now` answers it: `toCivil` reads its date and time of
+/// day, `fromCivil` makes the time from them, and `weekday` names the day of a
+/// date. A text form of a date is its format's, written over `toCivil`:
+/// `Clock.toString` writes RFC 3339's.
 ///
 /// The library stands on every job's load path, so a program names it with
 /// no option (report Appendix G).
@@ -112,9 +112,9 @@ export fn toCivil(time : Int) : Civil = {
 /// begins; `None` for a date or a time of day the calendar has not. It is
 /// never `None` for a civil second that `toCivil` answers.
 ///
-/// A month outside 1 to 12, a day outside its month, a 29th of February
-/// outside a leap year, an hour outside 0 to 23, and a minute or a second
-/// outside 0 to 59 are `None`: a 24th hour and a 60th second among them.
+/// A month outside 1 to 12, a day outside its month and a 29th of February
+/// outside a leap year are `None`. So are an hour outside 0 to 23 and a minute
+/// or a second outside 0 to 59, hour 24 and second 60 too.
 ///
 /// ### Examples
 ///

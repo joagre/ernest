@@ -69,6 +69,7 @@ What changed:
 - `Uri.parseQuery` and `Uri.queryToString`, a query's name and value pairs read and written as the URL Standard's `application/x-www-form-urlencoded` has them: Appendix G.12.
 - `OrderedSet.Set`, `OrderedMap.Map`, `Clock.Alarm`, `Random.Seed` and `Peer.Service` deriving equality, so that another module compares each as before: Appendix E.13, E.15, E.25, E.26, E.27.
 - `Process.runEach(xs, f)`, `f` run on each element in a process of its own, all at once, and what each ended with answered in the list's order once every one has ended, as `Process.run` answers it: Appendix E.21.
+- The module pages said plainer, one rule to a sentence, and fourteen places where a page said other than its section saying what the section says, such as `Test.equal` counting graphemes and a fault's trace being cut at twelve lines: Appendix E, Appendix G.
 
 ### The guides
 

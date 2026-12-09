@@ -2,40 +2,40 @@
 /// process started on one, a function run on one for its value, and how busy
 /// each is.
 ///
-/// A node started with `--config-dir` has peers, the nodes its configuration
-/// directory's `ernest.conf` lists, each by a name.
-/// What a program does with another node's process, a send, a call, a monitor,
-/// a `kill`, it does as with one of its own; this module gives it the address
-/// of such a process to begin with (report §8.7).
+/// A node started with `--config-dir` has peers, the nodes listed by name in
+/// the `ernest.conf` of its configuration directory. What a program does with
+/// a process of another node, a send, a call, a monitor, a `kill`, it does as
+/// with one of its own. This module gives it the address of such a process to
+/// begin with (report §8.7).
 ///
 /// A service is offered under its name at its message type, and found on the
-/// peers `ernest.conf`'s `services` lists for the name, in that order. Where a
-/// service lives is the configuration's: a find names no node.
+/// peers that `services` in `ernest.conf` lists for the name, in that order.
+/// Where a service lives is the configuration's: a find names no node.
 ///
 /// Work on a peer is a process spawned there, whose result reaches another
 /// process as a message, or a function run there for its value, which the
 /// caller waits for as for a call's answer. A spawn names its peer, and so
 /// does `compute`; `computeAnywhere` runs on a peer the node picks by the
 /// utilizations it holds. Each node that lists peers tells them how busy it
-/// is every `utilization-interval` of its `ernest.conf`, but for an attached
-/// shell's own node, which tells none (report §11.2), and holds what each
-/// told it: `computeAnywhere` draws two of them and takes the less busy, and
-/// `utilizations` answers the table, over which a program writes a rule of
-/// its own. A program that knows how busy it is better than its node's
-/// measure says so with `setUtilization` (report §8.7, Appendix E.27).
+/// is every `utilization-interval` of its `ernest.conf`, and holds what each
+/// told it; an attached shell's own node tells none (report §11.2).
+/// `computeAnywhere` draws two peers and takes the less busy, and
+/// `utilizations` answers the table, for a rule of the program's own. A
+/// program that knows how busy it is better than its node's measure says so
+/// with `setUtilization`.
 ///
 /// A find, a spawn, a compute and a utilization wait for the peer at most the
-/// milliseconds they are given, the opening of a connection among them, and
-/// answer what they found or an `Io.Error`, which the program matches on. The
-/// runtime's own first steps of a dial come beside that time, and end at the
-/// latest where a dial that nothing answers is given up, so an answer may come
-/// later than it by them (report Appendix E.27).
+/// milliseconds they are given, the opening of a connection included, and
+/// answer what they found or an `Io.Error`. The runtime's first steps of a
+/// dial come beside that time, and end at the latest where a dial that
+/// nothing answers is given up, so an answer may come that much later (report
+/// Appendix E.27).
 ///
 /// None faults for what the network or a peer does, and a compute faults only
 /// for a fault in the function it runs. A node started without `--config-dir`
-/// has no peers, so they answer `NotListed`; one started with it dials only
+/// has no peers, so they answer `NotListed`. One started with it dials only
 /// once its bindings have their values, so in an initializer they answer
-/// `Unreachable`, and a node holds no utilization until a peer has told it one.
+/// `Unreachable`. A node holds no utilization until a peer has told it one.
 ///
 /// ## Examples
 ///
@@ -125,10 +125,10 @@ export fn name(service : Service(m)) : String =
 
 /// Lets this node's peers find the address as the service, for as long as its
 /// process lives, and answers `Right(Unit)`. The address names a process of
-/// this node, an adapted address's target among them, and is offered at the
-/// service's message type. Where a living process's address is offered under
-/// the service's name and type already, the offer answers `Left(holder)`,
-/// that process, which the caller may monitor and offer again at its end.
+/// this node, or is an adapted address whose target is one. Where the address
+/// of a living process is offered under the service's name and type already,
+/// the offer answers `Left(holder)`, that process, which the caller may
+/// monitor and offer again at its end.
 ///
 /// ### Errors
 ///
@@ -154,28 +154,28 @@ export fn name(service : Service(m)) : String =
 export foreign fn offer(service : Service(m), address : Address(m)) : Either(Process, Unit) =
     "ern_peer:offer/2"
 
-/// The first address a peer `ernest.conf` lists for the service's name offers
-/// under it at the service's type, by its hash, within `ms` milliseconds. The
-/// peers are asked in the order the configuration lists them, each given the
-/// time left, and one that cannot be reached, offers nothing under the name,
-/// or offers it at a type of another hash, another version of the type, is
-/// passed over; where no peer offers it, the last of these is answered, and
-/// `Left(Timeout)` where the time runs out. A find meets `NotListed`,
-/// `Unreachable`, `Timeout`, `NotOffered` and `OtherType`.
+/// The first address offered under the service's name and at its type, by
+/// its hash, on a peer that `ernest.conf` lists for the name, within `ms`
+/// milliseconds. The peers are asked in the order the configuration lists
+/// them, each given the time left. One that cannot be reached, offers nothing
+/// under the name, or offers it at a type of another hash, another version of
+/// the type, is passed over. Where no peer offers it, the last of these is
+/// answered, and `Left(Timeout)` where the time runs out. A find meets
+/// `NotListed`, `Unreachable`, `Timeout`, `NotOffered` and `OtherType`.
 export foreign fn find(service : Service(m), ms : Int) : Either(Io.Error, Address(m)) =
     "ern_peer:find/2"
 
 /// A process started on the peer of that name, running `f`, its address
 /// answered within `ms` milliseconds. `f` is a declaration's name, a lambda or
-/// a `fn` written in the same definition, or `restarting` over one of these, as
-/// report §3.11 says, and what it captured crosses to the peer; the peer's own
-/// top-level bindings and system processes are those `f` reaches there. A peer
+/// a `fn` written in the same definition, or `restarting` over one of these
+/// (report §3.11). What `f` captured crosses to the peer, and the top-level
+/// bindings and system processes it reaches there are the peer's own. A peer
 /// that lacks `f`, or a definition `f` reaches, is sent it before the process
-/// starts, a function a shell typed among them.
+/// starts, a function typed at a shell too.
 ///
 /// `f` runs only where every top-level binding it reaches has its value on the
-/// peer and every module a foreign declaration it reaches calls is there;
-/// otherwise the spawn answers `NotLoaded(text)`, and the peer says on its
+/// peer, and every module that a foreign declaration it reaches calls is there.
+/// Otherwise the spawn answers `NotLoaded(text)`, and the peer says on its
 /// standard error what it lacked, `text` its words for it. A binding `f` does
 /// not reach keeps it from no peer. A process whose answer came too late is
 /// killed as it comes, and where the connection was lost meanwhile it runs on.
@@ -205,17 +205,16 @@ export foreign fn spawnMonitored(name : String,
 
 /// The value of `f()`, run in a process started on the peer of that name as
 /// `spawn` starts one, answered within `ms` milliseconds. `f` is what a spawn's
-/// may be, as report §3.11 says, and its result type is known whole where
-/// `compute` is written and is not bound to its node, since the value crosses
-/// back. The peer runs `f` only where it would start it for a spawn; otherwise
-/// the compute answers `NotLoaded(text)`, and the peer says on its standard
-/// error what it lacked, `text` its words for it.
+/// may be (report §3.11). Its result type is known whole where `compute` is
+/// written, and is not bound to its node. The peer runs `f` only where it would
+/// start it for a spawn; otherwise the compute answers `NotLoaded(text)`, and
+/// the peer says on its standard error what it lacked, `text` its words for it.
 ///
 /// Where the process ends before it answers, killed or with the peer's
 /// program, the compute answers `Left(Other(text))`, `text` its `Reason` as
 /// `Io.show` writes it, `"Killed"` or `"ProgramEnd"`. Where the time runs out,
-/// or the caller ends while it waits, the process is killed where it still
-/// runs; where the connection was lost, it runs on. A compute meets
+/// or the caller ends or restarts while it waits, the process is killed where
+/// it still runs; where the connection was lost, it runs on. A compute meets
 /// `NotListed`, `Unreachable`, `Timeout`, `NotLoaded` and `Other`. `compute`
 /// is called where it is named, and is no value; work on the running node is
 /// `f()`.
@@ -235,15 +234,14 @@ export foreign fn spawnMonitored(name : String,
 export foreign fn compute(name : String, f : () -> a receiving m, ms : Int) : Either(Io.Error, a) =
     "ern_peer:compute/3"
 
-/// The value of `f()`, run on a peer this node picks, as `compute` runs it
-/// on the peer named. Of the peers whose utilizations the node holds, each
-/// told within two of the intervals at which that peer tells, two are drawn
-/// at random and the less busy taken, the first drawn of two equally busy;
-/// a single one is taken as it is. Where no peer is listed the compute
-/// answers `NotListed`, and where none has told a utilization the node may
-/// use, `Unreachable`; once the peer is picked, the compute is `compute`'s,
-/// and meets what it meets. `computeAnywhere` is called where it is named, and
-/// is no value.
+/// The value of `f()`, run on a peer this node picks, as `compute` runs it on
+/// the peer named. Two peers are drawn at random from those whose utilization
+/// the node holds, each told within two of that peer's intervals, and the less
+/// busy is taken, the first drawn where the two are equally busy. A single such
+/// peer is taken as it is. Where no peer is listed the compute answers
+/// `NotListed`, and where none has told a utilization the node may use,
+/// `Unreachable`. Once a peer is picked, it answers as `compute` does.
+/// `computeAnywhere` is called where it is named, and is no value.
 ///
 /// ### Errors
 ///
@@ -302,9 +300,7 @@ export foreign fn peers() : List(String) =
 /// `utilization-interval` of its own `ernest.conf`; a peer not heard from
 /// since its connection opened is left out, and so is one whose connection
 /// was lost. A utilization older than two of its peer's intervals, which
-/// `computeAnywhere` does not use, is answered as it is, with its age, so
-/// that a rule of the program's own sees what the node sees (report Appendix
-/// E.27).
+/// `computeAnywhere` does not use, is answered as it is, with its age.
 ///
 /// ### Examples
 ///
@@ -322,14 +318,14 @@ export foreign fn peers() : List(String) =
 export foreign fn utilizations() : List(#(String, Float, Int)) =
     "ern_peer:utilizations/0"
 
-/// Sets the utilization this node tells its peers, and answers them when
-/// they ask, from now on and until it is set again or the program's run ends,
-/// in place of the run queue's measure (report §12.8), which the node tells
-/// before the first and between two runs. `utilization` is on the
-/// node's scale, at or above 0.0: 0.0 idle, 1.0 every scheduler busy, and above
-/// it work waiting; what it counts, a queue's depth or work promised, is the
-/// program's. The next telling carries it (report Appendix E.27). On a node
-/// started without `--config-dir` it is accepted, and no peer is told it.
+/// Sets the utilization this node tells its peers, and answers them when they
+/// ask, until it is set again or the program's run ends. It takes the place of
+/// the run queue's measure (report §12.8), which a run tells until it sets
+/// one. `utilization` is on the node's scale, at or above 0.0: 0.0 idle, 1.0
+/// every scheduler busy, and above it work waiting; what it counts, a queue's
+/// depth or work promised, is the program's. The next telling carries it. On
+/// a node started without `--config-dir` it is accepted, and no peer is told
+/// it.
 ///
 /// ### Errors
 ///

@@ -3,8 +3,7 @@
 /// Use it to make a program's output bold, colored or underlined, or to redraw
 /// part of the screen. Each function answers a string of ECMA-48's control
 /// sequences, the standard a terminal speaks, which the program writes with
-/// `Io.print` (report Appendix G.3). Reading keys and the terminal's size is
-/// `Terminal`'s work.
+/// `Io.print`. Reading keys and the terminal's size is `Terminal`'s work.
 ///
 /// The library stands on every job's load path, so a program names it with
 /// no option (report Appendix G).

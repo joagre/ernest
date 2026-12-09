@@ -3,12 +3,11 @@
 ///
 /// Use it to show a document a program holds. `parse` reads CommonMark 0.31
 /// text, the specification at commonmark.org, with GitHub's tables, into
-/// blocks, and `located` answers its headings, paragraphs, code blocks,
-/// rules, HTML blocks and tables, each with the number of its first line, for
-/// a program that names a line; `render` lays the blocks out as rows for a
-/// terminal, and `roff` writes them as a manual page.
-/// The shell's `:doc` shows documentation with `render`, and `ern doc` writes
-/// manual pages with `roff`.
+/// blocks. `located` answers its headings, paragraphs, code blocks, rules, HTML
+/// blocks and tables, each with the number of its first line, for a program
+/// that names a line. `render` lays the blocks out as rows for a terminal, and
+/// `roff` writes them as a manual page. The shell's `:doc` shows documentation
+/// with `render`, and `ern doc` writes manual pages with `roff`.
 ///
 /// The library stands on every job's load path, so a program names it with
 /// no option (report Appendix G).
@@ -31,11 +30,12 @@
 ///
 /// **HTML blocks, more simply than CommonMark.** One begins with a comment, a
 /// declaration, a processing instruction or a CDATA section, whatever follows
-/// on the line, or with a tag alone on its line outside a paragraph; inside a
+/// on the line, or with a tag alone on its line outside a paragraph. Inside a
 /// paragraph such a tag is text. A comment runs to the line that holds `-->`, a
 /// processing instruction to one that holds `?>`, a CDATA section to one that
-/// holds `]]>`, and a declaration to one that holds `>`, its first line among
-/// them, and each to the end where no line does. A tag runs to a blank line.
+/// holds `]]>`, and a declaration to one that holds `>`. That line may be its
+/// first, and where there is none, it runs to the end of the input. A tag runs
+/// to a blank line.
 ///
 /// **Tables, more simply than GitHub's.** A table begins after a blank line or
 /// another block, never inside a paragraph, at a line followed by a delimiter
@@ -249,10 +249,10 @@ export fn parse(text : String) : List(Block) = {
 }
 
 /// Each heading, paragraph, code block, thematic break, HTML block and table
-/// of `text`, in order, those in a block quote or a list among them, with
-/// the number of its first line, counted from 1. A code block's first line
-/// is its code's, and one with no code has its opening fence's; its lines,
-/// and an HTML block's, stand on the lines that follow it in turn.
+/// of `text`, in order, those in a block quote or a list included, with the
+/// number of its first line, counted from 1. A code block's first line is
+/// its code's, and one with no code has its opening fence's; its lines, and
+/// an HTML block's, stand on the lines that follow it in turn.
 ///
 /// ### Examples
 ///
@@ -1270,9 +1270,9 @@ fn autolink(chars : List(Char), acc : List(Char)) : Optional(#(Inline, List(Char
 /// period, whatever delimiter it was written with. A block quote follows a bar,
 /// a thematic break is a line across the width, and a link is its text with its
 /// URL after it. A table is laid out in columns, each as wide as its widest
-/// cell, a row's cells separated by `│`, its headings bold with styles and a
-/// row of `─`s under them, each cell at the side its column aligns it to; a
-/// hard break in a cell is a space, and no row is wrapped.
+/// cell, a row's cells separated by `│`. Its headings are bold with styles,
+/// with a row of `─`s under them, and each cell stands at the side its column
+/// aligns it to. A hard break in a cell is a space, and no row is wrapped.
 ///
 /// With styles, emphasis is in italics, strong emphasis bold, and a code span
 /// cyan; emphasis within emphasis, and strong emphasis within a heading, are as
@@ -1650,10 +1650,10 @@ fn columnsOf(pieces : List(Piece)) : Int =
 ///
 /// A code span and strong emphasis are bold, and emphasis is in italics. A code
 /// block is indented and not filled, a list item follows its bullet or its
-/// number, a block quote is indented, a thematic break is a row of asterisks, a
-/// table is laid out as `render` lays it out, its headings bold and its lines
-/// not filled, a link is its text with its URL after it, and a `Raw` block is
-/// as written.
+/// number, and a block quote is indented. A thematic break is a row of
+/// asterisks, and a link is its text with its URL after it. A table is laid out
+/// as `render` lays it out, its headings bold and its lines not filled, and a
+/// `Raw` block is as written.
 ///
 /// Every character roff would change is written as roff's escape for it, so
 /// that code copied from the page is the code written. The rest is UTF-8, which

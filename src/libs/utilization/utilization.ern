@@ -4,7 +4,7 @@
 ///
 /// A program reads its own node's numbers here; how busy a peer is, it asks
 /// with `Peer.utilization`, which each node answers with the run queue's
-/// measure, or what its program set (report §12.8, Appendix E.27).
+/// measure, or what its program set (report §12.8).
 ///
 /// The library stands on every job's load path, so a program names it with
 /// no option (report Appendix G).
@@ -36,9 +36,9 @@
 
 /// The processes ready to run and waiting for a scheduler, over all of the
 /// node's schedulers, as the host counts them at the call. The running ones
-/// are left out, where the node's own measure, which `Peer.utilization`
-/// answers where the program sets none, counts them too and leaves out the
-/// one measuring (report §12.8).
+/// are left out. The node's own measure, which `Peer.utilization` answers
+/// where the program sets none, counts them too and leaves out the one
+/// measuring (report §12.8).
 ///
 /// ### Examples
 ///
@@ -97,12 +97,11 @@ fn totalTime(#(_, _, time) : #(Int, Int, Int)) : Int =
     time
 
 /// The fraction of the processor's time busy, from 0.0 to 1.0, since the
-/// calling process's previous call, by the host's `cpu_sup`, which keeps the
-/// time of each process's call; `None` where the node's `measures` do not run
-/// it, and where the service does not answer in time, 5 seconds by the host's
-/// measure. At a process's first call, and its first since the service
-/// started again, the host does not promise the value, which is on most
-/// systems the fraction since the machine started.
+/// calling process's previous call, by the host's `cpu_sup`; `None` where the
+/// node's `measures` do not run it or it does not answer within the host's 5
+/// seconds. At a process's first call, and its first since the service started
+/// again, the host does not promise the value, which is on most systems the
+/// fraction since the machine started.
 ///
 /// ### Examples
 ///

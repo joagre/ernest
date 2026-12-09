@@ -53,10 +53,10 @@ export fn Path.<>(path : Path, other : Path) : Path =
 
 /// The path of those segments, the inverse of `split` for segments that are
 /// neither empty nor hold a separator. A root first stays a root, and one
-/// separator stands between the others. A segment is written as given: an
+/// separator stands between the others. A segment is written as given. An
 /// empty first segment makes the path absolute, one that holds a separator
 /// is read as the segments it holds, and `..` names the directory above, so
-/// a segment from outside the program can leave the path; `Path.under`
+/// a segment from outside the program can leave the path. `Path.under`
 /// refuses a path that would leave its root.
 ///
 /// ### Examples
@@ -146,8 +146,8 @@ export fn parent(path : Path) : Optional(Path) =
     }
 
 /// The path's last segment, or `None` for the root, which has none, and for
-/// `Path("")`. It is never `None` for any other path, an entry's path that
-/// `Fs.list` answers among them.
+/// `Path("")`. It is never `None` for any other path, such as the path of an
+/// entry that `Fs.list` answers.
 ///
 /// ### Examples
 ///

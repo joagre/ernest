@@ -13,8 +13,8 @@
 /// while the stream is behind, so a program is held to the pace of what reads
 /// it.
 ///
-/// **Errors.** `Error` is the error every system module answers with in a
-/// `Left`, `Fs`, `Tcp` and `Os` among them.
+/// **Errors.** Every system module, `Fs`, `Tcp` and `Os` for instance,
+/// answers `Error` in a `Left`.
 ///
 /// ## Examples
 ///
@@ -40,8 +40,8 @@
 ///
 /// since 0.1.0
 
-/// Why an operation of a system module, or of `Peer`, failed. Every system
-/// module and `Peer` answer `Left` with one of these:
+/// Why an operation of a system module, or of `Peer`, failed. Each answers
+/// `Left` with one of these:
 ///
 /// - `NotFound`: the file or the host is not there.
 /// - `Denied`: access was refused.
@@ -56,22 +56,22 @@
 ///   `Fs.list`.
 /// - `Exists`: the path already names something, where the operation needs it
 ///   free, as when a directory is made that is there.
-/// - `NotUtf8(bytes)`: text that is not UTF-8, a name or a link's target among
-///   them, with its bytes.
-/// - `Invalid`: an argument the host cannot take, one that holds U+0000, a port
-///   out of range or a time it cannot hold among them.
+/// - `NotUtf8(bytes)`: text that is not UTF-8, such as a name or the target of
+///   a link, with its bytes.
+/// - `Invalid`: an argument the host cannot take, such as one that holds
+///   U+0000, a port out of range or a time it cannot hold.
 /// - `NotListed`: `ernest.conf` lists no peer for a service's name, or no peer
 ///   of the name.
-/// - `Unreachable`: no connection to the peer could be opened, the peer's
-///   handshake refused it, it was lost while waiting, the request reached the
-///   peer while it stopped or between two runs of `ern test`, or
-///   `Peer.computeAnywhere` held no utilization to use.
+/// - `Unreachable`: no connection to the peer could be opened, its handshake
+///   refused it, or it was lost while waiting. Or the request reached the peer
+///   once its program's processes had died or between two runs of `ern test`,
+///   or `Peer.computeAnywhere` held no utilization to use.
 /// - `NotOffered`: the peer offers nothing under the service's name.
 /// - `OtherType`: the peer offers the name at another message type.
 /// - `NotLoaded(text)`: a binding the function reaches has no value on the
-///   peer, or a module a foreign declaration it reaches calls, or the function
-///   in it, is not there; `text` is what the peer says it lacked, `"the binding
-///   M.limit has no value here"`.
+///   peer, or the peer lacks a module that a foreign declaration it reaches
+///   calls, or the function in that module. `text` is what the peer says it
+///   lacked, `"the binding M.limit has no value here"`.
 /// - `Other(text)`: another reason, in the host's words, `"address already in
 ///   use"`.
 ///
@@ -224,15 +224,13 @@ export fn readLine() : Optional(String) =
 export fn read() : Optional(Bytes) =
     Address.callForever(stdin, Read)
 
-/// Writes the string to standard error and a line feed after it, in one
-/// write, as `printlnError` does, with the time first where the job's own
-/// lines carry one: where standard error is neither a terminal nor a
-/// service manager's journal (report §11.2). It writes no time while a
-/// `Test.capture` of the caller's chain runs (report Appendix E.24), so
-/// that a captured line is one text wherever standard error goes. The time
-/// is the call's, in UTC as RFC 3339 writes it, written once before the
-/// text whatever line feeds it holds. A server writes its own lines with
-/// it, which then stand among the node's.
+/// Writes the string and a line feed to standard error in one write, with the
+/// time first where the job's own lines carry one. They carry one where
+/// standard error is neither a terminal nor a service manager's journal (report
+/// §11.2). It writes no time while a `Test.capture` of the caller's chain runs.
+/// The time is that of the call, in UTC as RFC 3339 writes it, written once
+/// before the text whatever line feeds it holds. A server writes its own lines
+/// with it, which then stand among the node's.
 ///
 /// ### Examples
 ///
@@ -291,15 +289,13 @@ export fn writeError(bytes : Bytes) : Unit =
 /// `<function>`.
 ///
 /// A constructor of the prelude's is written by its name alone, `Some`, and any
-/// other under its module's namespace, `Io.Timeout`, as code outside the module
-/// writes it: the full name is the one form that reads back as the same
-/// constructor from any module.
+/// other as code outside its module writes it, `Io.Timeout`. That full name
+/// reads back as the same constructor from any module.
 ///
 /// `show` writes a value by its type, which the compiler knows at a call:
-/// `Io.show([1, 2])` writes a `List(Int)`. In a function generic in a type `a`,
-/// the function declares `needs a.show`, and can then write `a` and any type
-/// built from it, `List(a)` among them; without it, showing an `a` is a type
-/// error (report §9.4).
+/// `Io.show([1, 2])` writes a `List(Int)`. A function generic in a type `a`
+/// declares `needs a.show` to write `a` and any type built from it, such as
+/// `List(a)`; without it, showing an `a` is a type error (report §9.4).
 ///
 /// ### Examples
 ///

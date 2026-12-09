@@ -18,16 +18,15 @@
 ///
 /// `read` reads a whole file. A part of a file, or a file too large to hold
 /// whole, is read through `open`, which answers the address of an open file,
-/// a process that holds the file open: `readAt` reads a part of it by its
+/// a process that holds the file open. `readAt` reads a part of it by its
 /// offset, `statOpen` describes it, and `close` ends it. An open file reads
 /// the file it opened, whatever its path names later, as the file is at each
 /// read. It belongs to the process that opened it, and is killed when that
-/// process dies; any process that holds its address may read it and close
-/// it.
+/// process dies; any process that holds its address may read it and close it.
 ///
-/// An open file holds one of the files the operating system lets the
-/// program hold open until it ends. A process that lives long closes each
-/// file it opens, on each path out of its use, a `Left` among them.
+/// An open file holds one of the files the operating system lets the program
+/// hold open until it ends. A process that lives long closes each file it
+/// opens on every path out of its use, a `Left` included.
 ///
 /// `read`, `open`, `write` and `copy` work on regular files. For a
 /// directory, a named pipe, a device or a socket they answer
@@ -93,8 +92,7 @@
 /// since 0.1.0
 
 /// What a path names: a regular file, a directory, a symbolic link, or
-/// something else, a named pipe, a device, or a socket (report Appendix
-/// E.17).
+/// something else, a named pipe, a device, or a socket.
 ///
 /// ### Examples
 ///
@@ -105,10 +103,11 @@
 export type Kind = File | Directory | Link | Other
 
 /// What `Fs.stat` and `Fs.list` tell of a file: its path, its modification
-/// time in milliseconds since the epoch, as `Clock.now`, read to the second
-/// and so a multiple of 1000, its size in bytes, its kind, its permission
-/// bits, as `Fs.setMode` takes them, and the host's number for the user it
-/// belongs to, as `Os.user` is the program's (report Appendix E.17).
+/// time, its size in bytes, its kind, its permission bits, and the host's
+/// number for the user it belongs to. The modification time is in
+/// milliseconds since the epoch, as `Clock.now`, read to the second and so a
+/// multiple of 1000. The permission bits are as `Fs.setMode` takes them, and
+/// the user's number is the one `Os.user` gives for the program.
 ///
 /// A modification time before the year 1902 or past the year 9999 is read
 /// as the first second of 1902 or the last of 9999, as the host reads it.
@@ -136,8 +135,7 @@ export type Entry =
 type alias IoReply(a) = Reply(Either(Io.Error, a))
 
 /// What an open file's process takes. Its constructors are hidden, so a
-/// program uses `Fs.readAt`, `Fs.statOpen` and `Fs.close` on it (report
-/// Appendix E.17).
+/// program uses `Fs.readAt`, `Fs.statOpen` and `Fs.close` on it.
 ///
 /// ### Examples
 ///
@@ -225,11 +223,11 @@ export fn open(path : Path, ms : Int) : Either(Io.Error, Address(FileMsg)) = {
 /// start: fewer at the end of the file and none past it, however large
 /// either is. An offset or a count below 0 counts as 0.
 ///
-/// It reads the file `open` opened, whatever its path names now, as the
-/// file is at this read: a file renamed over or removed is read as the
-/// file it was, and one written in place is read with what was written.
-/// Where the host can no longer reach the file, one on another machine
-/// removed there, it answers the host's error, and the open file lives on.
+/// It reads the file `open` opened, whatever its path names now, as the file
+/// is at this read. A file renamed over or removed is read as the file it
+/// was, and one written in place is read with what was written. Where the
+/// host can no longer reach the file, one on another machine removed there,
+/// it answers the host's error, and the open file lives on.
 ///
 /// An open file makes its reads and its `statOpen`s one at a time, in the
 /// order they came, and the milliseconds run while one waits behind
@@ -267,11 +265,11 @@ export fn readAt(file : Address(FileMsg),
 
 /// The open file's entry as it is now, as `stat` describes a file, its path
 /// the one `open` was given. The file may hold more or fewer bytes than the
-/// entry's `size` at a later read, and a file of the host's that states no
-/// size, `/proc/cpuinfo`, has `size` 0 and bytes to read, so a loop that
-/// reads up to the size ends on a read of no bytes too. It answers
-/// `Left(Closed)` once the open file has ended, however it ended, but one
-/// given 0, which answers `Left(Timeout)`.
+/// entry's `size` at a later read. A file of the host's that states no size,
+/// `/proc/cpuinfo`, has `size` 0 and bytes to read, so a loop that reads up
+/// to the size ends on a read of no bytes too. It answers `Left(Closed)` once
+/// the open file has ended, however it ended, but one given 0, which answers
+/// `Left(Timeout)`.
 ///
 /// ### Examples
 ///
@@ -299,12 +297,12 @@ export fn readAt(file : Address(FileMsg),
 export fn statOpen(file : Address(FileMsg), ms : Int) : Either(Io.Error, Entry) =
     timed(ms, fn() = callTimed(file, StatOpen, ms))
 
-/// Ends the open file, and returns once it has ended, behind no read, and
-/// at once where it had ended already, where it does nothing. A read
-/// waiting on it answers `Left(Closed)`, and so does each `readAt` and
-/// `statOpen` after. The operating system's file is closed as the open
-/// file ends or a moment after, or, where the host is making a read for it
-/// then, once that read returns, and `close` does not wait for it.
+/// Ends the open file, and returns once it has ended, behind no read, and at
+/// once where it had ended already, where it does nothing. A read waiting on
+/// it answers `Left(Closed)`, and so does each `readAt` and `statOpen` after.
+/// The operating system's file is closed as the open file ends or a moment
+/// after, or, where the host is making a read for it then, once that read
+/// returns. `close` does not wait for it.
 ///
 /// ### Examples
 ///
@@ -415,9 +413,9 @@ export fn remove(path : Path, ms : Int) : Either(Io.Error, Unit) =
 
 /// Renames what the first path names to the second path. A file at the second
 /// path is replaced, and a reader of that path sees the old file or the new,
-/// whole, and never a part, within one file system, the host's `rename(2)`; a
-/// program that is to keep a whole file or none writes beside it and renames
-/// over it. A link is renamed itself, not what it leads to.
+/// whole, and never a part, within one file system, as the host's `rename(2)`
+/// promises. A program that is to keep a whole file or none writes beside it
+/// and renames over it. A link is renamed itself, not what it leads to.
 ///
 /// ### Examples
 ///
@@ -470,10 +468,10 @@ export fn copy(source : Path, destination : Path, ms : Int) : Either(Io.Error, U
 export fn makeSymlink(path : Path, target : Path, ms : Int) : Either(Io.Error, Unit) =
     asked(fn(reply) = MakeSymlink(=path, =target, =reply), ms)
 
-/// Makes a hard link at the first path to the regular file the second
-/// names: a second name for the file, which outlives the first. A first
-/// path that names something is `Left(Exists)`, and a second that names
-/// anything but a regular file, a link among them, is `Left(NotAFile)`.
+/// Makes a hard link at the first path to the regular file the second names:
+/// a second name for the file, which outlives the first. A first path that
+/// names something is `Left(Exists)`, and a second that names anything but a
+/// regular file, a link too, is `Left(NotAFile)`.
 ///
 /// ### Examples
 ///
@@ -579,12 +577,12 @@ export fn makeTempDir(ms : Int) : Either(Io.Error, Path) = {
 export fn setModified(path : Path, modified : Int, ms : Int) : Either(Io.Error, Unit) =
     asked(fn(reply) = SetModified(=path, =modified, =reply), ms)
 
-/// Sets the permission bits of a file or a directory to the mode, as the
-/// host writes them: `0o600` is its owner's alone to read and write, and a
-/// directory made `0o700` before a file is written in it, where it held
-/// nothing when its mode was set, keeps the file from others as it is
-/// written. A mode outside 0 to `0o7777`, or with the bit `0o1000`, which
-/// the host does not write, is `Left(Invalid)`.
+/// Sets the permission bits of a file or a directory to the mode, as the host
+/// writes them: `0o600` is its owner's alone to read and write. A directory
+/// made `0o700` before a file is written in it, where it held nothing when
+/// its mode was set, keeps the file from others as it is written. A mode
+/// outside 0 to `0o7777`, or with the bit `0o1000`, which the host does not
+/// write, is `Left(Invalid)`.
 ///
 /// ### Examples
 ///
@@ -601,10 +599,10 @@ export fn setMode(path : Path, mode : Int, ms : Int) : Either(Io.Error, Unit) =
     asked(fn(reply) = SetMode(=path, =mode, =reply), ms)
 
 /// Answers once the host has written to the disk what the path holds: a
-/// regular file's bytes, or a directory's entries, a file made in it,
-/// renamed into it or removed from it among them. Links are followed, and
-/// a path that names anything else, a named pipe, a device or a socket,
-/// answers `Left(NotAFile)`.
+/// regular file's bytes, or a directory's entries, including a file made in
+/// it, renamed into it or removed from it. Links are followed, and a path
+/// that names anything else, a named pipe, a device or a socket, answers
+/// `Left(NotAFile)`.
 ///
 /// No other function waits for the disk: what one has done may be lost
 /// with the machine's power until a `sync` has answered. `sync` promises no

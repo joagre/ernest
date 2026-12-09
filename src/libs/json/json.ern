@@ -1,9 +1,9 @@
 /// JSON text, read into a value and written from one, as RFC 8259 defines
 /// it, by the host's `json` module.
 ///
-/// Use it where a program reads or writes JSON, a file of settings or what
-/// a web service sends: `parse` reads a text into a `Value`, `format` writes
-/// a `Value` as text laid out over lines, and `encode` writes it on one line.
+/// Use it where a program reads or writes JSON, a file of settings or what a
+/// web service sends. `parse` reads a text into a `Value`, `format` writes a
+/// `Value` as text laid out over lines, and `encode` writes it on one line.
 ///
 /// The library stands on every job's load path, so a program names it with
 /// no option (report Appendix G).
@@ -22,12 +22,12 @@
 /// names' code points, an order of this library's, which the host's `json`
 /// module leaves to its caller.
 ///
-/// **Errors.** A text that holds no value is an `Error`: the text ends
-/// inside its value, a byte stands where none may, a sequence writes no
-/// character or a number the host cannot hold, or an object names a member
-/// twice. A byte and a sequence carry their `Position`, the line and the
-/// column they begin at, counted as a diagnostic counts them (report
-/// §11.5); a member named twice carries its name and no position.
+/// **Errors.** A text that holds no value is an `Error`: it ends inside its
+/// value, a byte stands where none may, a sequence writes no character or a
+/// number the host cannot hold, or an object names a member twice. A byte
+/// and a sequence carry their `Position`, the line and the column they begin
+/// at, counted as a diagnostic counts them (report §11.5); a member named
+/// twice carries its name and no position.
 ///
 /// **Reading back.** `parse` reads what `format` and `encode` write as the
 /// value it was written from.
@@ -84,8 +84,7 @@ export type Value =
   | Object(Map(String, Value))
 
 /// Where an error begins: its line and its column, counted as a diagnostic
-/// counts them (report §11.5), from 1, a line ending at a line feed and a
-/// column a code point.
+/// counts them, from 1, a line ending at a line feed and a column a code point.
 ///
 /// ### Examples
 ///
@@ -100,20 +99,20 @@ export type Position = Position(line : Int, column : Int)
 /// Why a text holds no JSON value, as the host's `json` finds it, and where.
 /// `UnexpectedEnd` is a text that ends inside its value or holds none.
 /// `UnexpectedByte` is a byte that cannot stand where it is, the first of
-/// its character's, a second value, a comma before a closing bracket, a
-/// character no value begins with, or the first that differs from the
-/// `true`, `false` or `null` it breaks off, and its position.
+/// its character's, and its position. It may begin a second value or a
+/// character no value begins with, be a closing bracket after a comma, or be
+/// the first that differs from the `true`, `false` or `null` it breaks off.
 ///
-/// `UnexpectedSequence` is an escape that writes no character, a
-/// surrogate's escape without its pair's and one broken off before its four
-/// digits among them, or a number the host cannot hold, an integer too long
-/// or a real larger than a `Float` can hold, and its position.
+/// `UnexpectedSequence` is an escape that writes no character, or a number
+/// the host cannot hold, and its position. The escape may be of a surrogate
+/// without its pair, or broken off before its four digits; the number may be
+/// an integer too long, or a real larger than a `Float` can hold.
 ///
-/// The sequence is the host's spelling of it: an escape as the text writes
-/// it, up to the byte that breaks it where one does, `\u12` of `"\u12"`;
-/// an integer as the text writes it, and a real with a fraction too; but a
-/// real with an exponent and no fraction with `.0` before the exponent and
-/// its `e` in lower case, `1.0e400` for `1E400`.
+/// The sequence is the host's spelling of it. An escape is as the text
+/// writes it, up to the byte that breaks it where one does: `\u12` of
+/// `"\u12"`. An integer is as the text writes it, and so is a real with a
+/// fraction; a real with an exponent and no fraction has `.0` before the
+/// exponent and its `e` in lower case, `1.0e400` for `1E400`.
 ///
 /// `RepeatedMember` is an object that names a member twice, a name being
 /// the text its escapes write, and the name: of the first object to end
@@ -492,13 +491,14 @@ fn isHexDigit(byte : Int) : Bool =
 
 /// `value` as JSON text, laid out over lines as the host's `json:format`
 /// lays it out, two spaces to a level, an object's members in the order of
-/// their names' code points, and ending in a line feed. In a text it writes
-/// `"` and `\` as `\"` and `\\`; a line feed, a carriage return, a tab, a
-/// backspace and a form feed as `\n`, `\r`, `\t`, `\b` and `\f`; every
-/// other character below U+0020 as `\u` and four uppercase hexadecimal
-/// digits; and every other character as itself, U+007F to U+009F, a
-/// bidirectional control, a line or a paragraph separator (report §2.1) and
-/// `/` among them.
+/// their names' code points, and ending in a line feed.
+///
+/// In a text it writes `"` and `\` as `\"` and `\\`, and a line feed, a
+/// carriage return, a tab, a backspace and a form feed as `\n`, `\r`, `\t`,
+/// `\b` and `\f`. It writes every other character below U+0020 as `\u` and
+/// four uppercase hexadecimal digits. It writes every other character as
+/// itself, U+007F to U+009F, a bidirectional control, a line or a paragraph
+/// separator (report §2.1) and `/` included.
 ///
 /// ### Examples
 ///
