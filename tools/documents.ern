@@ -46,9 +46,6 @@ type Written = Written(prose : List(String), code : List(String))
 
 let usage : String = "usage: documents lengths|citations|terms|unchecked|edits"
 
-// The report's three files (report §0).
-let reportFiles : List(String) = ["report/language.md", "report/toolchain.md", "report/library.md"]
-
 let tourFile : String = "tour/README.md"
 
 export fn main() : Unit =
@@ -265,7 +262,8 @@ fn lengthRows(path : String, sections : List(#(Section, Int))) : List(String) =
 //
 
 fn citations() : List(String) = {
-    let sections = List.flatMap(reportFiles, fn(path) = List.filterMap(sectionsIn(path), cited));
+    let sections =
+        List.flatMap(Repository.reportFiles, fn(path) = List.filterMap(sectionsIn(path), cited));
     let citing =
         List.flatMap(guideFiles() <> [tourFile],
                      fn(path) = citingPlaces(path, Repository.contents("documents", path)));
@@ -288,7 +286,7 @@ fn citations() : List(String) = {
                 <> " cited by the guide or the tour, "
                 <> Int.toString(List.size(none))
                 <> " by none:",
-            String.join(List.map(none, fn(#(key, _)) = shownKey(key)), ", ")]
+            String.join(List.map(none, fn(#(key, _)) = Citations.shownKey(key)), ", ")]
 }
 
 // A report section's key as a citation names it, `3.9`, `3`, `Appendix E`
@@ -296,37 +294,16 @@ fn citations() : List(String) = {
 // that numbers nothing or whose number is unused.
 fn cited(section : Section) : Optional(String) = {
     let title = titleOf(section);
-    if section.level < 2 || String.endsWith(title, " Unused") then None else numberOf(title)
+    if section.level < 2 || String.endsWith(title, " Unused") then
+        None
+    else
+        Citations.numberOf(title)
 }
-
-fn numberOf(title : String) : Optional(String) =
-    Optional.map(Regex.find(title, titleNumber), fn(found) = match found.groups {
-        [Some(letter), Some(digits)] -> "\{letter}.\{digits}"
-      | [Some(letter), None] -> "Appendix \{letter}"
-      | _ -> found.text
-    })
-
-// The number a title begins with: an appendix's capital letter and a dot,
-// and its section's digits after them or none; or a section's number, `3`
-// or `3.9`.
-let titleNumber : Regex.Pattern =
-    match Regex.compile(`^(?:Appendix (\p{Lu})\.(\d+)?|\d+(?:\.\d+)?)`) {
-        Right(pattern) -> pattern
-      | Left(error) -> fault(error.message)
-    }
-
-// The citation a key is shown as, `§3.9`, `Appendix E` or `Appendix E.17`.
-fn shownKey(key : String) : String =
-    match String.toList(key) {
-        letter :: '.' :: _ when Char.isUpper(letter) -> "Appendix \{key}"
-      | _ when String.startsWith(key, "Appendix ") -> key
-      | _ -> "§\{key}"
-    }
 
 fn citationRow(row : #(String, List(String))) : String = {
     let #(key, places) = row;
     let count = if List.isEmpty(places) then "-" else Int.toString(List.size(places));
-    String.padEnd(shownKey(key), 15, " ") <> column(count, 4) <> "  " <> grouped(places)
+    String.padEnd(Citations.shownKey(key), 15, " ") <> column(count, 4) <> "  " <> grouped(places)
 }
 
 // The places by file, `guide/language.md:12,40  tour/README.md:3`, each
@@ -395,7 +372,7 @@ type Counted = Counted(prose : Map(String, Int), code : Map(String, Int))
 
 fn terms() : List(String) = {
     let report =
-        List.flatMap(reportFiles,
+        List.flatMap(Repository.reportFiles,
                      fn(path) =
                          List.flatMap(sectionsIn(path),
                                       fn(section) =
@@ -585,7 +562,7 @@ let recorder : String = "ern_helpers:record_checked("
 let shownBytes : Int = 60
 
 fn unchecked() : List(String) = {
-    let files = reportFiles <> guideFiles() <> [tourFile];
+    let files = Repository.reportFiles <> guideFiles() <> [tourFile];
     let blocks =
         List.flatMap(files,
                      fn(path) =
@@ -801,7 +778,7 @@ let hunkLine : Bytes = String.toUtf8("@@ -")
 let copyLine : Bytes = String.toUtf8("copy from ")
 
 fn edits() : List(String) = {
-    let files = reportFiles <> guideFiles() <> [tourFile];
+    let files = Repository.reportFiles <> guideFiles() <> [tourFile];
     let counted = List.map(files, editsOf);
     let rows = List.flatMap(counted, fn(#(_, rows)) = rows);
     let commits = List.foldLeft(counted, 0, fn(acc, #(count, _)) = acc + count);
@@ -988,19 +965,6 @@ let countsSectionWords = Test.Case(name = "counts a section's words", run = fn()
                 "      4      5  f.md:3  ## 1. `A`",
                 "      1         f.md:8  ### 1.1 B"])
 })
-
-/// A report section's heading gives its citation's key, and a heading that
-/// numbers nothing gives none.
-let keysSections =
-    Test.Case(name = "keys a report section by its number",
-              run = fn() =
-                  Test.equal(List.map(["3.9 Type schemes",
-                                       "3. Types",
-                                       "Appendix E. Standard Library",
-                                       "Appendix E.17. `fs.ern`",
-                                       "Ernest Report"],
-                                      numberOf),
-                             [Some("3.9"), Some("3"), Some("Appendix E"), Some("E.17"), None]))
 
 /// A `§` is the report's after the report's name, the guide's after the
 /// guide's, each of a list after a name that name's, and bare the report's

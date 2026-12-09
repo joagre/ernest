@@ -490,13 +490,17 @@ test-docs: doc
 # The prose paragraphs past about a hundred words, for their writer to read
 # again when asked (docs/code_style.md, *Every language*); the style tests hold both at
 # 150. comments lists the comment blocks of the
-# Erlang and the Ernest the same way (docs/code_style.md). Both are
+# Erlang and the Ernest the same way (docs/code_style.md), and restated each
+# run of 25 words or more a comment block shares with a section of the
+# report, for the reviews' readers (docs/reviews/). All three are
 # tools/words.ern, the job named first on its command line and a count of
-# words after it, 100 where none is given.
+# words after it, 100 where none is given, 25 for restated.
 paragraphs: tools
 	@bin/ern run build/tools/words.erc paragraphs
 comments: tools
 	@bin/ern run build/tools/words.erc comments
+restated: tools
+	@bin/ern run build/tools/words.erc restated
 test-guide: all
 	@$(MAKE) -C test guide
 test-site: doc
@@ -801,5 +805,6 @@ EMACS_CORPUS = $(ERNEST_SOURCES:%=../../%)
         uninstall release \
         version site \
         unicode flakes \
-        paragraphs comments cover slowest sizes clones lengths citations terms unchecked edits \
+        paragraphs comments restated cover slowest sizes clones lengths citations terms unchecked \
+        edits \
         dialyzer units sanitize diagnostics

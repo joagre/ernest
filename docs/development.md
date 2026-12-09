@@ -126,17 +126,19 @@ tools/             the programs of the build: manual.ern writes ern(1) from the
                    report's §11, for make; site.ern, with its modules in site/ beside
                    it, the website's generator, for make site;
                    repository.ern, the tools' shared module, holds the time a file's
-                   request is given, git's output, a file's text, the borrowed files and
-                   a tool's end; ern_lexemes.erl, the tools' one Erlang helper, gives the
-                   site and the clones' listing the tokens of the toolchain's lexer and
-                   of the host's scanner;
+                   request is given, the report's files, git's output, a file's text,
+                   the borrowed files and a tool's end; ern_lexemes.erl, the tools' one
+                   Erlang helper, gives the site and the clones' listing the tokens of
+                   the toolchain's lexer and of the host's scanner;
                    unicode_width.ern, for make unicode;
                    install.sh, with strip.escript, stages,
                    installs and archives, for make install, uninstall and release;
-                   words.ern, for make paragraphs, make comments and make test-docs;
+                   words.ern, for make paragraphs, make comments, make restated and make
+                   test-docs;
                    sizes.ern, for make sizes; clones.ern, for make clones;
-                   citations.ern reads a text's citations, for the site's links,
-                   documents.ern and the documents test alike;
+                   citations.ern reads a text's citations and keys the report's
+                   sections, for the site's links, documents.ern, words.ern and the
+                   documents test alike;
                    documents.ern, for make lengths, citations, terms, unchecked and edits;
                    slowest.ern, for make slowest; flakes.ern, for make flakes;
                    code_path.sh writes the toolchain's code path for a tree, which
@@ -237,6 +239,9 @@ make paragraphs # list every prose paragraph past about a hundred words, a list 
                 # them, for its writer to read again for a turn it may hide
 make comments   # list every comment block of the Erlang and the Ernest past about a hundred
                 # words the same way; the style tests hold both at 150 words
+make restated   # list every run of 25 words or more that a comment block shares with a
+                # section of the report, longest first, with its path, line and section;
+                # for both reviews
 make test-guide # the guide's examples, the report's, the README's, and the catalog of
                 # diagnostics
 make test-site  # the site's generator, tools/site.ern, run over its fixture, the pages it

@@ -1,16 +1,21 @@
 //
 // What the tools read the repository with: the time each request of a file
-// or a run of git is given, git's output, a file's bytes and its text, a
-// list of paths without the files THIRD_PARTY_LICENSES says were copied
-// from upstream, and the end of a tool that cannot go on, its line on
-// standard error under the tool's name. A path is a path from the
-// repository's root, where make runs each tool. A file git tracks that the
-// working tree lacks ends the tool that reads it, and the line names it.
+// or a run of git is given, the report's files, git's output, a file's
+// bytes and its text, a list of paths without the files
+// THIRD_PARTY_LICENSES says were copied from upstream, and the end of a
+// tool that cannot go on, its line on standard error under the tool's
+// name. A path is a path from the repository's root, where make runs
+// each tool. A file git tracks that the working tree lacks ends the tool
+// that reads it, and the line names it.
 //
 
 /// The milliseconds each request of a file, and each run of git or rm, is
 /// given.
 export let fileMs : Int = 10000
+
+/// The report's three files, in order (report §0).
+export let reportFiles : List(String) =
+    ["report/language.md", "report/toolchain.md", "report/library.md"]
 
 /// What git writes on its standard output for the arguments, the tool
 /// ended where git fails.

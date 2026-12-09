@@ -1,18 +1,23 @@
 //
-// The words a reader takes in at once, counted: every prose paragraph of
-// the tracked documents past a count of words, a list item among them, or
-// every comment block of the Erlang and the Ernest, for its writer to read
-// again for a turn it may hide (docs/code_style.md, *Every language*).
-// The count is 100 where none is given; 150 is the ceiling the style tests
-// hold both to, since a block past it no reader takes in whole. A list,
-// not a limit: a paragraph that holds one thing stays whole.
+// The words of the documents and the comments, in three listings: every
+// prose paragraph of the tracked documents past a count of words, a list
+// item among them, or every comment block of the Erlang and the Ernest, for
+// its writer to read again for a turn it may hide (docs/code_style.md,
+// *Every language*); and every run of a count of words or more that a
+// comment block shares with a section of the report, for the review's
+// readers to check against it (docs/reviews/full.md). The count is 100
+// where none is given, 25 for the runs; 150 is the ceiling the style tests
+// hold paragraphs and blocks to, since a block past it no reader takes in
+// whole. A list, not a limit: a paragraph that holds one thing stays whole.
 //
 // `ern run words.erc paragraphs [count]` lists the paragraphs, a line each
-// on standard output, its path, line, words and first characters, and
-// `ern run words.erc comments [count]` the comment blocks, with path, line
-// and words. Each reads the files git tracks in the working directory, the
-// repository's root, in git's order, and one the working tree lacks ends
-// it, its line naming the file.
+// on standard output, its path, line, words and first characters, `ern run
+// words.erc comments [count]` the comment blocks, with path, line and
+// words, and `ern run words.erc restated [count]` the runs, with path, the
+// line of the run's first word, words and section, longest first. Each
+// reads the files git tracks in the working directory, the repository's
+// root, in git's order, and one the working tree lacks ends it, its line
+// naming the file.
 //
 // A paragraph is one that `Markdown.located` answers, a list item's and a
 // block quote's among them, at its first line, and its words are those of
@@ -25,9 +30,18 @@
 // a list item after the marker, `- ` or `1. `, begins one of its own; a
 // comment beside code is no block. The vendored getopt is left out.
 //
+// A run's word is a run of letters, digits and `_` in any case, so markup,
+// punctuation and a line's end part none. A section of the report is a
+// heading of the second or third level whose title begins with a number,
+// with every line after it up to the next, its file's lines before the
+// first in none. A window of a block's words, the count long, is shared
+// where it stands within one section, and shared windows that follow one
+// another make a run, cited by the section its first window first stands
+// in.
+//
 
 // The listing the command line asks for.
-type Job = Paragraphs | Comments
+type Job = Paragraphs | Comments | Restated
 
 // A paragraph past the count: where it begins, its words, and its first
 // characters.
@@ -36,15 +50,19 @@ type Paragraph = Paragraph(file : String, line : Int, words : Int, first : Strin
 // A comment block past the count: where it begins and its words.
 type Block = Block(file : String, line : Int, words : Int)
 
+// A word of a comment block and the line it stands on.
+type Word = Word(line : Int, text : String)
+
 // Where the reading stands as a source's lines go by: the line's number,
-// the block begun and not yet ended, none while its words are 0, and the
-// blocks found.
-type CommentReading = CommentReading(line : Int, start : Int, words : Int, found : List(Block))
+// the words of the block begun and not yet ended, last first, and the
+// blocks found, last first.
+type CommentReading = CommentReading(line : Int, block : List(Word), found : List(List(Word)))
 
-let usage : String = "usage: words paragraphs|comments [count]"
+// A run of words a comment block shares with a section of the report: its
+// first word's place, its words, and the section as the listings cite it.
+type Restatement = Restatement(file : String, line : Int, words : Int, section : String)
 
-// The count where the command line gives none.
-let measured : Int = 100
+let usage : String = "usage: words paragraphs|comments|restated [count]"
 
 // The documents, as git names them, whose paragraphs are read.
 let documents : List(String) = ["*.md", ":!docs/log/", ":!docs/proposals/"]
@@ -71,10 +89,21 @@ export fn main() : Unit =
                 List.forEach(found, fn(paragraph) = Io.println(shown(paragraph)))
             })
       | Right(#(Comments, measure)) ->
-            List.forEach(Repository.withoutBorrowed("words", tracked(sources)), fn(file) = {
+            List.forEach(commented(), fn(file) = {
                 let found = blocksOf(file, Repository.contents("words", file), measure);
                 List.forEach(found, fn(block) = Io.println(shownBlock(block)))
             })
+      | Right(#(Restated, measure)) -> {
+            let windows = windowsOf(reportSections(), measure);
+            let found =
+                List.flatMap(commented(),
+                             fn(file) =
+                                 restatedIn(file,
+                                            Repository.contents("words", file),
+                                            windows,
+                                            measure));
+            List.forEach(longestFirst(found), fn(run) = Io.println(shownRestatement(run)))
+        }
       | Left(message) ->
             Repository.quit("words", message)
     }
@@ -82,7 +111,7 @@ export fn main() : Unit =
 fn parsed(arguments : List(String)) : Either(String, #(Job, Int)) =
     match arguments {
         [name] ->
-            Either.map(jobNamed(name), fn(job) = #(job, measured))
+            Either.map(jobNamed(name), fn(job) = #(job, measured(job)))
       | [name, count] -> {
             let job <- jobNamed(name);
             match String.toInt(count) {
@@ -98,7 +127,15 @@ fn jobNamed(name : String) : Either(String, Job) =
     match name {
         "paragraphs" -> Right(Paragraphs)
       | "comments" -> Right(Comments)
+      | "restated" -> Right(Restated)
       | _ -> Left(usage)
+    }
+
+// The count where the command line gives none.
+fn measured(job : Job) : Int =
+    match job {
+        Restated -> 25
+      | _ -> 100
     }
 
 //
@@ -108,6 +145,14 @@ fn jobNamed(name : String) : Either(String, Job) =
 // The files git tracks that the pathspecs name.
 fn tracked(pathspecs : List(String)) : List(String) =
     String.lines(Repository.git("words", ["ls-files", "--"] <> pathspecs))
+
+// The sources whose comments are read, the vendored ones left out.
+fn commented() : List(String) =
+    Repository.withoutBorrowed("words", tracked(sources))
+
+// The report's sections, its files' in order.
+fn reportSections() : List(#(String, String)) =
+    List.flatMap(Repository.reportFiles, fn(path) = sectionsOf(Repository.contents("words", path)))
 
 //
 // The paragraphs
@@ -143,16 +188,26 @@ fn shown(paragraph : Paragraph) : String =
 //
 
 // The comment blocks of the source past the measure, in order.
-fn blocksOf(file : String, text : String, measure : Int) : List(Block) = {
-    let begun = CommentReading(line = 0, start = 0, words = 0, found = []);
+fn blocksOf(file : String, text : String, measure : Int) : List(Block) =
+    List.filterMap(commentBlocks(text), fn(block) = {
+        let words = List.size(block);
+        match block {
+            first :: _ when words > measure -> Some(Block(=file, line = first.line, =words))
+          | _ -> None
+        }
+    })
+
+// The comment blocks of the source in order, each its words, none empty.
+fn commentBlocks(text : String) : List(List(Word)) = {
+    let begun = CommentReading(line = 0, block = [], found = []);
     let last = List.foldLeft(String.lines(text), begun, fn(reading, line) = {
         let numbered = CommentReading(..reading, line = reading.line + 1);
         match commentOf(line) {
-            Some(comment) -> commented(file, measure, numbered, comment)
-          | None -> blockEnded(file, measure, numbered)
+            Some(comment) -> worded(numbered, comment)
+          | None -> blockEnded(numbered)
         }
     });
-    List.reverse(blockEnded(file, measure, last).found)
+    List.reverse(blockEnded(last).found)
 }
 
 // The text of a comment line after its marker, a run of `%` or of `/`, and
@@ -184,34 +239,165 @@ let commentItem : Regex.Pattern = match Regex.compile(`^(?:[-*] |\d+\. )`) {
 
 // The comment's words added to the block, which a blank comment line ends
 // and a list item begins anew.
-fn commented(file : String,
-             measure : Int,
-             reading : CommentReading,
-             comment : String) : CommentReading = {
-    let count = List.size(String.words(comment));
-    if count == 0 then
-        blockEnded(file, measure, reading)
-    else {
-        let begun = if Regex.contains(comment, commentItem) then
-            blockEnded(file, measure, reading)
-        else
-            reading;
-        let started = if begun.words == 0 then begun.line else begun.start;
-        CommentReading(..begun, start = started, words = begun.words + count)
+fn worded(reading : CommentReading, comment : String) : CommentReading =
+    match String.words(comment) {
+        [] ->
+            blockEnded(reading)
+      | words -> {
+            let begun = if Regex.contains(comment, commentItem) then
+                blockEnded(reading)
+            else
+                reading;
+            let added =
+                List.foldLeft(words,
+                              begun.block,
+                              fn(acc, word) = Word(line = begun.line, text = word) :: acc);
+            CommentReading(..begun, block = added)
+        }
     }
-}
 
-// The block ended: kept where it is past the measure.
-fn blockEnded(file : String, measure : Int, reading : CommentReading) : CommentReading = {
-    let found = if reading.words > measure then
-        Block(=file, line = reading.start, words = reading.words) :: reading.found
-    else
-        reading.found;
-    CommentReading(..reading, words = 0, =found)
-}
+// The block ended: kept among those found where it holds a word.
+fn blockEnded(reading : CommentReading) : CommentReading =
+    match reading.block {
+        [] -> reading
+      | block -> CommentReading(..reading, block = [], found = List.reverse(block) :: reading.found)
+    }
 
 fn shownBlock(block : Block) : String =
     "\{block.file}:\{block.line}: \{block.words} words"
+
+//
+// The runs restated
+//
+
+// A text's sections: each heading of the second or third level whose title
+// begins with a number, shown as the listings cite it, with its line and
+// every line after it up to the next such heading; the lines before the
+// first are in none.
+fn sectionsOf(text : String) : List(#(String, String)) = {
+    let headings =
+        Map.fromList(List.filterMap(Markdown.located(text), fn(#(line, block)) = match block {
+            Markdown.Heading(=level, text = title) when level == 2 || level == 3 ->
+                Optional.map(Citations.numberOf(Markdown.text(title)),
+                             fn(key) = #(line, Citations.shownKey(key)))
+          | _ ->
+                None
+        }));
+    let gathered =
+        List.foldLeft(List.indexed(String.lines(text)),
+                      [],
+                      fn(acc, #(index, line)) = match #(Map.get(headings, index + 1), acc) {
+                          #(Some(section), _) -> #(section, [line]) :: acc
+                        | #(None, #(section, lines) :: rest) -> #(section, line :: lines) :: rest
+                        | #(None, []) -> []
+                      });
+    List.reverse(List.map(gathered,
+                          fn(#(section, lines)) =
+                              #(section, String.join(List.reverse(lines), "\n"))))
+}
+
+// Each window of the sections' words, the count long and within one
+// section, with the first section it stands in.
+fn windowsOf(sections : List(#(String, String)), count : Int) : Map(List(String), String) =
+    List.foldLeft(sections,
+                  Map.empty,
+                  fn(windows, #(section, text)) =
+                      windowsAdded(windows, section, wordsOf(text), count))
+
+fn windowsAdded(windows : Map(List(String), String),
+                section : String,
+                words : List(String),
+                count : Int) : Map(List(String), String) =
+    match words {
+        [] ->
+            windows
+      | _ :: rest -> {
+            let window = List.take(words, count);
+            if List.size(window) < count then
+                windows
+            else if Map.contains(windows, window) then
+                windowsAdded(windows, section, rest, count)
+            else
+                windowsAdded(Map.put(windows, window, section), section, rest, count)
+        }
+    }
+
+// A text's words: its runs of letters, digits and `_`, in lower case.
+fn wordsOf(text : String) : List(String) =
+    List.map(Regex.findAll(String.toLower(text), word), fn(found) = found.text)
+
+// A word: a run of letters of any script, Unicode's category L as
+// `Char.isAlpha` has it, ASCII digits and `_`, as tools/documents.ern
+// reads a token.
+let word : Regex.Pattern = match Regex.compile(`[\p{L}0-9_]+`) {
+    Right(pattern) -> pattern
+  | Left(error) -> fault(error.message)
+}
+
+// The runs of the source's comment blocks that the windows hold, in order.
+fn restatedIn(file : String,
+              text : String,
+              windows : Map(List(String), String),
+              count : Int) : List(Restatement) =
+    List.flatMap(commentBlocks(text), fn(block) = {
+        let words =
+            List.flatMap(block,
+                         fn(each) =
+                             List.map(wordsOf(each.text),
+                                      fn(found) = Word(line = each.line, text = found)));
+        runsOf(file,
+               sharedAt(List.map(words, fn(each) = each.text),
+                        List.map(words, fn(each) = each.line),
+                        windows,
+                        count),
+               count)
+    })
+
+// Each window of a block's words, by its first word's line, with the section
+// that holds it or none.
+fn sharedAt(words : List(String),
+            lines : List(Int),
+            windows : Map(List(String), String),
+            count : Int) : List(#(Int, Optional(String))) =
+    match #(words, lines) {
+        #(_ :: rest, line :: following) -> {
+            let window = List.take(words, count);
+            if List.size(window) < count then
+                []
+            else
+                #(line, Map.get(windows, window)) :: sharedAt(rest, following, windows, count)
+        }
+      | _ ->
+            []
+    }
+
+// The runs of shared windows that follow one another, each a run's words
+// the count and one more for each window after its first.
+fn runsOf(file : String,
+          shared : List(#(Int, Optional(String))),
+          count : Int) : List(Restatement) = {
+    let #(under, found) =
+        List.foldLeft(shared,
+                      #(None, []),
+                      fn(#(under, found), #(line, held)) = match #(held, under) {
+                          #(Some(section), None) ->
+                              #(Some(Restatement(=file, =line, words = count, =section)), found)
+                        | #(Some(_), Some(run)) ->
+                              #(Some(Restatement(..run, words = run.words + 1)), found)
+                        | #(None, Some(run)) ->
+                              #(None, run :: found)
+                        | #(None, None) ->
+                              #(None, found)
+                      });
+    List.reverse(Optional.withDefault(Optional.map(under, fn(run) = run :: found), found))
+}
+
+// The runs longest first, then by path and line.
+fn longestFirst(runs : List(Restatement)) : List(Restatement) =
+    List.sortBy(runs, fn(run) = #(-run.words, run.file, run.line))
+
+fn shownRestatement(run : Restatement) : String =
+    "\{run.file}:\{run.line}: \{run.words} words  \{run.section}"
 
 //
 // Tests
@@ -291,3 +477,65 @@ let splitsBlocks =
         Test.equal(List.map(blocksOf("f.ern", text, 150), fn(block) = #(block.line, block.words)),
                    [#(1, 151), #(3, 151), #(4, 155), #(6, 152)])
     })
+
+// The report's sections the runs' tests read, and the words of the first.
+let restating : List(#(String, String)) =
+    [#("§1", "## 1. One\nalpha beta gamma delta epsilon zeta"),
+     #("§2.1", "### 2.1 Two\neta theta iota kappa\n\nlambda mu"),
+     #("§2.2", "### 2.2 Again\nalpha beta gamma")]
+
+// The runs of the source's comments that `restating` holds, three words long
+// or more, longest first, by place, words and section.
+fn restatedOf(text : String) : List(#(Int, Int, String)) =
+    List.map(longestFirst(restatedIn("f.ern", text, windowsOf(restating, 3), 3)),
+             fn(run) = #(run.line, run.words, run.section))
+
+/// A run is listed at its first word's line with its section, the one its
+/// first window first stands in, and a run may go on across comment lines.
+let listsARun = Test.Case(name = "lists a run at its first word's line", run = fn() = {
+    let text = "fn f() = 1\n// see alpha beta\n// gamma delta and more\n";
+    Test.equal(restatedOf(text), [#(2, 4, "§1")])
+})
+
+/// Case, markup and punctuation part no run, nor a paragraph's break in the
+/// report.
+let readsWordsWhole = Test.Case(name = "reads a run's words in any case", run = fn() = {
+    let text = "%% `Iota`, *KAPPA*: lambda-mu!\n";
+    Test.equal(restatedOf(text), [#(1, 4, "§2.1")])
+})
+
+/// A run one word short of the count is none, and a window across a
+/// block's end, or across a section's end in the report, is none.
+let leavesTheShort = Test.Case(name = "leaves a run short of the count", run = fn() = {
+    let text = "// eta theta\n//\n// iota kappa\nx\n// zeta eta theta\n";
+    Test.equal(restatedOf(text), [])
+})
+
+/// The runs are listed longest first, then by line.
+let listsTheLongestFirst = Test.Case(name = "lists the longest run first", run = fn() = {
+    let text = "// alpha beta gamma\n//\n// eta theta iota kappa\n//\n// beta gamma delta\n";
+    Test.equal(restatedOf(text), [#(3, 4, "§2.1"), #(1, 3, "§1"), #(5, 3, "§1")])
+})
+
+/// A section is a heading of the second or third level whose title begins
+/// with a number, with its lines up to the next, code blocks and a deeper
+/// heading's part among them; the lines before the first are in none.
+let readsSections = Test.Case(name = "reads the report's sections", run = fn() = {
+    let text =
+        "# Report\n"
+            <> "before\n"
+            <> "## 3. Types\n"
+            <> "intro\n"
+            <> "### 3.1 Kinds\n"
+            <> "```\n"
+            <> "## 4. Not a heading\n"
+            <> "```\n"
+            <> "#### A part\n"
+            <> "## Notes\n"
+            <> "### Appendix E.18. `tcp.ern`\n"
+            <> "last\n";
+    Test.equal(sectionsOf(text),
+               [#("§3", "## 3. Types\nintro"),
+                #("§3.1", "### 3.1 Kinds\n```\n## 4. Not a heading\n```\n#### A part\n## Notes"),
+                #("Appendix E.18", "### Appendix E.18. `tcp.ern`\nlast")])
+})
