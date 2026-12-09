@@ -8,7 +8,7 @@ For Ernest 0.14.0.
 >
 > — Joe Armstrong, on erlang-questions, 23 January 2003
 
-This file holds the report's §0 to §9 and Appendices A, B and F. §10 to §12 and Appendices C and H are in [`toolchain.md`](toolchain.md), and Appendices D, E and G in [`library.md`](library.md). The three files are one report. It is normative, but Appendix G is informative apart from its list of libraries, and where a gloss of Appendix F and the section it names differ, the section holds. Where the prose and Appendix A differ, Appendix A holds; where Appendix A is ambiguous, §0 decides.
+This file holds the report's §0 to §9 and Appendices A, B and F. §10 to §12 and Appendices C and H are in [`toolchain.md`](toolchain.md), and Appendices D, E and G in [`library.md`](library.md). The three files are one report. It is normative, but Appendix G is informative apart from its list of libraries, and where a gloss of Appendix F and the section it names differ, the section holds. Where the prose and Appendix A differ, Appendix A holds; where Appendix A is ambiguous, §0 decides. A section headed *Unused* is empty: its number was a section's that was removed, and is kept.
 
 **Contents**
 <!-- contents -->
