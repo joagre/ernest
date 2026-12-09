@@ -1623,6 +1623,72 @@ expected_fault_told_to_no_one_test() ->
     ?assertEqual([<<"M.main:5">>, <<"M.main:5">>],
                  [Site || {'FaultReport', _, Site, _, _, _, _, _, _, _} <- ern_helpers:reported()]).
 
+%% report Appendix E.21, §11.2: the fault of a session's own process, its
+%% row marked so, a restart's among them, reaches no subscriber, while the
+%% node's reporter reports it as any fault; a fault of a process beside it
+%% reaches both. Written before the code, on which it failed: the
+%% subscriber heard the own process's two faults too
+sessions_own_fault_told_to_no_one_test() ->
+    Self = self(),
+    ok = ern_rt:run_main(
+           fun() ->
+               ern_rt:faults(ern_rt:adapted(ern_rt:self(), fun(Report) -> {report, Report} end)),
+               Limit = {'RestartLimit', 1, 60000},
+               Twice = ern_rt:restarting(Limit, fun() -> 1 div zero() end),
+               Own = fun() ->
+                         'Unit' = ern_rt:own([erlang:self()]),
+                         Twice()
+                     end,
+               _ = ern_rt:spawn_monitored(Own, fun(Down) -> {own, Down} end, <<"S.own:4">>),
+               _ = ern_rt:spawn_monitored(Twice, fun(Down) -> {plain, Down} end,
+                                          <<"M.main:5">>),
+               ern_rt:timed(),
+               receive {own, _} -> ok end,
+               receive {plain, _} -> ok end,
+               %% every report given the subscription's courier delivered
+               ern_rt:wait_for_deliveries(),
+               ern_rt:untimed(),
+               Self ! {heard, lists:sort([{Site, Restarted}
+                                          || {report, {'FaultReport', _, Site, _, Restarted, _,
+                                                       _, _, _, _}} <- flush()])}
+           end, <<"M.main">>, ern_helpers:quiet(#{faults => ern_helpers:reporter()})),
+    ?assertEqual([{<<"M.main:5">>, false}, {<<"M.main:5">>, true}], ern_waits:wait(heard)),
+    ?assertEqual([<<"M.main:5">>, <<"M.main:5">>, <<"S.own:4">>, <<"S.own:4">>],
+                 lists:sort([Site || {'FaultReport', _, Site, _, _, _, _, _, _, _}
+                                         <- ern_helpers:reported()])).
+
+%% report Appendix E.23, §11.2: where Os.exit faults its caller, as in the
+%% shell, a session's own process in a chain a peer's spawn heads, a
+%% session's attached from another node, faults too, as a process the
+%% session started does, and the run goes on; one of the run's own chain
+%% ends the run with its status. Written before the code, on which it
+%% failed: the attached session's own process ended the run with status 3
+attached_sessions_own_exit_faults_test() ->
+    Exiting = fun(Status) ->
+                  fun() ->
+                      'Unit' = ern_rt:own([erlang:self()]),
+                      ern_rt:exit_program(Status)
+                  end
+              end,
+    Options = ern_helpers:quiet(#{exit => fault, faults => ern_helpers:reporter()}),
+    ?assertEqual(ok, ern_rt:run_main(
+                       fun() ->
+                           {answered, Attached} =
+                               ern_rt:asked_of_run({spawn, Exiting(3), ern_rt_tests, [],
+                                                    <<"S.attached:1">>, 'a@nowhere'}),
+                           %% the reaper reports a fault before it tells a monitor
+                           'Unit' = ern_rt:monitor(Attached, fun(Down) -> {down, Down} end),
+                           receive {down, _} -> ok end
+                       end, <<"M.main">>, Options)),
+    ?assertEqual([{<<"S.attached:1">>, <<"exited with status 3">>}],
+                 [{Site, Cause} || {'FaultReport', _, Site, Cause, _, _, _, _, _, _}
+                                       <- ern_helpers:reported()]),
+    ?assertEqual({exit, 4}, ern_rt:run_main(
+                              fun() ->
+                                  _ = ern_rt:spawn(Exiting(4), <<"S.own:1">>),
+                                  receive after infinity -> ok end
+                              end, <<"M.main">>, ern_helpers:quiet(#{exit => fault}))).
+
 %% report Appendix E.24, §6.9: a restart of a capture's caller ends the
 %% capture as its end does: its collector has written back what it took and
 %% ended before the new run begins, and the chain's writes after the
@@ -3689,6 +3755,42 @@ own_processes_end_with_the_program_test() ->
                ern_rt:untimed()
            end, <<"main">>, ern_helpers:quiet()),
     ?assertEqual([{ern, killed}, {ern, killed}, killed], ern_waits:wait(ended)).
+
+%% report §6.5, Appendix E.21, E.23: a subscription to faults and one to
+%% the program's end that a process kept for an adapted address holds end
+%% with it, its fault courier with them, as a process's end with it. The
+%% subscriber named here is the kept process itself, as `self()` in its
+%% function is where the address's target is on another node
+%% (ern_rt:acting_for/1). Written before the code, on which it failed by
+%% its time limit: both rows stood once the kept process had ended
+kept_subscriptions_end_test() ->
+    Self = self(),
+    ok = ern_rt:run_main(
+           fun() ->
+               EntryProcess = erlang:self(),
+               Subscribing = fun(N) ->
+                                 Kept = erlang:self(),
+                                 'Unit' = ern_rt:faults(ern_rt:adapted(Kept, fun(R) -> R end)),
+                                 'Unit' = ern_rt:termination(Kept),
+                                 {got, N}
+                             end,
+               %% the waits count as timed, so that they are no deadlock
+               ern_rt:timed(),
+               Kept = ern_rt:kept(ern_rt:adapted(EntryProcess, Subscribing)),
+               Kept ! {apply, 1},
+               receive {applied, Kept} -> ok end,
+               [{_, _, Courier}] = ets:lookup(ern_faults, Kept),
+               Held = ets:member(ern_terminating, Kept),
+               Kept ! stop,
+               ok = ern_waits:until(ern_rt:launch_reaper(),
+                                    fun() ->
+                                        not ets:member(ern_faults, Kept)
+                                            andalso not ets:member(ern_terminating, Kept)
+                                    end),
+               Self ! {ended, {Held, erlang:is_process_alive(Courier)}},
+               ern_rt:untimed()
+           end, <<"main">>, ern_helpers:quiet()),
+    ?assertEqual({true, false}, ern_waits:wait(ended)).
 
 %% The process an endless function runs in, once it runs.
 endless() ->

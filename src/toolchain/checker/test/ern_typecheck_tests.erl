@@ -2811,6 +2811,49 @@ declared_type_equality_test() ->
                         "fn f(t : Tree(Int), n : Nest(String)) = t == t && n == n")),
     ?assertEqual(ok, ok("type Tag(a) = Tag(Int)\nfn f(t : Tag((Int) -> Int)) = t == t")).
 
+%% report §3.10: `==` gives the equality constraint to the variables the
+%% compared type holds and to no other, and so does a constrained variable
+%% instantiated with such a type: a parameter no field holds, through a
+%% type recursive through itself or through another of its group, takes
+%% none, `m` of `Peer.Service(m)` among them, and an abstract type of
+%% another module is read by its fields and the private types they name;
+%% a parameter a field holds, directly or through another type, takes it.
+%% A regression test: each parameter took the constraint, and a function
+%% type was refused where `==` at the type builds
+equality_constrains_held_variables_test() ->
+    Same = fun(Type) ->
+               "fn same(a : " ++ Type ++ "(x), b : " ++ Type ++ "(x)) : Bool = a == b\n"
+               "fn use(v : " ++ Type ++ "(() -> Int)) : Bool = same(v, v)\n"
+           end,
+    ?assertEqual("(M.Phantom(x), M.Phantom(x)) -> Bool",
+                 type_of("export type Phantom(a) = Phantom(Int)\n"
+                         "export fn same(a : Phantom(x), b : Phantom(x)) = a == b\n", same)),
+    ?assertEqual(ok, ok("type Phantom(a) = Phantom(Int)\n" ++ Same("Phantom"))),
+    ?assertEqual(ok, ok("type Chain(a) = End | Link(Chain(a))\n" ++ Same("Chain"))),
+    ?assertEqual(ok, ok("type Tree(a) = Leaf | Node(Forest(a))\n"
+                        "type Forest(a) = Trees(List(Tree(a)))\n" ++ Same("Tree"))),
+    Unequal = "() -> Int, a function type, does not support equality, which same requires of"
+              " its first argument",
+    ?assertEqual(Unequal, refusal("type Box(a) = Box(a)\n" ++ Same("Box"))),
+    ?assertEqual(Unequal, refusal("type Nest(a) = Flat(a) | Deeper(List(Nest(a)))\n"
+                                  ++ Same("Nest"))),
+    ?assertEqual(Unequal, refusal("type Tree(a) = Leaf(a) | Node(Forest(a))\n"
+                                  "type Forest(a) = Trees(List(Tree(a)))\n" ++ Same("Forest"))),
+    Counter = "type CounterMsg = Get(Reply(Int))\n"
+              "fn has(list : List(Peer.Service(m)), service : Peer.Service(m)) : Bool =\n"
+              "    List.contains(list, service)\n",
+    ?assertEqual(ok, ok(Counter ++ "fn use(counter : Peer.Service(CounterMsg)) : Bool =\n"
+                                   "    has([counter], counter)\n")),
+    ?assertEqual(ok, ok(Counter ++ "fn use(counter : Peer.Service(CounterMsg)) : Bool =\n"
+                                   "    List.contains([counter], counter)\n")),
+    Tagged = "type Inner(a) = Inner(Int)\n"
+             "export abstract type Tag(a) = Tag(Int) derives equality\n"
+             "export abstract type Wrapped(a) = Wrapped(Inner(a)) derives equality\n"
+             "export abstract type Held(a) = Held(a) derives equality\n",
+    ?assertEqual(ok, imported(Tagged, Same("A.Tag"))),
+    ?assertEqual(ok, imported(Tagged, Same("A.Wrapped"))),
+    ?assertEqual(Unequal, imported(Tagged, Same("A.Held"))).
+
 %% report §4.9, §9.4, Appendix E.1, §11.5: Io.show needs a.show, which a
 %% call supplies: at a type variable of the signature the requirement's, and
 %% at a type built from variables the requirement names, the descriptor
@@ -4835,6 +4878,33 @@ unfixed_mailbox_is_never_test() ->
                  " an address",
                  refusal("fn hold(value : a) : Unit receiving a = receive { next -> hold(next) }\n"
                          "let shared = spawn(fn() = hold(None))")).
+
+%% report §6.2, §3.9: definitions that name one another end together, a
+%% block's local fns as a top-level group: a spawn's mailbox type a later
+%% member fixes is kept, so the pair builds and has its top-level twin's
+%% type, and so does a member that names only a later one; a group's
+%% mailbox type nothing fixes is Never at the group's end, as the twin's
+%% is. A lone local fn ends as it is checked (unfixed_mailbox_is_never_test).
+%% A regression test: each member ended alone as it was checked, and the
+%% pair was refused, the mailbox type Never at the first member's end
+local_group_ends_together_test() ->
+    Msg = "export type Msg = Ping(Int)\n",
+    Spawner = "fn spawner(n : Int) = spawn(fn() = worker(n))",
+    Sends = "fn worker(n : Int) : Unit = if n > 3 then Unit else send(spawner(n + 1), Ping(n))",
+    Drops = "fn worker(n : Int) : Unit = if n > 3 then Unit else { let _ = spawner(n + 1); Unit }",
+    Local = fun(Worker) ->
+                Msg ++ "export fn top() = {\n    " ++ Spawner ++ ";\n    " ++ Worker ++ ";\n"
+                "    spawner(0)\n}\n"
+            end,
+    Top = fun(Worker) -> Msg ++ "export " ++ Spawner ++ "\n" ++ Worker ++ "\n" end,
+    ?assertEqual("() -> Address(M.Msg)", type_of(Local(Sends), top)),
+    ?assertEqual("(Int) -> Address(M.Msg)", type_of(Top(Sends), spawner)),
+    ?assertEqual("() -> Address(Never)", type_of(Local(Drops), top)),
+    ?assertEqual("(Int) -> Address(Never)", type_of(Top(Drops), spawner)),
+    ?assertEqual(ok, ok(Msg ++ "fn top() : Unit = {\n"
+                              "    fn starter() = spawn(fn() = loop());\n"
+                              "    fn loop() = receive { Ping(_) -> loop() };\n"
+                              "    send(starter(), Ping(1))\n}\n")).
 
 %% report §4.6, §3.9, §6.2: a call's binding that is not generalized has
 %% each effect variable left in its type that stands in no value position
@@ -8418,6 +8488,43 @@ fill_beside_a_constructor_test() ->
     ?assertEqual({"`Prelude.Set` names no namespace: `Prelude.` reaches one of the prelude's"
                   " names", "write the namespace after `..` as it is, `..Set`"},
                  refusal_and_help(Ops ++ "let hashed : Ops(Set(Int), Int) = Ops(..Prelude.Set)\n")).
+
+%% report §5.6, §4.2, §11.5: a fill's namespace is resolved as a qualified
+%% name's is, every field given beside it too: the module's own type
+%% written qualified is refused as the type so written is, and a namespace
+%% that names no module and no type as the type of its name, its whole
+%% namespace the one a build names by its first segment found nowhere and
+%% the shell offers to load; the module's own type and namespace, the
+%% standard library's modules, a prelude type, and a module given and its
+%% type build, a module that exports nothing among them. A regression test:
+%% each refused one built, nothing of its namespace read
+fill_namespace_resolved_test() ->
+    Ops = "type Rank = Rank(Int) derives compare\n"
+          "type Ops = Ops(compare : (Int, Int) -> Ordering, toString : (Int) -> String)\n"
+          "type RankOps = RankOps(compare : (Rank, Rank) -> Ordering)\n",
+    Given = fun(Namespace) ->
+                "fn f() : Ops = Ops(.." ++ Namespace ++ ", =compare, toString = Int.toString)\n"
+            end,
+    Refused = fun(Text) ->
+                  {error, [#diagnostic{message = Message, help = Help,
+                                       unknown_namespace = Unknown} | _]} = check(Ops ++ Text),
+                  {Message, Help, Unknown}
+              end,
+    ?assertEqual({"M.Rank is the module's own Rank, which no binding hides", "write `Rank`",
+                  undefined},
+                 Refused("fn f() : RankOps = RankOps(..M.Rank, =compare)\n")),
+    ?assertEqual({"unknown type Nope", undefined, ['Nope']}, Refused(Given("Nope"))),
+    ?assertEqual({"unknown type M.Nope", undefined, ['M', 'Nope']}, Refused(Given("M.Nope"))),
+    ?assertEqual({"unknown type Nope.Deeper", undefined, ['Nope', 'Deeper']},
+                 Refused(Given("Nope.Deeper"))),
+    ?assertEqual(ok, ok(Ops ++ "fn f() : RankOps = RankOps(..Rank, =compare)\n")),
+    [?assertEqual({Namespace, ok}, {Namespace, ok(Ops ++ Given(Namespace))})
+     || Namespace <- ["M", "Int", "List", "OrderedSet"]],
+    Exporter = "export type Point = Point(x : Int)\n",
+    ?assertEqual(ok, imported(Exporter, Ops ++ Given("A"))),
+    ?assertEqual(ok, imported(Exporter, Ops ++ Given("A.Point"))),
+    ?assertEqual(ok, imported("fn quiet() : Int = quiet()\n", Ops ++ Given("A"))),
+    ?assertEqual("unknown type A.Nope", imported(Exporter, Ops ++ Given("A.Nope"))).
 
 %% report §5.6, §4.5: a fill takes no member, so a field whose name in the
 %% namespace names one, as `Int.compare` and `Coin.compare` written in an

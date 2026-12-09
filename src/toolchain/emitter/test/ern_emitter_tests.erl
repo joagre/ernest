@@ -8,7 +8,7 @@
          result_called_good/1, twice/2, stranger/0, hello_junk/0, hello_good/0,
          hello_called_junk/0, relay_junk/1, relay_good/1, same/1, identical/2,
          call_nested_bad/1, call_nested_good/1, ask_junk/1, ask_good/1, ask_called_junk/1,
-         checker_ended/1]).
+         checker_ended/1, reply_of/1, checker_ended_unseen/1]).
 
 -include_lib("eunit/include/eunit.hrl").
 -include_lib("parser/include/ern_ast.hrl").
@@ -1655,6 +1655,33 @@ local_fn_test() ->
         "    Io.println(Int.toString(count(3)))\n"
         "}\n"),
     ?assertEqual(<<"23\n3\n">>, Output).
+
+%% report §6.2, §3.9: two local fns that name one another end together,
+%% so the one spawning the other is given the mailbox type the other's
+%% `receive` fixes, and the processes run, each sending on. A regression
+%% test: the first ended alone, its spawn's mailbox type Never, and the
+%% `receive` was refused
+local_group_runs_test() ->
+    {ok, Output} = ern_program:run(
+        "type Msg = Count(count : Int, back : Address(Msg)) | Done(Int)\n"
+        "export fn main() = {\n"
+        "    fn spawner(n : Int) = spawn(fn() = worker(n));\n"
+        "    fn worker(n : Int) =\n"
+        "        receive {\n"
+        "            Count(=count, =back) ->\n"
+        "                if count >= 3 then\n"
+        "                    send(back, Done(n))\n"
+        "                else\n"
+        "                    send(spawner(n + 1), Count(count = count + 1, =back))\n"
+        "          | Done(_) -> Unit\n"
+        "        };\n"
+        "    send(spawner(0), Count(count = 0, back = self()));\n"
+        "    receive {\n"
+        "        Done(n) -> Io.println(Int.toString(n))\n"
+        "      | Count(count = _, back = _) -> Unit\n"
+        "    }\n"
+        "}\n"),
+    ?assertEqual(<<"3\n">>, Output).
 
 %% report §4.6, §5.4: a local fn sees the bindings in force at its
 %% declaration, whatever is rebound after it, and through the local fns it
@@ -4349,6 +4376,22 @@ checker_ended(Checker) ->
                          fun() -> ets:lookup(ern_checkers, {behind, Checker}) =:= [] end),
     'Unit'.
 
+%% report §12.2: a reply foreign code makes, with the process of the first
+%% of Pids
+-spec reply_of([pid()]) -> {reference(), pid()}.
+reply_of([Pid | _]) ->
+    {make_ref(), Pid}.
+
+%% report §8.4: the same, its rows put back as they stood, as between the
+%% checker's end and the reaper's taking of it
+-spec checker_ended_unseen(pid()) -> 'Unit'.
+checker_ended_unseen(Checker) ->
+    [{_, _, _, Key}] = Behind = ets:lookup(ern_checkers, {behind, Checker}),
+    Standing = Behind ++ ets:lookup(ern_checkers, {checker, Key}),
+    'Unit' = checker_ended(Checker),
+    true = ets:insert(ern_checkers, Standing),
+    'Unit'.
+
 %% report §4.5: an Ernest function named like an auto-imported
 %% Erlang BIF, `size`, `max`, is called by its own name
 bif_names_test() ->
@@ -5166,6 +5209,21 @@ foreign_type_variables_unchecked_test() ->
     ?assertEqual(ok, ResultOf("foreign fn each(f : (a) -> Int, x : a) : List(Int) =\n"
                               "    \"lists:map/2\"\n", "each(fn(_) = 1, [[\"x\"]])")).
 
+%% report §8.4: "A type variable in a call's answer type matches any value
+%% in a reply foreign code gives the call": a call written in a function
+%% generic in its answer's type, through a foreign server's `Reply`, takes
+%% the server's `"x"` at `Int` and answers it, where the same call at `Int`
+%% faults (foreign_messages_test)
+foreign_answer_at_a_type_variable_unchecked_test() ->
+    ?assertEqual({ok, <<"Some(\"x\")\n">>}, ern_program:run(
+        "type Ask(a) = Ask(reply : Reply(a))\n"
+        "foreign fn server() : Address(Ask(Int)) = \"ern_emitter_tests:junk_server/0\"\n"
+        "fn asked(to : Address(Ask(a))) : a = Address.callForever(to, fn(r) = Ask(reply = r))\n"
+        "export fn main() : Unit = {\n"
+        "    let n : Int = asked(server());\n"
+        "    Io.println(Io.show(Foreign.toString(Foreign.term(n))))\n"
+        "}\n")).
+
 %% report §6.9, §6.6: a callee's own answer to a call is not overtaken by
 %% its end, so a worker that answers and returns at once is answered, every
 %% time. A regression test of what the report states;
@@ -5691,6 +5749,65 @@ ended_checker_is_checked_again_test() ->
         "    ended(Foreign.term(self()));\n"
         "    let _ = sent(Foreign.term(self()), Foreign.atom(\"Ping\"));\n"
         "    receive { Ping -> Io.println(\"Ping\") }\n"
+        "}\n")).
+
+%% report §8.4: "an address that crosses again once its check has ended
+%% gains a new one", also where the ended checker's rows still stand, its
+%% end not yet taken by the reaper: the crossing passes over the ended
+%% checker, and the message arrives through the new one. Written before the
+%% code, on which it failed: the crossing gave the ended checker, the
+%% message was lost, and main's wait was a deadlock
+ended_checker_left_standing_is_checked_again_test() ->
+    ?assertEqual({ok, <<"Ping\n">>}, ern_program:run(
+        "type MainMsg = Ping\n"
+        "foreign fn ended(checker : Foreign.Term) : Unit =\n"
+        "    \"ern_emitter_tests:checker_ended_unseen/1\"\n" ++ foreign_sent() ++
+        "export fn main() : Unit receiving MainMsg = {\n"
+        "    ended(Foreign.term(self()));\n"
+        "    let _ = sent(Foreign.term(self()), Foreign.atom(\"Ping\"));\n"
+        "    receive { Ping -> Io.println(\"Ping\") }\n"
+        "}\n")).
+
+%% report §8.4, §6.6, Appendix E.21: the process foreign code puts in a
+%% reply it makes is a `Process` it gives, so a check's pid there is the
+%% process behind the check to `Process.fromReply`. Written before the
+%% code, on which it failed: the reply's process was the check's
+check_process_in_a_foreign_reply_is_the_target_test() ->
+    ?assertEqual({ok, <<"true\n">>}, ern_program:run(
+        "foreign fn replyOf(addresses : List(Address(Int))) : Reply(Int) =\n"
+        "    \"ern_emitter_tests:reply_of/1\"\n"
+        "fn target() : Unit receiving Int = receive { _ -> Unit }\n"
+        "export fn main() : Unit = {\n"
+        "    let address = spawn(target);\n"
+        "    let reply = replyOf([address]);\n"
+        "    Io.println(Io.show(Process.fromReply(reply) == Process.fromAddress(address)))\n"
+        "}\n")).
+
+%% report §8.4, §6.9, Appendix E.1, E.21: "A `Process` foreign code gives
+%% that names a check's process (§10) is the process behind the check on
+%% the check's node": the check's pid given back as a `Process` shows as
+%% the target, is `==` to it, has its status, is monitored as it, the
+%% `Down` naming it, and is killed as it. Written before the code, on which
+%% it failed: the pid showed and compared as the check's, had no status,
+%% and its kill ended the check
+check_process_given_back_is_the_target_test() ->
+    ?assertEqual({ok, <<"#(true, true, true)\n#(true, Killed)\n">>}, ern_program:run(
+        "type Msg = Ended(Down)\n"
+        "foreign fn given(addresses : List(Address(Int))) : Process = \"erlang:hd/1\"\n"
+        "fn target() : Unit receiving Int = receive { _ -> Unit }\n"
+        "fn siteOf(process : Process) : Optional(String) =\n"
+        "    Optional.map(Process.status(process), fn(status) = status.site)\n"
+        "export fn main() : Unit receiving Msg = {\n"
+        "    let address = spawn(target);\n"
+        "    let own = Process.fromAddress(address);\n"
+        "    let check = given([address]);\n"
+        "    let shown = Io.show(check) == Io.show(own);\n"
+        "    Io.println(Io.show(#(shown, check == own, siteOf(check) == siteOf(own))));\n"
+        "    monitor(check, Ended);\n"
+        "    kill(check);\n"
+        "    receive {\n"
+        "        Ended(Down(=process, =reason)) -> Io.println(Io.show(#(process == own, reason)))\n"
+        "    }\n"
         "}\n")).
 
 %% report §8.4, §6.5, §12.3: a message foreign code sends to an adapted

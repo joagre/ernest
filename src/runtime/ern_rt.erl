@@ -508,7 +508,7 @@ faulted(Pid, Thrown, _) ->
 %% Report §6.5, §8.4, §12.2: the host's term of the end that a fault sent to
 %% the calling process, a resource's process (faulted/3), gives it, ending
 %% it as a kill does but with the reason `Fault(cause)`: the fault in its
-%% row, which the reaper reports (died/6), its trace and its moment those
+%% row, which the reaper reports (died/2), its trace and its moment those
 %% it was met with, and a bad message's, met in no code of the program's,
 %% with an empty trace. Report §8.6, §11.2: one met once the end's wait is
 %% over ends it with the program, and is not reported.
@@ -703,7 +703,8 @@ is_of_this_launch(Launch) ->
 %% on any node it is sent to (§8.7). A send to it goes to the checker, which
 %% checks what is sent at the other type (sent/1); everything else the
 %% runtime holds is the process's. A `Process` foreign code gives may be a
-%% checker too, which its row takes to the process.
+%% checker too, which its row takes to the process as the `Process` crosses
+%% (ern_boundary), on the checker's node alone.
 -spec process_of(address()) -> pid().
 process_of({adapted, _, Target, _, _}) -> process_of(Target);
 process_of({foreign, _, Process, _, _}) -> Process;
@@ -1593,9 +1594,10 @@ refuse({Alias, _}, Cause) ->
 
 %% Report §6.6, Appendix E.21: Process.fromReply, the caller's process the
 %% reply carries beside its alias, or the one foreign code put in a reply it
-%% made (§12.2).
+%% made (§12.2), which is a `Process` foreign code gives (§8.4,
+%% ern_boundary).
 -spec reply_process(reply()) -> pid().
-reply_process({foreign_reply, {_, Pid}, _, _}) -> Pid;
+reply_process({foreign_reply, {_, Pid}, _, _}) -> process_of(Pid);
 reply_process({_, Pid}) -> Pid.
 
 %% Report §12.2: whether a term has a Reply's shape, an alias and a process.
@@ -1629,11 +1631,15 @@ monitor(Process, Wrap) ->
 monitor_restarts(Process, Wrap) ->
     ask_monitor(Process, #monitor{wrap = Wrap, restarts = true}).
 
+%% Report §6.9: the process monitored is the one given, whose `Down` names
+%% it; report §8.4: a `Process` foreign code gives that names a check's
+%% process is taken to the process behind the check as it crosses
+%% (ern_boundary), so one that is a check's here was given on another node,
+%% and is the check's.
 ask_monitor(Process, Monitor) ->
     Ref = make_ref(),
     Reaper = launch_reaper(),
-    %% a Process foreign code gave back may be the checker before the process
-    Reaper ! {monitor, process_of(Process), current(), erlang:self(), Monitor, Ref},
+    Reaper ! {monitor, Process, current(), erlang:self(), Monitor, Ref},
     receive {Ref, monitored} -> ?UNIT end.
 
 %% Report §6.9: the prelude's demonitor, every monitor the caller holds on
@@ -1643,7 +1649,7 @@ ask_monitor(Process, Monitor) ->
 -spec demonitor(pid()) -> 'Unit'.
 demonitor(Process) ->
     Ref = make_ref(),
-    launch_reaper() ! {demonitor, process_of(Process), current(), erlang:self(), Ref},
+    launch_reaper() ! {demonitor, Process, current(), erlang:self(), Ref},
     receive {Ref, demonitored} -> ?UNIT end.
 
 %% Report §6.9, §8.7, §12.6: the prelude's kill. A process of this node is
@@ -1880,10 +1886,10 @@ reaper_loop(Reaper, Wait) ->
             reaper_loop(demonitored(Pid, Caller, From, Ref, Reaper));
         {report, Pid, Site, #fault{} = Fault} ->
             case ets:lookup(?PROCESSES, Pid) of
-                [#process_row{peer = Peer, expected = false}] ->
-                    report(Pid, Site, Peer, Fault, true);
+                [#process_row{peer = Peer, expected = false, own = Own}] ->
+                    report(Pid, Site, Peer, Fault, true, Own);
                 [#process_row{}] -> ok;
-                [] -> report(Pid, Site, none, Fault, true)
+                [] -> report(Pid, Site, none, Fault, true, none)
             end,
             reaper_loop(Reaper);
         {new_run, Pid, Ref} ->
@@ -2323,9 +2329,9 @@ restarts_ended(Pid, Monitors) ->
 %% `ern test`'s telling a case's processes so (§11.8).
 delivered_down(Pid, ExitReason, #reaper{monitors = Monitors, monitor_refs = MonitorRefs}) ->
     case ets:lookup(?PROCESSES, Pid) of
-        [#process_row{site = Site, peer = Peer, expected = Expected, fault = Fault}] ->
+        [#process_row{site = Site} = Row] ->
             is_host_end(ExitReason) andalso left_call(Pid),
-            died(Pid, Site, Peer, Expected, ExitReason, Fault),
+            died(Row, ExitReason),
             ets:delete(?PROCESSES, Pid),
             Down = {'Down', Pid, reason(ExitReason), Site},
             lists:foreach(fun({Caller, {raw, Tag}}) -> Caller ! {Tag, Site, ExitReason};
@@ -2344,7 +2350,7 @@ delivered_down(Pid, ExitReason, #reaper{monitors = Monitors, monitor_refs = Moni
 %% while the end waits, a fault is the process's own. Whether a fault of
 %% Pid is so: the entry process's own fault is its own; the runner marks
 %% the wait over once the end's wait has returned (run_main/3); and a
-%% subscription's row stands while its subscriber's run lives (died/6,
+%% subscription's row stands while its subscriber's run lives (died/2,
 %% new_run/3), so that with none standing no subscriber waits.
 %%
 %% The process that faults asks it as it meets the fault, so that the
@@ -2720,16 +2726,26 @@ undelivered(Pid, ExitReason) ->
     end.
 
 %% Report §6.9, §8.6: a process of the runtime's own the reaper holds that
-%% ended (reaper_held/2, started_checker/3): what it delivered nothing of is no source any
-%% more (undelivered/2), the deliveries to it end with it, a checker's rows
-%% go (unchecked/1, §8.4), and the monitors it made go, as a caller's go at
-%% its end, a teller's of its subscriber. A call it was making the runtime
-%% ended as it killed it (killed/2), or ends here where the host ended it
-%% (undelivered/2).
+%% ended (reaper_held/2, started_checker/3): what it delivered nothing of is
+%% no source any more (undelivered/2), the deliveries to it end with it, a
+%% checker's rows go (unchecked/1, §8.4), and the monitors it made go, as a
+%% caller's go at its end, a teller's of its subscriber. A call it was
+%% making the runtime ended as it killed it (killed/2), or ends here where
+%% the host ended it (undelivered/2).
+%%
+%% Report §6.5, Appendix E.21, E.23: a subscription to faults or to the
+%% program's end it holds ends with it, as a process's ends at its end
+%% (died/2): a process kept for an adapted address whose target is on
+%% another node, or a checker in its place, acts for none, and what its
+%% function asks for is its own. Any other holds none, and pays a lookup in
+%% each table.
 held_ended(Pid, ExitReason, Reaper) ->
     _ = undelivered(Pid, ExitReason),
     abandoned(Pid),
     _ = unchecked(Pid),
+    faults_ended(Pid),
+    %% the table is gone once the program has ended (report §8.6)
+    _ = try ets:delete(?TERMINATING, Pid) catch error:badarg -> true end,
     monitors_canceled(Pid, Reaper).
 
 %% Report §6.9: every delivery to Recipient, whichever process started it,
@@ -2778,7 +2794,7 @@ delivery_ended({_, _, Starter, Pid} = Delivery) ->
 
 %% Report §11.2: the shell writes, before it ends, every fault reported to
 %% it until then, which its subscription's courier carries to it
-%% (report/5), and every other message a delivery of the runtime's own
+%% (report/6), and every other message a delivery of the runtime's own
 %% carries. The calling process waits until each delivery to it on its
 %% way as the wait begins has ended, each its rows name then monitored and
 %% its end waited for, and until its courier has delivered what it was
@@ -2912,12 +2928,21 @@ own_input(Pid) ->
     _ = ets:update_element(?PROCESSES, Pid, {#process_row.own, input}),
     ?UNIT.
 
-%% Report §11.2, Appendix E.23: whether Pid is a process of the shell's own
-%% (own/1), whose Os.exit ends the shell.
+%% Report §11.2, Appendix E.23: whether Pid is a process of the shell's own,
+%% a session's own process (own/1) on the shell's own node, whose Os.exit
+%% ends the shell. One of a session attached from another node stands in
+%% the chain its root heads, which that node's spawn started (rowed/7):
+%% from the node it attached to it faults as a process the session started
+%% does, its screen read (exit_program/1).
 is_shells_own(Pid) ->
     case ets_lookup(?PROCESSES, Pid) of
-        [#process_row{own = session}] -> true;
-        _ -> false
+        [#process_row{own = session, root = Root}] ->
+            case ets_lookup(?PROCESSES, Root) of
+                [#process_row{peer = Peer}] -> Peer =:= none;
+                [] -> true
+            end;
+        _ ->
+            false
     end.
 
 %% Report §12.1, §11.2: the screen of a session's root on a node a shell
@@ -3244,7 +3269,7 @@ matching_rows(Table, Pattern) ->
 %% Appendix E.21: Process.subscribeFaults, the caller subscribed to every
 %% fault of every process the runtime started, Address being the caller seen
 %% through its wrap. A process holds one subscription, the latest, which
-%% ends when it dies or restarts (died/6, new_run/3). The reaper makes the
+%% ends when it dies or restarts (died/2, new_run/3). The reaper makes the
 %% subscription's courier, so that a kill of the caller as it subscribes
 %% leaves none behind. Report §7.4, §12.5: where the host's table of
 %% processes has no room for the courier, the caller faults with the host's
@@ -3286,7 +3311,7 @@ subscribed_to_faults(From, Ref, Address) ->
 
 %% Appendix E.21: a subscription's courier, which delivers each report the
 %% reaper gives it in turn, a source from the moment the reaper counts it
-%% until it is delivered (report/5), and answers a flush once it has
+%% until it is delivered (report/6), and answers a flush once it has
 %% delivered every report given it before (reports_flushed/2).
 fault_courier() ->
     receive
@@ -3333,7 +3358,7 @@ reports_flushed(From, Ref) ->
 %% Appendix E.23, report §8.6: Os.subscribeTermination, the caller
 %% subscribed to the program's end, Address being the caller seen through
 %% its wrap. A process holds one subscription, the latest, which ends when
-%% it dies or restarts (died/6, new_run/3); a later one in the same run
+%% it dies or restarts (died/2, new_run/3); a later one in the same run
 %% takes the place of the first and keeps the end's telling of the run,
 %% where the end has told it. One made while the end waits is told at once:
 %% the runner that waits is told of it, and tells it.
@@ -3365,14 +3390,24 @@ termination(Address) ->
 %% The reaper reports, so that the reports reach each courier in the order
 %% they were met; a process that restarts sends it its fault. A courier
 %% that has ended, which no subscriber's end ended, ends its subscription.
+%%
+%% Appendix E.21: the fault of a session's own process, Own `session`, a
+%% process of the shell's own on its node, is told no subscriber, so that
+%% no session says another's; the node's reporter, `ern run`'s on a node a
+%% session is attached to, reports it as any fault (§11.2).
 report(Pid, Site, Peer, #fault{cause = Cause, trace = Trace, callee = Callee, peer = FaultPeer,
-                               time = Time}, Restarted) ->
+                               time = Time}, Restarted, Own) ->
     Report = {'FaultReport', Pid, Site, Cause, Restarted, Trace, ern_peer:name(Peer),
               optional(Callee), optional(FaultPeer), Time},
     case launch_field(#launch.reporter, none) of
         none -> ok;
         Reporter -> Reporter(Report, Peer)
     end,
+    Own =:= session orelse subscribers_told(Report).
+
+%% Report Appendix E.21: Report given each subscription's courier, counted
+%% as a source before it is sent.
+subscribers_told(Report) ->
     lists:foreach(fun({Subscriber, Address, Courier}) ->
                       case erlang:is_process_alive(Courier) of
                           true ->
@@ -3415,7 +3450,7 @@ is_noted(_, _) ->
 %% goes to the caller through its alias once the process has let its note
 %% go, as an answer given here does; a fault in it goes there too, its
 %% #fault{}, and the process dies of it, its row marking the fault carried,
-%% so that this node reports nothing of it (died/6). Where the
+%% so that this node reports nothing of it (died/2). Where the
 %% note has gone already, the call over or the connection lost, no caller
 %% waits: nothing is answered, and a fault is this node's, reported as any
 %% process's is. Report §8.6: a fault as the program ends ends the process
@@ -3447,14 +3482,18 @@ answered_compute({faulted, Fault}, Alias) ->
 %% expected, is reported to no job and told no subscriber, since the
 %% test's answer carries it; a fault of another cause than the one asked
 %% for gives its trace to the launch's `unasked`, for the case's line.
-died(Pid, Site, Peer, Expected, ExitReason, Fault) ->
+%% Appendix E.21: a session's own process, its row's Own, is told no
+%% subscriber (report/6).
+died(#process_row{pid = Pid, site = Site, peer = Peer, expected = Expected, fault = Fault,
+                  own = Own}, ExitReason) ->
     faults_ended(Pid),
     ets:delete(?TERMINATING, Pid),
     case {Fault, reason(ExitReason), Expected} of
         %% report §8.7: a fault a compute carried to its caller is reported
         %% once, on the caller's node, and told no subscriber here
         {carried, _, _} -> ok;
-        {_, {'Fault', Cause}, false} -> report(Pid, Site, Peer, ended_fault(Fault, Cause), false);
+        {_, {'Fault', Cause}, false} ->
+            report(Pid, Site, Peer, ended_fault(Fault, Cause), false, Own);
         {_, {'Fault', Cause}, {asked, Asked}} when Cause =/= Asked ->
             unasked(Pid, ended_fault(Fault, Cause));
         _ -> ok
@@ -3480,7 +3519,7 @@ ended_fault(none, Cause) -> #fault{cause = Cause, trace = <<>>, time = now()}.
 %% which marks the row of the process it runs in expected, with the cause
 %% asked for, before it runs Function, so that its fault reaches no job's
 %% report and no subscriber, and one of another cause gives its trace to
-%% the case's line (died/6): the mark the runtime's, set as the process
+%% the case's line (died/2): the mark the runtime's, set as the process
 %% begins, and no text of its site.
 -spec expected(fun(() -> term()), binary()) -> fun(() -> term()).
 expected(Function, Cause) ->
@@ -3670,6 +3709,11 @@ snapshot(Pids) ->
 %% reaper is asked for it, which makes it unless one was made since
 %% (started_checker/3), so that two callers make no two.
 %%
+%% Report §8.4: "an address that crosses again once its check has ended
+%% gains a new one": a checker whose rows stand once it has ended, foreign
+%% code having ended it before the reaper took its end (unchecked/1), is
+%% none (living_checker/1).
+%%
 %% Report §7.4, §12.5: where the host's table of processes is full, the
 %% checker cannot be made, and what crosses faults the process it crosses
 %% from with the host's class and reason, `Fault("error:system_limit")`, a
@@ -3677,10 +3721,10 @@ snapshot(Pids) ->
 %% (ern_boundary:raised/6).
 -spec checker_for(term(), address(), fun((pid()) -> term())) -> pid().
 checker_for(Key, Behind, Check) ->
-    case ets:lookup(?CHECKERS, {checker, Key}) of
-        [{_, Pid}] ->
+    case living_checker(Key) of
+        Pid when is_pid(Pid) ->
             Pid;
-        [] ->
+        none ->
             Ref = make_ref(),
             launch_reaper() ! {checker, erlang:self(), Ref, Key, Behind, Check},
             receive
@@ -3703,10 +3747,10 @@ checker_for(Key, Behind, Check) ->
 %% function it applies as on arrival does what the target would, and runs
 %% Check, given Target.
 started_checker(Key, Behind, Check) ->
-    case ets:lookup(?CHECKERS, {checker, Key}) of
-        [{_, Pid}] ->
+    case living_checker(Key) of
+        Pid when is_pid(Pid) ->
             Pid;
-        [] ->
+        none ->
             Target = process_of(Behind),
             try erlang:spawn_link(fun() ->
                                       erlang:process_flag(error_handler, ?MODULE),
@@ -3724,14 +3768,29 @@ started_checker(Key, Behind, Check) ->
             end
     end.
 
+%% The checker for Key where one stands and lives, and else none; a
+%% checker is of this node, whose host answers whether it lives.
+living_checker(Key) ->
+    case ets:lookup(?CHECKERS, {checker, Key}) of
+        [{_, Pid}] ->
+            case erlang:is_process_alive(Pid) of
+                true -> Pid;
+                false -> none
+            end;
+        [] ->
+            none
+    end.
+
 %% Report §8.4: a process the reaper holds that has ended, its rows of
 %% checkers taken where it is a checker, so that the next exposure of its
 %% address makes another (checker_for/3). The reaper alone writes and takes
-%% them, so the checker's key names no other.
+%% them; the key's row goes only where it names this checker still, since
+%% one made in its place before its end was taken holds the key since
+%% (started_checker/3).
 unchecked(Pid) ->
     %% the table is gone once the program has ended (report §8.6)
     try ets:take(?CHECKERS, {behind, Pid}) of
-        [{_, _, _, Key}] -> ets:delete(?CHECKERS, {checker, Key});
+        [{_, _, _, Key}] -> ets:delete_object(?CHECKERS, {{checker, Key}, Pid});
         [] -> true
     catch error:badarg ->
         true
@@ -4122,7 +4181,7 @@ met_at_return() ->
 
 %% Report §12.2, §11.2: the host's term of the end of Pid, which met Fault,
 %% its cause and its trace, and the fault whole in Pid's row, which the
-%% reaper reports (died/6); a row gone with the program's end holds
+%% reaper reports (died/2); a row gone with the program's end holds
 %% nothing.
 ended_with(Pid, Fault) ->
     ended_as(Pid, Fault, Fault).
@@ -4908,6 +4967,9 @@ flush_exit(Input) ->
 
 %% The host's standard input, a port on its descriptor. `bin/ern` starts
 %% the host with -noinput, so that the descriptor is the runtime's alone.
+%% Report §12.1: on a directory or a descriptor open for writing alone the
+%% host's port sends nothing, and a read waits without end
+%% (docs/otp_bugs.md, 39).
 open_input() ->
     erlang:open_port({fd, 0, 1}, [in, binary, eof, stream]).
 
@@ -5442,7 +5504,7 @@ tell(Runner, Launch, Subscriber, Told) ->
     Callee = process_of(Subscriber),
     Reply = erlang:monitor(process, Callee, [{alias, demonitor}]),
     Ended = make_ref(),
-    monitor(Subscriber, fun(_Down) -> Ended end),
+    monitor(Callee, fun(_Down) -> Ended end),
     pending(#call{callee = Callee, reply = Reply, since = monotonic(), limited = false}),
     %% the delivery's end a message, as the reaper and the clock take their
     %% deliveries' (undelivered/2)
@@ -5484,7 +5546,7 @@ told_how(Reply, Ended, Delivery) ->
 %% delivered where the row holds another telling or none, the run told
 %% having been left, since a restart cancels the subscription "with what is
 %% on its way to it" (§6.9). Where the subscriber lives the row went by a
-%% restart, its end taking it only once the process has died (died/6), and
+%% restart, its end taking it only once the process has died (died/2), and
 %% the teller is told, since a restart that read its callers before the
 %% teller's call was noted tells it nothing (restarted/1); where it has
 %% died, the teller's monitor tells it (tell/4).
@@ -6180,11 +6242,21 @@ resumed(Settled) -> Settled.
 %% and whose end the reaper tells each of Watchers under its tag, as a raw
 %% monitor tells it; Beginning, what it does as it begins its first
 %% binding, or none (initializing/1).
+%%
+%% Appendix E.28, report §6.3: once every binding has its value, a fault
+%% that stands in its mailbox, an initializer's wrap's among them, is met
+%% before it answers, as a process meets one as its function returns
+%% (met_at_return/0), and fails the load as a binding's fault does, at the
+%% site of the last binding it evaluated. One that comes later, while it
+%% lives on for what it owns, is not met (evaluated_lives/1).
 evaluator(Units, Site, Caller, Ref, Sink, Watchers, Beginning) ->
     Evaluation = fun() ->
                      Sink =:= none orelse screen(erlang:self(), Sink),
                      Beginning =:= none orelse erlang:put(?BEGINNING, Beginning),
-                     Outcome = try lists:foreach(fun(Unit) -> Unit:'$init'() end, Units) of
+                     Outcome = try
+                                   lists:foreach(fun(Unit) -> Unit:'$init'() end, Units),
+                                   met_at_return()
+                               of
                                    ok -> {evaluated, is_owner()}
                                catch
                                    Class:Error:Stack ->

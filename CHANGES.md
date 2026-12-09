@@ -14,6 +14,8 @@ At the prompt, in line mode and in a startup file, `type T` is a whole input, a 
 
 `type Word = String` is refused as before, and its help writes the alias and the wrapper, ``a name for String is written `type alias Word = String`, and a new type that holds one `type Word = Word(String)` ``, where it said there are no type aliases. A dependent that names a private type no exported declaration names, or its constructor, is refused as private, `Plain.Hidden is a type Plain keeps private`, where the type was unknown. `alias` stays an identifier everywhere but after `type`, so no program stops building.
 
+A fill's namespace that names nothing is refused where every field is given beside it, `Ops(..Nope, =compare, toString = Int.toString)` with ``no module Nope under the source root or on the load path``, where it built, and so is one that writes the module's own type qualified, `..Main.Rank` in `main.ern`.
+
 What changed:
 
 ### The language and the report
@@ -32,6 +34,11 @@ What changed:
 - `type`, `export`, `abstract`, `foreign` and `receiving` read at their places, as `alias`, `needs` and `derives` are, and identifiers everywhere else, so that a record may have a field `type` and a hole may hold `\{type}`, where each was reserved; thirteen words reserved: §2.4.
 - A `.` that ends a line refused, the token after it standing on the same line, in a selection and a qualified name alike, so that a function ended with `.` has the help for it where the next line begins a declaration: Appendix A, §11.5.
 - The five principles naming no form and no exception, principles 2 to 5 each weighed with the others, and a rule holding as its section states it: §0.
+- `==` giving the equality constraint only to the variables its type holds, so that a function generic in `m` compares `Peer.Service(m)` values, `List.contains(list, service)` among them, and a type whose parameter no field holds compares at a function type: §3.10.
+- A block's local `fn`s that name one another ending together, as a top-level group does, so that one that spawns the other, which sends, builds and runs: §3.9, §6.2.
+- A definition's requirements supplied in the order the report states, its statements in order, a call's before its arguments' and an operator's after its operands', `compare(a, b)` a call: §3.10, §4.9.
+- The report stating what the code does in some sixty places where it was silent or promised more, among them a `Process` foreign code gives that names a check's process, an address given back on another node, what an adapted address's function asks for, a removed peer's last frames and a fault standing in a test's entry process: §3 to §8, §11, §12, Appendix E, Appendix G.
+- A `Process` foreign code gives that names a check's process taken to the process behind the check on the check's node, so that `Io.show`, `==`, `Process.status`, `monitor` and `kill` name the target, where each named the check: §8.4.
 
 ### The toolchain and the shell
 
@@ -63,6 +70,9 @@ What changed:
 - `ern unpack`, and `ern install` of an archive, writing a member whose own name begins with a dot, `ebin/.gitignore`, where `ern install dir` passes it over, said by the report: §11.9.
 - `ern run`, `ern test` and `ern shell` given a file, started outside any package, ending the refusal of a module found nowhere with what they read and `--package-dir` with the directory above the file that holds `package.conf`, `; started outside any package, ern run read the installation's package, and --package-dir app reads the one app/build/app.erc stands in`: §11.2.
 - A `:load` or a `:reload` that comes while another session's runs, and a session's start or end beside one, going on as that one ends, in the order they came, where each waited up to 8 s more: §11.2.
+- A fill's namespace resolved where every field is given beside it, so that `..Nope` is refused as a module found nowhere and `..Main.Rank` in `main.ern` as the module's own type written qualified, and at the prompt a module not loaded with the help ``:load Geo puts it in scope``: §4.2, §5.6.
+- `ern test` writing its count and running its doc examples where a fault an initializer's wrap leaves stands in its entry process as the tests end, the fault counted outside a case, where it ended at the fault's line: §11.2.
+- A session's own process told to no subscriber of faults, and its `Os.exit` faulting on a node the session is attached to, where it ended the shell there: §11.2, Appendix E.21, E.23.
 
 ### The library
 
@@ -70,6 +80,11 @@ What changed:
 - `OrderedSet.Set`, `OrderedMap.Map`, `Clock.Alarm`, `Random.Seed` and `Peer.Service` deriving equality, so that another module compares each as before: Appendix E.13, E.15, E.25, E.26, E.27.
 - `Process.runEach(xs, f)`, `f` run on each element in a process of its own, all at once, and what each ended with answered in the list's order once every one has ended, as `Process.run` answers it: Appendix E.21.
 - The module pages said plainer, one rule to a sentence, and fourteen places where a page said other than its section saying what the section says, such as `Test.equal` counting graphemes and a fault's trace being cut at twelve lines: Appendix E, Appendix G.
+- `Tcp.listen`, `listenTls`, `connect` and `connectTls` answering `Left(Invalid)` for a link-local IPv6 address, `fe80::1`, before a socket's process starts, where each answered by the host system's own refusal, `connectTls` with `Left(Other(text))`: Appendix E.18.
+- A connection a listener's accept takes as a kill, a fault or its owner's death ends the listener closed, where its socket lived on with no address that reached it: Appendix E.18.
+- `Markdown.parse` reading an emphasis mark beside a tab as text, so that the tab is kept, where the mark opened emphasis that lost it: Appendix G.2.
+- `Code.load` and the shell's `:load` failing where a fault stands in the evaluator once every binding has its value, as the last binding's fault, where they answered `Right(Unit)`: Appendix E.28.
+- A subscription to faults or to the program's end made in an adapted address's function ending with the process kept for the address, where its target is on another node: §6.5, Appendix E.21, E.23.
 
 ### The guides
 
@@ -78,6 +93,8 @@ What changed:
 - The thirteen reserved words, and the words of a declaration and a type that are names everywhere else: `guide/language.md`, §2.2.
 - Why Ernest and the questions said plainer, an answer giving its claim, its evidence and its cost and pointing once at the rest, and the wait of a call ending at its callee's restart too: `guide/why.md`, `guide/faq.md`.
 - The guide, the deployment guide and the tour said plainer, one rule to a sentence with fewer citations, and eight places saying what the report says, such as a compute's process killed at its caller's restart too and a bare node ended by an `Os.exit`: `guide/language.md`, `guide/deployment.md`, `tour/README.md`.
+- The lease broker's client reading a waiting restart after each call's answer, so that it keeps a lease the broker's new run lent, though one the old run lent just before its fault is still counted (item 262): `examples/lease_broker.ern`, §6.9.
+- The guide and the deployment guide saying what the report says in ten places, such as `Test.capture` taking what every process the test started wrote and a bare node ending at an `Os.exit` too, and a library frame's line naming the release's source: `guide/language.md`, `guide/deployment.md`.
 
 ## 0.13.0, 2026-12-06
 

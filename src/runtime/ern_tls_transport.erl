@@ -10,8 +10,9 @@
 %% alert of its own and at a handshake cut off.
 %%
 %% With a transport that is not gen_tcp the host's ssl closes without its
-%% wait for the far end's answer, which its clauses for gen_tcp alone make
-%% (docs/otp_bugs.md, 10). Over TCP the socket's process and its closer
+%% wait for the far end's answer, which its clauses for gen_tcp alone make,
+%% at a close and, for up to its `alert_timeout`, after a fatal alert of its
+%% own (docs/otp_bugs.md, 10). Over TCP the socket's process and its closer
 %% drop what has arrived the same way just before they close the host's
 %% socket (ern_tcp:host_closed/2). The log's *The Transport Module and What
 %% Has Arrived* says why.

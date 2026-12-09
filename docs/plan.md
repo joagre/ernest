@@ -23,7 +23,7 @@ entry that decided it; how it came to be is the log's.
 ## Where we are
 
 **Ernest 0.13.0 is the last release.** The next is 0.14.0, whose milestone below is built
-but for items 250 to 252, 254, 257, 261 and 262, so its release comes after them. Once it is out, each application's session writes its tree with
+but for items 250, 252, 254, 257, 261 and 262, so its release comes after them. Once it is out, each application's session writes its tree with
 items 242 to 244, as item 245 wrote Ernest's, and releases on 0.14.0, the same day as Ernest's
 release (the log's *Every Tree Written With Items 242 to 244*). Milestone 0.15.0 follows it. Ernest stays at 0.x, with no promise
 of stability, and 1.0 has no date (the log's *Ernest Stays at 0.x*).
@@ -36,7 +36,7 @@ The items stand in the order they are taken (the log's *Milestone 0.14.0's Order
 issue ernest-matrix files stands before the next of them (the log's *Three Lines of
 ernest-matrix's Design Read*). Items 242 to 244 (the log's *Three Changes to Types in
 Milestone 0.14.0*) each open with its proposal under `proposals/`, read against each owner it
-touches, and its sentences take a cold reading. Items 228 to 249, 253, 255, 256 and 258 to 260 are built. Items 249 to 252, 254 to 258 and 260 to 262 joined
+touches, and its sentences take a cold reading. Items 228 to 249, 251, 253, 255, 256 and 258 to 260 are built. Items 249 to 252, 254 to 258 and 260 to 262 joined
 the milestone on 2026-12-09 (the log's *Milestone 0.14.0's Ten Items in Order*, *Foreign
 Code's Promises Counted Whole* and *Which Run Answered*).
 
@@ -121,27 +121,8 @@ Code's Promises Counted Whole* and *Which Run Answered*).
 - **258. The guide, the deployment guide and the tour read for what piles up**, built (the
   log's *The Guide, the Deployment Guide and the Tour, Tightened*).
 
-- **251. The report states what the code does** (the log's *What Becomes of a Known Issue*).
-  Each line of `docs/known_issues.md` where the report is silent, or promises more than the
-  code does, is answered by a sentence that states what the code does, the narrower promise,
-  or by a mend where that promise is not worth making. The sentences take a cold reading,
-  and a rule of §3 to §9 rewrites its paragraph of `docs/soundness.md`; each line answered
-  goes.
-
-  The nine facts a module page states and the report does not, which the log's *The Module
-  Pages Read for Their Voice, Built* lists, are answered the same way: each is read against
-  the code, and its section gains the sentence (the log's *The Pages' Nine Facts Join Item
-  251*).
-
-  So does the guide's §6.3: an installation holds no source of the standard library, so a
-  frame or a site in it names a line of the release's source, which the repository holds at
-  the release's tag. The installation stays as it is (the log's *A Library Frame's Line
-  Joins Item 251*).
-
-  So do the facts the guide and the deployment guide state and the report does not, the tour
-  read beside them: each page is read for such facts, as item 260 read the module pages, and
-  each is read against the code before its section gains the sentence (the log's *The
-  Guides' Facts Join Item 251*).
+- **251. The report states what the code does**, built (the log's *The Report States What
+  the Code Does, Built*).
 
 - **252. The helps the known issues name** (the log's *What Becomes of a Known Issue*). Each
   line of `docs/known_issues.md` whose help or error's text misleads is mended, the texts

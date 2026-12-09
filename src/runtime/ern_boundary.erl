@@ -386,9 +386,10 @@ conformed(Descriptor, Value, Bound) ->
 %% Report §12.3, §8.4: a checked value from foreign code as the program
 %% holds it: every function value in it wrapped so that each argument it is
 %% called with crosses into foreign code, exposed inside the mu bindings
-%% around it, and its result is checked at each call, and every address in
-%% it that names no process of the program, and every Reply, held as
-%% foreign.
+%% around it, and its result is checked at each call, every address in it
+%% that names no process of the program, and every Reply, held as foreign,
+%% and every `Process` that names a check's process taken to the process
+%% behind the check.
 armed(Descriptor, Value, Bound) ->
     case lists:any(fun needs_arming/1, [Descriptor | maps:values(Bound)]) of
         true -> arm(Descriptor, Value, Bound);
@@ -398,6 +399,7 @@ armed(Descriptor, Value, Bound) ->
 needs_arming({'fun', _, _, _, _, _}) -> true;
 needs_arming({address, _, _, _}) -> true;
 needs_arming({reply, _, _}) -> true;
+needs_arming(process) -> true;
 needs_arming(Part) when is_tuple(Part) -> lists:any(fun needs_arming/1, tuple_to_list(Part));
 needs_arming(Parts) when is_list(Parts) -> lists:any(fun needs_arming/1, Parts);
 needs_arming(_) -> false.
@@ -406,6 +408,11 @@ arm({'fun', _, ResultDescriptor, _, Make, _}, Value, Bound) ->
     Make(Value, closed(ResultDescriptor, Bound), Bound);
 arm({address, MessageDescriptor, _, Hash}, Value, Bound) when is_pid(Value) ->
     ern_rt:held(Value, MessageDescriptor, Bound, Hash);
+%% report §8.4: "A `Process` foreign code gives that names a check's process
+%% (§10) is the process behind the check on the check's node, and the
+%% check's process on any other", where no row leads to it; one lookup
+arm(process, Value, _) ->
+    ern_rt:process_of(Value);
 arm({reply, AnswerDescriptor, _}, {Alias, Pid} = Value, Bound)
   when is_reference(Alias), is_pid(Pid) ->
     {foreign_reply, Value, AnswerDescriptor, Bound};

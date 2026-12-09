@@ -146,7 +146,7 @@ hello
 
 The first line names the release of `ern` and the session's number, which counts the sessions a node has had; a plain shell's is 1 (§9.3). A value of type `Unit` prints nothing, so the last input shows only what it wrote. An error at the prompt is placed as `input n:line:column`, where `n` counts the inputs entered, commands included. A command begins with `:`. `:type e` prints the type of `e` without running it, `:doc List.sort` prints the documentation of `List.sort`, and `:help` lists the rest.
 
-`ern shell hello.erc` starts the shell with the compiled module in scope, as it was built, and its `main` running beside the prompt. A `main` that reads lines, bytes or keys faults there, and is run with `ern run`. A module without `main` is put in scope with nothing running. `:load Hello` at the prompt compiles the module where its source has changed, says what it loaded and runs nothing (§9.3). The prompt sees a module's exported names; a private `fn` is tried by entering it at the prompt, or by exporting it.
+`ern shell hello.erc` starts the shell with the compiled module in scope, as it was built, and its `main` running beside the prompt. A `main` that reads lines, bytes or keys faults there, and is run with `ern run`. A module without `main` is put in scope with nothing running. `:load Hello` at the prompt compiles the module where its source has changed, says what it loaded and runs its top-level bindings, but no `main` (§9.3). The prompt sees a module's exported names; a private `fn` is tried by entering it at the prompt, or by exporting it.
 
 A process that faults, meeting an error it did not expect (§6.3), is reported at the prompt with the place it was spawned. An input that faults itself is reported as `fault:` and its cause, the fault's trace beneath.
 
@@ -1145,11 +1145,11 @@ $ ern run pacing.erc
 sum 5050
 ```
 
-However slow the consumer, no more than ten items wait in its mailbox. Where nothing paces a queue, `Process.status` (§5.2) shows it building: for a live process it answers `Some(status)`, and `status.queued` is the number of messages waiting in its mailbox. A write paces its writer as a call does: `Io.println`, and every other write of the system modules, returns once its stream has taken the bytes, so a program's output goes at the pace of what reads it.
+However slow the consumer, no more than ten items wait in its mailbox. Where nothing paces a queue, `Process.status` (§5.2) shows it building: for a live process of the node it answers `Some(status)`, and `status.queued` is the number of messages waiting in its mailbox. A write paces its writer as a call does: `Io.println`, and every other write of the system modules, returns once its stream has taken the bytes, so a program's output goes at the pace of what reads it.
 
 **Fan-out.** A process that sends each message to many receivers, as a chat room sends each line to its members, is not paced by any of them. A call to each would pace it by the slowest, and one receiver that stalls would then hold up all the others. So each receiver gets a window of its own. The sender keeps the credit each receiver has left, and sends only to one that has some; each receiver grants more as it takes what it was sent.
 
-A receiver that writes each message on to a socket grants once its write has returned. A write behind earlier bytes returns once the far end has taken nearly all of them and its own (§8.8), so a client that stops reading stops the grants. A receiver whose credit stays at nothing has stalled, and the sender skips it or drops it, as its protocol says. Either way, no more than its window waits in its mailbox. `Process.status` shows such a queue building too, and a program paces its messages with its own protocol.
+A receiver that writes each message on to a socket grants once its write has returned. A write that leaves the host holding 8192 bytes or more returns once it holds 4096 or fewer, which waits on the far end's reading once the kernel's buffer for sending is full (§8.8), so a client that stops reading stops the grants. A receiver whose credit stays at nothing has stalled, and the sender skips it or drops it, as its protocol says. Either way, no more than its window waits in its mailbox. `Process.status` shows such a queue building too, and a program paces its messages with its own protocol.
 
 ### 4.6 Explicit code replacement
 
@@ -1566,7 +1566,7 @@ fn waitForTick(state : World) : Unit receiving GameMsg =
 
 `game` schedules one alarm and hands over to `waitForTick`, which takes the keys typed without touching the alarm; only a `Ticked` returns to `game`, which schedules the next. `Clock.alarm` answers the alarm it set, a `Clock.Alarm`, which `Clock.cancel` ends; `game` never cancels one, so it drops it with `let _` (report Appendix E.15). `step` reads the world's field by selecting it, `world.score`.
 
-`Clock.cancel(alarm)` ends an alarm that has neither fired nor ended, and answers `true`; any other it leaves, and answers `false`. A fired alarm's message is on its way or in the mailbox, which no cancel takes back. So a deadline for a piece of work carries the work's id, `let alarm = Clock.alarm(5000, fn(_) = Expired(job))`. The loop cancels the alarm when the work ends, and still matches every `Expired`: it acts on one whose job is still open and drops the rest. A message that no `receive` takes stays in the mailbox for as long as the process lives.
+`Clock.cancel(alarm)` ends an alarm that has neither fired nor ended, and answers `true`; any other it leaves, and answers `false`. A fired alarm's message is on its way or in the mailbox, which no cancel takes back. So a deadline for a piece of work carries the work's id, `let alarm = Clock.alarm(5000, fn(_) = Expired(job))`. The loop cancels the alarm when the work ends, and still matches every `Expired`: it acts on one whose job is still open and drops the rest. A message that no `receive` takes stays in the mailbox until the process ends or restarts.
 
 A time is the milliseconds since the epoch, which `Clock.now()` answers, and elapsed time is measured by `Clock.monotonic()`, a reading that never goes back (report Appendix E.15). A program that wants a fresh seed takes the time, `Random.seed(Clock.now())`.
 
@@ -1778,7 +1778,7 @@ A process that is killed, or that ends with the program, has not faulted. A dead
 
 Beneath a fault's line `ern run` writes the fault's trace: where the fault arose, a frame a line, the innermost first. Here it is the host's division, in `average` at line 4, which `worker` called at line 7. A frame of the program is named as a spawn site is, a lambda's by the declaration it is written in. The trace goes no deeper than the program's outermost frame. The runtime's own frames are left out, except where the cause names a host error, a failure of the runtime or a foreign function's raise (report Appendix E.21). A function whose last act is a call leaves no frame, since the call takes its place, as a tail call does (§4.1). So the lambda that called `worker` is not in the trace: a trace shows where the process stood, not every call that led there.
 
-A trace keeps twelve lines, and a deeper stack's ends with a thirteenth that counts the frames left out, `... 6 more frames`. A run of identical lines is one line, so a function that calls itself shows one frame, whatever its depth. A frame in the standard library's Ernest code names its line in the library's source, as `Process.run:363` does in the trace of §6.4. Only the repository holds that source, and an installation does not ship it, so a reader cannot follow the frame.
+A trace keeps twelve lines, and a deeper stack's ends with a thirteenth that counts the frames left out, `... 6 more frames`. A run of identical lines is one line, so a function that calls itself shows one frame, whatever its depth. A frame in the Ernest code of the standard library or of a library names its line in the release's source, as `Process.run:363` does in the trace of §6.4. An installation does not hold that source, and the repository holds it at the release's tag (report Appendix E.21).
 
 Where standard error goes to a file or a pipe, and not to a service manager's journal (§9.5), each line begins with the time of the fault (report §11.2).
 
@@ -2132,7 +2132,7 @@ An exported declaration's example is compiled in a module of its own at the root
 
 A test that asks a server what it did with a `Down` has nothing to wait on: the `Down` has no order with the test's own request (§5.2), so the server may answer before it has seen the death. `Test.until(fn() = Test.equal(Address.call(server, Count, 1000), Some(1)), 1000)` runs the test again until it passes or the milliseconds end, and answers the last outcome (report Appendix E.24): the test waits for the effect it means, and the milliseconds only bound the wait.
 
-A test of what a function prints captures it: `Test.capture(run)` runs `run` and answers its value with what it and the processes it started wrote, `#(value, Captured(stdout, stderr))`, each as `Bytes`, and none of it reaches the terminal (report Appendix E.24).
+A test of what a function prints captures it: `Test.capture(run)` runs `run` and answers its value with what the test's process and every process it has started wrote while `run` ran, `#(value, Captured(stdout, stderr))`, each as `Bytes`, and none of it reaches the terminal (report Appendix E.24).
 
 Given a directory, `ern test build` runs the tests of every module compiled under it, each module's name on a line before what it writes, and passes over a module that has neither tests nor examples.
 
@@ -3254,7 +3254,7 @@ A server is a listener and a process for each connection. `Tcp.listen(host, port
 
 A socket is read by pulling. `Tcp.read(socket, ms)` answers what has arrived, at least one byte, `Left(Io.Timeout)` when nothing did, and `Left(Io.Closed)` once the connection has closed; nothing the socket receives comes to a mailbox. `Tcp.readForever(socket)` reads without a limit, for a reader that reads for as long as the connection lives. A process waits on one thing at a time, so one that must wait on its socket and on its mailbox gives the socket to a reader of its own, as §5.5 teaches.
 
-One process may read a socket while another writes to it, and a read that waits answers `Left(Io.Closed)` when the socket is closed. The host takes a write whole, whatever its size. A write given while the host holds nothing returns at once. One given behind earlier bytes returns, within its milliseconds, once the far end has taken nearly all of them and its own (report Appendix E.18). A write answers `Left(Io.Closed)` once the far end has gone.
+One process may read a socket while another writes to it, and a read that waits answers `Left(Io.Closed)` when the socket is closed. The host takes a write whole, whatever its size. A write given while the host holds nothing returns at once. One given behind earlier bytes returns at once where the two are fewer than 8192 bytes, and otherwise, within its milliseconds, once the host holds 4096 or fewer, which waits on the far end's reading once the kernel's buffer for sending is full (report Appendix E.18). A write answers `Left(Io.Closed)` once the far end has gone.
 
 Bytes arrive in pieces that may end inside a line or inside a character, so lines are split off the bytes before they become text. The bytes up to the last line feed, `Bytes.lastIndexOf(bytes, <<10>>)`, are whole lines, and those after it wait for the next piece. A stream of text whose pieces may cut a character is read with `String.fromUtf8Piece`, which answers a piece's text and the bytes of the character it ends inside, to go before the next piece (report Appendix E.5).
 
@@ -3328,7 +3328,7 @@ fn talk(socket : Address(Tcp.SocketMsg), rest : Bytes) : Unit receiving Session 
     }
 ```
 
-A socket lives until `Tcp.close`, so the session closes it when its reader finds the connection gone, and when a write answers a `Left`, which ends the session. A socket is owned by the process that accepted it and is killed when its owner dies. So the loop that accepts gives each socket to its session, `Tcp.give`, and a session that faults takes its connection with it. The socket's process and the listener's are the program's: `Process.live` lists them, and a fault in one is reported under the function that opened it, `Tcp.listen` for the listener and `Tcp.acceptForever` for a socket (report Appendix E.18).
+A socket that no kill, fault or owner's death ends lives until `Tcp.close`, so the session closes it when its reader finds the connection gone, and when a write answers a `Left`, which ends the session. A socket is owned by the process that accepted it and is killed when its owner dies. So the loop that accepts gives each socket to its session, `Tcp.give`, and a session that faults takes its connection with it. The socket's process and the listener's are the program's: `Process.live` lists them, and a fault in one is reported under the function that opened it, `Tcp.listen` for the listener and `Tcp.acceptForever` for a socket (report Appendix E.18).
 
 A socket `Tcp.connect` opens is owned the same way, by the process that connected. So a function that connects and may give up before it closes, as a block's `<-` gives up at a `Left`, runs under `Process.run` (§5.2): its process ends as the function returns, and closes what it opened.
 

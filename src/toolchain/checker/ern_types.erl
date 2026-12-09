@@ -9,10 +9,11 @@
          unify/3, free_variables/2, monomorphic/1, generalize/2, generalize/3, instantiate/2,
          instance/2, unknown_instance/2, value_positions_marked/2, replace_variables/2,
          mismatch_pair/3, format/2, format_annotation/2, format_pair/4, format_pair/5,
-         instance_names/3, named_as_declared/2, value_variables/2, value_args/3, args_in_value/3,
-         set_scope/5, printing/1, from_root/2, set_forms/2, code_namespace/2, as_code/1,
-         set_effect_params/2, with_in_scope/2, type_name_text/2, format_scheme/2,
-         format_with_requirement/3, format_call/4, format_params/3, format_error/1]).
+         instance_names/3, named_as_declared/2, value_variables/2, equality_variables/2,
+         value_args/3, args_in_value/3, set_scope/5, printing/1, from_root/2, set_forms/2,
+         code_namespace/2, as_code/1, set_effect_params/2, set_held_params/2, with_in_scope/2,
+         type_name_text/2, format_scheme/2, format_with_requirement/3, format_call/4,
+         format_params/3, format_error/1]).
 
 -export_type([type_state/0, type/0, effect/0, qualified_name/0, id/0, restrictions/0]).
 
@@ -29,7 +30,7 @@
 
 -record(type_state, {next = 1, level = 0, substitution = #{}, variables = #{}, namespace = [],
                      session_types = [], shadows = [], input_names = #{}, effect_params = #{},
-                     forms = undefined, code = false, in_scope = []}).
+                     held_params = #{}, forms = undefined, code = false, in_scope = []}).
 %% namespace, session_types, shadows: the module being checked, whose
 %% types print unqualified; the session's types that print so too, each
 %% the latest declaration of its name (report §11.2); and the prelude's
@@ -38,7 +39,9 @@
 %% input_names: the name each module of the session's inputs prints
 %% with, `$Input4` for the fourth input's (report §11.2)
 %% effect_params: for each type with a parameter that is no value position
-%% (report §3.9), whether each of its arguments is one
+%% (report §3.9), whether each of its arguments is one; held_params: for
+%% each declared type with a parameter no field holds, whether each of its
+%% arguments is held (report §3.10)
 %% forms: while a module is checked, the shortest resolving form of a
 %% namespace from it (ern_resolve:shortest/3), or undefined; code: whether
 %% a type prints as code a diagnostic writes, another module's type in
@@ -309,13 +312,14 @@ bind_variable(Id, Variable, Type, TypeState) ->
     end.
 
 %% Report §3.10: a variable with the equality restriction passes it to the
-%% variables in value positions of the type it is bound to, so that what
-%% they are bound to later is compared as the variable's own binding is.
+%% variables the type it is bound to holds (equality_variables/2), so that
+%% what they are bound to later is compared as the variable's own binding
+%% is, and to no other.
 pass_equality(Id, Type, TypeState) ->
     case lists:member(equality, restrictions(Id, TypeState)) of
         true ->
-            lists:foldl(fun(ValueId, Acc) -> add_restriction({tvar, ValueId}, equality, Acc) end,
-                        TypeState, value_variables(substitute(Type, TypeState), TypeState));
+            lists:foldl(fun(HeldId, Acc) -> add_restriction({tvar, HeldId}, equality, Acc) end,
+                        TypeState, equality_variables(substitute(Type, TypeState), TypeState));
         false ->
             TypeState
     end.
@@ -716,6 +720,16 @@ effect_only_variables(Type, TypeState) ->
 value_variables(Type, #type_state{effect_params = EffectParams}) ->
     lists:usort(value_positions(Type, EffectParams, [])).
 
+%% Report §3.10: the variable ids a substituted type holds, which `==` on a
+%% value of it gives the equality constraint: a tuple holds its components,
+%% a built-in or a foreign type its arguments, and a declared type those
+%% arguments whose parameter its fields hold, as the state says, so that
+%% `m` of `Peer.Service(m)` is none. A function type, which has no
+%% equality, is read as value_variables/2 reads it.
+-spec equality_variables(type() | none, type_state()) -> [id()].
+equality_variables(Type, #type_state{held_params = HeldParams}) ->
+    lists:usort(value_positions(Type, HeldParams, [])).
+
 %% The arguments of a type in value positions, those whose parameter occurs
 %% in a value position of the type's fields (report §3.9).
 -spec value_args(qualified_name(), [type()], type_state()) -> [type()].
@@ -819,6 +833,12 @@ as_code(TypeState) ->
 -spec set_effect_params(#{qualified_name() => [boolean()]}, type_state()) -> type_state().
 set_effect_params(EffectParams, TypeState) ->
     TypeState#type_state{effect_params = EffectParams}.
+
+%% Report §3.10: the declared types with a parameter that no field holds,
+%% each with whether each of its arguments is held.
+-spec set_held_params(#{qualified_name() => [boolean()]}, type_state()) -> type_state().
+set_held_params(HeldParams, TypeState) ->
+    TypeState#type_state{held_params = HeldParams}.
 
 %% Report §11.5: the state a definition's messages print under, InScope the
 %% variables its annotations and those around it write, each with its name,

@@ -2200,7 +2200,13 @@ example_launch(#example{test_case = {'Case', Name, _} = Case, initialized = Init
                         frames = Frames}, ErrorDevice, Node) ->
     Caller = self(),
     Entry = fun(Running) ->
-                fun() -> Caller ! {ern_tests, run_test(Case, Running, Frames)} end
+                fun() ->
+                    Passed = run_test(Case, Running, Frames),
+                    %% report §11.2: a fault of the entry process's from
+                    %% here is no end of the example's (cases_launch/6)
+                    ets:insert(Running, {told}),
+                    Caller ! {ern_tests, Passed}
+                end
             end,
     case cases_launch(example, Entry, Name, init_fun(Initialized), ErrorDevice, Node) of
         {told, _, _} = Told ->
@@ -2231,8 +2237,9 @@ ended_reason({gone, _}) -> none.
 %% told, or the outcome it ended with otherwise, and what follows the
 %% cause on the line of an example's entry process's fault (carried/2),
 %% each with the count of the faults outside a case. A case's own fault is
-%% its line, and so, in an example's launch, is the entry process's, an
-%% initializer's among them, which the outcome carries (example_launch/3).
+%% its line, and so, in an example's launch, is the entry process's before
+%% it has told what the example came to, an initializer's among them, which
+%% the outcome carries (example_launch/3).
 %%
 %% Every other fault is reported as `ern run` reports it, and counts as a
 %% fault outside a case, since §11.8 has `ern test` exit with status 1
@@ -2261,9 +2268,10 @@ cases_launch(Cases, Entry, Site, Init, ErrorDevice, Node) ->
                            {true, _} ->
                                ets:insert(Running, {Process, Trace, carried(Callee, From)});
                            {false, example} ->
-                               case ern_rt:entry_process() of
-                                   Process -> ets:insert(Running, {entry, carried(Callee, From)});
-                                   _ -> reported(Running, Report, FaultReport, Peer)
+                               case ern_rt:entry_process() =:= Process
+                                    andalso not ets:member(Running, told) of
+                                   true -> ets:insert(Running, {entry, carried(Callee, From)});
+                                   false -> reported(Running, Report, FaultReport, Peer)
                                end;
                            {false, tests} ->
                                reported(Running, Report, FaultReport, Peer)
@@ -2292,7 +2300,7 @@ cases_launch(Cases, Entry, Site, Init, ErrorDevice, Node) ->
     ets:delete(Running),
     Launched = case Outcome of
                    ok -> receive {ern_tests, Told} -> {told, Told, Outside} end;
-                   Ended -> {ended, Ended, Carried, Outside}
+                   Ended -> ended_after_told(Ended, Carried, Outside)
                end,
     %% report §11.8: a signal the launch took ends the job at its end, by
     %% the signal, also where it cut short an end begun otherwise, whose
@@ -2301,6 +2309,22 @@ cases_launch(Cases, Entry, Site, Init, ErrorDevice, Node) ->
         none -> Launched;
         Signal -> {ended, {signal, Signal}, Carried, Outside}
     end.
+
+%% Report §11.2, §11.8, §6.3: a launch whose entry process told what its
+%% cases came to and then faulted, a fault that stood in its mailbox as it
+%% returned among them, an initializer's wrap's: what it told stands, and
+%% its fault, reported as `ern run` reports it, counts outside a case
+%% (reported/4). The runner is this process, and the entry process's word
+%% comes before its end, so it is here once the launch has ended
+%% (ern_rt:run_main/3). Any other end is the launch's outcome.
+ended_after_told({fault, _, _} = Ended, Carried, Outside) ->
+    receive
+        {ern_tests, Told} -> {told, Told, Outside}
+    after 0 ->
+        {ended, Ended, Carried, Outside}
+    end;
+ended_after_told(Ended, Carried, Outside) ->
+    {ended, Ended, Carried, Outside}.
 
 %% Report §11.2, §11.8: a fault reported as `ern run` reports it, beside a
 %% case's line, and counted as a fault outside a case, but where the

@@ -2697,6 +2697,31 @@ nearest_name_help_test() ->
                    " library's\n">>]],
     ?assertEqual(nomatch, binary:match(HiddenSaid, <<"nearest">>)).
 
+%% report §5.6, §4.2, §11.5: a fill's namespace whose first segment is
+%% found nowhere, every field given beside it, is refused as a qualified
+%% name's is, by naming the module; one that names a module of the tree, a
+%% type it exports or a type of the module's own builds
+fill_namespace_found_nowhere_test() ->
+    Dir = tmp(),
+    Ops = "type Rank = Rank(Int) derives compare\n"
+          "type Ops = Ops(compare : (Int, Int) -> Ordering)\n"
+          "type RankOps = RankOps(compare : (Rank, Rank) -> Ordering)\n",
+    write(Dir, "src/geo.ern", "export type Point = Point(x : Int)\n"),
+    write(Dir, "src/main.ern", Ops ++ "fn f() : Ops = Ops(..Nope, =compare)\n"
+                                      "export fn main() : Unit = Unit\n"),
+    Build = ["build", "--build-root", Dir ++ "/build", Dir ++ "/src"],
+    ?assertMatch({_, 1, {_, _}},
+                 said_holding(Build, <<"main.ern:4:22: no module Nope under the source root or"
+                                       " on the load path\n">>)),
+    write(Dir, "src/main.ern", Ops ++ "fn f() : Ops = Ops(..Geo, =compare)\n"
+                                      "fn g() : Ops = Ops(..Geo.Point, =compare)\n"
+                                      "fn h() : RankOps = RankOps(..Rank, =compare)\n"
+                                      "export fn main() : Unit = {\n"
+                                      "    let _ = #(f(), g(), h());\n"
+                                      "    Unit\n"
+                                      "}\n"),
+    ?assertMatch({0, _}, said(Build)).
+
 %% report §11.5, §4.2: a first segment found nowhere is helped with the
 %% nearest of the namespaces a qualified name may begin with there, the
 %% standard library's and the modules beside the writer's, `Address` for
@@ -3773,6 +3798,40 @@ test_returns_with_a_fault_standing_test() ->
     {Errors, Status} = standard_error_of(["test", filename:join(Dir, "own.erc")]),
     ?assertEqual({1, <<>>}, {Status, unicode:characters_to_binary(Errors)}),
     ?assertEqual(<<"own: faulted: standing\n    Own.own:3\n1 case, 1 failed\n">>, captured()).
+
+%% report §11.2, §11.8, §6.3: a fault an initializer leaves standing in the
+%% entry process is met as the tests' entry returns, after every case has
+%% run: it is reported as `ern run` reports it and counts as a fault outside
+%% a case, the doc examples run after the tests, and the job writes its
+%% count last and exits 1. Each example's program meets the same fault as
+%% its entry returns, after its case has passed, and counts it so. The
+%% fault is one in an adapted address's function (§6.5), applied in the
+%% sender, which stands in its mailbox once its `send` returns. Written
+%% before the code, on which it failed: the job wrote the tests' fault and
+%% no count, ran no example and exited 1
+initializer_fault_standing_counted_test() ->
+    Dir = tmp(),
+    File = write(Dir, "ini.ern",
+                 "/// The number given.\n"
+                 "///\n"
+                 "/// ```ernest\n"
+                 "/// Ini.id(3)\n"
+                 "/// // => 3\n"
+                 "/// ```\n"
+                 "export fn id(n : Int) : Int = n\n"
+                 "\n"
+                 "let standing : Unit =\n"
+                 "    send(adapted(self(), fn(n : Int) = fault(\"standing\")), 1)\n"
+                 "\n"
+                 "let same = Test.Case(name = \"same\", run = fn() = Test.equal(id(1), 1))\n"),
+    ?assertEqual(0, ern(["build", "--source-root", Dir, File])),
+    {Status, Output, Errors} = streams_of(["test", filename:join(Dir, "ini.erc")]),
+    ?assertEqual({1, <<"same: passed\n"
+                       "Ini.id example 1: passed\n"
+                       "2 cases, 0 failed, 2 faults outside a case\n">>,
+                  <<"Ini.$tests faulted: standing\n"
+                    "Ini.id example 1 faulted: standing\n">>},
+                 {Status, Output, untraced(Errors)}).
 
 %% report §11.2, §11.8, Appendix E.24: under `ern test` a service binding
 %% starts its service as under `ern run`, which a test calls; a fault of a

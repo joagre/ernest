@@ -253,10 +253,25 @@ rewritten_base(Base, Resolved, Acc) ->
 %% a value, a type or a constructor, or a fill's namespace. A type or a
 %% constructor of the module's own namespace that the module does not
 %% declare is left to the checker, which refuses it as unknown (§11.5).
+%% Report §4.2, §5.6: a fill's namespace that is a type of the module's
+%% own, written qualified, is refused as the type so written is, where no
+%% module of the type's name stands; one that stands is held to the
+%% namespace's shortest form.
 named(_Kind, _Span, [], _Name, _Resolved, Acc) ->
     {[], Acc};
 named(_Kind, _Span, ['Prelude' | _] = Written, _Name, _Resolved, Acc) ->
     {Written, Acc};
+named(fill, Span, [_, _ | _] = Written, [], {OwnNamespace, Qualifiers, Declared}, Acc) ->
+    Plain = lists:last(Written),
+    {Namespace, Shortest} = Found = maps:get(Written, Qualifiers),
+    case Shortest =:= none andalso lists:droplast(Namespace) =:= OwnNamespace
+         andalso sets:is_element({type, Plain}, Declared) of
+        true ->
+            {Namespace,
+             [written_plain(Span, lists:droplast(Written), OwnNamespace, [Plain]) | Acc]};
+        false ->
+            held_to_shortest(Span, Written, [], Found, Acc)
+    end;
 named(Kind, Span, Written, [Plain] = Name, {OwnNamespace, Qualifiers, Declared}, Acc)
   when Kind =:= type; Kind =:= constructor ->
     case maps:get(Written, Qualifiers) of

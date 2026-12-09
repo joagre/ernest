@@ -15,6 +15,7 @@ Since 2026-11-30 the reports go to OTP one a month, so that no burst of them wea
 | 2027-04-28 | 32, `dialyzer --raw` on a module that names no file |
 | 2027-05-28 | 37, `re:run/3` at PCRE2's heap limit |
 | 2027-06-28 | 38, `uri_string:dissect_query/1` on a decoded `&#` |
+| 2027-07-28 | 39, an fd port on a descriptor it cannot read |
 
 ## 1. `erl_child_setup` prints a line when the emulator ends while a port starts
 
@@ -460,7 +461,7 @@ OTP 29, erts 17.1, ssl 11.7.6, on Linux x86_64.
 
 Filed 2026-11-15 as [erlang/otp#12212](https://github.com/erlang/otp/issues/12212). Answered on 2026-11-16: the two waits come of "a very old work around", and OTP will look at whether it can be removed. The answer was acknowledged with a thumbs-up on 2026-11-17. Answered again on 2026-11-18: the workaround is needed on no supported platform, and OTP proposes [#12237](https://github.com/erlang/otp/pull/12237), against `maint` and open on 2026-11-26, by which a close no longer waits for the peer's close, the alert's wait takes the time `close/2` is given and `close/1` 5000 ms, and `alert_timeout` defaults to 0. That answer was acknowledged with a thumbs-up on 2026-11-22.
 
-A comment of 2026-11-28 gives #12237 a second symptom of the alert's wait, a call to a connection whose handshake failed held 5,000 ms, gone with `alert_timeout` 0, which Ernest sets since that day (the log's *The Host's Wait After Its Alert Goes*), and says that the setting leaves this report's two waits as they are: its reproduction still printed 10002 ms.
+A comment of 2026-11-28 gives #12237 a second symptom of the alert's wait, a call to a connection whose handshake failed held 5,000 ms, gone with `alert_timeout` 0, which Ernest set from that day (the log's *The Host's Wait After Its Alert Goes*) until 2026-12-09, when the setting was found to reach no connection over the runtime's own transport (the log's *The Report States What the Code Does, Built*), and says that the setting leaves this report's two waits as they are: its reproduction still printed 10002 ms.
 
 Found on 2026-11-01, building TLS in `Tcp` (the log's *TLS in `Tcp` and a Terminal in `Os`*), and measured on 2026-11-02; `src/runtime/ern_tcp.erl`'s `close_socket/3` hands a socket over TLS to its closer, and Appendix E.18 states the host's bound, up to 5 seconds past the one it states for a plain socket, since the runtime's transport under `ssl`, `src/runtime/ern_tls_transport.erl`, takes the close off its wait for the peer's close.
 
@@ -2366,3 +2367,42 @@ a=%26%23%3B -> [{"a",[0]}]
 **Affected versions**
 
 OTP 29.1.3, erts 17.1.2, stdlib 8.1.2, on Linux x86_64.
+
+## 39. An fd port on a descriptor that cannot be read sends nothing
+
+Not filed. Found on 2026-11-20 (the log's *A Node's End Waits for No Send*), and reproduced with OTP alone on 2026-12-09 by item 251's reading, the log's *The Report States What the Code Does, Built*. In Ernest, `Io.readLine()` and `Io.read()` wait without end where standard input is a directory or a descriptor open for writing alone, which report §12.1 states; `src/runtime/ern_rt.erl`'s `open_input/0` says so.
+
+**Title:** An {fd, 0, 1} port on a directory or a write-only descriptor sends no data, no eof and no exit
+
+**Describe the bug**
+
+`open_port({fd, 0, 1}, [in, binary, eof, stream])` on a standard input that is a directory, or a descriptor open for writing only, never sends the owner a message: no data, no `eof`, and no exit with the read's error, `eisdir` or `ebadf`. The port stays open and connected. A closed descriptor and an empty file each give `eof` at once. A program that reads its standard input this way waits without end where a read of the descriptor fails, and cannot tell the wait from an input that has not come yet.
+
+**To Reproduce**
+
+```sh
+probe='P = erlang:open_port({fd, 0, 1}, [in, binary, eof, stream]),
+       R = receive M -> M after 5000 -> no_message_in_5000_ms end,
+       io:format("~p ~p~n", [R, erlang:port_info(P, connected)]), halt().'
+erl -noinput -eval "$probe" < /tmp         # a directory
+erl -noinput -eval "$probe" 0>/dev/null    # open for writing only
+erl -noinput -eval "$probe" 0<&-           # closed
+erl -noinput -eval "$probe" < /dev/null    # empty
+```
+
+It prints:
+
+```
+no_message_in_5000_ms {connected,<0.10.0>}
+no_message_in_5000_ms {connected,<0.10.0>}
+{#Port<0.3>,eof} {connected,<0.10.0>}
+{#Port<0.3>,eof} {connected,<0.10.0>}
+```
+
+**Expected behavior**
+
+The port exits with the read's error, `{posix, eisdir}` and `{posix, ebadf}`, or sends `eof`, so that the owner learns that no input will come.
+
+**Affected versions**
+
+OTP 29.1.3, erts 17.1.2, on Linux x86_64.

@@ -25,7 +25,9 @@
 -define(LONG_WAIT, 100).
 
 %% Report Appendix E.18: the host's own wait after a fatal alert of its own
-%% over TLS, its `alert_timeout` unset, which the runtime sets to 0.
+%% over TLS, its `alert_timeout` unset, which its clause for a connection
+%% over gen_tcp alone makes, and so none over the runtime's transport
+%% (ern_tls_transport).
 -define(ALERT_WAIT, 5000).
 
 %% Report Appendix E.18: the most one read answers over TCP, the host's
@@ -479,6 +481,50 @@ close_listener_answers_a_taken_connection_test() ->
     ?assertEqual({ok, true, 'Returned', 'Unit'}, ern_waits:wait(held)),
     ?assertEqual('Right', ern_waits:wait(accepted)),
     ?assertEqual({'Right', <<"x">>}, ern_waits:wait(read)).
+
+%% Appendix E.18: an accept whose worker has taken a connection as its
+%% listener is killed answers `Left(Closed)`, as one the kill finds waiting
+%% does, and the socket the worker opens for it ends and closes the
+%% connection, while the accept's caller lives on. The worker is held as the
+%% socket it opens is adopted, the reaper held, until the listener has
+%% ended. A regression test: the socket lived on, owned by the caller, with
+%% no address that reached it, and its far end's connection open
+killed_listener_closes_a_taken_connection_test() ->
+    Self = self(),
+    ok = ern_rt:run_main(
+           fun() ->
+               {'Right', Listener} = listen(0),
+               {'Right', Port} = port(Listener),
+               Pid = ern_rt:process_of(Listener),
+               EntryProcess = self(),
+               Acceptor = ern_rt:spawn(fun() ->
+                                           receive go -> ok end,
+                                           EntryProcess ! {accepted, accept_forever(Listener)},
+                                           receive done -> ok end
+                                       end, <<"acceptor">>),
+               AcceptorPid = ern_rt:process_of(Acceptor),
+               Reaper = ern_rt:launch_reaper(),
+               erlang:trace(Pid, true, [procs]),
+               true = erlang:suspend_process(Reaper),
+               AcceptorPid ! go,
+               Worker = spawned(Pid),
+               erlang:trace(Worker, true, [procs]),
+               {ok, Client} = gen_tcp:connect("127.0.0.1", Port, [binary, {active, false}]),
+               Socket = spawned(Worker),
+               %% the worker has taken the connection, and waits as the reaper
+               %% adopts the socket it opens
+               ok = waiting_in(Worker, ern_rt),
+               ok = ended_by(Listener, fun() -> ern_rt:kill(Pid) end),
+               Accepted = receive {accepted, A} -> A end,
+               MonitorRef = erlang:monitor(process, Socket),
+               true = erlang:resume_process(Reaper),
+               receive {'DOWN', MonitorRef, process, Socket, _} -> ok end,
+               Read = gen_tcp:recv(Client, 0, 5000),
+               Self ! {killed, {Accepted, Read, erlang:is_process_alive(AcceptorPid)}},
+               AcceptorPid ! done,
+               gen_tcp:close(Client)
+           end, <<"main">>, ern_helpers:quiet()),
+    ?assertEqual({{'Left', 'Closed'}, {error, closed}, true}, ern_waits:wait(killed)).
 
 %% Appendix E.18: an `acceptForever` a killed listener holds waiting
 %% answers `Left(Closed)`, as an `accept` does, and its caller runs on.

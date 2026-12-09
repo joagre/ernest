@@ -340,7 +340,7 @@ fn upperDigit(value : Int) : Int =
 ///
 /// Faults where `parse` does not read the text back as `reference`, with the
 /// cause `the reference has no text`. Those are the references RFC 3986 writes
-/// no text for. Such a reference has a path that begins `//` and no authority,
+/// no text for, among them one with a path that begins `//` and no authority,
 /// a `:` in its first segment and no scheme, a path neither empty nor beginning
 /// `/` beside an authority, or a component that holds a later component's
 /// delimiter.

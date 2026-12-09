@@ -1059,8 +1059,8 @@ fn spanText(chars : List(Char)) : String =
     }
 
 // Emphasis is one `*` or `_`, strong emphasis two, around text that does
-// not begin or end with a space; `_` inside a word is text. A run with no
-// closing one, and a run of three or more, is text.
+// not begin or end with a space or a tab; `_` inside a word is text. A run
+// with no closing one, and a run of three or more, is text.
 fn emphasis(mark : Char, chars : List(Char), pending : List(Char)) : List(Inline) = {
     let #(run, rest) = List.splitWhile(chars, fn(char) = char == mark);
     let size = List.size(run);
@@ -1068,7 +1068,7 @@ fn emphasis(mark : Char, chars : List(Char), pending : List(Char)) : List(Inline
     // before the run
     let intraword = mark == '_' && startsWord(pending);
     let opens = match rest {
-        char :: _ -> char != ' ' && char != '\n'
+        char :: _ -> isEmphasisEdge(char)
       | [] -> false
     };
     if size > 2 || intraword || !opens then
@@ -1085,8 +1085,8 @@ fn emphasis(mark : Char, chars : List(Char), pending : List(Char)) : List(Inline
 }
 
 // The text up to a run of exactly that many marks that follows a
-// character other than a space; a code span is passed over whole, so a
-// mark inside it closes nothing.
+// character other than a space or a tab; a code span is passed over whole,
+// so a mark inside it closes nothing.
 fn closingRun(chars : List(Char),
               mark : Char,
               size : Int,
@@ -1108,7 +1108,7 @@ fn closingRun(chars : List(Char),
       | char :: _ when char == mark -> {
             let #(run, rest) = List.splitWhile(chars, fn(next) = next == mark);
             let afterText = match acc {
-                previous :: _ -> previous != ' ' && previous != '\n'
+                previous :: _ -> isEmphasisEdge(previous)
               | [] -> fault("the opening run is followed by a character that is no mark")
             };
             let intraword = mark == '_' && startsWord(rest);
@@ -1120,6 +1120,12 @@ fn closingRun(chars : List(Char),
       | char :: rest ->
             closingRun(rest, mark, size, char :: acc)
     }
+
+// Report Appendix G.2: whether the character may stand at emphasis's edge,
+// the first inside its opening run or the last inside its closing one: one
+// other than a space or a tab, a line's end being read as a space.
+fn isEmphasisEdge(char : Char) : Bool =
+    !isSpaceOrTab(char) && char != '\n'
 
 fn isWordChar(char : Char) : Bool =
     Char.isAlpha(char) || Char.isDigit(char)
@@ -2165,6 +2171,18 @@ let intraword =
 let unmatched =
     Test.Case(name = "a mark that nothing closes is text",
               run = fn() = inlinesAre("a * b and *c", [Text("a * b and *c")]))
+
+// report Appendix G.2: a mark opens before a character other than a space
+// or a tab and closes after one, so a mark beside a tab is text and the tab
+// is kept. A regression test: a mark opened before a tab and closed after
+// one, `x *\ta* y` emphasis whose tab was lost and `x _\t_ y` an empty one
+let tabBesideMark =
+    Test.Case(name = "a mark before a tab opens nothing, and one after a tab closes nothing",
+              run = fn() =
+                  Test.equal(List.map(["x *\ta* y", "x _\t_ y", "x *a\t* y"], parse),
+                             [[Paragraph([Text("x *\ta* y")])],
+                              [Paragraph([Text("x _\t_ y")])],
+                              [Paragraph([Text("x *a\t* y")])]]))
 
 // report Appendix G.2
 let links =

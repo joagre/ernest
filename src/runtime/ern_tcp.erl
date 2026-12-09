@@ -152,20 +152,11 @@ serve(Tcp, Ssl) ->
 %% a connect's alike; it is kept should a later start load the
 %% application again, and set with no limit of time, as the start's own
 %% calls are made (the log's *What One Read Answers*).
-%%
-%% Report Appendix E.18: after a fatal alert of its own the host closes a
-%% connection over TLS at once, its ssl's `alert_timeout` set to 0, the
-%% same way. Unset, it has the host's process of the connection read for
-%% 5,000 ms in its `terminate`, and whatever the socket asks of that process
-%% meanwhile waits, which held a close and a kill of a socket whose
-%% handshake had failed for 5 seconds (the log's *The Host's Wait After Its
-%% Alert Goes*).
 with_ssl(started, _, Request) ->
     Request(),
     started;
 with_ssl(unstarted, Reply, Request) ->
     ok = application:set_env(ssl, internal_active_n, 1, [{persistent, true}, {timeout, infinity}]),
-    ok = application:set_env(ssl, alert_timeout, 0, [{persistent, true}, {timeout, infinity}]),
     case application:ensure_all_started(ssl) of
         {ok, _} ->
             with_ssl(started, Reply, Request);
@@ -421,9 +412,10 @@ in_range(Port) ->
 %% The IP address the host's name or address stands for, IPv4's first.
 %% Report Appendix E.18: a host that holds U+0000 names none. A host here
 %% is an address `Tcp.ipAddress` reads, which the host's reader of
-%% addresses reads as it does, or a name, a text that reader takes for no
-%% address, that holds no `:` or `%` and whose last label is not digits
-%% alone: tcp.ern answers any other `Invalid` before it asks.
+%% addresses reads as it does, other than a link-local IPv6 one, or a name,
+%% a text that reader takes for no address, that holds no `:` or `%` and
+%% whose last label is not digits alone: tcp.ern answers any other
+%% `Invalid` before it asks.
 ip_address(Host) ->
     case binary:match(Host, <<0>>) of
         nomatch -> named(unicode:characters_to_list(Host));
@@ -752,9 +744,10 @@ failed(Transport, Error) ->
 %% Report Appendix E.18, §8.6: a kill, a fault, the owner's death and the
 %% program's end end the listener at once, with its host's socket open,
 %% which the host closes as the listener dies, each accept it holds left
-%% unanswered (accept_closed/2), so that its caller meets the listener's
-%% end as a call of it does, `Left(Closed)`, and at the program's end ends
-%% with the program. Report §6.5, §8.4: a fault sent to the listener, which
+%% unanswered and a connection one has taken closed (accept_closed/2,
+%% accept_opened/3), so that its caller meets the listener's end as a call
+%% of it does, `Left(Closed)`, and at the program's end ends with the
+%% program. Report §6.5, §8.4: a fault sent to the listener, which
 %% has no wait of Ernest's, ends it as a kill does, with the fault's end
 %% (ern_rt:fault_ended/1).
 %%
@@ -911,6 +904,8 @@ accept(Tcp, Listener, ssl, Socket, Deadline, Site, Owner, Reply) ->
 
 answer_accept(Listener, Reply, {'Left', 'Closed'}) ->
     accept_closed(Listener, Reply);
+answer_accept(Listener, Reply, {'Right', Socket}) ->
+    accept_opened(Listener, Reply, Socket);
 answer_accept(_, Reply, Answer) ->
     ern_rt:end_source(Reply, Answer).
 
@@ -944,6 +939,22 @@ accept_closed(Listener, Reply) ->
     case erlang:is_process_alive(Listener) of
         true -> ern_rt:end_source(Reply, {'Left', 'Closed'});
         false -> ern_rt:source_end()
+    end.
+
+%% Report Appendix E.18, §6.9: an accept that has opened its socket answers
+%% it where the listener lives, a closing one among them, which lives until
+%% each worker has ended (listener_closed/1). Where the listener's end has
+%% begun, its caller has met that end as accept_closed/2 has it, and the
+%% socket, which its caller owns, would live on with no address that
+%% reaches it: the socket is ended as at its owner's death, closing the
+%% connection, and the accept answers nothing.
+accept_opened(Listener, Reply, Socket) ->
+    case erlang:is_process_alive(Listener) of
+        true ->
+            ern_rt:end_source(Reply, {'Right', Socket});
+        false ->
+            exit(Socket, {ern, killed}),
+            ern_rt:source_end()
     end.
 
 %% The host's next wait towards the deadline, and for a request without a

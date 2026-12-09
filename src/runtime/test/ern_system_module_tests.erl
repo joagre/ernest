@@ -979,20 +979,23 @@ read_and_closed(Listen) ->
 %% a zone, and so does any other that holds `:` or `%`, a zone the host's
 %% reader refuses and the system's resolver reads among them, or whose last
 %% label, the last that is not empty of what its `.` separate, is digits
-%% alone.
+%% alone. So does an IPv6 address in `fe80::/10`, a link-local one,
+%% `fe80::1` and `febf::1` at the two ends of the range, which each host
+%% system refused in its own way, `connectTls` with `Left(Other(text))`.
 %%
 %% No request reaches TCP's process, so neither TLS form reads a
 %% file, and a connect given no time answers `Left(Timeout)` first. An
 %% address `ipAddress` reads, IPv4's and IPv6's, still listens and
 %% connects, and `localhost` is looked up. A text no rule refuses goes
 %% on to TCP's process, which reads the check's file before any lookup, so
-%% no lookup is made. Written with the code
+%% no lookup is made, `fec0::1`, the address after the link-local ones,
+%% among them. Written with the code, and the link-local addresses after it
 tcp_host_read_as_ip_address_test() ->
     Forms = ["127.1", "0177.0.0.1", "0x7f.0.0.1", "2130706433", "127.0.0.010", "0", "+127.0.0.1",
              "127.0.0.+1", "fe80::1%eth0", "::1%1", "::ffff:127.0.0.1%1", "2001:db8::1%0",
              "1::2::3", "127.0.0.1%1", "a:b", "192.0.2.08", "999.1.1.1", "1.2.3.4.5",
-             "127.0.0.1.", "example.1"],
-    Onward = ["127.0.0.1", "::1", "localhost", "1e3", "a.0x1", "example.com", ".", ""],
+             "127.0.0.1.", "example.1", "fe80::1", "febf::1"],
+    Onward = ["127.0.0.1", "::1", "localhost", "1e3", "a.0x1", "example.com", ".", "", "fec0::1"],
     Texts = fun(Hosts) -> ["[\"", lists:join("\", \"", Hosts), "\"]"] end,
     ern_helpers:tmp(
       "ern_tcp_host_",

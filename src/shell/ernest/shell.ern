@@ -61,18 +61,16 @@ export abstract type ShellMsg =
 
 // What the session carries between inputs: the front end's session, the
 // settings `:set` changes, which are ordinary values, whether it colors
-// what it says, read once at the start, the shell's own processes, whose
-// faults are not news, the last hundred faults reported, newest first, the
-// file and line of the startup input that runs, which its refusal and its
-// fault name, how many things have been entered at the prompt, the serial
-// of the last input run, its local half, the address the lines it reads in
-// line mode come to, and whether it is attached to its node from another
-// (report §11.2).
+// what it says, read once at the start, the last hundred faults reported,
+// newest first, the file and line of the startup input that runs, which its
+// refusal and its fault name, how many things have been entered at the
+// prompt, the serial of the last input run, its local half, the address the
+// lines it reads in line mode come to, and whether it is attached to its
+// node from another (report §11.2).
 type State =
     State(session : Session,
           settings : Settings,
           color : Markdown.Output,
-          own : Set(Process),
           faults : List(Process.FaultReport),
           startupLine : Optional(#(String, Int)),
           entered : Int,
@@ -348,7 +346,6 @@ fn session(desk : Desk) : Unit receiving ShellMsg = {
                               shell),
               settings = defaults(),
               =color,
-              own = Set.fromList(ownProcesses),
               faults = [],
               startupLine = None,
               entered = 0,
@@ -1016,21 +1013,18 @@ fn endWithScreen(down : Down) : a =
 
 // Report §11.2: a process that faults is reported with its spawn site and
 // cause, and its trace beneath them, as `ern run` reports it, and kept for
-// `:faults`, unless it is one of the shell's own; one `Test.faults` started
-// is told of to no one (report Appendix E.24). The report goes to the
+// `:faults`; a session's own process, and one `Test.faults` started, is
+// told of to no one (report Appendix E.21, E.24). The report goes to the
 // screen wrapped as the caller says: `Said` where the session says it,
 // `Noted` where a prompt is pending.
 fn reportFault(state : State,
                screen : Address(ScreenMsg),
                report : Process.FaultReport,
-               wrap : (String) -> ScreenMsg) : State =
-    if Set.contains(state.own, report.process) then
-        state
-    else {
-        let text = reportLine(report) <> indentedTrace(report.trace);
-        send(screen, wrap(Style.fault(text, state.color)));
-        State(..state, faults = List.take(report :: state.faults, keptFaults))
-    }
+               wrap : (String) -> ScreenMsg) : State = {
+    let text = reportLine(report) <> indentedTrace(report.trace);
+    send(screen, wrap(Style.fault(text, state.color)));
+    State(..state, faults = List.take(report :: state.faults, keptFaults))
+}
 
 // Report §11.2 *The attached shell*: a reload by another session, said at
 // the prompt as a fault is, wrapped as the caller says: a line for each

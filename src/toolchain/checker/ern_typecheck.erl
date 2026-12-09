@@ -113,7 +113,8 @@
               definition_type, shortest = [], parameters = #{}, let_locals = #{},
               lambda_parameters = [], function, exported = [],
               declared_params = #{}, local_fn_params = #{}, place = none, generalized = #{},
-              aliases = #{}, local_aliases = #{}, alias_bodies = #{}, private_names = #{}}).
+              aliases = #{}, local_aliases = #{}, alias_bodies = #{}, private_names = #{},
+              modules = []}).
 %% aliases: every alias in scope by its qualified name, the module's own,
 %% the session's and those the interfaces given export, an #alias_info{}
 %% (report §3.12); local_aliases: the module's own by their names, as
@@ -123,6 +124,10 @@
 %%
 %% private_names: the names the interfaces given keep private and do not
 %% carry, by which a name of one is refused as private (report §11.5)
+%%
+%% modules: the namespaces of the modules whose interfaces were given, the
+%% standard library's among them, which a fill's namespace names (report
+%% §5.6, named_namespace/3)
 %%
 %% place: report §5.2's place the call being checked stands in, a #place{},
 %% or none (never_returns/4, report §11.5)
@@ -264,8 +269,9 @@
 
 %% A block's local fns as its statements are checked (report §5.4, §3.9):
 %% the placeholder type of each, the local fns each names, those checked,
-%% and those checked but not yet generalized, which wait for the fns they
-%% depend on.
+%% and those checked that have not ended, which wait for the fns they
+%% depend on, each in the order declared with what its end reads: its
+%% #post_check{} and the scope it was checked in, {Name, Post, Scope}.
 -record(local_fns, {placeholders, dependencies, checked = [], waiting = []}).
 
 %% A fill, `Ops(..OrderedSet)`, as its construction's fields are checked
@@ -398,7 +404,7 @@ checked(Namespace, Declarations, Interfaces, SessionScope, Prelude, Shortest, Fo
         Env1 = Declared#env{unconstructed = [maps:get(Name, Declared#env.local_types)
                                              || Name := true <- Unconstructed]},
         TypeState1 = ern_types:set_scope(Namespace, SessionTypes, Shadows, InputNames,
-                                         effect_param_state(Env1)),
+                                         param_state(Env1)),
         Env2 = mark_abstract(Declarations, Env1#env{type_state = TypeState1}),
         %% report §4.4: `derives equality` that can give no module equality
         derived_equality(Declarations, Unconstructed, Env2),
@@ -819,7 +825,7 @@ type_state(#env{type_state = TypeState}) -> TypeState.
 %% §3.9), so a variable found only in one prints as an effect variable does.
 -spec scope_state([#interface{}], env()) -> ern_types:type_state().
 scope_state(Interfaces, PreludeEnv) ->
-    effect_param_state(lists:foldl(fun add_interface/2, PreludeEnv, Interfaces)).
+    param_state(lists:foldl(fun add_interface/2, PreludeEnv, Interfaces)).
 
 -spec set_type_state(ern_types:type_state(), env()) -> env().
 set_type_state(TypeState, Env) -> Env#env{type_state = TypeState}.
@@ -886,7 +892,7 @@ prelude_env() ->
     Env2 = lists:foldl(AddBuiltin, Env1, ern_prelude:builtin_types()),
     {ok, Declarations} = ern_parser:parse_string(ern_prelude:declared_types()),
     {Env3, [], #{}} = declare_types(Declarations, Env2),
-    Env4 = Env3#env{type_state = effect_param_state(Env3)},
+    Env4 = Env3#env{type_state = param_state(Env3)},
     Env5 = lists:foldl(fun({QualifiedName, Text, _Params, _Doc}, Acc) ->
                            {Scheme, Acc1} = prelude_scheme(Text, Acc),
                            Acc1#env{globals = maps:put(QualifiedName, Scheme, Acc1#env.globals)}
@@ -928,8 +934,8 @@ seeded(Interfaces, Env) ->
 %% and its constructors are its alone: the session lets one go as no name
 %% reaches it any more.
 -spec without_interface(#interface{}, env()) -> env().
-without_interface(#interface{types = InterfaceTypes, values = Values, lets = Lets,
-                             private_types = PrivateTypes, back_end = BackEnd,
+without_interface(#interface{namespace = Namespace, types = InterfaceTypes, values = Values,
+                             lets = Lets, private_types = PrivateTypes, back_end = BackEnd,
                              private_values = PrivateValues, aliases = Aliases,
                              private_names = PrivateNames},
                   #env{types = Types, globals = Globals, constructors = Constructors} = Env) ->
@@ -947,7 +953,8 @@ without_interface(#interface{types = InterfaceTypes, values = Values, lets = Let
             private_names = maps:without(maps:keys(PrivateNames), Env#env.private_names),
             declared_params = maps:without(Names, Env#env.declared_params),
             back_end = maps:without(Names ++ maps:keys(BackEnd), Env#env.back_end),
-            lets = maps:without(Names ++ Lets, Env#env.lets)}.
+            lets = maps:without(Names ++ Lets, Env#env.lets),
+            modules = lists:delete(Namespace, Env#env.modules)}.
 
 %% Report §11.1: every type the interfaces given name, in a value's scheme
 %% or a constructor's, has a declaration among them or the prelude's, or is
@@ -1039,7 +1046,8 @@ add_interface(#interface{namespace = Namespace, types = InterfaceTypes, values =
             %% module given, a reload's version among them, holds no fact
             %% it held before that the interface does not carry now
             back_end = maps:merge(maps:without(maps:keys(Values), Env#env.back_end),
-                                  honored(Namespace, BackEnd, Env))}.
+                                  honored(Namespace, BackEnd, Env)),
+            modules = [Namespace | lists:delete(Namespace, Env#env.modules)]}.
 
 %% Report §11.1, §4.2: an interface's back-end facts, with their shims
 %% where it is the standard library's, a namespace no other module may
@@ -1859,12 +1867,21 @@ group_arity(Diagnostic, _TypeDeclaration, _Groups, _Env) ->
 
 %% Report §3.9: a type argument is a value position where its parameter
 %% occurs in a value position of the type's fields, or in no field at all;
-%% one of a built-in or foreign type always is. The type state is given the
-%% types that have a parameter that is not.
-effect_param_state(#env{types = Types, type_state = TypeState}) ->
+%% one of a built-in or foreign type always is. Report §3.10: a declared
+%% type holds an argument whose parameter its fields hold, read as a value
+%% position is, an abstract type of another module through the fields its
+%% interface carries, and the private types they name (§11.1); `m` of
+%% `Peer.Service(m)` it does not. The type state is given the types that
+%% have a parameter that is not a value position, and those with one that
+%% is not held.
+param_state(#env{types = Types, private_types = PrivateTypes, type_state = TypeState}) ->
     IsValue = param_occurrences(Types, fun in_value/3, fun in_no_field/1),
-    HasEffectParam = fun(_, TypeIsValue) -> lists:member(false, TypeIsValue) end,
-    ern_types:set_effect_params(maps:filter(HasEffectParam, IsValue), TypeState).
+    IsHeld = param_occurrences(maps:merge(PrivateTypes, Types), fun in_value/3,
+                               fun(#type_info{params = Params}) -> [false || _ <- Params] end),
+    HasFalse = fun(_, Flags) -> lists:member(false, Flags) end,
+    ern_types:set_held_params(maps:filter(HasFalse, IsHeld),
+                              ern_types:set_effect_params(maps:filter(HasFalse, IsValue),
+                                                          TypeState)).
 
 %% For each declared type with parameters, whether each parameter occurs in
 %% its fields as Occurs says, or holds from the start as Given says. A
@@ -5059,6 +5076,9 @@ filled(#e_constructor{span = Span, name = Name,
                   end, FieldSets),
     Given = [Field || #field_set{name = Field} <- FieldSets],
     Missing = [Field || Field <- Names, not lists:member(Field, Given)],
+    %% report §5.6, §4.2: a namespace no field is filled from is resolved
+    %% all the same; one a field is filled from is resolved by its field
+    Missing =/= [] orelse named_namespace(BaseSpan, Namespace, Env),
     {Filled, Env1} = lists:mapfoldl(fun(Field, Acc) ->
                                         fill_field(BaseSpan, {Written, WrittenBase}, Namespace,
                                                    Field, Acc)
@@ -5067,6 +5087,33 @@ filled(#e_constructor{span = Span, name = Name,
                 FieldSets ++ Filled, #fill{written = Written, base = WrittenBase,
                                            namespace = Namespace, filled = Missing,
                                            binder = Binder}, Env1).
+
+%% Report §5.6, §4.2: a fill's namespace names a module or a type: the
+%% module's own, the prelude's, a module whose interface was given, or a
+%% type in scope. One that names neither is refused as the type of its
+%% name is, `unknown type Nope`, and as private or under `Ernest` where
+%% such a type is; its whole namespace is the one the shell offers to load,
+%% and the build names its first segment found nowhere as no module
+%% (ern_build:found_nowhere/4, §11.5).
+named_namespace(Span, Namespace, #env{namespace = Own, modules = Modules, types = Types} = Env) ->
+    case Namespace =:= Own orelse Namespace =:= ['Prelude'] orelse lists:member(Namespace, Modules)
+         orelse is_map_key(Namespace, Types) of
+        true -> true;
+        false -> named_type_namespace(Span, Namespace, Env)
+    end.
+
+named_type_namespace(Span, [Name] = Namespace, Env) ->
+    own_type_name(Name, Env) =/= error
+        orelse throw({type_error, #diagnostic{span = ern_diagnostic:span(Span),
+                                               message = "unknown type " ++ atom_to_list(Name),
+                                               unknown_namespace = Namespace}});
+named_type_namespace(Span, Namespace, Env) ->
+    try lookup_type_name(Span, lists:droplast(Namespace), lists:last(Namespace), Env) of
+        _ -> true
+    catch
+        throw:{type_error, #diagnostic{unknown_namespace = [_ | _]} = Diagnostic} ->
+            throw({type_error, Diagnostic#diagnostic{unknown_namespace = Namespace}})
+    end.
 
 %% A field filled from the namespace, which must declare its name; one
 %% under `Ernest` is refused as the toolchain's own (report §4.2). Report
@@ -8086,16 +8133,17 @@ left_to_string(Text, Left, LeftType, RightType, #env{type_state = TypeState} = E
             end
     end.
 
-%% Report §3.10: == on a type variable records the restriction, and the
-%% comparison as where it was needed, so that a later use that makes the
-%% type one without equality is reported here; on a concrete type without
-%% equality it is an error now.
+%% Report §3.10: == on a type that holds variables records the restriction
+%% on each it holds and on no other (ern_types:equality_variables/2), and
+%% the comparison as where it was needed, so that a later use that makes
+%% the type one without equality is reported here; on a concrete type
+%% without equality it is an error now.
 restrict_equality(Span, Type, Env) ->
     TypeState = Env#env.type_state,
     Substituted = ern_types:substitute(Type, TypeState),
     case lacks_equality(Substituted, Env) of
         false ->
-            Variables = ern_types:free_variables(Substituted, TypeState),
+            Variables = ern_types:equality_variables(Substituted, TypeState),
             TypeState1 = lists:foldl(fun(Id, Acc) ->
                                          ern_types:add_restriction({tvar, Id}, equality, Acc)
                                      end, TypeState, Variables),
@@ -8408,11 +8456,13 @@ check_guard(Kind, Guard, Env) ->
 
 %% Report §5.4: local fn names are visible throughout the block, so each
 %% gets a placeholder type up front; its body is checked where it stands,
-%% with the earlier `let`s in scope, and generalized there.
-%% A local fn is generalized only once every later local fn it references,
-%% transitively, has been checked; until then it is monomorphic, as any
-%% recursive reference is. Generalizing earlier would close its scheme over
-%% variables the later fn still has to pin.
+%% with the earlier `let`s in scope.
+%% A local fn ends, and is generalized, only once every later local fn it
+%% references, transitively, has been checked; until then it is
+%% monomorphic, as any recursive reference is. Ending earlier would read
+%% its types, and close its scheme, over variables the later fn still has
+%% to pin. Report §3.9, §6.2: the fns that end at one statement end
+%% together, as a top-level group does (release/3).
 infer_block(Statements, Span, Expect, Env) ->
     Fns = [Statement || #fn_declaration{} = Statement <- Statements],
     FnNames = [Name || #fn_declaration{name = Name} <- Fns],
@@ -8487,11 +8537,31 @@ transitive_dependencies([Name | Names], Dependencies, Acc) ->
                                     [Name | Acc])
     end.
 
-%% Generalize every waiting fn whose dependencies are all checked.
+%% Report §3.9, §6.2, §4.9: every waiting fn whose dependencies are all
+%% checked ends, together, as a top-level group does: each one's post
+%% checks in the order declared, in the scope it was checked in, its spawns'
+%% mailbox types fixed, its operators resolved and its requirements
+%% supplied, its declaration in Statements, the block's so far, taking the
+%% place of the one checked; then each is generalized.
 release(Env, #local_fns{waiting = Waiting, placeholders = Placeholders,
-                        checked = Checked} = Local) ->
-    Ready = [Name || Name <- Waiting, (transitive_dependencies(Name, Local) -- Checked) =:= []],
-    Generalize = fun(Name, Acc) ->
+                        checked = Checked} = Local, Statements) ->
+    {Ready, Still} = lists:partition(fun({Name, _, _}) ->
+                                         (transitive_dependencies(Name, Local) -- Checked) =:= []
+                                     end, Waiting),
+    End = fun({Name, Post, Scope}, {StatementsAcc, EnvAcc}) ->
+              IsIt = fun(#fn_declaration{name = Declared}) -> Declared =:= Name;
+                        (_) -> false
+                     end,
+              {Before, [Declaration | After]} = lists:splitwith(fun(Statement) ->
+                                                                    not IsIt(Statement)
+                                                                end, StatementsAcc),
+              {Ended, Posted} = post_checks(Declaration, Post, restored_scope(Scope, EnvAcc)),
+              {Before ++ [Ended | After], restored_scope(EnvAcc, Posted)}
+          end,
+    Entered = Env#env{type_state = ern_types:enter(Env#env.type_state)},
+    {Statements1, EndedEnv} = lists:foldl(End, {Statements, Entered}, Ready),
+    Left = EndedEnv#env{type_state = ern_types:leave(EndedEnv#env.type_state)},
+    Generalize = fun({Name, _, _}, Acc) ->
                      {Generalized, TypeState} =
                          ern_types:generalize(maps:get(Name, Placeholders), Acc#env.type_state),
                      Scheme = with_requirement(Generalized, maps:get(Name, Acc#env.locals),
@@ -8504,8 +8574,7 @@ release(Env, #local_fns{waiting = Waiting, placeholders = Placeholders,
                              generalized = maps:put(Name, Scheme, Acc#env.generalized),
                              inferring = lists:delete({local, Name}, Acc#env.inferring)}
                  end,
-    Env1 = lists:foldl(Generalize, Env, Ready),
-    {Env1, Local#local_fns{waiting = Waiting -- Ready}}.
+    {lists:foldl(Generalize, Left, Ready), Local#local_fns{waiting = Still}, Statements1}.
 
 %% A block ends with an expression, which the parser ensures (report §5.4).
 infer_statements([Last], _Span, Expect, Env, _Local, Acc) ->
@@ -8525,12 +8594,11 @@ infer_statements([#fn_declaration{name = Name} = Declaration | Rest], Span, Expe
     Placeholder = maps:get(Name, Local#local_fns.placeholders),
     Env1 = Env#env{type_state = ern_types:enter(Env#env.type_state)},
     {Checked, Post, CheckedEnv} = check_value(Declaration, Placeholder, Env1),
-    {TypedDeclaration, Env2} = post_checks(Checked, Post, CheckedEnv),
-    Env3 = Env2#env{type_state = ern_types:leave(Env2#env.type_state)},
+    Env2 = CheckedEnv#env{type_state = ern_types:leave(CheckedEnv#env.type_state)},
     Local1 = Local#local_fns{checked = [Name | Local#local_fns.checked],
-                             waiting = [Name | Local#local_fns.waiting]},
-    {Env4, Local2} = release(Env3, Local1),
-    infer_statements(Rest, Span, Expect, Env4, Local2, [TypedDeclaration | Acc]);
+                             waiting = Local#local_fns.waiting ++ [{Name, Post, Env2}]},
+    {Env3, Local2, Acc1} = release(Env2, Local1, [Checked | Acc]),
+    infer_statements(Rest, Span, Expect, Env3, Local2, Acc1);
 infer_statements([#binding{operator = '='} = Binding | Rest], Span, Expect, Env, Local, Acc) ->
     Continue = fun(Next, Typed) ->
                    infer_statements(Rest, Span, Expect, Next, Local, Typed ++ Acc)
@@ -8573,7 +8641,12 @@ infer_statements([#binding{span = BindingSpan, pattern = Pattern, annotation = A
     Bound = bound_names(Pattern),
     Env3 = known_bind_arrow(BindingSpan, Spans, Bound, ExprType, PatternType, Annotated),
     Env4 = bind_locals(Bindings, Env3),
-    {TypedRest, RestType, Env5} = infer_statements(Rest, Span, Expect, Env4, Local, []),
+    %% the rest goes on with the block's statements so far, so that a local
+    %% fn's end there replaces the declaration of one before the `<-` that
+    %% ends with it (release/3)
+    TypedBinding = Binding#binding{pattern = TypedPattern, expr = TypedExpr},
+    {Typed, RestType, Env5} = infer_statements(Rest, Span, Expect, Env4, Local,
+                                               [TypedBinding | Acc]),
     %% report §11.5: what fixed the block's type, the annotation that did,
     %% or else the block's last expression
     Fixed = case Expect of
@@ -8584,9 +8657,7 @@ infer_statements([#binding{span = BindingSpan, pattern = Pattern, annotation = A
                                     pattern_type = PatternType, rest_type = RestType,
                                     fixed = Fixed, bound = Bound,
                                     local = annotatable(TypedExpr, Env)},
-    Env6 = Env5#env{deferred = [Deferred | Env5#env.deferred]},
-    TypedBinding = Binding#binding{pattern = TypedPattern, expr = TypedExpr},
-    {lists:reverse(Acc) ++ [TypedBinding | TypedRest], RestType, Env6};
+    {Typed, RestType, Env5#env{deferred = [Deferred | Env5#env.deferred]}};
 infer_statements([Expr | Rest], Span, Expect, Env, Local, Acc) ->
     %% report §11.5: a statement binds nothing, so the rest of its block is
     %% checked after its error too

@@ -2418,10 +2418,11 @@ printed(Type, #emit_context{unit = #unit{link = #link{printing = Printing}} = Un
 %% written in place, its fault raised at Source (§7.3, Appendix E.21), and
 %% the prelude's Unit's takes the host's `ok`, which the host's functions
 %% answer for nothing, at the return's top alone; a value that holds no
-%% function, address or Reply to arm and no float to make the language's,
-%% a String's among them, is checked alone (ern_boundary:check/3); a type
-%% variable a parameter names matches any value, and is not checked. The
-%% cause names the host's term that fails (ern_boundary:returned_cause/3).
+%% function, address, Reply or `Process` to arm and no float to make the
+%% language's, a String's among them, is checked alone
+%% (ern_boundary:check/3); a type variable a parameter names matches any
+%% value, and is not checked. The cause names the host's term that fails
+%% (ern_boundary:returned_cause/3).
 check_form(Source, Type, Form, Cause, Context) ->
     Text = string_binary(Cause),
     case descriptor(Type, Context) of
@@ -2470,10 +2471,11 @@ word_test(bool) -> is_boolean;
 word_test(bytes) -> is_binary;
 word_test(float) -> is_float.
 
-%% Whether a descriptor holds no function, no address, no Reply and no
-%% float, as ern_boundary reads one: a checked value of it is the value
-%% itself.
+%% Whether a descriptor holds no function, no address, no Reply, no
+%% `Process` and no float, as ern_boundary reads one: a checked value of it
+%% is the value itself, and a `Process` may be a check's (§8.4).
 is_plain(float) -> false;
+is_plain(process) -> false;
 is_plain({address, _, _, _}) -> false;
 is_plain({reply, _, _}) -> false;
 is_plain({function, _, _, _, _, _}) -> false;

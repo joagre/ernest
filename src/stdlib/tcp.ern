@@ -256,7 +256,8 @@ foreign fn callUntilEnded(address : Address(m), request : (Reply(Unit)) -> m) : 
 /// `%`, which no name holds, such as `"::1%1"`, or whose last label is digits
 /// alone, which no name's is: `"192.0.2.08"`, `"999.1.1.1"` and `"1.2.3.4.5"`.
 /// A text's labels are what its `.` separate, and its last label is the last of
-/// them that is not empty.
+/// them that is not empty. An IPv6 address in `fe80::/10`, a link-local one,
+/// answers `Left(Invalid)` too, `"fe80::1"` among them.
 ///
 /// It answers `Left(Invalid)` for a port outside 0 to 65535, a host that holds
 /// U+0000, or an IPv4-mapped address, `"::ffff:a.b.c.d"`. It answers
@@ -286,12 +287,14 @@ export fn listen(host : String, port : Int) : Either(Io.Error, Address(ListenerM
 }
 
 // Report Appendix E.18: whether an opener answers `host` `Left(Invalid)`
-// without a lookup, a text that `ipAddress` does not read and that the
+// without a lookup: a text that `ipAddress` does not read and that the
 // host's own reader of addresses takes for one, that holds `:` or `%` or
 // whose last label is digits alone, which no name holds and a resolver may
-// read as an address, so that the two readings cannot part; any other text
-// `ipAddress` does not read is a name. The cheaper three are asked first,
-// which spares a name the reading by `ipAddress`.
+// read as an address, so that the two readings cannot part, and a
+// link-local IPv6 address, which holds `:` and no zone, and which the host
+// refuses in a way of each system's. Any other text `ipAddress` does not
+// read is a name. The cheaper three are asked first, which spares a name
+// the reading by `ipAddress`.
 //
 // A connect given no time answers `Left(Timeout)` before it asks (E.0
 // shape rule 8), and each opener asks before its request reaches TCP's
@@ -301,7 +304,18 @@ fn isRefusedHost(host : String) : Bool =
     (isLaxAddress(host)
          || List.any(String.toList(host), fn(char) = List.contains([':', '%'], char))
          || hasNumericLastLabel(host))
-        && Optional.isNone(ipAddress(host))
+        && match ipAddress(host) {
+            Some(bytes) -> isLinkLocal(bytes)
+          | None -> true
+        }
+
+// Report Appendix E.18: whether an address's bytes are an IPv6 address in
+// `fe80::/10`, a link-local one, whose first ten bits are `1111111010`.
+fn isLinkLocal(bytes : Bytes) : Bool =
+    match bytes {
+        <<0b1111111010:size(10), _:size(118)>> -> true
+      | _ -> false
+    }
 
 // Report Appendix E.18: whether the text's last label, the last that is not
 // empty of what its `.` separate, is the digits `0` to `9` alone, which no
@@ -417,7 +431,8 @@ export fn acceptForever(listener : Address(ListenerMsg)) : Either(Io.Error, Addr
 /// addresses takes for one and `ipAddress` does not read, `"127.1"`,
 /// `"0177.0.0.1"` or `"127.0.0.010"`, is not looked up and answers
 /// `Left(Invalid)`. So does one that holds `:` or `%`, `"::1%1"`, or whose last
-/// label is digits alone, `"999.1.1.1"`.
+/// label is digits alone, `"999.1.1.1"`, and so does an IPv6 address in
+/// `fe80::/10`, a link-local one, `"fe80::1"`.
 ///
 /// It answers `Left(Timeout)` where the connection is not made in time, and
 /// closes one made later. It answers `Left(Refused)` where nothing listens
@@ -475,7 +490,8 @@ export fn connect(host : String, port : Int, ms : Int) : Either(Io.Error, Addres
 /// up as a name. A text that the host's own reader of addresses takes for one
 /// and `ipAddress` does not read, `"127.1"`, `"0177.0.0.1"` or `"127.0.0.010"`,
 /// is not looked up and answers `Left(Invalid)`. So does one that holds `:` or
-/// `%`, `"::1%1"`, or whose last label is digits alone, `"999.1.1.1"`.
+/// `%`, `"::1%1"`, or whose last label is digits alone, `"999.1.1.1"`, and so
+/// does an IPv6 address in `fe80::/10`, a link-local one, `"fe80::1"`.
 ///
 /// A renegotiation that a client asks for over TLS 1.2 is refused, so a
 /// connection's parameters are its handshake's over both versions.
@@ -525,7 +541,8 @@ export fn listenTls(host : String,
 /// up as a name. A text that the host's own reader of addresses takes for one
 /// and `ipAddress` does not read, `"127.1"`, `"0177.0.0.1"` or `"127.0.0.010"`,
 /// is not looked up and answers `Left(Invalid)`. So does one that holds `:` or
-/// `%`, `"::1%1"`, or whose last label is digits alone, `"999.1.1.1"`.
+/// `%`, `"::1%1"`, or whose last label is digits alone, `"999.1.1.1"`, and so
+/// does an IPv6 address in `fe80::/10`, a link-local one, `"fe80::1"`.
 ///
 /// ### Examples
 ///

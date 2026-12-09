@@ -519,6 +519,31 @@ load_evaluator_ends_test() ->
     ?assertEqual([<<"Right(Unit)">>, <<"Unknown">>],
                  ran(filename:rootname(Main) ++ ".erc", ["--load-path", Lib])).
 
+%% Appendix E.28, report §6.3, §8.5: a fault that stands in the evaluator's
+%% mailbox once every binding has its value fails the load as a binding's
+%% fault does, at the last binding's site, and nothing is loaded, so that
+%% the same load faults again. The fault is one in an adapted address's
+%% function (§6.5), applied in the sender, which stands in its mailbox once
+%% its `send` returns. Written before the code, on which it failed: the
+%% load answered `Right(Unit)`, and the fault was said nowhere
+load_fault_standing_test() ->
+    Dir = tmp(),
+    Lib = filename:join(Dir, "lib"),
+    write(Lib, "plug/standing.ern",
+          "let standing : Unit = send(adapted(self(), fn(n : Int) = fault(\"standing\")), 1)\n\n"
+          "let later : Int = 1 + List.size([])\n"),
+    built(Lib, "plug/standing.ern"),
+    Main = write(Dir, "main.ern",
+                 "fn shown(path : String) : Unit =\n"
+                 "    Io.println(Io.show(Code.load(Path(path))))\n\n"
+                 "export fn main() : Unit = {\n"
+                 "    shown(\"" ++ Lib ++ "/plug/standing.erc\");\n"
+                 "    shown(\"" ++ Lib ++ "/plug/standing.erc\")\n"
+                 "}\n"),
+    built(Dir, "main.ern"),
+    Refused = <<"Left(Io.Other(\"Plug.Standing.later:3 faulted: standing\"))">>,
+    ?assertEqual([Refused, Refused], ran(filename:rootname(Main) ++ ".erc")).
+
 %% Appendix E.28, report §3.1, §7.4, §8.5: a binding that meets the float
 %% fault in a load's evaluation answers it as §8.5 reports it, with the
 %% binding's line, as the runtime reads it anywhere. A regression test,
