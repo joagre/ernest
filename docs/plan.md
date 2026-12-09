@@ -23,7 +23,7 @@ entry that decided it; how it came to be is the log's.
 ## Where we are
 
 **Ernest 0.13.0 is the last release.** The next is 0.14.0, whose milestone below is built
-but for items 254 to 258, so its release comes after them. Once it is out, each application's session writes its tree with
+but for items 251, 252, 254 to 258 and 260, so its release comes after them. Once it is out, each application's session writes its tree with
 items 242 to 244, as item 245 wrote Ernest's, and releases on 0.14.0, the same day as Ernest's
 release (the log's *Every Tree Written With Items 242 to 244*). Milestone 0.15.0 follows it. Ernest stays at 0.x, with no promise
 of stability, and 1.0 has no date (the log's *Ernest Stays at 0.x*).
@@ -36,7 +36,9 @@ The items stand in the order they are taken (the log's *Milestone 0.14.0's Order
 issue ernest-matrix files stands before the next of them (the log's *Three Lines of
 ernest-matrix's Design Read*). Items 242 to 244 (the log's *Three Changes to Types in
 Milestone 0.14.0*) each open with its proposal under `proposals/`, read against each owner it
-touches, and its sentences take a cold reading. Items 228 to 248, 253 and 259 are built.
+touches, and its sentences take a cold reading. Items 228 to 248, 253 and 259 are built. Items 251, 252, 254 to 258 and 260 joined
+the milestone on 2026-12-09 and stand as they were planned; their order is decided when the
+first of them opens.
 
 - **228. The guide's first service on two nodes**, built (the log's *The Guide's First
   Service on Two Nodes, Built*).
@@ -146,12 +148,32 @@ touches, and its sentences take a cold reading. Items 228 to 248, 253 and 259 ar
   A page is tightened where the reading finds more than the two pages gave, a tenth of the
   questions and a twentieth of *Why Ernest*, and left where it does not.
 
+- **251. The report states what the code does** (the log's *What Becomes of a Known Issue*).
+  Each line of `docs/known_issues.md` where the report is silent, or promises more than the
+  code does, is answered by a sentence that states what the code does, the narrower promise,
+  or by a mend where that promise is not worth making. The sentences take a cold reading,
+  and a rule of §3 to §9 rewrites its paragraph of `docs/soundness.md`; each line answered
+  goes.
+
+- **252. The helps the known issues name** (the log's *What Becomes of a Known Issue*). Each
+  line of `docs/known_issues.md` whose help or error's text misleads is mended, the texts
+  decided with the user, each with the session's recommendation; each line mended goes.
+
+- **260. The module pages read for their voice** (the log's *The Known Issues' Items and the
+  Module Pages in Milestone 0.14.0*). The doc blocks of the standard library and of the
+  libraries, about 57,000 words, are what `man Ernest.List` and the site's library pages
+  show, and a user of the library reads them before any guide. They are read as item 259's
+  two pages were, for a sentence past forty words, stacked possessives, a qualification its
+  declaration does not need and a sentence that only points elsewhere, and a page is
+  tightened where the reading finds them. E.0's shape rule 6 stays the rule for what a doc
+  block holds, and a sentence that states the contract stays level with Appendix E.
+
 - **259. *Why Ernest* and the questions, tightened**, built (the log's *Why Ernest and the
   Questions, Tightened*).
 
 ---
 
-## Milestone 0.15.0 (what a purge needs, `:trace f`, the map's square, the shell's lock, a listener that outlives its run, and the known issues' silences and helps)
+## Milestone 0.15.0 (what a purge needs, `:trace f`, the map's square, the shell's lock and a listener that outlives its run)
 
 Item 2 is taken first (the log's *Items 1 and 2 Move to Milestone 0.15.0*). Whether and when
 item 1 is built is decided after it, since a node that lets go of a version changes what
@@ -200,17 +222,6 @@ filed on or after 2026-12-28 (`docs/otp_bugs.md`).
   To decide with the user, with the session's recommendation once the case is run: whether
   a restart ends what its run opened, or the report states the rule and names the guide's
   form as the way.
-
-- **251. The report states what the code does** (the log's *What Becomes of a Known Issue*).
-  Each line of `docs/known_issues.md` where the report is silent, or promises more than the
-  code does, is answered by a sentence that states what the code does, the narrower promise,
-  or by a mend where that promise is not worth making. The sentences take a cold reading,
-  and a rule of §3 to §9 rewrites its paragraph of `docs/soundness.md`; each line answered
-  goes.
-
-- **252. The helps the known issues name** (the log's *What Becomes of a Known Issue*). Each
-  line of `docs/known_issues.md` whose help or error's text misleads is mended, the texts
-  decided with the user, each with the session's recommendation; each line mended goes.
 
 - **167. The map's square** (the log's *The Raise's Walk Reported* and *The Sentence Alone
   for the Square*). A raise reads a recursion beneath it whole, OTP's defect
