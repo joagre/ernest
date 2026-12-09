@@ -682,7 +682,7 @@ user_text_timeline_test() ->
 
 %% The log's *Packages and No Manager*: what a user reads says "package
 %% manager" only where it says that Ernest has none, which is guide/faq.md
-%% alone (docs/code_style.md's glossary, *names, unpacks, stands*): no
+%% alone (docs/code_glossary.md, *names, unpacks, stands*): no
 %% tracked file of the report, the guides, the tour or the site, nor
 %% README.md or release/README.md, holds the phrase, its first letter in
 %% either case and a line break allowed between its words, but

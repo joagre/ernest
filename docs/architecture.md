@@ -109,7 +109,7 @@ A requirement (§4.9) is held in these places:
 
 - on a declaration's `#scheme{}`, which `ern_types:format_scheme/2` prints and `ern_types:instance/2` instantiates;
 - in the environment's `requirement`, the members in force;
-- in a use's `supplies` or an operator's `member`, a `#pending_member{}` until the definition ends, when `supplied/2` replaces each with a supply of `ern_types.hrl` (the glossary's *Supply*).
+- in a use's `supplies` or an operator's `member`, a `#pending_member{}` until the definition ends, when `supplied/2` replaces each with a supply of `ern_types.hrl` (`docs/code_glossary.md`'s *Supply*).
 
 `lacks_equality/2` reads a type for §3.10's equality, and stops at another module's abstract type whose record derives nothing (`equality_leaf/2`); a refusal it gives carries that type's declaration in the diagnostic's `unequal`, which the build and the shell turn into the help (`ern_build:equality_hinted/2`, §11.5). `derived_members/3` makes each `derives compare` an `fn T.compare` declaration before the values are checked, each field compared by a call of the prelude's `compare`, which at the field's type is that type's (`derived_compare/6`, §3.5). `filled/7` reads `Ops(..Set)` as a construction, and `updated_through_paths/7` a path in a record update as bindings and constructions (§5.6). A hole's type is checked as an operator's operand is, at once or when the definition ends, and `supplied/2` makes the interpolation its `<>` chain, each hole through its type's `toString`, which `to_string/2` names by its qualified name with no module given (§2.5, Appendix H).
 

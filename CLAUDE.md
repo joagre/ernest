@@ -100,6 +100,7 @@ These are taste, and the log argues each.
 | Starting an agent | [`docs/agents.md`](docs/agents.md) |
 | Writing Ernest | [`guide/style.md`](guide/style.md) |
 | Writing Erlang, C or the repository's own Ernest | [`docs/code_style.md`](docs/code_style.md) |
+| Naming a concept in that code | [`docs/code_glossary.md`](docs/code_glossary.md), the group for its component |
 | Writing in another repository | [`docs/clean_room.md`](docs/clean_room.md) |
 | A review or a release | [`docs/reviews/`](docs/reviews/) |
 | Building, testing, a flake | [`docs/development.md`](docs/development.md) |

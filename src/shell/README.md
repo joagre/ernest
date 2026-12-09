@@ -110,7 +110,7 @@ Four exports are no foreign function's: the runner, `ern_cli`, calls `loaded/1` 
 
 ## The shell's own names
 
-The names that recur across the shell's modules beyond those [`guide/style.md`](../../guide/style.md) gives every program, `cursor`, `serial`, `color`, `ending`, `rows`, `window` and `typedWord`, are the toolchain's glossary's, [`docs/code_style.md`](../../docs/code_style.md)'s *Ernest*.
+The names that recur across the shell's modules beyond those [`guide/style.md`](../../guide/style.md) gives every program, `cursor`, `serial`, `color`, `ending`, `rows`, `window` and `typedWord`, are the code glossary's, [`docs/code_glossary.md`](../../docs/code_glossary.md)'s *Ernest*.
 
 ## Building and trying it
 
