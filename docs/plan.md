@@ -23,7 +23,7 @@ entry that decided it; how it came to be is the log's.
 ## Where we are
 
 **Ernest 0.13.0 is the last release.** The next is 0.14.0, whose milestone below is built
-but for items 250, 252, 254, 257 and 261 to 263, so its release comes after them. Once it is out, each application's session writes its tree with
+but for items 250, 252, 254, 257 and 261 to 264, so its release comes after them. Once it is out, each application's session writes its tree with
 items 242 to 244, as item 245 wrote Ernest's, and releases on 0.14.0, the same day as Ernest's
 release (the log's *Every Tree Written With Items 242 to 244*). Milestone 0.15.0 follows it. Ernest stays at 0.x, with no promise
 of stability, and 1.0 has no date (the log's *Ernest Stays at 0.x*).
@@ -36,10 +36,10 @@ The items stand in the order they are taken (the log's *Milestone 0.14.0's Order
 issue ernest-matrix files stands before the next of them (the log's *Three Lines of
 ernest-matrix's Design Read*). Items 242 to 244 (the log's *Three Changes to Types in
 Milestone 0.14.0*) each open with its proposal under `proposals/`, read against each owner it
-touches, and its sentences take a cold reading. Items 228 to 249, 251, 253, 255, 256 and 258 to 260 are built. Items 249 to 252, 254 to 258 and 260 to 263 joined
+touches, and its sentences take a cold reading. Items 228 to 249, 251, 253, 255, 256 and 258 to 260 are built. Items 249 to 252, 254 to 258 and 260 to 264 joined
 the milestone on 2026-12-09 (the log's *Milestone 0.14.0's Ten Items in Order*, *Foreign
-Code's Promises Counted Whole*, *Which Run Answered* and *`Regex.replace` Takes Its Text as
-Written*).
+Code's Promises Counted Whole*, *Which Run Answered*, *`Regex.replace` Takes Its Text as
+Written* and *A Callback's Effect in a Signature*).
 
 - **228. The guide's first service on two nodes**, built (the log's *The Guide's First
   Service on Two Nodes, Built*).
@@ -155,6 +155,15 @@ Written*).
   `Regex.replaceWith`, named as `Map.mergeWith` is. G.13 gains the sentence, the module its
   function and its page, each call of `replace` in the repository becomes `replaceWith`, and
   a test holds each.
+
+- **264. A callback's effect in a signature** (language feedback 360; the log's *A Callback's
+  Effect in a Signature*). An effect variable stands in 78 signatures of the library,
+  `Regex.replace`'s and `List.map`'s among them, so that a function receives where its
+  callback does (§3.9), and a reader who meets it with no process in sight cannot tell why.
+  Leaving it out of one narrows that function. A proposal under `proposals/` weighs the ways,
+  a callback's effect left unwritten in a declaration's signature standing for its caller's
+  among them, read against §3.4, §3.9 and `docs/soundness.md`; the user decides, and its
+  sentences take a cold reading.
 
 - **250. A listener that outlives its run** (the log's *Two Known Issues Taken Up*). A
   listener opened in a function that `restarting` or a supervisor runs again lives on after
