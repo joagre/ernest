@@ -94,19 +94,25 @@ Young: the [releases page](https://github.com/joagre/ernest/releases) names the 
 
 ## Installing
 
-On Linux, with Erlang/OTP 29 on your `PATH`, GNU make and a C compiler. On Debian and Ubuntu the last two are the packages `make` and `gcc`, and OTP 29 is installed as below, since their own `erlang` package is older. On Linux a node needs a kernel of 5.3 or later. Ernest is tested on Linux; on macOS the same steps are expected to work:
+On Linux, with Erlang/OTP 29 on your `PATH`, GNU make and a C compiler. On Debian and Ubuntu the last two are the packages `make` and `gcc`. The `erlang` package of Ubuntu 26.10 and of Debian unstable is OTP 29, `sudo apt install erlang`; that of Debian 13 and of an earlier Ubuntu is older, and OTP 29 is built from its source as below. On Linux a node needs a kernel of 5.3 or later. Ernest is tested on Linux; on macOS the same steps are expected to work. To try Ernest before installing anything, the front page of [ernest-lang.org](https://ernest-lang.org) runs a shell in the browser.
+
+From a release, the way to install it: download `ern-<version>.tar.gz` and its checksum, `ern-<version>.tar.gz.sha256`, the newest on the [releases page](https://github.com/joagre/ernest/releases/latest), and in the directory that holds them run:
 
 ```
-git clone https://github.com/joagre/ernest.git
-cd ernest
+sha256sum -c ern-<version>.tar.gz.sha256
+tar xzf ern-<version>.tar.gz
+cd ern-<version>
 make
 sudo make install           # into /usr/local
-ern build examples/hello.ern
-ern run examples/hello.erc  # hello, world
+cp /usr/local/share/doc/ernest/examples/hello.ern .
+ern build hello.ern
+ern run hello.erc           # hello, world
 ern shell                   # :quit to leave
 man ern                     # the toolchain
 man Ernest.List             # a module
 ```
+
+The archive holds the source, which `make` compiles with OTP 29, and its own README says where to begin. What each release changes, and what a program written for the one before must change, is [`CHANGES.md`](CHANGES.md).
 
 Where a distribution's own packages hold an older release, OTP 29 is built from its source: download the source archive from [erlang.org/downloads](https://www.erlang.org/downloads), unpack it, and in the directory it unpacks to run:
 
@@ -116,13 +122,22 @@ make
 sudo make install           # into /usr/local
 ```
 
-Its `configure` wants the headers of ncurses and of OpenSSL, on Debian and Ubuntu the packages `libncurses-dev` and `libssl-dev`; without OpenSSL's it builds no `crypto` and no `ssl`, which Ernest needs. A version manager such as kerl is the other way. `erl -noshell -eval 'io:format("~s~n", [erlang:system_info(otp_release)]), halt().'` prints the release of the OTP on `PATH`. To try Ernest before installing anything, the front page of [ernest-lang.org](https://ernest-lang.org) runs a shell in the browser.
+Its `configure` wants the headers of ncurses and of OpenSSL, on Debian and Ubuntu the packages `libncurses-dev` and `libssl-dev`; without OpenSSL's it builds no `crypto` and no `ssl`, which Ernest needs. A version manager such as kerl is the other way. `erl -noshell -eval 'io:format("~s~n", [erlang:system_info(otp_release)]), halt().'` prints the release of the OTP on `PATH`.
 
-Or from a release: download `ern-<version>.tar.gz` and its checksum, `ern-<version>.tar.gz.sha256`, from the [releases page](https://github.com/joagre/ernest/releases), check the archive with `sha256sum -c ern-<version>.tar.gz.sha256`, and in the directory it unpacks to run `make` and `sudo make install`, as its own README says; the archive holds the source, which `make` compiles, with OTP 29 as above. A clone is a development build, which connects only to nodes of the same build; nodes on several machines take a release (the deployment guide's [§2.2](guide/deployment.md#22-the-connection)).
+From a clone, to work on Ernest itself:
+
+```
+git clone https://github.com/joagre/ernest.git
+cd ernest
+make
+sudo make install           # into /usr/local
+```
+
+A clone is a development build, which connects only to nodes of the same build; nodes on several machines take a release (the deployment guide's [§2.2](guide/deployment.md#22-the-connection)). Without installing, the checkout's `bin/ern` runs in place.
 
 Two nodes on one machine take four more forms of `ern`: `ern config --config-dir` makes a node's directory with its key, with `--listen address:port` for a node that is dialed, as `foo` above is; `ern config --peer-dir` lists the other node in its file; `ern run --config-dir` starts a node that is no shell, `foo` above; and `ern stop --config-dir` ends it. [The deployment guide](guide/deployment.md) walks through them.
 
-`make install PREFIX=$HOME/.local` installs Ernest for you alone, with no `sudo`, where `~/.local/bin` is on your `PATH`. `make uninstall`, with the same `PREFIX`, removes it. Without installing, the checkout's `bin/ern` runs in place. The Emacs mode is installed with the rest, as `share/emacs/site-lisp/ernest-mode.el`, and [`editors/emacs/README.md`](editors/emacs/README.md) says how to turn it on. There is no language server, so another editor has no mode of Ernest's.
+`make install PREFIX=$HOME/.local` installs Ernest for you alone, with no `sudo`, where `~/.local/bin` is on your `PATH`. `make uninstall`, with the same `PREFIX`, removes it. The Emacs mode is installed with the rest, as `share/emacs/site-lisp/ernest-mode.el`, and [`editors/emacs/README.md`](editors/emacs/README.md) says how to turn it on. There is no language server, so another editor has no mode of Ernest's.
 
 ## License
 
