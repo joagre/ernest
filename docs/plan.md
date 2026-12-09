@@ -23,20 +23,20 @@ entry that decided it; how it came to be is the log's.
 ## Where we are
 
 **Ernest 0.13.0 is the last release.** The next is 0.14.0, whose milestone below is built
-but for items 251, 252, 254 to 258 and 260, so its release comes after them. Once it is out, each application's session writes its tree with
+but for items 249 to 252, 254 to 258 and 260, so its release comes after them. Once it is out, each application's session writes its tree with
 items 242 to 244, as item 245 wrote Ernest's, and releases on 0.14.0, the same day as Ernest's
 release (the log's *Every Tree Written With Items 242 to 244*). Milestone 0.15.0 follows it. Ernest stays at 0.x, with no promise
 of stability, and 1.0 has no date (the log's *Ernest Stays at 0.x*).
 
 ---
 
-## Milestone 0.14.0 (the tracker's issues, three changes to types and reserved words)
+## Milestone 0.14.0 (the tracker's issues, three changes to types and reserved words, and what a first reader and a first user meet)
 
 The items stand in the order they are taken (the log's *Milestone 0.14.0's Order*), and an
 issue ernest-matrix files stands before the next of them (the log's *Three Lines of
 ernest-matrix's Design Read*). Items 242 to 244 (the log's *Three Changes to Types in
 Milestone 0.14.0*) each open with its proposal under `proposals/`, read against each owner it
-touches, and its sentences take a cold reading. Items 228 to 248, 253 and 259 are built. Items 251, 252, 254 to 258 and 260 joined
+touches, and its sentences take a cold reading. Items 228 to 248, 253 and 259 are built. Items 249 to 252, 254 to 258 and 260 joined
 the milestone on 2026-12-09 and stand as they were planned; their order is decided when the
 first of them opens.
 
@@ -148,6 +148,24 @@ first of them opens.
   A page is tightened where the reading finds more than the two pages gave, a tenth of the
   questions and a twentieth of *Why Ernest*, and left where it does not.
 
+- **249. The shell's lock taken as it is let go** (the log's *Two Known Issues Taken Up*). A
+  shell session that waits for its node's lock, at its start, a load, a reload or a detach,
+  takes it up to 8 s after another session lets it go, since the host's `global:trans/3`
+  tries a taken lock again after a random sleep that doubles from 0.25 s to 8 s
+  (`ern_shell:node_locked/1`): 5.6 s after a lock held 14 s, 2026-11-28. A waiting session
+  takes the lock as it is let go, with no sleep.
+
+- **250. A listener that outlives its run** (the log's *Two Known Issues Taken Up*). A
+  listener opened in a function that `restarting` or a supervisor runs again lives on after
+  the run's fault, since a restart is no death (§6.9, E.18), so the next run's listen on its
+  port answers `Other("address already in use")`, and no process holds the old listener's
+  address while the process lives. The guide and the examples open a listener outside the
+  function run again, and a first user writing a supervised server meets it.
+
+  To decide with the user, with the session's recommendation once the case is run: whether
+  a restart ends what its run opened, or the report states the rule and names the guide's
+  form as the way.
+
 - **251. The report states what the code does** (the log's *What Becomes of a Known Issue*).
   Each line of `docs/known_issues.md` where the report is silent, or promises more than the
   code does, is answered by a sentence that states what the code does, the narrower promise,
@@ -173,7 +191,7 @@ first of them opens.
 
 ---
 
-## Milestone 0.15.0 (what a purge needs, `:trace f`, the map's square, the shell's lock and a listener that outlives its run)
+## Milestone 0.15.0 (what a purge needs, `:trace f` and the map's square)
 
 Item 2 is taken first (the log's *Items 1 and 2 Move to Milestone 0.15.0*). Whether and when
 item 1 is built is decided after it, since a node that lets go of a version changes what
@@ -204,24 +222,6 @@ filed on or after 2026-12-28 (`docs/otp_bugs.md`).
   Its proposal is [`proposals/trace/`](proposals/trace/proposal.md), its six points decided
   (the log's *The Trace's Six Points*). It matures: it is read against each owner it touches
   before the user calls it ready, and the build's five probes come first.
-
-- **249. The shell's lock taken as it is let go** (the log's *Two Known Issues Taken Up*). A
-  shell session that waits for its node's lock, at its start, a load, a reload or a detach,
-  takes it up to 8 s after another session lets it go, since the host's `global:trans/3`
-  tries a taken lock again after a random sleep that doubles from 0.25 s to 8 s
-  (`ern_shell:node_locked/1`): 5.6 s after a lock held 14 s, 2026-11-28. A waiting session
-  takes the lock as it is let go, with no sleep.
-
-- **250. A listener that outlives its run** (the log's *Two Known Issues Taken Up*). A
-  listener opened in a function that `restarting` or a supervisor runs again lives on after
-  the run's fault, since a restart is no death (§6.9, E.18), so the next run's listen on its
-  port answers `Other("address already in use")`, and no process holds the old listener's
-  address while the process lives. The guide and the examples open a listener outside the
-  function run again, and a first user writing a supervised server meets it.
-
-  To decide with the user, with the session's recommendation once the case is run: whether
-  a restart ends what its run opened, or the report states the rule and names the guide's
-  form as the way.
 
 - **167. The map's square** (the log's *The Raise's Walk Reported* and *The Sentence Alone
   for the Square*). A raise reads a recursion beneath it whole, OTP's defect
