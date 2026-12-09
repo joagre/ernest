@@ -22,8 +22,8 @@ entry that decided it; how it came to be is the log's.
 
 ## Where we are
 
-**Ernest 0.13.0 is the last release.** The next is 0.14.0, whose milestone below is built,
-so its release comes next. Once it is out, each application's session writes its tree with
+**Ernest 0.13.0 is the last release.** The next is 0.14.0, whose milestone below is built
+but for items 254 to 258, so its release comes after them. Once it is out, each application's session writes its tree with
 items 242 to 244, as item 245 wrote Ernest's, and releases on 0.14.0, the same day as Ernest's
 release (the log's *Every Tree Written With Items 242 to 244*). Milestone 0.15.0 follows it. Ernest stays at 0.x, with no promise
 of stability, and 1.0 has no date (the log's *Ernest Stays at 0.x*).
@@ -36,7 +36,7 @@ The items stand in the order they are taken (the log's *Milestone 0.14.0's Order
 issue ernest-matrix files stands before the next of them (the log's *Three Lines of
 ernest-matrix's Design Read*). Items 242 to 244 (the log's *Three Changes to Types in
 Milestone 0.14.0*) each open with its proposal under `proposals/`, read against each owner it
-touches, and its sentences take a cold reading. Items 228 to 248 and 253 are built.
+touches, and its sentences take a cold reading. Items 228 to 248, 253 and 259 are built.
 
 - **228. The guide's first service on two nodes**, built (the log's *The Guide's First
   Service on Two Nodes, Built*).
@@ -100,6 +100,54 @@ touches, and its sentences take a cold reading. Items 228 to 248 and 253 are bui
   Items 242 to 244, Built*).
 
 - **253. §0 cut to its measure**, built (the log's *§0 Cut to Its Measure*).
+
+- **254. The report in files by concept** (the log's *The Report in Files by Concept*).
+  `report/toolchain.md`, 46,000 words, holds three things: what the runtime is and how nodes
+  speak (§10, §12, Appendices C and H), the tools (§11), and the shell (most of §11.2's
+  parts, from *The shell* to *`ern reload` and `ern stop`*). It becomes a file for each, so that a reader who asks why a language report
+  states a shell's keys finds them in the shell's own file. No section's number changes and
+  no sentence moves within its section. The item opens with two readings: §11.2's
+  subsections, which mix the shell with what a node holds and with `ern reload` and
+  `ern stop`, and the 49 places in about 25 tracked files that name the report's files, the
+  tests, the site's generator, the installer and the manual pages among them.
+
+  To decide with the user, with the session's recommendation once §11.2 is read: the files'
+  names, and where §11.2 is cut.
+
+- **255. The comments that restate the report, listed** (the log's *The Comments That
+  Restate the Report, Measured*). A listing for the release review's readers prints each run
+  of 25 words or more that a comment and the report share, with the comment's file and the
+  report's section, as `make clones` lists the code repeated; it fails nothing. The item
+  first reads whether a test already holds a doc block's sentences level with Appendix E,
+  since the standard library's and the libraries' doc blocks hold most such runs.
+
+- **256. What the code glossary alone holds, moved to its notes** (the log's *The Code
+  Glossary Back to Its Rule*). The 21 facts that entry lists, each found in no document but
+  its glossary entry, move to the page the entry names for it, `docs/architecture.md`, a
+  note of `docs/design/` or `docs/development.md`. Each is read against the code as it
+  moves, and its glossary entry shrinks to the glossary's rule.
+
+- **257. The largest modules read for where they divide** (the log's *Three More Items of
+  Milestone 0.14.0*). `ern_typecheck.erl` is 10,709 lines, `ern_rt.erl` 7,352,
+  `ern_shell.erl` 6,321, `ern_emitter.erl` 3,914 and `ern_build.erl` 3,418, and two test
+  modules are over 13,000. The item opens with a reading of each for the concepts it holds
+  and the calls between them, `make sizes` beside it, and builds nothing before the
+  decision.
+
+  To decide with the user, with the session's recommendation once they are read: which
+  modules are split and along which lines, and which stay whole. A split is taken only
+  where each part is read without the other.
+
+- **258. The guide, the deployment guide and the tour read for what piles up** (the log's
+  *Why Ernest and the Questions, Tightened*). `guide/language.md`, 40,000 words,
+  `guide/deployment.md`, 11,000, and `tour/README.md`, 6,000, are read as that entry read
+  the two pages: for a sentence that only points elsewhere, a qualification its own
+  section does not need, a citation beside each sentence, and a sentence past forty words.
+  A page is tightened where the reading finds more than the two pages gave, a tenth of the
+  questions and a twentieth of *Why Ernest*, and left where it does not.
+
+- **259. *Why Ernest* and the questions, tightened**, built (the log's *Why Ernest and the
+  Questions, Tightened*).
 
 ---
 

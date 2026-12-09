@@ -1,6 +1,6 @@
 # Why Ernest
 
-The argument for the design, in seven claims, five of them with a program, one with its configuration file and one with the report. [*Programming in Ernest*](language.md), the guide, teaches the language; this document says why it is as it is.
+The argument for the design, in seven claims. [*Programming in Ernest*](language.md), the guide, teaches the language; this document says why it is as it is.
 
 Its parts come from elsewhere: Unison's small core and its code known by the hash of its definition, the types of ML, which Gleam made ordinary on the Erlang runtime, and Erlang's processes.
 
@@ -14,7 +14,7 @@ What Ernest adds is where the parts meet:
 - **Abstract types and requirements.** A type declared abstract keeps its constructor to its own module, so the representation can change and no caller knows, and a function generic in a type names what it needs of it.
 - **Little else.** Functions and processes are the whole language, with one way to do each thing.
 
-Ernest is for programs written in it from the start. An Ernest program is not an OTP application, and its own code is Ernest: what ships with Erlang/OTP, and any library of the host's, a package from hex, the BEAM's package index, among them, is reached through declarations that give it Ernest types, which a program may write for itself. What an OTP programmer finds in place of its parts is the guide's §10 and [the questions](faq.md): for `sys` see [*Where are `gen_server` and the supervisors?*](faq.md#where-are-gen_server-and-the-supervisors), and for releases see [*Where are ETS, tracing, `observer`, `global`, `pg`, back pressure and releases?*](faq.md#where-are-ets-tracing-observer-global-pg-back-pressure-and-releases).
+Ernest is for programs written in it from the start. An Ernest program is not an OTP application, and its own code is Ernest. What ships with Erlang/OTP, and any other library of the host's, such as a package from hex, the BEAM's package index, is reached through declarations that give it Ernest types, which a program may write for itself. The guide's §10 and [the questions](faq.md) say what an OTP programmer finds in place of OTP's parts: for `sys` see [*Where are `gen_server` and the supervisors?*](faq.md#where-are-gen_server-and-the-supervisors), and for releases see [*Where are ETS, tracing, `observer`, `global`, `pg`, back pressure and releases?*](faq.md#where-are-ets-tracing-observer-global-pg-back-pressure-and-releases).
 
 ## The claims, in code
 
@@ -22,7 +22,7 @@ Ernest is for programs written in it from the start. An Ernest program is not an
 
 The hash is never written in a program. It is what a peer asks for, and what tells two versions of a definition apart.
 
-A counter is a process that holds a number. A spawn names its function by hash, and a peer that lacks it is sent the definition with every definition it references, before the process starts. `foo` is a bare node, started from a configuration directory and no program. It stands on the same floor, which the guide's §8 defines. It holds the standard library and the host's modules the program's foreign declarations name, and nothing of the program. It runs whichever version the spawn names:
+A counter is a process that holds a number. A spawn names its function by hash, and a peer that lacks it is sent the definition with every definition it references, before the process starts. `foo` is a bare node, started from a configuration directory and no program, on the same floor (the guide's §8). It holds the standard library and the host's modules the program's foreign declarations name, and nothing of the program. It runs whichever version the spawn names:
 
 ```ernest-fragment
 match Peer.spawn("foo", fn() = count(0), 5000) {
@@ -31,11 +31,11 @@ match Peer.spawn("foo", fn() = count(0), 5000) {
 }
 ```
 
-`Peer.spawn` waits at most 5000 milliseconds for the peer, and answers `Left` with the reason where it cannot reach it. The tour's chapter 2 runs this spawn, on a bare node started for it, and shows what each terminal printed. What crosses is code and what the function captured, never a node's values: a top-level binding whose initializer is no constant has its value on the node that evaluated it alone, and a `let` at the prompt is the session's node's alone (the guide's §8.1, §9.3).
+`Peer.spawn` waits at most 5000 milliseconds for the peer, and answers `Left` with the reason where it cannot reach it. The tour's chapter 2 runs this spawn on a bare node and shows what each terminal printed. What crosses is code and what the function captured, never a node's values: a top-level binding whose initializer is not a constant has its value only on the node that evaluated it (the guide's §8.1).
 
-So a counter whose messages carry no function may run on a peer that holds none of its code: a spawned function crosses as code, by its hash, where a function in a message would have to cross as a value, which none does (the guide's §8.3). A type that holds a function, a foreign type or a resource such as a socket is *bound to its node*, and `Peer.spawn` refuses before the run a function whose mailbox type is bound (report §3.11).
+So a counter whose messages carry no function may run on a peer that holds none of its code. A spawned function crosses as code, by its hash; a function in a message would have to cross as a value, and none does. A type that holds a function, a foreign type or a resource such as a socket is *bound to its node*, and `Peer.spawn` refuses before the run a function whose mailbox type is bound (report §3.11).
 
-A computation needs room more than a place, so it need not name a node at all. `Peer.computeAnywhere(f, ms)` runs `f` on the less busy of two peers drawn at random from those that have told the node how busy they are, carrying its code there as the spawn does, and answers the value within `ms` milliseconds, or `Left` with the reason (the guide's §8.1, report Appendix E.27):
+A computation needs room more than a place, so it need not name a node at all. `Peer.computeAnywhere(f, ms)` runs `f` on the less busy of two peers drawn at random from those that have told the node how busy they are, carrying its code there as the spawn does, and answers the value within `ms` milliseconds, or `Left` with the reason (report Appendix E.27):
 
 ```ernest-fragment
 match Peer.computeAnywhere(fn() = render(scene, row), 5000) {
@@ -44,9 +44,9 @@ match Peer.computeAnywhere(fn() = render(scene, row), 5000) {
 }
 ```
 
-Nothing of the program was installed on the peer, and nothing names it: the node that ran `render` was the less busy of two peers drawn at random when the row was asked for, and `scene` and `row`, which the function captured, crossed with each call. The tour's chapter 7 runs such a compute three times between two bare nodes.
+Nothing of the program was installed on the peer, and nothing names it. `scene` and `row`, which the function captured, cross with each call. The tour's chapter 7 runs such a compute three times between two bare nodes.
 
-The door by which a counter replaces its own code is ordinary: a message of its type carries the new loop, and the process switches to it with a tail call, keeping its address and its state, as any language with closures in messages writes it; the old loop keeps running wherever a process still runs it. The counter here runs under no `restarting`: a process under one is back on its old loop at its next fault, and the deployment guide's §6.3 says how such a service is moved. `Code.running(f)` lists, typed, the processes of the node that run `f`, or another version of it: it finds them by `f`'s name and the hash of its message type, which a fix leaves as it is (the tour's chapter 8). `countTwice`, a loop of the same type that the guide's §4.6 writes, is sent as a value:
+A counter replaces its own code in an ordinary way: a message of its type carries the new loop, and the process switches to it with a tail call, keeping its address and its state, as any language with closures in messages writes it. The old loop keeps running wherever a process still runs it. The counter here runs under no `restarting`, since a process under one is back on its old loop at its next fault; the deployment guide's §6.3 says how such a service is moved. `countTwice`, a loop of the same type from the guide's §4.6, is sent as a value:
 
 ```ernest-fragment
 type CounterMsg =
@@ -69,7 +69,7 @@ fn count(total : Int) : Unit receiving CounterMsg =
 send(counter, Upgrade(next = countTwice))
 ```
 
-`=next` is `next = next`, the field bound to a variable of its own name (the guide's §2.6). `next` is of the counter's own type, `receiving CounterMsg`, so the type says that the loop a message may install reads this mailbox and no other, and such a message changes the loop and not the messages. A process keeps its mailbox type for life, so a change of the messages is a new process, started beside the old or in its place.
+`=next` is `next = next`, the field bound to a variable of its own name. `next` is of the counter's own type, `receiving CounterMsg`, so the loop a message may install reads this mailbox and no other: such a message changes the loop and not the messages. A process keeps its mailbox type for life, so a change of the messages is a new process, started beside the old or in its place.
 
 In the shell the versions are visible. `:reload` compiles again every module edited since it was loaded; a module so compiled is a new version beside the old, and a binding made under the old keeps it.
 
@@ -132,9 +132,9 @@ $ ern run counter.erc
 count is 8
 ```
 
-`main` receives nothing, so its type names no mailbox. The counter is spawned on this node as the program starts, before `main` runs: the top-level bindings of the standard library and of every module the program uses are evaluated first, each after those it depends on (report §8.5). `Address.call` gives `Get` a `Reply(Int)` of its own, which the counter answers with `answer`, and waits for the answer at most 1000 milliseconds: `None` is an answer that did not come.
+`main` receives nothing, so its type names no mailbox. The counter is spawned on this node as the program starts, before `main` runs (report §8.5). `Address.call` gives `Get` a `Reply(Int)` of its own, which the counter answers with `answer`, and waits for the answer at most 1000 milliseconds: `None` is an answer that did not come.
 
-A fault, a division by zero or a `fault` call, ends the process, and nothing catches it. Whoever monitors the process hears of its end as a `Down` with the reason, wrapped as a message of their own type. A process started under `restarting` runs its function again from its start after a fault, its mailbox emptied and its address kept, so the name `counter` stays good and a request that waited in the mailbox is lost; the guide's §6.5 shows a restart.
+A fault, a division by zero or a `fault` call, ends the process, and nothing catches it. Whoever monitors the process hears of its end as a `Down` with the reason, wrapped as a message of their own type. A process started under `restarting` runs its function again from its start after a fault, its mailbox emptied and its address kept. The name `counter` stays good, and a request that waited in the mailbox is lost (the guide's §6.5).
 
 A function that receives runs only in a process of its mailbox's type. `spawn` takes the address's type from the function, `spawn(fn() = count(0))` being an `Address(CounterMsg)` and nothing else, and the one channel a call makes is a `Reply`, which the caller hands over in its request (report §6.6). A bare `process.spawn` in Gleam answers a `Pid`, which takes no message: the child makes a `Subject` with `process.new_subject()` and sends it back to its parent before the parent can send to it, unless the parent registers the child's `Pid` under a `Name` and sends through `process.named_subject`.
 
@@ -166,9 +166,9 @@ other.ern:6:5: count needs mailbox CounterMsg, and the mailbox here is OtherMsg
 
 `gleam/otp` gives a Gleam program more than a bare process. An actor made with `actor.new` hands its parent a `Subject` of its message type as it starts, so no subject is sent back by hand, and its handler takes that one type. An actor started under a `Name` is reached through `process.named_subject(name)` by any process that was passed the name, and a new process may take the name of one that failed.
 
-What remains is what the function's type says. A function that receives is refused in a process of another mailbox, as above; `process.receive` takes any subject in hand, and in a process that does not own it panics, or on a named subject receives nothing. A `Peer.spawn` of a function whose mailbox type is bound to its node is refused before the run (the guide's §8.3). A test's mailbox type is in its type, `Test.Case(m)` (the guide's §7.1). And `receive` takes the first message that matches a clause, wherever it waits in the mailbox (the guide's §4.4): a Gleam process takes the next message of a subject, or of a `Selector` over several, and its documentation gives two ways to another order, a subject for each kind or Erlang code.
+What remains is what the function's type says. A function that receives is refused in a process of another mailbox, as above, while `process.receive` takes any subject in hand, and panics in a process that does not own it, or receives nothing on a named subject. A `Peer.spawn` of a function whose mailbox type is bound to its node is refused before the run. A test's mailbox type is in its type, `Test.Case(m)`. And `receive` takes the first message that matches a clause, wherever it waits in the mailbox (the guide's §4.4). A Gleam process takes the next message of a subject, or of a `Selector` over several, and its documentation gives two ways to another order, a subject for each kind or Erlang code.
 
-The claim has its costs. Every higher-order function carries an effect variable, `receiving e`, and a callback annotated without it takes only a function that receives nothing (the guide's §3.4). A parent that gives a child its own address takes it first, `let me = self()` (the guide's §4.1). A function that receives whatever its caller's mailbox holds prints a mark, `receiving e+`, that is never written (the guide's §4.4). And a library that waits on messages of its own runs in a process of its own (the guide's §4.5).
+The claim has its costs. Every higher-order function carries an effect variable, `receiving e`, and a callback annotated without it takes only a function that receives nothing (the guide's §3.4). A parent that gives a child its own address takes it first, `let me = self()`. A function that receives whatever its caller's mailbox holds prints a mark, `receiving e+`, that is never written (the guide's §4.4). And a library that waits on messages of its own runs in a process of its own (the guide's §4.5).
 
 ### Foreign code is checked, not trusted
 
@@ -179,13 +179,13 @@ foreign fn systemTime() : Int =
     "erlang:system_time/0"
 ```
 
-Where foreign code meets the program the type is checked, not trusted. The runtime checks each answer against the declared type as it arrives, so `: String` in its place would fault the caller at the first call, `the return of foreign function erlang:system_time/0 does not match String: is 1795614508141772086`. It checks the same way a reply foreign code gives, a message foreign code sends to an address exposed to it, and each argument foreign code calls an Ernest function with; what does not match is a fault at the crossing, naming the type, and for a return or an argument the function (report §8.4).
+Where foreign code meets the program the type is checked, not trusted. The runtime checks each answer against the declared type as it arrives, so `: String` in its place would fault the caller at the first call, `the return of foreign function erlang:system_time/0 does not match String: is 1795614508141772086`. It checks the same way a reply foreign code gives, a message it sends to an address exposed to it, and each argument it passes when it calls an Ernest function. What does not match is a fault at the crossing that names the type, and for a return or an argument the function (report §8.4).
 
 So a mailbox type holds for messages the host sends to an address the program gave it, and a wrong value from a library is a fault at the crossing with a trace, not a crash later in code that trusted it. A foreign function that delivers into its caller's own mailbox is trusted to deliver its declared type, and nothing checks it (the guide's §8.5). The standard library is the runtime's own and pays no check; a check walks the value it checks, and costs with its size.
 
 ### A distribution built for a WAN
 
-Every running Ernest program is a node, and one started from a configuration directory, with a program or with none, has peers. What passes between two nodes is the host's, Erlang's own distribution with its protocol and its way of finding a peer lost ([the questions](faq.md#what-does-built-for-a-wan-mean)). What is Ernest's is who connects, and when: a node's `ernest.conf` lists the peers it knows, each by a name, a public key and an address, a connection is accepted from a listed key alone, under the name that key gives it, and the one connection to a peer is dialed over TLS when an operation first needs it:
+Every running Ernest program is a node, and one started from a configuration directory, with a program or with none, has peers. What passes between two nodes is the host's: Erlang's own distribution, with its protocol and its way of finding a peer lost ([the questions](faq.md#what-does-built-for-a-wan-mean)). What is Ernest's is who connects, and when. A node's `ernest.conf` lists the peers it knows, each by a name, a public key and an address. A connection is accepted from a listed key alone, under the name that key gives it, and the one connection to a peer is dialed over TLS when an operation first needs it:
 
 ```json
 {
@@ -203,13 +203,13 @@ Every running Ernest program is a node, and one started from a configuration dir
 
 `ern config` makes the directory, the node's private key and its certificate, and prints the public key, which is what another node lists. A service is a process a node offers its peers under a name; a peer finds its address by that name and the hash of its message type, so two programs built apart agree on what passes between them, or the find answers `Io.OtherType`. `services`, empty here, names for each service a program looks up the peers that may offer it.
 
-The connection is one, opened at the first operation towards the peer and kept. A peer that closes is found lost at once, and one that falls silent is found silent in 45 to 75 seconds, as the host's distribution finds a silence, and lost when the host closes the connection; the next operation towards it dials again. What waits on a silent peer meanwhile, and that no setting shortens the window, is the deployment guide's §2.3. A node that only dials, a laptop behind a router, lists no `listen` (report §8.7, §12.5, Appendix C).
+The connection is one, opened at the first operation towards the peer and kept. A peer that closes is found lost at once. One that falls silent is found silent in 45 to 75 seconds, as the host's distribution finds a silence, and lost when the host closes the connection; the next operation towards it dials again. No setting shortens that window, and the deployment guide's §2.3 says what waits on a silent peer meanwhile. A node that only dials, a laptop behind a router, lists no `listen` (report Appendix C).
 
 A peer that goes out of reach is the monitor's `Down` with the reason `Unreachable` to whoever monitors a process on it, which says nothing of whether the process lives. A program is written for that case as for any other end.
 
 A listed peer is trusted whole. One that may spawn on a node may run anything on it, so the list of peers is the whole of the trust.
 
-The same trust is the operator's window. `ern shell --config-dir ops --attach foo` runs a shell whose every input runs on `foo`: its processes are listed, their faults said at the prompt, its modules loaded and reloaded from there, and a binding made at the prompt lives on the node while its name is in scope, the operator's machine keeping the terminal and the files alone. The shell is a node of its own, listed by `foo` under its key, so attaching is a connection like any other and nothing is installed on `foo` first; `:quit` leaves the node running. The deployment guide's §5 looks into a node this way, and the tour's chapter 8 moves a fix from a prompt on a node started with none of the program's code.
+The same trust is the operator's window. `ern shell --config-dir ops --attach foo` runs a shell whose every input runs on `foo`. Its processes are listed and their faults said at the prompt, its modules are loaded and reloaded from there, and a binding made at the prompt lives on the node while its name is in scope; the operator's machine keeps only the terminal and the files. The shell is a node of its own, listed by `foo` under its key, so attaching is a connection like any other and nothing is installed on `foo` first; `:quit` leaves the node running. The deployment guide's §5 looks into a node this way, and the tour's chapter 8 moves a fix from a prompt on a node started with none of the program's code.
 
 ### A deadlock of the whole program is found
 
@@ -241,9 +241,7 @@ Dead.main faulted: deadlock
     1 process of Dead.main:7 waits in Dead.work:14
 ```
 
-The trace names line 8, the `receive` that `main` waits in (report Appendix E.21).
-
-Beneath the trace the fault lists the processes left waiting, a line for each spawn site and the frame its processes wait in: here the worker, spawned on line 7, waiting in `work`'s `receive` on line 14 (report §12.4).
+The trace names line 8, the `receive` that `main` waits in. Beneath the trace the fault lists the processes left waiting, a line for each spawn site and the frame its processes wait in: here the worker, spawned on line 7, waiting in `work`'s `receive` on line 14 (report §12.4).
 
 Two servers that call each other wait the same way. The first answers `AskFirst` by calling the second, the second answers `AskSecond` by calling the first, and `main` calls the first, each call with `Address.callForever`, which waits as long as its callee lives:
 
@@ -297,15 +295,15 @@ Ernest can decide it because the runtime owns every source of a message but one,
 
 So "nothing can deliver and everyone waits" is a question with an answer, and the runtime answers it by report §8.6's rule: no forward progress is possible when every process waits, no message is in flight, and nothing the runtime counts holds a timer, a pending I/O or a computation that would deliver one.
 
-A deadlock is quiescence, not a cycle, and the runtime's look for one may be late, and is wrong in one case alone. A process it cannot see into, in foreign code or on a socket, is read as able to deliver, so such a process makes no false deadlock. The one false deadlock is a delivery that foreign code arranges for after its call has returned, a host timer's or that of a host process nothing monitors, which the runtime cannot see coming: `ern run` and `ern test` fault a program that waits for it alone with `deadlock` (report §8.6).
+A deadlock is quiescence, not a cycle. The runtime may find one late, and is wrong in one case alone. A process it cannot see into, in foreign code or on a socket, is read as able to deliver, so it makes no false deadlock. The one false deadlock is a delivery that foreign code arranges after its call has returned, from a host timer or a host process nothing monitors. The runtime cannot see it coming, and `ern run` and `ern test` fault a program that waits for it alone with `deadlock` (report §8.6).
 
 A process stuck while another can still run or deliver is not found: two workers waiting on each other in a server with its listener open wait on, as they would on Erlang.
 
-Finding one costs a program at work the count behind it, a message at each spawn, each monitor and each process's end, and the check itself runs only once the program has been quiet. `make bench`, in a checkout of the repository, measures a spawn and a monitor so counted against the host's own. Measured on one scheduler, a spawn so counted took 3.4 microseconds where the host's took 0.8, and a spawn with its monitor, its `Down` received, 6.7 where the host's took 1.2 (a machine of twelve cores, 2026-12-06). A program run as a node, `ern run` or `ern test` with `--config-dir`, looks for no deadlock, since a peer can always deliver to it (report §8.6). It sends the same message at each spawn all the same, for the record that `Process.live` and `Process.status` read.
+Finding one costs a program at work the count behind it: a message at each spawn, each monitor and each process's end. The check itself runs only once the program has been quiet. `make bench`, in a checkout of the repository, measures a spawn and a monitor so counted against the host's own. Measured on one scheduler, a spawn so counted took 3.4 microseconds where the host's took 0.8, and a spawn with its monitor, its `Down` received, 6.7 where the host's took 1.2 (a machine of twelve cores, 2026-12-06). A program run as a node, `ern run` or `ern test` with `--config-dir`, looks for no deadlock, since a peer can always deliver to it (report §8.6), but sends the same message at each spawn for the record that `Process.live` and `Process.status` read.
 
 ### Abstract types and requirements
 
-Three forms carry what a type does and how code is written over several types: an abstract type, a requirement and an operations record, each shown here. An abstract type is Gleam's opaque type, except that another module compares one only where its declaration ends in `derives equality` or `derives compare`. An operations record is a record of functions as Gleam writes one. A requirement is a type class's constraint, declared again by each generic caller and supplied by the compiler at each call by the type, except for two things: its set is closed, and a member is declared in its type's own module. No program declares a type class, an interface or a trait.
+Three forms carry what a type does and how code is written over several types: an abstract type, a requirement and an operations record, each shown here. An abstract type is Gleam's opaque type, except that another module compares one only where its declaration ends in `derives equality` or `derives compare`. An operations record is a record of functions as Gleam writes one. A requirement is a type class's constraint, which each generic caller declares again and the compiler supplies at each call from the type, except for two things: its set is closed, and a member is declared in its type's own module. No program declares a type class, an interface or a trait.
 
 An *abstract type* keeps its constructor to its module. Every function of `stack.ern` takes a `Stack` apart, and no other module can:
 
@@ -379,7 +377,7 @@ color.ern:7:24: sorted needs Color.compare, and Color has no compare
   | = help: give Color a compare, `derives compare` on its declaration or `fn Color.compare`
 ```
 
-A `show` added for a print, `Io.debug(list)`, is added to each generic signature between the print and the caller that knows the type, and taken away with it, and the compiler names the next signature at each build. Today a print stands around the call, where the type is known, and asks nothing of a signature: `Io.debug(sorted(Io.debug(list)))`. The answer is a trace of a function's calls, `:trace f` at the shell's prompt, which prints a call's values and asks nothing of a signature; it is designed and not yet built ([its proposal](../docs/proposals/trace/proposal.md)).
+A `show` added for a print, `Io.debug(list)`, is added to each generic signature between the print and the caller that knows the type, and taken away with it; the compiler names the next signature at each build. A print around the call, where the type is known, asks nothing of a signature: `Io.debug(sorted(Io.debug(list)))`.
 
 At the prompt a requirement of a `hash` is refused, and so is a `negate` for `String`, a type the prompt does not declare:
 
@@ -396,11 +394,9 @@ input 2:1:4: String is not a type declared in this module
   |    ^^^^^^^^^^^^^
 ```
 
-A member is also no value: `Int.compare` in an expression is refused, and `compare` reaches it (report §4.5).
+The session shows the requirement's two differences from a type class's constraint (report §4.9). A requirement stands in the signature, so what a call supplies is written where the function is declared. No abstraction stands on a class, no functor, no monad, no tower of them: the closed set is the whole of what a type can promise.
 
-The session shows the requirement's two differences from a type class's constraint (report §4.9, §4.5, §4.8). A requirement stands in the signature, so what a call supplies is written where the function is declared (report §0, principle 3). No abstraction stands on a class, no functor, no monad, no tower of them, and the closed set is the whole of what a type can promise.
-
-`show` is no member a type declares, and every value has it through `Io.show` (report §4.9); why a function generic in `a` writes `needs a.show` all the same is the guide's §7.3. The guide's §7 teaches requirements.
+`show` is no member a type declares: every value has it through `Io.show` (report §4.9). The guide's §7 teaches requirements.
 
 An *operations record* is filled from a module by naming it. `Operations(..Set)` takes `fromList` and `toList` from the module `Set`, and `Operations(..OrderedSet)` the same two from `OrderedSet`. `Set` is the prelude's type, what every module sees without naming a module, and has no order of its own; `OrderedSet` is a module of the standard library, so its type is written whole, `OrderedSet.Set`:
 
@@ -434,4 +430,4 @@ $ ern run unique.erc
 
 No program shows the last claim, *Little else*. Its evidence is the report under [`report/`](../report/): the language, the toolchain and the library, a file each, which state everything the programs above rely on.
 
-The guide's §0 shows what the compiler refuses and how it says so, and its §1 runs the first program. The questions a reader brings, the likeness to Gleam among them, are answered in [the questions](faq.md). The reasons behind each rule, dated, are the log's, [`docs/log/`](../docs/log/README.md). The libraries and programs of the [projects](../site/projects.md), each in a repository of its own, are built against Ernest's release alone, as a stranger builds with it, and never against its source. ernest-http's library is the exception: it was written beside the toolchain, as the library `Http`, and moved out in 0.13.0.
+The guide's §0 shows what the compiler refuses and how it says so, and its §1 runs the first program. [The questions](faq.md) answer what a reader brings, such as the likeness to Gleam. The log, [`docs/log/`](../docs/log/README.md), gives the reasons behind each rule, dated. The libraries and programs of the [projects](../site/projects.md), each in a repository of its own, are built against Ernest's release alone, as a stranger builds with it, and never against its source.
