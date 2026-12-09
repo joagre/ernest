@@ -23,7 +23,7 @@ entry that decided it; how it came to be is the log's.
 ## Where we are
 
 **Ernest 0.13.0 is the last release.** The next is 0.14.0, whose milestone below is built
-but for items 250 to 252, 254, 257 and 261, so its release comes after them. Once it is out, each application's session writes its tree with
+but for items 250 to 252, 254, 257, 261 and 262, so its release comes after them. Once it is out, each application's session writes its tree with
 items 242 to 244, as item 245 wrote Ernest's, and releases on 0.14.0, the same day as Ernest's
 release (the log's *Every Tree Written With Items 242 to 244*). Milestone 0.15.0 follows it. Ernest stays at 0.x, with no promise
 of stability, and 1.0 has no date (the log's *Ernest Stays at 0.x*).
@@ -36,9 +36,9 @@ The items stand in the order they are taken (the log's *Milestone 0.14.0's Order
 issue ernest-matrix files stands before the next of them (the log's *Three Lines of
 ernest-matrix's Design Read*). Items 242 to 244 (the log's *Three Changes to Types in
 Milestone 0.14.0*) each open with its proposal under `proposals/`, read against each owner it
-touches, and its sentences take a cold reading. Items 228 to 249, 253, 255, 256 and 258 to 260 are built. Items 249 to 252, 254 to 258, 260 and 261 joined
-the milestone on 2026-12-09 (the log's *Milestone 0.14.0's Ten Items in Order* and *Foreign
-Code's Promises Counted Whole*).
+touches, and its sentences take a cold reading. Items 228 to 249, 253, 255, 256 and 258 to 260 are built. Items 249 to 252, 254 to 258 and 260 to 262 joined
+the milestone on 2026-12-09 (the log's *Milestone 0.14.0's Ten Items in Order*, *Foreign
+Code's Promises Counted Whole* and *Which Run Answered*).
 
 - **228. The guide's first service on two nodes**, built (the log's *The Guide's First
   Service on Two Nodes, Built*).
@@ -156,6 +156,16 @@ Code's Promises Counted Whole*).
   process's mailbox nor delivers into it, carries no claim section 2 names. Each is read
   against the argument: whether it joins the count, which claim it carries or why it carries
   none, and section 2 says so, the report gaining a sentence where its own text needs one.
+
+- **262. Which run answered** (language feedback 359; the log's *Which Run Answered*). A
+  caller that watches a restarting callee cannot tell an answer from the run before a restart
+  from one after it: an answer comes outside the mailbox (§6.6), and a `Restarted` stands in it
+  before the new run begins (§6.9), so an answer the old run gives just before its fault and
+  one the new run gives both find the `Restarted` waiting. `examples/lease_broker.ern`'s client
+  meets it, and its read of the mailbox with `after 0` after each answer narrows it. A proposal
+  under `proposals/` weighs the ways a caller could know which run answered, read against §6.6,
+  §6.9 and `docs/soundness.md`; the user decides, its sentences take a cold reading, and the
+  example and its line of `docs/known_issues.md` follow.
 
 - **250. A listener that outlives its run** (the log's *Two Known Issues Taken Up*). A
   listener opened in a function that `restarting` or a supervisor runs again lives on after
