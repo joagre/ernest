@@ -39,7 +39,7 @@ Five principles measure a design, and a rule holds as its section states it. Pri
 
    A design surprises when a reader who knows the rest of Ernest would predict different code from the same requirement. The resulting code decides, not the rule.
 
-   The reader knows Ernest first. Where Ernest's own rules do not decide, the reader knows types as Standard ML and OCaml have them, and values and processes as Erlang has them, and no other language. Where Standard ML and OCaml differ, the reader predicts neither, and the report states the rule. A form is not admitted because another language has it. Of a protocol, a format or a tool that the report names, the reader knows its specification, and no other. Where Ernest departs from what that reader predicts, the report states the departure as a rule.
+   The reader knows Ernest first. Where Ernest's own rules do not decide, the reader knows types as Standard ML and OCaml have them, and values and processes as Erlang has them, and no other language. Where Standard ML and OCaml differ, the reader predicts neither, and the report states the rule. Of a protocol, a format or a tool that the report names, the reader knows its specification, and no other. Where Ernest departs from what that reader predicts, the report states the departure as a rule.
 
 2. One way, one job, in the language and prelude.
 
