@@ -10,13 +10,13 @@
 
 *The Importance of Being Ernest, a Trivial Comedy for Serious People*
 
-Ernest in an evening: one program, a counter, grown through eight chapters from a process with a typed mailbox to the same counter on a node started with none of its code, moved to new code there. It is for the programmer who has used a functional language and will read neither the report nor the guide first.
+Ernest in an evening: one program, a counter, grown through eight chapters. It starts as a process with a typed mailbox and ends on a node started with none of its code, moved to new code there. It is for a programmer who has used a functional language and will read neither the report nor the guide first.
 
-An hour to read, and about three to do along, with `ern` installed as the [README](../README.md) says and five terminals: your own, the shell's, from chapter 2 one for each of two nodes, and in chapter 8 one for a shell attached to a node.
+An hour to read, and about three to follow along. You need `ern`, installed as the [README](../README.md) says, and five terminals: your own, the shell's, one for each of two nodes from chapter 2, and one in chapter 8 for a shell attached to a node.
 
-The directories `tour/1/` to `tour/8/` hold the program as it stands at the end of each chapter, each a program of its own, so a chapter's build and tests run from its directory alone. Work in a directory of your own, make the nodes' directories in it, and copy a chapter's files into it as the chapter begins. From chapter 2 on the shell you started runs to the end: the sessions of chapters 2 to 8 are one session, chapter 8's attached shell beside it, so a reader who starts at chapter 5 types chapters 2 to 4 first.
+The directories `tour/1/` to `tour/8/` hold the program as it stands at the end of each chapter, each a program of its own whose build and tests run from its directory alone. Work in a directory of your own, make the nodes' directories in it, and copy a chapter's files into it as the chapter begins. From chapter 2 the shell you start runs to the end: chapters 2 to 8 are one session, with chapter 8's attached shell beside it. A reader who starts at chapter 5 types chapters 2 to 4 first.
 
-Each chapter shows what was typed and what was printed, most of them after a change to the program, and then says what it showed. The page is one run: lines that nothing orders may come the other way round in yours, and a number that is the run's own, a key, an address or a utilization, differs. Every rule the tour meets is the guide's, [*Programming in Ernest*](../guide/language.md), or the [deployment guide](../guide/deployment.md)'s where the operator's world is met, and the tour names the section, or the report's where no guide states the rule. What the program has just done that your language cannot, the tour says where it happens, naming the claim of [*Why Ernest*](../guide/why.md) it meets.
+Each chapter shows what was typed and what was printed, mostly after a change to the program, and then says what it showed. The page is one run: lines that nothing orders may come the other way round in yours, and a number of the run's own, a key, an address or a utilization, differs. Each rule the tour meets is stated in the guide, [*Programming in Ernest*](../guide/language.md), or in the [deployment guide](../guide/deployment.md) where the operator's world is met. The tour points to the section, and to the report where no guide states the rule. Where the program does what your language cannot, the tour names the claim of [*Why Ernest*](../guide/why.md) it meets.
 
 - [1. The counter](#1-the-counter): a process with a typed mailbox, and a wrong message and a wrong mailbox refused
 - [2. Two bare nodes](#2-two-bare-nodes): the same counter on a node that holds none of its code
@@ -69,11 +69,11 @@ input 6:1:38: Counter.count needs mailbox Counter.CounterMsg, and the mailbox he
   |                                      ^^^^^^^^^^^^^^^^
 ```
 
-A counter is a process that holds a number, and `count` is its loop: it takes one message, `Inc` or `Get`, does what the message says, and calls itself with the total. Its type says what it takes, `receiving CounterMsg`; the type and the loop are exported so that the prompt can name `Counter.Inc` and `Counter.count` (the guide's §7.1). `spawn` starts a process on the loop and answers its address, whose type comes from the loop's. `send` puts a message in the mailbox and answers nothing. `Address.call` makes a `Reply`, gives it to `Get`, sends the request and waits up to 1000 milliseconds for the answer, which the counter gives with `answer`: `Some(5)`, where `None` would be an answer that did not come (the guide's §4.5).
+A counter is a process that holds a number, and `count` is its loop: it takes one message, `Inc` or `Get`, does what the message says, and calls itself with the total. Its type says what it takes, `receiving CounterMsg`. The type and the loop are exported so that the prompt can name `Counter.Inc` and `Counter.count`. `spawn` starts a process on the loop and answers its address, whose type comes from the loop's. `send` puts a message in the mailbox and answers nothing. `Address.call` makes a `Reply`, gives it to `Get`, sends the request and waits up to 1000 milliseconds for the answer. The counter gives it with `answer`: `Some(5)`, where `None` would be an answer that did not come (the guide's §4.5).
 
-The last two inputs never run. The address carries the mailbox's type, and a `String` is not a `CounterMsg`. And `count` receives from its own process's mailbox, so a function whose mailbox takes a `String` cannot call it, though no address is in sight. A typed address alone refuses the first, as Gleam's `Subject` does; the second is *Why Ernest*'s claim *The mailbox in the function's type*, which says what a `Subject` lets through. Each refusal is placed, the first at `input 5:1:15`, the session's fifth input, line 1, column 15.
+The last two inputs never run. The address carries the mailbox's type, and a `String` is not a `CounterMsg`. And `count` receives from the mailbox of the process that runs it, so a function whose mailbox takes a `String` cannot call it, though no address is in sight. A typed address alone refuses the first, as Gleam's `Subject` does. The second is *Why Ernest*'s claim *The mailbox in the function's type*, which says what a `Subject` lets through. Each refusal is placed: the first at `input 5:1:15`, the session's fifth input, line 1, column 15.
 
-`:load` puts a module in scope: it compiles `counter.ern` from the shell's directory, or takes a compiled form where one was compiled from that source, and its line says which; `:quit` ends the shell. An input that waits, `Counter.count(0)` typed at the prompt, prints nothing and holds the lines typed after it until `C-c` ends it. The guide's §1.2 has the rest of it.
+`:load` puts a module in scope. It compiles `counter.ern` from the shell's directory, or takes a compiled form where one was compiled from that source, and its line says which. `:quit` ends the shell. An input that waits, such as `Counter.count(0)` typed at the prompt, prints nothing and holds the lines typed after it until `C-c` ends it (the guide's §1.2).
 
 ## 2. Two bare nodes
 
@@ -121,11 +121,11 @@ $ ern config --config-dir bar --peer-dir a
 }
 ```
 
-Every program and every shell runs as a node, and one started with a configuration directory has peers; `ern config` makes the directory: a key, a certificate, and `ernest.conf`, with the port the node listens on where `--listen` gives one. `a` only dials, and `--listen` gives `foo` and `bar` each a port, since two nodes on one machine cannot share one, and `--peer-dir` lists one node in another's file by the name of its directory, its key and its address, read from the directory, `a` listed with no address (the guide's §8.1, the deployment guide's §1.1 and §2.1).
+Every program and every shell runs as a node, and one started with a configuration directory has peers. `ern config` makes the directory: a key, a certificate, and `ernest.conf`, with the port the node listens on where `--listen` gives one. `a` only dials. `foo` and `bar` each get a port, since two nodes on one machine cannot share one. `--peer-dir` lists one node in another's file by its directory's name, its key and its address, all read from the directory, so `foo` and `bar` list `a` with no address (the deployment guide's §1.1 and §2.1).
 
-A node accepts a connection from a listed key alone, and nothing else is set up: two nodes are two configuration files each naming the other, with no cluster to join and no shared secret, *Why Ernest*'s claim *A distribution built for a WAN* (the deployment guide's §2).
+A node accepts a connection only from a listed key, and nothing else is set up. Two nodes are two configuration files, each naming the other, with no cluster to join and no shared secret. That is *Why Ernest*'s claim *A distribution built for a WAN*.
 
-In two more terminals, `ern run --config-dir foo` in one and `ern run --config-dir bar` in the other; each says where it listens, `listening on 127.0.0.1:8655` for `foo`, and waits. `foo` and `bar` are *bare nodes*, started with no program: they hold nothing of the counter's and wait for work. Then `:quit` the shell of chapter 1, and start it again in your directory as a node:
+In two more terminals, run `ern run --config-dir foo` in one and `ern run --config-dir bar` in the other. Each says where it listens, `listening on 127.0.0.1:8655` for `foo`, and waits. `foo` and `bar` are *bare nodes*, started with no program: they hold none of the counter's code and wait for work. Then `:quit` the shell of chapter 1 and start it again in your directory as a node:
 
 ```console
 $ ern shell --config-dir a
@@ -144,9 +144,9 @@ Some(5) : Optional(Int)
 
 Chapter 1's counter ended with its shell; this shell runs to the end of the tour. `foo`'s terminal says `the peer a connected`.
 
-`Peer.spawn` starts `count` on `foo` and answers `Right(address)`, or `Left(error)` with the reason it could not, an `Either`; `let far <-` binds the address inside a `Right`, as `<-` does in a block, and on a `Left` binds no name and shows the reason, `Left(Io.NotListed)` where no peer is named `foo` (the guide's §2.7), as in a shell started without `--config-dir a`, which lists no peer. The shell connected to `foo` as the spawn needed it, and `count` crossed with the spawn, since `foo` had no code of it. The counter there is then the counter of chapter 1: the same `send`, the same call, the same answer. That is *Why Ernest*'s claim *Code travels*: a process started on another node brings its code along, and nothing was installed first.
+`Peer.spawn` starts `count` on `foo` and answers an `Either`: `Right(address)`, or `Left(error)` with the reason it could not. `let far <-` binds the address inside a `Right`, as `<-` does in a block (the guide's §2.7). On a `Left` it binds no name and shows the reason: `Left(Io.NotListed)` where no peer is named `foo`, as in a shell started without `--config-dir a`, which lists no peer. The shell connected to `foo` when the spawn needed it, and `count` crossed with the spawn, since `foo` had none of its code. The counter there is then the counter of chapter 1: the same `send`, the same call, the same answer. That is *Why Ernest*'s claim *Code travels*: a process started on another node brings its code along, and nothing was installed first.
 
-One thing on the page is not promised, that the `Inc` reaches `foo`'s counter before the `Get`: each input runs in a process of its own, and messages are ordered for one sender alone (the guide's §5.1 and §9.3).
+One thing on the page is not promised: that the `Inc` reaches `foo`'s counter before the `Get`. Each input runs in a process of its own, and messages keep their order only from one sender (the guide's §5.1 and §9.3).
 
 ## 3. The client
 
@@ -185,9 +185,9 @@ Counter, compiled again
 "5" : String
 ```
 
-`apply` is the plain language in passing: a `match` over the list of words, with a pattern for each shape of line; `Optional`, `Some(amount)` or `None`, for a number that may not parse; a hole that writes a value into a string, `\{text}` (the guide's §2.1, §2.3, §2.5 and §2.6). It sends an `Inc` without waiting and answers `"ok"`, and asks for the total with the call of chapter 1.
+`apply` shows the plain language in passing (the guide's §2). A `match` over the list of words has a pattern for each shape of line. An `Optional`, `Some(amount)` or `None`, holds a number that may not parse. A hole writes a value into a string, `\{text}`. It sends an `Inc` without waiting and answers `"ok"`, and asks for the total with the call of chapter 1.
 
-`:reload` compiles again every loaded module whose source changed, and says so and nothing more: no type changed, so every binding of the session stands as it was (the guide's §9.3). The counter `apply` is given is a value like any other, so the same function serves the counter here and the one on `foo`, which still holds its 5.
+`:reload` compiles again every loaded module whose source changed. Here it says so and nothing more: no type changed, so every binding of the session stands as it was (the guide's §9.3). The counter's address is a value like any other, so the same `apply` serves the counter here and the one on `foo`, which still holds its 5.
 
 ## 4. A fault
 
@@ -216,7 +216,7 @@ export fn watch(counter : Address(CounterMsg)) : Unit receiving WatchMsg = {
 }
 ```
 
-The counter of chapter 3 keeps the loop it was started with, so `kill` ends it from outside and a new one is spawned on the new loop (the guide's §4.6); `kill` takes a process, as `monitor` does, which `Process.fromAddress` gives for an address (the guide's §5.3). The new one is given a bad amount:
+The counter of chapter 3 keeps the loop it was started with (the guide's §4.6), so `kill` ends it from outside and a new one is spawned on the new loop. `kill` takes a process, as `monitor` does, and `Process.fromAddress` gives the process behind an address. The new counter is given a bad amount:
 
 ```console
 > :reload
@@ -232,9 +232,9 @@ the process of $Session1.input 11:1 faulted: a negative amount
 "no answer" : String
 ```
 
-The precondition is written as the guide's §6.3 writes one: `fault` ends the process with its cause, and nothing catches it, since there is no handler to write; a process that must outlive a fault is restarted, below. The `inc -1` answers `"ok"`, since a send does not wait, and the fault is reported as the counter meets it, under the input that spawned the process, `$Session1.input 11:1`, the input in the session that the shell's first line numbers, and the place it faulted, `Counter$3.count:8`. The report and the answer are written as each happens, in no fixed order. The next `get` has no one to answer it.
+`fault` ends the process with its cause, and nothing catches it: there is no handler to write (the guide's §6.3). A process that must outlive a fault is restarted, below. The `inc -1` answers `"ok"`, since a send does not wait. The fault is reported as the counter meets it, with the input that spawned the process and the place it faulted. The input is `$Session1.input 11:1`, in the session the shell's first line numbers, and the place `Counter$3.count:8`. The report and the answer are written as each happens, in no fixed order. The next `get` has no one to answer it.
 
-The `$3` is the module's third version in this session, the one this chapter's reload compiled and whose code the frame runs (report §11.2).
+The `$3` is the module's third version in this session, the one this chapter's reload compiled and whose code the frame runs.
 
 A counter that must come back is started under `restarting`, and a watcher monitors it:
 
@@ -253,7 +253,7 @@ the process of $Session1.input 14:1 faulted, restarted: a negative amount
 "0" : String
 ```
 
-A process started under `restarting` runs its function again from the start after a fault, its mailbox emptied and its address kept, so `counter` is still good and the count is gone: `"0"` (the guide's §6.5). The limit allows one restart in an hour, so the next fault within that hour is the end:
+After a fault, a process started under `restarting` runs its function again from the start, its mailbox emptied and its address kept (the guide's §6.5). So `counter` is still good, and the count is gone: `"0"`. The limit allows one restart in an hour, so the next fault within that hour is the end:
 
 ```console
 > Counter.apply(counter, "inc -1")
@@ -263,9 +263,9 @@ the process of $Session1.input 14:1 faulted: a negative amount
 the counter ended: Fault("a negative amount")
 ```
 
-`watch` monitors the counter, giving `monitor` the constructor that wraps the end into the watcher's own type, so the end arrives as `Ended(Down(...))`, a `Down` whose reason is the fault, `Fault` with its cause (the guide's §5.2 and §6.4). The pattern `Down(=reason)` binds the field `reason` to a variable of its own name, a *pun* (the guide's §2.6).
+`watch` gives `monitor` the constructor that wraps the end in the watcher's own type, so the end arrives as `Ended(Down(...))`. The `Down`'s reason is the fault, `Fault` with its cause (the guide's §5.2). The pattern `Down(=reason)` binds the field `reason` to a variable of the same name, a *pun* (the guide's §2.6).
 
-A program binds such an address at the top of a module and sends to it by name, and the restart is what keeps the binding good; that is a *service*, the guide's §6.5, which the tour's counters at the prompt do not need. The counter on `foo` has felt nothing of this.
+A program binds such an address at the top of a module and sends to it by name, and the restart keeps the binding good. That is a *service* (the guide's §6.5), which the tour's counters at the prompt do not need. The counter on `foo` has felt none of this.
 
 ## 5. Per key
 
@@ -287,7 +287,7 @@ export fn report(Tally(counts) : Tally(k)) : List(#(k, Int)) needs k.compare =
     List.sortBy(Map.toList(counts), fn(#(key, _)) = key)
 ```
 
-Below are `counter.ern`'s type, its loop, the helper that writes a report, and two tests; `apply` grows a key, `inc apples 2` and `get apples`, and a `report`, as `tour/5/` has it. The second test is the tour's one planted mistake: it waits for a message nothing sends.
+Below are `counter.ern`'s type, its loop, the helper that writes a report, and two tests. `apply` grows a key, `inc apples 2` and `get apples`, and a `report`, as `tour/5/` has it. The second test is the tour's one planted mistake: it waits for a message nothing sends.
 
 ```ernest
 export type CounterMsg =
@@ -332,9 +332,9 @@ let reports : Test.Case(TestMsg) = Test.Case(name = "reports", run = fn() = {
 })
 ```
 
-`Tally` is an *abstract type*: its constructor is its module's alone, so `counter.ern` holds a tally through `empty`, `inc`, `get` and `report` and never sees the map inside (the guide's §7.1, §7.2). `report` sorts by the key, and says what it needs of the key's type, `needs k.compare`; at the call in `count` you wrote nothing, and the compiler supplied `String`'s own `compare`. That is *Why Ernest*'s claim *Abstract types and requirements*. A generic function names the operations it needs of its type, and the compiler supplies that type's own at each call; the guide's §7.3 has the rules.
+`Tally` is an *abstract type*: only its own module can use its constructor, so `counter.ern` holds a tally through `empty`, `inc`, `get` and `report` and never sees the map inside (the guide's §7.2). `report` sorts by the key and says what it needs of the key's type, `needs k.compare`. At the call in `count` you wrote nothing, and the compiler supplied `String`'s own `compare`. That is *Why Ernest*'s claim *Abstract types and requirements*: a generic function names the operations it needs of its type, and the compiler supplies that type's own at each call (the guide's §7.3).
 
-The notation is the guide's §2.3 to §2.5: `#(k, Int)` is a tuple, a constructor's fields may be named and are matched by name, `Tally(counts) : Tally(k)` takes a parameter apart in the head, and `let _ =` discards a value on purpose. The test's type, `Test.Case(TestMsg)`, is the mailbox in the type once more: its `run` receives, so its type says what; the first test's `Test.Case(m)` leaves it open, since its `run` receives nothing.
+The rest of the notation is in the guide's §2: `#(k, Int)` is a tuple, a constructor's fields may be named and are matched by name, `Tally(counts) : Tally(k)` takes a parameter apart in the head, and `let _ =` discards a value on purpose. The test's type, `Test.Case(TestMsg)`, is the mailbox in the type once more: its `run` receives, so its type says what. The first test's `Test.Case(m)` leaves it open, since its `run` receives nothing.
 
 In your own terminal:
 
@@ -348,11 +348,11 @@ reports: faulted: deadlock
 2 cases, 1 failed
 ```
 
-A module worth keeping gets a test: `ern build .` compiles both modules, and `ern test` runs every `Test.Case` the program declares (the guide's §7.1). The planted test waits for a `Reported` that no process sends, and the runtime ends it with a fault where your test framework would wait for its timeout, the trace naming the line of the `receive` it waits in (report Appendix E.21). That is *Why Ernest*'s claim *A deadlock of the whole program is found*: a program that is no node, in which every process waits for a message none can send, ends with a fault and a trace.
+`ern build .` compiles both modules, and `ern test` runs every `Test.Case` the program declares. The planted test waits for a `Reported` that no process sends. Where your test framework would wait for its timeout, the runtime ends the test with a fault, and the trace names the line of the `receive` it waits in (the guide's §5.4). That is *Why Ernest*'s claim *A deadlock of the whole program is found*: a program that is no node, in which every process waits for a message none can send, ends with a fault and a trace.
 
-Beneath the trace come the processes left waiting, a line for each spawn site and the frame its processes wait in (report §12.4): here the planted test's counter alone, since the first test's was killed as that test ended (report §11.2).
+Beneath the trace come the processes left waiting, a line for each spawn site with the frame its processes wait in. Here that is only the planted test's counter: the first test's counter was killed as that test ended (the guide's §7.1).
 
-The fix, a `Report` call in place of the `receive`, is chapter 6's.
+Chapter 6 fixes the test with a `Report` call in place of the `receive`.
 
 At the shell, the reload brings the new type in, and the counter on `foo` is still of the old one:
 
@@ -370,9 +370,9 @@ input 21:1:15: the argument does not fit Counter.apply: expected Address(Counter
 > kill(Process.fromAddress(far))
 ```
 
-`:reload` brings `Tally` in from the build and compiles `Counter` again, and this time a type changed. Each reload makes a *version* of the module, counted from the first load, and `Counter$3` is the third here as in chapter 4's trace. A trace numbers every version but the first. A type is numbered only where its version is no longer current. `CounterMsg` did not change from the first version to the third, so the three share it, and it is named by the newest that held it, `Counter$3.CounterMsg` (report §11.2). A process keeps its mailbox type for life, so the two counters spawned under the old type, chapter 4's ended one and `far`, spawned in chapter 2 under the first version, are of `Counter$3.CounterMsg`, and the compiler refuses them the new protocol, the new mailbox type, with the reason (the guide's §9.3).
+`:reload` brings `Tally` in from the build and compiles `Counter` again, and this time a type changed. Each reload makes a *version* of the module, counted from the first load; `Counter$3` is the third, as in chapter 4's trace. A trace numbers every version but the first, and a type is numbered only where its version is no longer current. `CounterMsg` did not change from the first version to the third, so the three share it, and it is named by the newest that held it, `Counter$3.CounterMsg` (report §11.2). A process keeps its mailbox type for life. So the two counters spawned under the old type, chapter 4's ended one and `far`, spawned in chapter 2 under the first version, are of `Counter$3.CounterMsg`. The compiler refuses them the new protocol and gives the reason.
 
-The claims *Code travels* and *The mailbox in the function's type* meet here: a process on another node that has run since chapter 2 cannot be sent what it does not take, and only `far`, bound before the reload, still reaches it. It is killed; chapter 8 changes a counter's code without a kill, through the door chapter 6 gives it. A new counter counts per key:
+The claims *Code travels* and *The mailbox in the function's type* meet here. A process on another node that has run since chapter 2 cannot be sent what it does not take, and only `far`, bound before the reload, still reaches it. It is killed. Chapter 8 changes a counter's code without a kill, through the door chapter 6 gives it. A new counter counts per key:
 
 ```console
 > let counter = spawn(fn() = Counter.count(Tally.empty()))
@@ -389,7 +389,7 @@ counter : Address(Counter.CounterMsg)
 
 ## 6. The door
 
-The counter is given the door by which new code will reach it, and its protocol is split in two: what a client sends, and what the counter itself takes. `start` makes a counter where it is called and answers a client's address; `watch` and `apply` take `Address(ClientMsg)` and change in nothing else, and `shown` is unchanged:
+The counter gets the door by which new code will reach it, and its protocol splits in two: what a client sends, and what the counter itself takes. `start` makes a counter where it is called and answers a client's address. `watch` and `apply` take `Address(ClientMsg)` and change in nothing else, and `shown` is unchanged:
 
 ```ernest
 export type ClientMsg =
@@ -475,15 +475,15 @@ far : Address(Counter.ClientMsg)
 "apples: 3, pears: 1" : String
 ```
 
-`Upgrade` carries the loop the counter is to run next, a function of the counter's own type, and the loop switches to it with a tail call, keeping the tally (the guide's §4.6). A function cannot cross to another node as a value, so a type that carries one is *bound* to its node, and `Peer.spawn` refuses the loop that receives it (the guide's §8.3). The spawn of chapter 2 carried `count` as code, by its hash, and a message to this process could carry a function as a value, which nothing carries across.
+`Upgrade` carries the loop the counter is to run next, a function of the counter's own type. The loop switches to it with a tail call and keeps the tally (the guide's §4.6). A function cannot cross to another node as a value, so a type that carries one is *bound* to its node, and `Peer.spawn` refuses the loop that receives it (the guide's §8.3). The spawn of chapter 2 carried `count` as code, by its hash. A message to this process could carry a function as a value, which nothing carries across.
 
-So the counter's messages are two types: `ClientMsg`, what a client sends, which crosses, and `CounterMsg`, which wraps each client message in `Client` and adds the door. `start` spawns the loop and answers an *adapted address*, an `Address(ClientMsg)` whose messages reach the counter as `Client(...)` (the guide's §5.5), and the client, `apply`, knows nothing of the door. Such an address crosses to another node though it holds `Client`, since its function never leaves the node that made it. A message to the address from elsewhere takes one step more: it is wrapped on that node, by a process the runtime keeps for the address, before the counter sees it (the guide's §8.2).
+So the counter's messages are two types: `ClientMsg`, what a client sends, which crosses, and `CounterMsg`, which wraps each client message in `Client` and adds the door. `start` spawns the loop and answers an *adapted address*, an `Address(ClientMsg)` whose messages reach the counter as `Client(...)` (the guide's §5.5). The client, `apply`, knows nothing of the door. Such an address crosses to another node though it holds `Client`, since its function never leaves the node that made it. A message to it from another node is wrapped on the counter's node, by a process the runtime keeps for the address, before the counter sees it.
 
-The type changed again, so chapter 5's counter is killed and its tally lost, as a restart loses one; from here the counter's type does not change, and the tally is kept through everything that follows.
+The type changed again, so chapter 5's counter is killed and its tally lost, as a restart loses one. From here the counter's type does not change, and the tally is kept through everything that follows.
 
-`start` runs on `foo` by `Peer.compute`, which runs a function on the named peer and answers its value, here the address. `Tally`, which `foo` never had, crossed with the compute, as `count` did with the spawn in chapter 2, the claim *Code travels* once more. `Tally.empty` is a function and no top-level binding for this compute: `Tally(Map.empty)` is no constant, so a binding of it would have its value only on a node that loaded the module, and `foo` loaded nothing (the guide's §2.2 and §8.1).
+`Peer.compute` runs a function on the named peer and answers its value, here the address that `start` answers on `foo`. `Tally`, which `foo` never had, crossed with the compute, as `count` did with the spawn in chapter 2: *Code travels* once more. `Tally.empty` is a function, not a top-level binding, for this compute. `Tally(Map.empty)` is no constant, so a binding of it would have its value only on a node that loaded the module, and `foo` loaded nothing (the guide's §8.1).
 
-A program that did not start a process finds it as a service, by its name and the hash of its message type, which the deployment guide's §3.1 and the guide's §8.2 have. Both counters are spawned plain, with no `restarting` around them: a restart runs the function it was given, so a counter moved to new code through its door would fall back to the old loop at its next fault (report §6.9); how a service under `restarting` takes new code is the deployment guide's §6.3.
+A program that did not start a process finds it as a service, by its name and the hash of its message type (the guide's §8.2). Both counters are spawned plain, with no `restarting` around them. A restart runs the function it was given, so a counter moved to new code through its door would fall back to the old loop at its next fault (the guide's §8.4).
 
 ## 7. Work anywhere
 
@@ -522,9 +522,9 @@ the peer bar connected
 Right(8) : Either(Io.Error, Int)
 ```
 
-`schedulers` asks the host through a `foreign fn`, which declares the Ernest type of a host function; `erlang:system_info/1` takes an atom, so the question is passed as one (the guide's §8.5). Each node answers the count of its machine's schedulers, 8 on the machine of the page's run. The declaration promised an `Int` of the host, and the runtime checked the answer against it as it arrived; declared `: String`, the same call faults its caller at the crossing, `the return of foreign function erlang:system_info/1 does not match String: is 8`, naming the function, the type and what the host returned. That is *Why Ernest*'s claim *Foreign code is checked, not trusted*.
+`schedulers` asks the host through a `foreign fn`, which declares the Ernest type of a host function (the guide's §8.5). `erlang:system_info/1` takes an atom, so the question is passed as one. Each node answers the number of schedulers on its machine, 8 on the machine the page was run on. The declaration promised an `Int`, and the runtime checked the answer against it as it arrived. Declared `: String`, the same call faults its caller at the crossing with `the return of foreign function erlang:system_info/1 does not match String: is 8`, naming the function, the type and what the host returned. That is *Why Ernest*'s claim *Foreign code is checked, not trusted*.
 
-The shell connected to `bar` as the first compute on it needed to, and `bar`'s terminal says `the peer a connected`. With these two computes both peers are connected, and each has told the shell how busy it is, as a peer does as it connects, so the computes below that name no node have utilizations to draw by; before any peer has told it, such a compute answers `Left(Io.Unreachable)` (report Appendix E.27).
+The shell connected to `bar` when the first compute on it needed to, and `bar`'s terminal says `the peer a connected`. Both peers are now connected, and each told the shell how busy it is as it connected, so the computes below that name no node have utilizations to choose by. Before any peer has told it, such a compute answers `Left(Io.Unreachable)`.
 
 Then the work, three times, naming no node:
 
@@ -539,13 +539,13 @@ Right(17984) : Either(Io.Error, Int)
 Right(17984) : Either(Io.Error, Int)
 ```
 
-Each compute printed `counting the primes below 200000` in the terminal of the node that ran it, `foo`'s all three times in the run the page shows: `Peer.computeAnywhere` takes the less busy of the peers by what each last told the shell, which `Peer.utilizations()` lists, each peer with its utilization and how many milliseconds ago it said so (the guide's §8.1, *Which peer*, the deployment guide's §3.2). `bar`'s 0.25 is what it read as it connected. Five seconds on it tells again, both read near 0.0, and the computes then fall on either node. Nothing was installed on `foo` or `bar`, and nothing named either: that is *Why Ernest*'s claim *Code travels*, a computation that names no node goes to the less busy of two peers drawn at random, and no program is deployed first.
+Each compute printed `counting the primes below 200000` in the terminal of the node that ran it, `foo`'s all three times in the page's run. `Peer.computeAnywhere` takes the less busy peer by what each last told the shell. `Peer.utilizations()` lists each peer with its utilization and how many milliseconds ago it said so (the guide's §8.1, *Which peer*). `bar`'s 0.25 is what it read as it connected. Five seconds later it tells again, both read near 0.0, and the computes then fall on either node. Nothing was installed on `foo` or `bar`, and nothing named either. That is *Why Ernest*'s claim *Code travels*: a computation that names no node goes to the less busy of two peers drawn at random, and no program is deployed first.
 
-The number is written into each lambda, since a `let` typed at the prompt, even of a constant, binds a name of the session's node, which no peer has, and a function that captures it is not started on a peer (the guide's §9.3): after `let below = 200000`, `Peer.computeAnywhere(fn() = Counter.primes(below), 5000)` answers `Left(Io.NotLoaded("the binding $Session1.below has no value here"))`, which the peer that drew it says on its terminal too. A block's local crosses with the lambda that captures it, so `{ let n = below; Peer.computeAnywhere(fn() = Counter.primes(n), 5000) }` runs (the guide's §8.1).
+The number is written into each lambda. A `let` typed at the prompt, even of a constant, binds a name on the session's node, which no peer has, and a function that captures it is not started on a peer (the guide's §9.3). After `let below = 200000`, `Peer.computeAnywhere(fn() = Counter.primes(below), 5000)` answers `Left(Io.NotLoaded("the binding $Session1.below has no value here"))`, and the peer that drew it says so on its terminal too. A block's local crosses with the lambda that captures it, so `{ let n = below; Peer.computeAnywhere(fn() = Counter.primes(n), 5000) }` runs.
 
 ## 8. The fix
 
-A client's bad amount ends the counter and its tally, and a restart would start it from nothing. The new loop, written beside the old one, passes a bad amount over, `start` spawns it, and `move` moves every counter of its node:
+A client's bad amount ends the counter and its tally, and a restart would start it from nothing. The new loop, written beside the old one, passes a bad amount over. `start` spawns it, and `move` moves every counter on its node:
 
 ```ernest
 export fn start() : Address(ClientMsg) =
@@ -562,7 +562,7 @@ export fn move() : Unit =
     List.forEach(Code.running(count), fn(counter) = send(counter, Upgrade(next = countGuarded)))
 ```
 
-The fix is moved at the shell that is `a`, and then on `foo` from a shell attached to it: a prompt on a node started with none of the program's code, with no compute to carry the move there. First on this node:
+The counters move first at the shell that is `a`, then on `foo` from a shell attached to it: a prompt on a node started with none of the program's code, with no compute to carry the move there. First on this node:
 
 ```console
 > :reload
@@ -584,13 +584,13 @@ Counter, compiled again
 "apples: 2" : String
 ```
 
-`Code.running(f)` lists the processes on this node that are running `f`, or an earlier definition of its name whose message type is `f`'s, within the limits the guide states, so the two lists are the two versions side by side. It is a *primitive*, an operation beneath what Ernest writes, `f` the name of a top-level `fn` (the guide's §8.4).
+`Code.running(f)` lists the processes on this node that are running `f`, or an earlier definition of its name with `f`'s message type, within the limits the guide states. So the two lists show the two versions side by side. It is a *primitive*, an operation beneath what Ernest writes, and `f` is the name of a top-level `fn` (the guide's §8.4).
 
-`move` sends each counter on the old loop its `Upgrade`, `next` a function of this node's that never crosses, and the counter switches to `countGuarded` with its tally in hand. The `report` in between was answered after the `Upgrade`: a `send` puts its message in the mailbox before it returns, and the shell runs an input only once the one before it has ended (the guide's §1.2, §4.1). The lists then read the other way round, the same address in each, which is what shows where the process now runs.
+`move` sends each counter on the old loop its `Upgrade`, whose `next` is a function on this node that never crosses, and the counter switches to `countGuarded` with its tally in hand. The next input, the `report`, was answered after the `Upgrade`: a `send` puts its message in the mailbox before it returns, and the shell runs an input only once the one before it has ended (the guide's §1.2 and §4.1). The lists then read the other way round, the same address in each, which shows where the process now runs.
 
 `Client(Inc(=amount)) when amount < 0` names one field and guards the clause (the guide's §2.6). A negative amount is now passed over, and the tally stands.
 
-Then on `foo`, which never had `countGuarded` or `move`, from a shell *attached* to it: its inputs run on `foo`, and the terminal and the files stay with the node it starts from, `ops`, which `foo` lists without an address (the deployment guide's §5). In your own terminal, `ops` is made as `a` was, with no `--listen`:
+Then on `foo`, which never had `countGuarded` or `move`, from a shell *attached* to it. Its inputs run on `foo`, and the terminal and the files stay with the node it starts from, `ops`, which `foo` lists without an address (the deployment guide's §5). In your own terminal, make `ops` as `a` was made, with no `--listen`:
 
 ```console
 $ ern config --config-dir ops
@@ -619,7 +619,7 @@ Counter, compiled from counter.ern
 > Counter.move()
 ```
 
-`ops` says `the peer foo connected` as the shell dials, and `foo` says `the peer ops connected`. `:load` read `counter.ern` and `tally.ern` from your directory and sent them to `foo` as text, and `foo` compiled them, as it compiles each input; nothing compiled crossed. The `count` that `foo` compiled from the source has the name and the message type of the one that crossed with chapter 6's compute, so `Code.running` lists `foo`'s counter. `move` ran on `foo` and sent the counter the door's message there, so no function crossed in a message, and the `Upgrade` was in the mailbox before the input answered, as on this node, and before anything `a` sends next. Back at the shell that is `a`:
+`ops` says `the peer foo connected` as the shell dials, and `foo` says `the peer ops connected`. `:load` read `counter.ern` and `tally.ern` from your directory and sent them to `foo` as text, and `foo` compiled them, as it compiles each input; nothing compiled crossed. The `count` that `foo` compiled from the source has the name and the message type of the one that crossed with chapter 6's compute, so `Code.running` lists `foo`'s counter. `move` ran on `foo` and sent the counter its `Upgrade` there, so no function crossed in a message. As on this node, the `Upgrade` was in the mailbox before the input answered, and so before anything `a` sends next. Back at the shell that is `a`:
 
 ```console
 > Counter.apply(far, "inc apples -1")
@@ -637,11 +637,11 @@ At the attached shell the lists now read the other way round, as on this node:
 [<address.131>] : List(Address(Counter.CounterMsg))
 ```
 
-The counter on the node started with none of this program's code runs its new code, with the tally it has counted since chapter 6. It is the same process on new code, its state kept, told by a message of its own type; the counter runs under no `restarting`, and one that did would be back on `count` at its next fault, as chapter 6 said. The move lasts as long as the node: a node started again runs the build on its disk, and holds nothing a shell or a peer gave it (the deployment guide's §6.2).
+The counter on the node started with none of this program's code runs its new code, with the tally it has counted since chapter 6. It is the same process on new code, its state kept, told by a message of its own type. The move lasts as long as the node: a node started again runs the build on its disk, and holds nothing a shell or a peer gave it (the deployment guide's §6.2).
 
-`start` spawns `countGuarded` from here on, so a counter started after the fix runs it. `count` stays in the source, since its name and its message type are how the counters still on it are found, until `Code.running(count)` is empty on every node and it may go; nothing a node has loaded is unloaded while it runs, so a node reloaded without end grows with its versions. A fix inside `count`'s reach would leave the counters found, and a change to `CounterMsg` would hide them (the guide's §8.4, the deployment guide's §4.2).
+`start` spawns `countGuarded` from here on, so a counter started after the fix runs it. `count` stays in the source, since its name and its message type are how the counters still on it are found. It may go once `Code.running(count)` is empty on every node. Nothing a node has loaded is unloaded while it runs, so a node reloaded without end grows with its versions (the deployment guide's §4.2). A fix within `count`'s reach would leave the counters found, and a change to `CounterMsg` would hide them.
 
-In your own terminal, `ern stop --config-dir foo`. The attached shell ends with `foo`, where its session ran, and exits with status 0 (the deployment guide's §5), its last prompt left as it stood and the shell's line under it:
+In your own terminal, run `ern stop --config-dir foo`. The attached shell ends with `foo`, where its session ran, and exits with status 0. Its last prompt is left as it stood, with the shell's line under it:
 
 ```console
 > 
@@ -658,8 +658,8 @@ the peer foo ended
 "no answer" : String
 ```
 
-`ern stop` ends a node in order, and each shell connected to it is told. `foo`'s own terminal says `Terminated`, your command shell's word for a job the termination signal ended, status 143 (the deployment guide's §1.4). `far` now names a process that ended with its node: the send answers `"ok"` and is dropped, and the request has no one to answer it, at once; a process that monitored the counter would have heard a `Down` with the reason `ProgramEnd`, and a peer started again is reached by a new spawn or compute, since its processes are gone with it (the deployment guide's §2.3). `ern stop --config-dir bar` ends the rest, and the shell says `the peer bar ended`.
+`ern stop` ends a node in order, and each shell connected to it is told. `foo`'s own terminal says `Terminated`, the word your command shell uses for a job the termination signal ended, status 143 (the deployment guide's §1.4). `far` now names a process that ended with its node. The send answers `"ok"` and is dropped, and the request ends at once with no one to answer it. A process that monitored the counter would have heard a `Down` with the reason `ProgramEnd`. A peer started again is reached by a new spawn or compute, since its processes are gone with it (the deployment guide's §2.3). `ern stop --config-dir bar` ends the rest, and the shell says `the peer bar ended`.
 
-The tour ends here, where the operator's work begins. The deployment guide's §8 runs this move across three nodes with `examples/upgrade/`, its §6.3 is the operator's side of it and its §5 the attached shell; the guide's §9 names the tools, and the guide's §8.4 the rule the move rests on.
+The tour ends here, where the operator's work begins. The deployment guide's §8 runs this move across three nodes with `examples/upgrade/`, and the deployment guide's §6.3 is the operator's side of it. The guide's §8.4 states the rule the move rests on, and the guide's §9 names the tools.
 
 Libraries and programs written in Ernest, each in a repository of its own, are listed in [`site/projects.md`](../site/projects.md).

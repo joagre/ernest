@@ -77,6 +77,7 @@ What changed:
 - The word counter and the work spread over the peers waiting on `Process.runEach`, and the library that waits asking every server at once for the first answer: `guide/language.md`, §4.5, §5.6, §8.1.
 - The thirteen reserved words, and the words of a declaration and a type that are names everywhere else: `guide/language.md`, §2.2.
 - Why Ernest and the questions said plainer, an answer giving its claim, its evidence and its cost and pointing once at the rest, and the wait of a call ending at its callee's restart too: `guide/why.md`, `guide/faq.md`.
+- The guide, the deployment guide and the tour said plainer, one rule to a sentence with fewer citations, and eight places saying what the report says, such as a compute's process killed at its caller's restart too and a bare node ended by an `Os.exit`: `guide/language.md`, `guide/deployment.md`, `tour/README.md`.
 
 ## 0.13.0, 2026-12-06
 
