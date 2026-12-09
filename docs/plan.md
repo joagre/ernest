@@ -36,7 +36,7 @@ The items stand in the order they are taken (the log's *Milestone 0.14.0's Order
 issue ernest-matrix files stands before the next of them (the log's *Three Lines of
 ernest-matrix's Design Read*). Items 242 to 244 (the log's *Three Changes to Types in
 Milestone 0.14.0*) each open with its proposal under `proposals/`, read against each owner it
-touches, and its sentences take a cold reading. Items 228 to 248 are built.
+touches, and its sentences take a cold reading. Items 228 to 248 and 253 are built.
 
 - **228. The guide's first service on two nodes**, built (the log's *The Guide's First
   Service on Two Nodes, Built*).
@@ -98,6 +98,8 @@ touches, and its sentences take a cold reading. Items 228 to 248 are built.
 
 - **245. The tree written with items 242 to 244**, built (the log's *The Tree Written With
   Items 242 to 244, Built*).
+
+- **253. §0 cut to its measure**, built (the log's *§0 Cut to Its Measure*).
 
 ---
 

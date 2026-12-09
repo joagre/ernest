@@ -31,6 +31,7 @@ What changed:
 - The prelude's `Never` declared, `type Never`, where it was built in, and the rules that rested on its having no value holding of every type with no constructor: a `receive` in a body receiving one refused, a call of a name whose result is one known never to return, and the foreign boundary taking no value of one and passing an address at one that foreign code was never given: §3.7, §5.2, §6.8, §8.4, §9.3.
 - `type`, `export`, `abstract`, `foreign` and `receiving` read at their places, as `alias`, `needs` and `derives` are, and identifiers everywhere else, so that a record may have a field `type` and a hole may hold `\{type}`, where each was reserved; thirteen words reserved: §2.4.
 - A `.` that ends a line refused, the token after it standing on the same line, in a selection and a qualified name alike, so that a function ended with `.` has the help for it where the next line begins a declaration: Appendix A, §11.5.
+- The five principles naming no form and no exception, principles 2 to 5 each weighed with the others, and a rule holding as its section states it: §0.
 
 ### The toolchain and the shell
 

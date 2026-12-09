@@ -33,7 +33,7 @@ Ernest is a functional language for concurrent programs. It has two concepts: fu
 
 Every function runs inside a process, an execution of a function with a mailbox that receives values of one type. A function that receives from its mailbox, gives out its address through its type, or asks for a message of a type it fixes to be delivered into it names the mailbox in its type, `(A) -> B receiving M`; that is the only mark written on a function type. A function whose type names no mailbox receives nothing and runs in any process. §3 and §6 make this precise; §10 states what the runtime must provide.
 
-Five principles. Principles 2 to 5 are constructive. Principle 1 overrides where a rule would make what a reader writes mean something other than the reader predicts. Where a rule only refuses what the reader predicts, or asks a line more, principles 2 to 5 decide and the report states the departure.
+Five principles measure a design, and a rule holds as its section states it. Principles 2 to 5 are constructive, each weighed with the others. Principle 1 overrides where a rule would make what a reader writes mean something other than the reader predicts. Where a rule only refuses what the reader predicts, or asks a line more, principles 2 to 5 decide and the report states the departure.
 
 1. Least surprise decides.
 
@@ -45,27 +45,15 @@ Five principles. Principles 2 to 5 are constructive. Principle 1 overrides where
 
    No variants for the same thing, no two concepts that overlap. The standard library adds a second way only where Appendix E.0 names the pair.
 
-   A second spelling of what the language already writes may enter only in the three cases below, and one that only shortens stays out.
-
-   The first case: the best spelling the language has does one of five things, and the second spelling does not do it. Each thing is followed by the forms it has admitted:
-
-   - nests where the reader reads a sequence of steps or a path of fields: `|>`, `<-`, a record update's path;
-   - breaks a string at each value in it: a hole;
-   - repeats a body: `or`;
-   - rebuilds what a pattern already holds: `as`;
-   - writes a record's field and beside it the same name again, as the declaration of that name in one namespace, as the name in scope that gives the field its value, or as the variable a pattern binds to it: the fill, the pun.
-
-   The second case: the reader of principle 1 predicts the second spelling, as `e.f`, a number's literal forms, the raw string and a type alias.
-
-   The third case: the second spelling promises what the first cannot: a member no caller chooses, a monitor from the process's start, an order that follows its type's declaration.
+   A second spelling of what the language already writes may enter only in three cases, and one that only shortens stays out. The first: the best spelling the language has nests where the reader reads a sequence of steps or a path of fields, breaks a string at each value in it, repeats a body, rebuilds what a pattern already holds, or writes a record's field and beside it the same name again, and the second spelling does not. The second: the reader of principle 1 predicts the second spelling. The third: the second spelling promises what the first cannot.
 
 3. Nothing invisible.
 
-   Control flow, communication, and failure are visible in the code or in the type. Visible means visible where it happens: a send at the line that sends, a fault at the line that faults, a receive at the line that receives and in the type of the function around it. A top-level binding is visible when its name appears at the use site, or, in a fill, when the use site names its namespace and the record's declaration names its field (§5.6).
+   Control flow, communication, and failure are visible in the code or in the type. Visible means visible where it happens: a send at the line that sends, a fault at the line that faults, a receive at the line that receives and in the type of the function around it. A top-level binding is visible when its name appears at the use site. What a call supplies unwritten is written in the callee's signature (§4.9).
 
-   A rule the type decides is checked when the program is compiled; one the value decides is a value, a message, or a fault when it runs (§7). What a call supplies unwritten, a requirement's member, is written in the callee's signature, or, for a derived `compare`, derived with it (§3.5); what a call is only checked against, a restriction, is inferred and printed with its mark, or written where there is no body (§4.7).
+   A rule the type decides is checked when the program is compiled; one the value decides is a value, a message, or a fault when it runs (§7).
 
-   The compiler refuses what the text alone shows can have no effect, a value dropped, a clause no value reaches, and accepts what the text shows only unused; there is no warning. Where a check refuses a program that would run, the rule is stated and its error names what to write.
+   The compiler refuses what the text alone shows can have no effect and accepts what the text shows only unused; there is no warning. Where a check refuses a program that would run, the rule is stated and its error names what to write.
 
 4. Simple to parse: recursive descent, first-token dispatch, small bounded lookahead where the grammar demands it, no backtracking.
 
@@ -75,9 +63,9 @@ Five principles. Principles 2 to 5 are constructive. Principle 1 overrides where
 
    A type carries what keeps values and messages safe, the type of what a function receives among it, and nothing of what a function does.
 
-   A feature costs a program that does not use it nothing: no argument, no word, and no name of it is written there, but a constructor of a type that its `match` covers constructor by constructor: `Unreachable` of `Reason` (§9.3), `NotListed` of `Io.Error` (Appendix E.1). Every function the prelude or a library names is a value, taken, passed and stored as any function is, but a member, which is reached through its operator or `compare` and is no value (§4.5), and the five primitives that are called where they are named (§3.11).
+   A feature costs a program that does not use it nothing: no argument, no word, and no name of it is written there. Every function the prelude or a library names is a value, taken, passed and stored as any function is.
 
-   No rule of the language exists for the runtime's or a library's convenience: a cost the runtime cannot bear is a limit the report states, never a form the compiler refuses; what the runtime must give, and what each operation costs, is §10's.
+   No rule of the language exists for the runtime's or a library's convenience: a cost the runtime cannot bear is a limit the report states, never a form the compiler refuses.
 
 The toolchain is held to principles 1 to 3 as the language is: a job has one way to do a thing, says what it did where its reader could not see it and nothing else, and a refusal names what to write. Its count is its jobs, its options and its commands, as principle 5 counts the language's.
 
