@@ -169,9 +169,11 @@ Where a First Reader Reads*).
 - **266. Plain English where a first reader reads** (the log's *Plain English Where a
   First Reader Reads*). An agent briefed as an experienced Erlang programmer who is new
   to Ernest reads `guide/why.md` and `guide/faq.md` first, then the README,
-  `tour/README.md`, `guide/language.md` and `guide/deployment.md`, and rewrites them by
-  [`writing.md`](writing.md). `tools/words.ern` gains a job that lists
-  the sentences past a ceiling, and a test in `make test-docs` holds those files at 35 words,
+  `tour/README.md`, `guide/language.md`, `guide/deployment.md`, the front page's text in
+  `site/templates/home.html`, `site/example.md`, `site/projects.md` and
+  `site/unrunnable.md`, and rewrites them by [`writing.md`](writing.md). `tools/words.ern`
+  gains a job that lists the sentences past a ceiling, and a test in `make test-docs` holds
+  the Markdown files among them at 35 words,
   as `paragraph_ceiling_test` holds paragraphs. The report stays out of the item.
 
   To decide with the user, with the session's recommendation once the pages are rewritten:
