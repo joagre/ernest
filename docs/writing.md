@@ -30,7 +30,7 @@ A sentence that belongs to another kind of document goes there, and a link point
   not "the taking of the lock by the shell".
 - **Old information comes first and new information last**, so that each sentence starts
   from the one before it.
-- **One idea to a sentence.** Split a sentence past 35 words.
+- **One idea to a sentence.** A sentence you write or rewrite stays under 35 words.
 - **Name the thing again rather than point back to it.** Avoid "the former", "the latter",
   "the last two" and "that of".
 - **One possessive to a phrase.** Write "the owner of the shell lock", not "the shell's
