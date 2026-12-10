@@ -14,6 +14,7 @@ What a release runs to be ready, and nothing else. Between releases an item clos
    - **The report:** P, the principles, and K, the cold reader, over the report's diff since the last release, whose review read the report whole or read its diff, and over the whole report otherwise, as [`full.md`](full.md) reads an area a release review read whole (the log's *The Report's Readers Read the Diff*).
    - **A newcomer:** N, with a program no earlier newcomer wrote.
    - **The skeptics:** L and M, the Erlang and the Gleam programmer, over `README.md`, `guide/why.md`, the tour and `guide/faq.md`, and the guide's chapters that changed since the last release.
+   - **The first reader:** F over each paragraph of its pages that changed since the last release, read whole, so that a paragraph that grew one sentence at a time is read as its reader meets it.
    - **The code:** C and E in their parts, each part over what changed in it since the last release, or since the last full review where that is later, and a part with no change unread; and S, a reader of its own, over what changed in what it reads.
    - **The guide:** U, when a rule of the report changed since the last release, over the sections of the guide that teach what changed.
    - **The argument:** K, when a rule [`soundness.md`](../soundness.md) covers changed since the last release, over the argument's paragraphs for those rules beside the report's sections: every step that does not follow from the rule it cites.
