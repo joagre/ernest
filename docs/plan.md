@@ -171,7 +171,10 @@ Where a First Reader Reads*).
   to Ernest reads `guide/why.md` and `guide/faq.md` first, then the README, `guide/README.md`,
   `tour/README.md`, `guide/language.md`, `guide/deployment.md`, the front page's text in
   `site/templates/home.html`, `site/example.md`, `site/projects.md` and
-  `site/unrunnable.md`, and rewrites them by [`writing.md`](writing.md). `tools/words.ern`
+  `site/unrunnable.md`, and rewrites their sentences and paragraphs by
+  [`writing.md`](writing.md). No heading, section order or fenced block changes and no text
+  moves between pages; what the page rules find is listed, and the user decides it a chapter
+  at a time. `tools/words.ern`
   gains a job that lists the sentences past a ceiling, and a test in `make test-docs` holds
   the Markdown files among them at 35 words,
   as `paragraph_ceiling_test` holds paragraphs. The report stays out of the item.
