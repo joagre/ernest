@@ -172,7 +172,7 @@ Where a First Reader Reads*).
   `tour/README.md`, `guide/language.md`, `guide/deployment.md`, the front page's text in
   `site/templates/home.html`, `site/example.md`, `site/projects.md` and
   `site/unrunnable.md`, and rewrites their sentences and paragraphs by
-  [`writing.md`](writing.md). No heading, section order or fenced block changes and no text
+  [`writing.md`](writing.md), in the voice of the README and the tour. No heading, section order or fenced block changes and no text
   moves between pages; what the page rules find is listed, and the user decides it a chapter
   at a time. `tools/words.ern`
   gains a job that lists the sentences past a ceiling, and a test in `make test-docs` holds

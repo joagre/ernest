@@ -10,6 +10,12 @@ who knows ML or Haskell. Do not explain a process, a mailbox, pattern matching o
 inference. Do say where Ernest differs from Erlang, since that is what the reader came to
 find out.
 
+## Voice
+
+Write as the README and the tour are written: a claim, its evidence and its cost, then a
+pointer. No filler ("it is worth noting"), no hedging, no list of three for its rhythm, no
+em dash, and no word that only sounds good, such as "seamless", "powerful" or "robust".
+
 ## Four kinds of document
 
 Each document does one job, and the job decides its voice.
