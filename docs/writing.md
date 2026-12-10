@@ -15,8 +15,10 @@ find out.
 Each document does one job, and the job decides its voice.
 
 - **The tour** teaches by doing: a step, its code, and what the step shows.
-- **The guide and the deployment guide** show how to do a job: the task, the code, and what
-  to watch for.
+- **The guide** teaches the language, each rule where a program first needs it, with
+  exercises.
+- **The deployment guide** shows how to do a job: the task, the commands, and what to watch
+  for.
 - **The report and the module pages** state the rules, for a reader who looks one up.
 - ***Why Ernest*, the FAQ and the log** explain why.
 
