@@ -150,6 +150,17 @@ Where a First Reader Reads*).
   §6.9 and `docs/soundness.md`; the user decides, its sentences take a cold reading, and the
   example and its line of `docs/known_issues.md` follow.
 
+- **250. A listener that outlives its run** (the log's *Two Known Issues Taken Up*). A
+  listener opened in a function that `restarting` or a supervisor runs again lives on after
+  the run's fault, since a restart is no death (§6.9, E.18), so the next run's listen on its
+  port answers `Other("address already in use")`, and no process holds the old listener's
+  address while the process lives. The guide and the examples open a listener outside the
+  function run again, and a first user writing a supervised server meets it.
+
+  To decide with the user, with the session's recommendation once the case is run: whether
+  a restart ends what its run opened, or the report states the rule and names the guide's
+  form as the way.
+
 - **263. `Regex.replace` takes its text as written** (the log's *`Regex.replace` Takes Its
   Text as Written*). `Regex.replace(text, pattern, to)` takes `to` as written, with no
   template, as `String.replace` takes its own, and today's function of the match is
@@ -187,17 +198,6 @@ Where a First Reader Reads*).
 
   To decide with the user, with the session's recommendation once the pages are rewritten:
   whether the report is read the same way.
-
-- **250. A listener that outlives its run** (the log's *Two Known Issues Taken Up*). A
-  listener opened in a function that `restarting` or a supervisor runs again lives on after
-  the run's fault, since a restart is no death (§6.9, E.18), so the next run's listen on its
-  port answers `Other("address already in use")`, and no process holds the old listener's
-  address while the process lives. The guide and the examples open a listener outside the
-  function run again, and a first user writing a supervised server meets it.
-
-  To decide with the user, with the session's recommendation once the case is run: whether
-  a restart ends what its run opened, or the report states the rule and names the guide's
-  form as the way.
 
 - **257. The largest modules read for where they divide** (the log's *Three More Items of
   Milestone 0.14.0*). `ern_typecheck.erl` is 10,709 lines, `ern_rt.erl` 7,352,
