@@ -174,6 +174,9 @@ Where a First Reader Reads*).
   the sentences past a ceiling, and a test in `make test-docs` holds those files at 35 words,
   as `paragraph_ceiling_test` holds paragraphs. The report stays out of the item.
 
+  To decide with the user, with the session's recommendation once the pages are rewritten:
+  whether the report is read the same way.
+
 - **250. A listener that outlives its run** (the log's *Two Known Issues Taken Up*). A
   listener opened in a function that `restarting` or a supervisor runs again lives on after
   the run's fault, since a restart is no death (§6.9, E.18), so the next run's listen on its
