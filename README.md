@@ -94,7 +94,12 @@ Young: the [releases page](https://github.com/joagre/ernest/releases) names the 
 
 ## Installing
 
-On Linux, with Erlang/OTP 29 on your `PATH`, GNU make and a C compiler. On Debian and Ubuntu the last two are the packages `make` and `gcc`. The `erlang` package of Ubuntu 26.10 and of Debian unstable is OTP 29, `sudo apt install erlang`; that of Debian 13 and of an earlier Ubuntu is older, and OTP 29 is built from its source as below. On Linux a node needs a kernel of 5.3 or later. Ernest is tested on Linux; on macOS the same steps are expected to work. To try Ernest before installing anything, the front page of [ernest-lang.org](https://ernest-lang.org) runs a shell in the browser.
+To try Ernest before installing anything, the front page of [ernest-lang.org](https://ernest-lang.org) runs a shell in the browser.
+
+Ernest is tested on Linux, where a node needs a kernel of 5.3 or later; on macOS the same steps are expected to work. It needs:
+
+- Erlang/OTP 29 on your `PATH`. On Ubuntu 26.10 and Debian unstable it is `sudo apt install erlang`; Debian 13 and earlier Ubuntus ship an older one, and OTP 29 is built from its source as below.
+- GNU make and a C compiler, the packages `make` and `gcc` on Debian and Ubuntu.
 
 From the newest release, 0.13.0, the way to install it, its archive checked, unpacked, built and installed:
 
