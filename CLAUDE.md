@@ -89,7 +89,7 @@ These are taste, and the log argues each.
 
 ## Writing
 
-- **The report and the guide are tight**: the rule, no rationale, nothing said twice, one rule to a sentence.
+- **The report is tight**: the rule, no rationale, nothing said twice, one rule to a sentence.
 - **Every other document is plain and short**, a message to the user among them.
 - **American English.** No document names who proposed an idea.
 
@@ -98,6 +98,7 @@ These are taste, and the log argues each.
 | The job | Read first |
 |---|---|
 | Starting an agent | [`docs/agents.md`](docs/agents.md) |
+| Writing a document | [`docs/writing.md`](docs/writing.md) |
 | Writing Ernest | [`guide/style.md`](guide/style.md) |
 | Writing Erlang, C or the repository's own Ernest | [`docs/code_style.md`](docs/code_style.md) |
 | Naming a concept in that code | [`docs/code_glossary.md`](docs/code_glossary.md), the group for its component |

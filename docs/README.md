@@ -15,6 +15,7 @@ The project's own documents: what each file and directory here is, the READMEs t
 - **[`reviews/full.md`](reviews/full.md)**: every reader over the whole of its area, run seldom.
 - **[`reviews/principles.md`](reviews/principles.md)**: the report and the guide read against §0, and §0 against what it decided.
 - **[`code_style.md`](code_style.md)**: the repository's own style for its Erlang, its C and its own Ernest, and how a shim is written; an Ernest program's rules are [`guide/style.md`](../guide/style.md)'s.
+- **[`writing.md`](writing.md)**: how a document is written for its reader, from its kind down to its sentences.
 - **[`code_glossary.md`](code_glossary.md)**: the names that recur across the toolchain's modules, one for each concept, read when a concept is named.
 - **[`module_doc_template.md`](module_doc_template.md)**: a documented module, as `ern doc` renders it.
 - **[`diagnostics.md`](diagnostics.md)**: the catalog of the errors the lexer, the parser, the checker and the build give, each with a program that gives it and what `ern build` prints for it, which `make diagnostics` writes and a test holds to the compiler.

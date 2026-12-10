@@ -167,11 +167,10 @@ Where a First Reader Reads*).
   sentences take a cold reading.
 
 - **266. Plain English where a first reader reads** (the log's *Plain English Where a
-  First Reader Reads*). An agent briefed as an experienced Erlang programmer who meets
-  Ernest first reads the README, `tour/README.md`, `guide/why.md`, `guide/faq.md`,
-  `guide/language.md` and `guide/deployment.md`. It says plainly each sentence past 35 words,
-  each phrase that sends the reader back to find what it means ("the last two", "the
-  former", "that of"), and each run of possessives. `tools/words.ern` gains a job that lists
+  First Reader Reads*). An agent briefed as an experienced Erlang programmer who is new
+  to Ernest reads `guide/why.md` and `guide/faq.md` first, then the README,
+  `tour/README.md`, `guide/language.md` and `guide/deployment.md`, and rewrites them by
+  [`writing.md`](writing.md). `tools/words.ern` gains a job that lists
   the sentences past a ceiling, and a test in `make test-docs` holds those files at 35 words,
   as `paragraph_ceiling_test` holds paragraphs. The report stays out of the item.
 

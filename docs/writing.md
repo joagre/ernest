@@ -1,0 +1,52 @@
+# Writing
+
+How to write a document that a person reads. CLAUDE.md says which documents are tight and
+which are plain. This file says how to make either one easy to read.
+
+## The reader
+
+Ernest's reader is an experienced programmer, most often one who knows Erlang, sometimes one
+who knows ML or Haskell. Do not explain a process, a mailbox, pattern matching or type
+inference. Do say where Ernest differs from Erlang, since that is what the reader came to
+find out.
+
+## Four kinds of document
+
+Each document does one job, and the job decides its voice.
+
+- **The tour** teaches by doing: a step, its code, and what the step shows.
+- **The guide and the deployment guide** show how to do a job: the task, the code, and what
+  to watch for.
+- **The report and the module pages** state the rules, for a reader who looks one up.
+- ***Why Ernest*, the FAQ and the log** explain why.
+
+A sentence that belongs to another kind of document goes there, and a link points to it.
+
+## Sentences
+
+- **The actor is the subject and the action is the verb.** Write "the shell takes the lock",
+  not "the taking of the lock by the shell".
+- **Old information comes first and new information last**, so that each sentence starts
+  from the one before it.
+- **One idea to a sentence.** Split a sentence past 35 words.
+- **Name the thing again rather than point back to it.** Avoid "the former", "the latter",
+  "the last two" and "that of".
+- **One possessive to a phrase.** Write "the owner of the shell lock", not "the shell's
+  lock's owner", and "a process of the operating system", not "one process of the
+  operating system's".
+- **Keep the verb a verb.** Write "when the process exits", not "on the process's exit".
+- **Keep normal word order.** Write "it rewrites each long sentence", not "it says plainly
+  each long sentence".
+
+## Pages
+
+- **A section opens with its point.** The details follow.
+- **A heading says what its section holds**, in words a reader would search for.
+- **In the tour and the guides, the code comes first** and the rule it shows comes after.
+- **Parallel items are a list, and a comparison is a table.**
+
+## Rereading
+
+After an edit, reread the whole paragraph as its reader would, not only the sentence that
+changed. A paragraph that grew one fact at a time reads well only if someone reads it again
+from the start.
