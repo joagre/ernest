@@ -171,13 +171,19 @@ Where a First Reader Reads*).
   to Ernest reads `guide/why.md` and `guide/faq.md` first, then the README, `guide/README.md`,
   `tour/README.md`, `guide/language.md`, `guide/deployment.md`, the front page's text in
   `site/templates/home.html`, `site/example.md`, `site/projects.md` and
-  `site/unrunnable.md`, and rewrites their sentences and paragraphs by
-  [`writing.md`](writing.md), in the voice of the README and the tour. No heading, section order or fenced block changes and no text
-  moves between pages; what the page rules find is listed, and the user decides it a chapter
-  at a time. `tools/words.ern`
-  gains a job that lists the sentences past a ceiling, and a test in `make test-docs` holds
-  the Markdown files among them at 35 words,
-  as `paragraph_ceiling_test` holds paragraphs. The report stays out of the item.
+  `site/unrunnable.md`. It rewrites their sentences and paragraphs by
+  [`writing.md`](writing.md), in the voice of the README and the tour. The report stays out
+  of the item.
+
+  No heading, section order or fenced block changes, and no text moves between pages. What
+  the page rules find is listed, and the user decides it a chapter at a time. A second agent
+  then reads each changed sentence beside the one it replaced, against the report, and
+  reports only where a claim was added, dropped, widened or narrowed. The session reads its
+  findings and a sample of the diff.
+
+  `tools/words.ern` gains a job that lists the sentences past a ceiling, and a test in
+  `make test-docs` holds the Markdown files among the pages at 35 words, as
+  `paragraph_ceiling_test` holds paragraphs.
 
   To decide with the user, with the session's recommendation once the pages are rewritten:
   whether the report is read the same way.
