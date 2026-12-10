@@ -8,6 +8,8 @@ Code goes to an agent one build at a time, given its goal, the report's sections
 
 A diagnosis that needs experiments goes to one agent with the failing case and what is ruled out, never the session's guess, and that agent owns the loop to a passing test. A question about what the host or the code does is no diagnosis (`CLAUDE.md`, *The work*).
 
+A cold reading is given only the sentences, and is asked whether each one decides its cases. It is also asked to mark every sentence it had to read twice, with the rule of [`writing.md`](writing.md) the sentence breaks.
+
 Agents whose work is bound by the processor, a race's probe, a run under a sanitizer, a load test or a run whose time is measured, run one at a time, and each runs its programs one after another: side by side is for work that waits or reads, a test that fails by running out its deadline among it. The brief sorts the agent's runs by that test and names each kind. A session reads the machine's load before it starts such an agent: a load another session makes is said to the user, who says whether the agent waits.
 
 An agent follows `CLAUDE.md`, and its brief tells it in one line to leave untracked files alone and says which style document it reads first, as `CLAUDE.md`'s *Read when the job starts* has it. A review's reader follows its brief instead, which stands in place of `CLAUDE.md` as [`reviews/full.md`](reviews/full.md)'s *How it runs* says.
