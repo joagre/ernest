@@ -1771,6 +1771,209 @@ capture_with_an_ended_collector_faults_test() ->
                        ern_rt:captured(Writes)
                    end, <<"main">>, ern_helpers:quiet())).
 
+%% report Appendix E.24: Test.reaches asks again each time the host stops
+%% running one of the processes, but not where the host only worked in
+%% it: its waiter, which takes each answer and asks the next, takes none
+%% while two processes wait in a receive and are read a hundred times
+%% each, every trace message they made taken by the tracer, and takes the
+%% next once one of them takes a message. The wait's own reads never show
+%% a process Running: its first answer shows both Receiving, though a read
+%% that does not take the host's status first says Running only rarely
+%% (docs/known_issues.md), so that check seldom fails without it. Written
+%% with the code, as the log's *The Tests' Waits Spin* holds the tests' own
+%% waits
+reaches_asks_nothing_of_resting_processes_test() ->
+    Self = self(),
+    ok = ern_rt:run_main(
+           fun() ->
+               Rest = fun() -> receive go -> receive stop -> ok end end end,
+               First = ern_rt:spawn(Rest, <<"M.main:2">>),
+               Second = ern_rt:spawn(Rest, <<"M.main:3">>),
+               ok = ern_waits:waiting(First),
+               ok = ern_waits:waiting(Second),
+               Waiter = answering([First, Second]),
+               {'Tracing', {Tracer, _}} = ern_waits:wait(tracing),
+               {'Read', [{'Status', _, 0, 'Receiving', _}, {'Status', _, 0, 'Receiving', _}]} =
+                   ern_waits:wait(answer),
+               _ = [ern_rt:status(Pid) || _ <- lists:seq(1, 100), Pid <- [First, Second]],
+               ok = settled_waits(Tracer, Waiter, [First, Second]),
+               Unasked = ern_helpers:taken(answer),
+               First ! go,
+               Self ! {answers, {Unasked, ern_waits:wait(answer)}}
+           end, <<"M.main">>, ern_helpers:quiet()),
+    ?assertMatch({[], {'Read', [{'Status', <<"M.main:2">>, 0, 'Receiving', _}, _]}},
+                 ern_waits:wait(answers)).
+
+%% report Appendix E.24: Test.reaches does not ask again where the host held
+%% the process before the run and holds it after, whatever the trace showed
+%% in the run: a held process resumed, run on a message it takes, and held
+%% again as it runs gives the waiter no answer. Its tracer is held
+%% meanwhile, so that it reads the process held as each of the process's
+%% runs ends. Written with the code
+reaches_asks_nothing_of_a_process_held_again_test() ->
+    Self = self(),
+    ok = ern_rt:run_main(
+           fun() ->
+               Spin = fun Spin() -> Spin() end,
+               Held = ern_rt:spawn(fun() -> receive spin -> Spin() end end, <<"M.main:2">>),
+               ok = ern_waits:waiting(Held),
+               true = erlang:suspend_process(Held),
+               Waiter = answering([Held]),
+               {'Tracing', {Tracer, _}} = ern_waits:wait(tracing),
+               {'Read', [{'Status', _, 0, 'Suspended', _}]} = ern_waits:wait(answer),
+               true = erlang:suspend_process(Tracer),
+               Held ! spin,
+               true = erlang:resume_process(Held),
+               ok = ern_waits:until(Held, fun() ->
+                                              erlang:process_info(Held, message_queue_len)
+                                                  =:= {message_queue_len, 0}
+                                          end),
+               true = erlang:suspend_process(Held),
+               true = erlang:resume_process(Tracer),
+               ok = settled_waits(Tracer, Waiter, [Held]),
+               Self ! {held, ern_helpers:taken(answer)},
+               true = erlang:resume_process(Held)
+           end, <<"M.main">>, ern_helpers:quiet()),
+    ?assertEqual([], ern_waits:wait(held)).
+
+%% report Appendix E.24: Test.reaches asks again where the host held the
+%% process before the run and no longer holds it after: a held process let
+%% go, which takes a message and waits again, is read again, its tracer
+%% held meanwhile as above. Written with the code
+reaches_asks_again_of_a_process_let_go_test() ->
+    Self = self(),
+    ok = ern_rt:run_main(
+           fun() ->
+               Held = ern_rt:spawn(fun() -> receive take -> receive stop -> ok end end end,
+                                   <<"M.main:2">>),
+               ok = ern_waits:waiting(Held),
+               true = erlang:suspend_process(Held),
+               _ = answering([Held]),
+               {'Tracing', {Tracer, _}} = ern_waits:wait(tracing),
+               {'Read', [{'Status', _, 0, 'Suspended', _}]} = ern_waits:wait(answer),
+               true = erlang:suspend_process(Tracer),
+               Held ! take,
+               true = erlang:resume_process(Held),
+               ok = ern_waits:waiting(Held),
+               true = erlang:resume_process(Tracer),
+               Self ! {let_go, ern_waits:wait(answer)}
+           end, <<"M.main">>, ern_helpers:quiet()),
+    ?assertMatch({'Read', [{'Status', _, 0, 'Receiving', _}]}, ern_waits:wait(let_go)).
+
+%% report Appendix E.24, §6.9, §12.9: a restart asked of a caller while it
+%% waits in Test.reaches or in Test.ends reaches the wait, which reads no
+%% other message, and the wait ends with the run: the tracer has ended
+%% before the new run begins, and nothing of either wait reaches a later
+%% run's mailbox, though the process traced runs and the process waited
+%% for ends once that run has begun. Written with the code
+waits_end_at_the_callers_restart_test() ->
+    Self = self(),
+    ok = ern_rt:run_main(
+           fun() ->
+               EntryProcess = erlang:self(),
+               Rest = fun() -> receive go -> receive stop -> ok end end end,
+               Traced = ern_rt:spawn(Rest, <<"M.main:2">>),
+               Awaited = ern_rt:spawn(Rest, <<"M.main:3">>),
+               Run = fun() ->
+                         Runs = case get(runs) of undefined -> 0; Count -> Count end,
+                         put(runs, Runs + 1),
+                         restarted_wait(Runs, EntryProcess, Traced, Awaited)
+                     end,
+               Caller = ern_rt:spawn(ern_rt:restarting('Unlimited', Run), <<"M.main:4">>),
+               {reaches, {'Tracing', {Tracer, _}}} = ern_waits:wait(waits),
+               ok = ern_waits:waiting(Caller),
+               true = ern_rt:ask_restart(Caller),
+               ends = ern_waits:wait(waits),
+               TracerLives = erlang:is_process_alive(Tracer),
+               Traced ! go,
+               ok = ern_waits:waiting(Traced),
+               ok = ern_waits:waiting(Caller),
+               true = ern_rt:ask_restart(Caller),
+               again = ern_waits:wait(waits),
+               MonitorRef = erlang:monitor(process, Awaited),
+               Awaited ! go,
+               Awaited ! stop,
+               receive {'DOWN', MonitorRef, process, Awaited, _} -> ok end,
+               Caller ! told,
+               Self ! {restarts, {TracerLives, ern_waits:wait(queued)}}
+           end, <<"M.main">>, ern_helpers:quiet()),
+    ?assertEqual({false, {message_queue_len, 0}}, ern_waits:wait(restarts)).
+
+%% Each run of the restarting function of the test above: the first waits
+%% in Test.reaches, the second in Test.ends, and the third tells what its
+%% mailbox holds once it is told.
+restarted_wait(0, EntryProcess, Traced, _) ->
+    Tracing = ern_rt:tracing_begun([Traced], 60000),
+    {'Read', _} = ern_rt:next_answer(Tracing),
+    EntryProcess ! {waits, {reaches, Tracing}},
+    ern_rt:next_answer(Tracing);
+restarted_wait(1, EntryProcess, _, Awaited) ->
+    EntryProcess ! {waits, ends},
+    ern_rt:end_settled(Awaited, 60000);
+restarted_wait(2, EntryProcess, _, _) ->
+    EntryProcess ! {waits, again},
+    receive told -> EntryProcess ! {queued, erlang:process_info(self(), message_queue_len)} end.
+
+%% report Appendix E.24, §7.4: where the caller of Test.reaches ends while
+%% it waits, the tracer ends with it; and a tracer that has ended without
+%% answering, killed here as foreign code could kill it, faults its caller
+%% as the runtime's own failure, which does not wait for ever. Written with
+%% the code
+tracer_ends_with_its_caller_test() ->
+    Self = self(),
+    ok = ern_rt:run_main(
+           fun() ->
+               Traced = ern_rt:spawn(fun() -> receive stop -> ok end end, <<"M.main:2">>),
+               Caller = answering([Traced]),
+               {'Tracing', {Tracer, _}} = ern_waits:wait(tracing),
+               {'Read', _} = ern_waits:wait(answer),
+               MonitorRef = erlang:monitor(process, Tracer),
+               ern_rt:kill(Caller),
+               Self ! {ended, receive {'DOWN', MonitorRef, process, Tracer, _} -> ok end}
+           end, <<"M.main">>, ern_helpers:quiet()),
+    ?assertEqual(ok, ern_waits:wait(ended)),
+    ?assertMatch({fault, <<"the tracer of Test.reaches has ended">>, _},
+                 ern_rt:run_main(
+                   fun() ->
+                       Traced = ern_rt:spawn(fun() -> receive stop -> ok end end, <<"M.main:2">>),
+                       {'Tracing', {Tracer, _}} = Tracing = ern_rt:tracing_begun([Traced], 60000),
+                       {'Read', _} = ern_rt:next_answer(Tracing),
+                       MonitorRef = erlang:monitor(process, Tracer),
+                       exit(Tracer, kill),
+                       receive {'DOWN', MonitorRef, process, Tracer, _} -> ok end,
+                       ern_rt:next_answer(Tracing)
+                   end, <<"M.main">>, ern_helpers:quiet())).
+
+%% A process of the program's that begins a trace of Pids for Test.reaches,
+%% tells the calling process of it, and then tells it each answer it takes,
+%% asking the next.
+answering(Pids) ->
+    EntryProcess = self(),
+    ern_rt:spawn(fun() ->
+                     Tracing = ern_rt:tracing_begun(Pids, 60000),
+                     EntryProcess ! {tracing, Tracing},
+                     answers(EntryProcess, Tracing)
+                 end, <<"M.main:9">>).
+
+answers(EntryProcess, Tracing) ->
+    EntryProcess ! {answer, ern_rt:next_answer(Tracing)},
+    answers(EntryProcess, Tracing).
+
+%% Once the tracer of Test.reaches has every trace message Pids made before
+%% now and waits with none left to take, and its waiter waits too, every
+%% answer it took told.
+settled_waits(Tracer, Waiter, Pids) ->
+    lists:foreach(fun(Pid) ->
+                      Delivered = erlang:trace_delivered(Pid),
+                      receive {trace_delivered, Pid, Delivered} -> ok end
+                  end, Pids),
+    ok = ern_waits:until(Tracer, fun(Status) -> is_idle(Tracer, Status) end),
+    ern_waits:until(Waiter, fun(Status) -> is_idle(Waiter, Status) end).
+
+is_idle(Pid, Status) ->
+    Status =:= waiting
+        andalso erlang:process_info(Pid, message_queue_len) =:= {message_queue_len, 0}.
+
 %% report Appendix E.1, E.24, §11.2: where the job's lines carry their
 %% time, a line of Io.log begins with none while a capture of its caller's
 %% chain runs, for the capture's caller and for a process the caller

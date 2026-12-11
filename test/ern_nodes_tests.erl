@@ -5980,16 +5980,17 @@ attach_unanswered(Base) ->
 %% to that process is listed by `:processes` with its callee as a process of
 %% the peer, and a wait for a peer's utilization, a spawn's and a find's,
 %% the peer's gateway suspended so that no answer comes, each with no callee
-%% and its limit. The listing is asked twice, since the first may meet the
-%% host's work in each process as the input before it is let go
-%% (ern_shell_tests' listed/3).
+%% and its limit. The four are waited for until each waits in its call
+%% (Test.reaches, Appendix E.24). The listing is asked twice, since the
+%% first may meet the host's work in each process as the input before it is
+%% let go (ern_shell_tests' listed/3).
 %%
 %% Report Appendix E.1, §8.3: the address of the process on the peer, and
 %% that process, print the peer's name before the number, and the shell's
 %% own process its number alone. A regression test, written after the code
 %% but for its printed values, which were written before
 processes_on_peers_test_() ->
-    ern_harness:nodes_test({waits, 12}, fun processes_on_peers/1).
+    ern_harness:nodes_test({waits, 13}, fun processes_on_peers/1).
 
 processes_on_peers(Base) ->
     Root = filename:join(Base, "program"),
@@ -6010,10 +6011,12 @@ processes_on_peers(Base) ->
     ern_harness:prints(B, "suspended: true"),
     {Input, WaitS} = ern_harness:shell_started(S, Source),
     true = port_command(Input,
-                        ["fn calling(process : Process) : Unit = match Process.status(process) {\n"
-                         "    Some(Process.Status(activity = Process.Calling())) -> Unit\n"
-                         "  | _ -> calling(process)\n"
-                         "}\n",
+                        ["fn calling(statuses : List(Process.Status)) : Bool =\n"
+                         "    List.all(statuses,\n"
+                         "             fn(status : Process.Status) = match status.activity {\n"
+                         "                 Process.Calling() -> true\n"
+                         "               | _ -> false\n"
+                         "             })\n",
                          "fn kept() : Unit receiving Reply(Int) = receive { _ -> kept() }\n",
                          "let served = match Peer.spawn(\"a\", kept, ", ern_harness:wait_ms_text(),
                          ") {\n"
@@ -6039,16 +6042,17 @@ processes_on_peers(Base) ->
                          "    let _ = Peer.find(stalled, 600000);\n"
                          "    Unit\n"
                          "})\n",
-                         "calling(Process.fromAddress(caller))\n",
-                         "calling(Process.fromAddress(asker))\n",
-                         "calling(Process.fromAddress(spawner))\n",
-                         "calling(Process.fromAddress(finder))\n",
+                         "Test.reaches([Process.fromAddress(caller), Process.fromAddress(asker),\n"
+                         "              Process.fromAddress(spawner),\n"
+                         "              Process.fromAddress(finder)],\n"
+                         "             calling, ", ern_harness:wait_ms_text(), ")\n",
                          "served\n",
                          "Process.current()\n",
                          "Process.fromAddress(served)\n",
                          ":processes\n:processes\n"]),
     ern_harness:prints(S, "None : Optional(String)"),
     ern_harness:prints(S, "Some(\"a\") : Optional(String)"),
+    ern_harness:prints(S, "Test.Passed : Test.Result"),
     ern_harness:prints(S, "$Session1.input 6:1 calling a process of the peer a without limit for "),
     ern_harness:prints(S, "$Session1.input 7:1 calling for "),
     ern_harness:prints(S, "$Session1.input 8:1 calling for "),

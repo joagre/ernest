@@ -54,7 +54,7 @@
          peer_restarted/1, waiting/1, left_waiting/1, wait_for_deliveries/0, started_by/1,
          kill_started/1, processes/0, own/1, own_input/1,
          screen/2, drop_screens/1, root_of/1, capture_writes/0, captured/1, log_stamp/0,
-         status/1,
+         tracing_begun/2, next_answer/1, tracing_ended/1, end_settled/2, status/1,
          writes_through/1, faults/1, termination/1, optional/1,
          expected/2, is_ernest/1, checker_for/3, source_begin/0, source_begin/1, source_end/0,
          source_dropped/1, end_source/2,
@@ -93,12 +93,14 @@
 
 %% Report §8.6: each receive that can wait, by its kind (docs/code_style.md).
 -receives({foreign_wait, [computed_answer/2, exit_program/1, refused/1, captures_ended/1,
+                          tracers_ended/1,
                           opened_ended/1, new_run_told/1, end_with_program/0,
                           waited_deliveries/1,
                           waited_reports/0, tell_restart_monitors/0,
                           say/2, waited_settler/2]}).
 -receives({ernest_wait, [waited_answer/3, forever_answer/2, until_ended/2, finisher_ended/1,
-                         waited_end/4, evaluated_lives/1, slept/1, sleep_until/2]}).
+                         waited_end/4, evaluated_lives/1, slept/1, sleep_until/2,
+                         tracer_answer/1, waited_down/3, reaper_deliveries/1]}).
 -receives({answered_at_once, [spawn_with_monitors/4, faults/1, ask_monitor/2, demonitor/1,
                               spawned/7, kill_all/1, opened/3, asked_of_run/1, unwatched/2,
                               evaluator_ended/2, captured/1, checker_for/3, ask_before/0]}).
@@ -106,6 +108,7 @@
                          killer_loop/0, wait_for_ends/1, ended_program/0, counted_link/3,
                          delivery_ended/1, fault_courier/0, courier_ended/1,
                          write_loop/2, stream_loop/2, is_captured/3, collect/3,
+                         tracing/1, held_still/3,
                          written_back/3, dropping/0, stdin_loop/2, input_taken/1,
                          first_arrival/3, clock_loop/1, waited/4, told_how/3, entry_end/2,
                          end_program/3,
@@ -153,11 +156,17 @@
 %% (ask_restart/1), so that no row is written for a reader that asks seldom
 %% (restartable/0).
 -define(START, '$ern_start').
-%% Report §6.9, Appendix E.15: while a process that runs a restarting
-%% function sleeps, the alias its sleep takes a restart's ask by, which a
-%% supervisor's ask reads beside the CALL key (ask_restart/1). A sleep is
-%% no call: Process.status, a kill and the look read nothing of it.
--define(SLEEP, '$ern_sleep').
+%% Report §6.9, Appendix E.15, E.24: while a process waits in a wait that
+%% is no call, a sleep in a process that runs a restarting function or a
+%% wait of Test's (next_answer/1, end_settled/2), the alias the wait takes
+%% a restart's ask by, which a supervisor's ask reads beside the CALL key
+%% (ask_restart/1). Such a wait is no call: a kill and the look read
+%% nothing of the key.
+-define(ASK_ALIAS, '$ern_ask_alias').
+%% Report Appendix E.24, §6.9: in a process that waits in Test.reaches,
+%% each tracer it began, with the order it began in, which a restart of
+%% the run that began it ends (tracing_begun/2, tracers_ended/1).
+-define(TRACERS, '$ern_tracers').
 %% Report Appendix G.1, E.28, §11.2: in every process that made a table, the
 %% tables it made, newest first, which it owns until it ends or a table is
 %% closed, so that what it owns is known without reading every table of the
@@ -184,6 +193,10 @@
 %% What Process.status asks the host of a process for its memory, in this order
 %% (held_bytes/1).
 -define(HOLDS, [memory, garbage_collection_info]).
+%% What Process.status asks the host of a process beside its status, in this
+%% order (status_of/2).
+-define(STATUS_ASKED, [message_queue_len, {dictionary, ?CALL}, {dictionary, ?LOAD},
+                       {dictionary, ?PEER_WAIT}, {dictionary, ?WRITER} | ?HOLDS]).
 %% Report §11.2: the fewest entries a list owned_listed/3 keeps before it
 %% drops those no longer held, so that a process that holds few reads none
 %% again.
@@ -341,6 +354,8 @@
 -type check() :: none | {term(), binary()}.
 %% Report §12.2: an `Optional(a)` as Ernest's values are written.
 -type optional(Value) :: {'Some', Value} | 'None'.
+%% Appendix E.21: a `Process.Status`.
+-type status() :: {'Status', binary(), non_neg_integer(), activity(), non_neg_integer()}.
 
 %% Report §6.9: a monitor as the reaper holds it. wrap: Wrap, whose
 %% Wrap(Down) is sent to the caller, or for the runner, whose monitor is
@@ -370,8 +385,13 @@
 %% delivery among them, monitored here until it ends, so that one that
 %% ends otherwise than it returns, ended with its recipient's run
 %% (abandoned/1), takes the monitors it asked for with it (asker_ended/3).
+%%
+%% ends: #{Pid => [{Asker, Alias, MonitorRef}]}, the requests of
+%% Test.ends for the deliveries of Pid's end that wait for the step that
+%% starts them, each asker monitored here until it is answered
+%% (ends_asked/4).
 -record(reaper, {monitors = #{}, monitoring = #{}, monitor_refs = #{}, watched = #{},
-                 askers = #{}}).
+                 askers = #{}, ends = #{}}).
 
 %% Report §8.5, §8.6, §11.2: the launch in progress, a row of its own
 %% table, made as it begins and gone with the table at its end
@@ -390,6 +410,22 @@
 %% Bookkeeping*, its *Measured* paragraphs on the launch's start).
 -record(launch, {runner, tag, reaper = none, killer = none, stderr = none, reporter = none,
                  unasked = none, arguments = [], exit = program, node = false}).
+
+%% Report Appendix E.24: the tracer of a Test.reaches (tracer/3): its
+%% monitor of its caller, the processes it follows in the order the caller
+%% gave them, the trace session they are traced in, its own, so that two
+%% waits on one process, or a test's trace, refuse neither, each traced
+%% process's #followed{}, the moment the milliseconds end, and the alias of
+%% the ask not yet answered, or none. Changed is whether a run of one of
+%% the processes may have changed it since the statuses were last read,
+%% Read whether they were read once, and Gone whether one has no status.
+-record(tracing, {caller_ref, pids, session, followed, deadline, asked = none,
+                  changed = false, read = false, gone = false}).
+%% A followed process's: the host's status of it at its last read; whether
+%% the trace showed an event, a message or a receive's time out taken or a
+%% link made or ended, in its run that has not ended (woken), or since its
+%% last read (moved).
+-record(followed, {status = none, woken = false, moved = false}).
 
 %% A subscriber the end has told and waits for (report §8.6): its spawn
 %% order and its spawn site, which the end's lines name it by (§11.2), its
@@ -1909,6 +1945,10 @@ reaper_loop(Reaper, Wait) ->
         {tell_restart_monitors, Pid, Ref} ->
             Pid ! {Ref, told, delivered_restart(Pid, Reaper)},
             reaper_loop(Reaper);
+        {ends, Pid, Asker, Alias} ->
+            reaper_loop(ends_asked(Pid, Asker, Alias, Reaper));
+        {'ENDS_ASKER_DOWN', _MonitorRef, process, Asker, _ExitReason} ->
+            reaper_loop(ends_dropped(Asker, Reaper));
         {end_program, From, Ref} ->
             ended_program(From, Ref);
         {'DOWN', _MonitorRef, process, Pid, ExitReason} ->
@@ -2211,7 +2251,7 @@ demonitored(Pid, Caller, From, Ref, #reaper{monitors = Monitors, monitoring = Mo
 new_run(Pid, Ref, Reaper) ->
     faults_ended(Pid),
     ets:delete(?TERMINATING, Pid),
-    Reaper1 = monitors_canceled(Pid, Reaper),
+    Reaper1 = ends_dropped(Pid, monitors_canceled(Pid, Reaper)),
     abandoned(Pid),
     Pid ! {Ref, fresh},
     Reaper1.
@@ -2268,15 +2308,19 @@ monitors_canceled(Caller, #reaper{monitors = Monitors, monitoring = Monitoring,
                   monitor_refs = MonitorRefs1}.
 
 %% A process that ended: its deliveries of Restarted ended first
-%% (restarts_ended/2), each monitor of it told, the monitors of it, and its
-%% own, gone, and the deliveries to it ended (abandoned/1).
-down(Pid, ExitReason, #reaper{monitors = Monitors, monitoring = Monitoring,
-                              monitor_refs = MonitorRefs} = Reaper) ->
+%% (restarts_ended/2), each monitor of it told, the requests of Test.ends
+%% that wait for this step answered (ends_answered/3), the monitors of it,
+%% and its own, gone, and the deliveries to it ended (abandoned/1).
+down(Pid, ExitReason, #reaper{monitors = Monitors} = Reaper) ->
     unoffered(Pid),
     drop_callee_notes(Pid, ExitReason),
     restarts_ended(Pid, Monitors),
-    delivered_down(Pid, ExitReason, Reaper),
+    Delivering = delivered_down(Pid, ExitReason, Reaper),
     abandoned(Pid),
+    unmonitored_at_end(Pid, ends_answered(Pid, Delivering, Reaper)).
+
+unmonitored_at_end(Pid, #reaper{monitors = Monitors, monitoring = Monitoring,
+                                monitor_refs = MonitorRefs} = Reaper) ->
     case is_map_key(Pid, Monitors) orelse is_map_key(Pid, Monitoring)
         orelse is_map_key(Pid, MonitorRefs) of
         false ->
@@ -2332,23 +2376,78 @@ restarts_ended(Pid, Monitors) ->
 %% Report §6.9: the spawn site of a process the runtime did not start, or
 %% of one that had ended, is not known. The row goes once the fault is
 %% reported, so that the reporter reads the process's root (root_of/1),
-%% `ern test`'s telling a case's processes so (§11.8).
+%% `ern test`'s telling a case's processes so (§11.8). The answer is the
+%% deliveries it started (ends_answered/3).
 delivered_down(Pid, ExitReason, #reaper{monitors = Monitors, monitor_refs = MonitorRefs}) ->
-    case ets:lookup(?PROCESSES, Pid) of
-        [#process_row{site = Site} = Row] ->
-            is_host_end(ExitReason) andalso left_call(Pid),
-            died(Row, ExitReason),
-            ets:delete(?PROCESSES, Pid),
-            Down = {'Down', Pid, reason(ExitReason), Site},
-            lists:foreach(fun({Caller, {raw, Tag}}) -> Caller ! {Tag, Site, ExitReason};
-                             ({Caller, Wrap}) -> wrapped(Caller, Wrap, Down)
-                          end, monitors_of(Pid, Monitors));
-        [] ->
-            Down = {'Down', Pid, reason(ExitReason), <<>>},
-            lists:foreach(fun({Caller, Wrap}) -> wrapped(Caller, Wrap, Down) end,
-                          monitors_of(Pid, Monitors)),
-            is_map_key(Pid, MonitorRefs) andalso source_end()
+    Started = case ets:lookup(?PROCESSES, Pid) of
+                  [#process_row{site = Site} = Row] ->
+                      is_host_end(ExitReason) andalso left_call(Pid),
+                      died(Row, ExitReason),
+                      ets:delete(?PROCESSES, Pid),
+                      Down = {'Down', Pid, reason(ExitReason), Site},
+                      [case Wrap of
+                           {raw, Tag} -> Caller ! {Tag, Site, ExitReason};
+                           _ -> wrapped(Caller, Wrap, Down)
+                       end || {Caller, Wrap} <- monitors_of(Pid, Monitors)];
+                  [] ->
+                      Down = {'Down', Pid, reason(ExitReason), <<>>},
+                      Wrapped = [wrapped(Caller, Wrap, Down)
+                                 || {Caller, Wrap} <- monitors_of(Pid, Monitors)],
+                      is_map_key(Pid, MonitorRefs) andalso source_end(),
+                      Wrapped
+              end,
+    [Delivery || Delivery <- Started, is_pid(Delivery)].
+
+%% Report Appendix E.24, §6.9: Test.ends's request, of Asker, for the
+%% deliveries of the Downs Pid's end gave. One for a process the reaper
+%% holds a row of, which it started or adopted, or monitors for a monitor
+%% of it, waits for the step that starts every Down of that end (down/3),
+%% and is answered then with the deliveries the step started
+%% (ends_answered/3). One for a process it holds no row of, whose end it
+%% has taken or never watched, is answered at once with that end's
+%% deliveries still on their way, read across every recipient's, but those
+%% of a monitor made once the process had ended (wrapped/3). Asker is
+%% monitored while it waits, and its end or its restart (new_run/3) takes
+%% the request with it.
+ends_asked(Pid, Asker, Alias, #reaper{monitor_refs = MonitorRefs, ends = Ends} = Reaper) ->
+    case ets:member(?PROCESSES, Pid) orelse is_map_key(Pid, MonitorRefs) of
+        true ->
+            MonitorRef = erlang:monitor(process, Asker, [{tag, 'ENDS_ASKER_DOWN'}]),
+            Reaper#reaper{ends = Ends#{Pid => [{Asker, Alias, MonitorRef}
+                                                | maps:get(Pid, Ends, [])]}};
+        false ->
+            Ended = deliveries({{'_', {Pid, ended}, '_', '_'}}),
+            Alias ! {Alias, delivering, [Delivery || {_, _, _, Delivery} <- Ended]},
+            Reaper
     end.
+
+%% The requests of Test.ends that waited for the step of Pid's end
+%% answered with the deliveries it started, Delivering.
+ends_answered(Pid, Delivering, #reaper{ends = Ends} = Reaper) ->
+    case maps:take(Pid, Ends) of
+        error ->
+            Reaper;
+        {Asked, Ends1} ->
+            lists:foreach(fun({_, Alias, MonitorRef}) ->
+                              erlang:demonitor(MonitorRef, [flush]),
+                              Alias ! {Alias, delivering, Delivering}
+                          end, Asked),
+            Reaper#reaper{ends = Ends1}
+    end.
+
+%% Asker's requests of Test.ends gone, at its end or its restart.
+ends_dropped(_Asker, #reaper{ends = Ends} = Reaper) when map_size(Ends) =:= 0 ->
+    Reaper;
+ends_dropped(Asker, #reaper{ends = Ends} = Reaper) ->
+    Kept = maps:filtermap(fun(_, Asked) ->
+                              [erlang:demonitor(MonitorRef, [flush])
+                               || {Of, _, MonitorRef} <- Asked, Of =:= Asker],
+                              case [Ask || {Of, _, _} = Ask <- Asked, Of =/= Asker] of
+                                  [] -> false;
+                                  Standing -> {true, Standing}
+                              end
+                          end, Ends),
+    Reaper#reaper{ends = Kept}.
 
 %% Report §8.6: "Once the wait is over, and from the entry process's death
 %% where no subscriber waits", a process that faults before it is ended
@@ -2641,6 +2740,7 @@ unmonitored(Caller, [Pid | Rest], Monitors, MonitorRefs) ->
 wrapped(Caller, Wrap, {'Down', Pid, Reason, _} = Down) ->
     Of = case Reason of
              'Restarted' -> {Pid, restarted};
+             'Unknown' -> {Pid, unknown};
              _ -> {Pid, ended}
          end,
     counted_link(Caller, fun() -> deliver(adapted(Caller, Wrap), Down) end, Of).
@@ -2663,10 +2763,12 @@ wrapped(Caller, Wrap, {'Down', Pid, Reason, _} = Down) ->
 %%
 %% Its row's key is the recipient, Of, the starter and the delivery. A
 %% delivery of a Down has for Of the process that ended or restarted and
-%% which of the two, `{Pid, ended}` or `{Pid, restarted}`, and any other
-%% none, so that the ordered table reads as one range a recipient's
-%% deliveries (abandoned/1), its Downs of one process (demonitored/5) and
-%% its Restarted of one process (restarts_ended/2).
+%% which of the two, `{Pid, ended}` or `{Pid, restarted}`, or `{Pid,
+%% unknown}` for the Down of a monitor made once the process had ended,
+%% which tells of no end it saw, and any other none, so that the ordered
+%% table reads as one range a recipient's deliveries (abandoned/1), its
+%% Downs of one process (demonitored/5) and its Restarted of one process
+%% (restarts_ended/2), and Test.ends reads an end's (ends_asked/4).
 %%
 %% Report §7.3, §7.4, §12.5: where the host's table of processes is full,
 %% the delivery cannot be made, and the fault is met on the message's way:
@@ -3164,16 +3266,407 @@ chain_head(Pid) ->
 chain_head(Pid, none) -> Pid;
 chain_head(_Pid, Root) -> Root.
 
+%% Report Appendix E.24: Test.reaches's trace of Pids begun, by a tracer,
+%% a process of the runtime's own and of no chain's, as a capture's
+%% collector is (capture_writes/0), so that the host's trace messages
+%% reach no process of the program's. It keeps the moment the milliseconds
+%% end; the caller keeps the moment of its call, which Process.status
+%% gives while it waits (next_answer/1). The tracer ends with the call
+%% (tracing_ended/1), where the caller ends, and where the caller restarts
+%% the run that began it (tracers_ended/1), which reads it in the caller's
+%% own dictionary by the order it began in.
+-spec tracing_begun([pid()], integer()) -> {'Tracing', {pid(), integer()}}.
+tracing_begun(Pids, Ms) ->
+    Since = monotonic(),
+    Caller = erlang:self(),
+    Tracer = erlang:spawn(fun() -> tracer(Caller, Pids, deadline(Since, Ms)) end),
+    _ = erlang:put(?TRACERS, [{erlang:unique_integer([monotonic]), Tracer} | tracers()]),
+    {'Tracing', {Tracer, Since}}.
+
+%% Report Appendix E.24: the tracer's next answer: the statuses of the
+%% processes in their list's order, read at once for the first ask and
+%% then once a run of one of them may have changed them; `NoStatus` where
+%% one has no status; or `TimeOver` once the milliseconds have passed. The
+%% wait is marked as a wait on a peer is, so that Process.status reads it
+%% as Calling with no callee and a limit since the call (peer_wait/1),
+%% and holds TIMED for the look (timed/0), the tracer keeping its time.
+%%
+%% Report §10, §12.9, §6.9: it waits as a call's wait does, reading none
+%% of the messages in the caller's mailbox: every clause carries the alias
+%% of its monitor of the tracer, made here, through which a restart's ask
+%% reaches it too (ask_restart/1), and an ask counted before is taken
+%% (ask_before/0). Report §7.4: a tracer that ended without answering,
+%% which foreign code can kill, is the runtime's own failure, which faults
+%% the caller.
+-spec next_answer({'Tracing', {pid(), integer()}}) ->
+          {'Read', [status()]} | 'NoStatus' | 'TimeOver'.
+next_answer({'Tracing', {Tracer, Since}}) ->
+    Alias = erlang:monitor(process, Tracer, [{alias, demonitor}]),
+    Tracer ! {next, Alias},
+    _ = erlang:put(?ASK_ALIAS, Alias),
+    peer_wait(Since),
+    timed(),
+    try
+        ask_before(),
+        tracer_answer(Alias)
+    after
+        untimed(),
+        peer_waited(),
+        erlang:erase(?ASK_ALIAS),
+        erlang:demonitor(Alias, [flush]),
+        flushed(Alias)
+    end.
+
+tracer_answer(Alias) ->
+    receive
+        {Alias, answered, Answer} ->
+            Answer;
+        {Alias, restart, Outermost, Number} ->
+            case is_ask_current(Outermost, Number) of
+                true -> restart_by_reference();
+                false -> tracer_answer(Alias)
+            end;
+        {'DOWN', Alias, process, _, _} ->
+            fault(<<"the tracer of Test.reaches has ended">>)
+    end.
+
+%% Report Appendix E.24: Test.reaches's trace ended with its call, its
+%% tracer told to end and no longer noted in the caller.
+-spec tracing_ended({'Tracing', {pid(), integer()}}) -> 'Unit'.
+tracing_ended({'Tracing', {Tracer, _}}) ->
+    case lists:keydelete(Tracer, 2, tracers()) of
+        [] -> erlang:erase(?TRACERS);
+        Standing -> erlang:put(?TRACERS, Standing)
+    end,
+    Tracer ! ended,
+    ?UNIT.
+
+%% The tracers the calling process noted, each with the order it began in.
+tracers() ->
+    case erlang:get(?TRACERS) of
+        undefined -> [];
+        Tracers -> Tracers
+    end.
+
+%% Report Appendix E.24, §6.9: a restart of a caller of Test.reaches ends
+%% the tracers its run began, those begun after Begun, as its end does,
+%% each told and waited for; one begun before the run, around a
+%% restarting function the caller calls, stands. A tracer answers only
+%% through the alias of a wait, which the wait let go as it left, so
+%% nothing of it reaches the new run.
+tracers_ended(Begun) ->
+    {Ended, Standing} = lists:partition(fun({Order, _}) -> Order > Begun end, tracers()),
+    case Standing of
+        [] -> erlang:erase(?TRACERS);
+        _ -> erlang:put(?TRACERS, Standing)
+    end,
+    lists:foreach(fun({_, Tracer}) ->
+                      MonitorRef = erlang:monitor(process, Tracer),
+                      Tracer ! ended,
+                      receive {'DOWN', MonitorRef, process, _, _} -> ok end
+                  end, Ended).
+
+%% Report Appendix E.24: the tracer, which traces each process's runs,
+%% what it takes in and its links, and monitors each, so that one that
+%% ends is told at once; one that had ended, or is of another node, cannot
+%% be traced and has no status. It ends where Caller ends, where it is told
+%% to (tracing_ended/1, tracers_ended/1), and with the run, Caller's end.
+tracer(Caller, Pids, Deadline) ->
+    CallerRef = erlang:monitor(process, Caller),
+    Session = trace:session_create(ern_reaches, erlang:self(), []),
+    Unique = lists:usort(Pids),
+    Traced = [Pid || Pid <- Unique, is_traced(Session, Pid)],
+    Followed = maps:from_list([{Pid, #followed{}} || Pid <- Traced]),
+    tracing(#tracing{caller_ref = CallerRef, pids = Pids, session = Session,
+                     followed = Followed, deadline = Deadline,
+                     gone = length(Traced) < length(Unique)}),
+    trace:session_destroy(Session).
+
+is_traced(Session, Pid) when node(Pid) =:= node() ->
+    _ = erlang:monitor(process, Pid),
+    try trace:process(Session, Pid, true, [running, 'receive', procs]) of
+        _ -> true
+    catch
+        error:badarg -> false
+    end;
+is_traced(_, _) ->
+    false.
+
+tracing(#tracing{caller_ref = CallerRef, followed = Followed} = Tracing) ->
+    receive
+        {next, Alias} ->
+            tracing(answered(Tracing#tracing{asked = Alias}));
+        {trace, Pid, Event, _} ->
+            tracing(answered(traced_event(Pid, Event, Tracing)));
+        {trace, Pid, Event, _, _} ->
+            tracing(answered(traced_event(Pid, Event, Tracing)));
+        {'DOWN', CallerRef, process, _, _} ->
+            ok;
+        {'DOWN', _, process, Pid, _} when is_map_key(Pid, Followed) ->
+            tracing(answered(Tracing#tracing{gone = true}));
+        ended ->
+            ok
+    after waiting_time(Tracing) ->
+        tracing(answered(Tracing))
+    end.
+
+%% How long the tracer waits for a message: until the milliseconds end,
+%% where an ask waits, and else for the next message.
+waiting_time(#tracing{asked = none}) -> infinity;
+waiting_time(#tracing{deadline = Deadline}) -> remaining(Deadline).
+
+%% The ask answered where it can be: `NoStatus` once a process has none;
+%% the statuses read at the first ask, at once; `TimeOver` once the
+%% milliseconds have passed; and the statuses read again once a run may
+%% have changed them. Otherwise it waits.
+answered(#tracing{asked = none} = Tracing) ->
+    Tracing;
+answered(#tracing{asked = Alias, gone = true} = Tracing) ->
+    Alias ! {Alias, answered, 'NoStatus'},
+    Tracing#tracing{asked = none};
+answered(#tracing{read = false} = Tracing) ->
+    statuses_answered(Tracing);
+answered(#tracing{asked = Alias, deadline = Deadline, changed = Changed} = Tracing) ->
+    case remaining(Deadline) of
+        0 ->
+            Alias ! {Alias, answered, 'TimeOver'},
+            Tracing#tracing{asked = none};
+        _ when Changed ->
+            statuses_answered(Tracing);
+        _ ->
+            Tracing
+    end.
+
+statuses_answered(#tracing{asked = Alias, pids = Pids} = Tracing) ->
+    case statuses_read(Tracing#tracing{changed = false, read = true}) of
+        {gone, Tracing1} ->
+            Alias ! {Alias, answered, 'NoStatus'},
+            Tracing1#tracing{asked = none, gone = true};
+        {Read, Tracing1} ->
+            Alias ! {Alias, answered, {'Read', [maps:get(Pid, Read) || Pid <- Pids]}},
+            Tracing1#tracing{asked = none}
+    end.
+
+%% Report Appendix E.24: each process's status read, one after another,
+%% and read again where one shown waiting has taken an event since its
+%% read or no longer has the host's status it was read with, until a
+%% reading finds none such: each process the statuses show Receiving or
+%% Calling, which the host shows waiting, was still so when the last was
+%% read. What the trace showed before now is taken first.
+statuses_read(#tracing{followed = Followed} = Tracing) ->
+    held_still(maps:keys(Followed), #{}, Tracing).
+
+held_still([], Read, #tracing{session = Session} = Tracing) ->
+    Delivered = trace:delivered(Session, all),
+    receive {trace_delivered, all, Delivered} -> ok end,
+    #tracing{followed = Followed} = Tracing1 = traces_taken(Tracing),
+    case [Pid || Pid := #followed{status = {status, waiting}, moved = Moved} <- Followed,
+                 Moved orelse erlang:process_info(Pid, status) =/= {status, waiting}] of
+        [] -> {Read, Tracing1};
+        Again -> held_still(Again, Read, Tracing1)
+    end;
+held_still([Pid | Pids], Read, #tracing{followed = Followed} = Tracing) ->
+    case read_directly(Pid) of
+        {_, 'None'} ->
+            {gone, Tracing};
+        {Direct, {'Some', Status}} ->
+            Each = maps:get(Pid, Followed),
+            Followed1 = Followed#{Pid := Each#followed{status = Direct, moved = false}},
+            held_still(Pids, Read#{Pid => Status}, Tracing#tracing{followed = Followed1})
+    end.
+
+%% The trace messages in the tracer's mailbox taken.
+traces_taken(Tracing) ->
+    receive
+        {trace, Pid, Event, _} -> traces_taken(traced_event(Pid, Event, Tracing));
+        {trace, Pid, Event, _, _} -> traces_taken(traced_event(Pid, Event, Tracing))
+    after 0 ->
+        Tracing
+    end.
+
+%% Report Appendix E.24: what an event the trace shows of Pid tells. A run's
+%% end may have changed Pid where Pid was neither waiting nor held when it
+%% was read. Where it was waiting, it may where an event came in the run,
+%% and where the host now holds it or it has ended. Where the host only
+%% runs it again, the end of that run tells, since a waiting process runs
+%% its code only once it has taken a message or a time out, which the
+%% trace shows.
+%%
+%% Where Pid was held, it may have changed where the host no longer holds
+%% it, whatever the trace showed in the run: a read of a held process, a
+%% resume with no code run and a resume in which it sends and is held
+%% again look alike in the trace. Any other run only answered a read, the
+%% tracer's own or another process's, which asks nothing again.
+traced_event(Pid, Event, #tracing{followed = Followed, changed = Changed} = Tracing) ->
+    case Followed of
+        #{Pid := #followed{status = Status, woken = Woken} = Each} when Event =:= out ->
+            Tracing#tracing{followed = Followed#{Pid := Each#followed{woken = false}},
+                            changed = Changed orelse has_moved(Pid, Status, Woken)};
+        #{Pid := _} when Event =:= in ->
+            Tracing;
+        #{Pid := Each} ->
+            Tracing#tracing{followed = Followed#{Pid := Each#followed{woken = true, moved = true}}};
+        #{} ->
+            Tracing
+    end.
+
+%% Whether a run of Pid that ended may have changed it, Status the host's
+%% status it was read with and Woken whether an event came in the run.
+has_moved(_, {status, waiting}, true) ->
+    true;
+has_moved(Pid, {status, waiting}, false) ->
+    case erlang:process_info(Pid, status) of
+        {status, suspended} -> true;
+        {status, exiting} -> true;
+        undefined -> true;
+        _ -> false
+    end;
+has_moved(Pid, {status, suspended}, _) ->
+    erlang:process_info(Pid, status) =/= {status, suspended};
+has_moved(_, _, _) ->
+    true.
+
+%% Report Appendix E.24, §6.9: Test.ends's wait, which answers `Settled`
+%% once Pid has ended and every delivery of a Down its end gave a watcher
+%% on this node has ended, its Down placed, as the fault where its wrap
+%% faulted, or dropped where its watcher ended or restarted first; `Unended`
+%% where the milliseconds pass before Pid ends, `Unplaced` where they pass
+%% before a delivery ends, and `OfAnotherNode` for a process of another
+%% node. A delivery places its message before it ends, so a message the
+%% caller sends a watcher after the answer arrives behind its Down. Each
+%% wait is marked as next_answer/1's is.
+-spec end_settled(pid(), integer()) -> 'Settled' | 'Unended' | 'Unplaced' | 'OfAnotherNode'.
+end_settled(Pid, _) when node(Pid) =/= node() ->
+    'OfAnotherNode';
+end_settled(Pid, Ms) ->
+    Since = monotonic(),
+    Deadline = deadline(Since, Ms),
+    peer_wait(Since),
+    timed(),
+    try
+        case end_waited(Pid, Deadline) of
+            ended -> deliveries_waited(end_deliveries(Pid), Deadline);
+            running -> 'Unended'
+        end
+    after
+        untimed(),
+        peer_waited()
+    end.
+
+deliveries_waited([], _) ->
+    'Settled';
+deliveries_waited([Delivery | Deliveries], Deadline) ->
+    case end_waited(Delivery, Deadline) of
+        ended -> deliveries_waited(Deliveries, Deadline);
+        running -> 'Unplaced'
+    end.
+
+%% Report §10, §12.9, §6.9: Pid's end waited for until Deadline, as a
+%% call's wait waits, every clause carrying the alias of the monitor made
+%% here, through which a restart's ask reaches the wait too (ask_restart/1).
+%% Report Appendix E.24: once Deadline has passed, Pid has ended where the
+%% host no longer holds it alive, read in the order of the signals between
+%% the two, and its Down, which the host sends as the monitor is made but
+%% need not have placed yet, is waited for without a limit.
+end_waited(Pid, Deadline) ->
+    MonitorRef = erlang:monitor(process, Pid, [{alias, demonitor}]),
+    _ = erlang:put(?ASK_ALIAS, MonitorRef),
+    try
+        ask_before(),
+        waited_down(MonitorRef, Pid, Deadline)
+    after
+        erlang:erase(?ASK_ALIAS),
+        erlang:demonitor(MonitorRef, [flush]),
+        flushed(MonitorRef)
+    end.
+
+waited_down(MonitorRef, Pid, Deadline) ->
+    receive
+        {'DOWN', MonitorRef, process, _, _} ->
+            ended;
+        {MonitorRef, restart, Outermost, Number} ->
+            case is_ask_current(Outermost, Number) of
+                true -> restart_by_reference();
+                false -> waited_down(MonitorRef, Pid, Deadline)
+            end
+    after downs_time(Deadline) ->
+        case remaining(Deadline) of
+            0 ->
+                case erlang:is_process_alive(Pid) of
+                    true -> running;
+                    false -> waited_down(MonitorRef, Pid, infinity)
+                end;
+            _ ->
+                waited_down(MonitorRef, Pid, Deadline)
+        end
+    end.
+
+%% The next wait for a Down: towards Deadline, or without a limit once the
+%% process is known to have ended.
+downs_time(infinity) -> infinity;
+downs_time(Deadline) -> remaining(Deadline).
+
+%% Report Appendix E.24, §6.9: the deliveries of the Downs Pid's end gave,
+%% which the reaper answers once it has started them all (ends_asked/4).
+%% It waits as end_waited/2 does; a reaper that has ended, with its run,
+%% started none that can still be placed.
+end_deliveries(Pid) ->
+    Alias = erlang:monitor(process, launch_reaper(), [{alias, demonitor}]),
+    launch_reaper() ! {ends, Pid, erlang:self(), Alias},
+    _ = erlang:put(?ASK_ALIAS, Alias),
+    try
+        ask_before(),
+        reaper_deliveries(Alias)
+    after
+        erlang:erase(?ASK_ALIAS),
+        erlang:demonitor(Alias, [flush]),
+        flushed(Alias)
+    end.
+
+reaper_deliveries(Alias) ->
+    receive
+        {Alias, delivering, Deliveries} ->
+            Deliveries;
+        {Alias, restart, Outermost, Number} ->
+            case is_ask_current(Outermost, Number) of
+                true -> restart_by_reference();
+                false -> reaper_deliveries(Alias)
+            end;
+        {'DOWN', Alias, process, _, _} ->
+            []
+    end.
+
 %% Appendix E.21: Process.status, a snapshot of a live process, None once it
 %% has ended, for a process on another node, and for one of the runtime's
 %% own, which has no row but a load's evaluator (E.28). A socket's memory
 %% counts its writer's, which it keeps under its WRITER key.
--spec status(pid()) ->
-    'None' | {'Some', {'Status', binary(), non_neg_integer(), activity(), non_neg_integer()}}.
+-spec status(pid()) -> 'None' | {'Some', status()}.
 status(Pid) when node(Pid) =:= node() ->
-    Asked = [status, message_queue_len, {dictionary, ?CALL}, {dictionary, ?LOAD},
-             {dictionary, ?PEER_WAIT}, {dictionary, ?WRITER} | ?HOLDS],
-    case {ets_lookup(?PROCESSES, Pid), erlang:process_info(Pid, Asked)} of
+    status_of(Pid, erlang:process_info(Pid, [status | ?STATUS_ASKED]));
+status(_) ->
+    'None'.
+
+%% Appendix E.24, E.21: the status of Pid, a process of this node, as
+%% status/1 answers it, but its activity read from the host's status read
+%% directly, before the reads the host answers in Pid itself, which run it:
+%% so a read's own run never shows Pid `Running`. The host's status is
+%% answered with it, undefined once Pid has ended (watched_read/2).
+read_directly(Pid) ->
+    case erlang:process_info(Pid, status) of
+        undefined ->
+            {undefined, 'None'};
+        Direct ->
+            case erlang:process_info(Pid, ?STATUS_ASKED) of
+                undefined -> {undefined, 'None'};
+                Asked -> {Direct, status_of(Pid, [Direct | Asked])}
+            end
+    end.
+
+%% The status of Pid made of its row and of what the host answered of it,
+%% Info, its status first and then ?STATUS_ASKED; None for a process with
+%% no row, an evaluator's, or one that has ended.
+status_of(Pid, Info) ->
+    case {ets_lookup(?PROCESSES, Pid), Info} of
         {[#process_row{own = evaluator}], _} ->
             'None';
         {[#process_row{site = Site}],
@@ -3183,9 +3676,7 @@ status(Pid) when node(Pid) =:= node() ->
             {'Some', {'Status', Site, Queued, Activity, held_bytes(Holds) + writer_bytes(Writer)}};
         _ ->
             'None'
-    end;
-status(_) ->
-    'None'.
+    end.
 
 %% Appendix E.21: what a process does, which the host's status does not
 %% tell of a wait: one that waits with a call's mark, a load's or a wait's
@@ -4055,7 +4546,7 @@ remaining(Deadline) ->
 %% Report §6.9, §10, §12.9: in a process that runs no restarting function
 %% no restart can be asked, and the sleep reads no message. In one that
 %% does, a restart asked for reaches it as it reaches a receive: the sleep
-%% makes an alias of its own, notes it under the SLEEP key, takes an ask
+%% makes an alias of its own, notes it under the ASK_ALIAS key, takes an ask
 %% counted before (ask_before/0), and waits for an ask through the alias,
 %% a wait the host marks as a call's (call/4), so that it reads none of the
 %% messages that wait as it begins.
@@ -4084,11 +4575,11 @@ slept(Deadline) ->
 asked_sleep(Deadline) ->
     Alias = erlang:alias(),
     try
-        _ = erlang:put(?SLEEP, Alias),
+        _ = erlang:put(?ASK_ALIAS, Alias),
         ask_before(),
         sleep_until(Alias, Deadline)
     after
-        erlang:erase(?SLEEP),
+        erlang:erase(?ASK_ALIAS),
         erlang:unalias(Alias),
         flushed(Alias)
     end.
@@ -6712,8 +7203,9 @@ is_ask_current(Outermost, Number) ->
 %% its supervisor's node (§8.7).
 %%
 %% Report §6.9, §10, §12.9: the ask is the priority message, then one more
-%% ask counted, then, where the child waits in a call or a sleep, the ask's
-%% number sent through the reference its wait takes it by, in that order.
+%% ask counted, then, where the child waits in a call, a sleep or a wait of
+%% Test's, the ask's number sent through the reference its wait takes it
+%% by, in that order.
 %% A wait the child noted before the read here is reached through its
 %% reference; one noted after it reads the count after it, which the add
 %% passed, and takes the priority message the send placed first
@@ -6724,9 +7216,9 @@ ask_restart(Pid) when node(Pid) =:= node() ->
         {_, #restartable{alias = Alias, asks = Asks}} ->
             erlang:send(Alias, '$ern_restart', [priority]),
             Number = atomics:add_get(Asks, 1, 1),
-            case erlang:process_info(Pid, [{dictionary, ?CALL}, {dictionary, ?SLEEP}]) of
+            case erlang:process_info(Pid, [{dictionary, ?CALL}, {dictionary, ?ASK_ALIAS}]) of
                 [{_, #call{reply = Reply}}, _] -> Reply ! {Reply, restart, Alias, Number};
-                [_, {_, Sleep}] when is_reference(Sleep) -> Sleep ! {Sleep, restart, Alias, Number};
+                [_, {_, Waits}] when is_reference(Waits) -> Waits ! {Waits, restart, Alias, Number};
                 _ -> ok
             end,
             true;
@@ -6809,9 +7301,10 @@ restarts(F, Allowed, Times, Level, Begun) ->
     end.
 
 %% Report §6.9: a restart begins a new run with no value of the old, and
-%% answers the new run's start, taken first. The captures the run began
-%% after Begun end first, as at the process's end (captures_ended/1,
-%% Appendix E.24), and then what the run opened (opened_ended/1).
+%% answers the new run's start, taken first. The captures and the tracers
+%% of Test.reaches the run began after Begun end first, as at the
+%% process's end (captures_ended/1, tracers_ended/1, Appendix E.24), and
+%% then what the run opened (opened_ended/1).
 %%
 %% What the process asked the runtime for is canceled, with what is on its
 %% way to it: its alarms by the clock and its keys by the terminal, each
@@ -6843,6 +7336,7 @@ fresh_run(Begun, Level) ->
     entered_foreign(),
     try
         captures_ended(Begun),
+        tracers_ended(Begun),
         opened_ended(Begun),
         new_run_told([system_process(clock), system_process(terminal)] ++ gateways()),
         new_run_told([launch_reaper()]),

@@ -59,7 +59,8 @@ export type Status = Status(site : String, queued : Int, activity : Activity, me
 
 /// What a live process is doing: running, waiting in a `receive` or in
 /// `Clock.sleep`, held by the host, or waiting for the answer of a call, of a
-/// load's evaluator, of a peer or, as it restarts, of its watchers.
+/// load's evaluator, of a peer or, as it restarts, of its watchers, or in a
+/// wait of `Test`'s.
 ///
 /// A process that waits for an answer is `Calling`. `callee` is the process
 /// behind the address called, as `fromAddress` gives it, and `None` for a
@@ -70,7 +71,9 @@ export type Status = Status(site : String, queued : Int, activity : Activity, me
 /// `Process.run`, `Process.runEach`, a load, and a request that takes none,
 /// such as `Io.readLine`. `since` is the moment the call was made, or the wait
 /// for a load's evaluator, a peer's answer or a restart's watchers began, as
-/// `Clock.monotonic` counts it.
+/// `Clock.monotonic` counts it. A process that waits in `Test.reaches` or
+/// `Test.ends` is `Calling`, with no `callee`, `limited` `true`, and `since`
+/// the moment of its call.
 ///
 /// A process that waits is `Running` while the host works in it. The host works
 /// in every process of a node for a moment when code is let go there.

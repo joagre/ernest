@@ -389,9 +389,10 @@ load_takes_no_message_test() ->
 %% Appendix E.28, E.21: a load's caller is Calling while it waits for the
 %% evaluator, naming no callee, the evaluator being the runtime's own,
 %% without limit, since the moment its wait began; the binding waits for a
-%% message no one sends while the entry process reads the status, and the
-%% caller's kill ends the evaluation. A regression test, written after the
-%% code: the caller was read as Receiving there
+%% message no one sends while the entry process waits for the status in
+%% Test.reaches (E.24), and the caller's kill ends the evaluation. A
+%% regression test, written after the code: the caller was read as
+%% Receiving there
 load_caller_calling_test() ->
     Dir = tmp(),
     Lib = filename:join(Dir, "lib"),
@@ -400,21 +401,21 @@ load_caller_calling_test() ->
           "export let shown : String = Io.show(take())\n"),
     built(Lib, "held.ern"),
     Main = write(Dir, "main.ern",
-                 "fn calling(loader : Process) : Process.Activity =\n"
-                 "    match Process.status(loader) {\n"
-                 "        Some(Process.Status(activity = Process.Calling() as activity)) ->\n"
-                 "            activity\n"
-                 "      | _ -> calling(loader)\n"
+                 "fn calling(statuses : List(Process.Status), began : Int) : Bool =\n"
+                 "    match statuses {\n"
+                 "        [Process.Status(activity = Process.Calling(=callee, =limited,\n"
+                 "                                                   =since))] -> {\n"
+                 "            Io.println(Io.show(#(callee, limited, since >= began)));\n"
+                 "            true\n"
+                 "        }\n"
+                 "      | _ -> false\n"
                  "    }\n\n"
                  "export fn main() : Unit = {\n"
                  "    let began = Clock.monotonic();\n"
                  "    let loader = Process.fromAddress(spawn(fn() =\n"
                  "        Io.println(Io.show(Code.load(Path(\"" ++ Lib ++ "/held.erc\"))))));\n"
-                 "    match calling(loader) {\n"
-                 "        Process.Calling(=callee, =limited, =since) ->\n"
-                 "            Io.println(Io.show(#(callee, limited, since >= began)))\n"
-                 "      | _ -> Unit\n"
-                 "    };\n"
+                 "    let _ =\n"
+                 "        Test.reaches([loader], fn(statuses) = calling(statuses, began), 60000);\n"
                  "    kill(loader)\n"
                  "}\n"),
     built(Dir, "main.ern"),

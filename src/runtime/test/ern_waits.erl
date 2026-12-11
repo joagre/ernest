@@ -69,7 +69,8 @@ asked(Pid, Flags, Test) ->
 
 %% A Test given a status that holds of a process that waits or is
 %% suspended is asked again where an event shows that the process may have
-%% run since the status was read, so that the two are of one moment.
+%% run since the status was read, so that, of one that waits, the two are
+%% of one moment; woken/4 says what is seen of one suspended.
 held(Pid, MonitorRef, Test) ->
     Status = erlang:process_info(Pid, status),
     case Status =/= undefined andalso holds(Test, Status) of
@@ -109,11 +110,15 @@ events(Pid, Woken) ->
 %% event the host traces before the run's `out`, Woken once one has: a
 %% message or a receive's time out taken, all that starts a process that
 %% waits in a receive, a link made or ended, or what the wait traces
-%% besides. A process neither waiting nor suspended may change in any run,
-%% and a signal alone, a suspension or a resume, changes only the status,
-%% read again as the run ends, when the host reads it without running Pid.
-%% Any other run answered a read, Test's own among them, and changed
-%% nothing.
+%% besides. A process neither waiting nor suspended may change in any run.
+%%
+%% Of one waiting, a suspension changes only the status, read again as the
+%% run ends, when the host reads it without running Pid, and any other run
+%% answered a read, Test's own among them, and changed nothing. Of one
+%% suspended, the trace shows a read, a resume with no code run and a
+%% resume in which it ran and was suspended again alike: such a run is
+%% seen only where an event came in it, or where the host no longer holds
+%% Pid as the run ends.
 woken(Pid, MonitorRef, Status, Woken) ->
     receive
         {trace, Pid, in, _} ->

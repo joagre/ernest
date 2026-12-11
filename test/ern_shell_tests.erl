@@ -1780,10 +1780,12 @@ process_live_at_the_prompt() ->
 %% report §11.2, Appendix E.21: in a running shell, two processes that each
 %% wait in a call without limit on the other are listed as calling each
 %% other without limit, and a line after the processes names their cycle
-%% by their sites, from the process listed first. Each is waited for until
-%% its call began before a moment read, so that the listing, which begins
-%% later, finds the cycle standing; it is asked twice, since the first may
-%% meet the host's work in each process (listed/3). A regression test,
+%% by their sites, from the process listed first. Both are waited for until
+%% each waits in its call (Test.reaches, Appendix E.24), and a millisecond
+%% more, since the wait asks nothing again as time passes, so that the
+%% listing, which reads its moment later, finds the cycle standing since
+%% before it; it is asked twice, since the first may meet the host's work
+%% in each process (listed/3). A regression test,
 %% written after the code, whose lines the listing's own tests hold over
 %% statuses made by hand
 cycle_listed_test_() ->
@@ -1799,18 +1801,19 @@ cycle_listed() ->
                       "    }\n"
                       "  | Ask(_) -> linked()\n"
                       "}\n",
-                      "fn begun(process : Process) : Unit = match Process.status(process) {\n"
-                      "    Some(Process.Status(\n"
-                      "        activity = Process.Calling(limited = false, =since)))\n"
-                      "        when since < Clock.monotonic() -> Unit\n"
-                      "  | _ -> begun(process)\n"
-                      "}\n",
+                      "fn begun(statuses : List(Process.Status)) : Bool =\n"
+                      "    List.all(statuses,\n"
+                      "             fn(status : Process.Status) = match status.activity {\n"
+                      "                 Process.Calling(limited = false) -> true\n"
+                      "               | _ -> false\n"
+                      "             })\n",
                       "let first : Address(Link) = spawn(linked)\n",
                       "let second : Address(Link) = spawn(linked)\n",
                       "send(first, Peer(second))\n",
                       "send(second, Peer(first))\n",
-                      "begun(Process.fromAddress(first))\n",
-                      "begun(Process.fromAddress(second))\n",
+                      "Test.reaches([Process.fromAddress(first), Process.fromAddress(second)], "
+                      "begun, 60000)\n",
+                      "Clock.sleep(1)\n",
                       ":processes\n:processes\n"]),
     listed(Output, <<"$Session1.input 4:1 calling $Session1.input 5:1 without limit\n"
                      "$Session1.input 5:1 calling $Session1.input 4:1 without limit\n">>),

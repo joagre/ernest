@@ -2134,7 +2134,7 @@ An exported declaration's example is compiled in a module of its own at the root
 
 `Test.faults(run, cause)` tests that a call faults: `Test.Passed` where `run` faults with `cause`, and otherwise `Test.Failed` naming what came instead, `expected the fault division by zero, got a return`. `run` runs in a process of its own, whose fault neither `ern test`, `ern run` nor the shell reports, since the test's answer carries it (report Appendix E.24).
 
-A test that asks a server what it did with a `Down` has nothing to wait on: the `Down` has no order with the test's own request (§5.2), so the server may answer before it has seen the death. `Test.until(fn() = Test.equal(Address.call(server, Count, 1000), Some(1)), 1000)` runs the test again until it passes or the milliseconds end, and answers the last outcome (report Appendix E.24): the test waits for the effect it means, and the milliseconds only bound the wait.
+A test that asks a server what it did with a `Down` waits for the `Down` first. The `Down` has no order with the test's own request (§5.2), so the server may answer before it has seen the death. The test kills the worker, waits with `Test.ends(worker, 1000)`, and then asks, `Address.call(server, Count, 1000)`. Once `ends` answers `Test.Passed`, the worker has ended and each `Down` of its end has been placed, so the server has its `Down` before the request (report Appendix E.24). The milliseconds only bound the wait.
 
 A test of what a function prints captures it: `Test.capture(run)` runs `run` and answers its value with what the test's process and every process it has started wrote while `run` ran, `#(value, Captured(stdout, stderr))`, each as `Bytes`, and none of it reaches the terminal (report Appendix E.24).
 

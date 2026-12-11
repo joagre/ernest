@@ -16,6 +16,8 @@ At the prompt, in line mode and in a startup file, `type T` is a whole input, a 
 
 A fill's namespace that names nothing is refused where every field is given beside it, `Ops(..Nope, =compare, toString = Int.toString)` with ``no module Nope under the source root or on the load path``, where it built, and so is one that writes the module's own type qualified, `..Main.Rank` in `main.ern`.
 
+`Test.until` is gone, and a test that ran its check again until it passed waits on what the check means. `Test.reaches(processes, check, ms)` waits until the statuses of the processes pass `check`. `Test.ends(process, ms)` waits until the process has ended and each `Down` of its end has been placed, so a server asked after it has read the `Down`.
+
 What changed:
 
 ### The language and the report
@@ -103,6 +105,7 @@ What changed:
 - `Code.load` and the shell's `:load` failing where a fault stands in the evaluator once every binding has its value, as the last binding's fault, where they answered `Right(Unit)`: Appendix E.28.
 - A subscription to faults or to the program's end made in an adapted address's function ending with the process kept for the address, where its target is on another node: §6.5, Appendix E.21, E.23.
 - A spawn or a compute that calls a foreign function whose module the peer's host refused to load answering `NotLoaded("the module p_other, which Main.other calls, is here and the host refused it")`, and the peer's line saying so, where both said the module is not here: §8.7, Appendix E.1.
+- `Test.reaches`, a wait until the statuses of processes pass a check, asked again only once the host stops running one of them, and `Test.ends`, a wait until a process has ended and each `Down` of its end has been placed, the caller `Calling` while either waits; `Test.until` gone: Appendix E.21, E.24, §12.9.
 
 ### The guides
 
@@ -113,6 +116,7 @@ What changed:
 - The guide, the deployment guide and the tour said plainer, one rule to a sentence with fewer citations, and eight places saying what the report says, such as a compute's process killed at its caller's restart too and a bare node ended by an `Os.exit`: `guide/language.md`, `guide/deployment.md`, `tour/README.md`.
 - The lease broker's client asking the broker's new run what it holds when it reads a `Restarted`, so that it keeps a lease the new run lent and drops one the old run lent, whichever run answered: `examples/lease_broker.ern`, §6.9.
 - The guide and the deployment guide saying what the report says in ten places, such as `Test.capture` taking what every process the test started wrote and a bare node ending at an `Os.exit` too, and a library frame's line naming the release's source: `guide/language.md`, `guide/deployment.md`.
+- A test that asks a server what it did with a worker's `Down` waiting with `Test.ends` before it asks, where it asked again with `Test.until`: `guide/language.md`, §7.1.
 
 ## 0.13.0, 2026-12-06
 

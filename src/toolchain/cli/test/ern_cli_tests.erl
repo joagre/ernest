@@ -3864,10 +3864,11 @@ initializer_fault_standing_counted_test() ->
                  {Status, Output, untraced(Errors)}).
 
 %% report §11.2, §11.8, Appendix E.24: under `ern test` a service binding
-%% starts its service as under `ern run`, which a test calls; a fault of a
-%% process the initializers started, the service's own after it restarts,
-%% is reported as `ern run` reports it, and the job exits with status 1
-%% though every case passed. A regression test, written after the code
+%% starts its service as under `ern run`, which a test calls, again where
+%% the service's restart answers the call `None` (§6.6) while it lives; a
+%% fault of a process the initializers started, the service's own after it
+%% restarts, is reported as `ern run` reports it, and the job exits with
+%% status 1 though every case passed. A regression test, written after the code
 %% (the log's *Reload, Services and Tests*, *Refined at the build*): four
 %% faults of a service left the status 0
 service_fault_fails_the_run_test() ->
@@ -3884,10 +3885,18 @@ service_fault_fails_the_run_test() ->
                  [Service,
                   "let asks = Test.Case(name = \"asks\", run = fn() =\n"
                   "    Test.equal(Address.call(house, Ask, 1000), Some(7)))\n"
+                  "fn asked() : Optional(Int) =\n"
+                  "    match Address.call(house, Ask, 1000) {\n"
+                  "        None ->\n"
+                  "            match Process.status(Process.fromAddress(house)) {\n"
+                  "                Some(_) -> asked()\n"
+                  "              | None -> None\n"
+                  "            }\n"
+                  "      | answered -> answered\n"
+                  "    }\n"
                   "let booms = Test.Case(name = \"booms\", run = fn() = {\n"
                   "    send(house, Boom);\n"
-                  "    Test.until(fn() = Test.equal(Address.call(house, Ask, 1000), Some(7)),\n"
-                  "               5000)\n"
+                  "    Test.equal(asked(), Some(7))\n"
                   "})\n"]),
     ?assertEqual(0, ern(["build", "--source-root", Dir, File])),
     {Errors, Status} = standard_error_of(["test", filename:join(Dir, "svc.erc")]),
@@ -5294,69 +5303,354 @@ test_faults_caller_ends_first_test() ->
     ?assertEqual(<<"first: faulted: deadlock\nsecond: passed\n2 cases, 1 failed\n">>,
                  untraced(captured())).
 
-%% report Appendix E.24, §6.9: `Test.until` runs its test again until it
-%% passes, so that a test waits for what a server did with a `Down` the
-%% runtime delivered it, which has no order with the test's own call: the
-%% server answers its first count after its monitor is set and before the
-%% kill, and the next once it has seen the death. A regression test,
-%% written after the code; the same test without `until` failed each of
-%% twenty runs, the server answering before it had the `Down`. It does not
-%% cover a `Down` from another node
-test_until_waits_for_a_down_test() ->
+%% report Appendix E.24, §6.9: "Once `ends` has answered `Passed`, a
+%% message the caller sends to a watcher arrives after the watcher's
+%% `Down` of that end": a server that monitors a worker the test kills has
+%% the worker's `Down` when the test next calls it, in each of 300 rounds,
+%% every one of which missed without the wait. Written with the code; a
+%% `Down` from another node is not covered
+test_ends_orders_a_down_before_the_next_call_test() ->
     Dir = tmp(),
-    File = write(Dir, "downs.ern",
+    File = write(Dir, "order.ern",
+                 [
                  "type CounterMsg = Count(Reply(Int)) | Ended(Down)\n"
+                 "\n"
                  "type Work = Work\n"
+                 "\n"
                  "fn counting(count : Int) : Unit receiving CounterMsg =\n"
                  "    receive {\n"
                  "        Count(reply) -> {\n"
                  "            answer(reply, count);\n"
                  "            counting(count)\n"
                  "        }\n"
-                 "      | Ended(_) -> counting(count + 1)\n"
+                 "      | Ended(_) ->\n"
+                 "            counting(count + 1)\n"
                  "    }\n"
-                 "let downs = Test.Case(name = \"downs\", run = fn() = {\n"
-                 "    let worker = spawn(fn() = receive { Work -> Unit });\n"
+                 "\n"
+                 "fn working() : Unit receiving Work =\n"
+                 "    receive {\n"
+                 "        Work -> Unit\n"
+                 "    }\n"
+                 "\n"
+                 "// A server's count of the `Down`s it has, asked once `ends` has answered.\n"
+                 "fn round() : Bool = {\n"
+                 "    let worker = Process.fromAddress(spawn(working));\n"
                  "    let server = spawn(fn() = {\n"
-                 "        monitor(Process.fromAddress(worker), Ended);\n"
+                 "        monitor(worker, Ended);\n"
                  "        counting(0)\n"
                  "    });\n"
-                 "    let monitored = Address.call(server, Count, 1000);\n"
-                 "    kill(Process.fromAddress(worker));\n"
-                 "    if monitored == Some(0) then\n"
-                 "        Test.until(fn() = Test.equal(Address.call(server, Count, 1000), "
-                 "Some(1)), 1000)\n"
-                 "    else\n"
-                 "        Test.Failed(\"the server did not answer\")\n"
-                 "})\n"),
+                 "    let _ = Address.call(server, Count, 1000);\n"
+                 "    kill(worker);\n"
+                 "    let ended = Test.ends(worker, 5000);\n"
+                 "    let seen = Address.call(server, Count, 1000) == Some(1);\n"
+                 "    kill(Process.fromAddress(server));\n"
+                 "    ended == Test.Passed && seen\n"
+                 "}\n"
+                 "\n"
+                 "fn missed(left : Int, misses : Int) : Int =\n"
+                 "    if left == 0 then misses else missed(left - 1, if round() then misses else "
+                 "misses + 1)\n"
+                 "\n"
+                 "let order = Test.Case(name = \"order\", run = fn() = Test.equal(missed(300, 0), "
+                 "0))\n"
+                 ]),
     ?assertEqual(0, ern(["build", "--source-root", Dir, File])),
-    {Errors, Status} = standard_error_of(["test", filename:join(Dir, "downs.erc")]),
-    ?assertEqual(0, Status),
-    ?assertEqual(<<"downs: passed\n1 case, 0 failed\n">>, captured()),
-    ?assertEqual(<<>>, unicode:characters_to_binary(Errors)).
+    {Errors, Status} = standard_error_of(["test", filename:join(Dir, "order.erc")]),
+    ?assertEqual({0, ""}, {Status, Errors}),
+    ?assertEqual(<<"order: passed\n1 case, 0 failed\n">>, captured()).
 
-%% report Appendix E.24, E.0 shape rule 8: a test `Test.until` runs that
-%% never passes answers its last `Failed`, which `ern test` reports as it
-%% reports the test's own, and not a timeout; the run lasts the
-%% milliseconds given, at least, and ends soon after them. A regression
-%% test, written after the code; it bounds the run's time and does not
-%% count the runs between, which the next test does where a test passes
-test_until_answers_the_last_failure_test() ->
+%% report Appendix E.24, §6.9: `Test.ends` answers `Failed("the process did
+%% not end")` where the milliseconds pass before the process ends, and
+%% `Failed("a Down was not placed")` where they pass before a watcher's
+%% slow wrap gives its `Down`; `Failed("a process of another node")` and
+%% `Failed("the caller's own process")` at once (texts); at 0 milliseconds
+%% or less as once they had passed (zero); a `Down` whose watcher ended
+%% first is dropped (dropped), and so is one whose watcher restarted first
+%% (restarted); one whose wrap faulted is placed as the fault, the
+%% watcher's next call answered `None` (faulted); the `Down` of a monitor
+%% made once the process had ended, which gives `Unknown`, is not waited
+%% for, its wrap sleeping (late); and a
+%% restart of the process is not an end (restart). Written with the code
+test_ends_answers_test() ->
     Dir = tmp(),
-    Ms = 200,
-    File = write(Dir, "never.ern",
-                 "let never = Test.Case(name = \"never\", run = fn() =\n"
-                 "    Test.until(fn() = Test.equal(1 + 1, 3), " ++ integer_to_list(Ms) ++ "))\n"),
+    File = write(Dir, "ends.ern",
+                 [
+                 "type CounterMsg = Count(Reply(Int)) | Ended(Down) | Fail\n"
+                 "\n"
+                 "type Work = Work\n"
+                 "\n"
+                 "type Server = Boom\n"
+                 "\n"
+                 "foreign fn far() : Process =\n"
+                 "    \"ern_helpers:far_process/0\"\n"
+                 "\n"
+                 "fn counting(count : Int) : Unit receiving CounterMsg =\n"
+                 "    receive {\n"
+                 "        Count(reply) -> {\n"
+                 "            answer(reply, count);\n"
+                 "            counting(count)\n"
+                 "        }\n"
+                 "      | Ended(_) ->\n"
+                 "            counting(count + 1)\n"
+                 "      | Fail ->\n"
+                 "            fault(\"boom\")\n"
+                 "    }\n"
+                 "\n"
+                 "fn working() : Unit receiving Work =\n"
+                 "    receive {\n"
+                 "        Work -> Unit\n"
+                 "    }\n"
+                 "\n"
+                 "fn serve() : Unit receiving Server =\n"
+                 "    receive {\n"
+                 "        Boom -> fault(\"boom\")\n"
+                 "    }\n"
+                 "\n"
+                 "// A watcher of `worker` whose wrap sleeps before it gives the `Down`.\n"
+                 "fn watching(worker : Process) : Unit receiving CounterMsg = {\n"
+                 "    monitor(worker, fn(down) = {\n"
+                 "        Clock.sleep(60000);\n"
+                 "        Ended(down)\n"
+                 "    });\n"
+                 "    counting(0)\n"
+                 "}\n"
+                 "\n"
+                 "fn slowWatcher(worker : Process) : Address(CounterMsg) =\n"
+                 "    spawn(fn() = watching(worker))\n"
+                 "\n"
+                 "let texts = Test.Case(name = \"texts\", run = fn() = {\n"
+                 "    let worker = Process.fromAddress(spawn(working));\n"
+                 "    let unended = Test.ends(worker, 100);\n"
+                 "    let watcher = slowWatcher(worker);\n"
+                 "    let _ = Address.call(watcher, Count, 1000);\n"
+                 "    kill(worker);\n"
+                 "    let unplaced = Test.ends(worker, 100);\n"
+                 "    Test.equal(#(unended, unplaced, Test.ends(far(), 1000), "
+                 "Test.ends(Process.current(), 1000)),\n"
+                 "               #(Test.Failed(\"the process did not end\"),\n"
+                 "                 Test.Failed(\"a Down was not placed\"),\n"
+                 "                 Test.Failed(\"a process of another node\"),\n"
+                 "                 Test.Failed(\"the caller's own process\")))\n"
+                 "})\n"
+                 "\n"
+                 "let zero = Test.Case(name = \"zero\", run = fn() = {\n"
+                 "    let worker = Process.fromAddress(spawn(working));\n"
+                 "    let began = Clock.monotonic();\n"
+                 "    let unended = Test.ends(worker, 0);\n"
+                 "    let answered = Clock.monotonic() - began < 30000;\n"
+                 "    kill(worker);\n"
+                 "    let settled = Test.ends(worker, 5000);\n"
+                 "    Test.equal(#(unended, answered, settled, Test.ends(worker, 0), "
+                 "Test.ends(worker, -5)),\n"
+                 "               #(Test.Failed(\"the process did not end\"),\n"
+                 "                 true,\n"
+                 "                 Test.Passed,\n"
+                 "                 Test.Passed,\n"
+                 "                 Test.Passed))\n"
+                 "})\n"
+                 "\n"
+                 "let dropped = Test.Case(name = \"dropped\", run = fn() = {\n"
+                 "    let worker = Process.fromAddress(spawn(working));\n"
+                 "    let watcher = slowWatcher(worker);\n"
+                 "    let _ = Address.call(watcher, Count, 1000);\n"
+                 "    kill(worker);\n"
+                 "    let unplaced = Test.ends(worker, 100);\n"
+                 "    kill(Process.fromAddress(watcher));\n"
+                 "    Test.equal(#(unplaced, Test.ends(worker, 5000)),\n"
+                 "               #(Test.Failed(\"a Down was not placed\"), Test.Passed))\n"
+                 "})\n"
+                 "\n"
+                 "let restarted = Test.Case(name = \"restarted\", run = fn() = {\n"
+                 "    let worker = Process.fromAddress(spawn(working));\n"
+                 "    let watcher =\n"
+                 "        spawn(restarting(RestartLimit(restarts = 3, within = 5000), fn() = "
+                 "watching(worker)));\n"
+                 "    let _ = Address.call(watcher, Count, 1000);\n"
+                 "    kill(worker);\n"
+                 "    let unplaced = Test.ends(worker, 100);\n"
+                 "    send(watcher, Fail);\n"
+                 "    Test.equal(#(unplaced, Test.ends(worker, 5000)),\n"
+                 "               #(Test.Failed(\"a Down was not placed\"), Test.Passed))\n"
+                 "})\n"
+                 "\n"
+                 "let faulted = Test.Case(name = \"faulted\", run = fn() = {\n"
+                 "    let worker = Process.fromAddress(spawn(working));\n"
+                 "    let watcher = spawn(fn() = {\n"
+                 "        monitor(worker, fn(down) = {\n"
+                 "            let zero = List.size([]);\n"
+                 "            let _ = 1 / zero;\n"
+                 "            Ended(down)\n"
+                 "        });\n"
+                 "        counting(0)\n"
+                 "    });\n"
+                 "    let _ = Address.call(watcher, Count, 1000);\n"
+                 "    kill(worker);\n"
+                 "    let ended = Test.ends(worker, 5000);\n"
+                 "    Test.equal(#(ended, Address.call(watcher, Count, 1000)), #(Test.Passed, "
+                 "None))\n"
+                 "})\n"
+                 "\n"
+                 "let late = Test.Case(name = \"late\", run = fn() = {\n"
+                 "    let worker = Process.fromAddress(spawn(working));\n"
+                 "    kill(worker);\n"
+                 "    let settled = Test.ends(worker, 5000);\n"
+                 "    let watcher = slowWatcher(worker);\n"
+                 "    let _ = Address.call(watcher, Count, 1000);\n"
+                 "    Test.equal(#(settled, Test.ends(worker, 5000)), #(Test.Passed, "
+                 "Test.Passed))\n"
+                 "})\n"
+                 "\n"
+                 "let restart = Test.Case(name = \"restart\", run = fn() = {\n"
+                 "    let server = spawn(restarting(RestartLimit(restarts = 3, within = 5000), "
+                 "serve));\n"
+                 "    send(server, Boom);\n"
+                 "    Test.equal(Test.ends(Process.fromAddress(server), 200), Test.Failed(\"the "
+                 "process did not end\"))\n"
+                 "})\n"
+                 ]),
     ?assertEqual(0, ern(["build", "--source-root", Dir, File])),
-    Started = erlang:monotonic_time(millisecond),
-    ?assertEqual(1, ern(["test", filename:join(Dir, "never.erc")])),
-    Took = erlang:monotonic_time(millisecond) - Started,
-    ?assertEqual(<<"never: failed: expected 3, got 2\n1 case, 1 failed\n">>, captured()),
-    ?assert(Took >= Ms),
-    %% Ten times the milliseconds the test gives: room for a loaded host
-    %% to start the run and end it, which a run that waits between its
-    %% tests or misses its deadline would pass by far.
-    ?assert(Took < 10 * Ms).
+    {Errors, Status} = standard_error_of(["test", filename:join(Dir, "ends.erc")]),
+    ?assertEqual(0, Status),
+    ?assertEqual(<<"texts: passed\nzero: passed\ndropped: passed\nrestarted: passed\n"
+                   "faulted: passed\nlate: passed\nrestart: passed\n7 cases, 0 failed\n">>,
+                 captured()),
+    ?assertMatch([_, _, _], [Line || Line <- string:split(Errors, "\n", all),
+                                     lists:member(Line, ["the process of Ends.restarted:87 "
+                                                         "faulted, restarted: boom, started by "
+                                                         "the case \"restarted\"",
+                                                         "the process of Ends.faulted:98 faulted: "
+                                                         "division by zero, started by the case "
+                                                         "\"faulted\"",
+                                                         "the process of Ends.restart:122 "
+                                                         "faulted, restarted: boom, started by "
+                                                         "the case \"restart\""])]).
+
+%% report Appendix E.24: before it asks `check`, `Test.reaches` answers
+%% `Failed("the caller's own process")` where one of the processes is the
+%% caller's, whatever comes after it, and otherwise `Failed("a process has
+%% no status")` where one has none, one that has ended and one of another
+%% node (own, noStatus); it answers that at once where one ends during the
+%% wait (during), and `Failed("got ss")` once the milliseconds pass with no
+%% ask passing, the statuses written as `Io.show` writes them (timeOver);
+%% at 0 milliseconds or less, and given no processes whatever the
+%% milliseconds, it answers at the call, `check` asked once (zero,
+%% zeroFails, empty). Written with the code
+test_reaches_answers_test() ->
+    Dir = tmp(),
+    File = write(Dir, "texts.ern",
+                 [
+                 "type Poke = Poke | Stop\n"
+                 "\n"
+                 "type Counted = Ask(Reply(Int)) | Asked(Reply(Int))\n"
+                 "\n"
+                 "foreign fn far() : Process =\n"
+                 "    \"ern_helpers:far_process/0\"\n"
+                 "\n"
+                 "fn counting(count : Int) : Unit receiving Counted =\n"
+                 "    receive {\n"
+                 "        Ask(reply) -> {\n"
+                 "            answer(reply, count + 1);\n"
+                 "            counting(count + 1)\n"
+                 "        }\n"
+                 "      | Asked(reply) -> {\n"
+                 "            answer(reply, count);\n"
+                 "            counting(count)\n"
+                 "        }\n"
+                 "    }\n"
+                 "\n"
+                 "fn asks(counter : Address(Counted)) : Int =\n"
+                 "    Optional.withDefault(Address.call(counter, Asked, 1000), 0)\n"
+                 "\n"
+                 "fn stopped() : Unit receiving Poke =\n"
+                 "    receive {\n"
+                 "        Stop -> Unit\n"
+                 "    }\n"
+                 "\n"
+                 "fn ended() : Process = {\n"
+                 "    let gone = Process.fromAddress(spawn(fn() = Unit));\n"
+                 "    let _ = Test.ends(gone, 5000);\n"
+                 "    gone\n"
+                 "}\n"
+                 "\n"
+                 "let own =\n"
+                 "    Test.Case(name = \"own\",\n"
+                 "              run = fn() =\n"
+                 "                  Test.equal(#(Test.reaches([Process.current()], fn(_) = true, "
+                 "1000),\n"
+                 "                               Test.reaches([ended(), Process.current()], fn(_) "
+                 "= true, 1000)),\n"
+                 "                             #(Test.Failed(\"the caller's own process\"),\n"
+                 "                               Test.Failed(\"the caller's own process\"))))\n"
+                 "\n"
+                 "let noStatus =\n"
+                 "    Test.Case(name = \"noStatus\",\n"
+                 "              run = fn() =\n"
+                 "                  Test.equal(#(Test.reaches([ended()], fn(_) = true, 1000),\n"
+                 "                               Test.reaches([far()], fn(_) = true, 1000)),\n"
+                 "                             #(Test.Failed(\"a process has no status\"),\n"
+                 "                               Test.Failed(\"a process has no status\"))))\n"
+                 "\n"
+                 "let during = Test.Case(name = \"during\", run = fn() = {\n"
+                 "    let worker = spawn(stopped);\n"
+                 "    let result =\n"
+                 "        Test.reaches([Process.fromAddress(worker)],\n"
+                 "                     fn(_) = {\n"
+                 "                         send(worker, Stop);\n"
+                 "                         false\n"
+                 "                     },\n"
+                 "                     5000);\n"
+                 "    Test.equal(result, Test.Failed(\"a process has no status\"))\n"
+                 "})\n"
+                 "\n"
+                 "let timeOver = Test.Case(name = \"timeOver\", run = fn() = {\n"
+                 "    let sleeper = Process.fromAddress(spawn(stopped));\n"
+                 "    let began = Clock.monotonic();\n"
+                 "    let result = Test.reaches([sleeper], fn(_) = false, 100);\n"
+                 "    if Clock.monotonic() - began >= 100 then result else Test.Passed\n"
+                 "})\n"
+                 "\n"
+                 "let zero = Test.Case(name = \"zero\", run = fn() = {\n"
+                 "    let sleeper = Process.fromAddress(spawn(stopped));\n"
+                 "    let counter = spawn(fn() = counting(0));\n"
+                 "    let _ = Test.reaches([sleeper], fn(_) = Address.call(counter, Ask, 1000) == "
+                 "Some(0), 0);\n"
+                 "    Test.equal(#(asks(counter),\n"
+                 "                 Test.reaches([sleeper], fn(_) = true, 0),\n"
+                 "                 Test.reaches([sleeper], fn(_) = true, -5)),\n"
+                 "               #(1, Test.Passed, Test.Passed))\n"
+                 "})\n"
+                 "\n"
+                 "let zeroFails = Test.Case(name = \"zeroFails\", run = fn() = {\n"
+                 "    let sleeper = Process.fromAddress(spawn(stopped));\n"
+                 "    Test.reaches([sleeper], fn(_) = false, 0)\n"
+                 "})\n"
+                 "\n"
+                 "let empty = Test.Case(name = \"empty\", run = fn() = {\n"
+                 "    let counter = spawn(fn() = counting(0));\n"
+                 "    let began = Clock.monotonic();\n"
+                 "    let failed = Test.reaches([], fn(_) = Address.call(counter, Ask, 1000) == "
+                 "Some(0), 60000);\n"
+                 "    let passed = Test.reaches([], fn(statuses) = List.isEmpty(statuses), "
+                 "60000);\n"
+                 "    Test.equal(#(failed, passed, asks(counter), Clock.monotonic() - began < "
+                 "30000),\n"
+                 "               #(Test.Failed(\"got []\"), Test.Passed, 1, true))\n"
+                 "})\n"
+                 ]),
+    ?assertEqual(0, ern(["build", "--source-root", Dir, File])),
+    {Errors, Status} = standard_error_of(["test", filename:join(Dir, "texts.erc")]),
+    ?assertEqual({1, ""}, {Status, Errors}),
+    Statuses = fun(Case, Line) ->
+                   ["got [Process.Status(site = \"Texts.", Case, ":", Line, "\", queued = 0, "
+                    "activity = Process.Receiving, memory = M)]"]
+               end,
+    ?assertEqual(iolist_to_binary(["own: passed\nnoStatus: passed\nduring: passed\n"
+                                   "timeOver: failed: ", Statuses("timeOver", "63"), "\n"
+                                   "zero: passed\n"
+                                   "zeroFails: failed: ", Statuses("zeroFails", "80"), "\n"
+                                   "empty: passed\n7 cases, 2 failed\n"]),
+                 re:replace(captured(), "memory = [0-9]+", "memory = M",
+                            [global, {return, binary}])).
 
 %% report Appendix E.24: `Test.capture` answers its call's value and what
 %% the caller's chain wrote to each stream while the call ran, a server the
@@ -5459,49 +5753,326 @@ capture_at_the_end_test() ->
     ?assertEqual(iolist_to_binary([[integer_to_list(N), "\n"] || N <- lists:seq(1, 1000)]),
                  unicode:characters_to_binary(Errors)).
 
-%% report Appendix E.24: `Test.until` runs its test in the caller's
-%% process, once where the first run passes and again after each `Failed`
-%% until one passes, three runs for a test that passes on its third,
-%% counted by a server each run calls. A regression test, written after
-%% the code; it does not show that the runs follow at once, which the
-%% test before bounds
-test_until_runs_until_passed_test() ->
+%% report Appendix E.24: `Test.reaches` asks `check` in the caller's
+%% process, first at the call (caller); gives it a status for each element
+%% of the list, in its order (order); asks again once the host has run a
+%% process on a message it leaves queued, and only then (again); lets
+%% several waits watch one process at once, two waits passing on one run
+%% (twoWaits); and watches a process on through its restart, which is no
+%% end (restarts). Written with the code; that it asks nothing again where
+%% the host only worked in a process is ern_rt_tests'
+test_reaches_asks_test() ->
     Dir = tmp(),
-    File = write(Dir, "runs.ern",
-                 "type CounterMsg = Count(Reply(Int)) | Next(Reply(Int))\n"
-                 "fn counting(count : Int) : Unit receiving CounterMsg =\n"
+    File = write(Dir, "asks.ern",
+                 [
+                 "type Poke = Poke | Stop\n"
+                 "\n"
+                 "type Counted = Ask(Reply(Int)) | Asked(Reply(Int))\n"
+                 "\n"
+                 "type Twice = Done(Test.Result)\n"
+                 "\n"
+                 "type Server = Boom\n"
+                 "\n"
+                 "fn counting(count : Int) : Unit receiving Counted =\n"
                  "    receive {\n"
-                 "        Count(reply) -> {\n"
-                 "            answer(reply, count);\n"
-                 "            counting(count)\n"
-                 "        }\n"
-                 "      | Next(reply) -> {\n"
+                 "        Ask(reply) -> {\n"
                  "            answer(reply, count + 1);\n"
                  "            counting(count + 1)\n"
                  "        }\n"
+                 "      | Asked(reply) -> {\n"
+                 "            answer(reply, count);\n"
+                 "            counting(count)\n"
+                 "        }\n"
                  "    }\n"
-                 "let first = Test.Case(name = \"first\", run = fn() = {\n"
-                 "    let caller = Process.current();\n"
-                 "    let runs = spawn(fn() = counting(0));\n"
-                 "    match Test.until(fn() = {\n"
-                 "        let _ = Address.call(runs, Next, 1000);\n"
-                 "        Test.equal(Process.current(), caller)\n"
-                 "    }, 1000) {\n"
-                 "        Test.Passed -> Test.equal(Address.call(runs, Count, 1000), Some(1))\n"
-                 "      | failed -> failed\n"
+                 "\n"
+                 "fn asked(counter : Address(Counted)) : Int =\n"
+                 "    Optional.withDefault(Address.call(counter, Ask, 1000), 0)\n"
+                 "\n"
+                 "fn asks(counter : Address(Counted)) : Int =\n"
+                 "    Optional.withDefault(Address.call(counter, Asked, 1000), 0)\n"
+                 "\n"
+                 "fn stopped() : Unit receiving Poke =\n"
+                 "    receive {\n"
+                 "        Stop -> Unit\n"
                  "    }\n"
+                 "\n"
+                 "fn queued(statuses : List(Process.Status)) : Int =\n"
+                 "    List.foldLeft(statuses, 0, fn(sum, status : Process.Status) = sum + "
+                 "status.queued)\n"
+                 "\n"
+                 "fn isCalling(statuses : List(Process.Status)) : Bool =\n"
+                 "    List.all(statuses, fn(status : Process.Status) = match status.activity {\n"
+                 "        Process.Calling() -> true\n"
+                 "      | _ -> false\n"
+                 "    })\n"
+                 "\n"
+                 "fn serve() : Unit receiving Server =\n"
+                 "    receive {\n"
+                 "        Boom -> fault(\"boom\")\n"
+                 "    }\n"
+                 "\n"
+                 "let caller = Test.Case(name = \"caller\", run = fn() = {\n"
+                 "    let me = Process.current();\n"
+                 "    let sleeper = Process.fromAddress(spawn(stopped));\n"
+                 "    let counter = spawn(fn() = counting(0));\n"
+                 "    let result =\n"
+                 "        Test.reaches([sleeper], fn(_) = asked(counter) == 1 && Process.current() "
+                 "== me, 1000);\n"
+                 "    Test.equal(#(result, asks(counter)), #(Test.Passed, 1))\n"
                  "})\n"
-                 "let third = Test.Case(name = \"third\", run = fn() = {\n"
-                 "    let runs = spawn(fn() = counting(0));\n"
-                 "    match Test.until(fn() = Test.equal(Address.call(runs, Next, 1000), "
-                 "Some(3)), 1000) {\n"
-                 "        Test.Passed -> Test.equal(Address.call(runs, Count, 1000), Some(3))\n"
-                 "      | failed -> failed\n"
-                 "    }\n"
-                 "})\n"),
+                 "\n"
+                 "let order = Test.Case(name = \"order\", run = fn() = {\n"
+                 "    let first = Process.fromAddress(spawn(stopped));\n"
+                 "    let second = Process.fromAddress(spawn(fn() = stopped()));\n"
+                 "    let sites =\n"
+                 "        fn(processes) =\n"
+                 "            List.filterMap(processes,\n"
+                 "                           fn(process) =\n"
+                 "                               Optional.map(Process.status(process), fn(status) "
+                 "= status.site));\n"
+                 "    let expected = sites([first, second, first]);\n"
+                 "    let result =\n"
+                 "        Test.reaches([first, second, first],\n"
+                 "                     fn(statuses) =\n"
+                 "                         List.map(statuses, fn(status : Process.Status) = "
+                 "status.site) == expected,\n"
+                 "                     1000);\n"
+                 "    Test.equal(#(result, List.size(expected), expected == sites([second, first, "
+                 "second])),\n"
+                 "               #(Test.Passed, 3, false))\n"
+                 "})\n"
+                 "\n"
+                 "let again = Test.Case(name = \"again\", run = fn() = {\n"
+                 "    let server = spawn(stopped);\n"
+                 "    let counter = spawn(fn() = counting(0));\n"
+                 "    let result =\n"
+                 "        Test.reaches([Process.fromAddress(server)],\n"
+                 "                     fn(statuses) = if asked(counter) == 1 then {\n"
+                 "                         send(server, Poke);\n"
+                 "                         false\n"
+                 "                     } else\n"
+                 "                         queued(statuses) == 1,\n"
+                 "                     5000);\n"
+                 "    Test.equal(#(result, asks(counter)), #(Test.Passed, 2))\n"
+                 "})\n"
+                 "\n"
+                 "let twoWaits = Test.Case(name = \"twoWaits\", run = fn() : Test.Result receiving "
+                 "Twice = {\n"
+                 "    let me = self();\n"
+                 "    let server = spawn(stopped);\n"
+                 "    let each =\n"
+                 "        fn() =\n"
+                 "            send(me,\n"
+                 "                 Done(Test.reaches([Process.fromAddress(server)],\n"
+                 "                                   fn(statuses) = queued(statuses) == 1,\n"
+                 "                                   5000)));\n"
+                 "    let first = Process.fromAddress(spawn(each));\n"
+                 "    let second = Process.fromAddress(spawn(each));\n"
+                 "    let both = Test.reaches([first, second], isCalling, 5000);\n"
+                 "    send(server, Poke);\n"
+                 "    let one = receive {\n"
+                 "        Done(result) -> result\n"
+                 "    };\n"
+                 "    let other = receive {\n"
+                 "        Done(result) -> result\n"
+                 "    };\n"
+                 "    Test.equal(#(both, one, other), #(Test.Passed, Test.Passed, Test.Passed))\n"
+                 "})\n"
+                 "\n"
+                 "let restarts = Test.Case(name = \"restarts\", run = fn() = {\n"
+                 "    let server = spawn(restarting(RestartLimit(restarts = 3, within = 5000), "
+                 "serve));\n"
+                 "    let counter = spawn(fn() = counting(0));\n"
+                 "    let result =\n"
+                 "        Test.reaches([Process.fromAddress(server)],\n"
+                 "                     fn(statuses) = if asked(counter) == 1 then {\n"
+                 "                         send(server, Boom);\n"
+                 "                         false\n"
+                 "                     } else\n"
+                 "                         List.all(statuses,\n"
+                 "                                  fn(status : Process.Status) =\n"
+                 "                                      status.activity == Process.Receiving),\n"
+                 "                     5000);\n"
+                 "    Test.equal(#(result, asks(counter) > 1), #(Test.Passed, true))\n"
+                 "})\n"
+                 ]),
     ?assertEqual(0, ern(["build", "--source-root", Dir, File])),
-    ?assertEqual(0, ern(["test", filename:join(Dir, "runs.erc")])),
-    ?assertEqual(<<"first: passed\nthird: passed\n2 cases, 0 failed\n">>, captured()).
+    {Errors, Status} = standard_error_of(["test", filename:join(Dir, "asks.erc")]),
+    ?assertEqual(0, Status),
+    ?assertEqual(<<"caller: passed\norder: passed\nagain: passed\ntwoWaits: passed\n"
+                   "restarts: passed\n5 cases, 0 failed\n">>, captured()),
+    ?assertNotEqual(nomatch, string:find(Errors, "faulted, restarted: boom, started by the case "
+                                                 "\"restarts\"")).
+
+%% report Appendix E.21, E.24, §12.9: a process that waits in
+%% `Test.reaches` or `Test.ends` is `Calling`, with no `callee`, `limited`
+%% `true`, and `since` the moment of its call, as another process's wait
+%% on it reads it, but not while `check` runs, when it reads itself
+%% `Running` (reaching, ending); and neither wait reads the caller's
+%% mailbox, three messages it holds before the waits still held after them
+%% and taken in their order (queuedKept). The other process reads it in a
+%% wait of its own, since `Process.status` may show `Running` while the
+%% host works in a waiting process (E.21). Written with the code; that a
+%% restart asked for reaches either wait is ern_rt_tests'
+test_waits_mark_their_caller_test() ->
+    Dir = tmp(),
+    File = write(Dir, "waiter.ern",
+                 [
+                 "type Poke = Poke | Stop\n"
+                 "\n"
+                 "type Kept = Keep(Optional(Process.Activity)) | "
+                 "Kept(Reply(List(Optional(Process.Activity))))\n"
+                 "\n"
+                 "type Own = Number(Int)\n"
+                 "\n"
+                 "type Work = Work\n"
+                 "\n"
+                 "fn keeping(kept : List(Optional(Process.Activity))) : Unit receiving Kept =\n"
+                 "    receive {\n"
+                 "        Keep(activity) ->\n"
+                 "            keeping(kept <> [activity])\n"
+                 "      | Kept(reply) -> {\n"
+                 "            answer(reply, kept);\n"
+                 "            keeping(kept)\n"
+                 "        }\n"
+                 "    }\n"
+                 "\n"
+                 "fn activityOf(process : Process) : Optional(Process.Activity) =\n"
+                 "    Optional.map(Process.status(process), fn(status) = status.activity)\n"
+                 "\n"
+                 "// Whether the one process's status shows it `Calling`, its activity kept where "
+                 "it does.\n"
+                 "fn keptCalling(keeper : Address(Kept), statuses : List(Process.Status)) : Bool "
+                 "=\n"
+                 "    match statuses {\n"
+                 "        [Process.Status(activity = Process.Calling() as activity)] -> {\n"
+                 "            send(keeper, Keep(Some(activity)));\n"
+                 "            true\n"
+                 "        }\n"
+                 "      | _ ->\n"
+                 "            false\n"
+                 "    }\n"
+                 "\n"
+                 "// What the keeper kept, each activity named, a `Calling` of a wait in `Test` by "
+                 "whether its\n"
+                 "// `since` lies between `began` and `finished`.\n"
+                 "fn keptNames(keeper : Address(Kept), began : Int, finished : Int) : List(String) "
+                 "=\n"
+                 "    List.map(Optional.withDefault(Address.call(keeper, Kept, 1000), []),\n"
+                 "             fn(activity) = match activity {\n"
+                 "                 Some(Process.Running) ->\n"
+                 "                     \"running\"\n"
+                 "               | Some(Process.Calling(callee = None, limited = true, =since)) "
+                 "->\n"
+                 "                     if since >= began && since <= finished then\n"
+                 "                         \"calling since the call\"\n"
+                 "                     else\n"
+                 "                         \"calling since another time\"\n"
+                 "               | other ->\n"
+                 "                     Io.show(other)\n"
+                 "             })\n"
+                 "\n"
+                 "fn queued(statuses : List(Process.Status)) : Int =\n"
+                 "    List.foldLeft(statuses, 0, fn(sum, status : Process.Status) = sum + "
+                 "status.queued)\n"
+                 "\n"
+                 "fn stopped() : Unit receiving Poke =\n"
+                 "    receive {\n"
+                 "        Stop -> Unit\n"
+                 "    }\n"
+                 "\n"
+                 "fn working() : Unit receiving Work =\n"
+                 "    receive {\n"
+                 "        Work -> Unit\n"
+                 "    }\n"
+                 "\n"
+                 "let reaching = Test.Case(name = \"reaching\", run = fn() = {\n"
+                 "    let me = Process.current();\n"
+                 "    let keeper = spawn(fn() = keeping([]));\n"
+                 "    let server = spawn(stopped);\n"
+                 "    let looker = spawn(fn() = receive {\n"
+                 "        Poke -> {\n"
+                 "            let _ = Test.reaches([me], fn(statuses) = keptCalling(keeper, "
+                 "statuses), 5000);\n"
+                 "            send(server, Poke)\n"
+                 "        }\n"
+                 "      | Stop ->\n"
+                 "            Unit\n"
+                 "    });\n"
+                 "    let began = Clock.monotonic();\n"
+                 "    let result =\n"
+                 "        Test.reaches([Process.fromAddress(server)],\n"
+                 "                     fn(statuses) = {\n"
+                 "                         send(keeper, Keep(activityOf(Process.current())));\n"
+                 "                         if queued(statuses) == 1 then\n"
+                 "                             true\n"
+                 "                         else {\n"
+                 "                             send(looker, Poke);\n"
+                 "                             false\n"
+                 "                         }\n"
+                 "                     },\n"
+                 "                     5000);\n"
+                 "    let finished = Clock.monotonic();\n"
+                 "    Test.equal(#(result, keptNames(keeper, began, finished)),\n"
+                 "               #(Test.Passed, [\"running\", \"calling since the call\", "
+                 "\"running\"]))\n"
+                 "})\n"
+                 "\n"
+                 "let ending = Test.Case(name = \"ending\", run = fn() = {\n"
+                 "    let me = Process.current();\n"
+                 "    let keeper = spawn(fn() = keeping([]));\n"
+                 "    let worker = Process.fromAddress(spawn(working));\n"
+                 "    let _ = spawn(fn() = {\n"
+                 "        let _ = Test.reaches([me], fn(statuses) = keptCalling(keeper, statuses), "
+                 "5000);\n"
+                 "        kill(worker)\n"
+                 "    });\n"
+                 "    let began = Clock.monotonic();\n"
+                 "    let ended = Test.ends(worker, 5000);\n"
+                 "    let finished = Clock.monotonic();\n"
+                 "    Test.equal(#(ended, keptNames(keeper, began, finished)),\n"
+                 "               #(Test.Passed, [\"calling since the call\"]))\n"
+                 "})\n"
+                 "\n"
+                 "let queuedKept = Test.Case(name = \"queuedKept\", run = fn() : Test.Result "
+                 "receiving Own = {\n"
+                 "    send(self(), Number(1));\n"
+                 "    send(self(), Number(2));\n"
+                 "    send(self(), Number(3));\n"
+                 "    let server = spawn(stopped);\n"
+                 "    let reached =\n"
+                 "        Test.reaches([Process.fromAddress(server)],\n"
+                 "                     fn(statuses) =\n"
+                 "                         if queued(statuses) == 1 then\n"
+                 "                             true\n"
+                 "                         else {\n"
+                 "                             send(server, Poke);\n"
+                 "                             false\n"
+                 "                         },\n"
+                 "                     5000);\n"
+                 "    let worker = Process.fromAddress(spawn(working));\n"
+                 "    kill(worker);\n"
+                 "    let ended = Test.ends(worker, 5000);\n"
+                 "    let own = Optional.map(Process.status(Process.current()), fn(status) = "
+                 "status.queued);\n"
+                 "    let first = receive {\n"
+                 "        Number(n) -> n\n"
+                 "    };\n"
+                 "    let second = receive {\n"
+                 "        Number(n) -> n\n"
+                 "    };\n"
+                 "    let third = receive {\n"
+                 "        Number(n) -> n\n"
+                 "    };\n"
+                 "    Test.equal(#(reached, ended, own, [first, second, third]),\n"
+                 "               #(Test.Passed, Test.Passed, Some(3), [1, 2, 3]))\n"
+                 "})\n"
+                 ]),
+    ?assertEqual(0, ern(["build", "--source-root", Dir, File])),
+    {Errors, Status} = standard_error_of(["test", filename:join(Dir, "waiter.erc")]),
+    ?assertEqual({0, ""}, {Status, Errors}),
+    ?assertEqual(<<"reaching: passed\nending: passed\nqueuedKept: passed\n3 cases, 0 failed\n">>,
+                 captured()).
 
 %% report §11.2, Appendix E.24: no job reports a fault `Test.faults`
 %% expects: under `ern run` a `main` whose call of it passes prints

@@ -1345,15 +1345,15 @@ input 1:1:1: Plain.Secret is a constructor of Plain.Secret, a type Plain keeps p
 ### A function another module keeps private (§4.2, §11.5)
 
 ```ernest-rejected
-fn f() : Bool = Test.yield()
+fn f() : Bool = Supervisor.isRestarting()
 ```
 
 ```console
 $ ern build example.ern
-example.ern:1:17: Test.yield is a function Test keeps private
-1 | fn f() : Bool = Test.yield()
-  |                 ^^^^^^^^^^
-  | = help: `export foreign fn yield` in Test exports it
+example.ern:1:17: Supervisor.isRestarting is a function Supervisor keeps private
+1 | fn f() : Bool = Supervisor.isRestarting()
+  |                 ^^^^^^^^^^^^^^^^^^^^^^^
+  | = help: `export foreign fn isRestarting` in Supervisor exports it
 ```
 
 ### A binding another module keeps private (§4.2, §11.5)
