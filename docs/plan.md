@@ -23,7 +23,7 @@ entry that decided it; how it came to be is the log's.
 ## Where we are
 
 **Ernest 0.13.0 is the last release.** The next is 0.14.0, whose milestone below is built
-but for items 254, 257, 263, 264, 266 and 268, so its release comes after them. Once it is out, each application's session writes its tree with
+but for items 254, 257, 263, 264 and 266, so its release comes after them. Once it is out, each application's session writes its tree with
 items 242 to 244, as item 245 wrote Ernest's, and releases on 0.14.0, the same day as Ernest's
 release, by the issue on its tracker and when the user tells it to (the log's *Every Tree
 Written With Items 242 to 244* and *The Applications' Issues for 0.14.0*). Milestone 0.15.0 follows it. Ernest stays at 0.x, with no promise
@@ -140,23 +140,9 @@ Spin* and *Every Busy Loop Taken Up*).
 - **267. The tests' waits run nothing they watch**, built (the log's *The Tests' Waits Spin,
   Built*).
 
-- **268. Every loop that waits on nothing waits on what it means** (the log's *Every Busy
-  Loop Taken Up*, *The Waits `Test` Lacks, Decided* and *The Waits `Test` Lacks, in the
-  Report*). Its proposal, [`proposals/waits/`](proposals/waits/proposal.md), is decided.
-  `Test` gains `reaches`, a wait on the statuses of other processes on item 267's
-  mechanism, and `ends`, a wait on a process's end and the placing of its `Down`s.
-  `Test.until` goes. E.24, E.21 and §12.9 state it.
-
-  The tests' loops that pass over a signal wait on it, and a test sleeps only where no
-  other way is reasonable (`architecture.md`'s *Waits*). A socket's closer waits on the
-  host's drain over TCP, and over TLS where the build shows the runtime's transport gives
-  the signal. The reaper's look and the 7-second wait stay. ernest-httpd's issue 2 names
-  its 16 calls of `Test.until` (the log's *The Applications' Issues for 0.14.0*).
-
-  The build is three parts, an agent each, in this order. The two waits and the removal of
-  `until` are built (the log's *The Waits `Test` Lacks, Built*), and so are the tests'
-  other loops (*The Tests' Other Loops, Built*). The socket's closer is last, its
-  sentences of E.18 following what the build finds over TLS.
+- **268. Every loop that waits on nothing waits on what it means**, built (the log's *The
+  Waits `Test` Lacks, Built*, *The Tests' Other Loops, Built* and *The Socket's Closer Waits
+  on the Host, Built*).
 
 - **263. `Regex.replace` takes its text as written** (the log's *`Regex.replace` Takes Its
   Text as Written*). `Regex.replace(text, pattern, to)` takes `to` as written, with no
