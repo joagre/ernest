@@ -1186,7 +1186,7 @@ The measure is on one scale: 1.0 is every scheduler busy, below it room, above i
 
 Which process pays a cost of §10, where its bullet cites this section.
 
-**A wait.** A load's wait (Appendix E.28), the return of a process's outermost `restarting` function and the return of a process's function, which meets a fault that stands in its mailbox (§6.3), read the messages that wait in the process's mailbox as they begin. A call's wait and a sleep's (Appendix E.15) read none of them but a restart asked for (§6.9).
+**A wait.** A load's wait (Appendix E.28), the return of a process's outermost `restarting` function and the return of a process's function, which meets a fault that stands in its mailbox (§6.3), read the messages that wait in the process's mailbox as they begin. A call's wait and a sleep's (Appendix E.15) read none of them but a restart asked for (§6.9). The waits of `Test.reaches` and `Test.ends` read none of them either, but for a restart asked for (Appendix E.24).
 
 **A `kill`.** A `kill` is a message to a process of the runtime's own, there from the run's start, which reads the killed process's call (§6.6) before it ends it.
 

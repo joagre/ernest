@@ -875,7 +875,7 @@ A `Process` is the identity of a process (§6.5). It has equality and no orderin
 
 A process is `Calling` while it waits for a call's answer, for a load's evaluator (E.28), for a peer's answer to a compute, a find, a spawn or a utilization (E.27), or, as it restarts, for the wraps that tell its restart monitors and for the other nodes' answers (§6.9, §8.7). Its `callee` is the process behind the address called, as `fromAddress` gives it, and is `None` where the wait is on a system process (§8.2), on a load's evaluator or on a peer's answer (E.27), and in a restart's wait.
 
-`limited` is `true` where a time ends the wait: for `Address.call`, a wait on a peer, and each request of the library's that takes a time (E.0 shape rule 8), `Tcp.read`'s among them. It is `true` for a restart's wait too, though no time ends its wait for a wrap that does not finish (§6.9, §8.7). It is `false` for `Address.callForever`, a request of the library's that takes no time, `Io.readLine`'s among them, `Process.run`, `Process.runEach` and a load. `since` is the moment the call was made, where §6.6 starts its clock, or the moment the wait for a load's evaluator or a peer's answer, or a restart's wait, began, in milliseconds as `Clock.monotonic` counts them (E.15).
+`limited` is `true` where a time ends the wait: for `Address.call`, a wait on a peer, and each request of the library's that takes a time (E.0 shape rule 8), `Tcp.read`'s among them. It is `true` for a restart's wait too, though no time ends its wait for a wrap that does not finish (§6.9, §8.7). It is `false` for `Address.callForever`, a request of the library's that takes no time, `Io.readLine`'s among them, `Process.run`, `Process.runEach` and a load. `since` is the moment the call was made, where §6.6 starts its clock, or the moment the wait for a load's evaluator or a peer's answer, or a restart's wait, began, in milliseconds as `Clock.monotonic` counts them (E.15). A process that waits in `Test.reaches` or `Test.ends` is `Calling` (E.24), with no `callee`, `limited` `true`, and `since` the moment of its call.
 
 A process that waits is `Running` while the host works in it. The host works in every process of a node for a moment when code is let go there (§11.2).
 
@@ -921,7 +921,7 @@ The first line of a trace whose cause names a host error names after its frame w
 
 ```
 type Status = Status(site : String, queued : Int, activity : Activity, memory : Int)
-type Activity = Running | Receiving | Calling(callee : Optional(Process), limited : Bool, since : Int) | Suspended // Receiving in a `receive` or in `Clock.sleep`, Calling for a call's answer, a load's evaluator, a peer's answer or a restart's watchers (§6.9, E.27, E.28), Suspended while the host holds it
+type Activity = Running | Receiving | Calling(callee : Optional(Process), limited : Bool, since : Int) | Suspended // Receiving in a `receive` or in `Clock.sleep`, Calling for a call's answer, a load's evaluator, a peer's answer, a restart's watchers or a wait in `Test` (§6.9, E.24, E.27, E.28), Suspended while the host holds it
 type FaultReport = FaultReport(process : Process, site : String, cause : String, restarted : Bool, trace : String, spawnedBy : Optional(String), callee : Optional(Callee), peer : Optional(String), time : Int)
 type Callee = Faulted(site : String) | Ended(site : String)
 Process.fromAddress : (Address(m)) -> Process // the process behind the address, through every adapted address and every check (§8.4)
@@ -1057,13 +1057,21 @@ A top-level `let` of type `Test.Case(m)` is a test, which `ern test` runs in a p
 
 Where the two texts begin alike and then differ, the failure says where, `expected [1, 2, 4], got [1, 2, 3], differing at character 8`, counting the graphemes of the texts as `Io.show` writes them, a string's quotes among them, from 1 to the first that differs or to the one past the shorter text's end. Where the two texts are the same, as those of two values of an abstract type outside its module are (E.1), the failure is `expected e, got another value written the same`: `expected <abstract>, got another value written the same`, and `expected [<abstract>], got another value written the same` for two lists of one each.
 
-The primitives are the mark beneath `faults`, the two functions beneath `capture`, which begin a capture and end it, and the host's yield between the runs of a test that polls, each private to the module (E.0 rule 1); the rest is Ernest over them.
+The module's primitives are private to it (E.0 rule 1), and the rest is Ernest over them. Beneath `faults` is a mark, and beneath `capture` are two functions, which begin a capture and end it. Beneath `reaches` are three, which begin a trace of processes, wait for its next answer and end it, and beneath `ends` is a request to the runtime's reaper.
 
 `faults(run, cause)` answers `Passed` where `run()` faults with `cause`: it runs `run` as `Process.run` runs one, but marked, in a process of its own whose end it waits for without a limit and which is killed where the caller ends or restarts first (E.21), and reads the answer. `run` is the call `faults` tests, its subject, and comes first (E.0 shape rule 1). Otherwise it answers `Failed` naming what came instead of the fault: another cause, `expected the fault division by zero, got the fault float arithmetic error`; a return, `got a return`; or the reason, `got Killed`. Where another fault came, the case's line carries the trace of the first such fault beneath it, as a case's own fault does (§11.2).
 
 A process `faults` started is marked as the runtime starts it, and its fault reaches no job's report (§11.2) and no subscriber of `Process.subscribeFaults` (E.21); the mark is the runtime's, set by no text of the process's site (§11.2).
 
-`until(run, ms)` runs `run` again until it answers `Passed` or `ms` milliseconds have passed since the call, and answers the last `Result`, not `Left(Timeout)`. It polls: it runs `run` once at least, in the caller's process, and again after a `Failed`, yielding the scheduler between runs and waiting for nothing else. It is for a test alone, and waits for an effect no message announces, a `Down`'s among them (§6.9).
+`reaches(processes, check, ms)` answers `Passed` once `check` passes the statuses of the processes (E.21), one for each element of `processes`, in its order. It asks `check` in the caller's process, first at the call. It asks again each time the host stops running one of the processes, but not where the host only worked in it (E.21). A process the statuses show `Receiving`, `Calling` or `Suspended` was still so when the last of them was read. The wait's own reads never show a process `Running`. Several waits may watch one process at once.
+
+Before it asks `check`, it answers `Failed("the caller's own process")` where one of the processes is the caller's, and otherwise `Failed("a process has no status")` where one has none, as one that has ended has none (E.21). Where one comes to have none during the wait, it answers `Failed("a process has no status")` at once. Where `ms` milliseconds pass from the call with no ask of `check` passing, it answers `Failed("got ss")`, `ss` the statuses `check` was last given, as `Io.show` writes them.
+
+`ends(process, ms)` answers `Passed` once the process has ended and every `Down` its end gives a watcher on the caller's node has been placed or dropped (§6.9). A `Down` whose wrap faulted is placed as the fault, and one whose watcher ended or restarted first is dropped. A monitor made once the process had ended is not waited for. Once `ends` has answered `Passed`, a message the caller sends to a watcher arrives after the watcher's `Down` of that end.
+
+Where `ms` milliseconds pass first, `ends` answers `Failed("the process did not end")` where the process has not ended, and `Failed("a Down was not placed")` where it has. For a process of another node it answers `Failed("a process of another node")` at once, and for the caller's own process `Failed("the caller's own process")`.
+
+Where `ms` is 0 or less, `reaches` and `ends` answer at the call, as they would once `ms` had passed, and so does `reaches` given no processes. A restart of a process they wait on is not an end (§6.9). The caller is `Calling` while either waits (E.21), but not while `check` runs. Where the caller ends or restarts during a call of either, the wait ends with it, and nothing of it reaches the new run (§6.9).
 
 `capture(run)` runs `run` in the caller's process and answers its value with what was written to standard output and to standard error while it ran, `Captured(stdout, stderr)`, as `Os.run` answers a program's (E.23). It captures what the caller's chain writes: the process at the head of the caller's spawns, a test's own under `ern test`, the process of an input under a shell (§11.2) and the entry process under `ern run`, and every process that one started, directly or through one it started, which under `ern run` the initializers' spawns are (§8.5). What it captures reaches neither stream nor a shell's live region. A write by any other process, a system process's own or under `ern test` a service's, goes where it went.
 
@@ -1075,7 +1083,8 @@ type Result = Passed | Failed(String)
 type Captured = Captured(stdout : Bytes, stderr : Bytes)
 Test.equal : (a=, a=) -> Result needs a.show // the actual value first, then the expected one
 Test.faults : (() -> a receiving m, String) -> Result // the call first, then the cause it faults with
-Test.until : (() -> Result receiving m, Int) -> Result receiving m // the test first, run again until it passes or the milliseconds end; the last answer
+Test.reaches : (List(Process), (List(Process.Status)) -> Bool, Int) -> Result // the processes first, then what their statuses must pass, then the milliseconds
+Test.ends : (Process, Int) -> Result // the process first, then the milliseconds
 Test.capture : (() -> a receiving m) -> #(a, Captured) receiving m // the value, and what the caller's chain wrote while it ran
 ```
 

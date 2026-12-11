@@ -1,6 +1,6 @@
 # The waits `Test` lacks
 
-Status: written 2026-12-11 for the plan's item 268, read against its owners, and decided by the user the same day as each decision below recommends (the log's *The Waits `Test` Lacks, Decided*). Its sentences for the report take a cold reading before the build.
+Status: written 2026-12-11 for the plan's item 268, read against its owners, and decided by the user the same day as each decision below recommends (the log's *The Waits `Test` Lacks, Decided*). Its sentences were read cold and stand in E.24, E.21 and §12.9, which own them; the sketch at the end is not current (the log's *The Waits `Test` Lacks, in the Report*).
 
 All runs are on OTP 29.1.3. The probes are in [`probes/`](probes/), and the directory's [README](README.md) says what each shows.
 

@@ -141,17 +141,21 @@ Spin* and *Every Busy Loop Taken Up*).
   Built*).
 
 - **268. Every loop that waits on nothing waits on what it means** (the log's *Every Busy
-  Loop Taken Up* and *The Waits `Test` Lacks, Decided*). Its proposal,
-  [`proposals/waits/`](proposals/waits/proposal.md), is decided. `Test` gains `reaches`, a
-  wait on the statuses of other processes on item 267's mechanism, and `ends`, a wait on a
-  process's end and the placing of its `Down`s. `Test.until` goes.
+  Loop Taken Up*, *The Waits `Test` Lacks, Decided* and *The Waits `Test` Lacks, in the
+  Report*). Its proposal, [`proposals/waits/`](proposals/waits/proposal.md), is decided.
+  `Test` gains `reaches`, a wait on the statuses of other processes on item 267's
+  mechanism, and `ends`, a wait on a process's end and the placing of its `Down`s.
+  `Test.until` goes. E.24, E.21 and §12.9 state it.
 
   The tests' loops that pass over a signal wait on it, and a test sleeps only where no
   other way is reasonable (`architecture.md`'s *Waits*). A socket's closer waits on the
   host's drain over TCP, and over TLS where the build shows the runtime's transport gives
-  the signal. The reaper's look and the 7-second wait stay. The sentences of E.24, E.21 and
-  §12.9 take a cold reading before the build. ernest-httpd's issue 2 names its 16 calls of
-  `Test.until` (the log's *The Applications' Issues for 0.14.0*).
+  the signal. The reaper's look and the 7-second wait stay. ernest-httpd's issue 2 names
+  its 16 calls of `Test.until` (the log's *The Applications' Issues for 0.14.0*).
+
+  The build is three parts, an agent each, in this order: the two waits and the removal
+  of `until`; the tests' other loops; and the socket's closer, whose sentences of E.18
+  follow what the build finds over TLS.
 
 - **263. `Regex.replace` takes its text as written** (the log's *`Regex.replace` Takes Its
   Text as Written*). `Regex.replace(text, pattern, to)` takes `to` as written, with no
