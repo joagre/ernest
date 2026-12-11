@@ -20,10 +20,11 @@
 /// address, as `Tcp.connect` answers a socket's. `read` and `readForever`
 /// answer what it wrote, a piece at a time, `write` and `closeInput` feed its
 /// input, and `kill` and `monitor` work on it as on any process. It belongs to
-/// the process that started it, and is killed when that process dies. Its
-/// process lives on after the program has exited, as a socket's does after its
-/// connection closes, until it is killed, a fault ends it or its owner dies
-/// (report Appendix E.23).
+/// the process that started it, and is killed when that process dies, or when
+/// a restart ends the run it started in, unless it was given away (report
+/// §6.9). Its process lives on after the program has exited, as a socket's does
+/// after its connection closes, until it is killed, a fault ends it, its owner
+/// dies or such a restart ends it (report Appendix E.23).
 ///
 /// ## Examples
 ///
@@ -422,19 +423,23 @@ export fn command(program : String, arguments : List(String)) : Command =
 /// never reads the standard input of the program that started it.
 ///
 /// It runs until it exits, until a signal `Os.signal` sends ends it, until
-/// `kill` ends it, or until its owner dies: the process that started it, or the
-/// one it was given to with `give`. Its owner's death kills it, and with it the
-/// programs it started in turn that are still in its Unix process group. A kill
-/// is the host's kill signal, which no program handles, sent to the program and
-/// to its process group at once, with no signal before it. The program is
-/// killed so when the Ernest program ends too, however that ends, even by the
-/// host's kill of the runtime. To limit how long it runs, set a `Clock.alarm`
-/// and `kill` it when the alarm comes; `Os.run` takes a limit of its own.
+/// `kill` ends it, until its owner dies, the process that started it or the
+/// one it was given to with `give`, or until a restart of the process that
+/// started it ends the run it started in, where it was not given away (report
+/// §6.9). Its owner's death and that restart kill it, and with it the
+/// programs it started in turn that are still in its Unix process group.
+///
+/// A kill is the host's kill signal, which no program handles, sent to the
+/// program and to its process group at once, with no signal before it. The
+/// program is killed so when the Ernest program ends too, however that ends,
+/// even by the host's kill of the runtime. To limit how long it runs, set a
+/// `Clock.alarm` and `kill` it when the alarm comes; `Os.run` takes a limit of
+/// its own.
 ///
 /// Its process lives on after the program has exited, answering each `read`
-/// with the exit status again, until it is killed, a fault ends it or its owner
-/// dies. Once `read` has answered `Exited`, `kill` it, as `Os.run` does, so
-/// that it leaves no process behind.
+/// with the exit status again, until it is killed, a fault ends it, its owner
+/// dies or that restart ends it. Once `read` has answered `Exited`, `kill` it,
+/// as `Os.run` does, so that it leaves no process behind.
 ///
 /// ### Errors
 ///
@@ -582,8 +587,9 @@ export fn resize(program : Address(ProgramMsg), size : Terminal.Size) : Either(I
 /// begins.
 ///
 /// Each read after the one that answered the exit status answers it again: the
-/// program's process lives on until it is killed, a fault ends it or its owner
-/// dies, and a read after that answers `Left(Closed)`.
+/// program's process lives on until it is killed, a fault ends it, its owner
+/// dies or a restart ends the run it started in, and a read after that answers
+/// `Left(Closed)`.
 ///
 /// ### Errors
 ///
@@ -737,7 +743,8 @@ export fn closeInput(program : Address(ProgramMsg)) : Unit =
 
 /// Makes `owner` the program's owner, in place of the process that started it
 /// or was given it before. The program is killed when its owner dies, and at
-/// once where `owner` has already ended (report §6.9).
+/// once where `owner` has already ended (report §6.9). No restart kills a
+/// program that was given, and a give to its own owner changes nothing.
 ///
 /// ### Examples
 ///

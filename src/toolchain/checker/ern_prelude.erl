@@ -498,6 +498,12 @@ values() ->
       runtime for, its alarms, monitors and subscriptions, is canceled. What
       `f` held is gone (report §6.9).
 
+      A restart also ends what the run opened and gave to no other process: it
+      closes each listener, and kills each socket, open file and running
+      program, and the new run begins once each has ended. So the new run may
+      listen on the port the old run listened on. What the process opened
+      before `f` first ran, and what another process gave it, lives on.
+
       A restart is not a death: no `monitor` is told, and its `Down` comes only
       when the process ends for good; a restart monitor, `monitorRestarts`, is
       told of each restart too. `RestartLimit(restarts = n, within = t)`

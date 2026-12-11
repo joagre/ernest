@@ -240,14 +240,19 @@ word_answered(File, Owner, Deadline) ->
 %% a named pipe put there waits until a writer opens it, and the open's
 %% deadline kills this process, the open answering `Left(Timeout)`
 %% (word_answered/3). It tells Worker whether it holds the file, and waits
-%% for the word that its address is given out.
+%% for the word that its address is given out, when it opens (report §6.9,
+%% ern_rt:opened_now/0).
 opening(Text, Owner, Worker, Fs) ->
     link(Fs),
     MonitorRef = erlang:monitor(process, Owner, [priority]),
     case regular(Text, fun(_) -> regular_opened(Text) end) of
         {ok, File} ->
             Worker ! {erlang:self(), opened},
-            receive go -> file_loop(File, Text, MonitorRef, infinity) end;
+            receive
+                go ->
+                    ern_rt:opened_now(),
+                    file_loop(File, Text, MonitorRef, infinity)
+            end;
         {error, Error} ->
             Worker ! {erlang:self(), refused, Error}
     end.

@@ -58,7 +58,8 @@
          writes_through/1, faults/1, termination/1, optional/1,
          expected/2, is_ernest/1, checker_for/3, source_begin/0, source_begin/1, source_end/0,
          source_dropped/1, end_source/2,
-         opened/3, opened_file/2, given_owner/1, forget_opened/1, spent/1, timed/0, untimed/0,
+         opened/3, opened_file/2, opened_listener/3, opened_now/0, given_owner/1,
+         forget_opened/1, spent/1, timed/0, untimed/0,
          at_receive/0, peer_wait/1,
          peer_waited/0,
          deadline/1, deadline/2, remaining/1, sleep/1,
@@ -78,7 +79,7 @@
          withdraw_load/2,
          binding/1, binding_value/2, is_initialized/1,
          restarting/2, restart_now/0, ask_before/0, ask_restart/1,
-         start_cause/0, is_restarting/0, on_this_node/1, spawn_order/1, gateways/0,
+         start_cause/0, is_restarting/0, on_this_node/1, spawn_order/1, run_kept/2, gateways/0,
          stdlib_modules/0, init_modules/1, initialized/1, uninitialized/1, offer/2, offered/2,
          set_utilization/1, program_utilization/0, asked_of_run/1, note_call/3, drop_note/1,
          note_compute/2, computed/2, is_program_live/0, drop_notes/1, ordered/1, stop/1,
@@ -92,7 +93,8 @@
 
 %% Report §8.6: each receive that can wait, by its kind (docs/code_style.md).
 -receives({foreign_wait, [computed_answer/2, exit_program/1, refused/1, captures_ended/1,
-                          new_run_told/1, end_with_program/0, waited_deliveries/1,
+                          opened_ended/1, new_run_told/1, end_with_program/0,
+                          waited_deliveries/1,
                           waited_reports/0, tell_restart_monitors/0,
                           say/2, waited_settler/2]}).
 -receives({ernest_wait, [waited_answer/3, forever_answer/2, until_ended/2, finisher_ended/1,
@@ -210,11 +212,15 @@
 -define(TERMINATING, ern_terminating).
 %% report §8.6: what a system process, a listener, a socket or a running
 %% program holds that can still deliver, {{source, Holder}, Count}, and the
-%% processes the system modules opened, {{opened, Pid}, Owner}: few rows, so
-%% that the deadlock check reads them without reading every process's;
-%% Appendix E.21, E.28: an opened process's owner, which Process.owned and
-%% an evaluator read (owned/1); Appendix E.17: and of those, each open
-%% file, {{open_file, Pid}}, which a kill reads (killing/2)
+%% processes the system modules opened, {{opened, Pid}, Owner, Moment}: few
+%% rows, so that the deadlock check reads them without reading every
+%% process's; Appendix E.21, E.28: an opened process's owner, which
+%% Process.owned and an evaluator read (owned/1); report §6.9: the moment
+%% it opened, `opening` until it has and `given` once it is given to
+%% another, which a restart of its owner reads (opened_since/1); Appendix
+%% E.17: and of those, each open file, {{open_file, Pid}}, which a kill
+%% reads (killing/2); Appendix E.18: and each listener, {{listener, Pid}},
+%% which a restart closes (opened_ended/1)
 -define(HELD, ern_held).
 %% report §6.9: each delivery a process started to a recipient,
 %% {{Recipient, Starter, Pid}}, ordered, so that a restart of the recipient
@@ -3871,10 +3877,12 @@ sources() ->
 %% of the program's too, listed by Process.live, known to Process.status and
 %% reported by Process.subscribeFaults, under Site, the function that opened
 %% it, and started by Owner, the process that asked for it (started_by/1),
-%% which owns it until it is given to another (given_owner/1).
+%% which owns it until it is given to another (given_owner/1). Report
+%% §6.9: its row stands `opening` until the resource marks the moment it
+%% opened (opened_now/0).
 -spec opened(pid(), binary(), pid()) -> ok.
 opened(Pid, Site, Owner) ->
-    try ets:insert(?HELD, {{opened, Pid}, Owner}) catch _:_ -> true end,
+    try ets:insert(?HELD, {{opened, Pid}, Owner, opening}) catch _:_ -> true end,
     case launch_reaper() of
         none ->
             ok;
@@ -3891,13 +3899,40 @@ opened_file(Pid, Owner) ->
     try ets:insert(?HELD, {{open_file, Pid}}) catch _:_ -> true end,
     opened(Pid, ?OPEN_FILE_SITE, Owner).
 
+%% Report Appendix E.18, §6.9: a listener, opened under its site (opened/3)
+%% and marked as one, by which a restart of its owner knows to close it
+%% (opened_ended/1), its mark written before its row, so that no restart
+%% reads the row without it.
+-spec opened_listener(pid(), binary(), pid()) -> ok.
+opened_listener(Pid, Site, Owner) ->
+    try ets:insert(?HELD, {{listener, Pid}}) catch _:_ -> true end,
+    opened(Pid, Site, Owner).
+
+%% Report §6.9: the calling process, a resource a system module opened,
+%% opens now, once it watches its owner and its row stands (opened/3): the
+%% row takes the moment, a restart of the owner ending it where the run
+%% that restart ends began before it. A restart takes its new run's start
+%% before it reads its watchers and their rows (fresh_run/2), and ends a
+%% row it reads `opening`, so that one it does not read opens after the new
+%% run's start, and the restart that ends the new run ends it: no resource
+%% falls between two runs.
+-spec opened_now() -> ok.
+opened_now() ->
+    Moment = erlang:unique_integer([monotonic]),
+    try ets:update_element(?HELD, {opened, erlang:self()}, {3, Moment}) catch _:_ -> true end,
+    ok.
+
 %% Report Appendix E.18, E.23, E.21: the calling process, a socket or a
 %% running program, given to Owner, which owns it from now on: its row
 %% names Owner, where it stands, for Process.owned and an evaluator to
-%% read (owned/1).
+%% read (owned/1). Report §6.9: and is marked given, which no restart of
+%% its owner ends; a give to its own owner changes nothing, and does not
+%% come here.
 -spec given_owner(pid()) -> ok.
 given_owner(Owner) ->
-    try ets:update_element(?HELD, {opened, erlang:self()}, {2, Owner}) catch _:_ -> true end,
+    try ets:update_element(?HELD, {opened, erlang:self()}, [{2, Owner}, {3, given}])
+    catch _:_ -> true
+    end,
     ok.
 
 -spec forget_opened(pid()) -> ok.
@@ -3905,6 +3940,7 @@ forget_opened(Pid) ->
     try
         ets:delete(?HELD, {opened, Pid}),
         ets:delete(?HELD, {open_file, Pid}),
+        ets:delete(?HELD, {listener, Pid}),
         ets:delete(?HELD, {spent, Pid}),
         ets:delete(?HELD, {source, Pid})
     catch _:_ ->
@@ -3929,7 +3965,7 @@ spent(Owner) ->
     ok.
 
 opened() ->
-    try [Pid || [Pid] <- ets:match(?HELD, {{opened, '$1'}, '_'})] catch _:_ -> [] end.
+    try [Pid || [Pid] <- ets:match(?HELD, {{opened, '$1'}, '_', '_'})] catch _:_ -> [] end.
 
 %% Whether Pid is a listener, a socket, a running program or an open file
 %% a system module opened (opened/3).
@@ -3948,6 +3984,10 @@ is_spent(Pid) ->
 %% Whether Pid is an open file (opened_file/2).
 is_open_file(Pid) ->
     try ets:member(?HELD, {open_file, Pid}) catch error:badarg -> false end.
+
+%% Whether Pid is a listener (opened_listener/3).
+is_listener(Pid) ->
+    try ets:member(?HELD, {listener, Pid}) catch error:badarg -> false end.
 
 %% Report §8.6, §6.3: a receive with a deadline, the compiler's, a call's
 %% and a sleep's, puts TIMED in the process's dictionary before it waits
@@ -6725,10 +6765,13 @@ spawn_order(Pid) ->
         _ -> 0
     end.
 
+%% Report Appendix E.24, §6.9: Begun is the run's start, after which a
+%% capture begun and a resource opened are the run's own (captures_ended/1,
+%% opened_since/1); a restart takes the next run's (fresh_run/2).
 restarts(F, Allowed, Times, Level) ->
-    %% report Appendix E.24: the run's start, after which a capture begun
-    %% is the run's own (captures_ended/1)
-    Begun = erlang:unique_integer([monotonic]),
+    restarts(F, Allowed, Times, Level, erlang:unique_integer([monotonic])).
+
+restarts(F, Allowed, Times, Level, Begun) ->
     try
         F()
     catch
@@ -6737,10 +6780,10 @@ restarts(F, Allowed, Times, Level) ->
             %% no limit, and is not reported; the calls waiting on the
             %% process end as at a fault
             started_again('Asked'),
-            fresh_run(Begun, Level),
+            Begun1 = fresh_run(Begun, Level),
             restarted(asked),
             tell_restart_monitors(),
-            restarts(F, Allowed, Times, Level);
+            restarts(F, Allowed, Times, Level, Begun1);
         throw:'$ern_restart' ->
             throw('$ern_restart');
         Class:Error:Stack ->
@@ -6753,11 +6796,11 @@ restarts(F, Allowed, Times, Level) ->
                     %% report §11.2: a fault after which the process
                     %% restarts is reported as one
                     launch_reaper() ! {report, erlang:self(), site(), Fault},
-                    fresh_run(Begun, Level),
+                    Begun1 = fresh_run(Begun, Level),
                     restarted({fault, Fault#fault.cause}),
                     tell_restart_monitors(),
                     Level =:= outer andalso started_again('AfterFault'),
-                    restarts(F, Allowed, Recent, Level);
+                    restarts(F, Allowed, Recent, Level, Begun1);
                 false ->
                     %% raised again as the fault it is, for run/1 to end the
                     %% process with, its trace and its moment kept
@@ -6765,9 +6808,11 @@ restarts(F, Allowed, Times, Level) ->
             end
     end.
 
-%% Report §6.9: a restart begins a new run with nothing of the old. The
-%% captures the run began after Begun end first, as at the process's end
-%% (captures_ended/1, Appendix E.24).
+%% Report §6.9: a restart begins a new run with no value of the old, and
+%% answers the new run's start, taken first. The captures the run began
+%% after Begun end first, as at the process's end (captures_ended/1,
+%% Appendix E.24), and then what the run opened (opened_ended/1).
+%%
 %% What the process asked the runtime for is canceled, with what is on its
 %% way to it: its alarms by the clock and its keys by the terminal, each
 %% with the deliveries it started to the process, and then its monitors and
@@ -6788,17 +6833,93 @@ restarts(F, Allowed, Times, Level) ->
 %% finds the subscription it was to tell gone, and delivers nothing to the
 %% new run (told_run/4).
 fresh_run(Begun, Level) ->
+    %% report §6.9: the new run's start, taken before the old run's
+    %% resources are read, so that one that opens after the read is the new
+    %% run's (opened_now/0)
+    Begun1 = erlang:unique_integer([monotonic]),
     %% report §8.6: an answer on its way from a system process is no
     %% message the look sees in flight, and a delivery waited for is a
     %% source until it ends
     entered_foreign(),
     try
         captures_ended(Begun),
+        opened_ended(Begun),
         new_run_told([system_process(clock), system_process(terminal)] ++ gateways()),
         new_run_told([launch_reaper()]),
         emptied(Level)
     after
         left_foreign()
+    end,
+    Begun1.
+
+%% Report §6.9, Appendix E.17, E.18, E.23: what the calling process opened
+%% during the run that began at Begun, and has given to no other process,
+%% ended before the new run begins: each socket, running program and open
+%% file killed as a kill ends it, and each listener closed as
+%% `Tcp.closeListener` closes it, its accepts answered `Left(Closed)`; all
+%% asked first, and then each waited for until its process has ended, a
+%% listener once its host socket has closed and each accept's worker has
+%% ended, or until a socket or a running program has answered that it was
+%% given away (run_kept/2). One that has died holds up nothing. What its
+%% process leaves to the host, a closer's bytes, an open file's read and a
+%% program's reaping, is waited for by no restart.
+opened_ended(Begun) ->
+    Ending = [ending(Pid) || Pid <- opened_since(Begun)],
+    lists:foreach(fun(MonitorRef) ->
+                      receive
+                          {'DOWN', MonitorRef, process, _, _} -> ok;
+                          {MonitorRef, kept} -> erlang:demonitor(MonitorRef, [flush])
+                      end
+                  end, Ending).
+
+%% Pid, a resource of the old run, watched and asked to end: a listener to
+%% close, as `Tcp.closeListener` asks, its reply answered by no one, as
+%% the call's is not; an open file killed (killed/2); and a socket or a
+%% running program asked by a message of the calling process's own, which
+%% it takes after each give the process sent it before, so that it decides
+%% whether it is still the run's once those gives are taken (run_kept/2).
+ending(Pid) ->
+    MonitorRef = erlang:monitor(process, Pid),
+    case {is_listener(Pid), is_open_file(Pid)} of
+        {true, _} -> Pid ! {'CloseListener', none};
+        {_, true} -> killed(Pid, {ern, killed});
+        _ -> Pid ! {'$ern_run_ended', erlang:self(), MonitorRef}
+    end,
+    MonitorRef.
+
+%% Report §6.9, Appendix E.18, E.23: a socket's or a running program's
+%% answer to the restart of Owner, which watches it by RestartRef
+%% (ending/1): false where its row still names Owner and is not given, and
+%% the caller then ends as a kill ends it; true where a give took it from
+%% the run, and Owner is told it is kept.
+-spec run_kept(pid(), reference()) -> boolean().
+run_kept(Owner, RestartRef) ->
+    case ets_lookup(?HELD, {opened, erlang:self()}) of
+        [{_, Owner, Moment}] when Moment =/= given ->
+            false;
+        _ ->
+            Owner ! {RestartRef, kept},
+            true
+    end.
+
+%% Report §6.9: the listeners, sockets, running programs and open files the
+%% calling process opened since Begun, and has given to no other process:
+%% found as owned/1 finds what a process owns, by what watches it, so that
+%% a process that opened nothing pays that one read, and kept where its
+%% row names the process its owner and is not given, and opened after
+%% Begun or opens now (opened_now/0). One given back to the process by
+%% another stays given.
+opened_since(Begun) ->
+    Self = erlang:self(),
+    {monitored_by, Watchers} = erlang:process_info(Self, monitored_by),
+    [Watcher || Watcher <- lists:usort(Watchers), is_pid(Watcher),
+                is_opened_since(Watcher, Self, Begun)].
+
+is_opened_since(Pid, Owner, Begun) ->
+    case ets_lookup(?HELD, {opened, Pid}) of
+        [{_, Owner, opening}] -> true;
+        [{_, Owner, Moment}] -> is_integer(Moment) andalso Moment > Begun;
+        _ -> false
     end.
 
 %% Each of Pids asked to take the restart of the calling process, and

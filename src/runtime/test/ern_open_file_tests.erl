@@ -250,9 +250,11 @@ behind_no_read_test() ->
 
 %% report Appendix E.17, §6.9: an open file is owned by the process that
 %% called `open`, whose death kills it, its monitor told `Killed`, and whose
-%% restart is no death: an open file a restarting process opened in its
-%% first run, restarted as it asked, is read in its second. Written with
-%% the code
+%% restart kills one its old run opened: an open file a restarting process
+%% opened in its first run, restarted as it asked, has ended, its monitor
+%% told `Killed`, by the second run's first line, where a read of it
+%% answers `Left(Closed)`. Written with the code; rewritten with the rule
+%% that a restart ends what its run opened
 owner_test() ->
     Self = self(),
     Process = ern_named:functions('ern@process'),
@@ -289,12 +291,14 @@ owner_test() ->
                                   end),
                    Restarted = ern_rt:process_of(ern_rt:spawn(Restarting, <<"restarted">>)),
                    {'Right', Kept} = receive {kept, K} -> K end,
+                   ern_rt:monitor(ern_rt:process_of(Kept), fun(Ending) -> {kept_ended, Ending} end),
                    true = ern_rt:ask_restart(Restarted),
                    receive {restarted, Restarted} -> Restarted ! {read, Kept} end,
+                   {'Down', _, Ended, _} = receive {kept_ended, KeptDown} -> KeptDown end,
                    Read = receive {read, R} -> R end,
-                   Self ! {owner, {Owned =:= [ern_rt:process_of(File)], Died, Read}}
+                   Self ! {owner, {Owned =:= [ern_rt:process_of(File)], Died, Ended, Read}}
                end, <<"main">>, ern_helpers:quiet()),
-        ?assertEqual({true, 'Killed', {'Right', <<"abc">>}}, ern_waits:wait(owner))
+        ?assertEqual({true, 'Killed', 'Killed', {'Left', 'Closed'}}, ern_waits:wait(owner))
     end).
 
 %% report Appendix E.17, §6.9: an owner's death kills its open file ahead

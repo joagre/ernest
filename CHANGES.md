@@ -42,6 +42,7 @@ What changed:
 - A `Process` foreign code gives that names a check's process taken to the process behind the check on the check's node, so that `Io.show`, `==`, `Process.status`, `monitor` and `kill` name the target, where each named the check: §8.4.
 - A function value foreign code gave, given back to it and called with an argument that does not match, named in the cause by the host's name for it, `an argument of erlang:abs/1 from foreign code does not match Int`, where it was named by a binding that held it or one equal to it, `Main.given`, and otherwise by the boundary's wrapper: §8.4.
 - A watcher that calls the process it watches and reads a `Restarted` after the answer unable to tell which run answered, and the answer sent before any restart it has not read of where no `Restarted` waits: §6.9.
+- A restart ending each listener, socket, open file and running program its process opened during the run that ends and gave to no other process, the new run beginning once each has ended, so that a server listens on its port again in the function that runs again, where each lived on with no address that reached it: §6.9, Appendix E.17, E.18, E.23.
 
 ### The toolchain and the shell
 

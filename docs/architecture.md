@@ -187,7 +187,7 @@ Each chunk is read through `ern_chunk`. A name a shell session declares is writt
 | `ern_callees` | `ern_rt` | `{{Callee, Caller}, Reply}`, ordered, with the host's write concurrency | each pending call on a process of the node, which a restart reads (§6.9) |
 | `ern_faults` | `ern_rt` | `{Subscriber, Address, Courier}` | the subscriptions to faults (E.21) |
 | `ern_terminating` | `ern_rt` | `{Subscriber, Address, Told}` | the subscriptions to the program's end (E.23) |
-| `ern_held` | `ern_rt` | `{{source, Holder}, Count}`, `{{opened, Pid}, Owner}` and `{{spent, Pid}}` | the sources, the processes a system module opened and those whose owner is spent (§8.6) |
+| `ern_held` | `ern_rt` | `{{source, Holder}, Count}`, `{{opened, Pid}, Owner, Moment}`, `{{open_file, Pid}}`, `{{listener, Pid}}` and `{{spent, Pid}}` | the sources, the processes a system module opened, each with the moment it opened or that it was given, which a restart reads (§6.9), the open files and the listeners among them, and those whose owner is spent (§8.6) |
 | `ern_deliveries` | `ern_rt` | `{{Recipient, Of, Starter, Pid}}`, ordered | the deliveries in flight (§6.9) |
 | `ern_checkers` | `ern_rt` | `{{checker, Key}, Checker}` and `{{behind, Checker}, Pid, Address, Key}` | the checkers (§8.4) |
 | `ern_launch` | `ern_rt` | `#launch{}`, keyed `launch`; `{reading, Kind}`, `{entry_process, Pid}`, `{deadlock_victim, Pid}`, `{ending, Runner, Launch}`, `{wait_over}`, `{utilization, Utilization}`, `{program_ended}` | the launch in progress, and a row for each of a few facts of its run (§8.6, §8.7, §12.1, E.27) |

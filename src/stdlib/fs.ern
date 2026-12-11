@@ -22,7 +22,8 @@
 /// offset, `statOpen` describes it, and `close` ends it. An open file reads
 /// the file it opened, whatever its path names later, as the file is at each
 /// read. It belongs to the process that opened it, and is killed when that
-/// process dies; any process that holds its address may read it and close it.
+/// process dies or a restart ends the run it opened in (report §6.9); any
+/// process that holds its address may read it and close it.
 ///
 /// An open file holds one of the files the operating system lets the program
 /// hold open until it ends. A process that lives long closes each file it
@@ -197,7 +198,8 @@ export fn read(path : Path, ms : Int) : Either(Io.Error, Bytes) =
 /// `Left(NotAFile)`.
 ///
 /// The open file belongs to the calling process, and is killed when that
-/// process dies; no function gives it to another. It holds the file open
+/// process dies or a restart ends the run it opened in (report §6.9); no
+/// function gives it to another. It holds the file open
 /// until it ends, one of the files the operating system lets the program
 /// hold open (report §12). An `open` that answered `Left(Timeout)` holds
 /// nothing.

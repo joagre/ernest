@@ -206,15 +206,16 @@ watched_request(Work, Reply, Accepts) ->
     end.
 
 %% A listener or a socket, linked to the TCP process and recorded as opened
-%% before its address is given out (report §8.6), under the function that
-%% opened it, and as started by its owner (Appendix E.18), whom it watches
-%% from before then too, so that what an owner holds is what watches it
-%% (ern_rt:evaluate/3); Loop is given the monitor, and what Made made in
-%% the process before its address is given out, a socket's writer, once the
-%% host's socket is the process's. Report §7.4, §12.5: where the host's
-%% table of processes is full, so that the process or what Made makes
-%% cannot be made, the host's error is raised here, before the address is
-%% given out (held_open/3).
+%% before its address is given out (report §8.6), by Record, under the
+%% function that opened it, and as started by its owner (Appendix E.18),
+%% whom it watches from before then too, so that what an owner holds is
+%% what watches it (ern_rt:evaluate/3); it opens once it is let go on
+%% (ern_rt:opened_now/0, §6.9). Loop is given the monitor, and what Made
+%% made in the process before its address is given out, a socket's writer,
+%% once the host's socket is the process's. Report §7.4, §12.5: where the
+%% host's table of processes is full, so that the process or what Made
+%% makes cannot be made, the host's error is raised here, before the
+%% address is given out (held_open/3).
 %%
 %% It traps exits from its start, so that however it ends, by a kill, with
 %% the program or with the TCP process, a socket closes its host's socket
@@ -226,7 +227,7 @@ watched_request(Work, Reply, Accepts) ->
 %% accept the listener drops as it opens the accept's socket, which the
 %% listener kills (dropped_accept/2): what Made made ends with it, and the
 %% host closes the host's socket with the process that held it last.
-opened(Tcp, Transport, Socket, Made, Loop, Site, Owner) ->
+opened(Tcp, Transport, Socket, Made, Loop, Record, Owner) ->
     Opener = erlang:self(),
     Pid = erlang:spawn(fun() ->
                            process_flag(trap_exit, true),
@@ -239,6 +240,7 @@ opened(Tcp, Transport, Socket, Made, Loop, Site, Owner) ->
                                    receive
                                        go ->
                                            erlang:demonitor(OpenerRef, [flush]),
+                                           ern_rt:opened_now(),
                                            Loop(MonitorRef, Held);
                                        {'DOWN', OpenerRef, process, _, _} ->
                                            exit({ern, killed})
@@ -251,7 +253,7 @@ opened(Tcp, Transport, Socket, Made, Loop, Site, Owner) ->
         {Pid, watching} -> ok;
         {Pid, system_limit} -> erlang:error(system_limit)
     end,
-    ern_rt:opened(Pid, Site, Owner),
+    Record(Pid),
     _ = Transport:controlling_process(Socket, Pid),
     Pid ! go,
     Pid.
@@ -293,8 +295,9 @@ listened(Tcp, {ok, IpAddress}, Port, Kind, Owner) ->
                                                        socket = Socket,
                                                        monitor_ref = MonitorRef})
                            end,
+                    Record = fun(Pid) -> ern_rt:opened_listener(Pid, Site, Owner) end,
                     Open = fun(Listening) ->
-                               opened(Tcp, Transport, Listening, fun() -> none end, Loop, Site,
+                               opened(Tcp, Transport, Listening, fun() -> none end, Loop, Record,
                                       Owner)
                            end,
                     held_open(Open, Transport, Socket);
@@ -992,7 +995,8 @@ socket_process(Tcp, Transport, Socket, State, Owner, Site) ->
                socket_loop(#connection{transport = Transport, socket = Socket, writer = Writer,
                                        owner = Owner, monitor_ref = MonitorRef, state = State})
            end,
-    opened(Tcp, Transport, Socket, Made, Loop, Site, Owner).
+    Record = fun(Pid) -> ern_rt:opened(Pid, Site, Owner) end,
+    opened(Tcp, Transport, Socket, Made, Loop, Record, Owner).
 
 %% Report Appendix E.18: a socket's writes, one after another in the order
 %% they came, in a process of their own, so that a write the far end holds
@@ -1094,13 +1098,16 @@ socket_loop(#connection{transport = Transport, socket = Socket, writer = Writer,
         %% connection, and the reads waiting answer its failure
         {handshaken, Failure} ->
             socket_loop(closed(Failure, Connection));
-        %% report Appendix E.18: another process owns the socket from now
-        %% on, which its row in the runtime's table names (Appendix E.21)
         {'Give', Owner} ->
-            erlang:demonitor(MonitorRef, [flush]),
-            Watched = erlang:monitor(process, Owner),
-            ern_rt:given_owner(Owner),
-            socket_loop(Connection#connection{owner = Owner, monitor_ref = Watched});
+            socket_loop(given_to(Owner, Connection));
+        %% report §6.9: the restart of the process that opened it, in the
+        %% run that ends, which kills it where no give took it from the run
+        %% (ern_rt:run_kept/2)
+        {'$ern_run_ended', Restarting, RestartRef} ->
+            case ern_rt:run_kept(Restarting, RestartRef) of
+                true -> socket_loop(Connection);
+                false -> die_with(Connection, {ern, killed})
+            end;
         %% report Appendix E.18: its owner has died, and it is killed
         {'DOWN', MonitorRef, process, _, _} ->
             die_with(Connection, {ern, killed});
@@ -1167,6 +1174,18 @@ socket_loop(#connection{transport = Transport, socket = Socket, writer = Writer,
         {ssl_error, Socket, _} ->
             socket_loop(closed('Closed', Connection))
     end.
+
+%% Report Appendix E.18, §6.9: the socket's owner from now on, watched in
+%% place of the one before, which its row in the runtime's table names and
+%% marks given (Appendix E.21, ern_rt:given_owner/1); a give to its own
+%% owner changes nothing.
+given_to(Owner, #connection{owner = Owner} = Connection) ->
+    Connection;
+given_to(Owner, #connection{monitor_ref = MonitorRef} = Connection) ->
+    erlang:demonitor(MonitorRef, [flush]),
+    Watched = erlang:monitor(process, Owner),
+    ern_rt:given_owner(Owner),
+    Connection#connection{owner = Owner, monitor_ref = Watched}.
 
 %% Report Appendix E.18: the socket's end with ExitReason, where it is
 %% killed, its owner dies, the program ends or a fault ends it (§6.5). Here

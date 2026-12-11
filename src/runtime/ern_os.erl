@@ -245,12 +245,14 @@ give(Writer, Frame) ->
     ok.
 
 %% The program's input given, its owner watched, and the helper's word on
-%% its start waited for.
+%% its start waited for. Report §6.9: the program's process opens once it
+%% watches its owner (ern_rt:opened_now/0).
 wait_for_start(Helper, Writer, Input, Terminal, Directory, Owner, Reply) ->
     %% the input given at the start is answered by the helper as a write is,
     %% with no one waiting for it
     Writes = input(Writer, Input, ?INPUT_MOST, none, queue:new()),
     MonitorRef = erlang:monitor(process, Owner),
+    ern_rt:opened_now(),
     starting(#program{helper = Helper, writer = Writer, owner = Owner, monitor_ref = MonitorRef,
                       writes = Writes, terminal = Terminal}, Directory, Reply).
 
@@ -431,7 +433,12 @@ starting(#program{helper = Helper} = Running, Directory, Reply) ->
         {'EXIT', _, ExitReason} ->
             die_with(Running, ExitReason);
         {'DOWN', _, process, _, _} ->
-            die_with_owner(Running)
+            die_with_owner(Running);
+        {'$ern_run_ended', Restarting, RestartRef} ->
+            case ern_rt:run_kept(Restarting, RestartRef) of
+                true -> starting(Running, Directory, Reply);
+                false -> die_with(Running, {ern, killed})
+            end
     end.
 
 %% Waiting: the reads that wait, each a #read{} by its place, oldest first,
@@ -546,6 +553,14 @@ running(#program{helper = Helper, writer = Writer, writes = Writes, timers = Tim
             running(Running#program{hangups = []}, Waiting, Owed, Kept);
         {'Give', Owner} ->
             running(given_to(Owner, Running), Waiting, Owed, Kept);
+        %% report §6.9: the restart of the process that started it, in the
+        %% run that ends, which kills it where no give took it from the run
+        %% (ern_rt:run_kept/2)
+        {'$ern_run_ended', Restarting, RestartRef} ->
+            case ern_rt:run_kept(Restarting, RestartRef) of
+                true -> running(Running, Waiting, Owed, Kept);
+                false -> die_with(Running, {ern, killed})
+            end;
         {Helper, {data, <<"x", Status:32>>}} ->
             %% the program has exited: what it was written meanwhile is
             %% dropped, and its exit status is the last answer
@@ -847,6 +862,11 @@ over(Last, #program{helper = Helper, monitor_ref = MonitorRef} = Running) ->
             over(Last, Running);
         {'Give', Owner} ->
             over(Last, given_to(Owner, Running));
+        {'$ern_run_ended', Restarting, RestartRef} ->
+            case ern_rt:run_kept(Restarting, RestartRef) of
+                true -> over(Last, Running);
+                false -> exit({ern, killed})
+            end;
         %% its owner died, which kills it
         {'DOWN', MonitorRef, process, _, _} ->
             exit({ern, killed});
@@ -876,9 +896,12 @@ last_read(Reply, {failed, Answer} = Failed) ->
     Failed.
 
 %% Report §6.9, Appendix E.23: the program's owner from now on, watched in
-%% place of the one before, which its row in the runtime's table names
-%% (Appendix E.21); a process that has ended is watched as one that ends at
-%% once.
+%% place of the one before, which its row in the runtime's table names and
+%% marks given (Appendix E.21, ern_rt:given_owner/1); a process that has
+%% ended is watched as one that ends at once. A give to its own owner
+%% changes nothing.
+given_to(Owner, #program{owner = Owner} = Running) ->
+    Running;
 given_to(Owner, #program{monitor_ref = MonitorRef} = Running) ->
     erlang:demonitor(MonitorRef, [flush]),
     Watched = erlang:monitor(process, Owner),
