@@ -106,6 +106,7 @@ What changed:
 - A subscription to faults or to the program's end made in an adapted address's function ending with the process kept for the address, where its target is on another node: §6.5, Appendix E.21, E.23.
 - A spawn or a compute that calls a foreign function whose module the peer's host refused to load answering `NotLoaded("the module p_other, which Main.other calls, is here and the host refused it")`, and the peer's line saying so, where both said the module is not here: §8.7, Appendix E.1.
 - `Test.reaches`, a wait until the statuses of processes pass a check, asked again only once the host stops running one of them, and `Test.ends`, a wait until a process has ended and each `Down` of its end has been placed, the caller `Calling` while either waits; `Test.until` gone: Appendix E.21, E.24, §12.9.
+- A socket that ends while the host holds its bytes sending them by at most two processes, which wait on the host: `close` answers as the host comes to hold none, where it answered at the socket's next look up to a second later, and over TLS the far end reads the record that ends the connection and the close straight after the last byte, where it read them at that look: Appendix E.18.
 
 ### The guides
 

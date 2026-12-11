@@ -231,7 +231,7 @@ fn closedOrTimedOut(called : Optional(Either(Io.Error, a)), ms : Int) : Either(I
 // Report Appendix E.18, E.21: a call its callee never answers, which answers
 // `Unit` once the callee has ended, however it ends, and at once where it has
 // ended already, and where the callee is a socket, as `close` says, which
-// may wait for the process the socket makes as it ends; its wait
+// may wait for the processes made as the socket ends; its wait
 // `Process.status` reads as not limited, a request that takes no time.
 foreign fn callUntilEnded(address : Address(m), request : (Reply(Unit)) -> m) : Unit =
     "ern_rt:call_until_ended/2"

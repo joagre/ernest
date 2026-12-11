@@ -46,7 +46,7 @@
 %% Report §8.6: each receive that can wait, by its kind (docs/code_style.md).
 -receives({own_process, [serve/2, counted_request/2, watched_request/3, opened/7, listener_loop/1,
                          listener_closed/1, socket_process/6, writing/3, handshake_failed/2,
-                         socket_loop/1, closer/1, lingering/6]}).
+                         socket_loop/1, closer/1, waited/4, waiter/3]}).
 
 %% A listener's process: the TCP process, its transport, the host's socket,
 %% its owner's monitor, and each accept it has taken and whose worker it
@@ -76,18 +76,21 @@
 %% deadline, and its timer, `expired` once it has answered `Left(Timeout)`.
 -record(write, {reply, deadline, timer}).
 
+%% A socket's closer: its transport, the host's socket, what it does once
+%% the host holds none of the socket's bytes (ending/2), its waiter, made
+%% at its first wait, and the moment the socket ended.
+-record(closing, {transport, socket, ending, waiter = none, ended}).
+
 %% Report Appendix E.18: how long the host's socket may send what the far
 %% end has not taken once the socket has ended: until 5 seconds pass with
-%% nothing taken, and 3 minutes in all. The closer looks at what the host
-%% holds as the socket ends, and then each time after as long as has passed
-%% since the end, a millisecond at least and a fifth of the idle window at
-%% most, LINGER_CHECK: a close answers within about twice the time its
-%% bytes took, what the far end takes is seen within the window's own grain,
-%% and the idle end comes at most a fifth late. Nothing the host documents
-%% wakes a process as its queue drains.
+%% nothing given the kernel, and 3 minutes in all. The closer waits on the
+%% host's watermarks between the two (lingering/4).
 -define(LINGER_IDLE, 5000).
 -define(LINGER_LIMIT, 180000).
--define(LINGER_CHECK, (?LINGER_IDLE div 5)).
+
+%% Report Appendix E.18: the host's largest watermark, a signed 32-bit
+%% integer, under which the host holds back no send a closer meets.
+-define(UNHELD, 16#7fffffff).
 
 %% Report §8.6: every listener and socket is linked to this process, which
 %% the runtime kills when the program ends, so none outlives it; this
@@ -1241,25 +1244,23 @@ ending(ssl, _) ->
 %%
 %% Under the runtime's transport ssl's close no longer waits for the far
 %% end's answer (ern_tls_transport); the wait left is the host's sender's,
-%% to write the record behind bytes the far end has not taken, up to 5
-%% seconds of its own whatever time it is given (docs/otp_bugs.md, 10).
+%% to write the record behind bytes the far end has not taken, which a
+%% close meets only at the closer's bound or a full table, up to 5 seconds
+%% of its own whatever time it is given (docs/otp_bugs.md, 10).
 %%
-%% Report Appendix E.18: over TCP the far end reads the connection's close
-%% straight after the last of the bytes. So a socket over TCP handed to its
-%% closer first shuts down its writing side, by the host's shutdown, which
-%% the host documents it postpones until what it holds is written; the
-%% closer's looks at what the host holds then decide only the bounds and
-%% when the host's socket closes. A socket over TLS is not shut down: the
-%% host's shutdown writes no record that ends the connection, and once the
-%% writing side is shut ssl's close cannot write one, so the far end would
-%% read the connection cut short. Its connection ends with the record once
-%% the closer finds every byte taken (lingering/6).
+%% Report Appendix E.18: a far end that takes the bytes reads the
+%% connection's close straight after the last of them, over TLS with the
+%% record that ends the connection: the closer waits on the host as it
+%% gives the kernel bytes, and the host's socket closes as the host holds
+%% none (lingering/4). The host's socket is not shut down first: the host
+%% postpones a shutdown until it holds none, and drops what it holds where
+%% a send comes meanwhile, as the closer's waits do.
 %%
 %% The closer is made now, once the writer has ended (ern_rt:stop/1), so
 %% that it takes the writer's room in the host's table of processes.
 %% Report Appendix E.18, §12.5: where the table has no room for it, the
 %% socket closes with a linger of no time, what the far end has not taken
-%% dropped and the connection reset.
+%% dropped and the connection reset (reset/2).
 %%
 %% It answers the closer given the host's socket, whose end a close waits
 %% for, or `none` where the host's socket closed here. Ending is what the
@@ -1275,29 +1276,24 @@ ending(ssl, _) ->
 close_socket(ssl, _, shaking) ->
     none;
 close_socket(Transport, Socket, Ending) ->
-    Inet = inet_module(Transport),
-    case Inet:getstat(Socket, [send_pend]) of
-        {ok, [{send_pend, Pending}]} when Pending > 0; Transport =:= ssl ->
+    case held(Transport, Socket) of
+        {held, Held, Given} when Held > 0; Transport =:= ssl ->
             Ended = erlang:monotonic_time(millisecond),
+            Inet = inet_module(Transport),
             _ = Inet:setopts(Socket, [{active, false}]),
             Self = erlang:self(),
             try erlang:spawn(fun() -> closer(Self) end) of
                 Closer ->
-                    _ = case Transport of
-                            gen_tcp -> gen_tcp:shutdown(Socket, write);
-                            ssl -> ok
-                        end,
                     case Transport:controlling_process(Socket, Closer) of
                         ok ->
-                            Closer ! {close, Transport, Socket, Ending, Pending, Ended},
+                            Closer ! {close, Transport, Socket, Ending, Given, Ended},
                             Closer;
                         {error, _} ->
                             closed_here(Transport, Socket)
                     end
             catch
                 error:system_limit ->
-                    _ = Inet:setopts(Socket, [{linger, {true, 0}}]),
-                    _ = Transport:close(Socket),
+                    reset(Transport, Socket),
                     none
             end;
         _ ->
@@ -1312,15 +1308,29 @@ closed_here(Transport, Socket) ->
 
 %% Report Appendix E.18: the host's socket closed, what has arrived and no
 %% read has taken dropped just before, so that it resets nothing: over TCP
-%% here, and over TLS by the transport the host's ssl closes through, after
-%% the record that ends the connection (ern_tls_transport). Over TCP a close
-%% with a linger of no time drops nothing first, since it resets the
-%% connection; over TLS the transport drops before that close too.
+%% here, and over TLS by the transport the host's ssl writes the record
+%% that ends the connection through, as the host takes the record, or
+%% closes through (ern_tls_transport). Over TCP a close with a linger of no
+%% time drops nothing first, since it resets the connection; over TLS the
+%% transport drops before that close too.
 host_closed(gen_tcp, Socket) ->
     emptied(Socket),
     gen_tcp:close(Socket);
 host_closed(ssl, Socket) ->
     ssl:close(Socket).
+
+%% Report Appendix E.18: what the host holds is dropped and the connection
+%% reset, by the host's close with a linger of no time. Over TLS where the
+%% record that ends the connection is still to be written, ssl's close
+%% first waits for its sender to write it, up to 5 seconds of its own
+%% (docs/otp_bugs.md, 10); where the record is written, ssl's close leaves
+%% the host's socket to close as ssl's process of the connection ends, and
+%% the linger of no time holds then too.
+reset(Transport, Socket) ->
+    Inet = inet_module(Transport),
+    _ = Inet:setopts(Socket, [{linger, {true, 0}}]),
+    _ = Transport:close(Socket),
+    ok.
 
 %% Report Appendix E.18: what has arrived on the host's socket and no read
 %% has taken, dropped: read by reads that do not wait, until one answers
@@ -1347,64 +1357,171 @@ emptying(Socket, Left) when Left > 0 ->
 emptying(_, _) ->
     ok.
 
+%% What the host holds of the socket's bytes, its `send_pend`, and the
+%% bytes it has given the kernel: those it has taken, its `send_oct`, which
+%% it counts as it takes them, less those it holds.
+held(Transport, Socket) ->
+    Inet = inet_module(Transport),
+    case Inet:getstat(Socket, [send_pend, send_oct]) of
+        {ok, Stats} ->
+            {send_pend, Held} = lists:keyfind(send_pend, 1, Stats),
+            {send_oct, Taken} = lists:keyfind(send_oct, 1, Stats),
+            {held, Held, Taken - Held};
+        {error, _} = Error ->
+            Error
+    end.
+
 %% Report Appendix E.18: a socket's closer, waiting for the host's socket,
-%% which the socket's process gives it with what the host held then
-%% (close_socket/3), or for that process's end, after which it holds
-%% nothing to close.
+%% which the socket's process gives it with the bytes the host had given
+%% the kernel then (close_socket/3), or for that process's end, after which
+%% it holds nothing to close. It ends its waiter, where it made one, as it
+%% ends, so that the closer's end, which a close waits for, leaves nothing.
 closer(SocketProcess) ->
     MonitorRef = erlang:monitor(process, SocketProcess),
     receive
-        {close, Transport, Socket, Ending, Pending, Ended} ->
+        {close, Transport, Socket, Ending, Given, Ended} ->
             erlang:demonitor(MonitorRef, [flush]),
-            lingering(Transport, Socket, Ending, Pending, Ended, Ended);
+            Closing = #closing{transport = Transport, socket = Socket, ending = Ending,
+                               ended = Ended},
+            case lingering(Closing, Given, Ended, first_asking(Transport)) of
+                #closing{waiter = none} -> ok;
+                #closing{waiter = Waiter} -> ern_rt:stop(Waiter)
+            end;
         {'DOWN', MonitorRef, process, _, _} ->
             ok
     end.
 
-%% Report Appendix E.18: the closer looks at what the host still holds, at
-%% once and then each time after as long as has passed since the socket's
-%% end, Ended, a millisecond at least and LINGER_CHECK at most. Nothing left
-%% closes the socket, what has arrived unread dropped first
-%% (host_closed/2). Nothing taken for 5 seconds, or 3 minutes since the
-%% end, drops the rest and resets the connection, which the host's close
-%% does with a linger of no time.
-%%
-%% Over TLS once the handshake has ended, nothing left first has the host
-%% write the record that ends the connection, by its shutdown of both ways,
-%% which returns at once only where the host holds none of the socket's
-%% bytes, and behind them waits for the host's sender to write the record,
-%% up to 5 seconds of its own (docs/otp_bugs.md, 10); the look then goes on
-%% at once, since a record written while the kernel's buffer is full waits
-%% in the host's queue as the bytes did, and the host's close comes once
-%% none of it is left. Under the runtime's transport neither the shutdown
-%% nor the close waits for the far end's answer (ern_tls_transport), so the
-%% reset at the bound comes up to those 5 seconds later than over TCP.
-lingering(Transport, Socket, Ending, Pending, Moved, Ended) ->
-    Inet = inet_module(Transport),
-    Now = erlang:monotonic_time(millisecond),
-    InTime = Now - Ended < ?LINGER_LIMIT,
-    Ms = max(1, min(?LINGER_CHECK, Now - Ended)),
-    case Inet:getstat(Socket, [send_pend]) of
-        {ok, [{send_pend, 0}]} when Ending =:= record ->
-            _ = ssl:shutdown(Socket, read_write),
-            lingering(Transport, Socket, close, Pending, Now, Ended);
-        {ok, [{send_pend, 0}]} ->
-            host_closed(Transport, Socket);
-        {ok, [{send_pend, Left}]} when Left < Pending, InTime ->
-            receive after Ms -> ok end,
-            lingering(Transport, Socket, Ending, Left, Now, Ended);
-        {ok, _} when Now - Moved < ?LINGER_IDLE, InTime ->
-            receive after Ms -> ok end,
-            lingering(Transport, Socket, Ending, Pending, Moved, Ended);
-        {ok, _} ->
-            _ = Inet:setopts(Socket, [{linger, {true, 0}}]),
-            Transport:close(Socket);
+%% Over TLS the closer first asks its waiter under the host's largest
+%% watermarks, since ssl's sender, which the waiter's send waits behind,
+%% may still hold a write it took before the writer ended: under them the
+%% host takes it and every send after it at once, and the closer reads
+%% what it holds once the sender has passed the host all of it
+%% (asked/5).
+first_asking(gen_tcp) -> under;
+first_asking(ssl) -> unheld.
+
+%% Report Appendix E.18: the closer reads what the host holds and the bytes
+%% it has given the kernel, Given at the last reading: more is a step, and
+%% the idle bound counts from the reading that shows one, Moved. None held
+%% ends the stage (drained/3). Else the closer asks its waiter where the
+%% reading shows a step, or where Asking, at the start of a stage, says to
+%% (asked/5), and waits for the answer until the bound (waited/4). An
+%% answer that shows no step asks nothing more, and the closer then waits
+%% for the bound alone: where the host answers the waiter's send at once,
+%% as it would over TLS were ssl's sender to stop passing it a send of
+%% nothing, the closer waits rather than runs without end.
+lingering(#closing{transport = Transport, socket = Socket} = Closing, Given, Moved, Asking) ->
+    case held(Transport, Socket) of
+        {held, Held, Given1} ->
+            Stepped = Given1 > Given,
+            Moved1 = case Stepped of
+                         true -> erlang:monotonic_time(millisecond);
+                         false -> Moved
+                     end,
+            case {Held, Stepped orelse Asking =/= stepped} of
+                {0, _} -> drained(Closing, Given1, Moved1);
+                {_, true} -> asked(Closing, Held, Given1, Moved1, Asking);
+                {_, false} -> waited(Closing, Given1, Moved1, stepped)
+            end;
         {error, _} ->
-            %% the far end has closed the connection, and the host's socket
-            %% has closed with it, or, after the host's shutdown, the host's
-            %% process of the connection has closed it or the shutdown has
-            %% failed and ended the connection
-            ok
+            %% the far end has reset the connection, and the host's socket
+            %% has closed with it, or, after the host's shutdown over TLS,
+            %% the shutdown has failed and ended the connection
+            Closing
+    end.
+
+%% The closer's waiter asked to send nothing, under watermarks Asking sets:
+%% the host's largest at the start over TLS (first_asking/1), and else
+%% just under the Held bytes the host holds, under which the host answers
+%% the send once it holds fewer, as it next gives the kernel bytes. The
+%% reading after the answer asks again only where it shows a step, but
+%% after the first ask over TLS, whose answer says only that ssl's sender
+%% has passed the host every write. The waiter is made at the first ask;
+%% Report Appendix E.18, §12.5: where the table has no room for it, the
+%% connection is reset (reset/2).
+asked(#closing{transport = Transport, socket = Socket} = Closing, Held, Given, Moved, Asking) ->
+    case with_waiter(Closing) of
+        #closing{waiter = Waiter} = Waiting ->
+            Inet = inet_module(Transport),
+            _ = Inet:setopts(Socket, marks(Asking, Held)),
+            Waiter ! send,
+            Next = case Asking of
+                       unheld -> under;
+                       _ -> stepped
+                   end,
+            waited(Waiting, Given, Moved, Next);
+        limited ->
+            reset(Transport, Socket),
+            Closing
+    end.
+
+%% The host's watermarks for an ask: its largest, or the low one just under
+%% what it holds and the high one at it, so that a send of nothing finds
+%% the host busy and is answered as the host comes to hold fewer.
+marks(unheld, _) ->
+    [{low_watermark, ?UNHELD}, {high_watermark, ?UNHELD}];
+marks(_, Held) ->
+    [{low_watermark, Held - 1}, {high_watermark, Held}].
+
+%% The closer with its waiter, which it makes at its first ask, linked so
+%% that a closer that fails takes it along; or `limited`, where the host's
+%% table of processes has no room for it.
+with_waiter(#closing{transport = Transport, socket = Socket, waiter = none} = Closing) ->
+    Closer = erlang:self(),
+    try erlang:spawn_link(fun() -> waiter(Transport, Socket, Closer) end) of
+        Waiter -> Closing#closing{waiter = Waiter}
+    catch
+        error:system_limit -> limited
+    end;
+with_waiter(Closing) ->
+    Closing.
+
+%% Report Appendix E.18: the closer waits for its waiter's answer until 5
+%% seconds after the reading that last showed a step, or the socket's end,
+%% Moved, or 3 minutes after the end, whichever comes first. At that bound
+%% what the host holds is dropped and the connection reset (reset/2).
+waited(#closing{transport = Transport, socket = Socket, waiter = Waiter, ended = Ended} = Closing,
+       Given, Moved, Asking) ->
+    Deadline = min(Moved + ?LINGER_IDLE, Ended + ?LINGER_LIMIT),
+    receive
+        {sent, Waiter, _} ->
+            lingering(Closing, Given, Moved, Asking)
+    after max(0, Deadline - erlang:monotonic_time(millisecond)) ->
+        reset(Transport, Socket),
+        Closing
+    end.
+
+%% Report Appendix E.18: the host holds none of the socket's bytes. Over
+%% TLS where the record that ends the connection is still to be written,
+%% the closer has the host write it, by its shutdown of both ways, under
+%% its largest watermarks, so that nothing holds back ssl's sender, whose
+%% answer the shutdown waits for up to 5 seconds (docs/otp_bugs.md, 10).
+%% The transport drops what has arrived as the host takes the record and
+%% shuts nothing (ern_tls_transport), and the closer waits on the record
+%% as on the bytes, a stage of its own. Else the host's socket closes,
+%% what has arrived unread dropped first over TCP (host_closed/2), and the
+%% far end reads the close straight after the last byte, over TLS after the
+%% record; over TLS ssl's close leaves the host's socket to close as ssl's
+%% process of the connection ends.
+drained(#closing{ending = record, socket = Socket} = Closing, Given, Moved) ->
+    _ = ssl:setopts(Socket, marks(unheld, 0)),
+    _ = ssl:shutdown(Socket, read_write),
+    lingering(Closing#closing{ending = close}, Given, Moved, under);
+drained(#closing{transport = Transport, socket = Socket} = Closing, _, _) ->
+    host_closed(Transport, Socket),
+    Closing.
+
+%% Report Appendix E.18: a closer's waiter, which sends the host nothing at
+%% each ask of its closer's and tells the closer how the host answered.
+%% Over TLS ssl's sender passes the host the send of nothing after every
+%% write it took before, which ssl does not document; were it to stop, the
+%% host would answer at once, and the closer waits for its bound
+%% (lingering/4).
+waiter(Transport, Socket, Closer) ->
+    receive
+        send ->
+            Closer ! {sent, erlang:self(), Transport:send(Socket, <<>>)},
+            waiter(Transport, Socket, Closer)
     end.
 
 %% Report Appendix E.18: a write is answered when the host's send answers,

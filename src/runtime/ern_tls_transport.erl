@@ -1,13 +1,19 @@
 %% Report Appendix E.18: the transport the host's ssl runs a connection
 %% over, which ern_tcp gives it by ssl's `cb_info`. It is gen_tcp in every
-%% function but two: its shutdown of both ways and its close first drop
-%% what has arrived on the host's socket and no read has taken
-%% (ern_tcp:emptied/1), so that a close over TLS resets nothing for bytes the
-%% program never read, as one over TCP does not. The host's ssl calls both
-%% in its own process of the connection, which owns the host's socket,
-%% once it has written the record that ends the connection: the shutdown
-%% at an ordinary end, and the close at the closer's bound, after a fatal
-%% alert of its own and at a handshake cut off.
+%% function but two: its shutdown of both ways and its close drop what has
+%% arrived on the host's socket and no read has taken (ern_tcp:emptied/1),
+%% so that a close over TLS resets nothing for bytes the program never
+%% read, as one over TCP does not. The host's ssl calls both in its own
+%% process of the connection, which owns the host's socket: the shutdown at
+%% an ordinary end, once the host has taken the record that ends the
+%% connection, and the close at the closer's bound, after a fatal alert of
+%% its own and at a handshake cut off.
+%%
+%% The shutdown shuts nothing. The host postpones a shutdown until it holds
+%% none of what it has taken, and drops what it holds where a send comes
+%% meanwhile, as the closer's waits on the record are sends
+%% (ern_tcp:lingering/4); the host's socket closes once the closer closes
+%% the connection, as ssl's process of it ends.
 %%
 %% With a transport that is not gen_tcp the host's ssl closes without its
 %% wait for the far end's answer, which its clauses for gen_tcp alone make,
@@ -40,12 +46,11 @@ send(Socket, Data) ->
     gen_tcp:send(Socket, Data).
 
 %% Report Appendix E.18: the host's ssl shuts both ways down at an ordinary
-%% end, once the record that ends the connection is written, and what has
-%% arrived is dropped first.
+%% end, once the host has taken the record that ends the connection, and
+%% what has arrived is dropped then; nothing is shut.
 -spec shutdown(inet:socket(), read | write | read_write) -> ok | {error, term()}.
 shutdown(Socket, read_write) ->
-    ern_tcp:emptied(Socket),
-    gen_tcp:shutdown(Socket, read_write);
+    ern_tcp:emptied(Socket);
 shutdown(Socket, How) ->
     gen_tcp:shutdown(Socket, How).
 

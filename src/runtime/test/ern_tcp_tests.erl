@@ -4,25 +4,26 @@
 -include_lib("eunit/include/eunit.hrl").
 -include_lib("public_key/include/public_key.hrl").
 
--export([at_the_file_limit/0, tls_connection_of/1, closed_at_a_full_table/1, tls_taken/2, pki/0]).
+-export([at_the_file_limit/0, tls_connection_of/1, closed_at_a_full_table/2, tls_taken/2, pki/0]).
 
 %% Report Appendix E.18: the window in which a socket that has ended may
-%% send what the far end has not taken with nothing taken; the longest
-%% wait of a socket that has ended between two looks at what the host
-%% holds, a fifth of the window; and the time the host's ssl may take to
-%% close a connection over the runtime's transport, its sender's wait of 5
-%% seconds to write the record that ends the connection.
+%% send what the far end has not taken with nothing taken; and the time the
+%% host's ssl may take to close a connection over the runtime's transport,
+%% its sender's wait of 5 seconds to write the record that ends the
+%% connection.
 -define(LINGER_IDLE, 5000).
--define(LINGER_CHECK, (?LINGER_IDLE div 5)).
 -define(TLS_CLOSE, 5000).
 
-%% Report Appendix E.18: the time after a socket's end from which the
-%% closer it made waits at least as long between two looks, at whose start
-%% a test suspends it: the host can lose a process suspended in the last
-%% millisecond of a wait (docs/otp_bugs.md, 35), and a closer's first waits
-%% are a millisecond each. A test meets that loss still where its process
-%% is kept from running for as long.
--define(LONG_WAIT, 100).
+%% Report Appendix E.18: how late a test lets a step come that the host
+%% takes at once, a close with a linger of no time or a closer's bound, on
+%% a host the tests beside it load.
+-define(LATE, 1000).
+
+%% Report Appendix E.18: the bytes a far end leaves unread until the host's
+%% socket has closed, which the kernels' buffers of the two ends, of 4096
+%% bytes asked at each, hold with room to spare, so that the host holds
+%% none of them.
+-define(LAST, 1024).
 
 %% Report Appendix E.18: the host's own wait after a fatal alert of its own
 %% over TLS, its `alert_timeout` unset, which its clause for a connection
@@ -2627,12 +2628,11 @@ closed_socket_sends_what_it_took() ->
     {ok, Port} = inet:port(Listen),
     Self = self(),
     %% the far end takes the bytes late: once the closer the socket hands
-    %% its host socket to, made as it ends, has looked twice and found
-    %% nothing taken
+    %% its host socket to, made as it ends, waits on the host
     FarEnd = spawn(fun() ->
                        {ok, Connection} = gen_tcp:accept(Listen),
                        receive {go, Closer} -> ok end,
-                       ok = ern_waits:called(Closer, {ern_tcp, lingering, 6}, 2),
+                       ok = asked_the_host(Closer),
                        Self ! {taken, taken(Connection, 0)}
                    end),
     Size = 4 * 1024 * 1024,
@@ -2663,49 +2663,88 @@ taken(Connection, Count) ->
         Ended -> {Count, Ended}
     end.
 
-%% report Appendix E.18: however a socket over TCP ends while the host holds
-%% bytes the far end has not taken, by `close`, by `kill`, by its owner's
-%% death or by the program's end, a far end that takes every byte reads the
-%% connection's close straight after the last of them. The closer the
-%% socket made as it ended is held from before the far end reads until the
-%% far end has read the close, so that nothing the closer does gives the
-%% close; let go, it closes the host's socket and ends.
+%% report Appendix E.18: however a socket ends while the host holds bytes
+%% the far end has not taken, by `close`, by `kill`, by its owner's death or
+%% by the program's end, a far end that takes every byte reads the
+%% connection's close straight after the last of them, over TLS with the
+%% record that ends the connection: the host's socket closes as the host
+%% holds none, while the last LAST bytes still wait for the far end, which
+%% reads them once the host's socket has closed, and then the close.
 %%
 %% Written first, a regression test: the close came as the closer looked
 %% again at what the host held, a second after the last byte, so with the
-%% closer held each read of the close ran out its 10 seconds
+%% closer held each read of the close ran out its 10 seconds. Rewritten as
+%% the closer came to wait on the host, its own close giving the close
 socket_closes_after_its_last_byte_test_() ->
-    {timeout, 60, fun closes_after_its_last_byte/0}.
+    {timeout, 60, fun() -> closes_after_its_last_byte(none) end}.
 
-%% The four ends of a socket over TCP, each while the host holds bytes, and
-%% what each gave.
-closes_after_its_last_byte() ->
+%% report Appendix E.18: the same over TLS, the close with the record that
+%% ends the connection. Written with the code
+tls_socket_closes_after_its_last_byte_test_() ->
+    {timeout, 60, fun() -> closes_after_its_last_byte(pki()) end}.
+
+%% The four ends of a socket over TCP, or over TLS with Keys, each while
+%% the host holds bytes, and what each gave.
+closes_after_its_last_byte(Keys) ->
     Size = 4 * 1024 * 1024,
     Ends = [close, kill, owner, ending],
-    ?assertEqual([{End, {Size, {error, closed}}, normal, gone} || End <- Ends],
-                 [ended_while_held(End, Size) || End <- Ends]).
+    ?assertEqual([{End, {Size, {error, closed}}, normal} || End <- Ends],
+                 [ended_while_held(End, Keys, Size) || End <- Ends]).
 
-%% A socket over TCP, written Size bytes that the host holds, ended End:
-%% what the far end then took and how its last read ended, read once the
-%% closer the socket made as it ended is held; how the closer ended once let
-%% go; and the host's socket, `gone` once it has closed.
-ended_while_held(End, Size) ->
+%% A socket over TCP, or over TLS with Keys, written Size bytes that the
+%% host holds, ended End: what the far end took and how its last read
+%% ended, where it read all but the last LAST bytes and the rest once the
+%% host's socket had closed; and how the closer the socket made as it ended
+%% ended.
+ended_while_held(End, Keys, Size) ->
     Self = self(),
-    {FarEnd, FarPort} =
-        tcp_far_end(fun(Accepted) -> receive go -> Self ! {taken, taken(Accepted, 0)} end end),
+    {FarEnd, FarPort} = last_far_end(Keys, Size),
     ok = quietly(fun() ->
-                     Self ! {held, ended(End, fun() -> held_socket(none, FarPort, Size) end)}
+                     Self ! {held, ended(End, fun() -> held_socket(Keys, FarPort, Size) end)}
                  end),
     {SocketPid, HostSocket} = ern_waits:wait(held),
-    ok = ern_waits:ended([SocketPid]),
-    Closer = held_closer(SocketPid),
-    FarEnd ! go,
-    Taken = receive {taken, FarTaken} -> FarTaken end,
-    CloserRef = erlang:monitor(process, Closer),
     HostSocketRef = erlang:monitor(port, HostSocket),
-    true = erlang:resume_process(Closer),
-    receive {'DOWN', CloserRef, process, Closer, ExitReason} -> ok end,
-    receive {'DOWN', HostSocketRef, port, HostSocket, _} -> {End, Taken, ExitReason, gone} end.
+    ok = ern_waits:ended([SocketPid]),
+    Closer = closer_of(SocketPid),
+    CloserRef = erlang:monitor(process, Closer),
+    FarEnd ! {go, Self},
+    receive {short, FarEnd} -> ok end,
+    receive {'DOWN', HostSocketRef, port, HostSocket, _} -> ok end,
+    FarEnd ! rest,
+    Taken = receive {taken, FarEnd, FarTaken} -> FarTaken end,
+    receive {'DOWN', CloserRef, process, Closer, ExitReason} -> {End, Taken, ExitReason} end.
+
+%% A far end over TCP, or over TLS with Keys, that once told to go reads
+%% all but the last LAST of Size bytes, as many as it asks for at a time,
+%% and says so; and once told to read the rest, reads to the end and tells
+%% the bytes it took and how its last read ended.
+last_far_end(none, Size) ->
+    tcp_far_end(fun(Accepted) -> last_taken(gen_tcp, Accepted, Size) end);
+last_far_end(#{server := Server}, Size) ->
+    tls_far_end(Server, fun(Accepted) -> last_taken(ssl, Accepted, Size) end).
+
+last_taken(Transport, Connection, Size) ->
+    receive {go, Tell} -> ok end,
+    ok = read_exactly(Transport, Connection, Size - ?LAST),
+    Tell ! {short, self()},
+    receive rest -> ok end,
+    {Count, Ended} = read_out(Transport, Connection, 0),
+    Tell ! {taken, self(), {Size - ?LAST + Count, Ended}}.
+
+%% Until Left bytes are read, a record's at most at a time.
+read_exactly(_, _, 0) ->
+    ok;
+read_exactly(Transport, Connection, Left) ->
+    {ok, Bytes} = Transport:recv(Connection, min(Left, 16384), 10000),
+    read_exactly(Transport, Connection, Left - byte_size(Bytes)).
+
+%% Every byte read until a read answers otherwise, counted from Count, and
+%% that answer.
+read_out(Transport, Connection, Count) ->
+    case Transport:recv(Connection, 0, 10000) of
+        {ok, Bytes} -> read_out(Transport, Connection, Count + byte_size(Bytes));
+        Ended -> {Count, Ended}
+    end.
 
 %% Main's part: the socket Held makes, by its process, and its host's
 %% socket, ended End before main returns, or, for `ending`, left open, so
@@ -4037,12 +4076,10 @@ tls_closed_socket_sends_what_it_took() ->
     #{server := Server} = pki(),
     Self = self(),
     %% the far end takes the bytes late: once the closer the socket hands
-    %% its host socket to, made as it ends, has looked twice and found
-    %% nothing taken
+    %% its host socket to, made as it ends, waits on the host
     {FarEnd, FarPort} = tls_far_end(Server, fun(Accepted) ->
                                            receive {go, Closer} -> ok end,
-                                           ok = ern_waits:called(Closer,
-                                                                 {ern_tcp, lingering, 6}, 2),
+                                           ok = asked_the_host(Closer),
                                            Self ! {taken, tls_taken(Accepted, 0)}
                                        end),
     Size = 4 * 1024 * 1024,
@@ -4063,20 +4100,19 @@ tls_closed_socket_sends_what_it_took() ->
     ?assertEqual({'Right', 'Unit'}, ern_waits:wait(written)),
     HostSockets = ern_waits:wait(host_sockets),
     ?assertEqual({Size, {error, closed}}, receive {taken, Taken} -> Taken after 20000 -> none end),
-    %% the host's socket goes once ssl's close has run, which begins as the
-    %% closer, looking at most LINGER_CHECK apart, finds the bytes taken,
-    %% and lasts up to TLS_CLOSE; the idle window again bounds a failure on
-    %% a loaded host
-    Bound = ?LINGER_CHECK + ?TLS_CLOSE + ?LINGER_IDLE,
-    ?assertEqual(HostSockets, gone(HostSockets, Bound)).
+    %% the host's socket goes once ssl's close has run, which the closer
+    %% makes as the host holds none of the record, and which then waits for
+    %% nothing; the idle window bounds a failure on a loaded host
+    ?assertEqual(HostSockets, gone(HostSockets, ?LINGER_IDLE)).
 
 %% report Appendix E.18: however a socket over TLS ends while the host
 %% holds bytes the far end has not taken, by `close`, by `kill`, by its
 %% owner's death or by the program's end, a far end that takes every byte
-%% then reads the record that ends the connection, which the host's close
-%% writes as the closer finds every byte taken. The far end, of the host's
-%% own, tells the record by how its process of the connection ends: as the
-%% peer's close after the record, and as the transport's close without it.
+%% then reads the record that ends the connection, which the closer has the
+%% host write once the host holds none of the bytes. The far end, of the
+%% host's own, tells the record by how its process of the connection ends:
+%% as the peer's close after the record, and as the transport's close
+%% without it.
 %%
 %% Written first, a regression test: with the host's socket shut for
 %% writing as it went to its closer, no record came and each connection
@@ -4187,14 +4223,15 @@ close_held(Kind, Size) ->
            end),
     ern_waits:wait(closed).
 
-%% report Appendix E.18: the socket looks at what the host holds as it
-%% ends, and then each time after as long as has passed since its end, so
-%% that over TCP `close` of a socket whose host holds bytes answers soon
-%% after a far end that reads every byte at once has taken them, the far
-%% end let go once the socket has ended: well within LINGER_CHECK, the
-%% longest wait between two looks, and half of it tells the two apart under
-%% any load. Written first, a regression test: the socket looked once
-%% every LINGER_CHECK, and the close answered a second after its end
+%% report Appendix E.18: `close` answers as the host's socket closes, which
+%% the closer the socket made as it ended makes as the host comes to hold
+%% none of the socket's bytes, waiting on the host as it gives the kernel
+%% bytes; so over TCP `close` of a socket whose host holds bytes answers as
+%% a far end that reads every byte at once takes the last of them, the far
+%% end let go once the socket has ended: within half a second, which a
+%% close a second late exceeds under any load. Written first, a regression
+%% test: the socket looked at what the host held once a second, and the
+%% close answered a second after its end
 close_answers_soon_after_its_bytes_test_() ->
     {timeout, 60, fun close_answers_soon_after_its_bytes/0}.
 
@@ -4217,8 +4254,7 @@ close_answers_soon_after_its_bytes() ->
                Taken = receive {taken, Count} -> Count end,
                Self ! {closed, {Answer, Took, Taken, receive {far_closed, Ended} -> Ended end}}
            end),
-    Half = ?LINGER_CHECK div 2,
-    ?assertMatch({'Unit', Took, Size, {error, closed}} when Took < Half, ern_waits:wait(closed)).
+    ?assertMatch({'Unit', Took, Size, {error, closed}} when Took < 500, ern_waits:wait(closed)).
 
 %% report Appendix E.18: `close` of a socket whose host holds nothing
 %% answers once the socket's process has ended and, over TLS, the record
@@ -4414,6 +4450,47 @@ close_of_a_killed_caller() ->
                Self ! {killed, {Reason, Taken, receive {far_closed, Ended} -> Ended end}}
            end),
     ?assertEqual({'Killed', Size, {error, closed}}, ern_waits:wait(killed)).
+
+%% report Appendix E.18: the bytes the host holds are sent while the far
+%% end takes them: the closer the socket made as it ends waits on the host
+%% as it gives the kernel bytes, and an answer that shows none asks the
+%% host nothing more, so that the closer waits for its bound rather than
+%% runs without end. Against a far end that takes nothing, once the closer
+%% waits on the host, it is sent an answer in its waiter's name; it reads
+%% what the host holds, waits again, and its waiter, still in the host's
+%% send, has been asked nothing. The far end, then let go, takes every byte
+%% and the close, the waiter's own answer coming as the host gives the
+%% kernel bytes. Written with the code
+answer_without_a_step_asks_nothing_test_() ->
+    {timeout, 60, fun answer_without_a_step_asks_nothing/0}.
+
+answer_without_a_step_asks_nothing() ->
+    Self = self(),
+    Size = 4 * 1024 * 1024,
+    {FarEnd, FarPort} = counting_far_end(none, Size),
+    ok = quietly(
+           fun() ->
+               {Socket, _} = held_socket(none, FarPort, Size),
+               SocketPid = ern_rt:process_of(Socket),
+               EntryProcess = self(),
+               _ = ern_rt:spawn(fun() -> EntryProcess ! {answered, close(Socket)} end,
+                                <<"closing">>),
+               ok = ern_waits:ended([SocketPid]),
+               Closer = closer_of(SocketPid),
+               ok = asked_the_host(Closer),
+               Waiter = waiter_of(Closer),
+               ok = ern_waits:returned(Closer, {ern_tcp, held, [gen_tcp, '_']},
+                                       fun() -> Closer ! {sent, Waiter, ok} end),
+               ok = waits_for_its_waiter(Closer),
+               Asked = {erlang:process_info(Waiter, message_queue_len),
+                        in_the_hosts_send(Waiter)},
+               FarEnd ! {go, EntryProcess},
+               Answer = receive {answered, Answered} -> Answered end,
+               Taken = receive {taken, Count} -> Count end,
+               Self ! {asked, {Asked, Answer, Taken, receive {far_closed, Ended} -> Ended end}}
+           end),
+    ?assertEqual({{{message_queue_len, 0}, true}, 'Unit', Size, {error, closed}},
+                 ern_waits:wait(asked)).
 
 %% A far end over TCP, or over TLS with Keys, that takes nothing until it
 %% is told to go and by whom, and then tells that process how many bytes
@@ -4900,12 +4977,12 @@ held_write(Server, {Kind, Past}) ->
 %% reset at the bound comes up to 5 seconds later than over TCP, the host's
 %% ssl first waiting to write the record. Against a far end that takes
 %% nothing, `close` of a socket whose host holds bytes answers once 5
-%% seconds have passed with nothing taken, at the look after them, and over
-%% TLS up to TLS_CLOSE later; the far end, which reads once both have
-%% answered, reads fewer bytes than were written and a reset, and over TLS
-%% no record. The two sockets close side by side. Some 10 seconds. Written
-%% after the code, a regression test: over TLS the close answered up to 10
-%% seconds after the bound
+%% seconds have passed with nothing taken, at the closer's bound, at most
+%% LATE after them, and over TLS up to TLS_CLOSE later; the far end, which
+%% reads once both have answered, reads fewer bytes than were written and a
+%% reset, and over TLS no record. The two sockets close side by side. Some
+%% 10 seconds. Written after the code, a regression test: over TLS the
+%% close answered up to 10 seconds after the bound
 close_at_the_bound_over_tls_test_() ->
     {timeout, 60, fun close_at_the_bound_over_tls/0}.
 
@@ -4937,9 +5014,8 @@ close_at_the_bound_over_tls() ->
                Self ! {closed, Took, Read}
            end),
     {closed, [{tcp, Tcp}, {tls, Tls}], Read} = receive {closed, _, _} = M -> M end,
-    Look = ?LINGER_IDLE + ?LINGER_CHECK + ?LINGER_CHECK,
-    ?assert(Tcp >= ?LINGER_IDLE andalso Tcp < Look),
-    ?assert(Tls >= ?LINGER_IDLE andalso Tls < Look + ?TLS_CLOSE),
+    ?assert(Tcp >= ?LINGER_IDLE andalso Tcp < ?LINGER_IDLE + ?LATE),
+    ?assert(Tls >= ?LINGER_IDLE andalso Tls < ?LINGER_IDLE + ?LATE + ?TLS_CLOSE),
     ?assertEqual([{tcp, true}, {tls, true}],
                  [{Kind, reset_short(Said, Size)} || {Kind, Said} <- Read]).
 
@@ -5088,73 +5164,80 @@ tls_transport_loaded_at_the_start_test() ->
                          [filename:basename(Beam) || Beam <- ern_tree:run_code()])).
 
 %% report Appendix E.18, §12.5: where the table of processes has no room
-%% for the process a socket makes as it ends, the socket closes with a
+%% for a process a socket makes as it ends, the socket closes with a
 %% linger of no time: what the far end has not taken is dropped and the
 %% connection reset, over TCP at once and over TLS up to TLS_CLOSE later,
 %% the host's ssl first waiting to write the record that ends the
-%% connection, and `close` answers then.
+%% connection, and `close` answers then. The test lets each come LATE late.
 %%
-%% A host of the test's own, whose table holds 1024 processes and which runs
-%% processes on one scheduler, runs the program, which fills the table once
-%% its socket's host holds bytes that a far end does not take, and leaves a
-%% process of high priority to take the room the socket's writer leaves as it
-%% ends, before the socket's process of normal priority can run again. The
-%% far end, told to read once the close has answered and the table has room
-%% again, reads fewer bytes than were written and a reset. Some 6 seconds.
-%% Written after the code, which made the close at a full table over TLS wait
-%% up to 10 seconds
+%% A host of the test's own, whose table holds 1024 processes and which
+%% runs processes on one scheduler, runs the program, which fills the table
+%% once its socket's host holds bytes that a far end does not take, and
+%% leaves a process of high priority to take the room left, before a
+%% process of normal priority can run again: the room the socket's writer
+%% leaves as it ends, where the closer is to find none, and else the room
+%% the socket's process leaves as it ends, once it has made the closer,
+%% where the closer's waiter is to find none.
+%%
+%% Each room has a host of its own, so that no process of the host's ssl
+%% that the one's case over TLS ended is still ending, and makes room, as
+%% the other's cases run. The far end, told to read once the close has
+%% answered and the table has room again, reads fewer bytes than were
+%% written and a reset. Some 12 seconds. Written after the code, which made
+%% the close at a full table over TLS wait up to 10 seconds; the waiter's
+%% case with the code
 close_at_a_full_table_test_() ->
     {timeout, 60,
      fun() ->
          #{server := Server} = pki(),
-         Own = [Dir || Dir <- code:get_path(), not lists:prefix(code:root_dir(), Dir)],
-         {ok, Host, _} = peer:start(#{connection => standard_io,
-                                      args => ["+P", "1024", "+S", "1:1", "-kernel",
-                                               "logger_level", "notice"
-                                               | lists:append([["-pz", Dir] || Dir <- Own])]}),
-         try
-             [{tcp, Tcp, 1, TcpRead}, {tls, Tls, 1, TlsRead}] =
-                 peer:call(Host, ?MODULE, closed_at_a_full_table, [Server], 60000),
-             ?assert(Tcp < ?LINGER_CHECK),
-             ?assert(Tls < ?LINGER_CHECK + ?TLS_CLOSE),
-             ?assertEqual([true, true], [reset_short(Read, 1 bsl 22) || Read <- [TcpRead, TlsRead]])
-         after
-             peer:stop(Host)
-         end
+         Closed = lists:append([closed_in_a_host(Server, Room) || Room <- [closer, waiter]]),
+         ?assertMatch([{tcp, closer, _, 1, _}, {tls, closer, _, 1, _},
+                       {tcp, waiter, _, _, _}, {tls, waiter, _, _, _}], Closed),
+         ?assertEqual([], [{Kind, Room, Took} || {Kind, Room, Took, _, _} <- Closed,
+                                                 Took >= ?LATE + case Kind of
+                                                                     tcp -> 0;
+                                                                     tls -> ?TLS_CLOSE
+                                                                 end]),
+         ?assertEqual([true, true, true, true],
+                      [reset_short(Read, 1 bsl 22) || {_, _, _, _, Read} <- Closed])
      end}.
 
+%% closed_at_a_full_table/2 for Room, run in a host of the test's own.
+closed_in_a_host(Server, Room) ->
+    Own = [Dir || Dir <- code:get_path(), not lists:prefix(code:root_dir(), Dir)],
+    {ok, Host, _} = peer:start(#{connection => standard_io,
+                                 args => ["+P", "1024", "+S", "1:1", "-kernel",
+                                          "logger_level", "notice"
+                                          | lists:append([["-pz", Dir] || Dir <- Own])]}),
+    try
+        peer:call(Host, ?MODULE, closed_at_a_full_table, [Server, Room], 60000)
+    after
+        peer:stop(Host)
+    end.
+
 %% The program of close_at_a_full_table_test_, run in its host: over TCP
-%% and over TLS, the milliseconds of the close at the full table, whether
-%% the room the writer left was taken, and what the far end then read.
--spec closed_at_a_full_table({file:filename(), file:filename()}) ->
-          [{tcp | tls, integer(), non_neg_integer(), binary()}].
-closed_at_a_full_table(Server) ->
+%% and over TLS, where Room, the closer or its waiter, finds none, the
+%% milliseconds of the close at the full table, how many processes took the
+%% room left, and what the far end then read.
+-spec closed_at_a_full_table({file:filename(), file:filename()}, closer | waiter) ->
+          [{tcp | tls, closer | waiter, integer(), non_neg_integer(), binary()}].
+closed_at_a_full_table(Server, Room) ->
     {ok, _} = application:ensure_all_started(ssl),
     Self = self(),
     ok = quietly(
            fun() ->
-               Self ! {closed, [closed_at_a_full_table(Server, Kind) || Kind <- [tcp, tls]]}
+               Self ! {closed, [closed_at_a_full_table(Server, Kind, Room) || Kind <- [tcp, tls]]}
            end),
     receive {closed, Closed} -> Closed end.
 
-closed_at_a_full_table(Server, Kind) ->
+closed_at_a_full_table(Server, Kind, Room) ->
     {'Right', Listener} = listener_of(Kind, Server),
     {'Right', Port} = port(Listener),
     FarEnd = python_end(Port, Kind, go, 0),
     {'Right', Socket} = accept(Listener, 5000),
     _ = held_by(Socket, host_socket_of(Kind, Socket, python_connected(FarEnd)), 1 bsl 22),
     Close = ern_named:function('ern@tcp', close),
-    Writer = writer(Socket),
-    Self = self(),
-    Taker = erlang:spawn(fun() ->
-                             _ = process_flag(priority, high),
-                             MonitorRef = erlang:monitor(process, Writer),
-                             Self ! {taking, self()},
-                             receive {'DOWN', MonitorRef, process, Writer, _} -> ok end,
-                             Self ! {taken, self(), filled_table()},
-                             receive after infinity -> ok end
-                         end),
-    receive {taking, Taker} -> ok end,
+    Taker = taker(Room, Socket),
     Filled = filled_table(),
     Start = erlang:monotonic_time(millisecond),
     'Unit' = Close(Socket),
@@ -5163,7 +5246,26 @@ closed_at_a_full_table(Server, Kind) ->
     All = [Taker | Taken ++ Filled],
     [exit(Pid, kill) || Pid <- All],
     ok = ern_waits:ended(All),
-    {Kind, Took, length(Taken), python_go(FarEnd)}.
+    {Kind, Room, Took, length(Taken), python_go(FarEnd)}.
+
+%% A process of high priority that fills the table once the process whose
+%% room Room is to find taken has ended, the socket's writer for the
+%% closer and the socket's process for the waiter, and tells what it made.
+taker(Room, Socket) ->
+    Self = self(),
+    Ending = case Room of
+                 closer -> writer(Socket);
+                 waiter -> ern_rt:process_of(Socket)
+             end,
+    Taker = erlang:spawn(fun() ->
+                             _ = process_flag(priority, high),
+                             MonitorRef = erlang:monitor(process, Ending),
+                             Self ! {taking, self()},
+                             receive {'DOWN', MonitorRef, process, Ending, _} -> ok end,
+                             Self ! {taken, self(), filled_table()},
+                             receive after infinity -> ok end
+                         end),
+    receive {taking, Taker} -> Taker end.
 
 %% Processes that wait for ever, made until the table of processes has no
 %% room for another.
@@ -5601,23 +5703,51 @@ closer_of(SocketPid) ->
                        erlang:process_info(Pid, parent) =:= {parent, SocketPid}],
     Closer.
 
+%% The process a closer made at its first wait, its one child.
+waiter_of(Closer) ->
+    [Waiter] = [Pid || Pid <- erlang:processes(),
+                       erlang:process_info(Pid, parent) =:= {parent, Closer}],
+    Waiter.
+
 %% The closer of SocketPid, which has ended, held still by the host's
-%% suspension as it begins a wait of LONG_WAIT or more: at a look it makes
-%% LONG_WAIT or more after the socket's end, after which it waits as long as
-%% has passed since that end (ern_tcp:lingering/6).
+%% suspension once it waits on the host (asked_the_host/1): its wait
+%% then ends at its bound, seconds away, and not in the millisecond before
+%% a timeout in which the host can lose a process it suspends
+%% (docs/otp_bugs.md, 35).
 held_closer(SocketPid) ->
-    Since = erlang:monotonic_time(millisecond),
     Closer = closer_of(SocketPid),
-    ok = looked_late(Closer, Since),
+    ok = asked_the_host(Closer),
     true = erlang:suspend_process(Closer),
     Closer.
 
-%% Until Closer looks at what the host holds LONG_WAIT or more after Since.
-looked_late(Closer, Since) ->
-    ok = ern_waits:called(Closer, {ern_tcp, lingering, 6}, 1),
-    case erlang:monotonic_time(millisecond) - Since >= ?LONG_WAIT of
-        true -> ok;
-        false -> looked_late(Closer, Since)
+%% Until Closer has asked the host: it waits for its waiter's answer, and
+%% the waiter waits in the host's send, over TLS in ssl's, which the host
+%% answers as it next gives the kernel bytes. The closer's state is read as it runs and the
+%% waiter's as the waiter runs, the closer making the waiter before it
+%% waits.
+asked_the_host(Closer) ->
+    ok = waits_for_its_waiter(Closer),
+    Waiter = waiter_of(Closer),
+    ern_waits:until(Waiter, fun(Status) ->
+                                (Status =:= waiting orelse Status =:= suspended)
+                                    andalso in_the_hosts_send(Waiter)
+                            end).
+
+%% Until Closer waits for its waiter's answer (ern_tcp:waited/4).
+waits_for_its_waiter(Closer) ->
+    ern_waits:until(Closer, fun(Status) ->
+                                Status =:= waiting andalso
+                                    erlang:process_info(Closer, current_function)
+                                        =:= {current_function, {ern_tcp, waited, 4}}
+                            end).
+
+%% Whether a closer's Waiter is in the host's send rather than its own
+%% wait for its closer's ask.
+in_the_hosts_send(Waiter) ->
+    case erlang:process_info(Waiter, current_function) of
+        {current_function, {ern_tcp, waiter, 3}} -> false;
+        {current_function, _} -> true;
+        undefined -> false
     end.
 
 %% Every byte the far end over TLS reads, and how the connection then ends.
