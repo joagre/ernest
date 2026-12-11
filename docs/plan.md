@@ -25,7 +25,8 @@ entry that decided it; how it came to be is the log's.
 **Ernest 0.13.0 is the last release.** The next is 0.14.0, whose milestone below is built
 but for items 254, 257, 263, 264, 266 and 268, so its release comes after them. Once it is out, each application's session writes its tree with
 items 242 to 244, as item 245 wrote Ernest's, and releases on 0.14.0, the same day as Ernest's
-release (the log's *Every Tree Written With Items 242 to 244*). Milestone 0.15.0 follows it. Ernest stays at 0.x, with no promise
+release, by the issue on its tracker and when the user tells it to (the log's *Every Tree
+Written With Items 242 to 244* and *The Applications' Issues for 0.14.0*). Milestone 0.15.0 follows it. Ernest stays at 0.x, with no promise
 of stability, and 1.0 has no date (the log's *Ernest Stays at 0.x*).
 
 ---
@@ -140,20 +141,17 @@ Spin* and *Every Busy Loop Taken Up*).
   Built*).
 
 - **268. Every loop that waits on nothing waits on what it means** (the log's *Every Busy
-  Loop Taken Up*). Every loop in the repository's Erlang and Ernest that waits on nothing or
-  on a time has been read, and so have ernest-httpd's 16 calls of `Test.until`. The
-  proposal is [`proposals/waits/`](proposals/waits/proposal.md). `Test` gains a wait on
-  another process's state, on item 267's mechanism, and a wait on a process's end and its
-  `Down`s. `Test.until` goes. The tests' loops that pass over a signal wait on it, and a
-  test sleeps only where no other way is reasonable (`architecture.md`'s *Waits*). The
-  proposal is read against each owner it touches, the user decides, and its sentences
-  take a cold reading. ernest-httpd's tracker gets an issue as
-  [`clean_room.md`](clean_room.md) says.
+  Loop Taken Up* and *The Waits `Test` Lacks, Decided*). Its proposal,
+  [`proposals/waits/`](proposals/waits/proposal.md), is decided. `Test` gains `reaches`, a
+  wait on the statuses of other processes on item 267's mechanism, and `ends`, a wait on a
+  process's end and the placing of its `Down`s. `Test.until` goes.
 
-  To decide with the user, each with the proposal's recommendation: the two waits and the
-  removal of `Test.until`; whether a socket's closer waits on the host's drain, which
-  changes E.18; and whether the reaper's look and the 7-second wait on the limit of open
-  files stay.
+  The tests' loops that pass over a signal wait on it, and a test sleeps only where no
+  other way is reasonable (`architecture.md`'s *Waits*). A socket's closer waits on the
+  host's drain over TCP, and over TLS where the build shows the runtime's transport gives
+  the signal. The reaper's look and the 7-second wait stay. The sentences of E.24, E.21 and
+  §12.9 take a cold reading before the build. ernest-httpd's issue 2 names its 16 calls of
+  `Test.until` (the log's *The Applications' Issues for 0.14.0*).
 
 - **263. `Regex.replace` takes its text as written** (the log's *`Regex.replace` Takes Its
   Text as Written*). `Regex.replace(text, pattern, to)` takes `to` as written, with no
