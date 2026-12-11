@@ -16,6 +16,7 @@ Since 2026-11-30 the reports go to OTP one a month, so that no burst of them wea
 | 2027-05-28 | 37, `re:run/3` at PCRE2's heap limit |
 | 2027-06-28 | 38, `uri_string:dissect_query/1` on a decoded `&#` |
 | 2027-07-28 | 39, an fd port on a descriptor it cannot read |
+| 2027-08-28 | 40, a send a busy distribution port held is not traced |
 
 ## 1. `erl_child_setup` prints a line when the emulator ends while a port starts
 
@@ -2402,6 +2403,59 @@ no_message_in_5000_ms {connected,<0.10.0>}
 **Expected behavior**
 
 The port exits with the read's error, `{posix, eisdir}` and `{posix, ebadf}`, or sends `eof`, so that the owner learns that no input will come.
+
+**Affected versions**
+
+OTP 29.1.3, erts 17.1.2, on Linux x86_64.
+
+## 40. A send that a busy distribution port suspends is not traced
+
+Not filed. Found on 2026-12-11 by item 268's build (the log's *A Held Process in `Test.reaches`*), and reproduced with OTP alone the same day. Ernest traces no send: the build met it while it looked for a sign that a held sender had run, and found none.
+
+**Title:** A remote send that suspends the sender on a busy distribution port produces no `send` trace event
+
+**Describe the bug**
+
+A process traced with `send` sends 20 messages to a process on another node, with the distribution buffer busy limit at its lowest. All 20 arrive, and the sender is suspended on the busy port 10 times. The trace shows the 10 sends that did not suspend the sender, and nothing of the 10 that did. The same holds for `erlang:trace/3` and for a session of the `trace` module. A tool that traces sends, `dbg` or `recon_trace`, then shows half of what a process sent to a node whose connection is busy.
+
+**To Reproduce**
+
+```sh
+probe='{ok, Peer, Node} = peer:start_link(#{name => peer:random_name(sink)}),
+       Sink = erlang:spawn(Node, fun() -> F = fun F(Got) -> receive
+                                     {report, To} -> To ! {arrived, lists:reverse(Got)};
+                                     {N, _} -> F([N | Got]) end end, F([]) end),
+       erlang:system_monitor(self(), [busy_dist_port]),
+       Big = binary:copy(<<1>>, 600),
+       Sender = spawn(fun() -> receive go -> ok end,
+                               [Sink ! {N, Big} || N <- lists:seq(1, 20)],
+                               receive stop -> ok end end),
+       1 = erlang:trace(Sender, true, [send]),
+       Sender ! go,
+       timer:sleep(1000),
+       Ref = erlang:trace_delivered(Sender),
+       receive {trace_delivered, Sender, Ref} -> ok end,
+       Sink ! {report, self()},
+       Arrived = receive {arrived, A} -> A end,
+       Ms = fun G() -> receive M -> [M | G()] after 0 -> [] end end(),
+       io:format("arrived ~w~ntraced  ~w~nbusy_dist_port ~w~n",
+                 [Arrived, [N || {trace, _, send, {N, _}, _} <- Ms],
+                  length([x || {monitor, _, busy_dist_port, _} <- Ms])]),
+       peer:stop(Peer), halt().'
+erl -noshell -sname origin +zdbbl 1 -eval "$probe"
+```
+
+It prints:
+
+```
+arrived [1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20]
+traced  [1,3,5,7,9,11,13,15,17,19]
+busy_dist_port 10
+```
+
+**Expected behavior**
+
+Each of the 20 sends gives a `send` trace event, whether or not the busy port suspended the sender first.
 
 **Affected versions**
 
