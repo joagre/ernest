@@ -2389,6 +2389,36 @@ member_reached_through_its_namespace_test() ->
     ?assertMatch({_, _}, said_text(<<"user.ern:2:19: `Main.Stack.compare` names a member, which"
                                      " an expression reaches through `compare`\n">>)).
 
+%% report §4.2, §11.5: `Main.Stack.compare`, where the module of the type's
+%% name keeps a `compare` private beside the type's exported member, is
+%% that module's function and refused as private, with its export's help,
+%% read from the module's source and from its compiled form's interface on
+%% the load path alike. A regression test: the module's private function
+%% was taken for the member, refused with the help `write compare(1, 2)`
+private_module_value_beside_member_test() ->
+    Dir = tmp(),
+    write(Dir, "src/main.ern", stack_parent()),
+    write(Dir, "src/main/stack.ern",
+          "fn compare(left : Int, right : Int) : Ordering = Less\n"
+          "\n"
+          "export fn one() : Int = 1\n"),
+    User = "export fn f() : Ordering = Main.Stack.compare(1, 2)\n",
+    write(Dir, "src/user.ern", User),
+    Refused = <<":1:28: Main.Stack.compare is a function Main.Stack keeps private\n"
+                "1 | export fn f() : Ordering = Main.Stack.compare(1, 2)\n"
+                "  |                            ^^^^^^^^^^^^^^^^^^\n"
+                "  | = help: `export fn compare` in Main.Stack exports it\n">>,
+    ?assertEqual(1, build_err(["--build-root", Dir ++ "/build", Dir ++ "/src"])),
+    ?assertMatch({_, _}, said_text(<<"user.ern", Refused/binary>>)),
+    ok = file:delete(Dir ++ "/src/user.ern"),
+    ?assertEqual(0, ern(["build", "--build-root", Dir ++ "/build", Dir ++ "/src"])),
+    Alone = tmp(),
+    write(Alone, "src/other.ern", User),
+    ?assertEqual(1, build_err(["--source-root", Alone ++ "/src", "--build-root",
+                               Alone ++ "/build", "--load-path", Dir ++ "/build",
+                               Alone ++ "/src/other.ern"])),
+    ?assertMatch({_, _}, said_text(<<"other.ern", Refused/binary>>)).
+
 %% report §4.2: a module calls the module of its own type's name by the
 %% qualified name the two share, `Window.open` in `epx.ern` beside its
 %% private type `Window`, which has no member `open`. A regression test,

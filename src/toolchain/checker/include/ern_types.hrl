@@ -73,7 +73,7 @@
 %% before the enclosing definition ends: the member at the type, and what
 %% needs it, for the error that names it (report §11.5); parameters: the
 %% parameters of the lambdas in scope at the use, the nearest lambda's
-%% first, each its pattern and its type, {Pattern, Type}, of which the help
+%% first, each its #param{} and its type, {Param, Type}, of which the help
 %% of a variable no requirement can name writes the first whose type holds
 %% it (report §4.9)
 

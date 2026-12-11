@@ -5,8 +5,9 @@
 
 -export([new/0, fresh/1, fresh/2, fresh_named/2, annotation_name/2, restrictions/2,
          add_restriction/3, is_marked_in_value_position/2, settled_none/2, is_unknown/2,
-         unknown_marked/2, unfixed/2, is_enclosing/2, enter/1, leave/1, resolve/2, substitute/2,
-         unify/3, free_variables/2, monomorphic/1, generalize/2, generalize/3, instantiate/2,
+         unknown_marked/2, unfixed/2, is_enclosing/2, is_enclosing/3, level/1, enter/1, leave/1,
+         resolve/2, substitute/2, unify/3, free_variables/2, monomorphic/1, generalize/2,
+         generalize/3, instantiate/2,
          instance/2, unknown_instance/2, value_positions_marked/2, replace_variables/2,
          mismatch_pair/3, format/2, format_annotation/2, format_pair/4, format_pair/5,
          instance_names/3, named_as_declared/2, value_variables/2, equality_variables/2,
@@ -177,8 +178,19 @@ unfixed(Type, #type_state{level = Level, variables = Variables} = TypeState) ->
 %% level or tied to one of its variables since, a variable its annotation
 %% names among them.
 -spec is_enclosing(id(), type_state()) -> boolean().
-is_enclosing(Id, #type_state{level = Level, variables = Variables}) ->
+is_enclosing(Id, #type_state{level = Level} = TypeState) ->
+    is_enclosing(Id, Level, TypeState).
+
+%% The same, of the definition whose level is Level (level/1), the current
+%% level or one around it.
+-spec is_enclosing(id(), non_neg_integer(), type_state()) -> boolean().
+is_enclosing(Id, Level, #type_state{variables = Variables}) ->
     (maps:get(Id, Variables))#type_variable.level < Level.
+
+%% The current level, at which the definition being inferred makes its
+%% variables (report §3.9).
+-spec level(type_state()) -> non_neg_integer().
+level(#type_state{level = Level}) -> Level.
 
 -spec enter(type_state()) -> type_state().
 enter(#type_state{level = Level} = TypeState) -> TypeState#type_state{level = Level + 1}.
@@ -616,13 +628,36 @@ format(Type, TypeState) ->
 %% Report §11.5: a type as a help writes it in an annotation, as code
 %% (as_code/1), each variable left in it, which the writer chooses, written
 %% `...`, a process-only effect variable among them:
-%% `Address(Optional(...))`, `() -> Unit receiving ...`.
+%% `Address(Optional(...))`, `() -> Unit receiving ...`. Report §4.9: a
+%% function type's effect that is a variable not process-only is left out,
+%% with its `receiving`: `() -> List(...)`.
 -spec format_annotation(type() | none, type_state()) -> string().
 format_annotation(Type, TypeState) ->
-    Substituted = substitute(Type, TypeState),
+    Closed = closed_effects(substitute(Type, TypeState), TypeState),
     Chosen = maps:from_list([{Id, {tcon, ['...'], []}}
-                             || Id <- free_variables(Substituted, TypeState)]),
-    format(replace_variables(Substituted, Chosen), as_code(TypeState)).
+                             || Id <- free_variables(Closed, TypeState)]),
+    format(replace_variables(Closed, Chosen), as_code(TypeState)).
+
+%% A substituted type with each function type's effect that is a variable
+%% not process-only none.
+closed_effects({tfn, Params, Effect, Result}, TypeState) ->
+    Closed = case Effect of
+                 {tvar, Id} ->
+                     case lists:member(process_only, restrictions(Id, TypeState)) of
+                         true -> Effect;
+                         false -> none
+                     end;
+                 _ ->
+                     closed_effects(Effect, TypeState)
+             end,
+    {tfn, [closed_effects(Param, TypeState) || Param <- Params], Closed,
+     closed_effects(Result, TypeState)};
+closed_effects({tcon, QualifiedName, Args}, TypeState) ->
+    {tcon, QualifiedName, [closed_effects(Arg, TypeState) || Arg <- Args]};
+closed_effects({ttuple, Elements}, TypeState) ->
+    {ttuple, [closed_effects(Element, TypeState) || Element <- Elements]};
+closed_effects(Type, _TypeState) ->
+    Type.
 
 %% Report §11.5: two types a message prints together, an expected one and
 %% one found, named as one, so that a variable has one name in both and

@@ -73,6 +73,10 @@ What changed:
 - A fill's namespace resolved where every field is given beside it, so that `..Nope` is refused as a module found nowhere and `..Main.Rank` in `main.ern` as the module's own type written qualified, and at the prompt a module not loaded with the help ``:load Geo puts it in scope``: §4.2, §5.6.
 - `ern test` writing its count and running its doc examples where a fault an initializer's wrap leaves stands in its entry process as the tests end, the fault counted outside a case, where it ended at the fault's line: §11.2.
 - A session's own process told to no subscriber of faults, and its `Os.exit` faulting on a node the session is attached to, where it ended the shell there: §11.2, Appendix E.21, E.23.
+- A private `compare` or `negate` of the module of a type's name, named qualified beside the type's exported member, refused as private, `Main.Stack.compare is a function Main.Stack keeps private`, where it was refused as naming the member: §4.2, §11.5.
+- A member declared at arguments of its own, supplied at a type that holds a signature's variable, refused at the call or at the field of a `derives compare`, `total needs Vec(b).+ : (Vec(b), Vec(b)) -> Vec(b), and the member's type is (Vec(Int), Vec(Int)) -> Vec(Int)`, where the whole declaration was refused as `type variable b in the annotation is used as Int`: §3.5, §4.9.
+- Four helps made true: a top-level `let` whose annotation writes the variable left told ``write a type in place of a, `let b : #(Int, (...) -> ...) = ...` ``, a lambda's parameter annotated with the variable told ``declare a `fn` with `needs b.compare` ``, a local `fn` told to annotate its signature only where no name around it holds the variable, and a help's form leaving out an effect variable that is not process-only with its `receiving`, `` `g : () -> List(...)` ``: §4.6, §4.9.
+- Inside a type's own module, a `toString` declared after its use giving the helps one declared before gives, ``write `toString(m)` ``: §11.5.
 
 ### The library
 

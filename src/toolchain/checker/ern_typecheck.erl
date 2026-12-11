@@ -110,8 +110,8 @@
               generalizing = false, provided = [], inferring = [], requirement = [], failed = [],
               unconstructed = [], signature = [], definition, private_types = #{},
               private_values = #{}, back_end = #{}, foreign = #{}, uses = #{}, binder = none,
-              definition_type, shortest = [], parameters = #{}, let_locals = #{},
-              lambda_parameters = [], function, exported = [],
+              definition_type, definition_level, shortest = [], parameters = #{},
+              let_locals = #{}, lambda_parameters = [], function, exported = [],
               declared_params = #{}, local_fn_params = #{}, place = none, generalized = #{},
               aliases = #{}, local_aliases = #{}, alias_bodies = #{}, private_names = #{},
               modules = []}).
@@ -158,11 +158,11 @@
 %% told from one of them (report §4.8)
 %%
 %% lambda_parameters: the parameters of the lambdas the expression being
-%% checked stands in, the nearest lambda's first, each its pattern, its
-%% type and the schemes its names were bound at, {Pattern, Type, Binders};
-%% while a use's requirement is supplied, the pattern and the type of each
+%% checked stands in, the nearest lambda's first, each its #param{}, its
+%% type and the schemes its names were bound at, {Param, Type, Binders};
+%% while a use's requirement is supplied, the #param{} and the type of each
 %% in scope at the use, which its #pending_member{} carries (supplied/2,
-%% open_help/3, report §4.9)
+%% open_help/4, report §4.9)
 %%
 %% function: the function the body being checked stands in, as a message
 %% names it: a `fn`'s name, the local a lambda is bound to, or `the lambda`
@@ -172,9 +172,11 @@
 %%
 %% definition_type: the type of the definition whose uses post_checks/3
 %% supplies, once it is inferred, whose variables are those a signature
-%% could name, which a requirement's error reads (open_help/3); while a
+%% could name, which a requirement's error reads (open_help/4); while a
 %% `fn`'s body is inferred, the `fn`'s, under which a lambda a block's
-%% `let` binds, which has no signature, is supplied (let_binding/2)
+%% `let` binds, which has no signature, is supplied (let_binding/2);
+%% definition_level: that definition's level (ern_types:level/1), against
+%% which a variable a name around it holds is told from its own
 %% binder: the local or the top-level `let` an initializer is checked for,
 %% with the initializer's span, or none: a fill that is the whole
 %% initializer asks for that name's annotation (filled/7, report §5.6)
@@ -213,9 +215,9 @@
                 #env.mailboxes, #env.receives, #env.annotation_variables, #env.rigid,
                 #env.effect_origin, #env.declared_none, #env.receiving_use, #env.inferring,
                 #env.requirement, #env.signature, #env.definition, #env.binder,
-                #env.generalizing, #env.definition_type, #env.parameters, #env.let_locals,
-                #env.lambda_parameters, #env.function, #env.local_fn_params, #env.place,
-                #env.generalized]).
+                #env.generalizing, #env.definition_type, #env.definition_level,
+                #env.parameters, #env.let_locals, #env.lambda_parameters, #env.function,
+                #env.local_fn_params, #env.place, #env.generalized]).
 
 %% What fixes the mailbox where an expression stands, which an effect error
 %% names (report §11.5): what receives nothing or has the mailbox, "f",
@@ -2542,12 +2544,12 @@ with_requirement(Scheme, #scheme{requirement = Requirement}, TypeState) ->
 
 %% Report §3.9, §4.6: a definition's scheme, generalized over its free
 %% variables, except a top-level let whose initializer is no value, which
-%% has the type its call gives (call_scheme/4).
-generalized(#let_declaration{span = Span, name = Name, body = Body}, Variable,
-            #env{type_state = TypeState} = Env) ->
+%% has the type its call gives (call_scheme/5).
+generalized(#let_declaration{span = Span, name = Name, annotation = Annotation, body = Body},
+            Variable, #env{type_state = TypeState} = Env) ->
     case is_value_form(Body) of
         true -> ern_types:generalize(Variable, TypeState);
-        false -> call_scheme(Span, Name, Variable, Env)
+        false -> call_scheme(Span, Name, Annotation, Variable, Env)
     end;
 generalized(_, Variable, #env{type_state = TypeState}) ->
     ern_types:generalize(Variable, TypeState).
@@ -2559,8 +2561,9 @@ generalized(_, Variable, #env{type_state = TypeState}) ->
 %% variable: an effect variable that stands in no value position and is
 %% not process-only is none as a function type's effect and Never as a
 %% type argument (settled_call_type/2), a spawned function's unfixed
-%% mailbox type is Never (§6.2), and any other is a type error.
-call_scheme(Span, Name, Variable, #env{type_state = TypeState} = Env) ->
+%% mailbox type is Never (§6.2), and any other is a type error, whose help
+%% writes the binding's annotation, Annotation where it has one.
+call_scheme(Span, Name, Annotation, Variable, #env{type_state = TypeState} = Env) ->
     case ern_types:free_variables(Variable, TypeState) =:= [] orelse non_data(Variable, Env) of
         true ->
             {ern_types:monomorphic(ern_types:substitute(Variable, TypeState)), TypeState};
@@ -2581,9 +2584,32 @@ call_scheme(Span, Name, Variable, #env{type_state = TypeState} = Env) ->
                                ++ ern_types:format(Variable, TypeState1) ++ ", is not determined,"
                                " and a top-level `let` whose initializer is no value is not"
                                " generalized where its type holds " ++ Held, [],
-                         "annotate it, `let " ++ Text ++ " : "
-                         ++ ern_types:format_annotation(Variable, TypeState1) ++ " = ...`")
+                         undetermined_let_help(Text, Annotation, Variable, TypeState1))
             end
+    end.
+
+%% Report §4.6: the help of a top-level `let` whose type is not
+%% determined writes its annotation, and where the annotation the binding
+%% has writes a variable left, it asks for a type in that variable's
+%% place, the first that the type holds.
+undetermined_let_help(Text, Annotation, Variable, TypeState) ->
+    Form = "`let " ++ Text ++ " : " ++ ern_types:format_annotation(Variable, TypeState)
+        ++ " = ...`",
+    Left = [Name || Id <- ern_types:free_variables(Variable, TypeState),
+                    {ok, Name} <- [ern_types:annotation_name({tvar, Id}, TypeState)],
+                    writes_variable(Annotation, {tvar, Id}, TypeState)],
+    case Left of
+        [] -> "annotate it, " ++ Form;
+        [First | _] -> "write a type in place of " ++ atom_to_list(First) ++ ", " ++ Form
+    end.
+
+%% Report §4.6, §4.9: whether the annotation Annotation writes the type
+%% variable Variable, by the name it was written with.
+writes_variable(Annotation, Variable, TypeState) ->
+    case ern_types:annotation_name(Variable, TypeState) of
+        {ok, Name} -> lists:member(Name, [Written || #t_var{name = Written}
+                                                         <- variable_nodes(Annotation)]);
+        none -> false
     end.
 
 %% Report §4.6, §3.9: the type state with the type a call gives a top-level
@@ -3182,7 +3208,8 @@ check_value(#fn_declaration{span = Span, params = Params, result_type = ResultAn
                                              ++ Env#env.requirement,
                                signature = Signature ++ Env#env.signature,
                                definition = {fn, Name}, function = Name,
-                               definition_type = FunctionType}),
+                               definition_type = FunctionType,
+                               definition_level = ern_types:level(TypeState1)}),
     early_compare_shape(Declaration, ResultAnnotation, FunctionType, Env3),
     {TypedBody, Env4} = checked_body(Body, ResultAnnotation, ResultType, {Name, Placeholder},
                                      Env3),
@@ -3564,13 +3591,13 @@ post_checks(Declaration,
             Env) ->
     %% report §11.5: its messages print under the names its annotations
     %% write, as its inference's did
-    Solved = solve_deferred(Env#env{effect = Effect, effect_origin = Origin, pending = Pending,
-                                    deferred = Deferred, standing = Standing,
-                                    mailboxes = Mailboxes, receives = Receives,
-                                    requirement = Requirement, signature = Signature,
-                                    definition = Definition,
-                                    type_state = ern_types:with_in_scope(Rigid,
-                                                                         Env#env.type_state)}),
+    Solved = solve_deferred(with_rigid(Rigid,
+                                       Env#env{effect = Effect, effect_origin = Origin,
+                                               pending = Pending, deferred = Deferred,
+                                               standing = Standing, mailboxes = Mailboxes,
+                                               receives = Receives, requirement = Requirement,
+                                               signature = Signature,
+                                               definition = Definition})),
     %% report §4.5: what a call left free is read as the body left it,
     %% before §6.2 makes a mailbox type nothing fixed Never
     read_standing(Type, Solved),
@@ -3581,7 +3608,9 @@ post_checks(Declaration,
     Env1 = unfixed_mailboxes(Type, Solved),
     %% report §4.9: what each use of a requirement is supplied with, read
     %% now that the definition's types are known
-    {Supplied, Env2} = supplied(Declaration, Env1#env{definition_type = Type}),
+    {Supplied, Env2} = supplied(Declaration,
+                                Env1#env{definition_type = Type,
+                                         definition_level = ern_types:level(Env1#env.type_state)}),
     TypedBody = body(Supplied),
     rigid_annotation_variables(Span, Rigid, Env2),
     ern_scope:check_order(TypedBody),
@@ -3599,7 +3628,8 @@ post_checks(Declaration,
                                    requirement = Env#env.requirement,
                                    signature = Env#env.signature,
                                    definition = Env#env.definition,
-                                   definition_type = Env#env.definition_type})}.
+                                   definition_type = Env#env.definition_type,
+                                   definition_level = Env#env.definition_level})}.
 
 %% Report §6.2, §3.11, Appendix E.21: as a definition of type Type ends,
 %% each mailbox type its spawns', computes' and runs' functions were given
@@ -4407,12 +4437,12 @@ operator_member(Span, Operator, OperandType, Env) ->
             undefined
     end.
 
-%% Report §4.9: the pattern and the type of each parameter of the lambdas
+%% Report §4.9: the #param{} and the type of each parameter of the lambdas
 %% around a use that a name it binds still stands for there, the nearest
 %% lambda's first, which the definition's end no longer holds.
 in_scope_parameters(#env{lambda_parameters = Parameters, locals = Locals}) ->
     InScope = fun({Name, Scheme}) -> maps:get(Name, Locals, undefined) =:= Scheme end,
-    [{Pattern, Type} || {Pattern, Type, Binders} <- Parameters, lists:any(InScope, Binders)].
+    [{Param, Type} || {Param, Type, Binders} <- Parameters, lists:any(InScope, Binders)].
 
 %%
 %% Holes (report §2.5)
@@ -5481,7 +5511,7 @@ known_member(Span, QualifiedName, Type, Member, Need, Outer, Env) ->
             no_member(Span, Type, Member, Need, Outer, Env1);
         {Scheme, Env1} ->
             {Requirement, TypeState} = member_at(Span, Scheme, Type, Member, Need,
-                                                 Env1#env.type_state),
+                                                 Env1#env.rigid, Env1#env.type_state),
             Outer1 = case Outer of
                          undefined -> {Type, Member};
                          _ -> Outer
@@ -5500,14 +5530,22 @@ known_member(Span, QualifiedName, Type, Member, Need, Outer, Env) ->
 
 %% The member's instance at the type, and its requirement there: its
 %% operands are the type, and where it supplies a requirement its result
-%% is too.
-member_at(Span, Scheme, Type, Member, Need, TypeState) ->
+%% is too. Report §4.9, §3.5: a member whose own type fixes a variable of
+%% the annotations in scope, Rigid, which stands for every type, does not
+%% fit, and is refused where it is needed.
+member_at(Span, Scheme, Type, Member, Need, Rigid, TypeState) ->
     {Instance, Requirement, TypeState1} = ern_types:instance(Scheme, TypeState),
     {Operands, Result, TypeState2} = operands(Member, Type, TypeState1),
     Shape = member_shape_at(Member, Type),
+    Misfit = fun() -> misfit(Span, Type, Member, Shape, Instance, Need, TypeState2) end,
     Fitted = case ern_types:unify(Operands, Instance, TypeState2) of
-                 {ok, Unified} -> Unified;
-                 {error, _} -> misfit(Span, Type, Member, Shape, Instance, Need, TypeState2)
+                 {ok, Unified} ->
+                     case rigid_kept(Rigid, TypeState2) andalso not rigid_kept(Rigid, Unified) of
+                         true -> Misfit();
+                         false -> Unified
+                     end;
+                 {error, _} ->
+                     Misfit()
              end,
     case {element(1, Need), Member} of
         {operator, _} -> {Requirement, Fitted};
@@ -5652,7 +5690,7 @@ not_in_force(Span, Variable, Member, Need, Outer, #env{type_state = TypeState} =
                          "apply it at a known type, or declare a `fn` with the requirement");
                 _ ->
                     fail(Span, needer_text(Need) ++ " needs " ++ Wanted ++ ", " ++ At, [],
-                         open_help(Variable, Outer, Env))
+                         open_help(Variable, Wanted, Outer, Env))
             end
     end.
 
@@ -5694,22 +5732,30 @@ holder_text(Variable, Need, Outer, TypeState) ->
     end.
 
 %% Report §11.5, §4.9: the help for a type variable no requirement names,
-%% by what holds it: the definition's type, a type variable a signature
-%% could name, which takes the requirement there; a lambda's parameter in
-%% scope at the use, the nearest lambda's first, which an annotation of the
-%% parameter fixes; or else a type nothing fixes, which an annotation where
-%% the value is bound fixes. Each form writes the type's open parts `...`.
-open_help(Variable, Outer, #env{definition_type = DefinitionType, lambda_parameters = Parameters,
-                                type_state = TypeState} = Env) ->
+%% Wanted the requirement it needs, by what holds it: the type of the
+%% nearest enclosing `fn`, and no type around it, a type variable its
+%% signature could name, which takes the requirement there; a lambda's
+%% parameter in scope at the use, the nearest lambda's first, which an
+%% annotation of the parameter fixes, or, where that annotation writes the
+%% variable, which a `fn` declared with the requirement keeps generic; or
+%% else a type nothing fixes, which an annotation where the value is bound
+%% fixes. Each form writes the type's open parts `...`.
+open_help(Variable, Wanted, Outer,
+          #env{definition_type = DefinitionType, definition_level = DefinitionLevel,
+               lambda_parameters = Parameters, type_state = TypeState} = Env) ->
     {tvar, Id} = ern_types:resolve(Variable, TypeState),
     Holds = fun(Type) -> lists:member(Id, ern_types:free_variables(Type, TypeState)) end,
-    Held = DefinitionType =/= undefined andalso Holds(DefinitionType),
+    Held = DefinitionType =/= undefined andalso Holds(DefinitionType)
+        andalso not ern_types:is_enclosing(Id, DefinitionLevel, TypeState),
     case {Held, [Parameter || {_, Type} = Parameter <- Parameters, Holds(Type)], Outer} of
         {true, _, _} ->
             "annotate it with a type variable of " ++ declaration_text(Env)
                 ++ "'s signature, and add the requirement there";
-        {false, [{Pattern, Type} | _], _} ->
-            parameter_help(Pattern, ern_types:format_annotation(Type, TypeState));
+        {false, [{#param{pattern = Pattern, annotation = Annotation}, Type} | _], _} ->
+            case writes_variable(Annotation, Variable, TypeState) of
+                true -> "declare a `fn` with `needs " ++ Wanted ++ "`";
+                false -> parameter_help(Pattern, ern_types:format_annotation(Type, TypeState))
+            end;
         {false, [], undefined} ->
             "annotate the value where it is bound";
         {false, [], {OuterType, _}} ->
@@ -6457,9 +6503,10 @@ lambda(#e_lambda{span = LambdaSpan, params = Params, result_type = ResultAnnotat
                end,
     %% report §4.9: a parameter the help of a variable no requirement can
     %% name may name, the nearest lambda's first
-    Parameters = [{Pattern, ParamType,
+    Parameters = [{Param, ParamType,
                    [{Name, maps:get(Name, Env1#env.locals)} || Name <- binder_names(Pattern)]}
-                  || {#param{pattern = Pattern}, ParamType} <- lists:zip(Params, ParamTypes)],
+                  || {#param{pattern = Pattern} = Param, ParamType}
+                         <- lists:zip(Params, ParamTypes)],
     Env2 = with_rigid(New ++ Env1#env.rigid,
                       Env1#env{type_state = ern_types:value_positions_marked(Type, TypeState),
                                effect = EffectType, standing = [],
@@ -6743,13 +6790,16 @@ to_string_help(Expr, Expected, Actual, #env{type_state = TypeState} = Env) ->
 %% Report §11.5: `T.toString`, T the resolved type Found's own module,
 %% `Int` for Int and `Uri` for `Uri.Reference`, where it takes Found and
 %% answers a String, written in its shortest form where the error stands;
-%% undefined where there is none.
-to_string_call({tcon, QualifiedName, _} = Found,
-               #env{type_state = TypeState, globals = Globals} = Env) ->
+%% undefined where there is none. The module's own `toString`, declared
+%% after the use, is checked for it as a member is (member_scheme/3), and
+%% what that check finds is left to its own place, where it is checked
+%% again.
+to_string_call({tcon, QualifiedName, _} = Found, Env) ->
     Module = case QualifiedName of
                  [_] -> QualifiedName;
                  _ -> lists:droplast(QualifiedName)
              end,
+    #env{type_state = TypeState, globals = Globals} = demand(Module ++ [toString], Env),
     Scheme = maps:get(Module ++ [toString], Globals, undefined),
     case Scheme =/= undefined andalso is_to_string(Scheme, Found, TypeState) of
         true -> ern_namespace:text(code_name("name", Module, toString, Env));
@@ -9393,7 +9443,8 @@ written_member(_, _) ->
 
 %% Report §4.2, §4.5: whether Namespace.Name names a member, `Prelude.`
 %% before it or not, where it names no value: a value of the module its
-%% namespace names, `M.Stack.compare` of the module M.Stack, and the
+%% namespace names, `M.Stack.compare` of the module M.Stack, one it keeps
+%% private among them, which is refused as private (§11.5), and the
 %% module's own, `Int.compare` in an int.ern that declares a `compare`,
 %% are that value. A member is one the module or the session declares,
 %% `Stack.compare` and `M.Stack.compare` in M, `Int.compare` in int.ern;
@@ -9407,9 +9458,10 @@ is_member_name([], _Name, _Env) ->
 is_member_name(['Prelude' | [_ | _] = Namespace], Name, Env) ->
     is_member_name(Namespace, Name, Env);
 is_member_name(Namespace, Name, #env{namespace = OwnNamespace, local_values = LocalValues,
-                                     globals = Globals} = Env) ->
+                                     globals = Globals, private_values = PrivateValues} = Env) ->
     MemberOf = lists:last(Namespace),
     IsValue = is_map_key(Namespace ++ [Name], Globals)
+        orelse is_map_key(Namespace ++ [Name], PrivateValues)
         orelse (Namespace =:= OwnNamespace andalso is_map_key(Name, LocalValues)),
     IsOwn = (Namespace =:= [MemberOf] orelse is_own_type_namespace(Namespace, OwnNamespace))
         andalso (is_map_key({MemberOf, Name}, LocalValues)

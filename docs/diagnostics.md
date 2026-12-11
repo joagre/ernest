@@ -3886,6 +3886,24 @@ example.ern:10:5: total needs Vec(Float).+ : (Vec(Float), Vec(Float)) -> Vec(Flo
    |     ^^^^^
 ```
 
+### A derived compare at a field the member's own does not fit (§3.5, §4.9)
+
+```ernest-rejected
+type Vec(a) = Vec(List(a))
+
+fn Vec.compare(left : Vec(Int), right : Vec(Int)) : Ordering = Equal
+
+type Pair(a) = Pair(first : Vec(a)) derives compare
+```
+
+```console
+$ ern build example.ern
+example.ern:5:29: compare needs Vec(a).compare : (Vec(a), Vec(a)) -> Ordering, and the member's type is (Vec(Int), Vec(Int)) -> Ordering
+4 |
+5 | type Pair(a) = Pair(first : Vec(a)) derives compare
+  |                             ^^^^^^
+```
+
 ### A requirement that names no member (§4.9)
 
 ```ernest-rejected

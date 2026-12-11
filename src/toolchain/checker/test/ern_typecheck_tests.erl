@@ -5008,6 +5008,24 @@ call_holding_no_data_not_generalized_test() ->
                          "foreign fn wrapped() : Wrap(Wrap(Address(a))) = \"m:wrapped/0\"\n"
                          "let doubly = wrapped()")).
 
+%% report §4.6: where the binding's annotation writes a variable the type
+%% leaves, the help asks for a type in its place, the first the type holds,
+%% the report's example among them; an annotation that writes none, or no
+%% annotation, is asked for. A regression test: the help asked for the
+%% annotation the binding had
+annotated_let_not_generalized_test() ->
+    Refused = "the type of b, #(Int, (a) -> a), is not determined, and a top-level `let`"
+              " whose initializer is no value is not generalized where its type holds a"
+              " function",
+    ?assertEqual({Refused, "write a type in place of a, `let b : #(Int, (...) -> ...) = ...`"},
+                 refusal_and_help("let b : #(Int, (a) -> a) = #(2 * 60, fn(x) = x)")),
+    ?assertEqual({Refused, "annotate it, `let b : #(Int, (...) -> ...) = ...`"},
+                 refusal_and_help("let b = #(2 * 60, fn(x) = x)")),
+    ?assertEqual("write a type in place of c, `let p : #((...) -> ..., (...) -> ...) = ...`",
+                 element(2, refusal_and_help("fn make() = fn(x) = x\n"
+                                             "let p : #((c) -> c, (d) -> d) ="
+                                             " #(make(), make())"))).
+
 %% report §4.6: a call's binding whose type holds none of the four is
 %% generalized, and is used at two types in its module: a list a foreign
 %% function answers, a declared type over data, and a recursive one, whose
@@ -6259,9 +6277,10 @@ lambda_let_resolves_before_it_generalizes_test() ->
 %% fill; the lambda in parentheses; at a diagonal, which carries the
 %% member's equality; and nested in a lambda, a local fn or a top-level
 %% `let`. A variable a lambda's annotation names is still every type
-%% there. A regression test: each built and faulted, the requirement
-%% supplied at the enclosing definition's end, after the lambda was
-%% generalized over the argument
+%% there, and a member that fixes it is refused at its use (§4.9). A
+%% regression test: each built and faulted, the requirement supplied at the
+%% enclosing definition's end, after the lambda was generalized over the
+%% argument
 lambda_let_supplies_before_it_generalizes_test() ->
     Called = fun(Statement) ->
                  ?assertEqual("the argument does not fit mk: expected Int, found String",
@@ -6288,7 +6307,8 @@ lambda_let_supplies_before_it_generalizes_test() ->
                          "        let v = Vec([x]); let s = List.sort([v, v]); v\n"
                          "    });\n"
                          "    mk\n}\n", f)),
-    Rigid = "type variable b in the annotation is used as Int",
+    Rigid = "List.sort needs Vec(b).compare : (Vec(b), Vec(b)) -> Ordering, and the member's"
+            " type is (Vec(Int), Vec(Int)) -> Ordering",
     ?assertEqual(Rigid, refusal(?VEC ++ "fn f() : Vec(String) = {\n"
                                 "    let mk : (b) -> Vec(b) ="
                                 " fn(x) = { let v = Vec([x]); let s = List.sort([v, v]); v };\n"
@@ -8247,6 +8267,85 @@ lambda_parameter_help_test() ->
                  ern_typecheck:check(['$Input1'], [Input#fn_declaration{name = '$input'}], [],
                                      #{}, ern_typecheck:prelude_env())).
 
+%% report §4.9, §11.5: where the annotation of the lambda's parameter the
+%% help names writes the variable, the help declares a `fn` with the
+%% requirement, which keeps the program generic; a regression test: it
+%% asked for the parameter's annotation, which it had
+annotated_lambda_parameter_help_test() ->
+    ?assertEqual({"OrderedSet.fromList needs b.compare, at the b of List(b), a type variable no"
+                  " requirement can name",
+                  "declare a `fn` with `needs b.compare`"},
+                 refusal_and_help("fn f() : Unit = {\n"
+                                  "    let build = fn(xs : List(b)) = OrderedSet.fromList(xs);\n"
+                                  "    let _ = build([1, 2]);\n"
+                                  "    Unit\n}")),
+    ?assertEqual(ok, ok("fn f() : Unit = {\n"
+                        "    fn build(xs : List(b)) : OrderedSet.Set(b) needs b.compare ="
+                        " OrderedSet.fromList(xs);\n"
+                        "    let _ = build([1, 2]);\n"
+                        "    Unit\n}")).
+
+%% report §4.9, Appendix E.1: a help's form leaves out a function type's
+%% effect variable that is not process-only, with its `receiving`: a
+%% parameter's form and `Io.show`'s `let value` form; a process-only one
+%% keeps `receiving ...` (not_generalized_effect_variable_is_none_test). A
+%% regression test: each wrote `receiving ...`, where the form without it
+%% builds
+open_effect_left_out_of_form_test() ->
+    ?assertEqual({"OrderedSet.fromList needs a.compare, at the a of List(a), a type variable no"
+                  " requirement can name",
+                  "annotate the parameter, `g : () -> List(...)`"},
+                 refusal_and_help("fn f() : Unit = {\n"
+                                  "    let build = fn(g) = OrderedSet.fromList(g());\n"
+                                  "    let _ = build(fn() = [1, 2]);\n"
+                                  "    Unit\n}")),
+    ?assertEqual(ok, ok("fn f() : Unit = {\n"
+                        "    let build = fn(g : () -> List(Int)) = OrderedSet.fromList(g());\n"
+                        "    let _ = build(fn() = [1, 2]);\n"
+                        "    Unit\n}")),
+    ?assertEqual("bind the value with an annotation, `let value : #(..., () -> ...) = ...`, and"
+                 " show that; at a type variable of the signature, a requirement `needs a.show`"
+                 " lets it write the value",
+                 element(2, refusal_and_help("fn f() : Unit = {\n"
+                                             "    let s = fn(g) = Io.show(#(g(), g));\n"
+                                             "    Io.println(s(fn() = 1))\n}"))).
+
+%% report §4.9, §11.5: the help that annotates with a type variable of the
+%% nearest enclosing `fn`'s signature is given only where no type around
+%% that `fn` holds the variable, which its signature could not name: a
+%% lambda's parameter that holds it is named, and a top-level `fn`'s
+%% parameter that holds it leaves the value to annotate where it is bound;
+%% where the `fn` is the one whose parameter holds it, the help stands. A
+%% regression test: a local `fn` was told to annotate its signature
+local_fn_signature_help_test() ->
+    Line = "OrderedSet.fromList needs a.compare, at the a of List(a), a type variable no"
+           " requirement can name",
+    ?assertEqual({Line, "annotate the parameter, `xs : List(...)`"},
+                 refusal_and_help("fn f() : Unit = {\n"
+                                  "    let build = fn(xs) = {\n"
+                                  "        fn g() = OrderedSet.fromList(xs);\n"
+                                  "        g()\n"
+                                  "    };\n"
+                                  "    let _ = build([1, 2]);\n"
+                                  "    Unit\n}")),
+    ?assertEqual({Line, "annotate the value where it is bound"},
+                 refusal_and_help("fn top(xs) = {\n"
+                                  "    fn g() = OrderedSet.fromList(xs);\n"
+                                  "    g()\n}")),
+    ?assertEqual({Line, "annotate it with a type variable of top's signature, and add the"
+                        " requirement there"},
+                 refusal_and_help("fn top(xs) = {\n"
+                                  "    let build = fn() = OrderedSet.fromList(xs);\n"
+                                  "    build()\n}")),
+    ?assertEqual({Line, "annotate it with a type variable of g's signature, and add the"
+                        " requirement there"},
+                 refusal_and_help("fn top() = {\n"
+                                  "    fn g(ys) = {\n"
+                                  "        let build = fn() = OrderedSet.fromList(ys);\n"
+                                  "        build()\n"
+                                  "    };\n"
+                                  "    g([1])\n}")).
+
 %% report §4.8, §4.9, §11.5: the help that annotates a parameter that is a
 %% pattern, of a `fn` or of a lambda, writes the whole parameter as the
 %% program wrote it, since a name a pattern binds takes no annotation:
@@ -8390,6 +8489,35 @@ own_argument_member_test() ->
                  refusal("type Vec(a) = Vec(x : a, y : a)\n"
                          "fn Vec.+(left : Vec(Int), right : Vec(Int)) : Float =\n"
                          "    Int.toFloat(left.x + right.x)\n" ++ Total)).
+
+%% report §4.9, §3.5: a member whose declaration writes arguments of its
+%% own, supplied at a type that holds a variable of the signature, does not
+%% fit, and is refused where it is needed, naming the type of the use and
+%% the member's type: at the call, a requirement's and `List.sort`'s alike,
+%% and at the field of a `derives compare`. A regression test: each was
+%% refused over the whole declaration as `type variable b in the annotation
+%% is used as Int`, of an annotation nobody wrote
+rigid_variable_at_own_argument_member_test() ->
+    Vec = "type Vec(a) = Vec(List(a))\n",
+    Plus = "fn Vec.+(left : Vec(Int), right : Vec(Int)) : Vec(Int) = left\n",
+    Compare = "fn Vec.compare(left : Vec(Int), right : Vec(Int)) : Ordering = Equal\n",
+    ?assertMatch(#diagnostic{message = "total needs Vec(b).+ : (Vec(b), Vec(b)) -> Vec(b), and"
+                                       " the member's type is (Vec(Int), Vec(Int)) -> Vec(Int)",
+                             span = {4, 29, {4, 34}}},
+                 diagnostic(Vec ++ Plus ++ "fn total(x : c, y : c) : c needs c.+ = x + y\n"
+                            "fn g(v : Vec(b)) : Vec(b) = total(v, v)\n")),
+    ?assertMatch(#diagnostic{message = "List.sort needs Vec(b).compare : (Vec(b), Vec(b)) ->"
+                                       " Ordering, and the member's type is (Vec(Int), Vec(Int))"
+                                       " -> Ordering",
+                             span = {3, 35, {3, 44}}},
+                 diagnostic(Vec ++ Compare
+                            ++ "fn g(v : Vec(b)) : List(Vec(b)) = List.sort([v])\n")),
+    ?assertMatch(#diagnostic{message = "compare needs Vec(a).compare : (Vec(a), Vec(a)) ->"
+                                       " Ordering, and the member's type is (Vec(Int), Vec(Int))"
+                                       " -> Ordering",
+                             span = {3, 29, {3, 35}}},
+                 diagnostic(Vec ++ Compare
+                            ++ "type Pair(a) = Pair(first : Vec(a)) derives compare\n")).
 
 %% report §3.5: a field whose type has no compare is an error at the
 %% declaration, the section's own example among them, and a type derives no
@@ -9526,6 +9654,25 @@ a_to_string_on_the_left_of_concat_test() ->
     ?assertEqual({"both operands of `==` must have the same type: expected Int, found String",
                   undefined},
                  refusal_and_help("fn f(n : Int) : Bool = n == \"a\"\n")).
+
+%% report §11.5, §2.5: inside a type's own module, a `toString` declared
+%% after its use gives the helps one declared before gives: for an
+%% expected String, for `<>`'s operand and for a hole; a fault in
+%% `toString` itself is reported in its own place, once. A regression
+%% test: the module's own `toString` was read only once its group had run
+to_string_declared_after_its_use_test() ->
+    Money = "export type Money = Money(Int)\n",
+    ToString = "export fn toString(m : Money) : String = match m { Money(n) -> Int.toString(n) }\n",
+    Help = fun(Use) -> element(2, refusal_and_help(Money ++ Use ++ ToString)) end,
+    ?assertEqual("write `toString(m)`", Help("fn a(m : Money) : String = m\n")),
+    ?assertEqual("write `toString(m)`", Help("fn b(m : Money) : String = m <> \"x\"\n")),
+    ?assertEqual("write its text first, `let text = toString(m)`",
+                 Help("fn c(m : Money) : String = \"\\{m}\"\n")),
+    ?assertEqual(["the body does not have the declared result type: expected String, found"
+                  " Money",
+                  "the body does not have the declared result type: expected String, found Int"],
+                 refusals(Money ++ "fn a(m : Money) : String = m\n"
+                          "export fn toString(m : Money) : String = match m { Money(n) -> n }\n")).
 
 %% report §11.5, §3.9: where the types differ inside another type only at a
 %% function type's mailbox, which the expected type gives and the found
