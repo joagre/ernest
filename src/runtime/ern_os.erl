@@ -246,13 +246,15 @@ give(Writer, Frame) ->
 
 %% The program's input given, its owner watched, and the helper's word on
 %% its start waited for. Report §6.9: the program's process opens once it
-%% watches its owner (ern_rt:opened_now/0).
+%% watches its owner, and before it answers the start (starting/3), so
+%% that a run its owner begins once the start has answered is not the run
+%% that opened it (ern_rt:opened_now/1).
 wait_for_start(Helper, Writer, Input, Terminal, Directory, Owner, Reply) ->
     %% the input given at the start is answered by the helper as a write is,
     %% with no one waiting for it
     Writes = input(Writer, Input, ?INPUT_MOST, none, queue:new()),
     MonitorRef = erlang:monitor(process, Owner),
-    ern_rt:opened_now(),
+    ern_rt:opened_now(erlang:self()),
     starting(#program{helper = Helper, writer = Writer, owner = Owner, monitor_ref = MonitorRef,
                       writes = Writes, terminal = Terminal}, Directory, Reply).
 

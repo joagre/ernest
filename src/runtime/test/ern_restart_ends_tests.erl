@@ -261,6 +261,76 @@ opened_before_lives_on_test() ->
     {Runs, Last, Before} = ern_waits:wait(runs),
     ?assertEqual(lists:duplicate(4, {[Before], [], {'Right', <<"abc">>}}), Runs ++ [Last]).
 
+%% report §6.9, Appendix E.17, E.18: what a process opened before it entered
+%% its restarting function stands at the restart, though the resource's
+%% process has run nothing since its open answered: an open file and a
+%% listener, each held from before the open answered until the run has
+%% begun, and `Process.owned` lists it at the first line of the first run
+%% and of the second. A regression test: the resource wrote the moment it
+%% opened once it ran again, after its open had answered, and the restart
+%% read it as the run's
+opened_before_lives_on_though_held_test_() ->
+    [fun() -> ?assertEqual({Kind, [true, true, true]}, held_before_the_run(Kind)) end
+     || Kind <- [open_file, listener]].
+
+%% The resource of Kind a process opens before its restarting function, and
+%% whether `Process.owned` listed it at the first line of the first run and
+%% of the second, and whether it lived then. The runtime's reaper is held
+%% while the open's worker records the resource, so that the resource
+%% waits to be let go on, and is held itself then.
+held_before_the_run(Kind) ->
+    Self = self(),
+    ern_helpers:tmp("ern_restart_held_before_", fun(Dir) ->
+        ok = file:write_file(filename:join(Dir, "f"), <<"abc">>),
+        ok = ern_rt:run_main(
+               fun() ->
+                   EntryProcess = self(),
+                   {System, Open} = open_of(Kind, Dir),
+                   Run = fun() ->
+                             EntryProcess ! {run, ern_rt:owned(erlang:self())},
+                             receive fault -> ern_rt:fault(<<"the run">>) end
+                         end,
+                   Opener = fun() ->
+                                receive open -> {'Right', _} = Open() end,
+                                (ern_rt:restarting('Unlimited', Run))()
+                            end,
+                   Pid = ern_rt:process_of(ern_rt:spawn(Opener, <<"opener">>)),
+                   Reaper = ern_rt:launch_reaper(),
+                   1 = erlang:trace(System, true, [procs]),
+                   true = erlang:suspend_process(Reaper),
+                   Resource =
+                       try
+                           Pid ! open,
+                           Worker = receive {trace, System, spawn, Spawned, _} -> Spawned end,
+                           ok = ern_waits:until(Worker, fun() -> ern_rt:owned(Pid) =/= [] end),
+                           [Opened] = ern_rt:owned(Pid),
+                           true = erlang:suspend_process(Opened),
+                           Opened
+                       after
+                           erlang:resume_process(Reaper)
+                       end,
+                   erlang:trace(System, false, [procs]),
+                   ern_waits:flushed(System),
+                   First = ern_waits:wait(run),
+                   true = erlang:resume_process(Resource),
+                   Pid ! fault,
+                   Second = ern_waits:wait(run),
+                   Self ! {held, [First =:= [Resource], Second =:= [Resource],
+                                  erlang:is_process_alive(Resource)]},
+                   ern_rt:kill(Pid)
+               end, <<"main">>, ern_helpers:quiet(#{faults => ern_helpers:reporter()}))
+    end),
+    {Kind, ern_waits:wait(held)}.
+
+%% The system process that opens a resource of Kind, and the open, of a
+%% file in Dir or of a listener on the loopback.
+open_of(open_file, Dir) ->
+    Open = fs(open),
+    {ern_rt:system_process(fs), fun() -> Open(in(Dir, "f"), 5000) end};
+open_of(listener, _) ->
+    Listen = tcp(listen),
+    {ern_rt:system_process(tcp), fun() -> Listen(<<"127.0.0.1">>, 0) end}.
+
 
 %% report §6.9, Appendix E.18, E.23: a restart ends what the old run opened
 %% and has given to no other process. A socket the run gave to another

@@ -206,10 +206,16 @@ opened(Text, Deadline, Owner, Fs) ->
 %% file, which holds nothing yet that any process can name, is killed, so
 %% that a file the host opens after is closed at once, and the open answers
 %% `Left(Timeout)`.
+%%
+%% Report §6.9: the open file opens once it is recorded and before its
+%% address is given out, so that a run its owner begins once the open has
+%% answered is not the run that opened it, however late the open file runs
+%% then (ern_rt:opened_now/1).
 word_answered(File, Owner, Deadline) ->
     receive
         {File, opened} ->
             ern_rt:opened_file(File, Owner),
+            ern_rt:opened_now(File),
             File ! go,
             {'Right', File};
         {File, refused, Error} ->
@@ -240,19 +246,14 @@ word_answered(File, Owner, Deadline) ->
 %% a named pipe put there waits until a writer opens it, and the open's
 %% deadline kills this process, the open answering `Left(Timeout)`
 %% (word_answered/3). It tells Worker whether it holds the file, and waits
-%% for the word that its address is given out, when it opens (report §6.9,
-%% ern_rt:opened_now/0).
+%% for the word that its address is given out.
 opening(Text, Owner, Worker, Fs) ->
     link(Fs),
     MonitorRef = erlang:monitor(process, Owner, [priority]),
     case regular(Text, fun(_) -> regular_opened(Text) end) of
         {ok, File} ->
             Worker ! {erlang:self(), opened},
-            receive
-                go ->
-                    ern_rt:opened_now(),
-                    file_loop(File, Text, MonitorRef, infinity)
-            end;
+            receive go -> file_loop(File, Text, MonitorRef, infinity) end;
         {error, Error} ->
             Worker ! {erlang:self(), refused, Error}
     end.

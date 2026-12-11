@@ -58,7 +58,7 @@
          writes_through/1, faults/1, termination/1, optional/1,
          expected/2, is_ernest/1, checker_for/3, source_begin/0, source_begin/1, source_end/0,
          source_dropped/1, end_source/2,
-         opened/3, opened_file/2, opened_listener/3, opened_now/0, given_owner/1,
+         opened/3, opened_file/2, opened_listener/3, opened_now/1, given_owner/1,
          forget_opened/1, spent/1, timed/0, untimed/0,
          at_receive/0, peer_wait/1,
          peer_waited/0,
@@ -4369,8 +4369,8 @@ sources() ->
 %% reported by Process.subscribeFaults, under Site, the function that opened
 %% it, and started by Owner, the process that asked for it (started_by/1),
 %% which owns it until it is given to another (given_owner/1). Report
-%% §6.9: its row stands `opening` until the resource marks the moment it
-%% opened (opened_now/0).
+%% §6.9: its row stands `opening` until the moment it opened is written
+%% (opened_now/1).
 -spec opened(pid(), binary(), pid()) -> ok.
 opened(Pid, Site, Owner) ->
     try ets:insert(?HELD, {{opened, Pid}, Owner, opening}) catch _:_ -> true end,
@@ -4399,18 +4399,21 @@ opened_listener(Pid, Site, Owner) ->
     try ets:insert(?HELD, {{listener, Pid}}) catch _:_ -> true end,
     opened(Pid, Site, Owner).
 
-%% Report §6.9: the calling process, a resource a system module opened,
-%% opens now, once it watches its owner and its row stands (opened/3): the
-%% row takes the moment, a restart of the owner ending it where the run
-%% that restart ends began before it. A restart takes its new run's start
-%% before it reads its watchers and their rows (fresh_run/2), and ends a
-%% row it reads `opening`, so that one it does not read opens after the new
-%% run's start, and the restart that ends the new run ends it: no resource
-%% falls between two runs.
--spec opened_now() -> ok.
-opened_now() ->
+%% Report §6.9: Pid, a resource a system module opened, opens now, once
+%% it watches its owner and its row stands (opened/3), and before its open
+%% answers, so that a run its owner begins once the open has answered is
+%% not the run that opened it, however late Pid runs then.
+%%
+%% The row takes the moment, a restart of the owner ending it where the
+%% run that restart ends began before it. A restart takes its new run's
+%% start before it reads its watchers and their rows (fresh_run/2), and
+%% ends a row it reads `opening`, so that one it does not read opens after
+%% the new run's start, and the restart that ends the new run ends it: no
+%% resource falls between two runs.
+-spec opened_now(pid()) -> ok.
+opened_now(Pid) ->
     Moment = erlang:unique_integer([monotonic]),
-    try ets:update_element(?HELD, {opened, erlang:self()}, {3, Moment}) catch _:_ -> true end,
+    try ets:update_element(?HELD, {opened, Pid}, {3, Moment}) catch _:_ -> true end,
     ok.
 
 %% Report Appendix E.18, E.23, E.21: the calling process, a socket or a
@@ -7328,7 +7331,7 @@ restarts(F, Allowed, Times, Level, Begun) ->
 fresh_run(Begun, Level) ->
     %% report §6.9: the new run's start, taken before the old run's
     %% resources are read, so that one that opens after the read is the new
-    %% run's (opened_now/0)
+    %% run's (opened_now/1)
     Begun1 = erlang:unique_integer([monotonic]),
     %% report §8.6: an answer on its way from a system process is no
     %% message the look sees in flight, and a delivery waited for is a
@@ -7401,7 +7404,7 @@ run_kept(Owner, RestartRef) ->
 %% found as owned/1 finds what a process owns, by what watches it, so that
 %% a process that opened nothing pays that one read, and kept where its
 %% row names the process its owner and is not given, and opened after
-%% Begun or opens now (opened_now/0). One given back to the process by
+%% Begun or opens now (opened_now/1). One given back to the process by
 %% another stays given.
 opened_since(Begun) ->
     Self = erlang:self(),

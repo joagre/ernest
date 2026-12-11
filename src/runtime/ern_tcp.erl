@@ -209,13 +209,17 @@ watched_request(Work, Reply, Accepts) ->
 %% before its address is given out (report §8.6), by Record, under the
 %% function that opened it, and as started by its owner (Appendix E.18),
 %% whom it watches from before then too, so that what an owner holds is
-%% what watches it (ern_rt:evaluate/3); it opens once it is let go on
-%% (ern_rt:opened_now/0, §6.9). Loop is given the monitor, and what Made
-%% made in the process before its address is given out, a socket's writer,
-%% once the host's socket is the process's. Report §7.4, §12.5: where the
-%% host's table of processes is full, so that the process or what Made
-%% makes cannot be made, the host's error is raised here, before the
-%% address is given out (held_open/3).
+%% what watches it (ern_rt:evaluate/3). Loop is given the monitor, and
+%% what Made made in the process before its address is given out, a
+%% socket's writer, once the host's socket is the process's. Report §7.4,
+%% §12.5: where the host's table of processes is full, so that the process
+%% or what Made makes cannot be made, the host's error is raised here,
+%% before the address is given out (held_open/3).
+%%
+%% Report §6.9: it opens once it is recorded and before its address is
+%% given out, so that a run its owner begins once the open has answered is
+%% not the run that opened it, however late the process runs then
+%% (ern_rt:opened_now/1).
 %%
 %% It traps exits from its start, so that however it ends, by a kill, with
 %% the program or with the TCP process, a socket closes its host's socket
@@ -240,7 +244,6 @@ opened(Tcp, Transport, Socket, Made, Loop, Record, Owner) ->
                                    receive
                                        go ->
                                            erlang:demonitor(OpenerRef, [flush]),
-                                           ern_rt:opened_now(),
                                            Loop(MonitorRef, Held);
                                        {'DOWN', OpenerRef, process, _, _} ->
                                            exit({ern, killed})
@@ -254,6 +257,7 @@ opened(Tcp, Transport, Socket, Made, Loop, Record, Owner) ->
         {Pid, system_limit} -> erlang:error(system_limit)
     end,
     Record(Pid),
+    ern_rt:opened_now(Pid),
     _ = Transport:controlling_process(Socket, Pid),
     Pid ! go,
     Pid.
