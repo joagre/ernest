@@ -12,7 +12,8 @@
 %% rest.
 %%
 %% The measuring program is test/fixtures/bench/pick.ern, its probe
-%% test/fixtures/bench/ern_pick_probe.erl, on each node's load path. The
+%% test/fixtures/bench/ern_pick_probe.erl and ern_waits, through which it
+%% waits for its peers' tellings, on each node's load path. The
 %% work is the program's loop, its steps calibrated first, so that it
 %% takes a hundred milliseconds alone on the median peer machine. By
 %% default the measuring node runs here and the peers are bare nodes on

@@ -157,7 +157,7 @@ launchd_stops() ->
                        ?assertMatch({match, _}, re:run(Fault, Stamped)),
                        Pid = agent_pid(Service),
                        {0, _} = sh("launchctl bootout " ++ Service),
-                       ?assertEqual(gone, gone(Pid))
+                       ?assertEqual(ended, ern_waits:number_ended(Pid))
                    end).
 
 %% report Appendix E.23, §11.8: a program that ends with `Os.exit(1)` is
@@ -170,7 +170,7 @@ launchd_restarts() ->
                    ?assert(filelib:is_regular(Marker)),
                    Pid = agent_pid(Service),
                    {0, _} = sh("launchctl bootout " ++ Service),
-                   ?assertEqual(gone, gone(Pid))
+                   ?assertEqual(ended, ern_waits:number_ended(Pid))
                end).
 
 %% Runs Check with an agent of this user that runs the program with
@@ -241,23 +241,6 @@ agent_pid(Service) ->
     {0, Printed} = sh("launchctl print " ++ Service),
     {match, [Pid]} = re:run(Printed, "\\bpid = ([0-9]+)", [{capture, all_but_first, list}]),
     Pid.
-
-%% Whether the process Pid has ended within ten seconds, which bound a
-%% failure. Nothing tells this process of another program's end, so the
-%% host is asked again at once each time, each ask a program of its own.
-gone(Pid) ->
-    asked(Pid, erlang:monotonic_time(millisecond) + 10000).
-
-asked(Pid, Deadline) ->
-    case sh("sh -c 'kill -0 " ++ Pid ++ "'") of
-        {0, _} ->
-            case erlang:monotonic_time(millisecond) < Deadline of
-                true -> asked(Pid, Deadline);
-                false -> alive
-            end;
-        _ ->
-            gone
-    end.
 
 %% The lines of File, which launchd writes a stream to, once Test holds of
 %% them: the file is followed as it is written, from before it exists.

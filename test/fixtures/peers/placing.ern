@@ -20,13 +20,11 @@ fn answers(reading : Optional(Float)) : Bool =
     }
 
 // Report Appendix E.27: until the node holds a utilization of the peer
-// named, the utilizations read again every interval, the time between the
-// peer's tellings, at which alone the table changes; a wait no message can
-// show, since a telling is the runtime's frame and no program's.
-export fn heard(name : String, interval : Int) : Unit =
-    if List.any(Peer.utilizations(), fn(#(peer, _, _)) = peer == name) then
-        Unit
-    else {
-        Clock.sleep(interval);
-        heard(name, interval)
-    }
+// named. A telling is the runtime's frame and no program's, so no message
+// shows it: the utilizations are read again each time the host's trace
+// shows the node's gateway has written a telling's row.
+export fn heard(name : String) : Unit =
+    told(fn() = List.any(Peer.utilizations(), fn(#(peer, _, _)) = peer == name))
+
+foreign fn told(check : () -> Bool) : Unit =
+    "ern_waits:told/1"

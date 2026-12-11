@@ -13,9 +13,11 @@
 %% which main subscribes; a call to a child after its fault is answered by
 %% the group restarted whole (Appendix E.22), and one a restart ends,
 %% which empties the child's mailbox (report §6.9), is made again by
-%% `askUntil`, so nothing else is waited for. A count is read by `Peek`,
-%% which changes nothing, so that a call made again after its time ran out
-%% under load, and answered all the same, reads what one call would.
+%% `askUntil` while the child has a status, so nothing else is waited for,
+%% and a call to a child that has ended faults rather than being made again
+%% at once. A count is read by `Peek`, which changes nothing, so that a
+%% call made again after its time ran out under load, and answered all the
+%% same, reads what one call would.
 %%
 %% `delivered` waits until every delivery the runtime has started to main
 %% has ended and every fault report the runtime has made has reached main.
@@ -38,12 +40,18 @@ supervised(Strategy, Limit, Names, Main) ->
          "fn askUntil(c : Address(Msg)) : Int =\n"
          "    match Address.call(c, fn(r) = Ask(reply = r), 1000) {\n"
          "        Some(n) -> n\n"
-         "      | None -> askUntil(c)\n"
+         "      | None -> match Process.status(Process.fromAddress(c)) {\n"
+         "            Some(_) -> askUntil(c)\n"
+         "          | None -> fault(\"the callee has ended\")\n"
+         "        }\n"
          "    }\n"
          "fn peekUntil(c : Address(Msg)) : Int =\n"
          "    match Address.call(c, fn(r) = Peek(reply = r), 1000) {\n"
          "        Some(n) -> n\n"
-         "      | None -> peekUntil(c)\n"
+         "      | None -> match Process.status(Process.fromAddress(c)) {\n"
+         "            Some(_) -> peekUntil(c)\n"
+         "          | None -> fault(\"the callee has ended\")\n"
+         "        }\n"
          "    }\n"
          "fn show(c : Address(Msg)) : String = Int.toString(peekUntil(c))\n"
          "fn faulted() : Unit receiving Process.FaultReport = receive { _ -> Unit }\n"
@@ -115,7 +123,10 @@ rest_for_one_reads_the_order_of_spawns_test() ->
          "fn peekUntil(c : Address(Msg)) : Int =\n"
          "    match Address.call(c, fn(r) = Peek(reply = r), 1000) {\n"
          "        Some(n) -> n\n"
-         "      | None -> peekUntil(c)\n"
+         "      | None -> match Process.status(Process.fromAddress(c)) {\n"
+         "            Some(_) -> peekUntil(c)\n"
+         "          | None -> fault(\"the callee has ended\")\n"
+         "        }\n"
          "    }\n"
          "fn show(c : Address(Msg)) : String = Int.toString(peekUntil(c))\n"
          "export fn main() : Unit receiving Process.FaultReport = {\n"
@@ -343,7 +354,10 @@ count_survives_restart_in_place_test() ->
         "fn askUntil(c : Address(Msg)) : Int =\n"
         "    match Address.call(c, fn(r) = Ask(reply = r), 1000) {\n"
         "        Some(n) -> n\n"
-        "      | None -> askUntil(c)\n"
+        "      | None -> match Process.status(Process.fromAddress(c)) {\n"
+        "            Some(_) -> askUntil(c)\n"
+        "          | None -> fault(\"the callee has ended\")\n"
+        "        }\n"
         "    }\n"),
     ?assertEqual(<<"supervisor restart limit reached\n">>, Output).
 
@@ -487,7 +501,8 @@ group_no_process_runs_test() ->
 %% Crash they compute a fifth as long and then fault. `running` waits until
 %% a child computes, `calling` until it waits for a call's answer,
 %% `reportOf` for a child's fault's report, and `askUntil` asks again where
-%% a restart ended the call, as `peekUntil` reads a count. `delivered`
+%% a restart ended the call, while the child has a status, as `peekUntil`
+%% reads a count. `delivered`
 %% waits as supervised/4's does. `restartSeen` reads, without waiting, the
 %% Restarted of a child main watches with a restart monitor, which is
 %% placed before the child's new run begins (report §6.9).
@@ -512,12 +527,18 @@ crunching(Main) ->
          "fn askUntil(c : Address(Msg)) : Int =\n"
          "    match Address.call(c, fn(r) = Ask(reply = r), 1000) {\n"
          "        Some(n) -> n\n"
-         "      | None -> askUntil(c)\n"
+         "      | None -> match Process.status(Process.fromAddress(c)) {\n"
+         "            Some(_) -> askUntil(c)\n"
+         "          | None -> fault(\"the callee has ended\")\n"
+         "        }\n"
          "    }\n"
          "fn peekUntil(c : Address(Msg)) : Int =\n"
          "    match Address.call(c, fn(r) = Peek(reply = r), 1000) {\n"
          "        Some(n) -> n\n"
-         "      | None -> peekUntil(c)\n"
+         "      | None -> match Process.status(Process.fromAddress(c)) {\n"
+         "            Some(_) -> peekUntil(c)\n"
+         "          | None -> fault(\"the callee has ended\")\n"
+         "        }\n"
          "    }\n"
          "fn reportOf(c : Address(Msg)) : Unit receiving Process.FaultReport = {\n"
          "    let child = Process.fromAddress(c);\n"
@@ -743,7 +764,10 @@ held_child_runs_once_test() ->
         "fn askUntil(c : Address(Msg)) : Int =\n"
         "    match Address.call(c, fn(r) = Ask(reply = r), 1000) {\n"
         "        Some(n) -> n\n"
-        "      | None -> askUntil(c)\n"
+        "      | None -> match Process.status(Process.fromAddress(c)) {\n"
+        "            Some(_) -> askUntil(c)\n"
+        "          | None -> fault(\"the callee has ended\")\n"
+        "        }\n"
         "    }\n"
         "export fn main() : Unit receiving Process.FaultReport = {\n"
         "    let _ = askUntil(a);\n"
@@ -875,7 +899,10 @@ inner_restart_leaves_the_supervisors_ask_test() ->
         "fn askUntil(c : Address(Msg)) : Int =\n"
         "    match Address.call(c, fn(r) = Ask(reply = r), 1000) {\n"
         "        Some(n) -> n\n"
-        "      | None -> askUntil(c)\n"
+        "      | None -> match Process.status(Process.fromAddress(c)) {\n"
+        "            Some(_) -> askUntil(c)\n"
+        "          | None -> fault(\"the callee has ended\")\n"
+        "        }\n"
         "    }\n"
         "foreign fn untilAsked() : Foreign.Term = \"ern_supervisor_tests:until_asked/0\"\n"
         "export fn main() : Unit receiving MainMsg = {\n"
@@ -995,8 +1022,10 @@ supervisor_child_standing_fault_test() ->
 %% Appendix E.22: the child whose fault restarts its siblings runs again
 %% once each of them has restarted, so that a call to it after its fault is
 %% answered by the group restarted whole. The sibling computes when the
-%% fault comes, until the faulted child is held for its restart, and takes
-%% its restart at its next wait. A regression test: the
+%% fault comes, reading the faulted child's status without a wait until it
+%% is held for its restart, since a wait would take the restart, and takes
+%% its restart at its next wait; `ping` asks again where the restart ended
+%% its call, while the child has a status. A regression test: the
 %% faulted child ran again at once, and a call to the sibling made after it
 %% had answered was still waiting when the sibling restarted, and ended
 supervisor_restarts_whole_test_() ->
@@ -1021,7 +1050,10 @@ supervisor_restarts_whole() ->
         "fn ping(x : Address(AMsg)) : Int =\n"
         "    match Address.call(x, fn(r) = Ping(reply = r), 1000) {\n"
         "        Some(v) -> v\n"
-        "      | None -> ping(x)\n"
+        "      | None -> match Process.status(Process.fromAddress(x)) {\n"
+        "            Some(_) -> ping(x)\n"
+        "          | None -> fault(\"the callee has ended\")\n"
+        "        }\n"
         "    }\n"
         "export fn main() : Unit = {\n"
         "    let limit = RestartLimit(restarts = 3, within = 60000);\n"

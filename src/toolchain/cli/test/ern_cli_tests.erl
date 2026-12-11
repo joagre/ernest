@@ -6791,21 +6791,24 @@ launched(Words) ->
 %% bin/ern, report §12.5, §11: the launcher's first start writes the flags
 %% alone on standard output, whatever the host logs as it works: a process
 %% beside it logs a warning once the first start has begun its work, which
-%% the flag it sets then shows, and standard output holds the flags' one
-%% line. A regression test, written after the code: the first start kept
-%% the host's own log handler, which writes on standard output, and a
-%% warning before the flags made the launcher drop every flag. It does not
-%% cover what the host logs as it boots, before the first start begins.
+%% the host's trace of its call that sets its flag shows, and standard
+%% output holds the flags' one line. A regression test, written after the
+%% code: the first start kept the host's own log handler, which writes on
+%% standard output, and a warning before the flags made the launcher drop
+%% every flag. It does not cover what the host logs as it boots, before the
+%% first start begins.
 first_start_writes_the_flags_alone_test() ->
     Dir = tmp(),
     Node = filename:join(Dir, "node"),
     ?assertEqual(0, ern_err(["config", "--config-dir", Node])),
     write(Dir, "src/waits.ern", "export fn main() : Unit = Unit\n"),
     ?assertEqual(0, ern_err(["build", "--build-root", Dir ++ "/build", Dir ++ "/src"])),
-    %% the warning waits on the flag alone, yielding between its reads
-    Warns = "spawn(fun() -> Begun = fun B() -> case persistent_term:get({ern_cli, flags}, false)"
-            " of true -> ok; false -> erlang:yield(), B() end end, ok = Begun(),"
-            " logger:warning(\"a warning\") end)",
+    %% the warning waits for the first start's call that sets the flag,
+    %% which the host's trace of the call tells it
+    Warns = "W = spawn(fun() -> receive {trace, _, call, _} -> logger:warning(\"a warning\") end"
+            " end), 1 = erlang:trace_pattern({persistent_term, put, 2},"
+            " [{[{ern_cli, flags}, true], [], []}], [global]),"
+            " erlang:trace(all, true, [call, {tracer, W}])",
     Flags = os:cmd("ERL_CRASH_DUMP_SECONDS=0 erl +B +S 1:1 +SDcpu 1:1 +SDio 1"
                    " -boot no_dot_erlang -noshell -noinput"
                    " -pa build/toolchain/*/ebin -pa build/shared/ebin -pa build/nodes/ebin"

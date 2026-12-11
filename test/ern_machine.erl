@@ -17,8 +17,8 @@
 
 -export([local/0, machine/4, name/1, host/1, interface/1, is_local/1, clone/1, ern/1,
          code_path/1, directory/1, directory/2, open/2, opened/1, closed/1, run/2, run/3,
-         ran/2, ran/3, load_average/1, copied/3, launched/2, seen/2, ended/1, answering/3,
-         quoted/1, fail/1]).
+         ran/2, ran/3, load_average/1, copied/3, launched/2, seen/2, ended/1, quoted/1,
+         fail/1]).
 
 %% A machine: its name, the host ssh and scp take and its peers dial, the
 %% clone of the repository there, `local` for this machine's checkout, the
@@ -357,48 +357,6 @@ unended(Reader, What) ->
                                [Name, Command, What, ern_harness:wait_ms(),
                                 string:trim(Said)]))
     end.
-
-%% Report §8.7: once the port Port of Host answers, asked from here: a node
-%% listens only once its initializers have their values, and one started
-%% apart from the run, whose line `listening on` goes to a log of earlier
-%% starts too, shows that it listens by its port's answer.
-%%
-%% A refusal comes at once, so the next ask waits as long as the node has
-%% been waited for so far, and at least the one millisecond of the host's
-%% timer, within which the first refusal comes: however long the node
-%% takes to listen, it is seen within that time again, and the asks grow
-%% with the logarithm of that time, not with the time, as asks without a
-%% pause would, which keep a core busy while the node starts. At each
-%% refusal Refused is called, which fails where the node has ended; a port
-%% that has not answered within the harness's time for one wait fails the
-%% run, each connection and each pause given what is left of it. One step.
--spec answering(string(), inet:port_number(), fun(() -> ok)) -> ok.
-answering(Host, Port, Refused) ->
-    ern_harness:step({answering, Host, Port}),
-    Asked = erlang:monotonic_time(millisecond),
-    answering(Host, Port, Refused, Asked, Asked + ern_harness:wait_ms()).
-
-answering(Host, Port, Refused, Asked, Deadline) ->
-    Left = Deadline - erlang:monotonic_time(millisecond),
-    Left > 0 orelse unanswered(Host, Port),
-    case gen_tcp:connect(Host, Port, [], Left) of
-        {ok, Socket} ->
-            gen_tcp:close(Socket);
-        {error, econnrefused} ->
-            ok = Refused(),
-            Now = erlang:monotonic_time(millisecond),
-            receive after max(min(Now - Asked, Deadline - Now), 1) -> ok end,
-            answering(Host, Port, Refused, Asked, Deadline);
-        {error, timeout} ->
-            unanswered(Host, Port);
-        {error, Error} ->
-            fail(io_lib:format("~s:~B cannot be reached from here: ~s",
-                               [Host, Port, inet:format_error(Error)]))
-    end.
-
-unanswered(Host, Port) ->
-    fail(io_lib:format("~s:~B did not answer within ~B ms",
-                       [Host, Port, ern_harness:wait_ms()])).
 
 %% A word the shell reads as the text itself.
 -spec quoted(string()) -> string().

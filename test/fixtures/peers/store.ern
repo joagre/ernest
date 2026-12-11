@@ -34,7 +34,7 @@ export fn main() : Unit receiving Unit = {
         _ -> Unit
     };
     let _ = Peer.offer(Counter.service, counter);
-    let _ = Peer.offer(Counter.adder, adapted(counter, Counter.Add));
+    let _ = Peer.offer(Counter.adder, adapted(counter, Counter.added));
     let _ = Peer.offer(Counter.victim, spawn(fn() : Unit receiving Int = receive {
         _ -> Unit
     }));

@@ -5,7 +5,19 @@ export type Msg = Add(Int) | Get(Reply(Int))
 
 export let service : Peer.Service(Msg) = Peer.service("counter")
 
-export let adder : Peer.Service(Int) = Peer.service("adder")
+// What the adder takes, an adapted address of the counter made on the
+// store: a number to add, and a call for the total, which reaches the
+// counter after what the caller sent through it before (report §6.5).
+export type AdderMsg = Plus(Int) | Sum(Reply(Int))
+
+export let adder : Peer.Service(AdderMsg) = Peer.service("adder")
+
+// The counter's message an adder's message is.
+export fn added(message : AdderMsg) : Msg =
+    match message {
+        Plus(amount) -> Add(amount)
+      | Sum(reply) -> Get(reply)
+    }
 
 export let victim : Peer.Service(Int) = Peer.service("victim")
 

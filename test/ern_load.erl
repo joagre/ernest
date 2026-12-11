@@ -180,23 +180,14 @@ unused_bytes(Info) ->
 %% process (report §6.9), read just after a collection of its own: a
 %% message it took after the collection of every process leaves words in
 %% its heap that the next collection frees. The reaper also wakes ten times
-%% a second to look for a deadlock (report §8.6). A look that falls between
-%% the collection and the reading leaves 184 words that count as held, and
-%% one the collection falls into holds its own work; that was one reading
-%% in twenty, and a load failed where its last was one. So the reaper is
-%% read until two readings in a row agree: the looks are a tenth of a
-%% second apart, and no two of them disturb two readings alike.
+%% a second to look for a deadlock (report §8.6), and a look that fell
+%% between the collection and the reading left 184 words that counted as
+%% held, one reading in twenty; so the two are made while the host holds
+%% the reaper at rest (ern_waits:reaper_held/2).
 reaper_memory() ->
     case ern_rt:launch_reaper() of
         none -> 0;
-        Pid -> settled(Pid, collected(Pid), 8)
-    end.
-
-settled(Pid, Reading, Tries) ->
-    case collected(Pid) of
-        Reading -> Reading;
-        Other when Tries > 0 -> settled(Pid, Other, Tries - 1);
-        Other -> min(Reading, Other)
+        Pid -> ern_waits:reaper_held(Pid, fun collected/1)
     end.
 
 %% What a process holds once collected, its memory and its heaps' unused

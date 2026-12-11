@@ -238,25 +238,39 @@ restart_unlimited() ->
 %% report §6.9, §6.6: a restart empties the mailbox, so a plain send and
 %% the request of a call the restart ended, both waiting there as the
 %% process faulted, are not taken by the new run: the ended call was not
-%% done. A regression test: the new run took both, and the total was 6
+%% done. The process faults once a last message comes, which a process of
+%% the test's sends once both wait in its mailbox (Appendix E.24), and
+%% which the process's receive alone takes. A regression test: the new run
+%% took both, and the total was 6
 restart_empties_the_mailbox_test() ->
     {ok, Output} = ern_program:run(
         "type Msg = Add(n : Int, reply : Reply(Int)) | Total(reply : Reply(Int)) | Plain(Int)"
-        " | Busy\n"
+        " | Busy | Last\n"
         "fn count(total : Int) : Unit receiving Msg =\n"
         "    receive {\n"
         "        Add(=n, reply = r) -> { answer(r, total + n); count(total + n) }\n"
         "      | Total(reply = r) -> { answer(r, total); count(total) }\n"
         "      | Plain(n) -> count(total + n)\n"
-        "      | Busy -> { spin(Clock.monotonic() + 200); fault(\"busy\") }\n"
+        "      | Busy -> { receive { Last -> Unit }; fault(\"busy\") }\n"
+        "      | Last -> count(total)\n"
         "    }\n"
-        "fn spin(until : Int) : Unit =\n"
-        "    if Clock.monotonic() >= until then Unit else spin(until)\n"
+        "fn holds(statuses : List(Process.Status)) : Bool = match statuses {\n"
+        "    [status] -> status.queued == 2 && status.activity == Process.Receiving\n"
+        "  | _ -> false\n"
+        "}\n"
+        "fn last(s : Address(Msg)) : Unit = {\n"
+        "    match Test.reaches([Process.fromAddress(s)], holds, 5000) {\n"
+        "        Test.Passed -> Unit\n"
+        "      | Test.Failed(why) -> Io.println(why)\n"
+        "    };\n"
+        "    send(s, Last)\n"
+        "}\n"
         "export fn main() : Unit = {\n"
         "    let limit = RestartLimit(restarts = 3, within = 60000);\n"
         "    let s = spawn(restarting(limit, fn() = count(0)));\n"
         "    send(s, Busy);\n"
         "    send(s, Plain(5));\n"
+        "    let _ = spawn(fn() = last(s));\n"
         "    Io.println(Io.show(Address.call(s, fn(r) = Add(n = 1, reply = r), 2000)));\n"
         "    Io.println(Int.toString(Address.callForever(s, fn(r) = Total(reply = r))))\n"
         "}\n"),

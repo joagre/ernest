@@ -9172,6 +9172,8 @@ load_interrupted_in_its_second_module() ->
     ok = file:write_file(filename:join(Dir, "base.ern"),
                          "export let worker : Address(Int) = spawn(fn() : Unit receiving Int =\n"
                          "    receive { _ -> Unit })\n"),
+    %% the binding the interrupt ends sleeps an hour, a wait timed so that it
+    %% is no deadlock, which nothing but the interrupt is meant to end
     ok = file:write_file(filename:join(Dir, "mid.ern"),
                          "export let waited : Unit = {\n"
                          "    let _ = Base.worker;\n"
@@ -9207,6 +9209,8 @@ load_interrupted_while_it_compiles_test_() ->
 
 load_interrupted_while_it_compiles() ->
     Dir = ern_helpers:tmp("ern_load_compiling_"),
+    %% the binding the interrupt ends sleeps an hour, a wait timed so that it
+    %% is no deadlock, which nothing but the interrupt is meant to end
     ok = file:write_file(filename:join(Dir, "late.ern"),
                          "export let limit : Int = 3\n"
                          "\n"
@@ -9274,6 +9278,8 @@ reload_interrupted_test_() ->
 reload_interrupted() ->
     Dir = ern_helpers:tmp("ern_reload_interrupted_"),
     ok = file:write_file(filename:join(Dir, "r.ern"), "export let ready : Int = 1\n"),
+    %% the binding the interrupt ends sleeps an hour, a wait timed so that it
+    %% is no deadlock, which nothing but the interrupt is meant to end
     Second = "export let ready : Int = 2\n"
              "export let worker : Address(Int) = spawn(fn() : Unit receiving Int =\n"
              "    receive { _ -> Unit })\n"
@@ -9464,7 +9470,8 @@ typed_after_an_interrupt() ->
                  {lists:dropwhile(fun(Row) -> Row =/= <<"> 1">> end, rows(Screen)), Screen}).
 
 %% A module in Dir's File whose one binding waits for an hour, saying first
-%% that it does, `waited` on line 1, its namespace the file's name.
+%% that it does, `waited` on line 1, its namespace the file's name: a wait
+%% timed so that it is no deadlock, which an interrupt ends.
 hang_module(Dir, File) ->
     ok = file:write_file(filename:join(Dir, File),
                          "export let waited : Unit = {\n"

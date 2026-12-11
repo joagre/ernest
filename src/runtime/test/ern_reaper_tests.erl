@@ -179,32 +179,16 @@ monitors_let_go_test() ->
 %% deliveries in flight have ended, each watched by a monitor, and the
 %% reaper, which traps exits and is told of each delivery's end by a
 %% message after it, has taken every message; then its garbage is
-%% collected.
+%% collected and its heap read while the host holds it at rest
+%% (ern_waits:reaper_held/2), so that no look for a deadlock (report
+%% §8.6) comes between the two.
 -spec reaper_words() -> non_neg_integer().
 reaper_words() ->
     [begin
          MonitorRef = erlang:monitor(process, Delivery),
          receive {'DOWN', MonitorRef, process, Delivery, _} -> ok end
      end || {{_, _, _, Delivery}} <- ets:tab2list(ern_deliveries)],
-    Reaper = ern_rt:launch_reaper(),
-    ok = ern_waits:until(Reaper, fun() ->
-                                     erlang:process_info(Reaper, message_queue_len)
-                                         =:= {message_queue_len, 0}
-                                 end),
-    settled(Reaper, collected(Reaper), 8).
-
-%% The reaper's heap once collected, read until two readings in a row
-%% agree, as test/ern_load.erl reads it: the reaper wakes ten times a
-%% second to look for a deadlock (report §8.6), and a look that falls
-%% between the collection and the reading leaves its words in the heap,
-%% one reading in about twenty; the looks are a tenth of a second apart,
-%% and no two of them disturb two readings alike.
-settled(Pid, Reading, Tries) ->
-    case collected(Pid) of
-        Reading -> Reading;
-        Other when Tries > 0 -> settled(Pid, Other, Tries - 1);
-        Other -> min(Reading, Other)
-    end.
+    ern_waits:reaper_held(ern_rt:launch_reaper(), fun collected/1).
 
 collected(Pid) ->
     erlang:garbage_collect(Pid),

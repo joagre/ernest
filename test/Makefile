@@ -58,13 +58,15 @@ BEAMS = $(patsubst %,$(EBIN)/%.beam,$(INTEGRATION) $(MEASURE) $(LAST_RUN_TESTS) 
 	  $(SHELL_TESTS) ern_harness ern_pty ern_repository ern_measure) $(ALONE) $(HELPERS)
 
 # ern_eunit, by which EUNIT_ALONE runs each test alone and EUNIT_SIDE_BY_SIDE
-# its tests side by side, and ern_helpers, the tests' shared helpers, by
-# which a test records the documents' blocks it checks (tools/documents.ern)
-# among them, modules of the runtime's tests, each compiled by the
-# repository's one rule where its source is newer.
+# its tests side by side, ern_helpers, the tests' shared helpers, by which
+# a test records the documents' blocks it checks (tools/documents.ern)
+# among them, and ern_waits, the tests' shared waits, modules of the
+# runtime's tests, each compiled by the repository's one rule where its
+# source is newer.
 ALONE = ../build/runtime/test/ern_eunit.beam
 HELPERS = ../build/runtime/test/ern_helpers.beam
-$(ALONE) $(HELPERS): ../build/runtime/test/%.beam: ../src/runtime/test/%.erl ../VERSION
+WAITS = ../build/runtime/test/ern_waits.beam
+$(ALONE) $(HELPERS) $(WAITS): ../build/runtime/test/%.beam: ../src/runtime/test/%.erl ../VERSION
 	@$(MAKE) -s -C .. build/runtime/test/$*.beam
 
 # A host with the toolchain and the modules here on its code path, which
@@ -171,19 +173,25 @@ measured: prepare $(EBIN)/ern_load.beam $(BENCH_BEAMS) $(EBIN)/ern_service_tests
 
 # What the bench's parts run beside their harnesses: the programs under
 # fixtures/bench/, built; the probes the nodes of the code part and of
-# bench-pick load and the Erlang twins of the language's part and the
-# programs' part, each compiled where its source is newer; and the
-# machines' tools the node parts call.
+# bench-pick load, ern_waits among them, and the Erlang twins of the
+# language's part and the programs' part, each compiled where its source
+# is newer; and the machines' tools the node parts call.
 BENCH_PROBES = $(patsubst fixtures/bench/%.erl,build/bench/probe/%.beam, \
 	  $(wildcard fixtures/bench/ern_*_probe.erl))
 BENCH_TWINS = $(patsubst fixtures/bench/%.erl,build/bench/twins/%.beam, \
 	  $(wildcard fixtures/bench/ern_*_twin.erl))
-benched: prepare $(BENCH_PROBES) $(BENCH_TWINS) machines
+benched: prepare $(BENCH_PROBES) build/bench/probe/ern_waits.beam $(BENCH_TWINS) machines
 	@../bin/ern build --verbose --build-root build/bench fixtures/bench
 
 build/bench/probe/%.beam: fixtures/bench/%.erl
 	@mkdir -p $(@D)
 	@erlc $(ERLC_FLAGS) -o $(@D) $<
+
+# ern_waits, the tests' shared waits, beside the probes: bench-pick's
+# measuring program waits through it for its peers' tellings.
+build/bench/probe/ern_waits.beam: $(WAITS)
+	@mkdir -p $(@D)
+	@cp $< $@
 
 build/bench/twins/%.beam: fixtures/bench/%.erl
 	@mkdir -p $(@D)

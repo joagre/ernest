@@ -1,22 +1,66 @@
 %% Report §8.7: what the programs of test/fixtures/peers/ ask of the host and no
 %% module of Ernest's gives, for the tests alone: the count of the node's
 %% atoms, the count of the notes of calls on a callee it keeps for other
-%% nodes, a connection ended by a frame its peer's gateway cannot read, the
-%% host's own round trip to another node, timed, for `make bench`, and
-%% foreign code that holds an address it is given and sends through it, or
-%% gives it back (report §8.4).
+%% nodes once it is the count wanted, a connection ended by a frame its
+%% peer's gateway cannot read, the host's own round trip to another node,
+%% timed, for `make bench`, and foreign code that holds an address it is
+%% given and sends through it, or gives it back (report §8.4).
 -module(ern_peers_host).
 
--export([atoms/0, notes/1, sever/1, pings/2, hold/2, held/1, sent_through/2, held_alive/1,
+-export([atoms/0, noted/2, sever/1, pings/2, hold/2, held/1, sent_through/2, held_alive/1,
          held_end/2, lookouts_left/1, back/1]).
 
 -spec atoms() -> non_neg_integer().
 atoms() ->
     erlang:system_info(atom_count).
 
--spec notes(pid()) -> non_neg_integer().
-notes(Callee) ->
-    ets:select_count(ern_notes, [{{'_', Callee, '_'}, [], [true]}]).
+%% Report §12.6: the count of the notes of calls on Callee the node keeps
+%% for other nodes, once it is Wanted. It is read again each time a process
+%% has written the table of notes, which the host's trace of every
+%% process's writes to it shows; a process of the wait's own is the tracer,
+%% so that no trace message reaches the caller.
+-spec noted(pid(), non_neg_integer()) -> non_neg_integer().
+noted(Callee, Wanted) ->
+    Caller = self(),
+    {Waiter, MonitorRef} = spawn_monitor(fun() -> Caller ! {self(), noting(Callee, Wanted)} end),
+    receive
+        {Waiter, Count} ->
+            erlang:demonitor(MonitorRef, [flush]),
+            Count;
+        {'DOWN', MonitorRef, process, Waiter, Reason} ->
+            erlang:error(Reason)
+    end.
+
+noting(Callee, Wanted) ->
+    Session = trace:session_create(?MODULE, self(), []),
+    try
+        [1 = trace:function(Session, {ets, Name, Arity},
+                            [{[ern_notes | lists:duplicate(Arity - 1, '_')], [],
+                              [{return_trace}]}], [global])
+         || {Name, Arity} <- [{insert, 2}, {delete, 2}, {take, 2}, {select_delete, 2},
+                              {update_element, 3}]],
+        _ = trace:process(Session, all, true, [call]),
+        counted(Callee, Wanted)
+    after
+        trace:session_destroy(Session)
+    end.
+
+counted(Callee, Wanted) ->
+    case ets:select_count(ern_notes, [{{'_', Callee, '_'}, [], [true]}]) of
+        Wanted ->
+            Wanted;
+        _ ->
+            written(),
+            counted(Callee, Wanted)
+    end.
+
+%% Until a write to the table of notes has returned, the messages of the
+%% calls taken out as they come.
+written() ->
+    receive
+        {trace, _, call, _} -> written();
+        {trace, _, return_from, _, _} -> ok
+    end.
 
 -spec sever(pid()) -> 'Unit'.
 sever(Pid) ->

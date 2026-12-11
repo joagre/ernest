@@ -2342,12 +2342,13 @@ no_deadlock(Base) ->
 %%
 
 %% The programs of test/fixtures/peers/, one build: the store's and the desk's, with
-%% the third node's beside them, and the host module they ask of the host,
-%% on the load path, so that every node runs one build.
+%% the third node's beside them, and the host modules they ask of the host
+%% and wait through, on the load path, so that every node runs one build.
 peers(Base) ->
     Root = filename:join(Base, "build"),
     0 = ern_harness:built(["--build-root", Root, "fixtures/peers"]),
     {ok, _} = compile:file("fixtures/peers/ern_peers_host.erl", [{outdir, Root}]),
+    ok = ern_harness:waits_beside(Root),
     {filename:join(Root, "store.erc"), filename:join(Root, "desk.erc")}.
 
 %% test/fixtures/peers/harness.ern: the programs of test/fixtures/peers/ give
@@ -4962,14 +4963,12 @@ bare_build(Base) ->
              "export fn main() : Unit receiving Note =\n"
              "    match Os.arguments {\n"
              "        [bare, \"exit\"] -> exits(bare)\n"
-             "      | [bare, interval] -> placed(bare, Optional.withDefault(String.toInt(interval),"
-             " 0))\n"
+             "      | [bare] -> placed(bare)\n"
              "      | _ -> Unit\n"
              "    }\n"
              "\n"
-             "// Spawns, computes, a find, a utilization and a pick, each answer a line;\n"
-             "// the bare node tells its utilization every interval.\n"
-             "fn placed(bare : String, interval : Int) : Unit receiving Note = {\n"
+             "// Spawns, computes, a find, a utilization and a pick, each answer a line.\n"
+             "fn placed(bare : String) : Unit receiving Note = {\n"
              "    let counter = Peer.spawn(bare, fn() : Unit receiving Int = counts(0),"
              " waitMs());\n"
              "    Io.println(\"spawn: \" <> outcome(counter));\n"
@@ -5003,7 +5002,7 @@ bare_build(Base) ->
              "      | Left(failure) -> Io.show(failure)\n"
              "    };\n"
              "    Io.println(\"utilization: \" <> utilization);\n"
-             "    heard(bare, interval);\n"
+             "    heard(bare);\n"
              "    Io.println(\"picked: \" <> Io.show(Peer.computeAnywhere(answer, waitMs())));\n"
              "    Io.println(\"binding: \" <> outcome(Peer.spawn(bare, Shared.greet, waitMs())));\n"
              "    Io.println(\"ground: \" <> outcome(Peer.spawn(bare, Shared.bid, waitMs())));\n"
@@ -5036,15 +5035,13 @@ bare_build(Base) ->
              "\n"
              "fn answer() : Int = 6 * 7\n"
              "\n"
-             "// Report Appendix E.27: until the node holds the bare node's utilization, read\n"
-             "// again at each of its intervals, at which alone the table changes.\n"
-             "fn heard(bare : String, interval : Int) : Unit =\n"
-             "    if List.any(Peer.utilizations(), fn(#(peer, _, _)) = peer == bare) then\n"
-             "        Unit\n"
-             "    else {\n"
-             "        Clock.sleep(interval);\n"
-             "        heard(bare, interval)\n"
-             "    }\n"
+             "// Report Appendix E.27: until the node holds the bare node's utilization,\n"
+             "// read again each time the host's trace shows the node's gateway has\n"
+             "// written a telling, which no message shows.\n"
+             "fn heard(bare : String) : Unit =\n"
+             "    told(fn() = List.any(Peer.utilizations(), fn(#(peer, _, _)) = peer == bare))\n"
+             "\n"
+             "foreign fn told(check : () -> Bool) : Unit = \"ern_waits:told/1\"\n"
              "\n"
              "// Whether the bare node's entry process is among its live processes, by\n"
              "// its site.\n"
@@ -5083,6 +5080,7 @@ bare_build(Base) ->
                                [Source, ern_harness:wait_ms_declaration()]}]],
     0 = ern_harness:built([SharedDir]),
     0 = ern_harness:built(["--load-path", SharedDir, ProgramDir]),
+    ok = ern_harness:waits_beside(ProgramDir),
     {SharedDir, filename:join(ProgramDir, "bare.erc"), Source}.
 
 %% The number of the first line of Text that holds Part.
@@ -5133,7 +5131,7 @@ bare_node(Base) ->
     WaitB = ern_harness:bare_started(B, [SharedDir]),
     ern_harness:lists(A, [{"b", B, ern_harness:bound_port(B)}]),
     Placing = [?ERN, " run --config-dir ", A, " --load-path ", SharedDir, " ", Program, " b"],
-    {_, WaitA} = ern_harness:launched(A, [Placing, " ", integer_to_list(Interval)]),
+    {_, WaitA} = ern_harness:launched(A, Placing),
     ?assertEqual(0, WaitA()),
     Site = fun(Part) -> "Bare.placed:" ++ integer_to_list(line_of(Source, Part)) end,
     Process = fun(Part) -> "the process of " ++ Site(Part) end,
@@ -7106,6 +7104,8 @@ attached_load_interrupted_test_() ->
     ern_harness:nodes_test({waits, 8}, fun attached_load_interrupted/1).
 
 attached_load_interrupted(Base) ->
+    %% the binding sleeps an hour, a wait timed so that it is no deadlock,
+    %% which nothing but the interrupt is meant to end
     ok = file:write_file(filename:join(Base, "hang.ern"),
                          "export let waited : Unit = {\n"
                          "    Io.println(\"waiting\");\n"
@@ -9387,8 +9387,9 @@ lease_broker(Base) ->
 %% measures run them, and none on the desk, whose do not. A regression
 %% test, written after the code; the pick's rules over two peers and more
 %% are pick_test_'s and ern_peer_tests', and the desk waits for the telling
-%% by reading its utilizations at each interval, so that the telling's
-%% coming within one interval is held by no time here
+%% by the host's trace of its gateway's call that writes it
+%% (ern_waits:told/1), so that the telling's coming within one interval is
+%% held by no time here
 placed_test_() ->
     ern_harness:nodes_test({waits, 7}, fun placed/1).
 
@@ -9406,7 +9407,7 @@ placed(Base) ->
                             end),
     WaitStore = ern_harness:start(Store, StoreProgram, []),
     ern_harness:prints(Store, "offered"),
-    ?assertEqual(0, (ern_harness:start(Desk, DeskProgram, ["place", integer_to_list(Interval)]))()),
+    ?assertEqual(0, (ern_harness:start(Desk, DeskProgram, ["place"]))()),
     ern_harness:prints(Store, "readings there"),
     ern_harness:stop(Store, WaitStore),
     {Out, _} = ern_harness:said(Desk),
@@ -9433,7 +9434,7 @@ pick_build(Base) ->
              "\n"
              "export fn main() : Unit receiving Unit =\n"
              "    match Os.arguments {\n"
-             "        [\"s\", interval] -> picks(Optional.withDefault(String.toInt(interval), 0))\n"
+             "        [\"s\"] -> picks()\n"
              "      | [\"alone\"] -> alone()\n"
              "      | _ -> {\n"
              "            Io.println(\"waiting\");\n"
@@ -9444,15 +9445,15 @@ pick_build(Base) ->
              "// Where a compute ran: the node's arguments, which name it.\n"
              "fn ran() : List(String) = Os.arguments\n"
              "\n"
-             "fn picks(interval : Int) : Unit receiving Unit = {\n"
+             "fn picks() : Unit receiving Unit = {\n"
              "    Io.println(\"before a telling: \" <> Io.show(Peer.computeAnywhere(ran,"
              " waitMs())));\n"
              "    let set1 = Peer.compute(\"p1\", fn() = Peer.setUtilization(0.9), waitMs());\n"
              "    Io.println(\"p1 set: \" <> Io.show(set1));\n"
              "    let set2 = Peer.compute(\"p2\", fn() = Peer.setUtilization(0.1), waitMs());\n"
              "    Io.println(\"p2 set: \" <> Io.show(set2));\n"
-             "    heard(\"p1\", 0.9, interval);\n"
-             "    heard(\"p2\", 0.1, interval);\n"
+             "    heard(\"p1\", 0.9);\n"
+             "    heard(\"p2\", 0.1);\n"
              "    let told = List.map(Peer.utilizations(), fn(#(name, utilization, _)) ="
              " #(name, utilization));\n"
              "    Io.println(\"utilizations: \" <> Io.show(told));\n"
@@ -9471,16 +9472,13 @@ pick_build(Base) ->
              "}\n"
              "\n"
              "// Report Appendix E.27: until the node holds the utilization given of the peer\n"
-             "// named, read again every interval, the time between the peer's\n"
-             "// tellings, at which alone the table changes.\n"
-             "fn heard(name : String, utilization : Float, interval : Int) : Unit =\n"
-             "    if List.any(Peer.utilizations(), fn(#(peer, held, _)) ="
-             " peer == name && held == utilization) then\n"
-             "        Unit\n"
-             "    else {\n"
-             "        Clock.sleep(interval);\n"
-             "        heard(name, utilization, interval)\n"
-             "    }\n"
+             "// named, read again each time the host's trace shows the node's gateway\n"
+             "// has written a telling, which no message shows.\n"
+             "fn heard(name : String, utilization : Float) : Unit =\n"
+             "    told(fn() = List.any(Peer.utilizations(), fn(#(peer, held, _)) ="
+             " peer == name && held == utilization))\n"
+             "\n"
+             "foreign fn told(check : () -> Bool) : Unit = \"ern_waits:told/1\"\n"
              "\n"
              "fn alone() : Unit receiving Unit = {\n"
              "    Io.println(\"no peer: \" <> Io.show(Peer.computeAnywhere(ran, waitMs())));\n"
@@ -9495,6 +9493,7 @@ pick_build(Base) ->
     ok = file:write_file(filename:join(Dir, "pick.ern"),
                          unicode:characters_to_binary([Source, ern_harness:wait_ms_declaration()])),
     0 = ern_harness:built([Dir]),
+    ok = ern_harness:waits_beside(Dir),
     filename:join(Dir, "pick.erc").
 
 %% report §8.7, Appendix E.27, C: three nodes telling each other every
@@ -9514,10 +9513,10 @@ pick_build(Base) ->
 %% at the loss, which the spawner says, and a compute runs on p1, the one
 %% peer left, taken as it is; and a node that lists no peer answers
 %% NotListed and holds no utilization. A regression test, written after the
-%% code; the spawner waits for each telling by reading its utilizations at
-%% each interval, so that a telling's coming within one interval is held by
-%% no time here, and the draw among more than two peers and the age of a
-%% utilization are ern_peer_tests'
+%% code; the spawner waits for each telling by the host's trace of its
+%% gateway's call that writes it (ern_waits:told/1), so that a telling's
+%% coming within one interval is held by no time here, and the draw among
+%% more than two peers and the age of a utilization are ern_peer_tests'
 pick_test_() ->
     ern_harness:nodes_test({waits, 11}, fun pick/1).
 
@@ -9539,7 +9538,7 @@ pick(Base) ->
     Wait1 = ern_harness:start(P1, Program, ["p1"]),
     Wait2 = ern_harness:start(P2, Program, ["p2"]),
     [ern_harness:prints(Dir, "waiting") || Dir <- [P1, P2]],
-    {SPort, WaitS} = ern_harness:started(S, Program, ["s", integer_to_list(Interval)]),
+    {SPort, WaitS} = ern_harness:started(S, Program, ["s"]),
     ern_harness:prints(S, "now stop p2"),
     ern_harness:stop(P2, Wait2),
     ern_harness:says(S, "the peer p2 ended"),
@@ -10082,14 +10081,12 @@ gateway_waits_on_no_peer(Base) ->
     Program = buffer_build(Base),
     {Store, Desk, Third} = buffer_nodes_and_third(Base),
     %% how often the desk tells its peers how busy it is, which the third
-    %% node waits one of between its reads of its utilizations: the
-    %% scenario's, and no bound
+    %% node waits one of: the scenario's, and no bound
     Interval = 200,
     ern_harness:edit(Desk, fun(Conf) -> Conf#{<<"utilization-interval">> => Interval} end),
     WaitStore = ern_harness:start(Store, Program, ["sink"]),
     ern_harness:prints(Store, "offered"),
-    {ThirdInput, WaitThird} = ern_harness:started(Third, Program,
-                                                  ["third", integer_to_list(Interval)]),
+    {ThirdInput, WaitThird} = ern_harness:started(Third, Program, ["third"]),
     ern_harness:prints(Third, "ready"),
     {DeskInput, WaitDesk} = ern_harness:started(Desk, Program, ["gateway"]),
     ern_harness:prints(Desk, "found"),
@@ -11599,8 +11596,8 @@ export fn main() : Unit receiving DeskMsg =
                            fn(address) = Io.show(Address.call(address, Ping, 1000)))
       | [\"gateway\"] ->
             serves(found(sink))
-      | [\"third\", interval] ->
-            asks(Optional.withDefault(String.toInt(interval), 0))
+      | [\"third\"] ->
+            asks()
       | [\"kill\"] ->
             kills(found(sink))
       | [\"monitor\"] ->
@@ -11806,11 +11803,11 @@ fn serves(address : Address(SinkMsg)) : Unit receiving DeskMsg = {
 // Report Appendix E.27: the third node, once the test says the desk's sender
 // waits in a send, waits for the desk's next telling, and then asks the
 // desk for its sink and how busy it is.
-fn asks(interval : Int) : Unit receiving DeskMsg = {
+fn asks() : Unit receiving DeskMsg = {
     Io.println(\"ready\");
     // until the test, once the desk's sender waits, says so
     let _ = Io.readLine();
-    toldSince(Clock.monotonic(), interval);
+    toldSince(Clock.monotonic());
     Io.println(\"the desk told after its sender waited\");
     Io.println(\"found: \" <> Io.show(Peer.find(deskSink, waitMs())));
     Io.println(\"utilization: \" <> Io.show(Peer.utilization(\"desk\", waitMs())));
@@ -11818,17 +11815,16 @@ fn asks(interval : Int) : Unit receiving DeskMsg = {
 }
 
 // Report Appendix E.27: until the desk's last telling came after the
-// moment, the utilizations read again every interval, the time between the
-// desk's tellings, at which alone the table changes; a wait no message can
-// show, since a telling is the runtime's frame and no program's.
-fn toldSince(moment : Int, interval : Int) : Unit =
-    if List.any(Peer.utilizations(),
-                fn(#(peer, _, since)) = peer == \"desk\" && Clock.monotonic() - since > moment) then
-        Unit
-    else {
-        Clock.sleep(interval);
-        toldSince(moment, interval)
-    }
+// moment, the utilizations read again each time the host's trace shows the
+// node's gateway has written a telling; a wait no message can show, since
+// a telling is the runtime's frame and no program's.
+fn toldSince(moment : Int) : Unit =
+    untilTold(fn() = List.any(Peer.utilizations(),
+                              fn(#(peer, _, since)) = peer == \"desk\"
+                                  && Clock.monotonic() - since > moment))
+
+foreign fn untilTold(check : () -> Bool) : Unit =
+    \"ern_waits:told/1\"
 
 // Report §8.7: the desk's connection to the store held back, so that
 // nothing that waits for the store leaves the host's buffer, as nothing
@@ -12244,6 +12240,7 @@ fn served(acc : List(Int)) : List(Int) receiving SenderMsg =
 "/utf8>>, ern_harness:wait_ms_declaration()]),
     ok = file:write_file(filename:join(Root, "ern_nodes_buffer.erl"), buffer_host()),
     {ok, _} = compile:file(filename:join(Root, "ern_nodes_buffer.erl"), [{outdir, Root}]),
+    ok = ern_harness:waits_beside(Root),
     0 = ern_harness:built([Root]),
     filename:join(Root, "buffer.erc").
 

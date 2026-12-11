@@ -14,12 +14,12 @@
 
 -export([nodes_test/2, nodes_test/3, counted_test/2, counted_test/3, step/1, step/2, counting/0,
          free_port/0, made/3, address/1, edit/2, configuration/1, public/1, lists/2, peer/3, name/1,
-         program/1, built/1, wait_ms_declaration/0, wait_ms_text/0, client/0, client/7, client/8,
-         key_files/1, start/3, started/3, shell_started/2, shell_started/3, bare_started/2,
-         bound_port/1, launched/2, ended/2, says/2, says/3, prints/2, prints/3, prints/4, seen/5,
-         stop/2, terminated/1, fault_line/3, written/2, said/1, wait_ms/0, detector_ms/0, has/2,
-         connected/2, accepted/1, received/2, unread_writer/1, read_to_its_end/1, run_signaled/2,
-         collected/2, closed/1]).
+         program/1, built/1, waits_beside/1, wait_ms_declaration/0, wait_ms_text/0, client/0,
+         client/7, client/8, key_files/1, start/3, started/3, shell_started/2, shell_started/3,
+         bare_started/2, bound_port/1, launched/2, ended/2, says/2, says/3, prints/2, prints/3,
+         prints/4, seen/5, stop/2, terminated/1, fault_line/3, written/2, said/1, wait_ms/0,
+         detector_ms/0, has/2, connected/2, accepted/1, received/2, unread_writer/1,
+         read_to_its_end/1, run_signaled/2, collected/2, closed/1]).
 
 %% What waits for a node's end: its status, or `timeout` where it has not
 %% ended within the harness's time for one wait.
@@ -333,6 +333,15 @@ elsewhere(Node) ->
 built(Words) ->
     step({built, Words}),
     ern_cli:ern(["build" | Words], group_leader()).
+
+%% The tests' shared waits, ern_waits, written to Dir, a build's root, where
+%% a node that runs the build finds it as any `.beam` of its load path
+%% (report §11.2): a program waits through a `foreign fn` into it for what
+%% no message of its own shows, a peer's telling among it.
+-spec waits_beside(file:filename()) -> ok.
+waits_beside(Dir) ->
+    {ern_waits, Beam, _} = code:get_object_code(ern_waits),
+    file:write_file(filename:join(Dir, "ern_waits.beam"), Beam).
 
 %% The function a program the test writes gives each of its finds, spawns,
 %% computes, calls and utilizations, the harness's time for one wait, as

@@ -276,8 +276,8 @@ pulled(Machines) ->
 %% lists without an address, since a shell only dials (report §12.5, §11.2);
 %% each node started apart from this run, with its two streams in a file
 %% beside its directory, as the deployment guide's section 1.5 keeps a
-%% node running without a service manager, and waited for until its port
-%% answers.
+%% node running without a service manager, and waited for until it says
+%% it listens.
 started(Machines) ->
     [ern_machine_node:cleared(Machine, ern_machine:directory(Machine, ?NODES))
      || Machine <- Machines],
@@ -292,8 +292,9 @@ started(Machines) ->
                                    ++ [{Shell, none}])
      || Node <- Nodes],
     ern_machine_node:listed(Shell, Addressed),
-    Running = [{Node, detached(Node)} || Node <- Nodes],
-    [answering(Node, Process) || {Node, Process} <- Running],
+    Followed = [{Node, followed(Node)} || Node <- Nodes],
+    [detached(Node) || Node <- Nodes],
+    [listening(Node, Follower) || {Node, Follower} <- Followed],
     io:format("a bare node listens on port ~B of each machine, ~s, its two streams in the"
               " file beside its directory~n"
               "a shell that lists them: ~s shell --config-dir ~s~n",
@@ -302,35 +303,41 @@ started(Machines) ->
 
 %% Report §11.2: `ern run --config-dir dir` with no program, a bare node,
 %% started on its machine apart from this run, its standard output and
-%% standard error appended to `dir.log`; answers its process number.
+%% standard error appended to `dir.log`.
 detached(Node) ->
     Machine = ern_machine_node:machine(Node),
     Ern = ern_machine:quoted(ern_machine:ern(Machine)),
     ConfigDir = ern_machine:quoted(ern_machine_node:config_dir(Node)),
-    Log = ern_machine:quoted(ern_machine_node:config_dir(Node) ++ ".log"),
-    string:trim(ern_machine:ran(Machine, lists:flatten(["nohup ", Ern, " run --config-dir ",
-                                                        ConfigDir, " >> ", Log,
-                                                        " 2>&1 < /dev/null & echo $!"]))).
+    _ = ern_machine:ran(Machine, lists:flatten(["nohup ", Ern, " run --config-dir ", ConfigDir,
+                                                " >> ", log(Node), " 2>&1 < /dev/null &"])),
+    ok.
 
-%% Report §8.7: once the node's port answers (ern_machine:answering/3),
-%% the node's process asked after on its machine at each refusal, so that
-%% a node that has ended fails the start with what it wrote.
-answering(Node, Process) ->
-    Machine = ern_machine_node:machine(Node),
-    Refused = fun() ->
-                  case ern_machine:run(Machine, "kill -0 " ++ Process) of
-                      {0, _} ->
-                          ok;
-                      _ ->
-                          Log = ern_machine_node:config_dir(Node) ++ ".log",
-                          ern_machine:fail(
-                            io_lib:format("the node on ~s ended before it listened, saying: ~ts",
-                                          [ern_machine:name(Machine),
-                                           ern_machine:ran(Machine,
-                                                           "cat " ++ ern_machine:quoted(Log))]))
-                  end
-              end,
-    ern_machine:answering(ern_machine:host(Machine), ?PORT, Refused).
+%% The node's log followed from its first line on its machine, by a
+%% follower started before the node, which says its own number first:
+%% answers the follower's reader and that number.
+followed(Node) ->
+    Log = log(Node),
+    Follower = ern_machine:launched(ern_machine_node:machine(Node),
+                                    "sh -c " ++ ern_machine:quoted("echo $$; : >> " ++ Log
+                                                                   ++ "; exec tail -n +1 -f "
+                                                                   ++ Log)),
+    [Number] = ern_machine:seen(Follower, "^([0-9]+)\n"),
+    {Follower, Number}.
+
+%% Report §8.7, §12.5: once the node's log says `listening on`, the line a
+%% bare node writes as it starts to listen, once its initializers have
+%% their values; then its follower ended by its number. A node that ended
+%% before it listened fails the start at the harness's time for one wait,
+%% with what its log said.
+listening(Node, {Follower, Number}) ->
+    _ = ern_machine:seen(Follower, "listening on "),
+    _ = ern_machine:ran(ern_machine_node:machine(Node), "kill " ++ Number),
+    _ = ern_machine:ended(Follower),
+    ok.
+
+%% The node's log, beside its directory, quoted for the shell.
+log(Node) ->
+    ern_machine:quoted(ern_machine_node:config_dir(Node) ++ ".log").
 
 %% Each machine's nodes stopped, and its directory of them removed, the
 %% files of their two streams among it.

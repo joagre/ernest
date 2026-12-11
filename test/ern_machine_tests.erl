@@ -94,6 +94,7 @@ picked(Base) ->
     0 = ern_harness:built(["--source-root", "fixtures/bench", "--build-root", Built,
                            "fixtures/bench/pick.ern"]),
     {ok, _} = compile:file("fixtures/bench/ern_pick_probe.erl", [{outdir, Built}]),
+    ok = ern_harness:waits_beside(Built),
     Interval = fun(Configuration) -> Configuration#{<<"utilization-interval">> => 200} end,
     A = ern_machine_node:configured(Machine, Base, "a", none),
     Peers = [ern_machine_node:configured(Machine, Base, Name, 0) || Name <- ["p1", "p2"]],

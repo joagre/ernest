@@ -29,6 +29,9 @@ foreign fn here() : String =
 foreign fn sampled() : List(String) =
     "ern_pick_probe:sampled/0"
 
+foreign fn told(check : () -> Bool) : Unit =
+    "ern_waits:told/1"
+
 export fn main() : Unit receiving PickMsg =
     match Os.arguments {
         "calibrate" :: steps :: runs :: peers ->
@@ -238,25 +241,16 @@ fn ruleName(rule : Rule) : String =
 
 // Report Appendix E.27: until every peer has told this node how busy it is
 // since the moment `since`, so that a burst or a stream starts on tellings
-// made once the last one's work had ended; the utilizations read again when
-// the first peer still to tell is due, an interval after its last telling,
+// made once the last one's work had ended; the utilizations read again each
+// time the host's trace shows the node's gateway has written a telling,
 // since a telling is the runtime's frame and no program's, and the table
 // changes at a telling alone.
-fn settled(setup : Setup, since : Int) : Unit receiving PickMsg = {
-    let now = Clock.monotonic();
-    let rows = Peer.utilizations();
-    let told = List.filter(rows, fn(#(_, _, age)) = now - age >= since);
-    if List.size(told) == List.size(setup.peers) then
-        Unit
-    else {
-        let ages =
-            List.map(List.filter(rows, fn(#(_, _, age)) = now - age < since),
-                     fn(#(_, _, age)) = age);
-        let due = setup.interval - List.foldLeft(ages, 0, Int.max);
-        Clock.sleep(Int.max(due, 1));
-        settled(setup, since)
-    }
-}
+fn settled(setup : Setup, since : Int) : Unit =
+    told(fn() = {
+        let now = Clock.monotonic();
+        let told = List.filter(Peer.utilizations(), fn(#(_, _, age)) = now - age >= since);
+        List.size(told) == List.size(setup.peers)
+    })
 
 // The frames and the processors' time of the nodes at rest, over four of
 // the tellings' intervals, a rate that nothing but the time can show.

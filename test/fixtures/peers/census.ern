@@ -1,7 +1,8 @@
 // Report §8.7: values of many shapes sent to the store, whose census answers
 // how many atoms its node holds, so that a test sees that a correct
 // program's messages make none on the node that receives them, and how
-// many notes of calls from other nodes it keeps on a callee.
+// many notes of calls from other nodes it keeps on a callee, once they are
+// the count wanted.
 
 export type Shape =
     Point(x : Float, y : Float)
@@ -10,7 +11,10 @@ export type Shape =
   | Raw(Bytes)
   | Pair(#(Char, Bool))
 
-export type Msg = Value(Shape) | Count(Reply(Int)) | Notes(callee : Process, reply : Reply(Int))
+export type Msg =
+    Value(Shape)
+  | Count(Reply(Int))
+  | Notes(callee : Process, wanted : Int, reply : Reply(Int))
 
 export let service : Peer.Service(Msg) = Peer.service("census")
 
@@ -22,8 +26,8 @@ export fn serve() : Unit receiving Msg =
             answer(reply, atoms());
             serve()
         }
-      | Notes(=callee, =reply) -> {
-            answer(reply, notes(callee));
+      | Notes(=callee, =wanted, =reply) -> {
+            answer(reply, noted(callee, wanted));
             serve()
         }
     }
@@ -31,5 +35,5 @@ export fn serve() : Unit receiving Msg =
 foreign fn atoms() : Int =
     "ern_peers_host:atoms/0"
 
-foreign fn notes(callee : Process) : Int =
-    "ern_peers_host:notes/1"
+foreign fn noted(callee : Process, wanted : Int) : Int =
+    "ern_peers_host:noted/2"

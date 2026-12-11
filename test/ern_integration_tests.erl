@@ -2198,6 +2198,8 @@ standing_stamped_test_() ->
 standing_stamped() ->
     Dir = "build/standing_stamped",
     ok = filelib:ensure_path(Dir),
+    %% the sleep waits for the clock's next millisecond, so that the log's
+    %% time is past the fault's, which only the clock tells of
     ok = file:write_file(Dir ++ "/standing.ern",
                          "type Msg = Go\n"
                          "export fn main() : Unit receiving Msg = {\n"

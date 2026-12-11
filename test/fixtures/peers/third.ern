@@ -1,14 +1,15 @@
 // Report §8.7: the third node, which takes from the store's slot the
-// counter's address the desk put there and sends to it, and puts in the
-// other slot the address of a process of its own, a node the desk does not
-// list.
+// counter's address the desk put there and sends to it, and once the
+// counter has answered its call after the send (§6.4), puts in the other
+// slot the address of a process of its own, a node the desk does not list.
 
 export fn main() : Unit receiving Unit = {
     let echo = spawn(fn() : Unit receiving Int = echoes());
-    send(Shared.found(Counter.echoSlot), Slot.Put(echo));
     let counter = Slot.take(Shared.found(Counter.counterSlot));
     send(counter, Counter.Add(10));
+    let _ = Address.call(counter, Counter.Get, Harness.waitMs());
     Io.println("sent through the third node");
+    send(Shared.found(Counter.echoSlot), Slot.Put(echo));
     wait()
 }
 

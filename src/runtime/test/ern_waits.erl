@@ -13,8 +13,9 @@
 %% Beside them: a heap with room (with_room/1), whether a process holds a
 %% large binary (references/2), the timers a process arms and cancels
 %% (timers/3), a wait as an Ernest process waits (forever/0), a wait for a
-%% message with a limit (wait/1), and a process's trace messages taken out
-%% (flushed/1).
+%% message with a limit (wait/1), a process's trace messages taken out
+%% (flushed/1), and the reaper read while the host holds it at rest
+%% (reaper_held/2).
 %%
 %% A wait that reads a process's state asks again only as a run of the
 %% process ends in which the process may have changed, which the host's
@@ -24,13 +25,14 @@
 %% wait that asked again as each run ended would run it without end.
 %%
 %% A program's process waits here too, through a foreign function, for the
-%% faults that stand in its mailbox (standing/1).
+%% faults that stand in its mailbox (standing/1), for a peer's telling
+%% (told/1), and for a program's end (number_ended/1).
 -module(ern_waits).
 
 -export([with_room/1, until/2, freed/2, references/2, waiting/1, running/1, calling/1,
          watching/2, unwatched/2, queued/2, called/3, returned/3, looked/1, delivered/1,
          ended/1, number_ended/1, number_watched/1, timers/3, forever/0, wait/1, flushed/1,
-         standing/1]).
+         reaper_held/2, told/1, standing/1]).
 
 %% What Work answers, every process it starts given a heap with room. The
 %% host collects a process when its heap fills, which a new process's small
@@ -354,8 +356,12 @@ ended(Pids) ->
 %% ended, a zombie its parent has yet to reap or gone, or the process a
 %% watcher watches (number_watched/1): `ended`, or `running` where it has
 %% not within the 10 seconds that bound a failure, when it is killed. The
-%% watcher says which on its own pipe, and is closed then.
--spec number_ended(string() | port()) -> ended | running.
+%% watcher says which on its own pipe, and is closed then. A program calls
+%% it as a foreign function with the number as a String, which it read
+%% from the program it started (Appendix E.23).
+-spec number_ended(string() | binary() | port()) -> ended | running.
+number_ended(Number) when is_binary(Number) ->
+    number_ended(binary_to_list(Number));
 number_ended(Number) when is_list(Number) ->
     number_ended(number_watched(Number));
 number_ended(Watcher) ->
@@ -366,28 +372,47 @@ number_ended(Watcher) ->
     end.
 
 %% The port of a watcher of the process of the operating system's of
-%% Number, a string, once it watches: a pidfd of the process, which the
-%% kernel turns readable once the process is a zombie or gone, and which
-%% names that process alone, whatever process later takes its number. The
-%% watcher says `ended` once the process has ended, at once where the
-%% number names none, or kills it through the pidfd and says `running`
-%% where it has not ended within the 10 seconds that bound a failure. Each
-%% is a line on its pipe, which reaches the caller while the host's forker
-%% of programs is stopped, as an exit status, which the forker reports,
-%% would not. Nothing else tells a process of the host's of another
-%% program's end.
+%% Number, a string, once it watches: on Linux a pidfd of the process,
+%% which the kernel turns readable once the process is a zombie or gone,
+%% and which names that process alone, whatever process later takes its
+%% number; on the BSDs and macOS a kqueue with the process's NOTE_EXIT, as
+%% ern_exec.c watches a node.
+%%
+%% The watcher says `ended` once the process has ended, at once where the
+%% number names none, or kills it and says `running` where it has not
+%% ended within the 10 seconds that bound a failure. Each is a line on its
+%% pipe, which reaches the caller while the host's forker of programs is
+%% stopped, as an exit status, which the forker reports, would not.
+%% Nothing else tells a process of the host's of another program's end.
+%% The kqueue's watch is written and not yet run, since no machine here
+%% runs macOS.
 -spec number_watched(string()) -> port().
 number_watched(Number) ->
     Script = <<"import os, select, signal, sys\n"
-               "try:\n"
-               "    pidfd = os.pidfd_open(int(sys.argv[1]))\n"
-               "except ProcessLookupError:\n"
-               "    pidfd = None\n"
+               "number = int(sys.argv[1])\n"
+               "def pidfd():\n"
+               "    try:\n"
+               "        watcher = os.pidfd_open(number)\n"
+               "    except ProcessLookupError:\n"
+               "        return None, lambda: True\n"
+               "    return (lambda: signal.pidfd_send_signal(watcher, signal.SIGKILL),\n"
+               "            lambda: bool(select.select([watcher], [], [], 10)[0]))\n"
+               "def kqueue():\n"
+               "    queue = select.kqueue()\n"
+               "    exit = select.kevent(number, filter=select.KQ_FILTER_PROC,\n"
+               "                         flags=select.KQ_EV_ADD, fflags=select.KQ_NOTE_EXIT)\n"
+               "    try:\n"
+               "        queue.control([exit], 0)\n"
+               "    except ProcessLookupError:\n"
+               "        return None, lambda: True\n"
+               "    return (lambda: os.kill(number, signal.SIGKILL),\n"
+               "            lambda: bool(queue.control(None, 1, 10)))\n"
+               "kill, ended = pidfd() if hasattr(os, 'pidfd_open') else kqueue()\n"
                "print('watching', flush=True)\n"
-               "if pidfd is None or select.select([pidfd], [], [], 10)[0]:\n"
+               "if ended():\n"
                "    print('ended', flush=True)\n"
                "else:\n"
-               "    signal.pidfd_send_signal(pidfd, signal.SIGKILL)\n"
+               "    kill()\n"
                "    print('running', flush=True)\n">>,
     Watcher = open_port({spawn_executable, os:find_executable("python3")},
                         [{args, [<<"-c">>, Script, Number]}, {line, 16}, exit_status, binary]),
@@ -471,6 +496,81 @@ flushed(Pid) ->
         {trace, Pid, _, _} -> flushed(Pid);
         {trace, Pid, _, _, _} -> flushed(Pid)
     after 0 -> ok
+    end.
+
+%% Report §6.9, §8.6: what Read answers of Reaper, the runtime's reaper,
+%% run while the host holds the reaper at rest in its loop's wait for a
+%% message, by its suspension, so that Read's steps, a collection and a
+%% reading, are of one moment: at rest, the reaper looks for a deadlock
+%% ten times a second, and a look that ran between the two steps left its
+%% words in the heap. The reaper is traced from its reading at rest to its
+%% hold, and where it took a message or its time out in between, the hold
+%% is let go and the reaper waited for at rest again; or ended where the
+%% reaper has.
+-spec reaper_held(pid(), fun((pid()) -> Result)) -> Result | ended.
+reaper_held(Reaper, Read) ->
+    traced(Reaper, [running, 'receive'],
+           fun(MonitorRef) -> rested(Reaper, Read, MonitorRef) end).
+
+rested(Reaper, Read, MonitorRef) ->
+    Status = erlang:process_info(Reaper, status),
+    case Status =:= {status, waiting} andalso is_at_rest(Reaper) of
+        true ->
+            true = erlang:suspend_process(Reaper),
+            case has_woken(Reaper) of
+                false ->
+                    try Read(Reaper)
+                    after erlang:resume_process(Reaper)
+                    end;
+                true ->
+                    true = erlang:resume_process(Reaper),
+                    rested(Reaper, Read, MonitorRef)
+            end;
+        false ->
+            case woken(Reaper, MonitorRef, Status, false) of
+                ok -> rested(Reaper, Read, MonitorRef);
+                ended -> ended
+            end
+    end.
+
+%% Whether the reaper is in its loop's wait for a message, the receive of
+%% reaper_loop/2, with none in its mailbox: the host answers the reading
+%% in the reaper, which takes no event.
+is_at_rest(Reaper) ->
+    erlang:process_info(Reaper, [current_function, message_queue_len])
+        =:= [{current_function, {ern_rt, reaper_loop, 2}}, {message_queue_len, 0}].
+
+%% Report Appendix E.27: until Check holds, which a program calls as a
+%% foreign function with a check of what Peer.utilizations answers. Check
+%% is asked at first and again each time the node's gateway has held a
+%% peer's telling, which the host's trace of the gateway's call shows once
+%% the row is written (ern_peer:hold_utilization/3). A telling is the
+%% runtime's frame and no program's, so no message of the program's shows
+%% it. A process of the run that waits here waits in a module of the
+%% host's, which the look reads as foreign code.
+-spec told(fun(() -> boolean())) -> 'Unit'.
+told(Check) ->
+    Gateway = erlang:whereis(ern_gateway),
+    MFA = {ern_peer, hold_utilization, 3},
+    1 = erlang:trace_pattern(MFA, [{'_', [], [{return_trace}]}], [local]),
+    try
+        ok = traced(Gateway, [call], fun(MonitorRef) -> heard(Gateway, Check, MonitorRef) end)
+    after
+        erlang:trace_pattern(MFA, false, [local])
+    end,
+    'Unit'.
+
+heard(Gateway, Check, MonitorRef) ->
+    case Check() of
+        true ->
+            ok;
+        false ->
+            receive
+                {trace, Gateway, return_from, {ern_peer, hold_utilization, 3}, _} ->
+                    heard(Gateway, Check, MonitorRef);
+                {'DOWN', MonitorRef, process, Gateway, _} ->
+                    ended
+            end
     end.
 
 %% Report §6.3: until Count faults stand in the calling process's mailbox,

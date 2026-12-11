@@ -5238,7 +5238,8 @@ buffers_read(Size, Read) ->
     {Before, After, FarSent}.
 
 %% The reads of Socket until Count bytes are read, each followed by a wait
-%% of a millisecond.
+%% of a millisecond: the slow reader buffers_of_a_slow_reader_test measures,
+%% a time and no event.
 slow_pieces(_, Count) when Count =< 0 ->
     ok;
 slow_pieces(Socket, Count) ->
@@ -5411,9 +5412,16 @@ host_socket_of(tls, _, FarPort) -> tls_host_socket(FarPort).
 %%
 %% It connects to Port over Kind and, unless Mode says otherwise, sends Count
 %% bytes and waits until the host's kernel has acknowledged them or the
-%% connection has been reset, looking each millisecond since the kernel tells
-%% no process of it, says `connected` and its port, and reads to the end,
-%% saying how many bytes it read and how the connection ended.
+%% connection has been reset, says `connected` and its port, and reads to
+%% the end, saying how many bytes it read and how the connection ended. The
+%% kernel tells the acknowledgment of each send's last byte by a timestamp
+%% on the socket's queue of errors, which wakes a poll (Linux's
+%% `SO_TIMESTAMPING`, `TX_ACK`); the wait then reads the bytes not yet
+%% acknowledged, and turns the timestamps off and takes them out as it
+%% ends, its setting of the option ordered after the acknowledgment's work,
+%% so that none is left to wake a read. The kernel drops a timestamp where
+%% the buffer for receiving is full, which no mode leaves so while it waits
+%% but `after`, whose wait the reset ends.
 %%
 %% `go` reads once told; `flood` sends its bytes and `hose` sends for ever,
 %% each from a thread of its own while it reads; `reset` resets the
@@ -5431,7 +5439,7 @@ python_end(Port, Kind, Mode, Count) ->
                       {line, 1024}, binary, exit_status, use_stdio]).
 
 python_script() ->
-    ["import fcntl, select, socket, ssl, struct, sys, termios, threading",
+    ["import fcntl, os, select, socket, ssl, struct, sys, termios, threading",
      "port, kind, mode, count = int(sys.argv[1]), sys.argv[2], sys.argv[3], int(sys.argv[4])",
      "raw = socket.create_connection(('127.0.0.1', port))",
      "s = raw",
@@ -5470,10 +5478,26 @@ python_script() ->
      "        return '%d eof' % got",
      "    except OSError as error:",
      "        return '%d %s' % (got, type(error).__name__)",
-     "def arrived():",
+     "SO_TIMESTAMPING, STAMPED = 37, (1 << 9) | (1 << 4) | (1 << 11)",
+     "def drained(stamps):",
+     "    try:",
+     "        while True:",
+     "            stamps.recvmsg(0, 512, socket.MSG_ERRQUEUE | socket.MSG_DONTWAIT)",
+     "    except BlockingIOError:",
+     "        pass",
+     "def sent(data):",
+     "    stamps = socket.socket(fileno=os.dup(sock.fileno()))",
+     "    stamps.setsockopt(socket.SOL_SOCKET, SO_TIMESTAMPING, STAMPED)",
+     "    s.sendall(data)",
+     "    waiting = select.poll()",
+     "    waiting.register(stamps, 0)",
      "    while (struct.unpack('i', fcntl.ioctl(sock, termios.TIOCOUTQ, bytes(4)))[0] and",
      "           sock.getsockopt(socket.IPPROTO_TCP, socket.TCP_INFO, 1)[0] != 7):",
-     "        select.select([], [], [], 0.001)",
+     "        waiting.poll()",
+     "        drained(stamps)",
+     "    stamps.setsockopt(socket.SOL_SOCKET, SO_TIMESTAMPING, 0)",
+     "    drained(stamps)",
+     "    stamps.close()",
      "def sending(size):",
      "    try:",
      "        while size != 0:",
@@ -5484,8 +5508,7 @@ python_script() ->
      "    size = count if mode == 'flood' else -1",
      "    threading.Thread(target=sending, args=(size,), daemon=True).start()",
      "elif count and mode not in ('later', 'after'):",
-     "    s.sendall((b'g' if mode == 'garbage' else b'u') * count)",
-     "    arrived()",
+     "    sent((b'g' if mode == 'garbage' else b'u') * count)",
      "if mode == 'reset':",
      "    sock.setsockopt(socket.SOL_SOCKET, socket.SO_LINGER, struct.pack('ii', 1, 0))",
      "    sock.close()",
@@ -5516,8 +5539,7 @@ python_script() ->
      "if mode in ('go', 'later', 'after'):",
      "    sys.stdin.readline()",
      "if mode in ('later', 'after'):",
-     "    s.sendall(b'p' * count)",
-     "    arrived()",
+     "    sent(b'p' * count)",
      "if mode == 'later':",
      "    sock.close()",
      "    say('closed')",

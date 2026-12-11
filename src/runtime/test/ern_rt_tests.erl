@@ -1486,6 +1486,8 @@ end_takes_late_spawns_test_() ->
 
 end_takes_late_spawns() ->
     Quiet = ern_helpers:quiet(),
+    %% spawns on and never waits, so that a spawn comes as the program ends,
+    %% the test's subject
     Spawner = fun Spawn() ->
                   _ = ern_rt:spawn(fun() -> receive never -> ok end end, <<"w">>),
                   Spawn()
@@ -3120,6 +3122,8 @@ endless_alarm_test() ->
     ok = ern_rt:run_main(
            fun() ->
                Clock = ern_rt:system_process(clock),
+               %% an alarm's function that computes and never finishes, the
+               %% test's subject, which a wait would not stand for
                Endless = fun Endless(Argument) -> Endless(Argument) end,
                alarm(Clock, 10, ern_rt:adapted(ern_rt:self(), Endless)),
                alarm(Clock, 50, ern_rt:adapted(ern_rt:self(), fun(_) -> tick end)),
@@ -4789,7 +4793,8 @@ held_restart(Runner) ->
 spawned_by(Parent) ->
     receive {trace, Parent, spawn, Child, _} -> Child end.
 
-%% A function that never returns, and never waits.
+%% A function that never returns, and never waits: a process that computes
+%% when it is killed or the program ends, which a wait would not stand for.
 spin() ->
     spin().
 

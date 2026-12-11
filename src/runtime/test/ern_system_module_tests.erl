@@ -95,18 +95,35 @@ os_run_refusals_test() ->
                  os_run("\"echo\"", "[\"a\\u{0}b\"]", "<<>>", "5000")).
 
 %% Appendix E.23: Timeout when the time runs out first, and the program,
-%% still running, killed, so the mark it would leave is never made. An
-%% absence: the program, started before the run's time ran out, would
-%% have left its mark within its own second, so the test waits that second
-%% from the run's return
+%% still running, killed, so the mark it would leave is never made. The
+%% shell writes its number first, which the run's second holds, and the
+%% test waits for the shell's end by that number: it ends long before its
+%% own sleep would.
+%%
+%% Under load the shell may not have written its number within that
+%% second. The test then cannot wait for the shell's end, since the kill
+%% is asynchronous (§6.9) and the shell may still live as the run answers:
+%% that run asserts Timeout and that no mark has been made, which the
+%% shell's sleep holds, and does not check the kill.
 os_run_timeout_kills_test() ->
-    Mark = filename:join(ern_program:scratch(), "mark"),
-    {ok, Output} = os_run("\"sh\"", "[\"-c\", \"sleep 1; touch " ++ Mark ++ "\"]", "<<>>", "200"),
+    Dir = ern_program:scratch(),
+    [Mark, Number] = [filename:join(Dir, Name) || Name <- ["mark", "number"]],
+    Shell = "echo $$ > " ++ Number ++ ".new; mv " ++ Number ++ ".new " ++ Number
+        ++ "; sleep 5; touch " ++ Mark,
+    {ok, Output} = os_run("\"sh\"", "[\"-c\", \"" ++ Shell ++ "\"]", "<<>>", "1000"),
     ?assertEqual(<<"Io.Timeout\n">>, Output),
-    timer:sleep(1000),
-    Marked = filelib:is_file(Mark),
-    ok = file:del_dir_r(filename:dirname(Mark)),
-    ?assertNot(Marked).
+    case file:read_file(Number) of
+        {ok, Written} ->
+            Ended = ern_waits:number_ended(string:trim(binary_to_list(Written))),
+            Marked = filelib:is_file(Mark),
+            ok = file:del_dir_r(Dir),
+            ?assertEqual({ended, false}, {Ended, Marked});
+        {error, enoent} ->
+            %% no number written: the kill is not checked
+            Marked = filelib:is_file(Mark),
+            ok = file:del_dir_r(Dir),
+            ?assertNot(Marked)
+    end.
 
 %% Appendix E.23 and E.0 shape rule 8: a run given 0 milliseconds or fewer
 %% has run out as it begins, answering Timeout before any other answer and
@@ -119,28 +136,33 @@ os_run_given_no_time_test() ->
     ?assertEqual({ok, <<"Io.Timeout\n">>},
                  os_run("\"no-such-program-ern\"", "[]", "<<>>", "-1")).
 
-%% Appendix E.23: a program whose caller dies is killed with it. The caller
-%% says once the program has started; an absence then: the program would
-%% have left its mark within its own second, which began before it was
-%% killed, so the test waits that second from the end of the run
+%% Appendix E.23: a program whose caller dies is killed with it. The
+%% caller reads the number the shell writes first and hands it on, which
+%% the program prints; the test waits for the shell's end by that number,
+%% which comes long before its own sleep would, and finds no mark
 os_run_dies_with_its_caller_test() ->
     Mark = filename:join(ern_program:scratch(), "mark"),
-    {ok, _} = ern_program:run(
-        "type Msg = Started\n"
-        "export fn main() : Unit receiving Msg = {\n"
-        "    let me = self();\n"
-        "    let w = spawn(fn() = match Os.start(Os.command(\"sh\",\n"
-        "        [\"-c\", \"sleep 1; touch " ++ Mark ++ "\"])) {\n"
-        "        Right(p) -> { send(me, Started); let _ = Os.read(p, 5000); Unit }\n"
-        "      | Left(_) -> Unit\n"
-        "    });\n"
-        "    receive { Started -> Unit };\n"
-        "    kill(Process.fromAddress(w))\n"
-        "}\n"),
-    timer:sleep(1000),
+    {ok, Output} = ern_program:run(
+        [read_to(),
+         "type Msg = Started(String)\n"
+         "export fn main() : Unit receiving Msg = {\n"
+         "    let me = self();\n"
+         "    let w = spawn(fn() = match Os.start(Os.command(\"sh\",\n"
+         "        [\"-c\", \"echo $$; sleep 5; touch " ++ Mark ++ "\"])) {\n"
+         "        Right(p) -> {\n"
+         "            send(me, Started(readTo(p, \"\\n\", \"\")));\n"
+         "            let _ = Os.read(p, 5000);\n"
+         "            Unit\n"
+         "        }\n"
+         "      | Left(_) -> Unit\n"
+         "    });\n"
+         "    receive { Started(number) -> Io.print(number) };\n"
+         "    kill(Process.fromAddress(w))\n"
+         "}\n"]),
+    Ended = ern_waits:number_ended(string:trim(binary_to_list(Output))),
     Marked = filelib:is_file(Mark),
     ok = file:del_dir_r(filename:dirname(Mark)),
-    ?assertNot(Marked).
+    ?assertEqual({ended, false}, {Ended, Marked}).
 
 %% Appendix E.23: run kills the program's process once it has read the exit
 %% status, so that it leaves no process behind: what the caller owns after
@@ -179,26 +201,27 @@ os_run_is_a_source_test() ->
 %% name the host gives twice in the environment is not covered here.
 %%
 
-%% What a program wrote, a line a piece, until its exit status or why not.
-drain() ->
-    "fn text(b : Bytes) : String = Optional.withDefault(String.fromUtf8(b), \"?\")\n"
-    "fn drain(p : Address(Os.ProgramMsg)) : Unit = match Os.read(p, 5000) {\n"
-    "    Right(Os.Stdout(b)) -> { Io.print(\"out \" <> text(b)); drain(p) }\n"
-    "  | Right(Os.Stderr(b)) -> { Io.print(\"err \" <> text(b)); drain(p) }\n"
-    "  | Right(Os.Exited(s)) -> Io.println(\"exit \" <> Int.toString(s))\n"
-    "  | Left(e) -> Io.println(Io.show(e))\n"
-    "}\n".
-
 %% Appendix E.23: each read answers the next piece from either stream, in
-%% the order the host delivered them, and last the exit status
+%% the order the host delivered them, and last the exit status. The program
+%% writes each piece once the one before it is read, told so on its input
 os_start_reads_in_order_test() ->
     {ok, Output} = ern_program:run(
-        [drain(),
-        "export fn main() : Unit = match Os.start(Os.command(\"sh\",\n"
-        "    [\"-c\", \"echo a; sleep 0.1; echo b >&2; sleep 0.1; echo c; exit 4\"])) {\n"
-        "    Right(p) -> drain(p)\n"
+        "fn text(b : Bytes) : String = Optional.withDefault(String.fromUtf8(b), \"?\")\n"
+        "fn read(p : Address(Os.ProgramMsg)) : Unit = match Os.read(p, 5000) {\n"
+        "    Right(Os.Stdout(b)) -> { Io.print(\"out \" <> text(b)); told(p) }\n"
+        "  | Right(Os.Stderr(b)) -> { Io.print(\"err \" <> text(b)); told(p) }\n"
+        "  | Right(Os.Exited(s)) -> Io.println(\"exit \" <> Int.toString(s))\n"
         "  | Left(e) -> Io.println(Io.show(e))\n"
-        "}\n"]),
+        "}\n"
+        "fn told(p : Address(Os.ProgramMsg)) : Unit = {\n"
+        "    let _ = Os.write(p, <<10>>, 5000);\n"
+        "    read(p)\n"
+        "}\n"
+        "export fn main() : Unit = match Os.start(Os.command(\"sh\",\n"
+        "    [\"-c\", \"echo a; read x; echo b >&2; read x; echo c; exit 4\"])) {\n"
+        "    Right(p) -> read(p)\n"
+        "  | Left(e) -> Io.println(Io.show(e))\n"
+        "}\n"),
     ?assertEqual(<<"out a\nerr b\nout c\nexit 4\n">>, Output).
 
 %% Appendix E.23: the host takes the program's output only while a read
@@ -372,14 +395,16 @@ os_program_is_a_process_test() ->
      end || Pid <- binary:split(Written, [<<" ">>, <<"\n">>], [global, trim_all])].
 
 %% Appendix E.23, E.0 shape rule 8: a read whose milliseconds pass answers
-%% Timeout and the program runs on, the next read taking what it wrote. A
+%% Timeout and the program runs on, the next read taking what it wrote. The
+%% program writes once the read has timed out, told so on its input. A
 %% regression test: before the rule, the start's time killed the program
 os_read_time_limit_test() ->
     {ok, Output} = ern_program:run(
         "export fn main() : Unit = match Os.start(Os.command(\"sh\",\n"
-        "    [\"-c\", \"sleep 0.3; echo late\"])) {\n"
+        "    [\"-c\", \"read x; echo late\"])) {\n"
         "    Right(p) -> {\n"
         "        Io.println(Io.show(Os.read(p, 50)));\n"
+        "        let _ = Os.write(p, <<10>>, 5000);\n"
         "        Io.println(Io.show(Os.read(p, 5000)));\n"
         "        Io.println(Io.show(Os.read(p, 5000)))\n"
         "    }\n"
@@ -422,24 +447,26 @@ read_to() ->
     "      | other -> text <> Io.show(other)\n"
     "    }\n".
 
-%% Appendix E.23: the interrupt sent to a running program until it answers
-%% other than `Right(Unit)`, `Left(Closed)` once the program has exited, which
-%% no read asks for meanwhile.
+%% Appendix E.23: the interrupt sent to a program once it has exited, which
+%% its number, the first line it wrote, tells through a watcher of the
+%% process (ern_waits:number_ended/1); no read takes the exit meanwhile. A
+%% program that has not exited within the watcher's ten seconds faults
+%% the caller.
 closed() ->
-    "fn closed(p : Address(Os.ProgramMsg)) : Either(Io.Error, Unit) =\n"
-    "    match Os.signal(p, Os.Interrupt) {\n"
-    "        Right(_) -> closed(p)\n"
-    "      | other -> other\n"
-    "    }\n".
+    "foreign fn exited(number : String) : Foreign.Term = \"ern_waits:number_ended/1\"\n"
+    "fn closed(p : Address(Os.ProgramMsg), number : String) : Either(Io.Error, Unit) =\n"
+    "    if exited(String.trim(number)) == Foreign.atom(\"ended\") then\n"
+    "        Os.signal(p, Os.Interrupt)\n"
+    "    else\n"
+    "        fault(\"the program has not exited\")\n".
 
-%% Appendix E.23: the Ernest string of a Python program that ignores the
-%% interrupt and starts a process holding its standard input in a session
-%% of its own, out of the program's process group, which the program's
-%% exit does not kill. The program says `started` once that process has
-%% left the group, and exits; the process ends as its input ends.
+%% Appendix E.23: the Ernest string of a Python program that starts a
+%% process holding its standard input in a session of its own, out of the
+%% program's process group, which the program's exit does not kill. The
+%% program writes its number once that process has left the group, and
+%% exits; the process ends as its input ends.
 holding_input() ->
-    "\"import os, signal\\n"
-    "signal.signal(signal.SIGINT, signal.SIG_IGN)\\n"
+    "\"import os\\n"
     "left, leaving = os.pipe()\\n"
     "if os.fork() == 0:\\n"
     "    os.setsid()\\n"
@@ -451,7 +478,7 @@ holding_input() ->
     "        os._exit(0)\\n"
     "os.close(leaving)\\n"
     "os.read(left, 1)\\n"
-    "print('started', flush=True)\\n\"".
+    "print(os.getpid(), flush=True)\\n\"".
 
 %% An executable script at Path, its text the shell's.
 script(Path, Text) ->
@@ -630,42 +657,39 @@ os_signal_to_the_program_alone_test() ->
 
 %% Appendix E.23: a signal to a program that has exited answers Closed
 %% though no read has yet taken its exit, which no read asks for here. The
-%% shell ignores the interrupt, so the signal is sent until it answers
-%% Closed, which says the shell has exited, and its status is 0
+%% shell writes its number and exits, and the signal is sent once the
+%% shell has ended; its status is 0
 os_signal_after_an_unread_exit_test() ->
     {ok, Output} = ern_program:run(
         [rest(), read_to(), closed(),
          "export fn main() : Unit =\n"
-         "    match Os.start(Os.command(\"sh\", [\"-c\", \"trap '' INT; echo started\"])) {\n"
+         "    match Os.start(Os.command(\"sh\", [\"-c\", \"echo $$\"])) {\n"
          "        Right(p) -> {\n"
-         "            let text = readTo(p, \"\\n\", \"\");\n"
-         "            let sent = closed(p);\n"
-         "            Io.println(Io.show(sent) <> \" \" <> rest(p, text))\n"
+         "            let sent = closed(p, readTo(p, \"\\n\", \"\"));\n"
+         "            Io.println(Io.show(sent) <> \" \" <> rest(p, \"\"))\n"
          "        }\n"
          "      | Left(e) -> Io.println(Io.show(e))\n"
          "    }\n"]),
-    ?assertEqual(<<"Left(Io.Closed) started\nexit 0\n">>, Output).
+    ?assertEqual(<<"Left(Io.Closed) exit 0\n">>, Output).
 
 %% Appendix E.23: a write to a program that has exited answers Closed
 %% though no read has yet taken its exit, and though a process the program
 %% started holds its input open, out of its process group, which the exit
-%% does not kill. The program ignores the interrupt, so the signal is sent
-%% until it answers Closed, which says the program has exited, and its
-%% status is 0
+%% does not kill. The signal is sent once the program has ended, and
+%% answers Closed; its status is 0
 os_write_after_an_unread_exit_test() ->
     {ok, Output} = ern_program:run(
         [rest(), read_to(), closed(),
          "export fn main() : Unit =\n"
          "    match Os.start(Os.command(\"python3\", [\"-c\", ", holding_input(), "])) {\n"
          "        Right(p) -> {\n"
-         "            let text = readTo(p, \"\\n\", \"\");\n"
-         "            let sent = closed(p);\n"
+         "            let sent = closed(p, readTo(p, \"\\n\", \"\"));\n"
          "            let written = Os.write(p, <<120>>, 5000);\n"
-         "            Io.println(Io.show(#(sent, written)) <> \" \" <> rest(p, text))\n"
+         "            Io.println(Io.show(#(sent, written)) <> \" \" <> rest(p, \"\"))\n"
          "        }\n"
          "      | Left(e) -> Io.println(Io.show(e))\n"
          "    }\n"]),
-    ?assertEqual(<<"#(Left(Io.Closed), Left(Io.Closed)) started\nexit 0\n">>, Output).
+    ?assertEqual(<<"#(Left(Io.Closed), Left(Io.Closed)) exit 0\n">>, Output).
 
 %% Appendix E.23: a write to a running program answers Closed only once no
 %% process holds its standard input open: the shell has closed its own, and
@@ -700,17 +724,15 @@ os_resize_after_an_unread_exit_test() ->
          "    match Os.startTerminal(Os.command(\"python3\", [\"-c\", ", holding_input(), "]),\n"
          "        Terminal.Size(rows = 24, columns = 80)) {\n"
          "        Right(p) -> {\n"
-         "            let text = readTo(p, \"\\r\\n\", \"\");\n"
-         "            let sent = closed(p);\n"
+         "            let sent = closed(p, readTo(p, \"\\r\\n\", \"\"));\n"
          "            let resized = Os.resize(p, Terminal.Size(rows = 30, columns = 100));\n"
          "            let written = Os.write(p, <<120>>, 5000);\n"
          "            Os.closeInput(p);\n"
-         "            Io.println(Io.show(#(sent, resized, written)) <> \" \" <> rest(p, text))\n"
+         "            Io.println(Io.show(#(sent, resized, written)) <> \" \" <> rest(p, \"\"))\n"
          "        }\n"
          "      | Left(e) -> Io.println(Io.show(e))\n"
          "    }\n"]),
-    ?assertEqual(<<"#(Left(Io.Closed), Left(Io.Closed), Left(Io.Closed)) started\r\nexit 0\n">>,
-                 Output).
+    ?assertEqual(<<"#(Left(Io.Closed), Left(Io.Closed), Left(Io.Closed)) exit 0\n">>, Output).
 
 %% Appendix E.23, report §8.6: Os.exit ends the program with its status,
 %% from any process, the output written before it flushed; a status

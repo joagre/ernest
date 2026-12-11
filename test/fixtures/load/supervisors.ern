@@ -54,9 +54,11 @@ fn round(number : Int) : Unit receiving Never =
 // Each fault of a round sets an alarm the limit's window later, which the
 // group counts its faults by (Appendix E.22), so the round rests that long
 // before it is marked: a sample counts the node at rest, and an alarm on
-// its way, delivered by a process of its own, is not at rest.
+// its way, delivered by a process of its own, is not at rest. The window is
+// the group's own time, which nothing signals the end of; the mark waits
+// for each delivery still on its way.
 fn rest() : Unit receiving Never =
-    Clock.sleep(window + 100)
+    Clock.sleep(window)
 
 fn work(left : Int) : Unit =
     if left == 0 then
@@ -73,7 +75,8 @@ fn once() : Unit = {
     Unit
 }
 
-// A crash, and a call that waits until the child answers again.
+// A crash, and a call that waits until the child answers again: a call
+// its restart ends is made again while the child has a status.
 fn crash(child : Address(WorkMsg)) : Unit = {
     send(child, Crash);
     answered(child)
@@ -81,6 +84,11 @@ fn crash(child : Address(WorkMsg)) : Unit = {
 
 fn answered(child : Address(WorkMsg)) : Unit =
     match Address.call(child, Ask, 1000) {
-        Some(_) -> Unit
-      | None -> answered(child)
+        Some(_) ->
+            Unit
+      | None ->
+            match Process.status(Process.fromAddress(child)) {
+                Some(_) -> answered(child)
+              | None -> fault("the child has ended")
+            }
     }

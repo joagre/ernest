@@ -1,12 +1,13 @@
 // Report §8.7: a service the desk calls on the store, which faults on a
-// request, answers it, answers it late, or passes its reply on to a
-// process that answers it, so that a test sees each way a call across
-// nodes ends and what its note on the store does.
+// request, answers it, never answers it, so that the call ends by its time,
+// a kill or a loss, or passes its reply on to a process that answers it, so
+// that a test sees each way a call across nodes ends and what its note on
+// the store does.
 
 export type Msg =
     Crash(Reply(Int))
   | Echo(n : Int, reply : Reply(Int))
-  | Slow(ms : Int, reply : Reply(Int))
+  | Hold(Reply(Int))
   | Forward(answerer : Address(Reply(Int)), reply : Reply(Int))
 
 export let brittle : Peer.Service(Msg) = Peer.service("brittle")
@@ -23,11 +24,8 @@ export fn serve() : Unit receiving Msg =
             answer(reply, n);
             serve()
         }
-      | Slow(=ms, =reply) -> {
-            Clock.sleep(ms);
-            answer(reply, ms);
+      | Hold(_) ->
             serve()
-        }
       | Forward(=answerer, =reply) -> {
             send(answerer, reply);
             serve()
