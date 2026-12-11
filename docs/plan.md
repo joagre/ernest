@@ -23,7 +23,7 @@ entry that decided it; how it came to be is the log's.
 ## Where we are
 
 **Ernest 0.13.0 is the last release.** The next is 0.14.0, whose milestone below is built
-but for items 250, 254, 257 and 261 to 264 and 266, so its release comes after them. Once it is out, each application's session writes its tree with
+but for items 250, 254, 257, 262 to 264 and 266, so its release comes after them. Once it is out, each application's session writes its tree with
 items 242 to 244, as item 245 wrote Ernest's, and releases on 0.14.0, the same day as Ernest's
 release (the log's *Every Tree Written With Items 242 to 244*). Milestone 0.15.0 follows it. Ernest stays at 0.x, with no promise
 of stability, and 1.0 has no date (the log's *Ernest Stays at 0.x*).
@@ -36,7 +36,7 @@ The items stand in the order they are taken (the log's *Milestone 0.14.0's Order
 issue ernest-matrix files stands before the next of them (the log's *Three Lines of
 ernest-matrix's Design Read*). Items 242 to 244 (the log's *Three Changes to Types in
 Milestone 0.14.0*) each open with its proposal under `proposals/`, read against each owner it
-touches, and its sentences take a cold reading. Items 228 to 249, 251 to 253, 255, 256 and 258 to 260 are built. Items 249 to 252, 254 to 258 and 260 to 264 joined
+touches, and its sentences take a cold reading. Items 228 to 249, 251 to 253, 255, 256 and 258 to 261 are built. Items 249 to 252, 254 to 258 and 260 to 264 joined
 the milestone on 2026-12-09 (the log's *Milestone 0.14.0's Ten Items in Order*, *Foreign
 Code's Promises Counted Whole*, *Which Run Answered*, *`Regex.replace` Takes Its Text as
 Written* and *A Callback's Effect in a Signature*), and item 266 on 2026-12-10 (the log's *Plain English
@@ -129,15 +129,8 @@ Where a First Reader Reads*).
 - **252. The helps the known issues name**, built (the log's *The Helps the Known Issues
   Name, Built*).
 
-- **261. Foreign code's promises counted whole** (the log's *Foreign Code's Promises Counted
-  Whole*). `docs/soundness.md`'s section 2 counts seven promises of foreign code's and says
-  which claims they carry. Two promises the report names stand outside the count: that a zero
-  no check reads is `0.0` (§3.1), and that foreign code compares no values at a type variable
-  without the `=` mark (§4.7), which the file's 6.10 calls one of its other broken promises.
-  The second promise, that foreign code without `receiving` neither receives from the calling
-  process's mailbox nor delivers into it, carries no claim section 2 names. Each is read
-  against the argument: whether it joins the count, which claim it carries or why it carries
-  none, and section 2 says so, the report gaining a sentence where its own text needs one.
+- **261. Foreign code's promises counted whole**, built (the log's *Foreign Code's Promises
+  Counted Whole, Built*).
 
 - **262. Which run answered** (language feedback 359; the log's *Which Run Answered*). A
   caller that watches a restarting callee cannot tell an answer from the run before a restart
