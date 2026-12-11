@@ -82,10 +82,10 @@
 //         LeaseBroker.holding:402
 //     the broker took back 2 from bob: Restarted
 //     a restarted client's lease goes to the client that waits: passed
-//     the process of LeaseBroker.brokerRestartVoids:528 faulted, restarted: lease 2 is not lent to the caller, started by the case "a restarted broker has every lease free, and its client none"
+//     the process of LeaseBroker.brokerRestartVoids:525 faulted, restarted: lease 2 is not lent to the caller, started by the case "a restarted broker has every lease free, and its client none"
 //         LeaseBroker.lending:271
 //     a restarted broker has every lease free, and its client none: passed
-//     the process of LeaseBroker.heldAcrossRestart:546 faulted, restarted: lease 2 is not lent to the caller, started by the case "a caller is answered what it holds, and none once restarted"
+//     the process of LeaseBroker.heldAcrossRestart:543 faulted, restarted: lease 2 is not lent to the caller, started by the case "a caller is answered what it holds, and none once restarted"
 //         LeaseBroker.lending:271
 //     a caller is answered what it holds, and none once restarted: passed
 //     4 cases, 0 failed
@@ -379,18 +379,18 @@ fn client(broker : Address(BrokerMsg),
 fn holding(broker : Address(BrokerMsg),
            name : String,
            main : Address(MainMsg),
-           held : List(Int)) : Unit receiving ClientMsg =
+           leases : List(Int)) : Unit receiving ClientMsg =
     receive {
         Take -> {
             let lease = borrow(broker, name);
             send(main, Did("\{name} holds \{lease}"));
-            holding(broker, name, main, held <> [lease])
+            holding(broker, name, main, leases <> [lease])
         }
       | Release ->
-            match held {
+            match leases {
                 [] -> {
                     send(main, Did("\{name} holds no lease"));
-                    holding(broker, name, main, held)
+                    holding(broker, name, main, leases)
                 }
               | lease :: rest -> {
                     giveBack(broker, lease);
@@ -401,27 +401,24 @@ fn holding(broker : Address(BrokerMsg),
       | Fail(cause) ->
             fault(cause)
       | BrokerWatched(Down(=reason)) -> {
-            let kept = standing(broker, reason);
-            tellDropped(name, main, held, kept, reason);
+            // At a `Restarted` the client asks the new run what it holds, since a
+            // call's answer comes outside the mailbox and so does not show which
+            // run gave it. An ended broker lends nothing, and a call to it would
+            // fault (report §6.6, §6.9).
+            let kept = if reason == Restarted then held(broker) else [];
+            tellDropped(name, main, leases, kept, reason);
             holding(broker, name, main, kept)
         }
     }
-
-// What a client holds once the broker has restarted or ended. At a
-// `Restarted` it asks the new run, since a call's answer comes outside the
-// mailbox and so does not show which run gave it. An ended broker lends
-// nothing, and a call to it would fault (report §6.6, §6.9).
-fn standing(broker : Address(BrokerMsg), reason : Reason) : List(Int) =
-    if reason == Restarted then held(broker) else []
 
 // What a client held and holds no more, told to main. A client that drops
 // nothing says nothing.
 fn tellDropped(name : String,
                main : Address(MainMsg),
-               held : List(Int),
+               leases : List(Int),
                kept : List(Int),
                reason : Reason) : Unit = {
-    let lost = List.filter(held, fn(lease) = !List.contains(kept, lease));
+    let lost = List.filter(leases, fn(lease) = !List.contains(kept, lease));
     if List.isEmpty(lost) then
         Unit
     else {
