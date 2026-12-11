@@ -37,9 +37,10 @@ with_room(Work) ->
 
 %% Until Test, asked of Pid's state, holds, or Pid has ended: Test is asked
 %% at first and again each time the host schedules Pid out, which is when
-%% what Pid itself does has changed. The trace shows no end, so a monitor
-%% beside it does; a process that has ended cannot be traced, nor its
-%% trace turned off.
+%% what Pid itself does has changed, and the wait ends once the host no
+%% longer runs Pid for Test's reads (let_go/2). The trace shows no end, so a
+%% monitor beside it does; a process that has ended cannot be traced, nor
+%% its trace turned off.
 -spec until(pid(), fun(() -> boolean())) -> ok | ended.
 until(Pid, Test) ->
     traced(Pid, [running], fun(MonitorRef) -> held(Pid, MonitorRef, Test) end).
@@ -47,12 +48,52 @@ until(Pid, Test) ->
 held(Pid, MonitorRef, Test) ->
     case erlang:is_process_alive(Pid) andalso Test() of
         true ->
-            ok;
+            let_go(Pid, MonitorRef);
         false ->
-            receive
-                {trace, Pid, out, _} -> held(Pid, MonitorRef, Test);
-                {'DOWN', MonitorRef, process, Pid, _} -> ended
+            case scheduled_out(Pid, MonitorRef) of
+                ok -> held(Pid, MonitorRef, Test);
+                ended -> ended
             end
+    end.
+
+%% Until the host schedules Pid out, or Pid has ended. Pid's `in` and `out`
+%% are taken in the order they came, so that an `in` left in the mailbox is
+%% always of a run whose `out` has not come.
+scheduled_out(Pid, MonitorRef) ->
+    receive
+        {trace, Pid, in, _} -> scheduled_out(Pid, MonitorRef);
+        {trace, Pid, out, _} -> ok;
+        {'DOWN', MonitorRef, process, Pid, _} -> ended
+    end.
+
+%% Report Appendix E.21: ok once the host no longer runs Pid for Test's
+%% reads. The host answers a read of Pid's dictionary, its monitors and
+%% most else in Pid itself, so such a read has the host run Pid, and a
+%% trace turned off while that run lasts leaves Pid running a moment
+%% longer, when `Process.status` read straight after says Running. Once
+%% every trace message Pid made before now is in the mailbox, which the
+%% host tells, an `in` the last of them is of that run, and its `out` is
+%% waited for first.
+let_go(Pid, MonitorRef) ->
+    Delivered = erlang:trace_delivered(Pid),
+    receive {trace_delivered, Pid, Delivered} -> ok end,
+    case last_trace(Pid, none) of
+        in ->
+            receive
+                {trace, Pid, out, _} -> ok;
+                {'DOWN', MonitorRef, process, Pid, _} -> ok
+            end;
+        _ ->
+            ok
+    end.
+
+%% The last of Pid's `in` and `out` in the mailbox, each taken out, or Last
+%% where there is none.
+last_trace(Pid, Last) ->
+    receive
+        {trace, Pid, Event, _} when Event =:= in; Event =:= out -> last_trace(Pid, Event)
+    after 0 ->
+        Last
     end.
 
 %% What Wait answers, given the monitor's reference, while Pid is traced by
