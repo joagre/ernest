@@ -23,7 +23,7 @@ entry that decided it; how it came to be is the log's.
 ## Where we are
 
 **Ernest 0.13.0 is the last release.** The next is 0.14.0, whose milestone below is built
-but for items 254, 257, 263, 264 and 266 to 268, so its release comes after them. Once it is out, each application's session writes its tree with
+but for items 254, 257, 263, 264, 266 and 268, so its release comes after them. Once it is out, each application's session writes its tree with
 items 242 to 244, as item 245 wrote Ernest's, and releases on 0.14.0, the same day as Ernest's
 release (the log's *Every Tree Written With Items 242 to 244*). Milestone 0.15.0 follows it. Ernest stays at 0.x, with no promise
 of stability, and 1.0 has no date (the log's *Ernest Stays at 0.x*).
@@ -136,16 +136,8 @@ Spin* and *Every Busy Loop Taken Up*).
 - **250. A restart ends what its run opened**, built (the log's *A Restart Ends What Its
   Run Opened, Built*).
 
-- **267. The tests' waits run nothing they watch** (the log's *The Tests' Waits Spin*).
-  `ern_waits:until/2` asks its test again each time the host schedules the watched process
-  out, and a test that reads the process's dictionary or its monitors runs the process. So
-  `calling/1`, `watching/2`, `unwatched/2`, `freed/2` and each test that reads
-  `ern_rt:status` spin while the test is false: the waiter ran 6.9 million reductions in a
-  second, against 40 for `running/1`, which reads the status alone. Each wait is to ask
-  without running what it watches, a test of the helper's own holds the bound, and the
-  known issues lose the line. Four helpers that ask the host again at once whether a process
-  of the operating system has ended wait on that end too, and their line goes (the log's
-  *Every Busy Loop Taken Up*). It goes to one agent as a diagnosis.
+- **267. The tests' waits run nothing they watch**, built (the log's *The Tests' Waits Spin,
+  Built*).
 
 - **268. Every loop that waits on nothing waits on what it means** (the log's *Every Busy
   Loop Taken Up*). A shell session in `test/ern_nodes_tests.erl` polls `Process.status`
@@ -153,7 +145,8 @@ Spin* and *Every Busy Loop Taken Up*).
   sleep for the teller's interval, since no message shows that a telling came. `Test.until`
   polls by E.24's own words, and ernest-httpd calls it 16 times. The item opens with a
   reading of every loop in the repository's Erlang and Ernest that waits on nothing or on a
-  time, and of ernest-httpd's calls, which it reads and does not write.
+  time, and of ernest-httpd's calls, which it reads and does not write. Item 267's build met
+  five more (the log's *The Tests' Waits Spin, Built*).
 
   A proposal under `proposals/` weighs the waits `Test` lacks, among them a wait for another
   process's state on item 267's mechanism, and the removal of `Test.until`. It is read
