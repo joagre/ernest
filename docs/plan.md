@@ -153,9 +153,10 @@ Spin* and *Every Busy Loop Taken Up*).
   the signal. The reaper's look and the 7-second wait stay. ernest-httpd's issue 2 names
   its 16 calls of `Test.until` (the log's *The Applications' Issues for 0.14.0*).
 
-  The build is three parts, an agent each, in this order: the two waits and the removal
-  of `until`; the tests' other loops; and the socket's closer, whose sentences of E.18
-  follow what the build finds over TLS.
+  The build is three parts, an agent each, in this order. The two waits and the removal of
+  `until` are built (the log's *The Waits `Test` Lacks, Built*). The tests' other loops
+  come next, then the socket's closer, whose sentences of E.18 follow what the build
+  finds over TLS.
 
 - **263. `Regex.replace` takes its text as written** (the log's *`Regex.replace` Takes Its
   Text as Written*). `Regex.replace(text, pattern, to)` takes `to` as written, with no
