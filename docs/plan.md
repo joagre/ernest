@@ -137,10 +137,16 @@ Where a First Reader Reads*).
   from one after it: an answer comes outside the mailbox (§6.6), and a `Restarted` stands in it
   before the new run begins (§6.9), so an answer the old run gives just before its fault and
   one the new run gives both find the `Restarted` waiting. `examples/lease_broker.ern`'s client
-  meets it, and its read of the mailbox with `after 0` after each answer narrows it. A proposal
-  under `proposals/` weighs the ways a caller could know which run answered, read against §6.6,
-  §6.9 and `docs/soundness.md`; the user decides, its sentences take a cold reading, and the
-  example and its line of `docs/known_issues.md` follow.
+  meets it, and its read of the mailbox with `after 0` after each answer narrows it.
+  [`proposals/which_run/proposal.md`](proposals/which_run/proposal.md) weighs four ways, read
+  against §6.6, §6.9 and `docs/soundness.md`, with a probe that forces both orders.
+
+  To decide with the user, with the session's recommendation: at a `Restarted` the watcher
+  asks the new run what stands, which enters nothing in the language and closes both orders
+  in the probe, and §6.9 gains the sentence that a caller cannot tell which run answered
+  (principle 5). A run's number in `Down` and in each answer is not recommended. Once it is
+  decided, the sentence takes its cold reading, and the example, the guide's §6.5 and the
+  line of `docs/known_issues.md` follow.
 
 - **250. A listener that outlives its run** (the log's *Two Known Issues Taken Up*). A
   listener opened in a function that `restarting` or a supervisor runs again lives on after
