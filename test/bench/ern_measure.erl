@@ -705,7 +705,7 @@ scenarios(Dir) ->
     Bytes = binary:copy(<<"x">>, ?SIZE),
     lists:append([clock_scenarios(), fs_scenarios(Dir, Bytes), io_scenarios(Bytes),
                   os_scenarios(Bytes), process_scenarios(), supervisor_scenarios(),
-                  tcp_scenarios(Bytes), terminal_scenarios(), ets_scenarios(),
+                  test_scenarios(), tcp_scenarios(Bytes), terminal_scenarios(), ets_scenarios(),
                   peer_scenarios(), code_scenarios(), utilization_scenarios(), proxy_scenarios(),
                   uri_scenarios(), regex_scenarios()]).
 
@@ -1231,6 +1231,62 @@ supervisor_scenarios() ->
                       end
               end},
        HostSpawned}}].
+
+%% Test's two waits, each on a process of the program's made for the
+%% measurement.
+test_scenarios() ->
+    Test = ern_named:functions('ern@test'),
+    TestReaches = Test(reaches),
+    TestEnds = Test(ends),
+    %% a process that waits in a receive, killed once its measurement is
+    %% done
+    Resting = fun(Side) ->
+                  {made, fun(Measure) ->
+                                 Pid = ern_rt:spawn(fun() -> receive stop -> ok end end,
+                                                    <<"ern_measure:resting">>),
+                                 try Measure(Side(Pid)) after ern_rt:kill(Pid) end
+                         end}
+              end,
+    [%% a resting process whose status passes the check at its first ask;
+     %% the host's own part of the wait, a trace of the process's runs
+     %% begun in the caller, its status read once, and the trace ended, the
+     %% messages it sent taken
+     {<<"Test.reaches">>,
+      {Resting(fun(Pid) -> fun() -> TestReaches([Pid], fun(_) -> true end, 1000) end end),
+       Resting(fun(Pid) -> fun() -> host_reached(Pid) end end)}},
+     %% a process that has ended, one Down of its end placed; the host's own
+     %% part of the wait, a monitor of the ended process and its DOWN
+     {<<"Test.ends">>,
+      {made(fun ended/0, fun(Pid) -> fun() -> TestEnds(Pid, 1000) end end),
+       made(fun ended/0, fun(Pid) -> fun() -> host_ended(Pid) end end)}}].
+
+host_reached(Pid) ->
+    Session = trace:session_create(ern_measure, erlang:self(), []),
+    1 = trace:process(Session, Pid, true, [running, 'receive', procs]),
+    [_ | _] = erlang:process_info(Pid, [message_queue_len, status, memory,
+                                        garbage_collection_info]),
+    true = trace:session_destroy(Session),
+    traces_taken().
+
+traces_taken() ->
+    receive
+        {trace, _, _, _} -> traces_taken();
+        {trace, _, _, _, _} -> traces_taken()
+    after 0 ->
+        ok
+    end.
+
+%% A process of the program's that has ended, the Down of the calling
+%% process's monitor of it placed and taken.
+ended() ->
+    Pid = ern_rt:spawn(fun() -> receive stop -> ok end end, <<"ern_measure:ended">>),
+    'Unit' = ern_rt:monitor(Pid, fun(Down) -> Down end),
+    ern_rt:kill(Pid),
+    receive {'Down', Pid, _, _} -> Pid end.
+
+host_ended(Pid) ->
+    MonitorRef = erlang:monitor(process, Pid),
+    receive {'DOWN', MonitorRef, process, Pid, _} -> ok end.
 
 tcp_scenarios(Bytes) ->
     Tcp = ern_named:functions('ern@tcp'),
