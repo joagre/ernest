@@ -378,7 +378,8 @@ program_relays_and_sums_up() ->
     ?assertEqual({ok, <<"one-error\n">>}, file:read_file(filename:join(Records, "one.err"))),
     {ok, Two} = file:read_file(filename:join(Records, "two.txt")),
     ?assertEqual(<<"\n== two ended before its time, with status 3\n">>, Two),
-    ?assertEqual([], [Line || {Process, Line} <- Started, not gone(Process)]),
+    ?assertEqual([], [Line || {Process, Line} <- Started,
+                              ern_waits:number_ended(Process) =/= ended]),
     ?assertEqual({ok, []}, file:list_dir(filename:join(Dir, "tmp"))),
     ?assertEqual({ok, <<"no part's">>}, file:read_file(filename:join(Records, "kept.txt"))),
     ?assertEqual({error, enoent}, file:read_file(filename:join(Records, "one.dump"))).
@@ -418,7 +419,8 @@ program_terminated() ->
     {Status, Output} = ended(Port, <<>>),
     ?assertEqual(143, Status),
     ?assertEqual(nomatch, binary:match(Output, <<"make flakes: the rounds">>)),
-    ?assertEqual([], [Line || {Process, Line} <- Started, not gone(Process)]),
+    ?assertEqual([], [Line || {Process, Line} <- Started,
+                              ern_waits:number_ended(Process) =/= ended]),
     ?assertEqual({ok, []}, file:list_dir(filename:join(Dir, "tmp"))).
 
 %% The hosts that stand in for two parts': one writes a cancel's record, a
@@ -501,16 +503,3 @@ under([Number | Rest], Rows, Found) ->
                                                     Parent =:= Number],
     under([Process || {Process, _} <- Children] ++ Rest, Rows, Children ++ Found).
 
-%% Whether the process Number has ended, or is ended and not yet taken by
-%% its parent, within ten seconds, which bound a failure. Nothing tells
-%% this process of another program's end, so the host is asked again at
-%% once each time.
-gone(Number) ->
-    asked(Number, erlang:monotonic_time(millisecond) + 10000).
-
-asked(Number, Deadline) ->
-    case string:trim(os:cmd("ps -o stat= -p " ++ Number)) of
-        "" -> true;
-        "Z" ++ _ -> true;
-        _ -> erlang:monotonic_time(millisecond) < Deadline andalso asked(Number, Deadline)
-    end.

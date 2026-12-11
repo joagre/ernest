@@ -511,9 +511,10 @@ failed_spawn_ends_no_call_test() ->
                %% the server is killed
                ern_rt:timed(),
                ok = ern_waits:until(Dropping,
-                                    fun() ->
-                                        erlang:process_info(Dropping, [message_queue_len, status])
-                                            =:= [{message_queue_len, 0}, {status, waiting}]
+                                    fun(Status) ->
+                                        Status =:= waiting
+                                            andalso erlang:process_info(Dropping, message_queue_len)
+                                                        =:= {message_queue_len, 0}
                                     end),
                Caller = self(),
                Forever = fun() ->
@@ -1234,7 +1235,9 @@ restart_waits_for_each_node_test() ->
                            || _ <- [first, second]],
         ok = ern_peer:frame(self(), {watchers_told, Second}),
         ok = ern_waits:until(Restarting,
-                             fun() -> waits_holding(Restarting, [{watchers_told, Second}]) end),
+                             fun(Status) ->
+                                 waits_holding(Restarting, Status, [{watchers_told, Second}])
+                             end),
         Early = receive {waited, Restarting} -> early after 0 -> held end,
         ok = ern_peer:frame(self(), {watchers_told, First}),
         receive {waited, Restarting} -> ok end,
@@ -1385,11 +1388,10 @@ holds_down(Pid) ->
     {messages, Messages} = erlang:process_info(Pid, messages),
     lists:any(fun({'DOWN', _, process, _, _}) -> true; (_) -> false end, Messages).
 
-%% Whether Pid waits in a receive, its mailbox holding Messages, which the
-%% receive does not take.
-waits_holding(Pid, Messages) ->
-    {status, waiting} =:= erlang:process_info(Pid, status)
-        andalso {messages, Messages} =:= erlang:process_info(Pid, messages).
+%% Whether Pid, of Status, waits in a receive, its mailbox holding
+%% Messages, which the receive does not take.
+waits_holding(Pid, Status, Messages) ->
+    Status =:= waiting andalso {messages, Messages} =:= erlang:process_info(Pid, messages).
 
 %% What the calling process's mailbox holds, taken.
 flushed() ->
@@ -1452,7 +1454,7 @@ proxy_one_find_test() ->
                Service = {'Service', <<"probe">>, <<0:256>>},
                {adapted, _, Forwarder, _, _} = Address = Start(Service, 1000),
                %% the first find made, the process waits for a message
-               ok = ern_waits:until(Forwarder, fun() -> holds(Proxy, Forwarder) end),
+               ok = ern_waits:until(Forwarder, fun(Status) -> holds(Proxy, Forwarder, Status) end),
                1 = erlang:trace_pattern({ern_peer, find, 2}, true, [local]),
                1 = erlang:trace_pattern({Proxy, SentName, 2}, true, [local]),
                erlang:trace(Forwarder, true, [call]),
@@ -1482,12 +1484,13 @@ library(Name) ->
     {module, Unit} = code:load_binary(Unit, Erc, Bytes),
     Unit.
 
-%% Whether the proxy's process waits for its next message, in its function
-%% `held`.
-holds(Proxy, Forwarder) ->
+%% Whether the proxy's process, of Status, waits for its next message, in
+%% its function `held`.
+holds(Proxy, Forwarder, Status) ->
     {Held, 4} = ern_code:function(Proxy, ['Proxy', held]),
-    erlang:process_info(Forwarder, [status, current_function])
-        =:= [{status, waiting}, {current_function, {Proxy, Held, 4}}].
+    Status =:= waiting
+        andalso erlang:process_info(Forwarder, current_function)
+                    =:= {current_function, {Proxy, Held, 4}}.
 
 %% What the traced process did, a find, a call of the host's function
 %% Peer.find names, or a message sent and the target it was sent by, a call

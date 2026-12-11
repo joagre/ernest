@@ -109,9 +109,10 @@ mark(Round) ->
          receive {'DOWN', MonitorRef, process, Pid, _} -> ok end
      end || Pid <- Ending],
     Reaper = ern_rt:launch_reaper(),
-    ok = ern_waits:until(Reaper, fun() ->
-                                     erlang:process_info(Reaper, [status, message_queue_len])
-                                         =:= [{status, waiting}, {message_queue_len, 0}]
+    ok = ern_waits:until(Reaper, fun(Status) ->
+                                     Status =:= waiting
+                                         andalso erlang:process_info(Reaper, message_queue_len)
+                                                     =:= {message_queue_len, 0}
                                  end),
     [begin
          MonitorRef = erlang:monitor(process, Delivery),

@@ -203,9 +203,8 @@ lost_program_holds_no_timer_test() ->
                ern_rt:timed(),
                receive {'DOWN', PortRef, port, Helper, _} -> ok end,
                ok = ern_waits:until(Program,
-                                    fun() ->
-                                        [{links, Links}, {status, Status}] =
-                                            process_info(Program, [links, status]),
+                                    fun(Status) ->
+                                        {links, Links} = process_info(Program, links),
                                         Status =:= waiting andalso not lists:member(Helper, Links)
                                     end),
                ern_rt:untimed(),
@@ -338,27 +337,17 @@ written(Program, Bytes) ->
     ok.
 
 %% Until the program a running program's process started has exited, as
-%% the host shows it: a child of the helper whose state is a zombie's,
-%% since the helper reaps it only as it reports the exit, which no read has
-%% asked for (ern_exec.c). Nothing tells this process of another program's
-%% exit, so the host is asked again at once each time, within a bound for a
-%% failure.
+%% the host shows it: a child of the helper that is a zombie, since the
+%% helper reaps it only as it reports the exit, which no read has asked for
+%% (ern_exec.c), and which a pidfd tells (ern_waits:number_ended/1).
 unread_exited(Program) ->
     Helper = helper_of(Program),
     {os_pid, HelperNumber} = erlang:port_info(Helper, os_pid),
     Children = lists:concat(["/proc/", HelperNumber, "/task/", HelperNumber, "/children"]),
     {ok, Listed} = file:read_file(Children),
     [Child] = string:lexemes(binary_to_list(Listed), " \n"),
-    zombie(Child, erlang:monotonic_time(millisecond) + 5000).
-
-zombie(Child, Deadline) ->
-    case stat_fields(Child) of
-        ["Z" | _] ->
-            ok;
-        [_ | _] ->
-            erlang:monotonic_time(millisecond) < Deadline orelse erlang:error(not_exited),
-            zombie(Child, Deadline)
-    end.
+    ended = ern_waits:number_ended(Child),
+    ok.
 
 %% The fields the host shows of the process of Number, a string, after the
 %% command's name, which ends at the last `)`: its state first, `Z` for a
@@ -755,11 +744,12 @@ helper_ended_under_a_write_test() ->
                Shell = open_port({spawn_executable, os:find_executable("sh")}, [binary]),
                Forker = parent_number(Helper),
                MonitorRef = erlang:monitor(process, Program),
+               %% watched before the forker stops, which a watch's start needs
+               Watcher = ern_waits:number_watched(integer_to_list(Helper)),
                Met = try
                          commanded(Shell, ["kill -STOP ", Forker]),
                          commanded(Shell, ["kill -KILL ", Helper]),
-                         ok = zombie(integer_to_list(Helper),
-                                     erlang:monotonic_time(millisecond) + 5000),
+                         ended = ern_waits:number_ended(Watcher),
                          WriteReply = alias(),
                          Program ! {'Write', <<"x">>, 5000, {WriteReply, self()}},
                          receive
@@ -1501,11 +1491,12 @@ kill_reaches_a_program_out_of_its_group() ->
 %% The program ignores the hangup, which the end of its terminal sends it,
 %% so that the kernel's signal alone ends it. Its end is the kernel's word
 %% for it: a pidfd taken before the helper is killed, which turns readable
-%% once the program is a zombie or gone (watched/1). The test read the end
-%% of a named pipe the program held, and then the program's state, which
-%% failed under load: the kernel closes a dying process's files before it
-%% makes it a zombie, and the state read between the two showed the program
-%% in its exit, the kill it had been sent pending
+%% once the program is a zombie or gone (ern_waits:number_watched/1). The
+%% test read the end of a named pipe the program held, and then the
+%% program's state, which failed under load: the kernel closes a dying
+%% process's files before it makes it a zombie, and the state read between
+%% the two showed the program in its exit, the kill it had been sent
+%% pending
 program_ends_with_its_helper_test_() ->
     [{lists:concat([Kind, ", ", Signal]),
       {timeout, 30,
@@ -1531,41 +1522,17 @@ ended_with_its_helper(Kind, Signal) ->
                Ready = read_until(Sh, Ready, <<>>),
                Helper = helper_of(Sh),
                {os_pid, HelperNumber} = erlang:port_info(Helper, os_pid),
-               Watcher = watched(child_number(HelperNumber)),
+               Watcher = ern_waits:number_watched(child_number(HelperNumber)),
                PortRef = erlang:monitor(port, Helper),
                signaled(HelperNumber, Signal),
                receive {'DOWN', PortRef, port, Helper, _} -> ok end,
                ReadReply = alias(),
                Sh ! {'Read', 5000, {ReadReply, self()}},
                Read = answer(ReadReply),
-               Ended = receive
-                           {Watcher, {exit_status, 0}} -> ended;
-                           {Watcher, {exit_status, 1}} -> running
-                       end,
-               Self ! {ended, {Read, Ended}},
+               Self ! {ended, {Read, ern_waits:number_ended(Watcher)}},
                ern_rt:kill(Sh)
            end, <<"main">>, ern_helpers:quiet()),
     ern_waits:wait(ended).
-
-%% The port of a watcher of the process of Number, a string, once it
-%% watches: a pidfd of the process, which the kernel turns readable once the
-%% process is a zombie or gone, and which names that process alone, whatever
-%% process later takes its number. The watcher exits 0 once the process has
-%% ended, or kills it through the pidfd and exits 1 where it has not within
-%% the 5 seconds that bound a failure.
-watched(Number) ->
-    Script = <<"import os, select, signal, sys\n"
-               "pidfd = os.pidfd_open(int(sys.argv[1]))\n"
-               "print('watching', flush=True)\n"
-               "if not select.select([pidfd], [], [], 5)[0]:\n"
-               "    signal.pidfd_send_signal(pidfd, signal.SIGKILL)\n"
-               "    sys.exit(1)\n">>,
-    Watcher = open_port({spawn_executable, os:find_executable("python3")},
-                        [{args, [<<"-c">>, Script, Number]}, exit_status, binary]),
-    receive
-        {Watcher, {data, <<"watching\n">>}} -> Watcher;
-        {Watcher, {exit_status, Status}} -> erlang:error({unwatched, Status})
-    end.
 
 %% report Appendix E.23, E.17: a `workingDirectory` that is empty answers
 %% `Left(NotFound)`, as an empty path does, before the helper is opened,
@@ -1973,12 +1940,12 @@ restarted_run_kills_its_program() ->
                Pid = receive {run, First} -> First end,
                Pid ! {go, fun() -> os_run(sleeping(), 600000) end},
                Program = read_by(Pid),
-               Watcher = watched(child_number(helper_number(Program))),
+               Watcher = ern_waits:number_watched(child_number(helper_number(Program))),
                MonitorRef = erlang:monitor(process, Program),
                Fault(),
                Pid = receive {run, Again} -> Again end,
                Pid ! {go, fun ern_waits:forever/0},
-               Self ! {ended, {program_ended(MonitorRef), host_ended(Watcher)}}
+               Self ! {ended, {program_ended(MonitorRef), ern_waits:number_ended(Watcher)}}
            end, <<"main">>, ern_helpers:quiet(#{faults => ern_helpers:reporter()})),
     ?assertEqual({ended, ended}, ern_waits:wait(ended)).
 
@@ -2096,10 +2063,10 @@ killed_caller_kills_its_run() ->
                Running = fun() -> os_run(sleeping(), 600000) end,
                Caller = ern_rt:process_of(ern_rt:spawn(Running, <<"caller">>)),
                Program = read_by(Caller),
-               Watcher = watched(child_number(helper_number(Program))),
+               Watcher = ern_waits:number_watched(child_number(helper_number(Program))),
                MonitorRef = erlang:monitor(process, Program),
                ern_rt:kill(Caller),
-               Self ! {ended, {program_ended(MonitorRef), host_ended(Watcher)}}
+               Self ! {ended, {program_ended(MonitorRef), ern_waits:number_ended(Watcher)}}
            end, <<"main">>, ern_helpers:quiet()),
     ?assertEqual({ended, ended}, ern_waits:wait(ended)).
 
@@ -2158,8 +2125,22 @@ told_runs(EntryProcess) ->
 %% Pid waits in a read of it, a call with a time whose callee is a running
 %% program's process, `Os.start` its site.
 read_by(Pid) ->
-    ok = ern_waits:until(Pid, fun() -> read_callee(Pid) =/= none end),
+    ok = ern_waits:until(Pid, fun(Status) -> Status =:= waiting andalso reads_a_program(Pid) end),
     read_callee(Pid).
+
+%% Report §6.6: whether Pid's mark is of a call with a time whose callee is
+%% a running program's process, as read_callee/1 reads it but for the
+%% status, which the wait reads.
+reads_a_program(Pid) ->
+    case erlang:process_info(Pid, {dictionary, '$ern_call'}) of
+        {_, {call, Callee, _, _, true}} ->
+            case ern_rt:status(Callee) of
+                {'Some', {'Status', <<"Os.start">>, _, _, _}} -> true;
+                _ -> false
+            end;
+        _ ->
+            false
+    end.
 
 read_callee(Pid) ->
     case ern_rt:status(Pid) of
@@ -2185,14 +2166,6 @@ is_calling(Pid, Callee) ->
 program_ended(MonitorRef) ->
     receive {'DOWN', MonitorRef, process, _, _} -> ended
     after 5000 -> running
-    end.
-
-%% `ended` once the host's process Watcher watches has ended, or `running`
-%% where it had not within the watcher's bound (watched/1).
-host_ended(Watcher) ->
-    receive
-        {Watcher, {exit_status, 0}} -> ended;
-        {Watcher, {exit_status, 1}} -> running
     end.
 
 %% How many of Pids live on, each watched until it ends; 5 seconds from the
@@ -2393,9 +2366,9 @@ writes_taken(Program, Bytes, Ms, Count) ->
                || _ <- lists:seq(1, Count)],
     lists:foreach(fun(Caller) -> ok = ern_waits:calling(ern_rt:process_of(Caller)) end, Callers),
     ok = ern_waits:until(Program,
-                         fun() ->
-                             [{message_queue_len, Queued}, {status, Status}] =
-                                 erlang:process_info(Program, [message_queue_len, status]),
+                         fun(Status) ->
+                             {message_queue_len, Queued} =
+                                 erlang:process_info(Program, message_queue_len),
                              Queued =:= 0 andalso lists:member(Status, [waiting, suspended])
                          end).
 
@@ -2411,7 +2384,7 @@ writes_taken(Program, Bytes, Ms, Count) ->
 %% takes those as messages too. It does not cover the end of a process
 %% linked to the program's
 killed_held_at_its_port_test_() ->
-    [{atom_to_list(End), fun() -> ?assertEqual({ended, gone, gone}, held_and_ended(End)) end}
+    [{atom_to_list(End), fun() -> ?assertEqual({ended, ended, ended}, held_and_ended(End)) end}
      || End <- [kill, owner, program_end]].
 
 %% A program held as held_at_its_port_test holds it, ended the way End
@@ -2446,8 +2419,7 @@ held_and_ended(End) ->
     MonitorRef = erlang:monitor(process, Program),
     receive {'DOWN', MonitorRef, process, Program, _} -> ok end,
     signaled(Helper, "CONT"),
-    Deadline = erlang:monotonic_time(millisecond) + 5000,
-    {ended, ended_number(integer_to_list(Helper), Deadline), ended_number(Cat, Deadline)}.
+    {ended, ern_waits:number_ended(integer_to_list(Helper)), ern_waits:number_ended(Cat)}.
 
 %% A program of Name and Arguments started, with its owner: EntryProcess,
 %% or for End `owner` a process of its own, which ends when sent `go`.
@@ -2461,23 +2433,6 @@ owned(owner, EntryProcess, Name, Arguments) ->
 owned(_, EntryProcess, Name, Arguments) ->
     {'Right', Program} = start(Name, Arguments),
     {Program, EntryProcess}.
-
-%% Until the process of Number has ended, as the host shows it, `gone`: it
-%% has no entry, or is a zombie its parent has yet to reap. Nothing tells
-%% this process of another process's end, so the host is asked again at
-%% once each time, within a bound for a failure.
-ended_number(Number, Deadline) ->
-    case stat_fields(Number) of
-        none ->
-            gone;
-        ["Z" | _] ->
-            gone;
-        [_ | _] ->
-            case erlang:monotonic_time(millisecond) < Deadline of
-                true -> ended_number(Number, Deadline);
-                false -> running
-            end
-    end.
 
 %% report Appendix E.23: a read's and a write's milliseconds hold while the
 %% helper takes nothing and a write waits for it: a read given a time, and

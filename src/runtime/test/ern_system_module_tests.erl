@@ -172,34 +172,6 @@ os_run_is_a_source_test() ->
     ?assertEqual({ok, <<"0|Some(\"\")|Some(\"\")\n">>},
                  os_run("\"sleep\"", "[\"0.5\"]", "<<>>", "5000")).
 
-%% A shell command's exit status and its output, standard error with it.
-%% Whether the host's process Pid has ended within Ms, which bounds a
-%% failure. Nothing tells this process of another program's end, so the
-%% host is asked again at once each time, each ask a program of its own.
-gone(Pid, Ms) ->
-    asked(Pid, erlang:monotonic_time(millisecond) + Ms).
-
-asked(Pid, Deadline) ->
-    case sh("kill -0 " ++ Pid) of
-        {0, _} ->
-            case erlang:monotonic_time(millisecond) < Deadline of
-                true -> asked(Pid, Deadline);
-                false -> alive
-            end;
-        _ ->
-            gone
-    end.
-
-sh(Cmd) ->
-    Port = open_port({spawn, Cmd}, [exit_status, stderr_to_stdout, binary]),
-    sh_collect(Port, []).
-
-sh_collect(Port, Acc) ->
-    receive
-        {Port, {data, Data}} -> sh_collect(Port, [Data | Acc]);
-        {Port, {exit_status, Status}} -> {Status, iolist_to_binary(lists:reverse(Acc))}
-    end.
-
 %%
 %% Report Appendix E.23: a running program is a process, Os.start's
 %% address, read and fed piece by piece. Regression tests, written after
@@ -396,7 +368,7 @@ os_program_is_a_process_test() ->
     {ok, Written} = file:read_file(Pids),
     ok = file:del_dir_r(Dir),
     [begin
-         ?assertEqual(gone, gone(binary_to_list(Pid), 5000))
+         ?assertEqual(ended, ern_waits:number_ended(binary_to_list(Pid)))
      end || Pid <- binary:split(Written, [<<" ">>, <<"\n">>], [global, trim_all])].
 
 %% Appendix E.23, E.0 shape rule 8: a read whose milliseconds pass answers

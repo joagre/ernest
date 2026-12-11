@@ -6,12 +6,22 @@
 %% mailbox (queued/2); having called or returned from a function
 %% (called/3, returned/3); the reaper having looked (looked/1); the
 %% deliveries to a process delivered (delivered/1); processes ended
-%% (ended/1). All but the last two trace the process (traced/3) and stop
-%% as they return. Beside them: a heap with room (with_room/1), whether a
-%% process holds a large binary (references/2), the timers a process arms
-%% and cancels (timers/3), a wait as an Ernest process waits (forever/0),
-%% a wait for a message with a limit (wait/1), and a process's trace
-%% messages taken out (flushed/1).
+%% (ended/1); a process of the operating system's ended, by its number
+%% (number_ended/1, number_watched/1). All but the last three trace the
+%% process (traced/3) and stop as they return.
+%%
+%% Beside them: a heap with room (with_room/1), whether a process holds a
+%% large binary (references/2), the timers a process arms and cancels
+%% (timers/3), a wait as an Ernest process waits (forever/0), a wait for a
+%% message with a limit (wait/1), and a process's trace messages taken out
+%% (flushed/1).
+%%
+%% A wait that reads a process's state asks again only as a run of the
+%% process ends in which the process may have changed, which the host's
+%% trace of what it takes in, its links and its runs tells (until/2). The
+%% host answers a read of a process's dictionary, its monitors, its links
+%% or its function in the process itself, so such a read runs it, and a
+%% wait that asked again as each run ended would run it without end.
 %%
 %% A program's process waits here too, through a foreign function, for the
 %% faults that stand in its mailbox (standing/1).
@@ -19,7 +29,8 @@
 
 -export([with_room/1, until/2, freed/2, references/2, waiting/1, running/1, calling/1,
          watching/2, unwatched/2, queued/2, called/3, returned/3, looked/1, delivered/1,
-         ended/1, timers/3, forever/0, wait/1, flushed/1, standing/1]).
+         ended/1, number_ended/1, number_watched/1, timers/3, forever/0, wait/1, flushed/1,
+         standing/1]).
 
 %% What Work answers, every process it starts given a heap with room. The
 %% host collects a process when its heap fills, which a new process's small
@@ -35,48 +46,107 @@ with_room(Work) ->
         erlang:system_flag(min_heap_size, Before)
     end.
 
-%% Until Test, asked of Pid's state, holds, or Pid has ended: Test is asked
-%% at first and again each time the host schedules Pid out, which is when
-%% what Pid itself does has changed, and the wait ends once the host no
-%% longer runs Pid for Test's reads (let_go/2). The trace shows no end, so a
-%% monitor beside it does; a process that has ended cannot be traced, nor
-%% its trace turned off.
--spec until(pid(), fun(() -> boolean())) -> ok | ended.
+%% Until Test, asked of Pid's own state, holds, or Pid has ended. A Test
+%% of one argument is given Pid's status as well, read by the wait: the
+%% host answers a read of the status made in Pid itself, beside its
+%% dictionary, say, with `running` while another process's signal waits
+%% there, in a run that shows no event. Test is asked at first and again
+%% as each run of Pid ends in which Pid may have changed (woken/4), so
+%% that a run Test's own read made asks nothing again, and the wait ends
+%% once the host no longer runs Pid for Test's reads (let_go/2). What
+%% another process changes while Pid runs nothing is not asked again for.
+%% The trace shows no end, so a monitor beside it does; a process that has
+%% ended cannot be traced, nor its trace turned off.
+-spec until(pid(), fun(() -> boolean()) | fun((atom()) -> boolean())) -> ok | ended.
 until(Pid, Test) ->
-    traced(Pid, [running], fun(MonitorRef) -> held(Pid, MonitorRef, Test) end).
+    asked(Pid, [], Test).
 
+%% until/2, the host tracing Pid by Flags besides, each of whose events is
+%% of a change Test reads.
+asked(Pid, Flags, Test) ->
+    traced(Pid, [running, 'receive', procs | Flags],
+           fun(MonitorRef) -> held(Pid, MonitorRef, Test) end).
+
+%% A Test given a status that holds of a process that waits or is
+%% suspended is asked again where an event shows that the process may have
+%% run since the status was read, so that the two are of one moment.
 held(Pid, MonitorRef, Test) ->
-    case erlang:is_process_alive(Pid) andalso Test() of
+    Status = erlang:process_info(Pid, status),
+    case Status =/= undefined andalso holds(Test, Status) of
         true ->
-            let_go(Pid, MonitorRef);
+            case is_function(Test, 1) andalso is_resting(Status) andalso has_woken(Pid) of
+                true -> held(Pid, MonitorRef, Test);
+                false -> let_go(Pid, MonitorRef)
+            end;
         false ->
-            case scheduled_out(Pid, MonitorRef) of
+            case woken(Pid, MonitorRef, Status, false) of
                 ok -> held(Pid, MonitorRef, Test);
                 ended -> ended
             end
     end.
 
-%% Until the host schedules Pid out, or Pid has ended. Pid's `in` and `out`
-%% are taken in the order they came, so that an `in` left in the mailbox is
-%% always of a run whose `out` has not come.
-scheduled_out(Pid, MonitorRef) ->
+holds(Test, _) when is_function(Test, 0) -> Test();
+holds(Test, {status, Status}) -> Test(Status).
+
+%% Whether Pid has taken in a message or a time out, linked or unlinked, or
+%% what the wait traces besides, by what the trace shows once every trace
+%% message Pid made before now is in the mailbox, each such message taken
+%% out.
+has_woken(Pid) ->
+    ok = traces_arrived(Pid),
+    events(Pid, false).
+
+events(Pid, Woken) ->
     receive
-        {trace, Pid, in, _} -> scheduled_out(Pid, MonitorRef);
-        {trace, Pid, out, _} -> ok;
-        {'DOWN', MonitorRef, process, Pid, _} -> ended
+        {trace, Pid, Event, _} when Event =/= in, Event =/= out -> events(Pid, true);
+        {trace, Pid, _, _, _} -> events(Pid, true)
+    after 0 ->
+        Woken
     end.
+
+%% Until a run of Pid has ended in which Pid may have changed since its
+%% status was Status, or Pid has ended. What changes Pid comes with an
+%% event the host traces before the run's `out`, Woken once one has: a
+%% message or a receive's time out taken, all that starts a process that
+%% waits in a receive, a link made or ended, or what the wait traces
+%% besides. A process neither waiting nor suspended may change in any run,
+%% and a signal alone, a suspension or a resume, changes only the status,
+%% read again as the run ends, when the host reads it without running Pid.
+%% Any other run answered a read, Test's own among them, and changed
+%% nothing.
+woken(Pid, MonitorRef, Status, Woken) ->
+    receive
+        {trace, Pid, in, _} ->
+            woken(Pid, MonitorRef, Status, Woken);
+        {trace, Pid, out, _} ->
+            case Woken orelse not is_resting(Status)
+                     orelse erlang:process_info(Pid, status) =/= Status of
+                true -> ok;
+                false -> woken(Pid, MonitorRef, Status, false)
+            end;
+        {trace, Pid, _, _} ->
+            woken(Pid, MonitorRef, Status, true);
+        {trace, Pid, _, _, _} ->
+            woken(Pid, MonitorRef, Status, true);
+        {'DOWN', MonitorRef, process, Pid, _} ->
+            ended
+    end.
+
+%% Whether a process of Status runs none of its code until something starts
+%% it that the host traces or that changes its status: one that waits in a
+%% receive, or one suspended.
+is_resting(Status) ->
+    Status =:= {status, waiting} orelse Status =:= {status, suspended}.
 
 %% Report Appendix E.21: ok once the host no longer runs Pid for Test's
 %% reads. The host answers a read of Pid's dictionary, its monitors and
 %% most else in Pid itself, so such a read has the host run Pid, and a
 %% trace turned off while that run lasts leaves Pid running a moment
 %% longer, when `Process.status` read straight after says Running. Once
-%% every trace message Pid made before now is in the mailbox, which the
-%% host tells, an `in` the last of them is of that run, and its `out` is
-%% waited for first.
+%% every trace message Pid made before now is in the mailbox, an `in` the
+%% last of them is of that run, and its `out` is waited for first.
 let_go(Pid, MonitorRef) ->
-    Delivered = erlang:trace_delivered(Pid),
-    receive {trace_delivered, Pid, Delivered} -> ok end,
+    ok = traces_arrived(Pid),
     case last_trace(Pid, none) of
         in ->
             receive
@@ -96,10 +166,18 @@ last_trace(Pid, Last) ->
         Last
     end.
 
+%% Until every trace message Pid made before now is in the mailbox, which
+%% the host tells.
+traces_arrived(Pid) ->
+    Delivered = erlang:trace_delivered(Pid),
+    receive {trace_delivered, Pid, Delivered} -> ok end.
+
 %% What Wait answers, given the monitor's reference, while Pid is traced by
 %% Flags and monitored, the trace turned off, its messages taken out and
 %% the monitor gone as it returns; ended where Pid had ended before, which
-%% can be neither traced nor have its trace turned off.
+%% can be neither traced nor have its trace turned off. The messages are
+%% taken out once all have come, so that none is left for a trace of Pid's
+%% the caller turns on next.
 traced(Pid, Flags, Wait) ->
     MonitorRef = erlang:monitor(process, Pid),
     try erlang:trace(Pid, true, Flags) of
@@ -108,6 +186,7 @@ traced(Pid, Flags, Wait) ->
                 Wait(MonitorRef)
             after
                 untraced(Pid, Flags),
+                ok = traces_arrived(Pid),
                 flushed(Pid)
             end
     catch
@@ -122,31 +201,13 @@ untraced(Pid, Flags) ->
     end.
 
 %% Report §10: until Pid references no binary of Size bytes or more, or has
-%% ended. Its references are read at first and again after each collection of
-%% Pid and each hibernation, which the host traces, so that no read waits in a
-%% loop.
+%% ended. Its references are read as until/2 reads its test, a collection
+%% of Pid, which the host traces, among what changes them. A hibernation's
+%% compaction, which the host does not trace, comes in a run of Pid's own
+%% code, after what started it.
 -spec freed(pid(), non_neg_integer()) -> ok | ended.
 freed(Pid, Size) ->
-    traced(Pid, [garbage_collection, running],
-           fun(MonitorRef) -> unreferenced(Pid, Size, MonitorRef) end).
-
-unreferenced(Pid, Size, MonitorRef) ->
-    case references(Pid, Size) of
-        ended ->
-            ended;
-        false ->
-            ok;
-        true ->
-            receive
-                {trace, Pid, Collection, _} when Collection =:= gc_minor_end;
-                                                 Collection =:= gc_major_end ->
-                    unreferenced(Pid, Size, MonitorRef);
-                {trace, Pid, out, {_, Hibernation, _}} when Hibernation =:= hibernate;
-                                                            Hibernation =:= loop_hibernate ->
-                    unreferenced(Pid, Size, MonitorRef);
-                {'DOWN', MonitorRef, process, Pid, _} -> ended
-            end
-    end.
+    asked(Pid, [garbage_collection], fun() -> references(Pid, Size) =:= false end).
 
 %% Whether Pid references a binary of Size bytes or more.
 -spec references(pid(), non_neg_integer()) -> boolean() | ended.
@@ -160,23 +221,24 @@ references(Pid, Size) ->
 %% `waiting`, or has ended.
 -spec waiting(pid()) -> ok | ended.
 waiting(Pid) ->
-    until(Pid, fun() -> erlang:process_info(Pid, status) =:= {status, waiting} end).
+    until(Pid, fun(Status) -> Status =:= waiting end).
 
 %% Until Pid runs rather than waits, at work it was given, or has ended.
 -spec running(pid()) -> ok | ended.
 running(Pid) ->
-    until(Pid, fun() -> erlang:process_info(Pid, status) =/= {status, waiting} end).
+    until(Pid, fun(Status) -> Status =/= waiting end).
 
 %% Report §6.6, §8.6: until Pid waits for a call's answer, which the host
 %% shows as the status `waiting` with the call under its CALL key, or has
 %% ended.
 -spec calling(pid()) -> ok | ended.
 calling(Pid) ->
-    until(Pid, fun() ->
-                   case erlang:process_info(Pid, [status, {dictionary, '$ern_call'}]) of
-                       [{status, waiting}, {_, Call}] when Call =/= undefined -> true;
-                       _ -> false
-                   end
+    until(Pid, fun(Status) ->
+                   Status =:= waiting
+                       andalso case erlang:process_info(Pid, {dictionary, '$ern_call'}) of
+                                   {_, Call} -> Call =/= undefined;
+                                   undefined -> false
+                               end
                end).
 
 %% Report §6.9: until Pid monitors Watched, or has ended.
@@ -282,6 +344,60 @@ ended(Pids) ->
                       MonitorRef = erlang:monitor(process, Pid),
                       receive {'DOWN', MonitorRef, process, Pid, _} -> ok end
                   end, Pids).
+
+%% Until the process of the operating system's of Number, a string, has
+%% ended, a zombie its parent has yet to reap or gone, or the process a
+%% watcher watches (number_watched/1): `ended`, or `running` where it has
+%% not within the 10 seconds that bound a failure, when it is killed. The
+%% watcher says which on its own pipe, and is closed then.
+-spec number_ended(string() | port()) -> ended | running.
+number_ended(Number) when is_list(Number) ->
+    number_ended(number_watched(Number));
+number_ended(Watcher) ->
+    receive
+        {Watcher, {data, {eol, <<"ended">>}}} -> closed(Watcher), ended;
+        {Watcher, {data, {eol, <<"running">>}}} -> closed(Watcher), running;
+        {Watcher, {exit_status, Status}} -> erlang:error({unwatched, Status})
+    end.
+
+%% The port of a watcher of the process of the operating system's of
+%% Number, a string, once it watches: a pidfd of the process, which the
+%% kernel turns readable once the process is a zombie or gone, and which
+%% names that process alone, whatever process later takes its number. The
+%% watcher says `ended` once the process has ended, at once where the
+%% number names none, or kills it through the pidfd and says `running`
+%% where it has not ended within the 10 seconds that bound a failure. Each
+%% is a line on its pipe, which reaches the caller while the host's forker
+%% of programs is stopped, as an exit status, which the forker reports,
+%% would not. Nothing else tells a process of the host's of another
+%% program's end.
+-spec number_watched(string()) -> port().
+number_watched(Number) ->
+    Script = <<"import os, select, signal, sys\n"
+               "try:\n"
+               "    pidfd = os.pidfd_open(int(sys.argv[1]))\n"
+               "except ProcessLookupError:\n"
+               "    pidfd = None\n"
+               "print('watching', flush=True)\n"
+               "if pidfd is None or select.select([pidfd], [], [], 10)[0]:\n"
+               "    print('ended', flush=True)\n"
+               "else:\n"
+               "    signal.pidfd_send_signal(pidfd, signal.SIGKILL)\n"
+               "    print('running', flush=True)\n">>,
+    Watcher = open_port({spawn_executable, os:find_executable("python3")},
+                        [{args, [<<"-c">>, Script, Number]}, {line, 16}, exit_status, binary]),
+    receive
+        {Watcher, {data, {eol, <<"watching">>}}} -> Watcher;
+        {Watcher, {exit_status, Status}} -> erlang:error({unwatched, Status})
+    end.
+
+%% Watcher unlinked and closed, its exit status and its exit, where either
+%% had come, taken out.
+closed(Watcher) ->
+    true = erlang:unlink(Watcher),
+    try erlang:port_close(Watcher) catch error:badarg -> true end,
+    receive {Watcher, {exit_status, _}} -> ok after 0 -> ok end,
+    receive {'EXIT', Watcher, _} -> ok after 0 -> ok end.
 
 %% Report Appendix E.18, E.23: what Work answers, with the timers Pid arms
 %% while Work runs and those of them it has canceled once Done answers,

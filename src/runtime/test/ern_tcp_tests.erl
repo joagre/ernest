@@ -836,9 +836,9 @@ held_by_a_worker(Listener, Start) ->
 
 %% Until Pid waits in a function of Module, or has ended.
 waiting_in(Pid, Module) ->
-    ern_waits:until(Pid, fun() ->
-                             case erlang:process_info(Pid, [status, current_function]) of
-                                 [{status, waiting}, {current_function, {Module, _, _}}] -> true;
+    ern_waits:until(Pid, fun(Status) ->
+                             case erlang:process_info(Pid, current_function) of
+                                 {current_function, {Module, _, _}} -> Status =:= waiting;
                                  _ -> false
                              end
                          end).
@@ -2198,11 +2198,11 @@ answered_write_holds_no_timer_test() ->
                %% the socket has taken that once it waits with nothing left
                Told = fun() ->
                           ok = ern_waits:waiting(writer(Socket)),
-                          ern_waits:until(Pid, fun() ->
-                                                   erlang:process_info(
-                                                     Pid, [status, message_queue_len])
-                                                       =:= [{status, waiting},
-                                                            {message_queue_len, 0}]
+                          ern_waits:until(Pid, fun(Status) ->
+                                                   Status =:= waiting
+                                                       andalso erlang:process_info(
+                                                                 Pid, message_queue_len)
+                                                                   =:= {message_queue_len, 0}
                                                end)
                       end,
                Self ! {timers, ern_waits:timers(Pid, Write, Told)}
@@ -2755,11 +2755,12 @@ held(Socket, Size) ->
     Writer = writer(Socket),
     HostSocket = host_socket(Socket),
     ok = ern_waits:until(Writer,
-                         fun() ->
+                         fun(Status) ->
                              {ok, [{send_pend, Pending}]} = inet:getstat(HostSocket, [send_pend]),
-                             case erlang:process_info(Writer, [status, current_function]) of
-                                 [{status, waiting}, {current_function, Function}] ->
-                                     Function =/= {ern_tcp, writing, 3} andalso Pending > Size;
+                             case erlang:process_info(Writer, current_function) of
+                                 {current_function, Function} ->
+                                     Status =:= waiting andalso Function =/= {ern_tcp, writing, 3}
+                                         andalso Pending > Size;
                                  _ ->
                                      false
                              end
@@ -4501,7 +4502,8 @@ closed_while_shaking(Server, Case) ->
                Closing = ern_rt:process_of(
                            ern_rt:spawn(fun() -> EntryProcess ! {answered, close(Socket)} end,
                                         <<"closing">>)),
-               Ended = ern_waits:until(SocketPid, fun() -> waits_on_the_host(SocketPid) end),
+               Ended = ern_waits:until(SocketPid,
+                                       fun(Status) -> waits_on_the_host(SocketPid, Status) end),
                Made = [Pid || Pid <- erlang:processes(),
                               erlang:process_info(Pid, parent) =:= {parent, SocketPid}],
                lists:foreach(fun erlang:suspend_process/1, Made),
@@ -4528,9 +4530,9 @@ closed_while_shaking(Server, Case) ->
 %% Whether Pid waits in a receive of code not the runtime's, its module's
 %% or ern_rt's, where a socket's end waits for its writer (ern_rt:stop/1),
 %% but the host's, as a call to one of the host's processes waits.
-waits_on_the_host(Pid) ->
-    case erlang:process_info(Pid, [status, current_function]) of
-        [{status, waiting}, {current_function, {Module, _, _}}] ->
+waits_on_the_host(Pid, Status) ->
+    case erlang:process_info(Pid, current_function) of
+        {current_function, {Module, _, _}} when Status =:= waiting ->
             not lists:member(Module, [ern_tcp, ern_rt]);
         _ ->
             false
@@ -5299,7 +5301,8 @@ waited_its_turn(Server, Size, {Kind, End} = Case) ->
                case End of
                    read_first ->
                        true = erlang:port_command(FarEnd, <<"go\n">>),
-                       ok = ern_waits:until(Writer, fun() -> waits_for_writes(Writer) end),
+                       ok = ern_waits:until(Writer,
+                                            fun(Status) -> waits_for_writes(Writer, Status) end),
                        'Unit' = close(Socket);
                    closed_first ->
                        ok = ended_by(Socket, fun() -> closing(Socket) end),
@@ -5312,9 +5315,10 @@ waited_its_turn(Server, Size, {Kind, End} = Case) ->
 
 %% Whether Writer, the process that does a socket's writes, waits for a
 %% write with none in its mailbox, every write it took answered.
-waits_for_writes(Writer) ->
-    erlang:process_info(Writer, [message_queue_len, status, current_function]) =:=
-        [{message_queue_len, 0}, {status, waiting}, {current_function, {ern_tcp, writing, 3}}].
+waits_for_writes(Writer, Status) ->
+    Status =:= waiting
+        andalso erlang:process_info(Writer, [message_queue_len, current_function])
+                    =:= [{message_queue_len, 0}, {current_function, {ern_tcp, writing, 3}}].
 
 %% report Appendix E.18: "Once the host's send has answered every write the
 %% socket holds, the socket holds none of their bytes." Against a far end
@@ -5346,7 +5350,7 @@ let_go_of_answered(Server, Kind) ->
                Writer = writer(Socket),
                _ = waiting_writes(Socket, Writer, 8),
                true = erlang:port_command(FarEnd, <<"go\n">>),
-               ok = ern_waits:until(Writer, fun() -> waits_for_writes(Writer) end),
+               ok = ern_waits:until(Writer, fun(Status) -> waits_for_writes(Writer, Status) end),
                Held = [ern_waits:references(Pid, Size)
                        || Pid <- [Writer, ern_rt:process_of(Socket)]],
                'Unit' = close(Socket),

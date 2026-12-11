@@ -328,7 +328,8 @@ owner_death_ahead_of_requests_test() ->
                                  end, <<"owner">>),
                        {'Right', File} = receive {opened, Opened} -> Opened end,
                        Pid = ern_rt:process_of(File),
-                       ok = ern_waits:until(Pid, fun() -> waits_for_requests(Pid) end),
+                       ok = ern_waits:until(Pid,
+                                            fun(Status) -> waits_for_requests(Pid, Status) end),
                        1 = erlang:trace(Pid, true, [call]),
                        ern_rt:monitor(Pid, fun(Down) -> {file, Down} end),
                        true = erlang:suspend_process(Pid),
@@ -382,7 +383,9 @@ lets_go_of_answered_reads_test() ->
                                                   Fs(readAt)(File, 0, Count, 5000)
                                           end, <<"reader">>),
                                ok = ern_waits:ended([ern_rt:process_of(Reader)]),
-                               ok = ern_waits:until(Pid, fun() -> waits_for_requests(Pid) end),
+                               ok = ern_waits:until(Pid, fun(Status) ->
+                                                                 waits_for_requests(Pid, Status)
+                                                         end),
                                ern_waits:references(Pid, ?PIECE)
                            end || Count <- [?PIECE, 3 * ?PIECE]],
                    Self ! {held, Held}
@@ -395,9 +398,10 @@ lets_go_of_answered_reads_test() ->
 %% it first: `open` answers once the open file is told to go on, a word the
 %% open file may not have taken yet, which its mailbox counts until it has
 %% (ern_fs's opening/4).
-waits_for_requests(Pid) ->
-    erlang:process_info(Pid, [message_queue_len, status, current_function]) =:=
-        [{message_queue_len, 0}, {status, waiting}, {current_function, {ern_fs, file_loop, 4}}].
+waits_for_requests(Pid, Status) ->
+    Status =:= waiting
+        andalso erlang:process_info(Pid, [message_queue_len, current_function])
+                    =:= [{message_queue_len, 0}, {current_function, {ern_fs, file_loop, 4}}].
 
 %% report Appendix E.17, §6.5, E.21: a fault in an adapted address's
 %% function ends the open file, which has no wait of Ernest's, as a kill
@@ -469,7 +473,8 @@ order_test() ->
                        EntryProcess = self(),
                        {'Right', File} = Fs(open)(in(Dir, "f"), 1000),
                        Pid = ern_rt:process_of(File),
-                       ok = ern_waits:until(Pid, fun() -> waits_for_requests(Pid) end),
+                       ok = ern_waits:until(Pid,
+                                            fun(Status) -> waits_for_requests(Pid, Status) end),
                        1 = erlang:trace(Pid, true, [call]),
                        true = erlang:suspend_process(Pid),
                        Waiting = ern_rt:spawn(
