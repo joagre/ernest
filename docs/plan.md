@@ -140,20 +140,20 @@ Spin* and *Every Busy Loop Taken Up*).
   Built*).
 
 - **268. Every loop that waits on nothing waits on what it means** (the log's *Every Busy
-  Loop Taken Up*). A shell session in `test/ern_nodes_tests.erl` polls `Process.status`
-  until a process waits in a call. Four sites of the tests read `Peer.utilizations` and
-  sleep for the teller's interval, since no message shows that a telling came. `Test.until`
-  polls by E.24's own words, and ernest-httpd calls it 16 times. The item opens with a
-  reading of every loop in the repository's Erlang and Ernest that waits on nothing or on a
-  time, and of ernest-httpd's calls, which it reads and does not write. Item 267's build met
-  five more (the log's *The Tests' Waits Spin, Built*).
+  Loop Taken Up*). Every loop in the repository's Erlang and Ernest that waits on nothing or
+  on a time has been read, and so have ernest-httpd's 16 calls of `Test.until`. The
+  proposal is [`proposals/waits/`](proposals/waits/proposal.md). `Test` gains a wait on
+  another process's state, on item 267's mechanism, and a wait on a process's end and its
+  `Down`s. `Test.until` goes. The tests' loops that pass over a signal wait on it, and a
+  test sleeps only where no other way is reasonable (`architecture.md`'s *Waits*). The
+  proposal is read against each owner it touches, the user decides, and its sentences
+  take a cold reading. ernest-httpd's tracker gets an issue as
+  [`clean_room.md`](clean_room.md) says.
 
-  A proposal under `proposals/` weighs the waits `Test` lacks, among them a wait for another
-  process's state on item 267's mechanism, and the removal of `Test.until`. It is read
-  against each owner it touches, the user decides, and its sentences take a cold reading. A
-  test sleeps only where no other way is reasonable (`architecture.md`'s *Waits*).
-  ernest-httpd's tracker gets an issue as [`clean_room.md`](clean_room.md) says. It comes
-  after item 267, whose mended wait it builds on.
+  To decide with the user, each with the proposal's recommendation: the two waits and the
+  removal of `Test.until`; whether a socket's closer waits on the host's drain, which
+  changes E.18; and whether the reaper's look and the 7-second wait on the limit of open
+  files stay.
 
 - **263. `Regex.replace` takes its text as written** (the log's *`Regex.replace` Takes Its
   Text as Written*). `Regex.replace(text, pattern, to)` takes `to` as written, with no
