@@ -567,7 +567,7 @@ What a function a foreign function is given returns is the foreign code's to han
 
 A foreign function that declares `receiving M` may receive from the calling process's mailbox and deliver into it, and promises to deliver values of `M` alone; one whose mailbox type is a variable that a parameter's function type names, `receiving e` with a parameter `(a) -> b receiving e`, promises to receive and deliver through that parameter alone; foreign code that holds a process's host identity, through `Foreign.term` of a `Process` among them (Appendix E.12), promises to deliver values of that process's mailbox type alone. Foreign code but the runtime's own calls a function it was given, whose type has `receiving`, only in the process that gave it, and, where it was given as an argument, before the foreign function returns. A foreign function without `receiving` promises to do neither, and may do anything else.
 
-The implementation promises the declared types: a value of another shape, where it is checked (§8.4), or an exception, is a fault, §7. Foreign code sees values in the runtime's representation, §8.4. Both declarations take `export` (§4.2).
+The implementation promises the declared types: a value of another shape, where it is checked (§8.4), or an exception, is a fault, §7. It promises to test for equality no value at a type variable without the equality constraint (§3.10), alone or inside another value. Foreign code sees values in the runtime's representation, §8.4. Both declarations take `export` (§4.2).
 
 ### 4.8 Operators
 
@@ -1571,7 +1571,7 @@ Every technical term this report introduces, with a gloss and the section that d
 - **effect variable** — a type variable that is a function type's mailbox type, bound at a call to a mailbox type or to none. §3.9.
 - **entry point** — the function run in the entry process: the module's `export fn main`, or the function `--main` names. §8.1, §11.2.
 - **entry process** — the process that runs the entry point. §8.1, §8.6.
-- **equality constraint** — the restriction on a type variable compared with `==`, or on a foreign type's parameter written `k=`. §3.10, §4.7.
+- **equality constraint** — the restriction on a type variable compared with `==`, or marked `=` on a foreign type's parameter or in a foreign function's parameters. §3.10, §4.7.
 - **evaluator** — the process of the runtime's own in which a load evaluates a module's bindings, which ends with them unless it owns what a binding opened. §11.2, Appendix E.28.
 - **exchange** — the frames by which a spawn or a compute carries to a peer the definitions of its function's reach that the peer lacks: the request for a reach, the reach, the lacks and the code frames. §8.7, §12.7.
 - **expansion** — the type a type alias names at its arguments. §3.12.

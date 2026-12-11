@@ -22,6 +22,7 @@ What changed:
 
 - A top-level `let` whose initializer is no value not generalized where its type holds an abstract type a module other than its own declares, whose fields are not read: §4.4, §4.6.
 - A zero from foreign code being `0.0` where a check reads it as a `Float`, and the foreign side's promise where none does, at a type variable among them: §3.1.
+- Foreign code promising to test for equality no value at a type variable without the equality constraint: §4.7.
 - A bound type being or holding what §3.10 says a type holds, so that a foreign type that is only an argument of a declared type and stands in no field does not bind it, and a type that holds a resource's message type bound as the glossary has it: §3.11.
 - The host's class and reason following `raised` in the cause of a foreign function that raises, `raised error:badarg`: §12.3.
 - A node being any running runtime, a run without `--config-dir` among them, and each rule of a node with a configuration directory alone saying so, where a run without one was no node: §8.3.
