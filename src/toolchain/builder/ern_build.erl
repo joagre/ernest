@@ -15,8 +15,8 @@
          hiding/5, hidden_library/3, form_hiding/4, hiding_found/5, outside_package/3,
          form_out_of_place/3, found_out_of_place/4, not_built/2, library_name/1,
          compiled_in_order/3, shown/1, path_text/1, sources/1, found_path/1, compiled_under/1,
-         bytes_text/1, control_free/1, command_word/1, module_of/2, module_of/3, shape/2,
-         compile_order/3, parse_all/3, order/1,
+         bytes_text/1, control_free/1, command_word/1, command_clause/3, module_of/2, module_of/3,
+         shape/2, compile_order/3, parse_all/3, order/1,
          module_cycle/1, resolved_module/3, namespace_test/3, compiled_dependencies/1,
          source_root/3, build_root/2, doc_root/2, is_stdlib_root/1, taken_namespaces/0, checked/4,
          refused_once/1, unknown_hinted/5, compare_hinted/2, equality_hinted/2,
@@ -361,11 +361,13 @@ kept_or_held(Modules, BuildRoot, IsRootGiven) ->
 %% is gone; `source_root`, a build's given no source root, its own module's
 %% and a dependency's, by the source root the file's path and Held give,
 %% the root a word of the command (§11.7, command_word/1), or the removal
-%% alone where the path does not end in Held's segments; `kept`, a build's
-%% given its source root, which writes over no other module's file; and
-%% `node`, a node's start, whose load path holds the file, by a build root
-%% under the program's root where the path ends in Held's segments, or the
-%% removal alone where it does not.
+%% alone where the path does not end in Held's segments or the root holds
+%% a character the job escapes.
+%%
+%% `kept`, a build's given its source root, which writes over no other
+%% module's file; and `node`, a node's start, whose load path holds the
+%% file, by a build root under the program's root where the path ends in
+%% Held's segments, or the removal alone where it does not.
 -spec held_another(file:filename(), [atom()], [atom()], rebuild | source_root | kept | node) ->
           string().
 held_another(File, Held, Namespace, Advice) ->
@@ -376,11 +378,11 @@ held_another(File, Held, Namespace, Advice) ->
 advice(rebuild, _File, _Held, Name) ->
     ["remove it, and build ", Name, " from its source root"];
 advice(source_root, File, Held, _Name) ->
-    case is_held_path(File, Held) of
-        true ->
-            ["build with --source-root ", command_word(shown(root_of(absolute(File), Held))),
-             ", ", ern_namespace:text(Held), "'s source root, or remove ", shown(File)];
-        false ->
+    case is_held_path(File, Held) andalso command_word(shown(root_of(absolute(File), Held))) of
+        Root when is_list(Root) ->
+            ["build with --source-root ", Root, ", ", ern_namespace:text(Held),
+             "'s source root, or remove ", shown(File)];
+        _ ->
             ["remove ", shown(File)]
     end;
 advice(kept, _File, _Held, Name) ->
@@ -1084,14 +1086,28 @@ hex_byte(Byte) ->
 %% shell reads back as the path: as it is where it holds no character but
 %% an ASCII letter or digit, `/`, `.`, `_`, `-`, `+`, `:`, `@`, `%`, `=`
 %% or `,`, and between single quotes otherwise, the empty path among them,
-%% each single quote in it written `'\''`. The job's escape applies to the
-%% help after, inside the quotes or not (control_free/1).
--spec command_word(unicode:chardata()) -> string().
+%% each single quote in it written `'\''`. None where it holds a character
+%% the job escapes (control_free/1), whose escape a shell would read as
+%% written, so that the help or the clause that would hold the command is
+%% left out.
+-spec command_word(unicode:chardata()) -> string() | none.
 command_word(Path) ->
     Chars = unicode:characters_to_list(Path),
-    case Chars =/= [] andalso lists:all(fun is_word_char/1, Chars) of
-        true -> Chars;
+    IsWord = Chars =/= [] andalso lists:all(fun is_word_char/1, Chars),
+    case lists:any(fun ern_char:is_refused/1, Chars) of
+        true -> none;
+        false when IsWord -> Chars;
         false -> "'" ++ lists:append([quoted_char(Char) || Char <- Chars]) ++ "'"
+    end.
+
+%% Report §11.7: the clause of a help that holds the path as a word of a
+%% command, Before and After around it, or nothing where the path holds a
+%% character the job escapes (command_word/1).
+-spec command_clause(string(), unicode:chardata(), string()) -> string().
+command_clause(Before, Path, After) ->
+    case command_word(Path) of
+        none -> "";
+        Word -> Before ++ Word ++ After
     end.
 
 is_word_char(Char) when Char >= $a, Char =< $z; Char >= $A, Char =< $Z; Char >= $0, Char =< $9 ->
@@ -1175,7 +1191,7 @@ own_root_only(Shown, File, SourceRoot) ->
 %% Report §11.1: every component of the path keeps the shape. A file built
 %% alone has its own name checked first, and then the deepest directory
 %% that breaks the shape is refused with the source root that leaves it
-%% out of the namespace, a word of the command (§11.7, command_word/1).
+%% out of the namespace, a word of the command (§11.7, command_clause/3).
 shaped(Shown, Components, _, tree) ->
     lists:foreach(fun(Component) -> shape(Shown, Component) end, Components);
 shaped(Shown, Components, SourceRoot, file) ->
@@ -1189,8 +1205,7 @@ shaped(Shown, Components, SourceRoot, file) ->
         [Deepest | _] ->
             Root = shown(filename:join([SourceRoot | lists:sublist(Directories, Deepest)])),
             shape(Shown, lists:nth(Deepest, Directories),
-                  "; --source-root " ++ command_word(Root)
-                  ++ " leaves it out of the namespace")
+                  command_clause("; --source-root ", Root, " leaves it out of the namespace"))
     end.
 
 %% Report §11.1: each component of a file's path is words joined by single

@@ -584,7 +584,8 @@ fn startupFiles() : List(StartupFile) =
 // them, but the configuration directory's, which is reported and not run
 // where its mode lets any but its owner write it, as a node refuses such
 // an `ernest.conf` (§12.5), the path in the help's `chmod` a word of the
-// command (§11.7, commandWord).
+// command (§11.7, commandWord), and the help left out where the path holds
+// a character the job escapes.
 fn readStartup(file : StartupFile) : #(List(StartupInput), List(String)) =
     match file.kind {
         Own ->
@@ -593,10 +594,11 @@ fn readStartup(file : StartupFile) : #(List(StartupInput), List(String)) =
             if isWrittenByOthers(file.path) then {
                 let path = Path(file.path);
                 let shown = Refusal.textFromWorkingDirectory(path);
-                let word = Refusal.controlFree(commandWord(Refusal.fromWorkingDirectory(path)));
-                #([],
-                  ["\{shown} may be written by others than its owner, and is not run; chmod "
-                       <> "go-w \{word}"])
+                let help = match commandWord(Refusal.fromWorkingDirectory(path)) {
+                    Some(word) -> "; chmod go-w \{word}"
+                  | None -> ""
+                };
+                #([], ["\{shown} may be written by others than its owner, and is not run\{help}"])
             } else
                 readFileInputs(file.path)
     }
@@ -2238,14 +2240,16 @@ fn holdKeys() : Optional(Terminal.Size) receiving LocalMsg =
 // that could not compile or load the shell's definitions answers why
 // (§12.7), which the shell says as it is, and one that lacks a module the
 // shell calls answers `NotLoaded(text)` (§8.7), `text` what it lacked, which
-// the shell says so too. A spawn answers no other error.
+// the shell says so too. A spawn answers no other error. A peer that
+// refused this node's key answers as one nothing answers, since the dial
+// is the host's (§12.5), so the unreachable peer's line names both.
 fn refusal(name : String, error : Io.Error) : String = {
     let peer = "ern shell: the peer " <> Refusal.controlFree(name);
     match error {
         Io.NotListed ->
             "\{peer} is not listed"
       | Io.Unreachable ->
-            "\{peer} is unreachable"
+            "\{peer} is unreachable, or refused this node's key"
       | Io.Timeout ->
             "\{peer} did not answer in time"
       | Io.Other(text) or Io.NotLoaded(text) ->
@@ -2635,9 +2639,10 @@ foreign fn isSameFile(first : String, second : String) : Bool =
     "ern_shell:is_same_file/2"
 
 // The host's alone: a path as a help writes it into a command, between
-// single quotes where a shell would read it otherwise (report §11.7), as
-// every job writes one, so that the rule has one owner.
-foreign fn commandWord(path : String) : String =
+// single quotes where a shell would read it otherwise (report §11.7), or
+// none where it holds a character the job escapes, as every job writes
+// one, so that the rule has one owner.
+foreign fn commandWord(path : String) : Optional(String) =
     "ern_shell:command_word/1"
 
 foreign fn typeText(checked : Checked) : String =

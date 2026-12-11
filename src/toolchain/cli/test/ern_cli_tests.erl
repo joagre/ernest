@@ -3859,7 +3859,7 @@ initializer_fault_standing_counted_test() ->
     ?assertEqual({1, <<"same: passed\n"
                        "Ini.id example 1: passed\n"
                        "2 cases, 0 failed, 2 faults outside a case\n">>,
-                  <<"Ini.$tests faulted: standing\n"
+                  <<"the tests of Ini faulted: standing\n"
                     "Ini.id example 1 faulted: standing\n">>},
                  {Status, Output, untraced(Errors)}).
 
@@ -9531,31 +9531,36 @@ config_peer_directories_test() ->
 
 %% report §11.7: a `--config-dir` of `ern run`, `ern shell` or `ern test`
 %% that names nothing is refused with what makes it, the path shown as the
-%% line shows it, a control character as its bytes; in the command the
-%% path stands between single quotes where it holds a character other than
-%% the plain ones, a control character, a space or a single quote, each
-%% single quote written `'\''`, and a plain path as it is; `ern stop`, `ern
-%% reload` and `ern config` with `--peer-dir` refuse it with the bare line,
-%% and each exits with status 1. The quotes written before the code, which
-%% wrote the path as it is
+%% line shows it; in the command the path stands between single quotes
+%% where it holds a character other than the plain ones, a space or a
+%% single quote, each single quote written `'\''`, and a plain path as it
+%% is; `ern stop`, `ern reload` and `ern config` with `--peer-dir` refuse
+%% it with the bare line, and each exits with status 1. The quotes written
+%% before the code, which wrote the path as it is.
+%%
+%% A path that holds a character the job escapes, an escape or a tab,
+%% shown as its bytes, is written into no command, and the clause that
+%% would hold it is left out: a regression test, written with the code,
+%% before which the command held the escape
 config_dir_missing_makes_it_test() ->
     Dir = tmp(),
     write(Dir, "hello.ern", hello()),
     ?assertEqual(0, build_err(["--source-root", Dir, filename:join(Dir, "hello.ern")])),
     Program = filename:join(Dir, "hello.erc"),
-    [Missing, Controlled, Spaced, Quoted] = [filename:join(Dir, Name)
-                                             || Name <- ["nodir", "c\eg", "no such dir",
-                                                         "it's here"]],
+    [Missing, Controlled, Tabbed, Spaced, Quoted] =
+        [filename:join(Dir, Name)
+         || Name <- ["nodir", "c\eg", "tab\tx", "no such dir", "it's here"]],
     Peer = filename:join(Dir, "peer"),
     ?assertEqual(0, ern_err(["config", "--config-dir", Peer])),
     Bare = fun(Shown) -> Shown ++ ": no such file or directory, which --config-dir names" end,
-    MakesIt = fun(Shown, Word) ->
-                  Bare(Shown) ++ "; ern config --config-dir " ++ Word ++ " makes it"
+    MakesIt = fun(Shown, none) -> Bare(Shown);
+                 (Shown, Word) -> Bare(Shown) ++ "; ern config --config-dir " ++ Word ++ " makes it"
               end,
     [?assertEqual(refusal(Job, MakesIt(Shown, Word)), said([Job, "--config-dir", Given | After]))
      || {Job, After} <- [{"run", [Program]}, {"shell", []}, {"test", [Program]}],
         {Given, Shown, Word} <- [{Missing, Missing, Missing},
-                                 {Controlled, Dir ++ "/c\\x1Bg", "'" ++ Dir ++ "/c\\x1Bg'"},
+                                 {Controlled, Dir ++ "/c\\x1Bg", none},
+                                 {Tabbed, Dir ++ "/tab\\x09x", none},
                                  {Spaced, Spaced, "'" ++ Spaced ++ "'"},
                                  {Quoted, Quoted, "'" ++ Dir ++ "/it'\\''s here'"}]],
     [?assertEqual(refusal(Job, Bare(Missing)), said([Job, "--config-dir", Missing | After]))
@@ -9565,15 +9570,21 @@ config_dir_missing_makes_it_test() ->
 %% it holds only letters, digits and `/`, `.`, `_`, `-`, `+`, `:`, `@`, `%`,
 %% `=` and `,`; between single quotes otherwise, each single quote written
 %% `'\''`; and an empty path, which no help meets through a word of the
-%% command line, which refuses an empty value, as `''`. Written before the
-%% code
+%% command line, which refuses an empty value, as `''`; none for a path
+%% that holds a character the job escapes, a tab, a line feed or a
+%% bidirectional control. Written before the code, but for the escaped
+%% path, written with it
 command_word_test() ->
     ?assertEqual("a/B.c_d-e+f:g@h%i=j,9", ern_build:command_word("a/B.c_d-e+f:g@h%i=j,9")),
     ?assertEqual("''", ern_build:command_word("")),
     ?assertEqual("'no such dir'", ern_build:command_word("no such dir")),
     ?assertEqual("'it'\\''s here'", ern_build:command_word("it's here")),
     ?assertEqual("''\\'''", ern_build:command_word("'")),
-    ?assertEqual("'~/a$b'", ern_build:command_word("~/a$b")).
+    ?assertEqual("'~/a$b'", ern_build:command_word("~/a$b")),
+    [?assertEqual(none, ern_build:command_word(Path))
+     || Path <- ["tab\tx", "line\nfeed", [$a, 16#202E, $b]]],
+    ?assertEqual("; chmod go-w 'a b'", ern_build:command_clause("; chmod go-w ", "a b", "")),
+    ?assertEqual("", ern_build:command_clause("; chmod go-w ", "a\tb", "")).
 
 %% report §11.3, §12.5: the peer's directory, its `ernest.conf` and its
 %% certificate are read as a node reads its own: a file that is not JSON
@@ -10614,8 +10625,9 @@ named_package(Root, Name, Version, Text) ->
     ok = filelib:ensure_path(filename:join(Package, "ebin")),
     Package.
 
-%% report §11.9: a manifest that is not JSON, that gives a field it does
-%% not know or one twice, that lacks a field it must give, that gives a
+%% report §11.9: a manifest that is not JSON, that holds a number past the
+%% host's range, `1e400`, where `1e-400` is read as `0.0`, that gives a
+%% field it does not know or one twice, that lacks a field it must give, that gives a
 %% field a value not of its form, or that names one package in two
 %% entries, is refused before the job does anything else: every fault, a
 %% line each, after the manifest's name, in the order of where each stands,
@@ -10634,6 +10646,9 @@ package_manifest_form() ->
     Digest = lists:duplicate(64, $a),
     Cases =
         [{"{", ["is not JSON"]},
+         {"{\"ernest\": 1e400, \"packages\": []}",
+          ["holds a number too large for the host to read"]},
+         {"{\"ernest\": 1e-400, \"packages\": []}", ["ernest is not a string"]},
          {"{} {}", ["holds more than one JSON value"]},
          {"[]", ["the file is not a JSON object"]},
          {"{}", ["names no ernest", "names no packages"]},

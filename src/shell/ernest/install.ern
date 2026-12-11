@@ -45,6 +45,12 @@ type Built =
 // page there is not current, and none where it is.
 type Page = Page(path : Path, laidOut : Optional(String))
 
+// Report §11.9: why the job may not write a directory, `Denied` with the
+// host's reason, which a user who may write there mends, or `ReadOnly`
+// with the host's reason alone, where the file system is mounted
+// read-only, which no user mends.
+type Unwritable = Denied(String) | ReadOnly(String)
+
 // A package to enter, judged whole: its name, its version, what it holds,
 // and, where it came as an archive, the archive's bytes.
 type Entering =
@@ -136,8 +142,9 @@ fn isThere(path : Path) : Bool =
 // Report §11.9: the installation's package held for the job: a package it
 // cannot write refused before it writes anything, or, where there is none,
 // the directory it would make it in, with the host's reason and who may,
-// and so `share/man/man3`, or the nearest directory above it that is
-// there; then the package and its `lib` made where they are not there, and
+// or the reason alone on a file system mounted read-only, and so
+// `share/man/man3`, or the nearest directory above it that is there; then
+// the package and its `lib` made where they are not there, and
 // its `lib/.unpack` locked; then its manifest read, where it holds one, by
 // the toolchain's reader, every fault of its form refused.
 fn held(package : Path, job : String) : Either(List(String), Place) = {
@@ -164,9 +171,10 @@ fn held(package : Path, job : String) : Either(List(String), Place) = {
 }
 
 fn writable(directory : Path, job : String) : Either(List(String), Unit) =
-    Either.mapLeft(mayWrite(directory),
-                   fn(reason) =
-                       ["\{directory}: \{reason}; run \{job} as a user who may write there"])
+    Either.mapLeft(mayWrite(directory), fn(unwritable) = match unwritable {
+        Denied(reason) -> ["\{directory}: \{reason}; run \{job} as a user who may write there"]
+      | ReadOnly(reason) -> ["\{directory}: \{reason}"]
+    })
 
 // Report §11.9: a directory the job writes, made where it is not there,
 // with each directory above it that is not there, each of which every user
@@ -789,9 +797,10 @@ foreign fn package() : Optional(Path) =
     "ern_installation:package/0"
 
 // Report §11.9: whether the job may write the directory, `permission
-// denied` where the host's test of access says it may not, whatever the
-// cause, and the host's reason where the directory cannot be read.
-foreign fn mayWrite(directory : Path) : Either(String, Unit) =
+// denied` where the host's test of access says it may not, `read-only file
+// system` where the host says so of a change of its mode, and the host's
+// reason where the directory cannot be read.
+foreign fn mayWrite(directory : Path) : Either(Unwritable, Unit) =
     "ern_installation:may_write/1"
 
 // Report §11.9: the installation's manifest's entries, by the toolchain's

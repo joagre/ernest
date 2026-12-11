@@ -15,18 +15,22 @@
 -export_type([value/0]).
 
 %% The text as one JSON value, or the one fault that keeps it from being
-%% read: no JSON, more than one value, or a whole number longer than the
-%% host holds, which its decoder would raise for.
+%% read: no JSON, more than one value, or a number the host cannot hold, a
+%% whole number longer than it holds or one with a fraction or an exponent
+%% past its range, `1e400`, which its decoder would raise for, or read as
+%% no JSON; one too small for its range, `1e-400`, is `0.0`, as the host
+%% reads it.
 -spec decoded(binary()) -> {ok, value()} | {fault, string()}.
 decoded(Text) ->
     Decoders = #{object_start => fun(_) -> [] end,
                  object_push => fun(Name, Item, Acc) -> [{Name, Item} | Acc] end,
                  object_finish => fun(Acc, Outer) -> {{object, lists:reverse(Acc)}, Outer} end,
-                 integer => fun integer/1},
+                 integer => fun integer/1, float => fun float_numeral/1},
     try json:decode(Text, ok, Decoders) of
         {Decoded, ok, Rest} ->
-            case string:trim(Rest) of
-                <<>> -> {ok, Decoded};
+            case {string:trim(Rest), holds_too_large(Decoded)} of
+                {<<>>, false} -> {ok, Decoded};
+                {<<>>, true} -> {fault, "holds a number too large for the host to read"};
                 _ -> {fault, "holds more than one JSON value"}
             end
     catch
@@ -39,6 +43,21 @@ integer(Numeral) ->
     catch
         error:system_limit -> throw(too_large)
     end.
+
+%% A numeral the decoder has written in the host's form, `1.0e400`, which
+%% is JSON, so that the host refuses it only for its range: `too_large`
+%% there, which no JSON value is, since the decoder reads any exception of
+%% this function as a sequence that is not JSON.
+float_numeral(Numeral) ->
+    try binary_to_float(Numeral)
+    catch
+        error:badarg -> too_large
+    end.
+
+holds_too_large(too_large) -> true;
+holds_too_large({object, Pairs}) -> lists:any(fun({_, Item}) -> holds_too_large(Item) end, Pairs);
+holds_too_large(Items) when is_list(Items) -> lists:any(fun holds_too_large/1, Items);
+holds_too_large(_) -> false.
 
 %% An object's fields in the order the object gives them, What naming it in
 %% a fault, `the file` or `a peer`: `{field, Name, Value}` for the first

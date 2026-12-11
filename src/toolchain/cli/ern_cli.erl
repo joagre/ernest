@@ -198,7 +198,7 @@ jobs() ->
 %% and `ern --help`, which describes them; an option a job takes, given
 %% before it, is refused with where it goes, and the help named after it;
 %% a compiled module given first, with the job that runs it, the file a
-%% word of the command (§11.7, ern_build:command_word/1).
+%% word of the command (§11.7, ern_build:command_clause/3).
 no_job("--help") -> "--help stands alone: ern --help, or ern <job> --help";
 no_job("--version") -> jobs_help("--version stands alone: ern --version");
 no_job("-" ++ _ = Word) ->
@@ -210,7 +210,8 @@ no_job("-" ++ _ = Word) ->
     end;
 no_job(Word) ->
     case filename:extension(Word) of
-        ".erc" -> jobs_help("the job comes first: ern run " ++ ern_build:command_word(Word));
+        ".erc" ->
+            jobs_help("the job comes first" ++ ern_build:command_clause(": ern run ", Word, ""));
         _ -> no_such_job(Word)
     end.
 
@@ -560,9 +561,9 @@ named_directories(Job, Spec, Options) ->
                   end, Options).
 
 %% Report §11.7: a `--config-dir` of a job that starts a node from it says
-%% what makes it, the directory a word of the command (ern_build:command_word/1).
+%% what makes it, the directory a word of the command (ern_build:command_clause/3).
 makes_it(Job, config_dir, Directory) when Job =:= "run"; Job =:= "shell"; Job =:= "test" ->
-    "; ern config --config-dir " ++ ern_build:command_word(Directory) ++ " makes it";
+    ern_build:command_clause("; ern config --config-dir ", Directory, " makes it");
 makes_it(_Job, _Key, _Directory) ->
     "".
 
@@ -1845,11 +1846,11 @@ compiled(File) ->
 
 %% Report §11.2: a file given to run that is no `.erc`, and a module's
 %% source among them, which is built first, the file a word of the command
-%% (§11.7, ern_build:command_word/1).
+%% (§11.7, ern_build:command_clause/3).
 not_compiled(File) ->
     case filename:extension(File) of
-        ".ern" -> File ++ " does not end in .erc; build it first: ern build "
-                      ++ ern_build:command_word(File);
+        ".ern" -> File ++ " does not end in .erc"
+                      ++ ern_build:command_clause("; build it first: ern build ", File, "");
         _ -> File ++ " does not end in .erc"
     end.
 
@@ -2125,7 +2126,8 @@ init_fun(Loaded) ->
 %% as it ends, then, once their launch has ended, its doc examples,
 %% Examples, as ern_examples made them, each a program of its own, in a
 %% launch of its own in an empty directory of its own. The units the
-%% examples' compiling loaded go once the last has run.
+%% examples' compiling loaded go once the last has run. The entry
+%% process's site is `the tests of` and the module's name.
 %%
 %% It answers what the module's run came to, `{ran, Status, Tally}`, the
 %% status 1 where a case failed or a fault counted (report §11.8), or
@@ -2141,7 +2143,7 @@ run_tests(Namespace, Loaded, {Examples, Units}, Heading, ErrorDevice, Node) ->
                 tests_entry(ern_namespace:erlang_module(Namespace), Examples =/= [], Caller,
                             Running)
             end,
-    Site = unicode:characters_to_binary(ern_namespace:text(Namespace) ++ ".$tests"),
+    Site = unicode:characters_to_binary(["the tests of ", ern_namespace:text(Namespace)]),
     Ran = case cases_launch(tests, Entry, Site, headed(Heading, init_fun(Loaded)),
                             ErrorDevice, Node) of
               {told, refused, _} ->

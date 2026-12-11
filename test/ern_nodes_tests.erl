@@ -7513,6 +7513,46 @@ beyond_reach(Base) ->
     [?assertEqual(nomatch, string:find(ErrB, Part))
      || Part <- ["could not take", "this node does not have"]].
 
+%% report §8.7, Appendix E.1: a spawn of a lambda that calls a foreign
+%% function whose module the bare node's load path holds in a file its host
+%% refuses to load answers `NotLoaded` naming the module as here and
+%% refused, and the node's line says so, as the deployment guide's catalog
+%% quotes it, the host's report of the file beside it (§12.3). A
+%% regression test, written with the code, before which both said the
+%% module is not here
+refused_module_test_() ->
+    ern_harness:nodes_test({waits, 7}, fun refused_module/1).
+
+refused_module(Base) ->
+    LoadPath = filename:join(Base, "refused"),
+    ok = filelib:ensure_path(LoadPath),
+    ok = file:write_file(filename:join(LoadPath, "ern_refused_host.beam"), <<"no beam\n">>),
+    ProgramDir = filename:join(Base, "program"),
+    ok = filelib:ensure_path(ProgramDir),
+    Source = "foreign fn other() : Int = \"ern_refused_host:other/0\"\n"
+             "\n"
+             "export fn main() : Unit =\n"
+             "    match Peer.spawn(\"b\", fn() = Io.println(Int.toString(other())), waitMs()) {\n"
+             "        Right(_) -> Io.println(\"Right\")\n"
+             "      | Left(failure) -> Io.println(Io.show(failure))\n"
+             "    }\n",
+    ok = file:write_file(filename:join(ProgramDir, "refused.ern"),
+                         unicode:characters_to_binary([Source, ern_harness:wait_ms_declaration()])),
+    0 = ern_harness:built([ProgramDir]),
+    {A, B, WaitB} = beside_bare(Base, [LoadPath]),
+    ?assertEqual(0, (ern_harness:start(A, filename:join(ProgramDir, "refused.erc"), []))()),
+    Refused = "the module ern_refused_host, which Refused.other calls, is here and the host"
+              " refused it",
+    ern_harness:says(B, "the peer a's spawn at Refused.main:4 was not loaded: " ++ Refused),
+    ern_harness:stop(B, WaitB),
+    {Out, _} = ern_harness:said(A),
+    {_, ErrB} = ern_harness:said(B),
+    ?assertEqual("Io.NotLoaded(\"" ++ Refused ++ "\")\n", Out),
+    ern_harness:has(ErrB, "Error loading module ern_refused_host"),
+    ern_deployment_tests:cataloged(ErrB, "7", "the host refused it",
+                                   [{"Site", "Refused.main:4"}, {"M", "ern_refused_host"},
+                                    {"Q", "Refused.other"}]).
+
 %% report §12.7, §11.2, §8.4: a node ships onward as its own what it
 %% received, a definition linked to a fault for a foreign function it
 %% lacks among it: a lambda spawned on the bare node b, which lacks the

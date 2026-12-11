@@ -174,11 +174,12 @@ export foreign fn find(service : Service(m), ms : Int) : Either(Io.Error, Addres
 /// starts, a function typed at a shell too.
 ///
 /// `f` runs only where every top-level binding it reaches has its value on the
-/// peer, and every module that a foreign declaration it reaches calls is there.
-/// Otherwise the spawn answers `NotLoaded(text)`, and the peer says on its
-/// standard error what it lacked, `text` its words for it. A binding `f` does
-/// not reach keeps it from no peer. A process whose answer came too late is
-/// killed as it comes, and where the connection was lost meanwhile it runs on.
+/// peer, and every module that a foreign declaration it reaches calls is there
+/// and loads. Otherwise the spawn answers `NotLoaded(text)`, and the peer says
+/// on its standard error what it lacked, `text` its words for it. A binding `f`
+/// does not reach keeps it from no peer. A process whose answer came too
+/// late is killed as it comes, and where the connection was lost meanwhile
+/// it runs on.
 /// A spawn meets `NotListed`, `Unreachable`, `Timeout`, `NotLoaded` and
 /// `Other`, the last where the peer cannot take the code it was sent. `spawn`
 /// is called where it is named, and is no value.

@@ -312,12 +312,12 @@ A session ends with its node. Where `b` ends, by `ern stop` or by its program's 
 
 **An attach that fails.** It is refused with status 1 and a line that names why:
 
-- `ern shell: the peer b is unreachable` where no connection opens;
+- `ern shell: the peer b is unreachable, or refused this node's key` where no connection opens;
 - `ern shell: the peer b did not answer in time` where a connection opens and no session starts within twice a dial's 7 seconds;
 - `ern shell: the peer b is not listed` where `ops` lists no `b`;
 - `ern shell: the node b could not start the shell:` followed by the reason, where the session's root on `b` ends before the session starts.
 
-The first comes too where `b` does not list the shell's key, and `b`'s standard error then says `a node with the key ... was refused: no peer has its key`.
+Where `b` does not list the shell's key, `b`'s standard error says `a node with the key ... was refused: no peer has its key`.
 
 **Another release, and what an attach costs.** The shell's code crosses to the node as a program's does, so a node of another release of `ern` on the shell's floor runs it (report §11.2, *The attached shell*). A shell of `0.11.1` attached to a node of `0.11.0` then says `Ernest 0.11.1, session 1 on ern 0.11.0. :help for help.`, naming the node's release after its own. A node that could not compile or load that code answers `ern shell: the node b could not load the shell:` followed by its reason, and one on another floor refuses the connection, as section 2.2 says.
 
@@ -398,6 +398,7 @@ The first column is the line as it is written. A peer is named by its name in `e
 | `the reload was refused, and the configuration stays as it was: ...` | The directory breaks a rule, such as a file's mode, or changes `listen` or the key in `private-key.pem`. | Mend what the line names and reload again; for `listen` or the key, restart. |
 | `the peer a's spawn at Site was not loaded: the binding Q has no value here` | The spawned function reads a top-level binding whose value lives only where the program that declares it was started. | Run that program on this node, or place the work with a compute on a node that runs it. |
 | `the peer a's spawn at Site was not loaded: the module M, which Q calls, is not here`, or `has no function f/0 here` | The program calls a host module directly, through a foreign declaration, and this node finds no such module, or no such function in it, on its load path, to which `--load-path` adds a directory and `--libs-dir` the `ebin` of each of the host's applications under one. | Install the module there, or the right version of it. |
+| `the peer a's spawn at Site was not loaded: the module M, which Q calls, is here and the host refused it` | This node's load path holds a file of the module that its host refuses to load, such as one a newer release of OTP compiled, or a damaged one; the host's report beside the line gives the reason. | Install a file of the module that this node's OTP loads. |
 | `the peer a's spawn at Site was not loaded: this node could not take the code it received: ...` | The host refused to compile or load what arrived. | Restart the node when convenient. |
 | `the peer a's spawn at Site was not loaded: the spawner's node no longer holds the function's reach` | The spawning side let go of the code between asking and sending. | None here; the spawner sees `Io.Other`. |
 | `the host has used N of its M module names, which it never gives back` | Four fifths of a host count, from the code the node was sent or loaded. | Plan a restart at a quiet time; the node runs on meanwhile. |

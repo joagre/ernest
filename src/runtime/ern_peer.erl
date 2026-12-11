@@ -804,12 +804,13 @@ reach_lacked(Bindings, Foreigns) ->
     end.
 
 %% Report §12.7: what this node lacks of a foreign declaration's
-%% implementation, its module or the function in it at the declaration's
-%% arity, or none; the module is loaded first where it is on the code
-%% path, as the declaring module's call would load it, so that its name
-%% and its functions' are atoms here once it answers none. A unit an
-%% exchange makes asks it of each foreign function its definitions call
-%% beyond the reach (ern_arrival).
+%% implementation, its module, a module here that the host refused to
+%% load, or the function in it at the declaration's arity, or none; the
+%% module is loaded first where it is on the code path, as the declaring
+%% module's call would load it, so that its name and its functions' are
+%% atoms here once it answers none. A unit an exchange makes asks it of
+%% each foreign function its definitions call beyond the reach
+%% (ern_arrival).
 -spec foreign_lacked(#foreign_function{}) -> iolist() | none.
 foreign_lacked(#foreign_function{qualified_name = QualifiedName, scheme = Scheme,
                                  host_module = HostModule, host_function = HostFunction}) ->
@@ -826,6 +827,10 @@ foreign_lacked(#foreign_function{qualified_name = QualifiedName, scheme = Scheme
                 true -> none;
                 false -> [Module | no_function(HostFunction, Arity)]
             end;
+        %% report §8.7: a file here that the host refuses to load, whose
+        %% reason the host's report beside the line gives (§12.3)
+        {error, Refused} when Refused =/= nofile ->
+            [Module, "is here and the host refused it"];
         _ ->
             [Module, "is not here"]
     end.

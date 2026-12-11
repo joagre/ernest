@@ -646,7 +646,7 @@ part(Part, Names) -> ["\\Q", proplists:get_value(Part, Names, Part), "\\E"].
 %% span of the catalog's first column, a span after the first in its cell
 %% continuing the one before it; and each span of section 5's prose that is a line an
 %% attached shell writes at its end or at a refused attach, `the node b
-%% ended`, `ern shell: the peer b is unreachable`, each a whole line, one
+%% ended`, `ern shell: the peer b did not answer in time`, each a whole line, one
 %% the prose ends at its colon, `ern shell: the node b could not load the
 %% shell:` followed by the node's reason, with any text after it.
 quoted() ->

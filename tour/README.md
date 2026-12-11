@@ -603,7 +603,7 @@ $ ern config --config-dir foo --peer-dir ops
 $ ern reload --config-dir foo
 ```
 
-`foo`'s terminal says `ernest.conf was read again` and `the peer ops was added`. Without the reload `foo` does not know `ops`, and the attach below is told `the peer foo is unreachable`. Then, in a fifth terminal, in your directory:
+`foo`'s terminal says `ernest.conf was read again` and `the peer ops was added`. Without the reload `foo` does not know `ops`, and the attach below is told `the peer foo is unreachable, or refused this node's key`. Then, in a fifth terminal, in your directory:
 
 ```console
 $ ern shell --config-dir ops --attach foo

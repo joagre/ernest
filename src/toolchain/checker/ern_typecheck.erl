@@ -5537,15 +5537,14 @@ member_at(Span, Scheme, Type, Member, Need, Rigid, TypeState) ->
     {Instance, Requirement, TypeState1} = ern_types:instance(Scheme, TypeState),
     {Operands, Result, TypeState2} = operands(Member, Type, TypeState1),
     Shape = member_shape_at(Member, Type),
-    Misfit = fun() -> misfit(Span, Type, Member, Shape, Instance, Need, TypeState2) end,
     Fitted = case ern_types:unify(Operands, Instance, TypeState2) of
                  {ok, Unified} ->
                      case rigid_kept(Rigid, TypeState2) andalso not rigid_kept(Rigid, Unified) of
-                         true -> Misfit();
+                         true -> misfit(Span, Type, Member, Shape, Instance, Need, TypeState2);
                          false -> Unified
                      end;
                  {error, _} ->
-                     Misfit()
+                     misfit(Span, Type, Member, Shape, Instance, Need, TypeState2)
              end,
     case {element(1, Need), Member} of
         {operator, _} -> {Requirement, Fitted};

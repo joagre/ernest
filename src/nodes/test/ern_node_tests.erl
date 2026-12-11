@@ -676,17 +676,25 @@ undecodable_key_test() ->
     ok = file:write_file(Key, Pem),
     ?assertMatch({accepted, _}, refusal(fun() -> ern_node:read(Dir) end)).
 
-%% report §12.5: a whole number of ernest.conf too large for the host to
-%% hold, a numeral of more than a million digits, is refused with the file
-%% and the rule. A regression test: the host's failure to read it was taken
-%% as a file that is not JSON
+%% report §12.5, §11.9: a number of ernest.conf too large for the host to
+%% hold, a whole number of more than a million digits or one with an
+%% exponent past the host's range, `1e400`, is refused with the file and
+%% the rule, and one too small for the range, `1e-400`, is read as `0.0`,
+%% which the field's rule refuses. A regression test: the host's failure to
+%% read either large one was taken as a file that is not JSON
 large_number_test() ->
     Dir = made(),
-    conf(Dir, <<"{\"measures\": {\"disk\": {\"check-interval\": ",
-                (binary:copy(<<"9">>, 1300000))/binary, "}}}">>),
-    ?assertEqual(filename:join(Dir, "ernest.conf") ++ ": holds a number too large for the host"
-                 " to read",
-                 refusal(fun() -> ern_node:read(Dir) end)).
+    TooLarge = filename:join(Dir, "ernest.conf") ++ ": holds a number too large for the host"
+               " to read",
+    Interval = fun(Numeral) ->
+                   conf(Dir, <<"{\"measures\": {\"disk\": {\"check-interval\": ",
+                               Numeral/binary, "}}}">>),
+                   refusal(fun() -> ern_node:read(Dir) end)
+               end,
+    ?assertEqual(TooLarge, Interval(binary:copy(<<"9">>, 1300000))),
+    ?assertEqual(TooLarge, Interval(<<"1e400">>)),
+    ?assertEqual(TooLarge, Interval(<<"-2.5e400">>)),
+    ?assertEqual(Interval(<<"0.0">>), Interval(<<"1e-400">>)).
 
 %% report §12.5: a configuration directory the host cannot read as one,
 %% a path through a file, is refused naming the path and the host's

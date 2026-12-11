@@ -329,7 +329,8 @@ result(Descriptor, Value, Function, Cause) ->
 %% Report §8.4: an argument foreign code calls Function, a function of the
 %% program's, with, where the function stood inside what crossed, the
 %% recursive types around it in Bound: the value as the program holds it,
-%% or the fault Cause, which names the function as the program does.
+%% or the fault Cause, which names the function as the program does, or,
+%% where foreign code gave it, as the host names what foreign code gave.
 -spec argument(descriptor(), term(), fun(), ern_descriptor:named_cause(), map()) -> term().
 argument(Descriptor, Value, Function, Cause, Bound) ->
     case conformed(Descriptor, Value, Bound) of
@@ -351,11 +352,38 @@ host_name(Function) ->
 %% caller writes, `Main.handler`, or a lambda's or a local fn's the
 %% top-level declaration's it is written in, `Main.main`, as a spawn in it
 %% counts as written there (§6.9) and a trace names its frame
-%% (ern_code:value_text/1); one no name is known for, as the host names it.
+%% (ern_code:value_text/1); one foreign code gave, which the program holds
+%% in the boundary's wrapper, by the host's name for what foreign code
+%% gave (§12.3), `erlang:abs/1`, which for a function of the program's that
+%% came back is the boundary's own fun around it; any other as the host
+%% names it.
 program_name(Function) ->
     case ern_code:value_text(Function) of
-        none -> host_name(Function);
+        none -> host_name(wrapped(Function));
         Text -> Text
+    end.
+
+%% The function a fun of the boundary's wraps, one a unit's descriptor
+%% function '$type_K' makes (ern_emitter:built_descriptor/1), the wrapper
+%% of one foreign code gave among them, where its environment holds one
+%% fun; any other as it is. The environment is read through the host's
+%% fun_info/2, which host_name/1 reads a fun's name by, since the wrapper
+%% is code the emitter writes, it is read only once a check has failed,
+%% and no other way reaches the function without a protocol foreign code,
+%% which calls the boundary's funs, could call too.
+wrapped(Function) ->
+    {module, Module} = erlang:fun_info(Function, module),
+    {name, Name} = erlang:fun_info(Function, name),
+    IsBoundary = is_atom(Name) andalso lists:prefix("-$type_", atom_to_list(Name))
+                     andalso erlang:function_exported(Module, '$code', 0),
+    case IsBoundary andalso element(2, erlang:fun_info(Function, env)) of
+        Env when is_list(Env) ->
+            case [Item || Item <- Env, is_function(Item)] of
+                [Wrapped] -> Wrapped;
+                _ -> Function
+            end;
+        false ->
+            Function
     end.
 
 %% The module, the name and the arity the host gives a function value; a

@@ -668,6 +668,33 @@ write_refusal() ->
         ok = file:change_mode(Man3, 8#755)
     end.
 
+%% report §11.9: on a file system mounted read-only the job's refusal is
+%% the host's reason alone, `read-only file system`, before it writes
+%% anything: the installation's `build`, mounted read-only over itself in
+%% a user and mount namespace of the job's own, as `unshare` makes one
+%% without root. Passed over where the host makes no such namespace. A
+%% regression test, written with the code, before which the job said
+%% `permission denied` and who may write there
+read_only_test_() ->
+    {timeout, 120, fun read_only/0}.
+
+read_only() ->
+    Tree = installation(),
+    Work = tmp(),
+    package(Work, "leaf", "1.0.0", [], "export fn one() : Int =\n    1\n"),
+    Build = Tree ++ "/build",
+    Mounted = ["--user --map-root-user --mount sh -c \"mount --bind '", Build, "' '", Build,
+               "' && mount -o remount,bind,ro '", Build, "' && exec '", Tree,
+               "/bin/ern' install leaf\""],
+    case run("unshare", Work, "--user --map-root-user --mount true") of
+        {0, "", ""} ->
+            ?assertEqual({1, "", "ern install: " ++ Build ++ ": read-only file system\n"},
+                         run("unshare", Work, Mounted)),
+            ?assertNot(filelib:is_dir(Build ++ "/package"));
+        _ ->
+            ok
+    end.
+
 %% report §11.9: an install started while another job holds the
 %% installation's `lib/.unpack` ends once the other lets it go, and
 %% installs. The wait is shown by order, and no wait is timed: before the

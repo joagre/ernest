@@ -3858,7 +3858,7 @@ function_value_recursive_argument_test() ->
 %% report §8.4: a function value foreign code gave, given back to foreign
 %% code, crosses as a function of the program's does, each argument foreign
 %% code calls it with checked: one that does not match faults the caller,
-%% named by the binding whose value it is, and an address that matches
+%% named by the host's name for it, and an address that matches
 %% crosses again as the function value's argument, so a message of another
 %% type foreign code sends there faults the receiver on delivery, and one
 %% of the type arrives. A regression test: the address went on as it came,
@@ -3881,7 +3881,7 @@ function_value_given_back_test() ->
                  outcome(Source("Foreign.term(self()), Foreign.atom(\"garbage\")"))),
     ?assertEqual({ok, <<"1\n">>},
                  ern_program:run(Source("Foreign.term(self()), Foreign.term(Go(1))"))),
-    ?assertMatch({fault, <<"an argument of M.sender from foreign code does not match"
+    ?assertMatch({fault, <<"an argument of erlang:send/2 from foreign code does not match"
                            " Address(M.Msg)">>, _},
                  outcome(Source("Foreign.term(5), Foreign.atom(\"garbage\")"))).
 
@@ -4023,7 +4023,7 @@ function_result_one_check_test() ->
 %% address as foreign code gave it, with no check of its own, and a function
 %% value foreign code gave as a function of the program's crosses
 %% (function_value_given_back_test/0), each argument foreign code calls it
-%% with checked and a mismatch named by the binding whose value it is.
+%% with checked and a mismatch named by the host's name for it.
 %% Written before its code, and red there: the address went out in the
 %% runtime's own form of a foreign address, and the function as the wrapper
 %% the program calls it through, so that the bad argument reached the
@@ -4046,7 +4046,7 @@ function_result_given_back_test() ->
                  "let absolute = made(Foreign.atom(\"erlang\"), Foreign.atom(\"abs\"), 1)\n"
                  "export fn main() : Unit = Io.println(Int.toString(call(fn() = absolute)))\n"
              end,
-    ?assertMatch({fault, <<"an argument of M.absolute from foreign code does not match Int">>, _},
+    ?assertMatch({fault, <<"an argument of erlang:abs/1 from foreign code does not match Int">>, _},
                  outcome(Source("result_called_bad"))),
     ?assertEqual({ok, <<"4\n">>}, ern_program:run(Source("result_called_good"))).
 
@@ -5137,17 +5137,19 @@ foreign_casts_and_callbacks_test() ->
 %% `Int.toString`, and a top-level `let` bound to a lambda, `Main.bound`;
 %% a lambda or a local fn by the top-level declaration it is written in,
 %% `Main.main`, and a lambda inside a top-level binding's value, a tuple's,
-%% `Main.paired`, as a trace names its frame (Appendix E.21); a function
-%% foreign code gave that a top-level binding holds, given back, by the
-%% binding, `Main.given`. A function value foreign code gave names itself
-%% as the host does, its return that does not match and an exception it
-%% raises alike, as a foreign function's.
+%% `Main.paired`, as a trace names its frame (Appendix E.21). A function
+%% value foreign code gave names itself as the host does, given back to
+%% foreign code, `erlang:abs/1`, whether a top-level binding holds it, a
+%% local name holds one equal to the binding's, or no binding holds it, and
+%% its return that does not match and an exception it raises alike, as a
+%% foreign function's.
 %%
 %% A regression test, written after the code, but for the lambda inside a
 %% tuple, written with each initializer's function of its own, before which
-%% it kept the host's name; it does not cover a function foreign code gave
-%% and was given back that no binding holds, which is named by the wrapper
-%% the boundary made
+%% it kept the host's name, and for the function foreign code gave, written
+%% with the code that names it by the host's name, before which it was
+%% named by a binding that held it or one equal to it, `Main.given`, and
+%% where none did by the boundary's wrapper
 function_named_in_cause_test() ->
     Each = "foreign fn each(f : (Int) -> Int, xs : List(String)) : List(Int) = \"lists:map/2\"\n"
            "foreign fn strings(f : (Int) -> String, xs : List(String)) : List(String) =\n"
@@ -5173,7 +5175,13 @@ function_named_in_cause_test() ->
     ?assertEqual(Argument("Main.bound"), Cause("    let _ = each(bound, [\"x\"]);\n")),
     ?assertEqual(Argument("Main.paired"), Cause("    let #(inPair, _) = paired;\n"
                                                 "    let _ = each(inPair, [\"x\"]);\n")),
-    ?assertEqual(Argument("Main.given"), Cause("    let _ = each(given, [\"x\"]);\n")),
+    ?assertEqual(Argument("erlang:abs/1"), Cause("    let _ = each(given, [\"x\"]);\n")),
+    ?assertEqual(Argument("erlang:abs/1"),
+                 Cause("    let local = made(Foreign.atom(\"erlang\"), Foreign.atom(\"abs\"), 1);\n"
+                       "    let _ = each(local, [\"x\"]);\n")),
+    ?assertEqual(Argument("erlang:abs/1"),
+                 Cause("    let _ = each(made(Foreign.atom(\"erlang\"), Foreign.atom(\"abs\"), 1),"
+                       " [\"x\"]);\n")),
     ?assertEqual(Argument("Main.main"), Cause("    let _ = each(fn(n) = n * 2, [\"x\"]);\n")),
     ?assertEqual(Argument("Main.main"), Cause("    fn local(n : Int) : Int = n * 3;\n"
                                               "    let _ = each(local, [\"x\"]);\n")),

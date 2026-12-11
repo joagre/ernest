@@ -39,6 +39,7 @@ What changed:
 - A definition's requirements supplied in the order the report states, its statements in order, a call's before its arguments' and an operator's after its operands', `compare(a, b)` a call: §3.10, §4.9.
 - The report stating what the code does in some sixty places where it was silent or promised more, among them a `Process` foreign code gives that names a check's process, an address given back on another node, what an adapted address's function asks for, a removed peer's last frames and a fault standing in a test's entry process: §3 to §8, §11, §12, Appendix E, Appendix G.
 - A `Process` foreign code gives that names a check's process taken to the process behind the check on the check's node, so that `Io.show`, `==`, `Process.status`, `monitor` and `kill` name the target, where each named the check: §8.4.
+- A function value foreign code gave, given back to it and called with an argument that does not match, named in the cause by the host's name for it, `an argument of erlang:abs/1 from foreign code does not match Int`, where it was named by a binding that held it or one equal to it, `Main.given`, and otherwise by the boundary's wrapper: §8.4.
 
 ### The toolchain and the shell
 
@@ -81,6 +82,11 @@ What changed:
 - A field or a derived `compare` of a previous version's private type refused as private, `Epx$1.Msg.compare is a member Epx$1 keeps private`, with the help ``Epx$1.Msg is of a previous version of Epx, which a reload replaced`` alone, where the help also said `` `export type Msg` in Epx$1 exports it `` and the compare was refused as `Epx$1.Msg has no compare`: §11.2, §11.5.
 - At the prompt the help naming a module that hides a library's left out where another compiled form of it now stands first on the load path, which it named in place of the one loaded: §4.2.
 - `type = 1` and `type ! 5` at the prompt, and `export`, `abstract` or `foreign` before `=` or `!`, keeping the declaration's refusal with the help for assignment or for a send that the token has after a name: §11.2.
+- `ern test`'s entry process named `the tests of Ini` in a fault's line, a kill's line and a `Down`'s site, where it was `Ini.$tests`: §11.2.
+- An attach that no connection answers saying `ern shell: the peer foo is unreachable, or refused this node's key`, since a peer that refuses the shell's key is answered as one nothing answers: §11.2.
+- `ern install` and `ern uninstall` refusing an installation on a file system mounted read-only with the host's reason alone, `ern install: /usr/local/lib/ernest/build/package: read-only file system`, where they said `permission denied` and who may write there: §11.9.
+- A number past the host's range in `ernest.conf` or `package.conf`, `1e400`, refused as `holds a number too large for the host to read`, where it was `is not JSON`: §11.9, §12.5.
+- A path that holds a character the job escapes, a tab among them, written into no help's command, the help or its clause left out, where the command held the escape inside its quotes, `ern config --config-dir 'tab\x09x' makes it`: §11.7.
 
 ### The library
 
@@ -93,6 +99,7 @@ What changed:
 - `Markdown.parse` reading an emphasis mark beside a tab as text, so that the tab is kept, where the mark opened emphasis that lost it: Appendix G.2.
 - `Code.load` and the shell's `:load` failing where a fault stands in the evaluator once every binding has its value, as the last binding's fault, where they answered `Right(Unit)`: Appendix E.28.
 - A subscription to faults or to the program's end made in an adapted address's function ending with the process kept for the address, where its target is on another node: §6.5, Appendix E.21, E.23.
+- A spawn or a compute that calls a foreign function whose module the peer's host refused to load answering `NotLoaded("the module p_other, which Main.other calls, is here and the host refused it")`, and the peer's line saying so, where both said the module is not here: §8.7, Appendix E.1.
 
 ### The guides
 

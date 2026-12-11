@@ -926,36 +926,15 @@ function_text(Unit, Function) ->
 %% definition's function by its name, `Geo.area`, a lambda's or a local
 %% function's by the top-level declaration it is written in, a binding's
 %% among them, `Geo.scale` of `let scale = fn(x : Float) = x * 2.0` and of
-%% a lambda inside its value. A fun of the unit's that names no definition,
-%% the boundary's wrapper around a function foreign code gave, is named by
-%% the binding whose value it is, `Geo.given` of `let given = made()`. None
-%% for any other, which keeps the host's name.
+%% a lambda inside its value. None for any other, the boundary's wrapper
+%% around a function foreign code gave among them, which keeps the host's
+%% name (ern_boundary).
 -spec value_text(fun()) -> string() | none.
 value_text(Function) ->
     case [erlang:fun_info(Function, Item) || Item <- [module, name]] of
         %% a fun's name is [] where the host holds no code for it
-        [{module, Unit}, {name, Name}] when is_atom(Name) ->
-            case function_text(Unit, Name) of
-                none -> bound_name(Unit, Function);
-                Text -> Text
-            end;
-        _ ->
-            none
-    end.
-
-%% The binding of Unit whose value is Function, by the name its getter has
-%% (function_text/2), or none: a reading of every binding the unit lists,
-%% which a cause that names a function foreign code gave pays alone.
-bound_name(Unit, Function) ->
-    case erlang:function_exported(Unit, '$code', 0) of
-        true ->
-            case [Getter || {_, {binding, _, {_, Getter} = Key}} <- Unit:'$code'(),
-                            persistent_term:get(Key, none) =:= Function] of
-                [Getter | _] -> function_text(Unit, Getter);
-                [] -> none
-            end;
-        false ->
-            none
+        [{module, Unit}, {name, Name}] when is_atom(Name) -> function_text(Unit, Name);
+        _ -> none
     end.
 
 %% The function of the definition whose code a function of a unit is, by

@@ -753,9 +753,12 @@ startup_any_mode() ->
 %% the person's own runs whatever its mode, and so does one others may only
 %% read; report §11.7: the path in the fix's `chmod` stands between single
 %% quotes where it holds a single quote, written `'\''`, and the path the
-%% line begins with as it is, the quotes written before the code
+%% line begins with as it is, the quotes written before the code; and the
+%% fix is left out where the path holds a character the job escapes, a
+%% tab, a regression test written with the code, before which the `chmod`
+%% held its escape
 config_startup_mode_test_() ->
-    ern_harness:counted_test({waits, 5}, fun config_startup_mode/0).
+    ern_harness:counted_test({waits, 6}, fun config_startup_mode/0).
 
 config_startup_mode() ->
     Home = fresh_home(),
@@ -802,7 +805,16 @@ config_startup_mode() ->
     {0, Quoted} = line_session(Home, " --config-dir " ++ Word ++ "'", "1\n"),
     has(Quoted, list_to_binary(QuotedStartup ++ " may be written by others than its owner, and"
                                " is not run; chmod go-w " ++ Word ++ "/startup'\n")),
-    lacks(Quoted, <<"quoted ran">>).
+    lacks(Quoted, <<"quoted ran">>),
+    TabbedDir = filename:join(Home, "tab\tconf"),
+    node_dir(TabbedDir),
+    TabbedStartup = filename:join(TabbedDir, "startup"),
+    startup_file(TabbedStartup, "Io.println(\"tabbed ran\")\n"),
+    ok = file:change_mode(TabbedStartup, 8#664),
+    {0, Tabbed} = line_session(Home, " --config-dir '" ++ TabbedDir ++ "'", "1\n"),
+    has(Tabbed, list_to_binary(Home ++ "/tab\\x09conf/startup may be written by others than its"
+                               " owner, and is not run\n")),
+    lacks(Tabbed, <<"tabbed ran">>).
 
 %% report §11.2: no link from a startup file or from its directory is
 %% read, and no directory a link reaches through is tested: the startup

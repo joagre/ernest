@@ -726,10 +726,14 @@ is_same_file(First, Second) ->
 
 %% Report §11.7, §12.5: a path as a help writes it into a command, as
 %% every job writes one (ern_build:command_word/1), for the shell's help
-%% that mends a startup file's mode.
--spec command_word(binary()) -> binary().
+%% that mends a startup file's mode, or none where it holds a character
+%% the job escapes.
+-spec command_word(binary()) -> ern_rt:optional(binary()).
 command_word(Path) ->
-    unicode:characters_to_binary(ern_build:command_word(Path)).
+    case ern_build:command_word(Path) of
+        none -> 'None';
+        Word -> {'Some', unicode:characters_to_binary(Word)}
+    end.
 
 %% Report §11.2: at a terminal the shell takes another line where the
 %% parser cannot finish the input. Every reading is tried, the expression,

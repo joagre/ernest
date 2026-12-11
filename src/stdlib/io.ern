@@ -70,8 +70,9 @@
 /// - `OtherType`: the peer offers the name at another message type.
 /// - `NotLoaded(text)`: a binding the function reaches has no value on the
 ///   peer, or the peer lacks a module that a foreign declaration it reaches
-///   calls, or the function in that module. `text` is what the peer says it
-///   lacked, `"the binding M.limit has no value here"`.
+///   calls, or the function in that module, or the peer's host refused to
+///   load the module. `text` is what the peer says it lacked, `"the binding
+///   M.limit has no value here"`.
 /// - `Other(text)`: another reason, in the host's words, `"address already in
 ///   use"`.
 ///

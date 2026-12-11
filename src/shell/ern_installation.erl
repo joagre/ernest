@@ -70,19 +70,27 @@ package() ->
     end.
 
 %% Report §11.9: whether the job may write the directory at Path, as the
-%% host's test of access answers: `permission denied` where it says the
-%% directory may not be written, whatever the cause, a file system mounted
-%% read-only among them, and the host's reason where the directory's
+%% host's test of access answers, which gives no reason. Where it says the
+%% directory may not be written, the host is asked why by a change of the
+%% directory's mode to the one it has, which touches its change time alone
+%% where it succeeds: `read-only file system` where the host answers that
+%% the file system is mounted read-only, as `Ernest.Install.ReadOnly`, the
+%% reason the host's alone, and `permission denied` for any other answer,
+%% as `Denied`. The host's reason, as `Denied`, where the directory's
 %% information cannot be read.
--spec may_write({'Path', binary()}) -> {'Right', 'Unit'} | {'Left', binary()}.
+-spec may_write({'Path', binary()}) ->
+          {'Right', 'Unit'} | {'Left', {'Denied' | 'ReadOnly', binary()}}.
 may_write({'Path', Path}) ->
     case file:read_file_info(Path) of
         {ok, #file_info{access = Access}} when Access =:= write; Access =:= read_write ->
             {'Right', 'Unit'};
-        {ok, _} ->
-            {'Left', text(file:format_error(eacces))};
+        {ok, #file_info{mode = Mode}} ->
+            case file:change_mode(Path, Mode band 8#7777) of
+                {error, erofs} -> {'Left', {'ReadOnly', text(file:format_error(erofs))}};
+                _ -> {'Left', {'Denied', text(file:format_error(eacces))}}
+            end;
         {error, Error} ->
-            {'Left', text(file:format_error(Error))}
+            {'Left', {'Denied', text(file:format_error(Error))}}
     end.
 
 %% Report §11.9: the installation's manifest, which is there, read by the
