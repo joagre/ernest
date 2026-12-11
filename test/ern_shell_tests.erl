@@ -3294,6 +3294,27 @@ load_unreadable() ->
     has(Output, <<"closed.ern: permission denied">>),
     has(Output, <<"1 : Int">>).
 
+%% report §11.2: `:reload` fails a loaded module whose source it cannot
+%% read as `:load` fails it, and nothing is reloaded. A regression test:
+%% the reload passed the module over, as one whose source had not changed
+reload_unreadable_test_() ->
+    ern_harness:counted_test({waits, 1}, fun reload_unreadable/0).
+
+reload_unreadable() ->
+    Dir = ern_helpers:tmp("ern_reload_unreadable_"),
+    Greet = filename:join(Dir, "greet.ern"),
+    ok = file:write_file(Greet, "export fn hello() : String = \"hi\"\n"),
+    {0, Output} =
+        source_root_session(Dir,
+                            [":load Greet\n",
+                             write_source(Dir, "greet.ern",
+                                          "export fn hello() : String = \"changed\"\n"),
+                             "Fs.setMode(Path(\"", Greet, "\"), 0o000, 2000)\n",
+                             ":reload\nGreet.hello()\n"]),
+    ok = file:change_mode(Greet, 8#600),
+    has(Output, <<"> ", (shown(Dir, "greet.ern"))/binary, ": permission denied\n"
+                  "nothing was reloaded\n> \"hi\" : String\n">>).
+
 %% report §11.8, §12.1: a line of standard input that is not UTF-8 faults
 %% the shell, which reads it, and the shell ends with status 1, as a run
 %% does whose entry process faults, saying so as its end. A regression
@@ -4232,6 +4253,27 @@ words_read_by_position_at_the_prompt() ->
                  <<"> input 15:1:6: Int has no field size\n">>]],
     lacks(Output, <<"cannot follow an expression">>).
 
+%% report §11.2's **Inputs**, §11.5: a word read as a declaration's start
+%% and followed by `=` or `!` keeps the declaration's refusal, with the
+%% help that token has after a name. A regression test: the help was left
+%% out, the expression's refusal that gave it not being the one reported
+words_read_by_position_operator_help_test_() ->
+    ern_harness:counted_test({waits, 1}, fun words_read_by_position_operator_help/0).
+
+words_read_by_position_operator_help() ->
+    {0, Output} = line_session("type = 1\ntype ! 5\nexport = 1\nforeign = 2\n"),
+    Assignment = <<"  | = help: there is no assignment: `let` binds a name, and equality is"
+                   " written `==`\n">>,
+    has(Output, <<"> input 1:1:6: expected a type name instead of `=`\n1 | type = 1\n"
+                  "  |      ^\n", Assignment/binary>>),
+    has(Output, <<"> input 2:1:6: expected a type name instead of `!`\n1 | type ! 5\n"
+                  "  |      ^\n  | = help: a send is written `send(address, message)`\n">>),
+    has(Output, <<"> input 3:1:8: expected a declaration (`type`, `abstract`, `fn`, `let`,"
+                  " `foreign`) instead of `=`\n1 | export = 1\n  |        ^\n",
+                  Assignment/binary>>),
+    has(Output, <<"> input 4:1:9: expected `type` or `fn` after `foreign` instead of `=`\n"
+                  "1 | foreign = 2\n  |         ^\n", Assignment/binary>>).
+
 %% report §11.2: a `)`, `]` or `}` typed shows the bracket it closes, the
 %% `(` of a `#(` among them, as the compiler's lexer reads the input, in
 %% graphemes as the editor counts; one that closes another kind, or none,
@@ -4997,6 +5039,33 @@ previous_type_named_whole() ->
     has(Output, <<"C$1.Msg is of a previous version of C, which a"
                   " reload replaced">>),
     lacks(Output, <<"C$1.M is of">>).
+
+%% report §11.5, §11.2: a field and a derived compare of a previous
+%% version's private type are refused as private, the type's and the
+%% member's as the current version's are, with §11.2's help instead of
+%% the help that exports it, which no source declares. A regression test:
+%% the help named `export type Msg` in Epx$1, and the compare was refused
+%% as `Epx$1.Msg has no compare`
+previous_private_type_test_() ->
+    ern_harness:counted_test({waits, 1}, fun previous_private_type/0).
+
+previous_private_type() ->
+    Dir = ern_helpers:tmp("ern_previous_private_"),
+    Epx = fun(More) ->
+                  ["type Msg = Add(amount : Int)", More, " derives compare\n\n"
+                   "export fn arm() : Unit receiving Msg =\n    send(self(), Add(amount = 1))\n"]
+          end,
+    ok = file:write_file(filename:join(Dir, "epx.ern"), Epx("")),
+    {0, Output} =
+        source_root_session(Dir, [":load Epx\n",
+                                  "let message = { Epx.arm(); receive { message -> message } }\n",
+                                  write_source(Dir, "epx.ern", Epx(" | Reset")),
+                                  ":reload\nmessage.amount\nmessage < message\n"]),
+    Help = <<"  | = help: Epx$1.Msg is of a previous version of Epx, which a reload replaced\n">>,
+    has(Output, <<"Epx$1.Msg is a type Epx$1 keeps private, and its fields are its module's"
+                  " alone\n1 | message.amount\n  |         ^^^^^^\n", Help/binary>>),
+    has(Output, <<"Epx$1.Msg.compare is a member Epx$1 keeps private\n1 | message < message\n"
+                  "  | ^^^^^^^^^^^^^^^^^\n", Help/binary>>).
 
 %% report §11.2: a reload that changes a type names the bindings of its
 %% previous version under `changed`, and one that no longer declares a type
@@ -6447,6 +6516,37 @@ library_hidden_help() ->
     ok = file:delete(filename:join(Lib, "json.ern")),
     {0, Compiled} = line_session_in(Dir, " --load-path lib", ":load Json\nJson.encode\n"),
     has(Compiled, Help("lib/json.erc")).
+
+%% report §4.2, §11.2: at the prompt the help that names a module hiding a
+%% library's is left out where the session loaded the module from a
+%% compiled form and another compiled form of it now stands first on the
+%% load path, which the help would name in place of the one loaded. A
+%% regression test: the help named the form written since
+library_hidden_help_left_out_test_() ->
+    ern_harness:counted_test({waits, 3}, fun library_hidden_help_left_out/0).
+
+library_hidden_help_left_out() ->
+    Dir = ern_helpers:tmp("ern_library_hidden_left_out_"),
+    [First, Lib, Other] = [filename:join(Dir, Leaf) || Leaf <- ["first", "lib", "other"]],
+    [ok = filelib:ensure_path(Root) || Root <- [First, Lib, Other]],
+    [begin
+         ok = file:write_file(filename:join(Root, "json.ern"),
+                              ["export fn mine() : Int = ", Value, "\n"]),
+         {0, _} = ern_pty:sh("cd " ++ Root ++ " && " ++ filename:absname("../bin/ern")
+                             ++ " build json.ern"),
+         ok = file:delete(filename:join(Root, "json.ern"))
+     end || {Root, Value} <- [{Lib, "1"}, {Other, "2"}]],
+    Later = filename:join(Other, "json.erc"),
+    {0, Output} =
+        line_session_in(Dir, " --load-path first --load-path lib",
+                        [":load Json\nJson.encode\n",
+                         "Fs.copy(Path(\"", Later, "\"), Path(\"",
+                         filename:join(First, "json.erc"), "\"), 2000)\n",
+                         "Json.encode\nJson.mine()\n"]),
+    ?assertEqual(1, length(binary:matches(Output, <<"which hides the library Json">>))),
+    has(Output, <<"lib/json.erc, which hides the library Json">>),
+    lacks(Output, <<"first/json.erc">>),
+    has(Output, <<"> 1 : Int">>).
 
 %% report §11.2: `:load` refuses a compiled form on the load path that
 %% holds another module than its path names as `ern run` refuses it,

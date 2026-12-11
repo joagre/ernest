@@ -1080,12 +1080,21 @@ reported_diagnostic(Text, Read, Diagnostic, DeclarationDiagnostic) ->
     case ern_lexer:tokenize(Text, Read) of
         {ok, Tokens} ->
             case declaration_start(Tokens) of
-                true -> DeclarationDiagnostic;
+                true -> operator_helped(Tokens, DeclarationDiagnostic, Diagnostic);
                 false -> Diagnostic
             end;
         _ ->
             Diagnostic
     end.
+
+%% Report §11.2: a word read as a declaration's start and followed by `=`
+%% or `!` keeps the declaration's error, with the help that token has
+%% after a name, the expression's (§11.5), where the declaration's has none.
+operator_helped([{ident, _, _}, {Operator, _} | _], #diagnostic{help = undefined} = Declaration,
+                #diagnostic{help = Help}) when Operator =:= '='; Operator =:= '!' ->
+    Declaration#diagnostic{help = Help};
+operator_helped(_Tokens, Declaration, _Diagnostic) ->
+    Declaration.
 
 declaration_start([{'fn', _}, {ident, _, _} | _]) -> true;
 declaration_start([{'fn', _}, {typename, _, _} | _]) -> true;
@@ -3432,11 +3441,12 @@ beginnings(#session{interfaces = Interfaces, source_root = SourceRoot} = Session
 
 %% Report §4.2: the file of the module Root, where the session has loaded
 %% one: its source under the source root, where it compiled it from there,
-%% and otherwise the first compiled form now on the roots (compiled_of/2),
-%% which is the one it loaded unless a form was written earlier on the load
-%% path since; none where it has loaded none, or a library's own, its form
-%% in the library's build.
-took(#session{interfaces = Interfaces, source_expected = Expected,
+%% and otherwise the first compiled form now on the roots (compiled_of/2);
+%% none where it has loaded none, or a library's own, its form in the
+%% library's build, or where that form records another source's hash than
+%% the one the session loaded, a form written earlier on the load path
+%% since, which the help would name in place of the one it loaded.
+took(#session{interfaces = Interfaces, source_expected = Expected, source_hashes = SourceHashes,
               source_root = SourceRoot} = Session, Root) ->
     case {lists:keymember(Root, #interface.namespace, Interfaces), is_map_key(Root, Expected)} of
         {false, _} ->
@@ -3445,10 +3455,11 @@ took(#session{interfaces = Interfaces, source_expected = Expected,
             {ok, filename:join(SourceRoot, ern_namespace:module_path(Root) ++ ".ern")};
         {true, false} ->
             case compiled_of(Session, Root) of
-                {ok, File, _, _} ->
+                {ok, File, _, Hash} ->
                     Libraries = ern_tree:libraries(),
                     case lists:any(fun(Library) -> ern_build:relative(File, Library) =/= outside
-                                   end, Libraries) of
+                                   end, Libraries)
+                        orelse Hash =/= maps:get(Root, SourceHashes, none) of
                         true -> none;
                         false -> {ok, File}
                     end;
@@ -4270,7 +4281,7 @@ reload_changed(#session{source_hashes = SourceHashes, source_expected = Expected
                || {Namespace, LoadedHash} <- lists:sort(maps:to_list(SourceHashes))],
     ChangedSources = [{Namespace, File}
                       || {Namespace, {Change, File}} <- Sources,
-                         Change =:= changed orelse is_resolved_otherwise(Session, Namespace)],
+                         Change =/= unchanged orelse is_resolved_otherwise(Session, Namespace)],
     SourcelessLines = sourceless(Session, [Namespace || {Namespace, none} <- Sources,
                                                         is_map_key(Namespace, Expected)]),
     case ChangedSources of
@@ -4322,8 +4333,9 @@ changed_at_start(#session{source_hashes = SourceHashes, source_expected = Expect
 %% Report §11.2, §11.9: the source under the source root of a module the
 %% session loaded, LoadedHash the hash of the source it was loaded of, as
 %% `:reload` and the start line both find it: `{changed, File}` where its
-%% hash differs, `{unchanged, File}` where it does not, unread where it
-%% cannot be read, package for a named package's module, which has none
+%% hash differs, `{unchanged, File}` where it does not, `{unread, File}`
+%% where it cannot be read, which the reload compiles and so fails as
+%% `:load` fails it, package for a named package's module, which has none
 %% there, and none where the source root holds none.
 loaded_source(Session, Namespace, LoadedHash) ->
     case is_package_module(Session, Namespace) of
@@ -4335,7 +4347,7 @@ source_change(Session, {ok, File}, LoadedHash) ->
     case source_hash(Session, File) of
         {ok, LoadedHash} -> {unchanged, File};
         {ok, _} -> {changed, File};
-        none -> unread
+        none -> {unread, File}
     end;
 source_change(_Session, none, _LoadedHash) ->
     none.
@@ -5125,7 +5137,8 @@ declared_types(#interface{types = Types, private_types = PrivateTypes}) ->
 %% An interface without the types Gone names, their constructors, which
 %% their records hold, their members, and their back-end facts.
 without_types(#interface{types = Types, private_types = PrivateTypes, values = Values,
-                         back_end = BackEnd} = Interface, Gone) ->
+                         private_values = PrivateValues, back_end = BackEnd} = Interface,
+              Gone) ->
     IsGone = fun(QualifiedName, _) ->
                      is_map_key(QualifiedName, Gone)
                          orelse is_map_key(lists:droplast(QualifiedName), Gone)
@@ -5134,16 +5147,29 @@ without_types(#interface{types = Types, private_types = PrivateTypes, values = V
                         private_types = maps:without(maps:keys(Gone), PrivateTypes),
                         values = maps:filter(fun(Name, Scheme) -> not IsGone(Name, Scheme) end,
                                              Values),
+                        private_values = maps:filter(fun(Name, _) ->
+                                                             not is_member_of(Name, Gone)
+                                                     end, PrivateValues),
                         back_end = maps:filter(fun(Name, Facts) -> not IsGone(Name, Facts) end,
                                                BackEnd)}.
 
+%% Whether QualifiedName is a member's, `Counter.Msg.compare`, of a type
+%% Types holds.
+is_member_of(QualifiedName, Types) ->
+    case ern_canonical:member_of(QualifiedName) of
+        {Type, _} -> is_map_key(Type, Types);
+        none -> false
+    end.
+
 %% A previous version's interface, of the types the new version does not
-%% hold of one hash, their constructors and their members, under the
-%% version's namespace; the types' renames, the unit it reaches, and the
-%% module's version counted.
+%% hold of one hash, their constructors and their members, the private
+%% ones as private, under the version's namespace; the types' renames, the
+%% unit it reaches, and the module's version counted. Report §11.5: a
+%% private member is refused as one, as the current version's is.
 previous_version(Before, After, Namespace, {Renames, Previous, Units, Versions}) ->
     Version = maps:get(Namespace, Versions, 1),
-    #interface{types = Types, private_types = PrivateTypes, values = Values} = Old =
+    #interface{types = Types, private_types = PrivateTypes, values = Values,
+               private_values = PrivateValues} = Old =
         interface_of(Namespace, Before#session.interfaces),
     #interface{types = NewTypes, private_types = NewPrivateTypes} = New =
         interface_of(Namespace, After#session.interfaces),
@@ -5177,6 +5203,10 @@ previous_version(Before, After, Namespace, {Renames, Previous, Units, Versions})
                                    private_types = Moved(PrivateTypes),
                                    values = #{In(QualifiedName) => Scheme
                                               || QualifiedName := Scheme <- Members},
+                                   private_values =
+                                       #{In(QualifiedName) => {Kind, VersionNamespace}
+                                         || QualifiedName := {Kind, _} <- PrivateValues,
+                                            is_member_of(QualifiedName, Gone)},
                                    back_end = #{In(QualifiedName) => #back_end{identity = Hash}
                                                 || QualifiedName := Hash <- Identities,
                                                    is_map_key(QualifiedName, Moving)}},
@@ -5253,9 +5283,11 @@ changed_or_went(QualifiedName, #session{interfaces = Interfaces}) ->
 %% Report §11.2: a type error that names a type of a previous version says
 %% so in its help, `Counter$1.Msg is of a previous version of Counter, which
 %% a reload replaced`, after the help the checker gave it, where it gave one.
-%% A session with no previous version has none to name, the session a
-%% command checks a fragment under among them (fields/1), which has no
-%% prelude to make a type state from.
+%% Report §11.5: a help that names the version's namespace alone, the one
+%% that would export a private name in `Counter$1`, is left out, since no
+%% source declares the version. A session with no previous version has
+%% none to name, the session a command checks a fragment under among them
+%% (fields/1), which has no prelude to make a type state from.
 previous_hinted(#session{previous = []}, Diagnostic) ->
     Diagnostic;
 previous_hinted(#session{previous = Previous} = Session,
@@ -5268,11 +5300,18 @@ previous_hinted(#session{previous = Previous} = Session,
     Text = unicode:characters_to_binary(
              lists:join("\n", [Message] ++ [Label || {_, Label} <- Labels] ++ Given)),
     TypeState = session_type_state(Session),
+    %% a type is named by its name or by a member's, `Counter$1.Msg.compare`
     Named = [Shown
-             || #interface{types = Types, private_types = PrivateTypes} <- Previous,
+             || #interface{types = Types, private_types = PrivateTypes, values = Values,
+                           private_values = PrivateValues} <- Previous,
                 QualifiedName <- maps:keys(Types) ++ maps:keys(PrivateTypes),
                 Shown <- [type_name(QualifiedName, TypeState)],
-                names_type(Text, unicode:characters_to_binary(Shown))],
+                Members <- [[[Shown, ".", atom_to_list(Member)]
+                             || Name <- maps:keys(Values) ++ maps:keys(PrivateValues),
+                                {Of, Member} <- [ern_canonical:member_of(Name)],
+                                Of =:= QualifiedName]],
+                lists:any(fun(Written) -> names_type(Text, unicode:characters_to_binary(Written))
+                          end, [Shown | Members])],
     case lists:sort(Named) of
         [] ->
             Diagnostic;
@@ -5282,7 +5321,10 @@ previous_hinted(#session{previous = Previous} = Session,
             [Version, _] = string:split(Shown, ".", trailing),
             [Module, _] = string:split(Version, "$", trailing),
             Said = [Shown, " is of a previous version of ", Module, ", which a reload replaced"],
-            Diagnostic#diagnostic{help = lists:flatten(lists:join("; ", Given ++ [Said]))}
+            Kept = [Checker || Checker <- Given,
+                             not names_type(unicode:characters_to_binary(Checker),
+                                            unicode:characters_to_binary(Version))],
+            Diagnostic#diagnostic{help = lists:flatten(lists:join("; ", Kept ++ [Said]))}
     end.
 
 %% Report §11.2: a type's name as the session prints it, a module's type

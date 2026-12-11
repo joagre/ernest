@@ -77,6 +77,10 @@ What changed:
 - A member declared at arguments of its own, supplied at a type that holds a signature's variable, refused at the call or at the field of a `derives compare`, `total needs Vec(b).+ : (Vec(b), Vec(b)) -> Vec(b), and the member's type is (Vec(Int), Vec(Int)) -> Vec(Int)`, where the whole declaration was refused as `type variable b in the annotation is used as Int`: §3.5, §4.9.
 - Four helps made true: a top-level `let` whose annotation writes the variable left told ``write a type in place of a, `let b : #(Int, (...) -> ...) = ...` ``, a lambda's parameter annotated with the variable told ``declare a `fn` with `needs b.compare` ``, a local `fn` told to annotate its signature only where no name around it holds the variable, and a help's form leaving out an effect variable that is not process-only with its `receiving`, `` `g : () -> List(...)` ``: §4.6, §4.9.
 - Inside a type's own module, a `toString` declared after its use giving the helps one declared before gives, ``write `toString(m)` ``: §11.5.
+- `:reload` failing a loaded module whose source it cannot read as `:load` fails it, `greet.ern: permission denied`, and reloading nothing, where it said `no source has changed`: §11.2.
+- A field or a derived `compare` of a previous version's private type refused as private, `Epx$1.Msg.compare is a member Epx$1 keeps private`, with the help ``Epx$1.Msg is of a previous version of Epx, which a reload replaced`` alone, where the help also said `` `export type Msg` in Epx$1 exports it `` and the compare was refused as `Epx$1.Msg has no compare`: §11.2, §11.5.
+- At the prompt the help naming a module that hides a library's left out where another compiled form of it now stands first on the load path, which it named in place of the one loaded: §4.2.
+- `type = 1` and `type ! 5` at the prompt, and `export`, `abstract` or `foreign` before `=` or `!`, keeping the declaration's refusal with the help for assignment or for a send that the token has after a name: §11.2.
 
 ### The library
 
