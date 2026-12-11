@@ -1,6 +1,6 @@
 # Which run answered
 
-Status: to decide, 2026-12-11, the plan's item 262. Nothing here is built.
+Status: way 1 decided with the user, 2026-12-11, the plan's item 262, and built that day.
 
 ## The question
 
@@ -98,9 +98,9 @@ A program can write this today. It gives up the service binding whose address ou
 
 Principle 5 decides: nothing enters the prelude for what a request written over it gives. The probe shows that the request closes the hole in both orders.
 
-Way 1 is also the narrower promise. The report promises that a `Restarted` reaches its watcher before anything the new run sends, and the promise holds. What the reader predicts beyond it, that an answer shows its run, the report never said, and principle 1 asks that it now say so. §6.9 gains, after the sentence that orders the `Restarted`:
+Way 1 is also the narrower promise. The report promises that a `Restarted` reaches its watcher before anything the new run sends, and the promise holds. What the reader predicts beyond it, that an answer shows its run, the report never said, and principle 1 asks that it now say so. §6.9 gains, after the sentence that orders the `Restarted`, as two cold readings left it:
 
-> A call's answer comes outside the mailbox (§6.6), so a watcher that finds a `Restarted` after an answer cannot tell which run answered.
+> A watcher that calls the process it watches (§6.6) and reads a `Restarted` after the answer cannot tell whether the run before that restart answered or the run after it. Where no `Restarted` waits in its mailbox once it has the answer, the answer was sent before any restart whose `Restarted` it has not read.
 
 No rule changes, so no paragraph of `docs/soundness.md` does.
 

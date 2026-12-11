@@ -41,6 +41,7 @@ What changed:
 - The report stating what the code does in some sixty places where it was silent or promised more, among them a `Process` foreign code gives that names a check's process, an address given back on another node, what an adapted address's function asks for, a removed peer's last frames and a fault standing in a test's entry process: §3 to §8, §11, §12, Appendix E, Appendix G.
 - A `Process` foreign code gives that names a check's process taken to the process behind the check on the check's node, so that `Io.show`, `==`, `Process.status`, `monitor` and `kill` name the target, where each named the check: §8.4.
 - A function value foreign code gave, given back to it and called with an argument that does not match, named in the cause by the host's name for it, `an argument of erlang:abs/1 from foreign code does not match Int`, where it was named by a binding that held it or one equal to it, `Main.given`, and otherwise by the boundary's wrapper: §8.4.
+- A watcher that calls the process it watches and reads a `Restarted` after the answer unable to tell which run answered, and the answer sent before any restart it has not read of where no `Restarted` waits: §6.9.
 
 ### The toolchain and the shell
 
@@ -109,7 +110,7 @@ What changed:
 - The thirteen reserved words, and the words of a declaration and a type that are names everywhere else: `guide/language.md`, §2.2.
 - Why Ernest and the questions said plainer, an answer giving its claim, its evidence and its cost and pointing once at the rest, and the wait of a call ending at its callee's restart too: `guide/why.md`, `guide/faq.md`.
 - The guide, the deployment guide and the tour said plainer, one rule to a sentence with fewer citations, and eight places saying what the report says, such as a compute's process killed at its caller's restart too and a bare node ended by an `Os.exit`: `guide/language.md`, `guide/deployment.md`, `tour/README.md`.
-- The lease broker's client reading a waiting restart after each call's answer, so that it keeps a lease the broker's new run lent, though one the old run lent just before its fault is still counted (item 262): `examples/lease_broker.ern`, §6.9.
+- The lease broker's client asking the broker's new run what it holds when it reads a `Restarted`, so that it keeps a lease the new run lent and drops one the old run lent, whichever run answered: `examples/lease_broker.ern`, §6.9.
 - The guide and the deployment guide saying what the report says in ten places, such as `Test.capture` taking what every process the test started wrote and a bare node ending at an `Os.exit` too, and a library frame's line naming the release's source: `guide/language.md`, `guide/deployment.md`.
 
 ## 0.13.0, 2026-12-06

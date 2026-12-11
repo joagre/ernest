@@ -963,6 +963,8 @@ A process dies when its function returns, when `kill` is called on it, on a faul
 
 A `Down` with `Restarted` comes to a restart monitor alone, and reaches its watcher before anything the new run sends: the restarting process empties its mailbox, waits until each restart monitor's `wrap` has placed its message, and then runs `f` again, so a wrap that does not finish holds up that restart. A wrap the runtime has no room to apply, whose watcher faults instead (§7.4), holds it up no longer, as a subscriber the end cannot tell does not hold up the end (§8.6). Where `p` dies while its restart waits, each delivery of `Restarted` not yet placed ends with it, so no `Restarted` follows the `Down` of `p`'s death.
 
+A watcher that calls the process it watches (§6.6) and reads a `Restarted` after the answer cannot tell whether the run before that restart answered or the run after it. Where no `Restarted` waits in its mailbox once it has the answer, the answer was sent before any restart whose `Restarted` it has not read.
+
 A restart monitor on a process of another node is told of its restarts too, by the runtime's own frames (§8.7), and of its death and of a loss as a monitor is; a restart of a process that a process of another node monitors or calls waits for that node's answer as it waits for a wrap, at the latest until a loss or that node's end (§8.7).
 
 `demonitor(p)`, §9.5, ends every monitor the caller holds on `p`, whichever function of the process asked for them, restart monitors among them; a `Down` already in the caller's mailbox stays, and none comes after. A `demonitor` on a process the caller does not monitor does nothing.

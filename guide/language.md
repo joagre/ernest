@@ -1427,7 +1427,7 @@ The *host* is the Erlang runtime Ernest runs on and the operating system under i
 
 The fault's trace is the entry process's. A frame of a process waiting in a `receive` names the `receive`'s line (report Appendix E.21).
 
-Beneath the trace the fault's report lists the other processes left waiting, a line for each group with one spawn site, one frame they wait in and one callee, with their count. A process waiting in a call has the call's callee, which the line names by its spawn site after `on`. One waiting in a `receive` has none. [`examples/lease_broker.ern`](../examples/lease_broker.ern) run with the argument `deadlock` writes this line for its three clients, which call the broker: `3 processes of LeaseBroker.started:349 wait in LeaseBroker.holding:367 on LeaseBroker.broker:161` (report §12.4).
+Beneath the trace the fault's report lists the other processes left waiting, a line for each group with one spawn site, one frame they wait in and one callee, with their count. A process waiting in a call has the call's callee, which the line names by its spawn site after `on`. One waiting in a `receive` has none. [`examples/lease_broker.ern`](../examples/lease_broker.ern) run with the argument `deadlock` writes this line for its three clients, which call the broker: `3 processes of LeaseBroker.started:367 wait in LeaseBroker.holding:385 on LeaseBroker.broker:169` (report §12.4).
 
 A node started with `--config-dir` detects no deadlock: it goes on waiting where every process waits, and a wait on another node's process, which only such a node can make, is never found to be one (report §8.6). Nor does a shell detect one while it holds the terminal. There `C-c` ends an input left waiting. Its line names where the input waited, its frame and, in a call, the callee's spawn site after `on`, as the line of waiting processes above does: `Killed, waiting in Stuck.ask:12 on Stuck.start:9` (§9.3).
 
@@ -1925,6 +1925,8 @@ Killed, taken back: []
 `main` lends the holder two leases and asks it to use a third, which faults it. The restart monitor tells `main` of the restart, and `main` takes back what the old run held. The monitor stands, so the `kill` is told too; a `monitor` in its place would have told only the `Killed`.
 
 The `Restarted` reaches the watcher before anything the new run sends: the restart waits until each restart monitor's wrap has placed its message, so a wrap that does not finish holds the restart up (report §6.9).
+
+A watcher that also calls the process it watches takes each answer without reading its mailbox. When it then reads a `Restarted`, the restart came before the answer was sent or after it, and nothing in the mailbox says which. So such a watcher does not work out which run answered. At each `Restarted` it asks the new run what stands, and takes the answer in place of what it knew. The client of [`examples/lease_broker.ern`](../examples/lease_broker.ern) asks its broker so (report §6.9).
 
 ### 6.6 A supervisor
 

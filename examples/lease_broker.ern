@@ -24,7 +24,10 @@
 //   with it: the broker cannot see whether a caller still waits (report
 //   §6.6).
 // - A client watches the broker the same way, since a fault restarts the
-//   broker with every lease free, and what the old run lent is void.
+//   broker with every lease free, and what the old run lent is void. At a
+//   `Restarted` the client asks the new run what it holds: a call's answer
+//   never passes through the mailbox, so it does not show which run gave
+//   it (report §6.6, §6.9).
 // - The ledger's pairs are sorted in a tuple's order, holder then lease,
 //   which `List.sort` needs and the call does not write (report §3.10, §4.9).
 //
@@ -38,8 +41,8 @@
 //     ann holds 2
 //     bob holds 3
 //     ledger: ann 1, ann 2, bob 3
-//     the process of LeaseBroker.started:349 faulted, restarted: bob's job failed
-//         LeaseBroker.holding:386
+//     the process of LeaseBroker.started:367 faulted, restarted: bob's job failed
+//         LeaseBroker.holding:402
 //     the broker took back 3 from bob: Restarted
 //     cid holds 3
 //     the broker took back 3 from cid: Killed
@@ -62,26 +65,30 @@
 //     bob holds 2
 //     cid holds 3
 //     LeaseBroker.main faulted: deadlock
-//         LeaseBroker.heard:229
-//         LeaseBroker.holdAndWait:219
-//         1 process of LeaseBroker.broker:161 waits in LeaseBroker.lending:245
-//         3 processes of LeaseBroker.started:349 wait in LeaseBroker.holding:367 on LeaseBroker.broker:161
+//         LeaseBroker.heard:237
+//         LeaseBroker.holdAndWait:227
+//         1 process of LeaseBroker.broker:169 waits in LeaseBroker.lending:253
+//         3 processes of LeaseBroker.started:367 wait in LeaseBroker.holding:385 on LeaseBroker.broker:169
 //
 // The program's own tests fault a broker with a lease given back by a
-// client that does not hold it, lend a restarted client's lease to the
-// client that waits, and ask a restarted broker for its ledger at once,
-// which is empty, its client holding none (report Appendix E.24):
+// client that does not hold it, and lend a restarted client's lease to the
+// client that waits. They ask a restarted broker for its ledger at once,
+// which is empty, its client holding none, and ask a broker what its caller
+// holds, before its restart and after (report Appendix E.24):
 //
 //     $ ern test lease_broker.erc
 //     a broker faults on a lease its caller does not hold: passed
-//     the process of LeaseBroker.started:349 faulted, restarted: bob's job failed, started by the case "a restarted client's lease goes to the client that waits"
-//         LeaseBroker.holding:386
+//     the process of LeaseBroker.started:367 faulted, restarted: bob's job failed, started by the case "a restarted client's lease goes to the client that waits"
+//         LeaseBroker.holding:402
 //     the broker took back 2 from bob: Restarted
 //     a restarted client's lease goes to the client that waits: passed
-//     the process of LeaseBroker.brokerRestartVoids:510 faulted, restarted: lease 2 is not lent to the caller, started by the case "a restarted broker has every lease free, and its client none"
-//         LeaseBroker.lending:263
+//     the process of LeaseBroker.brokerRestartVoids:528 faulted, restarted: lease 2 is not lent to the caller, started by the case "a restarted broker has every lease free, and its client none"
+//         LeaseBroker.lending:271
 //     a restarted broker has every lease free, and its client none: passed
-//     3 cases, 0 failed
+//     the process of LeaseBroker.heldAcrossRestart:546 faulted, restarted: lease 2 is not lent to the caller, started by the case "a caller is answered what it holds, and none once restarted"
+//         LeaseBroker.lending:271
+//     a caller is answered what it holds, and none once restarted: passed
+//     4 cases, 0 failed
 //
 // As two nodes, make a and b with ern config, b listening on
 // 127.0.0.1:8655, list each other, and give a the service "leases" on b
@@ -105,8 +112,8 @@
 //     the peer b connected
 //     ann holds 1
 //     bob holds 2
-//     the process of LeaseBroker.started:349 faulted, restarted: bob's job failed
-//         LeaseBroker.holding:386
+//     the process of LeaseBroker.started:367 faulted, restarted: bob's job failed
+//         LeaseBroker.holding:402
 //     bob: Restarted
 //     bob holds no lease
 //     ledger: ann 1
@@ -131,6 +138,7 @@
 type BrokerMsg =
     Borrow(holder : String, reply : Reply(Int))
   | GiveBack(lease : Int, reply : Reply(Unit))
+  | Held(Reply(List(Int)))
   | Ledger(Reply(List(#(String, Int))))
   | HolderWatched(Down)
 
@@ -262,6 +270,12 @@ fn lending(leases : Leases) : Unit receiving BrokerMsg =
             } else
                 fault("lease \{lease} is not lent to the caller")
         }
+      | Held(reply) -> {
+            let caller = Process.fromReply(reply);
+            let theirs = List.filter(leases.lent, fn(loan) = loan.process == caller);
+            answer(reply, List.sort(List.map(theirs, fn(loan) = loan.lease)));
+            lending(leases)
+        }
       | Ledger(reply) -> {
             answer(reply, entries(leases));
             lending(leases)
@@ -334,6 +348,10 @@ fn borrow(broker : Address(BrokerMsg), holder : String) : Int =
 fn giveBack(broker : Address(BrokerMsg), lease : Int) : Unit =
     Address.callForever(broker, fn(reply) = GiveBack(=lease, =reply))
 
+// The leases lent to the caller's process, by lease.
+fn held(broker : Address(BrokerMsg)) : List(Int) =
+    Address.callForever(broker, Held)
+
 fn ledger(broker : Address(BrokerMsg)) : List(#(String, Int)) =
     Address.callForever(broker, Ledger)
 
@@ -365,9 +383,8 @@ fn holding(broker : Address(BrokerMsg),
     receive {
         Take -> {
             let lease = borrow(broker, name);
-            let kept = unvoided(name, main, held);
             send(main, Did("\{name} holds \{lease}"));
-            holding(broker, name, main, kept <> [lease])
+            holding(broker, name, main, held <> [lease])
         }
       | Release ->
             match held {
@@ -377,40 +394,41 @@ fn holding(broker : Address(BrokerMsg),
                 }
               | lease :: rest -> {
                     giveBack(broker, lease);
-                    let kept = unvoided(name, main, rest);
                     send(main, Did("\{name} gave back \{lease}"));
-                    holding(broker, name, main, kept)
+                    holding(broker, name, main, rest)
                 }
             }
       | Fail(cause) ->
             fault(cause)
-      | BrokerWatched(Down(=reason)) ->
-            holding(broker, name, main, dropped(name, main, held, reason))
+      | BrokerWatched(Down(=reason)) -> {
+            let kept = standing(broker, reason);
+            tellDropped(name, main, held, kept, reason);
+            holding(broker, name, main, kept)
+        }
     }
 
-// The leases held once the broker has answered a call. A restart of the
-// broker's that came before the answer is in the mailbox by then, since the
-// runtime tells it before anything the new run sends, and the answer comes
-// outside the mailbox, so what the old run lent is dropped before what the
-// new run lends is counted (report §6.6, §6.9).
-fn unvoided(name : String,
-            main : Address(MainMsg),
-            held : List(Int)) : List(Int) receiving ClientMsg =
-    receive {
-        BrokerWatched(Down(=reason)) -> dropped(name, main, held, reason)
-      | after 0 -> held
-    }
+// What a client holds once the broker has restarted or ended. At a
+// `Restarted` it asks the new run, since a call's answer comes outside the
+// mailbox and so does not show which run gave it. An ended broker lends
+// nothing, and a call to it would fault (report §6.6, §6.9).
+fn standing(broker : Address(BrokerMsg), reason : Reason) : List(Int) =
+    if reason == Restarted then held(broker) else []
 
-// What a client holds once the broker has restarted or ended: nothing, what
-// the old run lent being void, which it tells main.
-fn dropped(name : String,
-           main : Address(MainMsg),
-           held : List(Int),
-           reason : Reason) : List(Int) = {
-    let heldText = listed(held);
-    let reasonText = Io.show(reason);
-    send(main, Did("\{name} drops \{heldText}: the broker \{reasonText}"));
-    []
+// What a client held and holds no more, told to main. A client that drops
+// nothing says nothing.
+fn tellDropped(name : String,
+               main : Address(MainMsg),
+               held : List(Int),
+               kept : List(Int),
+               reason : Reason) : Unit = {
+    let lost = List.filter(held, fn(lease) = !List.contains(kept, lease));
+    if List.isEmpty(lost) then
+        Unit
+    else {
+        let lostText = listed(lost);
+        let reasonText = Io.show(reason);
+        send(main, Did("\{name} drops \{lostText}: the broker \{reasonText}"))
+    }
 }
 
 //
@@ -518,6 +536,22 @@ let brokerRestartVoids =
         let lent = ledger(broker);
         Test.equal(#(reason, lent, [took, heard()]),
                    #(Restarted, [], ["ann holds 1", "ann drops 1: the broker Restarted"]))
+    })
+
+// A caller asks the broker what it holds: the lease it borrowed, and none
+// once the broker has restarted, whose new run lent nothing (report §6.6,
+// §6.9).
+let heldAcrossRestart =
+    Test.Case(name = "a caller is answered what it holds, and none once restarted", run = fn() = {
+        let broker = spawn(restarting(limit, fn() = lending(allFree(2))));
+        monitorRestarts(Process.fromAddress(broker), Watched);
+        let lease = borrow(broker, "ann");
+        let before = held(broker);
+        let _ = spawn(fn() = giveBackUnheld(broker, 2));
+        let reason = receive {
+            Watched(Down(=reason)) -> reason
+        };
+        Test.equal(#(lease, before, reason, held(broker)), #(1, [1], Restarted, []))
     })
 
 // A lease given back by a process that holds none. The call waits for no
