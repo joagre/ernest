@@ -158,8 +158,9 @@ Spin* and *Every Busy Loop Taken Up*).
 
 - **254. The report in files by concept**, decided (the log's *The Report in Files by
   Concept, Decided*). `report/toolchain.md` becomes `runtime.md` (§10, §12, Appendices C and
-  H), `toolchain.md` (§11 but the shell's parts, with 11.2.14 and 11.2.17) and `shell.md`
-  (§11.2.1 to 11.2.13, 11.2.15 and 11.2.16), one agent's build.
+  H), `toolchain.md` (§11 but the shell's parts, §11.2's **What a node holds** and
+  **`ern reload` and `ern stop`** kept) and `shell.md` (§11.2's parts from **The shell** to
+  **The attached shell**, but **What a node holds**), one agent's build.
 
 ---
 
