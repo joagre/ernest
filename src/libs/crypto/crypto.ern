@@ -5,17 +5,18 @@
 /// file's checksum. Use `sha1` only where a protocol names SHA-1, as
 /// WebSocket's opening handshake does (RFC 6455), since two inputs with one
 /// SHA-1 digest have been found. Use `randomBytes` for what must not be
-/// guessed, a key, a token or a cookie; numbers a program draws for a
-/// simulation or a test, which a seed repeats, are `Random`'s. Use `bitXor`
-/// where a protocol masks bytes with others, as a WebSocket frame's mask does.
+/// guessed, a key, a token or a cookie. For numbers that a program draws for a
+/// simulation or a test, which a seed repeats, use `Random`. Use `bitXor` where
+/// a protocol masks bytes with others, as a WebSocket frame's mask does.
 ///
-/// The library stands on every job's load path, so a program names it with
-/// no option (report Appendix G).
+/// The library is on the load path of every job, so a program needs no
+/// option to use it (report Appendix G).
 ///
 /// **The strong random source.** `randomBytes` draws from the host's
-/// generator for keys, which the operating system's entropy seeds and mixes
-/// again as it runs. Where the generator fails for lack of entropy, the call
-/// faults, and no bytes are drawn from a weaker source.
+/// generator for keys. Entropy from the operating system seeds the generator,
+/// and is mixed in again as the generator runs. Where the generator fails for
+/// lack of entropy, the call faults, and no bytes are drawn from a weaker
+/// source.
 ///
 /// ## Examples
 ///
@@ -53,7 +54,7 @@
 ///
 /// since 0.9.0
 
-/// The SHA-1 digest of the bytes, 20 bytes, as FIPS 180-4 defines it. Empty
+/// The SHA-1 digest of `bytes` as FIPS 180-4 defines it, 20 bytes long. Empty
 /// bytes have one too.
 ///
 /// ### Examples
@@ -65,7 +66,7 @@
 export fn sha1(bytes : Bytes) : Bytes =
     hash(Foreign.atom("sha"), bytes)
 
-/// The SHA-256 digest of the bytes, 32 bytes, as FIPS 180-4 defines it.
+/// The SHA-256 digest of `bytes` as FIPS 180-4 defines it, 32 bytes long.
 /// Empty bytes have one too.
 ///
 /// ### Examples
@@ -84,9 +85,9 @@ export fn sha256(bytes : Bytes) : Bytes =
 ///
 /// ### Errors
 ///
-/// Faults where the host's generator fails for lack of entropy, a limit of the
-/// host the program did not cause, with the cause `foreign function
-/// crypto:strong_rand_bytes/1 raised error:low_entropy`.
+/// Faults where the host's generator fails for lack of entropy, with the cause
+/// `foreign function crypto:strong_rand_bytes/1 raised error:low_entropy`. The
+/// program did not cause the lack of entropy, which is a limit of the host.
 ///
 /// ### Examples
 ///
@@ -98,14 +99,15 @@ export fn randomBytes(count : Int) : Bytes =
     strongBytes(Int.max(count, 0))
 
 /// The exclusive or of `left` and `right`, two byte strings of one size,
-/// octet by octet: each octet of the bytes it answers is the exclusive or
-/// of the two at its index. Empty bytes answer empty bytes.
+/// octet by octet. Each octet of the answer is the exclusive or of the
+/// octets of `left` and `right` at the same index. Empty bytes answer empty
+/// bytes.
 ///
 /// ### Errors
 ///
-/// Faults where `left` and `right` are of different sizes, a request the caller
-/// alone could have kept, with the cause `the byte strings are of different
-/// sizes, 1 and 2 bytes`, the sizes of `left` and `right`.
+/// Faults where `left` and `right` are of different sizes, with the cause
+/// `the byte strings are of different sizes, 1 and 2 bytes`, the sizes of
+/// `left` and `right`. Only the caller could have kept the sizes equal.
 ///
 /// ### Examples
 ///

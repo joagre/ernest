@@ -1,19 +1,20 @@
-/// The civil calendar: the date and the time of day of a time, in UTC, and the
-/// time of a date and a time of day.
+/// The civil calendar: a time read as a date and a time of day in UTC, and a
+/// date and a time of day made into a time.
 ///
 /// Use it where a program reads or writes a date. A time is milliseconds since
 /// the epoch, as `Clock.now` answers it: `toCivil` reads its date and time of
 /// day, `fromCivil` makes the time from them, and `weekday` names the day of a
-/// date. A text form of a date is its format's, written over `toCivil`:
-/// `Clock.toString` writes RFC 3339's.
+/// date. A text form of a date belongs to its owner, which writes it over
+/// `toCivil`: `Clock.toString` writes the form of RFC 3339.
 ///
-/// The library stands on every job's load path, so a program names it with
-/// no option (report Appendix G).
+/// The library is on the load path of every job, so a program needs no
+/// option to use it (report Appendix G).
 ///
-/// **The calendar.** A date is the proleptic Gregorian calendar's, its leap
-/// years kept before 1582 too, in UTC, with no time zone and no leap second.
-/// A year before 1 is numbered as astronomers number it: 0 is the year before
-/// 1, and -1 the year before 0. No time is outside the calendar.
+/// **The calendar.** A date is a date of the proleptic Gregorian calendar, in
+/// UTC, with no time zone and no leap second. The calendar keeps its leap
+/// years before 1582 too. A year before 1 is numbered as astronomers number
+/// it: 0 is the year before 1, and -1 the year before 0. No time is outside
+/// the calendar.
 ///
 /// **Seconds.** `toCivil` drops the milliseconds within the second, and
 /// `fromCivil` answers the time at which the second begins, so
@@ -56,8 +57,9 @@
 /// since 0.9.0
 
 /// A date and a time of day of the civil calendar, in UTC, to the second.
-/// One that `toCivil` answers is a date and a time of day the calendar has; one
-/// a program builds may not be, and `fromCivil` answers `None` for it.
+/// A `Civil` that `toCivil` answers is a date and a time of day that the
+/// calendar has. A `Civil` that a program builds may name a date or a time of
+/// day the calendar does not have, and `fromCivil` answers `None` for it.
 ///
 /// ### Examples
 ///
@@ -90,8 +92,8 @@ export type Civil = Civil(
 export type Weekday = Monday | Tuesday | Wednesday | Thursday | Friday | Saturday | Sunday
 
 /// The civil date and time of day, in UTC, of the second that holds `time`,
-/// in milliseconds since the epoch; the milliseconds within the second are
-/// dropped.
+/// a count of milliseconds since the epoch. The milliseconds within the
+/// second are dropped.
 ///
 /// A time before the epoch is in the second that begins at or before it. A
 /// year before 0 is negative.
@@ -108,9 +110,9 @@ export fn toCivil(time : Int) : Civil = {
     Civil(=year, =month, =day, =hour, =minute, =second)
 }
 
-/// The time, in milliseconds since the epoch, at which the civil second
-/// begins; `None` for a date or a time of day the calendar has not. It is
-/// never `None` for a civil second that `toCivil` answers.
+/// The time, in milliseconds since the epoch, at which the second that `civil`
+/// names begins, or `None` for a date or a time of day that the calendar does
+/// not have. It is never `None` for a civil second that `toCivil` answers.
 ///
 /// A month outside 1 to 12, a day outside its month and a 29th of February
 /// outside a leap year are `None`. So are an hour outside 0 to 23 and a minute
@@ -143,10 +145,10 @@ fn within(value : Int, last : Int) : Bool =
 // year 0: 719528 days of 86400 seconds, as its page counts them.
 let epoch = 62167219200
 
-/// The day of the week of `civil`'s date, its time of day not read; `None`
-/// for a date the calendar has not, a 30th of February or a 13th month, as
-/// `fromCivil` answers it. It is never `None` for a civil second that
-/// `toCivil` answers.
+/// The day of the week of the date in `civil`, whose time of day is not read.
+/// Like `fromCivil`, it answers `None` for a date that the calendar does not
+/// have, such as a 30th of February or a 13th month. It is never `None` for a
+/// civil second that `toCivil` answers.
 ///
 /// ### Examples
 ///

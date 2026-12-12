@@ -6,23 +6,24 @@
 /// state that one process holds, a `Map` in that process is the usual
 /// choice, and the simpler one.
 ///
-/// The library stands on every job's load path, so a program names it with
-/// no option (report Appendix G).
+/// The library is on the load path of every job, so a program needs no
+/// option to use it (report Appendix G).
 ///
 /// **A table's life.** A table belongs to the process that made it. It ends
 /// when that process ends, or when any process that holds it calls
-/// `close`. Every operation on a table that has ended faults: `size` with the
-/// cause `the table has ended`, and the others with the host's, `foreign
-/// function ets:lookup/2 raised error:badarg` and the like, which means the
-/// same.
+/// `close`. Every operation on a table that has ended faults. `size` faults
+/// with the cause `the table has ended`, and the other operations with the
+/// host's cause, such as `foreign function ets:lookup/2 raised error:badarg`,
+/// which also means that the table has ended.
 ///
 /// **Sharing.** A table is not copied when it is sent in a message or
 /// captured by a spawned function: the other process reads and writes the
 /// same table. Nothing orders the writes of two processes but the order in
 /// which they run. A `get` followed by a `put` is two operations: another
 /// process may write between them, and one of the two updates is then lost.
-/// State changed by reading and writing it belongs in one process, as a `Map`
-/// in its loop. A table stays on the node that made it.
+/// State that is changed by reading it and then writing it belongs in one
+/// process, as a `Map` in the loop of that process. A table stays on the node
+/// that made it.
 ///
 /// **Keys.** The key type needs equality, which the `=` in `Table(k=, v)`
 /// says, and two keys are one key where `==` holds for them.
@@ -88,11 +89,11 @@ foreign fn rawNew(name : Foreign.Term, options : List(Foreign.Term)) : Table(k, 
 foreign fn made(table : Table(k, v)) : Table(k, v) =
     "ern_rt:made_table/1"
 
-/// How many tables the process made that it still owns: each it made and
-/// has not seen closed. 0 once the process has ended, its tables ending
-/// with it, and for a process on another node. Where an input's process
-/// ends, a shell names each table it owned by its site, `Ets.new` (report
-/// §11.2).
+/// How many tables the process made and still owns: each table it made that
+/// it has not seen closed. It is 0 once the process has ended, since its
+/// tables end with it, and 0 for a process on another node. Where the
+/// process of a shell input ends, the shell names each table the process
+/// owned, by the table's site, `Ets.new` (report §11.2).
 ///
 /// ### Examples
 ///
@@ -108,8 +109,8 @@ foreign fn made(table : Table(k, v)) : Table(k, v) =
 export foreign fn ownedCount(process : Process) : Int =
     "ern_rt:owned_tables/1"
 
-/// Puts the value at that key, replacing any entry the key had. The table
-/// is changed in place, for every process that holds it.
+/// Puts `value` at `key`, replacing any entry `key` had. The table is
+/// changed in place, for every process that holds it.
 ///
 /// ### Errors
 ///
@@ -123,9 +124,9 @@ export fn put(table : Table(k, v), key : k, value : v) : Unit = {
 foreign fn rawInsert(table : Table(k, v), entry : #(k, v)) : Bool =
     "ets:insert/2"
 
-/// The value at that key, or `None` where the table has no entry for it. It
-/// is never `None` for a key that a `put` stored and no `remove` or `clear`
-/// has taken since.
+/// The value at `key`, or `None` where `table` has no entry for `key`. It is
+/// never `None` for a key that a `put` stored and no `remove` or `clear` has
+/// taken since.
 ///
 /// ### Errors
 ///
@@ -140,7 +141,7 @@ export fn get(table : Table(k, v), key : k) : Optional(v) =
 foreign fn rawLookup(table : Table(k, v), key : k) : List(#(k, v)) =
     "ets:lookup/2"
 
-/// `true` when the table has an entry with that key.
+/// `true` when `table` has an entry with `key`.
 ///
 /// ### Errors
 ///
@@ -149,8 +150,8 @@ foreign fn rawLookup(table : Table(k, v), key : k) : List(#(k, v)) =
 export foreign fn contains(table : Table(k, v), key : k) : Bool =
     "ets:member/2"
 
-/// Removes the entry at that key. Removing a key the table does not hold
-/// does nothing.
+/// Removes the entry at `key`. Removing a key the table does not hold does
+/// nothing.
 ///
 /// ### Errors
 ///

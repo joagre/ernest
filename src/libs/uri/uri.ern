@@ -1,32 +1,33 @@
-/// A URI reference of RFC 3986 read into its scheme, authority, path, query
-/// and fragment and written from them, percent-encoding read and written, and
-/// a query's pairs as the URL Standard's `application/x-www-form-urlencoded`
-/// reads and writes them.
+/// A URI reference of RFC 3986, read into its scheme, authority, path, query
+/// and fragment and written from them. The library also reads and writes
+/// percent-encoding, and the pairs of a query as the URL Standard's
+/// `application/x-www-form-urlencoded` reads and writes them.
 ///
-/// Use it where a program reads a URL or a request's target: a client finds
-/// the host and the port it dials, and a server the path it serves and the
-/// pairs of its query or of a form's body.
+/// Use it where a program reads a URL or the target of a request. A client
+/// finds the host and the port it dials, and a server finds the path it serves
+/// and the pairs of the query or of a form's body.
 ///
-/// The library stands on every job's load path, so a program names it with
-/// no option (report Appendix G).
+/// The library is on the load path of every job, so a program needs no
+/// option to use it (report Appendix G).
 ///
 /// **As written.** A component is answered as the text writes it, still
-/// percent-encoded, in its own case and with its `.` and `..` segments. No
-/// relative reference is resolved against a base, and no port is given the
-/// scheme's default: both are the program's.
+/// percent-encoded, in its own case and with its `.` and `..` segments. The
+/// library resolves no relative reference against a base and gives no port the
+/// default of its scheme: both are left to the program.
 ///
 /// **Decoding.** A component is decoded after it is parted at its
-/// delimiters, a path at `/` and each segment decoded with `percentDecode`,
-/// so that `%2F` is an octet inside a segment and no delimiter. The octets
-/// need not be UTF-8; `String.fromUtf8` reads them as text where they are.
+/// delimiters. A path is parted at `/` and each segment decoded with
+/// `percentDecode`, so that `%2F` is an octet inside a segment and not a
+/// delimiter. The octets need not be UTF-8. Where they are UTF-8,
+/// `String.fromUtf8` reads them as text.
 ///
 /// **Writing.** A component is encoded with `percentEncode` before it is
 /// joined to its delimiters, and `toString` writes a reference's components
 /// as they stand, encoding none of them.
 ///
-/// **Queries.** `parseQuery` reads a query's pairs, or a form's body once
-/// it is text, parting and decoding them as a browser encodes a form, and
-/// `queryToString` writes pairs as a query.
+/// **Queries.** `parseQuery` reads the pairs of a query, or of a form's
+/// body once the body is text, and parts and decodes them as a browser
+/// encodes a form. `queryToString` writes pairs as a query.
 ///
 /// ## Examples
 ///
@@ -79,13 +80,14 @@
 ///
 /// ## See also
 ///
-/// `Tcp` for the host and the port a client dials, `String` for the text a
-/// segment's octets write.
+/// `Tcp` for the host and the port a client dials, and `String` for reading the
+/// octets of a segment as text.
 ///
 /// since 0.10.0
 
-/// A URI reference's components, each as the text writes it: a URI, which
-/// has a scheme, or a relative reference, which has none.
+/// The components of a URI reference, each as the text writes it. The
+/// reference is a URI, which has a scheme, or a relative reference, which
+/// has none.
 ///
 /// ### Examples
 ///
@@ -121,24 +123,25 @@ export type Authority = Authority(
     /// The user information before `@`, without it; `None` where the text
     /// writes no `@`.
     userinfo : Optional(String),
-    /// A registered name, an IPv4 address or an IPv6 address, the address
-    /// without the brackets the text writes it in, as `Tcp.connect` takes a
-    /// host; it may be empty.
+    /// A registered name, an IPv4 address or an IPv6 address. An IPv6 address
+    /// comes without the brackets the text writes it in, as `Tcp.connect` takes
+    /// a host. The host may be empty.
     host : String,
-    /// The number the port's digits write, unchecked against TCP's 65535;
-    /// `None` where the text writes no port or an empty one, `example.com:`.
+    /// The number that the digits of the port write, or `None` where the text
+    /// writes no port or an empty port, as in `example.com:`. The number is not
+    /// checked against 65535, the largest TCP port.
     port : Optional(Int))
 
 /// The components of `text`, a URI reference, each as the text writes it;
 /// `None` where `text` is no URI reference.
 ///
-/// It answers `None` for a character outside those RFC 3986 writes a reference
-/// in, such as a space, a `|`, a control character or one outside ASCII. It
+/// It answers `None` for a character that RFC 3986 does not use in a reference,
+/// such as a space, a `|`, a control character or a character outside ASCII. It
 /// answers `None` for a second `#`, for a `%` not followed by two hexadecimal
 /// digits, and for a port that is not digits alone. The library does not read a
-/// port of more than five digits, an IPvFuture address, `[v1.x]`, or an IPv6
-/// address with a zone, `[fe80::1%25eth0]`, and `parse` answers `None` for
-/// each.
+/// port of more than five digits, an IPvFuture address such as `[v1.x]`, or an
+/// IPv6 address with a zone such as `[fe80::1%25eth0]`. `parse` answers `None`
+/// for each.
 ///
 /// An empty authority, `http:///index.html`, is an authority whose host is
 /// empty, and an empty query or fragment, `/index.html?`, is `Some("")`.
@@ -179,13 +182,13 @@ fn isEncoded(bytes : Bytes) : Bool =
             true // the end of the bytes
     }
 
-/// The authority `text` writes alone, `host`, `host:port`, or either after
-/// `userinfo@`, as a `CONNECT` request's target and a `Host` header write
-/// one; `None` for another text, such as one with a path, a query or a
-/// fragment.
+/// The authority that `text` writes alone, as the target of a `CONNECT` request
+/// and a `Host` header write one: `host`, `host:port`, or either after
+/// `userinfo@`. It is `None` for another text, such as a text with a path, a
+/// query or a fragment.
 ///
-/// The empty text is an authority whose host is empty, as an empty `Host`
-/// header writes one.
+/// The empty text is an authority whose host is empty, as in an empty `Host`
+/// header.
 ///
 /// ### Examples
 ///
@@ -204,11 +207,12 @@ export fn parseAuthority(text : String) : Optional(Authority) =
       | _ -> None
     }
 
-/// The octets `text` percent-encodes: each `%` and two hexadecimal digits,
-/// in either case, the octet they write, and every other character its UTF-8
-/// bytes; `None` for a `%` not followed by two hexadecimal digits.
+/// The octets that `text` percent-encodes, or `None` for a `%` not followed
+/// by two hexadecimal digits. A `%` and the two hexadecimal digits after it,
+/// in upper or lower case, are the octet the digits write, and every other
+/// character is its UTF-8 bytes.
 ///
-/// The octets need not be UTF-8. `%2F` is the octet a `/` is, so a
+/// The octets need not be UTF-8. `%2F` decodes to the octet of a `/`, so a
 /// component is parted at its delimiters before it is decoded.
 ///
 /// ### Examples
@@ -271,13 +275,14 @@ fn digit(byte : Int) : Optional(Int) =
     else
         None
 
-/// The text that percent-encodes `bytes`: the octet of an unreserved
-/// character, a letter, a digit, `-`, `.`, `_` or `~`, as the character,
-/// and every other octet as `%` and two upper-case hexadecimal digits.
+/// The text that percent-encodes `bytes`. The octet of an unreserved
+/// character is written as the character, and every other octet as `%` and
+/// two upper-case hexadecimal digits. An unreserved character is a letter,
+/// a digit, `-`, `.`, `_` or `~`.
 ///
-/// The text is one every component may hold, and `percentDecode` reads it
-/// back as `bytes`. A component is encoded before it is joined to its
-/// delimiters, so that a `/` inside a segment is `%2F`.
+/// The text may stand in any component, and `percentDecode` reads it back as
+/// `bytes`. A component is encoded before it is joined to its delimiters, so
+/// that a `/` inside a segment is `%2F`.
 ///
 /// ### Examples
 ///
@@ -326,24 +331,27 @@ fn isUnreserved(octet : Int) : Bool =
 fn upperDigit(value : Int) : Int =
     if value < 10 then 0x30 + value else 0x41 + value - 10
 
-/// The text of `reference`, recomposed as RFC 3986, section 5.3, has it: each
+/// The text of `reference`, recomposed as section 5.3 of RFC 3986 has it: each
 /// component that is there, as it stands, with its delimiter. The delimiters
 /// are `:` after the scheme, `//` before the authority, `?` before the query
 /// and `#` before the fragment.
 ///
-/// An authority is its user information and `@`, its host, and `:` and its
-/// port, each that is there; a host that holds a `:`, an IPv6 address, is
-/// written between `[` and `]`. A reference `parse` answered is written as
-/// a text `parse` reads as that reference.
+/// An authority is written as the parts it has: its user information and
+/// `@`, its host, and `:` and its port. A host that holds a `:`, an IPv6
+/// address, is written between `[` and `]`. A reference that `parse`
+/// answered is written as a text that `parse` reads back as the same
+/// reference.
 ///
 /// ### Errors
 ///
 /// Faults where `parse` does not read the text back as `reference`, with the
-/// cause `the reference has no text`. Those are the references RFC 3986 writes
-/// no text for, among them one with a path that begins `//` and no authority,
-/// a `:` in its first segment and no scheme, a path neither empty nor beginning
-/// `/` beside an authority, or a component that holds a later component's
-/// delimiter.
+/// cause `the reference has no text`. The references `toString` faults on are
+/// those that RFC 3986 writes no text for. Among them are a reference with no
+/// authority whose path begins `//`, and a reference with no scheme whose path
+/// does not begin `/` and holds a `:` in its first segment. Among them too are
+/// a reference with an authority and a path neither empty nor beginning `/`,
+/// and a reference with a component that holds the delimiter of a later
+/// component.
 ///
 /// ### Examples
 ///
@@ -389,16 +397,17 @@ fn written(component : Optional(String), write : (String) -> String) : String =
     }
 
 /// The pairs of the query `text`, in order, as the URL Standard's
-/// `application/x-www-form-urlencoded` parser reads them; `None` where a name
-/// or a value holds a `%` not followed by two hexadecimal digits, or octets
-/// that are not UTF-8.
+/// `application/x-www-form-urlencoded` parser reads them. It is `None` where a
+/// name or a value holds a `%` not followed by two hexadecimal digits, or holds
+/// octets that are not UTF-8.
 ///
-/// The text's octets are parted at each `&`, an empty part skipped, and each
-/// part at its first `=`, so that a `&` before a combining mark parts it too. A
-/// part with no `=` is a name whose value is `""`. In each name and value a `+`
-/// is a space, and the text is then decoded with `percentDecode` and read with
-/// `String.fromUtf8`, so that `%2B`, `%26` and `%3D` are a `+`, a `&` and a `=`
-/// inside it. A name repeated is kept at each place.
+/// The octets of the text are parted at each `&`, so that a `&` before a
+/// combining mark parts the text too. An empty part is skipped, and each part
+/// is parted at its first `=`. A part with no `=` is a name whose value is
+/// `""`. In each name and value, a `+` is a space. Each name and value is then
+/// decoded with `percentDecode` and read with `String.fromUtf8`, so that `%2B`,
+/// `%26` and `%3D` are a `+`, a `&` and a `=` inside the name or the value. A
+/// repeated name is kept at each place.
 ///
 /// A form's body, `application/x-www-form-urlencoded`, is read the same way
 /// once `String.fromUtf8` has read its bytes as text.
@@ -455,12 +464,12 @@ fn formDecoded(octets : Bytes) : Optional(String) =
 /// `application/x-www-form-urlencoded` serializer writes it: each name
 /// joined to its value by `=`, and the pairs by `&`.
 ///
-/// A name and a value are written as their UTF-8 octets: a letter, a digit,
-/// `*`, `-`, `.` and `_` as themselves, a space as `+`, and every other octet
-/// as `%` and two upper-case hexadecimal digits. So `~` is encoded, where
-/// `percentEncode` keeps it. No pairs are `""`, and a pair whose value is empty
-/// is written with its `=`, `debug=`. `parseQuery` reads the text back as
-/// `pairs`.
+/// A name and a value are written from their UTF-8 octets. A letter, a digit,
+/// `*`, `-`, `.` and `_` are written as themselves, a space as `+`, and every
+/// other octet as `%` and two upper-case hexadecimal digits. So `~` is encoded,
+/// where `percentEncode` keeps it. An empty list of pairs is `""`, and a pair
+/// whose value is empty is written with its `=`, as in `debug=`. `parseQuery`
+/// reads the text back as `pairs`.
 ///
 /// ### Examples
 ///

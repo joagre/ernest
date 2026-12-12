@@ -1,32 +1,36 @@
-/// JSON text, read into a value and written from one, as RFC 8259 defines
-/// it, by the host's `json` module.
+/// JSON text as RFC 8259 defines it, read into a value and written from a
+/// value by the host's `json` module.
 ///
 /// Use it where a program reads or writes JSON, a file of settings or what a
 /// web service sends. `parse` reads a text into a `Value`, `format` writes a
 /// `Value` as text laid out over lines, and `encode` writes it on one line.
 ///
-/// The library stands on every job's load path, so a program names it with
-/// no option (report Appendix G).
+/// The library is on the load path of every job, so a program needs no
+/// option to use it (report Appendix G).
 ///
 /// **Numbers.** A number written with neither a fraction nor an exponent is
-/// an `Integer`, of any size the host can hold, and one written with either
-/// is a `Real`: `1` is `Integer(1)`, and `1.0` and `1e0` are `Real(1.0)`. A
-/// `Real` nearer to zero than a `Float` can hold is `0.0`, and so is `-0.0`,
-/// since a `Float` has no negative zero (report §3.1). An integer longer than
-/// the host can hold, and a real larger than a `Float` can hold, are not
-/// read.
+/// an `Integer`, of any size the host can hold: `1` is `Integer(1)`. A number
+/// written with either is a `Real`: `1.0` and `1e0` are `Real(1.0)`. A `Real`
+/// nearer to zero than a `Float` can hold is `0.0`, and so is `-0.0`, since a
+/// `Float` has no negative zero (report §3.1). An integer longer than the
+/// host can hold, and a real larger than a `Float` can hold, are not read.
 ///
 /// **Objects.** An object is a `Map` from its members' names to their
 /// values, and a text that names a member twice in one object is an
-/// `Error`. `format` and `encode` write the members in the order of their
-/// names' code points, an order of this library's, which the host's `json`
-/// module leaves to its caller.
+/// `Error`. `format` and `encode` write the members in the order of the
+/// code points of their names. The order is this library's own: the host's
+/// `json` module leaves it to its caller.
 ///
-/// **Errors.** A text that holds no value is an `Error`: it ends inside its
-/// value, a byte stands where none may, a sequence writes no character or a
-/// number the host cannot hold, or an object names a member twice. A byte
-/// and a sequence carry their `Position`, the line and the column they begin
-/// at, counted as a diagnostic counts them (report §11.5); a member named
+/// **Errors.** A text that holds no value is an `Error`, for one of these
+/// reasons:
+///
+/// - The text ends inside a value or holds none.
+/// - A byte stands where no byte may.
+/// - A sequence writes no character or writes a number the host cannot hold.
+/// - An object names a member twice.
+///
+/// A byte and a sequence carry their `Position`, the line and the column they
+/// begin at, counted as a diagnostic counts them (report §11.5). A member named
 /// twice carries its name and no position.
 ///
 /// **Reading back.** `parse` reads what `format` and `encode` write as the
@@ -83,8 +87,9 @@ export type Value =
   | Array(List(Value))
   | Object(Map(String, Value))
 
-/// Where an error begins: its line and its column, counted as a diagnostic
-/// counts them, from 1, a line ending at a line feed and a column a code point.
+/// Where an error begins: its line and its column, counted from 1 as a
+/// diagnostic counts them. A line ends at a line feed, and a column is a code
+/// point.
 ///
 /// ### Examples
 ///
@@ -98,26 +103,28 @@ export type Position = Position(line : Int, column : Int)
 
 /// Why a text holds no JSON value, as the host's `json` finds it, and where.
 /// `UnexpectedEnd` is a text that ends inside its value or holds none.
-/// `UnexpectedByte` is a byte that cannot stand where it is, the first of
-/// its character's, and its position. It may begin a second value or a
-/// character no value begins with, be a closing bracket after a comma, or be
-/// the first that differs from the `true`, `false` or `null` it breaks off.
+/// `UnexpectedByte` is a byte that cannot stand where it is, and its
+/// position. The byte is the first byte of its character. It may begin a
+/// second value, or a character that no value begins with. It may be a
+/// closing bracket after a comma, or the first byte that differs from the
+/// `true`, `false` or `null` it breaks off.
 ///
 /// `UnexpectedSequence` is an escape that writes no character, or a number
 /// the host cannot hold, and its position. The escape may be of a surrogate
 /// without its pair, or broken off before its four digits; the number may be
 /// an integer too long, or a real larger than a `Float` can hold.
 ///
-/// The sequence is the host's spelling of it. An escape is as the text
-/// writes it, up to the byte that breaks it where one does: `\u12` of
-/// `"\u12"`. An integer is as the text writes it, and so is a real with a
-/// fraction; a real with an exponent and no fraction has `.0` before the
-/// exponent and its `e` in lower case, `1.0e400` for `1E400`.
+/// The sequence is spelled as the host spells it. An escape is as the text
+/// writes it. Where a byte breaks the escape, the escape runs up to that
+/// byte: `\u12` of `"\u12"`. An integer is as the text writes it, and so is
+/// a real with a fraction. A real with an exponent and no fraction has `.0`
+/// before the exponent and its `e` in lower case: `1.0e400` for `1E400`.
 ///
-/// `RepeatedMember` is an object that names a member twice, a name being
-/// the text its escapes write, and the name: of the first object to end
-/// that names one twice, the first name it names a second time. It has no
-/// position, which the host's reader gives none of.
+/// `RepeatedMember` is an object that names a member twice, and the name. A
+/// member's name is the text its escapes write. The name comes from the
+/// first object to end that names a member twice, and is the first name
+/// that object names a second time. `RepeatedMember` has no position: the
+/// host's reader gives none.
 ///
 /// ### Examples
 ///
@@ -146,10 +153,10 @@ export type Error =
   | RepeatedMember(name : String)
 
 /// The value `text` writes, or why it writes none. White space may stand before
-/// the value and after it, and nothing else may. A text the host's decoder
-/// refuses costs a raise in the host. Where `parse` runs beneath a recursion
-/// whose call is not in tail position, the raise costs time in proportion to
-/// the depth of the recursion (report §10).
+/// the value and after it, and nothing else may. The host's decoder raises on a
+/// text it refuses, and `parse` pays for the raise. Where `parse` runs beneath
+/// a recursion whose call is not in tail position, the raise costs time in
+/// proportion to the depth of the recursion (report §10).
 ///
 /// ### Examples
 ///
@@ -491,15 +498,15 @@ fn isHexDigit(byte : Int) : Bool =
     isDigit(byte) || byte >= 0x61 && byte <= 0x66 || byte >= 0x41 && byte <= 0x46
 
 /// `value` as JSON text, laid out over lines as the host's `json:format`
-/// lays it out, two spaces to a level, an object's members in the order of
-/// their names' code points, and ending in a line feed.
+/// lays it out, two spaces to a level, and ending in a line feed. The
+/// members of an object come in the order of the code points of their names.
 ///
 /// In a text it writes `"` and `\` as `\"` and `\\`, and a line feed, a
 /// carriage return, a tab, a backspace and a form feed as `\n`, `\r`, `\t`,
 /// `\b` and `\f`. It writes every other character below U+0020 as `\u` and
 /// four uppercase hexadecimal digits. It writes every other character as
-/// itself, U+007F to U+009F, a bidirectional control, a line or a paragraph
-/// separator (report §2.1) and `/` included.
+/// itself, including U+007F to U+009F, a bidirectional control, a line or a
+/// paragraph separator (report §2.1) and `/`.
 ///
 /// ### Examples
 ///
@@ -518,9 +525,9 @@ export foreign fn format(value : Value) : String =
     "ern_json:format/1"
 
 /// `value` as JSON text on one line, as the host's `json:encode` writes it,
-/// with no white space between its parts and no line feed after it. An
-/// object's members come in the order of their names' code points, and a
-/// text is written as `format` writes it.
+/// with no white space between its parts and no line feed after it. The
+/// members of an object come in the order of the code points of their names,
+/// and a text is written as `format` writes it.
 ///
 /// ### Examples
 ///

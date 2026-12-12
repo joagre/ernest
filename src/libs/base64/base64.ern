@@ -6,22 +6,23 @@
 /// bytes a person reads, `Bytes.toHex` writes two hexadecimal digits a
 /// byte.
 ///
-/// The library stands on every job's load path, so a program names it with
-/// no option (report Appendix G).
+/// The library is on the load path of every job, so a program needs no
+/// option to use it (report Appendix G).
 ///
 /// **The alphabet.** `encode` writes the standard alphabet, `A` to `Z`, `a`
-/// to `z`, `0` to `9`, `+` and `/`, each character six bits of the bytes,
-/// and pads the text with `=` to a multiple of four characters. The
-/// alphabet of URLs and file names, with `-` and `_` for `+` and `/`, is
-/// neither written nor read, and neither is a text without its padding.
+/// to `z`, `0` to `9`, `+` and `/`, and each character holds six bits of
+/// the bytes. `encode` pads the text with `=` to a multiple of four
+/// characters. The alphabet of URLs and file names, with `-` and `_` for
+/// `+` and `/`, is neither written nor read, and neither is a text without
+/// its padding.
 ///
 /// **Reading.** `decode` reads the texts `encode` writes and no other. It
 /// answers `None` for a character outside the alphabet, white space and line
 /// breaks included, and for a count of characters that is no multiple of four.
-/// It answers `None` for a `=` anywhere but as the last one or two characters,
-/// and for a last character before a `=` that sets a bit the bytes do not use,
-/// as `Zh==` does, where `encode` writes `Zg==`. `decode(encode(bytes))` is
-/// `Some(bytes)`.
+/// It answers `None` for a `=` anywhere but as the last one or two characters.
+/// It also answers `None` where the last character before a `=` sets a bit the
+/// bytes do not use, as `Zh==` does, where `encode` writes `Zg==`.
+/// `decode(encode(bytes))` is `Some(bytes)`.
 ///
 /// ## Examples
 ///
@@ -45,9 +46,8 @@
 ///
 /// since 0.9.0
 
-/// `bytes` in base 64, four characters for each three bytes, and for the
-/// one or two bytes left at the end four characters that end in two `=` or
-/// one.
+/// `bytes` in base 64, four characters for each three bytes. The one or two
+/// bytes left at the end become four characters that end in two `=` or one.
 ///
 /// The empty bytes are the empty text.
 ///

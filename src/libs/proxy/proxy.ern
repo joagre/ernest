@@ -1,34 +1,36 @@
-/// A proxy for a service a peer offers: one address for the service across
-/// its end and its return.
+/// A proxy for a service a peer offers: one address for the service, the same
+/// after the service ends and comes back.
 ///
-/// The library stands on every job's load path, so a program names it with
-/// no option (report Appendix G).
+/// The library is on the load path of every job, so a program needs no
+/// option to use it (report Appendix G).
 ///
-/// **What it does.** `start` spawns the proxy's process, which finds the
-/// service and forwards to it each message it is sent, and answers the proxy's
-/// address, which the program sends to. When the find fails, the service ends
-/// or its node is lost, the process finds the service again when the next
-/// message comes. A message that comes while a find is under way waits for it
-/// and shares its outcome, so that one find is under way at a time.
+/// **What it does.** `start` spawns the proxy's process and answers the proxy's
+/// address, which the program sends to. The process finds the service, and
+/// forwards to the service each message it is sent. When the find fails, the
+/// service ends or its node is lost, the process finds the service again when
+/// the next message comes. A message that comes while a find is under way waits
+/// for it and shares its outcome, so that one find is under way at a time.
 ///
 /// A message that comes while the service is away, and whose find fails, goes
-/// to the last address held. There it is lost as a message to an ended process
-/// is, or reaches the service where its node is back; where none is held, it is
-/// lost. A call through the proxy's address then answers `None` at its own
-/// time, which says nothing of whether the request ran. A service the
+/// to the last address held. At that address, the message is lost as a message
+/// to an ended process is lost, or reaches the service where the node of the
+/// service is back. Where no address is held, the message is lost. A call
+/// through the proxy's address then answers `None` when its own time runs out,
+/// and the `None` says nothing of whether the request ran. A service the
 /// configuration does not list is never found. A find that answers `OtherType`
-/// is no absence but a protocol the two builds disagree on: the process faults,
-/// naming the service, and the address is dead from then on.
+/// does not mean the service is away: the two builds disagree on a protocol.
+/// The process then faults, naming the service, and the address is dead from
+/// then on.
 ///
-/// The process ends with the process that called `start`. At a shell prompt
-/// that is the input's process, which ends with the input, so a proxy used from
-/// the prompt is started in a process that lives on.
+/// The process ends with the process that called `start`. At a shell prompt,
+/// the caller of `start` is the input's process, which ends with the input, so
+/// a proxy used from the prompt is started in a process that lives on.
 ///
-/// **What it is not.** It is an ordinary process on the message's way: a
-/// message through it may pass one sent to the service directly, and it
-/// keeps nothing of a message it could not deliver. A program that is to
-/// monitor the service itself holds the address `Peer.find` gives (report
-/// §8.7).
+/// **What it is not.** The proxy is an ordinary process in the path of each
+/// message sent through it. A message through the proxy may overtake a
+/// message sent to the service directly, and the proxy keeps nothing of a
+/// message it could not deliver. A program that is to monitor the service
+/// itself holds the address `Peer.find` gives (report §8.7).
 ///
 /// ## Examples
 ///
@@ -56,13 +58,14 @@ type Target(m) = Found(Address(m)) | Away(Address(m)) | Nowhere
 /// Spawns the process of a proxy for `service`, and answers the proxy's
 /// address. The process finds the service within `ms` milliseconds and forwards
 /// each message to it. It finds the service again, within `ms`, at the first
-/// message after the find failed, the service ended or its node was lost, and a
-/// message that comes during a find shares its outcome. A message that comes
-/// while the service is away and whose find fails goes to the last address
-/// held, lost where that process has ended and where none is held. A call
-/// through the address then answers `None` at its own time. A find that answers
-/// `OtherType` faults the process with a cause that names the service, `the
-/// service counter is offered at another type`. The process ends with the
+/// message after the find failed, the service ended or the node of the service
+/// was lost. A message that comes during a find shares the outcome of that
+/// find. A message that comes while the service is away, and whose find fails,
+/// goes to the last address held. The message is lost where the process at that
+/// address has ended, and where no address is held. A call through the address
+/// then answers `None` when its own time runs out. A find that answers
+/// `OtherType` faults the process with a cause that names the service,
+/// `the service counter is offered at another type`. The process ends with the
 /// process that called `start`.
 ///
 /// ### Examples

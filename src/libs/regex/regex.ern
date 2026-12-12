@@ -1,42 +1,44 @@
-/// Regular expressions over the host's `re`: a pattern compiled once, and
-/// its matches found in a text, replaced or split at.
+/// Regular expressions over the host's `re`: a pattern is compiled once, and
+/// its matches are found in a text, replaced, or used to split the text.
 ///
 /// Use it where a text is searched for a shape rather than for a fixed
-/// string: a date, a number, a word. A fixed string is found, replaced and
-/// split at by `String.contains`, `String.replace` and `String.split`,
-/// which need no pattern.
+/// string: a date, a number, a word. For a fixed string, `String.contains`,
+/// `String.replace` and `String.split` find it, replace it and split a text
+/// at it, and need no pattern.
 ///
-/// The library stands on every job's load path, so a program names it with
-/// no option (report Appendix G).
+/// The library is on the load path of every job, so a program needs no
+/// option to use it (report Appendix G).
 ///
-/// **Once.** A pattern a program writes is compiled once, at a top-level `let`
-/// (report §8.5): a mistyped pattern then ends the program before `main`, under
-/// the binding's name and line.
+/// **Once.** A pattern that a program writes is compiled once, at a top-level
+/// `let` (report §8.5). A mistyped pattern then ends the program before `main`,
+/// with a fault reported under the name and the line of the binding.
 ///
 /// **The pattern language** is PCRE2's, as the host has it, compiled to
 /// match code points and not bytes. A match may begin or end inside a
-/// grapheme, where `String`'s searches match whole graphemes alone: `e`
+/// grapheme, while the searches of `String` match only whole graphemes. `e`
 /// matches in `"e\u{301}"`, in which `String.contains` does not find `"e"`.
-/// `\d` and `\w` match ASCII's digits and word characters alone, and
-/// `(*UCP)` at the pattern's start widens them to Unicode's. A setting is
-/// written in the pattern: `(?i)` ignores case, `(?m)` lets `^` and `$`
-/// match at each line, `(?s)` lets `.` match a line feed, and `(?x)`
-/// ignores white space and comments.
+/// `\d` and `\w` match only the digits and word characters of ASCII, and
+/// `(*UCP)` at the start of the pattern widens them to the digits and word
+/// characters of Unicode. A setting is written in the pattern: `(?i)`
+/// ignores case, `(?m)` lets `^` and `$` match at each line, `(?s)` lets
+/// `.` match a line feed, and `(?x)` ignores white space and comments.
 ///
 /// **Matches.** Every function takes the text first. A match is the text it
 /// matched and one entry for each group of the pattern, `None` for a group
-/// that took no part. An empty match is a match, and the next is looked for
-/// a code point on, or past a CR LF where the pattern's newline convention
-/// makes the two one, `(*CRLF)`, `(*ANYCRLF)` or `(*ANY)`.
+/// that took no part. An empty match is a match. After an empty match, the
+/// next match is looked for one code point on, or past a CR LF where the
+/// pattern's newline convention, `(*CRLF)`, `(*ANYCRLF)` or `(*ANY)`, makes
+/// a CR LF one newline.
 ///
-/// **The host's limit.** The host bounds the positions a match may record
-/// to go back to, 10,000,000, counted anew from each place a match is tried
-/// from, and a match that passes the bound faults. A group or an
-/// alternation under a repeat records one each round: `(a|b)*c` passes the
-/// bound on a text of 5,000,000 characters, having held up to 2.5 GB. A
-/// class or a dot under a repeat records none, so `[ab]*c` does not. The
-/// bound limits no match's time, and `(*LIMIT_MATCH=n)` at the pattern's
-/// start sets a lower one.
+/// **The host's limit.** The host sets a bound of 10,000,000 on the
+/// positions a match may record to go back to. The positions are counted
+/// anew at each place where a match is tried, and a match that passes the
+/// bound faults. A group or an alternation under a repeat records one
+/// position each round: `(a|b)*c` passes the bound on a text of 5,000,000
+/// characters, and has held up to 2.5 GB by then. A class or a dot under a
+/// repeat records none, so `[ab]*c` does not. The bound does not limit the
+/// time a match takes, and `(*LIMIT_MATCH=n)` at the start of the pattern
+/// sets a lower bound.
 ///
 /// **A pattern stays on its node.** No message carries one to a peer
 /// (report §3.11), and a peer compiles its own.
@@ -126,8 +128,8 @@ export type Match = Match(
 /// The pattern `text` writes, or `Left` with the host's message and the
 /// grapheme it points at, for a text that is no pattern.
 ///
-/// The pattern language is PCRE2's, compiled to match code points, its settings
-/// written in it.
+/// The pattern language is PCRE2's. A pattern is compiled to match code points,
+/// and its settings are written in the pattern.
 ///
 /// ### Examples
 ///
@@ -159,17 +161,18 @@ fn graphemeAt(graphemes : List(String), offset : Int) : Int =
             0
     }
 
-/// Whether `pattern` matches anywhere in `text`. A match of the whole text
-/// is the pattern's own `\A` and `\z`; `$` matches before a line feed that
-/// ends the text too.
+/// Whether `pattern` matches anywhere in `text`. To match the whole text,
+/// the pattern holds its own `\A` and `\z`. `$` also matches before a line
+/// feed that ends the text.
 ///
 /// It answers `true` where the match begins or ends inside a code point,
 /// which `find` faults on.
 ///
 /// ### Errors
 ///
-/// Faults where the match passes the host's limit, with the cause `the match
-/// passed the host's limit`.
+/// Faults where the match passes the host's bound on the positions it records,
+/// or the pattern's own bound on them or on the match's depth, with the cause
+/// `the match passed the host's limit`.
 ///
 /// ### Examples
 ///
@@ -208,10 +211,12 @@ foreign fn hasMatch(text : String, pattern : Pattern) : Answer(Bool) =
 ///
 /// ### Errors
 ///
-/// Faults where the match passes the host's limit, with the cause `the match
-/// passed the host's limit`. Faults where the match or one of its groups begins
-/// or ends inside a code point, as `\C`, which matches one byte, does, with the
-/// cause `the pattern matched part of a character`.
+/// Faults where the match passes the host's bound on the positions it records,
+/// or the pattern's own bound on them or on the match's depth, with the cause
+/// `the match passed the host's limit`. Faults where the match or one of its
+/// groups begins or ends inside a code point, with the cause `the pattern
+/// matched part of a character`. `\C` matches one byte, and so can begin or end
+/// a match or a group inside a code point.
 ///
 /// ### Examples
 ///
@@ -242,15 +247,18 @@ foreign fn every(text : String, pattern : Pattern) : Answer(#(List(#(String, Mat
 /// Every match of `pattern` in `text`, in the text's order, empty ones
 /// included; `[]` where it matches nowhere.
 ///
-/// The next match is looked for where a match ends. After an empty match it is
-/// looked for a code point on, or past a CR LF where the pattern's newline
-/// convention makes the two one: `x*` finds three matches in `"aé"`, each
-/// empty.
+/// The next match is looked for where a match ends. After an empty match, the
+/// next match is looked for one code point on, or past a CR LF where the
+/// pattern's newline convention makes a CR LF one newline. `x*` finds three
+/// matches in `"aé"`, each empty.
 ///
 /// ### Errors
 ///
-/// Faults where the match passes the host's limit, and where a match or a
-/// group cuts a code point, as `find` does.
+/// Faults where a match passes the host's bound on the positions it records, or
+/// the pattern's own bound on them or on the match's depth, with the cause `the
+/// match passed the host's limit`. Faults where a match or one of its groups
+/// begins or ends inside a code point, with the cause `the pattern matched part
+/// of a character`.
 ///
 /// ### Examples
 ///
@@ -269,12 +277,15 @@ export fn findAll(text : String, pattern : Pattern) : List(Match) = {
 }
 
 /// `text` with every match of `pattern`, an empty one included, replaced by
-/// `new` as it stands: a `&`, a `\1` or a `$1` in it is that text.
+/// `new` as it stands. A `&`, a `\1` or a `$1` in `new` is written as itself.
 ///
 /// ### Errors
 ///
-/// Faults where the match passes the host's limit, and where a match or a
-/// group cuts a code point, as `find` does.
+/// Faults where a match passes the host's bound on the positions it records, or
+/// the pattern's own bound on them or on the match's depth, with the cause `the
+/// match passed the host's limit`. Faults where a match or one of its groups
+/// begins or ends inside a code point, with the cause `the pattern matched part
+/// of a character`.
 ///
 /// ### Examples
 ///
@@ -298,12 +309,16 @@ export fn replace(text : String, pattern : Pattern, new : String) : String =
 /// what `f` answers for it.
 ///
 /// `f` is called once for each match, in the text's order, and its answer
-/// is written as it stands: a `&` or a `\1` in it is that text.
+/// is written as it stands. A `&` or a `\1` in the answer is written as
+/// itself.
 ///
 /// ### Errors
 ///
-/// Faults where the match passes the host's limit, and where a match or a
-/// group cuts a code point, as `find` does, before `f` is called.
+/// Faults where a match passes the host's bound on the positions it records, or
+/// the pattern's own bound on them or on the match's depth, with the cause `the
+/// match passed the host's limit`. Faults where a match or one of its groups
+/// begins or ends inside a code point, with the cause `the pattern matched part
+/// of a character`. Either fault comes before `f` is called.
 ///
 /// ### Examples
 ///
@@ -338,15 +353,18 @@ export fn replaceWith(text : String,
 /// The parts of `text` between the matches of `pattern`, in order, without
 /// the groups' captures.
 ///
-/// An empty part is kept, at the end too, and a text the pattern matches
-/// nowhere is one part, `""` too. An empty match splits only where
-/// the part before it is not empty: `x*` splits `"ab"` into `"a"`, `"b"`
-/// and `""`.
+/// An empty part is kept, at the end too. A text that the pattern
+/// matches nowhere, `""` among them, is one part. An empty match splits
+/// only where the part before it is not empty: `x*` splits `"ab"` into
+/// `"a"`, `"b"` and `""`.
 ///
 /// ### Errors
 ///
-/// Faults where the match passes the host's limit, and where a match or a
-/// group cuts a code point, as `find` does.
+/// Faults where a match passes the host's bound on the positions it records, or
+/// the pattern's own bound on them or on the match's depth, with the cause `the
+/// match passed the host's limit`. Faults where a match or one of its groups
+/// begins or ends inside a code point, with the cause `the pattern matched part
+/// of a character`.
 ///
 /// ### Examples
 ///

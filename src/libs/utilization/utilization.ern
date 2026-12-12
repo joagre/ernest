@@ -2,12 +2,12 @@
 /// run, the schedulers' time, and the processor, the memory and the disks
 /// the host's services watch.
 ///
-/// A program reads its own node's numbers here; how busy a peer is, it asks
-/// with `Peer.utilization`, which each node answers with the run queue's
-/// measure, or what its program set (report §12.8).
+/// A program reads the numbers of its own node here. To ask how busy a peer is,
+/// it calls `Peer.utilization`, which each node answers with the measure of the
+/// run queue, or with what its program set (report §12.8).
 ///
-/// The library stands on every job's load path, so a program names it with
-/// no option (report Appendix G).
+/// The library is on the load path of every job, so a program needs no
+/// option to use it (report Appendix G).
 ///
 /// **The host's services.** `cpu`, `memory` and `disk` read the host's
 /// services `cpu_sup`, `memsup` and `disksup`, which a node starts where
@@ -37,8 +37,8 @@
 /// The processes ready to run and waiting for a scheduler, over all of the
 /// node's schedulers, as the host counts them at the call. The running ones
 /// are left out. The node's own measure, which `Peer.utilization` answers
-/// where the program sets none, counts them too and leaves out the one
-/// measuring (report §12.8).
+/// where the program sets none, counts the running processes too and leaves
+/// out the process that measures (report §12.8).
 ///
 /// ### Examples
 ///
@@ -49,12 +49,12 @@
 export fn runQueue() : Int =
     runQueueLengths(Foreign.atom("total_run_queue_lengths"))
 
-/// The fraction of the schedulers' time spent running processes over a
-/// window of the next `window` milliseconds, from 0.0 to 1.0, which the call
-/// waits for; a window below 1 is 1. The host keeps the schedulers' time
-/// while this measures it, and as long as another process measures too. A
-/// restart asked for during the window, or a fault met there, leaves the host
-/// measuring until the process ends.
+/// The fraction of the schedulers' time spent running processes, from 0.0 to
+/// 1.0, over a window of the next `window` milliseconds. The call waits for
+/// the window, and a window below 1 is 1. The host keeps the schedulers' time
+/// while the call measures it, and for as long as another process measures it
+/// too. Where a restart is asked for during the window, or a fault is met
+/// during it, the host keeps measuring until the calling process ends.
 ///
 /// ### Examples
 ///
@@ -96,12 +96,13 @@ fn activeTime(#(_, time, _) : #(Int, Int, Int)) : Int =
 fn totalTime(#(_, _, time) : #(Int, Int, Int)) : Int =
     time
 
-/// The fraction of the processor's time busy, from 0.0 to 1.0, since the
-/// calling process's previous call, by the host's `cpu_sup`; `None` where the
-/// node's `measures` do not run it or it does not answer within the host's 5
-/// seconds. At a process's first call, and its first since the service started
-/// again, the host does not promise the value, which is on most systems the
-/// fraction since the machine started.
+/// The fraction of time the processor was busy, from 0.0 to 1.0, since the
+/// previous call of the calling process, as the host's `cpu_sup` measures it.
+/// It is `None` where the `measures` in the node's `ernest.conf` do not run
+/// `cpu_sup`, or where `cpu_sup` does not answer within the 5 seconds the host
+/// allows. At the first call of a process, and at its first call since the
+/// service started again, the host does not promise the value. On most systems
+/// the value is then the fraction since the machine started.
 ///
 /// ### Examples
 ///
@@ -120,9 +121,10 @@ fn percent(answer : Foreign.Term) : Optional(Float) =
       | None -> Optional.map(Foreign.toInt(answer), Int.toFloat)
     }
 
-/// The fraction of the machine's memory in use, from 0.0 to 1.0, by the
-/// host's `memsup`: what is not available, of the total; `None` where the
-/// node's `measures` do not run it.
+/// The fraction of the machine's memory in use, from 0.0 to 1.0, as the
+/// host's `memsup` measures it: the part of the total that is not available.
+/// It is `None` where the `measures` in the node's `ernest.conf` do not run
+/// `memsup`.
 ///
 /// ### Examples
 ///
@@ -151,10 +153,10 @@ fn valued(data : List(#(Foreign.Term, Int)), name : String) : Int = {
     }
 }
 
-/// The fraction used of the fullest of the machine's disks, from 0.0 to
-/// 1.0, by the host's `disksup`, which reads them every half hour unless
-/// `measures` says otherwise; `None` where the node's `measures` do not run
-/// it.
+/// The used fraction of the fullest disk of the machine, from 0.0 to 1.0,
+/// as the host's `disksup` measures it. `disksup` reads the disks every
+/// half hour unless `measures` says otherwise. It is `None` where the
+/// `measures` in the node's `ernest.conf` do not run `disksup`.
 ///
 /// ### Examples
 ///
