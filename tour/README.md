@@ -73,7 +73,7 @@ A counter is a process that holds a number, and `count` is its loop: it takes on
 
 The last two inputs never run. The address carries the mailbox's type, and a `String` is not a `CounterMsg`. And `count` receives from the mailbox of the process that runs it, so a function whose mailbox takes a `String` cannot call `count`, though no address is in sight. A typed address alone refuses the send of `"five"`, as Gleam's `Subject` does. The refusal of `other` is *Why Ernest*'s claim *The mailbox in the function's type*, and that claim says what a `Subject` lets through. Each refusal gives its place: the send of `"five"` is at `input 5:1:15`, the session's fifth input, line 1, column 15.
 
-`:load` puts a module in scope. It compiles `counter.ern` from the shell's directory, or takes a compiled form where one was compiled from that source. The line `:load` prints says which. `:quit` ends the shell. An input that waits, such as `Counter.count(0)` typed at the prompt, prints nothing, and the lines typed after it wait until `C-c` ends that input (the guide's §1.2).
+`:load` puts a module in scope. It compiles `counter.ern` from the shell's directory, or takes a compiled form where one was compiled from that source. The line `:load` prints says which. `:quit` ends the shell. An input that waits, such as `Counter.count(0)` typed at the prompt, prints nothing, and the lines typed after it wait until `C-c` ends that input (the guide's §9.3).
 
 ## 2. Two bare nodes
 

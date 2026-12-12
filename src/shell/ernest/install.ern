@@ -4,12 +4,16 @@
 /// installation's packages built again; `ern install` with no argument
 /// builds them alone, and says so where none is installed. Each says
 /// nothing else but its refusals, each on standard error after the job's
-/// name, and the build's errors, which the host writes, and its status is 1
+/// name, the build's errors, which the host writes, and each stale `.erc`
+/// the build removed, and its status is 1
 /// where it refused anything or its build failed; under `--verbose` it says
 /// what `ern build` says of the build, each manual page it wrote or
-/// removed, and the package it installed or uninstalled. Once the build has
-/// passed, each writes the packages' pages into `share/man/man3`, and
+/// removed, and the package it installed or uninstalled.
+///
+/// Once the build has passed, each writes the packages' pages into `share/man/man3`, and
 /// removes there those of the package it changed whose module is gone.
+/// `ern install` with no argument writes them where its build fails too, of
+/// each package that built.
 ///
 /// Each holds the installation's `lib/.unpack` locked for the whole of its
 /// work, and keeps what stood at the package's name, its archive and the
@@ -17,7 +21,8 @@
 /// has passed; where it fails, what the job wrote is removed, what it kept
 /// aside put back, and the packages built again, saying nothing. A package
 /// is judged and written by `ern unpack`'s rules (`Ernest.Unpack.Rules`).
-/// The host answers the command, the installation's place, the manifest's
+/// The host answers the command, the installation's place, whether a
+/// directory may be written, the manifest's
 /// reading and writing, a package's name and namespace, the build, and each
 /// page laid out and written by `ern doc --man`'s rules; the rest is Ernest
 /// over `Fs`.

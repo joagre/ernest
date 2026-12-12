@@ -42,7 +42,7 @@ The guide's §6 builds these, and its §10 says what else an Erlang programmer f
 
 A table is the library `Ets`, the host's table with Ernest types on it, owned by the process that made it and read and written by every process of its node (report Appendix G.1). There is no tracing and no `observer`. A shell attached to a node is the operator's window: its inputs run on the node, and `:processes` lists each process there by its spawn site and what it does (the deployment guide's §5). A `foreign fn` declared at an attached prompt reaches any function of the host on the node, the host's tracer too, and nothing in Ernest vouches for what the `foreign fn` does there.
 
-In place of `global`, a service has one holder on each node that offers the service. `Peer.find` answers the address of the holder on the first peer that offers the service, in the order `services` lists the peers under the service's name (the guide's §8.2). In place of `pg`, a program keeps its own group of processes across nodes, in a process that holds the members' addresses.
+There is no cluster-wide name in place of `global`: a service has one holder on each node that offers it. `Peer.find` answers the address of the holder on the first peer that offers the service, in the order `services` lists the peers under the service's name (the guide's §8.2). In place of `pg`, a program keeps its own group of processes across nodes, in a process that holds the members' addresses.
 
 A mailbox is unbounded, as Erlang's is. Back pressure is left to the program: a credit the receiver grants, or a call. If a full mailbox held back a sender, a caller's full mailbox would hold back the sender of the reply the caller waits on, and both would wait for good. A release of a program is its `.erc` files beside `ern`. `ern build` writes those files, and the deployment guide runs them in its §1 and §6.
 
@@ -82,7 +82,7 @@ A `Reply` is answered once: the compiler sees no error in a second answer, which
 
 Not by the compiler: a reply is a value, kept, passed on or dropped as any value is (the guide's §4.3). What protects the caller is the call it chose. `Address.call` has a deadline, and answers `None` when the deadline passes. `None` says that no answer came, and nothing of why. The deadline bounds the wait for the answer and nothing before that wait: a request that waits to be sent to a peer holds the call past the deadline (the guide's §8.2). Where the callee ends or restarts before it answers, the wait ends at once: `Address.call` answers `None`, and `Address.callForever` faults its caller (the guide's §4.5).
 
-Where every process waits and nothing is in flight, the program ends with `Fault("deadlock")`. A node detects no deadlock, nor does the shell while it holds the terminal (report §8.6, §11.2).
+Where every process waits and nothing is in flight, the program ends with `Fault("deadlock")`. A node started with `--config-dir` detects no deadlock, nor does the shell while it holds the terminal (report §8.6, §11.2).
 
 Nothing catches `Address.callForever` on a callee that lives on and never answers: the caller waits for as long as the callee lives. So `callForever` is for a callee that always answers, such as a queue's `Take`.
 

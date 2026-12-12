@@ -7,7 +7,7 @@
 /// **A seed is carried.** `seed` makes a `Seed` from a number. Each draw
 /// answers two things: the seed to draw with next, and a number. There is no
 /// hidden state and no process, so a draw depends on its seed alone (report
-/// Appendix E.13), and the same seed gives the same sequence on every node. A
+/// Appendix E.13), and the same seed gives the same sequence everywhere. A
 /// program that wants a sequence that differs between runs seeds from
 /// `Clock.now()`.
 ///

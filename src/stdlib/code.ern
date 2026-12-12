@@ -75,10 +75,11 @@
 /// program before `main`, each in a body of mailbox type `Never` (report §8.5).
 /// They are evaluated in a process of the runtime's own, the load's evaluator,
 /// while the calling process waits. The evaluator lives on while it owns what a
-/// binding opened: a listener, a socket, a running program, a table or a proxy.
-/// It lives until each process it owns has ended: a running program once it has
-/// exited, and a socket once its connection has closed. Where it owns a table,
-/// it lives until the program ends (report Appendix E.28).
+/// binding opened: a listener, a socket, a running program, an open file, a
+/// table or a proxy. It lives until each process it owns has ended: a running
+/// program once it has exited, a socket once its connection has closed, and one
+/// it gave away once that one has ended. Where it owns a table, it lives until
+/// the program ends. A kill ends it at any time (report Appendix E.28).
 ///
 /// A file that is no `.erc` of this `ern`, such as one whose code the host will
 /// not load, answers `Left(Invalid)`. A file compiled against another interface
@@ -92,8 +93,11 @@
 ///
 /// Where a binding faults, the load answers `Left(Other(text))`, and `text` is
 /// the fault as `ern run` reports it, such as
-/// `Init.bad:3 faulted: division by zero`. Nothing is loaded, every process the
-/// evaluation started is killed, and the evaluator ends. A load the node cannot
+/// `Init.bad:3 faulted: division by zero`. Where the evaluator was killed,
+/// `text` is its site and `was killed`, such as `K.x:3 was killed`. Nothing is
+/// loaded, every process the evaluation started is killed, and the evaluator
+/// ends. A load whose caller is killed, or restarts, while it waits ends the
+/// same way, with nothing loaded. A load the node cannot
 /// make answers `Left(Other(text))` too, and `text` is the reason. A load that
 /// would pass one of the host's limits on what it loads ends the node (report
 /// §11.2). A deadlock while the evaluator waits faults the evaluator and not the
@@ -115,7 +119,7 @@ export foreign fn load(path : Path) : Either(Io.Error, Unit) =
 /// names no file answers `Left(NotFound)`. A path that names a named pipe, a
 /// device or a socket answers `Left(NotAFile)`, and is not opened. Where the
 /// host will not load the code of a file, and nothing else is wrong with the
-/// file, the file still answers its definitions, which its forms give.
+/// file, `hashes` still answers the file's definitions, which its forms give.
 ///
 /// ### Examples
 ///

@@ -104,7 +104,7 @@ export type Activity =
   | Calling(callee : Optional(Process), limited : Bool, since : Int)
   | Suspended
 
-/// A fault of a process the runtime started. The report gives the process, its
+/// A fault of a process the runtime started. A `FaultReport` gives the process, its
 /// spawn site, the cause, whether it restarts, its trace, the peer that
 /// spawned it, the callee the cause names, the peer the cause came from, and
 /// the time.
@@ -125,7 +125,8 @@ export type Activity =
 /// first. Each frame takes a line, a run of identical lines takes one line, and
 /// the trace is cut to its innermost twelve lines. A trace cut to twelve lines
 /// ends with a line that counts the frames it leaves out, `... 6 more frames`
-/// (report Appendix E.21). A frame of Ernest code is written as a spawn site
+/// (report Appendix E.21). Frames beneath the outermost frame of Ernest code
+/// are left out and not counted. A frame of Ernest code is written as a spawn site
 /// is: the top-level declaration the code is written in and the line of the
 /// frame, as in `Main.worker:3`. The trace is empty for a process the host
 /// ended, which met no fault of its own.
@@ -353,6 +354,10 @@ foreign fn subscribe(address : Address(FaultReport)) : Unit =
 /// `owned` does not list it for the caller. A process that `f` spawns lives
 /// on after the process `run` started.
 ///
+/// While it waits, `run` keeps a process of the library's own beside the one
+/// that runs `f`, which `live` lists. That process is the caller's `callee`,
+/// and where it ends first, the caller faults as a `callForever` of it does.
+///
 /// A fault in `f` is the process's own and is reported as any fault is; the
 /// caller reads it in the answer. `run` runs `f` on the caller's node with no
 /// time. Where `Peer.compute` faults the caller, `run` answers the fault
@@ -423,6 +428,8 @@ fn judged(reply : Reply(Either(Reason, a)), running : Address(m)) : Unit receivi
 /// `f` would, and receives nothing. Each process is like the process `run`
 /// starts: its site is where `runEach` is written, it owns what its call of
 /// `f` opens, and it is killed where the caller ends or restarts first.
+/// `runEach` keeps one process of the library's own beside them, as `run`
+/// does.
 ///
 /// ### Examples
 ///

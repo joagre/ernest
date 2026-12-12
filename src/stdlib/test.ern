@@ -253,7 +253,7 @@ fn verdict(ran : Either(Reason, a), cause : String) : Result = {
 /// not `Calling` while `check` runs. While it waits, the caller reads no
 /// message of its mailbox but a restart asked for. A restart of a process the
 /// wait watches is not an end. Where the caller ends or restarts, the wait
-/// ends with it.
+/// ends with it, and nothing of it reaches the new run.
 ///
 /// ### Examples
 ///
@@ -328,7 +328,7 @@ foreign fn tracingEnded(tracing : Tracing) : Unit =
 /// `Passed` once `process` has ended and every `Down` that its end gives to
 /// a watcher on the caller's node has been placed or dropped. A test waits
 /// with `ends` before it asks a server what the server did with the `Down`.
-/// Once `ends` has answered `Passed`, a message the test sends a watcher
+/// Once `ends` has answered `Passed`, a message the caller sends to a watcher
 /// arrives after the watcher's `Down` for the end of `process`.
 ///
 /// A `Down` whose wrap faulted is placed as the fault, and one whose watcher
@@ -346,7 +346,7 @@ foreign fn tracingEnded(tracing : Tracing) : Unit =
 /// While it waits, the caller is `Calling`, with no callee, a limit, and the
 /// moment of the call as its `since`. While it waits, the caller reads no
 /// message of its mailbox but a restart asked for. Where the caller ends or
-/// restarts, the wait ends with it.
+/// restarts, the wait ends with it, and nothing of it reaches the new run.
 ///
 /// ### Examples
 ///
@@ -389,8 +389,10 @@ foreign fn endSettled(process : Process, ms : Int) : Ending =
 ///
 /// `run` runs in the caller's process. What is captured is what the caller's
 /// chain writes. The chain is the process at the head of the caller's spawns,
-/// which under `ern test` is the test's own process, and every process the head
-/// started, directly or through a process it started. A server the test started
+/// and every process the head started, directly or through a process it
+/// started. The head is the test's own process under `ern test`, an input's
+/// process under a shell, and the entry process under `ern run`, whose chain
+/// holds the initializers' spawns. A server the test started
 /// before the call is one of them. A write by any other process, such as a
 /// system process's own write or, under `ern test`, a service's write, goes
 /// where it would go without the capture.
@@ -398,8 +400,10 @@ foreign fn endSettled(process : Process, ms : Int) : Ending =
 /// Where two captures of one chain run at once, the one begun last takes the
 /// chain's writes until it returns. Where the caller ends before `run`
 /// returns, by a fault or otherwise, what was captured is written where it
-/// would have gone. Where the caller restarts the run that began the
-/// capture, what was captured is also written where it would have gone.
+/// would have gone, and so is what the chain writes from then on. Where the
+/// caller restarts the run that began the capture, what was captured is also
+/// written where it would have gone. A capture begun before a restarting
+/// function the caller calls stands.
 ///
 /// ### Examples
 ///

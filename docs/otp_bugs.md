@@ -17,6 +17,7 @@ Since 2026-11-30 the reports go to OTP one a month, so that no burst of them wea
 | 2027-06-28 | 38, `uri_string:dissect_query/1` on a decoded `&#` |
 | 2027-07-28 | 39, an fd port on a descriptor it cannot read |
 | 2027-08-28 | 40, a send a busy distribution port held is not traced |
+| 2027-09-28 | 41, `erl_tar:extract/2` in memory after a directory named from `/` |
 
 ## 1. `erl_child_setup` prints a line when the emulator ends while a port starts
 
@@ -410,7 +411,7 @@ Found by measuring a shell that compiles each input to a module of its own and p
 
 ## 9. `ssl:format_error` does not describe the file errors `ssl:listen` returns
 
-Filed 2026-11-15 as [erlang/otp#12211](https://github.com/erlang/otp/issues/12211). Answered on 2026-11-16: the function is little used at OTP, a pull request is welcome, and OTP will not give it time now. The answer was acknowledged with a thumbs-up on 2026-11-17. Found on 2026-11-01, building TLS in `Tcp` (the log's *TLS in `Tcp` and a Terminal in `Os`*); `src/runtime/ern_tcp.erl`'s `file_error/2` reads the file and the reason from the term instead (the log's *Two Lines on TLS*).
+Filed 2026-11-15 as [erlang/otp#12211](https://github.com/erlang/otp/issues/12211). Answered on 2026-11-16: the function is little used at OTP, a pull request is welcome, and OTP will not give it time now. The answer was acknowledged with a thumbs-up on 2026-11-17. Found on 2026-11-01, building TLS in `Tcp` (the log's *TLS in `Tcp` and a Terminal in `Os`*); `src/runtime/ern_tcp.erl`'s `file_error/2` reads the file and the reason from the term instead (the log's *Two Lines on TLS*). Closed on 2026-12-11 by [#12335](https://github.com/erlang/otp/pull/12335), merged into `maint` the same day and in no release yet; `file_error/2` goes once Ernest requires the release that holds it.
 
 **Title:** ssl:format_error/1 gives "Invalid TLS option" for a certfile or keyfile ssl:listen cannot read
 
@@ -1658,7 +1659,7 @@ The lines are the same at OTP-29.1.2 and at master (c81e92f). Master's line numb
 
 ## 27. The destructive update pass appends in place to a literal binary
 
-Filed 2026-11-22 as [erlang/otp#12267](https://github.com/erlang/otp/issues/12267). Found on 2026-11-20 by `make test-typed`; the log's *A Literal Binary Grown in Place*. Ernest no longer meets it: the emitter compiles every module with `no_ssa_opt_destructive_update`, and the code's comment at `ern_compile:compiled/2` says why.
+Filed 2026-11-22 as [erlang/otp#12267](https://github.com/erlang/otp/issues/12267). Found on 2026-11-20 by `make test-typed`; the log's *A Literal Binary Grown in Place*. Ernest no longer meets it: the emitter compiles every module with `no_ssa_opt_destructive_update`, and the code's comment at `ern_compile:compiled/2` says why. Closed on 2026-12-09, the pass turned off in every release since 27: OTP 29.2, released that day, holds the fix (its compiler note OTP-20589, CVE-2026-133560). The option, and the half of `literal_grown_in_place_test` that fails where the fix runs it, go once Ernest requires 29.2.
 
 **Title:** Segfault: an append rewritten to `private_append` on a literal `<<>>` taken from a literal tuple
 
@@ -2460,3 +2461,52 @@ Each of the 20 sends gives a `send` trace event, whether or not the busy port su
 **Affected versions**
 
 OTP 29.1.3, erts 17.1.2, on Linux x86_64.
+
+## 41. `erl_tar:extract/2` in memory fails after a member that is not a file and whose name begins with `/`
+
+Not filed. Found on 2026-12-12 by the release review before 0.14.0, and reproduced with OTP alone the same day. Ernest meets it where `ern unpack` and `ern install` read a package's archive in memory (`src/shell/ern_unpack.erl`'s `files/1`), and mends it there by extracting the regular members alone.
+
+**Title:** erl_tar:extract/2 with [memory] raises case_clause, or answers ok, after a directory member whose name begins with /
+
+**Describe the bug**
+
+`erl_tar:extract({binary, Bin}, [memory])` answers `{ok, [{Name, Bin}]}`, one pair for each regular member. A member that is not a regular file, such as a directory, and whose name begins with `/` turns the accumulator into the atom `leading_slash` (`extract2/4`, `erl_tar.erl` line 452), which drops what was gathered before it. A regular member after it then raises `case_clause` from the clause `{ok, NameBin} when is_list(Acc)`. Where no regular member follows, the call answers a bare `ok`, in place of `{ok, Files}`.
+
+**To Reproduce**
+
+```sh
+cd "$(mktemp -d)" && mkdir d && echo a > d/a.txt
+tar -cPf first.tar --no-recursion "$PWD/d" && tar -rf first.tar d/a.txt
+tar -cf last.tar d/a.txt && tar -rPf last.tar --no-recursion "$PWD/d"
+cat > probe.erl <<'EOF'
+-module(probe).
+-export([main/0]).
+main() ->
+    [io:format("~s: ~p~n", [F, extracted(F)]) || F <- ["first.tar", "last.tar"]],
+    halt().
+extracted(F) ->
+    {ok, Bin} = file:read_file(F),
+    try erl_tar:extract({binary, Bin}, [memory]) of
+        {ok, Files} -> {ok, [Name || {Name, _} <- Files]};
+        Other -> Other
+    catch
+        error:Reason -> {error, Reason}
+    end.
+EOF
+erlc probe.erl && erl -noshell -s probe main
+```
+
+It prints, beside the info report `erl_tar: removed leading '/' from member names`:
+
+```
+first.tar: {error,{case_clause,{ok,{"d/a.txt",<<"a\n">>}}}}
+last.tar: ok
+```
+
+**Expected behavior**
+
+Both answer `{ok, ["d/a.txt"]}`: the directory member is left out, as one whose name does not begin with `/` is.
+
+**Affected versions**
+
+OTP 29.1.3, stdlib 8.1.2, on Linux x86_64.

@@ -91,9 +91,9 @@ foreign fn made(table : Table(k, v)) : Table(k, v) =
 
 /// How many tables the process made and still owns: each table it made that
 /// it has not seen closed. It is 0 once the process has ended, since its
-/// tables end with it, and 0 for a process on another node. Where the
-/// process of a shell input ends, the shell names each table the process
-/// owned, by the table's site, `Ets.new` (report §11.2).
+/// tables end with it, and 0 for a process on another node. Where a later
+/// input or `:forget` ends the process of an input that bound a name, the
+/// shell names each table it owned, by its site, `Ets.new` (report §11.2).
 ///
 /// ### Examples
 ///

@@ -309,8 +309,8 @@ export fn replace(text : String, pattern : Pattern, new : String) : String =
 /// what `f` answers for it.
 ///
 /// `f` is called once for each match, in the text's order, and its answer
-/// is written as it stands. A `&` or a `\1` in the answer is written as
-/// itself.
+/// is written as it stands. A `&`, a `\1` or a `$1` in the answer is
+/// written as itself.
 ///
 /// ### Errors
 ///

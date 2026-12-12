@@ -57,7 +57,7 @@ A file is refused before anything runs, with a line that names the fault, where 
 - is not JSON;
 - names a field the node does not know;
 - names a field twice;
-- holds a whole number too large for the host to read;
+- holds a number, whole or not, too large for the host to read;
 - names a peer twice;
 - gives two peers one key;
 - lists this node's own key as a peer's;
@@ -103,7 +103,7 @@ The node says `ernest.conf was read again` and a line for each peer added, remov
 
 A second `ern stop` while the first waits is a second termination, which ends the node at once. A termination while the node writes out its output cuts the writing short, and what was not written is lost. The node still tells its peers, and a further termination ends it at once (report §8.6, §8.7). `kill -TERM` by the number in `ernest.pid` sends the signal a service manager sends when it stops a node, and does not wait.
 
-Both `ern stop` and `ern reload` fail where no node holds the file, and `ern stop` says `ern stop: dir/ernest.pid: no node holds it: no node runs from the directory`. Where the node's end removed the file, they say `no such file or directory` instead. So no signal reaches a process that happens to have the number the file names. Each command refuses an `ernest.pid` that the user running it does not own, even where that user is the superuser. The refusal says `ern stop: dir/ernest.pid: is another user's, and names no node of this user's` (report §11.2).
+Both `ern stop` and `ern reload` fail where no node runs from the directory. Where it holds no `ernest.pid`, since no node ran there or the node's end removed the file, `ern stop` says `ern stop: dir/ernest.pid: no such file or directory: no node runs from the directory`. Where the file is there and no node holds it, the line says `no node holds it` in place of `no such file or directory`. So no signal reaches a process that happens to have the number the file names. Each command refuses an `ernest.pid` that the user running it does not own, even where that user is the superuser. The refusal says `ern stop: dir/ernest.pid: is another user's, and names no node of this user's` (report §11.2).
 
 A run started without a configuration directory writes no `ernest.pid` and is not stopped by `ern stop`. Its process is the runtime's, named `beam.smp`, and `pgrep -f counter.erc` finds it by its program. The termination signal ends it as it ends any node.
 
@@ -408,7 +408,7 @@ The first column is the line as it is written. A peer is named by its name in `e
 | `ern run: dir: no such file or directory, which --config-dir names; ern config --config-dir dir makes it` | The directory `--config-dir` names is not there; the `ern run` command writes it, and `ern shell` and `ern test` the same. | Make it with the command the line names, or give the directory meant. |
 | `ern run: dir is the configuration directory of the running node N, which ernest.pid names` | A second start from a directory whose `ernest.pid` a running node holds; the `ern run` command writes it, not a node. | Stop the first, or start from the directory meant. |
 | `ern run: a node started with --config-dir needs pidfd_open, of Linux 5.3 and later, which this host, Linux 4.15.0-213-generic, does not have` | The operating system cannot say when a process has ended, which a node's lock on `ernest.pid` needs; the `ern run` command writes it. | Run the node on Linux 5.3 or later; in a container, allow the call. |
-| `ern stop: dir/ernest.pid: no node holds it: no node runs from the directory` | `ern stop` or `ern reload` with no running node there; `no such file or directory` where the node's end removed the file. The command writes it. | None; the node is already down. |
+| `ern stop: dir/ernest.pid: no such file or directory: no node runs from the directory` | `ern stop` or `ern reload` with no running node there; `no node holds it` in place of `no such file or directory` where the file is there and no node holds it. The command writes it. | None; the node is already down. |
 | `ern run: prog.erc: compiled by another build of ern` | Another release of `ern`, or another build of the same, wrote the `.erc`; the `ern run` command writes it. | Build the program again with the `ern` that runs it. |
 | `ern run: the node did not start: ...` | The part of the node that listens for and dials its peers could not start, for instance because its port was taken; the node ended before its program ran, with status 1, as a job that cannot start, `ern shell:` for a shell's own node. | Free the port or change `listen`, and start again. |
 

@@ -10,7 +10,7 @@ What Ernest adds is where the parts meet:
 - **The mailbox in the function's type.** The mailbox type of a process is part of the type of the function it runs, so the compiler checks every send against the mailbox the send reaches.
 - **Foreign code is checked, not trusted.** A value that foreign code answers, passes to a program or sends to an address the program gave it is checked against the declared type, so a wrong value is a fault where it crosses.
 - **A distribution built for a WAN.** A node lists its peers in a file, each by name, public key and address. It accepts a connection only from a key it lists, and opens one TLS connection to a peer at the first operation towards that peer.
-- **A deadlock of the whole program is found.** Under `ern run` and `ern test`, a program started without a configuration directory faults with a trace when every process waits for a message none can send. The host would wait forever.
+- **A deadlock of the whole program is found.** Under `ern run` and `ern test`, a program started without a configuration directory faults with a trace when every process waits for a message none can send. The host, the Erlang runtime beneath it, would wait forever.
 - **Abstract types and requirements.** A type declared abstract keeps its constructor to its own module, so the representation can change and no caller knows. A function generic in a type names what it needs of that type.
 - **Little else.** Functions and processes are the whole language, with one way to do each thing.
 
@@ -22,7 +22,7 @@ Ernest is for programs written in it from the start. An Ernest program is not an
 
 The hash is never written in a program. It is what a peer asks for, and what tells two versions of a definition apart.
 
-A counter is a process that holds a number. A spawn names its function by hash. A peer that lacks the function is sent the definition before the process starts, with each definition the function references that the peer lacks. `foo` is a bare node on the same floor, started from a configuration directory and no program (the guide's §8). It holds the standard library and the host modules that the program's foreign declarations name, and nothing of the program. It runs whichever version the spawn names:
+A counter is a process that holds a number. A spawn names its function by hash. A peer that lacks the function is sent the definition before the process starts, with each definition the function references that the peer lacks. `foo` is a bare node on the same floor, one minor release of `ern` on one major release of OTP, started from a configuration directory and no program (the guide's §8). It holds the standard library and the host modules that the program's foreign declarations name, and nothing of the program. It runs whichever version the spawn names:
 
 ```ernest-fragment
 match Peer.spawn("foo", fn() = count(0), 5000) {
@@ -46,7 +46,7 @@ match Peer.computeAnywhere(fn() = render(scene, row), 5000) {
 
 Nothing of the program was installed on the peer, and nothing names the peer. `scene` and `row`, which the function captured, cross with each call. The tour's chapter 7 runs such a compute three times between two bare nodes.
 
-A counter replaces its own code as any language with closures in messages does. A message of the counter's type carries the new loop, and the process switches to that loop with a tail call, keeping its address and its state. The old loop keeps running wherever a process still runs it. The counter here does not run under `restarting`, since a process under `restarting` is back on its old loop at its next fault. The deployment guide's §6.3 says how such a service is moved. `countTwice`, a loop of the same type from the guide's §4.6, is sent as a value:
+A counter replaces its own code as any language with closures in messages does. A message of the counter's type carries the new loop, and the process switches to that loop with a tail call, keeping its address and its state. The old loop keeps running wherever a process still runs it. The counter here does not run under `restarting`, which runs a process's function again after a fault, since such a process is back on its old loop at its next fault. The deployment guide's §6.3 says how such a service is moved. `countTwice`, a loop of the same type from the guide's §4.6, is sent as a value:
 
 ```ernest-fragment
 type CounterMsg =
@@ -299,7 +299,7 @@ A deadlock is quiescence, not a cycle. The runtime may find one late, and is wro
 
 A process stuck while another can still run or deliver is not found: two workers waiting on each other in a server whose listener is open keep waiting, as they would on Erlang.
 
-Finding a deadlock rests on a count, and the count costs a running program a message at each spawn, at each monitor and when each process ends. The check itself runs only once the program has been quiet. In a checkout of the repository, `make bench` measures a counted spawn and a counted monitor against the host's own spawn and monitor. Measured on one scheduler of a machine of twelve cores on 2026-12-06, a counted spawn took 3.4 microseconds where the host's took 0.8. In the same run, a counted spawn with its monitor and its `Down` received took 6.7 where the host's took 1.2. A program run as a node, `ern run` or `ern test` with `--config-dir`, looks for no deadlock, since a peer can always deliver to it (report §8.6). It still sends the same message at each spawn, for the record that `Process.live` and `Process.status` read.
+Finding a deadlock rests on a count, and the count costs a running program a message at each spawn, at each monitor and when each process ends. The check itself runs only once the program has been quiet. In a checkout of the repository, `make bench` measures a counted spawn and a counted monitor against the host's own spawn and monitor. Measured on one scheduler of a machine of twelve cores on 2026-12-06, a counted spawn took 3.4 microseconds where the host's took 0.8. In the same run, a counted spawn with its monitor and its `Down` received took 6.7 where the host's took 1.2. A program started with `--config-dir`, by `ern run` or `ern test`, looks for no deadlock, since a peer can always deliver to it (report §8.6). It still sends the same message at each spawn, for the record that `Process.live` and `Process.status` read.
 
 ### Abstract types and requirements
 
@@ -428,6 +428,6 @@ $ ern run unique.erc
 
 ## Reading on
 
-No program shows the last claim, *Little else*. Its evidence is the report under [`report/`](../report/): the language, the toolchain and the library, a file each, which state everything the programs above rely on.
+No program shows the last claim, *Little else*. Its evidence is the report under [`report/`](../report/): the language, the runtime, the toolchain, the shell and the library, a file each, which state everything the programs above rely on.
 
 The guide's §0 shows what the compiler refuses and how it says so, and its §1 runs the first program. [The questions](faq.md) answer what a reader brings, such as the likeness to Gleam. The log, [`docs/log/`](../docs/log/README.md), gives the reasons behind each rule, dated. The libraries and programs of the [projects](../site/projects.md), each in a repository of its own, are built against Ernest's release alone, as a stranger builds with it, and never against its source.

@@ -41,10 +41,12 @@
 /// runs to the end of the input. A tag runs to a blank line.
 ///
 /// **Tables, more simply than GitHub's.** A table begins after a blank line or
-/// another block, never inside a paragraph. Its first line is followed by a
-/// delimiter row with as many cells as the line has, and both lines hold a `|`.
-/// A delimiter cell is one or more `-`s, with a `:` at either end or both. A
-/// cell is the trimmed text between two `|`s that no backslash escapes. Each
+/// another block, never inside a paragraph, at a line that begins no other
+/// block. Its first line is followed by a delimiter row with as many cells as
+/// the line has, and both lines hold a `|`. A delimiter cell is one or more
+/// `-`s, with a `:` at either end or both. A cell is the trimmed text between
+/// two `|`s that no backslash escapes, and a `|` at the line's start or end
+/// bounds none. Each
 /// `\|` in a cell is `|`, in a code span too. The rows run to a blank line or a
 /// line that begins another block. A row with too few cells gains empty cells,
 /// and a row with too many loses the cells past the last column.

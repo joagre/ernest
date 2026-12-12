@@ -26,8 +26,8 @@
 /// as they stand, encoding none of them.
 ///
 /// **Queries.** `parseQuery` reads the pairs of a query, or of a form's
-/// body once the body is text, and parts and decodes them as a browser
-/// encodes a form. `queryToString` writes pairs as a query.
+/// body once the body is text, and reads them as the URL Standard's form
+/// parser does. `queryToString` writes pairs as a query.
 ///
 /// ## Examples
 ///

@@ -106,7 +106,8 @@ export type Position = Position(line : Int, column : Int)
 /// `UnexpectedByte` is a byte that cannot stand where it is, and its
 /// position. The byte is the first byte of its character. It may begin a
 /// second value, or a character that no value begins with. It may be a
-/// closing bracket after a comma, or the first byte that differs from the
+/// closing bracket after a comma, or the byte after a `\` that begins no
+/// escape, `x` in `"\x"`. It may be the first byte that differs from the
 /// `true`, `false` or `null` it breaks off.
 ///
 /// `UnexpectedSequence` is an escape that writes no character, or a number

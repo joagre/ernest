@@ -91,7 +91,8 @@ export foreign fn toFloat(value : Term) : Optional(Float) =
 export foreign fn toString(value : Term) : Optional(String) =
     "ern_foreign:to_string/1"
 
-/// The `Bytes` it is, or `None`: any binary, UTF-8 or not.
+/// The `Bytes` it is, or `None`: any binary, UTF-8 or not, a `String` among
+/// them.
 ///
 /// ### Examples
 ///
