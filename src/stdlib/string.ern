@@ -281,9 +281,9 @@ export foreign fn drop(text : String, count : Int) : String =
 
 /// `text` with copies of `pad` put in front until it has `count` graphemes, the
 /// last copy cut to fit. `padStart` answers a text that already has `count` or
-/// more graphemes as it is, and an empty `pad` adds nothing. A `pad` that
-/// begins with a combining mark joins the grapheme beside the `pad`, and the
-/// text stays shorter than `count` graphemes.
+/// more graphemes as it is, and an empty `pad` adds nothing. Where copies of
+/// `pad` join each other or `text` into one grapheme, as copies of a combining
+/// mark do, the answer has fewer than `count` graphemes.
 ///
 /// ### Examples
 ///
@@ -301,9 +301,9 @@ export fn padStart(text : String, count : Int, pad : String) : String =
 
 /// `text` with copies of `pad` put at its end until it has `count` graphemes,
 /// the last copy cut to fit. `padEnd` answers a text that already has `count`
-/// or more graphemes as it is, and an empty `pad` adds nothing. A `pad` that
-/// begins with a combining mark joins the grapheme beside the `pad`, and the
-/// text stays shorter than `count` graphemes.
+/// or more graphemes as it is, and an empty `pad` adds nothing. Where copies of
+/// `pad` join each other or `text` into one grapheme, as copies of a combining
+/// mark do, the answer has fewer than `count` graphemes.
 export fn padEnd(text : String, count : Int, pad : String) : String =
     text <> padding(text, count, pad)
 

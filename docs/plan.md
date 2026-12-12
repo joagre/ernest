@@ -23,7 +23,7 @@ entry that decided it; how it came to be is the log's.
 ## Where we are
 
 **Ernest 0.13.0 is the last release.** The next is 0.14.0, whose milestone below is built
-but for items 254, 257 and 266, so its release comes after them. Once it is out, each application's session writes its tree with
+but for items 254 and 257, so its release comes after them. Once it is out, each application's session writes its tree with
 items 242 to 244, as item 245 wrote Ernest's, and releases on 0.14.0, the same day as Ernest's
 release, by the issue on its tracker and when the user tells it to (the log's *Every Tree
 Written With Items 242 to 244* and *The Applications' Issues for 0.14.0*). Milestone 0.15.0 follows it. Ernest stays at 0.x, with no promise
@@ -150,37 +150,8 @@ Spin* and *Every Busy Loop Taken Up*).
 - **264. A callback's effect in a signature, named in the refusal**, built (the log's *A
   Callback's Effect in a Signature, Built*).
 
-- **266. Plain English where a first reader reads** (the log's *Plain English Where a
-  First Reader Reads*, *Item 266 Narrowed to the First Reader's Marks* and *The Writing
-  Rules Read From the Rewrite*). F, the first
-  reader of [`reviews/full.md`](reviews/full.md), reads the pages, and an agent rewrites each
-  sentence F marks and each past 35 words in the voice of [`writing.md`](writing.md), then
-  rereads its paragraph. A second agent reads each changed sentence beside the one it
-  replaced, against the report, and reports only where a claim was added, dropped, widened
-  or narrowed. The session reads its findings and a sample of the diff.
-
-  `guide/why.md` went first and alone, and the user read it on 2026-12-12 and found it easier
-  to read. The rest was rewritten the same day in nine parts, with two more lines for the
-  rewriter from that reading: a split sentence opens on "So" or "It" only where nothing else
-  reads as well, and a passive keeps its actor. No heading, section order or fenced block
-  changed, and no text moved between pages. The report stayed out of that rewrite.
-
-  `make sentences`, a job of `tools/words.ern`, lists the sentences past 35 words, and
-  `sentence_ceiling_test` in `make test-docs` holds the pages at 35.
-
-  One reader on the stronger model read the changed sentences beside the ones they replaced,
-  with what the meaning checks found, and `writing.md` took three rules from it (the log's
-  *The Writing Rules From the Rewrite, Decided*).
-
-  The module pages, the `///` blocks of the standard library and the libraries, were read
-  the same way in four parts, and `make sentences` and its test reach them (the log's *The
-  Module Pages Read Within Item 266, Decided*).
-
-  Last, the report's sentences past 70 words, about 120: each becomes a list where it lists,
-  or is cut at the semicolon it already has, its words kept but for a subject said again
-  where a cut needs one. A meaning check reads each against the old, a cold reading reads
-  each file's, and the user reads the pairs (the log's *The Report's Longest Sentences Read
-  Within Item 266, Decided*).
+- **266. Plain English where a first reader reads**, built (the log's *Plain English Where a
+  First Reader Reads, Built*).
 
 - **257. The largest modules read for where they divide** (the log's *Three More Items of
   Milestone 0.14.0*). `ern_typecheck.erl` is 10,709 lines, `ern_rt.erl` 7,352,

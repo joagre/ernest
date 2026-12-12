@@ -599,11 +599,11 @@ An operator is resolved once its definition is inferred, and before the definiti
 
 A field selection (§3.5) is resolved in the same way, against its operand's type. A hole (§2.5) is resolved in the same way, against its value's type, and no requirement reaches it.
 
-An operator whose operand type is not determined, a field read on a value whose type is not determined (§3.5), and a hole whose type is not determined are reported with a help that names what to annotate and writes its form:
+An operator whose operand type is not determined, a field read on a value whose type is not determined (§3.5), and a hole whose type is not determined are reported with a help that names what to annotate and, for a local or a parameter, writes its form:
 
 - ``help: annotate the local, `let line : ... = ...` `` where the operand is read from a local that a `let` binds by its name with `=`;
 - ``help: annotate the parameter, `b : ...` `` where it is read from a parameter, a parameter that is a pattern written as its pattern, `` `#(a, b) : ...` ``;
-- otherwise the request to annotate it.
+- otherwise `help: annotate the value where it is bound`.
 
 An operator's help reads its left operand, and its right where the left is read from neither.
 
@@ -1509,7 +1509,7 @@ FieldPats   = [ FieldPat { "," FieldPat } ] .
 FieldPat    = ident "=" Pattern | "=" ident .
 ```
 
-`binop`, `userop`, and `literal` are defined in §2, along with the other lexical categories; `binop` precedence follows the table there. Every nonterminal is decided by its first token, or by the later token this paragraph names:
+`binop`, `userop`, and `literal` are defined in §2, along with the other lexical categories; `binop` precedence follows the table there. Every nonterminal is decided by its first token, or by the later token this list or the paragraphs after the list name:
 
 - `let` begins a binding;
 - `fn` a declaration or lambda (an identifier or type name after `fn` makes it a declaration, `(` a lambda);
