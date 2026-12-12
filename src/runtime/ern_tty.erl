@@ -30,7 +30,7 @@
 %% with holder/2 and raw_mode/1 over a stty of a test's own. The
 %% reading itself is driven through a pseudo-terminal by
 %% test/ern_terminal_tests.erl; loop/2 takes the input
-%% as ern_rt's stdin does, the host's standard input but in a test, and
+%% as ern_stdin's loop does, the host's standard input but in a test, and
 %% whether keys can come, which a test's keys say they can.
 -module(ern_tty).
 
@@ -92,7 +92,7 @@
 %% port while it holds the terminal.
 -define(HOLDER, '$ern_holder').
 
-%% Open is the input, which ern_rt:read_input/1 reads; the boolean says
+%% Open is the input, which ern_stdin:read_input/1 reads; the boolean says
 %% whether keys can come, standard input being a terminal.
 -spec loop(fun(() -> port() | pid()), boolean()) -> no_return().
 loop(Open, true) ->
@@ -653,13 +653,13 @@ is_terminal(Stream) ->
 reader(Tty, Open) ->
     erlang:process_flag(trap_exit, true),
     bidden(Tty, open),
-    case ern_rt:input_opened(Open) of
+    case ern_stdin:input_opened(Open) of
         limited ->
             Tty ! {erlang:self(), limited};
         Input ->
             Tty ! {erlang:self(), opened},
             bidden(Tty, read),
-            keys_read(Tty, Open, <<>>, ern_rt:input_taken(Input))
+            keys_read(Tty, Open, <<>>, ern_stdin:input_taken(Input))
     end.
 
 %% The word the terminal's process bids the reader, or the reader's end
@@ -675,7 +675,7 @@ bidden(Tty, Word) ->
 %% program. Report §12.5: a key a full table of ports leaves no room to
 %% read after the subscription faults the entry process.
 read_loop(Tty, Open, Partial) ->
-    keys_read(Tty, Open, Partial, ern_rt:read_input(Open)).
+    keys_read(Tty, Open, Partial, ern_stdin:read_input(Open)).
 
 keys_read(Tty, Open, Partial, {data, Bytes}) ->
     case unicode:characters_to_list(<<Partial/binary, Bytes/binary>>, utf8) of
@@ -687,7 +687,7 @@ keys_read(Tty, Open, Partial, {data, Bytes}) ->
             read_loop(Tty, Open, Rest);
         {error, Chars, _} ->
             keys(Tty, Chars),
-            ern_rt:input_not_utf8(),
+            ern_stdin:input_not_utf8(),
             Tty ! closed
     end;
 keys_read(Tty, _, _, eof) ->
@@ -695,7 +695,7 @@ keys_read(Tty, _, _, eof) ->
 keys_read(Tty, _, _, {error, _}) ->
     gone(Tty);
 keys_read(Tty, _, _, limited) ->
-    ern_rt:input_unreadable(system_limit),
+    ern_stdin:input_unreadable(system_limit),
     Tty ! closed.
 
 keys(_, []) -> ok;

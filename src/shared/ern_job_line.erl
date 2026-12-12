@@ -35,7 +35,7 @@ is_stamped() ->
     persistent_term:get({?MODULE, stamped}, false).
 
 %% Report §11.2, §12.5: what a line on standard error begins with, a fault's,
-%% a node's or one of `Io.log` (ern_rt:log_stamp/0, Appendix E.1): its time,
+%% a node's or one of `Io.log` (ern_streams:log_stamp/0, Appendix E.1): its time,
 %% in UTC as RFC 3339 writes it, where the lines are stamped, and nothing
 %% where they are not; the time now, or a fault's, the moment it was met
 %% (Appendix E.21).

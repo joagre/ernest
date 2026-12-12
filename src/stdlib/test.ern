@@ -422,8 +422,8 @@ export fn capture(run : () -> a receiving m) : #(a, Captured) receiving m = {
 // collector of the runtime's own, which no kill of the chain's ends, and
 // which lets them go where the caller ends first.
 foreign fn captureWrites() : Writes =
-    "ern_rt:capture_writes/0"
+    "ern_streams:capture_writes/0"
 
 // Report Appendix E.24: the capture ended, and what it took.
 foreign fn captured(writes : Writes) : Captured =
-    "ern_rt:captured/1"
+    "ern_streams:captured/1"

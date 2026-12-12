@@ -1591,7 +1591,7 @@ stream_lost_at_end() ->
 %% queue every millisecond (the log's *The Sitting on §8.6's
 %% Bookkeeping*); an end that did not wait would give status 0, since a
 %% stream that is stopped writes out what its port holds once the outcome
-%% is decided (ern_rt's stream_loop/2). It does not cover a device that
+%% is decided (ern_streams:stream_loop/2). It does not cover a device that
 %% fails, which only some hosts have one of. Its steps: each program's
 %% build and two runs.
 drained_output_test_() ->

@@ -6,9 +6,32 @@
 %% table answers it (§8.7, ern_code:spawnable/1, ern_code:linkable/1); and
 %% what a supervisor asks a process to restart by, which ern_rt keeps in
 %% the process's own dictionary and the tests read (§6.9, Appendix E.22).
+%%
+%% Beside them, the constants that more than one of the runtime's modules
+%% names: the longest wait the host takes, and the names of the two tables
+%% of Test.capture, which ern_rt makes and deletes with a launch's other
+%% tables and ern_streams alone reads and writes (Appendix E.24).
 
 -ifndef(ERN_RT_HRL).
 -define(ERN_RT_HRL, true).
+
+%% The longest wait the host's `receive ... after` and its timers take, in
+%% milliseconds: ern_rt's waits toward a deadline, and the clock's timers.
+-define(SLICE, 16#FFFFFFFF).
+
+%% Report Appendix E.24: the captures that run, {{Head, Order}, Collector,
+%% Caller}, by the head of the chain whose writes each takes and the order
+%% the captures began in, so that the chain's last is found by one step
+%% back (ern_streams:capture_of/1), written as a capture begins and deleted
+%% by its collector as the capture ends, or as its caller ends or restarts
+%% (ern_streams:capture_writes/0, captures_ended/1).
+-define(CAPTURES, ern_captures).
+%% Report Appendix E.24, §8.6: each collector that has not ended,
+%% {Collector}, written as its capture begins and deleted by the collector
+%% as its last act, once it has answered its capture or written back what
+%% it took, so that the run's end waits for every one before it flushes
+%% the streams (ern_streams:wait_for_collectors/0).
+-define(COLLECTORS, ern_collectors).
 
 -record(process_row, {pid, site, spawn_order, root, peer = none, expected = false,
                       fault = none, own = none}).

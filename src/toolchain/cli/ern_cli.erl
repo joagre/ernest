@@ -2083,7 +2083,7 @@ report_outcome(_ErrorDevice, _Site, _Fault) -> 1.
 %% not as an input's fault (§11.8). Every such cause is the standard
 %% input's, `the standard input is not UTF-8`.
 report_shell_outcome(ErrorDevice, {fault, Cause, Trace}) ->
-    case ern_rt:by_input(Cause) of
+    case ern_stdin:by_input(Cause) of
         true ->
             <<"the ", Input/binary>> = Cause,
             io:format(ErrorDevice, "the shell ends: its ~ts~n", [ern_show:controls(Input, line)]),

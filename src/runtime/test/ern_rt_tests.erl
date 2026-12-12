@@ -1708,7 +1708,7 @@ capture_ends_at_its_callers_restart_test() ->
                             case get(runs) of
                                 undefined ->
                                     put(runs, 1),
-                                    EntryProcess ! {capture, ern_rt:capture_writes()},
+                                    EntryProcess ! {capture, ern_streams:capture_writes()},
                                     written(stdout, <<"captured\n">>),
                                     ern_rt:fault(<<"inside the capture">>);
                                 1 ->
@@ -1736,7 +1736,7 @@ capture_around_a_restart_stands_test() ->
     Self = self(),
     ok = ern_rt:run_main(
            fun() ->
-               Writes = ern_rt:capture_writes(),
+               Writes = ern_streams:capture_writes(),
                written(stdout, <<"before\n">>),
                Inner = fun() ->
                            case get(runs) of
@@ -1750,7 +1750,7 @@ capture_around_a_restart_stands_test() ->
                        end,
                _ = (ern_rt:restarting('Unlimited', Inner))(),
                written(stdout, <<"after\n">>),
-               Self ! {captured, ern_rt:captured(Writes)}
+               Self ! {captured, ern_streams:captured(Writes)}
            end, <<"main">>, #{stdout => fun(Bytes) -> Self ! {out, Bytes} end,
                               faults => fun(_, _) -> ok end}),
     ?assertEqual({'Captured', <<"before\nfaulted\nrestarted\nafter\n">>, <<>>},
@@ -1766,11 +1766,11 @@ capture_with_an_ended_collector_faults_test() ->
     ?assertMatch({fault, <<"the capture's collector has ended">>, _},
                  ern_rt:run_main(
                    fun() ->
-                       {'Writes', Collector} = Writes = ern_rt:capture_writes(),
+                       {'Writes', Collector} = Writes = ern_streams:capture_writes(),
                        MonitorRef = erlang:monitor(process, Collector),
                        exit(Collector, kill),
                        receive {'DOWN', MonitorRef, process, _, _} -> ok end,
-                       ern_rt:captured(Writes)
+                       ern_streams:captured(Writes)
                    end, <<"main">>, ern_helpers:quiet())).
 
 %% report Appendix E.24: Test.reaches asks again each time the host stops
@@ -1988,15 +1988,15 @@ log_stamp_inside_a_capture_test() ->
         Self = self(),
         ok = ern_rt:run_main(
                fun() ->
-                   Before = ern_rt:log_stamp(),
-                   Writes = ern_rt:capture_writes(),
-                   Caller = ern_rt:log_stamp(),
+                   Before = ern_streams:log_stamp(),
+                   Writes = ern_streams:capture_writes(),
+                   Caller = ern_streams:log_stamp(),
                    EntryProcess = erlang:self(),
-                   _ = ern_rt:spawn(fun() -> EntryProcess ! {spawned, ern_rt:log_stamp()} end,
+                   _ = ern_rt:spawn(fun() -> EntryProcess ! {spawned, ern_streams:log_stamp()} end,
                                     <<"M.main:4">>),
                    Spawned = receive {spawned, Stamp} -> Stamp end,
-                   _ = ern_rt:captured(Writes),
-                   Self ! {stamps, {Before, Caller, Spawned, ern_rt:log_stamp()}}
+                   _ = ern_streams:captured(Writes),
+                   Self ! {stamps, {Before, Caller, Spawned, ern_streams:log_stamp()}}
                end, <<"M.main">>, ern_helpers:quiet()),
         {Before, Caller, Spawned, After} = ern_waits:wait(stamps),
         Time = "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\\.[0-9]{3}Z $",
@@ -6059,8 +6059,8 @@ segment_overflow_cause_test() ->
 %% not make the race itself, which no test can order.
 tellers_outside_a_run_test() ->
     ?assertEqual([none, none, none, none, none],
-                 [ern_rt:terminal_gone(), ern_rt:input_not_utf8(),
-                  ern_rt:input_unreadable(system_limit), ern_rt:signal(sigterm),
+                 [ern_rt:terminal_gone(), ern_stdin:input_not_utf8(),
+                  ern_stdin:input_unreadable(system_limit), ern_rt:signal(sigterm),
                   ern_rt:stream_gone(stdout)]).
 
 %%

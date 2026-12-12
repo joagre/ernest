@@ -23,7 +23,7 @@ entry that decided it; how it came to be is the log's.
 ## Where we are
 
 **Ernest 0.13.0 is the last release.** The next is 0.14.0, whose milestone below is built
-but for items 254 and 257, so its release comes after them. Once it is out, each application's session writes its tree with
+but for item 254, so its release comes after it. Once it is out, each application's session writes its tree with
 items 242 to 244, as item 245 wrote Ernest's, and releases on 0.14.0, the same day as Ernest's
 release, by the issue on its tracker and when the user tells it to (the log's *Every Tree
 Written With Items 242 to 244* and *The Applications' Issues for 0.14.0*). Milestone 0.15.0 follows it. Ernest stays at 0.x, with no promise
@@ -153,11 +153,8 @@ Spin* and *Every Busy Loop Taken Up*).
 - **266. Plain English where a first reader reads**, built (the log's *Plain English Where a
   First Reader Reads, Built*).
 
-- **257. The largest modules read for where they divide**, decided (the log's *The Largest
-  Modules Read, Decided*). Two parts move, each an agent's build: `ern_build`'s rules for
-  every job to `ern_job` in `src/toolchain/builder/`, with three of the checker's headings
-  retitled, and then `ern_rt`'s clock, standard input and standard output and error to
-  `ern_clock`, `ern_stdin` and `ern_streams`. Every other module stays whole.
+- **257. The largest modules read for where they divide**, built (the log's *The Largest
+  Modules Read, Built*).
 
 - **254. The report in files by concept** (the log's *The Report in Files by Concept*).
   `report/toolchain.md`, 46,000 words, holds three things: what the runtime is and how nodes

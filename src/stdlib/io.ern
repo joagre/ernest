@@ -255,7 +255,7 @@ export fn log(text : String) : Unit = {
 // time now where the job's own lines carry one and no capture of the
 // caller's chain runs, and nothing otherwise, as the runtime decides it.
 foreign fn stamp() : String =
-    "ern_rt:log_stamp/0"
+    "ern_streams:log_stamp/0"
 
 /// Writes the bytes to standard output, as they are.
 ///

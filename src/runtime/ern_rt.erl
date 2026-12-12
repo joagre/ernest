@@ -33,17 +33,18 @@
 %% after the death reports Unknown (report §6.9), and every monitor is the
 %% reaper's. The reaper also detects deadlock (report §8.6, look/0).
 %%
-%% The tables tables/0 lists hold a launch's state, each described
-%% where it is defined: `ern_processes` has a row per process the runtime
-%% started or adopted, #process_row{} (ern_rt.hrl), and `ern_launch` holds
-%% the launch itself, #launch{}.
+%% The tables tables/0 lists hold a launch's state, each described where it
+%% is defined, here or, for the two ern_streams alone reads and writes, in
+%% ern_rt.hrl: `ern_processes` has a row per process the runtime started or
+%% adopted, #process_row{} (ern_rt.hrl), and `ern_launch` holds the launch
+%% itself, #launch{}.
 %%
 %% The shape is docs/design/runtime.md's, and an adapted address's
 %% docs/design/nodes.md's.
 -module(ern_rt).
 
--export([send/2, faulted/3, fault_ended/1, kept/1, acting_for/1, launch_reaper/0, process_of/1,
-         held/4, is_never_given/1, is_started/1, is_address/1, spawn/2, caller_site/0,
+-export([send/2, deliver/2, faulted/3, fault_ended/1, kept/1, acting_for/1, launch_reaper/0,
+         process_of/1, held/4, is_never_given/1, is_started/1, is_address/1, spawn/2, caller_site/0,
          spawn_monitored/3, spawn_root/2, spawn_monitored_root/3, self/0,
          current/0, adapted/2, call/3, call/4, call_timed/3, call_forever/2, call_forever/3,
          call_limited/2, call_unlimited/2, take_limited/2, take_unlimited/2, call_until_ended/2,
@@ -51,9 +52,10 @@
          compute/4, answer/2, refuse/2,
          reply_process/1, is_reply/1,
          monitor/2, monitor_restarts/2, demonitor/1, kill/1, killed/2,
-         peer_restarted/1, waiting/1, left_waiting/1, wait_for_deliveries/0, started_by/1,
+         peer_restarted/1, waiting/1, left_waiting/1, added/3, forgotten/3, counted_link/2,
+         undelivered/2, abandoned/1, wait_for_deliveries/0, started_by/1,
          kill_started/1, processes/0, own/1, own_input/1,
-         screen/2, drop_screens/1, root_of/1, capture_writes/0, captured/1, log_stamp/0,
+         screen/2, drop_screens/1, root_screen/1, root_of/1,
          tracing_begun/2, next_answer/1, tracing_ended/1, end_settled/2, status/1,
          writes_through/1, faults/1, termination/1, optional/1,
          expected/2, is_ernest/1, checker_for/3, source_begin/0, source_begin/1, source_end/0,
@@ -68,13 +70,11 @@
          host_term/1, host_term/2,
          fault/1, fault/2, trace/1, failure_trace/2, system_process/1, hold_terminal/1,
          shell_holds/0,
-         is_kept_from_terminal/1, own_terminal/1, disown_terminal/0,
-         input_not_utf8/0, input_unreadable/1, terminal_gone/0, by_input/1, read_input/1,
-         input_opened/1, input_taken/1,
+         is_kept_from_terminal/1, own_terminal/1, disown_terminal/0, terminal_gone/0,
          run_main/3, say/2,
          say_later/2, later_sayer/0, wait_for_later/0, tables/0, arguments/0,
          exit_program/1, refused/1, deadlock_victim/1, entry_process/0, signal/1, ended_at_once/0,
-         stream_gone/1, initializing/1,
+         stream_gone/1, told_runner/2, initializing/1,
          evaluate/3, evaluate_load/2, made_table/1, ends_with_caller/1, owned/1, owned_tables/1,
          withdraw_load/2,
          binding/1, binding_value/2, is_initialized/1,
@@ -92,8 +92,7 @@
 -compile({no_auto_import, [spawn/2, self/0, monitor/2, demonitor/1, now/0]}).
 
 %% Report §8.6: each receive that can wait, by its kind (docs/code_style.md).
--receives({foreign_wait, [computed_answer/2, exit_program/1, refused/1, captures_ended/1,
-                          tracers_ended/1,
+-receives({foreign_wait, [computed_answer/2, exit_program/1, refused/1, tracers_ended/1,
                           opened_ended/1, new_run_told/1, end_with_program/0,
                           waited_deliveries/1,
                           waited_reports/0, tell_restart_monitors/0,
@@ -103,16 +102,12 @@
                          tracer_answer/1, waited_down/3, reaper_deliveries/1]}).
 -receives({answered_at_once, [spawn_with_monitors/4, faults/1, ask_monitor/2, demonitor/1,
                               spawned/7, kill_all/1, opened/3, asked_of_run/1, unwatched/2,
-                              evaluator_ended/2, captured/1, checker_for/3, ask_before/0]}).
+                              evaluator_ended/2, checker_for/3, ask_before/0]}).
 -receives({own_process, [said_later/0, wait_for_later/0, kept_loop/2, reaper_loop/2, settler/4,
                          killer_loop/0, wait_for_ends/1, ended_program/0, counted_link/3,
                          delivery_ended/1, fault_courier/0, courier_ended/1,
-                         write_loop/2, stream_loop/2, is_captured/3, collect/3,
-                         tracing/1, held_still/3,
-                         written_back/3, dropping/0, stdin_loop/2, input_taken/1,
-                         first_arrival/3, clock_loop/1, waited/4, told_how/3, entry_end/2,
-                         end_program/3,
-                         wait_for_collectors/0, sink_flushed/1, stop/1, stopped_in_order/1]}).
+                         tracing/1, held_still/3, waited/4, told_how/3, entry_end/2,
+                         end_program/3, sink_flushed/1, stop/1, stopped_in_order/1]}).
 
 -define(UNIT, 'Unit').
 %% Report §8.6: the look's keys, which a process keeps in its own
@@ -271,19 +266,6 @@
 %% each write, by standard input and the terminal at each request, and by
 %% Os.exit (screen_of/1)
 -define(SCREENS, ern_screens).
-%% Report Appendix E.24: the captures that run, {{Head, Order}, Collector,
-%% Caller}, by the head of the chain whose writes each takes and the order
-%% the captures began in, so that the chain's last is found by one step
-%% back (capture_of/1), written as a capture begins and deleted by its
-%% collector as the capture ends, or as its caller ends or restarts
-%% (capture_writes/0, captures_ended/1)
--define(CAPTURES, ern_captures).
-%% Report Appendix E.24, §8.6: each collector that has not ended,
-%% {Collector}, written as its capture begins and deleted by the collector
-%% as its last act, once it has answered its capture or written back what
-%% it took, so that the run's end waits for every one before it flushes
-%% the streams (wait_for_collectors/0)
--define(COLLECTORS, ern_collectors).
 %% Report Appendix E.27: the offers of the node, {{Name, Hash}, Address,
 %% Process} by the service's name and its type's hash, ordered so that one
 %% name's are read together
@@ -309,8 +291,6 @@
 -define(REASON, {con, none, [{'Returned', []}, {'Killed', []}, {'ProgramEnd', []},
                              {'Fault', [string]}, {'Unknown', []}, {'Unreachable', []},
                              {'Restarted', []}]}).
-%% The longest wait the host's `receive ... after` takes, in milliseconds.
--define(SLICE, 16#FFFFFFFF).
 %% How long the reaper waits without a message before it looks for a
 %% deadlock, in milliseconds (report §8.6): soon after a message and while
 %% nothing can deliver but a process still runs, which may be about to
@@ -457,6 +437,7 @@ send(Address, Message) ->
 %% by an earlier run of `ern test` over a directory, is dead, and a message
 %% to it is dropped, its function not applied, wherever the function would
 %% be applied: a send here, and a peer's frame as it arrives (kept/1).
+-spec deliver(address(), term()) -> term().
 deliver(Address, Message) ->
     sent(adapted_way(Address, Message)).
 
@@ -2685,6 +2666,7 @@ ended_program() ->
 %% Sets, a map to sets, each a map to true, with Value put in Key's set:
 %% a process a caller monitors, among the processes it monitors; the
 %% clock's alarm, among its recipient's.
+-spec added(Key, Value, #{Key => #{Value => true}}) -> #{Key => #{Value => true}}.
 added(Key, Value, Sets) ->
     case Sets of
         #{Key := Set} -> Sets#{Key := Set#{Value => true}};
@@ -2694,6 +2676,7 @@ added(Key, Value, Sets) ->
 %% Sets, with Gone taken from Key's set, and Key gone with the set's last:
 %% a process that ended, from the processes its caller monitors; the
 %% clock's alarm that fired or was canceled, from its recipient's.
+-spec forgotten(Key, Gone, #{Key => #{Gone => true}}) -> #{Key => #{Gone => true}}.
 forgotten(Key, Gone, Sets) ->
     case Sets of
         #{Key := #{Gone := _} = Set} when map_size(Set) =:= 1 -> maps:remove(Key, Sets);
@@ -2746,13 +2729,14 @@ wrapped(Caller, Wrap, {'Down', Pid, Reason, _} = Down) ->
     counted_link(Caller, fun() -> deliver(adapted(Caller, Wrap), Down) end, Of).
 
 %% Report §8.6: a process that will deliver a message to the process behind
-%% Address, counted as a source from before it starts until its work is done,
-%% and linked, so that one that never finishes ends with the process that
-%% started it, the reaper, the clock or the end's teller, each of which
-%% traps its exit (reaper/1, clock/1, tell/4), and the first two of which
-%% live the run long. Report §6.9: it acts for its recipient (acting_for/1),
-%% so that what the function it applies opens, spawns or asks of the
-%% runtime is the recipient's, and Process.current there is the recipient.
+%% Address, counted as a source from before it starts until its work is
+%% done, and linked, so that one that never finishes ends with the process
+%% that started it, the reaper, the clock or the end's teller, each of which
+%% traps its exit (reaper/1, ern_clock:loop/1, tell/4), and the first two of
+%% which live the run long. Report §6.9: it acts for its recipient
+%% (acting_for/1), so that what the function it applies opens, spawns or
+%% asks of the runtime is the recipient's, and Process.current there is the
+%% recipient.
 %%
 %% The delivery is noted against its recipient and the process that
 %% started it, and ended when the recipient restarts or ends (abandoned/1);
@@ -2776,6 +2760,7 @@ wrapped(Caller, Wrap, {'Down', Pid, Reason, _} = Down) ->
 %% `Fault("error:system_limit")`, where it meets the fault, as at a fault
 %% in an adapted address's function (§6.3, §6.5), its starter living on.
 %% The delivery is then none.
+-spec counted_link(address(), fun(() -> term())) -> pid() | none.
 counted_link(Address, Work) ->
     counted_link(Address, Work, none).
 
@@ -2819,6 +2804,7 @@ delivered(Recipient, Of, Starter) ->
 %% it goes with it, as a call of a program's process the host ends does
 %% (left_call/1); one the runtime ended, a delivery ended with its
 %% recipient among them, had its call dropped first (killed/2).
+-spec undelivered(pid(), term()) -> boolean().
 undelivered(_Pid, normal) ->
     false;
 undelivered(Pid, ExitReason) ->
@@ -2864,8 +2850,9 @@ held_ended(Pid, ExitReason, Reaper) ->
 %% it learns of an end, of a process it started, adopted, monitors or
 %% watches, or holds, and where it is asked at a restart (new_run/3); the
 %% clock ends them too where it is asked, so that a delivery it started as
-%% the reaper was asked is ended (alarms_canceled/2). A process kept for an
-%% adapted address (kept/1) is no delivery to its target, and runs on.
+%% the reaper was asked is ended (ern_clock:alarms_canceled/2). A process
+%% kept for an adapted address (kept/1) is no delivery to its target, and
+%% runs on.
 %%
 %% The deliveries' rows are read by their key's prefix, the recipient,
 %% which the ordered table reads as one range, and each delivery's rows are
@@ -2874,6 +2861,7 @@ held_ended(Pid, ExitReason, Reaper) ->
 %% started it, so that it is told nothing. Report §6.6: a call the
 %% delivery's function was making ends with it, as a killed process's does
 %% (killed/2).
+-spec abandoned(pid()) -> ok.
 abandoned(Recipient) ->
     lists:foreach(fun delivery_ended/1, deliveries({{Recipient, '_', '_', '_'}})).
 
@@ -3092,6 +3080,7 @@ screen_of(Pid) ->
     root_screen(root_of(Pid)).
 
 %% The sink of Root's screen, or none for no root or a root of no session's.
+-spec root_screen(pid() | none) -> fun((binary()) -> term()) | none.
 root_screen(none) ->
     none;
 root_screen(Root) ->
@@ -3111,167 +3100,12 @@ root_of(Pid) ->
     catch error:badarg -> none
     end.
 
-%% Report Appendix E.24: what the caller's chain writes taken from now on by
-%% a collector, a process of the runtime's own and of no chain's, so that no
-%% kill of the chain's ends it before its capture does. The collector
-%% watches the caller, and where the caller ends or restarts before its
-%% capture ends, it lets the chain's writes go and writes what it took where
-%% it would have gone: through the streams again as the head of the
-%% chain's, which the chain's earlier capture or its session's screen then
-%% takes. The run's end waits for the collector (wait_for_collectors/0), so
-%% that what it writes back is not lost to the streams' stop.
--spec capture_writes() -> {'Writes', pid()}.
-capture_writes() ->
-    Caller = erlang:self(),
-    Key = {chain_head(Caller), erlang:unique_integer([monotonic])},
-    Collector = erlang:spawn(fun() -> collect(erlang:monitor(process, Caller), Key, []) end),
-    true = ets:insert(?COLLECTORS, {Collector}),
-    true = ets:insert(?CAPTURES, {Key, Collector, Caller}),
-    {'Writes', Collector}.
-
-%% Report Appendix E.24: the capture ended, and what its collector took, by
-%% stream, in the order it was written. Report §7.4: a collector that has
-%% ended without answering, which foreign code can kill, is the runtime's
-%% own failure, which faults the caller.
--spec captured({'Writes', pid()}) -> {'Captured', binary(), binary()}.
-captured({'Writes', Collector}) ->
-    Alias = erlang:monitor(process, Collector, [{alias, demonitor}]),
-    Collector ! {collect, Alias},
-    receive
-        {Alias, Captured} ->
-            erlang:demonitor(Alias, [flush]),
-            Captured;
-        {'DOWN', Alias, process, _, _} ->
-            fault(<<"the capture's collector has ended">>)
-    end.
-
-%% Report Appendix E.1, E.24, §11.2: what a line of `Io.log` begins with:
-%% the time now where the job's own lines carry one and no capture of the
-%% caller's chain runs, and nothing otherwise, so that a captured line is
-%% one text wherever standard error goes. The caller is the process its
-%% write's reply names (current/0), whose chain the stream reads.
-%%
-%% The check is made here and the stream finds the capture again as it
-%% writes (is_taken/3). For the caller that began the capture the two
-%% agree: the capture ends by the caller's own act, or at its end or
-%% restart, after which the line goes where it would have gone as the
-%% capture took it; for another process of the chain, a capture begun or
-%% ended between them is a race of which capture takes the line anyway.
--spec log_stamp() -> binary().
-log_stamp() ->
-    Stamped = ern_job_line:is_stamped() andalso capture_of(chain_head(current())) =:= none,
-    iolist_to_binary(ern_job_line:stamp(Stamped)).
-
-collect(Monitor, Key, Taken) ->
-    receive
-        {written, Alias, Name, Bytes} ->
-            Alias ! {Alias, taken},
-            collect(Monitor, Key, [{Name, Bytes} | Taken]);
-        {collect, Alias} ->
-            true = ets:delete(?CAPTURES, Key),
-            Alias ! {Alias, {'Captured', taken(stdout, Taken), taken(stderr, Taken)}},
-            true = ets:delete(?COLLECTORS, erlang:self());
-        {'DOWN', Monitor, process, _, _} ->
-            uncollected(Key, Taken);
-        %% report §6.9: the caller restarts, which ends the captures its run
-        %% began as its end does (captures_ended/1)
-        restarted ->
-            uncollected(Key, Taken);
-        %% report §8.6: the run ends, which stops its streams once every
-        %% collector has ended (wait_for_collectors/0)
-        ending ->
-            uncollected(Key, Taken)
-    end.
-
-%% The chain's writes let go, and what the collector took, which no capture
-%% collected, written where it would have gone, the collector's last act.
-uncollected({Head, _} = Key, Taken) ->
-    true = ets:delete(?CAPTURES, Key),
-    written_back(Head, lists:reverse(Taken)),
-    true = ets:delete(?COLLECTORS, erlang:self()).
-
-%% Report Appendix E.24, §6.9: a restart of a capture's caller ends the
-%% captures its run began, those begun after Begun, as the caller's end
-%% does: the fault, or the ask, that restarts the run has left each before
-%% it could collect what it took. A capture begun before the run, around a
-%% restarting function the caller calls, stands. Each collector is told,
-%% the one begun last first, so that what it took is written into the
-%% capture begun before it, and waited for, so that the old run's writes
-%% come before the new run's.
-captures_ended(Begun) ->
-    Self = erlang:self(),
-    Head = chain_head(Self),
-    Ended = [{{{Head, '$2'}, '$1', Self}, [{'>', '$2', Begun}], ['$1']}],
-    Collectors = try ets:select(?CAPTURES, Ended)
-                 catch error:badarg -> []
-                 end,
-    lists:foreach(fun(Collector) ->
-                      MonitorRef = erlang:monitor(process, Collector),
-                      Collector ! restarted,
-                      receive {'DOWN', MonitorRef, process, _, _} -> ok end
-                  end, lists:reverse(Collectors)).
-
-taken(Name, Taken) ->
-    iolist_to_binary(lists:reverse([Bytes || {Stream, Bytes} <- Taken, Stream =:= Name])).
-
-%% What a collector took written again, each piece answered before the
-%% next goes; a write a stream gave it meanwhile, which it began before
-%% the capture ended, is taken and written after them, since the stream
-%% waits on the collector as the collector waits on the stream. A stream
-%% whose process has ended takes nothing more, and the rest goes with it,
-%% so that the run's end, which waits for the collector, is not held
-%% (sink_flushed/1).
-written_back(_Head, []) ->
-    ok;
-written_back(Head, [{Name, Bytes} | Rest]) ->
-    Stream = system_process(Name),
-    Alias = erlang:monitor(process, Stream, [{alias, demonitor}]),
-    Stream ! {'Write', Bytes, {Alias, Head}},
-    written_back(Head, Alias, Rest).
-
-written_back(Head, Alias, Rest) ->
-    receive
-        {Alias, answered, _} ->
-            erlang:demonitor(Alias, [flush]),
-            written_back(Head, Rest);
-        {'DOWN', Alias, process, _, _} ->
-            ok;
-        {written, Taker, Name, Bytes} ->
-            Taker ! {Taker, taken},
-            written_back(Head, Alias, Rest ++ [{Name, Bytes}])
-    end.
-
-%% Report Appendix E.24: the row of the last capture that runs of the chain
-%% Head heads, or none: the chain's keys sort before {Head, []}, since a
-%% number sorts before a list, the last just before it. A row its collector
-%% deleted between the two reads leaves the one before it the last.
-capture_of(Head) ->
-    try ets:prev(?CAPTURES, {Head, []}) of
-        {Head, _} = Key ->
-            case ets:lookup(?CAPTURES, Key) of
-                [Capture] -> Capture;
-                [] -> capture_of(Head)
-            end;
-        _ ->
-            none
-    catch
-        error:badarg -> none
-    end.
-
-%% The head of Pid's chain, or Pid where the runtime did not start it.
-chain_head(Pid) ->
-    chain_head(Pid, root_of(Pid)).
-
-%% The same, of Pid whose root is Root.
-chain_head(Pid, none) -> Pid;
-chain_head(_Pid, Root) -> Root.
-
-%% Report Appendix E.24: Test.reaches's trace of Pids begun, by a tracer,
-%% a process of the runtime's own and of no chain's, as a capture's
-%% collector is (capture_writes/0), so that the host's trace messages
+%% Report Appendix E.24: Test.reaches's trace of Pids begun, by a tracer, a
+%% process of the runtime's own and of no chain's, as a capture's collector
+%% is (ern_streams:capture_writes/0), so that the host's trace messages
 %% reach no process of the program's. It keeps the moment the milliseconds
-%% end; the caller keeps the moment of its call, which Process.status
-%% gives while it waits (next_answer/1). The tracer ends with the call
+%% end; the caller keeps the moment of its call, which Process.status gives
+%% while it waits (next_answer/1). The tracer ends with the call
 %% (tracing_ended/1), where the caller ends, and where the caller restarts
 %% the run that began it (tracers_ended/1), which reads it in the caller's
 %% own dictionary by the order it began in.
@@ -4974,159 +4808,6 @@ arity(Arguments) -> Arguments.
 system_process(Name) ->
     persistent_term:get({?MODULE, Name}).
 
-%% Report §12.1: stdout and stderr each write what they receive, as bytes,
-%% through the function a run was given, or to a file descriptor through a
-%% port of their own, which says when the stream can no longer be written:
-%% the program then ends (§8.6), and the stream's process with it. A
-%% program's write, Io.OutMsg's Write(bytes, reply), is answered once the
-%% bytes are taken, the port holding this process while it is busy, so that
-%% the writer waits while the stream is behind; the runtime's own lines, a
-%% fault's report and a test's, are bytes alone.
-%%
-%% The port is busy while it holds a byte it has not written, its limits
-%% one byte, and the host holds a writer to a busy port until it is not, so
-%% that a write waits until the stream has taken everything before it, and
-%% a write of nothing returns once the port has written all it was given
-%% (drained/1).
-%%
-%% Report §8.6, §11: a stream that is stopped writes out what its port holds
-%% before it ends, as a flush does, since the job's halt flushes no port: a
-%% line the stream took the moment before the stop, one said later or a
-%% checker's, is written before the job ends. A stream found gone there
-%% changes nothing, the end's outcome being decided.
-%%
-%% Report §12.1, §11.2: on a node a shell is attached to, a program's write
-%% by a process of a session's, or by a process of the runtime's own that
-%% acts for one, whom its reply names, goes through the sink of that
-%% session's screen instead, answered once the sink has taken it
-%% (screen_of/1); the runtime's own lines, which name no writer, are the
-%% node's.
-stream({fd, Fd}, Name) ->
-    process_flag(trap_exit, true),
-    stream_loop(erlang:open_port({fd, 0, Fd}, [out, binary, {busy_limits_port, {1, 1}}]), Name);
-stream(Write, Name) ->
-    write_loop(Write, Name).
-
-write_loop(Write, Name) ->
-    receive
-        {flush, From, Ref} ->
-            From ! {Ref, flushed},
-            write_loop(Write, Name);
-        stop ->
-            ok;
-        {'Write', Bytes, Reply} ->
-            case is_taken(reply_process(Reply), Name, Bytes) of
-                false -> Write(Bytes);
-                true -> ok
-            end,
-            answer(Reply, ?UNIT),
-            write_loop(Write, Name);
-        Bytes when is_binary(Bytes) ->
-            Write(Bytes),
-            write_loop(Write, Name)
-    end.
-
-stream_loop(Stream, Name) ->
-    receive
-        stop ->
-            _ = drained(Stream),
-            ok;
-        {flush, From, Ref} ->
-            case drained(Stream) of
-                ok ->
-                    From ! {Ref, flushed},
-                    stream_loop(Stream, Name);
-                gone ->
-                    %% report §8.6: the flush is told, so that it neither
-                    %% waits nor takes what was lost for written
-                    From ! {Ref, gone},
-                    gone(Name)
-            end;
-        {'Write', Bytes, Reply} ->
-            case is_taken(reply_process(Reply), Name, Bytes) of
-                false ->
-                    case written(Stream, Bytes) of
-                        ok -> answer(Reply, ?UNIT), stream_loop(Stream, Name);
-                        gone -> gone(Name)
-                    end;
-                true ->
-                    answer(Reply, ?UNIT),
-                    stream_loop(Stream, Name)
-            end;
-        Bytes when is_binary(Bytes) ->
-            case written(Stream, Bytes) of
-                ok -> stream_loop(Stream, Name);
-                gone -> gone(Name)
-            end;
-        {'EXIT', Stream, _} ->
-            gone(Name)
-    end.
-
-%% Report Appendix E.24, §12.1, §11.2: a program's write taken by the last
-%% capture of its writer's chain, or else by the sink of its session's
-%% screen, and false where neither is there and the stream writes it. A
-%% capture is given the bytes and answers once it holds them, so that the
-%% write returns only then; one that has ended meanwhile takes nothing, and
-%% the write goes where it would have gone without it. The writer's row is
-%% read once, for its root, which heads its chain and holds its screen.
-is_taken(Writer, Name, Bytes) ->
-    Root = root_of(Writer),
-    case is_captured(chain_head(Writer, Root), Name, Bytes) of
-        true ->
-            true;
-        false ->
-            case root_screen(Root) of
-                none -> false;
-                Sink -> Sink(Bytes), true
-            end
-    end.
-
-%% Whether the last capture of the chain Head heads took the bytes.
-is_captured(Head, Name, Bytes) ->
-    case capture_of(Head) of
-        {_, Collector, _} = Capture ->
-            Alias = erlang:monitor(process, Collector, [{alias, demonitor}]),
-            Collector ! {written, Alias, Name, Bytes},
-            receive
-                {Alias, taken} ->
-                    erlang:demonitor(Alias, [flush]),
-                    true;
-                {'DOWN', Alias, process, _, _} ->
-                    _ = ets:delete_object(?CAPTURES, Capture),
-                    is_captured(Head, Name, Bytes)
-            end;
-        none ->
-            false
-    end.
-
-written(Stream, Bytes) ->
-    try erlang:port_command(Stream, Bytes) of
-        true -> ok
-    catch
-        error:badarg -> gone
-    end.
-
-%% What the port was given is written, or the stream has gone: a write of
-%% nothing returns once the port is not busy, which it is while it holds
-%% anything (stream/2), and fails where the port has ended.
-drained(Stream) ->
-    written(Stream, <<>>).
-
-gone(Name) ->
-    _ = told_runner(gone, Name),
-    dropping().
-
-%% Report §11: a stream that has gone writes nothing more, and the program
-%% ends at once. Until it has, what is written to the stream is dropped and
-%% its writer goes on, so that no writer faults for a stream that ended.
-dropping() ->
-    receive
-        stop -> ok;
-        {flush, From, Ref} -> From ! {Ref, gone}, dropping();
-        {'Write', _, Reply} -> answer(Reply, ?UNIT), dropping();
-        _ -> dropping()
-    end.
-
 %% Report §12.1: keys and lines are the same terminal, so a program does one
 %% or the other; doing both ends the program with a fault, as Deadlock ends
 %% it, since neither side can answer for the other.
@@ -5187,196 +4868,6 @@ own_terminal(Kind) ->
 disown_terminal() ->
     ets:delete_object(?LAUNCH, {reading, keys}).
 
-%% Report §7.3, §12.1: a system process ends the program with a fault of
-%% the entry process, the runner's to report; none where no run is in
-%% progress, which the keys' reader can meet (terminal_gone/0).
-end_with_fault(Cause) ->
-    told_runner(fault, Cause).
-
-%% Report §12.1: standard input, read as UTF-8 whatever the host's locale,
-%% as lines and as bytes from one stream, each request taking up where the
-%% one before it stopped. Open is the input (open_input/0, or fed/1 in a
-%% test), opened for a request and closed once it is answered, so that no
-%% more is read than a request needs and a program slower than what writes
-%% to it holds the writer back. Report §7.4, §12.1: a read that
-%% fails faults the process that asked for the line or the bytes with a
-%% cause that names it, and a request whose input cannot be opened, the
-%% host's table of ports full, faults its asker with the host's class and
-%% reason, `Fault("error:system_limit")` (§12.5), this process living on
-%% with what it holds in both.
-%%
-%% Unread is what arrived that no read has taken, its bytes and whether
-%% the end of input came after them, which the next read meets. Report
-%% §12.1, §6.9: a read whose caller has ended or restarted before it is
-%% answered is dropped, and what arrived for it is unread.
-stdin_loop(Open) ->
-    erlang:process_flag(trap_exit, true),
-    stdin_loop(Open, {<<>>, false}).
-
-stdin_loop(Open, Unread) ->
-    receive
-        {'ReadLine', Reply} ->
-            stdin_loop(Open, requested(Reply, Open, Unread, fun read_line/3));
-        {'Read', Reply} ->
-            stdin_loop(Open, requested(Reply, Open, Unread, fun read_bytes/3));
-        %% report §12.1, §6.9: a restart's word of a read answered before it
-        %% came, or dropped at its caller's end
-        {'$ern_left', _} ->
-            stdin_loop(Open, Unread);
-        {'EXIT', _, _} ->
-            %% an input closed after its answer came
-            stdin_loop(Open, Unread)
-    end.
-
-%% Report §12.1: a request read by Read, and what is unread after it. A
-%% claim the terminal refuses faults the process that asked, and nothing
-%% is read for it; report §6.9: a read whose caller has left it (is_left/1)
-%% is dropped, and nothing is read for it either.
-requested(Reply, Open, Unread, Read) ->
-    case read_by(Reply) of
-        {taken, Cause} ->
-            refuse(Reply, Cause),
-            Unread;
-        ok ->
-            case is_left(Reply) of
-                true -> Unread;
-                false -> Read(Reply, Open, Unread)
-            end
-    end.
-
-%% Report §12.1, §6.9: whether the caller Reply names has left its read
-%% before standard input takes it, so that the input is not opened for it:
-%% its restart's word stands behind the read (left/3), or it has ended. The
-%% caller is of this node, standard input's address being private to Io,
-%% whose functions read it where they run.
-is_left(Reply) ->
-    receive
-        {'$ern_left', Reply} -> true
-    after 0 ->
-        not erlang:is_process_alive(reply_process(Reply))
-    end.
-
-%% Report §11.2, §12.1: a read asked by the process Reply names, the one a
-%% process of the runtime's own acts for among them, ok where it may read:
-%% one kept from the terminal (is_kept_from_terminal/1) is refused with
-%% shell_holds/0, and claims nothing, and the first read claims the
-%% terminal as lines (own_terminal/1).
-read_by(Reply) ->
-    case is_kept_from_terminal(reply_process(Reply)) of
-        true -> {taken, shell_holds()};
-        false -> own_terminal(lines)
-    end.
-
-%% Report §12.1: the next line answered, a source while it is read, and
-%% what is unread after it; report §6.9: a read dropped answers nothing.
-read_line(Reply, Open, Unread) ->
-    source_begin(),
-    Rest = case line(Reply, Open, Unread, 0) of
-               {eof, Left} -> answer(Reply, 'None'), Left;
-               {{line, Line}, Left} -> answer_line(Reply, without_return(Line)), Left;
-               {{last, Line}, Left} -> answer_line(Reply, Line), Left;
-               {{error, Error}, Left} -> refuse(Reply, unreadable(Error)), Left;
-               {limited, Left} -> refused_limited(Reply), Left;
-               {dropped, Left} -> Left
-           end,
-    source_end(),
-    Rest.
-
-%% Report §12.1: the bytes that have arrived answered, a source while they
-%% are read, and what is unread after them: none, or the end that came
-%% after them. Report §6.9: a read dropped leaves what arrived for it
-%% unread.
-read_bytes(Reply, Open, Unread) ->
-    source_begin(),
-    Rest = case Unread of
-               {<<>>, false} -> bytes(Reply, watched_input(Reply, Open));
-               {<<>>, true} -> answer(Reply, 'None'), {<<>>, false};
-               {Buffer, Ended} -> answer(Reply, {'Some', Buffer}), {<<>>, Ended}
-           end,
-    source_end(),
-    Rest.
-
-%% Report §7.4, §12.5: a read whose input the host's full table of ports
-%% kept from being opened, its asker faulted.
-refused_limited(Reply) ->
-    refuse(Reply, host_cause(error, system_limit)).
-
-%% The next line, for the read Reply names, and what is unread after it:
-%% the bytes before the first line feed at or after Offset, reading more
-%% while there is none and the end has not come. A last line without a
-%% line feed is a line, `last`, which meets the end.
-line(Reply, Open, {Buffer, Ended}, Offset) ->
-    case binary:match(Buffer, <<"\n">>, [{scope, {Offset, byte_size(Buffer) - Offset}}]) of
-        {Index, 1} ->
-            <<Line:Index/binary, $\n, Rest/binary>> = Buffer,
-            {{line, Line}, {Rest, Ended}};
-        nomatch when Ended, Buffer =:= <<>> ->
-            {eof, {<<>>, false}};
-        nomatch when Ended ->
-            {{last, Buffer}, {<<>>, false}};
-        nomatch ->
-            case watched_input(Reply, Open) of
-                {arrived, Bytes, Ended1} ->
-                    line(Reply, Open, {<<Buffer/binary, Bytes/binary>>, Ended1}, byte_size(Buffer));
-                {dropped, Bytes, Ended1} ->
-                    {dropped, {<<Buffer/binary, Bytes/binary>>, Ended1}};
-                {error, Error} ->
-                    {{error, Error}, {Buffer, false}};
-                limited ->
-                    {limited, {Buffer, false}}
-            end
-    end.
-
-%% Report §12.1: a line that a line feed ended, without one carriage return
-%% before the line feed; a last line keeps its own.
-without_return(Line) ->
-    case Line of
-        <<Head:(byte_size(Line) - 1)/binary, $\r>> -> Head;
-        _ -> Line
-    end.
-
-%% Report §12.1: the line, or the fault of the process that asked,
-%% when it is not UTF-8.
-answer_line(Reply, Text) ->
-    case ern_fs:is_utf8(Text) of
-        true -> answer(Reply, {'Some', Text});
-        false -> refuse(Reply, not_utf8())
-    end.
-
-%% Report §12.1: what has arrived, at least one byte, or None at the end,
-%% and what is unread after it; report §6.9: a read dropped leaves what
-%% arrived for it unread, and answers nothing.
-bytes(Reply, {arrived, <<>>, true}) -> answer(Reply, 'None'), {<<>>, false};
-bytes(Reply, {arrived, Bytes, Ended}) -> answer(Reply, {'Some', Bytes}), {<<>>, Ended};
-bytes(_Reply, {dropped, Bytes, Ended}) -> {Bytes, Ended};
-bytes(Reply, {error, Error}) -> refuse(Reply, unreadable(Error)), {<<>>, false};
-bytes(Reply, limited) -> refused_limited(Reply), {<<>>, false}.
-
-%% Report §12.1: the cause of a read of standard input that
-%% failed, Error the host's reason.
-unreadable(Error) ->
-    <<(unreadable())/binary, (host_term(Error))/binary>>.
-
-unreadable() ->
-    <<"the standard input could not be read: ">>.
-
-not_utf8() ->
-    <<"the standard input is not UTF-8">>.
-
-%% Report §12.1, §7.4: keys that are not UTF-8 end the program with the
-%% fault of its entry process, since no process asked for them.
--spec input_not_utf8() -> ok | none.
-input_not_utf8() ->
-    end_with_fault(not_utf8()).
-
-%% Report §12.1, §7.4: keys whose input cannot be opened, the host's table
-%% of ports full, end the program with the fault of its entry process,
-%% Error the host's reason, `system_limit` (read_input/1), since no process
-%% asked for them.
--spec input_unreadable(term()) -> ok | none.
-input_unreadable(Error) ->
-    end_with_fault(unreadable(Error)).
-
 %% Report §12.1, §8.6, §11.8: keys the host can no longer read, its read of
 %% the terminal failing, end the program as a stream that can no longer be
 %% written does, with no fault: the runner is told, and its outcome is the
@@ -5387,328 +4878,6 @@ input_unreadable(Error) ->
 -spec terminal_gone() -> ok | none.
 terminal_gone() ->
     told_runner(gone, terminal).
-
-%% Report §12.1, §11.8: whether a fault's cause is one of standard input's,
-%% which ends a shell as it ends a run, by its input and not by a defect.
--spec by_input(binary()) -> boolean().
-by_input(Cause) ->
-    Prefix = unreadable(),
-    case Cause of
-        <<Prefix:(byte_size(Prefix))/binary, _/binary>> -> true;
-        _ -> Cause =:= not_utf8()
-    end.
-
-%% The input as it arrives, for one request: at least one byte, eof, or
-%% {error, Error}. The input is open from the request to its first answer,
-%% and what arrived with that answer is taken with it. An exit from a link
-%% other than the input's own is the end of the process that reads. Report
-%% §7.4, §12.5: `limited` where the host's table of ports, or of processes
-%% for a test's input, is full, so that the input cannot be opened.
--spec read_input(fun(() -> port() | pid())) ->
-          {data, binary()} | eof | {error, term()} | limited.
-read_input(Open) ->
-    case input_opened(Open) of
-        limited -> limited;
-        Input -> input_taken(Input)
-    end.
-
-%% The input opened for one request, which the keys' reader opens before
-%% the terminal's mode is set (ern_tty:claimed/2), or `limited`.
--spec input_opened(fun(() -> port() | pid())) -> port() | pid() | limited.
-input_opened(Open) ->
-    try Open() catch error:system_limit -> limited end.
-
-%% What arrived on an input opened for one request, as read_input/1
-%% answers it, the input closed.
--spec input_taken(port() | pid()) -> {data, binary()} | eof | {error, term()}.
-input_taken(Input) ->
-    First = receive
-                {Input, {data, Bytes}} -> {data, Bytes};
-                {Input, eof} -> eof;
-                {Input, {error, Error}} -> {error, Error};
-                {'EXIT', Input, Error} -> {error, Error};
-                {'EXIT', _, ExitReason} -> close_input(Input), exit(ExitReason)
-            end,
-    close_input(Input),
-    case First of
-        {data, Head} -> {data, arrived(Input, Head)};
-        _ -> First
-    end.
-
-arrived(Input, Acc) ->
-    receive
-        {Input, {data, Bytes}} -> arrived(Input, <<Acc/binary, Bytes/binary>>)
-    after 0 ->
-        Acc
-    end.
-
-%% Report §12.1, §6.9: what arrived on the input, opened for one read of
-%% the caller Reply names, as read_input/1 answers it but for the end that
-%% came after the bytes, which is taken with them, {arrived, Bytes, Ended},
-%% an end alone being no bytes; or the read dropped, where the caller's end
-%% or its restart's word (left/3) comes first, {dropped, Bytes, Ended}, what
-%% the input delivered before it closed taken for the next read. The
-%% caller is watched while the input is open, and the watch goes with its
-%% messages, so that neither stays in this process's mailbox.
-watched_input(Reply, Open) ->
-    case input_opened(Open) of
-        limited ->
-            limited;
-        Input ->
-            MonitorRef = erlang:monitor(process, reply_process(Reply)),
-            Taken = first_arrival(Input, Reply, MonitorRef),
-            erlang:demonitor(MonitorRef, [flush]),
-            Taken
-    end.
-
-first_arrival(Input, Reply, MonitorRef) ->
-    receive
-        {Input, {data, Bytes}} -> input_closed(Input, arrived, Bytes);
-        {Input, eof} -> close_input(Input), {arrived, <<>>, true};
-        {Input, {error, Error}} -> close_input(Input), {error, Error};
-        {'EXIT', Input, Error} -> close_input(Input), {error, Error};
-        {'EXIT', _, ExitReason} -> close_input(Input), exit(ExitReason);
-        {'DOWN', MonitorRef, process, _, _} -> input_closed(Input, dropped, <<>>);
-        {'$ern_left', Reply} -> input_closed(Input, dropped, <<>>)
-    end.
-
-%% What the input delivered after Acc before it closed, taken: its bytes,
-%% and whether its end came after them; How is whether they are the read's
-%% or the next read's.
-input_closed(Input, How, Acc) ->
-    close_input(Input),
-    still_arrived(Input, How, Acc).
-
-still_arrived(Input, How, Acc) ->
-    receive
-        {Input, {data, Bytes}} -> still_arrived(Input, How, <<Acc/binary, Bytes/binary>>);
-        {Input, eof} -> {How, Acc, true}
-    after 0 ->
-        {How, Acc, false}
-    end.
-
-close_input(Input) when is_port(Input) ->
-    erlang:unlink(Input),
-    try erlang:port_close(Input) catch error:badarg -> true end,
-    flush_exit(Input);
-close_input(Input) ->
-    erlang:unlink(Input),
-    exit(Input, kill),
-    flush_exit(Input).
-
-flush_exit(Input) ->
-    receive {'EXIT', Input, _} -> ok after 0 -> ok end.
-
-%% The host's standard input, a port on its descriptor. `bin/ern` starts
-%% the host with -noinput, so that the descriptor is the runtime's alone.
-%% Report §12.1: on a directory or a descriptor open for writing alone the
-%% host's port sends nothing, and a read waits without end
-%% (docs/otp_bugs.md, 39).
-open_input() ->
-    erlang:open_port({fd, 0, 1}, [in, binary, eof, stream]).
-
-%% A test's input: Next is called once for each opening and answers what
-%% arrives then, characters, bytes as they are, eof, or {error, Error}.
-fed(Next) ->
-    fun() ->
-        Owner = erlang:self(),
-        erlang:spawn_link(fun() -> Owner ! {erlang:self(), fed_message(Next())} end)
-    end.
-
-fed_message(eof) -> eof;
-fed_message({error, Error}) -> {error, Error};
-fed_message(Bytes) when is_binary(Bytes) -> {data, Bytes};
-fed_message(Chars) -> {data, unicode:characters_to_binary(Chars)}.
-
-%% Clock's messages, clock.ern's (report Appendix E.15): AlarmAfter(ms,
-%% address, reply), AlarmAt(time, address, reply) and Cancel(alarm,
-%% reply); `now` reads the host's clock without them, and a test's `time`
-%% moves the alarms alone. Alarms are delivered through the clock itself,
-%% so each is counted as a source while it is pending (report §8.6). The
-%% clock holds each pending alarm by the reference it answered for it, the
-%% alarm, with its timer, its moment, where it goes and the process behind
-%% that; each timer's alarm, since a timer is set again before its moment
-%% and the alarm keeps its reference; each process's alarms, so that a
-%% restart of that process cancels its own and reads no other's (report
-%% §6.9); and its monitor of each process it holds an alarm of, one for
-%% each, so that the end of that process forgets its alarms too
-%% (alarms_canceled/2).
-%%
-%% An alarm after milliseconds is held by its deadline on the monotonic
-%% clock, `{monotonic, Deadline}`, which a clock that is set does not move;
-%% one at a time by the time, `{time, Time}`, which the host's clock is read
-%% against. The host's timers count monotonic time, so the clock asks the
-%% host to be told of each change of its time offset, and sets every alarm
-%% at a time again then. `read_time` reads the host's clock, or a test's.
--record(clock, {alarms = #{}, timers = #{}, by_recipient = #{}, monitor_refs = #{}, read_time}).
-
-%% Report §6.5, E.15: the clock holds each alarm's delivery, a process of
-%% its own linked to it (fired/2), and traps their exits, as the reaper
-%% does its own (reaper/1).
-clock(ReadTime) ->
-    erlang:process_flag(trap_exit, true),
-    %% Report §10: its mailbox kept off its heap, so that no collection of the
-    %% heap copies a burst of the alarms' messages that wait in it (the log's
-    %% *The Rows That Grew*).
-    erlang:process_flag(message_queue_data, off_heap),
-    _ = erlang:monitor(time_offset, clock_service),
-    clock_loop(#clock{read_time = ReadTime}).
-
-clock_loop(Clock) ->
-    receive
-        {'AlarmAfter', Ms, Address, Reply} ->
-            clock_loop(alarm({monotonic, deadline(Ms)}, Address, Reply, Clock));
-        {'AlarmAt', At, Address, Reply} ->
-            clock_loop(alarm({time, At}, Address, Reply, Clock));
-        {'Cancel', Alarm, Reply} ->
-            clock_loop(canceled(Alarm, Reply, Clock));
-        {timeout, Timer, deadline} ->
-            clock_loop(fired(Timer, Clock));
-        {'CHANGE', _, time_offset, clock_service, _} ->
-            clock_loop(set_again(Clock));
-        {new_run, Pid, Ref} ->
-            Clock1 = alarms_canceled(Pid, Clock),
-            Pid ! {Ref, fresh},
-            clock_loop(Clock1);
-        {'DOWN', _MonitorRef, process, Pid, _} ->
-            clock_loop(alarms_canceled(Pid, Clock));
-        {'EXIT', Pid, ExitReason} ->
-            _ = undelivered(Pid, ExitReason),
-            clock_loop(Clock)
-    end.
-
-%% An alarm, answered once it is counted, so that the caller goes on
-%% waiting only on what is counted (report §8.6), with the reference that
-%% names it to a cancel (Appendix E.15).
-alarm(Moment, Address, Reply, Clock) ->
-    source_begin(),
-    Alarm = erlang:make_ref(),
-    Armed = armed(Alarm, Moment, Address, Clock),
-    answer(Reply, Alarm),
-    Armed.
-
-%% Appendix E.15: a cancel, asked by any process of the node: an alarm the
-%% clock still holds, which has neither fired nor ended, is forgotten with
-%% its timer and its source, and the cancel answered true; any other is
-%% left as it is and the cancel answered false, a timer stopped too late
-%% firing as one forgotten does (fired/2).
-canceled(Alarm, Reply, #clock{alarms = Alarms} = Clock) ->
-    case Alarms of
-        #{Alarm := {Timer, _, _, Recipient}} ->
-            erlang:cancel_timer(Timer),
-            source_end(),
-            Canceled = without_alarm(Alarm, Recipient, Clock),
-            answer(Reply, true),
-            Canceled;
-        #{} ->
-            answer(Reply, false),
-            Clock
-    end.
-
-%% A timer that fired: its alarm delivered once its moment has come, and
-%% set again before; one a restart or a cancel ended as it fired, or a
-%% change of the clock set again, is gone.
-%% Report §6.5, E.15: the alarm's address may be an address seen through a
-%% function, and it is sent the time it fired, from a process of its own,
-%% so that a function that does not finish holds up no other alarm; the
-%% alarm is a source until it is delivered.
-fired(Timer, #clock{alarms = Alarms, timers = Timers, read_time = ReadTime} = Clock) ->
-    case Timers of
-        #{Timer := Alarm} ->
-            #{Alarm := {Timer, Moment, Address, Recipient}} = Alarms,
-            case wait(Moment, ReadTime) of
-                0 ->
-                    Now = ReadTime(),
-                    counted_link(Address, fun() -> deliver(Address, Now) end),
-                    source_end(),
-                    without_alarm(Alarm, Recipient, Clock);
-                _ ->
-                    timed_alarm(Alarm, Moment, Address, Recipient,
-                                Clock#clock{timers = maps:remove(Timer, Timers)})
-            end;
-        #{} ->
-            Clock
-    end.
-
-%% Appendix E.15: the host's clock was set. An alarm at a time is set again
-%% against the clock as it now reads: one whose time has come fires at
-%% once, and one whose time is further off waits the longer.
-set_again(#clock{alarms = Alarms} = Clock) ->
-    maps:fold(fun(Alarm, {Timer, {time, _} = Moment, Address, Recipient},
-                  #clock{timers = Timers} = Acc) ->
-                      erlang:cancel_timer(Timer),
-                      timed_alarm(Alarm, Moment, Address, Recipient,
-                                  Acc#clock{timers = maps:remove(Timer, Timers)});
-                 (_Alarm, {_, {monotonic, _}, _, _}, Acc) ->
-                      Acc
-              end, Clock, Alarms).
-
-%% Report §6.9: a restart cancels the process's alarms, and those on their
-%% way to it. Report §8.6, Appendix E.15: so does its end, which the
-%% clock's monitor of it tells, since an alarm that fires after its process
-%% has ended delivers nothing, so that none is a source the deadlock count
-%% waits on.
-alarms_canceled(Pid, #clock{alarms = Alarms, timers = Timers, by_recipient = ByRecipient,
-                            monitor_refs = MonitorRefs} = Clock) ->
-    {Own, ByRecipient1} = case maps:take(Pid, ByRecipient) of
-                              {OwnSet, Others} -> {maps:keys(OwnSet), Others};
-                              error -> {[], ByRecipient}
-                          end,
-    OwnTimers = [Timer || Alarm <- Own, #{Alarm := {Timer, _, _, _}} <- [Alarms]],
-    lists:foreach(fun(Timer) -> erlang:cancel_timer(Timer), source_end() end, OwnTimers),
-    abandoned(Pid),
-    Clock#clock{alarms = maps:without(Own, Alarms), timers = maps:without(OwnTimers, Timers),
-                by_recipient = ByRecipient1, monitor_refs = without_monitor(Pid, MonitorRefs)}.
-
-%% A new alarm held, the process it goes to monitored from its first.
-armed(Alarm, Moment, Address, #clock{by_recipient = ByRecipient,
-                                     monitor_refs = MonitorRefs} = Clock) ->
-    Recipient = process_of(Address),
-    MonitorRefs1 = case MonitorRefs of
-                       #{Recipient := _} -> MonitorRefs;
-                       #{} -> MonitorRefs#{Recipient => erlang:monitor(process, Recipient)}
-                   end,
-    timed_alarm(Alarm, Moment, Address, Recipient,
-                Clock#clock{by_recipient = added(Recipient, Alarm, ByRecipient),
-                            monitor_refs = MonitorRefs1}).
-
-%% Appendix E.0 rule 8: a time has no upper bound, and the host's timers
-%% have one, so an alarm's timer is set for the next wait towards its
-%% moment, and set again until the moment has come.
-timed_alarm(Alarm, Moment, Address, Recipient,
-            #clock{alarms = Alarms, timers = Timers, read_time = ReadTime} = Clock) ->
-    Timer = erlang:start_timer(wait(Moment, ReadTime), erlang:self(), deadline),
-    Clock#clock{alarms = Alarms#{Alarm => {Timer, Moment, Address, Recipient}},
-                timers = Timers#{Timer => Alarm}}.
-
-%% An alarm forgotten with its timer, and the monitor of its process with
-%% its last.
-without_alarm(Alarm, Recipient, #clock{alarms = Alarms, timers = Timers,
-                                       by_recipient = ByRecipient,
-                                       monitor_refs = MonitorRefs} = Clock) ->
-    {{Timer, _, _, _}, Alarms1} = maps:take(Alarm, Alarms),
-    ByRecipient1 = forgotten(Recipient, Alarm, ByRecipient),
-    MonitorRefs1 = case ByRecipient1 of
-                       #{Recipient := _} -> MonitorRefs;
-                       #{} -> without_monitor(Recipient, MonitorRefs)
-                   end,
-    Clock#clock{alarms = Alarms1, timers = maps:remove(Timer, Timers),
-                by_recipient = ByRecipient1, monitor_refs = MonitorRefs1}.
-
-%% The clock's monitor of Pid gone, and a DOWN it sent with it.
-without_monitor(Pid, MonitorRefs) ->
-    case maps:take(Pid, MonitorRefs) of
-        {MonitorRef, MonitorRefs1} ->
-            erlang:demonitor(MonitorRef, [flush]),
-            MonitorRefs1;
-        error ->
-            MonitorRefs
-    end.
-
-%% The next wait towards an alarm's moment, at most ?SLICE; 0 once it has
-%% come.
-wait({monotonic, Deadline}, _Time) -> remaining(Deadline);
-wait({time, At}, ReadTime) -> min(?SLICE, max(0, At - ReadTime())).
 
 %%
 %% Report §8.1, §8.6: the runner
@@ -5762,11 +4931,12 @@ wait({time, At}, ReadTime) -> min(?SLICE, max(0, At - ReadTime())).
 %% fun((binary()) -> any()), or {fd, N} to write to the file descriptor
 %% through a port, which learns when the stream has gone (§12.1). stdin =>
 %% fun(() -> eof | {error, term()} | unicode:chardata()), called for each
-%% read, and keys => the same for the terminal's keys, for tests (fed/1).
-%% flush => fun(() -> any()), the shell's, run once the end's wait is over
-%% and stdout and stderr have taken what was sent them, which writes what
-%% they passed on to its screen (passed_on/2, §8.6). Report §12.1: the
-%% standard streams carry bytes for the run, whatever the host's locale.
+%% read, and keys => the same for the terminal's keys, for tests
+%% (ern_stdin:fed/1). flush => fun(() -> any()), the shell's, run once the
+%% end's wait is over and stdout and stderr have taken what was sent them,
+%% which writes what they passed on to its screen (passed_on/2, §8.6).
+%% Report §12.1: the standard streams carry bytes for the run, whatever the
+%% host's locale.
 %%
 %% ended => fun((non_neg_integer()) -> any()), called once the program's end
 %% has ended its processes, with how many it ended (§8.6, §11.2).
@@ -6291,18 +5461,18 @@ launched(Options) ->
 started_system(Options) ->
     Stdout = maps:get(stdout, Options, fun(Bytes) -> file:write(standard_io, Bytes) end),
     Stderr = maps:get(stderr, Options, fun(Bytes) -> file:write(standard_error, Bytes) end),
-    OpenStdin = input(stdin, Options),
-    OpenKeys = input(keys, Options),
+    OpenStdin = ern_stdin:input(stdin, Options),
+    OpenKeys = ern_stdin:input(keys, Options),
     KeysCome = maps:is_key(keys, Options) orelse ern_tty:is_terminal(stdin),
     ReadTime = maps:get(time, Options, fun() -> erlang:system_time(millisecond) end),
-    System = [{stdout, erlang:spawn(fun() -> stream(Stdout, stdout) end)},
-              {stderr, erlang:spawn(fun() -> stream(Stderr, stderr) end)},
-              {stdin, erlang:spawn(fun() -> stdin_loop(OpenStdin) end)},
+    System = [{stdout, erlang:spawn(fun() -> ern_streams:loop(Stdout, stdout) end)},
+              {stderr, erlang:spawn(fun() -> ern_streams:loop(Stderr, stderr) end)},
+              {stdin, erlang:spawn(fun() -> ern_stdin:loop(OpenStdin) end)},
               {fs, erlang:spawn(fun ern_fs:loop/0)},
               {terminal, erlang:spawn(fun() -> ern_tty:loop(OpenKeys, KeysCome) end)},
               {tcp, erlang:spawn(fun ern_tcp:loop/0)},
               {os, erlang:spawn(fun ern_os:loop/0)},
-              {clock, erlang:spawn(fun() -> clock(ReadTime) end)}],
+              {clock, erlang:spawn(fun() -> ern_clock:loop(ReadTime) end)}],
     lists:foreach(fun({Name, Pid}) -> persistent_term:put({?MODULE, Name}, Pid) end, System),
     true = ets:update_element(?LAUNCH, launch,
                               {#launch.stderr, proplists:get_value(stderr, System)}),
@@ -6430,12 +5600,6 @@ refused(Text) ->
     entered_foreign(),
     receive after infinity -> ok end.
 
-input(Key, Options) ->
-    case maps:find(Key, Options) of
-        {ok, Next} -> fed(Next);
-        error -> fun open_input/0
-    end.
-
 %% Report §12.1: standard output and standard error are written as the
 %% bytes a program sends, UTF-8 text among them, so the host's streams take
 %% bytes as they are while the program's streams run, from their start
@@ -6542,13 +5706,15 @@ ended_at_once() ->
 
 %% Report §12.1, §8.6: a stream of the job's own that can no longer be
 %% written, which ern_out finds, ends the run in progress as the run's own
-%% stream that has gone ends it (stream/2); none when no run is in progress.
+%% stream that has gone ends it (ern_streams:loop/2); none when no run is in
+%% progress.
 -spec stream_gone(stdout | stderr) -> ok | none.
 stream_gone(Stream) ->
     told_runner(gone, Stream).
 
 %% The runner of the run in progress sent {Tag, Launch, What}, ok, or none
 %% where no run is in progress.
+-spec told_runner(fault | gone | signal, term()) -> ok | none.
 told_runner(Tag, What) ->
     case ets_lookup(?LAUNCH, launch) of
         [#launch{runner = Runner, tag = Launch}] ->
@@ -7261,8 +6427,9 @@ spawn_order(Pid) ->
     end.
 
 %% Report Appendix E.24, §6.9: Begun is the run's start, after which a
-%% capture begun and a resource opened are the run's own (captures_ended/1,
-%% opened_since/1); a restart takes the next run's (fresh_run/2).
+%% capture begun and a resource opened are the run's own
+%% (ern_streams:captures_ended/1, opened_since/1); a restart takes the next
+%% run's (fresh_run/2).
 restarts(F, Allowed, Times, Level) ->
     restarts(F, Allowed, Times, Level, erlang:unique_integer([monotonic])).
 
@@ -7304,10 +6471,10 @@ restarts(F, Allowed, Times, Level, Begun) ->
     end.
 
 %% Report §6.9: a restart begins a new run with no value of the old, and
-%% answers the new run's start, taken first. The captures and the tracers
-%% of Test.reaches the run began after Begun end first, as at the
-%% process's end (captures_ended/1, tracers_ended/1, Appendix E.24), and
-%% then what the run opened (opened_ended/1).
+%% answers the new run's start, taken first. The captures and the tracers of
+%% Test.reaches the run began after Begun end first, as at the process's end
+%% (ern_streams:captures_ended/1, tracers_ended/1, Appendix E.24), and then
+%% what the run opened (opened_ended/1).
 %%
 %% What the process asked the runtime for is canceled, with what is on its
 %% way to it: its alarms by the clock and its keys by the terminal, each
@@ -7338,7 +6505,7 @@ fresh_run(Begun, Level) ->
     %% source until it ends
     entered_foreign(),
     try
-        captures_ended(Begun),
+        ern_streams:captures_ended(Begun),
         tracers_ended(Begun),
         opened_ended(Begun),
         new_run_told([system_process(clock), system_process(terminal)] ++ gateways()),
@@ -7587,7 +6754,7 @@ end_program(Reaper, System, Encodings) ->
                      length(Rows)
              end,
     erlang:demonitor(MonitorRef, [flush]),
-    wait_for_collectors(),
+    ern_streams:wait_for_collectors(),
     Gone = [Name || Name <- [stdout, stderr],
                     sink_flushed(proplists:get_value(Name, System)) =:= gone],
     %% report §12.1, §12.5, §11.2: the program's output written, and the
@@ -7618,21 +6785,7 @@ end_program(Reaper, System, Encodings) ->
     lists:foreach(fun ets:delete/1, tables()),
     {Gone, Living}.
 
-%% Report Appendix E.24, §8.6: each collector that has not ended told that
-%% the run ends, and waited for. It writes back what it took, as at its
-%% caller's end, through the streams, which run until the end stops them
-%% (collect/3). Its caller may outlive the run's processes: a process kept
-%% for an adapted address a peer sends to runs the address's function,
-%% its target's end does not end it, and it ends only as the reaper is
-%% stopped, after the streams (kept/1).
-wait_for_collectors() ->
-    lists:foreach(fun({Collector}) ->
-                      MonitorRef = erlang:monitor(process, Collector),
-                      Collector ! ending,
-                      receive {'DOWN', MonitorRef, process, _, _} -> ok end
-                  end, ets:tab2list(?COLLECTORS)).
-
-%% A sink's pending output written, or the stream gone (stream/2).
+%% A sink's pending output written, or the stream gone (ern_streams:loop/2).
 sink_flushed(Sink) ->
     Ref = make_ref(),
     MonitorRef = erlang:monitor(process, Sink),
@@ -8015,7 +7168,7 @@ let_go(Timer) ->
     erlang:cancel_timer(Timer, [{async, true}, {info, false}]).
 
 %% A stream stopped after what was sent it before the stop, which it has
-%% written or, where its stream has gone, dropped (stream/2): a write it
+%% written or, where its stream has gone, dropped (ern_streams:loop/2): a write it
 %% takes it answers, and one that comes after the stop finds it ended.
 stopped_in_order(Pid) ->
     MonitorRef = erlang:monitor(process, Pid),

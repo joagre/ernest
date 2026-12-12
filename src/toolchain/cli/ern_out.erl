@@ -126,7 +126,7 @@ finished(Device) ->
 %% bytes_out/0), which it needs no setting to write. Its port is busy while
 %% it holds a byte it has not written, its limits one byte, and the host
 %% holds a writer to a busy port until it is not, as the runtime's stream's
-%% port (ern_rt:stream/2).
+%% port (ern_streams:loop/2).
 device(Stream) ->
     Fd = case Stream of
              stdout -> 1;

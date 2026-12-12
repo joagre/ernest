@@ -349,7 +349,7 @@ program_lives_in_each_run_test() ->
                Self ! {live, ern_rt:is_program_live()},
                EntryProcess = erlang:self(),
                _ = ern_rt:spawn(fun() ->
-                                    _ = ern_rt:capture_writes(),
+                                    _ = ern_streams:capture_writes(),
                                     _ = ern_rt:call_forever(ern_rt:system_process(stdout), Write),
                                     EntryProcess ! written,
                                     receive after infinity -> ok end

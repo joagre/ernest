@@ -6,9 +6,9 @@
 %% beside it: an end reads the monitors of the process that ended, and a
 %% caller's end its own, each by its key (ern_rt's monitored/6, down/3); a
 %% delivery is noted by its recipient (counted_link/2); and the clock
-%% forgets an alarm that fired by its timer alone (fired/2). The reaper's
-%% and the clock's bookkeeping once grew with the burst (the log's *The Rows
-%% That Grew*), and nothing had measured a burst against its size.
+%% forgets an alarm that fired by its timer alone (ern_clock's fired/2). The
+%% reaper's and the clock's bookkeeping once grew with the burst (the log's
+%% *The Rows That Grew*), and nothing had measured a burst against its size.
 %%
 %% Measured, in burst.txt, each of four bursts at three sizes, in
 %% nanoseconds an element, beside the smallest size's as a ratio, so that a
@@ -45,7 +45,7 @@
 %% A spawn site, as the compiler supplies one (report §6.9).
 -define(SITE, <<"Burst.costs:1">>).
 %% The farthest the clock arms a host's timer for at once, in milliseconds
-%% (ern_rt's SLICE): the alarms are at this time while the clock reads 0,
+%% (ern_rt.hrl's SLICE): the alarms are at this time while the clock reads 0,
 %% so that no timer of theirs fires before the clock is set to it.
 -define(FARTHEST, 16#FFFFFFFF).
 
