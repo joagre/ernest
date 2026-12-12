@@ -1,11 +1,11 @@
 %% The library over the host's `re` (report Appendix G.13), from the Erlang
-%% side, where the host's own functions stand beside it: `replace`, and
-%% `split` by a pattern without a group, held to the host's `re:replace`
-%% and `re:split` on texts and patterns drawn at random, since the library
-%% writes its own two over its matches; and the group count the library
-%% reads from the compiled pattern held to the host's own count, which the
-%% host's page does not promise the pattern's tuple carries. libs/regex's
-%% own cases hold the rest of the section.
+%% side, where the host's own functions stand beside it: `replace`,
+%% `replaceWith`, and `split` by a pattern without a group, held to the
+%% host's `re:replace` and `re:split` on texts and patterns drawn at random,
+%% since the library writes its own three over its matches; and the group
+%% count the library reads from the compiled pattern held to the host's own
+%% count, which the host's page does not promise the pattern's tuple
+%% carries. libs/regex's own cases hold the rest of the section.
 %%
 %% The draws come from a seed of their own, fresh each run and named in a
 %% failure; ERN_SEED draws the same cases again.
@@ -47,16 +47,30 @@ library_count(Find, Text, Subject) ->
     {'Some', {'Match', _, Groups}} = Find(Subject, compiled(Text)),
     length(Groups).
 
-%% report Appendix G.13: `replace` writes what the function answers for
-%% each match in place of the match, as the host's `re:replace` does with a
-%% function of the match, on patterns with groups and without
+%% report Appendix G.13: `replace` writes its text as it stands in place of
+%% each match, as the host's `re:replace` writes a function's answer, where
+%% the host's template would read `&`, `\1` and `$1`, on patterns with
+%% groups and without
 replace_against_host_test_() ->
     {timeout, 60, fun() -> drawn(fun replaced_as_host/1, pieces() ++ group_pieces()) end}.
 
 replaced_as_host({Text, Pattern}) ->
     Compiled = compiled(Pattern),
-    Library = ((regex())(replace))(Text, Compiled,
-                                    fun({'Match', Found, _}) -> <<"<", Found/binary, ">">> end),
+    New = <<"<&\\1$1>">>,
+    Library = ((regex())(replace))(Text, Compiled, New),
+    Host = re:replace(Text, Compiled, fun(_, _) -> New end, [global, {return, binary}]),
+    Library =:= Host.
+
+%% report Appendix G.13: `replaceWith` writes what the function answers for
+%% each match in place of the match, as the host's `re:replace` does with a
+%% function of the match, on patterns with groups and without
+replace_with_against_host_test_() ->
+    {timeout, 60, fun() -> drawn(fun replaced_with_as_host/1, pieces() ++ group_pieces()) end}.
+
+replaced_with_as_host({Text, Pattern}) ->
+    Compiled = compiled(Pattern),
+    Library = ((regex())(replaceWith))(Text, Compiled,
+                                        fun({'Match', Found, _}) -> <<"<", Found/binary, ">">> end),
     Host = re:replace(Text, Compiled, fun(Whole, _) -> [<<"<">>, Whole, <<">">>] end,
                       [global, {return, binary}]),
     Library =:= Host.

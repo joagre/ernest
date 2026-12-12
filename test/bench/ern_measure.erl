@@ -1569,8 +1569,9 @@ uri_scenarios() ->
 %% holds seven of its matches, since a pattern is drawn from no type, each
 %% function beside the host's `re` doing the same work: the compile, a
 %% match anywhere with nothing captured, the first match and every match
-%% as binaries, every match replaced by a function of it, and the parts
-%% between the matches. The pattern is compiled once, a value no process
+%% as binaries, every match replaced by a text, `#`, which the host's
+%% template writes as it stands, and by a function of the match, and the
+%% parts between the matches. The pattern is compiled once, a value no process
 %% owns.
 regex_scenarios() ->
     Regex = ern_named:functions('ern@regex'),
@@ -1579,6 +1580,7 @@ regex_scenarios() ->
     RegexFind = Regex(find),
     RegexFindAll = Regex(findAll),
     RegexReplace = Regex(replace),
+    RegexReplaceWith = Regex(replaceWith),
     RegexSplit = Regex(split),
     Source = <<"(\\d+)-(\\d+)">>,
     {ok, Pattern} = re:compile(Source, [unicode]),
@@ -1595,7 +1597,10 @@ regex_scenarios() ->
       {fun() -> RegexFindAll(Text, Pattern) end,
        fun() -> re:run(Text, Pattern, [global, {capture, all, binary}]) end}},
      {<<"Regex.replace">>,
-      {fun() -> RegexReplace(Text, Pattern, fun(_) -> <<"#">> end) end,
+      {fun() -> RegexReplace(Text, Pattern, <<"#">>) end,
+       fun() -> re:replace(Text, Pattern, <<"#">>, [global, {return, binary}]) end}},
+     {<<"Regex.replaceWith">>,
+      {fun() -> RegexReplaceWith(Text, Pattern, fun(_) -> <<"#">> end) end,
        fun() ->
                re:replace(Text, Pattern, fun(_, _) -> <<"#">> end, [global, {return, binary}])
        end}},

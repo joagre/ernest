@@ -372,9 +372,9 @@ fn githubAnchors(texts : List(String)) : List(String) = {
 }
 
 fn slugBase(heading : String) : String =
-    Regex.replace(String.toLower(heading),
-                  unslugged,
-                  fn(found) = if found.text == " " then "-" else "")
+    Regex.replaceWith(String.toLower(heading),
+                      unslugged,
+                      fn(found) = if found.text == " " then "-" else "")
 
 // A character a GitHub anchor drops or writes `-` for: any but a letter, a
 // mark, a number, `_` and `-`, Unicode's categories L, M and N as `Char` has

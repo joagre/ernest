@@ -269,6 +269,32 @@ export fn findAll(text : String, pattern : Pattern) : List(Match) = {
 }
 
 /// `text` with every match of `pattern`, an empty one included, replaced by
+/// `new` as it stands: a `&`, a `\1` or a `$1` in it is that text.
+///
+/// ### Errors
+///
+/// Faults where the match passes the host's limit, and where a match or a
+/// group cuts a code point, as `find` does.
+///
+/// ### Examples
+///
+/// ```ernest
+/// let number = match Regex.compile(`\d+`) {
+///     Right(pattern) -> pattern
+///   | Left(error) -> fault(error.message)
+/// }
+///
+/// #(Regex.replace("call 555-0100", number, "#"), Regex.replace("call 555-0100", number, "<&>"))
+/// // => #("call #-#", "call <&>-<&>")
+/// ```
+///
+/// ### See also
+///
+/// `replaceWith`, for a replacement computed from each match.
+export fn replace(text : String, pattern : Pattern, new : String) : String =
+    replaceWith(text, pattern, fn(_) = new)
+
+/// `text` with every match of `pattern`, an empty one included, replaced by
 /// what `f` answers for it.
 ///
 /// `f` is called once for each match, in the text's order, and its answer
@@ -287,18 +313,24 @@ export fn findAll(text : String, pattern : Pattern) : List(Match) = {
 ///   | Left(error) -> fault(error.message)
 /// }
 ///
-/// Regex.replace("due 2026-11",
-///               date,
-///               fn(found) =
-///                   match found.groups {
-///                       [Some(year), Some(month)] -> "\{month}/\{year}"
-///                     | _ -> found.text
-///                   })
+/// Regex.replaceWith("due 2026-11",
+///                   date,
+///                   fn(found) =
+///                       match found.groups {
+///                           [Some(year), Some(month)] -> "\{month}/\{year}"
+///                         | _ -> found.text
+///                       })
 /// // => "due 11/2026"
 /// ```
-export fn replace(text : String,
-                  pattern : Pattern,
-                  f : (Match) -> String receiving e) : String receiving e = {
+///
+/// ### See also
+///
+/// `replace`, for one text written at every match.
+///
+/// since 0.14.0
+export fn replaceWith(text : String,
+                      pattern : Pattern,
+                      f : (Match) -> String receiving e) : String receiving e = {
     let #(matches, rest) = answered(every(text, pattern));
     List.foldLeft(matches, "", fn(acc, #(before, each)) = acc <> before <> f(each)) <> rest
 }
@@ -411,7 +443,7 @@ let insideGrapheme =
                   Test.equal(#(contains(text, letter),
                                find(text, letter),
                                find(text, written(`\x{301}`)),
-                               replace(text, letter, fn(_) = "a"),
+                               replace(text, letter, "a"),
                                String.contains(text, "e")),
                              #(true,
                                Some(Match(text = "e", groups = [])),
@@ -515,31 +547,44 @@ let emptyMatches =
                              #(List.repeat(Match(text = "", groups = []), 3), 3, 4, 5))
               })
 
+// report Appendix G.13: every match replaced by the text, an empty one
+// among them, a text with no match as it was, and the text written as it
+// stands, where the host's template would read `&`, `\1` and `$1`
+let replacedAsWritten =
+    Test.Case(name = "replace writes the text as it stands at every match",
+              run = fn() =
+                  Test.equal([replace("a1b22", written(`\d+`), "#"),
+                              replace("ab", written("x*"), "-"),
+                              replace("abc", written("x"), "-"),
+                              replace("ab", written("a"), `&\1$1`),
+                              replace("a1", written(`(\d)`), `<&\1$1>`)],
+                             ["a#b#", "-a-b-", "abc", `&\1$1b`, `a<&\1$1>`]))
+
 // report Appendix G.13: every match replaced, an empty one among them, the
 // answer written as it stands, where the host's template would read `&`
 // and `\1`
-let replaced =
-    Test.Case(name = "replace writes what the function answers for every match",
+let replacedWith =
+    Test.Case(name = "replaceWith writes what the function answers for every match",
               run = fn() =
-                  Test.equal([replace("a1b22", written(`\d+`), fn(found) = "<\{found.text}>"),
-                              replace("ab", written("x*"), fn(_) = "-"),
-                              replace("ab", written("a"), fn(_) = `&\1$1`),
-                              replace("abc", written("x"), fn(_) = "-"),
-                              replace("2026-11",
-                                      written(`(\d+)-(\d+)`),
-                                      fn(found) = match found.groups {
-                                          [Some(year), Some(month)] -> "\{month}/\{year}"
-                                        | _ -> "?"
-                                      })],
+                  Test.equal([replaceWith("a1b22", written(`\d+`), fn(found) = "<\{found.text}>"),
+                              replaceWith("ab", written("x*"), fn(_) = "-"),
+                              replaceWith("ab", written("a"), fn(_) = `&\1$1`),
+                              replaceWith("abc", written("x"), fn(_) = "-"),
+                              replaceWith("2026-11",
+                                          written(`(\d+)-(\d+)`),
+                                          fn(found) = match found.groups {
+                                              [Some(year), Some(month)] -> "\{month}/\{year}"
+                                            | _ -> "?"
+                                          })],
                              ["a<1>b<22>", "-a-b-", `&\1$1b`, "abc", "11/2026"]))
 
 // report Appendix G.13: the function called once for each match, in the
 // text's order, empty ones among them, which what it writes shows
-let replaceCalls =
-    Test.Case(name = "replace calls the function once for each match, in the text's order",
+let replaceWithCalls =
+    Test.Case(name = "replaceWith calls the function once for each match, in the text's order",
               run = fn() = {
                   let #(text, captured) =
-                      Test.capture(fn() = replace("ab1", written(`\d|x*`), fn(found) = {
+                      Test.capture(fn() = replaceWith("ab1", written(`\d|x*`), fn(found) = {
                           Io.print("[\{found.text}]");
                           "#"
                       }));
@@ -582,12 +627,14 @@ let limitFaults =
         Test.equal(#(Test.faults(fn() = contains(text, nested), cause),
                      Test.faults(fn() = find(text, nested), cause),
                      Test.faults(fn() = findAll(text, nested), cause),
-                     Test.faults(fn() = replace(text, nested, fn(_) = ""), cause),
+                     Test.faults(fn() = replace(text, nested, ""), cause),
+                     Test.faults(fn() = replaceWith(text, nested, fn(_) = ""), cause),
                      Test.faults(fn() = split(text, nested), cause),
                      Test.faults(fn() = find("ababababc", written("(*LIMIT_MATCH=10)(a|b)*c")),
                                  cause),
                      Test.faults(fn() = find("ababc", written("(*LIMIT_DEPTH=10)(a|b)*c")), cause)),
                    #(Test.Passed,
+                     Test.Passed,
                      Test.Passed,
                      Test.Passed,
                      Test.Passed,
@@ -606,12 +653,14 @@ let cutCharacter =
                   let cause = "the pattern matched part of a character";
                   Test.equal(#(Test.faults(fn() = find("\u{e9}", byte), cause),
                                Test.faults(fn() = findAll("\u{e9}", byte), cause),
-                               Test.faults(fn() = replace("\u{e9}", byte, fn(_) = ""), cause),
+                               Test.faults(fn() = replace("\u{e9}", byte, ""), cause),
+                               Test.faults(fn() = replaceWith("\u{e9}", byte, fn(_) = ""), cause),
                                Test.faults(fn() = split("\u{e9}", byte), cause),
                                Test.faults(fn() = find("\u{e9}", written(`(\C)\C`)), cause),
                                contains("\u{e9}", byte),
                                find("a", byte)),
                              #(Test.Passed,
+                               Test.Passed,
                                Test.Passed,
                                Test.Passed,
                                Test.Passed,

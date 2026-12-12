@@ -6,8 +6,8 @@
 %% would cut answer a group that took no part as an empty one. So the
 %% host's functions are called here, and the text is cut at the offsets,
 %% the groups as many as the compiled pattern counts. The grapheme a
-%% compile's error points at, the faults, `replace` and `split` are the
-%% library's Ernest.
+%% compile's error points at, the faults, `replace`, `replaceWith` and
+%% `split` are the library's Ernest.
 -module(ern_regex).
 
 -export([compile/1, has_match/2, first/2, every/2]).

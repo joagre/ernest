@@ -18,6 +18,8 @@ A fill's namespace that names nothing is refused where every field is given besi
 
 `Test.until` is gone, and a test that ran its check again until it passed waits on what the check means. `Test.reaches(processes, check, ms)` waits until the statuses of the processes pass `check`. `Test.ends(process, ms)` waits until the process has ended and each `Down` of its end has been placed, so a server asked after it has read the `Down`.
 
+`Regex.replace` takes the text it writes at every match, and `Regex.replace(text, pattern, fn(found) = ...)` is refused, `the argument does not fit Regex.replace: expected String, found (a) -> String`. Written `Regex.replaceWith`, the call builds as before.
+
 What changed:
 
 ### The language and the report
@@ -107,6 +109,7 @@ What changed:
 - A spawn or a compute that calls a foreign function whose module the peer's host refused to load answering `NotLoaded("the module p_other, which Main.other calls, is here and the host refused it")`, and the peer's line saying so, where both said the module is not here: §8.7, Appendix E.1.
 - `Test.reaches`, a wait until the statuses of processes pass a check, asked again only once the host stops running one of them, and `Test.ends`, a wait until a process has ended and each `Down` of its end has been placed, the caller `Calling` while either waits; `Test.until` gone: Appendix E.21, E.24, §12.9.
 - A socket that ends while the host holds its bytes sending them by at most two processes, which wait on the host: `close` answers as the host comes to hold none, where it answered at the socket's next look up to a second later, and over TLS the far end reads the record that ends the connection and the close straight after the last byte, where it read them at that look: Appendix E.18.
+- `Regex.replace(text, pattern, new)` writing `new` at every match as it stands, as `String.replace` writes its own, and the function of the match `Regex.replaceWith(text, pattern, f)`, where `replace` took the function: Appendix G.13.
 
 ### The guides
 
