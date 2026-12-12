@@ -168,14 +168,14 @@ Spin* and *Every Busy Loop Taken Up*).
   `make sentences`, a job of `tools/words.ern`, lists the sentences past 35 words, and
   `sentence_ceiling_test` in `make test-docs` holds the pages at 35.
 
-  One reader on the stronger model now reads the changed sentences beside the ones they
-  replaced, with what the meaning checks found, and proposes the few rules of `writing.md`
-  that the faults that recur show, each with its sentences.
+  One reader on the stronger model read the changed sentences beside the ones they replaced,
+  with what the meaning checks found, and `writing.md` took three rules from it (the log's
+  *The Writing Rules From the Rewrite, Decided*).
 
-  To decide with the user, with the session's recommendation, in this order: the rules that reader proposes; then whether the module pages, the `///`
-  blocks of the standard library and the libraries, are read the same way, and whether
-  `make sentences` and its test reach them (the log's *The Module Pages Join Item 266's
-  Decision*); then whether the report is.
+  To decide with the user, with the session's recommendation, in this order: whether the
+  module pages, the `///` blocks of the standard library and the libraries, are read the
+  same way, and whether `make sentences` and its test reach them (the log's *The Module
+  Pages Join Item 266's Decision*); then whether the report is.
 
 - **257. The largest modules read for where they divide** (the log's *Three More Items of
   Milestone 0.14.0*). `ern_typecheck.erl` is 10,709 lines, `ern_rt.erl` 7,352,

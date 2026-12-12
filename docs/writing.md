@@ -36,9 +36,15 @@ A sentence that belongs to another kind of document goes there, and a link point
   not "the taking of the lock by the shell".
 - **Old information comes first and new information last**, so that each sentence starts
   from the one before it.
-- **One idea to a sentence.** A sentence you write or rewrite is at most 35 words.
-- **Name the thing again rather than point back to it.** Avoid "the former", "the latter",
-  "the last two" and "that of".
+- **One idea to a sentence.** A sentence you write or rewrite is at most 35 words. A reason
+  and its result are one idea, and so are a condition and what it limits: cut a long
+  sentence elsewhere, or say the reason or the condition again in each part.
+- **A gloss alone is a definition.** A term explained in passing, or a list of examples,
+  reads as the whole truth once it stands in a sentence of its own: check it against the
+  section that owns it, or keep "such as".
+- **Name the thing again rather than point back to it**, by exactly what the pointer meant,
+  no wider and no narrower. A pronoun for the subject of the sentence before stays. Avoid
+  "the former", "the latter", "the last two" and "that of".
 - **One possessive to a phrase.** Write "the owner of the shell lock", not "the shell's
   lock's owner", and "a process of the operating system", not "one process of the
   operating system's".
