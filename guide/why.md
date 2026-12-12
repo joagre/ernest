@@ -46,7 +46,7 @@ match Peer.computeAnywhere(fn() = render(scene, row), 5000) {
 
 Nothing of the program was installed on the peer, and nothing names the peer. `scene` and `row`, which the function captured, cross with each call. The tour's chapter 7 runs such a compute three times between two bare nodes.
 
-A counter replaces its own code in an ordinary way, as any language with closures in messages writes the replacement. A message of the counter's type carries the new loop, and the process switches to that loop with a tail call, keeping its address and its state. The old loop keeps running wherever a process still runs it. The counter here does not run under `restarting`, since a process under `restarting` is back on its old loop at its next fault. The deployment guide's §6.3 says how such a service is moved. `countTwice`, a loop of the same type from the guide's §4.6, is sent as a value:
+A counter replaces its own code as any language with closures in messages does. A message of the counter's type carries the new loop, and the process switches to that loop with a tail call, keeping its address and its state. The old loop keeps running wherever a process still runs it. The counter here does not run under `restarting`, since a process under `restarting` is back on its old loop at its next fault. The deployment guide's §6.3 says how such a service is moved. `countTwice`, a loop of the same type from the guide's §4.6, is sent as a value:
 
 ```ernest-fragment
 type CounterMsg =
@@ -99,7 +99,7 @@ A version's name, `Counter$1`, is printed and cannot be written. The old version
 
 ### The mailbox in the function's type
 
-The counter's mailbox type, `CounterMsg`, is in the type of `count`, so a `send` of anything else to the counter's address is refused before the program runs. A `String` is refused with `the argument does not fit send: expected CounterMsg, found String`. `counter` is the program's counter, bound at the top of the module and started under `restarting`. So any module sends to it by name, and a fault in `count` starts the counter again with the address kept:
+The counter's mailbox type, `CounterMsg`, is in the type of `count`, so a `send` of anything else to the counter's address is refused before the program runs. A `String` is refused with `the argument does not fit send: expected CounterMsg, found String`. `counter`, the program's counter, is bound at the top of the module, so any module sends to it by name. It is started under `restarting`, so a fault in `count` starts it again with the address kept:
 
 ```ernest
 export type CounterMsg = Inc(Int) | Get(Reply(Int))
@@ -179,7 +179,7 @@ foreign fn systemTime() : Int =
     "erlang:system_time/0"
 ```
 
-Where foreign code meets the program the type is checked, not trusted. The runtime checks each answer against the declared type as it arrives. So `: String` in place of `: Int` would fault the caller at the first call, with `the return of foreign function erlang:system_time/0 does not match String: is 1795614508141772086`. The runtime checks three more kinds of value from foreign code the same way: a reply, a message sent to an address exposed to foreign code, and each argument passed to an Ernest function. A value that does not match is a fault at the crossing. The fault names the type, and for a return or an argument it also names the function (report §8.4).
+Where foreign code meets the program the type is checked, not trusted. The runtime checks each answer against the declared type as it arrives. Declared `: String` instead, `systemTime` would fault its caller at the first call, with `the return of foreign function erlang:system_time/0 does not match String: is 1795614508141772086`. The runtime checks three more kinds of value from foreign code the same way: a reply, a message sent to an address exposed to foreign code, and each argument passed to an Ernest function. A value that does not match is a fault at the crossing. The fault names the type, and for a return or an argument it also names the function (report §8.4).
 
 So a mailbox type holds for messages the host sends to an address the program gave the host. A wrong value from a library is a fault at the crossing, with a trace, not a crash later in code that trusted the value. A foreign function that delivers into the caller's own mailbox is trusted to deliver its declared type, and nothing checks what it delivers (the guide's §8.5). The standard library is the runtime's own and pays for no check. A check walks the value it checks, and its cost grows with the size of the value.
 
@@ -201,7 +201,7 @@ Every running Ernest program is a node. A node started from a configuration dire
 }
 ```
 
-`ern config` makes the directory, the node's private key and its certificate, and prints the public key, which is what another node lists. A service is a process that a node offers its peers under a name. A peer finds a service's address by that name and the hash of its message type. So two programs built apart agree on what passes between them, or the find answers `Io.OtherType`. `services`, empty here, lists each service a program looks up, with the peers that may offer it.
+`ern config` makes the directory, the node's private key and its certificate, and prints the public key, which is what another node lists. A service is a process that a node offers its peers under a name. A peer finds a service's address by that name and the hash of its message type, so two programs built apart agree on what passes between them, or the find answers `Io.OtherType`. `services`, empty here, lists each service a program looks up, with the peers that may offer it.
 
 A node keeps one connection to a peer, opened at the first operation towards the peer. A peer that closes is found lost at once. A peer that falls silent is found silent in 45 to 75 seconds, as the host's distribution finds a silence, and is found lost when the host closes the connection. The next operation towards the peer dials again. No setting shortens that window, and the deployment guide's §2.3 says what waits on a silent peer meanwhile. A node that only dials, a laptop behind a router, lists no `listen` (report Appendix C).
 
@@ -209,7 +209,7 @@ When a peer goes out of reach, whoever monitors a process on it receives the mon
 
 A listed peer is trusted whole. One that may spawn on a node may run anything on it, so the list of peers is the whole of the trust.
 
-The same trust gives the operator access to a node. `ern shell --config-dir ops --attach foo` runs a shell whose every input runs on `foo`. At the prompt the processes of `foo` are listed and their faults are said, and its modules are loaded and reloaded. A binding made at the prompt lives on the node while its name is in scope. The operator's machine keeps only the terminal and the files. The shell is a node of its own, which `foo` lists under the shell's key. So attaching is a connection like any other, and nothing is installed on `foo` first. `:quit` leaves `foo` running. The deployment guide's §5 looks into a node this way. The tour's chapter 8 moves a fix from a prompt on a node that was started with none of the program's code.
+The same trust gives the operator access to a node. `ern shell --config-dir ops --attach foo` runs a shell whose every input runs on `foo`. At the prompt the operator lists the processes of `foo`, reads their faults, and loads and reloads its modules. A binding made at the prompt lives on the node while its name is in scope. The operator's machine keeps only the terminal and the files. The shell is a node of its own, which `foo` lists under the shell's key, so attaching is a connection like any other and nothing is installed on `foo` first. `:quit` leaves `foo` running. The deployment guide's §5 looks into a node this way. The tour's chapter 8 moves a fix from a prompt on a node that was started with none of the program's code.
 
 ### A deadlock of the whole program is found
 
@@ -338,7 +338,7 @@ $ ern run main.erc
 
 `Stack.Stack([])` in `main.ern` is refused, so a caller holds a stack through `empty`, `push` and `size` alone. The list inside can become anything, and no caller knows.
 
-A *requirement* names the operations a generic function needs of its type: a type's `compare`, `negate`, one of the six operators `+`, `-`, `*`, `/`, `%` and `<>`, or `show`. A requirement names several with commas between them. `sorted` needs a `compare` of `a`, the type of the list's elements, since `List.sort` needs one. Written over `List(Int)` it would sort integers alone. When `sorted` is written with `needs`, the caller writes nothing more, and the compiler finds the `compare` declared under the name of the element type.
+A *requirement* names the operations a generic function needs of its type: a type's `compare`, `negate`, one of the six operators `+`, `-`, `*`, `/`, `%` and `<>`, or `show`. One `needs` names several, separated by commas. `sorted` needs a `compare` of `a`, the type of the list's elements, since `List.sort` needs one. Written over `List(Int)` it would sort integers alone. When `sorted` is written with `needs`, the caller writes nothing more, and the compiler finds the `compare` declared under the name of the element type.
 
 ```ernest
 fn sorted(list : List(a)) : List(a) needs a.compare =
