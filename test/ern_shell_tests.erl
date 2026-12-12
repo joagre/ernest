@@ -5644,8 +5644,8 @@ ansi_form(Dir) ->
 %% refusal of one that hides a library's being the job's and no part of the
 %% compile. The sources are removed.
 forms(Dir, Files) ->
-    SourceRoot = ern_build:absolute(Dir),
-    Sources = [ern_build:absolute(filename:join(Dir, File)) || File <- Files],
+    SourceRoot = ern_job:absolute(Dir),
+    Sources = [ern_job:absolute(filename:join(Dir, File)) || File <- Files],
     Order = ern_build:compile_order([ern_build:module_of(Source, SourceRoot) || Source <- Sources],
                                     SourceRoot, ern_build:load_path_of([SourceRoot])),
     {[], Beams} = ern_build:compiled_in_order(Order, SourceRoot, SourceRoot),
@@ -6578,7 +6578,7 @@ held_another() ->
     Misplaced = held_another_on(Dir),
     {0, Output} = line_session(" --load-path " ++ Dir ++ "/lp",
                                ":load Geo.Shape\n:browse Geo.Shape\n"),
-    Refusal = list_to_binary(ern_build:shown(Misplaced) ++ " holds Extra.Thing, not Geo.Shape;"
+    Refusal = list_to_binary(ern_job:shown(Misplaced) ++ " holds Extra.Thing, not Geo.Shape;"
                              " remove it, and build Geo.Shape from its source root\n"),
     has(Output, <<"> ", Refusal/binary>>),
     lacks(Output, <<"double">>).
@@ -8638,9 +8638,9 @@ scratch_name(Prefix) ->
 
 %% Report §11.2, §11.5: a file under Dir as the shell names it, from the
 %% working directory, which a session started here shares with the test,
-%% or by its absolute path where it lies outside it (ern_build:shown/1).
+%% or by its absolute path where it lies outside it (ern_job:shown/1).
 shown(Dir, File) ->
-    unicode:characters_to_binary(ern_build:shown(filename:join(Dir, File))).
+    unicode:characters_to_binary(ern_job:shown(filename:join(Dir, File))).
 
 %% report §11.2: `:load` of a module the session has loaded is refused and
 %% names `:reload`, which is what compiles a loaded module again; a process

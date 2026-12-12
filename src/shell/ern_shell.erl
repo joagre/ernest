@@ -508,12 +508,12 @@ first_modules() ->
 %% input is checked against the code the node runs. The standard library's
 %% units, which the prelude's environment holds, are not among them.
 load_path_interfaces(LoadPath) ->
-    Roots = [filename:join(ern_build:absolute(Root), "") ++ "/"
+    Roots = [filename:join(ern_job:absolute(Root), "") ++ "/"
              || Root <- ern_build:directories(LoadPath)],
     lists:sort([{Interface, Hash}
                 || {Unit, #{interface := Interface, source_hash := Hash}} <- ern_code:chunks(),
                    File <- [code:which(Unit)], is_list(File),
-                   lists:any(fun(Root) -> lists:prefix(Root, ern_build:absolute(File)) end,
+                   lists:any(fun(Root) -> lists:prefix(Root, ern_job:absolute(File)) end,
                              Roots)]).
 
 %% Report §11.2: the session with the node's modules as they stand, which
@@ -686,7 +686,7 @@ config_startup() ->
     case persistent_term:get({?MODULE, loaded}, #loaded{}) of
         #loaded{config_startup = none} -> 'None';
         #loaded{config_startup = File} ->
-            {'Some', unicode:characters_to_binary(ern_build:shown(File))}
+            {'Some', unicode:characters_to_binary(ern_job:shown(File))}
     end.
 
 %% Report §11.2: the source root the runner gave the shell, `--source-root`
@@ -695,7 +695,7 @@ config_startup() ->
 -spec given_source_root() -> binary().
 given_source_root() ->
     #loaded{source_root = SourceRoot} = persistent_term:get({?MODULE, loaded}, #loaded{}),
-    unicode:characters_to_binary(ern_build:absolute(SourceRoot)).
+    unicode:characters_to_binary(ern_job:absolute(SourceRoot)).
 
 %% Report §11.2: the listed peer `--attach` names, which the local half
 %% attaches its shell to, or none for a plain shell.
@@ -725,12 +725,12 @@ is_same_file(First, Second) ->
     end.
 
 %% Report §11.7, §12.5: a path as a help writes it into a command, as
-%% every job writes one (ern_build:command_word/1), for the shell's help
+%% every job writes one (ern_job:command_word/1), for the shell's help
 %% that mends a startup file's mode, or none where it holds a character
 %% the job escapes.
 -spec command_word(binary()) -> ern_rt:optional(binary()).
 command_word(Path) ->
-    case ern_build:command_word(Path) of
+    case ern_job:command_word(Path) of
         none -> 'None';
         Word -> {'Some', unicode:characters_to_binary(Word)}
     end.
@@ -1308,12 +1308,12 @@ generalized(Binds, _Typed, _Env) ->
 %% Report §11.2 *Faults*: the name and the line offset a spawn site in the
 %% input is written with: the session's namespace as it prints and the
 %% file the input's diagnostics name, `$Session2.input 3` or the startup
-%% file's as they write it (ern_build:path_text/1), and the lines as they
+%% file's as they write it (ern_job:path_text/1), and the lines as they
 %% count them.
 site(Session, {typed, Name}) ->
     {site_name(Session, Name), 0};
 site(Session, #startup_input{file = File, line = Line}) ->
-    {site_name(Session, ern_build:path_text(unicode:characters_to_list(File))), Line - 1}.
+    {site_name(Session, ern_job:path_text(unicode:characters_to_list(File))), Line - 1}.
 
 site_name(Session, File) ->
     unicode:characters_to_binary([ern_namespace:text(printed_namespace(Session)), ".", File]).
@@ -3402,10 +3402,10 @@ lowercase_hinted(#session{source_root = SourceRoot} = Session,
     LoadPath = load_path(Session),
     Took = fun(Root) -> ern_build:module_taken(Root, SourceRoot, LoadPath) end,
     Beginnings = fun() -> ern_build:beginnings([], SourceRoot, LoadPath) end,
-    ern_build:read_through(source_access(Session),
-                           fun() ->
-                               ern_build:lowercase_hinted(Diagnostic, [], Took, Beginnings)
-                           end);
+    ern_job:read_through(source_access(Session),
+                         fun() ->
+                             ern_build:lowercase_hinted(Diagnostic, [], Took, Beginnings)
+                         end);
 lowercase_hinted(_Session, Diagnostic) ->
     Diagnostic.
 
@@ -3427,10 +3427,10 @@ browse_hinted(_Session, Diagnostic) ->
 %% session's local half (source_access/1).
 is_found(#session{interfaces = Interfaces, source_root = SourceRoot} = Session, Segment) ->
     lists:any(fun(#interface{namespace = [First | _]}) -> First =:= Segment end, Interfaces)
-        orelse ern_build:read_through(source_access(Session),
-                                      fun() ->
-                                          ern_build:at_root(Segment, SourceRoot, load_path(Session))
-                                      end).
+        orelse ern_job:read_through(source_access(Session),
+                                    fun() ->
+                                        ern_build:at_root(Segment, SourceRoot, load_path(Session))
+                                    end).
 
 %% Report §4.2, §11.5: the first segments a name may begin with at the
 %% prompt: a module's the session loaded, and those a build finds at the
@@ -3438,10 +3438,10 @@ is_found(#session{interfaces = Interfaces, source_root = SourceRoot} = Session, 
 %% session's local half.
 beginnings(#session{interfaces = Interfaces, source_root = SourceRoot} = Session) ->
     [First || #interface{namespace = [First | _]} <- Interfaces, not is_session_segment(First)]
-        ++ ern_build:read_through(source_access(Session),
-                                  fun() ->
-                                      ern_build:beginnings([], SourceRoot, load_path(Session))
-                                  end).
+        ++ ern_job:read_through(source_access(Session),
+                                fun() ->
+                                    ern_build:beginnings([], SourceRoot, load_path(Session))
+                                end).
 
 %% Report §4.2: the file of the module Root, where the session has loaded
 %% one: its source under the source root, where it compiled it from there,
@@ -3461,7 +3461,7 @@ took(#session{interfaces = Interfaces, source_expected = Expected, source_hashes
             case compiled_of(Session, Root) of
                 {ok, File, _, Hash} ->
                     Libraries = ern_tree:libraries(),
-                    case lists:any(fun(Library) -> ern_build:relative(File, Library) =/= outside
+                    case lists:any(fun(Library) -> ern_job:relative(File, Library) =/= outside
                                    end, Libraries)
                         orelse Hash =/= maps:get(Root, SourceHashes, none) of
                         true -> none;
@@ -3487,7 +3487,7 @@ diagnostic(Session, #startup_input{file = File, line = Line, column = Column}, I
                      {ok, Read} -> Read;
                      {error, _} -> Input
                  end,
-    errors_text([ern_diagnostic:format(ern_build:path_text(unicode:characters_to_list(File)),
+    errors_text([ern_diagnostic:format(ern_job:path_text(unicode:characters_to_list(File)),
                                        SourceText, moved(Diagnostic, Line - 1, Column - 1))
                  || Diagnostic <- Diagnostics]).
 
@@ -3543,7 +3543,7 @@ load(Session, Text, Interrupt) ->
 load_on_nodes(Session, Load) ->
     node_load(Session,
               fun(Synced) ->
-                  case ern_build:read_through(source_access(Synced), fun() -> Load(Synced) end) of
+                  case ern_job:read_through(source_access(Synced), fun() -> Load(Synced) end) of
                       {'Right', {Loaded, Answer}} ->
                           Published = published(Loaded),
                           reload_said(Synced, Published),
@@ -3650,13 +3650,13 @@ is_package_module(#session{source_root = SourceRoot} = Session, Namespace) ->
 source_loaded(#session{source_root = SourceRoot} = Session, Name, Namespace, Form) ->
     case source_of(Session, Namespace) of
         {ok, File} ->
-            try ern_build:module_of(ern_build:absolute(File), SourceRoot) of
+            try ern_build:module_of(ern_job:absolute(File), SourceRoot) of
                 #build_module{namespace = Namespace} ->
                     found_loaded(Session, found(Session, [{Namespace, File}], #{}), []);
                 #build_module{namespace = Declared} ->
                     {'Left', <<(unicode:characters_to_binary(ern_namespace:text(Declared)))/binary,
                                " is declared in ",
-                               (unicode:characters_to_binary(ern_build:path_text(File)))/binary,
+                               (unicode:characters_to_binary(ern_job:path_text(File)))/binary,
                                ", which is not where ", Name/binary, " belongs\n">>}
             catch
                 %% report §4.2, §11.2: a file one of whose namespace's
@@ -3689,7 +3689,7 @@ form_loaded(Session, Name, _Namespace, none) ->
 found_nowhere_text(#session{source_root = SourceRoot} = Session, Name) ->
     Path = ern_namespace:path(string:split(unicode:characters_to_list(Name), ".", all)),
     unicode:characters_to_binary(["no module ", Name, " under the source root ",
-                                  ern_build:path_text(SourceRoot), " or on the load path",
+                                  ern_job:path_text(SourceRoot), " or on the load path",
                                   ern_build:not_built(Path, load_path(Session)), "\n"]).
 
 %% Report §11.2: the modules a `:load` found, compiled and placed, the
@@ -3743,7 +3743,7 @@ with_found(#session{source_hashes = Loaded} = Session, [Namespace | Rest],
 
 %% The modules the module of the source File uses, as its parse names them.
 source_uses(#session{source_root = SourceRoot} = Session, File) ->
-    try ern_build:compile_order([ern_build:module_of(ern_build:absolute(File), SourceRoot)],
+    try ern_build:compile_order([ern_build:module_of(ern_job:absolute(File), SourceRoot)],
                                 SourceRoot, load_path(Session)) of
         [#build_module{dependencies = Dependencies}] -> Dependencies
     catch
@@ -3812,7 +3812,7 @@ another_interface(Session, Name, File, Dependency, Held) ->
                                        load_path(Session)),
     case Hiding of
         Refusal when is_list(Refusal) ->
-            ern_build:control_free(Refusal);
+            ern_job:control_free(Refusal);
         _ ->
             Name ++ " was compiled against another " ++ ern_namespace:text(Dependency)
                 ++ "; build " ++ Name ++ " again"
@@ -4071,7 +4071,7 @@ used_placed(Namespace, Dependencies, #placing{failed = Failed, forms = Forms} = 
 found_nowhere(#session{source_root = SourceRoot} = Session, Namespace, Dependency) ->
     unicode:characters_to_binary(["no module ", ern_namespace:text(Dependency), ", which ",
                                   ern_namespace:text(Namespace), " uses, under the source root ",
-                                  ern_build:path_text(SourceRoot), " or on the load path",
+                                  ern_job:path_text(SourceRoot), " or on the load path",
                                   ern_build:not_built(ern_namespace:module_path(Dependency),
                                                       load_path(Session)), "\n"]).
 
@@ -4321,12 +4321,12 @@ is_resolved_otherwise(#session{source_root = SourceRoot} = Session, Namespace) -
 %% reads them, and named from its working directory (§11.5).
 -spec changed_at_start(#session{}) -> [binary()].
 changed_at_start(#session{source_hashes = SourceHashes, source_expected = Expected} = Session) ->
-    ern_build:read_through(
+    ern_job:read_through(
       source_access(Session),
       fun() ->
           [unicode:characters_to_binary(
-             ern_build:control_free(ern_build:changed_cause(Erc, File)
-                                    ++ "; :reload compiles it again"))
+             ern_job:control_free(ern_build:changed_cause(Erc, File)
+                                  ++ "; :reload compiles it again"))
            || Namespace <- lists:sort(maps:keys(Expected)),
               {changed, File} <- [loaded_source(Session, Namespace,
                                                 maps:get(Namespace, SourceHashes, none))],
@@ -4419,12 +4419,12 @@ compiled_line(Session, Compiled) ->
 %% Report §11.2: what `:load` says of a module whose source it holds: the
 %% file of the current compiled form it took, `Greet, from greet.erc`, or
 %% the source it compiled, `Greet, compiled from greet.ern`, each named from
-%% the working directory as §11.5 names a file (ern_build:path_text/1).
+%% the working directory as §11.5 names a file (ern_job:path_text/1).
 loaded_line(Session, #compiled{namespace = Namespace, erc = none}) ->
     {ok, File} = source_of(Session, Namespace),
-    [ern_namespace:text(Namespace), ", compiled from ", ern_build:path_text(File)];
+    [ern_namespace:text(Namespace), ", compiled from ", ern_job:path_text(File)];
 loaded_line(_Session, #compiled{namespace = Namespace, erc = Erc}) ->
-    [ern_namespace:text(Namespace), ", from ", ern_build:path_text(Erc)].
+    [ern_namespace:text(Namespace), ", from ", ern_job:path_text(Erc)].
 
 %% Report §11.2: a reloaded module's binding that faulted, after which the
 %% bindings the reload left as they were keep what the previous version
@@ -4511,7 +4511,7 @@ compiled_set(#session{source_root = SourceRoot} = Session, {Sources, Forms}, Roo
     LoadPath = load_path(Session),
     try
         {Parsed, Unparsed} =
-            ern_build:parse_all([ern_build:module_of(ern_build:absolute(File), SourceRoot)
+            ern_build:parse_all([ern_build:module_of(ern_job:absolute(File), SourceRoot)
                                  || {_, File} <- Sources], SourceRoot, LoadPath),
         {ern_build:order(Parsed), Unparsed}
     of
@@ -4682,10 +4682,10 @@ first_qualified([{Root, Erc} | Candidates], Module, Digest, Against) ->
 %% that a form another build of `ern` wrote keeps no defect this one has
 %% fixed; and code the host will load as the module's unit, as the build's
 %% rule asks it too (§11). A file that cannot be read is none, one whose
-%% name reaches no regular file among them (ern_build:regular_bytes/1),
+%% name reaches no regular file among them (ern_job:regular_bytes/1),
 %% and the module is compiled from its source.
 qualified_form(Root, Erc, Module, Digest, Against) ->
-    case ern_build:regular_bytes(Erc) of
+    case ern_job:regular_bytes(Erc) of
         {ok, Beam} -> compiled_against(Root, Erc, Beam, Module, Digest, Against);
         {error, _} -> none
     end.
@@ -4698,7 +4698,7 @@ compiled_against(Root, Erc, Beam,
         {ok, #{interface := #interface{namespace = Namespace}, source_path := SourcePath,
                source_hash := Digest, resolved := Resolved, compiler := CompilerBuild} = Chunk} ->
             Source = filename:join(Root, unicode:characters_to_list(SourcePath)),
-            case ern_build:absolute(Source) =:= ern_build:absolute(File)
+            case ern_job:absolute(Source) =:= ern_job:absolute(File)
                 andalso ern_build:is_compiled_against(Chunk, DependencyHashes,
                                                       DependencyInterfaces, StdlibHash)
                 andalso ern_chunk:is_loadable(ern_namespace:erlang_module(Namespace), Beam) of
@@ -5069,7 +5069,7 @@ out_of_scope(#session{scope = Scope} = Session, [Segment], Origin) ->
 input_name({typed, Name}) ->
     Name;
 input_name(#startup_input{file = File, line = Line}) ->
-    unicode:characters_to_binary([ern_build:path_text(unicode:characters_to_list(File)), ":",
+    unicode:characters_to_binary([ern_job:path_text(unicode:characters_to_list(File)), ":",
                                   integer_to_list(Line)]).
 
 %%
@@ -5399,7 +5399,7 @@ sourceless(_Session, []) ->
     [];
 sourceless(#session{source_root = SourceRoot}, Names) ->
     Text = lists:join(", ", [ern_namespace:text(Namespace) || Namespace <- Names]),
-    [unicode:characters_to_binary(["the source root ", ern_build:path_text(SourceRoot),
+    [unicode:characters_to_binary(["the source root ", ern_job:path_text(SourceRoot),
                                    " holds no source of ", Text])].
 
 %% Report §11.2: a module compiled against the modules the session has
@@ -5427,8 +5427,8 @@ diagnosed(Session, File, Diagnostics) ->
                      {ok, Bytes} -> Bytes;
                      {error, _} -> <<>>
                  end,
-    Shown = ern_build:read_through(source_access(Session),
-                                   fun() -> ern_build:path_text(File) end),
+    Shown = ern_job:read_through(source_access(Session),
+                                 fun() -> ern_job:path_text(File) end),
     {errors, errors_text([ern_diagnostic:format(Shown, SourceText, Diagnostic)
                           || Diagnostic <- Diagnostics])}.
 
@@ -5463,7 +5463,7 @@ source_of(#session{source_root = SourceRoot} = Session, Namespace) ->
 %% Report §11.2, §11.8: a module's compiled form, the first under the
 %% source root and then on the load path (load_path/1), or none; one that
 %% cannot be read is refused with the file and its reason, as the build
-%% refuses a file it cannot read (ern_build:regular_bytes/1), one that holds
+%% refuses a file it cannot read (ern_job:regular_bytes/1), one that holds
 %% another module as `ern run` refuses it, and one that holds no interface
 %% the toolchain reads, or whose code the host will not load, as `ern run`
 %% refuses a dependency so (§11), the file named from the working
@@ -5479,7 +5479,7 @@ compiled_of(Session, Namespace) ->
         [{Dir, File} | _] ->
             case ern_build:found_out_of_place(Dir, File, Namespace, load_path(Session)) of
                 none -> compiled_read(Namespace, File);
-                Refusal -> {error, unicode:characters_to_binary(ern_build:control_free(Refusal))}
+                Refusal -> {error, unicode:characters_to_binary(ern_job:control_free(Refusal))}
             end;
         [] ->
             none
@@ -5487,7 +5487,7 @@ compiled_of(Session, Namespace) ->
 
 %% The compiled form of Namespace at File, read as compiled_of/2 says.
 compiled_read(Namespace, File) ->
-    case ern_build:regular_bytes(File) of
+    case ern_job:regular_bytes(File) of
         {ok, Beam} ->
             case ern_interface:read(Beam) of
                 {ok, #{interface := #interface{namespace = Namespace}, source_hash := Hash}} ->
@@ -5496,18 +5496,18 @@ compiled_read(Namespace, File) ->
                         false -> not_compiled(File)
                     end;
                 {ok, #{interface := #interface{namespace = Held}}} ->
-                    {error, unicode:characters_to_binary(ern_build:control_free(
+                    {error, unicode:characters_to_binary(ern_job:control_free(
                               ern_build:held_another(File, Held, Namespace, rebuild)))};
                 {error, _} ->
                     not_compiled(File)
             end;
         {error, Error} ->
-            {error, unicode:characters_to_binary([ern_build:bytes_text(File), ": ",
-                                                  ern_build:reason(Error)])}
+            {error, unicode:characters_to_binary([ern_job:bytes_text(File), ": ",
+                                                  ern_job:reason(Error)])}
     end.
 
 not_compiled(File) ->
-    {error, unicode:characters_to_binary([ern_build:path_text(File), ": not a compiled module"])}.
+    {error, unicode:characters_to_binary([ern_job:path_text(File), ": not a compiled module"])}.
 
 %% Report §11.2, §11.1: the compiled form `:load` takes of a module, as
 %% compiled_of/2 finds it, refused where it hides a library's module
@@ -5535,7 +5535,7 @@ taken_form(Session, Namespace) ->
 %% namespace's segments is taken, as the build refuses it
 %% (ern_build:module_of/2).
 source_refusal(#session{source_root = SourceRoot} = Session, Namespace, File) ->
-    Source = ern_build:absolute(File),
+    Source = ern_job:absolute(File),
     try ern_build:module_of(Source, SourceRoot) of
         _ ->
             case ern_build:outside_package(Source, Namespace, load_path(Session)) of
@@ -5552,7 +5552,7 @@ form_refusal(Session, File, Beam) ->
     refusal_text(ern_build:form_hiding(File, Chunk, ern_tree:libraries(), load_path(Session))).
 
 refusal_text(none) -> none;
-refusal_text(Refusal) -> unicode:characters_to_binary(ern_build:control_free(Refusal)).
+refusal_text(Refusal) -> unicode:characters_to_binary(ern_job:control_free(Refusal)).
 
 %% Report §11.2: the refusal `:load` would give the module of these
 %% segments, whose source or compiled form the session finds, as §11.1
@@ -5562,15 +5562,15 @@ refusal_text(Refusal) -> unicode:characters_to_binary(ern_build:control_free(Ref
 %% (module_loaded/3).
 hidden(Session, Segments) ->
     Namespace = ern_namespace:namespace(Segments),
-    ern_build:read_through(source_access(Session),
-                           fun() ->
-                               case package_form(Session, Namespace) of
-                                   not_package -> found_refusal(Session, Namespace);
-                                   none -> found_refusal(Session, Namespace);
-                                   {hiding, Refusal} -> Refusal;
-                                   _ -> none
-                               end
-                           end).
+    ern_job:read_through(source_access(Session),
+                         fun() ->
+                             case package_form(Session, Namespace) of
+                                 not_package -> found_refusal(Session, Namespace);
+                                 none -> found_refusal(Session, Namespace);
+                                 {hiding, Refusal} -> Refusal;
+                                 _ -> none
+                             end
+                         end).
 
 found_refusal(Session, Namespace) ->
     case source_of(Session, Namespace) of
@@ -5596,7 +5596,7 @@ source_hash(Session, File) ->
 %% Report §11.2: the session's source root is its operator's, whose files
 %% its shell's local half holds on the shell's own node and reads for it,
 %% shipping a source as text: the access a load's work reads them by
-%% (ern_build:read_through/2), each read a call to the local half, and the
+%% (ern_job:read_through/2), each read a call to the local half, and the
 %% local half's working directory, which a file is named from (§11.5). A
 %% plain shell's local half is on the session's own node, and its files
 %% are read the same way.

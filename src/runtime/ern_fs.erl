@@ -587,7 +587,7 @@ temp_dir(Parent) ->
     end.
 
 %% Report Appendix E.17: Directory's mode set to 0o700, its owner's alone,
-%% and `ok` where it holds nothing then, as ern_build:make_private_dir/1
+%% and `ok` where it holds nothing then, as ern_job:make_private_dir/1
 %% checks; `held` where another put an entry in it while its mode let them,
 %% a link a later write would follow among them, the entry left where it
 %% stands; or the host's reason where its mode could not be set or it could

@@ -7,7 +7,7 @@
 %% its process number to `ernest.pid`, holds the file locked until its
 %% process has ended, when the file is removed, and starts the host's
 %% measures the file names; `ern reload` and `ern stop` signal the node that
-%% holds the file. A refusal is the runner's (ern_build:fail/1), naming the
+%% holds the file. A refusal is the runner's (ern_job:fail/1), naming the
 %% file.
 -module(ern_node).
 
@@ -66,29 +66,29 @@ standing(ConfigDir, Listen) ->
 %% Report §11.3: the public key of a configuration directory that is there,
 %% its key read as a node reads its own (own_key/1), and nothing changed.
 existing(ConfigDir, Listen) ->
-    Shown = ern_build:shown(ConfigDir),
+    Shown = ern_job:shown(ConfigDir),
     case file:read_link_info(file(ConfigDir, key)) of
-        {error, enoent} -> ern_build:fail(Shown ++ " exists and holds no " ++ ?KEY);
+        {error, enoent} -> ern_job:fail(Shown ++ " exists and holds no " ++ ?KEY);
         _ -> ok
     end,
     Listen =:= none
-        orelse ern_build:fail("--listen is not taken for a directory that exists: ern config"
-                              " changes nothing in " ++ Shown ++ "; edit listen in "
-                              ++ filename:join(Shown, ?CONF)),
+        orelse ern_job:fail("--listen is not taken for a directory that exists: ern config"
+                            " changes nothing in " ++ Shown ++ "; edit listen in "
+                            ++ filename:join(Shown, ?CONF)),
     public_pem(public_der(own_key(ConfigDir))).
 
 %% Report §11.3, §11.7: what stands at `--config-dir`'s path and is no
 %% directory, refused as §11.7 refuses a file an option names as one.
 -spec no_directory(file:filename()) -> no_return().
 no_directory(ConfigDir) ->
-    ern_build:fail(ern_build:shown(ConfigDir) ++ ": not a directory, which --config-dir names").
+    ern_job:fail(ern_job:shown(ConfigDir) ++ ": not a directory, which --config-dir names").
 
 %% Report §11.3, Appendix C: the configuration directory made, with this
 %% node's key, the certificate it signs itself and `ernest.conf`. The
 %% directory is made here or not at all, so that one another made first,
 %% as this runs, is taken as one that is there (standing/2), and it is its
 %% owner's alone before a file is written in it, the key's among them
-%% (ern_build:make_private_dir/1). Its `listen` is the one `--listen`
+%% (ern_job:make_private_dir/1). Its `listen` is the one `--listen`
 %% gives, refused before the directory is made where a node would refuse
 %% it, and none where it gives none, a node that only dials (§12.5); and
 %% the directory is the one directory made, its parent there before it, so
@@ -100,16 +100,16 @@ made(ConfigDir, Listen, Say) ->
     %% report §11: a missing parent in the host's words
     case file:read_file_info(Parent) of
         {ok, #file_info{type = directory}} -> ok;
-        {ok, _} -> ern_build:refused(Parent, enotdir);
-        {error, Error} -> ern_build:refused(Parent, Error)
+        {ok, _} -> ern_job:refused(Parent, enotdir);
+        {error, Error} -> ern_job:refused(Parent, Error)
     end,
-    case ern_build:make_private_dir(ConfigDir) of
+    case ern_job:make_private_dir(ConfigDir) of
         ok ->
             Public = written(ConfigDir, Listening),
-            Say(["created ", ern_build:shown(ConfigDir)]),
+            Say(["created ", ern_job:shown(ConfigDir)]),
             Public;
         exists -> standing(ConfigDir, Listen);
-        {error, Why} -> ern_build:fail(ConfigDir ++ ": " ++ Why)
+        {error, Why} -> ern_job:fail(ConfigDir ++ ": " ++ Why)
     end.
 
 %% The files of a directory made: its key, the certificate and
@@ -124,11 +124,11 @@ written(ConfigDir, Listening) ->
     Json = ern_conf:written({object, Fields}),
     %% report §11.3: the two readable by all and writable by their owner
     %% alone, whatever the umask
-    ok = ern_build:write_output(filename:join(ConfigDir, ?CONF), Json, 8#644),
+    ok = ern_job:write_output(filename:join(ConfigDir, ?CONF), Json, 8#644),
     certificate_made(ConfigDir, Key),
     %% the key is its owner's alone before it is written
     Private = pem([public_key:pem_entry_encode('PrivateKeyInfo', Key)]),
-    ok = ern_build:write_output(filename:join(ConfigDir, ?KEY), Private, 8#600),
+    ok = ern_job:write_output(filename:join(ConfigDir, ?KEY), Private, 8#600),
     public_pem(public_der(Key)).
 
 %% Report §11.3, §12.5, Appendix C: the certificate the node signs itself
@@ -137,7 +137,7 @@ written(ConfigDir, Listening) ->
 %% it and as a node makes it where it is missing (read/2).
 certificate_made(ConfigDir, Key) ->
     Certificate = pem([{'Certificate', signed_certificate(Key), not_encrypted}]),
-    ok = ern_build:write_output(filename:join(ConfigDir, ?CERTIFICATE), Certificate, 8#644).
+    ok = ern_job:write_output(filename:join(ConfigDir, ?CERTIFICATE), Certificate, 8#644).
 
 %% Report §11.3, §12.5: the `listen` field `--listen` gives, refused where
 %% a node would refuse it, or none; a value not of the form, an
@@ -148,9 +148,9 @@ listening(Listen) ->
     Text = unicode:characters_to_binary(Listen),
     case listener(Text) of
         {ok, _} -> [{<<"listen">>, Text}];
-        not_endpoint -> ern_build:form_fail("--listen is not address:port: " ++ Listen);
-        no_address -> ern_build:form_fail("--listen names no address: " ++ Listen);
-        {mapped, Mapped} -> ern_build:fail("--listen names " ++ mapped_text(Mapped))
+        not_endpoint -> ern_job:form_fail("--listen is not address:port: " ++ Listen);
+        no_address -> ern_job:form_fail("--listen names no address: " ++ Listen);
+        {mapped, Mapped} -> ern_job:fail("--listen names " ++ mapped_text(Mapped))
     end.
 
 %% Report §12.5: a node's public key in PEM, the DER of its
@@ -229,10 +229,10 @@ signed_certificate({'ECPrivateKey', _, Private, _, _, _} = Key) ->
 add_peer(ConfigDir, PeerDir) ->
     #configuration{listen = Listen, public_key = Own, peers = Peers} = read(ConfigDir, left),
     {Key, PeerListen} = peer_read(PeerDir),
-    Shown = ern_build:shown(PeerDir),
-    Name = unicode:characters_to_binary(filename:basename(ern_build:absolute(PeerDir))),
+    Shown = ern_job:shown(PeerDir),
+    Name = unicode:characters_to_binary(filename:basename(ern_job:absolute(PeerDir))),
     Key =/= Own
-        orelse ern_build:fail(Shown ++ " has this node's own key, and a node is no peer of itself"),
+        orelse ern_job:fail(Shown ++ " has this node's own key, and a node is no peer of itself"),
     not lists:keymember(Name, #peer.name, Peers)
         orelse fail(ConfigDir, ?CONF, "a peer is named " ++ ern_conf:quoted(Name) ++ " already"),
     case lists:keyfind(Key, #peer.public_key, Peers) of
@@ -255,7 +255,7 @@ add_peer(ConfigDir, PeerDir) ->
     Written = [maps:from_list(Pairs) || {object, Pairs} <- Listing] ++ [Entry],
     Json = ern_conf:written({object, lists:keystore(<<"peers">>, 1, Fields,
                                                     {<<"peers">>, Written})}),
-    ern_build:write_whole(file(ConfigDir, conf), Json).
+    ern_job:write_whole(file(ConfigDir, conf), Json).
 
 %% Report §11.3, §11.7, §12.5: the key a peer's certificate certifies, and
 %% its `listen`: its directory, `ernest.conf` and certificate read as a node
@@ -399,7 +399,7 @@ certified(ConfigDir, Own) ->
 %% none, named with the option that names it, Option.
 checked(ConfigDir, Option) ->
     case found(ConfigDir, directory) of
-        missing -> ern_build:refused(ConfigDir, enoent);
+        missing -> ern_job:refused(ConfigDir, enoent);
         DirectoryMode -> owners_alone(ConfigDir, DirectoryMode, 8#022, "written", "go-w")
     end,
     Conf = file(ConfigDir, conf),
@@ -413,7 +413,7 @@ checked(ConfigDir, Option) ->
 key_found(ConfigDir) ->
     Path = file(ConfigDir, key),
     case found(Path, regular) of
-        missing -> ern_build:refused(Path, enoent);
+        missing -> ern_job:refused(Path, enoent);
         Mode -> owners_alone(Path, Mode, 8#066, "read or written", "go-rw")
     end.
 
@@ -426,20 +426,20 @@ own_key(ConfigDir) ->
 %% Report §12.5: a file or a directory whose Mode lets none but its owner
 %% do what the Bits of others' and its group's mean, else refused with the
 %% cause and then the fix, the change of mode that mends it, the path a
-%% word of the command (§11.7, ern_build:command_clause/3).
+%% word of the command (§11.7, ern_job:command_clause/3).
 owners_alone(Path, Mode, Bits, Done, Fix) ->
-    Shown = ern_build:shown(Path),
+    Shown = ern_job:shown(Path),
     Mode band Bits =:= 0
-        orelse ern_build:fail(Shown ++ " may be " ++ Done ++ " by others than its owner"
-                              ++ ern_build:command_clause("; chmod " ++ Fix ++ " ", Shown, "")),
+        orelse ern_job:fail(Shown ++ " may be " ++ Done ++ " by others than its owner"
+                            ++ ern_job:command_clause("; chmod " ++ Fix ++ " ", Shown, "")),
     ok.
 
 %% Report §12.5, §11.7: a directory without `ernest.conf`, or a peer's
 %% without its certificate, named with the option that names it.
 -spec no_configuration(file:filename(), string()) -> no_return().
 no_configuration(Dir, Option) ->
-    ern_build:fail(ern_build:shown(Dir) ++ ": no configuration directory, which " ++ Option
-                   ++ " names").
+    ern_job:fail(ern_job:shown(Dir) ++ ": no configuration directory, which " ++ Option
+                 ++ " names").
 
 %% A file or the directory, a link followed: its mode where it is there and
 %% of Kind, one of another kind refused as §11 refuses one, `is no regular
@@ -448,19 +448,19 @@ no_configuration(Dir, Option) ->
 found(Path, Kind) ->
     case file:read_file_info(Path) of
         {ok, #file_info{type = Kind, mode = Mode}} -> Mode;
-        {ok, _} when Kind =:= directory -> ern_build:fail(ern_build:shown(Path)
-                                                          ++ " is not a directory");
-        {ok, _} -> ern_build:refused(Path, unopened);
+        {ok, _} when Kind =:= directory -> ern_job:fail(ern_job:shown(Path)
+                                                        ++ " is not a directory");
+        {ok, _} -> ern_job:refused(Path, unopened);
         {error, enoent} -> missing;
-        {error, Error} -> ern_build:refused(Path, Error)
+        {error, Error} -> ern_job:refused(Path, Error)
     end.
 
-%% Each file is read through ern_build:read/1, which refuses one that cannot
+%% Each file is read through ern_job:read/1, which refuses one that cannot
 %% be read with its name and the host's reason; what does not decode is
 %% refused with the file and the rule, the host's decoder's failure among
 %% it, and nothing of it escapes as a failure of `ern` (report §12.5).
 private_key(ConfigDir) ->
-    Pem = ern_build:read(file(ConfigDir, key)),
+    Pem = ern_job:read(file(ConfigDir, key)),
     Decoded = try [public_key:pem_entry_decode(Entry) || Entry <- public_key:pem_decode(Pem)]
               catch _:_ -> none
               end,
@@ -472,7 +472,7 @@ private_key(ConfigDir) ->
 
 %% The node's certificate, an ed25519 certificate in PEM.
 certificate(ConfigDir) ->
-    Pem = ern_build:read(file(ConfigDir, certificate)),
+    Pem = ern_job:read(file(ConfigDir, certificate)),
     Decoded = try public_key:pem_decode(Pem) of
                   [{'Certificate', Der, not_encrypted}] -> decoded_certificate(Der);
                   _ -> none
@@ -518,18 +518,18 @@ pid_written(ConfigDir) ->
         locked ->
             ok;
         {held, <<>>} ->
-            ern_build:fail(ern_build:shown(ConfigDir) ++ " is the configuration directory of a"
-                           " running node, which holds " ++ ?PID_FILE);
+            ern_job:fail(ern_job:shown(ConfigDir) ++ " is the configuration directory of a"
+                         " running node, which holds " ++ ?PID_FILE);
         {held, Number} ->
-            ern_build:fail(ern_build:shown(ConfigDir) ++ " is the configuration directory of the"
-                           " running node " ++ binary_to_list(Number) ++ ", which "
-                           ++ ?PID_FILE ++ " names");
+            ern_job:fail(ern_job:shown(ConfigDir) ++ " is the configuration directory of the"
+                         " running node " ++ binary_to_list(Number) ++ ", which "
+                         ++ ?PID_FILE ++ " names");
         unopened ->
-            fail(ConfigDir, ?PID_FILE, ern_build:reason(unopened));
+            fail(ConfigDir, ?PID_FILE, ern_job:reason(unopened));
         {unwatched, Host} ->
-            ern_build:fail("a node started with --config-dir needs pidfd_open, of Linux 5.3 and"
-                           " later, which this host, " ++ binary_to_list(Host)
-                           ++ ", does not have");
+            ern_job:fail("a node started with --config-dir needs pidfd_open, of Linux 5.3 and"
+                         " later, which this host, " ++ binary_to_list(Host)
+                         ++ ", does not have");
         {failed, Text} ->
             fail(ConfigDir, ?PID_FILE, Text)
     end.
@@ -591,7 +591,7 @@ node_signaled(ConfigDir, Number, Wait) ->
         sent -> ok;
         no_file -> fail(ConfigDir, ?PID_FILE, file:format_error(enoent)
                                               ++ ": no node runs from the directory");
-        unopened -> fail(ConfigDir, ?PID_FILE, ern_build:reason(unopened));
+        unopened -> fail(ConfigDir, ?PID_FILE, ern_job:reason(unopened));
         no_node -> fail(ConfigDir, ?PID_FILE, "no node holds it: no node runs from the directory");
         no_process -> fail(ConfigDir, ?PID_FILE, "names no process");
         none -> fail(ConfigDir, ?PID_FILE, "names a process that has ended: no node runs from the"
@@ -657,7 +657,7 @@ configuration(ConfigDir) ->
 %% one a node reads: no JSON, more than one value, or a number too long for
 %% the host to hold (report §12.5).
 decoded(ConfigDir) ->
-    case ern_conf:decoded(ern_build:read(file(ConfigDir, conf))) of
+    case ern_conf:decoded(ern_job:read(file(ConfigDir, conf))) of
         {ok, Decoded} -> Decoded;
         {fault, Fault} -> fail(ConfigDir, ?CONF, Fault)
     end.
@@ -948,4 +948,4 @@ limit(ConfigDir, Name, _) ->
 
 -spec fail(file:filename(), string(), iodata()) -> no_return().
 fail(ConfigDir, File, Message) ->
-    ern_build:fail(ern_build:shown(filename:join(ConfigDir, File)) ++ ": " ++ Message).
+    ern_job:fail(ern_job:shown(filename:join(ConfigDir, File)) ++ ": " ++ Message).

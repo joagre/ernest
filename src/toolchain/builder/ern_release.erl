@@ -39,8 +39,8 @@ release(Version) ->
     Parts = string:split(Version, ".", all),
     case length(Parts) =:= 3 andalso lists:all(fun is_digits/1, Parts) of
         true -> list_to_tuple([list_to_integer(Part) || Part <- Parts]);
-        false -> ern_build:fail("the version " ++ Version ++ " is not a release's, three whole"
-                                " numbers")
+        false -> ern_job:fail("the version " ++ Version ++ " is not a release's, three whole"
+                              " numbers")
     end.
 
 is_digits(Part) ->

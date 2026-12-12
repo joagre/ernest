@@ -115,7 +115,7 @@ cannot(#found{namespace = Namespace}, Reason) ->
 %% namespace outside that package's build, and one in a named package's
 %% build at another namespace, is `Invalid`.
 reach(Path, Given) ->
-    File = ern_build:absolute(unicode:characters_to_list(Path)),
+    File = ern_job:absolute(unicode:characters_to_list(Path)),
     ern_code:is_unopened(File) andalso refuse('NotAFile'),
     #found{namespace = Namespace} = Module = found(File, any),
     Root = root(File, Namespace),
@@ -139,9 +139,9 @@ not_hiding(#found{file = File, chunk = Chunk}, Libraries, Given) ->
 %% file at the path its namespace names under it, each directory between
 %% them of §11.1's path shape; a file elsewhere is no `.erc` of its module.
 root(File, Namespace) ->
-    Root = ern_build:root_of(File, Namespace),
+    Root = ern_job:root_of(File, Namespace),
     Relative = ern_namespace:module_path(Namespace) ++ ".erc",
-    ern_build:relative(File, Root) =:= Relative
+    ern_job:relative(File, Root) =:= Relative
         andalso lists:all(fun ern_namespace:is_component/1,
                           filename:split(filename:rootname(Relative)))
         orelse refuse('Invalid'),

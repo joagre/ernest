@@ -848,7 +848,7 @@ scope_state(Interfaces, PreludeEnv) ->
 set_type_state(TypeState, Env) -> Env#env{type_state = TypeState}.
 
 %%
-%% The prelude
+%% The prelude's environment, its names and its values' schemes (report §9, §11.2)
 %%
 
 %% Report §11.2: the types and constructors the prelude declares, for
@@ -933,6 +933,11 @@ prelude_scheme(Text, Env) ->
     Requirement = [{Id, Member} || {Variable, Member} <- Members,
                                    Id := Name <- Names, Name =:= Variable],
     {Scheme#scheme{requirement = Requirement}, Env1}.
+
+%%
+%% Interfaces in the environment: a module's dependencies, a session's seed
+%% and the back end's facts (report §4.2, §11.1, §11.2)
+%%
 
 %% Report §11.1, §11.2: Env with Interfaces added, each one's names taking
 %% the place of what it held of that module, and every type they name
@@ -7138,6 +7143,12 @@ call_text(#e_call{callee = Callee, args = Args}) ->
     ern_ast:help_text(Callee) ++ "("
         ++ lists:append(lists:join(", ", [ern_ast:help_text(Arg) || Arg <- Args])) ++ ")".
 
+%%
+%% Expressions continued: constructions, calls, their arguments and their
+%% effects, `receive`, fields, operators, equality and clauses (report §3.9,
+%% §3.10, §5.2, §5.6, §5.9, §6.3, §6.8)
+%%
+
 %% Report §5.6, §11.5: a construction, Expected the type expected of it or
 %% undefined. A fill fills each field at the field's type, which the
 %% expected type, where it is of the construction's own type, fixes before
@@ -10482,7 +10493,8 @@ exported_value(#foreign_fn_declaration{export = true, member_of = MemberOf, name
 exported_value(_, _) -> false.
 
 %%
-%% Helpers
+%% A name's value, a type resolved, a node's type and a unification (report
+%% §3.9, §4.6)
 %%
 
 %% Report §4.6, §8.5: a name declared with `let` is a value, whatever its
@@ -10509,6 +10521,10 @@ unify_at(Span, Expected, Actual, Env, Rule) ->
 bound(Expected, Actual, #env{type_state = TypeState} = Env) ->
     {ok, TypeState1} = ern_types:unify(Expected, Actual, TypeState),
     Env#env{type_state = TypeState1}.
+
+%%
+%% A mismatch: its message and its help (report §3.9, §11.5)
+%%
 
 %% Report §11.5: a mismatch is reported at Span, the leaf, with Origin, the
 %% span that fixed the expectation, as its label. An annotation variable is
@@ -11102,6 +11118,10 @@ none_vs_mailbox(Rule, Expected, Actual, Taken, Kept, TypeState) ->
 
 plural(1) -> "";
 plural(_) -> "s".
+
+%%
+%% A refusal, and a name that names nothing (report §4.2, §11.2, §11.5)
+%%
 
 -spec fail(ern_diagnostic:position() | ern_diagnostic:span(), io_lib:chars()) -> no_return().
 fail(Span, Message) ->

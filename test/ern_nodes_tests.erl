@@ -603,7 +603,7 @@ misplaced_module(Base) ->
     Main = filename:join(Build, "main.erc"),
     Run = fun(Words) -> finished([?ERN, " run ", Words, " 2>&1"]) end,
     ?assertEqual({0, "ran\n"}, Run(Main)),
-    Refusal = "ern run: " ++ ern_build:shown(Moved) ++ " holds Extra, not Moved; remove it\n",
+    Refusal = "ern run: " ++ ern_job:shown(Moved) ++ " holds Extra, not Moved; remove it\n",
     ?assertEqual({1, Refusal}, Run(["--config-dir ", Lone, " ", Main])),
     ?assertNot(filelib:is_regular(filename:join(Lone, "ernest.pid"))),
     ok = file:delete(Moved),
@@ -656,10 +656,10 @@ misshapen_load_path(Base) ->
               finished([?ERN, " run --config-dir ", Lone, " --load-path ",
                         filename:join(Base, Root), " ", Main, " 2>&1"])
           end,
-    ?assertEqual({1, "ern run: " ++ ern_build:shown(Upper)
+    ?assertEqual({1, "ern run: " ++ ern_job:shown(Upper)
                      ++ ": path component `Net` must be lowercase\n"},
                  Run("upper")),
-    ?assertEqual({1, "ern run: " ++ ern_build:shown(Dashed)
+    ?assertEqual({1, "ern run: " ++ ern_job:shown(Dashed)
                      ++ ": path component `bad-dir` must be words joined by `_`, each a lowercase"
                         " letter, then lowercase letters and digits; a module of several words is"
                         " `word_count.ern`\n"},
@@ -694,11 +694,11 @@ unopened_load_path(Base) ->
     Closed = filename:join(Pipes, "closed.erc"),
     {ok, _} = file:copy(filename:join(Build, "main.erc"), Closed),
     ok = file:change_mode(Closed, 8#000),
-    ?assertEqual({1, "ern run: " ++ ern_build:shown(Closed) ++ ": permission denied\n"}, Run()),
+    ?assertEqual({1, "ern run: " ++ ern_job:shown(Closed) ++ ": permission denied\n"}, Run()),
     ok = file:delete(Closed),
     Pipe = filename:join(Pipes, "x.erc"),
     "" = os:cmd("mkfifo " ++ Pipe),
-    ?assertEqual({1, "ern run: " ++ ern_build:shown(Pipe) ++ ": is no regular file\n"}, Run()),
+    ?assertEqual({1, "ern run: " ++ ern_job:shown(Pipe) ++ ": is no regular file\n"}, Run()),
     ?assertNot(filelib:is_regular(filename:join(Lone, "ernest.pid"))).
 
 %% report §11.2, §8.7: a node started with `--config-dir`, which reads
@@ -725,7 +725,7 @@ hiding_a_library(Base) ->
     Main = filename:join(Build, "main.erc"),
     Run = fun(Words) -> finished([?ERN, " run ", Words, " 2>&1"]) end,
     ?assertEqual({0, "ran\n"}, Run(Main)),
-    Refusal = "ern run: " ++ ern_build:shown(Ansi) ++ ": Ansi hides the library Ansi, which the"
+    Refusal = "ern run: " ++ ern_job:shown(Ansi) ++ ": Ansi hides the library Ansi, which the"
         " library Markdown uses; give ansi another name\n",
     ?assertEqual({1, Refusal}, Run(["--config-dir ", Lone, " ", Main])),
     Bare = ern_harness:made(Base, "bare", ern_harness:free_port()),
@@ -741,8 +741,8 @@ hiding_a_library(Base) ->
 current_ansi(Root) ->
     Source = filename:join(Root, "ansi.ern"),
     ok = file:write_file(Source, "export fn mine() : String = \"mine\"\n"),
-    SourceRoot = ern_build:absolute(Root),
-    Order = ern_build:compile_order([ern_build:module_of(ern_build:absolute(Source), SourceRoot)],
+    SourceRoot = ern_job:absolute(Root),
+    Order = ern_build:compile_order([ern_build:module_of(ern_job:absolute(Source), SourceRoot)],
                                     SourceRoot, ern_build:load_path_of([SourceRoot])),
     {[], #{['Ansi'] := Beam}} = ern_build:compiled_in_order(Order, SourceRoot, SourceRoot),
     Erc = filename:join(Root, "ansi.erc"),
@@ -851,7 +851,7 @@ export fn main() : Unit =
     ern_harness:prints(Node, Own),
     ?assertEqual(0, WaitUnlimited()),
     Limits(#{<<"processes">> => 1000}),
-    ?assertEqual({1, "ern run: " ++ ern_build:shown(filename:join(Node, "ernest.conf"))
+    ?assertEqual({1, "ern run: " ++ ern_job:shown(filename:join(Node, "ernest.conf"))
                      ++ ": limits' processes is not a whole number from 1024 to 67108864\n"},
                  finished([?ERN, " run --config-dir ", Node, " ", Program, " 2>&1"])).
 
@@ -3330,7 +3330,7 @@ signaled(Job, Dir) ->
 %% Report §11.2: what `ern reload` says of a file in Dir the node would
 %% refuse, Refusal, refused before it signals.
 refused_reload(Dir, Refusal) ->
-    "ern reload: " ++ ern_build:shown(filename:join(Dir, "ernest.conf")) ++ ": " ++ Refusal
+    "ern reload: " ++ ern_job:shown(filename:join(Dir, "ernest.conf")) ++ ": " ++ Refusal
         ++ "\n".
 
 %% Report §12.5: a node sent hangup by the process its ernest.pid names, as
@@ -4464,8 +4464,8 @@ reload_reads_directory(Base) ->
     ?assert(filelib:is_regular(Certificate)),
     %% a mode that lets others write ernest.conf
     ok = file:change_mode(Conf, 8#664),
-    Open = ern_build:shown(Conf) ++ " may be written by others than its owner; chmod go-w "
-        ++ ern_build:shown(Conf),
+    Open = ern_job:shown(Conf) ++ " may be written by others than its owner; chmod go-w "
+        ++ ern_job:shown(Conf),
     ?assertEqual({1, "ern reload: " ++ Open ++ "\n"}, signaled("reload", A)),
     hungup(A),
     ern_harness:says(A, "the reload was refused, and the configuration stays as it was: " ++ Open),
@@ -4478,7 +4478,7 @@ reload_reads_directory(Base) ->
     ok = file:delete(Certificate),
     ?assertEqual({0, ""}, signaled("reload", A)),
     ern_harness:says(A, "the reload was refused, and the configuration stays as it was: "
-                        ++ ern_build:shown(Key)
+                        ++ ern_job:shown(Key)
                         ++ ": the node's key cannot change while the node runs"),
     ?assertNot(filelib:is_file(Certificate)),
     ok = file:write_file(Key, Own),
@@ -5706,7 +5706,7 @@ attached_shell(Base) ->
     ?assertEqual(0, WaitShell()),
     {Out, _} = ern_harness:said(Ops),
     ern_harness:has(Out,
-                    "Greet, compiled from " ++ ern_build:shown(filename:join(Source, "greet.ern"))),
+                    "Greet, compiled from " ++ ern_job:shown(filename:join(Source, "greet.ern"))),
     ?assertEqual(nomatch, string:find(Out, "the node's own")),
     ?assertEqual(nomatch, string:find(Out, "Ernest.Shell.")),
     %% report §11.2: what the session started stays the node's
@@ -6750,9 +6750,9 @@ attached_load_a_forms_source(Base) ->
     entered(Shell, Ops, [":load Greeter", "Greeter.greet()"], "\"the operator's helper\""),
     {Out, _} = detached(Attached, Ops),
     ern_harness:has(Out,
-                    "> Helper, compiled from " ++ ern_build:shown(filename:join(Source,
-                                                                                "helper.ern"))
-                    ++ "\nGreeter, from " ++ ern_build:shown(filename:join(Lib, "greeter.erc"))
+                    "> Helper, compiled from " ++ ern_job:shown(filename:join(Source,
+                                                                              "helper.ern"))
+                    ++ "\nGreeter, from " ++ ern_job:shown(filename:join(Lib, "greeter.erc"))
                     ++ "\n> \"the operator's helper\" : String\n"),
     ern_harness:stop(Node, WaitNode).
 
@@ -7296,9 +7296,9 @@ verbose_node_start(Base) ->
     %% Every library's compiled module is read, each once; a library a
     %% module needs, Ansi under Markdown, is read as it is needed, so the lines'
     %% order is the need's and not the directories', and the sets are held.
-    ?assertEqual(lists:sort([unicode:characters_to_binary(ern_build:shown(File))
+    ?assertEqual(lists:sort([unicode:characters_to_binary(ern_job:shown(File))
                              || Library <- ern_tree:libraries(),
-                                File <- ern_build:compiled_under(Library)]),
+                                File <- ern_job:compiled_under(Library)]),
                  lists:sort([lists:last(string:split(Line, " from "))
                              || Line <- string:split(Libraries, "\n", all), Line =/= <<>>])).
 
@@ -7357,9 +7357,9 @@ package_node_start(Base) ->
     ?assertEqual(nomatch, binary:match(Said, <<"NsOther">>)),
     Refused = fun(Found, Name) ->
                   {ok, Bytes} = file:read_file(Err),
-                  ?assertEqual(iolist_to_binary(["ern run: ", ern_build:shown(Found), ": ", Name,
+                  ?assertEqual(iolist_to_binary(["ern run: ", ern_job:shown(Found), ": ", Name,
                                                  " is the package ns_leaf's, which ",
-                                                 ern_build:shown(Manifest),
+                                                 ern_job:shown(Manifest),
                                                  " names; give ns_leaf another name\n"]),
                                Bytes)
               end,
@@ -7718,7 +7718,7 @@ fix_from_shell(Base) ->
     {DeskInput, WaitDesk} = ern_harness:shell_started(Desk, Source, [Root]),
     true = port_command(DeskInput, ":load Fix\n"),
     ern_harness:prints(Desk,
-                       "Fix, compiled from " ++ ern_build:shown(filename:join(Source, "fix.ern"))),
+                       "Fix, compiled from " ++ ern_job:shown(filename:join(Source, "fix.ern"))),
     true = port_command(DeskInput,
                         ["Peer.spawn(\"b\", Fix.top, ", ern_harness:wait_ms_text(), ")\n"]),
     ern_harness:prints(Desk, ?SPAWNED),
@@ -8321,7 +8321,7 @@ shell_node(Base) ->
     {_, StoreErr} = ern_harness:said(Store),
     %% report §11.2: greet.erc stands beside its source and is as new as it,
     %% so the load takes it and compiles nothing
-    ern_harness:has(DeskOut, "Greet, from " ++ ern_build:shown(filename:join(Root, "greet.erc"))),
+    ern_harness:has(DeskOut, "Greet, from " ++ ern_job:shown(filename:join(Root, "greet.erc"))),
     ?assertEqual(nomatch, string:find(StoreErr, "was not loaded")).
 
 %% report §8.7, §11.2: a shell started with `--config-dir` over a build
@@ -8409,8 +8409,8 @@ shell_node_versions(Base) ->
     ern_harness:prints(Store, "first: Io.NotLoaded"),
     true = port_command(DeskInput, ":load Greet\n"),
     ern_harness:prints(Desk,
-                       "Greet, compiled from " ++ ern_build:shown(filename:join(Source,
-                                                                                "greet.ern"))),
+                       "Greet, compiled from " ++ ern_job:shown(filename:join(Source,
+                                                                              "greet.ern"))),
     true = port_command(StoreInput, "loaded\n"),
     ern_harness:prints(Store, "loaded: Right"),
     ern_harness:prints(Desk, "hello greeted 0"),
@@ -8497,8 +8497,8 @@ shell_node_reach(Base) ->
     {DeskInput, WaitDesk} = ern_harness:shell_started(Desk, Source, [Root]),
     true = port_command(DeskInput, ":load Greet\n"),
     ern_harness:prints(Desk,
-                       "Greet, compiled from " ++ ern_build:shown(filename:join(Source,
-                                                                                "greet.ern"))),
+                       "Greet, compiled from " ++ ern_job:shown(filename:join(Source,
+                                                                              "greet.ern"))),
     %% the desk dials the store, which does not hold the lambda, and is sent
     %% its form, which it compiles and starts
     true = port_command(DeskInput,
@@ -8508,8 +8508,8 @@ shell_node_reach(Base) ->
     ern_harness:prints(Store, "first: Io.NotLoaded"),
     true = port_command(DeskInput, ":load Caller\n"),
     ern_harness:prints(Desk,
-                       "Caller, compiled from " ++ ern_build:shown(filename:join(Source,
-                                                                                 "caller.ern"))),
+                       "Caller, compiled from " ++ ern_job:shown(filename:join(Source,
+                                                                               "caller.ern"))),
     true = port_command(StoreInput, "second\n"),
     ern_harness:prints(Store, "second: Right"),
     ern_harness:prints(Desk, "hello from the greeter"),

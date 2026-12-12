@@ -342,11 +342,11 @@ changed(#configuration{config_dir = ConfigDir, public_key = Key, listen = Listen
         #configuration{public_key = NewKey, listen = NewListen, peers = NewPeers,
                        measures = NewMeasures, limits = NewLimits} = New) ->
     NewKey =:= Key
-        orelse ern_build:fail(ern_build:shown(ern_node:file(ConfigDir, key))
-                              ++ ": the node's key cannot change while the node runs"),
+        orelse ern_job:fail(ern_job:shown(ern_node:file(ConfigDir, key))
+                            ++ ": the node's key cannot change while the node runs"),
     NewListen =:= Listen
-        orelse ern_build:fail(ern_build:shown(ern_node:file(ConfigDir, conf))
-                              ++ ": listen cannot change while the node runs"),
+        orelse ern_job:fail(ern_job:shown(ern_node:file(ConfigDir, conf))
+                            ++ ": listen cannot change while the node runs"),
     %% report §12.5: a missing certificate made as the start makes it, once
     %% the key is known to be the running node's
     ok = ern_node:certificate_made(ConfigDir),

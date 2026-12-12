@@ -48,7 +48,7 @@ given() ->
 command() ->
     case given() of
         {{install, none}, _, _} -> {'Install', 'None'};
-        {{install, Path}, _, _} -> {'Install', {'Some', text(ern_build:shown(Path))}};
+        {{install, Path}, _, _} -> {'Install', {'Some', text(ern_job:shown(Path))}};
         {{uninstall, Name}, _, _} -> {'Uninstall', text(Name)}
     end.
 
@@ -65,7 +65,7 @@ is_verbose() ->
 -spec package() -> ern_rt:optional({'Path', binary()}).
 package() ->
     case ern_tree:is_installation() of
-        true -> {'Some', {'Path', text(ern_build:shown(ern_tree:build("package")))}};
+        true -> {'Some', {'Path', text(ern_job:shown(ern_tree:build("package")))}};
         false -> 'None'
     end.
 
@@ -124,10 +124,10 @@ needs({'Path', Package}) ->
 -spec top_namespace({'Path', binary()}) -> {'Right', binary()} | {'Left', [binary()]}.
 top_namespace({'Path', Given}) ->
     Src = unicode:characters_to_list(Given),
-    try [placed_at_top(ern_build:found_path(Found), Src) || Found <- ern_build:sources(Src)] of
+    try [placed_at_top(ern_job:found_path(Found), Src) || Found <- ern_job:sources(Src)] of
         Placed ->
             Tops = lists:uniq([Top || {top, Top} <- Placed]),
-            Shown = ern_build:shown(Src),
+            Shown = ern_job:shown(Src),
             case {[Refusal || {refused, Refusal} <- Placed], Tops} of
                 {[], [Name]} ->
                     {'Right', text(Name)};
@@ -149,9 +149,9 @@ top_namespace({'Path', Given}) ->
 %% path, the namespace it stands at the top of, or its refusal where a
 %% component breaks §11.1's rule of a path's shape.
 placed_at_top(Path, Src) ->
-    [Top | _] = Components = filename:split(filename:rootname(ern_build:relative(Path, Src))),
+    [Top | _] = Components = filename:split(filename:rootname(ern_job:relative(Path, Src))),
     try
-        lists:foreach(fun(Component) -> ern_build:shape(ern_build:shown(Path), Component) end,
+        lists:foreach(fun(Component) -> ern_build:shape(ern_job:shown(Path), Component) end,
                       Components),
         {top, Top}
     catch
@@ -189,7 +189,7 @@ manifest_written(Entries) ->
     Json = ern_conf:written({object, [{<<"ernest">>, text(ern_package:running_release())},
                                       {<<"packages">>, Packages}]}),
     Manifest = filename:join(ern_tree:build("package"), "package.conf"),
-    try ern_build:write_output(Manifest, Json, 8#644) of
+    try ern_job:write_output(Manifest, Json, 8#644) of
         ok -> {'Right', 'Unit'}
     catch
         throw:{cli_error, Refusal} -> {'Left', text(Refusal)}
@@ -278,10 +278,10 @@ opened(Path) ->
 
 %% Report §11.9: the directory the installation's manual pages stand in,
 %% `share/man/man3` beneath the prefix, where `man` finds Ernest's own, as
-%% a job names a path (ern_build:shown/1).
+%% a job names a path (ern_job:shown/1).
 -spec manual_directory() -> {'Path', binary()}.
 manual_directory() ->
-    {'Path', text(ern_build:shown(filename:join(manual_root(), "man3")))}.
+    {'Path', text(ern_job:shown(filename:join(manual_root(), "man3")))}.
 
 %% The prefix's `share/man`, the prefix being two directories above the
 %% toolchain's tree, `lib/ernest` (docs/design/install.md).
@@ -310,7 +310,7 @@ manual_pages(Broken, Uncompiled) ->
                      not lists:member(text(Name), Broken), filelib:is_dir(Src)]).
 
 package_pages(#named_package{src = Src, build = Build}, Uncompiled, Code) ->
-    {Found, _} = ern_build:modules_of(ern_build:sources(Src), Src, tree,
+    {Found, _} = ern_build:modules_of(ern_job:sources(Src), Src, tree,
                                       ern_build:load_path([])),
     Modules = lists:sort([Module || #build_module{namespace = Namespace} = Module <- Found,
                                     not lists:member(text(ern_namespace:text(Namespace)),
@@ -326,18 +326,18 @@ package_pages(#named_package{src = Src, build = Build}, Uncompiled, Code) ->
                                       Build, fun(_) -> ok end),
     LaidOut = maps:from_list([{Output, text(Make(Compiled))}
                               || {Output, Make, Of} <- Outdated, is_map_key(Of, Compiled)]),
-    [{'Page', {'Path', text(ern_build:shown(Output))},
+    [{'Page', {'Path', text(ern_job:shown(Output))},
       ern_rt:optional(maps:get(Output, LaidOut, none))}
      || {Output, _, _, _} <- Pages].
 
 %% Report §11.9, §11.4: a page written whole at Page, every user may read
 %% it and its owner alone write it, whatever the host's mask, and a link or
 %% anything else there that is no regular file replaced, as `ern doc`
-%% writes one (ern_build:write_output/3). A page that cannot be written is
+%% writes one (ern_job:write_output/3). A page that cannot be written is
 %% refused with its path and the host's reason.
 -spec page_written({'Path', binary()}, binary()) -> {'Right', 'Unit'} | {'Left', binary()}.
 page_written({'Path', Page}, Text) ->
-    try ern_build:write_output(unicode:characters_to_list(Page), Text, 8#644) of
+    try ern_job:write_output(unicode:characters_to_list(Page), Text, 8#644) of
         ok -> {'Right', 'Unit'}
     catch
         throw:{cli_error, Refusal} -> {'Left', text(Refusal)}

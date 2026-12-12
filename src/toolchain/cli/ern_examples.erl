@@ -80,7 +80,7 @@
           {[example()], [module()]}.
 cases(Namespace, [ErlangModule | _] = Loaded, LoadPath, Load) ->
     Erc = code:which(ErlangModule),
-    Beam = ern_build:read(Erc),
+    Beam = ern_job:read(Erc),
     Interfaces = interfaces(Loaded),
     Documented = documented(Namespace, Beam),
     Source = module_source(Namespace, Erc, Beam),
@@ -104,7 +104,7 @@ cases(Namespace, [ErlangModule | _] = Loaded, LoadPath, Load) ->
 %% from the `.erc` the unit was loaded from (report §11.1).
 interfaces(Units) ->
     [Interface || Unit <- lists:reverse(Units),
-                  {ok, Compiled} <- [ern_build:regular_bytes(code:which(Unit))],
+                  {ok, Compiled} <- [ern_job:regular_bytes(code:which(Unit))],
                   {ok, #{interface := Interface}} <- [ern_interface:read(Compiled)]].
 
 %% Report §11.2: an example run by Run, its program, in an empty directory
@@ -139,7 +139,7 @@ in_directory(#example{test_case = {'Case', Name, _}} = Example, Run, ErrorDevice
                     end;
                 {error, Why} ->
                     Run(failed(Name, ["its directory cannot be made under ",
-                                      ern_build:control_free(Base), ": ", Why]))
+                                      ern_job:control_free(Base), ": ", Why]))
             end;
         {error, Error} ->
             Run(failed(Name, ["the working directory cannot be read: ",
@@ -153,12 +153,12 @@ failed(Name, Text) ->
 
 %% A directory of a name no other holds, made under Base, which others
 %% share, its owner's alone before the example writes in it, as the
-%% configuration directory is made (ern_build:make_private_dir/1); or why
+%% configuration directory is made (ern_job:make_private_dir/1); or why
 %% it cannot be made.
 made_directory(Base) ->
     Dir = filename:join(Base, "ern_example_" ++ os:getpid() ++ "_"
                               ++ integer_to_list(erlang:unique_integer([positive]))),
-    case ern_build:make_private_dir(Dir) of
+    case ern_job:make_private_dir(Dir) of
         ok -> {ok, Dir};
         exists -> made_directory(Base);
         {error, _} = Error -> Error
@@ -172,7 +172,7 @@ remove(Name, Dir, ErrorDevice) ->
             io:put_chars(ErrorDevice,
                          unicode:characters_to_binary(
                            ["ern test: the directory of ", ern_show:controls(Name, line), ", ",
-                            ern_build:control_free(Dir), ", cannot be removed: ",
+                            ern_job:control_free(Dir), ", cannot be removed: ",
                             file:format_error(Error), "\n"]))
     end.
 
@@ -248,14 +248,14 @@ example_line(DocLine, Offset) -> DocLine + Offset.
 %% as a build finds it gone (ern_build:gone/3).
 module_source(Namespace, Erc, Beam) ->
     {ok, #{source_path := SourcePath, source_hash := Hash}} = ern_interface:read(Beam),
-    BuildRoot = ern_build:root_of(Erc, Namespace),
+    BuildRoot = ern_job:root_of(Erc, Namespace),
     File = filename:join(BuildRoot, unicode:characters_to_list(SourcePath)),
-    case ern_build:regular_bytes(File) of
+    case ern_job:regular_bytes(File) of
         {ok, Source} ->
             case crypto:hash(sha256, Source) of
                 Hash ->
                     {source, Source,
-                     ern_build:is_stdlib_root(ern_build:root_of(File, Namespace))};
+                     ern_build:is_stdlib_root(ern_job:root_of(File, Namespace))};
                 _ ->
                     throw({cli_error, ern_build:changed_since(Erc, File, Namespace)})
             end;

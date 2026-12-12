@@ -96,7 +96,7 @@
 %% fault of its form, and the other groups are said all the same. Every
 %% fault is thrown, a line each, as `{cli_errors, Lines}`, which the job
 %% writes after its name, each holding no control character
-%% (ern_build:control_free/1).
+%% (ern_job:control_free/1).
 -spec read(file:filename(), working_directory | package_dir | installation, string(),
            [{argument | build_root | doc_root, file:filename()}]) -> package().
 read(Dir, Place, Job, Given) ->
@@ -104,11 +104,11 @@ read(Dir, Place, Job, Given) ->
     Lib = filename:join(Dir, "lib"),
     #form{faults = Form, named = Named, entries = Entries, ernest = Ernest} = RootForm
         = manifest(Manifest),
-    Shown = ern_build:shown(Manifest),
+    Shown = ern_job:shown(Manifest),
     Installed = Place =:= installation,
     held_to_release(Installed, Shown, Ernest),
     Packages = [{Name, Version, filename:join(Lib, Name)} || {Name, Version} <- Named],
-    Open = [ern_build:shown(Dir) ++ ": may be written by every user"
+    Open = [ern_job:shown(Dir) ++ ": may be written by every user"
             || Place =:= working_directory, is_sticky_open(Dir)],
     Taken = case Named of
                 [] -> [];
@@ -117,7 +117,7 @@ read(Dir, Place, Job, Given) ->
     {Placed, Unplaced} = lists:partition(fun({_, _, Package}) -> filelib:is_dir(Package) end,
                                          Packages),
     Absent = [lists:flatten([Shown, ": ", Name, " ", Version, " is not under ",
-                             ern_build:shown(Lib), "; ", placer(Installed), " puts it there"])
+                             ern_job:shown(Lib), "; ", placer(Installed), " puts it there"])
               || Job =/= "unpack", {Name, Version, _} <- Unplaced],
     Under = [Line || Job =:= "build" orelse Job =:= "doc", GivenPath <- Given,
                      Line <- given_under_lib(Job, GivenPath, Lib, Named, builder(Installed))],
@@ -143,7 +143,7 @@ read(Dir, Place, Job, Given) ->
                        packages = named_packages(Manifest, Packages, Builds, Job, Manifests,
                                                  Installed),
                        entries = Entries, order = in_built_order(Manifests)};
-        Lines -> throw({cli_errors, [ern_build:control_free(Line) || Line <- Lines]})
+        Lines -> throw({cli_errors, [ern_job:control_free(Line) || Line <- Lines]})
     end.
 
 %% Report §11.9: the job that puts a named package under `lib`, `ern
@@ -165,7 +165,7 @@ held_to_release(true, _Shown, _Ernest) ->
 held_to_release(false, Shown, Ernest) ->
     case written_for(Shown ++ ": written for ern from ", Ernest, running()) of
         [] -> ok;
-        Lines -> throw({cli_errors, [ern_build:control_free(Line) || Line <- Lines]})
+        Lines -> throw({cli_errors, [ern_job:control_free(Line) || Line <- Lines]})
     end.
 
 %% Report §11.9: the jobs that build the installation's packages.
@@ -195,12 +195,12 @@ manifest(Manifest) ->
 %% Report §11.9, §11: the manifest's text, or the one fault of its form
 %% that keeps it from being read: a link to nothing names nothing, and any
 %% other file the job cannot read, a name that reaches no regular file
-%% among them (ern_build:regular_bytes/1), is refused with its reason.
+%% among them (ern_job:regular_bytes/1), is refused with its reason.
 text(Manifest) ->
-    case ern_build:regular_bytes(Manifest) of
+    case ern_job:regular_bytes(Manifest) of
         {ok, Text} -> {ok, Text};
         {error, enoent} -> {fault, file:format_error(enoent)};
-        {error, Error} -> {fault, ern_build:reason(Error)}
+        {error, Error} -> {fault, ern_job:reason(Error)}
     end.
 
 %% Report §11.9: whether every user may write the working directory, Dir,
@@ -213,7 +213,7 @@ text(Manifest) ->
 is_sticky_open(Dir) ->
     case file:read_file_info(Dir) of
         {ok, #file_info{mode = Mode}} -> Mode band 8#1002 =:= 8#1002;
-        {error, Error} -> ern_build:refused(Dir, Error)
+        {error, Error} -> ern_job:refused(Dir, Error)
     end.
 
 %% Report §11.9, §11.1, §11.2: each named package, in the manifest's
@@ -231,13 +231,13 @@ named_packages(Manifest, Packages, Builds, Job, Manifests, Installed) ->
                   end,
     [#named_package{name = Name,
                     version = Version,
-                    build = ern_build:absolute(filename:join(Package, "build")),
-                    src = ern_build:absolute(filename:join(Package, "src")),
+                    build = ern_job:absolute(filename:join(Package, "build")),
+                    src = ern_job:absolute(filename:join(Package, "src")),
                     roots = [Root || Directory <- Directories,
-                                     Root <- [ern_build:absolute(filename:join(Package,
-                                                                               Directory))],
+                                     Root <- [ern_job:absolute(filename:join(Package,
+                                                                             Directory))],
                                      Builds orelse filelib:is_dir(Root)],
-                    manifest = ern_build:absolute(Manifest),
+                    manifest = ern_job:absolute(Manifest),
                     installation = Installed,
                     uses = [Used || #placed_package{form = #form{named = Uses}}
                                         <- [lists:keyfind(Name, #placed_package.name, Manifests)],
@@ -269,7 +269,7 @@ entries_read(Manifest) ->
         #form{faults = [], entries = Entries} ->
             {ok, Entries};
         #form{faults = Faults} ->
-            {faults, [ern_build:control_free(ern_build:shown(Manifest) ++ ": " ++ Fault)
+            {faults, [ern_job:control_free(ern_job:shown(Manifest) ++ ": " ++ Fault)
                       || Fault <- Faults]}
     end.
 
@@ -324,14 +324,14 @@ ordered(Name, Uses, {Built, Seen}) ->
 %% options carry them as `{package_said, Line}`.
 -spec said(package()) -> [string()].
 said(#package{manifest = Manifest, lib = Lib, installation = Installed, named = Named}) ->
-    ["manifest " ++ ern_build:shown(Manifest)
+    ["manifest " ++ ern_job:shown(Manifest)
      | [lists:flatten(["package ", Name, " ", version_said(Package),
                        placed_at(Lib, Package, Installed)])
         || {Name, _} <- Named, Package <- [filename:join(Lib, Name)]]].
 
 placed_at(Lib, Package, Installed) ->
     case {linked_from(Lib, Package), Installed} of
-        {[], true} -> [" at ", ern_build:shown(Package)];
+        {[], true} -> [" at ", ern_job:shown(Package)];
         {Linked, _} -> Linked
     end.
 
@@ -354,7 +354,7 @@ version_held(Package) ->
         {error, enoent} ->
             absent;
         _ ->
-            case ern_build:regular_bytes(File) of
+            case ern_job:regular_bytes(File) of
                 {ok, Text} -> version_of(Text);
                 {error, _} -> not_of_form
             end
@@ -383,10 +383,10 @@ version_line(_) ->
 linked_from(Lib, Package) ->
     case file:read_link_all(Package) of
         {ok, Target} when is_list(Target) ->
-            [" at ", ern_build:shown(filename:join(Lib, Target))];
+            [" at ", ern_job:shown(filename:join(Lib, Target))];
         {ok, Target} ->
-            Segments = [ern_build:bytes_text(Segment) || Segment <- filename:split(Target)],
-            [" at ", ern_build:shown(filename:join([Lib | Segments]))];
+            Segments = [ern_job:bytes_text(Segment) || Segment <- filename:split(Target)],
+            [" at ", ern_job:shown(filename:join([Lib | Segments]))];
         {error, _} ->
             []
     end.
@@ -600,7 +600,7 @@ taken_by(Name) ->
 %% directory has the text of `lib`. Builder is the job that builds the
 %% named packages, which the refusal names.
 given_under_lib(Job, {How, Path}, Lib, Named, Builder) ->
-    case ern_build:relative(Path, Lib) of
+    case ern_job:relative(Path, Lib) of
         outside ->
             [];
         Relative ->
@@ -611,10 +611,10 @@ given_under_lib(Job, {How, Path}, Lib, Named, Builder) ->
                 {true, _} ->
                     [];
                 {false, true} ->
-                    [lists:flatten([ern_build:shown(Path), " is the package ", First,
+                    [lists:flatten([ern_job:shown(Path), " is the package ", First,
                                     "'s, which ", Builder, " builds"])];
                 {false, false} ->
-                    [ern_build:shown(Lib) ++ " holds the named packages, which " ++ Builder
+                    [ern_job:shown(Lib) ++ " holds the named packages, which " ++ Builder
                      ++ " builds"]
             end
     end.
@@ -677,10 +677,10 @@ named_manifest(Words, Package) ->
     Manifest = filename:join(Package, "package.conf"),
     case file:read_link_info(Manifest, [raw]) of
         {error, enoent} ->
-            {[said_by(Words) ++ ern_build:shown(Package) ++ " holds no package.conf"], #form{}};
+            {[said_by(Words) ++ ern_job:shown(Package) ++ " holds no package.conf"], #form{}};
         _ ->
             #form{faults = Faults} = Form = manifest(Manifest),
-            {[ern_build:shown(Manifest) ++ ": " ++ Fault || Fault <- Faults], Form}
+            {[ern_job:shown(Manifest) ++ ": " ++ Fault || Fault <- Faults], Form}
     end.
 
 %% Report §11.9: a named package's `VERSION` of its form, which says its
@@ -691,9 +691,9 @@ version_rule(Words, Name, Version, Package) ->
     Said = said_by(Words),
     case version_held(Package) of
         absent ->
-            [Said ++ ern_build:shown(Package) ++ " holds no VERSION"];
+            [Said ++ ern_job:shown(Package) ++ " holds no VERSION"];
         not_of_form ->
-            [Said ++ ern_build:shown(filename:join(Package, "VERSION"))
+            [Said ++ ern_job:shown(filename:join(Package, "VERSION"))
              ++ " is not one line that holds a version"];
         {version, Version} ->
             [];
@@ -703,7 +703,7 @@ version_rule(Words, Name, Version, Package) ->
                           _ -> "remove it, and "
                       end,
             [lists:flatten([Said, "the entry for ", Name, " says ", Version, ", and ",
-                            ern_build:shown(Package), " holds ", Held, "; ", Removed,
+                            ern_job:shown(Package), " holds ", Held, "; ", Removed,
                             placer(Words =:= installed), " puts ", Version, " there"])]
     end.
 
@@ -742,17 +742,17 @@ unmet_text(installed, Needed, none) ->
 %% its path as §11.5 writes one. A package that holds no name `src` has no
 %% module, and a `src` that reaches no directory is refused in their place.
 modules_outside(Name, Package) ->
-    Src = ern_build:shown(filename:join(Package, "src")),
+    Src = ern_job:shown(filename:join(Package, "src")),
     {ok, Provided} = ern_namespace:segment(Name),
     case {file:read_link_info(Src, [raw]), file:read_file_info(Src)} of
         {{error, enoent}, _} ->
             [];
         {_, {ok, #file_info{type = directory}}} ->
-            try ern_build:sources(Src) of
+            try ern_job:sources(Src) of
                 Sources ->
-                    [lists:flatten([ern_build:shown(Source), ": the package ", Name, " provides ",
+                    [lists:flatten([ern_job:shown(Source), ": the package ", Name, " provides ",
                                     Provided, " and what stands under it"])
-                     || Found <- Sources, Source <- [ern_build:found_path(Found)],
+                     || Found <- Sources, Source <- [ern_job:found_path(Found)],
                         not is_provided(Source, Src, Name)]
             catch
                 throw:{cli_error, Refusal} -> [Refusal]
@@ -764,7 +764,7 @@ modules_outside(Name, Package) ->
     end.
 
 is_provided(Source, Src, Name) ->
-    [First | _] = Components = filename:split(filename:rootname(ern_build:relative(Source, Src))),
+    [First | _] = Components = filename:split(filename:rootname(ern_job:relative(Source, Src))),
     First =:= Name orelse not lists:all(fun ern_namespace:is_component/1, Components).
 
 %% Report §11.9: a line for each cycle among the named packages Manifests,

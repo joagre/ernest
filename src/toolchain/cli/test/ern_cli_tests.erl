@@ -926,10 +926,10 @@ stdlib_order_test_() ->
     {timeout, 120, fun stdlib_order/0}.
 
 stdlib_order() ->
-    SourceRoot = ern_build:absolute("src/stdlib"),
-    BuildRoot = ern_build:absolute("build/stdlib"),
-    Modules = [ern_build:module_of(ern_build:absolute(File), SourceRoot)
-               || File <- ern_build:sources(SourceRoot)],
+    SourceRoot = ern_job:absolute("src/stdlib"),
+    BuildRoot = ern_job:absolute("build/stdlib"),
+    Modules = [ern_build:module_of(ern_job:absolute(File), SourceRoot)
+               || File <- ern_job:sources(SourceRoot)],
     Taken = ern_build:compile_order(Modules, SourceRoot, ern_build:load_path_of([])),
     Latest = latest(Taken, []),
     ?assertNotEqual(Taken, Latest),
@@ -963,8 +963,8 @@ stdlib_hole_alone_test() ->
     File = write(tmp(), "holes.ern", "/// Writes a count.\n"
                                      "export fn said(count : Int) : String =\n"
                                      "    \"count is \\{count}\"\n"),
-    SourceRoot = ern_build:absolute("src/stdlib"),
-    BuildRoot = ern_build:absolute("build/stdlib"),
+    SourceRoot = ern_job:absolute("src/stdlib"),
+    BuildRoot = ern_job:absolute("build/stdlib"),
     Module = #build_module{namespace = ['Holes'], file = File, relative = "holes.ern"},
     Order = ern_build:compile_order([Module], SourceRoot, ern_build:load_path_of([BuildRoot])),
     {[], #{['Holes'] := Beam}} = ern_build:compiled_in_order(Order, SourceRoot, BuildRoot),
@@ -1554,7 +1554,7 @@ libraries_on_load_path_test() ->
     ?assertEqual(0, build_err(["--verbose", "--build-root", Dir ++ "/build", Dir ++ "/src"])),
     Said = captured(),
     [?assertMatch({_, _}, binary:match(Said, list_to_binary(["read ", Name, " from ",
-                                                              ern_build:shown(File), "\n"])))
+                                                              ern_job:shown(File), "\n"])))
      || {Name, File} <- [{"Markdown", ern_tree:build("libs/markdown/markdown.erc")},
                          {"Ansi", ern_tree:build("libs/ansi/ansi.erc")}]].
 
@@ -1617,9 +1617,9 @@ hides_ansi(File) ->
 %% the compile. Its source stays.
 current_form(Under, Relative, Text) ->
     Source = write(Under, Relative, Text),
-    SourceRoot = ern_build:absolute(Under),
+    SourceRoot = ern_job:absolute(Under),
     [#build_module{namespace = Namespace}] = Order =
-        ern_build:compile_order([ern_build:module_of(ern_build:absolute(Source), SourceRoot)],
+        ern_build:compile_order([ern_build:module_of(ern_job:absolute(Source), SourceRoot)],
                                 SourceRoot, ern_build:load_path_of([SourceRoot])),
     {[], #{Namespace := Beam}} = ern_build:compiled_in_order(Order, SourceRoot, SourceRoot),
     Erc = filename:rootname(Source) ++ ".erc",
@@ -1751,7 +1751,7 @@ run_finding_a_module_hiding_a_library_test() ->
     ?assertEqual(0, ern(["build", Dir])),
     ?assertEqual(0, ern_err(["test", Dir ++ "/check.erc"])),
     current_form(Dir, "ansi.ern", "export fn mine() : String = \"the program's\"\n"),
-    Found = ern_build:shown(Dir ++ "/ansi.erc"),
+    Found = ern_job:shown(Dir ++ "/ansi.erc"),
     ?assertEqual(1, ern_err(["run", Dir ++ "/main.erc"])),
     ?assertEqual(1, ern_err(["test", Dir ++ "/check.erc"])),
     ?assertEqual(list_to_binary(["parsed: passed\n1 case, 0 failed\n",
@@ -1808,7 +1808,7 @@ first_dependent_named_test() ->
     Built("beta", Beta, ["--load-path", Zed]),
     Program = Dir ++ "/program/zed.ern",
     Refusal = fun(Dependent) ->
-                      ern_build:shown(Program) ++ ": Zed hides the library Zed, which the library "
+                      ern_job:shown(Program) ++ ": Zed hides the library Zed, which the library "
                           ++ Dependent ++ " uses; give zed another name"
               end,
     LoadPath = ern_build:load_path_of([]),
@@ -2783,7 +2783,7 @@ build_helps_of_other_modules_test() ->
           "fn h() : Int = Shapes.helper()\n"
           "export fn main() : Unit = Unit\n"),
     {1, Said} = said(["build", "--build-root", Dir ++ "/build", Dir ++ "/src"]),
-    Shapes = list_to_binary(ern_build:path_text(filename:join(Dir, "src/shapes.ern"))),
+    Shapes = list_to_binary(ern_job:path_text(filename:join(Dir, "src/shapes.ern"))),
     [?assertMatch({Line, {_, _}}, {Line, binary:match(Said, Line)})
      || Line <- [<<"main.ern:1:17: no module Adress under the source root or on the load path\n">>,
                  <<"help: the nearest name is `Address`\n">>,
@@ -2828,7 +2828,7 @@ build_helps_of_equality_test() ->
     {1, Said} = said(["build", "--build-root", Dir ++ "/build", "--load-path", Extra,
                       Dir ++ "/src"]),
     Help = <<"help: end Stack's declaration in ",
-             (list_to_binary(ern_build:path_text(filename:join(Dir, "src/stack.ern"))))/binary,
+             (list_to_binary(ern_job:path_text(filename:join(Dir, "src/stack.ern"))))/binary,
              " with `derives equality`\n">>,
     [?assertMatch({Line, {_, _}}, {Line, binary:match(Said, Line)})
      || Line <- [<<"main.ern:1:17: `==` is not defined on Stack.Stack(Int), an abstract type that"
@@ -3273,8 +3273,8 @@ own_roots_build_roots_test() ->
     ?assertEqual(ern_tree:build("shell"), BuildRoot([], Style)),
     ?assertEqual(ern_tree:build("stdlib"), BuildRoot([], List)),
     Dir = tmp(),
-    ?assertEqual(ern_build:absolute(Dir), BuildRoot([{source_root, Dir}], Dir ++ "/main.ern")),
-    [?assertEqual(ern_build:absolute(Dir ++ "/out"), BuildRoot([{build_root, Dir ++ "/out"}], Path))
+    ?assertEqual(ern_job:absolute(Dir), BuildRoot([{source_root, Dir}], Dir ++ "/main.ern")),
+    [?assertEqual(ern_job:absolute(Dir ++ "/out"), BuildRoot([{build_root, Dir ++ "/out"}], Path))
      || Path <- [Style, List]].
 
 %% report §4.2: each of the toolchain's own source roots provides its own
@@ -4376,8 +4376,8 @@ private_doc_example_test() ->
     ?assertEqual([], [Module || {Module, _} <- code:all_loaded(),
                                 lists:prefix("ern@doubles$", atom_to_list(Module))]),
     write(Dir, "src/doubles.ern", Source ++ "\n// changed\n"),
-    Compiled = ern_build:shown(Dir ++ "/build/doubles.erc") ++ " was compiled from "
-        ++ ern_build:shown(Dir ++ "/src/doubles.ern"),
+    Compiled = ern_job:shown(Dir ++ "/build/doubles.erc") ++ " was compiled from "
+        ++ ern_job:shown(Dir ++ "/src/doubles.ern"),
     ?assertEqual(refusal("test", Compiled ++ ", which has changed since; compile Doubles again"
                                  " first"),
                  said(["test", Dir ++ "/build/doubles.erc"])),
@@ -7230,7 +7230,7 @@ emit_erl_test() ->
     %% report §11.5: its first line names the source as a path from the
     %% working directory; a regression test of the name alone
     Header = iolist_to_binary(["%% Generated by ern build from ",
-                               ern_build:shown(Dir ++ "/src/net/http.ern"), "\n"]),
+                               ern_job:shown(Dir ++ "/src/net/http.ern"), "\n"]),
     ?assertMatch({0, _}, binary:match(Source, Header)),
     ?assertNot(filelib:is_regular(Dir ++ "/build/net/http.erc")),
     ?assertEqual(1, ern(["build", "--emit", "asm", Dir ++ "/src"])).
@@ -7984,7 +7984,7 @@ doc_neither_test() ->
     Dir = tmp(),
     Notes = write(Dir, "notes.txt", "notes\n"),
     ?assertEqual(1, ern_err(["doc", Notes])),
-    ?assertEqual(<<"ern doc: ", (list_to_binary(ern_build:shown(Notes)))/binary,
+    ?assertEqual(<<"ern doc: ", (list_to_binary(ern_job:shown(Notes)))/binary,
                    " ends in neither .ern nor .erc\n">>,
                  captured()).
 
@@ -8933,7 +8933,7 @@ doc_template_test() ->
     %% report §11.4: the last line names `ern`'s version text and the
     %% source from the working directory
     Footer = iolist_to_binary(["\n---\n\nGenerated by ern ", ern_release:version_text(), " from ",
-                               ern_build:shown(Source), ".\n"]),
+                               ern_job:shown(Source), ".\n"]),
     ?assertEqual(Footer, binary:part(Output, byte_size(Output), -byte_size(Footer))).
 
 without_footer(Doc) ->
@@ -9304,7 +9304,7 @@ another_build_refused_test() ->
     {ok, ShapeBeam} = file:read_file(Shape),
     Another = fun(Chunk) -> Chunk#{compiler => <<?VERSION "+another">>} end,
     Refusal = fun(Job, File) ->
-                  iolist_to_binary([Job, ": ", ern_build:shown(File),
+                  iolist_to_binary([Job, ": ", ern_job:shown(File),
                                     ": compiled by another build of ern\n"])
               end,
     Refused = fun(Job) ->
@@ -9714,7 +9714,7 @@ config_dir_required_test() ->
 create_config_dir_test() ->
     Dir = tmp() ++ "/.ernest",
     {0, Public, Created} = streams_of(["config", "--config-dir", Dir]),
-    ?assertEqual(unicode:characters_to_binary(["created ", ern_build:shown(Dir), "\n"]),
+    ?assertEqual(unicode:characters_to_binary(["created ", ern_job:shown(Dir), "\n"]),
                  Created),
     {ok, Conf} = file:read_file(Dir ++ "/ernest.conf"),
     ?assertEqual(#{<<"peers">> => [], <<"services">> => #{}}, json:decode(Conf)),
@@ -9846,7 +9846,7 @@ signal_jobs_take_any_mode_test() ->
     ?assertEqual([1, 1], [Signal(Job) || Job <- ["stop", "reload"]]),
     Said = captured(),
     [?assertMatch({_, _}, binary:match(Said, list_to_binary(["ern ", Job, ": ",
-                                                             ern_build:shown(PidFile),
+                                                             ern_job:shown(PidFile),
                                                              ": too many levels of symbolic"
                                                              " links\n"])))
      || Job <- ["stop", "reload"]],
@@ -10035,13 +10035,13 @@ config_peer_refusals_test() ->
     ?assertEqual({ok, Before}, file:read_file(filename:join(A, "ernest.conf"))),
     ?assertEqual({ok, BeforeSix}, file:read_file(filename:join(Six, "ernest.conf"))),
     Said = captured(),
-    Conf = fun(Made) -> ern_build:shown(filename:join(Made, "ernest.conf")) end,
+    Conf = fun(Made) -> ern_job:shown(filename:join(Made, "ernest.conf")) end,
     [?assertMatch({_, _}, binary:match(Said, list_to_binary("ern config: " ++ Line ++ "\n")))
      || Line <- ["--listen and --peer-dir are not given together: --peer-dir creates no directory;"
                  " ern config --help describes the job",
-                 ern_build:shown(A) ++ " has this node's own key, and a node is no peer of itself",
+                 ern_job:shown(A) ++ " has this node's own key, and a node is no peer of itself",
                  Conf(A) ++ ": a peer is named \"foo\" already",
-                 Conf(A) ++ ": the peer \"foo\" has the key of " ++ ern_build:shown(Copy)
+                 Conf(A) ++ ": the peer \"foo\" has the key of " ++ ern_job:shown(Copy)
                  ++ " already",
                  Conf(Zero) ++ ": listen names port 0, which the host picks as the node starts,"
                  " so no network-address can name it",
@@ -10058,7 +10058,7 @@ config_peer_name_control_test() ->
     [?assertEqual(0, ern_err(["config", "--config-dir", Made])) || Made <- [A, Peer]],
     Conf = filename:join(A, "ernest.conf"),
     {ok, Before} = file:read_file(Conf),
-    ?assertEqual(refusal("config", ern_build:shown(Conf) ++ ": a peer's name holds a control"
+    ?assertEqual(refusal("config", ern_job:shown(Conf) ++ ": a peer's name holds a control"
                                    " character: \"p\\u001Bq\""),
                  said(["config", "--config-dir", A, "--peer-dir", Peer])),
     ?assertEqual({ok, Before}, file:read_file(Conf)).
@@ -10072,7 +10072,7 @@ config_peer_name_bidirectional_test() ->
     [?assertEqual(0, ern_err(["config", "--config-dir", Made])) || Made <- [A, Peer]],
     Conf = filename:join(A, "ernest.conf"),
     {ok, Before} = file:read_file(Conf),
-    ?assertEqual(refusal("config", ern_build:shown(Conf) ++ ": a peer's name holds a"
+    ?assertEqual(refusal("config", ern_job:shown(Conf) ++ ": a peer's name holds a"
                                    " bidirectional control or a separator: \"p\\u202Eq\""),
                  said(["config", "--config-dir", A, "--peer-dir", Peer])),
     ?assertEqual({ok, Before}, file:read_file(Conf)).
@@ -10149,16 +10149,16 @@ config_dir_missing_makes_it_test() ->
 %% bidirectional control. Written before the code, but for the escaped
 %% path, written with it
 command_word_test() ->
-    ?assertEqual("a/B.c_d-e+f:g@h%i=j,9", ern_build:command_word("a/B.c_d-e+f:g@h%i=j,9")),
-    ?assertEqual("''", ern_build:command_word("")),
-    ?assertEqual("'no such dir'", ern_build:command_word("no such dir")),
-    ?assertEqual("'it'\\''s here'", ern_build:command_word("it's here")),
-    ?assertEqual("''\\'''", ern_build:command_word("'")),
-    ?assertEqual("'~/a$b'", ern_build:command_word("~/a$b")),
-    [?assertEqual(none, ern_build:command_word(Path))
+    ?assertEqual("a/B.c_d-e+f:g@h%i=j,9", ern_job:command_word("a/B.c_d-e+f:g@h%i=j,9")),
+    ?assertEqual("''", ern_job:command_word("")),
+    ?assertEqual("'no such dir'", ern_job:command_word("no such dir")),
+    ?assertEqual("'it'\\''s here'", ern_job:command_word("it's here")),
+    ?assertEqual("''\\'''", ern_job:command_word("'")),
+    ?assertEqual("'~/a$b'", ern_job:command_word("~/a$b")),
+    [?assertEqual(none, ern_job:command_word(Path))
      || Path <- ["tab\tx", "line\nfeed", [$a, 16#202E, $b]]],
-    ?assertEqual("; chmod go-w 'a b'", ern_build:command_clause("; chmod go-w ", "a b", "")),
-    ?assertEqual("", ern_build:command_clause("; chmod go-w ", "a\tb", "")).
+    ?assertEqual("; chmod go-w 'a b'", ern_job:command_clause("; chmod go-w ", "a b", "")),
+    ?assertEqual("", ern_job:command_clause("; chmod go-w ", "a\tb", "")).
 
 %% report §11.3, §12.5: the peer's directory, its `ernest.conf` and its
 %% certificate are read as a node reads its own: a file that is not JSON
@@ -10179,14 +10179,14 @@ config_peer_read_as_a_node_test() ->
      || Peer <- [Broken, Uncertified]],
     ?assertEqual({ok, Before}, file:read_file(filename:join(A, "ernest.conf"))),
     Said = captured(),
-    Shown = fun(Made, File) -> ern_build:shown(filename:join(Made, File)) end,
+    Shown = fun(Made, File) -> ern_job:shown(filename:join(Made, File)) end,
     [?assertMatch({_, _}, binary:match(Said, list_to_binary("ern config: " ++ Line ++ "\n")))
      || Line <- [Shown(Broken, "ernest.conf") ++ ": is not JSON",
                  Shown(Uncertified, "certificate.pem") ++ ": is not one certificate in PEM"]],
     OpenConf = Shown(Open, "ernest.conf"),
     ok = file:change_mode(Open, 8#777),
-    ?assertEqual(refusal("config", ern_build:shown(Open) ++ " may be written by others than its"
-                                   " owner; chmod go-w " ++ ern_build:shown(Open)),
+    ?assertEqual(refusal("config", ern_job:shown(Open) ++ " may be written by others than its"
+                                   " owner; chmod go-w " ++ ern_job:shown(Open)),
                  said(["config", "--config-dir", A, "--peer-dir", Open])),
     ok = file:change_mode(Open, 8#700),
     ok = file:change_mode(OpenConf, 8#666),
@@ -10496,7 +10496,7 @@ shell_given_paths_test() ->
                                 said(["shell", "--source-root", "link/../src", "--config-dir",
                                       "link/../cfg"])),
                    ?assertEqual({'Some', <<"cfg/startup">>}, ern_shell:config_startup()),
-                   ?assertEqual(list_to_binary(ern_build:absolute("src")),
+                   ?assertEqual(list_to_binary(ern_job:absolute("src")),
                                 ern_shell:given_source_root())
            end),
     linked(fun() ->
@@ -10588,7 +10588,7 @@ given_path_refusal_names_resolved_test() ->
 %% given path's in a refusal, the root itself, and a diagnostic's file;
 %% nothing is written there, each job refused
 given_path_from_root_test() ->
-    Dir = ern_build:absolute(tmp()),
+    Dir = ern_job:absolute(tmp()),
     write(Dir, "bad.ern", "export fn main() : Unit = Io.println(1)\n"),
     {ok, Before} = file:list_dir("/"),
     in_directory("/",
@@ -10605,9 +10605,9 @@ given_path_from_root_test() ->
 %% report §11: a `..` at the root names the root, in the resolver and in a
 %% path a job is given
 given_path_root_test() ->
-    ?assertEqual("/x.ern", ern_build:absolute("/../x.ern")),
-    ?assertEqual("/", ern_build:absolute("/..")),
-    ?assertEqual("/x.ern", ern_build:absolute("/../../x.ern")),
+    ?assertEqual("/x.ern", ern_job:absolute("/../x.ern")),
+    ?assertEqual("/", ern_job:absolute("/..")),
+    ?assertEqual("/x.ern", ern_job:absolute("/../../x.ern")),
     Dir = tmp(),
     write(Dir, "given.ern", hello()),
     ?assertEqual(0, ern_err(["build", "--source-root", Dir, Dir ++ "/given.ern"])),
@@ -10701,10 +10701,10 @@ given_path_names_nothing_test() ->
 
 %% report §11: a job reads a file only where its name reaches a regular
 %% file, a link followed, and opens nothing else. The toolchain's one read
-%% of a file, ern_build:regular_bytes/1, answers a regular file's bytes, and
+%% of a file, ern_job:regular_bytes/1, answers a regular file's bytes, and
 %% `unopened` for a named pipe, a device, a socket and a directory, reached
 %% by a link or not, without opening it, so that the call ends; and
-%% ern_build:read/1 refuses such a name as a file the job cannot read, `is
+%% ern_job:read/1 refuses such a name as a file the job cannot read, `is
 %% no regular file`, where it refuses one that names nothing with the
 %% host's reason. A regression test of regular_bytes/1, written after the
 %% code; read/1's refusal was written before it
@@ -10719,13 +10719,13 @@ regular_bytes_test() ->
                      ok = file:make_dir("dir"),
                      {ok, Socket} = gen_udp:open(0, [{ifaddr, {local, "socket"}}]),
                      try
-                         [?assertEqual({ok, <<"x">>}, ern_build:regular_bytes(File))
+                         [?assertEqual({ok, <<"x">>}, ern_job:regular_bytes(File))
                           || File <- ["f.ern", "linked.ern"]],
-                         [?assertEqual({error, unopened}, ern_build:regular_bytes(File))
+                         [?assertEqual({error, unopened}, ern_job:regular_bytes(File))
                           || File <- ["pipe", "to_pipe", "device", "dir", "socket"]],
-                         ?assertEqual({error, enoent}, ern_build:regular_bytes("nothing")),
+                         ?assertEqual({error, enoent}, ern_job:regular_bytes("nothing")),
                          Read = fun(File) ->
-                                    try ern_build:read(File) catch throw:{cli_error, Text} -> Text
+                                    try ern_job:read(File) catch throw:{cli_error, Text} -> Text
                                     end
                                 end,
                          [?assertEqual(File ++ ": is no regular file", Read(File))

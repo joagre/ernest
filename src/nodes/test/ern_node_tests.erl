@@ -108,7 +108,7 @@ ends(Message, Suffix) ->
 create_test() ->
     Dir = filename:join(tmp(), "node"),
     {Public, Said} = said_creating(Dir, "0.0.0.0:8654"),
-    ?assertEqual(["created " ++ ern_build:shown(Dir)], Said),
+    ?assertEqual(["created " ++ ern_job:shown(Dir)], Said),
     {ok, #file_info{mode = DirMode}} = file:read_file_info(Dir),
     ?assertEqual(8#700, DirMode band 8#777),
     {ok, #file_info{mode = KeyMode}} = file:read_file_info(filename:join(Dir, "private-key.pem")),
@@ -219,26 +219,26 @@ missing_parent_test() ->
 
 %% report §8.3, §11.2: a directory made whose listing then fails is
 %% refused with the host's reason, and not taken for one another wrote to
-%% (ern_build:make_private_dir/1): here in a host of its own that has no
+%% (ern_job:make_private_dir/1): here in a host of its own that has no
 %% file descriptor left to list it with, its limit set low so that the host
 %% reaches it at once, and given them back to print the answer. A
 %% regression test, written after the code
 listing_failed_test() ->
     Dir = filename:join(tmp(), "node"),
-    Eval = "{module, _} = code:ensure_loaded(ern_build),"
+    Eval = "{module, _} = code:ensure_loaded(ern_job),"
            " {module, _} = code:ensure_loaded(erl_posix_msg),"
            " [Made] = init:get_plain_arguments(),"
            " Open = fun Open(Fds) ->"
            " case file:open(\"/dev/null\", [read, raw]) of"
            " {ok, Fd} -> Open([Fd | Fds]); {error, emfile} -> Fds end end,"
            " Fds = Open([]),"
-           " Answer = ern_build:make_private_dir(Made),"
+           " Answer = ern_job:make_private_dir(Made),"
            " [file:close(Fd) || Fd <- Fds],"
            " io:format(\"~p~n\", [Answer]),"
            " halt().",
     Script = "ulimit -n 256 && exec erl -noshell -pa \"$1\" -eval \"$2\" -extra \"$3\"",
     Port = open_port({spawn_executable, "/bin/sh"},
-                     [{args, ["-c", Script, "sh", filename:dirname(code:which(ern_build)), Eval,
+                     [{args, ["-c", Script, "sh", filename:dirname(code:which(ern_job)), Eval,
                               Dir]},
                       {env, [{"ERL_CRASH_DUMP_SECONDS", "0"}]}, exit_status, stderr_to_stdout,
                       binary]),
@@ -698,7 +698,7 @@ large_number_test() ->
 
 %% report §12.5: a configuration directory the host cannot read as one,
 %% a path through a file, is refused naming the path and the host's
-%% reason. A regression test: `ern_build:refused/2` was not exported, so
+%% reason. A regression test: `ern_job:refused/2` was not exported, so
 %% this path made `ern` fail with an internal error. Not covered: a
 %% directory the host refuses for another reason than its shape
 unreadable_directory_test() ->

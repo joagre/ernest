@@ -1,21 +1,20 @@
 %% The build of report §11.1, which `ern build` runs and every other job
-%% reaches for a module's source, its interface, or a file written whole:
-%% finding the modules under a source root and giving each its namespace
-%% by the path shape, ordering them by their dependencies, compiling each
-%% to its `.erc` when it has changed, and removing what an earlier build,
-%% or `ern doc`, wrote that no source now makes. It shapes a `.erc`, so it
-%% is in the compiler's hash (compiler_modules/0); ern_cli and the other
-%% jobs' modules shape none and are not, so a change to them recompiles
-%% nothing.
+%% reaches for a module's source or its interface: finding the modules
+%% under a source root and giving each its namespace by the path shape,
+%% ordering them by their dependencies, compiling each to its `.erc` when
+%% it has changed, and removing what an earlier build, or `ern doc`, wrote
+%% that no source now makes. What §11 says of every job, a refusal, a
+%% path, a file read or written whole and a shell's source access, is
+%% ern_job's. It shapes a `.erc`, so it is in the compiler's hash
+%% (compiler_modules/0); ern_cli and the other jobs' modules shape none
+%% and are not, so a change to them recompiles nothing.
 -module(ern_build).
 
--export([compile/4, compile_in_memory/5, path_kind/1, given_refused/2, started_said/4,
-         packages_built/4,
+-export([compile/4, compile_in_memory/5, started_said/4, packages_built/4,
          held_another/4, verbose/2, saying/1, package_said/2, modules_of/4,
          hiding/5, hidden_library/3, form_hiding/4, hiding_found/5, outside_package/3,
          form_out_of_place/3, found_out_of_place/4, not_built/2, library_name/1,
-         compiled_in_order/3, shown/1, path_text/1, sources/1, found_path/1, compiled_under/1,
-         bytes_text/1, control_free/1, command_word/1, command_clause/3, module_of/2, module_of/3,
+         compiled_in_order/3, module_of/2, module_of/3,
          shape/2, compile_order/3, parse_all/3, order/1,
          module_cycle/1, resolved_module/3, namespace_test/3, compiled_dependencies/1,
          source_root/3, build_root/2, doc_root/2, is_stdlib_root/1, taken_namespaces/0, checked/4,
@@ -26,10 +25,7 @@
          dependency_interfaces/6, changed_since/3, changed_cause/2, gone_since/2, load_path/1,
          load_path_of/1, set_load_path/1, load_path/0, with_root/2,
          directories/1, looked_in/3, compiled_on/1, is_compiled_against/4, compiler_modules/0,
-         compiler_build/0, regular_bytes/1, reason/1, sweep_documents/5, compile_source/5,
-         compile_source/6, absolute/1, relative/2, root_of/2, write_whole/2, write_output/2,
-         write_output/3, read/1, read_through/2, make_dirs/1,
-         make_private_dir/1, refused/2, fail/1, form_fail/1]).
+         compiler_build/0, sweep_documents/5, compile_source/5, compile_source/6]).
 
 -include_lib("parser/include/ern_ast.hrl").
 -include_lib("checker/include/ern_types.hrl").
@@ -38,18 +34,11 @@
 -include_lib("kernel/include/file.hrl").
 -include_lib("builder/include/ern_build.hrl").
 
-%% Report §11.2: the key of the calling process's dictionary that holds the
-%% access to a shell's source root while its load works (read_through/2).
--define(SOURCES, '$ern_sources').
-
 -type load_path() :: #load_path{}.
-%% Report §11, §11.1: a file a walk found, or one it found that reaches no
-%% regular file, which no job opens (files_under/2).
--type found() :: file:filename() | {unopened, file:filename()}.
 %% The job that reads a dependency's .erc: a build, by whether it was given
 %% its source root, or the shell (dependency_interface/6).
 -type reader() :: {build, boolean()} | shell.
--export_type([load_path/0, found/0]).
+-export_type([load_path/0]).
 
 %% Report §11.1: the modules a path names compiled, each failure reported
 %% as the job named Job reports it; 0 where every module compiled, else 1.
@@ -78,8 +67,8 @@ compile_in_memory(Job, Options, Path, ErrorDevice, Reading) ->
     compile(Job, Options, Path, ErrorDevice, {memory, Reading}).
 
 compile(Job, Options, Path, ErrorDevice, Emit) ->
-    Kind = path_kind(Path),
-    Kind =:= regular orelse Kind =:= directory orelse given_refused(Path, Kind),
+    Kind = ern_job:path_kind(Path),
+    Kind =:= regular orelse Kind =:= directory orelse ern_job:given_refused(Path, Kind),
     %% report §11.1: --verbose says each decision as it is made
     Say = verbose(Options, ErrorDevice),
     IsDirectory = Kind =:= directory,
@@ -100,7 +89,7 @@ compile(Job, Options, Path, ErrorDevice, Emit) ->
             %% report §11.9: `ern build` refuses the file it is given, a name
             %% that is no module's or a path that breaks the rule of its
             %% shape, before it builds a named package, and then builds none
-            IsDirectory orelse module_of(absolute(Path), SourceRoot, file),
+            IsDirectory orelse module_of(ern_job:absolute(Path), SourceRoot, file),
             %% report §11.1, §11.9: `ern build` says the root package after
             %% the build root, as `ern doc` does (started_said/4); then each
             %% named package's build, and the root package's modules are
@@ -113,39 +102,11 @@ compile(Job, Options, Path, ErrorDevice, Emit) ->
             {max(PackagesStatus, Status), Compiled}
     end.
 
-%% Report §11: what a path a job is given reaches, a link followed, read
-%% without opening it: a regular file, a directory, what is neither, a
-%% named pipe, a device or a socket among them, `other`, or `none` where
-%% it names nothing, a link to nothing among them, and a path through a
-%% regular file or a loop of links, as `Fs` finds them (Appendix E.17);
-%% else the host's reason, where it will not say what the path reaches.
--spec path_kind(file:filename()) -> regular | directory | other | none | {error, term()}.
-path_kind(Path) ->
-    case file:read_file_info(Path) of
-        {ok, #file_info{type = regular}} -> regular;
-        {ok, #file_info{type = directory}} -> directory;
-        {ok, _} -> other;
-        {error, Error} when Error =:= enoent; Error =:= enotdir; Error =:= eloop -> none;
-        {error, _} = Error -> Error
-    end.
-
-%% Report §11: the refusal of a path a job is given that reaches what the
-%% job does not take: nothing, or what is no regular file, a directory
-%% given to a job that takes a file alone among it, or what the host will
-%% not say, with its reason.
--spec given_refused(file:filename(), directory | other | none | {error, term()}) -> no_return().
-given_refused(Path, none) ->
-    fail(Path ++ ": " ++ file:format_error(enoent));
-given_refused(Path, {error, Error}) ->
-    fail(Path ++ ": " ++ file:format_error(Error));
-given_refused(Path, _) ->
-    fail(Path ++ ": " ++ reason(unopened)).
-
 %% Report §11.1: --verbose's lines of the source root and the build root a
 %% build took.
 said_roots(SourceRoot, BuildRoot, Say) ->
-    Say(["source root ", shown(SourceRoot)]),
-    Say(["build root ", shown(BuildRoot)]).
+    Say(["source root ", ern_job:shown(SourceRoot)]),
+    Say(["build root ", ern_job:shown(BuildRoot)]).
 
 %% Report §11.4, §11.1, §11.9: --verbose's first lines of `ern doc` over a
 %% source, the roots it took, the doc root after them where `--doc-root`
@@ -154,7 +115,8 @@ said_roots(SourceRoot, BuildRoot, Say) ->
 -spec started_said([term()], file:filename(), file:filename(), fun((iodata()) -> ok)) -> ok.
 started_said(Options, SourceRoot, BuildRoot, Say) ->
     said_roots(SourceRoot, BuildRoot, Say),
-    [Say(["doc root ", shown(absolute(DocRoot))]) || {doc_root, DocRoot} <- Options],
+    [Say(["doc root ", ern_job:shown(ern_job:absolute(DocRoot))])
+     || {doc_root, DocRoot} <- Options],
     package_said(Options, Say).
 
 %% Report §11.9: each named package built as a directory is (§11.1), its
@@ -214,7 +176,7 @@ with_built(Options, Built) ->
 built_tree(Job, Path, {SourceRoot, BuildRoot, IsRootGiven}, LoadPath, Emit, ErrorDevice, Say) ->
     IsDirectory = filelib:is_dir(Path),
     Files = case IsDirectory of
-                true -> sources(Path);
+                true -> ern_job:sources(Path);
                 false -> [Path]
             end,
     Mode = case IsDirectory of
@@ -277,7 +239,8 @@ built_tree(Job, Path, {SourceRoot, BuildRoot, IsRootGiven}, LoadPath, Emit, Erro
         case [{Failure, Diagnostics} || {_, Failure, Diagnostics} <- Failed] of
             [] ->
                 IsDirectory andalso IsErc
-                    andalso sweep(absolute(Path), SourceRoot, BuildRoot, saying(ErrorDevice)),
+                    andalso sweep(ern_job:absolute(Path), SourceRoot, BuildRoot,
+                                  saying(ErrorDevice)),
                 {0, Compiled, Namespaces, false};
             Reported ->
                 [report_failure(Job, Failure, Diagnostics, ErrorDevice)
@@ -310,7 +273,7 @@ parsed_without_stale(Modules, SourceRoot, DependencyRoots, Removed) ->
 %% meets outside its named package's build, before the module is found
 %% (stale_found/3), removed and said by Removed, as the cleanup removes
 %% and says one (sweep/4); whether one was. A removal the host refuses
-%% refuses the build with its reason (delete/1).
+%% refuses the build with its reason (ern_job:delete/1).
 stale_removed(_Namespace, _LoadPath, _SourceRoot, none) ->
     false;
 stale_removed(_Namespace, #load_path{named = []}, _SourceRoot, _Removed) ->
@@ -318,8 +281,8 @@ stale_removed(_Namespace, #load_path{named = []}, _SourceRoot, _Removed) ->
 stale_removed(Namespace, LoadPath, SourceRoot, Removed) ->
     {Stale, _} = stale_found(Namespace, LoadPath, SourceRoot),
     lists:foreach(fun({_, File}) ->
-                      ok = delete(File),
-                      Removed(["removed ", shown(File)])
+                      ok = ern_job:delete(File),
+                      Removed(["removed ", ern_job:shown(File)])
                   end, Stale),
     Stale =/= [].
 
@@ -360,7 +323,7 @@ kept_or_held(Modules, BuildRoot, IsRootGiven) ->
 %% reading and the shell's load give, where the module goes once the file
 %% is gone; `source_root`, a build's given no source root, its own module's
 %% and a dependency's, by the source root the file's path and Held give,
-%% the root a word of the command (§11.7, command_word/1), or the removal
+%% the root a word of the command (§11.7, ern_job:command_word/1), or the removal
 %% alone where the path does not end in Held's segments or the root holds
 %% a character the job escapes.
 %%
@@ -372,18 +335,20 @@ kept_or_held(Modules, BuildRoot, IsRootGiven) ->
           string().
 held_another(File, Held, Namespace, Advice) ->
     Name = ern_namespace:text(Namespace),
-    lists:flatten([shown(File), " holds ", ern_namespace:text(Held), ", not ", Name, "; ",
+    lists:flatten([ern_job:shown(File), " holds ", ern_namespace:text(Held), ", not ", Name, "; ",
                    advice(Advice, File, Held, Name)]).
 
 advice(rebuild, _File, _Held, Name) ->
     ["remove it, and build ", Name, " from its source root"];
 advice(source_root, File, Held, _Name) ->
-    case is_held_path(File, Held) andalso command_word(shown(root_of(absolute(File), Held))) of
+    case is_held_path(File, Held)
+        andalso ern_job:command_word(
+                  ern_job:shown(ern_job:root_of(ern_job:absolute(File), Held))) of
         Root when is_list(Root) ->
             ["build with --source-root ", Root, ", ", ern_namespace:text(Held),
-             "'s source root, or remove ", shown(File)];
+             "'s source root, or remove ", ern_job:shown(File)];
         _ ->
-            ["remove ", shown(File)]
+            ["remove ", ern_job:shown(File)]
     end;
 advice(kept, _File, _Held, Name) ->
     ["remove it to build ", Name, " there"];
@@ -396,13 +361,14 @@ advice(node, File, Held, _Name) ->
 %% Whether the path of File ends in the segments of the module it holds,
 %% Held, as a build root under the program's root would write it.
 is_held_path(File, Held) ->
-    Absolute = absolute(File),
-    relative(Absolute, root_of(Absolute, Held)) =:= ern_namespace:module_path(Held) ++ ".erc".
+    Absolute = ern_job:absolute(File),
+    ern_job:relative(Absolute, ern_job:root_of(Absolute, Held))
+        =:= ern_namespace:module_path(Held) ++ ".erc".
 
 %% Report §11.1, §11.2: what --verbose writes with, a line on the job's
 %% ErrorDevice for each decision as the job makes it, where Options hold
 %% the flag, and nothing where they do not. A path it names is written as
-%% control_free/1 writes it (§11).
+%% ern_job:control_free/1 writes it (§11).
 -spec verbose([term()], io:device()) -> fun((iodata()) -> ok).
 verbose(Options, ErrorDevice) ->
     case lists:member(verbose, Options) of
@@ -414,7 +380,7 @@ verbose(Options, ErrorDevice) ->
 %% removed, as verbose/2 writes a line.
 -spec saying(io:device()) -> fun((iodata()) -> ok).
 saying(ErrorDevice) ->
-    fun(Line) -> io:format(ErrorDevice, "~ts~n", [control_free(Line)]) end.
+    fun(Line) -> io:format(ErrorDevice, "~ts~n", [ern_job:control_free(Line)]) end.
 
 %% Report §11.1, §11.2, §11.4, §11.9: what --verbose says of the root
 %% package the job read, its manifest and each named package, which Options
@@ -442,19 +408,19 @@ package_said(Options, Say) ->
 %% module elsewhere is refused in its place (found_out_of_place/4). A
 %% module that hides a library's module is refused once the job's reach is
 %% known (refused_hiding/4).
--spec modules_of([found()], file:filename(), tree | file, load_path()) ->
+-spec modules_of([ern_job:found()], file:filename(), tree | file, load_path()) ->
           {[#build_module{}],
            [{{file, file:filename()} | [atom()], {refused, string()}, []}]}.
 modules_of(Files, SourceRoot, Mode, LoadPath) ->
     lists:foldr(fun({unopened, Source}, {Modules, Misnamed}) ->
-                        Refusal = try module_of(absolute(Source), SourceRoot, Mode) of
-                                      #build_module{} -> refusal(Source, unopened)
+                        Refusal = try module_of(ern_job:absolute(Source), SourceRoot, Mode) of
+                                      #build_module{} -> ern_job:refusal(Source, unopened)
                                   catch
                                       throw:{cli_error, PathRefusal} -> PathRefusal
                                   end,
                         {Modules, [{{file, Source}, {refused, Refusal}, []} | Misnamed]};
                    (Source, {Modules, Misnamed}) ->
-                        try placed_module(absolute(Source), SourceRoot, Mode) of
+                        try placed_module(ern_job:absolute(Source), SourceRoot, Mode) of
                             {taken, #build_module{namespace = Namespace}, Refusal} ->
                                 {Modules, [{Namespace, {refused, Refusal}, []} | Misnamed]};
                             {ok, #build_module{namespace = Namespace, file = File} = Module} ->
@@ -504,7 +470,8 @@ hidden_library(Namespace, Source, Libraries) ->
         none ->
             none;
         {Library, _} ->
-            case Source =/= none andalso relative(Source, library_root(Library)) =/= outside of
+            case Source =/= none
+                andalso ern_job:relative(Source, library_root(Library)) =/= outside of
                 true -> none;
                 false -> Library
             end
@@ -595,8 +562,9 @@ form_hiding(File, #{interface := #interface{namespace = Namespace}} = Chunk, Lib
             LoadPath) ->
     Source = case Chunk of
                  #{source_path := Recorded} ->
-                     absolute(filename:join(root_of(absolute(File), Namespace),
-                                            unicode:characters_to_list(Recorded)));
+                     ern_job:absolute(
+                       filename:join(ern_job:root_of(ern_job:absolute(File), Namespace),
+                                     unicode:characters_to_list(Recorded)));
                  #{} ->
                      none
              end,
@@ -611,12 +579,12 @@ form_hiding(File, #{interface := #interface{namespace = Namespace}} = Chunk, Lib
 -spec hiding_found(file:filename(), [atom()], file:filename(), [file:filename()],
                    load_path()) -> none | string().
 hiding_found(UserFile, Dependency, Found, Libraries, #load_path{named = Named} = LoadPath) ->
-    IsDependent = lists:any(fun(Root) -> relative(UserFile, Root) =/= outside end,
+    IsDependent = lists:any(fun(Root) -> ern_job:relative(UserFile, Root) =/= outside end,
                             Libraries ++ [Build || #named_package{build = Build} <- Named]),
     case IsDependent
          andalso first_holding(ern_namespace:module_path(Dependency) ++ ".erc", Libraries) of
         {Library, Held} ->
-            case absolute(Held) =:= absolute(Found) of
+            case ern_job:absolute(Held) =:= ern_job:absolute(Found) of
                 true -> none;
                 false -> hides(Found, Dependency, Library, dependents(Libraries, LoadPath))
             end;
@@ -646,7 +614,7 @@ outside_package(File, Namespace, #load_path{named = Named}) ->
             none;
         Package ->
             IsPackages = lists:any(fun(#named_package{src = Src}) ->
-                                       relative(File, Src) =/= outside
+                                       ern_job:relative(File, Src) =/= outside
                                    end, Named),
             case IsPackages of
                 true -> none;
@@ -666,19 +634,19 @@ outside_package(File, Namespace, #load_path{named = Named}) ->
 form_out_of_place(_File, _Namespace, #load_path{named = []}) ->
     none;
 form_out_of_place(File, Namespace, #load_path{named = Named}) ->
-    Absolute = absolute(File),
+    Absolute = ern_job:absolute(File),
     case package_at(ern_namespace:module_path(Namespace), Named) of
         #named_package{build = Build} = Package ->
-            case relative(Absolute, Build) of
+            case ern_job:relative(Absolute, Build) of
                 outside -> packages_namespace(File, Namespace, Package);
                 _ -> none
             end;
         none ->
             case [Package || #named_package{build = Build} = Package <- Named,
-                             relative(Absolute, Build) =/= outside] of
+                             ern_job:relative(Absolute, Build) =/= outside] of
                 [#named_package{name = Name} | _] ->
                     {ok, Provided} = ern_namespace:segment(Name),
-                    lists:flatten([shown(File), " holds ", ern_namespace:text(Namespace),
+                    lists:flatten([ern_job:shown(File), " holds ", ern_namespace:text(Namespace),
                                    ", and the package ", Name, " provides ", Provided,
                                    " and what stands under it"]);
                 [] ->
@@ -714,7 +682,7 @@ found_out_of_place(Root, File, Namespace, #load_path{named = Named}) ->
 %% of the job's own.
 packages_namespace(File, Namespace, #named_package{name = Name, installation = Installed} =
                                         Package) ->
-    lists:flatten([shown(File), ": ", ern_namespace:text(Namespace), " is ",
+    lists:flatten([ern_job:shown(File), ": ", ern_namespace:text(Namespace), " is ",
                    packages_own(Package), "; give ", Name, " another name",
                    [", or start the job in a directory that holds a package.conf"
                     || Installed]]).
@@ -722,7 +690,7 @@ packages_namespace(File, Namespace, #named_package{name = Name, installation = I
 %% Report §11.9: whose a refused module's namespace is, `the package epx's,
 %% which package.conf names`.
 packages_own(#named_package{name = Name, manifest = Manifest}) ->
-    ["the package ", Name, "'s, which ", shown(Manifest), " names"].
+    ["the package ", Name, "'s, which ", ern_job:shown(Manifest), " names"].
 
 %% Report §11.9: the named package whose namespace the module at the path
 %% Path stands at or under, its first segment the package's name, `epx` and
@@ -785,7 +753,7 @@ hides(File, Namespace, Library, Dependents, Reached) ->
                           end, Dependents)).
 
 hides_by(File, Namespace, Library, {value, Dependent}) ->
-    lists:flatten([shown(File), ": ", ern_namespace:text(Namespace), " hides the library ",
+    lists:flatten([ern_job:shown(File), ": ", ern_namespace:text(Namespace), " hides the library ",
                    library_name(Library), ", which ", dependent_text(Dependent), " uses; give ",
                    filename:rootname(filename:basename(File)), " another name"]);
 hides_by(_File, _Namespace, _Library, false) ->
@@ -802,7 +770,7 @@ is_dependent({package, #named_package{build = Build} = Package}, Namespace) ->
         andalso lists:any(fun({_, Erc}) -> is_compiled_using(Erc, Namespace) end,
                           compiled_on(#load_path{roots = [Build], named = [Package]}));
 is_dependent({library, Root}, Namespace) ->
-    lists:any(fun(Erc) -> is_compiled_using(Erc, Namespace) end, compiled_under(Root)).
+    lists:any(fun(Erc) -> is_compiled_using(Erc, Namespace) end, ern_job:compiled_under(Root)).
 
 is_compiled_using(Erc, Namespace) ->
     case read_erc(Erc) of
@@ -947,182 +915,16 @@ failure(Namespace, {cli_error, Refusal}) ->
 %% directory when it lies under it.
 -spec report_errors(file:filename(), [ern_diagnostic:diagnostic()], io:device()) -> 1.
 report_errors(File, Diagnostics, ErrorDevice) ->
-    Source = case regular_bytes(File) of
+    Source = case ern_job:regular_bytes(File) of
                  {ok, Bytes} -> Bytes;
                  _ -> <<>>
              end,
-    Shown = path_text(File),
+    Shown = ern_job:path_text(File),
     lists:foreach(fun(Diagnostic) ->
                       io:format(ErrorDevice, "~ts~n",
                                 [ern_diagnostic:format(Shown, Source, Diagnostic)])
                   end, Diagnostics),
     1.
-
-%% Report §11.5: a file named from the working directory, the operator's
-%% for a shell's load (read_through/2), where it lies under it, and by its
-%% absolute path where it lies outside or the working directory is the
-%% root, from which a path without its leading `/` would read as relative.
--spec shown(file:filename()) -> file:filename().
-shown(File) ->
-    Cwd = case get(?SOURCES) of
-              #{working_directory := Given} ->
-                  Given;
-              undefined ->
-                  {ok, Own} = file:get_cwd(),
-                  Own
-          end,
-    case absolute(Cwd) =/= "/" andalso relative(File, Cwd) of
-        false -> absolute(File);
-        outside -> absolute(File);
-        Relative -> Relative
-    end.
-
-%% Report §11, §11.5: a file as a line a job writes names it, named as
-%% shown/1 names it and written as control_free/1 writes a text; what the
-%% job opens is the file as shown/1 gives it.
--spec path_text(file:filename()) -> string().
-path_text(File) ->
-    control_free(shown(File)).
-
-%% Report §11.1: every `.ern` under a directory, passing over each file and
-%% directory whose name begins with a dot, which is no module, each
-%% symbolic link to a directory, and a `lib` beside a `package.conf`
-%% (§11.9). The host gives a name that is not UTF-8 as its bytes, and one
-%% of a `.ern` or of a directory that holds one is an error. A `.ern` that
-%% reaches, a link followed, what is neither a regular file nor a
-%% directory, a named pipe, a device or a socket, is found as one that
-%% reaches no regular file (§11), which no job opens.
--spec sources(file:filename()) -> [found()].
-sources(Dir) ->
-    files_under(Dir, ".ern").
-
-%% The path of a file a walk found, which a job that reads it reads through
-%% regular_bytes/1, as any file it reads.
--spec found_path(found()) -> file:filename().
-found_path({unopened, Path}) -> Path;
-found_path(Path) -> Path.
-
-%% Report §11.2: every `.erc` under a directory, found as its sources are,
-%% in the order of their paths, which `ern test` runs them in and a node's
-%% start reads them in (§8.7); one that reaches no regular file is a file
-%% the job cannot read, which its read refuses (read/1).
--spec compiled_under(file:filename()) -> [file:filename()].
-compiled_under(Dir) ->
-    lists:sort([found_path(Found) || Found <- files_under(Dir, ".erc")]).
-
-files_under(Dir, Extension) ->
-    Names = case file:list_dir_all(Dir) of
-                {ok, Found} -> Found;
-                {error, Error} -> refused(Dir, Error)
-            end,
-    lists:append([file_under(Dir, Name, Extension) || Name <- lists:sort(Names),
-                                                      not is_dot_name(Name),
-                                                      not is_packages(Name, Names)]).
-
-file_under(Dir, Name, Extension) when is_binary(Name) ->
-    Path = filename:join(Dir, Name),
-    IsModule = filename:extension(Name) =:= list_to_binary(Extension)
-        orelse (filelib:is_dir(Path) andalso not is_link(Path)
-                andalso files_under(Path, Extension) =/= []),
-    IsModule andalso fail("a name that is not UTF-8: " ++ bytes_text(Path)),
-    [];
-file_under(Dir, Name, Extension) ->
-    Path = filename:join(Dir, Name),
-    case file:read_file_info(Path) of
-        {ok, #file_info{type = directory}} ->
-            case is_link(Path) of
-                false -> files_under(Path, Extension);
-                true -> []
-            end;
-        {ok, #file_info{type = Type}} when Type =/= regular ->
-            [{unopened, Path} || filename:extension(Name) =:= Extension];
-        _ ->
-            [Path || filename:extension(Name) =:= Extension]
-    end.
-
-is_dot_name(<<$., _/binary>>) -> true;
-is_dot_name([$. | _]) -> true;
-is_dot_name(_) -> false.
-
-%% Report §11.9: whether Name, among the names of one directory, Names, is
-%% the `lib` beside a `package.conf`, which holds the named packages and
-%% which every walk of a directory passes over.
-is_packages("lib", Names) -> lists:member("package.conf", Names);
-is_packages(_, _) -> false.
-
-%% Report §11.1: a name the host could not decode, each byte past ASCII and
-%% each control byte as `\xHH`, and one it could as control_free/1 writes
-%% it. A directory's name may be either, so a name is any path the host
-%% gives.
--spec bytes_text(file:filename_all()) -> string().
-bytes_text(Name) when is_list(Name) ->
-    control_free(Name);
-bytes_text(Name) ->
-    lists:append([case Byte >= 16#20 andalso Byte < 16#7F of
-                      true -> [Byte];
-                      false -> hex_byte(Byte)
-                  end || <<Byte>> <= Name]).
-
-%% Report §11, §2.1: a text as a job writes it on standard output or
-%% standard error, in the job's own escape: each control character, each
-%% bidirectional control and each line or paragraph separator
-%% (ern_char:is_refused/1) as its bytes in UTF-8, each `\xHH`, and every
-%% other character, a backslash among them, as itself; a text that holds
-%% none is as it was. A refusal's text is made so where the refusal is
-%% made, and a path where a line that is no refusal names it (path_text/1),
-%% since the path a job opens is the one shown/1 gives.
--spec control_free(unicode:chardata()) -> string().
-control_free(Text) ->
-    lists:append([case ern_char:is_refused(Char) of
-                      true -> lists:append([hex_byte(Byte)
-                                            || <<Byte>> <= unicode:characters_to_binary([Char])]);
-                      false -> [Char]
-                  end || Char <- unicode:characters_to_list(Text)]).
-
-hex_byte(Byte) ->
-    lists:flatten(io_lib:format("\\x~2.16.0B", [Byte])).
-
-%% Report §11.7: a path as a help writes it into a command, a word that a
-%% shell reads back as the path: as it is where it holds no character but
-%% an ASCII letter or digit, `/`, `.`, `_`, `-`, `+`, `:`, `@`, `%`, `=`
-%% or `,`, and between single quotes otherwise, the empty path among them,
-%% each single quote in it written `'\''`. None where it holds a character
-%% the job escapes (control_free/1), whose escape a shell would read as
-%% written, so that the help or the clause that would hold the command is
-%% left out.
--spec command_word(unicode:chardata()) -> string() | none.
-command_word(Path) ->
-    Chars = unicode:characters_to_list(Path),
-    IsWord = Chars =/= [] andalso lists:all(fun is_word_char/1, Chars),
-    case lists:any(fun ern_char:is_refused/1, Chars) of
-        true -> none;
-        false when IsWord -> Chars;
-        false -> "'" ++ lists:append([quoted_char(Char) || Char <- Chars]) ++ "'"
-    end.
-
-%% Report §11.7: the clause of a help that holds the path as a word of a
-%% command, Before and After around it, or nothing where the path holds a
-%% character the job escapes (command_word/1).
--spec command_clause(string(), unicode:chardata(), string()) -> string().
-command_clause(Before, Path, After) ->
-    case command_word(Path) of
-        none -> "";
-        Word -> Before ++ Word ++ After
-    end.
-
-is_word_char(Char) when Char >= $a, Char =< $z; Char >= $A, Char =< $Z; Char >= $0, Char =< $9 ->
-    true;
-is_word_char(Char) ->
-    lists:member(Char, "/._-+:@%=,").
-
-quoted_char($') -> "'\\''";
-quoted_char(Char) -> [Char].
-
-is_link(Path) ->
-    case file:read_link_info(Path) of
-        {ok, #file_info{type = symlink}} -> true;
-        _ -> false
-    end.
 
 %% A source file as a module: its namespace from its path under the root,
 %% with the path shape rule of §11.1, a file of a tree.
@@ -1137,28 +939,29 @@ module_of(File, SourceRoot) ->
 module_of(File, SourceRoot, Mode) ->
     case placed_module(File, SourceRoot, Mode) of
         {ok, Module} -> Module;
-        {taken, _Module, Refusal} -> fail(Refusal)
+        {taken, _Module, Refusal} -> ern_job:fail(Refusal)
     end.
 
 %% The same, a module at a taken namespace answered with its refusal, so
 %% that a build files it by its namespace (modules_of/4).
 placed_module(File, SourceRoot, Mode) ->
     %% report §11.5: a refusal names the file from the working directory
-    Shown = shown(File),
-    Relative = relative(File, SourceRoot),
-    Relative =/= outside orelse fail(Shown ++ " is not under the source root " ++ shown(SourceRoot)
-                                     ++ "; --source-root names another"),
+    Shown = ern_job:shown(File),
+    Relative = ern_job:relative(File, SourceRoot),
+    Relative =/= outside
+        orelse ern_job:fail(Shown ++ " is not under the source root " ++ ern_job:shown(SourceRoot)
+                            ++ "; --source-root names another"),
     own_root_only(Shown, File, SourceRoot),
-    filename:extension(Relative) =:= ".ern" orelse fail(Shown ++ " does not end in .ern"),
+    filename:extension(Relative) =:= ".ern" orelse ern_job:fail(Shown ++ " does not end in .ern"),
     Components = filename:split(filename:rootname(Relative)),
     shaped(Shown, Components, SourceRoot, Mode),
     Namespace = ern_namespace:namespace(Components),
     %% report §11.1: the host holds the module's Erlang name
     ErlangModule = ern_namespace:erlang_module_text(Namespace),
     length(ErlangModule) =< ern_namespace:host_name_limit()
-        orelse fail(Shown ++ ": " ++ ern_namespace:host_name_text(
-                                            "the module's Erlang name, `ern@` and its path,",
-                                            ErlangModule)),
+        orelse ern_job:fail(Shown ++ ": " ++ ern_namespace:host_name_text(
+                                                "the module's Erlang name, `ern@` and its path,",
+                                                ErlangModule)),
     Module = #build_module{namespace = Namespace, file = File, relative = Relative},
     %% report §4.2, §11.1: no segment of a module namespace, at any depth,
     %% is a taken namespace, the prelude's, the standard library's or the
@@ -1175,23 +978,24 @@ placed_module(File, SourceRoot, Mode) ->
                                            " namespace, and no segment of a module's; give ",
                                            Component, " another name"])};
         not_ernest ->
-            fail(Shown ++ " is in the shell's source root, which provides Ernest alone")
+            ern_job:fail(Shown ++ " is in the shell's source root, which provides Ernest alone")
     end.
 
 %% Report §4.2: a file of the toolchain's own source roots, the standard
 %% library's and the shell's, is compiled with that root only; the refusal
 %% names whose root holds it.
 own_root_only(Shown, File, SourceRoot) ->
-    case [Whose || {Root, Whose} <- own_roots(), absolute(SourceRoot) =/= Root,
-                   relative(File, Root) =/= outside] of
+    case [Whose || {Root, Whose} <- own_roots(), ern_job:absolute(SourceRoot) =/= Root,
+                   ern_job:relative(File, Root) =/= outside] of
         [] -> ok;
-        [Whose | _] -> fail(Shown ++ " is in " ++ Whose ++ " source root; omit --source-root")
+        [Whose | _] ->
+            ern_job:fail(Shown ++ " is in " ++ Whose ++ " source root; omit --source-root")
     end.
 
 %% Report §11.1: every component of the path keeps the shape. A file built
 %% alone has its own name checked first, and then the deepest directory
 %% that breaks the shape is refused with the source root that leaves it
-%% out of the namespace, a word of the command (§11.7, command_clause/3).
+%% out of the namespace, a word of the command (§11.7, ern_job:command_clause/3).
 shaped(Shown, Components, _, tree) ->
     lists:foreach(fun(Component) -> shape(Shown, Component) end, Components);
 shaped(Shown, Components, SourceRoot, file) ->
@@ -1203,9 +1007,10 @@ shaped(Shown, Components, SourceRoot, file) ->
         [] ->
             ok;
         [Deepest | _] ->
-            Root = shown(filename:join([SourceRoot | lists:sublist(Directories, Deepest)])),
+            Root = ern_job:shown(filename:join([SourceRoot | lists:sublist(Directories, Deepest)])),
             shape(Shown, lists:nth(Deepest, Directories),
-                  command_clause("; --source-root ", Root, " leaves it out of the namespace"))
+                  ern_job:command_clause("; --source-root ", Root,
+                                         " leaves it out of the namespace"))
     end.
 
 %% Report §11.1: each component of a file's path is words joined by single
@@ -1221,10 +1026,11 @@ shape(File, Component, Advice) ->
         false ->
             Named = File ++ ": path component `" ++ Component ++ "`",
             case lists:any(fun(Char) -> Char >= $A andalso Char =< $Z end, Component) of
-                true -> fail(Named ++ " must be lowercase" ++ Advice);
-                false -> fail(Named ++ " must be words joined by `_`, each a lowercase letter,"
-                              " then lowercase letters and digits; a module of several words"
-                              " is `word_count.ern`" ++ Advice)
+                true -> ern_job:fail(Named ++ " must be lowercase" ++ Advice);
+                false ->
+                    ern_job:fail(Named ++ " must be words joined by `_`, each a lowercase letter,"
+                                 " then lowercase letters and digits; a module of several words"
+                                 " is `word_count.ern`" ++ Advice)
             end
     end.
 
@@ -1327,7 +1133,7 @@ acyclic(Graph) ->
     case digraph_utils:is_acyclic(Graph) of
         false ->
             [Cycle | _] = digraph_utils:cyclic_strong_components(Graph),
-            fail(module_cycle(Cycle));
+            ern_job:fail(module_cycle(Cycle));
         true ->
             ok
     end.
@@ -1366,7 +1172,7 @@ parse_module(Module, SourceRoot, DependencyRoots) ->
 %% source that cannot be read, which fails the module as parsed_module/4
 %% throws it.
 source_parsed(#build_module{file = File}) ->
-    try ern_parser:parse_string(source_bytes(File))
+    try ern_parser:parse_string(ern_job:source_bytes(File))
     catch
         throw:{cli_error, _} = Refused -> Refused
     end.
@@ -1418,7 +1224,7 @@ namespace_test(First, GivenRoot, LoadPath) ->
     Top = ern_namespace:module_path([First]),
     {SourceRoot, DependencyRoots} = looked_in(Top, GivenRoot, LoadPath),
     Roots = [{SourceRoot, source} || SourceRoot =/= none,
-                                     is_source_directory(filename:join(SourceRoot, Top))]
+                                     ern_job:is_source_directory(filename:join(SourceRoot, Top))]
         ++ [{Root, compiled} || Root <- DependencyRoots, filelib:is_dir(filename:join(Root, Top))],
     Taken = ['Ernest' | given_namespaces()],
     fun(Namespace) ->
@@ -1430,55 +1236,22 @@ namespace_test(First, GivenRoot, LoadPath) ->
 
 %% Whether a module's file stands at Path, or in the directory at Path at
 %% any depth: a source, read through a shell's access where one is given
-%% (read_through/2), or a compiled module. A name that begins with a dot
+%% (ern_job:read_through/2), or a compiled module. A name that begins with a dot
 %% and a link to a directory are passed over, as a build passes them over
 %% (report §11.1).
 holds_module(Path, source) ->
-    is_source(Path ++ ".ern") orelse holds_in(Path, source);
+    ern_job:is_source(Path ++ ".ern") orelse holds_in(Path, source);
 holds_module(Path, compiled) ->
     filelib:is_regular(Path ++ ".erc") orelse holds_in(Path, compiled).
 
 holds_in(Dir, Kind) ->
     lists:any(fun({Name, file}) -> filename:extension(Name) =:= extension(Kind);
                  ({Name, directory}) -> holds_in(filename:join(Dir, Name), Kind)
-              end, [Entry || {Name, _} = Entry <- entries(Dir, Kind), not is_dot_name(Name)]).
+              end, [Entry || {Name, _} = Entry <- ern_job:entries(Dir, Kind),
+                             not ern_job:is_dot_name(Name)]).
 
 extension(source) -> ".ern";
 extension(compiled) -> ".erc".
-
-%% A directory's files and directories, each by its name, the shell's
-%% through its access for a source; none where it is no directory.
-entries(Dir, source) ->
-    case get(?SOURCES) of
-        #{entries := Entries} -> Entries(Dir);
-        undefined -> local_entries(Dir)
-    end;
-entries(Dir, compiled) ->
-    local_entries(Dir).
-
-local_entries(Dir) ->
-    case file:list_dir(Dir) of
-        {ok, Names} ->
-            [{Name, Kind} || Name <- Names, Path <- [filename:join(Dir, Name)],
-                             Kind <- entry_kind(Path)];
-        {error, _} ->
-            []
-    end.
-
-entry_kind(Path) ->
-    case {filelib:is_regular(Path), filelib:is_dir(Path)} of
-        {true, _} -> [file];
-        {_, true} -> [directory || not is_link(Path)];
-        _ -> []
-    end.
-
-%% Whether a directory of the source root is there, the shell's through
-%% its access.
-is_source_directory(Dir) ->
-    case get(?SOURCES) of
-        #{is_directory := IsDirectory} -> IsDirectory(Dir);
-        undefined -> filelib:is_dir(Dir)
-    end.
 
 %% Report §4.2, §11.2: the names a qualified name reaches in the module
 %% Namespace, the names of its values, exported or kept private, and its
@@ -1494,7 +1267,7 @@ names_in(Namespace, SourceRoot, LoadPath, Declared) ->
         {none, _} ->
             interface_names_in(Namespace, LoadPath, SourceRoot);
         _ ->
-            File = absolute(filename:join(SourceRoot, Path ++ ".ern")),
+            File = ern_job:absolute(filename:join(SourceRoot, Path ++ ".ern")),
             case Declared of
                 #{File := Declarations} -> reached_names(Declarations);
                 _ ->
@@ -1508,7 +1281,7 @@ names_in(Namespace, SourceRoot, LoadPath, Declared) ->
 %% The declarations a source holds; none when it is absent, reaches no
 %% regular file, which is not opened (report §11), or does not parse.
 source_declarations(File) ->
-    case source_read(File) of
+    case ern_job:source_read(File) of
         {ok, Bytes} ->
             case ern_parser:parse_string(Bytes) of
                 {ok, Declarations} -> {ok, Declarations};
@@ -1646,7 +1419,7 @@ dependencies(Namespace, Declarations, SourceRoot, LoadPath, Reached) ->
 %% load path.
 is_module(Relative, GivenRoot, LoadPath) ->
     {SourceRoot, Roots} = looked_in(Relative, GivenRoot, LoadPath),
-    SourceRoot =/= none andalso is_source(filename:join(SourceRoot, Relative ++ ".ern"))
+    SourceRoot =/= none andalso ern_job:is_source(filename:join(SourceRoot, Relative ++ ".ern"))
         orelse is_compiled(Relative, Roots)
         orelse is_failed(Relative, LoadPath).
 
@@ -1771,12 +1544,13 @@ is_compiled(Relative, Roots) ->
 source_root(Options, Path, Default) ->
     case proplists:get_value(source_root, Options) of
         undefined ->
-            case [Root || {Root, _} <- own_roots(), relative(Path, Root) =/= outside]
-                 ++ [Src || {Src, _} <- package_roots(Options), relative(Path, Src) =/= outside] of
+            case [Root || {Root, _} <- own_roots(), ern_job:relative(Path, Root) =/= outside]
+                 ++ [Src || {Src, _} <- package_roots(Options),
+                            ern_job:relative(Path, Src) =/= outside] of
                 [Root | _] -> Root;
-                [] -> absolute(Default)
+                [] -> ern_job:absolute(Default)
             end;
-        Given -> absolute(Given)
+        Given -> ern_job:absolute(Given)
     end.
 
 %% Report §11.1, §11.9: the build directory is --build-root; without it, the
@@ -1789,14 +1563,14 @@ build_root(Options, SourceRoot) ->
     case proplists:get_value(build_root, Options) of
         undefined ->
             Packaged = [Build || {Src, Build} <- package_roots(Options),
-                                 Src =:= absolute(SourceRoot)],
+                                 Src =:= ern_job:absolute(SourceRoot)],
             case {is_stdlib_root(SourceRoot), is_shell_root(SourceRoot), Packaged} of
                 {true, _, _} -> ern_tree:build("stdlib");
                 {false, true, _} -> ern_tree:build("shell");
                 {false, false, [Build]} -> Build;
                 {false, false, []} -> SourceRoot
             end;
-        Given -> absolute(Given)
+        Given -> ern_job:absolute(Given)
     end.
 
 %% Report §11.4: the root `ern doc` writes its documents or its pages under,
@@ -1805,7 +1579,7 @@ build_root(Options, SourceRoot) ->
 doc_root(Options, BuildRoot) ->
     case proplists:get_value(doc_root, Options) of
         undefined -> BuildRoot;
-        Given -> absolute(Given)
+        Given -> ern_job:absolute(Given)
     end.
 
 %% Report §11.9: the root package's `src` and `build`, absolute, where the
@@ -1830,10 +1604,10 @@ put_back(kept) -> kept.
 
 -spec is_stdlib_root(file:filename()) -> boolean().
 is_stdlib_root(SourceRoot) ->
-    absolute(SourceRoot) =:= stdlib_root().
+    ern_job:absolute(SourceRoot) =:= stdlib_root().
 
 is_shell_root(SourceRoot) ->
-    absolute(SourceRoot) =:= shell_root().
+    ern_job:absolute(SourceRoot) =:= shell_root().
 
 %% Report §4.2: the standard library's source root, `src/stdlib/` in the
 %% toolchain's tree.
@@ -1941,7 +1715,7 @@ build(#build_module{namespace = Namespace, file = File, relative = Relative,
                                                  DependencyRoots, SourceRoot, Reader),
     DependencyHashes = lists:sort([{Dependency, ern_interface:hash(DependencyInterface)}
                                    || {Dependency, DependencyInterface} <- DependencyInterfaces]),
-    SourceHash = crypto:hash(sha256, read(File)),
+    SourceHash = crypto:hash(sha256, ern_job:read(File)),
     SourcePath = path_from(BuildRoot, File),
     OutputBase = filename:join(BuildRoot, filename:rootname(Relative)),
     Erc = OutputBase ++ ".erc",
@@ -2071,7 +1845,7 @@ compare_hinted(#diagnostic{uncompared = {Module, Name, Underivable}} = Diagnosti
                 ".ern" ->
                     Text = atom_to_list(Name),
                     Diagnostic#diagnostic{help = "give " ++ Text ++ " a compare in "
-                                                 ++ path_text(File) ++ ", "
+                                                 ++ ern_job:path_text(File) ++ ", "
                                                  ++ ern_typecheck:compare_ways(Text, Underivable,
                                                                               "export fn")};
                 _ ->
@@ -2099,7 +1873,7 @@ equality_hinted(#diagnostic{unequal = {Module, Name}, help = undefined} = Diagno
             case filename:extension(File) of
                 ".ern" ->
                     Diagnostic#diagnostic{help = "end " ++ atom_to_list(Name)
-                                                 ++ "'s declaration in " ++ path_text(File)
+                                                 ++ "'s declaration in " ++ ern_job:path_text(File)
                                                  ++ " with `derives equality`"};
                 _ ->
                     Diagnostic
@@ -2177,7 +1951,7 @@ beginnings(Namespace, SourceRoot, #load_path{roots = Roots}) ->
                     || {Base, Kind} <- Bases, Place <- Places,
                        Dir <- [filename:join([Base | [ern_namespace:module_path(Place)
                                                       || Place =/= []]])],
-                       {Name, _} <- entries(Dir, Kind), not is_dot_name(Name),
+                       {Name, _} <- ern_job:entries(Dir, Kind), not ern_job:is_dot_name(Name),
                        Component <- [entry_component(Name, Kind)],
                        {ok, Segment} <- [ern_namespace:segment(Component)],
                        holds_module(filename:join(Dir, Component), Kind)]).
@@ -2208,7 +1982,7 @@ library_hidden(#diagnostic{unknown_namespace = [First | _], help = undefined} = 
             case Took(Root) of
                 {ok, File} ->
                     Segment = atom_to_list(First),
-                    Diagnostic#diagnostic{help = Segment ++ " here is " ++ path_text(File)
+                    Diagnostic#diagnostic{help = Segment ++ " here is " ++ ern_job:path_text(File)
                                                  ++ ", which hides the library "
                                                  ++ library_name(Library)
                                                  ++ "; give it another name to reach the"
@@ -2296,14 +2070,14 @@ module_taken(Root, none, LoadPath) ->
 module_taken(Root, SourceRoot, LoadPath) ->
     Path = ern_namespace:module_path(Root),
     Libraries = ern_tree:libraries(),
-    IsLibraryRoot = lists:member(absolute(SourceRoot),
+    IsLibraryRoot = lists:member(ern_job:absolute(SourceRoot),
                                  [library_root(Library) || Library <- Libraries]),
     Source = filename:join(SourceRoot, Path ++ ".ern"),
     case {looked_in(Path, SourceRoot, LoadPath), IsLibraryRoot} of
         {{none, _}, _} -> compiled_taken(Root, LoadPath, SourceRoot, Libraries);
         {_, true} -> none;
         _ ->
-            case is_source(Source) of
+            case ern_job:is_source(Source) of
                 true -> {ok, Source};
                 false -> compiled_taken(Root, LoadPath, SourceRoot, Libraries)
             end
@@ -2377,36 +2151,38 @@ longest_module(QualifiedName, Namespaces) ->
 %% module does (§8.7), so its dependents are compiled against its hashes
 %% too, which its check gave them (build/8). Report §11.1: Say says each
 %% file written, with the module and its source. The Erlang source's first
-%% line names the source as §11.5 writes a path (path_text/1), so that no
+%% line names the source as §11.5 writes a path (ern_job:path_text/1), so that no
 %% line feed in it ends the comment.
 emitted(erl, #build_module{namespace = Namespace, file = File} = Module,
         {Typed, _Interface, Env}, Build, OutputBase, Say) ->
     Erl = OutputBase ++ ".erl",
-    ok = make_dirs(Erl),
+    ok = ern_job:make_dirs(Erl),
     Source = ern_compile:erl_source(Namespace, Typed, Env, maps:with([standard, canonical], Build)),
-    ok = write_output(Erl, unicode:characters_to_binary(["%% Generated by ern build from ",
-                                                         path_text(File), "\n", Source])),
+    ok = ern_job:write_output(Erl, unicode:characters_to_binary(["%% Generated by ern build from ",
+                                                                 ern_job:path_text(File), "\n",
+                                                                 Source])),
     Say(compiled_line(Module, Erl)),
     none;
 emitted(erc, #build_module{namespace = Namespace} = Module, {Typed, Interface, Env},
         Build, OutputBase, Say) ->
     Erc = OutputBase ++ ".erc",
-    ok = make_dirs(Erc),
+    ok = ern_job:make_dirs(Erc),
     {ok, _, Beam} = ern_compile:compile(Namespace, Typed, Interface, Env, Build),
-    ok = write_output(Erc, Beam),
+    ok = ern_job:write_output(Erc, Beam),
     Say(compiled_line(Module, Erc)),
     none;
 emitted({memory, _}, #build_module{namespace = Namespace, file = File},
         {Typed, Interface, Env}, Build, _OutputBase, Say) ->
     {ok, _, Beam} = ern_compile:compile(Namespace, Typed, Interface, Env, Build),
     %% report §11.4: `ern doc` says a module it compiled to read its page
-    Say(["compiled ", ern_namespace:text(Namespace), " from ", shown(File)]),
+    Say(["compiled ", ern_namespace:text(Namespace), " from ", ern_job:shown(File)]),
     Beam.
 
 %% Report §11.1: --verbose's line of a module compiled, `compiled Net.Http
 %% from src/net/http.ern to build/net/http.erc`.
 compiled_line(#build_module{namespace = Namespace, file = File}, Written) ->
-    ["compiled ", ern_namespace:text(Namespace), " from ", shown(File), " to ", shown(Written)].
+    ["compiled ", ern_namespace:text(Namespace), " from ", ern_job:shown(File), " to ",
+     ern_job:shown(Written)].
 
 %% Report §11.1: one hash over every installed standard library interface,
 %% so that any change to one recompiles the modules built against it; an
@@ -2504,15 +2280,15 @@ dependency_interface(User, Dependency, Interfaces,
                 %% report §11.1: a .erc of another module is none of this
                 %% one's, stale or not
                 {ok, #{interface := #interface{namespace = Held}}} when Held =/= Dependency ->
-                    fail(held_another(Erc, Held, Dependency, held_advice(Reader)));
+                    ern_job:fail(held_another(Erc, Held, Dependency, held_advice(Reader)));
                 {ok, #{interface := Interface} = Chunk} ->
                     case {gone(Chunk, Dir, SourceRoot), changed(Chunk, Dir, SourceRoot, Reader)} of
                         {false, false} ->
                             {Dependency, Interface};
                         {false, Source} ->
-                            fail(changed_since(Erc, Source, Dependency));
+                            ern_job:fail(changed_since(Erc, Source, Dependency));
                         {Source, _} ->
-                            fail([Missing, gone_since(Erc, Source)])
+                            ern_job:fail([Missing, gone_since(Erc, Source)])
                     end;
                 %% report §11.5: the path from the working directory, and
                 %% the module that uses the one not compiled, with the
@@ -2522,8 +2298,9 @@ dependency_interface(User, Dependency, Interfaces,
                 {error, Error} ->
                     case source_cycle(User, Dependency, SourceRoot, DependencyRoots) of
                         none ->
-                            fail([Missing, shown(Erc), ": ", Error, compile_advice(Reader, Name)]);
-                        Cycle -> fail(module_cycle(Cycle))
+                            ern_job:fail([Missing, ern_job:shown(Erc), ": ", Error,
+                                          compile_advice(Reader, Name)]);
+                        Cycle -> ern_job:fail(module_cycle(Cycle))
                     end
             end
     end.
@@ -2550,7 +2327,7 @@ found_by(Reader, Namespace, LoadPath, SourceRoot) ->
                     case Reader =/= shell
                          andalso is_stale_module(File, Namespace, Root, SourceRoot) of
                         true -> Found;
-                        false -> fail(Refusal)
+                        false -> ern_job:fail(Refusal)
                     end
             end
     end.
@@ -2577,11 +2354,13 @@ changed_since(Erc, Source, Namespace) ->
 %% advice of its own (ern_shell:changed_at_start/1).
 -spec changed_cause(file:filename(), file:filename()) -> string().
 changed_cause(Erc, Source) ->
-    lists:flatten([shown(Erc), " was compiled from ", shown(Source), ", which has changed since"]).
+    lists:flatten([ern_job:shown(Erc), " was compiled from ", ern_job:shown(Source),
+                   ", which has changed since"]).
 
 -spec gone_since(file:filename(), file:filename()) -> string().
 gone_since(Erc, Source) ->
-    lists:flatten([shown(Erc), " was compiled from ", shown(Source), ", which is not there"]).
+    lists:flatten([ern_job:shown(Erc), " was compiled from ", ern_job:shown(Source),
+                   ", which is not there"]).
 
 %% Report §11.1, §4.1: a module not compiled that User uses, Dependency,
 %% whose source under the source root uses User again, itself or through
@@ -2619,11 +2398,12 @@ source_uses(Namespace, SourceRoot, DependencyRoots) ->
     Path = ern_namespace:module_path(Namespace),
     File = filename:join(SourceRoot, Path ++ ".ern"),
     {Looked, _} = looked_in(Path, SourceRoot, DependencyRoots),
-    case Looked =/= none andalso is_source(File) of
+    case Looked =/= none andalso ern_job:is_source(File) of
         false ->
             [];
         true ->
-            try parse_module(module_of(absolute(File), SourceRoot), SourceRoot, DependencyRoots) of
+            try parse_module(module_of(ern_job:absolute(File), SourceRoot), SourceRoot,
+                             DependencyRoots) of
                 #build_module{dependencies = Dependencies} -> Dependencies
             catch
                 throw:_ -> []
@@ -2642,7 +2422,7 @@ compiled_found(Namespace, LoadPath, GivenRoot) ->
     Path = ern_namespace:module_path(Namespace),
     {SourceRoot, Roots} = looked_in(Path, GivenRoot, LoadPath),
     Looked = case SourceRoot =/= none
-                  andalso is_source(filename:join(SourceRoot, Path ++ ".ern")) of
+                  andalso ern_job:is_source(filename:join(SourceRoot, Path ++ ".ern")) of
                  true -> build_root_of(LoadPath);
                  false -> Roots
              end,
@@ -2722,7 +2502,8 @@ recorded_uses(Namespace, DependencyRoots, SourceRoot, Say) ->
                 {ok, #{deps := DependencyHashes} = Chunk} ->
                     case gone(Chunk, Dir, SourceRoot) of
                         false ->
-                            Say(["read ", ern_namespace:text(Namespace), " from ", shown(Erc)]),
+                            Say(["read ", ern_namespace:text(Namespace), " from ",
+                                 ern_job:shown(Erc)]),
                             [Dependency || {Dependency, _} <- DependencyHashes];
                         _ ->
                             []
@@ -2738,8 +2519,8 @@ recorded_uses(Namespace, DependencyRoots, SourceRoot, Say) ->
 %% records, from Dir, lies under the source root and is not there; the
 %% source is returned, and false for a .erc that is not.
 gone(#{source_path := Recorded}, Dir, SourceRoot) ->
-    Source = absolute(filename:join(Dir, unicode:characters_to_list(Recorded))),
-    case relative(Source, SourceRoot) =/= outside andalso not is_source(Source) of
+    Source = ern_job:absolute(filename:join(Dir, unicode:characters_to_list(Recorded))),
+    case ern_job:relative(Source, SourceRoot) =/= outside andalso not ern_job:is_source(Source) of
         true -> Source;
         false -> false
     end;
@@ -2751,8 +2532,8 @@ gone(_, _, _) ->
 %% since, as the .erc's hash of it tells; false for any other, and for a
 %% .erc another job reads (dependency_interface/6).
 changed(#{source_path := Recorded, source_hash := Hash}, Dir, SourceRoot, {build, _}) ->
-    Source = absolute(filename:join(Dir, unicode:characters_to_list(Recorded))),
-    case relative(Source, SourceRoot) =/= outside andalso source_read(Source) of
+    Source = ern_job:absolute(filename:join(Dir, unicode:characters_to_list(Recorded))),
+    case ern_job:relative(Source, SourceRoot) =/= outside andalso ern_job:source_read(Source) of
         {ok, Bytes} ->
             case crypto:hash(sha256, Bytes) of
                 Hash -> false;
@@ -2853,15 +2634,16 @@ is_build(Root, Named) ->
 %% package's build (found_out_of_place/4). A node's start reads them so.
 -spec compiled_on(load_path()) -> [{file:filename(), file:filename()}].
 compiled_on(#load_path{roots = Roots, named = Named}) ->
-    [{Root, File} || Root <- Roots, File <- compiled_under(Root), is_provided(Root, File, Named)].
+    [{Root, File} || Root <- Roots, File <- ern_job:compiled_under(Root),
+                     is_provided(Root, File, Named)].
 
 is_provided(_Root, _File, []) ->
     true;
 is_provided(Root, File, Named) ->
-    package_at(filename:rootname(relative(File, Root)), Named) =/= none
+    package_at(filename:rootname(ern_job:relative(File, Root)), Named) =/= none
         orelse not is_build(Root, Named).
 
-added({load_path, Dir}) -> [absolute(Dir)];
+added({load_path, Dir}) -> [ern_job:absolute(Dir)];
 added({libs_dir, Dir}) -> application_ebins(Dir);
 added(_) -> [].
 
@@ -2872,18 +2654,19 @@ added(_) -> [].
 application_ebins(Dir) ->
     Names = case file:list_dir_all(Dir) of
                 {ok, Found} -> lists:sort(Found);
-                {error, Error} -> refused(Dir, Error)
+                {error, Error} -> ern_job:refused(Dir, Error)
             end,
     Applications = [Name || Name <- Names, filelib:is_dir(filename:join([Dir, Name, "ebin"]))],
     %% report §11: a name the host could not decode is refused, as a
-    %% module's is (files_under/2)
+    %% module's is (ern_job:sources/1)
     case [Name || Name <- Applications, is_binary(Name)] of
         [] -> ok;
         [Undecoded | _] ->
-            fail("a name that is not UTF-8: " ++ bytes_text(filename:join(Dir, Undecoded)))
+            ern_job:fail("a name that is not UTF-8: "
+                         ++ ern_job:bytes_text(filename:join(Dir, Undecoded)))
     end,
     one_of_each_name(Dir, Applications),
-    [absolute(filename:join([Dir, Application, "ebin"])) || Application <- Applications].
+    [ern_job:absolute(filename:join([Dir, Application, "ebin"])) || Application <- Applications].
 
 %% Report §11.2: two directories of one application's name are refused,
 %% naming every directory of that name, in the order of their names.
@@ -2899,9 +2682,9 @@ one_of_each_name(Dir, Applications) ->
         [] ->
             ok;
         [{Name, Directories} | _] ->
-            fail([Dir, " holds more than one directory of the application ", Name, ", ",
-                  lists:join(", ", lists:droplast(Directories)), " and ", lists:last(Directories),
-                  ", which --libs-dir names"])
+            ern_job:fail([Dir, " holds more than one directory of the application ", Name, ", ",
+                          lists:join(", ", lists:droplast(Directories)), " and ",
+                          lists:last(Directories), ", which --libs-dir names"])
     end.
 
 %% Report §11.2: an application's name, from its directory's, up to its
@@ -2919,7 +2702,7 @@ application_name(Directory) ->
 %% load its code as the module's unit (§11).
 current(Namespace, Erc, {SourceHash, SourcePath, Resolved}, DependencyHashes,
         #{stdlib := StdlibHash, compiler := CompilerBuild}, DependencyInterfaces) ->
-    case regular_bytes(Erc) of
+    case ern_job:regular_bytes(Erc) of
         {ok, Beam} ->
             case ern_interface:read(Beam) of
                 {ok, #{interface := Interface, source_hash := SourceHash,
@@ -2965,8 +2748,8 @@ is_compiled_against(_, _, _, _) ->
 compiler_modules() ->
     [ern_ast, ern_bitspec, ern_bound, ern_canonical, ern_char, ern_chunk, ern_compile,
      ern_descriptor, ern_diagnostic, ern_docs, ern_emitter, ern_exhaust, ern_format,
-     ern_interface, ern_lexer, ern_literal, ern_namespace, ern_parser, ern_prelude, ern_pretty,
-     ern_resolve, ern_scope, ern_tree, ern_typecheck, ern_types, ern_build].
+     ern_interface, ern_job, ern_lexer, ern_literal, ern_namespace, ern_parser, ern_prelude,
+     ern_pretty, ern_resolve, ern_scope, ern_tree, ern_typecheck, ern_types, ern_build].
 
 %% Report §11.1, §11.2: the build of ern, its version and a hash of the
 %% modules that compile, so that a compiler changed under one version is
@@ -3009,40 +2792,19 @@ code_md5(ErlangModule) ->
     end.
 
 read_erc(Erc) ->
-    case regular_bytes(Erc) of
+    case ern_job:regular_bytes(Erc) of
         {ok, Bytes} -> ern_interface:read(Bytes);
-        {error, Error} -> {error, reason(Error)}
+        {error, Error} -> {error, ern_job:reason(Error)}
     end.
-
-%% Report §11: a file's bytes, read where its name reaches a regular file,
-%% a link followed, and `unopened` where it reaches anything else, a
-%% directory, a named pipe, a device or a socket, which no job opens; else
-%% the host's reason. The toolchain's jobs read their files here, so that
-%% none waits on what no one writes.
--spec regular_bytes(file:filename_all()) -> {ok, binary()} | {error, term()}.
-regular_bytes(File) ->
-    case file:read_file_info(File) of
-        {ok, #file_info{type = regular}} -> file:read_file(File);
-        {ok, _} -> {error, unopened};
-        {error, _} = Error -> Error
-    end.
-
-%% Report §11: the words for why a file was not read, as a refusal says
-%% them after its name: `is no regular file` where its name reaches none
-%% (regular_bytes/1), a text of the job's own, or the host's reason.
--spec reason(term()) -> string().
-reason(unopened) -> "is no regular file";
-reason({text, Text}) -> Text;
-reason(Error) -> file:format_error(Error).
 
 %% Report §11.1: remove every stale .erc under the mirror of the compiled
 %% subtree, each said by Say, with the flag or without, and each directory
 %% of the subtree the removals leave empty.
 sweep(Dir, SourceRoot, BuildRoot, Say) ->
-    Mirror = absolute(filename:join(BuildRoot, relative(Dir, SourceRoot))),
+    Mirror = ern_job:absolute(filename:join(BuildRoot, ern_job:relative(Dir, SourceRoot))),
     lists:foreach(fun(Erc) ->
-                      ok = delete(Erc),
-                      Say(["removed ", shown(Erc)]),
+                      ok = ern_job:delete(Erc),
+                      Say(["removed ", ern_job:shown(Erc)]),
                       remove_emptied(filename:dirname(Erc), Mirror, BuildRoot)
                   end, [Erc || Erc <- outputs(Mirror, ".erc"),
                                is_stale(Erc, BuildRoot, SourceRoot)]).
@@ -3055,11 +2817,11 @@ is_stale(Erc, BuildRoot, SourceRoot) ->
     end.
 
 %% Report §11.1: every file of an extension under a directory, passing over
-%% each name that begins with a dot, as sources/1 does, each symbolic link,
+%% each name that begins with a dot, as ern_job:sources/1 does, each symbolic link,
 %% and a `lib` beside a `package.conf` (§11.9).
 outputs(Dir, Extension) ->
     %% a name the host gives as its bytes is not UTF-8, and so no module's
-    %% output, which is passed over as files_under/2 passes over a source
+    %% output, which is passed over as ern_job:sources/1 passes over a source
     case file:list_dir_all(Dir) of
         {ok, Names} ->
             lists:append([case file:read_link_info(Path) of
@@ -3068,7 +2830,7 @@ outputs(Dir, Extension) ->
                                   [Path || filename:extension(Name) =:= Extension];
                               _ -> []
                           end || Name <- lists:sort(Names), is_list(Name), hd(Name) =/= $.,
-                                 not is_packages(Name, Names),
+                                 not ern_job:is_packages(Name, Names),
                                  Path <- [filename:join(Dir, Name)]]);
         {error, _} -> []
     end.
@@ -3088,11 +2850,11 @@ outputs(Dir, Extension) ->
 -spec sweep_documents(file:filename(), file:filename(), file:filename(), [[atom()]],
                       fun((iodata()) -> ok)) -> ok.
 sweep_documents(Dir, SourceRoot, DocRoot, Kept, Say) ->
-    Mirror = absolute(filename:join(DocRoot, relative(Dir, SourceRoot))),
+    Mirror = ern_job:absolute(filename:join(DocRoot, ern_job:relative(Dir, SourceRoot))),
     Names = [[atom_to_list(Segment) || Segment <- Namespace] || Namespace <- Kept],
     lists:foreach(fun(Document) ->
-                      ok = delete(Document),
-                      Say(["removed ", shown(Document)]),
+                      ok = ern_job:delete(Document),
+                      Say(["removed ", ern_job:shown(Document)]),
                       remove_emptied(filename:dirname(Document), Mirror, DocRoot)
                   end, [Document || Document <- outputs(Mirror, ".md"),
                                     {ok, Segments} <- [document_of(Document, DocRoot)],
@@ -3103,7 +2865,7 @@ sweep_documents(Dir, SourceRoot, DocRoot, Kept, Say) ->
 %% `net/http.md`. A title is no module's name until the place agrees, so it
 %% is read as text.
 document_of(Document, DocRoot) ->
-    Title = case binary:split(read(Document), <<"\n">>, [global]) of
+    Title = case binary:split(ern_job:read(Document), <<"\n">>, [global]) of
                 [<<"# Ernest module ", NamespaceText/binary>> | _] -> title(NamespaceText);
                 _ -> none
             end,
@@ -3111,7 +2873,7 @@ document_of(Document, DocRoot) ->
         none -> none;
         _ ->
             Segments = string:split(Title, ".", all),
-            case relative(Document, DocRoot) =:= ern_namespace:path(Segments) ++ ".md" of
+            case ern_job:relative(Document, DocRoot) =:= ern_namespace:path(Segments) ++ ".md" of
                 true -> {ok, Segments};
                 false -> none
             end
@@ -3127,7 +2889,7 @@ title(Text) ->
 %% up to the top of the swept subtree and never the root, Root; del_dir
 %% removes a directory only when it is empty.
 remove_emptied(Dir, Mirror, Root) ->
-    case Dir =/= Root andalso relative(Dir, Mirror) =/= outside andalso file:del_dir(Dir) of
+    case Dir =/= Root andalso ern_job:relative(Dir, Mirror) =/= outside andalso file:del_dir(Dir) of
         ok -> remove_emptied(filename:dirname(Dir), Mirror, Root);
         _ -> ok
     end.
@@ -3160,13 +2922,13 @@ compile_source(File, SourceRoot, LoadPath, Interfaces, Units, SiteNamespace) ->
     try
         [#build_module{namespace = Namespace, relative = Relative, dependencies = Dependencies,
                        resolved = Resolved} = Module] =
-            compile_order([module_of(absolute(File), SourceRoot)], SourceRoot, LoadPath),
+            compile_order([module_of(ern_job:absolute(File), SourceRoot)], SourceRoot, LoadPath),
         DependencyInterfaces = dependency_interfaces(Namespace, Dependencies, Interfaces,
                                                      LoadPath, SourceRoot, shell),
         DependencyHashes =
             lists:sort([{Dependency, ern_interface:hash(DependencyInterface)}
                         || {Dependency, DependencyInterface} <- DependencyInterfaces]),
-        Hash = crypto:hash(sha256, source_bytes(File)),
+        Hash = crypto:hash(sha256, ern_job:source_bytes(File)),
         Given = [DependencyInterface || {_, DependencyInterface} <- DependencyInterfaces],
         case checked(Module, Given, SourceRoot, LoadPath) of
             {ok, Typed, Interface, Env} ->
@@ -3194,260 +2956,14 @@ compile_source(File, SourceRoot, LoadPath, Interfaces, Units, SiteNamespace) ->
     end.
 
 %%
-%% Options and paths
+%% Paths
 %%
-
-%% Report §11: a path absolute from the working directory, the one the host
-%% names with no link in it, and its `.` and `..` segments resolved without
-%% following a link, a `..` at the root naming the root; so a default root
-%% of `.` is a prefix of the files under it.
--spec absolute(file:filename()) -> file:filename().
-absolute(Path) ->
-    filename:join(normalize(filename:split(filename:absname(Path)), [])).
-
-normalize([], Acc) -> lists:reverse(Acc);
-normalize(["." | Rest], Acc) -> normalize(Rest, Acc);
-normalize([".." | Rest], ["/"] = Root) -> normalize(Rest, Root);
-normalize([".." | Rest], [_ | Acc]) -> normalize(Rest, Acc);
-normalize([Segment | Rest], Acc) -> normalize(Rest, [Segment | Acc]).
-
-%% Path relative to Base, or outside.
--spec relative(file:filename(), file:filename()) -> file:filename() | outside.
-relative(Path, Base) ->
-    PathParts = filename:split(absolute(Path)),
-    RootParts = filename:split(absolute(Base)),
-    case lists:prefix(RootParts, PathParts) of
-        true ->
-            case lists:nthtail(length(RootParts), PathParts) of
-                [] -> ".";
-                Rest -> filename:join(Rest)
-            end;
-        false -> outside
-    end.
 
 %% The path from the directory Base to Path, a `..` for each segment of Base
 %% the two do not share, as the ErnI chunk records it.
 path_from(Base, Path) ->
-    unicode:characters_to_binary(unshared(filename:split(absolute(Base)),
-                                          filename:split(absolute(Path)))).
+    unicode:characters_to_binary(unshared(filename:split(ern_job:absolute(Base)),
+                                          filename:split(ern_job:absolute(Path)))).
 
 unshared([Segment | Base], [Segment | Path]) -> unshared(Base, Path);
 unshared(Base, Path) -> filename:join([".." || _ <- Base] ++ Path).
-
-%% Report §4.2, §11.1: the root a module's file stands under, a source root
-%% or a build root, as many directories up from File as its namespace is
-%% deep.
--spec root_of(file:filename(), [atom()]) -> file:filename().
-root_of(File, Namespace) ->
-    lists:foldl(fun(_, Dir) -> filename:dirname(Dir) end, File, Namespace).
-
-%% Report §11: a file a job writes is written whole or not at all. It is
-%% written beside its place, under a name that begins with a dot, which no
-%% job reads as a module (§11.1), with the mode the file has, and then
-%% renamed into its place, which the host does at once. A link is followed,
-%% so that it stays a link to the file written.
--spec write_whole(file:filename(), iodata()) -> ok.
-write_whole(File, Data) ->
-    write_at(File, followed(File, 0), Data, undefined).
-
-%% Report §11: what a build or `ern doc` writes, whole, as write_whole/2
-%% writes it, but in its place: a link there is replaced, not followed, so
-%% that a link planted in a build tree names nothing the build writes.
--spec write_output(file:filename(), iodata()) -> ok.
-write_output(File, Data) ->
-    write_output(File, Data, undefined).
-
-%% Mode is the file's, which it is written with: undefined for the one it
-%% has or else the mask's, or a mode.
--spec write_output(file:filename(), iodata(), non_neg_integer() | undefined) -> ok.
-write_output(File, Data, Mode) ->
-    write_at(File, File, Data, Mode).
-
-%% File's data written at Place, the file itself or where its links lead.
-write_at(File, Place, Data, Mode) ->
-    Info = file:read_link_info(Place),
-    %% report §11: a file its owner may not write is refused, not replaced
-    case Info of
-        {ok, #file_info{access = Access}} when Access =:= read; Access =:= none ->
-            fail(shown(File) ++ ": " ++ file:format_error(eacces));
-        _ ->
-            ok
-    end,
-    Kept = case {Mode, Info} of
-               {undefined, {ok, #file_info{type = regular, mode = Existing}}} ->
-                   Existing band 8#7777;
-               {Given, _} -> Given
-           end,
-    {New, Device} = made_beside(File, Place, 0),
-    %% the mode before the data, so that what is private is never readable
-    Steps = [fun() -> file:change_mode(New, Kept) end || is_integer(Kept)]
-        ++ [fun() -> file:write(Device, Data) end, fun() -> file:close(Device) end,
-            fun() -> file:rename(New, Place) end],
-    case lists:foldl(fun(Step, ok) -> Step(); (_, Failed) -> Failed end, ok, Steps) of
-        ok ->
-            ok;
-        {error, Error} ->
-            _ = file:close(Device),
-            _ = file:delete(New),
-            fail(shown(File) ++ ": " ++ file:format_error(Error))
-    end.
-
-%% A file of this writer's own beside Place, open, under a name of its own,
-%% so that two jobs writing one file at once each write theirs whole and
-%% the last rename wins (report §11). It is made here or not at all: the
-%% host refuses a name that is there, a link among them, so that a name
-%% another planted is passed over for the next and is never written
-%% through.
-made_beside(File, Place, Tries) ->
-    New = own_name(Place),
-    case file:open(New, [write, exclusive, raw]) of
-        {ok, Device} -> {New, Device};
-        {error, eexist} when Tries < 16 -> made_beside(File, Place, Tries + 1);
-        {error, Error} -> unwritable(File, Place, file:format_error(Error))
-    end.
-
-%% A name of this writer's own beside Place, which begins with a dot, so
-%% that no job reads it as a module (report §11.1).
-own_name(Place) ->
-    Own = os:getpid() ++ "." ++ integer_to_list(erlang:unique_integer([positive])),
-    filename:join(filename:dirname(Place), "." ++ filename:basename(Place) ++ "." ++ Own ++ ".new").
-
-%% Report §11: the file is written whole by a rename in its directory, so a
-%% directory that takes no file is the refusal's, with the host's Reason.
--spec unwritable(file:filename(), file:filename(), string()) -> no_return().
-unwritable(File, Place, Reason) ->
-    fail(shown(filename:dirname(Place)) ++ ": " ++ Reason ++ ", and " ++ filename:basename(File)
-         ++ " is written whole by a rename there").
-
-%% Report §11.8: a file a job cannot read is refused with the host's
-%% reason, status 1. Report §11: one that reaches no regular file is one
-%% the job cannot read, and is not opened (regular_bytes/1).
--spec read(file:filename_all()) -> binary().
-read(File) ->
-    case regular_bytes(File) of
-        {ok, Bytes} -> Bytes;
-        {error, Error} -> refused(File, Error)
-    end.
-
-%% Report §11.2: the files of the source root a shell's load reads, which
-%% are its operator's: a shell's session reads them through its local half,
-%% on the shell's own node, which holds them, by the access the session
-%% gives for its load's work, Access reading a file, saying whether a file
-%% or a directory is there, listing a directory's entries, each a file or a
-%% directory, for the climb (report §4.2), and naming a file from the
-%% operator's working directory; every other job reads its own disk.
--spec read_through(#{read := fun((file:filename()) -> {ok, binary()} | {error, term()}),
-                     is_regular := fun((file:filename()) -> boolean()),
-                     is_directory := fun((file:filename()) -> boolean()),
-                     entries := fun((file:filename()) -> [{file:filename(), file | directory}]),
-                     working_directory := file:filename()}, fun(() -> Result)) -> Result.
-read_through(Access, Work) ->
-    Previous = put(?SOURCES, Access),
-    try
-        Work()
-    after
-        case Previous of
-            undefined -> erase(?SOURCES);
-            _ -> put(?SOURCES, Previous)
-        end
-    end.
-
-%% A source's bytes, or the reason it could not be read: a host's reason,
-%% `unopened` where it reaches no regular file, or `{text, Text}`, the
-%% shell's own node's. A shell's access reads no file but a regular one,
-%% as `Fs.read` reads none (report Appendix E.1), and a job's own disk is
-%% read through regular_bytes/1.
--spec source_read(file:filename()) -> {ok, binary()} | {error, term()}.
-source_read(File) ->
-    case get(?SOURCES) of
-        #{read := Read} -> Read(File);
-        undefined -> regular_bytes(File)
-    end.
-
-%% Whether a source is there, a regular file.
--spec is_source(file:filename()) -> boolean().
-is_source(File) ->
-    case get(?SOURCES) of
-        #{is_regular := IsRegular} -> IsRegular(File);
-        undefined -> filelib:is_regular(File)
-    end.
-
-%% A source's bytes, or its refusal as read/1 refuses a file.
-source_bytes(File) ->
-    case source_read(File) of
-        {ok, Bytes} -> Bytes;
-        {error, Error} -> refused(File, Error)
-    end.
-
-%% Makes the directories a file is written under. Report §11.8: a directory
-%% a job cannot make is refused with the host's reason, status 1.
--spec make_dirs(file:filename()) -> ok.
-make_dirs(File) ->
-    case filelib:ensure_dir(File) of
-        ok -> ok;
-        {error, Error} -> refused(filename:dirname(File), Error)
-    end.
-
-%% Report §8.3, §11.2: a directory made here or not at all, and its
-%% owner's alone before anything is written in it, so that no one else can
-%% open a file there or put a link where a job writes; what another put in
-%% it before it was its owner's alone would be written through, a link
-%% among them, so it must hold nothing then, as ern_fs:private/1 checks
-%% for the runtime, which the compiler's modules do not call
-%% (compiler_modules/0). `exists` where something stands at its path, and
-%% otherwise why it was not made.
--spec make_private_dir(file:filename()) -> ok | exists | {error, string()}.
-make_private_dir(Dir) ->
-    case file:make_dir(Dir) of
-        ok ->
-            case {file:change_mode(Dir, 8#700), file:list_dir_all(Dir)} of
-                {ok, {ok, []}} -> ok;
-                {ok, {ok, _}} -> {error, "it was written to by another as it was made"};
-                {ok, {error, Error}} -> {error, file:format_error(Error)};
-                {{error, Error}, _} -> {error, file:format_error(Error)}
-            end;
-        {error, eexist} ->
-            exists;
-        {error, Error} ->
-            {error, file:format_error(Error)}
-    end.
-
-delete(File) ->
-    case file:delete(File) of
-        ok -> ok;
-        {error, enoent} -> ok;
-        {error, Error} -> refused(File, Error)
-    end.
-
-%% Report §11.5: a file named from the working directory, and a name the
-%% host gives as bytes as its bytes.
--spec refused(file:filename_all(), term()) -> no_return().
-refused(File, Error) ->
-    fail(refusal(File, Error)).
-
-refusal(File, Error) when is_list(File) ->
-    shown(File) ++ ": " ++ reason(Error);
-refusal(File, Error) ->
-    bytes_text(File) ++ ": " ++ reason(Error).
-
-%% The file a path names, its links followed, as the host follows them, up
-%% to a depth past which the host would refuse the path.
-followed(Path, 40) ->
-    Path;
-followed(Path, Depth) ->
-    case file:read_link_all(Path) of
-        {ok, Link} -> followed(filename:absname(Link, filename:dirname(Path)), Depth + 1);
-        {error, _} -> Path
-    end.
-
-%% Report §11: a refusal, its text holding no control character
-%% (control_free/1).
--spec fail(iodata()) -> no_return().
-fail(Message) ->
-    throw({cli_error, control_free(Message)}).
-
-%% Report §11: a refusal of the form of a job's command line, which the job
-%% writes with its help named after it (ern_cli:job/6).
--spec form_fail(iodata()) -> no_return().
-form_fail(Message) ->
-    throw({cli_usage, control_free(Message)}).

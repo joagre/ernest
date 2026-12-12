@@ -661,9 +661,9 @@ units_from_forms_alone_test_() ->
 units_from_forms_alone() ->
     Programs = "test/fixtures/programs",
     Roots = [{Programs, filelib:wildcard(Programs ++ "/*.ern"), []},
-             {Programs ++ "/modules", ern_build:sources(Programs ++ "/modules"), []},
-             {"src/stdlib", ern_build:sources("src/stdlib"), []},
-             {"src/shell", ern_build:sources("src/shell"),
+             {Programs ++ "/modules", ern_job:sources(Programs ++ "/modules"), []},
+             {"src/stdlib", ern_job:sources("src/stdlib"), []},
+             {"src/shell", ern_job:sources("src/shell"),
               ["build/libs/ansi", "build/libs/markdown",
                "build/libs/ets", "build/libs/crypto"]}],
     %% every program, every module of the library and every one of the
@@ -675,10 +675,10 @@ units_from_forms_alone() ->
 %% against its dependencies as the build checks it, its unit made from its
 %% forms with and without the source and compared; how many were made.
 units_from_forms(Root, Files, LoadPath) ->
-    SourceRoot = ern_build:absolute(Root),
+    SourceRoot = ern_job:absolute(Root),
     Roots = ern_build:load_path_of([filename:join(ern_program:scratch(), "build") | LoadPath]),
     Standard = ern_build:is_stdlib_root(SourceRoot),
-    Modules = [ern_build:module_of(ern_build:absolute(File), SourceRoot) || File <- Files],
+    Modules = [ern_build:module_of(ern_job:absolute(File), SourceRoot) || File <- Files],
     {_, Made} =
         lists:foldl(
           fun(#build_module{namespace = Namespace, dependencies = Dependencies} = Module,

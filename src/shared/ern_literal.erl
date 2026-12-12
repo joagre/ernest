@@ -82,7 +82,7 @@ code_point_escape(Char) -> "\\u{" ++ integer_to_list(Char, 16) ++ "}".
 %% and U+2029, which no source holds, as it holds no control character,
 %% and which every escape escapes as it escapes one (§11): a literal's and
 %% a fault's cause's, `\u{202E}` (escape/2, ern_show:controls/2), the job's
-%% own (ern_build:control_free/1) and JSON's (ern_conf:quoted/1). A peer's
+%% own (ern_job:control_free/1) and JSON's (ern_conf:quoted/1). A peer's
 %% name holds none of them either (§12.5). It is no class of the
 %% character's, and Char.isControl keeps the control characters alone.
 -spec is_bidirectional_or_separator(char()) -> boolean().
