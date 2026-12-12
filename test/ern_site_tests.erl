@@ -36,10 +36,11 @@
 -define(OUT, "build/site/out").
 %% The release the pages name, and the revision their links to GitHub and
 %% their dates name: a source's last commit at a commit stays as it is, and
-%% this one, the commit that wrote site/projects.md, holds every source the
-%% pages name, site/templates/ among them.
+%% this one, the commit that cut the report's toolchain into three files,
+%% holds every source the pages name, site/templates/, report/runtime.md and
+%% report/shell.md among them.
 -define(VERSION, "9.9.9").
--define(TAG, "52dd8971886d6ffd9e90a3f981f9ec79070358ee").
+-define(TAG, "a09c566328efb4496d470782ce95ae96fea97a72").
 %% The root's files whose names hold a digest of their content
 %% (docs/design/site.md *The generation*); the icons' file,
 %% which the generator gathers, is named so too.
@@ -75,7 +76,7 @@ generated_test_() ->
 %%
 %% The books' contents pages and
 %% chapters, the guide's with its sections, the tour's with each chapter's
-%% line; the report's three files whole, with their version lines, their
+%% line; the report's five files whole, with their version lines, their
 %% sections' margin lines and their contents page; each module's page with
 %% its declarations anchored by name, its signatures and its examples, and
 %% the library's contents pages; Why, the questions, Install, Releases and
@@ -101,7 +102,8 @@ pages() ->
                   "man/libs/markdown/index.html", "man/libs/markdown/markdown.html",
                   "man/stdlib/index.html", "man/stdlib/list.html", "man/stdlib/prelude.html",
                   "projects/index.html", "releases/index.html", "report/index.html",
-                  "report/language.html", "report/library.html", "report/toolchain.html",
+                  "report/language.html", "report/library.html", "report/runtime.html",
+                  "report/shell.html", "report/toolchain.html",
                   "shell/index.html", "tour/1.html", "tour/2.html", "tour/index.html",
                   "why/index.html"], Expected),
     ?assertEqual(Expected, [File || File <- files(?OUT), filename:extension(File) =:= ".html"]),
@@ -204,24 +206,38 @@ logged() ->
 %% docs/design/site.md *Anchors*: a part of a section, `#### 11.2.1 The
 %% shell`, is anchored by its section's number and its name and not by its
 %% own number, with the link to itself a section's heading has; a citation
-%% of the part by its name, `§11.2's **The shell**`, links to the part, and
-%% so does a bare `**The shell**` under §11.2, while the same bold text
-%% under another section stays text. A regression test: a part's heading
-%% had no anchor, and a citation of it led to its section.
+%% of the part by its name, `§11.2's **The shell**`, links to the part on
+%% the page of the file that holds it, shell.md's from toolchain.md and
+%% toolchain.md's from shell.md, and so does a bare `**The shell**` under
+%% another part of §11.2, while the same bold text under another section
+%% stays text. shell.md, which holds parts and no section, lists its parts
+%% in its sidebar. A regression test: a part's heading had no anchor, and a
+%% citation of it led to its section.
 parts() ->
-    Page = read(?OUT, "report/toolchain.html"),
+    Toolchain = read(?OUT, "report/toolchain.html"),
+    Shell = read(?OUT, "report/shell.html"),
     [?assertMatch({_, _}, binary:match(Page, Shown))
-     || Shown <- [<<"<h4 id=\"11.2-the-shell\">11.2.1 The shell<a class=\"anchor\" "
-                    "href=\"#11.2-the-shell\" aria-label=\"Link to The shell\">#</a></h4>">>,
-                  <<"<h4 id=\"11.2-ern-reload-and-ern-stop\">11.2.2 <code>ern reload</code> and "
-                    "<code>ern stop</code><a class=\"anchor\"">>,
-                  <<"(<a href=\"#11.2-the-shell\"><strong>The shell</strong></a>)">>,
-                  <<"which <a href=\"#11.2-the-shell\">§11.2</a>'s <strong>The shell</strong> "
-                    "shows. Here <strong>The shell</strong> is bold text"/utf8>>]].
+     || {Page, Shown}
+            <- [{Shell, <<"<h4 id=\"11.2-the-shell\">11.2.1 The shell<a class=\"anchor\" "
+                          "href=\"#11.2-the-shell\" aria-label=\"Link to The shell\">#</a></h4>">>},
+                {Toolchain, <<"<h4 id=\"11.2-ern-reload-and-ern-stop\">11.2.2 "
+                              "<code>ern reload</code> and <code>ern stop</code>"
+                              "<a class=\"anchor\"">>},
+                {Shell, <<"(<a href=\"#11.2-the-shell\"><strong>The shell</strong></a>)">>},
+                {Shell, <<"<li><a href=\"#11.2-the-attached-shell\">11.2.3 The attached shell</a>"
+                          "</li>">>},
+                {Shell, <<"from which "
+                          "<a href=\"/report/toolchain.html#11.2-ern-reload-and-ern-stop\">"
+                          "§11.2</a>'s <strong><code>ern reload</code> and <code>ern stop</code>"
+                          "</strong> leads"/utf8>>},
+                {Toolchain, <<"which <a href=\"/report/shell.html#11.2-the-shell\">§11.2</a>'s "
+                              "<strong>The shell</strong> shows, a part on the shell's page. Here "
+                              "<strong>The shell</strong> is bold text"/utf8>>}]].
 
 %% docs/design/site.md *Anchors*: two parts of one section whose names
 %% give one anchor are refused, naming the anchor, so that no two headings
-%% of a page share one.
+%% of a page share one, here a part of toolchain.md and one of shell.md,
+%% the file read second named.
 collided() ->
     Twice = fun(Text) ->
                     binary:replace(Text, <<"#### 11.2.2 `ern reload` and `ern stop`">>,
@@ -229,7 +245,7 @@ collided() ->
             end,
     {Status, Output} = varied("build/site/collided", [{"report/toolchain.md", Twice}]),
     ?assertEqual(1, Status),
-    ?assertMatch({_, _}, binary:match(Output, <<"report/toolchain.md: two parts of section 11.2 "
+    ?assertMatch({_, _}, binary:match(Output, <<"report/shell.md: two parts of section 11.2 "
                                                 "are anchored 11.2-the-shell">>)).
 
 %% docs/design/site.md *Every page*: the site's own pages, the

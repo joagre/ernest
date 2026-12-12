@@ -22,8 +22,8 @@ entry that decided it; how it came to be is the log's.
 
 ## Where we are
 
-**Ernest 0.13.0 is the last release.** The next is 0.14.0, whose milestone below is built
-but for item 254, so its release comes after it. Once it is out, each application's session writes its tree with
+**Ernest 0.13.0 is the last release.** The next is 0.14.0, whose milestone below is built,
+so its release comes next. Once it is out, each application's session writes its tree with
 items 242 to 244, as item 245 wrote Ernest's, and releases on 0.14.0, the same day as Ernest's
 release, by the issue on its tracker and when the user tells it to (the log's *Every Tree
 Written With Items 242 to 244* and *The Applications' Issues for 0.14.0*). Milestone 0.15.0 follows it. Ernest stays at 0.x, with no promise
@@ -156,11 +156,8 @@ Spin* and *Every Busy Loop Taken Up*).
 - **257. The largest modules read for where they divide**, built (the log's *The Largest
   Modules Read, Built*).
 
-- **254. The report in files by concept**, decided (the log's *The Report in Files by
-  Concept, Decided*). `report/toolchain.md` becomes `runtime.md` (§10, §12, Appendices C and
-  H), `toolchain.md` (§11 but the shell's parts, §11.2's **What a node holds** and
-  **`ern reload` and `ern stop`** kept) and `shell.md` (§11.2's parts from **The shell** to
-  **The attached shell**, but **What a node holds**), one agent's build.
+- **254. The report in files by concept**, built (the log's *The Report in Files by Concept,
+  Built*).
 
 ---
 

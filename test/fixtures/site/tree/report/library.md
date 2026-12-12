@@ -2,7 +2,7 @@
 
 For Ernest 9.9.9.
 
-This file holds the fixture's library, the last of the report's three pages.
+This file holds the fixture's library, the last of the report's five pages.
 
 ## Appendix E. Standard Library
 

@@ -2,7 +2,7 @@
 
 For Ernest 9.9.9.
 
-This file holds the fixture's toolchain, the report's page after the language and before the library.
+This file holds the fixture's toolchain, the report's page after the runtime and before the shell.
 
 ## 11. Toolchain
 
@@ -10,18 +10,10 @@ This file holds the fixture's toolchain, the report's page after the language an
 
 The runner, which the guide's fixture cites.
 
-#### 11.2.1 The shell
-
-The shell, a part of §11.2, cited by its name below.
-
 #### 11.2.2 `ern reload` and `ern stop`
 
-A part whose heading holds code, under which a part's bare name links to it (**The shell**).
+A part whose heading holds code, which the shell's page cites by its name.
 
 ### 11.4 Documentation extraction
 
-The pages of the library, which the library's fixture cites, and which §11.2's **The shell** shows. Here **The shell** is bold text, since the part is §11.2's.
-
-## Appendix C. Configuration
-
-The configuration, which the guide's fixture cites.
+The pages of the library, which the library's fixture cites, and which §11.2's **The shell** shows, a part on the shell's page. Here **The shell** is bold text, since the part is §11.2's.
