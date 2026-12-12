@@ -2,7 +2,7 @@
 
 For those who work on the language and its toolchain: where things are, and how to build and test them. A reader who wants to learn Ernest starts with the [guide](../guide/language.md) instead.
 
-The report, in three files under [`report/`](../report/), is the one normative document. How work proceeds, and which document owns which fact, is in [`CLAUDE.md`](../CLAUDE.md).
+The report, in five files under [`report/`](../report/), is the one normative document. How work proceeds, and which document owns which fact, is in [`CLAUDE.md`](../CLAUDE.md).
 
 ## The documents
 
@@ -23,9 +23,10 @@ ACKNOWLEDGMENTS.md the people Ernest stands on
 CHANGES.md         each release's note, newest first
 CONTRIBUTING.md    that Ernest takes no contributions before 1.0
 SECURITY.md        how to report a security hole
-report/            the report (normative), in three files: language.md, §0 to §9 and
-                   Appendices A, B and F; toolchain.md, §10 to §12 and Appendices C and H;
-                   library.md, Appendices D, E and G
+report/            the report (normative), in five files: language.md, §0 to §9 and
+                   Appendices A, B and F; runtime.md, §10, §12 and Appendices C and H;
+                   toolchain.md, §11 but the shell's parts of §11.2; shell.md, those
+                   parts; library.md, Appendices D, E and G
 guide/             the guides: language.md, the language guide; deployment.md,
                    Running Ernest, the operator's; style.md, the rules a program
                    is written by; why.md, the argument for the design, its list

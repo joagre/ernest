@@ -9,7 +9,8 @@
 
 %% The documents whose ```ernest fences the Ernest style guide governs.
 -define(DOCUMENTS, ["guide/language.md", "guide/style.md", "report/language.md",
-                    "report/toolchain.md", "report/library.md"]).
+                    "report/runtime.md", "report/toolchain.md", "report/shell.md",
+                    "report/library.md"]).
 
 %% The British spellings the American rule refuses, each with the
 %% inflections the repository has written or a writer would.

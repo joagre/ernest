@@ -1,7 +1,7 @@
 //
 // The documents' listings, for the full review's readers of the report, the
 // guide and the tour to start from (docs/reviews/full.md; the log's *The
-// Documents Before the Launch*). Each reads the report's three files, the
+// Documents Before the Launch*). Each reads the report's five files, the
 // guide's documents under guide/ and the tour, tour/README.md, and fails
 // nothing: a listing, not a limit.
 //

@@ -307,8 +307,8 @@ release() {
     escript tools/strip.escript "$dir/$name/lib/ernest/build/toolchain/builder/ebin"
     pages "$dir/$name"
     text=$("$dir/$name/lib/ernest/bin/ern" --version | sed 's/^ern //')
-    bin/ern run build/tools/manual.erc report/toolchain.md "$text" build/stdlib/man3 \
-        > "$dir/$name/share/man/man1/ern.1"
+    bin/ern run build/tools/manual.erc report/toolchain.md report/shell.md "$text" \
+        build/stdlib/man3 > "$dir/$name/share/man/man1/ern.1"
     rm "$dir/$name/lib/ernest/build/runtime/priv/ern_exec"
     cp src/runtime/c_src/ern_exec.c tools/install.sh "$dir/$name/"
     cp "$dir/$name/share/doc/ernest/README.md" "$dir/$name/README.md"

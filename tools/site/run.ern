@@ -10,11 +10,12 @@
 
 /// What every page is written with: the repository's files, where the site
 /// goes, the release and the tag it is built from, the templates by their
-/// paths under site/templates/, the assets' addresses, each declaration of
-/// the library by its qualified name, the log's entries by their titles
-/// with their GitHub anchors (`Site.Links.Page`), and the blocks a bare
-/// shell cannot run, each by its page's address and its first line, a
-/// transcript's its first input (`unrunnableRead`).
+/// paths under site/templates/, the assets' addresses, each chapter of the
+/// report by its page's address, each declaration of the library by its
+/// qualified name, the log's entries by their titles with their GitHub
+/// anchors (`Site.Links.Page`), and the blocks a bare shell cannot run, each
+/// by its page's address and its first line, a transcript's its first input
+/// (`unrunnableRead`).
 export type Run =
     Run(root : Path,
         out : Path,
@@ -22,6 +23,7 @@ export type Run =
         tag : String,
         templates : Map(String, Template.Template),
         assets : Assets,
+        chapters : Map(String, String),
         declarations : Map(String, Links.Declaration),
         log : Map(String, List(String)),
         unrunnable : Set(#(String, String)))
@@ -377,6 +379,7 @@ export fn linkPage(run : Run,
     Right(Links.Page(=source,
                      =address,
                      tag = run.tag,
+                     chapters = run.chapters,
                      anchors = Map.fromList(read),
                      declarations = run.declarations,
                      log = run.log,

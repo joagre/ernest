@@ -13,9 +13,13 @@
 /// given.
 export let fileMs : Int = 10000
 
-/// The report's three files, in order (report §0).
+/// The report's five files, in order (report §0).
 export let reportFiles : List(String) =
-    ["report/language.md", "report/toolchain.md", "report/library.md"]
+    ["report/language.md",
+     "report/runtime.md",
+     "report/toolchain.md",
+     "report/shell.md",
+     "report/library.md"]
 
 /// What git writes on its standard output for the arguments, the tool
 /// ended where git fails.

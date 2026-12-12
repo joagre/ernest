@@ -219,10 +219,10 @@ build/man/ern.1.pages: FORCE
 	  if cmp -s $@.new $@; then rm $@.new; else mv $@.new $@; fi
 FORCE:
 
-build/man/ern.1: report/toolchain.md VERSION build/tools/manual.erc build/man/ern.1.pages \
-	  build/libs/markdown/markdown.erc $(ROOT_BEAMS) $(SHIM_BEAMS)
-	@bin/ern run --verbose build/tools/manual.erc \
-	  report/toolchain.md "$$(bin/ern --version | sed 's/^ern //')" build/stdlib/man3 > $@.new
+build/man/ern.1: report/toolchain.md report/shell.md VERSION build/tools/manual.erc \
+	  build/man/ern.1.pages build/libs/markdown/markdown.erc $(ROOT_BEAMS) $(SHIM_BEAMS)
+	@bin/ern run --verbose build/tools/manual.erc report/toolchain.md report/shell.md \
+	  "$$(bin/ern --version | sed 's/^ern //')" build/stdlib/man3 > $@.new
 	@mv $@.new $@
 
 # The installation (docs/design/install.md): the toolchain's tree under
@@ -736,14 +736,14 @@ coverage:
 	@cited=$$(cat $(CITING_SOURCES) | grep -vE '^[[:space:]]*///' | grep -oE '$(CITED)' | \
 	  grep -v '^guide' | \
 	  sed -E 's/^[^A-Z§]//; s/^([A-Z]\.)/Appendix \1/'); \
-	awk '/^#{2,3} .* Unused$$/ { if (s != "") print w, s; s = ""; next } \
-	      /^#{2,3} [0-9]+(\.[0-9]+)?\.? / { if (s != "") print w, s; \
-	        s = "§" $$2; sub(/\.$$/, "", s); w = 0; next } \
-	      /^#{2,3} Appendix [A-Z](\.[0-9]+)?\. / { if (s != "") print w, s; \
-	        s = "Appendix " $$3; sub(/\.$$/, "", s); w = 0; next } \
-	      /^####/ { if (s != "") w += NF; next } \
-	      /^#/ { if (s != "") print w, s; s = ""; next } \
-	      s != "" { w += NF } END { if (s != "") print w, s }' report/*.md | \
+	awk '/^#{2,3} .* Unused$$/ { s = ""; next } \
+	      /^#{2,3} [0-9]+(\.[0-9]+)?\.? / { s = "§" $$2; sub(/\.$$/, "", s); w[s] += 0; next } \
+	      /^#{2,3} Appendix [A-Z](\.[0-9]+)?\. / { \
+	        s = "Appendix " $$3; sub(/\.$$/, "", s); w[s] += 0; next } \
+	      /^#### [0-9]+\.[0-9]+\.[0-9]+ / && s == "" { s = "§" $$2; sub(/\.[0-9]+$$/, "", s) } \
+	      /^####/ { if (s != "") w[s] += NF; next } \
+	      /^#/ { s = ""; next } \
+	      s != "" { w[s] += NF } END { for (s in w) print w[s], s }' report/*.md | \
 	  while read w s; do \
 	    c=$$(printf '%s\n' "$$cited" | grep -cxF "$$s"); \
 	    printf '%3d cites %5d words  %s\n' $$c $$w "$$s"; done | sort -k1,1n -k3,3nr

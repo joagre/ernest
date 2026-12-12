@@ -1773,14 +1773,16 @@ ernest_files() ->
 %% to it. The grammar stands in the bare fences; an ```ernest fence is code.
 grammar_fragments_test() ->
     {ok, Language} = file:read_file("report/language.md"),
-    {ok, Toolchain} = file:read_file("report/toolchain.md"),
+    Others = ["report/runtime.md", "report/toolchain.md", "report/shell.md"],
     {Start, _} = binary:match(Language, <<"## Appendix A. Grammar">>),
     {End, _} = binary:match(Language, <<"## Appendix B">>,
                             [{scope, {Start, byte_size(Language) - Start}}]),
-    %% the sections are the language's and the toolchain's
+    %% the sections are the language's, the runtime's, the toolchain's and
+    %% the shell's
     InAppendix = fragments("report/language.md", Language, {Start, End - Start}),
     InSections = fragments("report/language.md", Language, {0, Start})
-        ++ fragments("report/toolchain.md", Toolchain, {0, byte_size(Toolchain)}),
+        ++ lists:append([fragments(File, Text, {0, byte_size(Text)})
+                         || File <- Others, {ok, Text} <- [file:read_file(File)]]),
     Appendix = maps:from_list(lists:append([Rules || {_, _, Rules} <- InAppendix])),
     Sections = maps:from_list(lists:append([Rules || {_, _, Rules} <- InSections])),
     %% a block is checked where it writes one of the appendix's rules
@@ -1789,7 +1791,7 @@ grammar_fragments_test() ->
                                          Rules)],
     [ok = ern_helpers:record_checked(?MODULE, File,
                                      [Line || {Each, Line} <- Checked, Each =:= File])
-     || File <- ["report/language.md", "report/toolchain.md"]],
+     || File <- ["report/language.md" | Others]],
     ?assert(map_size(Appendix) > 40),
     ?assertEqual([],
                  [Name || Name := Rule <- Appendix,

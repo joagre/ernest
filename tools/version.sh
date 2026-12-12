@@ -48,7 +48,8 @@ held=$(cd "$dir" && grep -l "^Ernest $was$start" $documents) || [ $? -eq 1 ]
 for file in $held; do
     rewrite "$file" "s/^Ernest $was$start/Ernest $new$rest/"
 done
-for file in report/language.md report/toolchain.md report/library.md; do
+for file in report/language.md report/runtime.md report/toolchain.md report/shell.md \
+    report/library.md; do
     rewrite "$file" "3s/^For Ernest $was\\.$/For Ernest $new./"
 done
 for file in test/fixtures/session/basic.out test/fixtures/session/attached.out; do

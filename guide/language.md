@@ -3696,6 +3696,6 @@ The programs under [`examples/`](../examples/README.md) are complete, each large
 
 Libraries and programs written in Ernest, each in a repository of its own, are listed in [`site/projects.md`](../site/projects.md).
 
-For the language rules themselves, the report is the authority: [`report/language.md`](../report/language.md), the language, [`report/toolchain.md`](../report/toolchain.md), the toolchain, and [`report/library.md`](../report/library.md), the standard library. Appendix F glosses every technical term.
+For the language rules themselves, the report is the authority: [`report/language.md`](../report/language.md), the language, [`report/runtime.md`](../report/runtime.md), the runtime, [`report/toolchain.md`](../report/toolchain.md), the toolchain, [`report/shell.md`](../report/shell.md), the shell, and [`report/library.md`](../report/library.md), the standard library. Appendix F glosses every technical term.
 
 [Why Ernest](why.md) argues why Ernest looks as it does, and the [frequently asked questions](faq.md) answer the questions a reader of this guide brings from Gleam, from Erlang or from Unison. Behind both stands [`docs/log/`](../docs/log/README.md), the dated record of the design decisions, with what was tried and rejected.

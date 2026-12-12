@@ -9,8 +9,9 @@
 // documents of a page each (Site.Document); the site's own pages, the
 // homepage, the shell's and the 404 page; and the robots' file.
 //
-// Every page's qualified names link to the library's declarations, and its
-// citations of the log to the log's entries, so the two are read first;
+// Every page's qualified names link to the library's declarations, its
+// citations of the report to the pages of the report's files, and its
+// citations of the log to the log's entries, so the three are read first;
 // the site's links are checked once every page is written (Site.Check), so
 // that a site with one that leads nowhere is refused; and the sitemap is
 // written last, from the addresses of the pages the check read.
@@ -69,6 +70,7 @@ fn generated(root : Path, out : Path, version : String, tag : String) : Either(S
     let _ <- absent(out);
     let templates <- templatesRead(root <> Path("site/templates"));
     let library <- Library.read(root);
+    let report <- Report.read(root);
     let logText <- Run.textOf(root <> Path("docs/log/README.md"));
     let log <- Links.logEntries(logText);
     let unrunnable <- Run.unrunnableRead(root);
@@ -81,6 +83,7 @@ fn generated(root : Path, out : Path, version : String, tag : String) : Either(S
                 =tag,
                 =templates,
                 =assets,
+                chapters = Report.chapters(report),
                 declarations = Library.declarations(library),
                 =log,
                 =unrunnable);
@@ -88,7 +91,7 @@ fn generated(root : Path, out : Path, version : String, tag : String) : Either(S
     let _ <- Library.written(run, library);
     let taught <- Book.guideWritten(run);
     let _ <- Book.tourWritten(run);
-    let _ <- Report.written(run, taught);
+    let _ <- Report.written(run, taught, report);
     let _ <- Document.written(run);
     let _ <- Document.projectsWritten(run);
     let _ <- homeWritten(run);

@@ -68,9 +68,10 @@
 
 -define(GUIDE, "../guide/language.md").
 -define(DIAGNOSTICS, "../docs/diagnostics.md").
-%% The report, in its three files (report §0): the language, the toolchain
-%% and the standard library.
--define(REPORT, ["../report/language.md", "../report/toolchain.md", "../report/library.md"]).
+%% The report, in its five files (report §0): the language, the runtime, the
+%% toolchain, the shell and the standard library.
+-define(REPORT, ["../report/language.md", "../report/runtime.md", "../report/toolchain.md",
+                 "../report/shell.md", "../report/library.md"]).
 -define(LANGUAGE, "../report/language.md").
 -define(README, "../README.md").
 -define(WHY, "../guide/why.md").

@@ -33,7 +33,7 @@ Three ways in, each for a reader:
 
 - `share/doc/ernest/tour/README.md` is the tour, for the programmer who wants the whole picture in an evening: one program, a counter, grown through eight chapters, each chapter's program under `tour/1/` to `tour/8/` beside it.
 - `share/doc/ernest/guide/language.md` is the guide, *Programming in Ernest*, for the programmer learning the language: every rule taught where a program first needs it, and `guide/README.md` beside it says what else stands there.
-- `share/doc/ernest/report/` holds the report, for whoever builds or checks a toolchain or writes a library against the exact rules: the language's definition, which everything else defers to, in three files, `language.md`, `toolchain.md` and `library.md`.
+- `share/doc/ernest/report/` holds the report, for whoever builds or checks a toolchain or writes a library against the exact rules: the language's definition, which everything else defers to, in five files, `language.md`, `runtime.md`, `toolchain.md`, `shell.md` and `library.md`.
 
 Beside them:
 

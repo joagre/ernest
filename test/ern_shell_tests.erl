@@ -6395,7 +6395,7 @@ mailbox_types_documented() ->
 %% list that lives in the code and in the report (docs/development.md,
 %% *Lists in two places*)
 commands_mirror_test() ->
-    {ok, Report} = file:read_file("../report/toolchain.md"),
+    {ok, Report} = file:read_file("../report/shell.md"),
     [_, Rest] = binary:split(Report, <<"\n#### 11.2.3 Commands\n">>),
     [Paragraph | _] = binary:split(Rest, <<"\n#### ">>),
     {match, Listed} = re:run(Paragraph, "^- `:([a-z]+)", [multiline, global,

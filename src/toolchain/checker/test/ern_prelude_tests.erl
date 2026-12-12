@@ -8,9 +8,9 @@
 -include_lib("parser/include/ern_ast.hrl").
 -include_lib("checker/include/ern_types.hrl").
 
-%% The report, in its three files (report §0), read as one text.
--define(REPORT, ["report/language.md", "report/toolchain.md",
-                 "report/library.md"]).
+%% The report, in its five files (report §0), read as one text.
+-define(REPORT, ["report/language.md", "report/runtime.md", "report/toolchain.md",
+                 "report/shell.md", "report/library.md"]).
 
 %% report §9.4 to §9.6, Appendix E: every signature the report prints is a
 %% value of the tables with the same type text, and nothing else is
@@ -517,7 +517,7 @@ numbered_section(From, To) ->
     Section.
 
 %% A file of the report's lines, the empty one after its last line feed
-%% left out but in the last file, as the three read as one text have them.
+%% left out but in the last file, as the five read as one text have them.
 report_lines(File) ->
     {ok, Text} = file:read_file(File),
     Lines = string:split(unicode:characters_to_list(Text), "\n", all),

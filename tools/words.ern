@@ -57,7 +57,9 @@
 // punctuation and a line's end part none. A section of the report is a
 // heading of the second or third level whose title begins with a number,
 // with every line after it up to the next, its file's lines before the
-// first in none. A window of a block's words, the count long, is shared
+// first in none; in a file that holds no section before its first part,
+// report/shell.md, that part's heading opens its section, `11.2.1 The
+// shell` §11.2. A window of a block's words, the count long, is shared
 // where it stands within one section, and shared windows that follow one
 // another make a run, cited by the section its first window first stands
 // in.
@@ -503,26 +505,38 @@ fn shownBlock(block : Block) : String =
 // every line after it up to the next such heading; the lines before the
 // first are in none.
 fn sectionsOf(text : String) : List(#(String, String)) = {
-    let headings =
-        Map.fromList(List.filterMap(Markdown.located(text), fn(#(line, block)) = match block {
-            Markdown.Heading(=level, text = title) when level == 2 || level == 3 ->
-                Optional.map(Citations.numberOf(Markdown.text(title)),
-                             fn(key) = #(line, Citations.shownKey(key)))
-          | _ ->
-                None
-        }));
+    let located = Markdown.located(text);
+    let headings = headingsAt(located, fn(level) = level == 2 || level == 3);
+    let parts = headingsAt(located, fn(level) = level == 4);
     let gathered =
         List.foldLeft(List.indexed(String.lines(text)),
                       [],
                       fn(acc, #(index, line)) = match #(Map.get(headings, index + 1), acc) {
-                          #(Some(section), _) -> #(section, [line]) :: acc
-                        | #(None, #(section, lines) :: rest) -> #(section, line :: lines) :: rest
-                        | #(None, []) -> []
+                          #(Some(section), _) ->
+                              #(section, [line]) :: acc
+                        | #(None, #(section, lines) :: rest) ->
+                              #(section, line :: lines) :: rest
+                        | #(None, []) ->
+                              match Map.get(parts, index + 1) {
+                                  Some(section) -> [#(section, [line])]
+                                | None -> []
+                              }
                       });
     List.reverse(List.map(gathered,
                           fn(#(section, lines)) =
                               #(section, String.join(List.reverse(lines), "\n"))))
 }
+
+// The numbered headings of the levels `kept` holds, each by its line, as
+// the section its number names, `§11.2` of `11.2.1 The shell`.
+fn headingsAt(located : List(#(Int, Markdown.Block)), kept : (Int) -> Bool) : Map(Int, String) =
+    Map.fromList(List.filterMap(located, fn(#(line, block)) = match block {
+        Markdown.Heading(=level, text = title) when kept(level) ->
+            Optional.map(Citations.numberOf(Markdown.text(title)),
+                         fn(key) = #(line, Citations.shownKey(key)))
+      | _ ->
+            None
+    }))
 
 // Each window of the sections' words, the count long and within one
 // section, with the first section it stands in.

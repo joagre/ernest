@@ -1,15 +1,19 @@
 //
-// The report's pages: each of its three files whole,
-// a page each, as docs/design/site.md's *The root* says, under
+// The report's pages: each of its files whole, as report/README.md's table
+// names them, a page each, as docs/design/site.md's *The root* says, under
 // the report's name with the file's version line; its chapters and sections
 // anchored by their numbers or their appendices' letters, a part of a
-// section by its section's number and its name, a sidebar two
-// levels deep, previous and next in the order language, toolchain,
-// library, and under each section the guide cites the guide's sections
-// that cite it (site.md *Links*); and the report's contents page, each
-// file with its chapters a line each. A report's code block gets Copy
-// alone.
+// section by its section's number and its name, a sidebar two levels deep,
+// or of its parts in a file that holds no section, previous and next in the
+// table's order, and under each section the guide cites the guide's sections
+// that cite it (site.md *Links*); and the report's contents page, each file
+// with its chapters a line each, or its parts. A report's code block gets
+// Copy alone.
 //
+
+/// The report, its files read in the order report/README.md's table names
+/// them.
+export abstract type Report = Report(files : List(File))
 
 // A file of the report: its path and its page's address; the report's
 // name and the file's title, `Ernest Report` and `The Language` of `Ernest
@@ -22,28 +26,59 @@ type File =
          version : List(Markdown.Inline),
          blocks : List(Markdown.Block))
 
-/// The report's three pages and its contents page, each section the guide
-/// cites with its margin line.
-export fn written(run : Run.Run, taught : Book.Taught) : Either(String, Unit) = {
-    let files <-
-        List.tryMap(["report/language.md", "report/toolchain.md", "report/library.md"],
-                    fn(source) = fileRead(run, source));
+/// The report as report/README.md's table names its files, a row each
+/// opening with a link to its file, each file read; or why it cannot be.
+export fn read(root : Path) : Either(String, Report) = {
+    let source = "report/README.md";
+    let document <- Run.documentOf(root, source);
+    let rows <- match List.filterMap(document, tableRows) {
+        [rows] when !List.isEmpty(rows) -> Right(rows)
+      | _ -> Left("\{source} holds no table of the report's files, or more than one")
+    };
+    let sources <- List.tryMap(rows, fn(row) = match row {
+        [Markdown.Link(=url)] :: _ -> Links.resolved(source, url)
+      | _ -> Left("\{source}: each row of its table opens with a link to a file of the report")
+    });
+    let files <- List.tryMap(sources, fn(path) = fileRead(root, path));
+    Right(Report(=files))
+}
+
+fn tableRows(block : Markdown.Block) : Optional(List(List(List(Markdown.Inline)))) =
+    match block {
+        Markdown.Table(=rows) -> Some(rows)
+      | _ -> None
+    }
+
+/// Each chapter of the report by the address of the page of the file that
+/// holds it, `10` by `/report/runtime.html`, which a citation of one of its
+/// sections leads to (docs/design/site.md *The root*).
+export fn chapters(report : Report) : Map(String, String) =
+    Map.fromList(List.flatMap(report.files, fileChapters))
+
+// A file's chapters, each with the file's address.
+fn fileChapters(file : File) : List(#(String, String)) =
+    List.filterMap(entries(file.blocks), fn(entry) = match entry.level {
+        2 -> Some(#(entry.anchor, file.address))
+      | _ -> None
+    })
+
+/// The report's pages and its contents page, each section the guide cites
+/// with its margin line.
+export fn written(run : Run.Run, taught : Book.Taught, report : Report) : Either(String, Unit) = {
     let parts <-
-        List.tryFold(files,
+        List.tryFold(report.files,
                      Map.empty,
-                     fn(acc, file) =
-                         Either.map(Links.parts(file.source, file.blocks),
-                                    fn(found) = Map.merge(acc, found)));
+                     fn(acc, file) = Links.parts(acc, file.source, file.address, file.blocks));
     let _ <-
-        List.tryMap(Run.neighbored(files),
+        List.tryMap(Run.neighbored(report.files),
                     fn(neighbors) = fileWritten(run, taught, parts, neighbors));
-    contentsWritten(run, files)
+    contentsWritten(run, report.files)
 }
 
 // A file of the report read: its title split at its `: `, and its
 // version line, the paragraph after the title, which each file has.
-fn fileRead(run : Run.Run, source : String) : Either(String, File) = {
-    let document <- Run.documentOf(run.root, source);
+fn fileRead(root : Path, source : String) : Either(String, File) = {
+    let document <- Run.documentOf(root, source);
     let #(heading, rest) <- Run.titleOf(source, document);
     let #(name, title) <-
         Either.fromOptional(String.splitOnce(Markdown.text(heading), ": "),
@@ -74,13 +109,13 @@ fn isVersion(inlines : List(Markdown.Inline)) : Bool =
 // report's parts by their sections, and the files before and after it.
 fn fileWritten(run : Run.Run,
                taught : Book.Taught,
-               parts : Map(String, Map(String, String)),
+               parts : Map(String, Map(String, #(String, String))),
                neighbors : #(Optional(File), File, Optional(File))) : Either(String, Unit) = {
     let #(earlier, file, later) = neighbors;
     let copied = Links.anchored(file.source, CodeBlock.copied(file.blocks));
     let page <- Run.linkPage(run, file.source, file.address, copied);
     let linked <- Run.linkedAll(run, copied, page);
-    let placed = Links.partsLinked(linked, parts);
+    let placed = Links.partsLinked(linked, parts, file.address);
     let lines <- List.tryMap(placed, fn(each) = blockLines(run, taught, each));
     let sidebar <-
         Run.sidebar(run, "fragments/contents.html", "On this page", entries(file.blocks));
@@ -154,15 +189,24 @@ fn marginLine(run : Run.Run,
     }
 
 // The file's numbered chapters and their sections, as the sidebar lists
-// them.
-fn entries(blocks : List(Markdown.Block)) : List(Run.Entry) =
-    List.filterMap(blocks, fn(block) = match block {
+// them, and in a file that holds no section, shell.md, its parts.
+fn entries(blocks : List(Markdown.Block)) : List(Run.Entry) = {
+    let sections = List.filterMap(blocks, fn(block) = match block {
         Markdown.Heading(=level, =text) when level == 2 || level == 3 ->
             Optional.map(Links.number(Markdown.text(text)),
                          fn(found) = Run.Entry(anchor = found, =level, =text))
       | _ ->
             None
-    })
+    });
+    if List.isEmpty(sections) then List.filterMap(blocks, fn(block) = match block {
+        Markdown.Heading(=level, =text) ->
+            Optional.map(Links.part(Markdown.text(text)),
+                         fn(found) = Run.Entry(anchor = found.anchor, =level, =text))
+      | _ ->
+            None
+    }) else
+        sections
+}
 
 // The report's contents page: its README's opening, the paragraphs before
 // its table of the files, which the list of the files takes the place of,
@@ -183,7 +227,7 @@ fn contentsWritten(run : Run.Run, files : List(File)) : Either(String, Unit) = {
         Run.filled(run, "fragments/chapters.html", [#("entries_html", Run.markup(rows))]);
     let name = match files {
         file :: _ -> file.name
-      | [] -> fault("the report is three files, each read before its contents page")
+      | [] -> fault("the report's table names a file at least, read before its contents page")
     };
     let toc <-
         Run.filled(run,
@@ -201,9 +245,16 @@ fn contentsWritten(run : Run.Run, files : List(File)) : Either(String, Unit) = {
                                source = None))
 }
 
+// A file's line on the contents page, its entries of the top level under
+// it: its chapters, or its parts.
 fn fileEntry(run : Run.Run, file : File) : Either(String, List(Template.Line)) = {
+    let all = entries(file.blocks);
+    let top = match all {
+        first :: _ -> first.level
+      | [] -> 2
+    };
     let lines <-
-        List.tryMap(List.filter(entries(file.blocks), fn(entry) = entry.level == 2),
+        List.tryMap(List.filter(all, fn(entry) = entry.level == top),
                     fn(entry) =
                         Run.filled(run,
                                    "fragments/section.html",

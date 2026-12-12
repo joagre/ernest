@@ -8,7 +8,7 @@ A mistake adds no rule to this file. It gets an honest account when it happens, 
 
 ## Authority
 
-- **The report is the only normative document**, in three files: `language.md`, `toolchain.md` and `library.md`. Nothing else in the repository overrides it.
+- **The report is the only normative document**, in five files: `language.md`, `runtime.md`, `toolchain.md`, `shell.md` and `library.md`. Nothing else in the repository overrides it.
 - **Appendix A, the grammar, wins** over the prose where they conflict.
 - **Section 0, the five principles, is the measure** in every design discussion, and decides where the grammar is ambiguous. A recommendation names the principle that decided. The principles guide and are not law: each is weighed with judgment.
 

@@ -14,16 +14,18 @@
 //
 
 /// The page whose links are made: its source's path in the repository, its
-/// own address, the tag the site is built from, the anchors of each
-/// document a link names a heading of (`anchors`), each declaration of the
-/// library by its qualified name, the log's entries, each title with the
-/// file under docs/log/ and the GitHub anchor of each entry of that title, as
-/// `logEntries` reads them, and the types its own code declares, which
-/// `Site.CodeBlock.declared` reads.
+/// own address, the tag the site is built from, each chapter of the report
+/// by the address of the page that holds it, `10` by
+/// `/report/runtime.html`, the anchors of each document a link names a
+/// heading of (`anchors`), each declaration of the library by its qualified
+/// name, the log's entries, each title with the file under docs/log/ and the
+/// GitHub anchor of each entry of that title, as `logEntries` reads them, and
+/// the types its own code declares, which `Site.CodeBlock.declared` reads.
 export type Page =
     Page(source : String,
          address : String,
          tag : String,
+         chapters : Map(String, String),
          anchors : Map(String, Map(String, String)),
          declarations : Map(String, Declaration),
          log : Map(String, List(String)),
@@ -42,9 +44,9 @@ export type Declaration = Declaration(namespace : String, address : String, anch
 // contents page or a module's page.
 type Shown = Book(String) | Numbered(String) | Slugged(String) | Whole(String)
 
-// The parts of a document's sections, each section's by its number, each
-// part's anchor by its name.
-type alias PartAnchors = Map(String, Map(String, String))
+// The parts of the report's sections, each section's by its number, each
+// part's page and anchor by its name.
+type alias PartAnchors = Map(String, Map(String, #(String, String)))
 
 //
 // The documents the site shows
@@ -57,9 +59,6 @@ fn shown(path : String) : Optional(Shown) =
         "guide/language.md" -> Some(Book("/guide/"))
       | "tour/README.md" -> Some(Book("/tour/"))
       | "guide/deployment.md" -> Some(Numbered("/deployment/"))
-      | "report/language.md" -> Some(Numbered("/report/language.html"))
-      | "report/toolchain.md" -> Some(Numbered("/report/toolchain.html"))
-      | "report/library.md" -> Some(Numbered("/report/library.html"))
       | "report/README.md" -> Some(Whole("/report/"))
       | "guide/why.md" -> Some(Slugged("/why/"))
       | "guide/faq.md" -> Some(Slugged("/faq/"))
@@ -69,8 +68,24 @@ fn shown(path : String) : Optional(Shown) =
       | "build/man/README.md" -> Some(Whole("/man/"))
       | "build/stdlib/_index.md" -> Some(Whole("/man/stdlib/"))
       | "build/man/libs/README.md" -> Some(Whole("/man/libs/"))
-      | _ -> Optional.map(manualPage(path), Whole)
+      | _ -> filedShown(path)
     }
+
+// A file of the report at its page, and a module's page `ern doc` wrote
+// at its own.
+fn filedShown(path : String) : Optional(Shown) =
+    match reportPage(path) {
+        Some(page) -> Some(Numbered(page))
+      | None -> Optional.map(manualPage(path), Whole)
+    }
+
+// A file of the report at its page, `/report/shell.html` for
+// report/shell.md (site.md *The root*).
+fn reportPage(path : String) : Optional(String) = {
+    let rest <- String.stripPrefix(path, "report/");
+    let name <- String.stripSuffix(rest, ".md");
+    if String.contains(name, "/") then None else Some("/report/\{name}.html")
+}
 
 // A module's page `ern doc` wrote under build/stdlib/ or build/libs/,
 // `/man/stdlib/list.html` for build/stdlib/list.md, at its path under
@@ -254,45 +269,62 @@ let partHeading : Regex.Pattern = match Regex.compile(`(?s)^(\d+(?:\.\d+)?+)\.\d
   | Left(error) -> fault(error.message)
 }
 
-/// The parts of a document's sections, each section's by its number, each
-/// part's anchor by its name as text; or why there are none: two parts of
-/// one section whose names give one anchor.
-export fn parts(source : String, blocks : List(Markdown.Block)) : Either(String, PartAnchors) =
-    List.tryFold(List.filterMap(headings(blocks), part), Map.empty, fn(acc, found) = {
+/// The parts of a document's sections, its page at the address, added to
+/// `known`, the parts of the files read before it: each section's by its
+/// number, each part's page and anchor by its name as text. A section's
+/// parts may stand in two files, §11.2's in toolchain.md and shell.md. Or
+/// why there are none: two parts of one section whose names give one
+/// anchor, in one file or in two.
+export fn parts(known : PartAnchors,
+                source : String,
+                address : String,
+                blocks : List(Markdown.Block)) : Either(String, PartAnchors) =
+    List.tryFold(List.filterMap(headings(blocks), part), known, fn(acc, found) = {
         let named = Optional.withDefault(Map.get(acc, found.section), Map.empty);
-        if Map.any(named, fn(_, anchor) = anchor == found.anchor) then
+        if Map.any(named, fn(_, #(_, anchor)) = anchor == found.anchor) then
             Left("\{source}: two parts of section \{found.section} are anchored \{found.anchor}; a "
                      <> "part's anchor is made from its name")
         else
-            Right(Map.put(acc, found.section, Map.put(named, found.name, found.anchor)))
+            Right(Map.put(acc, found.section, Map.put(named, found.name, #(address, found.anchor))))
     })
 
-/// The blocks with each citation of a part by its name led to the part's
-/// anchor, the parts of `parts` by their sections: in `§11.2's **What a
-/// node holds**` the citation leads to the part, and a bare `**Loading and
-/// reloading**` under the section that holds the part becomes a link to
-/// it. Any other bold text stays as it is, and a citation by a part's
-/// number is read as its section's (docs/design/site.md *Anchors*).
+/// The blocks of the page at the address with each citation of a part by
+/// its name led to the part's anchor on the page that holds it, the parts
+/// of `parts` by their sections: in `§11.2's **What a node holds**` the
+/// citation leads to the part, and a bare `**Loading and reloading**` under
+/// the section that holds the part, or under another of its parts, becomes
+/// a link to it. Any other bold text stays as it is, and a citation by a
+/// part's number is read as its section's (docs/design/site.md *Anchors*).
 export fn partsLinked(placed : List(CodeBlock.Placed),
-                      parts : PartAnchors) : List(CodeBlock.Placed) = {
+                      parts : PartAnchors,
+                      address : String) : List(CodeBlock.Placed) = {
     let #(_, linked) = List.mapFold(placed, "", fn(section, each) = match each.block {
         Markdown.Heading(=text) ->
-            #(Optional.withDefault(number(Markdown.text(text)), section), each)
+            #(Optional.withDefault(headingSection(Markdown.text(text)), section), each)
       | block -> {
             let own = Optional.withDefault(Map.get(parts, section), Map.empty);
-            #(section, CodeBlock.Placed(..each, block = blockParts(block, own, parts)))
+            #(section, CodeBlock.Placed(..each, block = blockParts(block, own, parts, address)))
         }
     });
     linked
 }
 
+// The section a heading opens, or a part's heading goes on: a numbered
+// heading's number, and a part's section's.
+fn headingSection(text : String) : Optional(String) =
+    match number(text) {
+        Some(found) -> Some(found)
+      | None -> Optional.map(part(text), fn(found) = found.section)
+    }
+
 // A block with its citations of parts led, `own` the parts of the section
-// it stands under.
+// it stands under and `address` its page's.
 fn blockParts(block : Markdown.Block,
-              own : Map(String, String),
-              parts : PartAnchors) : Markdown.Block = {
-    let inner = fn(each) = blockParts(each, own, parts);
-    let led = fn(inlines) = inlinesParts(inlines, own, parts);
+              own : Map(String, #(String, String)),
+              parts : PartAnchors,
+              address : String) : Markdown.Block = {
+    let inner = fn(each) = blockParts(each, own, parts, address);
+    let led = fn(inlines) = inlinesParts(inlines, own, parts, address);
     match block {
         Markdown.Paragraph(inlines) ->
             Markdown.Paragraph(led(inlines))
@@ -312,46 +344,59 @@ fn blockParts(block : Markdown.Block,
 }
 
 fn inlinesParts(inlines : List(Markdown.Inline),
-                own : Map(String, String),
-                parts : PartAnchors) : List(Markdown.Inline) =
+                own : Map(String, #(String, String)),
+                parts : PartAnchors,
+                address : String) : List(Markdown.Inline) =
     match inlines {
         Markdown.Link(=text, =url) :: Markdown.Text("'s ") :: Markdown.Strong(named) :: rest ->
-            match partLed(url, named, parts) {
+            match partLed(url, named, parts, address) {
                 Some(led) ->
                     Markdown.Link(=text, url = led)
                         :: Markdown.Text("'s ")
                         :: Markdown.Strong(named)
-                        :: inlinesParts(rest, own, parts)
+                        :: inlinesParts(rest, own, parts, address)
               | None ->
-                    Markdown.Link(=text, =url) :: inlinesParts(List.drop(inlines, 1), own, parts)
+                    Markdown.Link(=text, =url)
+                        :: inlinesParts(List.drop(inlines, 1), own, parts, address)
             }
       | Markdown.Strong(named) :: rest ->
             match Map.get(own, Markdown.text(named)) {
-                Some(anchor) ->
+                Some(placed) ->
                     Markdown.Link(text = [Markdown.Strong(named)],
-                                  url = "#" <> Html.fragment(anchor))
-                        :: inlinesParts(rest, own, parts)
+                                  url = partAddress(placed, address))
+                        :: inlinesParts(rest, own, parts, address)
               | None ->
-                    Markdown.Strong(inlinesParts(named, own, parts))
-                        :: inlinesParts(rest, own, parts)
+                    Markdown.Strong(inlinesParts(named, own, parts, address))
+                        :: inlinesParts(rest, own, parts, address)
             }
       | Markdown.Emphasis(inner) :: rest ->
-            Markdown.Emphasis(inlinesParts(inner, own, parts)) :: inlinesParts(rest, own, parts)
+            Markdown.Emphasis(inlinesParts(inner, own, parts, address))
+                :: inlinesParts(rest, own, parts, address)
       | first :: rest ->
-            first :: inlinesParts(rest, own, parts)
+            first :: inlinesParts(rest, own, parts, address)
       | [] ->
             []
     }
 
 // The address of the part a citation's section holds by the name, the
-// citation's address with the part's anchor for the section's; none where
-// the section holds no part of that name.
-fn partLed(url : String, named : List(Markdown.Inline), parts : PartAnchors) : Optional(String) = {
-    let #(page, section) <- String.splitOnce(url, "#");
+// part's anchor on the page that holds it; none where the section holds no
+// part of that name.
+fn partLed(url : String,
+           named : List(Markdown.Inline),
+           parts : PartAnchors,
+           address : String) : Optional(String) = {
+    let #(_, section) <- String.splitOnce(url, "#");
     let own <- Map.get(parts, section);
-    let anchor <- Map.get(own, Markdown.text(named));
+    let placed <- Map.get(own, Markdown.text(named));
+    Some(partAddress(placed, address))
+}
+
+// A part's address from the page at `address`: its anchor alone on its own
+// page, and its page and its anchor on another.
+fn partAddress(placed : #(String, String), address : String) : String = {
+    let #(page, anchor) = placed;
     let fragment = Html.fragment(anchor);
-    Some("\{page}#\{fragment}")
+    if page == address then "#\{fragment}" else "\{page}#\{fragment}"
 }
 
 //
@@ -791,22 +836,12 @@ fn sectionAddress(document : Citations.Document,
     }
 
 // A report section's address: its citation's first number or letter names
-// its page (report §0).
+// its page, the page of the file that holds that chapter (report §0).
 fn reportAnchor(anchor : String, page : Page) : Either(String, String) =
-    match reportFile(chapter(anchor)) {
-        Some(file) -> Right("/report/\{file}.html#\{anchor}")
+    match Map.get(page.chapters, chapter(anchor)) {
+        Some(address) -> Right("\{address}#\{anchor}")
       | None -> Left("\{page.source} cites \{anchor}, which no page of the report holds")
     }
-
-fn reportFile(first : String) : Optional(String) =
-    if List.contains(["0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "A", "B", "F"], first) then
-        Some("language")
-    else if List.contains(["10", "11", "12", "C", "H"], first) then
-        Some("toolchain")
-    else if List.contains(["D", "E", "G"], first) then
-        Some("library")
-    else
-        None
 
 /// The chapter a section number is of, `6` of `6.5`.
 export fn chapter(found : String) : String =
