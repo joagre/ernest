@@ -239,8 +239,8 @@ make paragraphs # list every prose paragraph past about a hundred words, a list 
                 # them, for its writer to read again for a turn it may hide
 make comments   # list every comment block of the Erlang and the Ernest past about a hundred
                 # words the same way; the style tests hold both at 150 words
-make sentences  # list every sentence of a first reader's pages past 35 words, the
-                # ceiling docs/writing.md sets
+make sentences  # list every sentence of a first reader's pages and of the module pages
+                # past 35 words, the ceiling docs/writing.md sets
 make restated   # list every run of 25 words or more that a comment block shares with a
                 # section of the report, longest first, with its path, line and section;
                 # for both reviews

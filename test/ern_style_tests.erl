@@ -241,8 +241,9 @@ paragraph_ceiling_test() ->
     ?assertEqual([], words_listed("paragraphs", 150)).
 
 %% docs/writing.md *One idea to a sentence*: a sentence of a page a first
-%% reader reads is at most 35 words; the listing is tools/words.ern's, which
-%% `make sentences` runs for the writer and this test at 35. A regression
+%% reader reads, the module pages' doc blocks among them, is at most 35
+%% words; the listing is tools/words.ern's, which `make sentences` runs for
+%% the writer and this test at 35. A regression
 %% test, written after a first reader's pages were found to hold 142
 %% sentences past 35 words
 sentence_ceiling_test() ->

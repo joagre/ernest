@@ -19,9 +19,10 @@
 // words, and `ern run words.erc restated [count]` the runs, with path, the
 // line of the run's first word, words and section, longest first. Each
 // reads the files git tracks in the working directory, the repository's
-// root, in git's order, the sentences their list of pages in its order,
-// and one the working tree lacks ends it, its line naming the file, as
-// does a listed page git does not track.
+// root, in git's order, the sentences their list of pages in its order and
+// then the modules' sources in git's order, and one the working tree lacks
+// ends it, its line naming the file, as does a listed page git does not
+// track.
 //
 // A paragraph is one that `Markdown.located` answers, a list item's and a
 // block quote's among them, at its first line, and its words are those of
@@ -38,6 +39,14 @@
 // are counted as its paragraph's, and its line is its first word's, each
 // line from the paragraph's first counted by its runs between whitespace,
 // a quote's and a list item's markers left out.
+//
+// The module pages are a first reader's pages too: the doc blocks of the
+// sources of the standard library and of the libraries that ship with
+// Ernest. A doc block is a run of lines whose first characters but blanks
+// are `///`, a `////` comment's not, and its text is each line after the
+// `///` and one space, its last line left out where it is `since` and a
+// version, as `ern_page.erl` reads it. The text's sentences are read as a
+// page's, each at its line in the source.
 //
 // A comment block is a run of comment lines, `%%` or `//`, a doc block's
 // `///` among them, which a blank comment line or a line of code ends, and
@@ -94,6 +103,10 @@ let pages : List(String) =
      "site/projects.md",
      "site/unrunnable.md"]
 
+// The modules, as git names them, whose doc blocks, the module pages, have
+// their sentences read after the pages.
+let modules : List(String) = ["src/stdlib/*.ern", "src/libs/*/*.ern"]
+
 // The sources, as git names them, whose comments are read.
 let sources : List(String) =
     ["src/*.erl",
@@ -115,11 +128,16 @@ export fn main() : Unit =
                 let found = paragraphsOf(file, Repository.contents("words", file), measure);
                 List.forEach(found, fn(paragraph) = Io.println(shown(paragraph)))
             })
-      | Right(#(Sentences, measure)) ->
+      | Right(#(Sentences, measure)) -> {
             List.forEach(trackedPages(), fn(file) = {
                 let found = sentencesOf(file, Repository.contents("words", file), measure);
                 List.forEach(found, fn(sentence) = Io.println(shown(sentence)))
+            });
+            List.forEach(tracked(modules), fn(file) = {
+                let found = docSentencesOf(file, Repository.contents("words", file), measure);
+                List.forEach(found, fn(sentence) = Io.println(shown(sentence)))
             })
+        }
       | Right(#(Comments, measure)) ->
             List.forEach(commented(), fn(file) = {
                 let found = blocksOf(file, Repository.contents("words", file), measure);
@@ -331,6 +349,67 @@ fn wordLine(lines : Map(Int, String), line : Int, index : Int, markers : Regex.P
       | None ->
             line
     }
+
+//
+// The module pages
+//
+
+// The sentences of the source's doc blocks past the measure, in order, each
+// at its line in the source.
+fn docSentencesOf(file : String, text : String, measure : Int) : List(Passage) =
+    List.flatMap(docBlocks(text),
+                 fn(#(first, written)) =
+                     List.map(sentencesOf(file, written, measure),
+                              fn(sentence) = Passage(..sentence, line = first + sentence.line - 1)))
+
+// The doc blocks of the source in order, each its first line and its text.
+fn docBlocks(text : String) : List(#(Int, String)) = {
+    let #(open, found) =
+        List.foldLeft(List.indexed(String.lines(text)),
+                      #(None, []),
+                      fn(#(open, found), #(index, line)) = match #(docOf(line), open) {
+                          #(Some(doc), None) ->
+                              #(Some(#(index + 1, [doc])), found)
+                        | #(Some(doc), Some(#(first, lines))) ->
+                              #(Some(#(first, doc :: lines)), found)
+                        | #(None, Some(block)) ->
+                              #(None, block :: found)
+                        | #(None, None) ->
+                              #(None, found)
+                      });
+    let blocks = Optional.withDefault(Optional.map(open, fn(block) = block :: found), found);
+    List.reverse(List.map(blocks,
+                          fn(#(first, lines)) = #(first, withoutSince(List.reverse(lines)))))
+}
+
+// The text of a doc block's line after its blanks, its `///` and one space,
+// or `None` for any other line, a `////` comment's among them (report §2.2).
+fn docOf(line : String) : Optional(String) =
+    match String.toList(String.trimStart(line)) {
+        '/' :: '/' :: '/' :: '/' :: _ -> None
+      | '/' :: '/' :: '/' :: ' ' :: text -> Some(String.fromList(text))
+      | '/' :: '/' :: '/' :: text -> Some(String.fromList(text))
+      | _ -> None
+    }
+
+// The block's text, its last line but blanks left out where it is `since`
+// and a version, as `ern_page.erl`'s `split_since` leaves it out.
+fn withoutSince(lines : List(String)) : String = {
+    let written = String.lines(String.trimEnd(String.join(lines, "\n")));
+    match List.reverse(written) {
+        last :: before when Regex.contains(last, sinceLine) ->
+            String.join(List.reverse(before), "\n")
+      | _ ->
+            String.join(written, "\n")
+    }
+}
+
+// A `since` line, its version a digit, then digits, letters, `.`, `+` and
+// `-`, as `ern_page.erl`'s `is_since_version` reads one.
+let sinceLine : Regex.Pattern = match Regex.compile(`^since [0-9][0-9A-Za-z.+-]*$`) {
+    Right(pattern) -> pattern
+  | Left(error) -> fault(error.message)
+}
 
 //
 // The comments
@@ -639,6 +718,30 @@ let placesSentences = Test.Case(name = "places a sentence at its first word's li
     let text = "- 1. One two\n  three. Four\n\n> > five six.\n> Seven.";
     Test.equal(List.map(sentencesAt(text), fn(#(line, words, _)) = #(line, words)),
                [#(1, 3), #(2, 1), #(4, 2), #(5, 1)])
+})
+
+/// A doc block's sentences are its text's, read as a page's, each line's
+/// blanks, `///` and one space left out, a code block holding none and its
+/// `since` line left out; each is listed at its line in the source, and a
+/// `//` or a `////` comment is no doc block.
+let readsDocBlocks = Test.Case(name = "reads a doc block's sentences", run = fn() = {
+    let text =
+        "// A comment.\n"
+            <> "fn f() = 1\n"
+            <> "    /// One two.\n"
+            <> "    ///\n"
+            <> "    /// ```ernest\n"
+            <> "    /// let x = 1. y\n"
+            <> "    /// ```\n"
+            <> "    /// Three four\n"
+            <> "    /// five.\n"
+            <> "    ///\n"
+            <> "    /// since 0.1.0\n"
+            <> "//// Not a doc.\n"
+            <> "fn g() = 2\n";
+    Test.equal(List.map(docSentencesOf("f.ern", text, 0),
+                        fn(sentence) = #(sentence.line, sentence.words, sentence.first)),
+               [#(3, 2, "One two."), #(8, 3, "Three four five.")])
 })
 
 /// A comment block past the measure is listed at its first line, in Ernest

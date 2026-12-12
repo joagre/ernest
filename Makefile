@@ -491,7 +491,8 @@ test-docs: doc
 # again when asked (docs/code_style.md, *Every language*); the style tests hold both at
 # 150. comments lists the comment blocks of the
 # Erlang and the Ernest the same way (docs/code_style.md), sentences each
-# sentence of a first reader's pages past 35 words (docs/writing.md), and
+# sentence of a first reader's pages and of the module pages past 35 words
+# (docs/writing.md), and
 # restated each run of 25 words or more a comment block shares with a
 # section of the report, for the reviews' readers (docs/reviews/). All four
 # are tools/words.ern, the job named first on its command line and a count

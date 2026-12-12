@@ -605,13 +605,13 @@ export fn toBool(text : String) : Optional(Bool) =
 /// Reads `text` as a `Float`. It answers `Some(x)` where `text` is digits with
 /// a point and digits after it, as in `"2.5"`, with an exponent, as in
 /// `"1e10"`, or with both, after an optional leading `-`. It answers `None` for
-/// a whole number such as `"1"`, for `"2."` and `".5"`, for text with a leading
-/// `+` or with an `_`, for other text, and for a value too large for a `Float`.
-/// It reads a value too small to hold as the nearest `Float`, which may be
-/// `0.0` (report §2.5, §3.1). A value too large for a `Float` costs a raise in
-/// the host. Where `toFloat` runs beneath a recursion whose call is not in tail
-/// position, the raise costs time in proportion to the depth of the recursion
-/// (report §10).
+/// a whole number such as `"1"`, for `"2."` and `".5"`, and for text with a
+/// leading `+` or with an `_`. It answers `None` for any other text too, and
+/// for a value too large for a `Float`. It reads a value too small to hold as
+/// the nearest `Float`, which may be `0.0` (report §2.5, §3.1). A value too
+/// large for a `Float` costs a raise in the host. Where `toFloat` runs beneath
+/// a recursion whose call is not in tail position, the raise costs time in
+/// proportion to the depth of the recursion (report §10).
 ///
 /// ### Examples
 ///
