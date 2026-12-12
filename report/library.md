@@ -1486,7 +1486,7 @@ Regular expressions over the host's `re`. The pattern language is PCRE2's as the
 
 `contains(text, pattern)` is whether the pattern matches anywhere in the text. `find` answers the first match and `findAll` every match, in the text's order. A `Match` holds the `text` matched and its `groups`, one entry for each group of the pattern, in the pattern's order: `None` for a group that took no part in the match, and `[]` for a pattern with no group. An empty match is a match, and the next match is looked for a code point on, or past a CR LF where the pattern's newline convention makes the two one, `(*CRLF)`, `(*ANYCRLF)` or `(*ANY)`, as the host steps: `x*` finds three matches in `"aé"`, each empty.
 
-`replace(text, pattern, f)` is the text with every match, an empty one among them, replaced by what `f` answers for it. `f` is called once for each match, in the text's order, and its answer is written as it stands.
+`replace(text, pattern, to)` is the text with every match, an empty one among them, replaced by `to`, written as it stands. `replaceWith(text, pattern, f)` replaces every match by what `f` answers for it instead. `f` is called once for each match, in the text's order, and its answer is written as it stands.
 
 `split(text, pattern)` is the parts of the text between its matches, in order, and no group's capture among them. An empty part is kept, at the end too, and a text with no match is one part, `""` among them. An empty match splits only where the part before it is not empty: `x*` splits `"ab"` into `"a"`, `"b"` and `""`. The parts and `findAll`'s matches stand in turn only where no match is empty.
 
@@ -1494,9 +1494,9 @@ The host bounds a match by the positions it may record to go back to, 10,000,000
 
 A pattern's own bound on a match's depth, `(*LIMIT_DEPTH=n)`, faults so too where it is passed. The host tells of no bound on a match's memory, `(*LIMIT_HEAP=n)`: where a pattern sets one and a match passes it, the functions answer as for no match, and where the match had run long the host ends the process, which a run reports as a fault with the host's term for its cause.
 
-A match or a group that begins or ends inside a code point, as `\C` matches one byte, faults the caller of `find`, `findAll`, `replace` or `split` with `Fault("the pattern matched part of a character")`. `contains` cuts no text and answers `true` there.
+A match or a group that begins or ends inside a code point, as `\C` matches one byte, faults the caller of `find`, `findAll`, `replace`, `replaceWith` or `split` with `Fault("the pattern matched part of a character")`. `contains` cuts no text and answers `true` there.
 
-`compile` is a primitive over the host's `re:compile`, and whether a text has a match, its first match and its every match are primitives over the host's `re:run`, written in the host's language (E.0 rule 1). The rest is Ernest over them, `replace` and `split` among it, since the host's own two tell of no bound passed.
+`compile` is a primitive over the host's `re:compile`, and whether a text has a match, its first match and its every match are primitives over the host's `re:run`, written in the host's language (E.0 rule 1). The rest is Ernest over them, `replace`, `replaceWith` and `split` among it, since the host's `re:replace` and `re:split` tell of no bound passed.
 
 ```
 foreign type Pattern
@@ -1506,6 +1506,7 @@ Regex.compile : (String) -> Either(Error, Pattern) // the pattern; Left for a te
 Regex.contains : (String, Pattern) -> Bool // whether the pattern matches anywhere in the text
 Regex.find : (String, Pattern) -> Optional(Match) // the first match
 Regex.findAll : (String, Pattern) -> List(Match) // every match, in the text's order
-Regex.replace : (String, Pattern, (Match) -> String receiving e) -> String receiving e // every match replaced by the function's answer for it
+Regex.replace : (String, Pattern, String) -> String // every match replaced by the third, as it stands
+Regex.replaceWith : (String, Pattern, (Match) -> String receiving e) -> String receiving e // every match replaced by the function's answer for it
 Regex.split : (String, Pattern) -> List(String) // the parts between the matches
 ```
