@@ -178,8 +178,10 @@ Spin* and *Every Busy Loop Taken Up*).
   rules of `writing.md` that the faults that recur show, each with its sentences.
 
   To decide with the user, with the session's recommendation once the pages are rewritten,
-  in this order: the rules that reader proposes, then whether the report is read the same
-  way.
+  in this order: the rules that reader proposes; then whether the module pages, the `///`
+  blocks of the standard library and the libraries, are read the same way, and whether
+  `make sentences` and its test reach them (the log's *The Module Pages Join Item 266's
+  Decision*); then whether the report is.
 
 - **257. The largest modules read for where they divide** (the log's *Three More Items of
   Milestone 0.14.0*). `ern_typecheck.erl` is 10,709 lines, `ern_rt.erl` 7,352,
