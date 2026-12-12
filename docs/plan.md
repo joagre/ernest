@@ -163,7 +163,7 @@ Spin* and *Every Busy Loop Taken Up*).
   to read. The rest was rewritten the same day in nine parts, with two more lines for the
   rewriter from that reading: a split sentence opens on "So" or "It" only where nothing else
   reads as well, and a passive keeps its actor. No heading, section order or fenced block
-  changed, and no text moved between pages. The report stays out of the item.
+  changed, and no text moved between pages. The report stayed out of that rewrite.
 
   `make sentences`, a job of `tools/words.ern`, lists the sentences past 35 words, and
   `sentence_ceiling_test` in `make test-docs` holds the pages at 35.
@@ -172,10 +172,15 @@ Spin* and *Every Busy Loop Taken Up*).
   with what the meaning checks found, and `writing.md` took three rules from it (the log's
   *The Writing Rules From the Rewrite, Decided*).
 
-  The module pages, the `///` blocks of the standard library and the libraries, are read the
-  same way in four parts, and `make sentences` and its test reach them once the last part is
-  in (the log's *The Module Pages Read Within Item 266, Decided*). Then the user decides,
-  with the session's recommendation, whether the report is read the same way.
+  The module pages, the `///` blocks of the standard library and the libraries, were read
+  the same way in four parts, and `make sentences` and its test reach them (the log's *The
+  Module Pages Read Within Item 266, Decided*).
+
+  Last, the report's sentences past 70 words, about 120: each becomes a list where it lists,
+  or is cut at the semicolon it already has, its words kept but for a subject said again
+  where a cut needs one. A meaning check reads each against the old, a cold reading reads
+  each file's, and the user reads the pairs (the log's *The Report's Longest Sentences Read
+  Within Item 266, Decided*).
 
 - **257. The largest modules read for where they divide** (the log's *Three More Items of
   Milestone 0.14.0*). `ern_typecheck.erl` is 10,709 lines, `ern_rt.erl` 7,352,
