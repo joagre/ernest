@@ -94,6 +94,7 @@ What changed:
 - `ern install` and `ern uninstall` refusing an installation on a file system mounted read-only with the host's reason alone, `ern install: /usr/local/lib/ernest/build/package: read-only file system`, where they said `permission denied` and who may write there: §11.9.
 - A number past the host's range in `ernest.conf` or `package.conf`, `1e400`, refused as `holds a number too large for the host to read`, where it was `is not JSON`: §11.9, §12.5.
 - A path that holds a character the job escapes, a tab among them, written into no help's command, the help or its clause left out, where the command held the escape inside its quotes, `ern config --config-dir 'tab\x09x' makes it`: §11.7.
+- A function that receives, given where the module's own annotation of a parameter, a constructor's field, a `let` or a result fixed one that receives nothing, refused with the help that writes that annotation to take it, ``help: `f : (Int) -> Int receiving e` and `: Int receiving e` in twice's declaration let it take a function that receives``, where it had no help: §11.5.
 
 ### The library
 

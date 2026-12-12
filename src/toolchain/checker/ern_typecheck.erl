@@ -114,7 +114,7 @@
               let_locals = #{}, lambda_parameters = [], function, exported = [],
               declared_params = #{}, local_fn_params = #{}, place = none, generalized = #{},
               aliases = #{}, local_aliases = #{}, alias_bodies = #{}, private_names = #{},
-              modules = []}).
+              modules = [], own_declarations = #{}, functions = []}).
 %% aliases: every alias in scope by its qualified name, the module's own,
 %% the session's and those the interfaces given export, an #alias_info{}
 %% (report §3.12); local_aliases: the module's own by their names, as
@@ -145,9 +145,14 @@
 %% those the interfaces given export, the names its declaration gives its
 %% parameters, as §11.4 names them, which the help of a call short of
 %% arguments names (arity_help/5, report §11.5); local_fn_params: by each
-%% local fn's name, the names its declaration gives its parameters and the
-%% scheme it is bound at, so that the help names them where the local's
-%% binding is still the fn's
+%% local fn's name, its declaration, the names the declarations around it
+%% write, and the scheme it is bound at, so that the help names its
+%% parameters where the local's binding is still the fn's
+%%
+%% own_declarations: the module's own top-level `fn`, `foreign fn` and
+%% type declarations as written, by qualified name, whose annotations the
+%% help writes where a function that receives is given where one of them
+%% fixed one that receives nothing (annotated_help/5, report §11.5)
 %%
 %% parameters: by each name the parameters in scope bind, the scheme it was
 %% bound at and its parameter's pattern, so that a local of a name is told
@@ -166,6 +171,9 @@
 %%
 %% function: the function the body being checked stands in, as a message
 %% names it: a `fn`'s name, the local a lambda is bound to, or `the lambda`
+%% functions: the names of the `fn`s whose bodies the expression being
+%% checked stands in, the nearest first, which a local fn's help does not
+%% write as a mailbox type (local_fn_params/2, report §11.5)
 %% shortest: the shortest form of the module's own namespace from its own
 %% place (report §4.2), which a name of the module's that a binding hides is
 %% written qualified in, and in no longer form (own_shortest/2)
@@ -217,7 +225,7 @@
                 #env.requirement, #env.signature, #env.definition, #env.binder,
                 #env.generalizing, #env.definition_type, #env.definition_level,
                 #env.parameters, #env.let_locals, #env.lambda_parameters, #env.function,
-                #env.local_fn_params, #env.place, #env.generalized]).
+                #env.local_fn_params, #env.place, #env.generalized, #env.functions]).
 
 %% What fixes the mailbox where an expression stands, which an effect error
 %% names (report §11.5): what receives nothing or has the mailbox, "f",
@@ -297,6 +305,12 @@
 %% declaration's span, the type it belongs to, its name, and its kind as the
 %% message names it.
 -record(host_member, {span, member_of, name, kind}).
+
+%% A parameter whose annotation, and whose function's result, a help writes
+%% (written_help/4, report §11.5): its function's declaration, a `fn`'s or
+%% a `foreign fn`'s, the names the declarations around it write, their
+%% own, their type variables' and their parameters', and its place.
+-record(declared_parameter, {declaration, around = [], index}).
 
 -type key() :: atom() | {atom(), atom()}.
 -type session_scope() :: #{values => #{key() => [atom()]}, types => #{atom() => [atom()]},
@@ -396,7 +410,8 @@ checked(Namespace, Declarations, Interfaces, SessionScope, Prelude, Shortest, Fo
         Env = Seeded#env{session_scope = SessionScope, exported = exported(Declarations, Seeded),
                          type_state = Scoped,
                          declared_params = maps:merge(Seeded#env.declared_params,
-                                                      declared_params(Declarations, Seeded))},
+                                                      declared_params(Declarations, Seeded)),
+                         own_declarations = own_declarations(Declarations, Seeded)},
         one_clause(Declarations),
         declared_twice(Declarations),
         no_alias(Declarations, Env),
@@ -3168,7 +3183,7 @@ set_declaration_scheme(#foreign_fn_declaration{} = Declaration, Scheme) ->
 set_declaration_scheme(Declaration, _) -> Declaration.
 
 check_value(#fn_declaration{span = Span, params = Params, result_type = ResultAnnotation,
-                            effect = Effect, requirement = Requirement, body = Body} = Declaration,
+                            effect = Effect, requirement = Requirement} = Declaration,
             Placeholder, Env) ->
     %% report §3.9: a local fn's signature shares the enclosing one's
     %% variables; at top level there are none
@@ -3193,6 +3208,7 @@ check_value(#fn_declaration{span = Span, params = Params, result_type = ResultAn
     Signature = [{Variable, VariableName, Name}
                  || VariableName := Variable <- AnnotationVariables1,
                     not is_map_key(VariableName, Env#env.annotation_variables)],
+    {_, Declared} = declaration_key(Declaration),
     Env3 = with_rigid(maps:to_list(AnnotationVariables1),
                       Env2#env{type_state = ern_types:value_positions_marked(FunctionType,
                                                                             TypeState1),
@@ -3208,16 +3224,17 @@ check_value(#fn_declaration{span = Span, params = Params, result_type = ResultAn
                                              ++ Env#env.requirement,
                                signature = Signature ++ Env#env.signature,
                                definition = {fn, Name}, function = Name,
+                               functions = [Declared | Env#env.functions],
                                definition_type = FunctionType,
                                definition_level = ern_types:level(TypeState1)}),
     early_compare_shape(Declaration, ResultAnnotation, FunctionType, Env3),
-    {TypedBody, Env4} = checked_body(Body, ResultAnnotation, ResultType, {Name, Placeholder},
-                                     Env3),
+    {TypedBody, Env4} = checked_body(Declaration, ResultType, Placeholder, Env3),
     Env5 = unify_at(Span, Placeholder, FunctionType, Env4,
                     "recursive use does not match the definition"),
     {Declaration#fn_declaration{params = TypedParams, requirement = Members, body = TypedBody},
      post(Span, FunctionType, Env5), restore_scope(Env5, Env)};
-check_value(#let_declaration{span = Span, annotation = Annotation, body = Body} = Declaration,
+check_value(#let_declaration{span = Span, name = Name, annotation = Annotation,
+                             body = Body} = Declaration,
             Placeholder, Env) ->
     {AnnotationType, AnnotationVariables, TypeState} =
         case Annotation of
@@ -3245,7 +3262,9 @@ check_value(#let_declaration{span = Span, annotation = Annotation, body = Body} 
     {TypedBody, BodyType, Env2} =
         case AnnotationType of
             undefined -> infer(Body, Env1);
-            _ -> check_expr(Body, AnnotationType, "the value does not have the declared type",
+            _ -> check_expr(Body, AnnotationType,
+                            {annotated, "the value does not have the declared type",
+                             {'let', atom_to_list(Name), Annotation}},
                             annotation_origin(Annotation, AnnotationType, Env1), Env1)
         end,
     %% report §8.5, §11.5: only a use in the let's own group binds its
@@ -3418,11 +3437,14 @@ result_types(ResultAnnotation, Effect, AnnotationVariables, Env) ->
     {ResultType, EffectType, AnnotationVariables2, TypeState2}.
 
 %% Report §3.9, §11.5: a fn's body against its result type. An annotated
-%% one is checked against the annotation. An unannotated one is inferred
-%% against a variable of its own, since its result type is no fresh one:
-%% an earlier use, or the body's own recursive one, may have given it a
-%% type, and the body that disagrees is the mismatch.
-checked_body(Body, undefined, ResultType, {Name, Placeholder}, Env) ->
+%% one is checked against the annotation, which a help writes
+%% (annotated_help/5). An unannotated one is inferred against a variable
+%% of its own, since its result type is no fresh one: an earlier use, or
+%% the body's own recursive one, may have given it a type, and the body
+%% that disagrees is the mismatch.
+checked_body(#fn_declaration{result_type = undefined, body = Body} = Declaration, ResultType,
+             Placeholder, Env) ->
+    Name = declaration_name(Declaration),
     {Fresh, TypeState} = ern_types:fresh(Env#env.type_state),
     {TypedBody, BodyType, Use, Env1} = checked_first(Body, Fresh,
                                                      Env#env{type_state = TypeState}),
@@ -3430,9 +3452,12 @@ checked_body(Body, undefined, ResultType, {Name, Placeholder}, Env) ->
                          "the body does not have the result type " ++ Name ++ "'s uses give it",
                          receiving_origin(giving_use(Name, Placeholder, ResultType, Env1), Use,
                                           {ResultType, TypedBody}, Env1#env.type_state))};
-checked_body(Body, ResultAnnotation, ResultType, _Named, Env) ->
+checked_body(#fn_declaration{result_type = ResultAnnotation, body = Body} = Declaration,
+             ResultType, _Placeholder, Env) ->
     {TypedBody, _, Env1} =
-        check_expr(Body, ResultType, "the body does not have the declared result type",
+        check_expr(Body, ResultType,
+                   {annotated, "the body does not have the declared result type",
+                    {result, Declaration}},
                    result_origin(ResultAnnotation, ResultType, Env), Env),
     {TypedBody, Env1}.
 
@@ -6346,11 +6371,14 @@ infer(#e_call{span = Span, callee = Callee, args = Args} = Expr, #env{place = Pl
                                                     name = ConstructorName}} ->
                         ConstructorInfo = lookup_constructor(ConstructorSpan, ConstructorNamespace,
                                                              ConstructorName, Env1),
-                        {{made, Callee}, "the field of " ++ constructor_text(ConstructorInfo, Env1),
+                        {{made, Callee},
+                         field_rule("the field of " ++ constructor_text(ConstructorInfo, Env1),
+                                    ConstructorInfo, positional, Env1),
                          undefined, {positional, ConstructorInfo}};
                     _ ->
                         {"so " ++ Name ++ " is never called", Rule, Origin, none}
                 end,
+            Declared = callee_declaration(TypedCallee, Env1),
             Check = fun({Index, Arg, ParamType}, Acc) ->
                         %% report §5.2: an argument is a place
                         Frame = case Construction of
@@ -6360,8 +6388,8 @@ infer(#e_call{span = Span, callee = Callee, args = Args} = Expr, #env{place = Pl
                         ArgPlace = #place{outcome = Outcome, expected = {type, ParamType},
                                           frame = Frame},
                         {TypedArg, _, Acc1} =
-                            check_expr(Arg, ParamType, ArgRule, ArgOrigin,
-                                       placed(Arg, ArgPlace, Acc)),
+                            check_expr(Arg, ParamType, parameter_rule(ArgRule, Declared, Index),
+                                       ArgOrigin, placed(Arg, ArgPlace, Acc)),
                         {TypedArg, placed_argument(CalleeSpan, Arg, Index, Acc1)}
                     end,
             {TypedArgs, Env2} = lists:mapfoldl(Check, Env1,
@@ -6521,7 +6549,8 @@ lambda(#e_lambda{span = LambdaSpan, params = Params, result_type = ResultAnnotat
                                                              TypeState),
                                function = Function,
                                lambda_parameters = Parameters ++ Env1#env.lambda_parameters}),
-    Rule = result_rule(ResultAnnotation, "the lambda body does not have the declared type"),
+    Rule = result_rule(ResultAnnotation, {annotated, "the lambda body does not have the declared"
+                                                     " type", {result, Expr}}),
     ResultOrigin = result_origin(ResultAnnotation, ResultType, Env2),
     {TypedBody, _BodyType, Env3} = check_expr(Body, ResultType, Rule, ResultOrigin, Env2),
     rigid_annotation_variables(LambdaSpan, New, Env3),
@@ -6744,6 +6773,8 @@ check_expr(Expr, Expected, Rule, Origin, Env) ->
 %% gives (leaf_help/4); a help of Rule's own stands.
 leaf_rule({named, Rule, Named}, Expr, Expected, Actual, Env) ->
     {named, leaf_rule(Rule, Expr, Expected, Actual, Env), Named};
+leaf_rule({annotated, Rule, Annotated}, Expr, Expected, Actual, Env) ->
+    {annotated, leaf_rule(Rule, Expr, Expected, Actual, Env), Annotated};
 leaf_rule(Text, Expr, Expected, Actual, Env) when is_list(Text) ->
     case leaf_help(Expr, Expected, Actual, Env) of
         undefined -> Text;
@@ -6847,6 +6878,7 @@ discard_helped(Rule, Expected, Actual, #env{type_state = TypeState, rigid = Rigi
     end.
 
 discarding({named, Rule, Named}) -> {named, discarding(Rule), Named};
+discarding({annotated, Rule, Annotated}) -> {annotated, discarding(Rule), Annotated};
 discarding(Text) when is_list(Text) ->
     {help, Text, "`{ let _ = ...; Unit }` discards the value on purpose"};
 discarding(Rule) -> Rule.
@@ -7129,8 +7161,10 @@ constructed(#e_constructor{span = Span, namespace = ConstructorNamespace, name =
             %% report §5.2: a constructor's argument is a place
             Place = #place{outcome = "so " ++ Text ++ " is never made",
                            expected = {type, FieldType}, frame = {positional, ConstructorInfo}},
-            {TypedArg, _ArgType, Env2} = check_expr(Arg, FieldType, "the field of " ++ Text,
-                                                    undefined, placed(Arg, Place, Env1)),
+            {TypedArg, _ArgType, Env2} =
+                check_expr(Arg, FieldType,
+                           field_rule("the field of " ++ Text, ConstructorInfo, positional, Env1),
+                           undefined, placed(Arg, Place, Env1)),
             {Expr#e_constructor{args = {positional, TypedArg}, type = Constructed}, Constructed,
              Env2};
         {positional, none} ->
@@ -7589,8 +7623,10 @@ lacking_params(_Callee, _ParamTypes, _Args, _Env) ->
 %% value.
 declared_params_of([], Name, var, #env{locals = Locals, local_fn_params = LocalFnParams}) ->
     case {Locals, LocalFnParams} of
-        {#{Name := Scheme}, #{Name := {Params, Scheme}}} -> {Params, Scheme};
-        _ -> none
+        {#{Name := Scheme}, #{Name := {#fn_declaration{params = Params}, _, Scheme}}} ->
+            {param_names(Params), Scheme};
+        _ ->
+            none
     end;
 declared_params_of(Namespace, Name, Referent, Env) ->
     case {declared_params_of(Referent, Env), declared_scheme(Namespace, Name, Env)} of
@@ -7640,6 +7676,62 @@ argument_rule(Name, Callee, Env) ->
                  "declare a second function for the call at another type"};
         false -> "the argument does not fit " ++ Name
     end.
+
+%% Report §11.5: an argument's Rule, with the declaration of the function
+%% the callee names, where it is the module's own or a local fn's, at the
+%% argument's place, Index: the parameter whose annotation, or whose
+%% function's, a help writes (annotated_help/5).
+parameter_rule(Rule, none, _Index) ->
+    Rule;
+parameter_rule(Rule, #declared_parameter{} = Parameter, Index) ->
+    {annotated, Rule, Parameter#declared_parameter{index = Index}}.
+
+%% The declaration of the function a callee names, with the names the
+%% declarations around it write: the module's own `fn` or `foreign fn`, or
+%% a local fn's where the local's binding is still the fn's; none for any
+%% other callee.
+callee_declaration(#e_var{referent = #own_declaration{member_of = MemberOf, name = Name}},
+                   #env{own_declarations = Own} = Env) ->
+    case maps:get(value_qualified_name(Env, MemberOf, Name), Own, none) of
+        #type_declaration{} -> none;
+        none -> none;
+        Declaration -> #declared_parameter{declaration = Declaration}
+    end;
+callee_declaration(#e_var{namespace = [], name = Name, referent = var},
+                   #env{locals = Locals, local_fn_params = LocalFnParams}) ->
+    case {Locals, LocalFnParams} of
+        {#{Name := Scheme}, #{Name := {Declaration, Around, Scheme}}} ->
+            #declared_parameter{declaration = Declaration, around = Around};
+        _ ->
+            none
+    end;
+callee_declaration(_Callee, _Env) ->
+    none.
+
+%% Report §11.5: the Rule of a value given the field Field, its name or
+%% positional, of the constructor ConstructorInfo, with the field's
+%% annotation in its type's declaration, where the type is the module's
+%% own, which a help writes (annotated_help/5).
+field_rule(Rule, #constructor_info{name = Constructor, type_qualified_name = TypeName}, Field,
+           #env{own_declarations = Own}) ->
+    case maps:get(TypeName, Own, none) of
+        #type_declaration{constructors = Constructors} = Declaration ->
+            case [Annotation || #constructor{name = Name, fields = Fields} <- Constructors,
+                                Name =:= Constructor,
+                                Annotation <- field_annotation(Fields, Field)] of
+                [Annotation] -> {annotated, Rule, {field, Declaration, Annotation}};
+                _ -> Rule
+            end;
+        _ ->
+            Rule
+    end.
+
+field_annotation({positional, Annotation}, positional) ->
+    [Annotation];
+field_annotation({named, Fields}, Field) ->
+    [Annotation || #field{name = Name, annotation = Annotation} <- Fields, Name =:= Field];
+field_annotation(_Fields, _Field) ->
+    [].
 
 %% Whether a name is of a definition whose inference is under way, a local
 %% fn's or a top-level group's.
@@ -8074,8 +8166,11 @@ check_field_set(#field_set{name = FieldName, expr = Value} = FieldSet, Expr, Nam
                 undefined -> Rule;
                 Help -> {help, Rule, Help}
             end,
+    #e_constructor{span = Span, namespace = ConstructorNamespace, name = Constructor} = Expr,
+    Rule2 = field_rule(Rule1, lookup_constructor(Span, ConstructorNamespace, Constructor, Env1),
+                       FieldName, Env1),
     {FieldSet#field_set{expr = Given},
-     unify_at(ern_ast:span(Value), FieldType, ValueType, Env1, Rule1,
+     unify_at(ern_ast:span(Value), FieldType, ValueType, Env1, Rule2,
               receiving_origin({constructor_name_span(Expr), Declares}, Use,
                                {FieldType, TypedValue}, Env1#env.type_state))}.
 
@@ -8546,12 +8641,17 @@ infer_block(Statements, Span, Expect, Env) ->
                end || Statement <- Typed],
     {Schemed, Type, Env4}.
 
-%% Report §11.5: each local fn's parameters' names, as §11.4 names them
-%% (param_names/1), at the scheme it is bound at.
-local_fn_params(Fns, #env{locals = Locals} = Env) ->
+%% Report §11.5: each local fn's declaration, whose parameters' names a
+%% help names as §11.4 names them (param_names/1) and whose annotations a
+%% help writes (annotated_help/5), with the names the declarations around
+%% it write, their own, their type variables' and their parameters', at
+%% the scheme it is bound at.
+local_fn_params(Fns, #env{locals = Locals, annotation_variables = Variables,
+                          parameters = Parameters, functions = Functions} = Env) ->
+    Around = Functions ++ maps:keys(Variables) ++ maps:keys(Parameters),
     Env#env{local_fn_params = maps:merge(Env#env.local_fn_params,
-                                         #{Name => {param_names(Params), maps:get(Name, Locals)}
-                                           || #fn_declaration{name = Name, params = Params}
+                                         #{Name => {Declaration, Around, maps:get(Name, Locals)}
+                                           || #fn_declaration{name = Name} = Declaration
                                                   <- Fns})}.
 
 %% A local fn's placeholder in scope, its definition under inference.
@@ -8615,10 +8715,10 @@ release(Env, #local_fns{waiting = Waiting, placeholders = Placeholders,
                          ern_types:generalize(maps:get(Name, Placeholders), Acc#env.type_state),
                      Scheme = with_requirement(Generalized, maps:get(Name, Acc#env.locals),
                                                TypeState),
-                     {Params, _} = maps:get(Name, Acc#env.local_fn_params),
+                     {Declaration, Around, _} = maps:get(Name, Acc#env.local_fn_params),
                      Acc#env{type_state = TypeState,
                              locals = maps:put(Name, Scheme, Acc#env.locals),
-                             local_fn_params = maps:put(Name, {Params, Scheme},
+                             local_fn_params = maps:put(Name, {Declaration, Around, Scheme},
                                                         Acc#env.local_fn_params),
                              generalized = maps:put(Name, Scheme, Acc#env.generalized),
                              inferring = lists:delete({local, Name}, Acc#env.inferring)}
@@ -8768,8 +8868,8 @@ let_binding(#binding{span = BindingSpan, pattern = Pattern, annotation = Annotat
                     fun() ->
                         case Annotation of
                             undefined -> infer(Expr, Scoped#env{binder = Binder});
-                            _ -> annotated_value(BindingSpan, Annotation, Expr, Generalize,
-                                                 Scoped)
+                            _ -> annotated_value(BindingSpan, Pattern, Annotation, Expr,
+                                                 Generalize, Scoped)
                         end
                     end),
     Env1 = Inferred#env{binder = Env#env.binder},
@@ -8859,7 +8959,9 @@ self_dependent(Thrown, #binding{span = Span, pattern = Pattern, expr = Expr}) ->
 %% Report §3.9: a block binding's value against its annotation. The
 %% definition's annotation variables are in scope and rigid; a name new
 %% here means every type, and only a generalized binding may name one.
-annotated_value(BindingSpan, Annotation, Expr, Generalize, Env) ->
+%% Report §11.5: a mismatch's help may write the annotation beside the
+%% binding's pattern.
+annotated_value(BindingSpan, Pattern, Annotation, Expr, Generalize, Env) ->
     {AnnotationType, AnnotationVariables, TypeState} =
         annotation_type(Annotation, Env#env.annotation_variables, Env),
     New = [{Name, Variable} || Name := Variable <- AnnotationVariables,
@@ -8879,8 +8981,10 @@ annotated_value(BindingSpan, Annotation, Expr, Generalize, Env) ->
                                    annotation_variables = AnnotationVariables}),
     Origin = annotation_origin(Annotation, AnnotationType, Annotated),
     {TypedValue, ValueType, Checked} =
-        check_expr(Expr, AnnotationType, "the value does not have the declared type", Origin,
-                   Annotated),
+        check_expr(Expr, AnnotationType,
+                   {annotated, "the value does not have the declared type",
+                    {'let', ern_parser:pattern_text(Pattern), Annotation}},
+                   Origin, Annotated),
     rigid_annotation_variables(BindingSpan, New, Checked),
     %% report §3.9, §4.9: a generalized lambda's variables, the annotation's
     %% and its own, stay rigid until its `let` supplies its requirements
@@ -10180,6 +10284,21 @@ function_params(#foreign_fn_declaration{member_of = MemberOf, name = Name, param
 function_params(_) ->
     none.
 
+%% Report §11.5: the module's own top-level functions' and types'
+%% declarations as written, by qualified name, a `fn`'s and a `foreign
+%% fn`'s; an abstract type's is the type's declaration it holds.
+own_declarations(Declarations, Env) ->
+    maps:from_list([{value_qualified_name(Env, MemberOf, Name), Declaration}
+                    || Declaration <- Declarations,
+                       {MemberOf, Name, _} <- [function_params(Declaration)]]
+                   ++ [{Env#env.namespace ++ [Name], Declaration}
+                       || Declared <- Declarations,
+                          #type_declaration{name = Name} = Declaration
+                              <- [type_declared(Declared)]]).
+
+type_declared(#abstract_declaration{declaration = Declaration}) -> Declaration;
+type_declared(Declaration) -> Declaration.
+
 %% Report §11.4, §5.10: a parameter's name as written, one written as a
 %% pattern by the name its `as` gives the whole, and `_` where it has none,
 %% which the help of a call short of arguments names (§11.5) and a page, a
@@ -10401,6 +10520,9 @@ bound(Expected, Actual, #env{type_state = TypeState} = Env) ->
 %% which marks the found type a pattern's (found/1), or
 %% the names a callee's declaration gives the variables of its instance,
 %% {named, Rule, Named}, under which the types print (callee_signature/4).
+%% Rule may stand in {annotated, Rule, Annotated}, the annotation that fixed
+%% the expected type, which a help writes before any other where a function
+%% that receives is found (annotated_help/5).
 unify_at(Span, Expected, Actual, #env{type_state = TypeState, rigid = Rigid} = Env, Rule,
          Origin) ->
     {RuleText, RuleHelp, Taken, Named} = rule_parts(Rule),
@@ -10408,11 +10530,13 @@ unify_at(Span, Expected, Actual, #env{type_state = TypeState, rigid = Rigid} = E
         {ok, TypeState1} ->
             case {rigid_kept(Rigid, TypeState), rigid_kept(Rigid, TypeState1)} of
                 {true, false} ->
-                    Help = case RuleHelp of
-                               undefined -> rigid_help(Rigid, TypeState1);
-                               _ -> RuleHelp
-                           end,
                     Reason = rigid_reason(Rigid, Expected, Actual, TypeState, TypeState1),
+                    Help = case annotated_help(annotated(Rule), Reason, Expected, Actual, Env) of
+                               undefined when RuleHelp =:= undefined ->
+                                   rigid_help(Rigid, TypeState1);
+                               undefined -> RuleHelp;
+                               Written -> Written
+                           end,
                     fail(Span, unify_message(RuleText, Reason, Expected, Actual, Taken,
                                              ern_types:named_as_declared(Named, TypeState)),
                          labels(Origin), Help);
@@ -10421,15 +10545,18 @@ unify_at(Span, Expected, Actual, #env{type_state = TypeState, rigid = Rigid} = E
             end;
         {error, Reason} ->
             Printing = ern_types:named_as_declared(Named, TypeState),
-            Help = case RuleHelp of
-                       undefined -> mismatch_help(Reason, found(Rule), Expected, Actual, Printing,
-                                                  Env);
-                       _ -> RuleHelp
+            Help = case annotated_help(annotated(Rule), Reason, Expected, Actual, Env) of
+                       undefined when RuleHelp =:= undefined ->
+                           mismatch_help(Reason, found(Rule), Expected, Actual, Printing, Env);
+                       undefined -> RuleHelp;
+                       Written -> Written
                    end,
             fail(Span, unify_message(RuleText, Reason, Expected, Actual, Taken, Printing),
                  labels(Origin), Help)
     end.
 
+rule_parts({annotated, Rule, _Annotated}) ->
+    rule_parts(Rule);
 rule_parts({named, Rule, Named}) ->
     {Text, Help, Taken, _} = rule_parts(Rule),
     {Text, Help, Taken, Named};
@@ -10441,6 +10568,11 @@ rule_parts(Text) -> {Text, undefined, [], #{}}.
 %% a pattern's, and else a value's.
 found({pattern, _, _}) -> pattern;
 found(_) -> value.
+
+%% The annotation that fixed the expected type of Rule's mismatch, where
+%% Rule carries it, and else undefined.
+annotated({annotated, _Rule, Annotated}) -> Annotated;
+annotated(_) -> undefined.
 
 %% Report §11.5: the names a pattern binds, which a type the message prints
 %% beside it does not give its variables.
@@ -10510,7 +10642,10 @@ mismatch_help(Reason, Found, Expected, Actual, TypeState, Env) ->
 %% the found type with each such mailbox put in unifies with the expected.
 effect_help(Expected, Actual, TypeState) ->
     Substituted = ern_types:substitute(Expected, TypeState),
-    case lost_effects(Substituted, ern_types:substitute(Actual, TypeState), whole) of
+    Lost = fun(inside, ExpectedEffect, none) when ExpectedEffect =/= none -> {true, ExpectedEffect};
+              (_Depth, _ExpectedEffect, _ActualEffect) -> false
+           end,
+    case differing_effects(Substituted, ern_types:substitute(Actual, TypeState), Lost, whole) of
         {[First | _], Mended} ->
             case ern_types:unify(Substituted, Mended, TypeState) of
                 {ok, _} -> "a function inside another type keeps its effect: give it the type "
@@ -10521,35 +10656,323 @@ effect_help(Expected, Actual, TypeState) ->
             undefined
     end.
 
-%% The function types inside the expected type Expected, Depth whole at the
-%% top and inside below it, that give a mailbox where the found type Actual
-%% gives none at their place, in order, and Actual with those mailboxes put
-%% in.
-lost_effects({tcon, Name, ExpectedArgs}, {tcon, Name, ActualArgs}, _Depth)
+%% The function types of the expected type Expected, Depth whole at the top
+%% and inside below it, whose mailbox and the found type Actual's at their
+%% place Differs tells apart, in order, and Actual with each such mailbox
+%% the one Differs gives: Differs(Depth, ExpectedEffect, ActualEffect) is
+%% {true, Effect} or false.
+differing_effects({tcon, Name, ExpectedArgs}, {tcon, Name, ActualArgs}, Differs, _Depth)
   when length(ExpectedArgs) =:= length(ActualArgs) ->
-    {Lost, Mended} = lost_effects_list(ExpectedArgs, ActualArgs),
-    {Lost, {tcon, Name, Mended}};
-lost_effects({ttuple, ExpectedElements}, {ttuple, ActualElements}, _Depth)
+    {Differing, Mended} = differing_effects_list(ExpectedArgs, ActualArgs, Differs),
+    {Differing, {tcon, Name, Mended}};
+differing_effects({ttuple, ExpectedElements}, {ttuple, ActualElements}, Differs, _Depth)
   when length(ExpectedElements) =:= length(ActualElements) ->
-    {Lost, Mended} = lost_effects_list(ExpectedElements, ActualElements),
-    {Lost, {ttuple, Mended}};
-lost_effects({tfn, ExpectedParams, ExpectedEffect, ExpectedResult} = Expected,
-             {tfn, ActualParams, ActualEffect, ActualResult}, Depth)
+    {Differing, Mended} = differing_effects_list(ExpectedElements, ActualElements, Differs),
+    {Differing, {ttuple, Mended}};
+differing_effects({tfn, ExpectedParams, ExpectedEffect, ExpectedResult} = Expected,
+                  {tfn, ActualParams, ActualEffect, ActualResult}, Differs, Depth)
   when length(ExpectedParams) =:= length(ActualParams) ->
-    {Lost, Mended} = lost_effects_list(ExpectedParams ++ [ExpectedResult],
-                                       ActualParams ++ [ActualResult]),
+    {Differing, Mended} = differing_effects_list(ExpectedParams ++ [ExpectedResult],
+                                                 ActualParams ++ [ActualResult], Differs),
     {Params, [Result]} = lists:split(length(ActualParams), Mended),
-    case Depth =:= inside andalso ExpectedEffect =/= none andalso ActualEffect =:= none of
-        true -> {[Expected | Lost], {tfn, Params, ExpectedEffect, Result}};
-        false -> {Lost, {tfn, Params, ActualEffect, Result}}
+    case Differs(Depth, ExpectedEffect, ActualEffect) of
+        {true, Effect} -> {[Expected | Differing], {tfn, Params, Effect, Result}};
+        false -> {Differing, {tfn, Params, ActualEffect, Result}}
     end;
-lost_effects(_Expected, Actual, _Depth) ->
+differing_effects(_Expected, Actual, _Differs, _Depth) ->
     {[], Actual}.
 
-lost_effects_list(ExpectedParts, ActualParts) ->
-    Pairs = [lost_effects(Expected, Actual, inside)
+differing_effects_list(ExpectedParts, ActualParts, Differs) ->
+    Pairs = [differing_effects(Expected, Actual, Differs, inside)
              || {Expected, Actual} <- lists:zip(ExpectedParts, ActualParts)],
-    {lists:append([Lost || {Lost, _} <- Pairs]), [Mended || {_, Mended} <- Pairs]}.
+    {lists:append([Differing || {Differing, _} <- Pairs]), [Mended || {_, Mended} <- Pairs]}.
+
+%% Report §11.5, §3.9: the function types of Expected whose mailbox the
+%% found type Actual gives at their place, at the top as inside, where
+%% Expected gives none (is_gained/3), and Actual with those mailboxes taken
+%% out; the two types substituted.
+gained_effects(Expected, Actual, #env{type_state = TypeState} = Env) ->
+    Gained = fun(_Depth, ExpectedEffect, ActualEffect) ->
+                 is_gained(ExpectedEffect, ActualEffect, Env) andalso {true, none}
+             end,
+    differing_effects(ern_types:substitute(Expected, TypeState),
+                      ern_types:substitute(Actual, TypeState), Gained, whole).
+
+%% Report §3.9: whether a function type receives nothing where it is
+%% expected, ExpectedEffect none, and receives where it is found: its
+%% mailbox ActualEffect a type, or a variable that none cannot bind or that
+%% an annotation keeps rigid.
+is_gained(none, ActualEffect, #env{type_state = TypeState, rigid = Rigid})
+  when ActualEffect =/= none ->
+    case ern_types:unify(none, ActualEffect, TypeState) of
+        {ok, TypeState1} -> not rigid_kept(Rigid, TypeState1);
+        {error, _} -> true
+    end;
+is_gained(_ExpectedEffect, _ActualEffect, _Env) ->
+    false.
+
+%% Report §11.5: whether Expected and Actual differ only at mailboxes that
+%% function types of Actual give and Expected's do not: Actual with those
+%% taken out unifies with Expected, binding no annotation's variable.
+is_gained_alone(Expected, Actual, #env{type_state = TypeState, rigid = Rigid} = Env) ->
+    case gained_effects(Expected, Actual, Env) of
+        {[], _} ->
+            false;
+        {_, Mended} ->
+            case ern_types:unify(Expected, Mended, TypeState) of
+                {ok, TypeState1} -> rigid_kept(Rigid, TypeState1);
+                {error, _} -> false
+            end
+    end.
+
+%% Report §11.5: where the types differ only at a function type's mailbox,
+%% which the found type gives and the expected one does not, the help of a
+%% mismatch whose rule carries the annotation that fixed the expected type,
+%% Annotated, writes that annotation so that it takes a function that
+%% receives (written_help/4); none for any other mismatch, nor where the
+%% annotation cannot be so written.
+annotated_help(undefined, _Reason, _Expected, _Actual, _Env) ->
+    undefined;
+annotated_help(Annotated, {Kind, _}, Expected, Actual, Env)
+  when Kind =:= none_vs_mailbox; Kind =:= rigid_mailbox ->
+    case is_gained_alone(Expected, Actual, Env) of
+        true -> written_help(Annotated, Expected, Actual, Env);
+        false -> undefined
+    end;
+annotated_help(_Annotated, _Reason, _Expected, _Actual, _Env) ->
+    undefined.
+
+%% Report §11.5: the help that writes the annotation Annotated, a
+%% function's parameter, a constructor's field, a `let`'s or a result's,
+%% so that it takes a function that receives. A function's result not
+%% annotated is not written, since the function's type is then inferred
+%% with the parameter's effect.
+written_help(#declared_parameter{declaration = Declaration, around = Around, index = Index},
+             Expected, Actual, Env) ->
+    {Params, Result, Effect} = declared_signature(Declaration),
+    Mailbox = case Effect of
+                  undefined ->
+                      {_, Own} = declaration_key(Declaration),
+                      Annotations = [Written || #param{annotation = Written} <- Params],
+                      Bound = lists:append([binder_names(Written)
+                                            || #param{pattern = Written} <- Params]),
+                      mailbox_letter([Own | Around] ++ Bound
+                                     ++ named_variables([Result | Annotations]));
+                  _ -> Effect
+              end,
+    #param{pattern = Pattern, annotation = Annotation} = lists:nth(Index, Params),
+    Parameter = case {Mailbox, Annotation} of
+                    {undefined, _} ->
+                        undefined;
+                    {_, undefined} ->
+                        [];
+                    _ ->
+                        case gained_annotation(Annotation, Expected, Actual, Mailbox, Env) of
+                            undefined -> undefined;
+                            Gained -> [ern_parser:pattern_text(Pattern) ++ " : "
+                                       ++ ern_ast:type_text(Gained, written)]
+                        end
+                end,
+    Written = case Effect of
+                  undefined when Result =/= undefined -> [result_written(Result, Mailbox)];
+                  _ -> []
+              end,
+    case Parameter of
+        undefined -> undefined;
+        _ -> declaration_help(declaration_name(Declaration), Parameter ++ Written, "take")
+    end;
+written_help({field, #type_declaration{name = Name, params = Params,
+                                        constructors = Constructors}, Annotation},
+             Expected, Actual, Env) ->
+    Fields = [Field || #constructor{fields = {named, Named}} <- Constructors,
+                       #field{name = Field} <- Named],
+    case mailbox_letter(Params ++ Fields) of
+        undefined ->
+            undefined;
+        #t_var{name = Letter} = Mailbox ->
+            case gained_annotation(Annotation, Expected, Actual, Mailbox, Env) of
+                undefined ->
+                    undefined;
+                Gained ->
+                    Written = [constructor_written(Constructor, Annotation, Gained)
+                               || Constructor <- Constructors],
+                    "`type " ++ atom_to_list(Name) ++ "("
+                        ++ lists:append(lists:join(", ", [atom_to_list(Param)
+                                                          || Param <- Params ++ [Letter]]))
+                        ++ ") = " ++ lists:append(lists:join(" | ", Written))
+                        ++ "` lets it hold a function that receives"
+            end
+    end;
+written_help({'let', Bound, Annotation}, Expected, Actual, Env) ->
+    case gained_annotation(Annotation, Expected, Actual, found, Env) of
+        undefined -> undefined;
+        Gained -> "`" ++ Bound ++ " : " ++ ern_ast:type_text(Gained, written)
+                  ++ "` lets it hold a function that receives"
+    end;
+written_help({result, Function}, Expected, Actual, Env) ->
+    {Where, Result, Effect} = result_annotation(Function),
+    case gained_annotation(Result, Expected, Actual, found, Env) of
+        undefined -> undefined;
+        Gained -> declaration_help(Where, [result_written(Gained, Effect)], "answer")
+    end.
+
+%% Where a function's result annotation stands, its declaration or a
+%% lambda, with the result and the mailbox type it writes.
+result_annotation(#fn_declaration{result_type = Result, effect = Effect} = Declaration) ->
+    {declaration_name(Declaration), Result, Effect};
+result_annotation(#e_lambda{result_type = Result, effect = Effect}) ->
+    {lambda, Result, Effect}.
+
+%% The parameters, the result and the mailbox type a function's
+%% declaration writes.
+declared_signature(#fn_declaration{params = Params, result_type = Result, effect = Effect}) ->
+    {Params, Result, Effect};
+declared_signature(#foreign_fn_declaration{params = Params, result_type = Result,
+                                           effect = Effect}) ->
+    {Params, Result, Effect}.
+
+%% The names of the type variables the annotations under Syntax write.
+named_variables(Syntax) ->
+    [Name || #t_var{name = Name} <- variable_nodes(Syntax)].
+
+%% Report §11.5: the type variable a help writes for a mailbox type, `e`,
+%% or the first letter after it that is not among Named, the names a
+%% declaration and those around it write; undefined where every one is.
+mailbox_letter(Named) ->
+    case [Letter || Letter <- [list_to_atom([Char]) || Char <- lists:seq($e, $z)],
+                    not lists:member(Letter, Named)] of
+        [Letter | _] -> #t_var{name = Letter};
+        [] -> undefined
+    end.
+
+%% A function's result as its declaration writes it, with the mailbox type
+%% Effect: a function-typed result under a `receiving` in parentheses, so
+%% that the `receiving` is the function's (report §3.4).
+result_written(Result, undefined) ->
+    ": " ++ ern_ast:type_text(Result, written);
+result_written(#t_fn{} = Result, Effect) ->
+    ": (" ++ ern_ast:type_text(Result, written) ++ ") receiving "
+        ++ ern_ast:type_text(Effect, written);
+result_written(Result, Effect) ->
+    ": " ++ ern_ast:type_text(Result, written) ++ " receiving "
+        ++ ern_ast:type_text(Effect, written).
+
+%% The help that names what to write in a function's declaration, or in a
+%% lambda, Parts, so that it may Verb a function that receives.
+declaration_help(_Where, [], _Verb) ->
+    undefined;
+declaration_help(Where, [One], Verb) ->
+    "`" ++ One ++ "` in " ++ where_text(Where) ++ " lets it " ++ Verb
+        ++ " a function that receives";
+declaration_help(Where, Parts, Verb) ->
+    code_list(Parts) ++ " in " ++ where_text(Where) ++ " let it " ++ Verb
+        ++ " a function that receives".
+
+where_text(lambda) -> "the lambda";
+where_text(Name) -> Name ++ "'s declaration".
+
+%% A constructor as its type's declaration writes it, its field Annotation
+%% written as Gained.
+constructor_written(#constructor{name = Name, fields = none}, _Annotation, _Gained) ->
+    atom_to_list(Name);
+constructor_written(#constructor{name = Name, fields = {positional, Field}}, Annotation,
+                    Gained) ->
+    atom_to_list(Name) ++ "(" ++ field_written(Field, Annotation, Gained) ++ ")";
+constructor_written(#constructor{name = Name, fields = {named, Fields}}, Annotation, Gained) ->
+    atom_to_list(Name) ++ "("
+        ++ lists:append(lists:join(", ", [atom_to_list(FieldName) ++ " : "
+                                          ++ field_written(Field, Annotation, Gained)
+                                          || #field{name = FieldName, annotation = Field}
+                                                 <- Fields]))
+        ++ ")".
+
+field_written(Annotation, Annotation, Gained) -> ern_ast:type_text(Gained, written);
+field_written(Field, _Annotation, _Gained) -> ern_ast:type_text(Field, written).
+
+%% Report §11.5: Annotation, the annotation of the expected type Expected,
+%% with a `receiving` on each function type in it whose mailbox the found
+%% type Actual gives where Expected gives none (is_gained/3): Mailbox, a
+%% type as written, or, where it is found, the mailbox type Actual gives
+%% there as the message prints it. Undefined where such a function type
+%% stands where the annotation does not write it, in an alias's expansion
+%% or in what a type variable stands for.
+gained_annotation(Annotation, Expected, Actual, Mailbox, #env{type_state = TypeState} = Env) ->
+    gained_written(Annotation, ern_types:substitute(Expected, TypeState),
+                   ern_types:substitute(Actual, TypeState), Mailbox, Env).
+
+gained_written(#t_fn{params = Params, result_type = Result} = Annotation,
+               {tfn, ExpectedParams, ExpectedEffect, ExpectedResult},
+               {tfn, ActualParams, ActualEffect, ActualResult}, Mailbox, Env)
+  when length(Params) =:= length(ExpectedParams), length(Params) =:= length(ActualParams) ->
+    Parts = gained_written_list(Params ++ [Result], ExpectedParams ++ [ExpectedResult],
+                                ActualParams ++ [ActualResult], Mailbox, Env),
+    Effect = case is_gained(ExpectedEffect, ActualEffect, Env) of
+                 true -> mailbox_written(Mailbox, ActualEffect, Env);
+                 false -> {written, Annotation#t_fn.effect}
+             end,
+    case {lists:member(undefined, Parts), Effect} of
+        {false, {written, Written}} ->
+            {Params1, [Result1]} = lists:split(length(Params), Parts),
+            Annotation#t_fn{params = Params1, result_type = Result1, effect = Written};
+        _ ->
+            undefined
+    end;
+gained_written(#t_tuple{elements = Elements} = Annotation, {ttuple, ExpectedElements},
+               {ttuple, ActualElements}, Mailbox, Env)
+  when length(Elements) =:= length(ExpectedElements),
+       length(Elements) =:= length(ActualElements) ->
+    Parts = gained_written_list(Elements, ExpectedElements, ActualElements, Mailbox, Env),
+    case lists:member(undefined, Parts) of
+        true -> undefined;
+        false -> Annotation#t_tuple{elements = Parts}
+    end;
+gained_written(#t_named{span = Span, namespace = Namespace, name = Name, args = Args} = Annotation,
+               {tcon, QualifiedName, ExpectedArgs} = Expected,
+               {tcon, QualifiedName, ActualArgs} = Actual, Mailbox, Env)
+  when length(Args) =:= length(ExpectedArgs), length(Args) =:= length(ActualArgs) ->
+    %% report §3.12: an alias's arguments are not its expansion's
+    case lookup_type_name(Span, Namespace, Name, Env) of
+        {QualifiedName, _} ->
+            Parts = gained_written_list(Args, ExpectedArgs, ActualArgs, Mailbox, Env),
+            case lists:member(undefined, Parts) of
+                true -> undefined;
+                false -> Annotation#t_named{args = Parts}
+            end;
+        _ ->
+            unwritten(Annotation, Expected, Actual, Env)
+    end;
+gained_written(Annotation, Expected, Actual, _Mailbox, Env) ->
+    unwritten(Annotation, Expected, Actual, Env).
+
+gained_written_list(Annotations, ExpectedParts, ActualParts, Mailbox, Env) ->
+    [gained_written(Annotation, Expected, Actual, Mailbox, Env)
+     || {Annotation, Expected, Actual} <- lists:zip3(Annotations, ExpectedParts, ActualParts)].
+
+%% An annotation the help writes as it stands, where no function type its
+%% type holds gains a mailbox, and undefined otherwise.
+unwritten(Annotation, Expected, Actual, Env) ->
+    case gained_effects(Expected, Actual, Env) of
+        {[], _} -> Annotation;
+        _ -> undefined
+    end.
+
+%% The mailbox type a gained `receiving` writes, {written, Type}: Mailbox
+%% as written, or the found one, ActualEffect, read as the message prints
+%% it; undefined where that holds a variable no annotation in scope names,
+%% which an annotation cannot write, or does not read as a type.
+mailbox_written(found, ActualEffect, #env{type_state = TypeState, rigid = Rigid}) ->
+    Named = [Id || {_, Variable} <- Rigid, {tvar, Id} <- [ern_types:resolve(Variable, TypeState)]],
+    case ern_types:free_variables(ActualEffect, TypeState) -- Named of
+        [] ->
+            case ern_parser:parse_type(ern_types:format(ActualEffect, TypeState)) of
+                {ok, Syntax} -> {written, Syntax};
+                _ -> undefined
+            end;
+        _ ->
+            undefined
+    end;
+mailbox_written(Mailbox, _ActualEffect, _Env) ->
+    {written, Mailbox}.
 
 %% The message shows the whole types; when they differ inside, the help
 %% line names the differing part, and none where the two parts print

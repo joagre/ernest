@@ -7240,7 +7240,9 @@ receiving_lambda_labeled_where_it_stands_test() ->
                  "  |                ------------ result type (Int) -> Msg declared here\n"
                  "  |                               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n"
                  "  |                                                 ------"
-                 " this makes the lambda receive\n",
+                 " this makes the lambda receive\n"
+                 "  | = help: `: (Int) -> Msg receiving Msg` in adapter's declaration lets it"
+                 " answer a function that receives\n",
                  printed("type Msg = Got(Int)\n"
                          "fn take() : Int receiving Msg = receive { Got(k) -> k }\n"
                          "fn adapter() : (Int) -> Msg = fn(n : Int) = Got(take() + n)\n")),
@@ -7266,7 +7268,9 @@ receiving_lambda_labeled_where_it_stands_test() ->
                  "4 | fn job() : Job = Job(run = fn() = take())\n"
                  "  |                  --- Job declares run : () -> Int\n"
                  "  |                            ^^^^^^^^^^^^^\n"
-                 "  |                                   ------ this makes the lambda receive\n",
+                 "  |                                   ------ this makes the lambda receive\n"
+                 "  | = help: `type Job(e) = Job(run : () -> Int receiving e)` lets it hold a"
+                 " function that receives\n",
                  printed(Take ++ "type Job = Job(run : () -> Int)\n"
                          "fn job() : Job = Job(run = fn() = take())\n")),
     ?assertEqual("example.ern:7:15: the body does not have the result type second's uses give"
@@ -9697,6 +9701,199 @@ an_effect_inside_another_type_test() ->
     ?assertEqual("the types differ at Int and String",
                  element(2, refusal_and_help(Each ++ "fn use(fs : List((String) -> Unit)) : Unit"
                                              " receiving Int = each(fs)\n"))).
+
+%% A function that receives, and its caller, which gives it where a
+%% function that receives nothing is expected.
+-define(WAITING, "type Msg = Tick\n"
+                 "fn waiting(x : Int) : Int receiving Msg = receive { Tick -> x + 1 }\n").
+
+%% report §11.5, §4.5, §8.4: a function that receives given a parameter
+%% whose annotation fixed one that receives nothing has the help that
+%% writes the parameter's function type, where it is annotated, and the
+%% result, where it names no mailbox, with the function's mailbox type or
+%% `receiving e`; a lambda that receives has the help a named function
+%% has, and a local fn's parameter and a foreign fn's the help a top-level
+%% fn's has
+a_function_that_receives_given_a_parameter_test() ->
+    Refused = "the argument does not fit twice: expected (Int) -> Int, found (Int) -> Int"
+              " receiving Msg (a function that receives nothing and one that receives do not"
+              " match)",
+    Both = "`f : (Int) -> Int receiving e` and `: Int receiving e` in twice's declaration let"
+           " it take a function that receives",
+    Given = fun(Twice, Argument) ->
+                refusal_and_help(?WAITING ++ Twice ++ "fn go() : Int receiving Msg = twice("
+                                 ++ Argument ++ ", 1)\n")
+            end,
+    ?assertEqual({Refused, Both},
+                 Given("fn twice(f : (Int) -> Int, x : Int) : Int = f(f(x))\n", "waiting")),
+    ?assertEqual({Refused, "`: Int receiving e` in twice's declaration lets it take a function"
+                           " that receives"},
+                 Given("fn twice(f, x : Int) : Int = f(f(x))\n", "waiting")),
+    ?assertEqual({Refused, "`f : (Int) -> Int receiving Msg` in twice's declaration lets it"
+                           " take a function that receives"},
+                 Given("fn twice(f : (Int) -> Int, x : Int) : Int receiving Msg = f(f(x))\n",
+                       "waiting")),
+    ?assertEqual({Refused, Both},
+                 Given("fn twice(f : (Int) -> Int, x : Int) : Int = f(f(x))\n",
+                       "fn(x : Int) : Int receiving Msg = receive { Tick -> x }")),
+    ?assertEqual({Refused, Both},
+                 refusal_and_help(?WAITING ++ "fn go() : Int receiving Msg = {\n"
+                                  "    fn twice(f : (Int) -> Int, x : Int) : Int = f(f(x));\n"
+                                  "    twice(waiting, 1)\n}\n")),
+    ?assertEqual({"the argument does not fit twice: expected (Int) -> Int, found (Int) -> Int"
+                  " receiving Msg (a function that receives nothing and one that receives do"
+                  " not match)", Both},
+                 refusal_and_help(?WAITING ++ "foreign fn twice(f : (Int) -> Int, x : Int) : Int"
+                                  " = \"m:twice/2\"\n"
+                                  "fn go() : Int receiving Msg = twice(waiting, 1)\n")).
+
+%% report §11.5, §3.9: the help writes a mailbox type the function's
+%% declaration does not name as `e`, or as the first letter after it that
+%% neither the declaration nor one around it names, its own name, a type
+%% variable's or a parameter's; a type's mailbox parameter is named so
+%% after its parameters and its fields
+a_function_that_receives_given_a_parameter_letter_test() ->
+    Given = fun(Declarations, Call) ->
+                element(2, refusal_and_help(?WAITING ++ Declarations
+                                            ++ "fn go() : Int receiving Msg = " ++ Call ++ "\n"))
+            end,
+    ?assertEqual("`f : (e) -> e receiving g` and `: e receiving g` in twice's declaration let it"
+                 " take a function that receives",
+                 Given("fn twice(f : (e) -> e, x : e) : e = f(f(x))\n", "twice(waiting, 1)")),
+    ?assertEqual("`e : (Int) -> Int receiving f` and `: Int receiving f` in apply's declaration"
+                 " let it take a function that receives",
+                 Given("fn apply(e : (Int) -> Int, x : Int) : Int = e(x)\n",
+                       "apply(waiting, 1)")),
+    ?assertEqual("`g : (Int) -> Int receiving f` and `: Int receiving f` in e's declaration let"
+                 " it take a function that receives",
+                 Given("fn e(g : (Int) -> Int, x : Int) : Int = g(x)\n", "e(waiting, 1)")),
+    ?assertEqual("`f : (Int) -> Int receiving g` and `: Int receiving g` in twice's declaration"
+                 " let it take a function that receives",
+                 element(2, refusal_and_help(?WAITING ++ "fn e(y : Int) : Int receiving Msg ="
+                                             " {\n"
+                                             "    fn twice(f : (Int) -> Int, x : Int) : Int ="
+                                             " f(f(x));\n"
+                                             "    twice(waiting, y)\n}\n"))),
+    ?assertEqual("`f : (Int) -> Int receiving h` and `: Int receiving h` in twice's declaration"
+                 " let it take a function that receives",
+                 element(2, refusal_and_help(?WAITING ++ "fn go(g : (e) -> Int, y : e) : Int"
+                                             " receiving Msg = {\n"
+                                             "    fn twice(f : (Int) -> Int, x : Int) : Int ="
+                                             " f(f(x));\n"
+                                             "    twice(waiting, g(y))\n}\n"))),
+    ?assertEqual("`type Handler(e, f) = Handler(run : (e) -> Int receiving f)` lets it hold a"
+                 " function that receives",
+                 element(2, refusal_and_help(?WAITING ++ "type Handler(e) = Handler(run : (e) ->"
+                                             " Int)\n"
+                                             "fn go() : Handler(Int) = Handler(run ="
+                                             " waiting)\n"))),
+    ?assertEqual("`type Handler(f) = Handler(e : Int, run : (Int) -> Int receiving f)` lets it"
+                 " hold a function that receives",
+                 element(2, refusal_and_help(?WAITING ++ "type Handler = Handler(e : Int,"
+                                             " run : (Int) -> Int)\n"
+                                             "fn go() : Handler = Handler(e = 1, run ="
+                                             " waiting)\n"))).
+
+%% report §11.5, §3.5: a function that receives given a constructor's field
+%% that fixed one that receives nothing has the help that gives the type a
+%% parameter for the mailbox type, after the type's own
+a_function_that_receives_given_a_field_test() ->
+    ?assertEqual({"the field run: expected (Int) -> Int, found (Int) -> Int receiving Msg (a"
+                  " function that receives nothing and one that receives do not match)",
+                  "`type Handler(e) = Handler(run : (Int) -> Int receiving e)` lets it hold a"
+                  " function that receives"},
+                 refusal_and_help(?WAITING ++ "type Handler = Handler(run : (Int) -> Int)\n"
+                                  "fn go() : Handler = Handler(run = waiting)\n")),
+    ?assertEqual("`type Shape(a, e) = Circle(Float) | Custom((a) -> Int receiving e)` lets it"
+                 " hold a function that receives",
+                 element(2, refusal_and_help(?WAITING ++ "type Shape(a) = Circle(Float)"
+                                             " | Custom((a) -> Int)\n"
+                                             "fn go() : Shape(Int) = Custom(waiting)\n"))).
+
+%% report §11.5, §5.6: a field an update reaches through a path has the
+%% help a field given plainly has
+a_function_that_receives_given_a_field_through_a_path_test() ->
+    ?assertEqual({"the field run: expected (Int) -> Int, found (Int) -> Int receiving Msg (a"
+                  " function that receives nothing and one that receives do not match)",
+                  "`type Handler(e) = Handler(count : Int, run : (Int) -> Int receiving e)` lets"
+                  " it hold a function that receives"},
+                 refusal_and_help(?WAITING ++ "type Handler = Handler(count : Int,"
+                                  " run : (Int) -> Int)\n"
+                                  "type Pool = Pool(name : String, handler : Handler)\n"
+                                  "fn go(pool : Pool) : Pool = Pool(..pool, handler.run ="
+                                  " waiting)\n")).
+
+%% report §11.5, §4.6: a function that receives given a `let` whose
+%% annotation fixed one that receives nothing has the help that writes the
+%% annotation with the found mailbox type, in a block and at top level
+a_function_that_receives_given_a_let_test() ->
+    Refused = "the value does not have the declared type: expected (Int) -> Int, found (Int) ->"
+              " Int receiving Msg (a function that receives nothing and one that receives do"
+              " not match)",
+    Help = "`handler : (Int) -> Int receiving Msg` lets it hold a function that receives",
+    ?assertEqual({Refused, Help},
+                 refusal_and_help(?WAITING ++ "fn go() : Int receiving Msg = {\n"
+                                  "    let handler : (Int) -> Int = waiting;\n"
+                                  "    handler(1)\n}\n")),
+    ?assertEqual({Refused, Help},
+                 refusal_and_help(?WAITING ++ "let handler : (Int) -> Int = waiting\n")).
+
+%% report §11.5, §4.5: a function that receives answered by a body whose
+%% result annotation fixed one that receives nothing has the help that
+%% writes the result with the found mailbox type, a `fn`'s and a lambda's,
+%% and with the function's own mailbox type after it where it names one
+a_function_that_receives_answered_by_a_body_test() ->
+    Take = "type Msg = Got(Int)\n"
+           "fn take() : Int receiving Msg = receive { Got(n) -> n }\n",
+    ?assertEqual({"the body does not have the declared result type: expected (Int) -> Msg, found"
+                  " (Int) -> Msg receiving Msg (a function that receives nothing and one that"
+                  " receives do not match)",
+                  "`: (Int) -> Msg receiving Msg` in adapter's declaration lets it answer a"
+                  " function that receives"},
+                 refusal_and_help(Take ++ "fn adapter() : (Int) -> Msg = fn(n : Int) ="
+                                  " Got(take() + n)\n")),
+    ?assertEqual("`: ((Int) -> Msg receiving Msg) receiving Msg` in adapter's declaration lets"
+                 " it answer a function that receives",
+                 element(2, refusal_and_help(Take ++ "fn adapter() : ((Int) -> Msg) receiving"
+                                             " Msg = fn(n : Int) = Got(take() + n)\n"))),
+    ?assertEqual({"the lambda body does not have the declared type: expected (Int) -> Msg, found"
+                  " (Int) -> Msg receiving Msg (a function that receives nothing and one that"
+                  " receives do not match)",
+                  "`: (Int) -> Msg receiving Msg` in the lambda lets it answer a function that"
+                  " receives"},
+                 refusal_and_help(Take ++ "fn go() : Int = {\n"
+                                  "    let adapter = fn() : (Int) -> Msg = fn(n : Int) ="
+                                  " Got(take() + n);\n"
+                                  "    1\n}\n")).
+
+%% report §11.5, §3.12: a function that receives given a lambda's parameter,
+%% and given where an alias's expansion fixed one that receives nothing,
+%% has no help
+a_function_that_receives_given_no_declaration_test() ->
+    ?assertEqual(undefined,
+                 element(2, refusal_and_help(?WAITING ++ "fn go() : Int receiving Msg = {\n"
+                                             "    let twice = fn(f : (Int) -> Int, x : Int) :"
+                                             " Int = f(f(x));\n"
+                                             "    twice(waiting, 1)\n}\n"))),
+    ?assertEqual(undefined,
+                 element(2, refusal_and_help(?WAITING ++ "type alias Callback = (Int) -> Int\n"
+                                             "fn twice(f : Callback, x : Int) : Int ="
+                                             " f(f(x))\n"
+                                             "fn go() : Int receiving Msg = twice(waiting,"
+                                             " 1)\n"))).
+
+%% report §11.5: a function that receives given where an annotation of
+%% another module fixed one that receives nothing, a library's, has no
+%% help, since the annotation is not in the module the check reads
+a_function_that_receives_given_a_library_function_test() ->
+    ?assertEqual({"the argument does not fit Clock.alarm: expected (Int) -> m, found (Int) -> Msg"
+                  " receiving Msg (a function that receives nothing and one that receives do"
+                  " not match)", undefined},
+                 refusal_and_help("type Msg = Tick | Rang(Int)\n"
+                                  "fn ringing(x : Int) : Msg receiving Msg = receive"
+                                  " { Tick -> Rang(x) }\n"
+                                  "fn go() : Clock.Alarm receiving Msg ="
+                                  " Clock.alarm(10, ringing)\n")).
 
 %% report §11.5, §6.2: a call written as a spawn's whole argument, where
 %% the call answers Unit, has for its mismatch the help that writes the

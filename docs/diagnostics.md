@@ -5367,6 +5367,7 @@ example.ern:8:42: the argument does not fit apply: expected () -> Unit, found ()
 8 | fn main() : Unit receiving Never = apply(skip)
   |                                    ----- apply : (() -> Unit) -> Unit
   |                                          ^^^^
+  | = help: `f : () -> Unit receiving e` and `: Unit receiving e` in apply's declaration let it take a function that receives
 ```
 
 ### A lambda that receives where a function that receives nothing is expected (§3.9, §6.1, §11.5)
@@ -5392,6 +5393,7 @@ example.ern:10:39: the argument does not fit apply: expected (Int) -> Int, found
    |                                 ----- apply : ((Int) -> Int) -> Int
    |                                       ^^^^^^^^^^^^^^^^^^
    |                                               ------ this makes the lambda receive
+   | = help: `f : (Int) -> Int receiving e` and `: Int receiving e` in apply's declaration let it take a function that receives
 ```
 
 ### `self` in a function that receives nothing (§6.1, §11.5)
