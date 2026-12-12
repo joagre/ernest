@@ -156,18 +156,10 @@ Spin* and *Every Busy Loop Taken Up*).
 - **257. The largest modules read for where they divide**, built (the log's *The Largest
   Modules Read, Built*).
 
-- **254. The report in files by concept** (the log's *The Report in Files by Concept*).
-  `report/toolchain.md`, 46,000 words, holds three things: what the runtime is and how nodes
-  speak (§10, §12, Appendices C and H), the tools (§11), and the shell (most of §11.2's
-  parts, from *The shell* to *`ern reload` and `ern stop`*). It becomes a file for each, so that a reader who asks why a language report
-  states a shell's keys finds them in the shell's own file. No section's number changes and
-  no sentence moves within its section. The item opens with two readings: §11.2's
-  subsections, which mix the shell with what a node holds and with `ern reload` and
-  `ern stop`, and the 49 places in about 25 tracked files that name the report's files, the
-  tests, the site's generator, the installer and the manual pages among them.
-
-  To decide with the user, with the session's recommendation once §11.2 is read: the files'
-  names, and where §11.2 is cut.
+- **254. The report in files by concept**, decided (the log's *The Report in Files by
+  Concept, Decided*). `report/toolchain.md` becomes `runtime.md` (§10, §12, Appendices C and
+  H), `toolchain.md` (§11 but the shell's parts, with 11.2.14 and 11.2.17) and `shell.md`
+  (§11.2.1 to 11.2.13, 11.2.15 and 11.2.16), one agent's build.
 
 ---
 
