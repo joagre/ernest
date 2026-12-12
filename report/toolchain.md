@@ -62,6 +62,7 @@ The toolchain's manual page, `ern(1)`, is this section, rendered as §11.4 rende
 `ern build [--source-root src-root] [--build-root build-root] [--load-path dir]... [--emit-erl] [--verbose] file.ern | src-dir` compiles a module to `file.erc`, or every module under `src-dir`, as below. That file carries these, and dependent modules are checked against them:
 
 - the inferred types of the module's exported declarations;
+- each exported type's declaration, whether it is abstract and what it derives (§3.10, §4.4);
 - each exported alias, its parameters and its body, each alias the body names written as its expansion (§3.12);
 - the name of each type and each alias it keeps private, and the names of the constructors of each private type it does not carry whole, by which a dependent refuses them as private (§11.5);
 - each function's requirement (§4.9);
