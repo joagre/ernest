@@ -1,6 +1,6 @@
 # The homepage's example
 
-The counter the homepage shows, typed into the shell and spawned on `foo`, the second node of a visitor's container, and the session that does it, which `ern_tour_tests` runs on two nodes as the page shows it.
+This file holds the counter the homepage shows and the session that types the counter into the shell and spawns it on `foo`, the second node of a visitor's container. `ern_tour_tests` runs the session on two nodes, as the homepage shows it.
 
 ```ernest
 type CounterMsg = Inc(Int) | Get(Reply(Int))

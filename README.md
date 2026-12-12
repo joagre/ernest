@@ -13,9 +13,9 @@
 [Ernest](https://ernest-lang.org) is a small language on the BEAM, the Erlang runtime, built around code that travels. It exists for two things Erlang does not quite give:
 
 - A process started on another node brings its Ernest code along, even where that node has none of the program installed. Code is known by its hash, much as in [Unison](https://www.unison-lang.org/).
-- A module is not held to two versions: a new one loads without disturbing the processes that run older ones, where Erlang kills those still running the oldest.
+- A module is not limited to two versions: a new version loads without disturbing the processes that run older versions, where Erlang kills the processes still running the oldest version.
 
-Mailboxes have types as well. A process's mailbox type is part of its function's type, so the compiler checks every send against the mailbox it reaches. A message that is not of the mailbox's type is a compile error, and not, as in Erlang, a message that sits in the mailbox forever. The types are Hindley-Milner, as in ML.
+Mailboxes have types as well. The mailbox type of a process is part of the type of the function it runs, so the compiler checks every send against the mailbox the send reaches. A message that is not of the mailbox's type is a compile error, and not, as in Erlang, a message that sits in the mailbox forever. The types are Hindley-Milner, as in ML.
 
 A counter, whose loop names its mailbox type, `CounterMsg`:
 
@@ -48,11 +48,11 @@ far : Address(Counter.CounterMsg)
 Some(5) : Optional(Int)
 ```
 
-`Peer.spawn` waits up to `5000` milliseconds for `foo` and answers the address in a `Right`, which `let far <-` binds. `foo` compiled `count` and its type before the process started. `Address.call` makes a `Reply`, gives it to `Counter.Get`, sends the request and waits up to `1000` milliseconds for the answer. The two nodes are two configuration directories, `a`, the shell's, and `foo`. Each names the other's public key. They share one TLS connection: no shared secret, no port mapper, no mesh. [The tour](tour/README.md#2-two-bare-nodes)'s chapter 2 makes the directories and starts `foo`.
+`Peer.spawn` waits up to `5000` milliseconds for `foo` and answers the address in a `Right`, and `let far <-` binds the address. `foo` compiled `count` and its type before the process started. `Address.call` makes a `Reply`, gives it to `Counter.Get`, sends the request and waits up to `1000` milliseconds for the answer. The two nodes are two configuration directories, `a` for the shell and `foo` for the bare node. Each names the other's public key. They share one TLS connection: no shared secret, no port mapper, no mesh. [The tour](tour/README.md#2-two-bare-nodes)'s chapter 2 makes the directories and starts `foo`.
 
 You can run this in your browser. The front page of [ernest-lang.org](https://ernest-lang.org) has the same counter with a Try it button, and each visitor gets a shell and a bare `foo` of their own. The site and its shell are served by [a web server written in Ernest](https://github.com/joagre/ernest-httpd).
 
-The compiler checks more than sends. `count` receives from the mailbox of the process that runs it, so a call from a `main` with another mailbox is refused before the program runs. A Gleam `Subject` lets this through: `process.receive(subject, 1000)` compiles wherever a subject is in hand, and panics at run time in a process given a subject that another process made with `process.new_subject()`. [Why Ernest](guide/why.md#the-mailbox-in-the-functions-type) shows the refused program, `other.ern`, whole.
+The compiler checks more than sends. `count` receives from the mailbox of the process that runs it, so a call from a `main` with another mailbox is refused before the program runs. A Gleam `Subject` lets this through. `process.receive(subject, 1000)` compiles wherever a subject is in hand, and panics at run time where one process makes the subject with `process.new_subject()` and another receives from it. [Why Ernest](guide/why.md#the-mailbox-in-the-functions-type) shows the refused program, `other.ern`, whole.
 
 ```console
 $ ern build other.ern
@@ -75,12 +75,12 @@ What Ernest adds, which [Why Ernest](guide/why.md) argues:
 - [A deadlock of the whole program is found](guide/why.md#a-deadlock-of-the-whole-program-is-found)
 - [Abstract types and requirements](guide/why.md#abstract-types-and-requirements)
 
-Ernest runs on the BEAM without OTP's behaviors: a server is a `receive` loop, a supervision tree is the library's `Supervisor`, and a process's end arrives as a message from a monitor. [The questions](guide/faq.md) say what stands in their place, and how Ernest differs from Gleam and Unison. A program calls Erlang through a `foreign fn`, and a plain Erlang node cannot be a peer.
+Ernest runs on the BEAM without OTP's behaviors: a server is a `receive` loop, a supervision tree is the library's `Supervisor`, and a process's end arrives as a message from a monitor. [The questions](guide/faq.md) say what stands in place of the behaviors, and how Ernest differs from Gleam and Unison. A program calls Erlang through a `foreign fn`. A plain Erlang node cannot be a peer.
 
 ## Where to begin
 
 - **[The tour](tour/README.md)**: one program grown through eight chapters, in an evening.
-- **[The guide](guide/language.md)**, *Programming in Ernest*: the language, a rule where a program first needs it.
+- **[The guide](guide/language.md)**, *Programming in Ernest*: the language, each rule taught where a program first needs it.
 - **[The report](report/README.md)**: the definition, which everything else defers to.
 - **[`examples/`](examples/)**: complete programs, from `hello.ern` to a game at a terminal.
 - **[`ernest-template`](https://github.com/joagre/ernest-template)**: where an application in Ernest begins.
@@ -90,7 +90,7 @@ Ernest runs on the BEAM without OTP's behaviors: a server is a `receive` loop, a
 
 ## Where it stands
 
-Young: the [releases page](https://github.com/joagre/ernest/releases) names the latest, and until 1.0 a release may refuse a program the previous one accepted. What is known to be wrong or missing is [listed](docs/known_issues.md).
+Ernest is young. The [releases page](https://github.com/joagre/ernest/releases) names the latest release, and until 1.0 a release may refuse a program that the previous release accepted. What is known to be wrong or missing is [listed](docs/known_issues.md).
 
 ## Installing
 
@@ -98,10 +98,10 @@ To try Ernest before installing anything, the front page of [ernest-lang.org](ht
 
 Ernest is tested on Linux, where a node needs a kernel of 5.3 or later; on macOS the same steps are expected to work. It needs:
 
-- Erlang/OTP 29 on your `PATH`. On Ubuntu 26.10 and Debian unstable it is `sudo apt install erlang`; Debian 13 and earlier Ubuntus ship an older one, and OTP 29 is built from its source as below.
+- Erlang/OTP 29 on your `PATH`. On Ubuntu 26.10 and Debian unstable it is `sudo apt install erlang`. Debian 13 and earlier Ubuntus ship an older OTP, and there OTP 29 is built from its source as below.
 - GNU make and a C compiler, the packages `make` and `gcc` on Debian and Ubuntu.
 
-From the newest release, 0.13.0, the way to install it, its archive checked, unpacked, built and installed:
+To install the newest release, 0.13.0, check its archive, unpack it, build it and install it:
 
 ```
 curl -LO https://github.com/joagre/ernest/releases/download/v0.13.0/ern-0.13.0.tar.gz
@@ -119,9 +119,9 @@ man ern                     # the toolchain
 man Ernest.List             # a module
 ```
 
-The archive holds the source, which `make` compiles with OTP 29, and its own README says where to begin; every release is on the [releases page](https://github.com/joagre/ernest/releases). What each release changes, and what a program written for the one before must change, is [`CHANGES.md`](CHANGES.md).
+The archive holds the source, which `make` compiles with OTP 29, and a README that says where to begin. Every release is on the [releases page](https://github.com/joagre/ernest/releases). [`CHANGES.md`](CHANGES.md) says what each release changes, and what a program written for the previous release must change.
 
-Where a distribution's own packages hold an older release, OTP 29 is built from its source: download the source archive from [erlang.org/downloads](https://www.erlang.org/downloads), unpack it, and in the directory it unpacks to run:
+Where a distribution's own packages hold an older release, OTP 29 is built from its source: download the source archive from [erlang.org/downloads](https://www.erlang.org/downloads), unpack it, and run these commands in the directory it unpacks to:
 
 ```
 ./configure
@@ -129,7 +129,7 @@ make
 sudo make install           # into /usr/local
 ```
 
-Its `configure` wants the headers of ncurses and of OpenSSL, on Debian and Ubuntu the packages `libncurses-dev` and `libssl-dev`; without OpenSSL's it builds no `crypto` and no `ssl`, which Ernest needs. A version manager such as kerl is the other way. `erl -noshell -eval 'io:format("~s~n", [erlang:system_info(otp_release)]), halt().'` prints the release of the OTP on `PATH`.
+OTP's `configure` wants the headers of ncurses and of OpenSSL, on Debian and Ubuntu the packages `libncurses-dev` and `libssl-dev`. Without OpenSSL's headers, OTP builds no `crypto` and no `ssl`, and Ernest needs both. A version manager such as kerl is the other way. `erl -noshell -eval 'io:format("~s~n", [erlang:system_info(otp_release)]), halt().'` prints the release of the OTP on `PATH`.
 
 From a clone, to work on Ernest itself:
 
@@ -140,11 +140,11 @@ make
 sudo make install           # into /usr/local
 ```
 
-A clone is a development build, which connects only to nodes of the same build; nodes on several machines take a release (the deployment guide's [§2.2](guide/deployment.md#22-the-connection)). Without installing, the checkout's `bin/ern` runs in place.
+A clone is a development build, which connects only to nodes of the same build. For nodes on several machines, install a release (the deployment guide's [§2.2](guide/deployment.md#22-the-connection)). Without installing, the checkout's `bin/ern` runs in place.
 
-Two nodes on one machine take four more forms of `ern`: `ern config --config-dir` makes a node's directory with its key, with `--listen address:port` for a node that is dialed, as `foo` above is; `ern config --peer-dir` lists the other node in its file; `ern run --config-dir` starts a node that is no shell, `foo` above; and `ern stop --config-dir` ends it. [The deployment guide](guide/deployment.md) walks through them.
+Two nodes on one machine take four more forms of `ern`. `ern config --config-dir` makes a node's directory with its key, and takes `--listen address:port` for a node that is dialed, as `foo` above is. `ern config --peer-dir` lists the other node in the file of the node `--config-dir` names. `ern run --config-dir` starts a node that is no shell, such as `foo` above. `ern stop --config-dir` ends that node. [The deployment guide](guide/deployment.md) walks through them.
 
-`make install PREFIX=$HOME/.local` installs Ernest for you alone, with no `sudo`, where `~/.local/bin` is on your `PATH`. `make uninstall`, with the same `PREFIX`, removes it. The Emacs mode is installed with the rest, as `share/emacs/site-lisp/ernest-mode.el`, and [`editors/emacs/README.md`](editors/emacs/README.md) says how to turn it on. There is no language server, so another editor has no mode of Ernest's.
+`make install PREFIX=$HOME/.local` installs Ernest for you alone, with no `sudo`, provided `~/.local/bin` is on your `PATH`. `make uninstall`, with the same `PREFIX`, removes it. The Emacs mode is installed with the rest, as `share/emacs/site-lisp/ernest-mode.el`, and [`editors/emacs/README.md`](editors/emacs/README.md) says how to turn it on. There is no language server, so Ernest has no mode for another editor.
 
 ## License
 

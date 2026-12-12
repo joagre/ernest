@@ -35,13 +35,13 @@
 
 %% What the file says before its list.
 -define(HEADER,
-        <<"# The blocks a bare shell cannot run\n\nThe blocks of the site's pages that a bare `ern"
-          " shell` cannot run, each by its page's address and its first line, a transcript's by"
-          " its first input. The site's generator gives each Copy alone, as the site's"
-          " design says in *The live shell*. The test `test/ern_site_shell_tests.erl` pastes"
-          " every block the site offers the shell, and every block listed here, into a bare"
-          " shell, and holds this list equal to what it finds; `make site-unrunnable` writes it"
-          " again.\n">>).
+        <<"# The blocks a bare shell cannot run\n\nThis file lists the blocks of the site's pages"
+          " that a bare `ern shell` cannot run. The list names each block by the address of its"
+          " page and its first line, and a transcript by its first input. The site's generator"
+          " gives each of these blocks the Copy button alone, as the site's design says in *The"
+          " live shell*. The test `test/ern_site_shell_tests.erl` pastes into a bare shell every"
+          " block the site offers the shell, and every block listed here. The test holds this list"
+          " equal to what it finds, and `make site-unrunnable` writes the list again.\n">>).
 
 %% A block a page holds: its page's address, the line it is known by, its
 %% kind, its text, and, for a transcript, its inputs and the diagnostics and

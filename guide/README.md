@@ -1,6 +1,6 @@
 # The guides
 
-What a user of Ernest reads, five documents, each for the reader its row names. Each rule any of them states is the report's, [`report/`](../report/), which they cite by section; the tour, [`tour/`](../tour/), is another way in, one program grown through eight chapters.
+The table lists the five documents a user of Ernest reads, each in a row that names its reader. Each rule a guide states is a rule of the report, [`report/`](../report/), which the guides cite by section. The tour, [`tour/`](../tour/), is another way in: one program grown through eight chapters.
 
 | File | For whom | What it is | How long |
 |---|---|---|---|
