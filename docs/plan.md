@@ -23,7 +23,7 @@ entry that decided it; how it came to be is the log's.
 ## Where we are
 
 **Ernest 0.13.0 is the last release.** The next is 0.14.0, whose milestone below is built
-but for items 254, 257, 264 and 266, so its release comes after them. Once it is out, each application's session writes its tree with
+but for items 254, 257 and 266, so its release comes after them. Once it is out, each application's session writes its tree with
 items 242 to 244, as item 245 wrote Ernest's, and releases on 0.14.0, the same day as Ernest's
 release, by the issue on its tracker and when the user tells it to (the log's *Every Tree
 Written With Items 242 to 244* and *The Applications' Issues for 0.14.0*). Milestone 0.15.0 follows it. Ernest stays at 0.x, with no promise
@@ -147,12 +147,8 @@ Spin* and *Every Busy Loop Taken Up*).
 - **263. `Regex.replace` takes its text as written**, built (the log's *`Regex.replace`
   Takes Its Text as Written, Built*).
 
-- **264. A callback's effect in a signature, named in the refusal** (the log's *A Callback's
-  Effect in a Signature, Decided*). A function given a function that receives, where an
-  annotation under the source root fixed one that receives nothing, is refused with no help.
-  §11.5's help writes that annotation so that it takes one: a parameter's function type and
-  its function's result, a constructor's field by a parameter for the mailbox type, and a
-  `let`'s annotation by the found mailbox type. A test holds each.
+- **264. A callback's effect in a signature, named in the refusal**, built (the log's *A
+  Callback's Effect in a Signature, Built*).
 
 - **266. Plain English where a first reader reads** (the log's *Plain English Where a
   First Reader Reads* and *Item 266 Narrowed to the First Reader's Marks*). F, the first
