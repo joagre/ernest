@@ -147,14 +147,12 @@ Spin* and *Every Busy Loop Taken Up*).
 - **263. `Regex.replace` takes its text as written**, built (the log's *`Regex.replace`
   Takes Its Text as Written, Built*).
 
-- **264. A callback's effect in a signature** (language feedback 360; the log's *A Callback's
-  Effect in a Signature*). An effect variable stands in 78 signatures of the library,
-  `Regex.replaceWith`'s and `List.map`'s among them, so that a function receives where its
-  callback does (§3.9), and a reader who meets it with no process in sight cannot tell why.
-  Leaving it out of one narrows that function. A proposal under `proposals/` weighs the ways,
-  a callback's effect left unwritten in a declaration's signature standing for its caller's
-  among them, read against §3.4, §3.9 and `docs/soundness.md`; the user decides, and its
-  sentences take a cold reading.
+- **264. A callback's effect in a signature, named in the refusal** (the log's *A Callback's
+  Effect in a Signature, Decided*). A function given a function that receives, where an
+  annotation under the source root fixed one that receives nothing, is refused with no help.
+  §11.5's help writes that annotation so that it takes one: a parameter's function type and
+  its function's result, a constructor's field by a parameter for the mailbox type, and a
+  `let`'s annotation by the found mailbox type. A test holds each.
 
 - **266. Plain English where a first reader reads** (the log's *Plain English Where a
   First Reader Reads*). An agent briefed as an experienced Erlang programmer who is new
