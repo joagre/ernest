@@ -160,25 +160,19 @@ Spin* and *Every Busy Loop Taken Up*).
   or narrowed. The session reads its findings and a sample of the diff.
 
   `guide/why.md` went first and alone, and the user read it on 2026-12-12 and found it easier
-  to read. The session's reading of it gave the rewriter two more lines: a split sentence
-  opens on "So" or "It" only where nothing else reads as well, and a passive keeps its actor.
-  The rest follows, F reading it in parts side by side: `guide/faq.md`,
-  the README, `guide/README.md`, `tour/README.md`, `guide/language.md`,
-  `guide/deployment.md`, the front page's text in `site/templates/home.html`,
-  `site/example.md`, `site/projects.md` and `site/unrunnable.md`. No heading, section order
-  or fenced block changes, and no text moves between pages. The report stays out of the
-  item.
+  to read. The rest was rewritten the same day in nine parts, with two more lines for the
+  rewriter from that reading: a split sentence opens on "So" or "It" only where nothing else
+  reads as well, and a passive keeps its actor. No heading, section order or fenced block
+  changed, and no text moved between pages. The report stays out of the item.
 
-  `make sentences`, a job of `tools/words.ern`, lists the sentences past 35 words. A test in
-  `make test-docs` holds the Markdown files among the pages at 35 words, as
-  `paragraph_ceiling_test` holds paragraphs, once the last page is rewritten.
+  `make sentences`, a job of `tools/words.ern`, lists the sentences past 35 words, and
+  `sentence_ceiling_test` in `make test-docs` holds the pages at 35.
 
-  Once the pages are rewritten, one reader on the stronger model reads the changed sentences
-  beside the ones they replaced, with what the meaning checks found, and proposes the few
-  rules of `writing.md` that the faults that recur show, each with its sentences.
+  One reader on the stronger model now reads the changed sentences beside the ones they
+  replaced, with what the meaning checks found, and proposes the few rules of `writing.md`
+  that the faults that recur show, each with its sentences.
 
-  To decide with the user, with the session's recommendation once the pages are rewritten,
-  in this order: the rules that reader proposes; then whether the module pages, the `///`
+  To decide with the user, with the session's recommendation, in this order: the rules that reader proposes; then whether the module pages, the `///`
   blocks of the standard library and the libraries, are read the same way, and whether
   `make sentences` and its test reach them (the log's *The Module Pages Join Item 266's
   Decision*); then whether the report is.

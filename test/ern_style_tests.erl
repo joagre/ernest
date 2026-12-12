@@ -238,7 +238,15 @@ no_tab_test() ->
 %% the release review found Appendix A's lexical-decision
 %% paragraph at 399 words, listed at every run and read by no one
 paragraph_ceiling_test() ->
-    ?assertEqual([], words_listed("paragraphs")).
+    ?assertEqual([], words_listed("paragraphs", 150)).
+
+%% docs/writing.md *One idea to a sentence*: a sentence of a page a first
+%% reader reads is at most 35 words; the listing is tools/words.ern's, which
+%% `make sentences` runs for the writer and this test at 35. A regression
+%% test, written after a first reader's pages were found to hold 142
+%% sentences past 35 words
+sentence_ceiling_test() ->
+    ?assertEqual([], words_listed("sentences", 35)).
 
 %% docs/code_style.md *Every language*: a comment is paragraphs as a document
 %% is, a blank comment line between them and none past 150 words, in the
@@ -247,14 +255,14 @@ paragraph_ceiling_test() ->
 %% regression test, written after the night the documents got their
 %% ceiling found 166 comment blocks past it, a module header at 569 words
 comment_ceiling_test_() ->
-    {timeout, 60, fun() -> ?assertEqual([], words_listed("comments")) end}.
+    {timeout, 60, fun() -> ?assertEqual([], words_listed("comments", 150)) end}.
 
-%% The lines tools/words.ern writes for the job at the ceiling, run from the
+%% The lines tools/words.ern writes for the job at the count, run from the
 %% repository's root, with what it writes on standard error, so that a
 %% program that could not run is a line too.
-words_listed(Job) ->
+words_listed(Job, Count) ->
     string:lexemes(os:cmd("cd " ++ ?ROOT ++ " && bin/ern run build/tools/words.erc "
-                          ++ Job ++ " 150 2>&1"), "\n").
+                          ++ Job ++ " " ++ integer_to_list(Count) ++ " 2>&1"), "\n").
 
 %% docs/code_style.md *Every language*: a block of commands in a document is
 %% shell a reader can paste, so a comment beside a command begins with `#`,
