@@ -155,19 +155,19 @@ Spin* and *Every Busy Loop Taken Up*).
   `let`'s annotation by the found mailbox type. A test holds each.
 
 - **266. Plain English where a first reader reads** (the log's *Plain English Where a
-  First Reader Reads*). An agent briefed as an experienced Erlang programmer who is new
-  to Ernest reads `guide/why.md` and `guide/faq.md` first, then the README, `guide/README.md`,
-  `tour/README.md`, `guide/language.md`, `guide/deployment.md`, the front page's text in
-  `site/templates/home.html`, `site/example.md`, `site/projects.md` and
-  `site/unrunnable.md`. It rewrites their sentences and paragraphs by
-  [`writing.md`](writing.md), in the voice of the README and the tour. The report stays out
-  of the item.
+  First Reader Reads* and *Item 266 Narrowed to the First Reader's Marks*). F, the first
+  reader of [`reviews/full.md`](reviews/full.md), reads the pages, and an agent rewrites each
+  sentence F marks and each past 35 words in the voice of [`writing.md`](writing.md), then
+  rereads its paragraph. A second agent reads each changed sentence beside the one it
+  replaced, against the report, and reports only where a claim was added, dropped, widened
+  or narrowed. The session reads its findings and a sample of the diff.
 
-  No heading, section order or fenced block changes, and no text moves between pages. What
-  the page rules find is listed, and the user decides it a chapter at a time. A second agent
-  then reads each changed sentence beside the one it replaced, against the report, and
-  reports only where a claim was added, dropped, widened or narrowed. The session reads its
-  findings and a sample of the diff.
+  `guide/why.md` goes first and alone, and the user reads it before the rest: `guide/faq.md`,
+  the README, `guide/README.md`, `tour/README.md`, `guide/language.md`,
+  `guide/deployment.md`, the front page's text in `site/templates/home.html`,
+  `site/example.md`, `site/projects.md` and `site/unrunnable.md`. No heading, section order
+  or fenced block changes, and no text moves between pages. The report stays out of the
+  item.
 
   `tools/words.ern` gains a job that lists the sentences past a ceiling, and a test in
   `make test-docs` holds the Markdown files among the pages at 35 words, as
