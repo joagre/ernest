@@ -23,7 +23,7 @@ entry that decided it; how it came to be is the log's.
 ## Where we are
 
 **Ernest 0.13.0 is the last release.** The next is 0.14.0, whose milestone below is built
-but for items 254, 257, 263, 264 and 266, so its release comes after them. Once it is out, each application's session writes its tree with
+but for items 254, 257, 264 and 266, so its release comes after them. Once it is out, each application's session writes its tree with
 items 242 to 244, as item 245 wrote Ernest's, and releases on 0.14.0, the same day as Ernest's
 release, by the issue on its tracker and when the user tells it to (the log's *Every Tree
 Written With Items 242 to 244* and *The Applications' Issues for 0.14.0*). Milestone 0.15.0 follows it. Ernest stays at 0.x, with no promise
@@ -144,16 +144,12 @@ Spin* and *Every Busy Loop Taken Up*).
   Waits `Test` Lacks, Built*, *The Tests' Other Loops, Built* and *The Socket's Closer Waits
   on the Host, Built*).
 
-- **263. `Regex.replace` takes its text as written** (the log's *`Regex.replace` Takes Its
-  Text as Written*). `Regex.replace(text, pattern, to)` takes `to` as written, with no
-  template, as `String.replace` takes its own, and today's function of the match is
-  `Regex.replaceWith`, named as `Map.mergeWith` is. G.13 gains the sentence, the module its
-  function and its page, each call of `replace` in the repository becomes `replaceWith`, and
-  a test holds each.
+- **263. `Regex.replace` takes its text as written**, built (the log's *`Regex.replace`
+  Takes Its Text as Written, Built*).
 
 - **264. A callback's effect in a signature** (language feedback 360; the log's *A Callback's
   Effect in a Signature*). An effect variable stands in 78 signatures of the library,
-  `Regex.replace`'s and `List.map`'s among them, so that a function receives where its
+  `Regex.replaceWith`'s and `List.map`'s among them, so that a function receives where its
   callback does (§3.9), and a reader who meets it with no process in sight cannot tell why.
   Leaving it out of one narrows that function. A proposal under `proposals/` weighs the ways,
   a callback's effect left unwritten in a declaration's signature standing for its caller's
