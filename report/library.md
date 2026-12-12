@@ -214,7 +214,7 @@ Eleven *shape rules* give a function its shape. The shape rules hold in every li
 
      Then come an `Errors` section when it faults, and none otherwise (shape rule 4), which says what the caller did and the cause the fault carries; an `Examples` section with one example for an exported `type`, an abstract type's examples covering its members; `See also` when there is something to see.
 
-     A declaration has the module's `since` unless its doc block ends with one of its own, a later one. The name and the type are the heading and the code block `ern doc` renders (§11.4), a member's heading its form.
+     A declaration has the module's `since` unless its doc block ends with one of its own, a later one: the release in which its name appeared, which a later change of its type leaves. The name and the type are the heading and the code block `ern doc` renders (§11.4), a member's heading its form.
    - **Examples.** Every exported function but an operator is called by at least one example on the module's page, in the module's examples or its own, and an example that would repeat another is left out.
 
      An example shows the ordinary call, and an edge the text states where a line shows it. An example is an expression, which declarations may stand before, as in a module, where the call needs one, a `fn` that `Code.running` names (Appendix E.28); the page shows the block as written.
@@ -1486,7 +1486,7 @@ Regular expressions over the host's `re`. The pattern language is PCRE2's as the
 
 `contains(text, pattern)` is whether the pattern matches anywhere in the text. `find` answers the first match and `findAll` every match, in the text's order. A `Match` holds the `text` matched and its `groups`, one entry for each group of the pattern, in the pattern's order: `None` for a group that took no part in the match, and `[]` for a pattern with no group. An empty match is a match, and the next match is looked for a code point on, or past a CR LF where the pattern's newline convention makes the two one, `(*CRLF)`, `(*ANYCRLF)` or `(*ANY)`, as the host steps: `x*` finds three matches in `"aé"`, each empty.
 
-`replace(text, pattern, to)` is the text with every match, an empty one among them, replaced by `to`, written as it stands. `replaceWith(text, pattern, f)` replaces every match by what `f` answers for it instead. `f` is called once for each match, in the text's order, and its answer is written as it stands.
+`replace(text, pattern, new)` is the text with every match, an empty one among them, replaced by `new`, written as it stands. `replaceWith(text, pattern, f)` replaces every match by what `f` answers for it instead. `f` is called once for each match, in the text's order, and its answer is written as it stands.
 
 `split(text, pattern)` is the parts of the text between its matches, in order, and no group's capture among them. An empty part is kept, at the end too, and a text with no match is one part, `""` among them. An empty match splits only where the part before it is not empty: `x*` splits `"ab"` into `"a"`, `"b"` and `""`. The parts and `findAll`'s matches stand in turn only where no match is empty.
 
