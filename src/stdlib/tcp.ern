@@ -14,26 +14,30 @@
 /// is a process too.
 ///
 /// **Ownership.** A socket belongs to the process that opened it, and is killed
-/// when its owner dies, or when a restart ends the run it opened in, unless it
-/// was given away (report §6.9). Ownership decides only that: any process that
-/// holds the address may read, write and close it. `give` hands a socket to
-/// another process, so that it dies with that one instead, as an accepting loop
-/// gives each socket to the process that serves it. A listener belongs to the
-/// process that called `listen` or `listenTls`, and a restart that ends the run
-/// it opened in closes it, so that the new run may listen on its port again.
+/// when its owner dies, or when a restart ends the run in which it opened,
+/// unless it was given away (report §6.9). Ownership decides only that: any
+/// process that holds the address may read, write and close it. `give` hands a
+/// socket to another process, so that the socket dies with that process
+/// instead, as when an accepting loop gives each socket to the process that
+/// serves it. A listener belongs to the process that called `listen` or
+/// `listenTls`. A restart that ends the run in which the listener opened closes
+/// the listener, so that the new run may listen on its port again.
 ///
 /// **A connection that closes, and a socket that ends.** When the far end
 /// closes the connection, or the network fails, the socket lives on: each read
 /// answers `Left(Closed)` once what came before is read, and each write answers
-/// `Left(Closed)`. The socket ends with `close`, `kill`, a fault, its owner's
-/// death or its owner's restart, and a listener with `closeListener` or the
-/// same. A read waiting when `close` ends the socket answers `Left(Closed)`,
-/// and so does every call after the end that answers an `Either`, even
+/// `Left(Closed)`. The socket ends with `close`, `kill` or a fault, when its
+/// owner dies, or when a restart ends the run in which it opened, unless it was
+/// given away. A listener ends with `closeListener`, `kill` or a fault, when
+/// its owner dies, or when a restart ends the run in which it opened. A read
+/// waiting when `close` ends the socket answers `Left(Closed)`, and so does
+/// every call that answers an `Either` and comes after the end, even
 /// `acceptForever` and `readForever`.
-/// `close` returns once the bytes written, and over TLS the record that ends
-/// the connection, are with the kernel, or the bytes are dropped. So a program
-/// that writes, closes and ends cuts nothing off. What the far end sent and the
-/// program never read is dropped.
+///
+/// `close` returns once the bytes written are with the kernel, and over TLS the
+/// record that ends the connection too, or once the bytes are dropped. So a
+/// program that writes, closes and ends cuts nothing off. What the far end sent
+/// and the program never read is dropped.
 ///
 /// **A wait that times out takes nothing.** The last argument of a function
 /// that waits is the milliseconds it waits, but for `acceptForever` and
@@ -42,16 +46,18 @@
 /// bytes that arrive later wait for the next read (report Appendix E.18).
 ///
 /// **TLS.** A listener over TLS serves a certificate and its key, files in PEM.
-/// A socket `accept` or `acceptForever` answers on it shakes hands as it is
-/// first read or written, and one `connectTls` answers has shaken hands, the
-/// far end's certificate checked where `Verified` asks it. The versions and the
-/// ciphers are the host's own, TLS 1.2 and 1.3, and a listener refuses a
-/// client's renegotiation over TLS 1.2 (report Appendix E.18).
+/// A socket that `accept` or `acceptForever` answers on a listener over TLS
+/// shakes hands when it is first read or written. A socket that `connectTls`
+/// answers has shaken hands, and the far end's certificate has been checked
+/// where `Verified` asks for it. The versions and the ciphers are the host's
+/// own, TLS 1.2 and 1.3, and a listener refuses a client's renegotiation over
+/// TLS 1.2 (report Appendix E.18).
 ///
 /// ## Examples
 ///
-/// A listener, a process that echoes what the connection it accepts sends,
-/// and a connection to it, one message each way:
+/// A listener, a process that accepts a connection and echoes what the
+/// connection sends, and a connection to the listener, one message each
+/// way:
 ///
 /// ```ernest
 /// {
@@ -145,10 +151,11 @@ export abstract type SocketMsg =
 export type Endpoint = Endpoint(host : String, port : Int)
 
 /// Whether `connectTls` checks the far end's certificate. `Verified(file)`
-/// checks it against the certificates of the file, in PEM, and for naming the
-/// host connected to. Its chain passes where it leads to one the file holds, or
-/// where the file holds the far end's own certificate, self-signed or not.
-/// `Unverified` checks nothing.
+/// checks the far end's certificate against the certificates of the file, in
+/// PEM, and checks that the certificate names the host connected to. The chain
+/// of the far end's certificate passes where it leads to a certificate the file
+/// holds, or where the file holds the far end's own certificate, self-signed or
+/// not. `Unverified` checks nothing.
 ///
 /// ### Examples
 ///
@@ -236,33 +243,35 @@ fn closedOrTimedOut(called : Optional(Either(Io.Error, a)), ms : Int) : Either(I
 foreign fn callUntilEnded(address : Address(m), request : (Reply(Unit)) -> m) : Unit =
     "ern_rt:call_until_ended/2"
 
-/// Listens for connections on `port` of the interface `host` names, and answers
-/// the listener's address.
+/// Listens for connections on `port` of the interface that `host` names, and
+/// answers the address of the listener.
 ///
 /// `host` is an address or a name: `"127.0.0.1"` is the loopback alone,
 /// `"0.0.0.0"` every interface of IPv4, and `"::"` every interface of IPv6. A
-/// listener takes connections of its address's family alone, so a listener on
-/// `"0.0.0.0"` and one on `"::"` stand on one port together, and a program
+/// listener takes only connections of the family of its address, so a listener
+/// on `"0.0.0.0"` and one on `"::"` stand on one port together, and a program
 /// that serves both families opens both. Port 0 asks the host for a free port,
-/// which `port` tells. The listener belongs to the process that calls
-/// `listen`, and is killed when that process dies. A restart that ends the
-/// run it opened in closes it as `closeListener` does, before the new run
-/// begins (report §6.9).
+/// which `port` tells. The listener belongs to the process that calls `listen`,
+/// and is killed when that process dies. A restart that ends the run in which
+/// the listener opened closes the listener as `closeListener` does, before the
+/// new run begins (report §6.9).
 ///
 /// `host` is read as `ipAddress` reads an address, and any other text is looked
 /// up as a name, its IPv4 address before its IPv6 one. A text that `ipAddress`
-/// does not read and that the host's own reader of addresses takes for one is
-/// not looked up, and answers `Left(Invalid)`. Such texts include an IPv4
-/// address written in fewer than four numbers, `"127.1"`, in octal, which a
-/// leading zero writes, `"0177.0.0.1"` and `"127.0.0.010"`, or in hexadecimal,
-/// `"0x7f.0.0.1"`, and an address with a `+` or a zone.
+/// does not read but that the host's own reader of addresses takes for an
+/// address is not looked up, and answers `Left(Invalid)`. Such texts include an
+/// IPv4 address written in fewer than four numbers, `"127.1"`, in octal, which
+/// a leading zero marks, `"0177.0.0.1"` and `"127.0.0.010"`, or in hexadecimal,
+/// `"0x7f.0.0.1"`. They also include an address with a `+` or a zone.
 ///
-/// So does any other text that `ipAddress` does not read and that holds `:` or
-/// `%`, which no name holds, such as `"::1%1"`, or whose last label is digits
-/// alone, which no name's is: `"192.0.2.08"`, `"999.1.1.1"` and `"1.2.3.4.5"`.
-/// A text's labels are what its `.` separate, and its last label is the last of
-/// them that is not empty. An IPv6 address in `fe80::/10`, a link-local one,
-/// answers `Left(Invalid)` too, `"fe80::1"` among them.
+/// Any other text that `ipAddress` does not read answers `Left(Invalid)` too
+/// where it holds `:` or `%`, which no name holds, such as `"::1%1"`. Any other
+/// text that `ipAddress` does not read answers `Left(Invalid)` too where its
+/// last label is digits alone, which no name's last label is: `"192.0.2.08"`,
+/// `"999.1.1.1"` and `"1.2.3.4.5"`. A text's labels are what its `.` separate,
+/// and its last label is the last of them that is not empty. An IPv6 address in
+/// `fe80::/10`, a link-local one, answers `Left(Invalid)` too, `"fe80::1"`
+/// among them.
 ///
 /// It answers `Left(Invalid)` for a port outside 0 to 65535, a host that holds
 /// U+0000, or an IPv4-mapped address, `"::ffff:a.b.c.d"`. It answers
@@ -361,10 +370,11 @@ export fn port(listener : Address(ListenerMsg)) : Either(Io.Error, Int) =
 /// answers its socket, which belongs to the caller. It answers `Left(Timeout)`
 /// where none comes in time, having taken none, and `Left(Closed)` where the
 /// listener has ended, however it ended, or ends while it waits. An accept
-/// whose caller has ended or restarted before it is answered is dropped the
-/// same way, having taken none, and a restart drops the accept its process
-/// waits in before the new run begins. On a listener over TLS the socket is
-/// answered before its handshake, which its first read or write waits for.
+/// whose caller has ended or restarted before it is answered is dropped, having
+/// taken no connection. When the process waiting in the accept restarts, the
+/// accept is dropped before the new run begins. On a listener over TLS the
+/// socket is answered before its handshake, which its first read or write waits
+/// for.
 ///
 /// ### Examples
 ///
@@ -389,10 +399,10 @@ export fn accept(listener : Address(ListenerMsg),
 /// its socket, which belongs to the caller, as `accept` does without a time. It
 /// answers `Left(Closed)` where the listener has ended, however it ended, or
 /// ends while it waits. An accept whose caller has ended or restarted before
-/// it is answered is dropped, having taken none, and a restart drops the
-/// accept its process waits in before the new run begins. On a listener over
-/// TLS the socket is answered before its handshake, which its first read or
-/// write waits for.
+/// it is answered is dropped, having taken no connection. When the process
+/// waiting in the accept restarts, the accept is dropped before the new run
+/// begins. On a listener over TLS the socket is answered before its handshake,
+/// which its first read or write waits for.
 ///
 /// ### Examples
 ///
@@ -432,12 +442,14 @@ export fn acceptForever(listener : Address(ListenerMsg)) : Either(Io.Error, Addr
 /// socket, which belongs to the caller.
 ///
 /// `host` is read as `ipAddress` reads an address, and any other text is looked
-/// up as a name, as `listen` looks one up. A text that the host's own reader of
-/// addresses takes for one and `ipAddress` does not read, `"127.1"`,
-/// `"0177.0.0.1"` or `"127.0.0.010"`, is not looked up and answers
-/// `Left(Invalid)`. So does one that holds `:` or `%`, `"::1%1"`, or whose last
-/// label is digits alone, `"999.1.1.1"`, and so does an IPv6 address in
-/// `fe80::/10`, a link-local one, `"fe80::1"`.
+/// up as a name, as `listen` looks one up. A text that `ipAddress` does not
+/// read but that the host's own reader of addresses takes for an address is not
+/// looked up, and answers `Left(Invalid)`. Such texts include `"127.1"`,
+/// `"0177.0.0.1"` and `"127.0.0.010"`. Any other text that `ipAddress` does not
+/// read answers `Left(Invalid)` too where it holds `:` or `%`, `"::1%1"`, or
+/// where its last label is digits alone, `"999.1.1.1"`. An IPv6 address in
+/// `fe80::/10`, a link-local one, answers `Left(Invalid)` too, `"fe80::1"`
+/// among them.
 ///
 /// It answers `Left(Timeout)` where the connection is not made in time, and
 /// closes one made later. It answers `Left(Refused)` where nothing listens
@@ -462,44 +474,50 @@ export fn connect(host : String, port : Int, ms : Int) : Either(Io.Error, Addres
         closedOrTimedOut(callLimited(reference, request), ms)
 }
 
-/// Listens for connections over TLS on `port` of the interface `host` names,
-/// and answers the listener's address, as `listen` does. `certificate` is the
-/// file of the server's certificate, its chain after it, and `key` the file of
-/// its key, both in PEM, which the host reads as the listener opens. The host
-/// looks at the two files every 2 minutes, and reads one modified since its
-/// last look, or one it cannot find, again at the next handshake. So a listener
-/// serves a pair written over its files within 2 minutes, with no restart. A
-/// pair so read is not checked, and one that is not one fails each handshake. A
-/// file the host then cannot read or refuses fails each handshake as it begins,
-/// and the far end reads the connection's close.
+/// Listens for connections over TLS on `port` of the interface that `host`
+/// names, and answers the address of the listener, as `listen` does.
+/// `certificate` is the file of the server's certificate, followed by its
+/// chain, and `key` is the file of the server's key. Both files are in PEM, and
+/// the host reads them as the listener opens. The host looks at the two files
+/// every 2 minutes, and at the next handshake rereads a file modified since the
+/// last look, or a file it cannot find. So a listener serves a pair written
+/// over its files within 2 minutes, with no restart. A pair read this way is
+/// not checked, and a pair whose key is not the certificate's key fails each
+/// handshake. Where the host cannot read or refuses a file it rereads, each
+/// handshake fails as it begins, and the far end reads the connection's close.
 ///
-/// A socket `accept` or `acceptForever` answers on the listener shakes hands as
-/// it is first read or written, within that read's or write's milliseconds, or
-/// without a limit for a `readForever`: one that times out leaves the handshake
-/// under way. A handshake that fails closes the connection: the read or write
-/// waiting answers `Left(Other(text))`, in the host's words, and each later one
-/// `Left(Closed)`. A handshake the far end closes before it is done answers
-/// `Left(Closed)`.
+/// A socket that `accept` or `acceptForever` answers on the listener shakes
+/// hands when it is first read or written, within the milliseconds of that read
+/// or write, or without a limit for a `readForever`. A read or write that times
+/// out leaves the handshake under way. A handshake that fails closes the
+/// connection: the read or write waiting answers `Left(Other(text))`, in the
+/// host's words, and each later one `Left(Closed)`. A handshake the far end
+/// closes before it is done answers `Left(Closed)`.
 ///
-/// For a file it cannot read or refuses it answers `Left(Other(text))`, the
-/// file's name and what is wrong on one line. For one it cannot read, that is
-/// what `Fs` answers for the path: `cert.pem: NotFound`, `cert.pem: Denied` or
-/// `cert.pem: NotAFile`. For one it refuses, it is `cert.pem: no certificate`,
-/// `key.pem: not one key`, `key.pem: not a key` or
-/// `key.pem: not the certificate's key`. Otherwise it answers as `listen` does.
-/// A key is found not the certificate's by a signature made with it that the
-/// certificate's key does not verify. A key the host cannot sign with is not
-/// checked, and where it is not the certificate's it fails each handshake.
+/// `listenTls` answers `Left(Other(text))` for a file it cannot read or
+/// refuses, where `text` is the name of the file and what is wrong, on one
+/// line. For a file it cannot read, what is wrong is what `Fs` answers for the
+/// path, so `text` is `cert.pem: NotFound`, `cert.pem: Denied` or `cert.pem:
+/// NotAFile`. For a file it refuses, `text` is `cert.pem: no certificate`,
+/// `key.pem: not one key`, `key.pem: not a key` or `key.pem: not the
+/// certificate's key`. Otherwise it answers as `listen` does. A key is checked
+/// with a signature made with it: where the certificate's key does not verify
+/// the signature, the key is not the certificate's. A key the host cannot sign
+/// with is not checked, and where it is not the certificate's it fails each
+/// handshake.
 ///
 /// `host` is read as `ipAddress` reads an address, and any other text is looked
-/// up as a name. A text that the host's own reader of addresses takes for one
-/// and `ipAddress` does not read, `"127.1"`, `"0177.0.0.1"` or `"127.0.0.010"`,
-/// is not looked up and answers `Left(Invalid)`. So does one that holds `:` or
-/// `%`, `"::1%1"`, or whose last label is digits alone, `"999.1.1.1"`, and so
-/// does an IPv6 address in `fe80::/10`, a link-local one, `"fe80::1"`.
+/// up as a name. A text that `ipAddress` does not read but that the host's own
+/// reader of addresses takes for an address is not looked up, and answers
+/// `Left(Invalid)`. Such texts include `"127.1"`, `"0177.0.0.1"` and
+/// `"127.0.0.010"`. Any other text that `ipAddress` does not read answers
+/// `Left(Invalid)` too where it holds `:` or `%`, `"::1%1"`, or where its last
+/// label is digits alone, `"999.1.1.1"`. An IPv6 address in `fe80::/10`, a
+/// link-local one, answers `Left(Invalid)` too, `"fe80::1"` among them.
 ///
-/// A renegotiation that a client asks for over TLS 1.2 is refused, so a
-/// connection's parameters are its handshake's over both versions.
+/// A renegotiation that a client asks for over TLS 1.2 is refused, so
+/// over both versions the parameters of a connection are the ones its
+/// handshake set.
 ///
 /// ### Examples
 ///
@@ -529,25 +547,28 @@ export fn listenTls(host : String,
 
 /// Connects over TLS to `port` on `host`, within `ms` milliseconds, and answers
 /// the socket once its handshake is done, as `connect` does. `Verified(file)`
-/// checks the far end's certificate against the certificates of the file, a
-/// chain leading to one the file holds or the far end's own certificate held
-/// there, and for naming `host`. `Unverified` checks nothing.
+/// checks the far end's certificate against the certificates of the file, and
+/// checks that the certificate names `host`. The check against the file passes
+/// for a chain leading to a certificate the file holds, or for the far end's
+/// own certificate held in the file. `Unverified` checks nothing.
 ///
 /// It answers `Left(Other(text))`, in the host's words, where the handshake or
 /// the check of the certificate fails. A handshake the far end closes before it
 /// is done answers `Left(Closed)`. For a file of certificates it cannot read or
-/// refuses it answers what `listenTls` answers for its files, reading the file
-/// before it dials, so that the answer comes whatever the far end does.
-/// Otherwise it answers as `connect` does: `Left(Timeout)` where the connection
-/// and its handshake are not done in time, and `Left(Refused)` where nothing
-/// listens there.
+/// refuses, `connectTls` answers what `listenTls` answers for its files. It
+/// reads the file before it dials, so that the answer for the file comes
+/// whatever the far end does. Otherwise it answers as `connect` does:
+/// `Left(Timeout)` where the connection and its handshake are not done in time,
+/// and `Left(Refused)` where nothing listens there.
 ///
 /// `host` is read as `ipAddress` reads an address, and any other text is looked
-/// up as a name. A text that the host's own reader of addresses takes for one
-/// and `ipAddress` does not read, `"127.1"`, `"0177.0.0.1"` or `"127.0.0.010"`,
-/// is not looked up and answers `Left(Invalid)`. So does one that holds `:` or
-/// `%`, `"::1%1"`, or whose last label is digits alone, `"999.1.1.1"`, and so
-/// does an IPv6 address in `fe80::/10`, a link-local one, `"fe80::1"`.
+/// up as a name. A text that `ipAddress` does not read but that the host's own
+/// reader of addresses takes for an address is not looked up, and answers
+/// `Left(Invalid)`. Such texts include `"127.1"`, `"0177.0.0.1"` and
+/// `"127.0.0.010"`. Any other text that `ipAddress` does not read answers
+/// `Left(Invalid)` too where it holds `:` or `%`, `"::1%1"`, or where its last
+/// label is digits alone, `"999.1.1.1"`. An IPv6 address in `fe80::/10`, a
+/// link-local one, answers `Left(Invalid)` too, `"fe80::1"` among them.
 ///
 /// ### Examples
 ///
@@ -590,12 +611,13 @@ export fn connectTls(host : String,
 /// connection has closed and all that came before is read, or once the socket
 /// has ended, however it ended, and `Left(Timeout)` where nothing comes in
 /// time, having taken nothing. A read whose caller has ended or restarted
-/// before it is answered is dropped the same way, and what arrives waits for
-/// the next read; a restart drops the read its process waits in before the new
-/// run begins. A reset by the far end is read as its close is. Where a write
-/// answers `Left(Closed)` first, what had arrived and the socket had not taken
-/// is lost, and over TLS so is the piece the host takes ahead. The piece a read
-/// that timed out left is still read.
+/// before it is answered is dropped, and what arrives waits for the next read.
+/// When the process waiting in the read restarts, the read is dropped before
+/// the new run begins. Where the far end resets the connection, a read answers
+/// as when it closes. Where a write answers `Left(Closed)` before a read does,
+/// what had arrived and the socket had not taken is lost, and over TLS so is
+/// the piece that the host takes ahead. The piece left by a read that timed out
+/// is still read.
 export fn read(socket : Address(SocketMsg), ms : Int) : Either(Io.Error, Bytes) =
     closedOrTimedOut(takeLimited(socket, fn(reply) = Read(=ms, =reply)), ms)
 
@@ -604,10 +626,10 @@ export fn read(socket : Address(SocketMsg), ms : Int) : Either(Io.Error, Bytes) 
 /// `Left(Closed)` once the connection has closed and all that came before is
 /// read, or once the socket has ended, however it ended, before the read or
 /// while it waits. A read whose caller has ended or restarted before it is
-/// answered is dropped, and what arrives waits for the next read; a restart
-/// drops the read its process waits in before the new run begins. On a socket
-/// over TLS that `accept` or `acceptForever` answered, it waits for the
-/// handshake without a limit.
+/// answered is dropped, and what arrives waits for the next read. When the
+/// process waiting in the read restarts, the read is dropped before the new
+/// run begins. On a socket over TLS that `accept` or `acceptForever`
+/// answered, it waits for the handshake without a limit.
 ///
 /// ### Examples
 ///
@@ -635,46 +657,50 @@ export fn readForever(socket : Address(SocketMsg)) : Either(Io.Error, Bytes) =
     closed(takeUnlimited(socket, ReadForever))
 
 /// Writes `bytes` to the connection by the host's send, and answers
-/// `Right(Unit)` when the host's send answers, at most `ms` milliseconds. The
-/// host takes a write whole, whatever its size, and holds what the kernel's
-/// buffer for sending has no room for. A write given while the host holds
-/// nothing is answered at once. One given while it holds earlier bytes is taken
-/// too, and where those and its own are 8192 bytes or more it is answered only
-/// once the host holds 4096 or fewer. Over TLS the host counts the bytes of its
-/// records, a write's and those TLS adds. So `ms` may wait on the far end
-/// taking the write's own bytes. A write that waits holds up no read of the
-/// socket, and that the host took the bytes does not mean that the far end has
-/// them.
+/// `Right(Unit)` when the host's send answers, waiting at most `ms`
+/// milliseconds. The host takes a write whole, whatever its size, and holds
+/// what the kernel's buffer for sending has no room for. A write given while
+/// the host holds nothing is answered at once. A write given while the host
+/// holds earlier bytes is taken too. Where the earlier bytes and the write's
+/// bytes are 8192 or more, the write is answered only once the host holds 4096
+/// or fewer. Over TLS the host counts the bytes of its records: a write's bytes
+/// and the bytes TLS adds. So, within `ms`, a write may wait for the far end to
+/// take the write's own bytes. A write that waits holds up no read of the
+/// socket. The far end may not have bytes that the host has taken.
 ///
 /// It answers `Left(Timeout)` where the milliseconds pass first, which does not
 /// undo the write: the bytes may still be sent, after those written before. It
 /// answers `Left(Closed)` once the connection has closed, from either end or by
-/// a failure, or once the socket has ended, however it ended, and
+/// a failure, or once the socket has ended, however it ended. It answers
 /// `Left(Other(text))` where the host refuses the bytes for another reason, in
-/// its words. A write of no bytes answers as any write does and sends nothing.
+/// the host's words. A write of no bytes answers as any write does and sends
+/// nothing.
 export fn write(socket : Address(SocketMsg), bytes : Bytes, ms : Int) : Either(Io.Error, Unit) =
     closedOrTimedOut(callLimited(socket, fn(reply) = Write(=bytes, =ms, =reply)), ms)
 
-/// Closes the connection and ends the socket's process, and returns once the
-/// bytes the socket has taken and, over TLS, the record that ends the
-/// connection are with the kernel, or the bytes are dropped. A read or a write
-/// the socket holds waiting answers `Left(Closed)`. It returns at once over TLS
+/// Closes the connection and ends the socket's process. It returns once the
+/// bytes the socket has taken are with the kernel, and over TLS the record that
+/// ends the connection too, or once the bytes are dropped. A read or a write
+/// waiting on the socket answers `Left(Closed)`. It returns at once over TLS
 /// where the handshake has not ended, and on a socket that has ended already,
 /// where it does nothing.
 ///
 /// The bytes the host holds for the socket are sent on while the far end takes
 /// them, and the close waits for them. Where the host still holds bytes 5
-/// seconds after the close, or after it last gave the kernel any, or 3 minutes
-/// after the close, they are dropped and the connection is reset. Over TLS the
-/// reset comes up to 5 seconds later. A process that must not wait kills the
-/// socket instead, whose bytes are sent the same way (report Appendix E.18).
+/// seconds after the close or after it last gave the kernel any, whichever is
+/// later, they are dropped and the connection is reset. The same happens where
+/// the host still holds bytes 3 minutes after the close. Over TLS the reset
+/// comes up to 5 seconds later. A process that must not wait kills the socket
+/// instead, and the bytes of a killed socket are sent as the bytes of a closed
+/// socket are (report Appendix E.18).
 ///
 /// What has arrived and the program has not read is dropped just before the
-/// connection closes, and resets nothing. The drop takes no more than the
-/// kernel's buffer for receiving holds, and what it leaves or what arrives
-/// after it resets the connection, dropping what the kernel still held for
-/// the far end. A program whose far end may have sent bytes it has not read
-/// reads them first, until `Left(Closed)` or a time of its own.
+/// connection closes, and the drop resets nothing. The drop takes no more
+/// than the kernel's buffer for receiving holds. What the drop leaves, or
+/// what arrives after the drop, resets the connection, and what the kernel
+/// still held for the far end is then dropped. Where the far end may have
+/// sent bytes that the program has not read, the program reads them before
+/// it closes the socket, until `Left(Closed)` or a time of its own.
 export fn close(socket : Address(SocketMsg)) : Unit =
     callUntilEnded(socket, Close)
 
@@ -710,19 +736,19 @@ export fn close(socket : Address(SocketMsg)) : Unit =
 export fn give(socket : Address(SocketMsg), owner : Process) : Unit =
     send(socket, Give(=owner))
 
-/// Stops the listener and ends its process. An `accept` waiting on it answers
-/// `Left(Closed)`, and it returns once each such accept is answered, the
-/// listener has ended and its host socket has closed, so that a `listen` on
-/// its port straight after is not refused for it. On a listener that has ended
-/// already it does nothing.
+/// Stops the listener and ends its process. An `accept` waiting on the
+/// listener answers `Left(Closed)`. `closeListener` returns once each such
+/// accept is answered, the listener has ended and its host socket has closed,
+/// so that a `listen` on its port straight after is not refused because of it.
+/// On a listener that has ended already it does nothing.
 export fn closeListener(listener : Address(ListenerMsg)) : Unit =
     callUntilEnded(listener, CloseListener)
 
 /// The far end of the connection, or `Left(Closed)` once the connection has
-/// closed or the socket has ended, however it ended. Its host is the address
-/// as the host writes one: an IPv6 address in lower case with its longest
-/// run of zero groups as `::`, an IPv4-mapped one with its last 32 bits
-/// dotted, and no zone.
+/// closed or the socket has ended, however it ended. The `host` of the
+/// endpoint is the address as the host writes an address. The host writes an
+/// IPv6 address in lower case with its longest run of zero groups as `::`,
+/// an IPv4-mapped address with its last 32 bits dotted, and no zone.
 ///
 /// ### Examples
 ///
@@ -763,12 +789,13 @@ export fn remote(socket : Address(SocketMsg)) : Either(Io.Error, Endpoint) =
 export fn local(socket : Address(SocketMsg)) : Either(Io.Error, Endpoint) =
     closed(callUnlimited(socket, Local))
 
-/// The bytes of the address `text` writes, as the host reads one: 4 for an IPv4
-/// address written as four decimal numbers, and 16 for an IPv6 address in any
-/// of its forms and either case of its letters. It answers `None` for another
-/// text, such as a host's name, a number with a sign, a decimal number with a
-/// leading zero, `192.0.2.07`, or an address with a zone. It reads the host of
-/// each `Endpoint` that `remote` and `local` answer.
+/// The bytes of the address that `text` writes, as the host reads an address.
+/// It answers 4 bytes for an IPv4 address written as four decimal numbers, and
+/// 16 for an IPv6 address in any of its forms and either case of its letters.
+/// It answers `None` for another text, such as a host's name, a number with a
+/// sign, a decimal number with a leading zero, `192.0.2.07`, or an address with
+/// a zone. It reads the host of each `Endpoint` that `remote` and `local`
+/// answer.
 ///
 /// ### Examples
 ///
