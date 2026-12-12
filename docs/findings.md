@@ -494,6 +494,90 @@ The known issues gain the session's *Z6* and *Z7*, tests that failed once, and *
 
 `make test-full` over the builds failed two tests. The guide's trace of §6.4 named `Process.run:386`, a line the session's edit of `process.ern`'s page had moved to 391 (*Z18*), made. The grammar's near misses failed at one seed, which fails again under `ERN_SEED`: the parser takes `abstract` before an alias, and Appendix A's production does not derive it, so *C1 5*'s sentence contradicts the production beside it (*Z17*), for the user. With the guide mended, `make test` and `make test-guide` pass.
 
+## The decide round
+
+Decided on 2026-12-12 and 2026-12-13 (the log's entries of 2026-12-13). Seven agents on the coding model prepared the `3` lines: each ran its line's program at `b19cccdd`, searched the log and read the code. Their programs are in the session's probes directory, `release_0140/decide/<family>/`, and the session's verdicts and each agent's pointers in `release_0140/decide/verdicts.md`. A cold reader read the new sentences of Appendix A and of §3 to §9.
+
+A verdict below is `made` where the session wrote it, `build` where an agent builds it from *To build*, `dropped` with its reason, `known` for a line of [`known_issues.md`](known_issues.md), or an item of the plan.
+
+### With the user
+
+- **README's Gleam call** (*N 6*, *M 7*, *L*): made. The README keeps the claim in one sentence and `guide/why.md` the call.
+- **`forEach` on `Optional` and `Either`** (*N 16*): build. E.0 shape rule 2 names it. Standard ML has `Option.app` and OCaml `Option.iter`.
+- **Appendix A derives `abstract` before an alias** (*Z17*, *C1 5*): made, the production widened.
+- **A declaration word after an expression begins its line** (*C1 2*): the sentences made, in §2.1 and Appendix A; the parser is to build.
+- **0.14.0 keeps "OTP 29"** (*Z1*): the compiler's option stays, and `literal_grown_in_place_test` is mended to pass on 29.1 and 29.2.
+- **`Optional` becomes `Option`**: item 269 of the plan, from *N Names*.
+- **`Test.andThen`** (*N 34*): entry 364 of [`language_feedback.md`](language_feedback.md).
+
+### By the session
+
+**The sentences.** *P 10*, *K 3* and *P 5*: dropped, the log holding the reason (*§0 Cut to Its Measure*, *A Type Alias, Taken in Principle*).
+
+**§11.9 (security).**
+- *S 1*, *S 2*: build. `ern unpack` and `ern install` unpack no member under an archive's `build`. §11.9 says so.
+- *C6 2*: build. A manifest that holds `1e400` is still held to its `ernest`.
+- *E2 4*: made. §11.9 names a package one of whose own modules failed, and the pages of each module that compiled.
+- *C6 11*: dropped. `1e-400` is refused as any number that is not whole.
+- *E2 1*: build. A page refused after the build passed is followed by a line that the package is installed.
+- *E2 2* (a file at `share/man`) and *C5 6* (a setgid directory): known.
+- *C5 Outside*: dropped. The line `read Leaf from` says a read the build made for its order (§11.1).
+- *Z13*: made. E.17 states that `Fs.setMode` sets the file's times, and report 42 of [`otp_bugs.md`](otp_bugs.md) holds the host's defect.
+
+**A type with no constructor.** *K, I2*: made, I2 names the address at such a type. *P 2*: dropped (*A Type With No Constructor's Three Points*; no program matches at such a type).
+
+**The guide's passages.** Made: §4.5's socket marks point to §8.8; §4.1's exception for a `self` kept to itself stands in §5.5; §7.1 teaches `Test.reaches`. Already made by the first reader's rewrite: §5.5's bullets. Dropped: a heading for testing, a second way in §8.6, and the two recuts of `guide/why.md`.
+
+**§11.5's helps.**
+- *P 7*: made. §11.5 says the checker reports the first error of each definition, as the log took twice.
+- *N 24*: dropped (*The Nine Helps Built*).
+- *N 25*, *C2 4*, *C2 10*: build. *C2 9*: dropped, a help reads back and never ahead.
+
+**`derives equality`.** *K 4*: made, §4.4 and the glossary state the way through `Foreign.term`. *U 4*, *C1 Changed*: dropped, the catalog owns an error's text. *P 1*: known. *E1 6*: dropped, the guide and E.24 say it.
+
+**The alias.** *P 6*: build. *P 9* and *Z10*: build, one refusal with one help. *P Each rule (marks)*: both sentences stay, the second said plainer, after the cold reading. *P Kept*, *E3 7*: dropped.
+
+**The library's interface.** *P (`run`)*, *P (`Regex.replace`)*, *E3 17*: dropped. *E1 7*: made, `runEach`'s parameter is `list`.
+
+**The words read by position.** *P 8*: build, a help for a declaration word in a block. *P Each rule (§2.4)*: dropped. *C1 7*: build, the two-token rule in place of the speculative parse (principle 4).
+
+**Names.** None renamed here; `Optional` is item 269. `List.length` gets a help that names `List.size`: build. E.2 states that departure.
+
+**The known issues.** *KI 2* and *KI 3*: build, the code is mended and the two lines go. *KI 11*: each line names its kind, and E.28 says "has owned a table". *KI Kept (`Os.run`)*: item 270.
+
+**`Test.reaches` and `Test.ends`.** *K 6*, *Z16*: made in E.24. *E1 13*: dropped, §12.9 states it. *K 2*: made, §6.9 says a wait in `Peer.find`, `Peer.spawn` or `Peer.utilization` is waited out.
+
+**The module pages.** *E3 4*: G.13 states the order, and a test is to build. *E1 11*: made. *E1 15*: dropped, the pointer would be false at an IPv4-mapped address.
+
+**E.0 rule 1.** *E3 1*, *E2 8*: dropped. A `String` is the runtime's, and the pages cost 83 KB and 24 µs.
+
+**Other languages' habits.** *L 2* and *M 13*: build, but `pub` and `Nil`, which stay as decided on 2026-12-03.
+
+**§5.2 and §4.9.** *P 4*, *P 3*: dropped, each stated as decided on 2026-12-09.
+
+**A block's local functions** (*C2 1*): item 271.
+
+**§8.4** (*C4a 2*): made, narrowed to a `Process` that crosses the boundary.
+
+**`:reload`** (*C5 1*) and **`ern test dir`** (*C6 3*): build.
+
+**Alone.** *P counts*: build, the form's version is 5; the session saw `==` over a parameter in no field hash otherwise under 0.13.0. *C4a silences*: dropped, the report states the kills. *L 11*: build, the entry process collects before `main`. *C4b 14*: dropped, a name the glossary does not hold is the writer's. *C1 17*: build, the Emacs mode.
+
+**The felt lines.** Dropped by the entry that decided each, as `release_0140/sort/felt_read.md` lists them, and the fifteen it left open read again: a statement of a type with no constructor gets a help, build, and the guide's §6.3 says how such a function is annotated, made; every other is dropped, its reason in the log's entry.
+
+### To build
+
+Each agent owns its files, works in a clone with the checkout's uncommitted diff applied, and is given the report's sentences. `verdicts.md` has each line's functions and tests.
+
+- **The checker** (`ern_typecheck.erl`, `ern_build.erl`, `ern_canonical.erl`): `Down(_)`'s help; the field help's `export` and `abstract`; `True`, `False`, `todo`, `Process.send` and `length`; the statement's help; the abstract alias's `export`; an alias as a namespace; the form's version 5 with Appendix H's sentence.
+- **The parser, the formatter and Emacs**: the line rule; the two-token rule; the helps for `<-`, a lowercase `m:f`, `let assert`, `use` and a declaration word in a block; the mode's `=`.
+- **The shell's Erlang**: `:load counter.ern`'s help; a reload keeps a type's flags.
+- **The command line and the builder**: `ern test dir`; the manifest's one marker.
+- **The shell's Ernest**: no member under `build`; the installed line.
+- **The runtime**: the read in a wrap; the evaluator's later fault; the collection before `main`, then the deployment guide's figure.
+- **The library and the tests**: `Optional.forEach` and `Either.forEach` with E.10's and E.11's lines, their sites rewritten; G.13's test; `literal_grown_in_place_test`; the grammar's programs walked in the rules' order, so that a seed names one run.
+- **After them, the session**: the catalog's entries by `make diagnostics`, `CHANGES.md`'s lines, known lines 23 and 24 removed, `make test-full`, the round's cold reading, then item 269.
+
 ## The lists
 
 ### Z, the session's own

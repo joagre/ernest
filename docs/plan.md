@@ -30,12 +30,18 @@ Written With Items 242 to 244* and *The Applications' Issues for 0.14.0*). Miles
 of stability, and 1.0 has no date (the log's *Ernest Stays at 0.x*).
 
 The release review ran over `eef1ef4e` on 2026-12-12 (the log's *The Release Review Before
-0.14.0, Its Readers and Its Plain Lines*), and its plain lines and builds are made. Two
-decisions wait for the user, in `docs/findings.md`: its `3` lines by family, with the
-session's *Z* lines for the user, *Z17*'s production of Appendix A among them, since the
-grammar's near misses fail at any seed that makes `abstract` before an alias; and its felt
-`4` lines, each made a sentence, an item or a drop. The round over the review's own diff
-follows them, then the release's steps.
+0.14.0, Its Readers and Its Plain Lines*). Its `3` lines and its felt `4` lines are decided
+(the log's *The Review's Lines Before 0.14.0, Decided* and the six entries after it), and
+the report's sentences for them are written and read cold. What is left, in order:
+
+1. The builds of `docs/findings.md`'s *To build*, by agents, one for each owner's files, in
+   clones, each given the report's sentences. The session then makes the catalog's entries
+   and `CHANGES.md`'s lines, removes the known issues' two mended lines, and runs
+   `make test-full`.
+2. The round's cold reading over the review's diff, from `eef1ef4e`, of the report, the
+   guide, the tour and `README.md` (`docs/reviews/release.md`'s *The round*).
+3. Item 269 below.
+4. The release's steps, and `docs/findings.md` removed once every line is done.
 
 ---
 
@@ -47,8 +53,9 @@ ernest-matrix's Design Read*). Items 249 to 252, 254 to 258 and 260 to 264 joine
 milestone on 2026-12-09 (the log's *Milestone 0.14.0's Ten Items in Order*, *Foreign Code's
 Promises Counted Whole*, *Which Run Answered*, *`Regex.replace` Takes Its Text as Written*
 and *A Callback's Effect in a Signature*), item 266 on 2026-12-10 (the log's *Plain English
-Where a First Reader Reads*), and items 267 and 268 on 2026-12-11 (the log's *The Tests' Waits
-Spin* and *Every Busy Loop Taken Up*).
+Where a First Reader Reads*), items 267 and 268 on 2026-12-11 (the log's *The Tests' Waits
+Spin* and *Every Busy Loop Taken Up*), and item 269 on 2026-12-13 (the log's *Optional
+Becomes Option*).
 
 - **228. The guide's first service on two nodes**, built (the log's *The Guide's First
   Service on Two Nodes, Built*).
@@ -167,6 +174,15 @@ Spin* and *Every Busy Loop Taken Up*).
 - **254. The report in files by concept**, built (the log's *The Report in Files by Concept,
   Built*).
 
+- **269. `Optional` is `Option`** (the log's *Optional Becomes Option*). The prelude's type is
+  `Option(a)`, its namespace `Option` and its file `option.ern`; `Some` and `None` stay. It
+  is built once the review's builds are committed, by one agent with a script over the
+  report, the guides, the tour, the code and its tests, about 1,300 places in 193 files,
+  the catalog made again and `make test-full` run. E.10's sentence that names Standard ML's
+  `option` goes, the nearest-name help is seen to answer `Option` for `Optional`, and
+  `CHANGES.md` says what a program written for 0.13.0 changes. The applications' issues for
+  0.14.0 gain the rename, as [`clean_room.md`](clean_room.md) says.
+
 ---
 
 ## Milestone 0.15.0 (what a purge needs, `:trace f` and the map's square)
@@ -194,6 +210,21 @@ filed on or after 2026-12-28 (`docs/otp_bugs.md`).
   Two decisions for the user stand with it: whether the contradiction in the documentation
   of `erlang:check_process_code/3` is filed as a report of `docs/otp_bugs.md`, and whether
   a token of the runtime's own is weighed.
+
+- **270. `Os.run`'s keeper**. To decide with the user: whether the process of the library's
+  own that `Os.run` keeps goes. Since item 250 a restart kills each program its run opened,
+  and a run without the keeper showed the program killed all the same. Without it `live`
+  lists one process fewer, E.23 loses a sentence, the known issues the `Os.run` half of a
+  line and `os.ern` about 40 lines; a program that opens as the restart comes is then the
+  new run's (§6.9). The session's recommendation is that it goes, its sentences read cold
+  first (the release review before 0.14.0, *KI Kept*; the probes' `decide/runtime/keeper`).
+
+- **271. A block's local functions, inferred each after those it names**, as a module's
+  definitions are (§3.9). In a block, `fn both() = #(same(1), same("x")); fn same(x) = x`
+  is refused as a recursive call, and a starter written above the loop it spawns as
+  `a function with mailbox Never cannot receive`, where each builds reordered or at the top
+  level (the release review before 0.14.0, *C2 1*; the probes' `decide/checker/l9`). It
+  changes §5.4, so its sentences are read cold before the checker changes.
 
 - **1. `:trace f`**: each call of `f` on the node and each return printed at the
   operator's prompt, with a bound a busy node needs, as Erlang's `recon_trace` has one.

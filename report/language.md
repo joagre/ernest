@@ -87,7 +87,7 @@ The grammar is Wirth-style EBNF. `=` defines, juxtaposition concatenates, `|` se
 
 Source text is Unicode in UTF-8; a leading byte-order mark (U+FEFF) is stripped. A source that is not UTF-8 is an error at its first byte that begins no character, before any other. Whitespace is space (U+0020), tab (U+0009), line feed (U+000A), and carriage return (U+000D); it separates tokens. Any other control character, U+0000 to U+001F and U+007F to U+009F, is an error wherever it stands, in a comment and a doc block as elsewhere, and so is a bidirectional control, U+061C, U+200E, U+200F, U+202A to U+202E and U+2066 to U+2069, and a line or a paragraph separator, U+2028 and U+2029. A string, an interpolation or a character literal writes each as an escape, `"a\u{202E}b"`.
 
-A line break means more in three places: the token after a `.` stands on the `.`'s line (Appendix A), a `///` stands on a line of its own (§2.2), and a blank line decides what a doc block documents (§2.2).
+A line break means more in four places: the token after a `.` stands on the `.`'s line (Appendix A), `type`, `abstract`, `foreign` or `export` begins a declaration after an expression only as the first token of its line (Appendix A), a `///` stands on a line of its own (§2.2), and a blank line decides what a doc block documents (§2.2).
 
 Outside a comment, a doc block, a literal and an interpolation, a character that begins no token is an error, `§`, and so is a `#` that no `(` follows.
 
@@ -415,7 +415,7 @@ No other operation is checked, and nothing is looked through at a send. The valu
 
 `type alias Name(a, b) = Type` declares a *type alias*: wherever `Name(A, B)` is written as a type, it is `Type` with `A` and `B` in place of `a` and `b`, its *expansion*. `type alias Mat3 = Grid.Grid(Grid.Three, Grid.Three, Grid.F32, Float)`, `type alias Pair(a) = #(a, a)`. The expansion, and each argument where the body holds it, stands as a type in parentheses does (§3.4): with `type alias Handler = (Int) -> Int`, `fn f() : Handler receiving M` receives `M`. An alias is no type, and every rule reads its expansion.
 
-An alias's parameters are distinct type variables, and each occurs in its body. Its body names no other type variable. A mark is refused in its body as in an annotation (§4.7). A mark on an argument marks its variable once, whatever the body writes. An alias is written with as many arguments as it has parameters.
+An alias's parameters are distinct type variables, and each occurs in its body. Its body names no other type variable. A mark is refused in its body as in an annotation (§4.7). A mark on an argument marks its variable once, however often the body writes the parameter. An alias is written with as many arguments as it has parameters.
 
 Its body names the types and aliases in scope where it is declared. An alias whose body names it, directly or through other aliases, is an error: `type alias Tree = List(Tree)`. A type is recursive through an alias as through its expansion: `type Tree = Node(Forest)` with `type alias Forest = List(Tree)`.
 
@@ -437,7 +437,7 @@ TypeDecl    = "type" typename [ "(" typevar { "," typevar } ")" ]
 Constructor = conname [ "(" ( Type { "," Type } | Field { "," Field } ) ")" ] .
 Field       = ident ":" Type .
 AliasDecl   = "type" "alias" typename [ "(" typevar { "," typevar } ")" ] "=" Type .
-AbstractDecl  = "abstract" TypeDecl .
+AbstractDecl  = "abstract" ( TypeDecl | AliasDecl ) .
 FnDecl      = "fn" DeclName "(" [ Param { "," Param } ] ")" [ Return ] [ Requirement ] "=" Expr .
 Requirement = "needs" Need { "," Need } .
 Need        = typevar "." ( userop | "compare" | "negate" | "show" ) .
@@ -535,7 +535,7 @@ export fn size(Stack(items)) =
     List.size(items)
 ```
 
-External callers see `Stack.Stack`, `Stack.empty`, `Stack.push`, `Stack.pop`, and `Stack.size`; `Stack.Stack(...)` is refused outside `stack.ern`. A module may declare several abstract types. Outside its module, `Io.show` writes a value of an abstract type as `<abstract>` (Appendix E.1), but one `Foreign.term` took, a foreign value, which is written as its term. In another module, a top-level binding whose initializer is no value is not generalized where its type holds the abstract type (§4.6).
+External callers see `Stack.Stack`, `Stack.empty`, `Stack.push`, `Stack.pop`, and `Stack.size`; `Stack.Stack(...)` is refused outside `stack.ern`. A module may declare several abstract types. Outside its module, `Io.show` writes a value of an abstract type as `<abstract>` (Appendix E.1), but one `Foreign.term` took, a foreign value, which is written as its term. Two values that `Foreign.term` took compare as the runtime's terms (§3.10), in any module and whatever their types derive. In another module, a top-level binding whose initializer is no value is not generalized where its type holds the abstract type (§4.6).
 
 An abstract type's declaration may end in `derives equality`, which gives the type its equality in other modules (§3.10): `export abstract type Stack(a) = Stack(List(a)) derives equality`. It gives the type no member. On a type that is not abstract it is an error. On an abstract type it is an error over a field whose type is without equality (§3.10) in a module that declares none of the types the field names, the type's parameters read as types with equality: `export abstract type Ticket = Ticket(id : Int, note : () -> Int) derives equality` is refused, `Ticket cannot derive equality: () -> Int has no equality`.
 
@@ -821,7 +821,9 @@ A tuple `#(p, q)`, a list `[p, q]`, and `p :: q` decompose a tuple, a list, and 
 
 A constructor pattern that holds more than one pattern naming no field, `V(p, q)`, is refused at the pattern, and the text follows the constructor's fields.
 
-Of a constructor with named fields such a pattern is refused as `Down(p)` is, `Down has named fields`, with the help ``write `Down(process = ..., reason = ..., site = ...)` ``, the fields in declared order. Of a single-positional constructor it is `Some has one positional field`. Where that field's declared type is a type variable or a tuple, the help writes the tuple, ``match a tuple, `Some(#(..., ...))` ``, with an `...` for each pattern written where the type is a variable, and for each element of the tuple where it is a tuple; elsewhere it is ``write `Meters(_)` to match any Meters``. Of a nullary constructor it is refused as `None()` is, `None takes no fields`. A constructor the pattern may not name is refused as it is in any pattern.
+Of a constructor with named fields such a pattern is refused as `Down(p)` is, `Down has named fields`, with the help ``write `Down(process = ..., reason = ..., site = ...)` ``, the fields in declared order. A `Down(_)` has in that help's place the help of a bare `Down`, ``write `Down()` to match any Down``.
+
+Of a single-positional constructor such a pattern is refused with `Some has one positional field`. Where that field's declared type is a type variable or a tuple, the help writes the tuple, ``match a tuple, `Some(#(..., ...))` ``, with an `...` for each pattern written where the type is a variable, and for each element of the tuple where it is a tuple; elsewhere it is ``write `Meters(_)` to match any Meters``. Of a nullary constructor it is refused as `None()` is, `None takes no fields`. A constructor the pattern may not name is refused as it is in any pattern.
 
 Each variable appears at most once in a pattern; equality is written in a guard. A pattern is *irrefutable* if it cannot fail: `_`, an identifier, a tuple of irrefutable patterns, a constructor pattern of a type with one constructor whose sub-patterns are irrefutable, or an irrefutable pattern with `as`. `let` and parameters require irrefutable patterns; `let Right(x) = e` is a type error.
 
@@ -1036,7 +1038,7 @@ When `n` restarts have happened within the last `t` milliseconds, the next fault
 
 A restarting function called where the runtime applies a function for another process, in a `wrap` the runtime applies as it delivers (§10) or in an adapted address's function on delivery (§6.5), faults with `Fault("restart in a function the runtime applies")`, which the process the function delivers to meets as it meets any fault there. A wait in such a function, a `Clock.sleep` (Appendix E.15), is the applying process's own, and a restart asked of the recipient reaches the recipient's next wait of its own.
 
-A child of a `Supervisor` (Appendix E.22) also runs `f()` again when its supervisor asks. It runs on until it next waits, in a `receive`, in `Clock.sleep`, for a call's answer, for a load's (Appendix E.28) or in `Test.reaches` or `Test.ends` (Appendix E.24), and there runs `f()` again; a process already waiting does so at once. It restarts as a fault restarts it (above). A restart asked for is not a fault: it counts against no limit, and no fault is reported. Where `f` itself runs a `restarting` function, the restart asked for runs `f()` again, not the inner one.
+A child of a `Supervisor` (Appendix E.22) also runs `f()` again when its supervisor asks. It runs on until it next waits, in a `receive`, in `Clock.sleep`, for a call's answer, for a load's (Appendix E.28) or in `Test.reaches` or `Test.ends` (Appendix E.24), and there runs `f()` again; a process already waiting does so at once. A wait for a peer's answer in `Peer.find`, `Peer.spawn` or `Peer.utilization` (Appendix E.27) is none of these: the child waits it out, to its answer or its time, and runs on to its next wait. A wait for `Peer.compute`'s answer is a wait for a call's answer. The child restarts as a fault restarts it (above). A restart asked for is not a fault: it counts against no limit, and no fault is reported. Where `f` itself runs a `restarting` function, the restart asked for runs `f()` again, not the inner one.
 
 ### 6.10 Code replacement
 
@@ -1143,7 +1145,7 @@ A type with no constructor (§3.5) matches no value: a foreign function whose re
 
 **Addresses and answers.** An address that foreign code gives, in a return, a reply, a message, or an argument it calls an Ernest function with, is *foreign* unless it names a process of the program. An address of the program's that foreign code gives back is the program's own at the type it crossed at, and foreign at any other. Given back on another node than the one where it crossed, it is foreign there. What is sent to it at another type, or on another node, is checked as a message foreign code sends. A type is the type an address crossed at where the two have one hash (Appendix H) once every type variable in each is written as the same variable.
 
-A process of the program's whose address foreign code was never given, one it names by its own `self()` in a `foreign fn` or by a `Process` it was given, is a bad value where foreign code gives it as an address, except as an `Address(m)` whose `m` is a type with no constructor (§3.5), through which no message passes. On another node than the process's such an address is taken for a foreign one, and that foreign code gives none there is its promise (§4.7). A `Process` foreign code gives that names a check's process (§10) is the process behind the check on the check's node, and the check's process on any other.
+A process of the program's whose address foreign code was never given, one it names by its own `self()` in a `foreign fn` or by a `Process` it was given, is a bad value where foreign code gives it as an address, except as an `Address(m)` whose `m` is a type with no constructor (§3.5), through which no message passes. On another node than the process's such an address is taken for a foreign one, and that foreign code gives none there is its promise (§4.7). A `Process` foreign code gives that names a check's process (§10) is read, where it crosses the boundary, on the check's node as naming the process behind the check, and on any other node as it stands. A message that foreign code delivers crosses no boundary (§4.7), and a `Process` in it that names a check's process names that one.
 
 A message sent to a foreign address, an answer given to a `Reply` foreign code gave, a foreign function's argument, and what a function that crossed returns to foreign code cross into foreign code: a message foreign code sends to an address in one is checked on delivery. That check lasts until the process the address names ends, or until the check's own process (§10) is ended, by foreign code or by a `kill` on the check's node, after which what foreign code sends to it, through an adapted address too, is sent to a process that has ended (§6.2). There is one for each distinct address that has crossed, at each type it crossed at, and an address that crosses again once its check has ended gains a new one.
 
@@ -1448,7 +1450,7 @@ TypeDecl    = "type" typename [ "(" typevar { "," typevar } ")" ]
 Constructor = conname [ "(" ( Type { "," Type } | Field { "," Field } ) ")" ] .
 Field       = ident ":" Type .
 AliasDecl   = "type" "alias" typename [ "(" typevar { "," typevar } ")" ] "=" Type .
-AbstractDecl  = "abstract" TypeDecl .
+AbstractDecl  = "abstract" ( TypeDecl | AliasDecl ) .
 
 FnDecl      = "fn" DeclName "(" [ Param { "," Param } ] ")" [ Return ] [ Requirement ] "=" Expr .
 Requirement = "needs" Need { "," Need } .
@@ -1529,6 +1531,8 @@ A constructor's fields are positional or named by whether `=` or `:` follows the
 A parenthesized list of types is an `FnType` when `->` follows its `)`, and otherwise a `ParenType` (§3). In a `ListedType`, a type variable followed by `=` is marked (§3). A `receiving` after a function type belongs to that type (§3), and a function type that ends in a `receiving` takes no second: a function's mailbox type after a result that is a function type is written after that type in parentheses, `(A) -> ((B) -> C receiving M) receiving N`, in a `Return` as in a type, `: ((A) -> B receiving M) receiving N`.
 
 In a `receive`, a `|` followed by `after` begins its `AfterClause`.
+
+At a module's top level, `type`, `abstract`, `foreign` or `export` straight after an expression begins a declaration only where it is the first token of its line. Anywhere else after an expression it is an identifier (§2.4), so `let y = f export` is refused as `f count` is, a name after an expression (§11.5). `fn` and `let`, which are no identifiers, begin a declaration wherever they stand.
 
 ## Appendix B. Examples
 
@@ -1617,7 +1621,7 @@ fn submitter(worker : Address(WorkerMsg)) : Unit = {
 
 Every technical term this report introduces, with a gloss and the section that defines it; the section is normative.
 
-- **abstract type** — a sum type whose constructors are visible only in the module that declares it, and which another module compares only where it derives `equality` or `compare`. §3.6, §3.10, §4.4.
+- **abstract type** — a sum type whose constructors are visible only in the module that declares it, and which another module compares only where it derives `equality` or `compare`, or through `Foreign.term`. §3.6, §3.10, §4.4.
 - **`adapted`** — `adapted(addr, f)` is the address `addr` seen through `f`. §6.5, §9.5.
 - **adapted address** — an address `adapted` makes, whose function turns what is sent to it into the target's message. §6.5.
 - **address** — `Address(m)`, a reference to a process that receives values of type `m`. §3.7, §6.5.

@@ -585,7 +585,7 @@ A data format, a protocol and a pattern language each belong to a library outsid
 
 The *prelude* holds the names every module may use without a module's name before them, such as `Some`, `Left`, `spawn` and `send` (report §9). In the shell, `:browse Prelude` lists its types whole with their constructors, its functions with their types, and each type's members; `:doc Optional` shows a type's declaration with its documentation. Two functions of the prelude stand under its type `Address`, `Address.call` and `Address.callForever` (§4.5), and `:browse Address` lists them too. A third, `Io.show`, stands under `Io`. The library's rules let a reader guess a name before looking it up (report Appendix E.0):
 
-- **One verb per operation on each kind of type.** `Map.get(m, k)` and `List.get(xs, 0)`. `remove` takes the key, `Map.remove(m, k)`, and `List.removeAt(xs, 0)` removes from a list by index. `size`, `isEmpty`, `contains`, `put`, `map`, `filter`, `fold`, `forEach`, `find`, `fromList` and `toList` stand wherever they apply. Where the container has an order, as a list has, `foldLeft` stands in place of `fold`. A kind has its own verb where its operation differs: the next step of an `Optional` or an `Either` is `andThen`, and the next step of a list is `flatMap`.
+- **One verb per operation on each kind of type.** `Map.get(m, k)` and `List.get(xs, 0)`. `remove` takes the key, `Map.remove(m, k)`, and `List.removeAt(xs, 0)` removes from a list by index. `size`, `isEmpty`, `contains`, `put`, `map`, `filter`, `fold`, `forEach`, `find`, `fromList` and `toList` stand on each container they apply to. An `Optional` and an `Either` are no containers: each has `map`, `andThen`, `withDefault` and `forEach`, and a `match` does the rest. Where the container has an order, as a list has, `foldLeft` stands in place of `fold`. A kind has its own verb where its operation differs: the next step of an `Optional` or an `Either` is `andThen`, and the next step of a list is `flatMap`.
 - **Subject first, callbacks last**, so the pipe works: `xs |> List.foldLeft(0, fn(acc, x) = acc + x)`.
 - **A conversion is named by the other type.** Where one type is built from the other, or the other encodes it, the module of the first type holds both directions: `String.fromList` and `String.toList`, `Bytes.toHex` and `Bytes.fromHex`. Any other conversion is a `toX` in the module of its argument: `String.toInt`, `Int.toString`.
 - **A partial operation returns `Optional`; one with a cause returns `Either`.** `List.get` and `String.toInt` return `Optional`, `Fs.read` returns `Either(Io.Error, Bytes)`. A program turns an `Io.Error` into text with `Io.errorText`, which gives `"not found"` for `Io.NotFound`. A program may instead write its own text for the cases it cares about, by a `match` over the constructors of `Io.Error`, and leave the rest to `Io.errorText`. `Io.Error` is no prelude type, so its constructors are written with the module's name, `Io.Timeout`, `Io.NotFound`, in a pattern as in an expression.
@@ -848,13 +848,7 @@ fn count(total : Int) : Unit receiving CounterMsg =
 
 A `Reply(Int)` is where an answer goes. The process that asks gets a reply from `Address.call`, which puts the reply in the request and waits for the answer (§4.5). The process that receives the request answers it with `answer(reply, total)`.
 
-**What receives.** A function whose type has `receiving M` involves the mailbox of the process it runs in, a mailbox of type `M`. It does one of four things. It takes a message in a `receive`. It answers the process's own address, an `Address(M)`, as `self` does. It asks for a message to be delivered into the mailbox, as `monitor` does. Or it calls a function that does one of these (report §6.1). A function that calls `self` and keeps the address to itself is the exception: it receives nothing where all three of the following hold (report §3.9):
-
-- Nothing fixes the address's message type.
-- No parameter of the function holds the address.
-- The function's result does not hold the address.
-
-`fn stop() = kill(Process.fromAddress(self()))` is such a function, a `() -> Unit`. Where something fixes the message type, the function receives: `fn ping() = send(self(), 5)` is a `() -> Unit receiving Int`, and `fn ping() : Unit = send(self(), 5)` is refused.
+**What receives.** A function whose type has `receiving M` involves the mailbox of the process it runs in, a mailbox of type `M`. It does one of four things. It takes a message in a `receive`. It answers the process's own address, an `Address(M)`, as `self` does. It asks for a message to be delivered into the mailbox, as `monitor` does. Or it calls a function that does one of these (report §6.1). A function that calls `self` and keeps the address to itself may receive nothing, and §5.5 says when.
 
 A `receive` moved into a helper therefore changes the type of each function that calls it, up to `main` or the function a `spawn` runs. To leave the callers' types as they were, a wait runs in a process of its own (§4.5).
 
@@ -1153,7 +1147,7 @@ However slow the consumer, no more than ten items wait in its mailbox. Where not
 
 **Fan-out.** A process that sends each message to many receivers, as a chat room sends each line to its members, is not paced by any of them. A call to each would pace it by the slowest, and one receiver that stalls would then hold up all the others. So each receiver gets a window of its own. The sender keeps the credit each receiver has left, and sends only to one that has some; each receiver grants more as it takes what it was sent.
 
-A receiver that writes each message on to a socket grants once its write has returned. Where a write, given behind earlier bytes, leaves the host holding 8192 bytes or more, the write returns once the host holds 4096 or fewer. When the kernel's buffer for sending is full, the write waits for the far end to read (§8.8), so a client that stops reading stops the grants. A receiver whose credit stays at nothing has stalled, and the sender skips it or drops it, as its protocol says. Either way, no more than the window of the stalled receiver waits in its mailbox. `Process.status` shows such a queue building too. A program paces its messages with its own protocol.
+A receiver that writes each message on to a socket grants once its write has returned. A client that stops reading makes that write wait (§8.8), and so stops the grants. A receiver whose credit stays at nothing has stalled, and the sender skips it or drops it, as its protocol says. Either way, no more than the window of the stalled receiver waits in its mailbox. `Process.status` shows such a queue building too. A program paces its messages with its own protocol.
 
 ### 4.6 Explicit code replacement
 
@@ -1523,6 +1517,14 @@ fn oneProcess(me : Address(CountMsg)) : Bool =
 
 `oneProcess(self())` is `true`, and `adapted(me, Counted) == adapted(me, Counted)` does not compile.
 
+**A `self` that receives nothing.** A function that answers the address of its own process receives (§4.1). A function that calls `self` and keeps the address to itself is the exception: it receives nothing where all three of the following hold (report §3.9):
+
+- Nothing fixes the address's message type.
+- No parameter of the function holds the address.
+- The function's result does not hold the address.
+
+`fn stop() = kill(Process.fromAddress(self()))` is such a function, a `() -> Unit`. Where something fixes the message type, the function receives: `fn ping() = send(self(), 5)` is a `() -> Unit receiving Int`, and `fn ping() : Unit = send(self(), 5)` is refused.
+
 **Addresses travel.** An address is a value: it goes in a message, a field or a list, as `Link(me)` does in [`examples/file_sync.ern`](../examples/file_sync.ern). An adapted address goes to another node too. Its function is applied on the node that made the address, and an address held elsewhere keeps nothing alive on that node (§8.2).
 
 **Where the function runs.** The function is applied on the node that made the adapted address. A `send` from that node applies the function in the sender and returns once the function has returned. Where the message comes from another node, the function is applied as the message arrives (report §6.5). The sender's messages keep their order through it. A wrap has no sender to run in, so the runtime applies it as it delivers the message. For an adapted address and a wrap alike, a fault in the function faults the process the message is for, not the sender, so keep the function to shaping the value:
@@ -1770,7 +1772,7 @@ the process of Faults.main:10 faulted: division by zero
 the worker spawned at Faults.main:10 faulted: division by zero
 ```
 
-`average` receives nothing and still faults. Whether or not a function receives, it can fault or run forever: `a / b` with `b = 0` faults although its type is `(Int, Int) -> Int`. `fault("...")` has every type and faults when it is reached. But a call known never to return, such as a call of `fault`, is refused as an argument (report §5.2). `receiving` says only that a function receives, not whether it can fault.
+`average` receives nothing and still faults. Whether or not a function receives, it can fault or run forever: `a / b` with `b = 0` faults although its type is `(Int, Int) -> Int`. `fault("...")` has every type and faults when it is reached. A function of your own that never returns has a type variable for its result, as `fault` has: `fn stop(text : String) : a = fault(text)`. But a call known never to return, such as a call of `fault`, is refused as an argument (report §5.2). `receiving` says only that a function receives, not whether it can fault.
 
 The first four lines are `ern run`'s own: it writes every fault to standard error as it happens, whatever the program does about it. A fault's line names the process by its spawn site, as a `Down`'s `site` does, and gives the cause.
 
@@ -2141,6 +2143,8 @@ An exported declaration's example is compiled in a module of its own at the root
 `Test.faults(run, cause)` tests that a call faults: `Test.Passed` where `run` faults with `cause`, and otherwise `Test.Failed` naming what came instead, `expected the fault division by zero, got a return`. `run` runs in a process of its own, whose fault neither `ern test`, `ern run` nor the shell reports, since the test's answer carries it (report Appendix E.24).
 
 A test that asks a server what it did with a `Down` waits for the `Down` first. The `Down` has no order with the test's own request (§5.2), so the server may answer before it has seen the death. The test kills the worker, waits with `Test.ends(worker, 1000)`, and then asks, `Address.call(server, Count, 1000)`. Once `ends` answers `Test.Passed`, the worker has ended and each `Down` of its end has been placed, so the server has its `Down` before the request (report Appendix E.24). The milliseconds only bound the wait.
+
+A test that asks what a process does once it waits uses `Test.reaches`. `Test.reaches([worker], check, 1000)` gives `check` the status of `worker`, as `Process.status` reads it (§5.2), at the call and each time the worker stops running. It answers `Test.Passed` once `check` answers `true`, so the test waits until the worker waits in its `receive`, and sleeps for no fixed time (report Appendix E.24).
 
 A test of what a function prints captures it. `Test.capture(run)` runs `run` and answers `#(value, Captured(stdout, stderr))`: the value of `run`, and what the test's process and every process it has started wrote while `run` ran. `stdout` and `stderr` are each `Bytes`, and none of the output reaches the terminal (report Appendix E.24).
 

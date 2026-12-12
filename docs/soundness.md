@@ -158,7 +158,7 @@ In a process of the program's of mailbox type `M`, and in a wrap or an adapted a
 Every configuration a program reaches keeps these.
 
 - **I1, processes.** For each process `a` with mailbox type `M`: its expression has type `Unit` at mailbox type `M`, none or `M`, and each value in its mailbox has type `M`. The entry process before `main` runs is the one exception, which 6.4 covers.
-- **I2, addresses.** Each address of `a` has the type `Address(M)` for the mailbox type `M` of `a`. Each `adapted(b, f)` has the type `Address(τ)` with `f : (τ) -> M′` receiving nothing and `M′` the mailbox type of the process `b` reaches.
+- **I2, addresses.** Each address of `a` has the type `Address(M)` for the mailbox type `M` of `a`, or `Address(m)` for an `m` with no constructor, which no `send` reaches (§8.4). Each `adapted(b, f)` has the type `Address(τ)` with `f : (τ) -> M′` receiving nothing and `M′` the mailbox type of the process `b` reaches.
 - **I3, replies.** Each reply `r` that is not yet answered has the type `Reply(τ)` of the call that made it, wherever it occurs and however many times, and the process that waits for it, while one does, will take `Optional(τ)`, or `τ` for `Address.callForever`. The runtime's record of the call holds `r` only to end the call, and answers nothing.
 
 Claims 1 and 2 follow from I1 with the rules of section 3, claim 3 from the shape of the call and receive rules, and claim 4 from I3.

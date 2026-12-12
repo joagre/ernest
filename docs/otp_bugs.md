@@ -18,6 +18,7 @@ Since 2026-11-30 the reports go to OTP one a month, so that no burst of them wea
 | 2027-07-28 | 39, an fd port on a descriptor it cannot read |
 | 2027-08-28 | 40, a send a busy distribution port held is not traced |
 | 2027-09-28 | 41, `erl_tar:extract/2` in memory after a directory named from `/` |
+| 2027-10-28 | 42, `file:write_file_info/2` writes what it was not given |
 
 ## 1. `erl_child_setup` prints a line when the emulator ends while a port starts
 
@@ -2510,3 +2511,32 @@ Both answer `{ok, ["d/a.txt"]}`: the directory member is left out, as one whose 
 **Affected versions**
 
 OTP 29.1.3, stdlib 8.1.2, on Linux x86_64.
+
+## 42. `file:change_mode/2` sets a file's times, and a write of its times alone clears its setuid bit
+
+Not filed. Found on 2026-12-12 by the release review before 0.14.0, in `ern install`, which wrote every installed package's manual pages again, and reproduced with OTP alone the same day. Ernest meets it in `Fs.setMode`, whose section states the times (Appendix E.17), in `Fs.setModified`, and where a job gives a file its mode, which it now does only where the mode differs (`ern_installation:given_mode/3`).
+
+**Title:** file:write_file_info/2 sets atime and mtime when given a mode alone, and clears setuid when given times alone
+
+**Describe the bug**
+
+`file:write_file_info/2` documents that it writes the fields of the record that are specified. `prim_file:write_file_info_1/3` fills an unset `atime` with the current local time and `mtime` from `atime`, and always calls `set_owner`, `set_permissions` and `set_time`. So `file:change_mode/2`, which gives the mode alone, sets both times to the current second, where the operating system's `chmod` leaves them. And a call that gives `atime` and `mtime` alone changes the owner to itself, `chown(path, -1, -1)`, which on Linux clears the setuid bit of a regular file.
+
+**To Reproduce**
+
+```sh
+cd "$(mktemp -d)" && echo a > f && touch -d '2026-01-02 03:04:05' f && stat -c '%y %a' f
+erl -noshell -eval 'ok = file:change_mode("f", 8#600), halt().' && stat -c '%y %a' f
+chmod 4755 f && stat -c '%a' f
+erl -noshell -eval '{ok, I} = file:read_file_info("f", [raw, {time, posix}]), ok = file:write_file_info("f", {file_info, undefined, undefined, undefined, element(5, I), element(6, I), undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined}, [raw, {time, posix}]), halt().' && stat -c '%a' f
+```
+
+The second line prints the current second where the first printed `2026-01-02 03:04:05`, and the last prints `755` where the line before printed `4755`.
+
+**Expected behavior**
+
+A field left `undefined` is not written: `change_mode/2` leaves the times as they were, and a write of the times leaves the owner and the mode.
+
+**Affected versions**
+
+OTP 29.1.3, kernel and erts as that release has them, on Linux x86_64.
