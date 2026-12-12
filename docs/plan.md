@@ -153,16 +153,11 @@ Spin* and *Every Busy Loop Taken Up*).
 - **266. Plain English where a first reader reads**, built (the log's *Plain English Where a
   First Reader Reads, Built*).
 
-- **257. The largest modules read for where they divide** (the log's *Three More Items of
-  Milestone 0.14.0*). `ern_typecheck.erl` is 10,709 lines, `ern_rt.erl` 7,352,
-  `ern_shell.erl` 6,321, `ern_emitter.erl` 3,914 and `ern_build.erl` 3,418, and two test
-  modules are over 13,000. The item opens with a reading of each for the concepts it holds
-  and the calls between them, `make sizes` beside it, and builds nothing before the
-  decision.
-
-  To decide with the user, with the session's recommendation once they are read: which
-  modules are split and along which lines, and which stay whole. A split is taken only
-  where each part is read without the other.
+- **257. The largest modules read for where they divide**, decided (the log's *The Largest
+  Modules Read, Decided*). Two parts move, each an agent's build: `ern_build`'s rules for
+  every job to `ern_job` in `src/toolchain/builder/`, with three of the checker's headings
+  retitled, and then `ern_rt`'s clock, standard input and standard output and error to
+  `ern_clock`, `ern_stdin` and `ern_streams`. Every other module stays whole.
 
 - **254. The report in files by concept** (the log's *The Report in Files by Concept*).
   `report/toolchain.md`, 46,000 words, holds three things: what the runtime is and how nodes
