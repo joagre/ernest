@@ -172,10 +172,10 @@ Spin* and *Every Busy Loop Taken Up*).
   with what the meaning checks found, and `writing.md` took three rules from it (the log's
   *The Writing Rules From the Rewrite, Decided*).
 
-  To decide with the user, with the session's recommendation, in this order: whether the
-  module pages, the `///` blocks of the standard library and the libraries, are read the
-  same way, and whether `make sentences` and its test reach them (the log's *The Module
-  Pages Join Item 266's Decision*); then whether the report is.
+  The module pages, the `///` blocks of the standard library and the libraries, are read the
+  same way in four parts, and `make sentences` and its test reach them once the last part is
+  in (the log's *The Module Pages Read Within Item 266, Decided*). Then the user decides,
+  with the session's recommendation, whether the report is read the same way.
 
 - **257. The largest modules read for where they divide** (the log's *Three More Items of
   Milestone 0.14.0*). `ern_typecheck.erl` is 10,709 lines, `ern_rt.erl` 7,352,
