@@ -1,25 +1,27 @@
-/// A node's code after its start: a compiled module loaded by the program, a
-/// module's definitions by their hashes, and the processes running a function.
+/// The code of a node after the node starts: a compiled module loaded by the
+/// program, a module's definitions by their hashes, and the processes running
+/// a function.
 ///
-/// A program uses it to move what runs to new code without a restart. It loads
-/// a module built after the node started, and sends each process that runs an
-/// old function the message by which the process replaces its own code (report
-/// §6.10). Code that a peer lacks crosses with a spawn, and needs no load.
+/// A program uses it to move what runs to new code without a restart. The
+/// program loads a module built after the node started. To each process that
+/// runs an old function, the program sends the message on which the process
+/// replaces its own code (report §6.10). Code that a peer lacks crosses with a
+/// spawn, and needs no load.
 ///
-/// A unit a load makes is held for the node's life, as every unit is, and adds
-/// to the host's counts of module names, export entries, function entries and
-/// atoms, which never fall while the node runs (report §11.2).
+/// A unit that a load makes is held for the node's life, as every unit is. It
+/// adds to the host's counts of module names, export entries, function entries
+/// and atoms, which never fall while the node runs (report §11.2).
 ///
 /// `running` is called where it is named, as `Peer.spawn` is, with the name of
-/// a top-level `fn` whose result type is `Unit` or a type variable, and
-/// answers the processes that run that function at the moment of the call
-/// (report §3.11).
+/// a top-level `fn` whose result type is `Unit` or a type variable. It answers
+/// the processes that run that function at the moment of the call (report
+/// §3.11).
 ///
 /// ## Examples
 ///
-/// Every process that runs `count` sent the message by which it moves to
-/// `countTwice`, which counts each `Inc` twice, its total kept; here no process
-/// runs `count`, and none is sent one:
+/// Every process that runs `count` is sent the message on which it moves to
+/// `countTwice` and keeps its total. `countTwice` counts each `Inc` twice. Here
+/// no process runs `count`, and no process is sent the message:
 ///
 /// ```ernest
 /// type CounterMsg =
@@ -62,37 +64,40 @@
 /// Loads the compiled module at `path`, with the modules it uses, evaluates the
 /// top-level bindings among them that have no value on this node, and answers
 /// `Right(Unit)`. The modules it uses are found by their namespaces under the
-/// module's own root and then on the load path, as `ern run` finds a program's
-/// (report §11.2), and each definition is verified against its hash. A module
-/// the node holds with the same code is the node's own; one it holds with other
-/// code, another build's, is loaded beside it, and a process that runs the other
-/// goes on running it.
+/// module's own root and then on the load path, as `ern run` finds the modules
+/// of a program (report §11.2). Each definition is verified against its hash.
+/// Where the node already holds a module with the same code, the node keeps the
+/// module it holds. Where the node holds the module with other code, another
+/// build's, the module is loaded beside the one held, and a process that runs
+/// the one held goes on running it.
 ///
-/// The bindings are evaluated in the order `ern run` evaluates a program's
-/// before `main`, each in a body of mailbox type `Never` (report §8.5), in a
-/// process of the runtime's own, the load's evaluator, while the calling process
-/// waits. The evaluator lives on while it owns what a binding opened: a
-/// listener, a socket, a running program, a table or a proxy. It lives until
-/// each process it owns has ended, a program once it has exited and a socket
-/// once its connection has closed, and until the program's end where it owns a
-/// table (report Appendix E.28).
+/// The bindings are evaluated in the order `ern run` evaluates the bindings of a
+/// program before `main`, each in a body of mailbox type `Never` (report §8.5).
+/// They are evaluated in a process of the runtime's own, the load's evaluator,
+/// while the calling process waits. The evaluator lives on while it owns what a
+/// binding opened: a listener, a socket, a running program, a table or a proxy.
+/// It lives until each process it owns has ended: a running program once it has
+/// exited, and a socket once its connection has closed. Where it owns a table,
+/// it lives until the program ends (report Appendix E.28).
 ///
 /// A file that is no `.erc` of this `ern`, such as one whose code the host will
-/// not load, answers `Left(Invalid)`. So do a file compiled against another
-/// interface than the node holds, a module of a cycle through the load path
-/// (report §4.1), a directory, and a file at a module's path that holds another
+/// not load, answers `Left(Invalid)`. A file compiled against another interface
+/// than the node holds answers `Left(Invalid)` too, and so does a module of a
+/// cycle through the load path (report §4.1). A directory answers
+/// `Left(Invalid)`, and so does a file at a module's path that holds another
 /// module. A path with no file, and a module the load path lacks, answer
 /// `Left(NotFound)`. A path that names a named pipe, a device or a socket
 /// answers `Left(NotAFile)`, and is not opened. A file the host cannot read
 /// answers the host's error, such as `Left(Denied)`.
 ///
-/// A binding that faults answers `Left(Other(text))`, `text` the fault as
-/// `ern run` reports it, `Init.bad:3 faulted: division by zero`: nothing is
-/// loaded, every process the evaluation started is killed, and the evaluator
-/// ends. So does a load the node cannot make, `text` its reason. A load that
+/// Where a binding faults, the load answers `Left(Other(text))`, and `text` is
+/// the fault as `ern run` reports it, such as
+/// `Init.bad:3 faulted: division by zero`. Nothing is loaded, every process the
+/// evaluation started is killed, and the evaluator ends. A load the node cannot
+/// make answers `Left(Other(text))` too, and `text` is the reason. A load that
 /// would pass one of the host's limits on what it loads ends the node (report
 /// §11.2). A deadlock while the evaluator waits faults the evaluator and not the
-/// caller, and refuses the load so (report §8.6).
+/// caller, and so refuses the load (report §8.6).
 ///
 /// ### Examples
 ///
@@ -106,11 +111,11 @@ export foreign fn load(path : Path) : Either(Io.Error, Unit) =
 /// The definitions the compiled module at `path` holds, each as its qualified
 /// name and its hash, the digest in lowercase hexadecimal, in the order the
 /// module declares them. A foreign declaration has no hash and is left out. A
-/// file that is no `.erc` of this `ern` answers `Left(Invalid)`, a path that
-/// names no file `Left(NotFound)`, and one that names a named pipe, a device or
-/// a socket, which is not opened, `Left(NotAFile)`. A file whose code alone the
-/// host will not load answers its definitions all the same, which its forms
-/// give.
+/// file that is no `.erc` of this `ern` answers `Left(Invalid)`. A path that
+/// names no file answers `Left(NotFound)`. A path that names a named pipe, a
+/// device or a socket answers `Left(NotAFile)`, and is not opened. Where the
+/// host will not load the code of a file, and nothing else is wrong with the
+/// file, the file still answers its definitions, which its forms give.
 ///
 /// ### Examples
 ///
@@ -122,21 +127,22 @@ export foreign fn hashes(path : Path) : Either(Io.Error, List(#(String, String))
     "ern_code:hashes/1"
 
 /// The addresses, in unspecified order, of the processes on this node whose
-/// stack holds a frame of `f`, or of an earlier definition of its name whose
-/// mailbox type is `f`'s, at the moment of the call. A frame on any version of
-/// its module the node holds counts. `f` is the name of a top-level `fn` of any
-/// arity whose result type is `Unit` or a type variable that stands nowhere
-/// else in its type; where it receives, `receiving m`, `m` holds no type
-/// variable, and every process listed has the mailbox type `m`.
-/// For one that receives nothing, and for one that is process-only, whose
-/// `receive` fixes no type (report §3.9), `m` is `Never`. A process spawned
-/// from a lambda written in `f` runs that lambda, and is not listed.
+/// stack holds a frame of `f` at the moment of the call. A frame of an earlier
+/// definition of the name of `f` counts too, where that definition has the
+/// mailbox type of `f`. A frame counts on any version of its module that the
+/// node holds. `f` is the name of a top-level `fn` of any arity whose result
+/// type is `Unit` or a type variable that stands nowhere else in its type.
+/// Where `f` receives, `receiving m`, `m` holds no type variable, and every
+/// process listed has the mailbox type `m`. For an `f` that receives nothing,
+/// and for an `f` that is process-only, whose `receive` fixes no type (report
+/// §3.9), `m` is `Never`. A process spawned from a lambda written in `f` runs
+/// that lambda, and is not listed.
 ///
 /// The list is a snapshot: a process may have left `f`, or ended, by the time
-/// it is sent to. The host keeps at most the innermost 64 frames of a stack,
-/// and keeps consecutive frames that return to one call as one, so a process
-/// whose such frame lies beneath the 64 kept is not listed.
-/// `running` is called where it is named, and is no value (report §3.11).
+/// it is sent to. The host keeps consecutive frames that return to one call
+/// as one frame. It keeps at most the innermost 64 frames of a stack, so a
+/// process whose frame that counts lies beneath those 64 is not listed.
+/// `running` is called where it is named, and is not a value (report §3.11).
 ///
 /// ### Examples
 ///

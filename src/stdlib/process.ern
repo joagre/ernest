@@ -1,21 +1,22 @@
 /// Processes as values: telling them apart, and seeing what the runtime runs.
 ///
-/// A `Process` is the identity of a process. It has equality, so it keys a
-/// `Map` and is an element of a `Set`, and it has no order. Nothing can be sent
-/// to it: an address is what a process is reached by, and a `Process` only says
-/// which one. `current` gives the running process, `fromAddress` the process
-/// behind an address, `fromReply` the caller waiting on a reply, `monitor`
-/// watches one, and `kill` ends one.
+/// A `Process` is the identity of a process. It has equality, so it can be a
+/// key of a `Map` and an element of a `Set`. It has no order. Nothing can be
+/// sent to a `Process`: a process is reached by an address, and a `Process`
+/// only says which process is meant. `current` gives the running process,
+/// `fromAddress` the process behind an address, and `fromReply` the caller
+/// waiting on a reply. `monitor` watches a process, and `kill` ends a process.
 ///
 /// `status`, `live`, `owned` and `subscribeFaults` show what runs, for a
-/// program that watches itself. What they say of a live process is a snapshot,
-/// which may have changed by the time it is read, and the runtime keeps nothing
-/// of a process that has ended.
+/// program that watches itself. What they say of a live process is a snapshot:
+/// the process may have changed by the time the snapshot is read. The runtime
+/// keeps nothing of a process that has ended.
 ///
-/// `run` runs a function in a process of its own and answers its value or how
-/// the process ended, for a worker whose end the caller reads as data: a fault
-/// in it ends the worker and not the caller. `runEach` runs a function on each
-/// element of a list so, all at once, and answers once every one has ended.
+/// `run` runs a function in a process of its own and answers the function's
+/// value or how the process ended. It is for a worker whose end the caller
+/// reads as data: a fault in the worker ends the worker and not the caller.
+/// `runEach` runs a function on each element of a list, each in a process of
+/// its own and all at once, and answers once every process has ended.
 ///
 /// ## Examples
 ///
@@ -28,24 +29,28 @@
 ///
 /// ## See also
 ///
-/// `monitor` for learning how a process one holds ended, `Io.debug`, which
-/// prints a process by the number the runtime gives it.
+/// `monitor`, for learning how a process the program holds ended, and
+/// `Io.debug`, which prints a process by the number the runtime gives it.
 ///
 /// since 0.1.0
 
-/// What the runtime knows of a live process: where it was spawned, as `Down`'s
-/// site names it, how many messages wait in its mailbox, what it is doing, and
-/// the bytes it holds.
+/// What the runtime knows of a live process: its spawn site, as a `Down` names
+/// it, how many messages wait in its mailbox, what it is doing, and the bytes
+/// it holds.
 ///
 /// `memory` is what the host counts for the process: its stack, its heap, its
-/// mailbox and each binary it references, whole, however small the part it
-/// uses. A binary is counted for each reference and in each process that holds
-/// one, so the memories of a node's processes can add up to more than the node
-/// holds. A process that waits still counts what it dropped (report §10). A
-/// binary that code holds, a constant's or one bound in a shell, is not
-/// counted. The memory of a socket or of a running program counts the process
-/// that does its writes too, and a socket's does not count the host's processes
-/// of a connection over TLS.
+/// mailbox and each binary it references. Each binary is counted whole, however
+/// small the part the process uses, but a binary of a message waiting in the
+/// mailbox may be left out until the message is taken. A binary is counted for
+/// each reference and in each process that holds a reference, so the memories
+/// of the processes of a node can add up to more than the node holds. For a
+/// process that waits, the host still counts what the process dropped (report
+/// §10). A binary that code holds, the binary of a constant or a binary bound
+/// in a shell, is not counted.
+///
+/// The memory of a socket or of a running program also counts the process that
+/// does its writes. The memory of a socket does not count the processes the
+/// host runs for a connection over TLS.
 ///
 /// ### Examples
 ///
@@ -58,28 +63,32 @@
 export type Status = Status(site : String, queued : Int, activity : Activity, memory : Int)
 
 /// What a live process is doing: running, waiting in a `receive` or in
-/// `Clock.sleep`, held by the host, or waiting for the answer of a call, of a
-/// load's evaluator, of a peer or, as it restarts, of its watchers, or in a
-/// wait of `Test`'s.
+/// `Clock.sleep`, held by the host, waiting for an answer, or in a wait of
+/// `Test`. The answer waited for is the answer of a call, of the evaluator of
+/// a load, of a peer, or of the watchers of the process as it restarts.
 ///
 /// A process that waits for an answer is `Calling`. `callee` is the process
-/// behind the address called, as `fromAddress` gives it, and `None` for a
-/// system process, a load's evaluator, a peer's answer and a restart's wait.
-/// `limited` says whether a time ends the wait: `true` for `Address.call`, a
-/// wait on a peer, each request of the library's that takes a time, such as
-/// `Tcp.read`, and a restart's wait. It is `false` for `Address.callForever`,
-/// `Process.run`, `Process.runEach`, a load, and a request that takes none,
-/// such as `Io.readLine`. `since` is the moment the call was made, or the wait
-/// for a load's evaluator, a peer's answer or a restart's watchers began, as
-/// `Clock.monotonic` counts it. A process that waits in `Test.reaches` or
-/// `Test.ends` is `Calling`, with no `callee`, `limited` `true`, and `since`
-/// the moment of its call.
+/// behind the address called, as `fromAddress` gives it. It is `None` for a
+/// system process, the evaluator of a load, the answer of a peer and the wait
+/// of a restart.
 ///
-/// A process that waits is `Running` while the host works in it. The host works
-/// in every process of a node for a moment when code is let go there.
+/// `limited` says whether a time ends the wait. It is `true` for
+/// `Address.call`, a wait on a peer, each request of the library that takes a
+/// time, such as `Tcp.read`, and the wait of a restart. Yet no time ends the
+/// wait of a restart for a wrap that does not finish. It is `false` for
+/// `Address.callForever`, `Process.run`, `Process.runEach`, a load, and a
+/// request that takes none, such as `Io.readLine`. `since` is the moment the
+/// call was made, or the moment the wait began for the evaluator of a load, the
+/// answer of a peer or the watchers of a restart, as `Clock.monotonic` counts
+/// it. A process that waits in `Test.reaches` or `Test.ends` is `Calling`: its
+/// `callee` is `None`, its `limited` is `true`, and its `since` is the moment
+/// of its call.
+///
+/// A process that waits is `Running` while the host works in it. When code is
+/// let go on a node, the host works in every process of that node for a moment.
 ///
 /// A process is `Suspended` while the host holds it, in a `send` to another
-/// node or in a call or a wait on a peer that waits as a `send` waits (report
+/// node or where a call or a wait on a peer waits as a `send` waits (report
 /// §8.7). It is `Suspended` too while the runtime carries out a `kill` of it. A
 /// process the host holds is `Suspended` whatever it waited for.
 ///
@@ -95,29 +104,31 @@ export type Activity =
   | Calling(callee : Optional(Process), limited : Bool, since : Int)
   | Suspended
 
-/// A fault of a process the runtime started: the process, its spawn site, the
-/// cause, whether it restarts, its trace, the peer that spawned it, the callee
-/// the cause names, the peer the cause came from, and its time.
+/// A fault of a process the runtime started. The report gives the process, its
+/// spawn site, the cause, whether it restarts, its trace, the peer that
+/// spawned it, the callee the cause names, the peer the cause came from, and
+/// the time.
 ///
 /// `spawnedBy` is the name of the peer whose spawn started the process, as the
-/// configuration lists it (report §8.7), and `None` where no peer's spawn
-/// started it or the configuration no longer lists that peer. `callee` names
-/// the process's callee by its spawn site (report §6.9): `Faulted` where a call
-/// carried the callee's fault to the process, and `Ended` where the cause says
-/// how the callee ended, `callee was killed`. It is `None` where neither holds,
-/// and where the callee has no site, such as a process of another node. `peer`
-/// is the name of the peer whose fault a compute, or a call of a callee on that
-/// peer, carried to the process, and `None` where neither carried one. `time`
-/// is the moment the fault was met, in milliseconds since the epoch, as
-/// `Clock.now` counts them.
+/// configuration lists it (report §8.7). It is `None` where no peer's spawn
+/// started the process or the configuration no longer lists that peer. `callee`
+/// names the callee of the process by its spawn site (report §6.9). It is
+/// `Faulted` where a call carried the fault of the callee to the process, and
+/// `Ended` where the cause says how the callee ended, such as `callee was
+/// killed`. It is `None` where neither holds, and where the callee has no site,
+/// such as a process of another node. `peer` is the name of the peer whose
+/// fault reached the process, carried by a compute or by a call of a callee on
+/// that peer. It is `None` otherwise. `time` is the moment the fault was met,
+/// in milliseconds since the epoch, as `Clock.now` counts them.
 ///
 /// The trace is the host's stack where the fault was met, the innermost frame
-/// first, a frame a line and a run of identical lines one line, cut to its
-/// innermost twelve lines. A trace so cut ends with a line that counts the
-/// frames it leaves out, `... 6 more frames` (report Appendix E.21). A frame of
-/// Ernest code is written as a spawn site is, the top-level declaration the
-/// code is written in and the frame's line, `Main.worker:3`. The trace is empty
-/// for a process the host ended, which met no fault of its own.
+/// first. Each frame takes a line, a run of identical lines takes one line, and
+/// the trace is cut to its innermost twelve lines. A trace cut to twelve lines
+/// ends with a line that counts the frames it leaves out, `... 6 more frames`
+/// (report Appendix E.21). A frame of Ernest code is written as a spawn site
+/// is: the top-level declaration the code is written in and the line of the
+/// frame, as in `Main.worker:3`. The trace is empty for a process the host
+/// ended, which met no fault of its own.
 ///
 /// ### Examples
 ///
@@ -144,10 +155,10 @@ export type FaultReport =
                 peer : Optional(String),
                 time : Int)
 
-/// The callee a fault's report names, by its spawn site: the one whose fault a
-/// call carried to the caller (report §6.6), or the one whose end the cause
-/// describes, `callee was killed`. The `callee` of a `FaultReport` is `None`
-/// for `callee had ended`.
+/// The callee that the report of a fault names, by its spawn site. Either a
+/// call carried the fault of the callee to the caller (report §6.6), or the
+/// cause says how the callee ended, such as `callee was killed`. The `callee`
+/// of a `FaultReport` is `None` for `callee had ended`.
 ///
 /// ### Examples
 ///
@@ -198,13 +209,14 @@ export foreign fn fromAddress(address : Address(m)) : Process =
     "ern_rt:process_of/1"
 
 /// The caller waiting on `reply`, as a `Process`: the callee may watch it with
-/// `monitor`, or compare it with another. It gives no address, so nothing is
-/// sent through it; the answer goes through the reply alone.
+/// `monitor`, or compare it with another. `fromReply` gives no address, so
+/// nothing is sent through the `Process` it gives; the answer goes through the
+/// reply alone.
 ///
 /// ### Examples
 ///
-/// The callee answers the caller's process, and the caller is told it is
-/// itself:
+/// The callee answers with the caller's process, and the caller is told
+/// that the process is its own:
 ///
 /// ```ernest
 /// {
@@ -220,10 +232,13 @@ export foreign fn fromAddress(address : Address(m)) : Process =
 export foreign fn fromReply(reply : Reply(a)) : Process =
     "ern_rt:reply_process/1"
 
-/// The running process, for a function that needs its identity and not its
-/// mailbox; `self` gives its address. It is the process `fromAddress(self())`
-/// gives. In a wrap the runtime applies, a monitor's, an alarm's or a
-/// subscription's, it is the process the wrap delivers to.
+/// The running process, for a function that needs the identity of the process
+/// and not its mailbox. `self` gives the address of the running process.
+/// `current()` is the process `fromAddress(self())` gives, but in an adapted
+/// address's function that a check applies for a target on another node, where
+/// it is the check's process. In a wrap the runtime applies, the wrap of a
+/// monitor, of an alarm or of a subscription, `current()` is the process the
+/// wrap delivers to.
 ///
 /// ### Examples
 ///
@@ -252,9 +267,9 @@ export foreign fn status(process : Process) : Optional(Status) =
 
 /// The processes the runtime started that have not ended, in unspecified order:
 /// those the program spawned, and each listener, socket, running program or
-/// open file a system module opened. The runtime's own processes and its
-/// system processes are left out, and in a shell and on a node a shell is
-/// attached to, each session's own processes (report §11.2).
+/// open file a system module opened. The runtime's own processes and its system
+/// processes are left out. In a shell, and on a node a shell is attached to,
+/// each session's own processes are left out too (report §11.2).
 ///
 /// ### Examples
 ///
@@ -266,8 +281,8 @@ export foreign fn live() : List(Process) =
     "ern_rt:processes/0"
 
 /// The name of the peer the process is on, as the configuration lists it, or
-/// `None` for a process of this node and for one of a node the configuration
-/// does not list.
+/// `None` for a process of this node and for a process of a node the
+/// configuration does not list.
 ///
 /// ### Examples
 ///
@@ -280,14 +295,15 @@ export foreign fn live() : List(Process) =
 export foreign fn peer(process : Process) : Optional(String) =
     "ern_peer:peer_of/1"
 
-/// The processes that end with the process, in unspecified order: each
-/// listener, socket, running program and open file it owns, and each process
-/// started to end with it, such as a proxy's (report Appendix G.7). Their
-/// sites, which `status` gives, tell them apart: `Tcp.listen` or
-/// `Tcp.listenTls` for a listener, `Tcp.accept`, `Tcp.acceptForever`,
-/// `Tcp.connect` or `Tcp.connectTls` for a socket, `Os.start` or
-/// `Os.startTerminal` for a running program, `Fs.open` for an open file. None
-/// once the process has ended, and for a process on another node.
+/// The processes that end with the process, in unspecified order. They are
+/// each listener, socket, running program and open file the process owns, and
+/// each process started to end with it, such as the process of a proxy
+/// (report Appendix G.7). Their sites, which `status` gives, tell them apart:
+/// `Tcp.listen` or `Tcp.listenTls` for a listener, `Tcp.accept`,
+/// `Tcp.acceptForever`, `Tcp.connect` or `Tcp.connectTls` for a socket,
+/// `Os.start` or `Os.startTerminal` for a running program, `Fs.open` for an
+/// open file. The list is empty once the process has ended, and for a process
+/// on another node.
 ///
 /// ### Examples
 ///
@@ -301,11 +317,12 @@ export foreign fn owned(process : Process) : List(Process) =
     "ern_rt:owned/1"
 
 /// Puts `wrap(report)` in the caller's mailbox for every fault of every process
-/// the runtime started, from now on, but those of the system processes, of the
-/// runtime's own, of each session's own and of those `Test.faults` started. A
-/// process holds one subscription: a second call replaces the first, and its
-/// `wrap` is used from then on. A subscription ends when its process dies or
-/// restarts, and keeps no deadlock from being found (report §8.6).
+/// the runtime started, from now on. The faults of the system processes, of the
+/// runtime's own processes, of each session's own processes and of the
+/// processes `Test.faults` started are left out. A process holds one
+/// subscription: a second call replaces the first, and its `wrap` is used from
+/// then on. A subscription ends when its process dies or restarts. It does not
+/// keep a deadlock from being found (report §8.6).
 ///
 /// ### Examples
 ///
@@ -322,21 +339,24 @@ foreign fn subscribe(address : Address(FaultReport)) : Unit =
     "ern_rt:faults/1"
 
 /// Runs `f()` in a process of its own and answers `Right` of the value `f`
-/// returned, or `Left` of the reason the process ended with otherwise. The
-/// reason is `Fault(cause)` where `f` faulted, or where a fault stood in its
-/// mailbox as `f` returned, its value dropped, and `Killed` where a `kill`
-/// ended it.
+/// returned, or otherwise `Left` of the reason the process ended with. The
+/// reason is `Fault(cause)` where `f` faulted. It is `Fault(cause)` too
+/// where a fault stood in the mailbox of the process as `f` returned, and
+/// the value `f` returned is dropped. The reason is `Killed` where a `kill`
+/// ended the process.
 ///
 /// The caller waits for the process's end however long it takes, as a direct
-/// call of `f` would, and receives nothing. The process's site is where `run`
-/// is written, as a spawn's is, and it owns what `f` opens, which its end
-/// closes. Where the caller ends or restarts first, the process is killed,
-/// though `owned` does not list it among the caller's; a process `f` spawns
-/// lives on after it.
+/// call of `f` would, and receives nothing. The site of the process is where
+/// `run` is written, as the site of a spawn is where the spawn is written.
+/// The process owns what `f` opens, and the end of the process closes it.
+/// Where the caller ends or restarts first, the process is killed, though
+/// `owned` does not list it for the caller. A process that `f` spawns lives
+/// on after the process `run` started.
 ///
 /// A fault in `f` is the process's own and is reported as any fault is; the
 /// caller reads it in the answer. `run` runs `f` on the caller's node with no
-/// time, and answers a fault where `Peer.compute` faults the caller.
+/// time. Where `Peer.compute` faults the caller, `run` answers the fault
+/// instead.
 ///
 /// ### Examples
 ///
@@ -395,14 +415,14 @@ fn judged(reply : Reply(Either(Reason, a)), running : Address(m)) : Unit receivi
     }
 
 /// Runs `f(x)` for each element `x` of `xs`, each in a process of its own,
-/// all at once and in no order. Once every one has ended, it answers what each
-/// ended with, as `run` answers it, in the order of `xs`.
-/// `runEach([], f)` answers `[]` and starts no process.
+/// all at once and in no order. Once every process has ended, `runEach`
+/// answers what each process ended with, in the form `run` answers, in the
+/// order of `xs`. `runEach([], f)` answers `[]` and starts no process.
 ///
 /// The caller waits for every end however long it takes, as direct calls of
-/// `f` would, and receives nothing. Each process is as `run`'s: its site is
-/// where `runEach` is written, it owns what its `f` opens, and it is killed
-/// where the caller ends or restarts first.
+/// `f` would, and receives nothing. Each process is like the process `run`
+/// starts: its site is where `runEach` is written, it owns what its call of
+/// `f` opens, and it is killed where the caller ends or restarts first.
 ///
 /// ### Examples
 ///

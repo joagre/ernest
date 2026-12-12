@@ -1,35 +1,37 @@
 /// A group of processes, restarted together when one of them faults.
 ///
 /// Use it where processes depend on one another, so that a fault in one must
-/// restart others too, or where independent processes should share one restart
-/// limit and stop together, such as one child per connection. A single process
-/// that restarts alone is `restarting`'s work. Spawn `group(strategy, limit)`
-/// as the supervisor, then spawn `child(supervisor, f)` for each child, `f` the
-/// work it does. The caller spawns each, as it spawns what `restarting`
-/// answers, so a fault line names the binding that holds the process, and a
-/// service binding can reach it (report §6.5).
+/// restart others too. Use it also where independent processes should share one
+/// restart limit and stop together, such as one child per connection. For a
+/// single process that restarts alone, use `restarting`. Spawn
+/// `group(strategy, limit)` as the supervisor, then spawn
+/// `child(supervisor, f)` for each child, where `f` is the work the child does.
+/// The caller spawns the supervisor and each child, as it spawns what
+/// `restarting` answers, so a fault line names the binding that holds the
+/// process, and a service binding can reach it (report §6.5).
 ///
 /// **What restarts.** A child that faults runs `f` again in place, keeping its
 /// address, as under `restarting`. The `Strategy` says which of its siblings
-/// restart with it. The child that faulted runs again once each of those
-/// siblings has restarted or ended, so a call to it after its fault is answered
-/// by the group restarted whole.
+/// restart with it. The child that faulted runs again once each sibling that
+/// restarts with it has restarted or ended, so a call to it after its fault is
+/// answered by the group restarted whole.
 ///
-/// **When a sibling restarts.** A sibling restarts at its next wait, in a
-/// `receive`, in `Clock.sleep`, for a call's answer or for a load's, and runs
-/// on until then; a sibling that never waits never restarts. It keeps its
-/// address, and its mailbox is emptied, as every restart empties it.
+/// **When a sibling restarts.** A sibling restarts at its next wait: in a
+/// `receive`, in `Clock.sleep`, or for the answer to a call or to a load. It
+/// runs on until then, and a sibling that never waits never restarts. It keeps
+/// its address, and its mailbox is emptied, as every restart empties it.
 ///
 /// **The limit.** A group whose children fault more often than `limit` allows
 /// faults itself. A supervisor that is itself a child of another group then
 /// restarts in place, and asks each of its own children to restart. A child
-/// that waits to run again, such as the one it gave up at, is not asked, and
-/// runs again once each of the others has restarted or ended.
+/// that waits to run again, such as the child at whose fault the group gave up,
+/// is not asked, and runs again once each child asked has restarted or ended.
 ///
-/// **Stopping a group.** `kill(Process.fromAddress(supervisor))` stops the group: when a supervisor
-/// dies, its children are killed after it, the last spawned first, each once
-/// the one before has ended. A child that must finish its work first is sent a
-/// message of its own protocol before, since a killed process runs nothing
+/// **Stopping a group.** `kill(Process.fromAddress(supervisor))` stops the
+/// group: when a supervisor dies, its children are killed after it, the last
+/// spawned first, and each child is killed once the child killed before it has
+/// ended. A child that must finish its work is sent a message of its own
+/// protocol before the group is stopped, since a killed process runs nothing
 /// more.
 ///
 /// ## Examples
@@ -61,8 +63,8 @@
 
 /// What else a child's fault restarts: nothing, under `OneForOne`; every other
 /// child, under `OneForAll`; or the children spawned after it, under
-/// `RestForOne`. The order is the one the runtime spawned them in, whatever
-/// order they joined in.
+/// `RestForOne`. The order of the children is the order the runtime spawned
+/// them in, whatever order they joined in.
 ///
 /// ### Examples
 ///
@@ -147,26 +149,28 @@ type Waiter = Waiter(process : Process, question : Int, asked : List(Process))
 let retryMs = 1000
 
 /// The function a supervisor runs, for the caller to spawn:
-/// `spawn(Supervisor.group(strategy, limit))`. The children's faults are
-/// counted against `limit` as `restarting` counts a process's (report §6.9).
+/// `spawn(Supervisor.group(strategy, limit))`. The faults of the children are
+/// counted against `limit` as `restarting` counts the faults of a process
+/// (report §6.9).
 ///
-/// Spawn the function `group` answers once. A second process that runs the same
-/// function faults, even after the first has ended; a second group is a second
-/// call of `group`. The call also spawns a process that keeps the group's
-/// children and kills them when the supervisor dies. A restart of the
-/// supervisor does not end it, and `Process.live` lists it. Where no process
-/// ever runs the function, that process waits until the program ends.
+/// Spawn once the function that `group` answers. A second process that runs the
+/// same function faults, even after the first has ended. A second group needs a
+/// second call of `group`. The call also spawns a process that keeps the
+/// group's children and kills them when the supervisor dies. A restart of the
+/// supervisor does not end the process that keeps the children, and
+/// `Process.live` lists that process. Where no process ever runs the function,
+/// the process that keeps the children waits until the program ends.
 ///
 /// A supervisor that is itself a child restarts in place, and asks each of its
-/// children to restart; they keep their order. A child that waits to run
-/// again, such as the one at whose fault the group gave up, is not asked, and
-/// runs again once each child asked has restarted or ended.
+/// children to restart; they keep their order. A child that waits to run again,
+/// such as the child at whose fault the group gave up, is not asked, and runs
+/// again once each child asked has restarted or ended.
 ///
 /// ### Errors
 ///
-/// Faults where the children's faults pass `limit`, with the cause `supervisor
-/// restart limit reached`, and in a second process that runs it, with the cause
-/// `a group runs in one process`.
+/// Faults where the faults of the children pass `limit`, with the cause
+/// `supervisor restart limit reached`. Faults in a second process that runs the
+/// function, with the cause `a group runs in one process`.
 ///
 /// ### Examples
 ///
@@ -424,18 +428,19 @@ fn stopAll(members : List(Member)) : Unit receiving WatcherMsg =
 /// `spawn(Supervisor.child(supervisor, f))`. It joins `supervisor`'s group,
 /// waiting until the supervisor has it, then runs `f`. After a fault it runs
 /// `f` again in place, until the group gives up. A child that returns or is
-/// killed leaves the group, as does one ended by a fault that stood in its
-/// mailbox as it returned, which the group does not count.
+/// killed leaves the group. A child ended by a fault that stood in its mailbox
+/// as it returned leaves the group too, and the group does not count that
+/// fault.
 ///
 /// ### Errors
 ///
 /// Faults where `supervisor` has ended before the child joins, with the cause
-/// `the supervisor has ended`, and where `supervisor` runs on another node,
-/// with the cause `a child runs on its supervisor's node`, before it joins.
-/// Faults where it runs inside a restarting function, such as another child's,
-/// with the cause `a child's function runs in no restarting function`. A child
-/// restarts by its group, and reads why it began from its own restart alone
-/// (report §6.9).
+/// `the supervisor has ended`. Faults before the child joins where `supervisor`
+/// runs on another node, with the cause `a child runs on its supervisor's
+/// node`. Faults where the child's function runs inside a restarting function,
+/// such as the function of another child, with the cause `a child's function
+/// runs in no restarting function`. A child restarts as its group decides, and
+/// reads why it began only from its own restarting function (report §6.9).
 ///
 /// ### Examples
 ///

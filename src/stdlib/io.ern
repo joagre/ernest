@@ -11,7 +11,7 @@
 ///
 /// **Pace.** A write returns once its stream has taken the bytes, and waits
 /// while the stream is behind, so a program is held to the pace of what reads
-/// it.
+/// the stream.
 ///
 /// **Errors.** Every system module, `Fs`, `Tcp` and `Os` for instance,
 /// answers `Error` in a `Left`.
@@ -25,8 +25,8 @@
 /// // => Unit
 /// ```
 ///
-/// `debug` writes a value to standard error and answers it, so it wraps an
-/// expression where it stands:
+/// `debug` writes a value to standard error and answers the value, so it wraps
+/// an expression in place:
 ///
 /// ```ernest
 /// Io.debug(Optional.map(Some(2), fn(n) = n * 10))
@@ -48,31 +48,32 @@
 /// - `Refused`, `Closed`: the connection was refused, or the connection, open
 ///   file or program has closed or ended.
 /// - `Timeout`: the time given ran out.
-/// - `NotATerminal`: a standard stream an operation needs is not a terminal, or
-///   is one with no rows or no columns; or a program `Os.resize` is given runs
-///   under none.
-/// - `NotAFile`: a path names something other than what the function works
-///   on, a regular file, a device too for `Fs.append`, or a directory for
-///   `Fs.list`.
-/// - `Exists`: the path already names something, where the operation needs it
-///   free, as when a directory is made that is there.
+/// - `NotATerminal`: a standard stream that an operation needs is not a
+///   terminal, or is one with no rows or no columns; or a program given to
+///   `Os.resize` runs under no terminal.
+/// - `NotAFile`: a path names something other than what the function works on:
+///   a regular file; for `Fs.append`, a regular file or a device; for
+///   `Fs.list`, a directory.
+/// - `Exists`: the path already names something, where the operation needs the
+///   path free, as when a directory to be made is already there.
 /// - `NotUtf8(bytes)`: text that is not UTF-8, such as a name or the target of
 ///   a link, with its bytes.
 /// - `Invalid`: an argument the host cannot take, such as one that holds
 ///   U+0000, a port out of range or a time it cannot hold.
-/// - `NotListed`: `ernest.conf` lists no peer for a service's name, or no peer
-///   of the name.
-/// - `Unreachable`: no connection to the peer could be opened, its handshake
-///   refused it, or it was lost while waiting. Or the request reached the peer
-///   once its program's processes had died or between two runs of `ern test`,
-///   or `Peer.computeAnywhere` held no utilization to use.
+/// - `NotListed`: `ernest.conf` lists no peer for a service's name, or lists no
+///   peer with the name given.
+/// - `Unreachable`: no connection to the peer could be opened, the peer's
+///   handshake refused the connection, or the connection was lost while
+///   waiting. Or the request reached the peer after the processes of the peer's
+///   program had died, or between two runs of `ern test`; or
+///   `Peer.computeAnywhere` held no utilization to use.
 /// - `NotOffered`: the peer offers nothing under the service's name.
 /// - `OtherType`: the peer offers the name at another message type.
-/// - `NotLoaded(text)`: a binding the function reaches has no value on the
-///   peer, or the peer lacks a module that a foreign declaration it reaches
-///   calls, or the function in that module, or the peer's host refused to
-///   load the module. `text` is what the peer says it lacked, `"the binding
-///   M.limit has no value here"`.
+/// - `NotLoaded(text)`: a binding that the function reaches has no value on the
+///   peer. Or a foreign declaration that the function reaches calls a module,
+///   and the peer lacks the module or the function in it, or the peer's host
+///   refused to load the module. `text` is what the peer says it lacked,
+///   `"the binding M.limit has no value here"`.
 /// - `Other(text)`: another reason, in the host's words, `"address already in
 ///   use"`.
 ///
@@ -174,8 +175,8 @@ export fn printlnError(text : String) : Unit =
 /// last line without a line feed is a line. Standard input is read as UTF-8. A
 /// program reads lines or subscribes to keys with `Terminal`, not both (report
 /// §12.1). A read whose caller has ended or restarted before it is answered is
-/// dropped, and what it would have taken is the next read's. A restart drops
-/// the read its process waits in before the new run begins.
+/// dropped, and what it would have taken is the next read's. When the process
+/// waiting in the read restarts, the read is dropped before the new run begins.
 ///
 /// ### Errors
 ///
@@ -204,8 +205,8 @@ export fn readLine() : Optional(String) =
 /// of the input. Lines and bytes are read from one stream, so a read takes up
 /// where the line before it stopped (report §12.1). A read whose caller has
 /// ended or restarted before it is answered is dropped, and what it would have
-/// taken is the next read's. A restart drops the read its process waits in
-/// before the new run begins.
+/// taken is the next read's. When the process waiting in the read restarts, the
+/// read is dropped before the new run begins.
 ///
 /// ### Errors
 ///
@@ -226,12 +227,13 @@ export fn read() : Optional(Bytes) =
     Address.callForever(stdin, Read)
 
 /// Writes the string and a line feed to standard error in one write, with the
-/// time first where the job's own lines carry one. They carry one where
-/// standard error is neither a terminal nor a service manager's journal (report
-/// §11.2). It writes no time while a `Test.capture` of the caller's chain runs.
-/// The time is that of the call, in UTC as RFC 3339 writes it, written once
-/// before the text whatever line feeds it holds. A server writes its own lines
-/// with it, which then stand among the node's.
+/// time first where the runtime's own lines, a fault's among them, carry a
+/// time. Those lines carry a time where standard error is neither a terminal
+/// nor a service manager's journal (report §11.2). It writes no time while a
+/// `Test.capture` of the caller's chain runs. The time is the time of the call,
+/// in UTC as RFC 3339 writes it, and is written once before the text, whatever
+/// line feeds the text holds. A server writes its own lines with `log`, and
+/// those lines then stand among the node's lines.
 ///
 /// ### Examples
 ///
@@ -284,14 +286,16 @@ export fn write(bytes : Bytes) : Unit =
 export fn writeError(bytes : Bytes) : Unit =
     writeTo(stderr, bytes)
 
-/// The value as Ernest writes it: a number, a string or a constructor as its
-/// literal is written, `Some("a")`, a named constructor's fields in their
-/// declared order, an address as `<address.84>`, and a function as
-/// `<function>`.
+/// The value as Ernest writes it. A number, a string or a constructor is
+/// written as its literal is written, such as `Some("a")`, and the fields of a
+/// named constructor are written in their declared order. An address is written
+/// as `<address.84>`, and a function as `<function>`.
 ///
-/// A constructor of the prelude's is written by its name alone, `Some`, and any
-/// other as code outside its module writes it, `Io.Timeout`. That full name
-/// reads back as the same constructor from any module.
+/// A constructor of the prelude is written by its name alone, `Some`, and any
+/// other constructor is written as code outside its module writes it,
+/// `Io.Timeout`. A constructor of a type that a shell session declares is
+/// written by its name alone too. That full name reads back as the same
+/// constructor from any module.
 ///
 /// `show` writes a value by its type, which the compiler knows at a call:
 /// `Io.show([1, 2])` writes a `List(Int)`. A function generic in a type `a`
@@ -316,10 +320,10 @@ export foreign fn show(value : a) : String =
     "ern_io:show/1"
 
 /// Writes the value to standard error as `show` writes it, with a line feed,
-/// and answers the value, so it wraps an expression where it stands: `let n =
-/// Io.debug(f(x))`. Its requirement is supplied as any is (report §4.9): at a
-/// type known whole, and in a function generic in `a` that declares `needs
-/// a.show`.
+/// and answers the value, so `debug` wraps an expression in place:
+/// `let n = Io.debug(f(x))`. The requirement `needs a.show` is supplied as any
+/// requirement is (report §4.9): at a type known whole, and in a function
+/// generic in `a` that declares `needs a.show`.
 ///
 /// ### Examples
 ///
@@ -334,7 +338,7 @@ export fn debug(value : a) : a needs a.show = {
     value
 }
 
-/// The error in words, to stand after a program's own: `not found` for
+/// The error in words, to stand after a program's own words: `not found` for
 /// `NotFound`, `timed out` for `Timeout`, and `not UTF-8` for `NotUtf8`,
 /// without its bytes. `NotLoaded(text)` and `Other(text)` are their `text`.
 ///

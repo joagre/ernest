@@ -5,11 +5,11 @@
 /// The terminal is read one way or the other: a program that has read a line
 /// cannot subscribe, and one that has subscribed cannot read lines.
 ///
-/// **Subscribing.** `subscribe` sends the caller every key pressed from then
-/// on, as an `Event` wrapped for its own mailbox, as `monitor` and
-/// `Clock.alarm` deliver. Keys are not echoed while a program is subscribed,
-/// and the runtime gives the terminal back as it found it when the program
-/// ends. Where standard input is not a terminal there are no keys, and
+/// **Subscribing.** `subscribe` sends the caller every key pressed from the
+/// call on, as an `Event` wrapped for the caller's own mailbox, the way
+/// `monitor` and `Clock.alarm` deliver. Keys are not echoed while a program is
+/// subscribed, and the runtime gives the terminal back as it found it when the
+/// program ends. Where standard input is not a terminal there are no keys, and
 /// `subscribe` answers `Left(NotATerminal)`, so that the program can read lines
 /// instead.
 ///
@@ -32,8 +32,8 @@
 ///
 /// ## See also
 ///
-/// `Io.readLine` for the same terminal read as lines, `Clock.alarm` for the
-/// other message that arrives later.
+/// `Io.readLine`, for reading the same terminal as lines, and
+/// `Clock.alarm`, for another message that arrives later.
 ///
 /// since 0.1.0
 
@@ -50,11 +50,11 @@ export type Size = Size(rows : Int, columns : Int)
 /// What the terminal sends its subscriber: a key, an arrow, `Escape`, the
 /// interrupt, a paste, or a new size (report §12.1).
 ///
-/// A key the terminal sends as one character is `Key` of it, a control
-/// character too: Enter is `Key('\r')`, or `Key('\n')` where the terminal sends
-/// a line feed, Backspace `Key('\u{7f}')` or `Key('\u{8}')`, and Tab
-/// `Key('\t')`. An escape sequence the runtime does not name arrives as
-/// `Escape` and the characters after it.
+/// A key the terminal sends as one character, a control character among them,
+/// is `Key` of that character. Enter is `Key('\r')`, or `Key('\n')` where the
+/// terminal sends a line feed. Backspace is `Key('\u{7f}')` or `Key('\u{8}')`,
+/// and Tab is `Key('\t')`. An escape sequence the runtime does not name arrives
+/// as `Escape` and the characters after it.
 ///
 /// ### Examples
 ///
@@ -104,8 +104,8 @@ foreign fn system(name : Foreign.Term) : Address(Msg) =
 /// A process holds one subscription: a second call replaces the first, and the
 /// keys come wrapped the new way from then on. A subscription ends when its
 /// process dies or restarts. The terminal applies each subscriber's `wrap`
-/// itself, in order, so a `wrap` that does not finish delays that subscriber's
-/// keys and no other's.
+/// itself, in order, so a `wrap` that does not finish delays the keys of its
+/// subscriber and of no other subscriber.
 ///
 /// ### Errors
 ///
@@ -137,7 +137,7 @@ export foreign fn size() : Either(Io.Error, Size) =
 /// A grapheme takes two columns where it is East Asian Wide or Fullwidth, of
 /// emoji presentation, or an extended pictographic character followed by
 /// U+FE0F. It takes none where it is only combining marks, format characters
-/// and controls, such as a tab, whose width is the caller's to decide. Any
+/// and controls, such as a tab. The caller decides how wide a tab is. Any
 /// other grapheme takes one. An escape sequence takes none, so styled text
 /// counts as its text does.
 ///

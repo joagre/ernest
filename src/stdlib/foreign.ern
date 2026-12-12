@@ -3,8 +3,9 @@
 /// Use it when writing a `foreign fn` over Erlang code whose result has no
 /// Ernest type. Declare the result `Foreign.Term`, then ask what it is with
 /// `toInt`, `toString`, `toList` and the rest, each answering `None` where the
-/// term is something else. `term` goes the other way: it gives a value as
-/// foreign code is given an argument of the value's type (report §3.8, §8.4).
+/// term is something else. `term` goes the other way: it turns a value into the
+/// term that foreign code is given for an argument of the value's type (report
+/// §3.8, §8.4).
 ///
 /// `atom` makes an Erlang atom, for an Erlang function that takes one:
 /// `Foreign.atom("utf8")`. An Erlang function that answers `{ok, V}` or
@@ -52,12 +53,13 @@
 export foreign type Term
 
 /// The value as it crosses into foreign code, for a `foreign fn` that declares
-/// a parameter `Term`. It crosses as an argument of its type does: an address
-/// in it behind the check of what foreign code sends it, and a function with
-/// the check of what foreign code calls it with (report §8.4).
+/// a parameter `Term`. It crosses as an argument of its type does. An address
+/// in the value crosses behind the check of what foreign code sends to it. A
+/// function in the value crosses with the check of what foreign code calls it
+/// with (report §8.4).
 ///
-/// The type is the one `term` is used at, and must be known whole there; on a
-/// type variable `term` is a type error.
+/// The type of the value is the type `term` is used at, and it must be known
+/// whole there. `term` used at a type variable is a type error.
 ///
 /// since 0.4.0
 export foreign fn term(value : a) : Term =
@@ -118,15 +120,16 @@ export foreign fn toList(value : Term) : Optional(List(Term)) =
     "ern_foreign:to_list/1"
 
 /// The Erlang atom spelled by `text`. An atom is never freed while the node
-/// lives, and a node holds only as many as its host allows, so atoms are made
-/// of the names a shim needs, never of text a program receives. An atom past
-/// that number ends the node, as a load past it does (report §11.2).
+/// lives, and the host limits how many atoms a node holds, so atoms are made of
+/// the names a shim needs, never of text a program receives. An atom past the
+/// host's limit on atoms ends the node, as a load past that limit does (report
+/// §11.2).
 ///
 /// ### Errors
 ///
-/// Faults where `text` is longer than 255 characters, which no atom holds, as a
-/// foreign function's raise does (report §12.3): `foreign function
-/// erlang:binary_to_atom/1 raised error:system_limit`.
+/// Faults where `text` is longer than 255 characters, which no atom holds. It
+/// faults as a foreign function that raises does (report §12.3):
+/// `foreign function erlang:binary_to_atom/1 raised error:system_limit`.
 ///
 /// ### Examples
 ///

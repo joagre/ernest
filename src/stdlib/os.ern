@@ -5,9 +5,10 @@
 /// was started with, `exit` to end it with a status, and `subscribeTermination`
 /// to be told before it ends. Use `run` to run another program to its end and
 /// read all it wrote, and `start` with `read` or `readForever` and `write` to
-/// talk to one while it runs. `signal` sends it the termination, the hangup or
-/// the interrupt. `startTerminal` starts one that needs a terminal, a shell or
-/// an editor, and `resize` changes the terminal's size.
+/// talk to one while it runs. `signal` sends a running program the host's
+/// termination, hangup or interrupt signal. `startTerminal` starts a program
+/// that needs a terminal, such as a shell or an editor, and `resize` changes
+/// the terminal's size.
 ///
 /// **No shell.** A program is found as the host finds a command. A name without
 /// `/` is looked for in the directories of `PATH`, or in the host's default
@@ -19,12 +20,14 @@
 /// **A running program is a process.** `start` and `startTerminal` answer its
 /// address, as `Tcp.connect` answers a socket's. `read` and `readForever`
 /// answer what it wrote, a piece at a time, `write` and `closeInput` feed its
-/// input, and `kill` and `monitor` work on it as on any process. It belongs to
-/// the process that started it, and is killed when that process dies, or when
-/// a restart ends the run it started in, unless it was given away (report
-/// §6.9). Its process lives on after the program has exited, as a socket's does
-/// after its connection closes, until it is killed, a fault ends it, its owner
-/// dies or such a restart ends it (report Appendix E.23).
+/// input, and `kill` and `monitor` work on it as on any process. A running
+/// program belongs to the process that started it. It is killed when that
+/// process dies, or when a restart ends the run during which it started, unless
+/// it was given away (report §6.9). Its process lives on after the program has
+/// exited, as a socket's process does after its connection closes. It lives
+/// until it is killed, a fault ends it, its owner dies or, where the program
+/// was not given away, a restart ends the run during which it started (report
+/// Appendix E.23).
 ///
 /// ## Examples
 ///
@@ -38,15 +41,16 @@
 /// ## See also
 ///
 /// `String.fromUtf8` for output that is text, `Io.Error` for why a program did
-/// not run, `Tcp` for the other process a program talks to in bytes, and
-/// `Terminal` for the size `startTerminal` takes.
+/// not run, `Tcp` for a socket, the other process a program talks to in bytes,
+/// and `Terminal` for the size `startTerminal` takes.
 ///
 /// since 0.1.0
 
 /// A program to run: its name, its arguments, the bytes it reads first as its
-/// input, its environment, and the directory it runs in. `Os.command` makes
-/// the command of a program and its arguments alone, which a command with
-/// input, with another environment or in another directory updates.
+/// input, its environment, and the directory it runs in. `Os.command` makes a
+/// command from a program and its arguments alone. A command with input, with
+/// another environment or in another directory is made by updating the command
+/// that `Os.command` makes.
 ///
 /// ### Examples
 ///
@@ -65,10 +69,10 @@ export type Command =
             environment : Environment,
             workingDirectory : Path)
 
-/// The environment a program starts with: `Inherited(variables)`, the whole
-/// environment of the program that starts it with each of the variables set
-/// over it, or `Only(variables)`, those variables and no other. Of two
-/// variables with one name the last stands, and no variable is unset. A
+/// The environment a program starts with. `Inherited(variables)` is the whole
+/// environment of the program that starts it, with each of the variables set
+/// over that environment. `Only(variables)` is those variables and no other.
+/// Where two variables have one name, the last stands. No variable is unset. A
 /// program that starts with no `PATH` is found in the host's default
 /// directories.
 ///
@@ -88,9 +92,9 @@ export type Command =
 /// since 0.11.0
 export type Environment = Inherited(List(#(String, String))) | Only(List(#(String, String)))
 
-/// A piece of what a running program wrote, to its standard output or its
-/// standard error, and last its exit status. A program a signal ended has the
-/// status 128 plus the signal's number.
+/// A piece of what a running program wrote to its standard output or its
+/// standard error, or its exit status, which comes last. A program that a
+/// signal ended has the status 128 plus the signal's number.
 ///
 /// ### Examples
 ///
@@ -108,13 +112,14 @@ export type Environment = Inherited(List(#(String, String))) | Only(List(#(Strin
 /// ```
 export type Output = Stdout(Bytes) | Stderr(Bytes) | Exited(Int)
 
-/// A signal of the host's that `signal` sends a running program: `Termination`,
-/// the host's `SIGTERM`, which asks it to end; `Hangup`, `SIGHUP`; and
-/// `Interrupt`, `SIGINT`, the one Ctrl-C sends. What the program does with one
-/// is its own. An Ernest program ends at the termination as when `main`
-/// returns, its subscribers told; at the hangup a node reloads and any other
-/// program ends as at the termination; and the interrupt ends it at once
-/// (report §8.6).
+/// A host signal that `signal` sends a running program. `Termination` is the
+/// host's `SIGTERM`, which asks the program to end. `Hangup` is `SIGHUP`, and
+/// `Interrupt` is `SIGINT`, the one Ctrl-C sends. The program decides what it
+/// does with a signal. At `Termination` an Ernest program ends as when `main`
+/// returns, and the processes that subscribed with `Os.subscribeTermination`
+/// are told. At `Hangup` a node started with `--config-dir` reloads, and any
+/// other Ernest program ends as at `Termination`. `Interrupt` ends an Ernest
+/// program at once (report §8.6).
 ///
 /// ### Examples
 ///
@@ -292,9 +297,9 @@ foreign fn hostFacts() : Host =
 export let user : Int = host.user
 
 /// The absolute path of the directory the program was started in, bound when
-/// the program starts, which nothing changes. A relative path given to `Fs`,
-/// and a command's relative `workingDirectory`, are taken from it. A path
-/// joined to it is absolute.
+/// the program starts. Nothing changes it. A relative path given to `Fs`, and a
+/// command's relative `workingDirectory`, are taken from it. A path joined to
+/// it is absolute.
 ///
 /// ### Examples
 ///
@@ -306,14 +311,15 @@ export let workingDirectory : Path = Path(hostDirectory())
 foreign fn hostDirectory() : String =
     "ern_os:working_directory/0"
 
-/// Ends the program with `status`, as the end of its entry process ends it, and
-/// does not return. It ends the whole program, not one process; a process ends
-/// by returning or by `kill` (report §8.6).
+/// Ends the program with `status`, as the program ends when its entry process
+/// ends, and does not return. It ends the whole program, not one process; a
+/// process ends by returning or by `kill` (report §8.6).
 ///
-/// In the shell, in a process an attached session started, and under
-/// `ern test`, it faults the calling process with the cause
-/// `exited with status n` instead, and ends neither. On a node a shell is
-/// attached to, it ends the node from any other process (report §11.2).
+/// In the shell, in a process that an attached session started, and under
+/// `ern test`, it instead faults the calling process with the cause
+/// `exited with status n`. It ends neither the shell nor the run of the tests.
+/// On a node that a shell is attached to, a call from any other process ends
+/// the node (report §11.2).
 ///
 /// ### Errors
 ///
@@ -335,26 +341,27 @@ foreign fn hostDirectory() : String =
 export foreign fn exit(status : Int) : a =
     "ern_rt:exit_program/1"
 
-/// Tells the calling process of the program's end before it comes: at the end,
-/// `wrap(reply)` is put in its mailbox, and the program ends once the process
-/// has answered `reply`, or has ended. The end comes when the entry process
-/// ends, at `Os.exit`, or at a termination from outside, which the machine's
-/// service manager, `ern stop` and `kill -TERM` send (report §8.6). A process
-/// that calls `Os.exit` itself is not told and not waited for: its
-/// subscription ends at the call.
+/// Tells the calling process before the program ends. When the end comes,
+/// `wrap(reply)` is put in the mailbox of the calling process, and the program
+/// ends once that process has answered `reply`, has ended or has restarted. The
+/// end comes when the entry process ends, at `Os.exit`, or at a termination
+/// from outside, which the machine's service manager, `ern stop` and `kill
+/// -TERM` send (report §8.6). A process that calls `Os.exit` itself is not told
+/// and not waited for: its subscription ends at the call.
 ///
-/// The process writes there what it is to keep, with `Fs`, in the form it
-/// chooses, and reads it at its next start; the runtime keeps nothing. Every
-/// other process runs while the end waits, and nothing times the wait: a
-/// process that never answers holds the program until a second termination or
-/// the interrupt, which end it at once. The runtime says on standard error that
-/// the end waits, and for whom.
+/// Once told, the process writes with `Fs` what it is to keep, in the form it
+/// chooses, and reads it at its next start. The runtime keeps nothing. Every
+/// other process runs while the program waits to end. The wait has no time
+/// limit, so a process that never answers holds the program until a
+/// termination, an `Os.exit` or the host's interrupt ends it at once. The
+/// runtime writes on standard error that the program waits to end, and which
+/// processes it waits for.
 ///
 /// A process holds one subscription: a second call replaces the first, and its
 /// `wrap` is used from then on. A subscription ends when its process dies or
-/// restarts, and a process is told once in each run. One that subscribes while
-/// the end waits is told at once, a restarted run too. In the shell and under
-/// `ern test`, a process is told the same way.
+/// restarts, and a process is told once in each run. A process that subscribes
+/// while the program waits to end is told at once, even in a restarted run. In
+/// the shell and under `ern test`, a process is told the same way.
 ///
 /// ### Examples
 ///
@@ -374,10 +381,11 @@ export fn subscribeTermination(wrap : (Reply(Unit)) -> m) : Unit receiving m =
 foreign fn subscribe(address : Address(Reply(Unit))) : Unit =
     "ern_rt:termination/1"
 
-/// The command of `program` and its `arguments` alone: empty input, the
+/// The command made from `program` and its `arguments` alone: empty input, the
 /// inherited environment with no variable set over it, and
 /// `Os.workingDirectory` as its directory. A command with input, with another
-/// environment or in another directory updates it (report §5.6).
+/// environment or in another directory is made by updating the command that
+/// `Os.command` makes (report §5.6).
 ///
 /// ### Examples
 ///
@@ -406,49 +414,56 @@ export fn command(program : String, arguments : List(String)) : Command =
 /// Starts the program and answers its address, or `Left` with why it could not
 /// start.
 ///
-/// - `Left(NotFound)`: the program is not found, or the directory is empty.
+/// - `Left(NotFound)`: the program is not found, or `command.workingDirectory`
+///   is an empty path.
 /// - `Left(Denied)`: it may not be run.
 /// - `Left(Invalid)`: a name or an argument that holds U+0000, which no program
-///   can be given, a variable whose name is empty or holds `=` or U+0000, or a
+///   can be given; a variable whose name is empty or holds `=` or U+0000; or a
 ///   value or a directory that holds U+0000.
 /// - `Left(Other(text))`: the program cannot be started in
-///   `command.workingDirectory`, the directory and the answer `Fs` gives for it
-///   on one line, `build: NotFound`; or another reason, in the host's words.
+///   `command.workingDirectory`, and `text` is the directory and the answer
+///   `Fs` gives for it, on one line, such as `build: NotFound`; or another
+///   reason, in the host's words.
 ///
 /// The program runs in `command.workingDirectory`, a relative one taken from
-/// `Os.workingDirectory`. Its environment is `command.environment`: that of the
-/// program that started it with the variables set over it, or the variables
-/// alone, the last of two with one name standing. It reads `command.input`,
-/// then what `Os.write` gives it, until `Os.closeInput` ends its input, and
-/// never reads the standard input of the program that started it.
+/// `Os.workingDirectory`. Its environment is `command.environment`: the
+/// environment of the program that started it, with the variables set over that
+/// environment, or the variables alone. Where two variables have one name, the
+/// last stands. It reads `command.input`, then what `Os.write` gives it, until
+/// `Os.closeInput` ends its input, and never reads the standard input of the
+/// program that started it.
 ///
-/// It runs until it exits, until a signal `Os.signal` sends ends it, until
-/// `kill` ends it, until its owner dies, the process that started it or the
-/// one it was given to with `give`, or until a restart of the process that
-/// started it ends the run it started in, where it was not given away (report
-/// §6.9). Its owner's death and that restart kill it, and with it the
-/// programs it started in turn that are still in its Unix process group.
+/// It runs until it exits, a signal that `Os.signal` sends ends it, or `kill`
+/// ends it. It is also killed when its owner dies: the process that started it,
+/// or the process it was given to with `give`. Where it was not given away, it
+/// is also killed when a restart of the process that started it ends the run
+/// during which it started (report §6.9). When its owner dies or a restart
+/// kills it, the programs it started in turn that are still in its Unix process
+/// group are killed with it.
 ///
 /// A kill is the host's kill signal, which no program handles, sent to the
 /// program and to its process group at once, with no signal before it. The
-/// program is killed so when the Ernest program ends too, however that ends,
-/// even by the host's kill of the runtime. To limit how long it runs, set a
+/// program is also killed this way when the Ernest program ends, however it
+/// ends, even when the host kills the runtime. To limit how long it runs, set a
 /// `Clock.alarm` and `kill` it when the alarm comes; `Os.run` takes a limit of
 /// its own.
 ///
 /// Its process lives on after the program has exited, answering each `read`
-/// with the exit status again, until it is killed, a fault ends it, its owner
-/// dies or that restart ends it. Once `read` has answered `Exited`, `kill` it,
+/// with the exit status again. It lives until it is killed, a fault ends it,
+/// its owner dies or, where the program was not given away, a restart ends the
+/// run during which it started. Once `read` has answered `Exited`, `kill` it,
 /// as `Os.run` does, so that it leaves no process behind.
 ///
 /// ### Errors
 ///
 /// Faults with the cause `the runtime's helper ern_exec failed` where
-/// `ern_exec`, the small program the runtime starts others through, fails, or
-/// is killed from outside the Ernest program. The program is then killed with
-/// it, by the kernel's signal at a parent's death: the program itself, and not
-/// the programs it started. A program that gains privileges as it starts, such
-/// as a set-user-ID one, is not killed so, and runs on.
+/// `ern_exec` fails or is killed from outside the Ernest program. The runtime
+/// starts other programs through `ern_exec`, a small program. On Linux, where
+/// `ern_exec` fails or is killed, the program is killed with it, by the signal
+/// the kernel sends when a parent dies: the program itself, and not the
+/// programs it started. On another system the program runs on. A program that
+/// gains privileges as it starts, such as a set-user-ID one, is not killed so,
+/// and runs on.
 ///
 /// ### Examples
 ///
@@ -470,13 +485,13 @@ export fn start(command : Command) : Either(Io.Error, Address(ProgramMsg)) = {
 /// start, as `start` answers it.
 ///
 /// The terminal is the program's standard input, standard output and standard
-/// error, and the program is its session's leader and in its foreground, as a
-/// shell a terminal window starts is. The terminal begins in the host's
-/// ordinary mode, echoing its input, `command.input` and what `write` gives
-/// it, and giving the program a line at a time, which the program changes as
-/// it would any terminal's. The runtime sets no `TERM`, which
-/// `command.environment` gives: the program's environment is the command's, as
-/// under `start`.
+/// error. The program is the leader of its session and in the foreground of the
+/// terminal, as is a shell that a terminal window starts. The terminal begins
+/// in the host's ordinary mode: it echoes its input, which is `command.input`
+/// and what `write` gives it, and gives the program a line at a time. The
+/// program changes the mode as it would change the mode of any terminal. The
+/// runtime sets no `TERM`. A `TERM` comes from `command.environment`, since the
+/// program's environment is the command's environment, as under `start`.
 ///
 /// Its standard output and standard error come merged through the terminal, so
 /// `read` answers `Stdout` alone, and a line feed the program writes arrives
@@ -484,9 +499,9 @@ export fn start(command : Command) : Either(Io.Error, Address(ProgramMsg)) = {
 /// and `closeInput` hangs it up.
 ///
 /// An echo comes among what the program writes, so the echo of a line written
-/// while the program writes may come in parts around it. The echo of a line
-/// the program exits on, writing nothing after it has taken the line, may not
-/// arrive.
+/// while the program writes may come in parts, around what the program writes.
+/// Where the program takes a line and exits without writing anything after it,
+/// the echo of that line may not arrive.
 ///
 /// - `Left(Invalid)`: rows or columns below 0 or above 65535, or a name or an
 ///   argument no program could be given.
@@ -497,7 +512,7 @@ export fn start(command : Command) : Either(Io.Error, Address(ProgramMsg)) = {
 ///
 /// Faults with the cause `the runtime's helper ern_exec failed` where
 /// `ern_exec` fails or is killed from outside the Ernest program. As under
-/// `start`, the program is then killed with it.
+/// `start`, on Linux the program is then killed with it.
 ///
 /// ### Examples
 ///
@@ -521,13 +536,13 @@ export fn startTerminal(command : Command,
     Address.callForever(reference, fn(reply) = StartTerminal(=command, =size, =owner, =reply))
 }
 
-/// Sets the size of the terminal a program `startTerminal` started runs under,
-/// and tells the program's foreground, as a terminal window resized tells its
-/// shell: the host sends it `SIGWINCH`.
+/// Sets the size of the terminal that a program started by `startTerminal` runs
+/// under, and tells the terminal's foreground, as a resized terminal window
+/// tells its shell: the host sends the foreground `SIGWINCH`.
 ///
-/// On a program whose process has ended, however it ended, it answers
-/// `Left(Closed)`, before the others. On any other it answers the first of
-/// these that holds:
+/// On a program whose process has ended, however it ended, `resize` answers
+/// `Left(Closed)`, ahead of the other answers below. On any other it answers
+/// the first of these that holds:
 ///
 /// - `Left(NotATerminal)`: a program `start` started, whatever the size.
 /// - `Left(Invalid)`: rows or columns below 0 or above 65535.
@@ -535,7 +550,7 @@ export fn startTerminal(command : Command,
 ///
 /// ### Errors
 ///
-/// Faults where the runtime's helper fails, as `start` does.
+/// Faults as `start` does where the runtime's helper `ern_exec` fails.
 ///
 /// ### Examples
 ///
@@ -572,28 +587,29 @@ export fn startTerminal(command : Command,
 export fn resize(program : Address(ProgramMsg), size : Terminal.Size) : Either(Io.Error, Unit) =
     closed(callUnlimited(program, fn(reply) = Resize(=size, =reply)))
 
-/// The next piece of what the program wrote, to its standard output or its
-/// standard error, in the order the host delivered them, and last its exit
-/// status, once it has exited and both streams have ended. A status other than
-/// 0 is the program's answer, not a `Left`. From a program `startTerminal`
-/// started every piece is `Stdout`, its two streams merged by the terminal.
+/// The next piece of what the program wrote to its standard output or its
+/// standard error, in the order the host delivered the pieces. Last comes the
+/// program's exit status, once it has exited and both streams have ended. A
+/// status other than 0 is the program's answer, not a `Left`. From a program
+/// `startTerminal` started every piece is `Stdout`, its two streams merged by
+/// the terminal.
 ///
 /// The host takes the program's output only while a read waits, so a program
-/// that no one reads waits on its output. Where `ms` milliseconds pass first
-/// the answer is `Left(Timeout)`, the program runs on, and what it writes
+/// whose output no one reads waits on its output. Where `ms` milliseconds pass
+/// first the answer is `Left(Timeout)`, the program runs on, and what it writes
 /// meanwhile is the next read's. A read whose caller has ended or restarted
 /// before it is answered is dropped, and what it would have taken is the next
-/// read's. A restart drops the read its process waits in before the new run
-/// begins.
+/// read's. When the process waiting in the read restarts, the read is dropped
+/// before the new run begins.
 ///
-/// Each read after the one that answered the exit status answers it again: the
+/// Each read after the one that answered the exit status answers it again. The
 /// program's process lives on until it is killed, a fault ends it, its owner
-/// dies or a restart ends the run it started in, and a read after that answers
-/// `Left(Closed)`.
+/// dies or, where the program was not given away, a restart ends the run during
+/// which it started. A read after the process has ended answers `Left(Closed)`.
 ///
 /// ### Errors
 ///
-/// Faults where the runtime's helper fails, as `start` does.
+/// Faults as `start` does where the runtime's helper `ern_exec` fails.
 ///
 /// ### Examples
 ///
@@ -611,17 +627,17 @@ export fn read(program : Address(ProgramMsg), ms : Int) : Either(Io.Error, Outpu
     closedOrTimedOut(takeLimited(program, fn(reply) = Read(=ms, =reply)), ms)
 
 /// The next piece of what the program wrote, and last its exit status, as
-/// `read` answers it without a time: it waits without a limit. A read whose
-/// caller has ended or restarted before it is answered is dropped, and what
-/// it would have taken is the next read's. A restart drops the read its
-/// process waits in before the new run begins. Each read after the one that
-/// answered the exit status answers it again. It answers `Left(Closed)` once
-/// the program's process has ended, however it ended, before the read or
-/// while it waits.
+/// `read` answers them. `readForever` is `read` without a time: it waits
+/// without a limit. A read whose caller has ended or restarted before it is
+/// answered is dropped, and what it would have taken is the next read's. When
+/// the process waiting in the read restarts, the read is dropped before the new
+/// run begins. Each read after the one that answered the exit status answers it
+/// again. It answers `Left(Closed)` once the program's process has ended,
+/// however it ended, before the read or while it waits.
 ///
 /// ### Errors
 ///
-/// Faults where the runtime's helper fails, as `start` does.
+/// Faults as `start` does where the runtime's helper `ern_exec` fails.
 ///
 /// ### Examples
 ///
@@ -644,21 +660,22 @@ export fn readForever(program : Address(ProgramMsg)) : Either(Io.Error, Output) 
     closed(takeUnlimited(program, ReadForever))
 
 /// Gives `bytes` to the program as its input, after what it was given before.
-/// It answers `Right(Unit)` once the program has taken them, waiting while the
-/// program is behind, at most `ms` milliseconds; `Left(Timeout)` does not undo
-/// the write.
+/// It answers `Right(Unit)` once the program has taken them, and waits while
+/// the program is behind, for at most `ms` milliseconds. An answer of
+/// `Left(Timeout)` does not undo the write.
 ///
-/// A program that stops reading its input holds its writer for the write's
-/// time, and what was written waits for it, however much. One whose output
-/// no one reads stops reading. So a program that both takes much input and
-/// writes much output is written to by one process and read by another. Bytes
-/// given after `closeInput`, once the program has exited, or once no process
-/// holds its input open, are dropped, and the answer is `Left(Closed)`, as it
-/// is once the program's process has ended.
+/// A program that stops reading its input holds the process that writes to it
+/// for the time the write was given, and what was written waits for the
+/// program, however much there is. A program whose output no one reads stops
+/// reading its input. So a program that both takes much input and writes much
+/// output is written to by one process and read by another. After `closeInput`,
+/// once the program has exited, or once no process holds its input open, the
+/// bytes given are dropped and the answer is `Left(Closed)`. The answer is
+/// `Left(Closed)` too once the program's process has ended.
 ///
 /// ### Errors
 ///
-/// Faults where the runtime's helper fails, as `start` does.
+/// Faults as `start` does where the runtime's helper `ern_exec` fails.
 ///
 /// ### Examples
 ///
@@ -673,24 +690,25 @@ export fn readForever(program : Address(ProgramMsg)) : Either(Io.Error, Output) 
 export fn write(program : Address(ProgramMsg), bytes : Bytes, ms : Int) : Either(Io.Error, Unit) =
     closedOrTimedOut(callLimited(program, fn(reply) = Write(=bytes, =ms, =reply)), ms)
 
-/// Sends the program `signal`, to the program alone and not to the programs it
-/// started, as the host's `kill` given the program's number does. It answers
+/// Sends `signal` to the program alone, and not to the programs it started, as
+/// the host's `kill` does when it is given the program's number. It answers
 /// `Right(Unit)` once the signal is sent, and `Left(Closed)` once the program
 /// has exited, as it does once the program's process has ended.
 ///
-/// What the program does with the signal is its own. One that does not handle
-/// it ends, and `read` answers what it wrote and then `Exited` with 128 plus
-/// the signal's number; one that handles it goes on, or ends with a status of
-/// its own. `Hangup` sends the signal alone, where `closeInput` on a program
-/// `startTerminal` started hangs its terminal up, which drops its input too.
+/// The program decides what it does with the signal. A program that does not
+/// handle the signal ends, and `read` answers what the program wrote and then
+/// `Exited` with 128 plus the signal's number. A program that handles the
+/// signal goes on, or ends with a status of its own. `Hangup` sends the signal
+/// alone. On a program that `startTerminal` started, `closeInput` hangs its
+/// terminal up, which drops its input too.
 ///
 /// ### Errors
 ///
-/// Faults where the runtime's helper fails, as `start` does.
+/// Faults as `start` does where the runtime's helper `ern_exec` fails.
 ///
 /// ### Examples
 ///
-/// A program that waits until the termination ends it:
+/// A program that waits until `Os.Termination` ends it:
 ///
 /// ```ernest
 /// {
@@ -707,23 +725,23 @@ export fn write(program : Address(ProgramMsg), bytes : Bytes, ms : Int) : Either
 export fn signal(program : Address(ProgramMsg), signal : Signal) : Either(Io.Error, Unit) =
     closed(callUnlimited(program, fn(reply) = SendSignal(=signal, =reply)))
 
-/// Ends the program's input after what it was given before, and returns once
-/// the end stands behind it: a program that reads to the end of its input sees
-/// every byte written before, and then the end. On a program whose input is
-/// closed already, or that has exited, it returns at once, and on one whose
-/// process has ended it does nothing.
+/// Ends the program's input after the bytes it was given before, and returns
+/// once the end stands behind those bytes. A program that reads to the end of
+/// its input sees every byte written before, and then the end. On a program
+/// whose input is closed already, or that has exited, it returns at once, and
+/// on one whose process has ended it does nothing.
 ///
 /// On a program `startTerminal` started it hangs the terminal up, as closing a
 /// terminal window does, and returns once the terminal is hung up. The program
-/// is sent the hangup, what it was given and has not taken is dropped, nothing
-/// more it writes arrives, and `read` answers its exit once it has exited. A
-/// read of the terminal the program is waiting in ends before the hangup is
-/// sent, so a program that exits when its input ends may exit so and never take
-/// the hangup.
+/// is sent the hangup, and what it was given and has not taken is dropped.
+/// Nothing more that it writes arrives, and `read` answers its exit once it has
+/// exited. Where the program waits in a read of the terminal, the read ends
+/// before the hangup is sent, so a program that exits when its input ends may
+/// do so and never take the hangup.
 ///
 /// ### Errors
 ///
-/// Faults where the runtime's helper fails, as `start` does.
+/// Faults as `start` does where the runtime's helper `ern_exec` fails.
 ///
 /// ### Examples
 ///
@@ -767,24 +785,25 @@ export fn closeInput(program : Address(ProgramMsg)) : Unit =
 export fn give(program : Address(ProgramMsg), owner : Process) : Unit =
     send(program, Give(=owner))
 
-/// Runs the program to its end and answers its exit status and all it wrote: it
+/// Runs the program to its end and answers its exit status and all it wrote. It
 /// starts the program, ends its input after `command.input`, and reads it until
-/// it has exited, within `ms` milliseconds of its start. While it waits, the
-/// program is owned by a process of the library's own, which `Process.live`
-/// lists. Once it has read the exit status, or once its caller restarts while
-/// it waits, it kills the program's process, and with it that process of its
-/// own. A kill is asynchronous (report §6.9), so `Process.live` may still list
-/// either as `run` answers.
+/// it has exited, within `ms` milliseconds of its start. While `run` waits, the
+/// program is owned by a process of the library, which `Process.live` lists.
+/// Once `run` has read the exit status, or once its caller restarts while it
+/// waits, `run` kills the program's process, and the process of the library
+/// with it. A kill is asynchronous (report §6.9), so `Process.live` may still
+/// list the program's process or the process of the library as `run` answers.
 ///
 /// It answers `Left` where the program did not run to its end, as `start` and
-/// `read` answer it: `Left(NotFound)`, `Left(Denied)`, `Left(Invalid)` or
-/// `Left(Other(text))` where it could not start, and `Left(Timeout)` where the
-/// milliseconds passed first, the program killed then. Given 0 milliseconds or
-/// fewer, it answers `Left(Timeout)` before any other answer and starts nothing.
+/// `read` answer it. Where the program could not start, the answer is
+/// `Left(NotFound)`, `Left(Denied)`, `Left(Invalid)` or `Left(Other(text))`.
+/// Where the milliseconds pass first, `run` kills the program and answers
+/// `Left(Timeout)`. Given 0 milliseconds or fewer, it answers `Left(Timeout)`
+/// before any other answer and starts nothing.
 ///
 /// ### Errors
 ///
-/// Faults where the runtime's helper fails, as `start` does.
+/// Faults as `start` does where the runtime's helper `ern_exec` fails.
 ///
 /// ### Examples
 ///

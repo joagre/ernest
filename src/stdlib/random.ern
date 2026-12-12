@@ -4,16 +4,17 @@
 /// test's cases. It is not for secrets: its generator, SplitMix64, is not
 /// cryptographic, and its draws can be predicted from earlier ones.
 ///
-/// **A seed is carried.** `seed` makes a `Seed` from a number, and each draw
-/// answers the seed to draw with next and a number. There is no hidden state
-/// and no process, so a draw depends on its seed alone (report Appendix E.13), and
-/// the same seed gives the same sequence on every node. A
+/// **A seed is carried.** `seed` makes a `Seed` from a number. Each draw
+/// answers two things: the seed to draw with next, and a number. There is no
+/// hidden state and no process, so a draw depends on its seed alone (report
+/// Appendix E.13), and the same seed gives the same sequence on every node. A
 /// program that wants a sequence that differs between runs seeds from
 /// `Clock.now()`.
 ///
 /// ## Examples
 ///
-/// Two throws of a die, the seed the first answers carried to the second:
+/// Two throws of a die, where the seed that the first throw answers is carried
+/// to the second:
 ///
 /// ```ernest
 /// {
@@ -48,13 +49,14 @@
 /// ```
 export abstract type Seed = Seed(Int) derives equality
 
-/// The seed `int` names. The same number gives the same sequence, and so do two
-/// numbers equal in their low 64 bits.
+/// The seed that `int` names. The same number gives the same sequence, and so
+/// do two numbers equal in their low 64 bits.
 export fn seed(int : Int) : Seed =
     Seed(Int.bitAnd(int, low64))
 
-/// The seed to draw with next, and a number from 0 to below `bound`, each
-/// equally likely: a die is `nextInt(seed, 6)` plus 1.
+/// The seed to draw with next, and a number from 0 to below `bound`, where
+/// every number in that range is equally likely. A throw of a die is the number
+/// that `nextInt(seed, 6)` draws, plus 1.
 ///
 /// ### Errors
 ///

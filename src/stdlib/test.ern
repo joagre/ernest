@@ -7,25 +7,26 @@
 ///
 /// **What it prints.** `ern test` prints a line for each test as the test ends:
 /// `adds: passed`, `divides: failed: expected 4, got 3`, or `crashes: faulted:
-/// division by zero`. A fault's trace stands beneath its line, a frame a line,
-/// each indented by four spaces. After the tests it runs the module's doc
-/// examples, a line each, named by the declaration the example documents and
-/// its number among that declaration's examples: `Math.add example 1: passed`,
-/// or `Math.add example 2: failed: expected 4, got 3`. The module's own
-/// examples are `module Math example 1` and on. It exits with status 1 unless
-/// every test and every example passed.
+/// division by zero`. The trace of a fault stands beneath the fault's line, one
+/// frame to a line, each line indented by four spaces. After the tests, `ern
+/// test` runs the module's doc examples and prints a line for each. An example
+/// is named by the declaration it documents and by its number among the
+/// examples of that declaration: `Math.add example 1: passed`, or `Math.add
+/// example 2: failed: expected 4, got 3`. The module's own examples are named
+/// `module Math example 1` and so on. It exits with status 1 unless every test
+/// and every example passed.
 ///
 /// **One test at a time.** The tests run in the order the module declares them,
 /// each in a process of its own, so a test may spawn, send and receive. A test
 /// that faults or deadlocks is reported as `faulted` with the cause, counts as
 /// not passed, and the run goes on with the next.
 ///
-/// Most tests compare a value with the one expected, which `equal` does, and
-/// `faults` tests that a call faults with the cause expected. A test waits
-/// for other processes with `reaches`, until their statuses show what it
-/// waits for, and with `ends`, until a process has ended and each `Down` of
-/// its end has been placed. A test that wants another text answers `Failed`
-/// with its own.
+/// Most tests compare a value with the value expected, and `equal` makes that
+/// comparison. `faults` tests that a call faults with the cause expected. A
+/// test waits with `reaches` until the statuses of other processes show what it
+/// waits for. It waits with `ends` until a process has ended and each `Down` of
+/// its end has been placed or dropped. A test that wants a failure text of its
+/// own answers `Failed` with that text.
 ///
 /// ## Examples
 ///
@@ -43,7 +44,7 @@
 
 /// A test: its name, which `ern test` prints, and the function it runs, in a
 /// process whose mailbox type is `m`. A test that receives nothing leaves `m`
-/// open, and runs with `Never`.
+/// open, and runs with the mailbox type `Never`.
 ///
 /// ### Examples
 ///
@@ -64,8 +65,8 @@ export type Case(m) = Case(name : String, run : () -> Result receiving m)
 /// ```
 export type Result = Passed | Failed(String)
 
-/// What a call `capture` ran wrote: to standard output, and to standard
-/// error, each in the order it was written.
+/// What was written by a call that `capture` ran: to standard output,
+/// and to standard error, each in the order it was written.
 ///
 /// ### Examples
 ///
@@ -97,17 +98,19 @@ type Ending = Settled | Unended | Unplaced | OfAnotherNode
 
 /// `Passed` where `actual` equals `expected`, and otherwise `Failed` naming
 /// both as `Io.show` writes them, the expected first: `expected 3, got 2`. It
-/// needs `a.show`, which a call at a known type supplies without writing it
-/// (report §4.9).
+/// needs `a.show`, which a call at a known type supplies without the program
+/// writing `a.show` (report §4.9).
 ///
 /// Where the two texts begin alike and then differ, the failure says at
-/// which character: the first that differs, or the one past the shorter
-/// text's end. Characters are graphemes, counted from 1 in the texts as
-/// `Io.show` writes them, the quotes of a string included.
+/// which character: the first character that differs, or the character
+/// past the end of the shorter text. Characters are graphemes, counted
+/// from 1 in the texts as `Io.show` writes them, the quotes of a string
+/// included.
 ///
-/// Where the two texts are the same, as two values of an abstract type outside
-/// its module are both written `<abstract>`, the failure says
-/// `another value written the same` in place of the actual value's text.
+/// Where the two texts are the same, the failure says
+/// `another value written the same` in place of the actual value's text. Two
+/// values of an abstract type outside its module, for example, are both
+/// written `<abstract>`.
 ///
 /// ### Examples
 ///
@@ -167,12 +170,14 @@ fn partsAt(expected : List(String), actual : List(String), at : Int) : Optional(
 /// cause, a return, or the reason the process ended with as `Io.show` writes
 /// it: `expected the fault division by zero, got Killed`.
 ///
-/// `run` runs in a process of its own, as `Process.run` runs a function, whose
-/// end gives the answer. `faults` waits for that end however long it takes, as
-/// a direct call of `run` would. Where the caller ends or restarts first, the
-/// process is killed; a process `run` spawns lives on after it. No job reports
-/// a fault of a process `faults` started; where another fault came, the case's
-/// line under `ern test` carries its trace beneath it (report §11.2).
+/// `run` runs in a process of its own, as `Process.run` runs a function, and
+/// the end of that process gives the answer. `faults` waits for the process to
+/// end, however long it takes, as a direct call of `run` would. Where the
+/// caller ends or restarts first, the process is killed. A process that `run`
+/// spawns lives on after the process `run` runs in. No job reports a fault of a
+/// process that `faults` started. Where a fault of another cause came, the
+/// case's line under `ern test` carries the trace of the first such fault
+/// beneath it (report §11.2).
 ///
 /// ### Examples
 ///
@@ -217,33 +222,38 @@ fn verdict(ran : Either(Reason, a), cause : String) : Result = {
     }
 }
 
-/// `Passed` once `check` passes the statuses of `processes`, one for each
-/// element in the list's order, as `Process.status` answers them. A test
-/// waits so until a server waits in a `receive`, or until its mailbox is
-/// empty, before it asks what the server did.
+/// `Passed` once `check`, given the statuses of `processes`, passes: one
+/// status for each element, in the list's order, as `Process.status`
+/// answers it. A test waits with `reaches` until a server waits in a
+/// `receive`, or until the server's mailbox is empty, before the test
+/// asks what the server did.
 ///
 /// `check` runs in the caller's process, first at the call. It runs again
-/// each time the host stops running one of the processes, but not where the
-/// host only worked in it, as it does to answer a read of the process's
-/// status, nor where the host held the process before the run and holds it
-/// after. A process the statuses show `Receiving` or `Calling` was still so
-/// when the last of them was read, and the wait's own reads never show a
-/// process `Running`. Several waits may watch one process at once.
+/// each time the host stops running one of the processes. It does not run
+/// again where the host only worked in the process, as the host does to
+/// answer a read of the process's status. Nor does it run again where the
+/// host held the process before the run and holds it after. A process that
+/// the statuses show `Receiving` or `Calling` was still in the state shown
+/// when the last status was read. The reads the wait makes itself never
+/// show a process `Running`. Several waits may watch one process at once.
 ///
-/// Before it asks `check`, it answers `Failed("the caller's own process")`
-/// where one of the processes is the caller's, and otherwise
-/// `Failed("a process has no status")` where one has none, as one that has
-/// ended has none. Where one comes to have none during the wait, it answers
-/// that at once. Where `ms` milliseconds pass with no ask of `check`
-/// passing, it answers `Failed("got ss")`, `ss` the statuses `check` was
-/// last given as `Io.show` writes them. Where `ms` is 0 or less, or the list
-/// is empty, it asks `check` once.
+/// Before `reaches` asks `check`, it answers
+/// `Failed("the caller's own process")` where one of the processes is the
+/// caller's. Otherwise, before it asks `check`, it answers
+/// `Failed("a process has no status")` where a process has no status, as a
+/// process that has ended has none. Where a process comes to have no status
+/// during the wait, it answers `Failed("a process has no status")` at once.
+/// Where `ms` milliseconds pass and `check` has not passed, it answers
+/// `Failed("got ss")`, where `ss` is the statuses `check` was last given, as
+/// `Io.show` writes them. Where `ms` is 0 or less, or the list is empty, it
+/// asks `check` once.
 ///
-/// While it waits, the caller is `Calling`, with no callee and a limit, since
-/// the call (report Appendix E.21), but not while `check` runs, and it reads
-/// no message of its mailbox but a restart asked for. A restart of a process
-/// it watches is not an end. Where the caller ends or restarts, the wait ends
-/// with it.
+/// While it waits, the caller is `Calling`, with no callee, a limit, and the
+/// moment of the call as its `since` (report Appendix E.21). The caller is
+/// not `Calling` while `check` runs. While it waits, the caller reads no
+/// message of its mailbox but a restart asked for. A restart of a process the
+/// wait watches is not an end. Where the caller ends or restarts, the wait
+/// ends with it.
 ///
 /// ### Examples
 ///
@@ -315,14 +325,14 @@ foreign fn nextAnswer(tracing : Tracing) : Answer =
 foreign fn tracingEnded(tracing : Tracing) : Unit =
     "ern_rt:tracing_ended/1"
 
-/// `Passed` once `process` has ended and every `Down` its end gives a
-/// watcher on the caller's node has been placed or dropped. A test waits so
-/// before it asks a server what it did with the `Down`: once `ends` has
-/// answered `Passed`, a message the test sends a watcher arrives after the
-/// watcher's `Down` of that end.
+/// `Passed` once `process` has ended and every `Down` that its end gives to
+/// a watcher on the caller's node has been placed or dropped. A test waits
+/// with `ends` before it asks a server what the server did with the `Down`.
+/// Once `ends` has answered `Passed`, a message the test sends a watcher
+/// arrives after the watcher's `Down` for the end of `process`.
 ///
 /// A `Down` whose wrap faulted is placed as the fault, and one whose watcher
-/// ended or restarted first is dropped. The `Down` of a monitor made once
+/// ended or restarted first is dropped. The `Down` of a monitor made after
 /// the process had ended, which gives `Unknown`, is not waited for. A
 /// restart of the process is not an end.
 ///
@@ -333,8 +343,9 @@ foreign fn tracingEnded(tracing : Tracing) : Unit =
 /// answers `Failed("a process of another node")` at once for a process of
 /// another node, and `Failed("the caller's own process")` for the caller's.
 ///
-/// While it waits, the caller is `Calling` and reads no message of its
-/// mailbox but a restart asked for, as in `reaches`. Where the caller ends or
+/// While it waits, the caller is `Calling`, with no callee, a limit, and the
+/// moment of the call as its `since`. While it waits, the caller reads no
+/// message of its mailbox but a restart asked for. Where the caller ends or
 /// restarts, the wait ends with it.
 ///
 /// ### Examples
@@ -371,22 +382,24 @@ export fn ends(process : Process, ms : Int) : Result =
 foreign fn endSettled(process : Process, ms : Int) : Ending =
     "ern_rt:end_settled/2"
 
-/// `run`'s value, and what was written to standard output and standard error
-/// while it ran, as `Os.run` answers a program's. It is how a test reads a
-/// line the code it tests writes, and a line captured stands neither among the
-/// test's lines nor in a shell's live region.
+/// The value of `run`, and what was written to standard output and standard
+/// error while it ran, as `Os.run` answers the output of a program. It is how
+/// a test reads a line that the code under test writes. A captured line stands
+/// neither among the test's lines nor in the live region of a shell.
 ///
 /// `run` runs in the caller's process. What is captured is what the caller's
-/// chain writes: the process at the head of the caller's spawns, a test's own
-/// under `ern test`, and every process that one started, directly or through
-/// one it started. A server the test started before the call is one of them.
-/// A write by any other process, a system process's own or a service's, goes
-/// where it went.
+/// chain writes. The chain is the process at the head of the caller's spawns,
+/// which under `ern test` is the test's own process, and every process the head
+/// started, directly or through a process it started. A server the test started
+/// before the call is one of them. A write by any other process, such as a
+/// system process's own write or, under `ern test`, a service's write, goes
+/// where it would go without the capture.
 ///
 /// Where two captures of one chain run at once, the one begun last takes the
 /// chain's writes until it returns. Where the caller ends before `run`
-/// returns, by a fault or otherwise, or restarts the run that began the
-/// capture, what was captured is written where it would have gone.
+/// returns, by a fault or otherwise, what was captured is written where it
+/// would have gone. Where the caller restarts the run that began the
+/// capture, what was captured is also written where it would have gone.
 ///
 /// ### Examples
 ///

@@ -2,21 +2,22 @@
 ///
 /// `now` is the time of day, in milliseconds since the epoch, 1970-01-01 UTC.
 /// `monotonic` is the clock to measure a duration by, since `now` moves when
-/// the host's clock is set, and `monotonicMicros` is the same clock in
+/// the host's clock is set. `monotonicMicros` is the same clock in
 /// microseconds. `alarm` and `alarmAt` put a message in the caller's mailbox
 /// later, and `sleep` waits a time and takes no message. A time, a duration
-/// and a monotonic reading are each an `Int`, of milliseconds but for
-/// `monotonicMicros`, told apart by the function that gives or takes them.
+/// and a monotonic reading are each an `Int` of milliseconds, except a reading
+/// of `monotonicMicros`. The function that gives or takes them tells them
+/// apart.
 ///
 /// **Alarms.** An alarm fires once, and `alarm` and `alarmAt` answer it as an
 /// `Alarm`, which `cancel` can end before it fires. A fired alarm's message is
 /// in the mailbox or on its way, and no cancel takes it back. A periodic tick
-/// is set again each time the one before is handled. A restart of the process
-/// that set an alarm cancels it.
+/// is an alarm set again each time the alarm before it is handled. A restart of
+/// the process that set an alarm cancels it.
 ///
 /// **Alarms arrive in the mailbox.** An alarm is delivered into the caller's
 /// mailbox, so `alarm` and `alarmAt` carry `receiving m`, the caller's mailbox
-/// type; reading the time names no mailbox.
+/// type. A function that reads the time names no mailbox.
 ///
 /// ## Examples
 ///
@@ -42,9 +43,10 @@ type Msg =
   | AlarmAt(time : Int, address : Address(Int), reply : Reply(Foreign.Term))
   | Cancel(alarm : Foreign.Term, reply : Reply(Bool))
 
-/// An alarm that `alarm` or `alarmAt` set, which the clock holds until it
-/// fires, is canceled, or its process ends. It is bound to its node (report
-/// §3.11), and `==` is the runtime's on it: an alarm equals itself alone.
+/// An alarm that `alarm` or `alarmAt` set. The clock holds it until it fires,
+/// until it is canceled, or until its process ends. An alarm is bound to its
+/// node (report §3.11). On an alarm, `==` is the runtime's equality: an alarm
+/// equals only itself.
 ///
 /// ### Examples
 ///
@@ -72,9 +74,9 @@ export foreign fn now() : Int =
     "ern_rt:now/0"
 
 /// Milliseconds since a moment the runtime chose, which never go back, so the
-/// difference of two readings is the time the host ran between them. Its value
-/// alone says nothing, and `now` is the time of day. Where the host's monotonic
-/// clock stops while the machine is suspended, that time is left out.
+/// difference of two readings is the time the host ran between them. A single
+/// reading says nothing on its own. `now` is the time of day. Where the host's
+/// monotonic clock stops while the machine is suspended, that time is left out.
 ///
 /// ### Examples
 ///
@@ -106,11 +108,12 @@ export foreign fn monotonicMicros() : Int =
     "ern_rt:monotonic_micros/0"
 
 /// Waits `ms` milliseconds, counted as `monotonic` counts them, and takes no
-/// message: the mailbox is as it was. A restart asked for reaches the wait as
-/// it reaches a `receive` (report §6.9). So does a fault that the function of
-/// an adapted address met on its way to this process (report §6.5), and a
-/// foreign message that does not match (report §8.4). A time below 0 is 0, and
-/// a time has no upper bound.
+/// message: the mailbox is as it was. A restart that was asked for reaches the
+/// wait as it reaches a `receive` (report §6.9). A fault that the function of
+/// an adapted address met on the way to this process reaches the wait as it
+/// reaches a `receive` (report §6.5). A foreign message that does not match
+/// reaches the wait as it reaches a `receive` too (report §8.4). A time below 0
+/// is 0, and a time has no upper bound.
 ///
 /// ### Examples
 ///
@@ -127,10 +130,10 @@ export foreign fn monotonicMicros() : Int =
 export foreign fn sleep(ms : Int) : Unit =
     "ern_rt:sleep/1"
 
-/// Puts `wrap(time)` in the caller's mailbox after `ms` milliseconds, `time`
-/// the time it fired, and answers the alarm, which `cancel` can end before
-/// then. A constructor of one argument passes as `wrap` as it is:
-/// `Clock.alarm(100, Tick)` for `Tick(Int)`.
+/// Puts `wrap(time)` in the caller's mailbox after `ms` milliseconds, where
+/// `time` is the time the alarm fired. `alarm` answers the alarm, which
+/// `cancel` can end before it fires. A constructor of one argument can be
+/// passed as `wrap` directly: `Clock.alarm(100, Tick)` for `Tick(Int)`.
 ///
 /// ### Examples
 ///
@@ -150,8 +153,9 @@ export fn alarm(ms : Int, wrap : (Int) -> m) : Alarm receiving m = {
 }
 
 /// Puts `wrap(time)` in the caller's mailbox at `time`, in milliseconds since
-/// the epoch, `time` then the time it fired, and answers the alarm, which
-/// `cancel` can end before then. A time already past fires at once.
+/// the epoch. The `time` that `wrap` is given is the time the alarm fired.
+/// `alarmAt` answers the alarm, which `cancel` can end before it fires. A time
+/// already past fires at once.
 ///
 /// ### Examples
 ///
@@ -172,10 +176,11 @@ export fn alarmAt(time : Int, wrap : (Int) -> m) : Alarm receiving m = {
 }
 
 /// Ends `alarm` where it has neither fired nor ended, and answers `true`: its
-/// message never comes. It answers `false` for any other alarm, one that
-/// fired, one canceled already, and one whose process restarted or ended, and
-/// leaves it as it is; a fired alarm's message is delivered as any alarm's is.
-/// Any process of the node may cancel an alarm it holds.
+/// message never comes. For any other alarm, one that fired, one canceled
+/// already or one whose process restarted or ended, `cancel` answers `false`
+/// and leaves the alarm as it is. The message of a fired alarm is delivered as
+/// the message of any alarm is. Any process of the node may cancel an alarm it
+/// holds.
 ///
 /// ### Examples
 ///
@@ -202,8 +207,8 @@ export fn cancel(alarm : Alarm) : Bool = {
 /// ### Errors
 ///
 /// Faults where `time` is past the year 9999, with the cause `the time is past
-/// the year 9999`, and where it is before the year -9999, with the cause `the
-/// time is before the year -9999`.
+/// the year 9999`. Faults where `time` is before the year -9999, with the cause
+/// `the time is before the year -9999`.
 ///
 /// ### Examples
 ///
