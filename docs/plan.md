@@ -158,16 +158,17 @@ Spin* and *Every Busy Loop Taken Up*).
   replaced, against the report, and reports only where a claim was added, dropped, widened
   or narrowed. The session reads its findings and a sample of the diff.
 
-  `guide/why.md` goes first and alone, and the user reads it before the rest: `guide/faq.md`,
+  `guide/why.md` went first and alone, and is rewritten: it waits for the user's reading, and
+  the rest waits for it: `guide/faq.md`,
   the README, `guide/README.md`, `tour/README.md`, `guide/language.md`,
   `guide/deployment.md`, the front page's text in `site/templates/home.html`,
   `site/example.md`, `site/projects.md` and `site/unrunnable.md`. No heading, section order
   or fenced block changes, and no text moves between pages. The report stays out of the
   item.
 
-  `tools/words.ern` gains a job that lists the sentences past a ceiling, and a test in
+  `make sentences`, a job of `tools/words.ern`, lists the sentences past 35 words. A test in
   `make test-docs` holds the Markdown files among the pages at 35 words, as
-  `paragraph_ceiling_test` holds paragraphs.
+  `paragraph_ceiling_test` holds paragraphs, once the last page is rewritten.
 
   To decide with the user, with the session's recommendation once the pages are rewritten:
   whether the report is read the same way.

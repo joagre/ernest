@@ -348,7 +348,7 @@ reports: faulted: deadlock
 2 cases, 1 failed
 ```
 
-`ern build .` compiles both modules, and `ern test` runs every `Test.Case` the program declares. The planted test waits for a `Reported` that no process sends. Where your test framework would wait for its timeout, the runtime ends the test with a fault, and the trace names the line of the `receive` it waits in (the guide's §5.4). That is *Why Ernest*'s claim *A deadlock of the whole program is found*: a program that is no node, in which every process waits for a message none can send, ends with a fault and a trace.
+`ern build .` compiles both modules, and `ern test` runs every `Test.Case` the program declares. The planted test waits for a `Reported` that no process sends. Where your test framework would wait for its timeout, the runtime ends the test with a fault, and the trace names the line of the `receive` it waits in (the guide's §5.4). That is *Why Ernest*'s claim *A deadlock of the whole program is found*: a program that is no node, in which every process waits for a message none can send, faults with a trace.
 
 Beneath the trace come the processes left waiting, a line for each spawn site with the frame its processes wait in. Here that is only the planted test's counter: the first test's counter was killed as that test ended (the guide's §7.1).
 
