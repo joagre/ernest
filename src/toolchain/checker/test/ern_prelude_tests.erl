@@ -162,17 +162,25 @@ primitives_test() ->
             Named <- [primitives(Body)], Named =/= []].
 
 %% The functions' names in backticks of a section's sentence "The
-%% primitives are ...", a type's name the sentence gives, E.21's `Reply`,
-%% being no primitive's.
+%% primitives are ... (E.0 rule 1).", or, where the section lists them, of
+%% the items under its lead-in "The primitives are (E.0 rule 1):", up to
+%% the blank line that ends the list; a type's name either gives, E.21's
+%% `Reply`, being no primitive's.
 primitives(Body) ->
-    Text = lists:append(Body),
-    case string:find(Text, "The primitives are") of
+    case string:find(lists:append(Body), "The primitives are") of
         nomatch -> [];
+        "The primitives are (E.0 rule 1):" ++ _ ->
+            IsLeadIn = fun(Line) -> lists:suffix("The primitives are (E.0 rule 1):", Line) end,
+            [_, "" | Items] = lists:dropwhile(fun(Line) -> not IsLeadIn(Line) end, Body),
+            backticked(lists:append(lists:takewhile(fun(Line) -> Line =/= "" end, Items)));
         Found ->
             [Sentence | _] = string:split(Found, "(E.0 rule 1)"),
-            {match, Names} = re:run(Sentence, "`([a-z]\\w*)`", [global, {capture, [1], list}]),
-            [list_to_atom(Name) || [Name] <- Names]
+            backticked(Sentence)
     end.
+
+backticked(Text) ->
+    {match, Names} = re:run(Text, "`([a-z]\\w*)`", [global, {capture, [1], list}]),
+    [list_to_atom(Name) || [Name] <- Names].
 
 stdlib_file(Namespace) ->
     filename:join("src/stdlib", ern_namespace:module_path(Namespace) ++ ".ern").

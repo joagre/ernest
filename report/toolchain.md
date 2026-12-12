@@ -85,7 +85,7 @@ A word of the command line that is not UTF-8 is refused before the job begins, `
 
 A `.erc` a job is given that is no compiled module is refused, `x.erc is not a compiled module`. A `.erc` whose code the host will not load, its code chunk damaged or in a form the host's release does not read, a later major release's among them, is no compiled module to a job that loads it, `ern run`, `ern test` and the shell, nor to `ern build` where it is the `.erc` of one of its sources (§11.1). Any other job takes of a `.erc` only what it reads: `ern doc` its documentation, and `ern build` a dependency's interface.
 
-What the host logs as a warning or worse, a job writes on standard error with the text the host gives it, the time first as §11.2 writes it where the job's lines are stamped, and no blank line after it, and a shell of its own where it writes what a program writes to standard error (§11.2); what a node's host logs is the node's, whichever process logged it, an attached session's among them (§12.1). What the host logged before a job's end is written before the job ends, but where the host ends the job (§10, §11.2, §12.5), where the job ends at once, as at the host's interrupt (§8.6), and where standard error can no longer be written. What the host logs, or a node says (§12.5), once the job's output is flushed at its end is not written.
+What the host logs as a warning or worse, a job writes on standard error with the text the host gives it, the time first as §11.2 writes it where the job's lines are stamped, and no blank line after it, and a shell of its own where it writes what a program writes to standard error (§11.2). What a node's host logs is the node's, whichever process logged it, an attached session's among them (§12.1). What the host logged before a job's end is written before the job ends, but where the host ends the job (§10, §11.2, §12.5), where the job ends at once, as at the host's interrupt (§8.6), and where standard error can no longer be written. What the host logs, or a node says (§12.5), once the job's output is flushed at its end is not written.
 
 The host's report of an outcome that the program sees as a value or a fault, or that the job says in a line of its own, is not written, nor are its reports of its nodes (§12.5), nor its report of a `.erc` whose code it will not load, nor what it logs as it ends the job (§11.8), but for the one line that names its reason, which is its message there, `no more index entries in atom_tab (max=1048576)` at the atoms (§11.2). Its reports of a module's `on_load` function that failed, and of a module's file it refuses, are written (§12.3). The emulator's own reports, a refused file's among them, reach the host's logger after the emulator makes them, and one it makes as the job ends may not be written.
 
@@ -114,7 +114,7 @@ The `.erc` records beside the interfaces, compressed, each definition's *canonic
 
 A lambda or a local `fn` that a `Peer.spawn` or a `Peer.spawnMonitored` starts, or a `Peer.compute` or a `Peer.computeAnywhere` runs, is compiled, beside its use, to a function of the module that takes the values it captures, in the order the spawn frame carries them (§12.6). The module lists every function for the code table by its identity, these among them, each with the bindings and the foreign declarations its reach names (§8.7), exports the functions its module exports, and exports every binding's getter, through which a received definition (§8.7) reads a binding of its module where the node holds it with its value.
 
-A unit adds one name to the host's, its own (§10), and names its functions by their position in it: its definitions in the order of their forms, a type taking a position though it has no function, then its foreign declarations in the order written; the function a lambda or a local `fn` that a spawn starts or a compute runs is compiled to is named by its definition's position and its own (Appendix H). The interface holds the position of each function a dependent may name, by which the dependent's code calls it. The interface of a module of the standard library holds too the host's module and function that each of its exported foreign declarations names (§8.4).
+A unit adds one name to the host's, its own (§10), and names its functions by their position in it: its definitions in the order of their forms, a type taking a position though it has no function, then its foreign declarations in the order written. The function a lambda or a local `fn` that a spawn starts or a compute runs is compiled to is named by its definition's position and its own (Appendix H). The interface holds the position of each function a dependent may name, by which the dependent's code calls it. The interface of a module of the standard library holds too the host's module and function that each of its exported foreign declarations names (§8.4).
 
 A call of a foreign function of the standard library's, written or through a pipe, is compiled to a call of the host's function its declaration names, with no call of the declaration's own function between them. Its arguments reach the host as they are, its return is not checked (§8.4), and a raise in it faults as §12.3 says. A call of `compare` at `Int`, `Float`, `String`, `Char` or `Bool` (§3.10) is compiled to the host's comparison of its two operands. A program's foreign function, and a library's (Appendix G), is called through its declaration's function, which checks its return (§8.4).
 
@@ -148,7 +148,13 @@ The namespace a `.erc` holds is tested before its staleness. A `.erc` is stale w
 
 `--emit-erl` writes the module's Erlang source as `.erl` instead, for reading, each function under a comment that names its definition; it carries no interface. Its first line is a comment that names the module's source by its path, as §11.5 writes one, `%% Generated by ern build from src/net/http.ern`.
 
-`--verbose` writes on standard error, a line each as it decides them, what the build decides without saying: the source root and the build root it took, `source root src` and `build root build`; each module it compiled, with its source and the file written, `compiled Net.Http from src/net/http.ern to build/net/http.erc`; and each module not among its sources that it read, with the `.erc` found for it, `read Ets from build/libs/ets/ets.erc`. A module found current is not named. A path is written as §11.5 writes one. Without the flag a build says nothing but its errors; with it or without, it writes on standard error each stale `.erc` it removed, a line each, `removed build/old.erc`.
+`--verbose` writes on standard error, a line each as it decides them, what the build decides without saying:
+
+- the source root and the build root it took, `source root src` and `build root build`;
+- each module it compiled, with its source and the file written, `compiled Net.Http from src/net/http.ern to build/net/http.erc`;
+- each module not among its sources that it read, with the `.erc` found for it, `read Ets from build/libs/ets/ets.erc`.
+
+A module found current is not named. A path is written as §11.5 writes one. Without the flag a build says nothing but its errors; with it or without, it writes on standard error each stale `.erc` it removed, a line each, `removed build/old.erc`.
 
 In a root package (§11.9), `--verbose` writes after the build root the manifest it read, `manifest package.conf`, and each named package it put on the load path, with the version its `VERSION` holds, or `no version`, and, where `lib/epx` is a link, its target, taken from `lib` with no further link followed, and where the package stands in the installation's package, its directory, each written as §11.5 writes a path: `package epx 0.2.1`, `package leaf 1.3.0 at /home/ada/src/leaf`, and `package epx 0.3.0 at /usr/local/lib/ernest/build/package/lib/epx` under `manifest /usr/local/lib/ernest/build/package/package.conf`.
 
@@ -184,11 +190,11 @@ A member's name, as the unit lists it and its documentation keys it, is its type
 
 The runner starts the system processes (§8.2) and calls the entry point (§8.1): the `export fn main` of the loaded module, or the function of that module that `--main` names, by its name alone, `--main check`. A qualified name is refused with what to write, `--main takes the function's name: --main check`, and any other word that is no name with the form, `--main name`. A compiled form another build of `ern` wrote, another version or the same version's code changed (§11.1), is refused before anything runs, naming the file, `ern run: main.erc: compiled by another build of ern`; `ern test` refuses one the same way. `ern run` runs a compiled form as it stands and reads no source.
 
-The load path holds the standard library and the root of the loaded module: the directory reached from the module's file by going up one directory per segment of its namespace. `--load-path` adds a directory, and `--libs-dir dir` the `ebin` directory of each application under `dir`, in the order the options are given; after them stands the root package's `ebin`, and then the build and the `ebin` of each named package, in the manifest's order (§11.9); last stands the build of each library of the toolchain's own (Appendix G), a root each, in the order of their directories' names, and a program names none of them. Where a named package's namespace is found is §11.9's.
+The load path holds the standard library and the root of the loaded module: the directory reached from the module's file by going up one directory per segment of its namespace. `--load-path` adds a directory, and `--libs-dir dir` the `ebin` directory of each application under `dir`, in the order the options are given. After them stands the root package's `ebin`, and then the build and the `ebin` of each named package, in the manifest's order (§11.9). Last stands the build of each library of the toolchain's own (Appendix G), a root each, in the order of their directories' names, and a program names none of them. Where a named package's namespace is found is §11.9's.
 
 An application's directory under `dir` is named `name` or `name-version`, the version digits separated by dots, as the host lays its applications out, and holds the directory `ebin`; one with no `ebin` adds nothing. The `ebin` directories a `--libs-dir` adds stand in the order of their applications' directory names, by code point. A directory's application is its name up to its first `-`, as the host names it: `foo-1.0` and `foo-bar` both hold the application `foo`. The host finds an application's `priv` beside its `ebin`, and so too beside a directory named `ebin` that `--load-path` names, whose application is named by the directory that holds it; a `--load-path` directory of another name has none. Two or more directories of one application's name under `dir` are refused, naming them: `lib holds more than one directory of the application foo, foo-1.0 and foo-1.1, which --libs-dir names`.
 
-`--verbose`, of `ern run` and `ern test`, writes on standard error the manifest the job read and each named package it put on the load path, as `ern build`'s does (§11.1), and a line for each module the job reads, the standard library's and the shell's aside, with the file it read, `read Main from build/main.erc`, as it reads it; under `--config-dir` every module of the load path is read so at the start (§8.7). A path is written as §11.5 writes one, and standard output stays the program's.
+`--verbose`, of `ern run` and `ern test`, writes on standard error the manifest the job read and each named package it put on the load path, as `ern build`'s does (§11.1), and a line for each module the job reads, the standard library's and the shell's aside, with the file it read, `read Main from build/main.erc`, as it reads it. Under `--config-dir` every module of the load path is read so at the start (§8.7). A path is written as §11.5 writes one, and standard output stays the program's.
 
 Under `--verbose`, `ern run` writes too, once the program's end has ended its processes (§8.6), how many it ended, `the end ended 3 processes`, and `the end ended 1 process` for one.
 
@@ -218,7 +224,7 @@ The module's initializers (§8.5) run first, in the entry process, which then ru
 
 An example's declarations are the longest run of its first paragraphs, its lines between empty lines, short of its last paragraph, that parses as a module's declarations, and the paragraphs after them are its body; where no run parses so, the whole example is its body.
 
-An example is compiled as those declarations and a function whose body is the rest, in a module of its own that uses the module, a private declaration's inside its module, and fails with the diagnostic's place and its message where it does not compile, the line the module's source's, as a frame's is (below), and the column the example's own, ``Stock.changed example 1: failed: 4:5: `after` is a reserved word, and names nothing``; the example's module may name any module the module's build root or the load path holds, as a module may (§11.1). A private declaration's example is compiled with its module's source, the one its `.erc` records. A module of its own stands directly under the root and holds no module, so a qualified name in the example resolves at the root, and one compiled inside its module resolves from the module's namespace (§4.2).
+An example is compiled as those declarations and a function whose body is the rest, in a module of its own that uses the module, a private declaration's inside its module, and fails with the diagnostic's place and its message where it does not compile, the line the module's source's, as a frame's is (below), and the column the example's own, ``Stock.changed example 1: failed: 4:5: `after` is a reserved word, and names nothing``. The example's module may name any module the module's build root or the load path holds, as a module may (§11.1). A private declaration's example is compiled with its module's source, the one its `.erc` records. A module of its own stands directly under the root and holds no module, so a qualified name in the example resolves at the root, and one compiled inside its module resolves from the module's namespace (§4.2).
 
 An example whose last line is `// => v`, on a line of its own, runs in a process whose mailbox type is that of the function it is compiled into, an open one being `Never`, as a test runs, and fails where `Io.show` of its value is not `v`, `expected v, got w`, which says where the two differ as `Test.equal`'s failure does (Appendix E.24). One without that line is compiled and not run, and its case's line says `compiled` where it compiles.
 
@@ -240,7 +246,16 @@ Under `--config-dir` the runs are one node, which keeps its connections between 
 
 A module with neither tests nor examples is passed over and not run, and a directory with none prints `no tests`. A module that cannot be loaded, that the job refuses for its source (above), or two of whose tests have one name, ends the job at its turn, as it ends `ern test file.erc`.
 
-The runtime writes on standard error, unasked: a fault of a process, a node's connections and their loss, a spawn a peer asked for that the node did not start and a frame it could not read or deliver (§12.5), a limit of the host's that its loads near, the end's wait for the subscribers of `Os.subscribeTermination` and a subscriber it waits for no longer (§8.6), the host's failure that ends the program, and what the host logs as a warning or worse, as §11 says. It writes nothing of a program's own act, a message dropped among them, and nothing else the host says of itself.
+The runtime writes on standard error, unasked:
+
+- a fault of a process;
+- a node's connections and their loss, a spawn a peer asked for that the node did not start and a frame it could not read or deliver (§12.5);
+- a limit of the host's that its loads near;
+- the end's wait for the subscribers of `Os.subscribeTermination` and a subscriber it waits for no longer (§8.6);
+- the host's failure that ends the program;
+- what the host logs as a warning or worse, as §11 says.
+
+It writes nothing of a program's own act, a message dropped among them, and nothing else the host says of itself.
 
 `ern run` reports every fault of every process the runtime started, the system processes, its own and those `Test.faults` started (Appendix E.24) excepted (§6.9), on standard error, as it happens, while the program runs and while its end waits (§8.6), a line each: the process of its spawn site and the cause of §6.9, `the process of Counter.worker:23 faulted: division by zero`, `faulted, restarted:` before the cause where the process restarts (§6.9). The entry process's line names its entry point alone, `Hello.main faulted: division by zero`, and an initializer's is §8.5's.
 
@@ -254,11 +269,18 @@ A line a program writes with `Io.log` (Appendix E.1) begins with its time where 
 
 The host limits what one runtime loads in its life, and gives none of it back; the limits are the host's, as OTP 29 sets them: 65,536 module names, 524,288 export entries, one for each function a module exports or calls in another, 524,288 function entries and 1,048,576 atoms. Each time the runtime loads units, a program's at its start and the shell's at each input, `:load` and `:reload`, it reads how much of each the host has used, and where one has reached four fifths of its limit it says so on standard error, once for each limit in the host's life, which under `ern test` over a directory spans every module's run, written as a fault's line is: `the host has used 52429 of its 65536 module names, which it never gives back`.
 
-Where the program's end waits for subscribers (§8.6), the runtime says how many and which, once, each by its spawn site, `the end waits for 2 subscribers: Counter.counter:7, Log.writer:3`; one that subscribes while the end waits as it is told, `the end waits for Store.late:9 too`; each subscriber as it answers, ends or restarts before it answers, `the subscriber Counter.counter:7 answered`, `ended without answering` or `restarted without answering`, and one whose delivery was killed `is no longer waited for` (§8.6); and a wait an `Os.exit` or a termination cut short (§8.6) with each subscriber whose answer the end had not taken, `the end was cut short, 1 subscriber unanswered: Counter.counter:7`, the interrupt leaving no time for a line; each written as a fault's line is.
+Where the program's end waits for subscribers (§8.6), the runtime says:
+
+- how many and which, once, each by its spawn site, `the end waits for 2 subscribers: Counter.counter:7, Log.writer:3`;
+- one that subscribes while the end waits as it is told, `the end waits for Store.late:9 too`;
+- each subscriber as it answers, ends or restarts before it answers, `the subscriber Counter.counter:7 answered`, `ended without answering` or `restarted without answering`, and one whose delivery was killed `is no longer waited for` (§8.6);
+- a wait an `Os.exit` or a termination cut short (§8.6) with each subscriber whose answer the end had not taken, `the end was cut short, 1 subscriber unanswered: Counter.counter:7`, the interrupt leaving no time for a line.
+
+Each is written as a fault's line is.
 
 The end may take an `Os.exit` or a termination before an answer given before it, so `the end was cut short` may name a subscriber that answered, one that answers and then calls `Os.exit` among them.
 
-`ern shell [--config-dir dir] [--load-path dir]... [--libs-dir dir] [--package-dir dir] [--source-root src-root] [--main name] [--attach name] [file.erc]` runs an interactive shell with every loaded module in scope; `--source-root` names where the shell finds a module's source, by default the root package's `src` where the shell reads a manifest and the package has one (§11.9), then, for a shell given a file, the root of the loaded module (above) where that root holds the source the file records (§11.1), and the working directory otherwise, and `--attach name` attaches the shell to a listed peer (**The attached shell**).
+`ern shell [--config-dir dir] [--load-path dir]... [--libs-dir dir] [--package-dir dir] [--source-root src-root] [--main name] [--attach name] [file.erc]` runs an interactive shell with every loaded module in scope. `--source-root` names where the shell finds a module's source, by default the root package's `src` where the shell reads a manifest and the package has one (§11.9), then, for a shell given a file, the root of the loaded module (above) where that root holds the source the file records (§11.1), and the working directory otherwise, and `--attach name` attaches the shell to a listed peer (**The attached shell**).
 
 In the shell, but for an attached one (**The attached shell**), and under `ern test`, `Os.arguments` is the empty list. `Os.exit` in a process a session started (§12.1), and in any process under `ern test`, faults its caller, as Appendix E.23 says, and ends neither the shell nor the run of the tests; from a process of the shell's own it ends the shell with its status (§11.8), and any other process on the shell's own node it faults too, one a peer spawned there among them. A *process of the shell's own* is a session's own process on the shell's own node, an input's process aside (**The attached shell**).
 
@@ -286,9 +308,15 @@ An input that binds a name whose type the input itself does not settle is refuse
 
 The session counts what is entered at the prompt, an input or a command, from 1, and a diagnostic names a typed input as the file `input 3`, its count after the word. Bindings survive a fault or an interruption in an input. The session keeps an input's code while the session runs where the input declares, or builds a function value, which may be held anywhere; one that does neither is let go once its answer is in, an expression's once a later expression binds `it` and no input the session keeps reads it. The unit of an input that the interrupt or the host ends (§6.9) is let go at the next answer.
 
-The process of an input that binds a name lives while a name it bound is in scope, and ends when the session lets the last of them go, by `:forget` or by a later input that binds or declares the name (**Scope**), or when the session ends; an expression's process ends as it answers. A listener, a socket, a running program, an open file or a table that an input opens, or a process it starts to end with the input's own, is owned by the input's process (Appendix D, E.17, E.18, E.21, E.23), and ends with it, but for a socket or a running program given to a process that lives on; where a later input or `:forget` ends the process, the session says each it owned, by its site, `Tcp.listen ended with l`.
+The process of an input that binds a name lives while a name it bound is in scope, and ends when the session lets the last of them go, by `:forget` or by a later input that binds or declares the name (**Scope**), or when the session ends; an expression's process ends as it answers. A listener, a socket, a running program, an open file or a table that an input opens, or a process it starts to end with the input's own, is owned by the input's process (Appendix D, E.17, E.18, E.21, E.23), and ends with it, but for a socket or a running program given to a process that lives on. Where a later input or `:forget` ends the process, the session says each it owned, by its site, `Tcp.listen ended with l`.
 
-An input that faults answers with `fault: ` and the cause, its trace beneath as `ern run` writes a fault's (Appendix E.21), and one the interrupt ends with `Killed`, followed, where its process waited, by its waiting frame where the stack shows one (Appendix E.21) and, where it waited in a call, by `on` and the callee's spawn site, as a deadlock's line writes them (§12.4): `Killed, waiting in Deadlock.awaitDone:51`, `Killed, waiting in Stuck.ask:12 on Stuck.start:9`, `Killed, waiting on Stuck.start:9`. An input that a full table of processes leaves no room to compile, to run or to bind answers `fault: error:system_limit` with no trace, and binds nothing (§7.4, §12.5).
+An input that faults answers with `fault: ` and the cause, its trace beneath as `ern run` writes a fault's (Appendix E.21), and one the interrupt ends with `Killed`, followed, where its process waited, by its waiting frame where the stack shows one (Appendix E.21) and, where it waited in a call, by `on` and the callee's spawn site, as a deadlock's line writes them (§12.4):
+
+- `Killed, waiting in Deadlock.awaitDone:51`;
+- `Killed, waiting in Stuck.ask:12 on Stuck.start:9`;
+- `Killed, waiting on Stuck.start:9`.
+
+An input that a full table of processes leaves no room to compile, to run or to bind answers `fault: error:system_limit` with no trace, and binds nothing (§7.4, §12.5).
 
 An input entered while another runs waits, and runs after it, in the order entered; the interrupt ends the running input alone. `C-d` on an empty input and the end of input, entered while an input runs, wait as an input typed meanwhile does.
 
@@ -297,7 +325,7 @@ An input entered while another runs waits, and runs after it, in the order enter
 A command begins with `:` and is not an Ernest function. A command that takes nothing refuses an argument. A command is one line: `Enter` runs it whatever its argument, and one given a second line, by `M-Enter` or a paste, is refused. A command is edited and kept in the history as an input is (**Editing**, **Startup and history**). `:type` refuses an expression the parser cannot finish with the parser's error. A command is selected by its name or by a prefix of its name that begins no other command's name; a prefix that begins more than one is refused with the names it begins. A refusal writes what was typed as a fault's cause is written, `no command :help\tme; :help lists them`. The commands, in the alphabetical order the shell's help lists them:
 
 - `:bindings` lists what the session declares, each as **Printing** prints its declaration.
-- `:browse Module` lists the exports of `Module` with their types, in the session's names, a type or an alias as its page's code block writes it (§11.4), but for its own name, which is the session's, `type Counter.Msg = Inc | Get(reply : Reply(Int))`, a function as its page's code block writes it, each parameter's name beside its type, and after the functions the members in their page's order (§11.4), each by the first line of its code block, each run of members whose operands have one type under a line naming that type, `List(a)`, `Geo.Vec(Int)`; `:browse Prelude` lists the prelude's types and values, and `:browse Address` the prelude's functions under `Address` (§9). `:browse` alone lists what it takes, a name a line in the order of the names by code point: the modules in scope, the standard library's and the loaded ones, `Prelude` and `Address`.
+- `:browse Module` lists the exports of `Module` with their types, in the session's names, a type or an alias as its page's code block writes it (§11.4), but for its own name, which is the session's, `type Counter.Msg = Inc | Get(reply : Reply(Int))`, a function as its page's code block writes it, each parameter's name beside its type, and after the functions the members in their page's order (§11.4), each by the first line of its code block, each run of members whose operands have one type under a line naming that type, `List(a)`, `Geo.Vec(Int)`. `:browse Prelude` lists the prelude's types and values, and `:browse Address` the prelude's functions under `Address` (§9). `:browse` alone lists what it takes, a name a line in the order of the names by code point: the modules in scope, the standard library's and the loaded ones, `Prelude` and `Address`.
 - `:doc Name` shows the documentation of `Name` as the node loaded its module, whatever its file holds since; `:doc Prelude` shows the prelude's page, and `:doc Prelude.name` the prelude's `name` past one the session declares.
 - `:faults` lists the faults reported since the session began, the last hundred of them, each by its line alone, without its trace, after the moment the fault arose, its report's `time` (Appendix E.21), written as a stamped line of `ern run`'s writes a time.
 - `:forget name` forgets a name the session declared, and `:forget *` forgets all of them.
@@ -325,7 +353,15 @@ The live region is the rows at the foot of the screen that the shell draws again
 
 #### 11.2.5 Color
 
-At a terminal, and where the environment's `NO_COLOR` is unset or empty, the shell colors what it says: a fault report, a diagnostic's first line, and every refusal of a command in red, what the shell answers being plain, the type after a printed value dimmed, a name bold in a completion listing and a `Shift-Tab` brief, the parameter a signature marks in cyan, and in documentation a heading and strong emphasis bold, emphasis in italics, and a code span in cyan. A color takes no column. Elsewhere, and in `ern build`'s diagnostics, nothing is colored.
+At a terminal, and where the environment's `NO_COLOR` is unset or empty, the shell colors what it says:
+
+- a fault report, a diagnostic's first line, and every refusal of a command in red, what the shell answers being plain;
+- the type after a printed value dimmed;
+- a name bold in a completion listing and a `Shift-Tab` brief;
+- the parameter a signature marks in cyan;
+- in documentation a heading and strong emphasis bold, emphasis in italics, and a code span in cyan.
+
+A color takes no column. Elsewhere, and in `ern build`'s diagnostics, nothing is colored.
 
 #### 11.2.6 Scope
 
@@ -343,7 +379,7 @@ A spawn site in the session carries the session's namespace (Appendix H) whereve
 
 #### 11.2.8 Loading and reloading
 
-`:load` takes a module by its namespace. It compiles the module's source under the source root, a named package's namespace aside (§11.9), or, where there is none, loads its compiled form, found under the source root first and then on the load path (§4.2). Where a compiled form of the module stands beside its source or on the load path, compiled from that source, whose digest it records, by this build of `ern`, against the interfaces the session holds, and calling no module the session holds at a unit other than its own, a reload's version among them, `:load` takes it and compiles nothing; candidates are tried under the source root first and then in the load path's order, and the first that qualifies is taken.
+`:load` takes a module by its namespace. It compiles the module's source under the source root, a named package's namespace aside (§11.9), or, where there is none, loads its compiled form, found under the source root first and then on the load path (§4.2). Where a compiled form of the module stands beside its source or on the load path, compiled from that source, whose digest it records, by this build of `ern`, against the interfaces the session holds, and calling no module the session holds at a unit other than its own, a reload's version among them, `:load` takes it and compiles nothing. Candidates are tried under the source root first and then in the load path's order, and the first that qualifies is taken.
 
 A compiled form is refused as `ern run` refuses one: one compiled against another interface of a module it uses, or of the standard library, than the session holds, and a file at a module's path that holds another module; and nothing is loaded. Each module it uses that the session has not loaded is loaded the same way, and a module is compiled against the modules the session has loaded.
 
@@ -359,7 +395,7 @@ A module that §11.1 refuses at the namespace of a library's module is refused b
 
 A binding that faults is reported with its cause, its trace beneath the refusal's line as `ern run` writes a fault's (Appendix E.21), and one whose evaluator is killed as it runs by its site and `was killed`, `K.x:3 was killed`, the evaluator's site being the binding it evaluates (Appendix E.28); nothing is loaded. The interrupt kills the evaluator that runs, in a `:load` or a `:reload`. One that comes before any binding is evaluated kills the evaluator of the first, at that binding. One that kills no evaluator, in a load or a reload that evaluates no binding among them, ends nothing and is dropped.
 
-Every process the load's evaluation started, directly or through one it started, is killed (§6.9), and the refusal names each by its spawn site; a process running before the load runs on, one the evaluation spawned on a peer runs on there, as at the program's end (§8.6), and every binding the load evaluated is without a value again, in a unit the node held before the load as in one the load brought. A process that reads such a binding faults with `Fault("the binding has no value, since its load did not finish")`, one a peer spawned here after its check found the binding with its value among them (§8.7).
+Every process the load's evaluation started, directly or through one it started, is killed (§6.9), and the refusal names each by its spawn site. A process running before the load runs on, one the evaluation spawned on a peer runs on there, as at the program's end (§8.6), and every binding the load evaluated is without a value again, in a unit the node held before the load as in one the load brought. A process that reads such a binding faults with `Fault("the binding has no value, since its load did not finish")`, one a peer spawned here after its check found the binding with its value among them (§8.7).
 
 A unit the refused load brought is held by the node, out of scope, for the node's life (**What a node holds**): its definitions stay in the node's code table, and a peer that names one by its identity finds it there where no other unit holds it, as it finds one of a unit the session never evaluated. The same module loaded again, unchanged, makes no unit, refused or not.
 
@@ -381,7 +417,7 @@ A loaded module that uses what a reload changes, and has no source under the sou
 
 A module reloaded has two versions in the session, each its own by its hashes (§8.7): what a reload brings becomes a unit of its own, and nothing a load or a reload gave the session is unloaded while it runs. A process still running the previous version keeps it, as §6.10 requires, and so does a binding that holds a function of it.
 
-Where the session holds a definition in two versions, a peer that names it by its identity (§8.7) finds it in the latest version whose bindings, as its code reads them, have their values, as the session does; a function runs for a peer only where each binding its reach names has its value in the unit its code reads it from, so a unit the session never evaluated, its build's, runs one only where its reach reads no binding there.
+Where the session holds a definition in two versions, a peer that names it by its identity (§8.7) finds it in the latest version whose bindings, as its code reads them, have their values, as the session does. A function runs for a peer only where each binding its reach names has its value in the unit its code reads it from, so a unit the session never evaluated, its build's, runs one only where its reach reads no binding there.
 
 A type in the session is its hash, so a binding made before a reload keeps the type it was checked under. A type of a reloaded module whose hash the reload changes, or which the new version does not declare, is the previous version's wherever the session held it before the reload. A previous version's type whose hash a later reload declares again is that version's no longer, but the current version's wherever the session held it.
 
@@ -389,7 +425,7 @@ A module's versions are counted from its first load, and a previous version's ty
 
 A message of a type's new version sent to an address of the previous one, or the reverse, is a type error. A diagnostic that names a previous version's type says so in its help: `Counter$1.Msg is of a previous version of Counter, which a reload replaced`. A process of the previous version runs on until it ends or is killed, reachable through the addresses of its version alone, and a service it holds is offered again only once it has ended.
 
-A reloaded module's top-level bindings are evaluated again, as `:load` evaluates them, in a fresh process at `Never` while the session waits. One that faults is reported with its cause, its trace beneath as `:load` writes it, and one whose evaluator is killed by its site and `was killed`. Such a binding and the bindings after it keep the values the previous version gave them, each binding whose hash the reload did not change, and a process its evaluation spawned before the fault or the kill runs on, as §6.9 says of any process; what its evaluator owned, a listener, a socket, a started program, an open file or a proxy, ends with the evaluator (Appendix E.17, E.18, E.23, G.7).
+A reloaded module's top-level bindings are evaluated again, as `:load` evaluates them, in a fresh process at `Never` while the session waits. One that faults is reported with its cause, its trace beneath as `:load` writes it, and one whose evaluator is killed by its site and `was killed`. Such a binding and the bindings after it keep the values the previous version gave them, each binding whose hash the reload did not change, and a process its evaluation spawned before the fault or the kill runs on, as §6.9 says of any process. What its evaluator owned, a listener, a socket, a started program, an open file or a proxy, ends with the evaluator (Appendix E.17, E.18, E.23, G.7).
 
 A binding among them whose hash the reload changed, or which the previous version did not have, is then without a value, and a use of it faults as a use of one a refused load left does (above); a constant (§4.6) has it, being compiled to its value (§11.1).
 
@@ -407,7 +443,15 @@ At a terminal a line of the input wider than the screen wraps onto the rows belo
 
 A line is taken at the cursor, and what stands after the cursor on its line goes to the new one. At a terminal the first input of the session to hold a second line, typed, pasted or recalled, is preceded by the line `Enter runs a finished input, M-Enter adds a line.` A paste goes into the input at the cursor, its line feeds adding lines and running nothing. What a terminal that brackets no paste sends is typed (§12.1).
 
-The input is edited with these of GNU Readline's Emacs keys: `C-a` and `C-e` move to the start and the end of the cursor's line, and `C-b`, `C-f`, `M-b`, `M-f`, and the left and right arrows by a character or a word; `Backspace`, `C-h`, and `C-d` delete a character; `C-k` kills to the end of the cursor's line, and at a line's end its line feed, `C-u` kills back to the line's start, and `C-w`, `M-d`, and `M-Backspace` kill a word; `C-y` puts back what the last kill took; `C-p`, `C-n`, the up and down arrows, `M-<`, and `M->` move between the input's lines and walk the history (below); `C-r` and `C-s` search it, and `C-g` leaves a search for the input it began from; and `C-l` clears the screen and draws the live region at its top.
+The input is edited with these of GNU Readline's Emacs keys:
+
+- `C-a` and `C-e` move to the start and the end of the cursor's line, and `C-b`, `C-f`, `M-b`, `M-f`, and the left and right arrows by a character or a word;
+- `Backspace`, `C-h`, and `C-d` delete a character;
+- `C-k` kills to the end of the cursor's line, and at a line's end its line feed, `C-u` kills back to the line's start, and `C-w`, `M-d`, and `M-Backspace` kill a word;
+- `C-y` puts back what the last kill took;
+- `C-p`, `C-n`, the up and down arrows, `M-<`, and `M->` move between the input's lines and walk the history (below);
+- `C-r` and `C-s` search the history, and `C-g` leaves a search for the input it began from;
+- `C-l` clears the screen and draws the live region at its top.
 
 `Home`, `End` and `Delete` do as `C-a`, `C-e` and `C-d`, but `Delete` on an empty input does nothing, where `C-d` leaves the shell (**Commands**). A key the terminal sends as an escape sequence, other than those named here and `Shift-Tab`, does nothing either, the function keys among them. Kills made one after another are one kill. A character is a grapheme (Appendix E.5), and a line feed is a character: a key that moves, deletes or kills by a character or a word passes a line's end, and `C-u` at a line's start kills nothing. A word is a run of letters and digits for the `M-` keys, and of anything but a space, a tab or a line feed for `C-w`, as in Readline.
 
@@ -429,7 +473,16 @@ At a terminal `Tab` completes the name before the cursor a segment at a time: wh
 
 A segment matches by its prefix or by the starts of its words, `L.fM` reaching `List.filterMap`, and its first letter as typed (§2.3). A namespace is offered only where it holds a name that may stand there. The names come from what may stand there: a type or an alias where a type stands, a constructor in a pattern, a field inside a named constructor, a command at an input's start, and a value, constructor, or module anywhere else.
 
-After a command, what completes is what the command takes: what `:browse` alone lists for `:browse`, a module whose source is under the source root, or a directory there whose name §11.1's path shape makes a namespace, offered whether or not it holds a module, for `:load`, any name for `:doc`, a name the session declares for `:forget`, a setting for `:set` and, after `timing`, `on` or `off`, and an expression for `:type`. Nothing completes after another command.
+After a command, what completes is what the command takes:
+
+- what `:browse` alone lists for `:browse`;
+- a module whose source is under the source root, or a directory there whose name §11.1's path shape makes a namespace, offered whether or not it holds a module, for `:load`;
+- any name for `:doc`;
+- a name the session declares for `:forget`;
+- a setting for `:set` and, after `timing`, `on` or `off`;
+- an expression for `:type`.
+
+Nothing completes after another command.
 
 What the candidates reached by prefix share is completed, and never less than was typed. Where the candidates are reached by the starts of their words alone, the namespace they are all in is completed and the last segment is kept as typed: `L.fM` gives `List.fM`. A lone candidate is completed as far as it goes: a module with the dot after it, and a command or a setting that takes a value with a space after it.
 
@@ -455,7 +508,7 @@ What `Tab` and `Shift-Tab` show stands in the region under the input, and the ne
 
 #### 11.2.14 What a node holds
 
-A node holds the units of its build that it takes (§4.2), the shell's of its build of `ern` where it is started with `--config-dir` (**The attached shell**), the units its loads and reloads made (**Loading and reloading**), the units its peers' spawns brought, the definitions of one exchange one unit (§8.7), and the units `Code.load` made (Appendix E.28). The canonical form of every definition it holds, with its name where the form does not hold it and the lines of its source (§11.1), is kept beside the code, the build's read from its `.erc`; the node ships a definition onward as its own, and a received definition's code shows, faults and reports as the sender's does (§6.9); a trace names a received definition as the sender's build does, its name and its line (Appendix E.21).
+A node holds the units of its build that it takes (§4.2), the shell's of its build of `ern` where it is started with `--config-dir` (**The attached shell**), the units its loads and reloads made (**Loading and reloading**), the units its peers' spawns brought, the definitions of one exchange one unit (§8.7), and the units `Code.load` made (Appendix E.28). The canonical form of every definition it holds, with its name where the form does not hold it and the lines of its source (§11.1), is kept beside the code, the build's read from its `.erc`. The node ships a definition onward as its own, and a received definition's code shows, faults and reports as the sender's does (§6.9). A trace names a received definition as the sender's build does, its name and its line (Appendix E.21).
 
 A unit, once loaded, is held for the node's life, but for one `ern test` made over a directory, held for its run; and a session's own, an input's, which the session lets go as **Inputs** says, and at its end as **The attached shell** says.
 
@@ -495,9 +548,9 @@ A node started with `--config-dir` holds the definitions of the shell of its own
 
 A node that could not compile or load them answers the spawn `Other(r)` as §8.7 answers a reach the peer cannot load, and the shell says the reason as it is, `ern shell: the node foo could not load the shell: r`. A node that lacks a module the shell's definitions call answers the spawn `NotLoaded(text)` (§8.7), and the shell says `ern shell: the node foo could not load the shell: text`, `text` what `NotLoaded` carries.
 
-An input is checked against the node's interfaces, compiled as a module of the node and run in a process of the node, and a binding is read there; the session's load path is the node's, and its source root is the shell's own node's, where `--source-root` names it. The shell's own node holds the terminal and reads the keys, reads and keeps the history, reads the startup files, `HOME` and `NO_COLOR`, reads a module's source for `:load` and `:reload` and lists the source root for completion, and appends what `:output path` takes to `path`, a file of its own; the startup file of the configuration directory is `dir`'s, and in line mode the shell's own node reads each line. Beyond the shell's definitions at the attach (above), what crosses between the two nodes is the terminal's events, its size and the bytes written to it, and those files' contents.
+An input is checked against the node's interfaces, compiled as a module of the node and run in a process of the node, and a binding is read there; the session's load path is the node's, and its source root is the shell's own node's, where `--source-root` names it. The shell's own node holds the terminal and reads the keys, reads and keeps the history, reads the startup files, `HOME` and `NO_COLOR`, reads a module's source for `:load` and `:reload` and lists the source root for completion, and appends what `:output path` takes to `path`, a file of its own. The startup file of the configuration directory is `dir`'s, and in line mode the shell's own node reads each line. Beyond the shell's definitions at the attach (above), what crosses between the two nodes is the terminal's events, its size and the bytes written to it, and those files' contents.
 
-A system process an input reaches is the node's, as it is for a process spawned on a peer (§8.2), but for the terminal: a process the session started that reads a line or subscribes to the terminal faults as it does in any shell (**The shell**), and the node's own processes read the node's own standard input as before; `Terminal.size` reads the node's standard output, and answers `Left(NotATerminal)` on a node with none (Appendix E.16); `Os.arguments` is the node's; `Os.exit` faults a process the session started, as in any shell, and the session's own processes on the node (Appendix E.23), and from any other process ends the node. A write to standard output or standard error by a process the session started goes to the session's screen, and any other's to the node's (§12.1).
+A system process an input reaches is the node's, as it is for a process spawned on a peer (§8.2), but for the terminal: a process the session started that reads a line or subscribes to the terminal faults as it does in any shell (**The shell**), and the node's own processes read the node's own standard input as before. `Terminal.size` reads the node's standard output, and answers `Left(NotATerminal)` on a node with none (Appendix E.16). `Os.arguments` is the node's. `Os.exit` faults a process the session started, as in any shell, and the session's own processes on the node (Appendix E.23), and from any other process ends the node. A write to standard output or standard error by a process the session started goes to the session's screen, and any other's to the node's (§12.1).
 
 Sessions are many on a node, each with a number from 1 in the node's life, given to no later session: a plain shell's own session is its node's 1, and on a node `ern run` started the first session attached is. A session's declarations are under its namespace, which carries its number (Appendix H), so two sessions that declare one name declare two, on one node or on two.
 
@@ -509,9 +562,9 @@ A reload by another session is said at this session's prompt as a fault is, `Cou
 
 `Process.live()` on the node leaves out every *session's own process*, one the shell runs to serve the session, the session's, its reader's, its screen's, its local half's or an input's (Appendix E.21), and every evaluator, as everywhere (Appendix E.28), so `:processes` in any session lists the node's program's processes and what any session's inputs and loads spawned.
 
-`:quit`, `C-d` on an empty input and the end of input end the session: its own processes and an input that runs end, and what it started stays the node's, the evaluators of its loads that live on, what they started and every process an input spawned, as `Code.load` leaves what it evaluated (Appendix E.28); from then on they write to the node's standard output and standard error, and an `Os.exit` of theirs ends the node. The session's units are let go as **Inputs** lets one go, but one a process still runs, kept while it does, and one that declares a function or builds a function value, kept for the node's life as a load's units are, with every unit of the session its code reads.
+`:quit`, `C-d` on an empty input and the end of input end the session: its own processes and an input that runs end, and what it started stays the node's, the evaluators of its loads that live on, what they started and every process an input spawned, as `Code.load` leaves what it evaluated (Appendix E.28). From then on they write to the node's standard output and standard error, and an `Os.exit` of theirs ends the node. The session's units are let go as **Inputs** lets one go, but one a process still runs, kept while it does, and one that declares a function or builds a function value, kept for the node's life as a load's units are, with every unit of the session its code reads.
 
-The session and the shell's own node monitor each other (§6.9, §8.7). A connection lost ends the session as `:quit` ends it, and the shell says `the node foo is lost` on its standard error and exits with status 1; a node that ended, by `ern stop` or by its program's end (§8.6), ends the shell with `the node foo ended` and status 0; either line stands under the shell's last prompt, which the shell leaves as it stood; the shell's own node says nothing of that node's end or loss (§12.5). The shell's own node's end, or its loss, ends the session as `:quit` does.
+The session and the shell's own node monitor each other (§6.9, §8.7). A connection lost ends the session as `:quit` ends it, and the shell says `the node foo is lost` on its standard error and exits with status 1. A node that ended, by `ern stop` or by its program's end (§8.6), ends the shell with `the node foo ended` and status 0. Either line stands under the shell's last prompt, which the shell leaves as it stood. The shell's own node says nothing of that node's end or loss (§12.5). The shell's own node's end, or its loss, ends the session as `:quit` does.
 
 #### 11.2.17 `ern reload` and `ern stop`
 
@@ -535,7 +588,15 @@ Given `--peer-dir dir`, `ern config` creates no directory and prints nothing: it
 
 The peer's directory, its `ernest.conf` and its `certificate.pem` are read as a node reads its own (§12.5), and no certificate is made where it holds none (§11.7); its private key is not read. A certificate that names another host than its key gives is refused, `a/certificate.pem: names another host than its key gives, and a peer refuses it; remove it, and its node makes one from its key at its start`. The directory `--config-dir` names is read whole as a node reads its own, and no certificate is made for it. The peer is listed last in `peers`, and `ernest.conf` is written again with every other field as it was, in the layout of a file `ern config` creates.
 
-`--listen` with `--peer-dir` is refused, `--listen and --peer-dir are not given together: --peer-dir creates no directory`. `--peer-dir` is refused where `dir` holds this node's own key, `a has this node's own key, and a node is no peer of itself`; where a peer of its name is listed, `a/ernest.conf: a peer is named "foo" already`; where a listed peer has its key, `a/ernest.conf: the peer "b" has the key of foo already`; where its `listen` names port 0, which the host picks as the peer starts; and where the peer's entry breaks a rule of **Its configuration** (§12.5), an address of the other family among them. A refusal writes nothing.
+`--listen` with `--peer-dir` is refused, `--listen and --peer-dir are not given together: --peer-dir creates no directory`. `--peer-dir` is refused:
+
+- where `dir` holds this node's own key, `a has this node's own key, and a node is no peer of itself`;
+- where a peer of its name is listed, `a/ernest.conf: a peer is named "foo" already`;
+- where a listed peer has its key, `a/ernest.conf: the peer "b" has the key of foo already`;
+- where its `listen` names port 0, which the host picks as the peer starts;
+- where the peer's entry breaks a rule of **Its configuration** (§12.5), an address of the other family among them.
+
+A refusal writes nothing.
 
 `ernest.conf` holds what §12.5 says and Appendix C shows; a freshly created file lists no peer and no service. The directory is made for one machine and never copied (§12.5). The node writes `ernest.pid` there at its start (§12.5), and the shell runs the inputs of its `startup` file (§11.2).
 
@@ -547,7 +608,11 @@ Given a file, the job writes nothing under `doc-root`, and `--doc-root` is refus
 
 The text is: a title naming the module, `# Ernest module Net.Http`, the module's `since v` line (E.0 shape rule 6) as *Since v.* where the module has one, and the module's doc block. Then, in source order, every exported declaration and every declaration with a doc block, a member (§4.5) excepted, each under a heading of its name as a caller writes it, `Net.Http.parse`.
 
-Under the heading stands, in a code block, a function's declaration as a caller names it, each parameter's name beside its type, a parameter written as a pattern by the name its `as` gives the whole (§5.10), `Set(list) as set : Set(a)` as `set : Set(a)`, and by `_` where it has none, `_ : Plan`, its restrictions marked (§11.5) and its requirement after its result (§4.9), `Net.Http.parse(text : String) : Optional(Request)`, a binding's name and type, or a type declaration or an alias standing whole in §11.6's layout, `type alias Pair(a) = #(a, a)`, an abstract type's without its constructors, `abstract type Stack(a) derives equality`, and a built-in type as §9 lists it, `Map(k=, v)`.
+Under the heading stands, in a code block:
+
+- a function's declaration as a caller names it, each parameter's name beside its type, a parameter written as a pattern by the name its `as` gives the whole (§5.10), `Set(list) as set : Set(a)` as `set : Set(a)`, and by `_` where it has none, `_ : Plan`, its restrictions marked (§11.5) and its requirement after its result (§4.9), `Net.Http.parse(text : String) : Optional(Request)`;
+- a binding's name and type;
+- a type declaration or an alias standing whole in §11.6's layout, `type alias Pair(a) = #(a, a)`, an abstract type's without its constructors, `abstract type Stack(a) derives equality`, and a built-in type as §9 lists it, `Map(k=, v)`.
 
 A type declaration or an alias writes its own name plain. Every other name in a declaration is printed as §11.5 prints one in a diagnostic of that module. An alias a declaration names is written as its expansion (§3.12), in an alias's own body too.
 
@@ -565,7 +630,18 @@ A declaration's heading is level two, so a heading inside its doc block, or a co
 
 The page's header names the page, and its footer the toolchain's version text (§11.7). Its NAME line is the page's name and the module's first sentence, the text of the first paragraph of its doc block up to the first period a space follows outside emphasis, code spans, and links, or the whole paragraph where there is none; a module whose doc block has no paragraph has its page's title there.
 
-The page's body is the page above after its title, under DESCRIPTION: a heading of level two is a subsection and a deeper one a paragraph in bold, a code span and strong emphasis are bold, emphasis is in italics, a code block is indented and not filled, a list item follows its bullet or its number, a block quote is indented, a table is its rows in columns and is not filled, and a link is its text with its URL after it. The page's last line is a comment at the head of its source.
+The page's body is the page above after its title, under DESCRIPTION:
+
+- a heading of level two is a subsection and a deeper one a paragraph in bold;
+- a code span and strong emphasis are bold;
+- emphasis is in italics;
+- a code block is indented and not filled;
+- a list item follows its bullet or its number;
+- a block quote is indented;
+- a table is its rows in columns and is not filled;
+- a link is its text with its URL after it.
+
+The page's last line is a comment at the head of its source.
 
 **What is written.** `ern doc src-dir`, with `--man` or without, writes a module's document or page only where none is there, or where the one there is older than what it is made from: the module's source, the module's `.erc` in `build-root` where `ern build` has written one, the compiled `libs/markdown` that lays a manual page out, or any file of the toolchain's own code. A file as new as all of them is left as it is. A module whose `.erc` in `build-root` is as new as its source is read from the `.erc` and not compiled again, and where every document or page is as new as what it is made from, nothing is compiled. `_index.md` is written where its text would differ from the one there, and left as it is otherwise.
 
@@ -587,7 +663,11 @@ A type a module keeps private, named by a dependent or at the shell's prompt, is
 
 A field selected of a value of a private type (§3.5), in another module or at the prompt, is refused as `Plain.Msg is a type Plain keeps private, and its fields are its module's alone`, and so is a record update's path that reaches the type (§5.6). The refusal of a private name, and of such a field or path, in a dependent and at the prompt, has the help ``help: `export fn parseAndAdd` in Parse exports it``, `export let`, `export type`, `export type alias`, and for a foreign function and a foreign type `export foreign fn` and `export foreign type`, alike. A previous version's type has §11.2's help instead.
 
-A use of a member that its module does not export, by an operator, a `compare`, a prefix `-`, a requirement that names it or a `derives compare` over a field of its type (§4.2), is refused in another module and at the prompt as `Bank.Money.+ is a member Bank keeps private`, `Bank.Money.compare` and `Bank.Money.negate` alike, with the help ``help: `export fn Money.+` in Bank exports it``, ``help: `export foreign fn Money.+` in Bank exports it`` for a foreign member, and for a derived `compare` the help of its type, ``help: `export type Money` in Bank exports it``.
+A use of a member that its module does not export, by an operator, a `compare`, a prefix `-`, a requirement that names it or a `derives compare` over a field of its type (§4.2), is refused in another module and at the prompt as `Bank.Money.+ is a member Bank keeps private`, `Bank.Money.compare` and `Bank.Money.negate` alike, with the help:
+
+- ``help: `export fn Money.+` in Bank exports it``;
+- ``help: `export foreign fn Money.+` in Bank exports it`` for a foreign member;
+- for a derived `compare` the help of its type, ``help: `export type Money` in Bank exports it``.
 
 A qualified name whose first segment is found nowhere (§4.2) is refused by naming the module, `no module Geo under the source root or on the load path`, for a type as for a name, with a help line that names, where one is near by the measure below, the nearest of the namespaces a qualified name may begin with there (§4.2), ``help: the nearest name is `Address` `` for `Adress.call`. Where none is near, the first segment is refused once in a module, or in an input at the prompt, at its first use; where one is near, at each use. Any other qualified name that names nothing, one under `Prelude` among them, is `unknown name List.foo`, a type `unknown type`, and a constructor `unknown constructor`.
 
@@ -597,9 +677,27 @@ Where none is near, and one to three names of its kind that the namespace export
 
 An unknown name before a field's selection, `io.println`, where that name with its first letter in uppercase makes a qualified name that names something there, has the help ``a module's name begins with an uppercase letter, `Io.println` ``. Any other unknown name that, with its first letter in uppercase, is a constructor visible there, `Counter.inc` beside `Counter.Inc`, has in place of any other the help ``the constructor is `Counter.Inc` ``. An unknown name `not`, `return`, `catch` or `try` has the help the table below gives a token after it.
 
-A parse error names the token it found by its kind and its text, ``the name `erlang` ``, ``the type name `Coin` ``, ``the reserved word `let` `` and ``the integer `1` ``, a number's text as `Int.toString` or `Float.toString` writes its value; a string, an interpolation, a character, a doc block and the end of input by their kind alone, `a string literal`, `an interpolation`; and a symbol as written, `` `->` ``.
+A parse error names:
 
-The parser reports one error per file; the checker reports every error that does not follow from another, but an error in what a module declares, which ends the module's check and is reported alone: a name declared twice, a type parameter written twice, a constructor named as a type or an alias, a constructor's second positional field, a type or an alias named `Prelude`, an alias that names itself, an alias's parameter that its body does not name, a member of a type the module does not declare, a member of an alias, a member's name longer than the host holds (§11.1), a `compare` derived beside a declared one or over a field that has none or keeps its own private, a `derives equality` on a type that is not abstract or over a field without equality, and an abstract type with no constructor (§4.4).
+- the token it found by its kind and its text, ``the name `erlang` ``, ``the type name `Coin` ``, ``the reserved word `let` `` and ``the integer `1` ``, a number's text as `Int.toString` or `Float.toString` writes its value;
+- a string, an interpolation, a character, a doc block and the end of input by their kind alone, `a string literal`, `an interpolation`;
+- a symbol as written, `` `->` ``.
+
+The parser reports one error per file. The checker reports every error that does not follow from another, but an error in what a module declares, which ends the module's check and is reported alone:
+
+- a name declared twice;
+- a type parameter written twice;
+- a constructor named as a type or an alias;
+- a constructor's second positional field;
+- a type or an alias named `Prelude`;
+- an alias that names itself;
+- an alias's parameter that its body does not name;
+- a member of a type the module does not declare;
+- a member of an alias;
+- a member's name longer than the host holds (§11.1);
+- a `compare` derived beside a declared one or over a field that has none or keeps its own private;
+- a `derives equality` on a type that is not abstract or over a field without equality;
+- an abstract type with no constructor (§4.4).
 
 Within a block, an error in a statement that binds nothing, or in a `let` whose annotation fixes its name's type, does not stop the block, and the statements after it are checked; an error in any other binding does.
 
@@ -636,7 +734,7 @@ Other errors are placed and told as follows.
 - An `after` that the parser refuses where an expression has ended has a help line that gives the place of a `receive`'s `after` clause (§6.3). Any other refused `after`, one where a name or a pattern is expected among them, has none, but an `after` clause that stands alone, whose help is §6.3's, and one that a pattern clause follows, which has the help `move it after the pattern clauses`.
 - A `->` after a function's parameters is refused with ``a function's result type follows `:` and its body `=`, not `->` ``, whatever follows it, and its help line writes both, `fn(x) : Int = x + 1` (§4.5, §5.3).
 - An error whose span holds a use of a name the module's own declaration hides from the prelude (§4.2) labels that use with the prelude's qualified name: `Unknown here is this module's constructor, and the prelude's is Prelude.Unknown`.
-- A call that gives a function fewer arguments than it takes has the help ``a call supplies all the arguments; this one lacks `ms : Int` ``, each parameter it lacks named as §11.4 names it, two as `` `a : Int` and `b : Int` ``, where each has a name there and the arguments given fit the parameters before those; otherwise its help is ``a call supplies all the arguments; there is no partial application`` (§5.2). A call that gives `List.sort` two arguments has the help `` `List.sort` orders by the elements' own `compare`; `List.sortBy` orders by a key `` (Appendix E.2).
+- A call that gives a function fewer arguments than it takes has the help ``a call supplies all the arguments; this one lacks `ms : Int` ``, each parameter it lacks named as §11.4 names it, two as `` `a : Int` and `b : Int` ``, where each has a name there and the arguments given fit the parameters before those. Otherwise its help is ``a call supplies all the arguments; there is no partial application`` (§5.2). A call that gives `List.sort` two arguments has the help `` `List.sort` orders by the elements' own `compare`; `List.sortBy` orders by a key `` (Appendix E.2).
 - A call of a `Reply` with one argument, `reply(n)`, has the help ``write `answer(reply, n)` ``, the callee and the argument each written as the item above writes a call's (§6.6). A construction that lacks only its one field of type `Reply`, where a function from a `Reply` is expected, `Address.call(server, Hold(amount = 1), 100)`, has the help that writes that function, its parameter the field's name, ``write `fn(reply) = Hold(amount = 1, =reply)` ``, and for a positional field, the constructor's only one (§3.5), the constructor alone, ``write `Get` ``.
 - An unknown constructor, unqualified and without arguments, that stands as the whole pattern of a block's `let`, of a `<-` or of a parameter, `{ let Total = 5; ... }`, or in an expression where a local whose name it is with its first letter in lowercase is in scope, has, where that name is no reserved word, the help ``a value's name begins with a lowercase letter, `total` `` (§2.3), in place of §4.2's help that writes a qualified name. An unknown constructor `Ok` or `Error`, unqualified, with an argument or without, has in place of any other the help ``Either's constructors are `Right` for a result and `Left` for an error`` (§9.3).
 - An unknown name `String.take` has in place of any other the help ``String has no take: `String.slice(text, 0, count)` is the first count graphemes``, and `Bytes.take` ``Bytes has no take: `Bytes.slice(bytes, 0, count)` is the first count octets`` (Appendix E.5, E.20). An unknown name `List.takeWhile` has in place of any other the help ``List has no takeWhile: `List.splitWhile(list, test)` answers the prefix and the rest``, and `List.dropWhile` the same with `dropWhile` (Appendix E.2). An unknown name `show`, unqualified, has in place of any other the help ``a value as Ernest writes it is `Io.show` `` (Appendix E.1).
@@ -644,7 +742,7 @@ Other errors are placed and told as follows.
 - Where `==` or the equality constraint meets another module's abstract type that derives neither `equality` nor `compare` (§3.10), the help names the declaration to end, ``end Stack's declaration in stack.ern with `derives equality` ``, for a type whose source the job or the session compiles, its file written as a diagnostic's is, and ``declare Stack again with `derives equality` `` for a type of the session, each where the declaration may end so (§4.4); for any other there is none. A `derives equality` refused over a field that holds such a type has the same help. An abstract type that derives `compare` and is without equality at arguments with equality is named outside its module without its fields, `Entry.Entry, an abstract type whose fields have no equality`, and has no help.
 - A type with no constructor (§3.5) named as a value or as a pattern is an unknown constructor, with the help ``Quiet is a type with no constructor; a type of one value is declared `type Quiet = Quiet` `` for a type the module or the session declares, and `Never is a type with no constructor, and has no value` for any other, each where no other help of an unknown constructor stands. `abstract` on such a type is refused with ``Quiet has no constructor for `abstract` to hide``, its help the declaration without the word, `` write `export type Quiet` ``, and at the prompt without `export` (§11.2), and `derives` after such a declaration with `` `derives` follows a type's constructors, and Quiet has none `` (§3.5, §4.4).
 - A type or an alias written with another number of arguments than it has parameters is refused at its name, `Pair takes 1 type argument, not 0`.
-- An alias that names itself is refused at the first of its cycle's aliases in source order, at the name in its body that leads into the cycle, as `the alias Tree names itself`, or `the alias A names itself through B and C`, the others in the cycle's order; an alias's parameter that its body does not name, at the parameter, as `the parameter t of Tagged occurs nowhere in its body`. Each has the help that writes the alias as a type whose one constructor holds its body, ``a type that holds itself has a constructor, `type Tree = Tree(List(Tree))` `` and ``a parameter that only tells two types apart is a type's, `type Tagged(t) = Tagged(Float)` `` (§3.12).
+- An alias that names itself is refused at the first of its cycle's aliases in source order, at the name in its body that leads into the cycle, as `the alias Tree names itself`, or `the alias A names itself through B and C`, the others in the cycle's order. An alias's parameter that its body does not name is refused, at the parameter, as `the parameter t of Tagged occurs nowhere in its body`. Each has the help that writes the alias as a type whose one constructor holds its body, ``a type that holds itself has a constructor, `type Tree = Tree(List(Tree))` `` and ``a parameter that only tells two types apart is a type's, `type Tagged(t) = Tagged(Float)` `` (§3.12).
 - A type variable that is no parameter, in a type's fields or in an alias's body, has the help that writes the declaration's head with it, ``help: `type Box(a) = ...` declares it`` and ``help: `type alias Items(a) = ...` declares it`` (§3.9, §3.12).
 - `abstract` on an alias is refused at the word with ``Mat3 is an alias, which has no constructor for `abstract` to hide``, its help ``a type that hides what it holds has a constructor, `export abstract type Mat3 = Mat3(...)` ``, and at the prompt without `export` (§11.2), and `derives` after an alias's body with `` `derives` follows a type's constructors, and the alias Mat3 has none ``. A member of an alias is refused at its declared name with `Pair is an alias, and takes no member`, its help ``declare it on the type, `fn Vec.+` `` where the expansion is a type the module or the session declares (§3.12, §4.4).
 - An alias named as a value or as a pattern is an unknown constructor, with the help `Point is an alias of #(Int, Int), and has no constructor` where no other help of an unknown constructor stands. A type of a recursive group named at other parameters through an alias (§3.12) labels the name in the alias's body.
@@ -910,7 +1008,14 @@ The job checks the archive's SHA-256 against the entry's, and an archive that fa
 
 A link at `lib/epx` is removed, and not followed, once the archive has passed every check, and the job says so on standard error, with `--verbose` or without, before the package's own line, `removed the link lib/epx`; a refused archive leaves it.
 
-Anything else there, a directory of another version or of none among it, is refused and left as it is: `ern unpack: package.conf: the entry for epx says 0.2.1, and lib/epx holds 0.2.0; remove it, and ern unpack puts 0.2.1 there`, `ern unpack: package.conf: the entry for epx says 0.2.1, and lib/epx holds no VERSION; remove it, and ern unpack puts 0.2.1 there`, `ern unpack: package.conf: the entry for epx says 0.2.1, and lib/epx/VERSION is not one line that holds a version; remove it, and ern unpack puts 0.2.1 there`, and `ern unpack: package.conf: the entry for epx says 0.2.1, and lib/epx is no directory; remove it, and ern unpack puts 0.2.1 there`. The archive stays where it is.
+Anything else there, a directory of another version or of none among it, is refused and left as it is:
+
+- `ern unpack: package.conf: the entry for epx says 0.2.1, and lib/epx holds 0.2.0; remove it, and ern unpack puts 0.2.1 there`;
+- `ern unpack: package.conf: the entry for epx says 0.2.1, and lib/epx holds no VERSION; remove it, and ern unpack puts 0.2.1 there`;
+- `ern unpack: package.conf: the entry for epx says 0.2.1, and lib/epx/VERSION is not one line that holds a version; remove it, and ern unpack puts 0.2.1 there`;
+- `ern unpack: package.conf: the entry for epx says 0.2.1, and lib/epx is no directory; remove it, and ern unpack puts 0.2.1 there`.
+
+The archive stays where it is.
 
 The job holds `lib/.unpack` locked while it works, as a node holds `ernest.pid` (§12.5), making the file where it is absent and leaving it at its end. A second run waits for the lock. `ern install` and `ern uninstall` hold the installation's package's `lib/.unpack` so, for the whole of their work. A link at `lib/.unpack` is refused, with the host's reason, as one at `ernest.pid` is (§11.2).
 
@@ -942,7 +1047,11 @@ Either way, the job holds the package's `ebin` to `ern unpack`'s tests of an arc
 
 The job then builds the installation's packages, the installation's package as the root package, as `ern build` builds a project's named packages (**The build**), a package no longer current compiled again (§11.1). It says the build's refusals in the two jobs' words, which name no manifest and speak of what is installed: `ern install: foo 0.1.0 needs epx from 0.3.0, and no epx is installed; ern install puts it there`, and `ern install: foo 0.1.0 needs epx from 0.4.0, and epx 0.3.0 is installed; ern install puts a later one there`. Any other is the build's, without its manifest. A fault of the package's own manifest and an error of its source name the file in the installation's package, which the job removes where it fails.
 
-Where the build fails, the job removes what it wrote, puts back what it kept aside and builds again, saying nothing of that build, so that the installation's package stands as it stood. Where a module did not compile, its last lines say, a line for each package one of whose modules did not compile, what stays and the way out: `ern install: epx 0.4.0 does not build, and epx 0.3.0 stays`, or `and no epx is installed` where none stood; for a package that uses it, directly or through another, `ern install: foo 0.1.0 does not build over epx 0.4.0, and epx 0.3.0 stays; ern uninstall foo first`; and for one that does not, `ern install: bar 0.2.0 does not build, and epx 0.3.0 stays; ern uninstall bar first`.
+Where the build fails, the job removes what it wrote, puts back what it kept aside and builds again, saying nothing of that build, so that the installation's package stands as it stood. Where a module did not compile, its last lines say, a line for each package one of whose modules did not compile, what stays and the way out:
+
+- `ern install: epx 0.4.0 does not build, and epx 0.3.0 stays`, or `and no epx is installed` where none stood;
+- for a package that uses it, directly or through another, `ern install: foo 0.1.0 does not build over epx 0.4.0, and epx 0.3.0 stays; ern uninstall foo first`;
+- for one that does not, `ern install: bar 0.2.0 does not build, and epx 0.3.0 stays; ern uninstall bar first`.
 
 `ern install` with no argument builds the installation's packages, a package whose `build` is not there among them, with nothing to put back. Where the installation holds none, it does nothing and says so, with status 0: `ern install: no package is installed; ern install dir installs one`. A package that does not build stands as it is, and its line says so: `ern install: foo 0.1.0 does not build; ern uninstall foo, or ern install a version that does`.
 
@@ -1100,7 +1209,17 @@ A socket, a listener, a program the node starts, the node's listener, each conne
 
 A connection the operating system's limit of open files (§12) keeps the node's listener from taking waits unaccepted. The node tries to take it again each time 7 seconds have passed, the time after which §8.7 gives up a dial that nothing answers, and says once that a connection waits. A connection waits the same way where the machine's own table of open files is full, and the line names which limit with the host's reason, `a connection waits: too many open files` or `a connection waits: file table overflow`.
 
-A node refuses to start where `ernest.conf` is not JSON, gives a field it does not know or one twice, holds a number, whole or not, too large for the host to read, names a peer or an entry of `services` twice, gives two peers one public key, lists its own key as a peer's, names under a service of `services` a peer it does not list, gives `utilization-interval` a value that is no whole number of at least one, or breaks a rule of **Its configuration**.
+A node refuses to start where `ernest.conf`:
+
+- is not JSON;
+- gives a field it does not know or one twice;
+- holds a number, whole or not, too large for the host to read;
+- names a peer or an entry of `services` twice;
+- gives two peers one public key;
+- lists its own key as a peer's;
+- names under a service of `services` a peer it does not list;
+- gives `utilization-interval` a value that is no whole number of at least one;
+- breaks a rule of **Its configuration**.
 
 Its key is `private-key.pem`'s. Where the directory holds no `certificate.pem` the node makes one from its key, at its start and at a reload, as `ern config` makes one (§11.3, Appendix C). One that certifies another key or names another host than that key gives is refused (**Connections**), `n/certificate.pem: certifies another key than private-key.pem; remove it, and the node makes one from its key` and `n/certificate.pem: names another host than its key gives, and a peer refuses it; remove it, and the node makes one from its key`.
 
@@ -1114,7 +1233,18 @@ On Linux a node started with `--config-dir` needs `pidfd_open`, which Linux 5.3 
 
 It follows no link at `ernest.pid`, and one that starts and finds a link there refuses to start, `ern run: dir/ernest.pid: too many levels of symbolic links`. `ern stop` and `ern reload` refuse the file as §11.2 says. A node ends when its program ends, or by termination (§8.6), which `ern stop` sends (§11.2).
 
-**What it says.** A node says on its standard error, one line each, that a peer connected; that a peer ended; that a peer was lost, and whether it fell silent or closed; that a peer was refused for its key, for answering the dial of another peer, for standing on another floor, or for the node's full table of processes; that a connection was refused for the node's full table of ports; that a connection waits at the limit of open files; that a living connection was replaced by another from the same node; and what a reload did; an attached shell's own node says nothing of the end or the loss of the node its session runs on (§11.2).
+**What it says.** A node says on its standard error, one line each:
+
+- that a peer connected;
+- that a peer ended;
+- that a peer was lost, and whether it fell silent or closed;
+- that a peer was refused for its key, for answering the dial of another peer, for standing on another floor, or for the node's full table of processes;
+- that a connection was refused for the node's full table of ports;
+- that a connection waits at the limit of open files;
+- that a living connection was replaced by another from the same node;
+- what a reload did.
+
+An attached shell's own node says nothing of the end or the loss of the node its session runs on (§11.2).
 
 Each line names the peer by its name in `ernest.conf`, by its key's digest where it is not listed, and by the address its connection came from where the node refused the connection before the TLS handshake gave the key: `a connection from 10.0.0.7:53114 was refused: this node's table of processes is full`. A node refused for a name its key does not give is named by the name it gave, `a node named ghost@node.ernest was refused: its key gives another name`.
 
@@ -1140,7 +1270,18 @@ The cookie stands on the node's command line, is no secret and grants nothing.
 
 The frames of §8.7's *What passes*, the runtime's own between nodes, and what the host carries for it.
 
-**What passes.** Seventeen frames are the runtime's own: a message to an adapted address, which goes to the node that made it (§6.5); a spawn on a peer, and its answer; a compute on a peer; a find; a utilization, and a node's telling of its own (Appendix E.27); that a call waits, and that it is over; a `kill` of a process of another node, which that node's runtime carries out as its own `kill` on a process it started and otherwise drops (§6.9); that a node ends; a restart of a process that a process of a peer monitors or calls, and that its watchers there have been told (§8.7); and the exchange's four, the request for a reach, the reach, the lacks and a code frame (§12.7).
+**What passes.** Seventeen frames are the runtime's own:
+
+- a message to an adapted address, which goes to the node that made it (§6.5);
+- a spawn on a peer, and its answer;
+- a compute on a peer;
+- a find;
+- a utilization, and a node's telling of its own (Appendix E.27);
+- that a call waits, and that it is over;
+- a `kill` of a process of another node, which that node's runtime carries out as its own `kill` on a process it started and otherwise drops (§6.9);
+- that a node ends;
+- a restart of a process that a process of a peer monitors or calls, and that its watchers there have been told (§8.7);
+- the exchange's four, the request for a reach, the reach, the lacks and a code frame (§12.7).
 
 A monitor and its `Down`, the answer to a call, to a find, to a compute, to a utilization or to a node's end, a sign of life, and the proof that two nodes stand on one floor are the host's.
 
@@ -1172,7 +1313,12 @@ The peer waits for the reach and its code frames until the furthest of the deadl
 
 A mutually recursive group crosses whole in one code frame (Appendix H). A lambda or a local function crosses as the definition that encloses it, a function or a top-level binding, whose form is one, with every identity that definition references; a binding that crosses so is never evaluated there, its value being the node's (§8.5).
 
-A code frame carries beside its form the host's module and function of each foreign declaration its definition calls, and the line each is written at, which the peer calls as it calls the reach's (§8.4). What the definition names, in the spawned function's reach and beyond it, is linked on the peer: a binding the peer holds to the unit that holds it, the latest loaded of those with its value, or of all of them where none has; a binding the peer holds in no unit, and a foreign function whose module, or the function in it, it lacks, to a fault that names each. A foreign type the definition names is linked by its qualified name (Appendix H) as a foreign type, declared on the peer or not, and no value of it is looked into there (§8.4).
+A code frame carries beside its form the host's module and function of each foreign declaration its definition calls, and the line each is written at, which the peer calls as it calls the reach's (§8.4). What the definition names, in the spawned function's reach and beyond it, is linked on the peer:
+
+- a binding the peer holds to the unit that holds it, the latest loaded of those with its value, or of all of them where none has;
+- a binding the peer holds in no unit, and a foreign function whose module, or the function in it, it lacks, to a fault that names each.
+
+A foreign type the definition names is linked by its qualified name (Appendix H) as a foreign type, declared on the peer or not, and no value of it is looked into there (§8.4).
 
 A foreign function spawned or computed by its name (§3.11), which has no hash (Appendix H), crosses as its declaration where the peer lacks it, its name, its type and the host's module and function, in the reach and in no code frame; the peer calls the host's function through the check of §8.4, as the declaring module does.
 
@@ -1251,11 +1397,19 @@ A lambda's or a local function's identity is the pair `{Hash, Position}` of its 
 
 A top-level function holds its qualified name (**References**), its scheme, its parameters and its body, and a local function the last three. A binding holds its scheme and its initializer.
 
-A type holds its qualified name (**References**), the number of its parameters, `true` where it derives `compare` and `false` otherwise, the reference of the `compare` its module declares for it, written or derived, `none` where it has none, and its constructors in declared order, each `{Name, none}`, `{Name, {positional, Type}}` or `{Name, {named, [{Field, Type}]}}`, its fields in declared order, and the empty list for a type with no constructor; its parameters are the variables 1 to its arity, in order. An abstract type's hash covers its constructors as any type's does. A type's hash covers its `compare` (§3.10) and no other member. A type and a `compare` its module declares in Ernest reference each other, and so are one group (**What is hashed**); a foreign `compare` is referenced by its name and scheme (**References**).
+A type holds:
+
+- its qualified name (**References**);
+- the number of its parameters;
+- `true` where it derives `compare` and `false` otherwise;
+- the reference of the `compare` its module declares for it, written or derived, `none` where it has none;
+- its constructors in declared order, each `{Name, none}`, `{Name, {positional, Type}}` or `{Name, {named, [{Field, Type}]}}`, its fields in declared order, and the empty list for a type with no constructor.
+
+Its parameters are the variables 1 to its arity, in order. An abstract type's hash covers its constructors as any type's does. A type's hash covers its `compare` (§3.10) and no other member. A type and a `compare` its module declares in Ernest reference each other, and so are one group (**What is hashed**); a foreign `compare` is referenced by its name and scheme (**References**).
 
 A derived `compare` (§3.5) is hashed as a written one, the function the checker makes of it: `compare(left, right)` of the type to `Ordering`, its requirement the members its fields' comparisons reach (§4.9), in the order of the type's parameters, and a parameter's several members in the order of their names' code points, its body a `match` on the tuple of the two.
 
-For each constructor in declared order the body holds a clause for two values of it, which compares their fields in order, each through the prelude's `compare` (§3.10) at the field's type, the prelude's where the module declares a `compare` of its own too, its supply that type's `compare` (**Supplies**); every comparison but the last is a `match` whose `Equal` clause is the comparisons after it and whose other clause is the order found, the last standing alone, and `Equal` where there is no field. After each constructor's clause but the last's stand a clause that makes a value of it less than one of any later constructor and one that makes it greater.
+For each constructor in declared order the body holds a clause for two values of it, which compares their fields in order, each through the prelude's `compare` (§3.10) at the field's type, the prelude's where the module declares a `compare` of its own too, its supply that type's `compare` (**Supplies**). Every comparison but the last is a `match` whose `Equal` clause is the comparisons after it and whose other clause is the order found, the last standing alone, and `Equal` where there is no field. After each constructor's clause but the last's stand a clause that makes a value of it less than one of any later constructor and one that makes it greater.
 
 Whether a declaration is exported, whether a type is abstract, and whether it derives `equality`, is not in its form; the view a `show` has of an abstract type is in the form of the function that shows it (**Supplies**).
 
@@ -1366,6 +1520,6 @@ A pattern's `Arguments` are `none`, `{positional, Pattern}` or `{fields, Pattern
 
 A known type's member is the reference of the function that declares it, with its own requirement supplied. A tuple's `compare` is its components' compares in order, each a supply, and so is the operation of `<` on a tuple. A member of the requirement in force is its type variable and its name.
 
-`show` at a type known whole is that type with the view the site has of it, the representation inside an abstract type's module and `<abstract>` outside it (Appendix E.1): `Abstract` lists the references of the abstract types of other modules the printer meets, once each in the order it meets them, reading a tuple's elements, a list's, a set's or a map's and a declared type's fields, and not inside one of them, an address, a reply, a function or a foreign type. The type `Foreign.term` gives its value at is that type alone, and a service's message type is that type, from which its hash follows (§8.7).
+`show` at a type known whole is that type with the view the site has of it, the representation inside an abstract type's module and `<abstract>` outside it (Appendix E.1). `Abstract` lists the references of the abstract types of other modules the printer meets, once each in the order it meets them, reading a tuple's elements, a list's, a set's or a map's and a declared type's fields, and not inside one of them, an address, a reply, a function or a foreign type. The type `Foreign.term` gives its value at is that type alone, and a service's message type is that type, from which its hash follows (§8.7).
 
 **What is left out.** Spans, layout, comments and doc blocks; the names of locals and of annotation variables; the annotations; a `needs` clause, which the scheme's `Requirement` lists; the namespace a name was written with; a node's inferred type, but where this appendix places one; the order a pattern writes a constructor's fields in; and an alias, each type the form holds being its expansion (§3.12).

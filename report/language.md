@@ -131,7 +131,12 @@ Thirteen words are reserved. Eight more are words only at the places below, and 
 
 `type`, `abstract`, `foreign` and `export` are read among the words that begin a top-level declaration, before its name (§4); `alias` after `type` (§3.12); `derives` after a type declaration's last constructor (§3.5); `needs` after a `fn` declaration's parameters or result type (§4.9); and `receiving` after a function type's result (§3.4).
 
-Some names have a meaning at a place, and each is an identifier everywhere else: `compare` and `equality` after `derives`; `compare` and `negate` after the dot of a member's declared name, `fn Coin.compare` (§4.5); `compare`, `negate` and `show` after the dot of a requirement's member, `needs a.show` (§4.9); and the specifiers `size`, `bytes`, `int`, `float`, `utf8`, `utf16`, `utf32`, `big`, `little`, `signed` and `unsigned` after a bitstring segment's `:` or `-` (§5.11).
+Some names have a meaning at a place, and each is an identifier everywhere else:
+
+- `compare` and `equality` after `derives`;
+- `compare` and `negate` after the dot of a member's declared name, `fn Coin.compare` (§4.5);
+- `compare`, `negate` and `show` after the dot of a requirement's member, `needs a.show` (§4.9);
+- the specifiers `size`, `bytes`, `int`, `float`, `utf8`, `utf16`, `utf32`, `big`, `little`, `signed` and `unsigned` after a bitstring segment's `:` or `-` (§5.11).
 
 ### 2.5 Literals
 
@@ -328,7 +333,12 @@ Inference asks for an annotation at:
 - a fill whose record type leaves a requirement's variable undetermined (§5.6);
 - a path in a record update through a field whose type nothing fixes (§5.6).
 
-Inference asks for one too at `Foreign.term` at a type not known whole that holds no type variable of the signature (Appendix E.12), `Peer.service` at a type not known whole once its definition is inferred (§8.7), the mailbox type of a process spawned on a peer and the result type of a compute's function, where either still holds a type variable (§3.11), and an input at the prompt that binds a name its type does not settle (§11.2).
+Inference asks for one too at:
+
+- `Foreign.term` at a type not known whole that holds no type variable of the signature (Appendix E.12);
+- `Peer.service` at a type not known whole once its definition is inferred (§8.7);
+- the mailbox type of a process spawned on a peer and the result type of a compute's function, where either still holds a type variable (§3.11);
+- an input at the prompt that binds a name its type does not settle (§11.2).
 
 The effect variable of a function whose own body, outside its lambdas and local `fn`s, holds a `receive` that fixes no type for the message it takes, one whose patterns are wildcards or variables that nothing fixes, is *process-only* where nothing else fixes it: it is never none, as a variable in a value position is not. So is the variable of its own that a `foreign fn`'s `receiving` names. A function whose effect variable is process-only is process-only. No other effect variable is, but for one unified with a process-only variable (below): a function that sends, spawns, answers, sleeps, prints, reads a file or calls only functions that receive nothing names no mailbox, and a call of it adds nothing to the caller's type.
 
@@ -340,7 +350,7 @@ A function has one mailbox type or none. A function may take a callback that rec
 
 **Inferred restrictions.** An annotation gives a function's shape: arity, argument types, result, mailbox type. Two restrictions are inferred from the body. Where there is no body, a restriction is given instead: written on a foreign type's parameter, `k=`, or on a type variable in a foreign function's parameters, `a=`, the one restriction a program writes (§4.7); given to a foreign function by this section's process-only rule; and stated for the prelude's types and primitives in §9. Each prints with its mark (§11.5).
 
-The equality constraint of §3.10 falls on a variable compared with `==`. Process-only is the effect variable's, and passes to each variable unified with it: `fn skip() = receive { _ -> Unit }` cannot be taken for one that receives nothing, and neither can `fn h() : Unit receiving e = skip()`, which calls it, nor `fn f() = { let me = self(); let _ = spawn(fn() = receive { x -> send(me, x) }); Unit }`, whose spawned lambda receives at `f`'s own mailbox type.
+The equality constraint of §3.10 falls on a variable compared with `==`. Process-only is the effect variable's, and passes to each variable unified with it. `fn skip() = receive { _ -> Unit }` cannot be taken for one that receives nothing, and neither can `fn h() : Unit receiving e = skip()`, which calls it, nor `fn f() = { let me = self(); let _ = spawn(fn() = receive { x -> send(me, x) }); Unit }`, whose spawned lambda receives at `f`'s own mailbox type.
 
 Each restriction is part of the type scheme and travels with the function value through bindings, branches, and compiled interfaces. Each is checked at instantiation, not at definition.
 
@@ -373,13 +383,23 @@ A foreign type's parameter and a foreign function's type variable may carry the 
 
 ### 3.11 Serialization
 
-A message may be a value of any type, a function included. A type is *bound* to its node where it is, or holds (§3.10), a function type, a foreign type (§3.8), a resource, or an `Address(m)` or a `Reply(m)` whose `m` is bound; a resource is the address of a socket, a listener, a program the runtime started or an open file, or a `Clock.Alarm` (Appendix E.15, E.17, E.18, E.23); and the message types of the four, `Tcp.SocketMsg`, `Tcp.ListenerMsg`, `Os.ProgramMsg` and `Fs.FileMsg`, are bound themselves, and so is a type that holds one; a library's resource is a foreign type. Every other type crosses: `Int`, `Float`, `Bool`, `Char`, `String`, `Bytes`, a tuple, a list, `Map`, `Set`, a declared type's values, an address, a `Process` and a `Reply` of an unbound type, and an adapted address (§6.5).
+A message may be a value of any type, a function included. A type is *bound* to its node where it is, or holds (§3.10), a function type, a foreign type (§3.8), a resource, or an `Address(m)` or a `Reply(m)` whose `m` is bound. A resource is the address of a socket, a listener, a program the runtime started or an open file, or a `Clock.Alarm` (Appendix E.15, E.17, E.18, E.23); and the message types of the four, `Tcp.SocketMsg`, `Tcp.ListenerMsg`, `Os.ProgramMsg` and `Fs.FileMsg`, are bound themselves, and so is a type that holds one. A library's resource is a foreign type. Every other type crosses: `Int`, `Float`, `Bool`, `Char`, `String`, `Bytes`, a tuple, a list, `Map`, `Set`, a declared type's values, an address, a `Process` and a `Reply` of an unbound type, and an adapted address (§6.5).
 
-A value of a bound type is never used on another node. The compiler refuses the operations that would start one on its way: a `Peer.service` at a bound type (§8.7); a `Peer.spawn`, a `Peer.spawnMonitored`, a `Peer.compute` or a `Peer.computeAnywhere` whose function captured a value of a bound type, or a value whose type holds a type variable (§3.9); a `Peer.spawn`, a `Peer.spawnMonitored`, a `Peer.compute` or a `Peer.computeAnywhere` whose function's mailbox type is bound; and a `Peer.compute` or a `Peer.computeAnywhere` whose function's result type, which crosses back, is bound (§8.7).
+A value of a bound type is never used on another node. The compiler refuses the operations that would start one on its way:
+
+- a `Peer.service` at a bound type (§8.7);
+- a `Peer.spawn`, a `Peer.spawnMonitored`, a `Peer.compute` or a `Peer.computeAnywhere` whose function captured a value of a bound type, or a value whose type holds a type variable (§3.9);
+- a `Peer.spawn`, a `Peer.spawnMonitored`, a `Peer.compute` or a `Peer.computeAnywhere` whose function's mailbox type is bound;
+- a `Peer.compute` or a `Peer.computeAnywhere` whose function's result type, which crosses back, is bound (§8.7).
 
 A service's message type is known whole as §8.7 says. The mailbox type of a process spawned on a peer or started by a `Peer.compute` or a `Peer.computeAnywhere`, and the result type of the function a `Peer.compute` or a `Peer.computeAnywhere` runs, are read at the end §6.2 gives a spawn's mailbox type. A mailbox type that is unfixed then (§6.2) is `Never`, as an entry point's is (§8.1). A type that then still holds a type variable is refused, as a bound one is.
 
-The function a spawn on a peer starts, or a `Peer.compute` or a `Peer.computeAnywhere` runs, is the name of a top-level `fn` or `foreign fn` declaration, which captures nothing; a lambda written in the same definition, at the spawn or bound by a `let` whose name the spawn writes; a `fn` declared in the same definition, whose captures are checked as a lambda's; or `restarting` (§6.9) applied to one of these, whose result captures its two arguments and nothing else.
+The function a spawn on a peer starts, or a `Peer.compute` or a `Peer.computeAnywhere` runs, is:
+
+- the name of a top-level `fn` or `foreign fn` declaration, which captures nothing;
+- a lambda written in the same definition, at the spawn or bound by a `let` whose name the spawn writes;
+- a `fn` declared in the same definition, whose captures are checked as a lambda's;
+- `restarting` (§6.9) applied to one of these, whose result captures its two arguments and nothing else.
 
 The captures of a lambda or of a local `fn` are the locals its body names. A captured value's type is read at the end of the top-level definition the spawn or the compute is written in, or of the shell's input (§11.2). A member of a requirement in force (§4.9) that such a body uses is a function the definition was given, and the spawn is refused as one that captured a function: `Peer.spawn starts a function that uses a.show, a member of the requirement in force, which is a function bound to its node`, the member named.
 
@@ -450,7 +470,7 @@ At the prompt the `:load` that would put the name in scope is the answer where �
 
 A program's module whose namespace is that of a library's module on which a module the job takes depends, a library's or a named package's, is refused where a job compiles it, where a run, a session or a node takes it compiled (§11.1, §11.2), and where `Code.load` loads it (Appendix E.28), and a run that finds it for a library's module compiled against the library's is refused (§11.2).
 
-The modules a job takes are those it is given and each module they depend on, for `ern build` and `ern doc` as for a run; a session takes every library and every named package on its load path, and a node started with `--config-dir` its whole load path, every module of which it loads at its start (§8.7): a program's `ansi.ern` that `ern build` and `ern run` take is refused by `ern run --config-dir`, since `Markdown` uses `Ansi`. A shell given a file takes a run's modules until its first `:load` or `:reload`.
+The modules a job takes are those it is given and each module they depend on, for `ern build` and `ern doc` as for a run. A session takes every library and every named package on its load path, and a node started with `--config-dir` its whole load path, every module of which it loads at its start (§8.7). A program's `ansi.ern` that `ern build` and `ern run` take is refused by `ern run --config-dir`, since `Markdown` uses `Ansi`. A shell given a file takes a run's modules until its first `:load` or `:reload`.
 
 ```ernest-fragment
 // net/http.ern
@@ -565,7 +585,7 @@ An `=` in a foreign function's result is an error at the mark, with the help ``m
 
 What a function a foreign function is given returns is the foreign code's to hand on, as a `Reply` it is given is its to answer (§8.4).
 
-A foreign function that declares `receiving M` may receive from the calling process's mailbox and deliver into it, and promises to deliver values of `M` alone; one whose mailbox type is a variable that a parameter's function type names, `receiving e` with a parameter `(a) -> b receiving e`, promises to receive and deliver through that parameter alone; foreign code that holds a process's host identity, through `Foreign.term` of a `Process` among them (Appendix E.12), promises to deliver values of that process's mailbox type alone. Foreign code but the runtime's own calls a function it was given, whose type has `receiving`, only in the process that gave it, and, where it was given as an argument, before the foreign function returns. A foreign function without `receiving` promises to do neither, and may do anything else.
+A foreign function that declares `receiving M` may receive from the calling process's mailbox and deliver into it, and promises to deliver values of `M` alone. One whose mailbox type is a variable that a parameter's function type names, `receiving e` with a parameter `(a) -> b receiving e`, promises to receive and deliver through that parameter alone. Foreign code that holds a process's host identity, through `Foreign.term` of a `Process` among them (Appendix E.12), promises to deliver values of that process's mailbox type alone. Foreign code but the runtime's own calls a function it was given, whose type has `receiving`, only in the process that gave it, and, where it was given as an argument, before the foreign function returns. A foreign function without `receiving` promises to do neither, and may do anything else.
 
 The implementation promises the declared types: a value of another shape, where it is checked (§8.4), or an exception, is a fault, §7. It promises to test for equality no value at a type variable without the equality constraint (§3.10), alone or inside another value. Foreign code sees values in the runtime's representation, §8.4. Both declarations take `export` (§4.2).
 
@@ -579,7 +599,13 @@ An operator is resolved once its definition is inferred, and before the definiti
 
 A field selection (§3.5) is resolved in the same way, against its operand's type. A hole (§2.5) is resolved in the same way, against its value's type, and no requirement reaches it.
 
-An operator whose operand type is not determined, a field read on a value whose type is not determined (§3.5), and a hole whose type is not determined are reported with a help that names what to annotate and writes its form: ``help: annotate the local, `let line : ... = ...` `` where the operand is read from a local that a `let` binds by its name with `=`, ``help: annotate the parameter, `b : ...` `` where it is read from a parameter, a parameter that is a pattern written as its pattern, `` `#(a, b) : ...` ``, and otherwise the request to annotate it. An operator's help reads its left operand, and its right where the left is read from neither.
+An operator whose operand type is not determined, a field read on a value whose type is not determined (§3.5), and a hole whose type is not determined are reported with a help that names what to annotate and writes its form:
+
+- ``help: annotate the local, `let line : ... = ...` `` where the operand is read from a local that a `let` binds by its name with `=`;
+- ``help: annotate the parameter, `b : ...` `` where it is read from a parameter, a parameter that is a pattern written as its pattern, `` `#(a, b) : ...` ``;
+- otherwise the request to annotate it.
+
+An operator's help reads its left operand, and its right where the left is read from neither.
 
 Where the type that is not determined is the type of the messages a `receive` takes, or a part of it, the `receive` is labeled ``this `receive` takes the message``, the first line names the function the `receive` stands in, and the help gives that function its mailbox type with `receiving` and, for a field read on the whole message, names a constructor's pattern.
 
@@ -605,7 +631,7 @@ Where that type is known, the compiler supplies its member: `OrderedSet.fromList
 
 A definition's requirements are supplied after its operators are resolved, its statements in order and, within one, a call's before those of its arguments and an operator's after those of its operands, a pipe being the call it makes (§5.7). An operator's are the requirement of the member it resolves to (§4.8) and, on a tuple, each component's `compare` (§3.10).
 
-`show` is supplied only at a type known whole, but for the variables a requirement in force names `show` for (Appendix E.1). Where a use leaves a type argument open and a member whose declaration writes arguments of its own fixes it (§4.8), it is known only to what is supplied after that member, and to every requirement where an operator resolves to the member: with `fn Vec.compare` at `Vec(Int)`, `Io.show(List.sort([Vec([]), Vec([])]))` is refused, its type not known whole, and the sort bound by a `let` first builds; with a block's `let v = Vec([])`, `#(Io.show(v), v) < #("a", v)` is refused the same way, and the call `compare(#(Io.show(v), v), #("a", v)) == Less` builds.
+`show` is supplied only at a type known whole, but for the variables a requirement in force names `show` for (Appendix E.1). Where a use leaves a type argument open and a member whose declaration writes arguments of its own fixes it (§4.8), it is known only to what is supplied after that member, and to every requirement where an operator resolves to the member. With `fn Vec.compare` at `Vec(Int)`, `Io.show(List.sort([Vec([]), Vec([])]))` is refused, its type not known whole, and the sort bound by a `let` first builds; with a block's `let v = Vec([])`, `#(Io.show(v), v) < #("a", v)` is refused the same way, and the call `compare(#(Io.show(v), v), #("a", v)) == Less` builds.
 
 A member with a requirement of its own, a derived `Pair.compare` (§3.5), is supplied with its own requirement met at its type by the same rule: at `Pair(Int, String)` with `Int.compare` and `String.compare`, and at `Pair(a, b)` with the enclosing requirement's.
 
@@ -693,7 +719,10 @@ Strict, left to right, arguments before the call. A callee is evaluated before i
 
 `f(x, y)` supplies all arguments. A call with the wrong number of arguments is a type error at the call; a call never yields a partially applied function. An expression whose value is a function can be called directly, `makeAdder(3)(4)`.
 
-A call, a pipe's among them (§5.7), is known never to return where it is of a name that a `fn`, a `foreign fn`, a top-level `let` or a block's `let` of a lambda binds, written outside the group inferred with it (§3.9), and the name's result is a type with no constructor (§3.5) or a type variable the name is generalized over that stands nowhere else in its type, as `fault`'s is (§9.6).
+A call, a pipe's among them (§5.7), is known never to return where:
+
+- it is of a name that a `fn`, a `foreign fn`, a top-level `let` or a block's `let` of a lambda binds, written outside the group inferred with it (§3.9); and
+- the name's result is a type with no constructor (§3.5) or a type variable the name is generalized over that stands nowhere else in its type, as `fault`'s is (§9.6).
 
 Such a call is an error where it is given as an argument of a call or a constructor, as a callee, as an operand of an operator but the right one of `&&` and `||`, as an element of a tuple, a list or a bitstring, or as a field's value or the base of an update (§5.6). It is none as a scrutinee, an `if`'s condition, a guard, the time of an `after`, a segment's `size`, a `let`'s initializer, a statement, an `if`'s branch or a clause's body, wherever the `if`, the `match` or the `receive` stands: `spawn(if c then tick(0) else tick(1))` builds. With `fn tick(n : Int) = tick(n + 1)`, `spawn(tick(0))` is refused, and `spawn(fn() = tick(0))` starts the process.
 
@@ -734,7 +763,7 @@ type Operations(s, a) =
 
 A field with no declaration of its name in the namespace is an error naming the field and the namespace: `` `Operations(..Map)` lacks intersection: Map has no intersection ``. A field whose name in the namespace names a member (§4.5) and no declaration the fill takes is an error that says so: for a record with a field `compare`, `` `Ops(..Int)` lacks compare: Int.compare is a member, which a fill does not take ``, with the help `` add `=compare` beside `..Int` ``, and for `negate` the help `` add `negate = fn(x) = -x` beside `..Int` ``. A field whose declaration there has another type is a type mismatch naming the field and the declaration, `` `Operations(..Set)` fills fromList with Set.fromList: expected ..., found ... ``, the constructor labeled with the field as declared. A fill's error is reported at the namespace after `..`.
 
-A declaration with a requirement (§4.9) fills a field with its members supplied at the field's type, as a call's requirement is supplied (§4.9), which the construction's type must fix; where that type leaves the requirement's variable undetermined, the fill is an error naming the declaration and the variable, whose help asks for an annotation: `let ops = Operations(..OrderedSet)`, with the `Operations` above, is refused, `OrderedSet.fromList needs a.compare, and the record's type leaves the variable a undetermined`. A fill whose requirement the enclosing declaration does not declare is an error naming the declaration, the enclosing one and its variable, `OrderedSet.fromList needs b.compare, which g does not declare` in `fn g(list : List(b))`. `..` is allowed only on a type with one constructor; on any other it is a type error. A constructor is qualified like a function, `Net.Http.Request(...)`.
+A declaration with a requirement (§4.9) fills a field with its members supplied at the field's type, as a call's requirement is supplied (§4.9), which the construction's type must fix. Where that type leaves the requirement's variable undetermined, the fill is an error naming the declaration and the variable, whose help asks for an annotation. `let ops = Operations(..OrderedSet)`, with the `Operations` above, is refused, `OrderedSet.fromList needs a.compare, and the record's type leaves the variable a undetermined`. A fill whose requirement the enclosing declaration does not declare is an error naming the declaration, the enclosing one and its variable, `OrderedSet.fromList needs b.compare, which g does not declare` in `fn g(list : List(b))`. `..` is allowed only on a type with one constructor; on any other it is a type error. A constructor is qualified like a function, `Net.Http.Request(...)`.
 
 A field given the value its own name names in scope may be written once, `=seen` for `seen = seen`, a *pun*: `Snapshot(=directory, =seen)` is `Snapshot(directory = directory, seen = seen)`. A pun stands beside the other forms, `Snapshot(=directory, seen = s)`, `Snapshot(..p, =seen)`, `Operations(..Set, =toList)`. A pun names a field: `Some(=x)` is a type error, `Some has one positional field`, with the help ``write `Some(x)` ``.
 
@@ -842,7 +871,7 @@ A process is an execution of a function with a mailbox type. It has a mailbox th
 
 ### 6.1 The mailbox type
 
-`(A) -> B receiving M` is the type of a function whose own process's mailbox is involved, the mailbox of type `M`: it receives from it, gives out the address `self` answers through its type, asks for a message to be delivered into it, as `monitor` and `spawnMonitored` do through their wrap (§6.9, Appendix E.0 shape rule 8), or calls a function whose type names one, a prelude function of §9.4 or §9.5 or a foreign function among them. Its type names `M` but where `M` is a variable that is none (§3.9, §4.5), and then the function receives nothing.
+`(A) -> B receiving M` is the type of a function whose own process's mailbox is involved, the mailbox of type `M`. The function receives from it, gives out the address `self` answers through its type, asks for a message to be delivered into it, as `monitor` and `spawnMonitored` do through their wrap (§6.9, Appendix E.0 shape rule 8), or calls a function whose type names one, a prelude function of §9.4 or §9.5 or a foreign function among them. Its type names `M` but where `M` is a variable that is none (§3.9, §4.5), and then the function receives nothing.
 
 Every function runs in a process; that is not marked, and neither is what a function does through other processes or through the world: a `send`, a `spawn`, a `kill`, an `answer`, a call, printing, a file, a socket or a clock carry no mark.
 
@@ -860,7 +889,13 @@ A function that calls a function argument runs it in the caller's process and is
 
 `self`, `send`, `spawn` and `spawnMonitored` are the prelude's, and §9.4 lists their types. `self()` is the process's own address. `send(a, v)` places `v` in the mailbox of `a` and returns at once. To an adapted address made on the sender's node it first applies the address's function, in the sender (§6.5), and returns when that has returned. Sending to a dead process has no effect. To a process of another node it hands `v` to the runtime and returns, and waits only while more waits to be sent to that node than §8.7 states. A `send` promises the sender nothing.
 
-The one silence in the language is an act on what has ended, or cannot be reached, that asks nothing back, which does nothing and says nothing: a message whose receiver has ended or restarts (§6.9), or whose request has timed out or been answered, or that waits in a process kept for an adapted address when that process is killed (§6.5), is dropped; a message or a `kill` to a process whose node is out of reach or not listed vanishes, while the process may live on (§8.7); and a `kill` (§6.9), a close, a `give` or a `closeInput` of a resource that has ended (Appendix E.17, E.18, E.23) does nothing. A program's end keeps no promise (§8.6). Every other failure is a value, a message, or a fault (§7).
+The one silence in the language is an act on what has ended, or cannot be reached, that asks nothing back, which does nothing and says nothing:
+
+- a message whose receiver has ended or restarts (§6.9), or whose request has timed out or been answered, or that waits in a process kept for an adapted address when that process is killed (§6.5), is dropped;
+- a message or a `kill` to a process whose node is out of reach or not listed vanishes, while the process may live on (§8.7);
+- a `kill` (§6.9), a close, a `give` or a `closeInput` of a resource that has ended (Appendix E.17, E.18, E.23) does nothing.
+
+A program's end keeps no promise (§8.6). Every other failure is a value, a message, or a fault (§7).
 
 `spawn(f)` starts a process on the running node that runs `f()` and returns its address. `self()` inside `f` is the new process's address. The mailbox type `n` of `f` appears in `Address(n)` and so is a type (§3.9). An `f` that receives nothing fits, as such a function fits wherever one receiving `n` is expected, and `n` is then what the context makes it: a process that never receives is spawned as any other, and what is sent to its address waits in a mailbox nothing reads.
 
@@ -908,7 +943,7 @@ An adapted address held on another node keeps nothing alive on the node that mad
 
 `adapted(self(), Wrap)`, with `Wrap : (Int) -> Msg` and the mailbox type `Msg`, is an `Address(Int)`; a value sent to it arrives as `Wrap(v)`.
 
-A fault in `f` is the target's, on one node and across nodes alike: it takes the message's place in the target's mailbox, but as the next paragraph says, and the target faults where it meets it (§6.3), as at a fault of its own (§7.3), which `restarting` restarts where a `receive` meets it (§6.9); a target with no wait of Ernest's takes it otherwise: a resource's process (§6.9) ends at the fault as at a `kill`, but with the reason `Fault(cause)`, and a foreign process the runtime did not start (§8.4) is sent the fault as an exit signal, or, where it is on another node, takes it as a message; the sender goes on.
+A fault in `f` is the target's, on one node and across nodes alike. It takes the message's place in the target's mailbox, but as the next paragraph says, and the target faults where it meets it (§6.3), as at a fault of its own (§7.3), which `restarting` restarts where a `receive` meets it (§6.9). A target with no wait of Ernest's takes it otherwise: a resource's process (§6.9) ends at the fault as at a `kill`, but with the reason `Fault(cause)`, and a foreign process the runtime did not start (§8.4) is sent the fault as an exit signal, or, where it is on another node, takes it as a message. The sender goes on.
 
 The fault goes straight to the target. Where `f`'s results go on through an adapted address made on another node than the one that applies `f`, they take the one step more on the node that made it (above), and the fault can pass a message sent through that address before it.
 
@@ -933,7 +968,15 @@ Where more waits to be sent to the callee's node than §8.7 states, either call 
 
 When the process `address` names has ended, or ends or restarts before it answers, the wait ends at once, and so it does when the process's node goes out of reach (§8.7). `Address.call` then returns `None`, which says that no answer came, and nothing of whether the request was received or ran. Where the callee is on another node, its death ends the wait when a `Down` to the caller would be sent, which may wait on a third node (§8.7).
 
-`Address.callForever` faults the caller: with the callee's cause where the callee faulted, restarted after its fault or not, the cause unchanged along a chain of calls, with `Fault("callee was killed")` where it was killed, with `Fault("callee returned without answering")` where its function returned with no fault standing (§6.3), with `Fault("callee was restarted")` where it restarted because a restart was asked of it (§6.9), with `Fault("callee had ended")` where it had ended before the call, with `Fault("callee ended with its program")` where it is a process of another node that ended with that node's program (§8.7), and with `Fault("callee is unreachable")` where its node went out of reach (§8.7).
+`Address.callForever` faults the caller:
+
+- with the callee's cause where the callee faulted, restarted after its fault or not, the cause unchanged along a chain of calls;
+- with `Fault("callee was killed")` where it was killed;
+- with `Fault("callee returned without answering")` where its function returned with no fault standing (§6.3);
+- with `Fault("callee was restarted")` where it restarted because a restart was asked of it (§6.9);
+- with `Fault("callee had ended")` where it had ended before the call;
+- with `Fault("callee ended with its program")` where it is a process of another node that ended with that node's program (§8.7);
+- with `Fault("callee is unreachable")` where its node went out of reach (§8.7).
 
 The report of a caller's fault names the callee's site after the cause, where the runtime knows the site and the cause is the callee's own or says how the callee ended (§11.2). Where the callee is a process of another node, whose site the runtime does not know, the report names the callee's peer after a cause that is the callee's own (§11.2).
 
@@ -1041,7 +1084,16 @@ A fault carries a trace, the host's stack where the fault arose, at the moment i
 
 ### 7.4 Causes of faults
 
-A function answers a failure as a value: `Optional` where the failure has no cause the program can act on, `Either` where it has one (§7.1). A function faults only where it cannot return, where its result is a `Float` the finite range cannot hold (§3.1), where its result has no room for the failure, where a rule of this report refuses the request (below), where it reads a variable of the program's environment that is not UTF-8 (Appendix E.23), or where the failure is the runtime's own, a boundary crossed, a limit of the host met by the process's own work, a spawn's or an `Int`'s. An operator and a construction the grammar gives fault.
+A function answers a failure as a value: `Optional` where the failure has no cause the program can act on, `Either` where it has one (§7.1). A function faults only:
+
+- where it cannot return;
+- where its result is a `Float` the finite range cannot hold (§3.1);
+- where its result has no room for the failure;
+- where a rule of this report refuses the request (below);
+- where it reads a variable of the program's environment that is not UTF-8 (Appendix E.23);
+- where the failure is the runtime's own, a boundary crossed, a limit of the host met by the process's own work, a spawn's or an `Int`'s.
+
+An operator and a construction the grammar gives fault.
 
 A request a rule of this report refuses, which the program alone could have kept, faults the process that made it: a second process running a group, a claim of the terminal the other way. An argument the host cannot take whole is `Left(Invalid)`; one outside the function's own domain is answered as the function's section says, and where the section says nothing, by `None` or a `Left` where the result has room for one and by a fault where it has none; it is corrected only where this section or the function's says. What the world refuses, a port in use, a file that exists, or a full table of the host's that a request of `Fs`, `Tcp`, `Os` or `Terminal` needs room in, is a value with its cause (§12.5).
 
@@ -1129,7 +1181,14 @@ An initializer that faults (§7.4) ends the program with that fault before `main
 
 ### 8.6 Program termination
 
-The program ends when the entry process dies, whatever the reason (§6.9), a fault being reported on the runtime's exit indicator, when any of its processes calls `Os.exit`, which gives the status the runtime exits with (Appendix E.23), when its standard output or standard error can no longer be written or its keys can no longer be read (§12.1), or, on a node started with `--config-dir`, when its carrier cannot start (§12.5). A bare node ends as a program does, but never by its entry process's return (§8.1).
+The program ends:
+
+- when the entry process dies, whatever the reason (§6.9), a fault being reported on the runtime's exit indicator;
+- when any of its processes calls `Os.exit`, which gives the status the runtime exits with (Appendix E.23);
+- when its standard output or standard error can no longer be written or its keys can no longer be read (§12.1);
+- on a node started with `--config-dir`, when its carrier cannot start (§12.5).
+
+A bare node ends as a program does, but never by its entry process's return (§8.1).
 
 Before it ends by any of these, or by termination, the runtime tells the processes that subscribed with `Os.subscribeTermination` (Appendix E.23): each is sent `wrap(reply)` in its own mailbox type, delivered as a monitor's `Down` is (§6.9), and the end waits until every reply is answered or its subscriber has ended or restarted; nothing of the runtime's own times the wait. The caller of an `Os.exit` that began the end is neither told nor waited for: its subscription ends at the call. A subscriber whose delivery foreign code kills before it arrives is waited for no longer. What the runtime says of the wait is §11.2's.
 
@@ -1145,7 +1204,14 @@ What a node's end is to its peers is §8.7's. A process this program spawned on 
 
 When no forward progress is possible, the entry process faults with `Fault("deadlock")` and the program ends as above; while an evaluator of a load waits (Appendix E.28), the evaluator faults in its place, the one started last where several wait, and the load is refused; under `ern test`, the process of the test that runs faults in its place (§11.2). The fault's report lists the waiting processes beneath the trace (§12.4). The fault comes at most 100 milliseconds after the moment no progress is possible, or at most a second after it where something could still deliver when the runtime last looked, each beside the time the runtime takes to find it.
 
-No progress is possible when every live process waits in `receive` without `after`, in `Address.callForever`, or in `Process.run`, `Process.runEach`, `Test.faults` or `Code.load`, which wait as it does (Appendix E.0 shape rule 8), no message is in flight, no monitor waits on a process the runtime did not start, and no system process, listener, socket or open file (E.17, E.18) holds a timer, a subscription, a pending I/O, or a computation whose completion would deliver a message; a program that `Os.start` or `Os.startTerminal` started counts as such a computation until a read has answered its exit or it has been killed, and a subscription to the program's end as such a subscription (Appendix E.23). The runtime counts a standard library operation as such a computation where the module that implements it says the operation waits.
+No progress is possible when:
+
+- every live process waits in `receive` without `after`, in `Address.callForever`, or in `Process.run`, `Process.runEach`, `Test.faults` or `Code.load`, which wait as it does (Appendix E.0 shape rule 8);
+- no message is in flight;
+- no monitor waits on a process the runtime did not start; and
+- no system process, listener, socket or open file (E.17, E.18) holds a timer, a subscription, a pending I/O, or a computation whose completion would deliver a message.
+
+A program that `Os.start` or `Os.startTerminal` started counts as such a computation until a read has answered its exit or it has been killed, and a subscription to the program's end as such a subscription (Appendix E.23). The runtime counts a standard library operation as such a computation where the module that implements it says the operation waits.
 
 A process inside foreign code (§8.4) is not waiting; the runtime reads that from the process, and from a crossing back into Ernest code (§8.4), and no foreign call declares it. A function the standard library is given runs as Ernest code, not as foreign code. A node started with `--config-dir` (§8.3) detects no deadlock, and neither does a program while a shell holds the terminal (§11.2). A foreign process the runtime did not start counts as one that may deliver a message only while a monitor of it stands; a call that waits on it (§6.6) is such a monitor. A delivery that foreign code arranges for once its call has returned, by a timer of the host's or by a host process it started that no monitor watches, is not counted. A program whose waits are on such a delivery alone is read as deadlocked.
 
@@ -1159,7 +1225,15 @@ A node started with `--config-dir` (§8.3) is identified by its key, which `ern 
 
 **Its start and its end.** Each start of a node has a number of its own, which the runtime draws and the host puts in every address (**Addresses**).
 
-A *bare node* is `ern run --config-dir dir` with no `.erc` (§11.2): it holds no definition of a program's, its entry process is as §8.1 says and its initialization as §8.5 says, it listens and takes what its peers spawn and compute on it, which bring their code (**The exchange**), it offers what the processes spawned on it offer, and it ends as §8.6 says; one whose `ernest.conf` has no `listen` is refused at its start, but for the shell's (§11.2).
+A *bare node* is `ern run --config-dir dir` with no `.erc` (§11.2):
+
+- it holds no definition of a program's;
+- its entry process is as §8.1 says and its initialization as §8.5 says;
+- it listens and takes what its peers spawn and compute on it, which bring their code (**The exchange**);
+- it offers what the processes spawned on it offer;
+- it ends as §8.6 says.
+
+One whose `ernest.conf` has no `listen` is refused at its start, but for the shell's (§11.2).
 
 A node started with `--config-dir` reads every module of its load path at its start, those its program does not use among them, and is refused where one of them uses a module the load path lacks, with §11.2's text. Where its program does not use the module the load path lacks, the text ends with the node's rule: `no module Util, which Old uses, on the load path; a node started with --config-dir reads every module of its load path`. It listens and dials only once its initializers have their values (§8.5): a find, a spawn, a compute or a utilization in an initializer answers `Unreachable`.
 
@@ -1185,7 +1259,13 @@ A definition's *reach* is the definition with everything it references, transiti
 
 **A loss.** A connection is lost when it is closed: when the network breaks it, when the host closes it once the detector has found it silent (§12.6), or when a frame is faulty.
 
-Each node is told by its own host and runs the loss for itself: it gives a `Down` with the reason `Unreachable` and an empty `site` for each monitor held on the peer's processes, ends each call waiting on one of them and each wait on the peer that began before the node ran the loss, a spawn's, a find's, a compute's, a utilization's, and a restart's wait for the peer's answer (**A restart**), drops what waited to be sent, the calls it holds for the peer and its utilization; no other process ends, but one waiting in `Address.callForever` on one of them, which faults (§6.6). A node whose peer dials it anew while it believes the old connection alive runs the loss of the old one first.
+Each node is told by its own host and runs the loss for itself:
+
+- it gives a `Down` with the reason `Unreachable` and an empty `site` for each monitor held on the peer's processes;
+- it ends each call waiting on one of them and each wait on the peer that began before the node ran the loss, a spawn's, a find's, a compute's, a utilization's, and a restart's wait for the peer's answer (**A restart**);
+- it drops what waited to be sent, the calls it holds for the peer and its utilization.
+
+No other process ends, but one waiting in `Address.callForever` on one of them, which faults (§6.6). A node whose peer dials it anew while it believes the old connection alive runs the loss of the old one first.
 
 A connection is opened again when an operation needs it, never in the background, and with no delay between one attempt and the next. A dial that is refused fails at once; one that nothing answers is given up after 7 seconds, and what waited behind it is then dropped. A node that cannot be dialed is reached only while it holds a connection open: after a loss, what the other node sends vanishes and its monitors say `Unreachable` until the first node next acts towards it.
 
@@ -1213,7 +1293,7 @@ What one process sends another arrives in the order §6.4 gives. Between nodes a
 
 **Calls.** A loss ends a call as §6.6 says. A restart in place ends every call whose request came before it, but for a request through an adapted address made on a third node.
 
-**A spawn.** `Peer.spawn(name, f, ms)` asks the peer named `name` to start a process and run `f()` in it, the values `f` captured (§3.11) crossing as they cross in a message, a reply among them (Appendix E.27), and for `restarting(limit, g)` the limit and `g`; the peer records the spawn's site (§6.9) for the process as it records a local spawn's, and answers its address; what the spawn answers, and within what time, is Appendix E.27's.
+**A spawn.** `Peer.spawn(name, f, ms)` asks the peer named `name` to start a process and run `f()` in it, the values `f` captured (§3.11) crossing as they cross in a message, a reply among them (Appendix E.27), and for `restarting(limit, g)` the limit and `g`. The peer records the spawn's site (§6.9) for the process as it records a local spawn's, and answers its address. What the spawn answers, and within what time, is Appendix E.27's.
 
 A function spawned on a peer runs there once the peer's code table holds its identity and every identity its reach names, which cross to a peer that lacks them (**The exchange**), and only where:
 
@@ -1230,9 +1310,9 @@ In the spawned function a top-level `let` and a declaration's name are the peer'
 
 A node trusts each peer it lists. A peer runs what it is sent as its own code: a peer that may spawn on a node may run anything on it. Code crosses with a spawn and a compute and nowhere else: a find ships nothing, a message ships nothing, and the shell's load is the session's (§11.2).
 
-**A compute.** `Peer.compute(name, f, ms)` asks the peer named `name` to run `f()` in a process it starts as it starts a spawned one, recording the compute's site for it, the declaration and the line where the `Peer.compute` or `Peer.computeAnywhere` is written (§6.9), and to answer `f`'s value to the caller as a call is answered; the process ends as its function returns (§6.9), and a fault that stands then (§6.3) is met once the value is answered, the process's own, reported on the peer; what the compute answers, and within what time, is Appendix E.27's. `Peer.computeAnywhere(f, ms)` names no peer: the node draws one by the utilizations it holds (**A utilization**) and sends it the same frame.
+**A compute.** `Peer.compute(name, f, ms)` asks the peer named `name` to run `f()` in a process it starts as it starts a spawned one, recording the compute's site for it, the declaration and the line where the `Peer.compute` or `Peer.computeAnywhere` is written (§6.9), and to answer `f`'s value to the caller as a call is answered. The process ends as its function returns (§6.9), and a fault that stands then (§6.3) is met once the value is answered, the process's own, reported on the peer. What the compute answers, and within what time, is Appendix E.27's. `Peer.computeAnywhere(f, ms)` names no peer: the node draws one by the utilizations it holds (**A utilization**) and sends it the same frame.
 
-A fault in `f` is the caller's: the fault crosses to the caller, its cause and its trace (Appendix E.21), and the caller faults with that cause and with that trace followed by the caller's frame where the compute is written, which its node reports as it reports any fault of the caller, the peer named after the cause (§11.2); the process dies of the fault as any process does (§6.9), and the peer writes nothing of it and tells no subscriber of `Process.subscribeFaults`. Where `f` is `restarting` over a function (§6.9), a restart does not end the compute: a fault it restarts is the process's own, reported on the peer, and the caller waits for the run that answers.
+A fault in `f` is the caller's. The fault crosses to the caller, its cause and its trace (Appendix E.21), and the caller faults with that cause and with that trace followed by the caller's frame where the compute is written, which its node reports as it reports any fault of the caller, the peer named after the cause (§11.2). The process dies of the fault as any process does (§6.9), and the peer writes nothing of it and tells no subscriber of `Process.subscribeFaults`. Where `f` is `restarting` over a function (§6.9), a restart does not end the compute: a fault it restarts is the process's own, reported on the peer, and the caller waits for the run that answers.
 
 The value crosses back at the type the compiler checked at the compute, `f`'s result type as §3.11 reads it, an instance of the one the peer holds in `f`'s form (Appendix H).
 
@@ -1429,7 +1509,16 @@ FieldPats   = [ FieldPat { "," FieldPat } ] .
 FieldPat    = ident "=" Pattern | "=" ident .
 ```
 
-`binop`, `userop`, and `literal` are defined in §2, along with the other lexical categories; `binop` precedence follows the table there. Every nonterminal is decided by its first token, or by the later token this paragraph names: `let` begins a binding, `fn` a declaration or lambda (an identifier or type name after `fn` makes it a declaration, `(` a lambda), `type` a `TypeDecl` or an `AliasDecl` (`alias` after it makes an alias), `{` a block, `[` a list, `#(` a tuple, `(` a call or a parenthesized expression or pattern, `<<` a bitstring.
+`binop`, `userop`, and `literal` are defined in §2, along with the other lexical categories; `binop` precedence follows the table there. Every nonterminal is decided by its first token, or by the later token this paragraph names:
+
+- `let` begins a binding;
+- `fn` a declaration or lambda (an identifier or type name after `fn` makes it a declaration, `(` a lambda);
+- `type` a `TypeDecl` or an `AliasDecl` (`alias` after it makes an alias);
+- `{` a block;
+- `[` a list;
+- `#(` a tuple;
+- `(` a call or a parenthesized expression or pattern;
+- `<<` a bitstring.
 
 After a primary, `.` and an `ident` select a field (§3.5): a lowercase first segment is a value, so `s.upper` selects, while an uppercase one begins a `QName`, `Net.Http.parse`. An `ident`, `.` and `compare` or `negate`, `a.compare`, parse as a selection, which selects nothing where §3.5 says. The expression after `..` in `Fields` names a namespace where §5.6 says so, and the parser reads one form. In a qualified name, of a value in `QName`, of a type in `TypeAtom`, or of a constructor in `AtomPat`, after each uppercase token the next token decides: `.` continues the qualification, and otherwise the segment is final. In `QName` a final `ident` names a function or a value, and a `conname` a constructor. The token after a `.` stands on the `.`'s line, and one on a later line is refused (§11.5).
 

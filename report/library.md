@@ -140,7 +140,7 @@ Four *admission rules* decide whether a function is in: rules 1 to 3 each admit 
 
    Where a function of the host does exactly an operation's work, the operation is a primitive, a shim of that function. Exactly is by the host function's own documentation: its edge cases, its errors, and the order it calls a function it is given in, where the operation states one.
 
-   Where a host function almost does the work, differing in an index's base, the order of its arguments, a failure it raises where the operation answers `None`, or the like, the operation is Ernest that closes the difference around a primitive that is the host function exactly; it is a primitive of its own, the difference closed in the host's language, only where that Ernest measurably costs, or where Ernest cannot close it: a failure the host raises that Ernest cannot foresee short of doing the host function's work, as an invalid text, or a term of the host's that no Ernest type describes. A host function almost does the work where one difference of these kinds, closed once, makes it exact; one that differs at several of the operation's edges does not do the work.
+   Where a host function almost does the work, differing in an index's base, the order of its arguments, a failure it raises where the operation answers `None`, or the like, the operation is Ernest that closes the difference around a primitive that is the host function exactly. It is a primitive of its own, the difference closed in the host's language, only where that Ernest measurably costs, or where Ernest cannot close it: a failure the host raises that Ernest cannot foresee short of doing the host function's work, as an invalid text, or a term of the host's that no Ernest type describes. A host function almost does the work where one difference of these kinds, closed once, makes it exact; one that differs at several of the operation's edges does not do the work.
 
    An operation on a value the language owns that a host function almost does is instead Ernest alone, unless that Ernest costs more than three times the host function, or grows where it does not, on input a program meets: `List.take` is Ernest, and `List.sort` closes the difference around the host's sort.
 
@@ -242,11 +242,21 @@ Output to standard output and standard error, and input from standard input, thr
 
 `NotUtf8(bytes)` is text that is not UTF-8, a name or a link's target among them, its bytes as they came. `Invalid` is an argument the host cannot take whole: one that holds U+0000, a name longer than the host holds, a port out of range, a mode with bits the host does not write, or a time it cannot hold among them.
 
-`NotListed`, `Unreachable`, `NotOffered`, `OtherType` and `NotLoaded(text)` are a find's, a spawn's, a compute's and a utilization's on a peer (Appendix E.27): `NotListed`, the service's name has no peers in this node's configuration, or the name is no peer's; `Unreachable`, no connection could be opened, the peer's handshake refused it, it was lost while waiting, the request reached the peer once its program's processes had died (§8.7) or between two runs of `ern test` (§11.2), or `Peer.computeAnywhere` held no utilization to use; `NotOffered`, the peer offers nothing under the service's name; `OtherType`, what it offers has another message type.
+`NotListed`, `Unreachable`, `NotOffered`, `OtherType` and `NotLoaded(text)` are a find's, a spawn's, a compute's and a utilization's on a peer (Appendix E.27):
 
-`NotLoaded(text)` says that a binding the function's reach names has no value on the peer, or that a module a foreign declaration of its reach calls, or the function in it, is not there or the peer's host refused it (§8.7), `text` the words the peer writes after `was not loaded:`, `the binding M.limit has no value here`, `the module tpkhelp, which M.seven calls, is not here`, `the module tpkhelp, which M.seven calls, is here and the host refused it` or `the module tpkhelp, which M.seven calls, has no function seven/0 here`.
+- `NotListed`, the service's name has no peers in this node's configuration, or the name is no peer's;
+- `Unreachable`, no connection could be opened, the peer's handshake refused it, it was lost while waiting, the request reached the peer once its program's processes had died (§8.7) or between two runs of `ern test` (§11.2), or `Peer.computeAnywhere` held no utilization to use;
+- `NotOffered`, the peer offers nothing under the service's name;
+- `OtherType`, what it offers has another message type.
 
-`Other(text)` holds the host's description of its reason, `"address already in use"`; where the host has no description, it holds the reason as the host writes it; and where the host writes a term for a file it refuses, it holds the file's name and what is wrong on one line, in Ernest's words for a reason the host names and else as the host writes it, but for a file of the host's own, which it holds as the host writes it (E.18). A line feed in the host's description, with the white space around it, is one space.
+`NotLoaded(text)` says that a binding the function's reach names has no value on the peer, or that a module a foreign declaration of its reach calls, or the function in it, is not there or the peer's host refused it (§8.7), `text` the words the peer writes after `was not loaded:`:
+
+- `the binding M.limit has no value here`;
+- `the module tpkhelp, which M.seven calls, is not here`;
+- `the module tpkhelp, which M.seven calls, is here and the host refused it`;
+- `the module tpkhelp, which M.seven calls, has no function seven/0 here`.
+
+`Other(text)` holds the host's description of its reason, `"address already in use"`. Where the host has no description, it holds the reason as the host writes it. Where the host writes a term for a file it refuses, it holds the file's name and what is wrong on one line, in Ernest's words for a reason the host names and else as the host writes it, but for a file of the host's own, which it holds as the host writes it (E.18). A line feed in the host's description, with the white space around it, is one space.
 
 For a request of `Fs`, `Tcp`, `Os` or `Terminal` that the host's table of processes leaves no room to serve, `Other(text)` holds `"error:system_limit"`, the host's class and reason (§12.5). On a peer, `Other(text)` is the `Reason` of a compute's process that ended before it answered, and a peer's reason for a reach it could not compile or load (§8.7).
 
@@ -281,7 +291,7 @@ A `Process` prints as `<process.84>`, the number the host's for it on its node (
 
 A `show` supplied at a type that holds a type variable of the signature the requirement does not name is reported as a call that needs its `show` (§4.9), and at any other type that is not known whole with the request to annotate it.
 
-A constructor of the prelude's is written by its name alone, `Some`, `Down`; any other as code outside its module writes it, `Fs.File`, `Io.Timeout`, the one form that reads back as code from any module, but one of a type a shell session declares, which is written by its name alone as its type prints (§11.2): `Fs.Entry(path = Path("p"), modified = 0, size = 3, kind = Fs.File, mode = 420, user = 1000)`. A value of an abstract type outside its module is written as `<abstract>`.
+A constructor of the prelude's is written by its name alone, `Some`, `Down`. Any other is written as code outside its module writes it, `Fs.File`, `Io.Timeout`, the one form that reads back as code from any module, but one of a type a shell session declares, which is written by its name alone as its type prints (§11.2): `Fs.Entry(path = Path("p"), modified = 0, size = 3, kind = Fs.File, mode = 420, user = 1000)`. A value of an abstract type outside its module is written as `<abstract>`.
 
 A value of a foreign type is written as the host writes its term on one line, as `~0tp` of the host's `io_lib:format/2` writes it: `{matrix,2,2,<<0,1,0,2>>}`. A control character, a bidirectional control or a line or a paragraph separator (§2.1) that the host writes as itself is written as Ernest's escape for it (§2.5). An Ernest value the term holds stands in it as the host's term for it (§12.2): `Foreign.term(Some("x"))` is written `{'Some',<<"x">>}`. The host's printable range is Latin-1, so a binary of text beyond it is written as its bytes, `Foreign.term("日本")` as `<<230,151,165,230,156,172>>`.
 
@@ -732,11 +742,20 @@ Over TCP's system reference (§8.2). The primitives are `listen`, `listenTls`, `
 
 A socket is a process: its address can be sent like any other, and its process killed and monitored. A socket and a listener are bound to their node (§3.11). Sockets and listeners are foreign processes (§8.4) but not system processes, so `Process.live`, `Process.status` and `Process.subscribeFaults` include them.
 
-`listenTls` and `connectTls` open a listener and a socket over TLS, by the host's `ssl`, and answer the addresses `listen` and `connect` answer: one set of functions accepts, reads, writes, gives and closes, over TLS or not. `listenTls` takes the server's certificate and its key, each a file in PEM, the certificate's file holding its chain after it, and answers for a file it cannot read or refuses `Left(Other(text))`, the file's name and what is wrong on one line: for one it cannot read, the answer `Fs` gives for the path (E.17), `cert.pem: NotFound`, `cert.pem: Denied` or `cert.pem: NotAFile`, and for one it refuses, `cert.pem: no certificate`, `key.pem: not one key`, `key.pem: not a key` or `key.pem: not the certificate's key`.
+`listenTls` and `connectTls` open a listener and a socket over TLS, by the host's `ssl`, and answer the addresses `listen` and `connect` answer: one set of functions accepts, reads, writes, gives and closes, over TLS or not. `listenTls` takes the server's certificate and its key, each a file in PEM, the certificate's file holding its chain after it, and answers for a file it cannot read or refuses `Left(Other(text))`, the file's name and what is wrong on one line:
+
+- for one it cannot read, the answer `Fs` gives for the path (E.17), `cert.pem: NotFound`, `cert.pem: Denied` or `cert.pem: NotAFile`;
+- for one it refuses, `cert.pem: no certificate`, `key.pem: not one key`, `key.pem: not a key` or `key.pem: not the certificate's key`.
 
 A key is found not the certificate's by a signature made with it that the key of the file's first certificate does not verify, which costs that signature and its verification, once at each `listenTls` (§10). A key the host cannot sign with, and a certificate whose key it cannot verify by, are not checked, and such a pair that is not one fails each handshake. The host looks at the two files every 2 minutes, and reads one modified since its last look, or one it cannot find, again at the next handshake: a listener serves a pair written over its files within 2 minutes, with no restart. A pair so read is not checked, and one that is not one fails each handshake. A file the host then cannot read or refuses fails each handshake as it begins, and the far end reads the connection's close.
 
-A socket `accept` answers on such a listener is accepted before its handshake, which runs in the socket's own process: the first `read` or `write` waits for it within its own milliseconds, a `Left(Timeout)` leaving the handshake under way, and a handshake that fails closes the connection, the read or write waiting answering `Left(Other(text))`, the host's reason, and later ones `Left(Closed)`; a handshake the far end closes before it is done answers `Left(Closed)`. A `readForever` waits for the handshake without a limit.
+A socket `accept` answers on such a listener is accepted before its handshake, which runs in the socket's own process:
+
+- the first `read` or `write` waits for it within its own milliseconds, a `Left(Timeout)` leaving the handshake under way;
+- a handshake that fails closes the connection, the read or write waiting answering `Left(Other(text))`, the host's reason, and later ones `Left(Closed)`;
+- a handshake the far end closes before it is done answers `Left(Closed)`.
+
+A `readForever` waits for the handshake without a limit.
 
 `connectTls` answers once its handshake is done, within its milliseconds, or the `Left` the handshake failed with, `Other(text)`; a handshake the far end closes before it is done answers `Left(Closed)`; a file of certificates it cannot read or refuses answers as `listenTls`'s files do, read before the dial.
 
@@ -746,7 +765,7 @@ At the limit of open files (§12) `accept` answers `Left(Other("too many open fi
 
 At the limit of open files (§12) the host gives a file of its own that it could not read as one not found, `Other("{ssl,{\"no such file or directory\",\"ssl.app\"}}")`, and a handshake that needs code the host has not loaded fails: on a socket `accept` answered, as one the far end closes, the read or write waiting answering `Left(Closed)`, and in `connectTls` with the host's reason, `Left(Other("undef"))`. At a full table of processes (§12.5) the host's start may end the run, with status 1 where the host ends itself and 70 where it ends a process of its own that `ern` needs (§11.8), or never answer, its milliseconds notwithstanding, and hold every later request that reaches TCP's process.
 
-With `Verified(caFile)` the far end's certificate is checked against the certificates in the file, which is in PEM, passing where its chain leads to a certificate the file holds or where the file holds the far end's own certificate, self-signed or not, and for naming `host`, a name the certificate gives by a wildcard among them, as a browser matches one, or an address the certificate gives where `host` is an address, and the handshake fails where either check does; with `Unverified` it is not checked. A name is sent to the far end as the server name; an address is not. The versions and the ciphers are the host's own, TLS 1.2 and 1.3.
+With `Verified(caFile)` the far end's certificate is checked against the certificates in the file, which is in PEM, passing where its chain leads to a certificate the file holds or where the file holds the far end's own certificate, self-signed or not, and for naming `host`, a name the certificate gives by a wildcard among them, as a browser matches one, or an address the certificate gives where `host` is an address, and the handshake fails where either check does. With `Unverified` it is not checked. A name is sent to the far end as the server name; an address is not. The versions and the ciphers are the host's own, TLS 1.2 and 1.3.
 
 A renegotiation that a client asks for over TLS 1.2 is refused, and the connection goes on unless the client ends it, so a connection's parameters are its handshake's over both versions.
 
@@ -867,7 +886,14 @@ Bytes.fromHex : (String) -> Optional(Bytes) // two digits an octet, in either ca
 
 ### Appendix E.21. `process.ern` (namespace `Process`)
 
-`Process` is the prelude's (§9.1), and this module provides its operations. The primitives are `current`, the host's own identity of the running process, of a wrap's recipient (§6.9), or, in an adapted address's function, of the process that owns what the function opens (§6.5), `fromAddress`, `status`, `live` and `owned`, which read the runtime's record of its processes, `fromReply`, which reads the caller's process a `Reply` carries (§12.2), `peer`, which reads the node a process is on and the runtime's record of its peers, a private one beneath `subscribeFaults`, which reaches the runtime's report of faults, and two private ones beneath `run` and `runEach`: the site the compiler passes each, where its call is written, as it passes a spawn its own (§6.9), and a monitored spawn at that site (E.0 rule 1).
+`Process` is the prelude's (§9.1), and this module provides its operations. The primitives are (E.0 rule 1):
+
+- `current`, the host's own identity of the running process, of a wrap's recipient (§6.9), or, in an adapted address's function, of the process that owns what the function opens (§6.5);
+- `fromAddress`, `status`, `live` and `owned`, which read the runtime's record of its processes;
+- `fromReply`, which reads the caller's process a `Reply` carries (§12.2);
+- `peer`, which reads the node a process is on and the runtime's record of its peers;
+- a private one beneath `subscribeFaults`, which reaches the runtime's report of faults;
+- two private ones beneath `run` and `runEach`: the site the compiler passes each, where its call is written, as it passes a spawn its own (§6.9), and a monitored spawn at that site.
 
 A `Process` is the identity of a process (§6.5). It has equality and no ordering, exact as §3.10 says, and nothing can be sent to it; `monitor` and `kill` take one (§6.9). Across nodes a `Process` names its node. `Process.current()` is the short form of `Process.fromAddress(self())`, but in an adapted address's function that a check applies for a target on another node (§6.5, §8.4): there `self()` is the check's address, which `fromAddress` takes through the check to the target, and `current()` is the check's process.
 
@@ -885,7 +911,7 @@ Its `queued` is what waits in its mailbox as the host counts it, a fault that st
 
 Its `memory` is the bytes the process holds as the host counts them: its stack, its heap and its mailbox, and each binary it references, whole, however small the part it uses, but a binary of a message waiting in its mailbox, which may be left out until the message is taken. A binary is counted for each reference and in each process that holds one, so the memories of a node's processes can add up to more than the node holds. A process that waits still counts what it dropped, until it runs again or the host collects it (§10). A binary that code holds, a constant's (§4.6) or a shell's binding's (§11.2), is not counted. A socket's counts the process that does its writes too (E.18), and not the host's processes of a connection over TLS. A running program's counts the process that does its writes too (E.23).
 
-`live` answers the processes a program spawned, with the entry process, the process `run` or `runEach` keeps while it waits (below) and the one `Os.run` keeps (Appendix E.23), and the listeners, sockets, running programs and open files a system module opened (Appendix E.17, E.18, E.23), that have not ended; no process of the runtime's own, its evaluators among them (E.28), and no system process is among them; in a shell, and on a node a shell is attached to, each session's own processes are excepted too (§11.2).
+`live` answers the processes a program spawned, with the entry process, the process `run` or `runEach` keeps while it waits (below) and the one `Os.run` keeps (Appendix E.23), and the listeners, sockets, running programs and open files a system module opened (Appendix E.17, E.18, E.23), that have not ended. No process of the runtime's own, its evaluators among them (E.28), and no system process is among them. In a shell, and on a node a shell is attached to, each session's own processes are excepted too (§11.2).
 
 A process is started to end with another through a function of the runtime's own, which the report does not state and the toolchain's libraries alone bind.
 
@@ -915,7 +941,7 @@ The host leaves out the frame of a function whose call of another function of it
 
 A frame of a process that waits in a `receive` names the `receive`'s own line. A bad message's fault, which arose in no function (§8.4), carries the stack of the process that meets it, where it meets it (§6.3), none at its function's return, and has that moment for its `time`.
 
-A frame of Ernest code is written as a spawn site is (§6.9), the name of the top-level declaration the code is written in and the frame's line, `Counter.worker:23`, for a lambda or a local function as for the declaration's own body; a frame of the host's, and a kept frame of the runtime's, is the function as the host writes it, an atom quoted where the host quotes one, then its line, `lists:nth/2:213`, without a line where the host has none. A frame or a site in a module of the standard library or of a library of Appendix G, `Process.run:366`, names a line of the release's source, which an installation does not hold and the repository holds at the release's tag (§11.7).
+A frame of Ernest code is written as a spawn site is (§6.9), the name of the top-level declaration the code is written in and the frame's line, `Counter.worker:23`, for a lambda or a local function as for the declaration's own body. A frame of the host's, and a kept frame of the runtime's, is the function as the host writes it, an atom quoted where the host quotes one, then its line, `lists:nth/2:213`, without a line where the host has none. A frame or a site in a module of the standard library or of a library of Appendix G, `Process.run:366`, names a line of the release's source, which an installation does not hold and the repository holds at the release's tag (§11.7).
 
 The first line of a trace whose cause names a host error names after its frame what the host says of the raise, `erlang:binary_to_integer/1, argument 1: not a textual representation of an integer`, where it says anything: each argument it describes, `argument 1:` and its words, in the arguments' order, then what it says of no argument, each after `, `.
 
@@ -973,7 +999,7 @@ Over Os's system reference (§8.2). The primitives are `start`, `startTerminal` 
 
 `getEnv(name)` answers the value of the program's environment variable of that name, or `None` where the host has none. The program's environment is the one `ern` was started in (§11). It is read once, when the program starts, and a value is decoded when it is asked for: one that is not UTF-8 faults the caller with `Fault("the environment variable n is not UTF-8")`, `n` its name. The environment is of the program's start, as its arguments are, which are refused before anything runs where they are not UTF-8 (§11.2).
 
-`exit(status)` ends the program as §8.6 ends it, with that status, and does not return; a status outside 0 to 255 faults the caller with `Fault("an exit status is from 0 to 255")`. In a process a session started, in a plain shell as in an attached one (§11.2, §12.1), in any other process on a shell's own node but one of the shell's own, and under `ern test` it faults the caller instead, a status `n` from 0 to 255 with `Fault("exited with status n")`; from a process of the shell's own it ends the shell with that status, and from a session's own process on the node it attached to it faults as from the session's inputs (§11.2).
+`exit(status)` ends the program as §8.6 ends it, with that status, and does not return; a status outside 0 to 255 faults the caller with `Fault("an exit status is from 0 to 255")`. In a process a session started, in a plain shell as in an attached one (§11.2, §12.1), in any other process on a shell's own node but one of the shell's own, and under `ern test` it faults the caller instead, a status `n` from 0 to 255 with `Fault("exited with status n")`. From a process of the shell's own it ends the shell with that status, and from a session's own process on the node it attached to it faults as from the session's inputs (§11.2).
 
 `start(command)` starts a program of the host and answers its address. A running program is a process, as a `Tcp` socket is: `kill` stops it and `monitor` watches it, and its site is `Os.start` or `Os.startTerminal`, the function that started it (§6.9). It is bound to its node, as a socket is (§3.11).
 
@@ -1023,7 +1049,7 @@ A helper killed from outside the run fails so. On Linux its program is then kill
 
 `subscribeTermination(wrap)` subscribes the calling process to the program's end as `Process.subscribeFaults` subscribes to faults (E.21): at the end the runtime delivers `wrap(reply)` to the process, and the end waits as §8.6 says. A subscription is held and ends as E.0 shape rule 2 says, and ends too at its own call of `exit` (§8.6); a process is told once in each run, and a restarted run that subscribes again while the end waits is told as a new one (§8.6). The runtime keeps nothing for a process that is told; what it keeps it keeps itself.
 
-`run(command, ms)` starts the program, ends its input after `input`, and reads it to its end within `ms` milliseconds of the start: it answers the exit status and all the program wrote to its standard output and to its standard error, the `Left` that `start` or a read answered, or `Left(Timeout)` when the milliseconds pass, the program killed then; it kills the program's process once it has read `Exited`, or once its caller restarts while it waits, and with it the process it keeps (below); a kill being asynchronous (§6.9), `live` may still list either as `run` answers. While it waits, `run` keeps a process of the library's own that owns the program, which `live` lists (E.21) and whose site is the spawn's line in `run`'s body in the library's source.
+`run(command, ms)` starts the program, ends its input after `input`, and reads it to its end within `ms` milliseconds of the start. It answers the exit status and all the program wrote to its standard output and to its standard error, the `Left` that `start` or a read answered, or `Left(Timeout)` when the milliseconds pass, the program killed then. It kills the program's process once it has read `Exited`, or once its caller restarts while it waits, and with it the process it keeps (below). A kill being asynchronous (§6.9), `live` may still list either as `run` answers. While it waits, `run` keeps a process of the library's own that owns the program, which `live` lists (E.21) and whose site is the spawn's line in `run`'s body in the library's source.
 
 ```
 type Command = Command(program : String, arguments : List(String), input : Bytes, environment : Environment, workingDirectory : Path)
@@ -1235,17 +1261,29 @@ A module it depends on whose file is such a file answers `Left(Invalid)` as the 
 
 `load` evaluates the bindings of the module and of those it depends on that have no value on the node, in §8.5's order, each as a body of mailbox type `Never`, as `ern run` evaluates a program's before `main`, in a process of the runtime's own, its *evaluator*, while the calling process waits. A fault that stands in the evaluator's mailbox once every binding has its value (§6.3) fails the load as a fault of the last binding evaluated does (below).
 
-The evaluator ends once every binding has its value, unless a binding opened what it owns, a listener, a socket, a running program, an open file, a table or a process started to end with it (Appendix D, E.17, E.18, E.21, E.23): it then lives on until each process it owns has ended, a program's once it has exited and a socket's once its connection has closed counting as ended, one it gave away counted until its end, until the program's end where it owns a table, or until it is killed, as the entry process lives through a program (§8.5).
+The evaluator ends once every binding has its value, unless a binding opened what it owns, a listener, a socket, a running program, an open file, a table or a process started to end with it (Appendix D, E.17, E.18, E.21, E.23). It then lives on until each process it owns has ended, a program's once it has exited and a socket's once its connection has closed counting as ended, one it gave away counted until its end, until the program's end where it owns a table, or until it is killed, as the entry process lives through a program (§8.5).
 
 `Process.current()` in a binding the evaluator evaluates is the evaluator, as it is the entry process in a binding `ern run` evaluates (Appendix E.21), and the evaluator's site is the binding it evaluates, as the entry process's is (§8.5). A shell's load evaluates in an evaluator the same way (§11.2), and `live` leaves every evaluator out (Appendix E.21).
 
-Where one faults, nothing is loaded, every process the evaluation started is killed as a shell's load kills them and has ended before the load answers, the evaluator ends, and a unit the load brought is held by the node as a shell's is (§11.2), and the load answers `Left(Other(text))`, `text` the fault as §8.5 reports it, or the evaluator's site and `was killed` where it was killed, `K.x:3 was killed`, as a shell's load says it (§11.2); every binding the load evaluated is without a value again, and a process that reads one faults as §11.2 says. It answers `Left(Other(text))` too where the node cannot load the module, `text` the node's reason. A load that would pass one of the host's limits on what it loads ends the node (§11.2).
+Where one faults:
+
+- nothing is loaded;
+- every process the evaluation started is killed as a shell's load kills them and has ended before the load answers;
+- the evaluator ends;
+- a unit the load brought is held by the node as a shell's is (§11.2);
+- the load answers `Left(Other(text))`, `text` the fault as §8.5 reports it, or the evaluator's site and `was killed` where it was killed, `K.x:3 was killed`, as a shell's load says it (§11.2);
+- every binding the load evaluated is without a value again, and a process that reads one faults as §11.2 says.
+
+It answers `Left(Other(text))` too where the node cannot load the module, `text` the node's reason. A load that would pass one of the host's limits on what it loads ends the node (§11.2).
 
 The calling process is inside foreign code (§8.6) only while the load reads and places the modules; its wait for the evaluator is a wait under §6.9 and §8.6, as a wait for a call's answer is, and the bindings run as Ernest code, in the evaluator. Where the calling process is killed while it waits, or meets at that wait a restart asked for (§6.9), the load ends as where a binding faults, the evaluator and every process the evaluation started killed and ended, and nothing loaded, before the caller dies or restarts as it would at any wait.
 
 `hashes(path)` answers the definitions the compiled module at `path` holds, each as its qualified name and its hash, a `String` of the digest in lower-case hexadecimal, in the module's order, `Left(Invalid)` for a file that is no `.erc` of this `ern`, or `Left(NotFound)` for a path with no file. A file whose code alone the host will not load answers its definitions all the same, which its forms give (§11).
 
-`running(f)` is a primitive, called where it is named (§3.11): `f` names a top-level `fn` declaration of any arity whose result type is `Unit` or a type variable that stands nowhere else in its type, `receiving m` or without, and `running(f)` answers the addresses, of type `Address(m)`, of the processes on this node whose stack holds a frame of the definition `f` reaches (Appendix H), or of a definition of `f`'s qualified name whose mailbox type is `f`'s, by the type's hash, on whichever version of its module the node holds, at the moment of the call, a snapshot, as every list of processes is (Appendix E.21).
+`running(f)` is a primitive, called where it is named (§3.11):
+
+- `f` names a top-level `fn` declaration of any arity whose result type is `Unit` or a type variable that stands nowhere else in its type, `receiving m` or without;
+- `running(f)` answers the addresses, of type `Address(m)`, of the processes on this node whose stack holds a frame of the definition `f` reaches (Appendix H), or of a definition of `f`'s qualified name whose mailbox type is `f`'s, by the type's hash, on whichever version of its module the node holds, at the moment of the call, a snapshot, as every list of processes is (Appendix E.21).
 
 A fix in `f`'s body or in a function it calls leaves the processes of its earlier definitions found while its mailbox type stands, and one that changes the mailbox type leaves them out.
 
@@ -1299,9 +1337,23 @@ Tables follow a simpler rule than GitHub's specification: a table begins after a
 
 A table's rows are its lines to a blank line or one that begins another block; a row with fewer cells than the table has columns gains empty ones, and one with more loses those beyond. A delimiter cell with no `:` or one at its start aligns its column to the left, one with a `:` at each end to the center, and one with a `:` at its end alone to the right.
 
-`render` lays the blocks out as rows at most `width` columns wide where a word allows, an empty row between two blocks, with the terminal's styles (Appendix E.16) when the output is `Styled`, a heading and strong emphasis bold, emphasis in italics and a code span cyan, emphasis within emphasis and strong emphasis within a heading as the text around them, and when it is `Plain` a code span between single backticks, emphasis between `*`s and strong emphasis between `**`s, whether the source wrote `*` or `_`. It lays a table out in columns, each as wide as its widest cell, a row's cells separated by `│`, the headings bold with styles and a row of `─`s under them, each cell to the side its column aligns it to, a hard break in a cell a space, and no row wrapped.
+`render` lays the blocks out as rows at most `width` columns wide where a word allows, an empty row between two blocks:
 
-`roff` writes the blocks as a manual page in the roff of man(7), which groff and mandoc render: its header and its NAME line from the `Manual`, the blocks before its first heading of level 1 under DESCRIPTION, a heading of level 1 as a section, one of level 2 as a subsection, and a deeper one as a paragraph in bold, its lines filled to the left margin alone and never hyphenated. It lays out and styles the rest as §11.4 says of a manual page, with a thematic break as a row of asterisks, a table laid out as `render` lays it out, its headings bold and its lines not filled, and a `Raw` block as written. It writes every character roff would change as roff's escape for it, and the rest in UTF-8, which man-db and mandoc read.
+- with the terminal's styles (Appendix E.16) when the output is `Styled`, a heading and strong emphasis bold, emphasis in italics and a code span cyan, emphasis within emphasis and strong emphasis within a heading as the text around them;
+- when it is `Plain` a code span between single backticks, emphasis between `*`s and strong emphasis between `**`s, whether the source wrote `*` or `_`.
+
+It lays a table out in columns, each as wide as its widest cell, a row's cells separated by `│`, the headings bold with styles and a row of `─`s under them, each cell to the side its column aligns it to, a hard break in a cell a space, and no row wrapped.
+
+`roff` writes the blocks as a manual page in the roff of man(7), which groff and mandoc render:
+
+- its header and its NAME line from the `Manual`;
+- the blocks before its first heading of level 1 under DESCRIPTION;
+- a heading of level 1 as a section;
+- one of level 2 as a subsection;
+- a deeper one as a paragraph in bold;
+- its lines filled to the left margin alone and never hyphenated.
+
+It lays out and styles the rest as §11.4 says of a manual page, with a thematic break as a row of asterisks, a table laid out as `render` lays it out, its headings bold and its lines not filled, and a `Raw` block as written. It writes every character roff would change as roff's escape for it, and the rest in UTF-8, which man-db and mandoc read.
 
 `render` and `roff` write the text's characters as they stand, a control character among them, but those `roff` writes an escape for.
 
@@ -1352,9 +1404,15 @@ Ansi.clearScreen : String // erases the screen and puts the cursor at its top le
 
 ### Appendix G.4. `libs/utilization` (namespace `Utilization`)
 
-How busy this node is, by the host's measures, each a function of Ernest over the host's (§12.8). `runQueue` answers the processes ready to run and waiting for a scheduler, the running ones left out, where the node's own measure counts the running ones too, the one measuring left out (§12.8), and `schedulers(window)` the fraction of the schedulers' time spent running processes over a window of the next `window` milliseconds, which it waits for, a window below 1 being 1 (§7.4); both read the runtime and answer in any program. A caller that restarts during its window (§6.9) leaves the host measuring the schedulers' time until the caller ends.
+How busy this node is, by the host's measures, each a function of Ernest over the host's (§12.8). `runQueue` answers the processes ready to run and waiting for a scheduler, the running ones left out, where the node's own measure counts the running ones too, the one measuring left out (§12.8), and `schedulers(window)` the fraction of the schedulers' time spent running processes over a window of the next `window` milliseconds, which it waits for, a window below 1 being 1 (§7.4). Both read the runtime and answer in any program. A caller that restarts during its window (§6.9) leaves the host measuring the schedulers' time until the caller ends.
 
-`cpu`, `memory` and `disk` read the host's services `cpu_sup`, `memsup` and `disksup`, which a node starts where its `measures` name `cpu`, `memory` and `disk` (§12.5), and answer `None` where the service does not run, as on a node started without `--config-dir`: `cpu` the fraction of the processor's time busy since the calling process's previous call, and at a process's first call, or its first since the service started again, a value the host does not promise, on most systems the fraction since the machine started; `memory` the fraction of the machine's memory not available, and `disk` the fraction used of the fullest of the machine's disks as the service last read them, at its start and every `check-interval` after, half an hour where `measures` gives none (§12.5). `cpu` answers `None` too where the service does not answer within the host's 5 seconds. Each fraction is from 0.0 to 1.0.
+`cpu`, `memory` and `disk` read the host's services `cpu_sup`, `memsup` and `disksup`, which a node starts where its `measures` name `cpu`, `memory` and `disk` (§12.5), and answer `None` where the service does not run, as on a node started without `--config-dir`:
+
+- `cpu` the fraction of the processor's time busy since the calling process's previous call, and at a process's first call, or its first since the service started again, a value the host does not promise, on most systems the fraction since the machine started;
+- `memory` the fraction of the machine's memory not available;
+- `disk` the fraction used of the fullest of the machine's disks as the service last read them, at its start and every `check-interval` after, half an hour where `measures` gives none (§12.5).
+
+`cpu` answers `None` too where the service does not answer within the host's 5 seconds. Each fraction is from 0.0 to 1.0.
 
 ```
 Utilization.runQueue : () -> Int
@@ -1372,7 +1430,11 @@ JSON text as RFC 8259 defines it, read into a value and written from one by the 
 
 `parse` reads one value, with white space before it and after it and nothing else. A number written with neither a fraction nor an exponent is an `Integer`, of any size the host can hold, and one written with either is a `Real`; a `Real` nearer to zero than a `Float` can hold is `0.0`, and so is `-0.0` (§3.1). An object is a `Map` from its members' names to their values, and a text that names a member twice in one object is an error.
 
-An error says what the host found and where: `UnexpectedEnd` is a text that ends inside its value or holds none; `UnexpectedByte` is a byte that cannot stand where it is, the first of its character's, the one after a `\` that begins no escape, `x` in `"\x"`, or the first that differs from the `true`, `false` or `null` the text breaks off, with its position; and `UnexpectedSequence` is an escape that writes no character, a surrogate's escape without its pair's and one broken off before its digits end among them, as the text writes it up to the byte that breaks it, or a number the host cannot hold, an integer too long or a real larger than a `Float` can hold, in the host's spelling of it, with its position.
+An error says what the host found and where:
+
+- `UnexpectedEnd` is a text that ends inside its value or holds none;
+- `UnexpectedByte` is a byte that cannot stand where it is, the first of its character's, the one after a `\` that begins no escape, `x` in `"\x"`, or the first that differs from the `true`, `false` or `null` the text breaks off, with its position;
+- `UnexpectedSequence` is an escape that writes no character, a surrogate's escape without its pair's and one broken off before its digits end among them, as the text writes it up to the byte that breaks it, or a number the host cannot hold, an integer too long or a real larger than a `Float` can hold, in the host's spelling of it, with its position.
 
 A position is the line and the column the byte or the sequence begins at, counted as a diagnostic's are (§11.5).
 
@@ -1411,7 +1473,14 @@ Proxy.start : (Peer.Service(m), Int) -> Address(m)
 
 ### Appendix G.8. `libs/base64` (namespace `Base64`)
 
-The base 64 encoding of RFC 4648, its standard alphabet with padding, over the host's `base64`. `encode` writes the bytes as text padded with `=` to a multiple of four characters. `decode` reads what `encode` writes and answers `None` for anything else: a character outside the alphabet, white space among them, which the host's `base64:decode` skips and this library does not; a count of characters that is no multiple of four; a `=` anywhere but as the last one or two characters, and a last character before a `=` that sets a bit the bytes do not use, `Zh==` where `encode` writes `Zg==`. `decode` reads the text in Ernest and calls the host's `base64:decode` only on a text `encode` writes, on which the host does not raise (E.0 rule 1).
+The base 64 encoding of RFC 4648, its standard alphabet with padding, over the host's `base64`. `encode` writes the bytes as text padded with `=` to a multiple of four characters. `decode` reads what `encode` writes and answers `None` for anything else:
+
+- a character outside the alphabet, white space among them, which the host's `base64:decode` skips and this library does not;
+- a count of characters that is no multiple of four;
+- a `=` anywhere but as the last one or two characters;
+- a last character before a `=` that sets a bit the bytes do not use, `Zh==` where `encode` writes `Zg==`.
+
+`decode` reads the text in Ernest and calls the host's `base64:decode` only on a text `encode` writes, on which the host does not raise (E.0 rule 1).
 
 ```
 Base64.encode : (Bytes) -> String
@@ -1449,7 +1518,15 @@ Time.weekday : (Civil) -> Optional(Weekday) // the day of the week of the civil 
 
 RFC 3986's URI reference read into its components and written from them, percent-encoding read and written, and a query's pairs read and written as the URL Standard's `application/x-www-form-urlencoded` has them.
 
-`parse(text)` reads a URI reference, a URI or a relative reference, into its scheme, its authority, its path, its query and its fragment, each as written and still percent-encoded. It answers `None` where the text is not one: a character outside those the RFC writes a reference in, a space, a `|`, a control character and one outside ASCII among them; a second `#`; a `%` not followed by two hexadecimal digits; a port that is not digits alone; and a port of more than five digits, an IPvFuture literal or RFC 6874's zone id in an IP literal, which this library does not read. It is a primitive over the host's `uri_string:parse`, written in the host's language (E.0 rule 1), the check of each `%` being Ernest around it.
+`parse(text)` reads a URI reference, a URI or a relative reference, into its scheme, its authority, its path, its query and its fragment, each as written and still percent-encoded. It answers `None` where the text is not one:
+
+- a character outside those the RFC writes a reference in, a space, a `|`, a control character and one outside ASCII among them;
+- a second `#`;
+- a `%` not followed by two hexadecimal digits;
+- a port that is not digits alone;
+- a port of more than five digits, an IPvFuture literal or RFC 6874's zone id in an IP literal, which this library does not read.
+
+It is a primitive over the host's `uri_string:parse`, written in the host's language (E.0 rule 1), the check of each `%` being Ernest around it.
 
 An authority's `host` is a registered name, an IPv4 address or an IPv6 literal, the literal without its brackets, as `Tcp.connect` takes a host (E.18), and may be empty. `port` is its digits' number, which may be above 65535, and `None` where the port is absent or empty, `host:`; the library gives no scheme's default. A component is read as written: a scheme's or a host's case is kept, and no `.` or `..` segment is removed. Normalization, RFC 3986 §6, and resolving a relative reference, §5, are not this library's.
 
@@ -1459,7 +1536,13 @@ An authority's `host` is a registered name, an IPv4 address or an IPv6 literal, 
 
 `percentEncode(bytes)` is the text that percent-encodes the octets: the octet of an unreserved character, a letter, a digit, `-`, `.`, `_` or `~`, as the character, and every other as `%` and two upper-case hexadecimal digits, a form every component takes. `percentDecode` reads it back as the octets. A component is encoded before it is joined to its delimiters, as it is decoded after it is parted. It is Ernest alone.
 
-`toString(reference)` is the reference recomposed as RFC 3986 §5.3 has it: each component that is there, as it stands, with its delimiter, and a host that holds a `:` between `[` and `]`. A reference `parse` answered is written as a text `parse` reads as that reference. Where `parse` does not read the text back as the reference given, `toString` faults with `Fault("the reference has no text")`, the three references RFC 3986 §3.3 rules out among them: one with no authority whose path begins `//`, one with no scheme whose path does not begin `/` and holds a `:` in its first segment, and one with an authority whose path is not empty and does not begin `/`. It is Ernest alone.
+`toString(reference)` is the reference recomposed as RFC 3986 §5.3 has it: each component that is there, as it stands, with its delimiter, and a host that holds a `:` between `[` and `]`. A reference `parse` answered is written as a text `parse` reads as that reference. Where `parse` does not read the text back as the reference given, `toString` faults with `Fault("the reference has no text")`, the three references RFC 3986 §3.3 rules out among them:
+
+- one with no authority whose path begins `//`;
+- one with no scheme whose path does not begin `/` and holds a `:` in its first segment;
+- one with an authority whose path is not empty and does not begin `/`.
+
+`toString` is Ernest alone.
 
 `parseQuery(text)` is a query's name and value pairs, in order, as the URL Standard's `application/x-www-form-urlencoded` parser reads them: the text's UTF-8 octets are parted at each `&`, an empty part is skipped, each part is parted at its first `=`, a part with no `=` is a name whose value is empty, each `+` is a space, and each side is percent-decoded and read as UTF-8. It answers `None` where a name or a value holds a `%` not followed by two hexadecimal digits, which the Standard keeps as written, or where its octets are not UTF-8, which the Standard replaces with U+FFFD. It is Ernest alone.
 
