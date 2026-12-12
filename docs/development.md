@@ -133,8 +133,8 @@ tools/             the programs of the build: manual.ern writes ern(1) from the
                    unicode_width.ern, for make unicode;
                    install.sh, with strip.escript, stages,
                    installs and archives, for make install, uninstall and release;
-                   words.ern, for make paragraphs, make comments, make restated and make
-                   test-docs;
+                   words.ern, for make paragraphs, make sentences, make comments, make
+                   restated and make test-docs;
                    sizes.ern, for make sizes; clones.ern, for make clones;
                    citations.ern reads a text's citations and keys the report's
                    sections, for the site's links, documents.ern, words.ern and the
@@ -239,6 +239,8 @@ make paragraphs # list every prose paragraph past about a hundred words, a list 
                 # them, for its writer to read again for a turn it may hide
 make comments   # list every comment block of the Erlang and the Ernest past about a hundred
                 # words the same way; the style tests hold both at 150 words
+make sentences  # list every sentence of a first reader's pages past 35 words, the
+                # ceiling docs/writing.md sets
 make restated   # list every run of 25 words or more that a comment block shares with a
                 # section of the report, longest first, with its path, line and section;
                 # for both reviews

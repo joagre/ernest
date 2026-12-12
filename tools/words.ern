@@ -1,29 +1,43 @@
 //
-// The words of the documents and the comments, in three listings: every
+// The words of the documents and the comments, in four listings: every
 // prose paragraph of the tracked documents past a count of words, a list
 // item among them, or every comment block of the Erlang and the Ernest, for
 // its writer to read again for a turn it may hide (docs/code_style.md,
-// *Every language*); and every run of a count of words or more that a
-// comment block shares with a section of the report, for the review's
-// readers to check against it (docs/reviews/full.md). The count is 100
-// where none is given, 25 for the runs; 150 is the ceiling the style tests
-// hold paragraphs and blocks to, since a block past it no reader takes in
-// whole. A list, not a limit: a paragraph that holds one thing stays whole.
+// *Every language*); every sentence of a first reader's pages past a count
+// (docs/writing.md, *Sentences*); and every run of a count of words or more
+// that a comment block shares with a section of the report, for the
+// review's readers to check against it (docs/reviews/full.md). The count is
+// 100 where none is given, 35 for the sentences and 25 for the runs; 150 is
+// the ceiling the style tests hold paragraphs and blocks to, since a block
+// past it no reader takes in whole. A list, not a limit: a paragraph that
+// holds one thing stays whole.
 //
 // `ern run words.erc paragraphs [count]` lists the paragraphs, a line each
 // on standard output, its path, line, words and first characters, `ern run
+// words.erc sentences [count]` the sentences the same way, `ern run
 // words.erc comments [count]` the comment blocks, with path, line and
 // words, and `ern run words.erc restated [count]` the runs, with path, the
 // line of the run's first word, words and section, longest first. Each
 // reads the files git tracks in the working directory, the repository's
-// root, in git's order, and one the working tree lacks ends it, its line
-// naming the file.
+// root, in git's order, the sentences their list of pages in its order,
+// and one the working tree lacks ends it, its line naming the file, as
+// does a listed page git does not track.
 //
 // A paragraph is one that `Markdown.located` answers, a list item's and a
 // block quote's among them, at its first line, and its words are those of
 // its text: a code span's code and a link's text are among them, a URL and
 // the markup are not. A heading, a table, a code block and an HTML block are
 // no paragraph. The log and the proposals are left out.
+//
+// A sentence stands in such a paragraph and ends at a `.`, `?` or `!`
+// outside a code span, after any closing quote, parenthesis or bracket,
+// where whitespace or the paragraph's end follows; emphasis's markers are
+// no part of the text. A colon, a semicolon and a dash end none, and nor
+// does a stop inside a word, a version's, a section number's or a file
+// name's. No abbreviation is read, since the pages write none. Its words
+// are counted as its paragraph's, and its line is its first word's, each
+// line from the paragraph's first counted by its runs between whitespace,
+// a quote's and a list item's markers left out.
 //
 // A comment block is a run of comment lines, `%%` or `//`, a doc block's
 // `///` among them, which a blank comment line or a line of code ends, and
@@ -41,11 +55,11 @@
 //
 
 // The listing the command line asks for.
-type Job = Paragraphs | Comments | Restated
+type Job = Paragraphs | Sentences | Comments | Restated
 
-// A paragraph past the count: where it begins, its words, and its first
-// characters.
-type Paragraph = Paragraph(file : String, line : Int, words : Int, first : String)
+// A paragraph or a sentence past the count: where it begins, its words, and
+// its first characters.
+type Passage = Passage(file : String, line : Int, words : Int, first : String)
 
 // A comment block past the count: where it begins and its words.
 type Block = Block(file : String, line : Int, words : Int)
@@ -62,10 +76,23 @@ type CommentReading = CommentReading(line : Int, block : List(Word), found : Lis
 // first word's place, its words, and the section as the listings cite it.
 type Restatement = Restatement(file : String, line : Int, words : Int, section : String)
 
-let usage : String = "usage: words paragraphs|comments|restated [count]"
+let usage : String = "usage: words paragraphs|sentences|comments|restated [count]"
 
 // The documents, as git names them, whose paragraphs are read.
 let documents : List(String) = ["*.md", ":!docs/log/", ":!docs/proposals/"]
+
+// The pages a first reader reads, whose sentences are read, in order.
+let pages : List(String) =
+    ["README.md",
+     "guide/README.md",
+     "guide/why.md",
+     "guide/faq.md",
+     "tour/README.md",
+     "guide/language.md",
+     "guide/deployment.md",
+     "site/example.md",
+     "site/projects.md",
+     "site/unrunnable.md"]
 
 // The sources, as git names them, whose comments are read.
 let sources : List(String) =
@@ -87,6 +114,11 @@ export fn main() : Unit =
             List.forEach(tracked(documents), fn(file) = {
                 let found = paragraphsOf(file, Repository.contents("words", file), measure);
                 List.forEach(found, fn(paragraph) = Io.println(shown(paragraph)))
+            })
+      | Right(#(Sentences, measure)) ->
+            List.forEach(trackedPages(), fn(file) = {
+                let found = sentencesOf(file, Repository.contents("words", file), measure);
+                List.forEach(found, fn(sentence) = Io.println(shown(sentence)))
             })
       | Right(#(Comments, measure)) ->
             List.forEach(commented(), fn(file) = {
@@ -126,6 +158,7 @@ fn parsed(arguments : List(String)) : Either(String, #(Job, Int)) =
 fn jobNamed(name : String) : Either(String, Job) =
     match name {
         "paragraphs" -> Right(Paragraphs)
+      | "sentences" -> Right(Sentences)
       | "comments" -> Right(Comments)
       | "restated" -> Right(Restated)
       | _ -> Left(usage)
@@ -134,7 +167,8 @@ fn jobNamed(name : String) : Either(String, Job) =
 // The count where the command line gives none.
 fn measured(job : Job) : Int =
     match job {
-        Restated -> 25
+        Sentences -> 35
+      | Restated -> 25
       | _ -> 100
     }
 
@@ -145,6 +179,18 @@ fn measured(job : Job) : Int =
 // The files git tracks that the pathspecs name.
 fn tracked(pathspecs : List(String)) : List(String) =
     String.lines(Repository.git("words", ["ls-files", "--"] <> pathspecs))
+
+// The pages whose sentences are read, in the list's order, one git does not
+// track ending the tool.
+fn trackedPages() : List(String) = {
+    let known = tracked(pages);
+    List.map(pages,
+             fn(page) =
+                 if List.contains(known, page) then
+                     page
+                 else
+                     Repository.quit("words", "\{page} is not tracked"))
+}
 
 // The sources whose comments are read, the vendored ones left out.
 fn commented() : List(String) =
@@ -159,13 +205,13 @@ fn reportSections() : List(#(String, String)) =
 //
 
 // The paragraphs of the text past the measure, in order.
-fn paragraphsOf(file : String, text : String, measure : Int) : List(Paragraph) =
+fn paragraphsOf(file : String, text : String, measure : Int) : List(Passage) =
     List.filterMap(Markdown.located(text), fn(#(line, block)) = match block {
         Markdown.Paragraph(inlines) -> {
             let written = Markdown.text(inlines);
             let words = List.size(String.words(written));
             if words > measure then
-                Some(Paragraph(=file, =line, =words, first = beginning(written)))
+                Some(Passage(=file, =line, =words, first = beginning(written)))
             else
                 None
         }
@@ -180,8 +226,111 @@ fn beginning(written : String) : String = {
     text
 }
 
-fn shown(paragraph : Paragraph) : String =
-    "\{paragraph.file}:\{paragraph.line}: \{paragraph.words} words  \{paragraph.first}"
+fn shown(passage : Passage) : String =
+    "\{passage.file}:\{passage.line}: \{passage.words} words  \{passage.first}"
+
+//
+// The sentences
+//
+
+// The sentences of the text's paragraphs past the measure, in order.
+fn sentencesOf(file : String, text : String, measure : Int) : List(Passage) = {
+    let lines = Map.fromList(List.indexed(String.lines(text)));
+    List.flatMap(Markdown.located(text), fn(#(line, block)) = match block {
+        Markdown.Paragraph(inlines) ->
+            List.filterMap(sentencesIn(inlines), fn(#(index, words)) = {
+                let size = List.size(words);
+                if size > measure then
+                    Some(Passage(=file,
+                                 line = wordLine(lines, line, index, firstMarkers),
+                                 words = size,
+                                 first = beginning(String.join(words, " "))))
+                else
+                    None
+            })
+      | _ ->
+            []
+    })
+}
+
+// The paragraph's sentences in order, each its first word's place among the
+// paragraph's words, from 0, and its words.
+fn sentencesIn(inlines : List(Markdown.Inline)) : List(#(Int, List(String))) = {
+    let written = String.words(Markdown.text(inlines));
+    let read = String.words(Markdown.text(codeMasked(inlines)));
+    let #(begun, words, found) =
+        List.foldLeft(List.indexed(List.zip(written, read)),
+                      #(0, [], []),
+                      fn(#(begun, words, found), #(index, #(word, masked))) =
+                          if endsSentence(masked) then
+                              #(index + 1, [], #(begun, List.reverse(word :: words)) :: found)
+                          else
+                              #(begun, word :: words, found));
+    match words {
+        [] -> List.reverse(found)
+      | _ -> List.reverse(#(begun, List.reverse(words)) :: found)
+    }
+}
+
+// The inlines with each stop of a code span made `_`, so that none ends a
+// sentence and every word keeps its place.
+fn codeMasked(inlines : List(Markdown.Inline)) : List(Markdown.Inline) =
+    List.map(inlines, fn(inline) = match inline {
+        Markdown.CodeSpan(code) ->
+            Markdown.CodeSpan(String.fromList(List.map(String.toList(code),
+                                                       fn(char) =
+                                                           if isStop(char) then '_' else char)))
+      | Markdown.Emphasis(inner) ->
+            Markdown.Emphasis(codeMasked(inner))
+      | Markdown.Strong(inner) ->
+            Markdown.Strong(codeMasked(inner))
+      | Markdown.Link(=text, =url) ->
+            Markdown.Link(text = codeMasked(text), =url)
+      | _ ->
+            inline
+    })
+
+// Whether a word ends its sentence: its last character a stop, or one before
+// closing quotes, parentheses and brackets alone.
+fn endsSentence(word : String) : Bool = {
+    let #(_, rest) =
+        List.splitWhile(List.reverse(String.toList(word)),
+                        fn(char) = String.contains(")]\"'”’", Char.toString(char)));
+    match rest {
+        last :: _ -> isStop(last)
+      | [] -> false
+    }
+}
+
+fn isStop(char : Char) : Bool =
+    char == '.' || char == '?' || char == '!'
+
+// The markers a paragraph's first line may begin with, a quote's and a list
+// item's.
+let firstMarkers : Regex.Pattern =
+    match Regex.compile(`^(?:[ \t]*(?:>|[-*+][ \t]|\d{1,9}[.)][ \t]))*`) {
+        Right(pattern) -> pattern
+      | Left(error) -> fault(error.message)
+    }
+
+// The markers each line after a paragraph's first may begin with, a quote's.
+let quoteMarkers : Regex.Pattern = match Regex.compile(`^(?:[ \t]*>)*`) {
+    Right(pattern) -> pattern
+  | Left(error) -> fault(error.message)
+}
+
+// The line the paragraph's word stands on, by its place among the
+// paragraph's words: the lines from the paragraph's first, `line`, each
+// line's words counted after its markers.
+fn wordLine(lines : Map(Int, String), line : Int, index : Int, markers : Regex.Pattern) : Int =
+    match Map.get(lines, line - 1) {
+        Some(text) -> {
+            let size = List.size(String.words(Regex.replace(text, markers, "")));
+            if index < size then line else wordLine(lines, line + 1, index - size, quoteMarkers)
+        }
+      | None ->
+            line
+    }
 
 //
 // The comments
@@ -453,6 +602,43 @@ let countsTheText = Test.Case(name = "counts and shows a paragraph's text", run 
     Test.equal(List.map(paragraphsOf("f.md", "\{marked}\n\n\{line}", 2), shown),
                ["f.md:1: 8 words  Some emphasis, code, a link and strong words.",
                 "f.md:4: 3 words  " <> String.repeat("a", 59)])
+})
+
+// The sentences of the text, each by its line, words and first characters.
+fn sentencesAt(text : String) : List(#(Int, Int, String)) =
+    List.map(sentencesOf("f.md", text, 0),
+             fn(sentence) = #(sentence.line, sentence.words, sentence.first))
+
+/// A sentence ends at a stop before whitespace or the paragraph's end, after
+/// a closing quote, parenthesis or emphasis; a colon, a semicolon, a dash
+/// and a stop inside a word end none.
+let splitsSentences = Test.Case(name = "splits a paragraph into sentences", run = fn() = {
+    let text =
+        "One: two; three - four. Is 0.14.0 in §3.1, words.ern? (Yes.) *Done.* \"Said.\"\nlast!";
+    Test.equal(sentencesAt(text),
+               [#(1, 5, "One: two; three - four."),
+                #(1, 5, "Is 0.14.0 in §3.1, words.ern?"),
+                #(1, 1, "(Yes.)"),
+                #(1, 1, "Done."),
+                #(1, 1, "\"Said.\""),
+                #(2, 1, "last!")])
+})
+
+/// A stop in a code span ends no sentence, a heading holds none, and a
+/// sentence past the measure alone is listed.
+let readsCodeWhole = Test.Case(name = "leaves a code span's stops", run = fn() = {
+    let text = "# A. B.\n\nRun `ern run a. b` now. Then `stop.` it.";
+    Test.equal(#(sentencesAt(text),
+                 List.map(sentencesOf("f.md", text, 4), fn(sentence) = sentence.words)),
+               #([#(3, 6, "Run ern run a. b now."), #(3, 3, "Then stop. it.")], [6]))
+})
+
+/// A sentence stands at its first word's line, a quote's and a list item's
+/// markers no words of it.
+let placesSentences = Test.Case(name = "places a sentence at its first word's line", run = fn() = {
+    let text = "- 1. One two\n  three. Four\n\n> > five six.\n> Seven.";
+    Test.equal(List.map(sentencesAt(text), fn(#(line, words, _)) = #(line, words)),
+               [#(1, 3), #(2, 1), #(4, 2), #(5, 1)])
 })
 
 /// A comment block past the measure is listed at its first line, in Ernest
