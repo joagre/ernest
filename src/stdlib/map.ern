@@ -58,7 +58,7 @@ export foreign fn size(map : Map(k, v)) : Int =
 export fn isEmpty(map : Map(k, v)) : Bool =
     size(map) == 0
 
-/// `true` when the map has an entry with that key.
+/// `true` when the map has an entry at `key`.
 ///
 /// ### Examples
 ///
@@ -69,7 +69,7 @@ export fn isEmpty(map : Map(k, v)) : Bool =
 export fn contains(map : Map(k, v), key : k) : Bool =
     Optional.isSome(get(map, key))
 
-/// The value at that key, or `None` where the map has no entry for it. It is
+/// The value at `key`, or `None` where the map has no entry at `key`. It is
 /// never `None` for a key among `keys(map)`.
 ///
 /// ### Examples
@@ -81,7 +81,7 @@ export fn contains(map : Map(k, v), key : k) : Bool =
 export foreign fn get(map : Map(k, v), key : k) : Optional(v) =
     "ern_map:get/2"
 
-/// The map with that entry added. An entry the map had at that key is
+/// The map with `value` added at `key`. An entry the map had at `key` is
 /// replaced. The map given is left as it was.
 ///
 /// ### Examples
@@ -100,8 +100,8 @@ export fn put(map : Map(k, v), key : k, value : v) : Map(k, v) =
 foreign fn withEntry(key : k, value : v, map : Map(k, v)) : Map(k, v) =
     "maps:put/3"
 
-/// The map without the entry at that key. A map that has no such entry is
-/// answered as it is.
+/// The map without the entry at `key`. `remove` answers a map that has no entry
+/// at `key` as it is.
 ///
 /// ### Examples
 ///
@@ -115,7 +115,7 @@ export fn remove(map : Map(k, v), key : k) : Map(k, v) =
 foreign fn withoutKey(key : k, map : Map(k, v)) : Map(k, v) =
     "maps:remove/2"
 
-/// The map with the value at that key replaced by `f` of it. `f` is given
+/// The map with the value at `key` replaced by what `f` answers. `f` is given
 /// `Some(value)` where the key has an entry and `None` where it has none, so
 /// one call adds an entry or changes it.
 ///
@@ -169,9 +169,10 @@ export fn filterMap(map : Map(k, v),
     })
 
 /// The entries folded into one value. `step(acc, key, value)` is called for
-/// each entry, with `acc` for the first and what `step` answered for the
-/// entry before for the rest. The order of the entries is unspecified, so
-/// `step` should give the same result in any order.
+/// each entry, with `acc` for the first entry. For each other entry, `step`
+/// is called with what it answered for the entry before. The order of the
+/// entries is unspecified, so `step` should give the same result in any
+/// order.
 ///
 /// ### Examples
 ///
@@ -247,8 +248,9 @@ export fn find(map : Map(k, v), test : (k, v) -> Bool receiving e) : Optional(#(
 export foreign fn merge(map : Map(k, v), other : Map(k, v)) : Map(k, v) =
     "maps:merge/2"
 
-/// The entries of both maps. Where both have a key, its value is
-/// `f(key, first, second)`, of the first map's value and the second's.
+/// The entries of both maps. Where both maps have a key, its value is
+/// `f(key, first, second)`: `first` is the value in the first map, and
+/// `second` the value in the second.
 ///
 /// ### Examples
 ///
@@ -272,8 +274,8 @@ foreign fn mergedWith(f : (k, v, v) -> v receiving e,
                       other : Map(k, v)) : Map(k, v) receiving e =
     "maps:merge_with/3"
 
-/// The map of those pairs. Where a key occurs more than once, its last pair
-/// is kept.
+/// The map of `pairs`. Where a key occurs more than once, its last pair is
+/// kept.
 ///
 /// ### Examples
 ///

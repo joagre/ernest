@@ -5,10 +5,11 @@
 /// with `String.toUtf8` and `String.fromUtf8`.
 ///
 /// A `Bytes` is built and taken apart with bitstrings, which the language
-/// provides: `<<1, 2, 3>>`, and in a pattern `<<length:size(16), rest:bytes>>`
-/// reads a 16-bit number and the bytes after it (report §5.11). This module
-/// holds the operations bitstrings do not: searching, splitting and the
-/// conversions. A `Bytes` is a value, which no function here changes.
+/// provides. `<<1, 2, 3>>` builds a `Bytes`, and in a pattern
+/// `<<length:size(16), rest:bytes>>` reads a 16-bit number and the bytes after
+/// it (report §5.11). This module holds the operations that bitstrings do not
+/// provide: searching, splitting and the conversions. A `Bytes` is a value,
+/// which no function here changes.
 ///
 /// `toList` gives the bytes as `Int`s, each from 0 to 255, and `fromList`
 /// builds a `Bytes` from them.
@@ -69,8 +70,8 @@ export fn get(bytes : Bytes, index : Int) : Optional(Int) =
       | _ -> None
     }
 
-/// The bytes of `bytes` from `index` up to `end`, the one at `end` left out,
-/// as many as there are. An `index` below 0 is 0, an `end` past the last byte
+/// The bytes of `bytes` from `index` up to but not including `end`, as many of
+/// them as `bytes` has. An `index` below 0 is 0, an `end` past the last byte
 /// is the size, and an `end` at or below `index` gives no bytes.
 ///
 /// ### Examples
@@ -106,9 +107,9 @@ export fn drop(bytes : Bytes, count : Int) : Bytes =
 export foreign fn toList(bytes : Bytes) : List(Int) =
     "erlang:binary_to_list/1"
 
-/// The `Bytes` of those numbers, or `None` where one is outside 0 to 255. It
-/// is never `None` for numbers that are each from 0 to 255, such as those
-/// `toList` answers.
+/// The `Bytes` of the numbers in `octets`, or `None` where one of them is
+/// outside 0 to 255. It is never `None` for numbers that are each from 0 to
+/// 255, such as those `toList` answers.
 ///
 /// ### Examples
 ///
@@ -227,8 +228,8 @@ foreign fn parts(bytes : Bytes, separator : Bytes, options : List(Foreign.Term))
 
 /// The bytes before the first occurrence of `separator` and the bytes after
 /// it, or `None` where `separator` does not occur: `<<1, 0, 2, 0, 3>>` split
-/// once at `<<0>>` is `Some(#(<<1>>, <<2, 0, 3>>))`. An empty `separator`
-/// answers `None`.
+/// once at `<<0>>` is `Some(#(<<1>>, <<2, 0, 3>>))`. For an empty `separator`,
+/// `splitOnce` answers `None`.
 ///
 /// ### Examples
 ///
@@ -313,10 +314,12 @@ let lowercase : Foreign.Term = Foreign.atom("lowercase")
 foreign fn hex(bytes : Bytes, letters : Foreign.Term) : String =
     "binary:encode_hex/2"
 
-/// The bytes that `text` writes two hexadecimal digits each, letters in either
-/// case, or `None` for an odd number of digits or a character that is no digit.
-/// A text it refuses costs the host's raise, which beneath a recursion whose
-/// call is not in tail position costs the recursion's depth (report §10).
+/// The bytes that `text` writes as two hexadecimal digits each, with letters in
+/// either case. The answer is `None` for an odd number of digits, or for a
+/// character that is not a hexadecimal digit. A text that `fromHex` refuses
+/// costs a raise in the host. Where `fromHex` runs beneath a recursion whose
+/// call is not in tail position, the raise costs time in proportion to the
+/// depth of the recursion (report §10).
 ///
 /// ### Examples
 ///

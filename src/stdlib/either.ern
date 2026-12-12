@@ -6,8 +6,8 @@
 /// there. Where there is no cause to tell, an `Optional` serves.
 ///
 /// A `match` takes an `Either` apart. In a block, `let x <- e` unwraps a
-/// `Right` and goes on, and ends the block with the `Left` where `e` is one
-/// (report §5.5).
+/// `Right` and goes on. Where `e` is a `Left`, `let x <- e` ends the block with
+/// that `Left` (report §5.5).
 ///
 /// ## Examples
 ///
@@ -42,8 +42,9 @@
 /// since 0.1.0
 
 /// The order of two values of an `Either`: any `Left` before any `Right`,
-/// two `Left`s by their causes' `compare` and two `Right`s by their values'
-/// (report §3.10). `<` and the other comparisons read it.
+/// two `Left`s by the `compare` of their causes, and two `Right`s by the
+/// `compare` of their values (report §3.10). `<` and the other comparisons
+/// of two `Either` values use `Either.compare`.
 ///
 /// ### Examples
 ///

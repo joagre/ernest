@@ -40,7 +40,7 @@
 
 /// The order of two optional values: `None` before any `Some`, and two
 /// `Some`s by their values' `compare` (report §3.10). `<` and the other
-/// comparisons of two optional values read it.
+/// comparisons of two optional values use `Optional.compare`.
 ///
 /// ### Examples
 ///

@@ -6,28 +6,29 @@
 /// leave the one given as it was.
 ///
 /// **The order.** A function that needs the order says so, `needs a.compare`
-/// (report §4.9). A call writes nothing for it: the compiler supplies the
-/// element type's `compare` where the type is known, and a generic function
-/// that calls one declares the requirement itself. `fromList`, `contains`,
-/// `put`, `remove`, `union`, `intersection`, `difference` and `isSubset` need
-/// it, and `map` and `filterMap` need their result's; the rest need none.
+/// (report §4.9). A caller writes nothing for the order: the compiler supplies
+/// the `compare` of the element type where the type is known. A generic
+/// function that calls a function needing the order declares the requirement
+/// itself. `fromList`, `contains`, `put`, `remove`, `union`, `intersection`,
+/// `difference` and `isSubset` need the order, and `map` and `filterMap` need
+/// the order of the set they answer. The other functions need no order.
 ///
 /// **Equal is one.** Two elements the order calls `Equal` are one element, and
 /// `put` keeps the one already there.
 ///
 /// **Everything in order.** `toList`, `foldLeft`, `forEach`, `find`, `minimum`
-/// and `maximum` go in the set's order, and `map`, `filter`, `filterMap`, `any`
-/// and `all` meet the elements in it. A set in another order is a set of another
-/// type, `type Descending = Descending(Int)` with its own `compare`, and the
-/// two cannot meet.
+/// and `maximum` go in the order of the set, and `map`, `filter`, `filterMap`,
+/// `any` and `all` meet the elements in the same order. A set in another order
+/// is a set of another type, such as `type Descending = Descending(Int)` with
+/// its own `compare`. Sets of the two types cannot meet.
 ///
 /// **What it costs.** The set is a sorted list, written over `List` with no
 /// primitive. `put`, `contains`, `remove` and `maximum` take time linear in the
 /// size, `fromList` is a sort, `n log n`, and `union`, `intersection`,
 /// `difference` and `isSubset` are linear in the two sizes.
 ///
-/// A set is data: `==` is structural, a set keys a `Map`, and a set can be sent
-/// to another node (report §3.10).
+/// A set is data: `==` is structural, a set can be a key of a `Map`, and a set
+/// can be sent to another node (report §3.10).
 ///
 /// ## Examples
 ///
@@ -65,7 +66,7 @@ export abstract type Set(a) = Set(List(a)) derives equality
 /// The set with no elements.
 export let empty : Set(a) = Set([])
 
-/// The set of those elements, each once.
+/// The set of the elements of `list`, each once.
 ///
 /// ### Examples
 ///
@@ -106,7 +107,8 @@ export fn size(Set(list) as set : Set(a)) : Int =
 export fn isEmpty(Set(list) as set : Set(a)) : Bool =
     List.isEmpty(list)
 
-/// `true` when an element the order calls `Equal` to `element` is in the set.
+/// `true` when the set holds an element that the `compare` of the element type
+/// calls `Equal` to `element`.
 ///
 /// ### Examples
 ///
@@ -129,8 +131,9 @@ fn has(list : List(a), element : a) : Bool needs a.compare =
             }
     }
 
-/// The set with `element`. Where the order calls an element already there
-/// `Equal` to it, that one is kept and `element` dropped.
+/// The set with `element`. Where the `compare` of the element type calls an
+/// element already in the set `Equal` to `element`, `put` keeps the element
+/// already there and drops `element`.
 ///
 /// ### Examples
 ///
@@ -153,8 +156,8 @@ fn inserted(list : List(a), element : a) : List(a) needs a.compare =
             }
     }
 
-/// The set without the element the order calls `Equal` to `element`, which need
-/// not be there.
+/// The set without the element that the `compare` of the element type calls
+/// `Equal` to `element`, which need not be there.
 ///
 /// ### Examples
 ///
@@ -165,9 +168,10 @@ fn inserted(list : List(a), element : a) : List(a) needs a.compare =
 export fn remove(Set(list) as set : Set(a), element : a) : Set(a) needs a.compare =
     Set(List.filter(list, fn(other) = compare(element, other) != Equal))
 
-/// The set of `f`'s result for each element, met in order, in the order of the
-/// results' type. Two results that order calls `Equal` become one, so the
-/// result may be smaller.
+/// The set of the results of `f`, called on each element in order, kept in the
+/// order of their type. Two results that the `compare` of their type calls
+/// `Equal` become one element, so the answer may hold fewer elements than
+/// `set`.
 ///
 /// ### Examples
 ///
@@ -202,8 +206,8 @@ export fn filterMap(Set(list) as set : Set(a),
                     f : (a) -> Optional(b) receiving e) : Set(b) receiving e needs b.compare =
     fromList(List.filterMap(list, f))
 
-/// The accumulator after `step` has seen each element in order, the accumulator
-/// first.
+/// The accumulator after `step` has seen each element in order. `step` takes
+/// the accumulator as its first argument.
 ///
 /// ### Examples
 ///

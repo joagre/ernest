@@ -1,9 +1,9 @@
 /// Characters: one Unicode scalar value each.
 ///
 /// A `Char` is written `'a'`. Text is a `String`, and `String.toList` gives its
-/// `Char`s. A letter a reader sees may be several `Char`s, a letter and an
-/// accent, so text is searched and counted as a `String`, not a `Char` at a
-/// time.
+/// `Char`s. What a reader sees as one letter may be several `Char`s, such as an
+/// `e` and a combining accent, so text is searched and counted as a `String`,
+/// not one `Char` at a time.
 ///
 /// The predicates, `isAlpha`, `isDigit`, `isSpace` and the rest, read Unicode's
 /// properties of the character, so they hold for the letters and digits of
@@ -49,10 +49,11 @@ export foreign fn isDigit(char : Char) : Bool =
 export fn isAsciiDigit(char : Char) : Bool =
     char >= '0' && char <= '9'
 
-/// The character's value as a digit in the base, 2 to 36: `0` to `9`, then
-/// a letter in either case, `a` and `A` 10 to `z` and `Z` 35, the digits
-/// `Int.toStringBase` writes and `String.toIntBase` reads. `None` for a
-/// character that is no digit of the base, and for a base outside 2 to 36.
+/// The value of `char` as a digit in `base`, from 2 to 36. The digits are
+/// `0` to `9`, then a letter in either case, from `a` and `A` for 10 to `z`
+/// and `Z` for 35. They are the digits that `Int.toStringBase` writes and
+/// `String.toIntBase` reads. `None` for a character that is no digit of the
+/// base, and for a base outside 2 to 36.
 ///
 /// ### Examples
 ///
@@ -230,8 +231,8 @@ export foreign fn toLower(char : Char) : Char =
     "ern_char:to_lower/1"
 
 /// The lower-case letter of one of `A` to `Z`, and `char` itself for every
-/// other character: a letter of another script, and the Kelvin sign,
-/// U+212A, which `toLower` gives as `'k'`, stay as they are.
+/// other character. A letter of another script stays as it is, and so does
+/// the Kelvin sign, U+212A, which `toLower` gives as `'k'`.
 ///
 /// ### Examples
 ///
@@ -263,7 +264,7 @@ export fn toAsciiLower(char : Char) : Char =
 export fn toAsciiUpper(char : Char) : Char =
     if char >= 'a' && char <= 'z' then toUpper(char) else char
 
-/// The string of that one character.
+/// The string of `char` alone.
 ///
 /// ### Examples
 ///

@@ -5,13 +5,13 @@
 /// a value: every function here answers a new string and leaves the one it was
 /// given as it was.
 ///
-/// **Letters, not bytes.** A string is counted and indexed in graphemes, each
-/// what a reader sees as one letter. `size`, `slice`, `drop`, `indexOf`,
-/// `lastIndexOf`, `padStart` and `padEnd` count graphemes, so `"é"` has size 1
-/// whether its accent is a letter of its own or a mark after an `e`. Every
-/// search matches whole graphemes: `String.contains("e\u{301}", "e")` is
-/// `false`, since the `e` there is part of a larger letter
-/// (report Appendix E.5).
+/// **Letters, not bytes.** A string is counted and indexed in graphemes, and
+/// each grapheme is what a reader sees as one letter. `size`, `slice`, `drop`,
+/// `indexOf`, `lastIndexOf`, `padStart` and `padEnd` count graphemes, so `"é"`
+/// has size 1 whether it is written as one code point or as an `e` followed by
+/// a combining accent. Every search matches whole graphemes:
+/// `String.contains("e\u{301}", "e")` is `false`, since the `e` there is part
+/// of a larger letter (report Appendix E.5).
 ///
 /// **Chars.** `toList` gives the string's `Char`s, one Unicode scalar value
 /// each, and `fromList` builds a string from them. A grapheme may be several
@@ -74,8 +74,8 @@ export fn String.<>(left : String, right : String) : String =
 export foreign fn size(text : String) : Int =
     "string:length/1"
 
-/// The graphemes in order, each a `String`: what a reader sees as one letter,
-/// where `toList` gives the `Char`s.
+/// The graphemes in order, each a `String` that holds what a reader sees as one
+/// letter. `toList` gives the `Char`s instead.
 ///
 /// ### Examples
 ///
@@ -123,8 +123,8 @@ export fn String.compare(left : String, right : String) : Ordering =
 /// // => false
 /// ```
 ///
-/// A carriage return and a line feed are one grapheme, and a code point is found
-/// through `toList`:
+/// A carriage return and a line feed are one grapheme. To find a code point,
+/// search the `Char`s that `toList` gives:
 ///
 /// ```ernest
 /// #(String.contains("\r\n", "\r"), List.contains(String.toList("\r\n"), '\r'))
@@ -171,9 +171,9 @@ export fn startsWith(text : String, prefix : String) : Bool =
     slice(text, 0, size(prefix)) == prefix
 
 /// `true` when `text` ends with `suffix`, as whole graphemes. Every string ends
-/// with the empty string. Where the text's bytes end with the suffix's, it
-/// reads back from where the suffix begins as far as the nearest ASCII
-/// character, or to the text's start where there is none.
+/// with the empty string. Where the bytes of `text` end with the bytes of
+/// `suffix`, `endsWith` reads back from where `suffix` begins to the nearest
+/// ASCII character, or to the start of `text` if there is none.
 export fn endsWith(text : String, suffix : String) : Bool =
     Optional.isSome(stripSuffix(text, suffix))
 
@@ -202,10 +202,10 @@ export fn stripPrefix(text : String, prefix : String) : Optional(String) =
         None
 
 /// The text before `suffix`, or `None` where `text` does not end with it, as
-/// whole graphemes. Every string ends with the empty string. Where the text's
-/// bytes end with the suffix's, it reads back from where the suffix begins as
-/// far as the nearest ASCII character, or to the text's start where there is
-/// none.
+/// whole graphemes. Every string ends with the empty string. Where the bytes of
+/// `text` end with the bytes of `suffix`, `stripSuffix` reads back from where
+/// `suffix` begins to the nearest ASCII character, or to the start of `text` if
+/// there is none.
 ///
 /// ### Examples
 ///
@@ -245,8 +245,8 @@ foreign fn beforeGrapheme(text : String, offset : Int) : Optional(String) =
 export fn replace(text : String, old : String, new : String) : String =
     if isEmpty(old) then text else join(split(text, old), new)
 
-/// The graphemes of `text` from `index` up to `end`, the one at `end` left
-/// out, as many as there are. An `index` below 0 is 0, an `end` past the last
+/// The graphemes of `text` from `index` up to but not including `end`, as many
+/// of them as `text` has. An `index` below 0 is 0, an `end` past the last
 /// grapheme is the size, and an `end` at or below `index` gives the empty
 /// string.
 ///
@@ -264,8 +264,9 @@ export fn slice(text : String, index : Int, end : Int) : String = {
 foreign fn sliced(text : String, index : Int, count : Int) : String =
     "ern_string:slice/3"
 
-/// `text` after its first `count` graphemes, walking only those. A `count`
-/// below 0 is 0, and one past the text's size leaves nothing.
+/// `text` after its first `count` graphemes. `drop` walks only the first
+/// `count` graphemes. A `count` below 0 is 0, and one past the text's size
+/// leaves nothing.
 ///
 /// ### Examples
 ///
@@ -279,9 +280,10 @@ export foreign fn drop(text : String, count : Int) : String =
     "ern_string:drop/2"
 
 /// `text` with copies of `pad` put in front until it has `count` graphemes, the
-/// last copy cut to fit. A text that already has `count` or more is answered as
-/// it is, and an empty `pad` adds nothing. A `pad` that begins with a combining
-/// mark joins the grapheme beside it, and the text stays short.
+/// last copy cut to fit. `padStart` answers a text that already has `count` or
+/// more graphemes as it is, and an empty `pad` adds nothing. A `pad` that
+/// begins with a combining mark joins the grapheme beside the `pad`, and the
+/// text stays shorter than `count` graphemes.
 ///
 /// ### Examples
 ///
@@ -298,7 +300,10 @@ export fn padStart(text : String, count : Int, pad : String) : String =
     padding(text, count, pad) <> text
 
 /// `text` with copies of `pad` put at its end until it has `count` graphemes,
-/// as `padStart` puts them in front.
+/// the last copy cut to fit. `padEnd` answers a text that already has `count`
+/// or more graphemes as it is, and an empty `pad` adds nothing. A `pad` that
+/// begins with a combining mark joins the grapheme beside the `pad`, and the
+/// text stays shorter than `count` graphemes.
 export fn padEnd(text : String, count : Int, pad : String) : String =
     text <> padding(text, count, pad)
 
@@ -343,7 +348,8 @@ foreign fn copied(text : String, count : Int) : String =
 export fn trim(text : String) : String =
     trimEnd(trimStart(text))
 
-/// `text` without whitespace at its start, whitespace as `trim` has it.
+/// `text` without whitespace at its start, where whitespace is the graphemes
+/// whose first code point is Unicode White_Space.
 ///
 /// ### Examples
 ///
@@ -354,7 +360,8 @@ export fn trim(text : String) : String =
 export fn trimStart(text : String) : String =
     if isSpaceFirst(slice(text, 0, 1)) then trimStart(drop(text, 1)) else text
 
-/// `text` without whitespace at its end, whitespace as `trim` has it.
+/// `text` without whitespace at its end, where whitespace is the graphemes
+/// whose first code point is Unicode White_Space.
 export fn trimEnd(text : String) : String =
     match lastGrapheme(text) {
         Some(#(rest, last)) when isSpaceFirst(last) -> trimEnd(rest)
@@ -394,8 +401,8 @@ export foreign fn toUpper(text : String) : String =
 
 /// `text` with the letters `A` to `Z` in lower case and every other code
 /// point as written. A letter of another script stays as it is, and so does
-/// the Kelvin sign, U+212A, which `toLower` writes as `"k"`. It lowers a
-/// protocol's word to compare it in any case.
+/// the Kelvin sign, U+212A, which `toLower` writes as `"k"`. `toAsciiLower`
+/// lowers a word of a protocol for a comparison that ignores case.
 ///
 /// ### Examples
 ///
@@ -449,9 +456,10 @@ export fn lines(text : String) : List(String) =
 foreign fn lineParts(text : String) : List(String) =
     "ern_string:line_parts/1"
 
-/// The words of `text`: the parts between runs of whitespace, whitespace as
-/// `trim` has it, none of them empty. A grapheme is never split, so a combining
-/// mark after a space goes with the space.
+/// The words of `text`: the parts between runs of whitespace, none of them
+/// empty. Whitespace is the graphemes whose first code point is Unicode
+/// White_Space. A grapheme is never split, so a combining mark after a space
+/// goes with the space.
 ///
 /// ### Examples
 ///
@@ -508,7 +516,7 @@ fn parts(text : String, separator : String, acc : List(String)) : List(String) =
 
 /// The text before the first occurrence of `separator` and the text after it,
 /// or `None` where `separator` does not occur: `"a=b=c"` split once at `"="` is
-/// `Some(#("a", "b=c"))`. An empty `separator` answers `None`.
+/// `Some(#("a", "b=c"))`. For an empty `separator`, `splitOnce` answers `None`.
 ///
 /// ### Examples
 ///
@@ -545,11 +553,12 @@ foreign fn concatenated(parts : List(String)) : String =
     "erlang:iolist_to_binary/1"
 
 /// Reads `text` as a decimal integer. It answers `Some(n)` where `text` is
-/// digits with an optional leading `-`. Other text answers `None`, such as
-/// text with a space, a `+`, an `_` or a point, and so does an integer the
-/// host cannot hold. A text it refuses costs the host's raise, which beneath a
-/// recursion whose call is not in tail position costs the recursion's depth
-/// (report §10).
+/// digits with an optional leading `-`. It answers `None` for other text, such
+/// as text with a space, a `+`, an `_` or a point, and for an integer the host
+/// cannot hold. A text that `toInt` refuses, other than one with a leading `+`,
+/// costs a raise in the host. Where `toInt` runs beneath a recursion whose call
+/// is not in tail position, the raise costs time in proportion to the depth of
+/// the recursion (report §10).
 ///
 /// ### Examples
 ///
@@ -562,10 +571,12 @@ export fn toInt(text : String) : Optional(Int) =
 
 /// Reads `text` as an integer in `base`, from 2 to 36. It answers `Some(n)`
 /// where `text` is digits and letters of the base, in either case, with an
-/// optional leading `-`. Other text, such as one with a leading `+`, answers
-/// `None`, and so do a base outside 2 to 36 and an integer the host cannot
-/// hold. A text it refuses costs the host's raise, which beneath a recursion
-/// whose call is not in tail position costs the recursion's depth (report §10).
+/// optional leading `-`. It answers `None` for other text, such as text with a
+/// leading `+`, for a base outside 2 to 36, and for an integer the host cannot
+/// hold. A text that `toIntBase` refuses, other than one with a leading `+`,
+/// costs a raise in the host. Where `toIntBase` runs beneath a recursion whose
+/// call is not in tail position, the raise costs time in proportion to the
+/// depth of the recursion (report §10).
 ///
 /// ### Examples
 ///
@@ -592,12 +603,14 @@ export fn toBool(text : String) : Optional(Bool) =
     if text == "true" then Some(true) else if text == "false" then Some(false) else None
 
 /// Reads `text` as a `Float`. It answers `Some(x)` where `text` is digits with
-/// a point and digits after it, `"2.5"`, with an exponent, `"1e10"`, or with
-/// both, and an optional leading `-`. A whole number, `"1"`, answers `None`, as
-/// do `"2."`, `".5"`, a `+` or an `_`, other text, and a value too large for a
-/// `Float`. A value too small to hold is the nearest `Float`, `0.0` included
-/// (report §2.5, §3.1). A text it refuses costs the host's raise, which beneath
-/// a recursion whose call is not in tail position costs the recursion's depth
+/// a point and digits after it, as in `"2.5"`, with an exponent, as in
+/// `"1e10"`, or with both, after an optional leading `-`. It answers `None` for
+/// a whole number such as `"1"`, for `"2."` and `".5"`, for text with a leading
+/// `+` or with an `_`, for other text, and for a value too large for a `Float`.
+/// It reads a value too small to hold as the nearest `Float`, which may be
+/// `0.0` (report §2.5, §3.1). A value too large for a `Float` costs a raise in
+/// the host. Where `toFloat` runs beneath a recursion whose call is not in tail
+/// position, the raise costs time in proportion to the depth of the recursion
 /// (report §10).
 ///
 /// ### Examples
@@ -621,7 +634,7 @@ export foreign fn toFloat(text : String) : Optional(Float) =
 export foreign fn toList(text : String) : List(Char) =
     "ern_string:to_list/1"
 
-/// The string of those `Char`s, in order.
+/// The string of the `Char`s in `chars`, in order.
 export foreign fn fromList(chars : List(Char)) : String =
     "ern_string:from_list/1"
 
@@ -641,9 +654,10 @@ export foreign fn toUtf8(text : String) : Bytes =
 export foreign fn fromUtf8(bytes : Bytes) : Optional(String) =
     "ern_string:from_utf8/1"
 
-/// The text `bytes` hold in UTF-8, each byte that begins no whole character
-/// shown as one U+FFFD: a character cut short, by the end of the bytes or by a
-/// byte that cannot continue it, is one U+FFFD a byte.
+/// The text that `bytes` hold in UTF-8. Each byte that begins no whole
+/// character is shown as one U+FFFD. A character cut short, by the end of the
+/// bytes or by a byte that cannot continue it, is one U+FFFD for each of its
+/// bytes.
 ///
 /// ### Examples
 ///
@@ -664,10 +678,11 @@ export fn fromUtf8Lossy(bytes : Bytes) : String = {
 }
 
 /// The text of one piece of a stream, read as `fromUtf8Lossy` reads it, and the
-/// bytes of a character the piece ends inside. The reader puts those bytes
-/// before the next piece. They wait wherever a byte's form asks for more than
-/// the piece holds, even where no character can follow, and `fromUtf8Lossy`
-/// shows what is left where the stream ends.
+/// bytes of a character cut short by the end of the piece. The program that
+/// reads the stream puts the bytes of the cut character before the next piece.
+/// The cut bytes wait wherever the form of a byte asks for more bytes than the
+/// piece holds, even where no character can come of them. Where the stream
+/// ends, `fromUtf8Lossy` shows the bytes that are left.
 ///
 /// ### Examples
 ///

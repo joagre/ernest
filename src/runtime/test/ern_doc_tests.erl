@@ -262,9 +262,10 @@ stated_test() ->
                {"Bytes", "fromHex"}, {"Float", "div"}, {"Json", "parse"}],
     Unstated = [{Key, Phrase}
                 || {Keys, Phrase} <- [{NeverNone, <<"It is never `None` ">>},
-                                      {Raising, <<"raise, which beneath a recursion whose call"
-                                                  " is not in tail position costs the"
-                                                  " recursion's depth (report §10)"/utf8>>}],
+                                      {Raising, <<"beneath a recursion whose call is not in"
+                                                  " tail position, the raise costs time in"
+                                                  " proportion to the depth of the recursion"
+                                                  " (report §10)"/utf8>>}],
                    Key <- Keys,
                    binary:match(maps:get(Key, Docs, <<>>), Phrase) =:= nomatch],
     ?assertEqual([], Unstated).

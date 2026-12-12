@@ -7,22 +7,23 @@
 /// one given as it was.
 ///
 /// **The order.** A function that needs the order says so, `needs k.compare`
-/// (report §4.9). A call writes nothing for it: the compiler supplies the key
-/// type's `compare` where the type is known. `fromList`, `contains`, `get`,
-/// `put`, `remove`, `update`, `merge` and `mergeWith` need it; the rest keep
-/// the keys and need none.
+/// (report §4.9). A caller writes nothing for the order: the compiler supplies
+/// the `compare` of the key type where the type is known. `fromList`,
+/// `contains`, `get`, `put`, `remove`, `update`, `merge` and `mergeWith` need
+/// the order. The other functions keep the keys and need no order.
 ///
 /// **Everything in order.** `keys`, `values`, `toList`, `foldLeft`, `forEach`,
-/// `find`, `minimum` and `maximum` go in the keys' order, and `map`, `filter`,
-/// `filterMap`, `any`, `all` and `mergeWith` meet the entries in it.
+/// `find`, `minimum` and `maximum` go in the order of the keys, and `map`,
+/// `filter`, `filterMap`, `any`, `all` and `mergeWith` meet the entries in the
+/// same order.
 ///
 /// **What it costs.** The map is a sorted list of pairs, written over `List`
 /// with no primitive. `get`, `put`, `remove` and `maximum` take time linear in
 /// the size, `fromList` is a sort, `n log n`, and `merge` is linear in the two
 /// sizes.
 ///
-/// A map is data: `==` is structural, a map keys a `Map`, and a map can be sent
-/// to another node (report §3.10).
+/// A map is data: `==` is structural, a map can be a key of a `Map`, and a map
+/// can be sent to another node (report §3.10).
 ///
 /// ## Examples
 ///
@@ -52,8 +53,9 @@ export abstract type Map(k, v) = Map(List(#(k, v))) derives equality
 /// The map with no entries.
 export let empty : Map(k, v) = Map([])
 
-/// The map of `pairs`, put in turn. Where the order calls two pairs' keys
-/// `Equal`, the first one's key is kept with the last one's value.
+/// The map of `pairs`, put in turn. Where the `compare` of the key type calls
+/// the keys of two pairs `Equal`, the map keeps the key of the first pair with
+/// the value of the last.
 ///
 /// ### Examples
 ///
@@ -95,7 +97,8 @@ export fn size(Map(pairs) as map : Map(k, v)) : Int =
 export fn isEmpty(Map(pairs) as map : Map(k, v)) : Bool =
     List.isEmpty(pairs)
 
-/// `true` when a key the order calls `Equal` to `key` has a value.
+/// `true` when the map has a value at a key that the `compare` of the key type
+/// calls `Equal` to `key`.
 ///
 /// ### Examples
 ///
@@ -107,7 +110,8 @@ export fn isEmpty(Map(pairs) as map : Map(k, v)) : Bool =
 export fn contains(map : Map(k, v), key : k) : Bool needs k.compare =
     Optional.isSome(get(map, key))
 
-/// The value at the key the order calls `Equal` to `key`, or `None`.
+/// The value at the key that the `compare` of the key type calls `Equal` to
+/// `key`, or `None`.
 ///
 /// ### Examples
 ///
@@ -130,8 +134,9 @@ fn found(pairs : List(#(k, v)), key : k) : Optional(v) needs k.compare =
             }
     }
 
-/// The map with `value` at `key`. Where the map holds a key the order calls
-/// `Equal` to `key`, that key stays and its value is replaced.
+/// The map with `value` at `key`. Where the map holds a key that the `compare`
+/// of the key type calls `Equal` to `key`, that key stays and its value is
+/// replaced.
 ///
 /// ### Examples
 ///
@@ -165,7 +170,8 @@ fn inserted(pairs : List(#(k, v)), key : k, value : v) : List(#(k, v)) needs k.c
 export fn remove(Map(pairs) as map : Map(k, v), key : k) : Map(k, v) needs k.compare =
     Map(List.filter(pairs, fn(#(other, _)) = compare(key, other) != Equal))
 
-/// The map with `f`'s value at `key`, `f` given the value there, or `None`.
+/// The map with the value that `f` answers at `key`. `f` is given the value at
+/// `key`, or `None` where there is none.
 ///
 /// ### Examples
 ///
@@ -179,8 +185,8 @@ export fn update(map : Map(k, v),
                  f : (Optional(v)) -> v receiving e) : Map(k, v) receiving e needs k.compare =
     put(map, key, f(get(map, key)))
 
-/// The map with each value replaced by `f`'s, `f` given the key beside it, in
-/// order.
+/// The map with each value replaced by what `f` answers. `f` is given each key
+/// and its value, in the order of the keys.
 ///
 /// ### Examples
 ///
@@ -204,7 +210,8 @@ export fn filter(Map(pairs) as map : Map(k, v),
                  keep : (k, v) -> Bool receiving e) : Map(k, v) receiving e =
     Map(List.filter(pairs, fn(#(key, value)) = keep(key, value)))
 
-/// The entries whose value `f` maps to `Some`, with that value.
+/// The entries whose value `f` maps to `Some`, each with the value inside the
+/// `Some`.
 ///
 /// ### Examples
 ///
@@ -220,8 +227,8 @@ export fn filterMap(Map(pairs) as map : Map(k, v),
       | None -> None
     }))
 
-/// The accumulator after `step` has seen each entry in order, the accumulator
-/// first.
+/// The accumulator after `step` has seen each entry in order. `step` takes the
+/// accumulator as its first argument.
 ///
 /// ### Examples
 ///
@@ -291,8 +298,9 @@ export fn find(Map(pairs) as map : Map(k, v),
 export fn merge(map : Map(k, v), other : Map(k, v)) : Map(k, v) needs k.compare =
     mergeWith(map, other, fn(_, _, value) = value)
 
-/// The entries of both maps. Where both have a key, the value is `f`'s, given
-/// the key and the two values, the first map's first.
+/// The entries of both maps. Where both maps have a key, the value is what `f`
+/// answers for the key and the two values, with the value of the first map
+/// first.
 ///
 /// ### Examples
 ///

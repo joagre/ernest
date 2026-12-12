@@ -145,10 +145,11 @@ export type Error =
   | UnexpectedSequence(text : String, at : Position)
   | RepeatedMember(name : String)
 
-/// The value `text` writes, or why it writes none. White space may stand
-/// before the value and after it, and nothing else may. A text the host's
-/// decoder refuses costs its raise, which beneath a recursion whose call is
-/// not in tail position costs the recursion's depth (report §10).
+/// The value `text` writes, or why it writes none. White space may stand before
+/// the value and after it, and nothing else may. A text the host's decoder
+/// refuses costs a raise in the host. Where `parse` runs beneath a recursion
+/// whose call is not in tail position, the raise costs time in proportion to
+/// the depth of the recursion (report §10).
 ///
 /// ### Examples
 ///

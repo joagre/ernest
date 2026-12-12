@@ -65,15 +65,16 @@ export fn contains(set : Set(a), element : a) : Bool =
 foreign fn isElement(element : a, set : Set(a)) : Bool =
     "sets:is_element/2"
 
-/// The set with `element` in it. A set that already holds it is answered as it
-/// is.
+/// The set with `element` in it. `put` answers a set that already holds
+/// `element` as it is.
 export fn put(set : Set(a), element : a) : Set(a) =
     withElement(element, set)
 
 foreign fn withElement(element : a, set : Set(a)) : Set(a) =
     "sets:add_element/2"
 
-/// The set without `element`. A set that does not hold it is answered as it is.
+/// The set without `element`. `remove` answers a set that does not hold
+/// `element` as it is.
 ///
 /// ### Examples
 ///
@@ -116,8 +117,8 @@ export fn filter(set : Set(a), keep : (a) -> Bool receiving e) : Set(a) receivin
 foreign fn filtered(keep : (a) -> Bool receiving e, set : Set(a)) : Set(a) receiving e =
     "sets:filter/2"
 
-/// The set of the values `f` answers `Some` for; an element `f` answers `None`
-/// for is left out.
+/// The set of the values inside the `Some`s that `f` answers. An element that
+/// `f` answers `None` for is left out.
 ///
 /// ### Examples
 ///
@@ -129,9 +130,9 @@ export fn filterMap(set : Set(a), f : (a) -> Optional(b) receiving e) : Set(b) r
     fromList(List.filterMap(toList(set), f))
 
 /// The elements folded into one value. `step(acc, x)` is called with the given
-/// `acc` for the first element met, and with what `step` answered before for
-/// the rest. The order is unspecified, so `step` should give the same result in
-/// any order.
+/// `acc` for the first element met. For each other element, `step` is called
+/// with what it answered before. The order is unspecified, so `step` should
+/// give the same result in any order.
 ///
 /// ### Examples
 ///

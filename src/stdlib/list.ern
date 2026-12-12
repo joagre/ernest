@@ -5,17 +5,18 @@
 /// `String`. A list is a value: every function here answers a new list and
 /// leaves the one it was given as it was.
 ///
-/// `[]` is the empty list, and `x :: rest` the list with `x` in front of
-/// `rest`; both are the language's, so neither is a function here.
+/// `[]` is the empty list, and `x :: rest` is the list with `x` in front of
+/// `rest`. Both belong to the language, so neither is a function here.
 ///
 /// **Cost.** A list is walked from its front. Putting an element in front
 /// with `::` costs nothing, whatever the list's length. `size`, `get`,
 /// `last` and `<>` walk the list, and take time in proportion to its
-/// length. A list built one element at a time is built in front, and
-/// `reverse`d once at the end.
+/// length. To build a list one element at a time, put each element in front
+/// and `reverse` the list once at the end.
 ///
 /// **Equality.** `contains` and `unique` compare elements with `==`, so the
-/// element type needs equality: a list of functions has neither.
+/// element type needs equality: neither `contains` nor `unique` takes a list of
+/// functions.
 ///
 /// ## Examples
 ///
@@ -59,9 +60,10 @@
 export fn List.<>(list : List(a), other : List(a)) : List(a) =
     list <> other
 
-/// The order of two lists: element by element from the first, by the
-/// element type's `compare`, and a list before a longer one it begins
-/// (report §3.10). `<` and the other comparisons of two lists read it.
+/// The order of two lists: element by element from the front, by the
+/// `compare` of the element type, and a list before a longer list that
+/// begins with it (report §3.10). `<` and the other comparisons of two
+/// lists use `List.compare`.
 ///
 /// ### Examples
 ///
@@ -120,7 +122,8 @@ export fn contains(list : List(a), element : a) : Bool =
 
 /// The element at `index`, counting from 0, or `None` where the list has
 /// no element there: past its end, or at an index below 0. It is never `None`
-/// for an index from 0 below the list's size. The list is walked to the index.
+/// for an index that is at least 0 and below the size of the list. The list is
+/// walked to the index.
 ///
 /// ### Examples
 ///
@@ -136,10 +139,11 @@ export fn get(list : List(a), index : Int) : Optional(a) =
       | head :: rest -> if index == 0 then Some(head) else get(rest, index - 1)
     }
 
-/// The list without the element at `index`, counting from 0. A list with no
-/// element there, past its end or at an index below 0, is answered as it
-/// was. The list is walked to the index. To remove an element by its value,
-/// `filter` keeps the others.
+/// The list without the element at `index`, counting from 0. Where the list
+/// has no element at `index`, past its end or at an index below 0,
+/// `removeAt` answers the list as it was. The list is walked to the index.
+/// To remove an element by its value, use `filter` to keep the other
+/// elements.
 ///
 /// ### Examples
 ///
@@ -180,8 +184,9 @@ export fn filter(list : List(a), keep : (a) -> Bool receiving e) : List(a) recei
       | head :: rest -> if keep(head) then head :: filter(rest, keep) else filter(rest, keep)
     }
 
-/// The values `f` answers `Some` for, in order. An element `f` answers
-/// `None` for is left out, so it maps and filters in one pass.
+/// The values inside the `Some`s that `f` answers, in order. An element that
+/// `f` answers `None` for is left out, so `filterMap` maps and filters in
+/// one pass.
 ///
 /// ### Examples
 ///
@@ -202,7 +207,7 @@ export fn filterMap(list : List(a), f : (a) -> Optional(b) receiving e) : List(b
 
 /// What `step` answers for the last element. `step` is called on each element
 /// in order: first with `acc` and the first element, then with what it answered
-/// before and the next element. The empty list answers `acc`.
+/// before and the next element. For the empty list, `foldLeft` answers `acc`.
 ///
 /// ### Examples
 ///
@@ -217,8 +222,9 @@ export fn foldLeft(list : List(a), acc : b, step : (b, a) -> b receiving e) : b 
     }
 
 /// The elements folded into one value, from the last. `step(acc, x)` is
-/// called with the given `acc` for the last element, and with what `step`
-/// answered for the one after it for the rest. The empty list answers `acc`.
+/// called with the given `acc` for the last element. For each other element
+/// `x`, `step` is called with what it answered for the element after `x`. For
+/// the empty list, `foldRight` answers `acc`.
 ///
 /// ### Examples
 ///
@@ -235,8 +241,8 @@ export fn foldRight(list : List(a), acc : b, step : (b, a) -> b receiving e) : b
 /// The accumulator after the last element, and the list of what `step` maps
 /// each element to, in order. `step(acc, x)` answers `#(next, y)`: the
 /// accumulator for the element after `x`, and what `x` maps to. It is called on
-/// each element in order, first with the given `acc`. The empty list answers
-/// `#(acc, [])`.
+/// each element in order, first with the given `acc`. For the empty list,
+/// `mapFold` answers `#(acc, [])`.
 ///
 /// ### Examples
 ///
@@ -417,10 +423,10 @@ export fn takeLast(list : List(a), count : Int) : List(a) =
 export fn dropLast(list : List(a), count : Int) : List(a) =
     if count <= 0 then list else take(list, size(list) - count)
 
-/// The list split where `test` first fails: the elements before that one,
-/// all of which `test` holds for, and the rest, from that one on. `test` is
-/// called for the elements from the first, once each, and not after the
-/// first it fails for.
+/// The list split at the first element that `test` fails for: the elements
+/// before that element, all of which `test` holds for, and the rest of the
+/// list, from that element on. `test` is called for the elements from the
+/// first, once each, and not after the first it fails for.
 ///
 /// ### Examples
 ///
@@ -520,8 +526,8 @@ export foreign fn reverse(list : List(a)) : List(a) =
 /// The elements sorted by the order of their type, the least first (report
 /// §3.10).
 ///
-/// The sort is stable: two elements `compare` calls `Equal` keep the order
-/// they had. Another order is a key, which `sortBy` sorts by.
+/// The sort is stable: two elements that `compare` calls `Equal` keep the
+/// order they had. For another order, sort by a key with `sortBy`.
 ///
 /// ### Examples
 ///
@@ -559,13 +565,13 @@ foreign fn sorted(isLessOrEqual : (a, a) -> Bool receiving e,
 ///
 /// The sort is stable: two elements whose keys `compare` calls `Equal` keep
 /// the order they had. A key that is a tuple orders by its first component,
-/// and by the next among equals; one that is a number made negative orders
-/// the greatest first.
+/// and by the next component among equals. A key that is a negated number
+/// orders the greatest first.
 ///
 /// ### Examples
 ///
-/// The words by their length, and the longest first, the order of `String`
-/// among equal lengths:
+/// The words by their length, and the words longest first, with words of equal
+/// length in the order of `String`:
 ///
 /// ```ernest
 /// #(List.sortBy(["pear", "fig", "kiwi"], String.size),
@@ -588,8 +594,8 @@ fn Keyed.compare(left : Keyed(k, a), right : Keyed(k, a)) : Ordering needs k.com
     compare(left.key, right.key)
 
 /// The least element by the order of its type, or `None` for the empty list
-/// (report §3.10). It is never `None` for a list that is not empty. Of
-/// elements `compare` calls `Equal`, the first is answered.
+/// (report §3.10). It is never `None` for a list that is not empty. Among
+/// elements that `compare` calls `Equal`, `minimum` answers the first.
 ///
 /// ### Examples
 ///
@@ -603,8 +609,8 @@ export fn minimum(list : List(a)) : Optional(a) needs a.compare =
     extreme(list, Less)
 
 /// The greatest element by the order of its type, or `None` for the empty
-/// list (report §3.10). It is never `None` for a list that is not empty. Of
-/// elements `compare` calls `Equal`, the first is answered.
+/// list (report §3.10). It is never `None` for a list that is not empty.
+/// Among elements that `compare` calls `Equal`, `maximum` answers the first.
 ///
 /// since 0.11.0
 export fn maximum(list : List(a)) : Optional(a) needs a.compare =
@@ -615,9 +621,9 @@ fn extreme(list : List(a), beyond : Ordering) : Optional(a) needs a.compare =
     extremeBy(list, fn(x) = x, beyond)
 
 /// The element whose `key` is the least by the key type's `compare`, or `None`
-/// for the empty list. It is never `None` for a list that is not empty. Of
-/// elements whose keys `compare` calls `Equal`, the first is answered. `key` is
-/// called once for each element, in order.
+/// for the empty list. It is never `None` for a list that is not empty. Among
+/// elements whose keys `compare` calls `Equal`, `minimumBy` answers the first.
+/// `key` is called once for each element, in order.
 ///
 /// ### Examples
 ///
@@ -636,8 +642,8 @@ export fn minimumBy(list : List(a),
 
 /// The element whose `key` is the greatest by the key type's `compare`, or
 /// `None` for the empty list. It is never `None` for a list that is not empty.
-/// Of elements whose keys `compare` calls `Equal`, the first is answered.
-/// `key` is called once for each element, in order.
+/// Among elements whose keys `compare` calls `Equal`, `maximumBy` answers the
+/// first. `key` is called once for each element, in order.
 ///
 /// since 0.4.0
 export fn maximumBy(list : List(a),
@@ -719,8 +725,8 @@ export fn range(first : Int, last : Int) : List(Int) =
 
 /// Calls `step` on each element in order. Where every call answers `Right(y)`,
 /// the answer is `Right` of the list of the `y`s. At the first `Left(e)` the
-/// answer is `Left(e)`, and `step` is not called again. The empty list answers
-/// `Right([])`.
+/// answer is `Left(e)`, and `step` is not called again. For the empty list,
+/// `tryMap` answers `Right([])`.
 ///
 /// ### Examples
 ///
@@ -740,10 +746,12 @@ export fn tryMap(list : List(a),
         }
     }
 
-/// Folds the list as `foldLeft` does, `step` answering `Right` of the next
-/// accumulator. Where every call answers a `Right`, the answer is `Right` of
-/// the last accumulator. At the first `Left(e)` the answer is `Left(e)`, and
-/// `step` is not called again. The empty list answers `Right(acc)`.
+/// Calls `step` on each element in order: first with `acc` and the first
+/// element, then with the accumulator in the `Right` that `step` answered
+/// before and the next element. Where every call answers a `Right`, the answer
+/// is `Right` of the last accumulator. At the first `Left(e)` the answer is
+/// `Left(e)`, and `step` is not called again. For the empty list, `tryFold`
+/// answers `Right(acc)`.
 ///
 /// ### Examples
 ///
@@ -765,8 +773,8 @@ export fn tryFold(list : List(a),
 
 /// Calls `step` on each element in order, for its effect. Where every call
 /// answers `Right(Unit)`, the answer is `Right(Unit)`. At the first `Left(e)`
-/// the answer is `Left(e)`, and `step` is not called again. The empty list
-/// answers `Right(Unit)`.
+/// the answer is `Left(e)`, and `step` is not called again. For the empty list,
+/// `tryForEach` answers `Right(Unit)`.
 ///
 /// ### Examples
 ///

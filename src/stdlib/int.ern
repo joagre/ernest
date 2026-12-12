@@ -3,9 +3,9 @@
 /// An `Int` never overflows: arithmetic on it is exact however large the
 /// numbers grow. Use a `Float` for fractions and measurements.
 ///
-/// The operators, `+`, `-`, `*`, `/`, `%` and the comparisons, are this
-/// module's, and the language calls them for an `Int`. `/` and `%` fault on a
-/// divisor of 0; `div` and `rem` answer `None` instead.
+/// This module holds the operators `+`, `-`, `*`, `/`, `%` and the comparisons,
+/// and the language calls them for an `Int`. `/` and `%` fault on a divisor of
+/// 0; `div` and `rem` answer `None` instead.
 ///
 /// ## Examples
 ///
@@ -161,8 +161,9 @@ export fn shiftLeft(int : Int, count : Int) : Int =
 foreign fn shiftedLeft(int : Int, count : Int) : Int =
     "ern_int:shift_left/2"
 
-/// `int` shifted right by `count` bits, the sign kept, which is `int` divided
-/// by two to the power `count`, rounded down. A `count` below 0 shifts nothing.
+/// `int` shifted right by `count` bits with its sign kept. The result is `int`
+/// divided by two to the power `count`, rounded down. A `count` below 0 shifts
+/// nothing.
 export fn shiftRight(int : Int, count : Int) : Int =
     shiftedRight(int, max(count, 0))
 
@@ -174,7 +175,7 @@ export foreign fn toString(int : Int) : String =
     "erlang:integer_to_binary/1"
 
 /// `base` raised to `exponent`, exactly, or `None` where `exponent` is
-/// negative, whose result is no integer.
+/// negative.
 ///
 /// ### Examples
 ///

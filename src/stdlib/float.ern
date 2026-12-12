@@ -5,14 +5,14 @@
 /// 0.2` is not `0.3` in floating point.
 ///
 /// **Always finite.** There is no infinity, no NaN and no negative zero. An
-/// operation whose result would be infinite or no number, an overflow or a
-/// division by zero, faults with the cause `float arithmetic error`. A function
-/// with no answer for an argument, the square root of a negative number,
-/// answers `None` instead (report §3.1).
+/// operation faults with the cause `float arithmetic error` where its result
+/// would be infinite or not a number, as in an overflow or a division by zero.
+/// A function with no answer for an argument answers `None` instead, as the
+/// square root does for a negative number (report §3.1).
 ///
-/// The operators, `+`, `-`, `*`, `/` and the comparisons, are this module's,
-/// and the language calls them for a `Float`. An `Int` and a `Float` do not
-/// mix: `Int.toFloat` and `round` convert between them.
+/// This module holds the operators `+`, `-`, `*`, `/` and the comparisons, and
+/// the language calls them for a `Float`. An `Int` and a `Float` do not mix:
+/// `Int.toFloat` and `round` convert between them.
 ///
 /// ## Examples
 ///
@@ -116,9 +116,9 @@ export fn max(left : Float, right : Float) : Float =
 
 /// The quotient `dividend / divisor`, rounded to the nearest `Float`, or
 /// `None` where `/` would fault: a `divisor` of 0.0, or a quotient too large
-/// to be finite. A `None` costs the host's raise, which beneath a recursion
-/// whose call is not in tail position costs the recursion's depth (report
-/// §10).
+/// to be finite. A `None` that `div` answers costs a raise in the host. Where
+/// `div` runs beneath a recursion whose call is not in tail position, the
+/// raise costs time in proportion to the depth of the recursion (report §10).
 ///
 /// ### Examples
 ///
@@ -132,9 +132,9 @@ export foreign fn div(dividend : Float, divisor : Float) : Optional(Float) =
     "ern_float:divide/2"
 
 /// The shortest digits that read back as the same value, always with a
-/// fraction: `100.0`, not `100`. From 0.0001 to below 1.0e16 in magnitude,
-/// and at `0.0`, they are written plain, and beyond as one digit, the point,
-/// the rest and the exponent: `1.0e16`.
+/// fraction: `100.0`, not `100`. A value from 0.0001 to below 1.0e16 in
+/// magnitude, or `0.0`, is written plain. Any other value is written as one
+/// digit, the point, at least one more digit and the exponent: `1.0e16`.
 ///
 /// ### Examples
 ///
@@ -194,7 +194,7 @@ export foreign fn ceil(float : Float) : Int =
     "erlang:ceil/1"
 
 /// The square root, or `None` for a number below zero. It is never `None` for
-/// zero and above, a sum of squares included.
+/// zero and above, and so never for a sum of squares.
 ///
 /// ### Examples
 ///
