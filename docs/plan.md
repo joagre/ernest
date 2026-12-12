@@ -151,15 +151,18 @@ Spin* and *Every Busy Loop Taken Up*).
   Callback's Effect in a Signature, Built*).
 
 - **266. Plain English where a first reader reads** (the log's *Plain English Where a
-  First Reader Reads* and *Item 266 Narrowed to the First Reader's Marks*). F, the first
+  First Reader Reads*, *Item 266 Narrowed to the First Reader's Marks* and *The Writing
+  Rules Read From the Rewrite*). F, the first
   reader of [`reviews/full.md`](reviews/full.md), reads the pages, and an agent rewrites each
   sentence F marks and each past 35 words in the voice of [`writing.md`](writing.md), then
   rereads its paragraph. A second agent reads each changed sentence beside the one it
   replaced, against the report, and reports only where a claim was added, dropped, widened
   or narrowed. The session reads its findings and a sample of the diff.
 
-  `guide/why.md` went first and alone, and is rewritten: it waits for the user's reading, and
-  the rest waits for it: `guide/faq.md`,
+  `guide/why.md` went first and alone, and the user read it on 2026-12-12 and found it easier
+  to read. The session's reading of it gave the rewriter two more lines: a split sentence
+  opens on "So" or "It" only where nothing else reads as well, and a passive keeps its actor.
+  The rest follows, F reading it in parts side by side: `guide/faq.md`,
   the README, `guide/README.md`, `tour/README.md`, `guide/language.md`,
   `guide/deployment.md`, the front page's text in `site/templates/home.html`,
   `site/example.md`, `site/projects.md` and `site/unrunnable.md`. No heading, section order
@@ -170,8 +173,13 @@ Spin* and *Every Busy Loop Taken Up*).
   `make test-docs` holds the Markdown files among the pages at 35 words, as
   `paragraph_ceiling_test` holds paragraphs, once the last page is rewritten.
 
-  To decide with the user, with the session's recommendation once the pages are rewritten:
-  whether the report is read the same way.
+  Once the pages are rewritten, one reader on the stronger model reads the changed sentences
+  beside the ones they replaced, with what the meaning checks found, and proposes the few
+  rules of `writing.md` that the faults that recur show, each with its sentences.
+
+  To decide with the user, with the session's recommendation once the pages are rewritten,
+  in this order: the rules that reader proposes, then whether the report is read the same
+  way.
 
 - **257. The largest modules read for where they divide** (the log's *Three More Items of
   Milestone 0.14.0*). `ern_typecheck.erl` is 10,709 lines, `ern_rt.erl` 7,352,
