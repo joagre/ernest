@@ -1779,11 +1779,12 @@ capture_with_an_ended_collector_faults_test() ->
 %% while two processes wait in a receive and are read a hundred times
 %% each, every trace message they made taken by the tracer, and takes the
 %% next once one of them takes a message. The wait's own reads never show
-%% a process Running: its first answer shows both Receiving, though a read
-%% that does not take the host's status first says Running only rarely
-%% (docs/known_issues.md), so that check seldom fails without it. Written
-%% with the code, as the log's *The Tests' Waits Spin* holds the tests' own
-%% waits
+%% a process Running: its first answer shows both Receiving. That check
+%% does not hold ern_rt:read_directly/1's order, the host's status taken
+%% before the reads that run the process: a read that does not take it
+%% first says Running only rarely (docs/known_issues.md), and the test
+%% passes with the two reads made one. Written with the code, as the log's
+%% *The Tests' Waits Spin* holds the tests' own waits
 reaches_asks_nothing_of_resting_processes_test() ->
     Self = self(),
     ok = ern_rt:run_main(
@@ -1794,8 +1795,8 @@ reaches_asks_nothing_of_resting_processes_test() ->
                ok = ern_waits:waiting(First),
                ok = ern_waits:waiting(Second),
                Waiter = answering([First, Second]),
-               {'Tracing', {Tracer, _}} = ern_waits:wait(tracing),
-               {'Read', [{'Status', _, 0, 'Receiving', _}, {'Status', _, 0, 'Receiving', _}]} =
+               {'Tracing', {Tracer, _, _}} = ern_waits:wait(tracing),
+               {'Statuses', [{'Status', _, 0, 'Receiving', _}, {'Status', _, 0, 'Receiving', _}]} =
                    ern_waits:wait(answer),
                _ = [ern_rt:status(Pid) || _ <- lists:seq(1, 100), Pid <- [First, Second]],
                ok = settled_waits(Tracer, Waiter, [First, Second]),
@@ -1803,7 +1804,7 @@ reaches_asks_nothing_of_resting_processes_test() ->
                First ! go,
                Self ! {answers, {Unasked, ern_waits:wait(answer)}}
            end, <<"M.main">>, ern_helpers:quiet()),
-    ?assertMatch({[], {'Read', [{'Status', <<"M.main:2">>, 0, 'Receiving', _}, _]}},
+    ?assertMatch({[], {'Statuses', [{'Status', <<"M.main:2">>, 0, 'Receiving', _}, _]}},
                  ern_waits:wait(answers)).
 
 %% report Appendix E.24: Test.reaches does not ask again where the host held
@@ -1821,8 +1822,8 @@ reaches_asks_nothing_of_a_process_held_again_test() ->
                ok = ern_waits:waiting(Held),
                true = erlang:suspend_process(Held),
                Waiter = answering([Held]),
-               {'Tracing', {Tracer, _}} = ern_waits:wait(tracing),
-               {'Read', [{'Status', _, 0, 'Suspended', _}]} = ern_waits:wait(answer),
+               {'Tracing', {Tracer, _, _}} = ern_waits:wait(tracing),
+               {'Statuses', [{'Status', _, 0, 'Suspended', _}]} = ern_waits:wait(answer),
                true = erlang:suspend_process(Tracer),
                Held ! spin,
                true = erlang:resume_process(Held),
@@ -1851,8 +1852,8 @@ reaches_asks_again_of_a_process_let_go_test() ->
                ok = ern_waits:waiting(Held),
                true = erlang:suspend_process(Held),
                _ = answering([Held]),
-               {'Tracing', {Tracer, _}} = ern_waits:wait(tracing),
-               {'Read', [{'Status', _, 0, 'Suspended', _}]} = ern_waits:wait(answer),
+               {'Tracing', {Tracer, _, _}} = ern_waits:wait(tracing),
+               {'Statuses', [{'Status', _, 0, 'Suspended', _}]} = ern_waits:wait(answer),
                true = erlang:suspend_process(Tracer),
                Held ! take,
                true = erlang:resume_process(Held),
@@ -1860,7 +1861,48 @@ reaches_asks_again_of_a_process_let_go_test() ->
                true = erlang:resume_process(Tracer),
                Self ! {let_go, ern_waits:wait(answer)}
            end, <<"M.main">>, ern_helpers:quiet()),
-    ?assertMatch({'Read', [{'Status', _, 0, 'Receiving', _}]}, ern_waits:wait(let_go)).
+    ?assertMatch({'Statuses', [{'Status', _, 0, 'Receiving', _}]}, ern_waits:wait(let_go)).
+
+%% report Appendix E.24: where `ms` milliseconds pass from the call with no
+%% ask of `check` passing, Test.reaches answers then, though a process it
+%% waits on takes messages faster than its tracer takes the trace and the
+%% host is slow to answer the tracer's reads of it: a sender floods it with
+%% ten million messages, and the wait's 100 milliseconds pass with the
+%% sender still sending. A regression test, written after the code: the
+%% tracer kept the time and read with no limit, and answered once the flood
+%% had ended, seconds after its milliseconds.
+reaches_answers_in_its_time_under_a_flood_test() ->
+    Self = self(),
+    ok = ern_rt:run_main(
+           fun() ->
+               Taker = ern_rt:spawn(fun Take() -> receive tick -> Take() end end, <<"M.main:2">>),
+               Sender = ern_rt:spawn(fun() -> ticks(Taker, 10000000) end, <<"M.main:3">>),
+               Since = erlang:monotonic_time(millisecond),
+               Tracing = ern_rt:tracing_begun([Taker], 100),
+               Answer = last_answer(Tracing),
+               Took = erlang:monotonic_time(millisecond) - Since,
+               Flooding = erlang:is_process_alive(Sender),
+               ern_rt:kill(Sender),
+               ern_rt:kill(Taker),
+               ern_rt:tracing_ended(Tracing),
+               Self ! {flood, {Answer, Took >= 100, Flooding}}
+           end, <<"M.main">>, ern_helpers:quiet()),
+    ?assertEqual({'TimeOver', true, true}, ern_waits:wait(flood)).
+
+%% Count ticks sent to Taker.
+ticks(_, 0) ->
+    ok;
+ticks(Taker, Count) ->
+    Taker ! tick,
+    ticks(Taker, Count - 1).
+
+%% The tracer's answers asked for until one reads no statuses, as a check
+%% that never passes asks.
+last_answer(Tracing) ->
+    case ern_rt:next_answer(Tracing) of
+        {'Statuses', _} -> last_answer(Tracing);
+        Answer -> Answer
+    end.
 
 %% report Appendix E.24, §6.9, §12.9: a restart asked of a caller while it
 %% waits in Test.reaches or in Test.ends reaches the wait, which reads no
@@ -1882,7 +1924,7 @@ waits_end_at_the_callers_restart_test() ->
                          restarted_wait(Runs, EntryProcess, Traced, Awaited)
                      end,
                Caller = ern_rt:spawn(ern_rt:restarting('Unlimited', Run), <<"M.main:4">>),
-               {reaches, {'Tracing', {Tracer, _}}} = ern_waits:wait(waits),
+               {reaches, {'Tracing', {Tracer, _, _}}} = ern_waits:wait(waits),
                ok = ern_waits:waiting(Caller),
                true = ern_rt:ask_restart(Caller),
                ends = ern_waits:wait(waits),
@@ -1906,7 +1948,7 @@ waits_end_at_the_callers_restart_test() ->
 %% mailbox holds once it is told.
 restarted_wait(0, EntryProcess, Traced, _) ->
     Tracing = ern_rt:tracing_begun([Traced], 60000),
-    {'Read', _} = ern_rt:next_answer(Tracing),
+    {'Statuses', _} = ern_rt:next_answer(Tracing),
     EntryProcess ! {waits, {reaches, Tracing}},
     ern_rt:next_answer(Tracing);
 restarted_wait(1, EntryProcess, _, Awaited) ->
@@ -1927,8 +1969,8 @@ tracer_ends_with_its_caller_test() ->
            fun() ->
                Traced = ern_rt:spawn(fun() -> receive stop -> ok end end, <<"M.main:2">>),
                Caller = answering([Traced]),
-               {'Tracing', {Tracer, _}} = ern_waits:wait(tracing),
-               {'Read', _} = ern_waits:wait(answer),
+               {'Tracing', {Tracer, _, _}} = ern_waits:wait(tracing),
+               {'Statuses', _} = ern_waits:wait(answer),
                MonitorRef = erlang:monitor(process, Tracer),
                ern_rt:kill(Caller),
                Self ! {ended, receive {'DOWN', MonitorRef, process, Tracer, _} -> ok end}
@@ -1938,8 +1980,9 @@ tracer_ends_with_its_caller_test() ->
                  ern_rt:run_main(
                    fun() ->
                        Traced = ern_rt:spawn(fun() -> receive stop -> ok end end, <<"M.main:2">>),
-                       {'Tracing', {Tracer, _}} = Tracing = ern_rt:tracing_begun([Traced], 60000),
-                       {'Read', _} = ern_rt:next_answer(Tracing),
+                       Tracing = ern_rt:tracing_begun([Traced], 60000),
+                       {'Tracing', {Tracer, _, _}} = Tracing,
+                       {'Statuses', _} = ern_rt:next_answer(Tracing),
                        MonitorRef = erlang:monitor(process, Tracer),
                        exit(Tracer, kill),
                        receive {'DOWN', MonitorRef, process, Tracer, _} -> ok end,

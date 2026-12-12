@@ -46,9 +46,9 @@ type Built =
   | Failed(broken : List(String), uses : Uses, uncompiled : List(String))
 
 // A manual page of a module of the installed packages, as the host gives
-// it: where it stands in `share/man/man3`, and its text, laid out where the
-// page there is not current, and none where it is.
-type Page = Page(path : Path, laidOut : Optional(String))
+// it: where it stands in `share/man/man3`, and its new text, laid out where
+// the page there is not current, and none where it is.
+type Page = Page(path : Path, newText : Optional(String))
 
 // Report §11.9: why the job may not write a directory, `Denied` with the
 // host's reason, which a user who may write there mends, or `ReadOnly`
@@ -144,14 +144,14 @@ fn isThere(path : Path) : Bool =
       | _ -> true
     }
 
-// Report §11.9: the installation's package held for the job: a package it
-// cannot write refused before it writes anything, or, where there is none,
-// the directory it would make it in, with the host's reason and who may,
-// or the reason alone on a file system mounted read-only, and so
-// `share/man/man3`, or the nearest directory above it that is there; then
-// the package and its `lib` made where they are not there, and
-// its `lib/.unpack` locked; then its manifest read, where it holds one, by
-// the toolchain's reader, every fault of its form refused.
+// Report §11.9: the installation's package held for the job: refused
+// before it writes anything where it cannot write the package, or, where
+// there is none, the directory it would make it in, or `share/man/man3`,
+// or, where that is not there, the nearest directory above it that is,
+// with the host's reason and who may, or the reason alone on a file system
+// mounted read-only; then the package and its `lib` made where they are
+// not there, and its `lib/.unpack` locked; then its manifest read, where
+// it holds one, by the toolchain's reader, every fault of its form refused.
 fn held(package : Path, job : String) : Either(List(String), Place) = {
     let lib = package <> Path("lib");
     let manifest = package <> Path("package.conf");
@@ -197,13 +197,14 @@ fn madeOpen(directory : Path) : Either(String, Unit) =
     }
 
 // A path where it is there, or else the nearest directory above it that
-// is, which a job that makes it writes in.
+// is, which a job that makes it writes in, the working directory above a
+// bare name.
 fn nearestThere(path : Path) : Path =
     if isThere(path) then
         path
     else match Path.parent(path) {
         Some(parent) -> nearestThere(parent)
-      | None -> path
+      | None -> Path(".")
     }
 
 fn asList(result : Either(String, a)) : Either(List(String), a) =
@@ -588,14 +589,14 @@ fn renamed(from : Path, to : Path) : Either(String, Unit) =
 
 // Report §11.9: what follows the job's change, `changed`, once made: the
 // packages built; where the build passes, what was kept aside removed, the
-// manual pages written and each of the package's whose module the
-// installation does not hold removed, a page refused leaving the package
-// as the build left it, and, under `--verbose`, the line `said`; and where
-// the change or the build fails, the change undone (`putBack`), with the
-// change's refusal, the build's refusals, or the last lines `lines` makes
-// of the packages that did not build and of what each package's manifest
-// names, said after the build's errors, which the host writes as they
-// come.
+// manual pages written, and each page at the package's namespace, or under
+// it, whose module the installation does not hold removed, a page refused
+// leaving the package as the build left it, and, under `--verbose`, the
+// line `said`; and where the change or the build fails, the change undone
+// (`putBack`), with the change's refusal, the build's refusals, or the
+// last lines `lines` makes of the packages that did not build and of what
+// each package's manifest names, said after the build's errors, which the
+// host writes as they come.
 fn finished(kept : Kept,
             changed : Either(String, Unit),
             lines : (List(String), Uses) -> List(String),
@@ -732,7 +733,7 @@ fn uninstalled(name : String) : Either(List(String), Unit) = {
 // line under `--verbose`; the refusal of the first that cannot be written.
 fn manualsWritten(pages : List(Page)) : Either(List(String), Unit) = {
     let outdated =
-        List.filterMap(pages, fn(page) = Optional.map(page.laidOut, fn(text) = #(page.path, text)));
+        List.filterMap(pages, fn(page) = Optional.map(page.newText, fn(text) = #(page.path, text)));
     let _ <- if List.isEmpty(outdated) then Right(Unit) else asList(madeOpen(manualDirectory()));
     asList(List.tryForEach(outdated, fn(#(path, text)) = {
         let _ <- pageWritten(path, text);
@@ -749,13 +750,13 @@ fn manualsWritten(pages : List(Page)) : Either(List(String), Unit) = {
 // first that cannot be removed, or of a `man3` that cannot be read.
 fn manualsRemoved(namespace : String, pages : List(Page)) : Either(List(String), Unit) = {
     let directory = manualDirectory();
-    let held = List.filterMap(pages, fn(page) = Path.name(page.path));
+    let pageNames = List.filterMap(pages, fn(page) = Path.name(page.path));
     let isGone = fn(entry : Fs.Entry) = match Path.name(entry.path) {
         Some(name) ->
             entry.kind != Fs.Directory
                 && String.startsWith(name, "Ernest.\{namespace}.")
                 && String.endsWith(name, ".3ern")
-                && !List.contains(held, name)
+                && !List.contains(pageNames, name)
       | None ->
             false
     };
@@ -764,18 +765,19 @@ fn manualsRemoved(namespace : String, pages : List(Page)) : Either(List(String),
             Right(Unit)
       | Left(error) ->
             Left([Unpack.Rules.refusal(directory, error)])
-      | Right(entries) ->
-            asList(List.tryForEach(List.sortBy(List.filter(entries, isGone),
-                                               fn(entry) = Path.toString(entry.path)),
-                                   fn(entry) = {
-                                       let _ <-
-                                           Unpack.Rules.refusedAt(entry.path,
-                                                                  Fs.remove(entry.path,
-                                                                            Unpack.Rules.fileMs));
-                                       sayVerbose("removed \{entry.path}");
-                                       Right(Unit)
-                                   }))
+      | Right(entries) -> {
+            let gone =
+                List.sortBy(List.filter(entries, isGone), fn(entry) = Path.toString(entry.path));
+            asList(List.tryForEach(gone, pageRemoved))
+        }
     }
+}
+
+// A page of `share/man/man3` removed, a line under `--verbose`.
+fn pageRemoved(entry : Fs.Entry) : Either(String, Unit) = {
+    let _ <- Unpack.Rules.refusedAt(entry.path, Fs.remove(entry.path, Unpack.Rules.fileMs));
+    sayVerbose("removed \{entry.path}");
+    Right(Unit)
 }
 
 // A line `--verbose` writes on standard error, and nothing without it.

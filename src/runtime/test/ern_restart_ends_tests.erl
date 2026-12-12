@@ -261,17 +261,19 @@ opened_before_lives_on_test() ->
     {Runs, Last, Before} = ern_waits:wait(runs),
     ?assertEqual(lists:duplicate(4, {[Before], [], {'Right', <<"abc">>}}), Runs ++ [Last]).
 
-%% report §6.9, Appendix E.17, E.18: what a process opened before it entered
-%% its restarting function stands at the restart, though the resource's
-%% process has run nothing since its open answered: an open file and a
-%% listener, each held from before the open answered until the run has
-%% begun, and `Process.owned` lists it at the first line of the first run
-%% and of the second. A regression test: the resource wrote the moment it
-%% opened once it ran again, after its open had answered, and the restart
-%% read it as the run's
+%% report §6.9, Appendix E.17, E.18, E.23: what a process opened before it
+%% entered its restarting function stands at the restart, though the
+%% resource's process has run nothing since its open answered: an open
+%% file and a listener, each held from before the open answered until the
+%% run has begun, and a running program, which answers its start itself
+%% and is held from its answer, and `Process.owned` lists it at the first
+%% line of the first run and of the second. A regression test: the
+%% resource wrote the moment it opened once it ran again, after its open
+%% had answered, and the restart read it as the run's
 opened_before_lives_on_though_held_test_() ->
     [fun() -> ?assertEqual({Kind, [true, true, true]}, held_before_the_run(Kind)) end
-     || Kind <- [open_file, listener]].
+     || Kind <- [open_file, listener]]
+        ++ [fun() -> ?assertEqual([true, true, true], started_before_the_run()) end].
 
 %% The resource of Kind a process opens before its restarting function, and
 %% whether `Process.owned` listed it at the first line of the first run and
@@ -321,6 +323,41 @@ held_before_the_run(Kind) ->
                end, <<"main">>, ern_helpers:quiet(#{faults => ern_helpers:reporter()}))
     end),
     {Kind, ern_waits:wait(held)}.
+
+%% A running program a process starts before its restarting function, and
+%% whether `Process.owned` listed it at the first line of the first run and
+%% of the second, and whether it lived then. The program's process is held
+%% from its answer to the start until the run has begun.
+started_before_the_run() ->
+    Self = self(),
+    ok = ern_rt:run_main(
+           fun() ->
+               EntryProcess = self(),
+               Start = os(start),
+               Sleeping = sleeping(),
+               Run = fun() ->
+                         EntryProcess ! {run, ern_rt:owned(erlang:self())},
+                         receive fault -> ern_rt:fault(<<"the run">>) end
+                     end,
+               Opener = fun() ->
+                            {'Right', Program} = Start(Sleeping),
+                            EntryProcess ! {started, ern_rt:process_of(Program)},
+                            receive held -> ok end,
+                            (ern_rt:restarting('Unlimited', Run))()
+                        end,
+               Pid = ern_rt:process_of(ern_rt:spawn(Opener, <<"opener">>)),
+               Started = ern_waits:wait(started),
+               true = erlang:suspend_process(Started),
+               Pid ! held,
+               First = ern_waits:wait(run),
+               true = erlang:resume_process(Started),
+               Pid ! fault,
+               Second = ern_waits:wait(run),
+               Self ! {held, [First =:= [Started], Second =:= [Started],
+                              erlang:is_process_alive(Started)]},
+               ern_rt:kill(Pid)
+           end, <<"main">>, ern_helpers:quiet(#{faults => ern_helpers:reporter()})),
+    ern_waits:wait(held).
 
 %% The system process that opens a resource of Kind, and the open, of a
 %% file in Dir or of a listener on the loopback.

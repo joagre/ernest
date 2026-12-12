@@ -33,13 +33,11 @@ control_character_test() ->
     ?assertEqual({1, 10, "control character U+009B"}, refusal("let s = \"\x{9B}\"")),
     ?assertMatch([_ | _], tokens("let s = \"tab\there\"\r\n")).
 
-%% report §2.1: a bidirectional control, U+061C, U+200E, U+200F, U+202A to
-%% U+202E and U+2066 to U+2069, and a line or a paragraph separator, U+2028
-%% and U+2029, are each an error wherever they stand, as a control
-%% character is: in a comment, a doc block, a string, a character or a raw
-%% string literal, and between tokens, at the character's column. Report
-%% §11.5: the help line writes its escape. U+200D and U+00E9, beside them,
-%% are a source's
+%% report §2.1, §11.5: each of the fourteen characters §2.1 refuses beside
+%% the control characters is refused at its column in every place the test
+%% puts it, the six kinds of text and the space between two tokens, and
+%% the help names its escape; the first of two refused characters is the
+%% one reported, and U+200D and U+00E9 are lexed as text
 bidirectional_refused_test() ->
     Fourteen = [16#061C, 16#200E, 16#200F, 16#202A, 16#202B, 16#202C, 16#202D, 16#202E,
                 16#2066, 16#2067, 16#2068, 16#2069, 16#2028, 16#2029],

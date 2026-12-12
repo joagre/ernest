@@ -47,7 +47,11 @@ send(Socket, Data) ->
 
 %% Report Appendix E.18: the host's ssl shuts both ways down at an ordinary
 %% end, once the host has taken the record that ends the connection, and
-%% what has arrived is dropped then; nothing is shut.
+%% what has arrived is dropped then; nothing is shut. No test fails with the
+%% host's shutdown put back: it loses the record only where the host still
+%% holds it, the kernel's buffers full as the host's queue empties, a moment
+%% no test can choose, and the far end's ssl answers a close without the
+%% record as one with it.
 -spec shutdown(inet:socket(), read | write | read_write) -> ok | {error, term()}.
 shutdown(Socket, read_write) ->
     ern_tcp:emptied(Socket);

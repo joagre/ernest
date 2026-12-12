@@ -29,6 +29,14 @@ release, by the issue on its tracker and when the user tells it to (the log's *E
 Written With Items 242 to 244* and *The Applications' Issues for 0.14.0*). Milestone 0.15.0 follows it. Ernest stays at 0.x, with no promise
 of stability, and 1.0 has no date (the log's *Ernest Stays at 0.x*).
 
+The release review ran over `eef1ef4e` on 2026-12-12 (the log's *The Release Review Before
+0.14.0, Its Readers and Its Plain Lines*), and its plain lines and builds are made. Two
+decisions wait for the user, in `docs/findings.md`: its `3` lines by family, with the
+session's *Z* lines for the user, *Z17*'s production of Appendix A among them, since the
+grammar's near misses fail at any seed that makes `abstract` before an alias; and its felt
+`4` lines, each made a sentence, an item or a drop. The round over the review's own diff
+follows them, then the release's steps.
+
 ---
 
 ## Milestone 0.14.0 (the tracker's issues, three changes to types and reserved words, and what a first reader and a first user meet)

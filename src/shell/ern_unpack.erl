@@ -10,7 +10,7 @@
 %% package to (ern_package).
 -module(ern_unpack).
 
--export([given/2, entries/0, is_verbose/0, members/1, files/1, hold/1, is_found_first/1,
+-export([given/2, entries/0, is_verbose/0, members/1, files/2, hold/1, is_found_first/1,
          held_version/1, version_of/1]).
 
 -include_lib("builder/include/ern_build.hrl").
@@ -66,13 +66,17 @@ kind(regular) -> 'Regular';
 kind(unknown) -> 'Unknown';
 kind(_) -> 'Other'.
 
-%% Report §11.9: the names and the bytes of the archive's regular files, as
-%% `erl_tar` extracts them into memory, in the archive's order, a name given
-%% twice given twice; a reason as members/1 answers one.
--spec files(binary()) -> {'Right', [{binary(), binary()}]} | {'Left', binary()}.
-files(Bytes) ->
-    case erl_tar:extract({binary, Bytes}, [memory, compressed]) of
-        {ok, Files} -> named(1, Files);
+%% Report §11.9: the names and the bytes of the archive's regular files,
+%% Names, which members/1 listed, as `erl_tar` extracts them into memory, in
+%% the archive's order, a name given twice given twice; a reason as
+%% members/1 answers one. No other member is extracted, since in memory
+%% `erl_tar` faults on a regular file after one whose name begins with `/`,
+%% a name §11.9 reads as any other.
+-spec files(binary(), [binary()]) -> {'Right', [{binary(), binary()}]} | {'Left', binary()}.
+files(Bytes, Names) ->
+    Files = [unicode:characters_to_list(Name) || Name <- Names],
+    case erl_tar:extract({binary, Bytes}, [memory, compressed, {files, Files}]) of
+        {ok, Extracted} -> named(1, Extracted);
         {error, Reason} -> {'Left', reason(Reason)}
     end.
 

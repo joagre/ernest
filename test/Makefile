@@ -55,7 +55,7 @@ BEAMS = $(patsubst %,$(EBIN)/%.beam,$(INTEGRATION) $(MEASURE) $(LAST_RUN_TESTS) 
 	  $(DEPLOYMENT) $(TOUR) $(MANUAL) $(INSTALL) $(DOCS) $(XREF) $(GUIDE) $(SITE) $(SITE_SHELL) \
 	  $(BROWSER) $(GRAMMAR) ern_grammar \
 	  $(TYPED) \
-	  $(SHELL_TESTS) ern_harness ern_pty ern_repository ern_measure) $(ALONE) $(HELPERS)
+	  $(SHELL_TESTS) ern_harness ern_pty ern_repository ern_measure) $(ALONE) $(HELPERS) $(WAITS)
 
 # ern_eunit, by which EUNIT_ALONE runs each test alone and EUNIT_SIDE_BY_SIDE
 # its tests side by side, ern_helpers, the tests' shared helpers, by which

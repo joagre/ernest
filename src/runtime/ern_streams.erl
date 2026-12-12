@@ -270,8 +270,10 @@ captures_ended(Begun) ->
                  catch error:badarg -> []
                  end,
     %% report §8.6: a collector writes back through the streams, which the
-    %% look cannot see deliver, so the wait is under the FOREIGN key, as the
-    %% restart that asks it is (ern_rt:fresh_run/2)
+    %% look cannot see deliver, so the wait is under the FOREIGN key. Its
+    %% one caller, the restart (ern_rt:fresh_run/2), holds the key already,
+    %% and the wait enters it again since the style test holds a wait's
+    %% key to the wait's own module (ern_style_tests:receives_test/0)
     ern_rt:entered_foreign(),
     try
         lists:foreach(fun(Collector) ->

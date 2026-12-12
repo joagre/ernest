@@ -13,7 +13,8 @@
 /// given.
 export let fileMs : Int = 10000
 
-/// The report's five files, in order (report §0).
+/// The report's five files, in the order report/README.md's table names
+/// them, which the site reads from the table itself (`Site.Report.read`).
 export let reportFiles : List(String) =
     ["report/language.md",
      "report/runtime.md",

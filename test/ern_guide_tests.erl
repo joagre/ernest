@@ -569,13 +569,12 @@ work_on_a_peer(Base) ->
 %%
 %% A regression test, written after the programs; it does not cover the
 %% store's lines against the desk's, which two terminals do not order, nor
-%% the store's standard output against its standard error, so it holds
-%% the grown store's `offered` before its listening line, as its console
-%% shows it, as it holds the first store's after. Its limit is the sum of
-%% its twenty-four waits, each bounded by the harness's time for one wait:
-%% two builds, four `ern config` jobs, and for each of the store's three
-%% runs its `offered`, the desk's run, the desk's end on the store, the
-%% stop, the store's end and what it said
+%% the store's standard output against its standard error, so the order of
+%% `offered` and the listening line in the two store consoles is not held.
+%% Its limit is the sum of its twenty-four waits, each bounded by the
+%% harness's time for one wait: two builds, four `ern config` jobs, and for
+%% each of the store's three runs its `offered`, the desk's run, the desk's
+%% end on the store, the stop, the store's end and what it said
 services_across_nodes_test_() ->
     ern_harness:nodes_test({waits, 24}, fun services_across_nodes/1).
 

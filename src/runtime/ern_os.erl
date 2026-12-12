@@ -436,6 +436,9 @@ starting(#program{helper = Helper} = Running, Directory, Reply) ->
             die_with(Running, ExitReason);
         {'DOWN', _, process, _, _} ->
             die_with_owner(Running);
+        %% report §6.9: the restart of the process that started it, in the
+        %% run that ends, which kills it, since no give can be on its way
+        %% to a process nothing else knows (ern_rt:run_kept/2)
         {'$ern_run_ended', Restarting, RestartRef} ->
             case ern_rt:run_kept(Restarting, RestartRef) of
                 true -> starting(Running, Directory, Reply);
@@ -864,6 +867,9 @@ over(Last, #program{helper = Helper, monitor_ref = MonitorRef} = Running) ->
             over(Last, Running);
         {'Give', Owner} ->
             over(Last, given_to(Owner, Running));
+        %% report §6.9: the restart of the process that started it, in the
+        %% run that ends, which kills it where no give took it from the run
+        %% (ern_rt:run_kept/2)
         {'$ern_run_ended', Restarting, RestartRef} ->
             case ern_rt:run_kept(Restarting, RestartRef) of
                 true -> over(Last, Running);
@@ -906,9 +912,9 @@ given_to(Owner, #program{owner = Owner} = Running) ->
     Running;
 given_to(Owner, #program{monitor_ref = MonitorRef} = Running) ->
     erlang:demonitor(MonitorRef, [flush]),
-    Watched = erlang:monitor(process, Owner),
+    MonitorRef1 = erlang:monitor(process, Owner),
     ern_rt:given_owner(Owner),
-    Running#program{owner = Owner, monitor_ref = Watched}.
+    Running#program{owner = Owner, monitor_ref = MonitorRef1}.
 
 %% The program's writer ended and the helper's port closed, which ends the
 %% helper and kills the program if it runs: the writer first, so that it

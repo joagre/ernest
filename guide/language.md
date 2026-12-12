@@ -8,9 +8,9 @@
 
 # Programming in Ernest
 
-This guide teaches Ernest to a programmer who has used a functional language. It assumes immutable values, sum types, pattern matching, functions as values and recursion, and shows only how Ernest writes them. It teaches processes and messages from the start, since their types are what is new. A reader who knows Erlang will recognize the model, and §10 says what carries over. A reader who knows Gleam finds how Ernest resembles Gleam in the [frequently asked questions](faq.md). Nothing needs reading first.
+This guide teaches Ernest to a programmer who has used a functional language. It assumes immutable values, sum types, pattern matching, functions as values and recursion, and shows only how Ernest writes them. It teaches processes and messages from the start, since their types are what is new. A reader who knows Erlang will recognize the model, and §10 says what carries over. A reader who knows Gleam finds in the [frequently asked questions](faq.md) how Ernest resembles Gleam. Nothing needs reading first.
 
-Sections 1 to 8 each build on the ones before and end in an exercise, answered in §12. A complete program is shown whole, compiles as it is, and prints the output shown after it. The guide's tests run every such program. A fragment is part of the program around it. Where a process fails, `ern run` reports the failure on standard error, in a line whose place among the program's own lines may change from run to run. A program the compiler refuses is shown with what the compiler says. The report, in five files under [`report/`](../report/README.md), defines the language, and the guide points to it where a question turns on a detail.
+Sections 1 to 8 each build on the ones before and end in an exercise, answered in §12. A complete program is shown whole, compiles as it is, and prints the output shown after it. The guide's tests run every such program. A fragment is part of the program around it. Where a process fails, `ern run` reports the failure in a line on standard error. The place of that line among the program's own lines may change from run to run. A program the compiler refuses is shown with what the compiler says. The report, in five files under [`report/`](../report/README.md), defines the language, and the guide points to it where a question turns on a detail.
 
 **Contents**
 <!-- contents -->
@@ -36,7 +36,7 @@ Beside the guide: [Why Ernest](why.md), the argument for the design, and [Freque
 
 Ernest is a functional language for concurrent programs, built on two ideas. A function computes a value from its arguments, and the compiler infers its type. A process runs a function and receives messages in its mailbox, and processes are how a program acts on the world. A function that receives says so in its type, and runs only in a process whose mailbox takes what the function receives. A process receives messages of one type, and the compiler checks every send against it. Every running program is a *node* (§8). A process started on another node brings its code along: nothing is installed there first. The other rules say where functions and processes meet: what a function may do in the process that runs it, and what may be sent to a process.
 
-The rules let the compiler find, before the program runs, the mistakes programs are prone to. Two such mistakes follow. Each is shown as a program and what `ern build`, the compiler, says about it.
+Before a program runs, the rules let the compiler find the mistakes that programs are prone to. Two such mistakes follow. Each is shown as a program and what `ern build`, the compiler, says about it.
 
 **A message the process does not take.** The counter receives `CounterMsg`, so a `send` to the address that `spawn` returns takes a `CounterMsg` and nothing else.
 
@@ -70,7 +70,7 @@ message.ern:15:19: the argument does not fit send: expected CounterMsg, found St
 
 An error in a module's source has this form: the position as `file:line:column`, the message, and the source with the error's span underlined with `^`. A span the error depends on is underlined with `-` and labeled. Here the label is the type of `send`, whose two arguments must agree. `spawn`, `send`, `receive`, `Reply`, `answer` and `receiving` are taught in §1 to §4; here only the errors matter.
 
-**A failure dropped.** `Fs.write` returns `Either(Io.Error, Unit)`, a value that is `Right(Unit)` or `Left(error)` (§2.7): the file was written, or the reason it was not. Its last argument, `1000`, is how many milliseconds it may take, after which it answers `Left(Io.Timeout)`. A statement in a block must be `Unit`, so a statement cannot drop the failure. `let _ = ...` discards the failure on purpose. A failure bound to a name the code never reads is not reported, since the compiler says nothing of what is merely unused.
+**A failure dropped.** `Fs.write` returns `Either(Io.Error, Unit)`, a value that is `Right(Unit)` or `Left(error)` (§2.7): the file was written, or the reason it was not. Its last argument, `1000`, is how many milliseconds the write may take. After that, `Fs.write` answers `Left(Io.Timeout)`. A statement in a block must be `Unit`, so a statement cannot drop the failure. `let _ = ...` discards the failure on purpose. A failure bound to a name the code never reads is not reported, since the compiler says nothing of what is merely unused.
 
 ```ernest-rejected
 export fn main() : Unit = {
@@ -90,7 +90,7 @@ notes.ern:2:5: this statement's value is discarded: expected Unit, found Either(
 
 `Path` is a type of the prelude (§2.9) for a file's path, and its constructor wraps the text of the path.
 
-These rules come from one design. [Why Ernest](why.md) argues for what Ernest adds to the parts it takes from Erlang, ML and Unison. The first refusal above shows Why Ernest's claim *The mailbox in the function's type* at work. The second is principle 3 of report §0: nothing is invisible, a failure least of all.
+These rules come from one design. [Why Ernest](why.md) argues for what Ernest adds to the parts it takes from Erlang, ML and Unison. The first refusal above shows a claim of Why Ernest at work: *The mailbox in the function's type*. The second is principle 3 of report §0: nothing is invisible, a failure least of all.
 
 ## 1. Run a program
 
@@ -121,11 +121,11 @@ The program starts `main` in a process, the *entry process*. A function that rec
 
 `Io.println` sends its text to the runtime's process for standard output. Only `Io` reaches that process: a process of the runtime is used through its module, never by `send`. `Io.printlnError` sends to standard error, so a program whose output another program reads can still report trouble. A program reaches the world in two ways: through a process of the runtime, and through `foreign fn` (§8).
 
-`Io.debug(x)` prints `x` to standard error and returns `x`, so it wraps an expression in place: `let n = Io.debug(f(x))`. `Io.debug` writes `x` as its literal or construction where `x` has one. `Io.show(x)` is the text `Io.debug(x)` prints. The text of a number or a `Bool` is the `toString` of its type, such as `Int.toString(3)`, and `String.toInt` and its kin read that text back. `:type Io.debug` prints `(a) -> a needs a.show`, whose `needs` §7.3 explains.
+`Io.debug(x)` prints `x` to standard error and returns `x`, so it wraps an expression in place: `let n = Io.debug(f(x))`. `Io.debug` writes `x` as its literal or construction where `x` has one. `Io.show(x)` is the text `Io.debug(x)` prints. The text of a number or a `Bool` is what the `toString` of its type gives, such as `Int.toString(3)`. `String.toInt` and its kin read that text back. `:type Io.debug` prints `(a) -> a needs a.show`, whose `needs` §7.3 explains.
 
 ### 1.2 The shell
 
-`ern shell` starts a shell. An input is an expression, a declaration, or a `let`. Each input is checked and run when it is entered, after any input still running. An expression's value is printed with its type and kept as `it`. The inputs below use lists and functions, which §2 and §3 teach; here only the shell matters.
+`ern shell` starts a shell. An input is an expression, a declaration, or a `let`. Each input is checked and run when it is entered, or, where earlier inputs are still running, after them. An expression's value is printed with its type and kept as `it`. The inputs below use lists and functions, which §2 and §3 teach; here only the shell matters.
 
 ```console
 $ ern shell
@@ -154,7 +154,7 @@ A process faults when it meets an error it did not expect (§6.3). The shell rep
 
 ### 1.3 Reading input
 
-A program's first input is its command line. `main` is the *entry point*, the function the program starts with, and takes no arguments. The words after the `.erc` file on the `ern run` line are `Os.arguments`, a list of strings. `Os.arguments` is a top-level binding and not a function, so it is written without parentheses, as `Os.workingDirectory` below is. The shell's command line is its own, and in the shell `Os.arguments` is the empty list.
+A program's first input is its command line. `main` is the *entry point*, the function the program starts with, and takes no arguments. The words after the `.erc` file on the `ern run` line are `Os.arguments`, a list of strings. `Os.arguments` is a top-level binding and not a function, so it is written without parentheses, as `Os.workingDirectory` below is. The words on the `ern shell` line belong to the shell, and in the shell `Os.arguments` is the empty list, but in an attached shell it is the node's.
 
 ```ernest
 export fn main() : Unit =
@@ -198,7 +198,7 @@ HELLO
 WORLD
 ```
 
-Standard input is read as UTF-8, and a line that is not UTF-8 faults the process that read it. Input that is not text is read as bytes: `Io.read()` answers `Some(bytes)` with what has arrived, and `Io.write(bytes)` writes bytes to standard output as they are. Lines and bytes come from one stream, so a program can read a line and then the bytes after it. A program reads lines or single keys, not both. `Terminal.subscribe` gives keys as they are pressed, and where standard input is not a terminal it answers `Left(Io.NotATerminal)`, so that the program can read lines instead (report §12.1).
+Standard input is read as UTF-8, and a line that is not UTF-8 faults the process that read it. Input that is not text is read as bytes: `Io.read()` answers `Some(bytes)` with what has arrived, and `Io.write(bytes)` writes bytes to standard output as they are. Lines and bytes come from one stream, so a program can read a line and then the bytes after it. A program reads lines or single keys, not both. `Terminal.subscribe` gives keys as they are pressed. Where standard input is not a terminal, it answers `Left(Io.NotATerminal)`, so that the program can read lines instead (report §12.1).
 
 ### 1.4 A taste of the rest
 
@@ -288,7 +288,7 @@ let defaultPort : Int = 8080
 export let helloBanner : String = "hello, world"
 ```
 
-Top-level bindings whose initializers are not constants are evaluated before `main`, in the order their references need, and otherwise in the order the module declares them. A cycle among them is an error (report §4.6, §8.5).
+Top-level bindings whose initializers are not constants are evaluated before `main`, in the order their references need. Where the references give no order, they are evaluated in the order the module declares them. A cycle among them is an error (report §4.6, §8.5).
 
 A *constant* is a literal, a negated number literal, a constructor of no fields, or a constructor, a tuple or a list of constants. The three initializers above are constants. A top-level binding whose initializer is a constant is not evaluated: it has its value from the program's start. §8.1 says what such a binding gives a function run on another node.
 
@@ -322,7 +322,7 @@ type Optional(a) = None | Some(a)
 
 A constructor has one of three shapes. A constructor of no fields, `None` or `North`, is an ordinary value, named where it is used. A constructor of one positional field, `Some(a)`, carries one value, and is also a function, `(a) -> Optional(a)`, which can be passed: `List.map(xs, Some)`. A constructor takes one positional value or named fields, so several values without names go in a tuple: `Point(#(Int, Int))`, where `#(Int, Int)` is a tuple type (§2.5). A constructor of named fields, `Person(name : String, age : Int)`, takes its fields by name, `Person(name = "Alice", age = 30)`, and is no function value.
 
-A wrapper, `type Word = Word(String)`, holds a string in a new type: a `String` is no `Word`, and a function that takes a `Word` takes no `String`. A name for a type that is long to write is an alias, `type alias Counts = Map(String, Int)`: `Counts` is `Map(String, Int)` wherever it is written, and the compiler prints `Map(String, Int)`. `type Word = String` is refused, since it would declare a nullary constructor named `String`. The error's help line writes both forms (report §3.1, §3.12).
+A wrapper, `type Word = Word(String)`, holds a string in a new type: a `String` is no `Word`, and a function that takes a `Word` takes no `String`. A type that is long to write is named by an alias, `type alias Counts = Map(String, Int)`: `Counts` is `Map(String, Int)` wherever it is written, and the compiler prints `Map(String, Int)`. `type Word = String` is refused, since it would declare a nullary constructor named `String`. The help line of the error writes the alias form and the wrapper form (report §3.1, §3.12).
 
 ### 2.4 Named fields, selection, and `..` update
 
@@ -360,7 +360,7 @@ pool : Pool
 Pool(name = "p", stats = Stats(indexed = 1, hits = 0)) : Pool
 ```
 
-`stats.indexed = 1` is `stats = Stats(..pool.stats, indexed = 1)`, the path written once. `pool` is evaluated once, and each type along the path must have one constructor (report §5.6).
+`stats.indexed = 1` writes the path once, and means `stats = Stats(..pool.stats, indexed = 1)`. `pool` is evaluated once, and each type along the path must have one constructor (report §5.6).
 
 Where a field's value is the value of the same name in scope, the field is written once, `=name` for `name = name`. Such a field is a *pun*, and one construction may mix puns with the other forms:
 
@@ -421,7 +421,7 @@ On a value of a foreign type, such as `Foreign.Term`, `==` is the runtime's exac
 
 The compiler infers which type variables need equality, and a printed type marks each with `=`: `fn equal(a, b) = a == b` prints as `equal : (a=, a=) -> Bool`. An annotation writes no mark. The one mark a program writes is `=` on a type variable of a foreign declaration, since the compiler cannot see what the Erlang code compares (§8.5).
 
-Ordering is separate: `a < b` asks the type's `compare`, which answers an `Ordering`: `Less`, `Equal`, or `Greater`. `Int`, `Float`, `String`, `Char` and `Bool` have one, `false` before `true`. `Optional` and `Either` have one where their element types do, `None` before `Some` and `Left` before `Right`. A tuple has an order where every component's type has one, and a list has an order where its element type has one. Both compare component by component from the left, and a shorter list comes before a longer list it begins. `Path`, `Bytes`, `Map` and `Set` have none. A type a program declares gets one by `derives compare` on its declaration (§7.3), or by declaring `compare` in its module.
+Ordering is separate: `a < b` asks the type's `compare`, which answers an `Ordering`: `Less`, `Equal`, or `Greater`. `Int`, `Float`, `String`, `Char` and `Bool` have an order, with `false` before `true`. `Optional` and `Either` have an order where their element types do, `None` before `Some` and `Left` before `Right`. A tuple has an order where every component's type has one, and a list has an order where its element type has one. Both compare component by component from the left, and a shorter list comes before a longer list that begins with it. `Path`, `Bytes`, `Map` and `Set` have none. A type a program declares gets one by `derives compare` on its declaration (§7.3), or by declaring `compare` in its module.
 
 `compare(a, b)` is the function form of `<`, and answers the `Ordering` itself. A type's *members* are the functions declared under its name in its own module, so a function named `Rank.compare` is a member of the type `Rank` (§7.2). A program declares a `compare` member for an order that `derives compare` does not give. Here `Rank` orders its numbers in reverse, so rank 1 is the highest:
 
@@ -442,7 +442,7 @@ rank 1 is the higher
 
 In the body, `compare` compares the two `Int`s by `Int`'s order, with the right one first. `compare` and `>` choose by the type of their operands. A program reaches `Rank.compare` through `compare` and `>`: no expression may name the member itself.
 
-A set in the order of its elements' `compare` is `OrderedSet`, and a map with its keys in order is `OrderedMap`. §7.3 writes code once over both kinds of set. `Set` is the prelude's type, so a program writes the `Set` type of the module `OrderedSet` with the module's name: `OrderedSet.Set`.
+A set that keeps its elements in the order of their `compare` is `OrderedSet`, and a map that keeps its keys in order is `OrderedMap`. §7.3 writes code once over both kinds of set. `Set` is the prelude's type, so a program writes the `Set` type of the module `OrderedSet` with the module's name: `OrderedSet.Set`.
 
 ### 2.6 Patterns and irrefutability
 
@@ -483,7 +483,7 @@ fn step(move : Move) : Int =
     }
 ```
 
-The same works in `receive`, the `match` over a process's messages (§4.1). `Some(x) or None -> x` is a type error, since `None` binds no `x`.
+Patterns joined by `or` work the same in `receive`, the `match` over a process's messages (§4.1). `Some(x) or None -> x` is a type error, since `None` binds no `x`.
 
 `as` binds the whole value beside its parts: `Some(x) as present` binds `x` to the payload and `present` to the whole `Optional`. A pattern may stand in parentheses, which is how `as` names a list's first element: `(Some(x) as first) :: rest`.
 
@@ -551,7 +551,7 @@ fn positiveInt(text : String) : Either(String, Int) = {
 - `positiveInt("oops")` → `Left("not an integer")`: `String.toInt` returned `None`, which `Either.fromOptional` turned into a `Left`, and the chain stopped.
 - `positiveInt("0")` → `Left("not positive")`: the parse succeeded, and the `if` refused the value.
 
-At the prompt, the inputs that follow stand for the rest of the block. `let p <- e` binds what is inside a `Some` or a `Right`. A `None` or a `Left` is shown and kept as `it`, like the value of an expression, and no name of the pattern is bound:
+At the prompt, the inputs that follow a `let p <- e` stand for the rest of its block. `let p <- e` binds what is inside a `Some` or a `Right`. A `None` or a `Left` is shown and kept as `it`, like the value of an expression, and no name of the pattern is bound:
 
 ```console
 $ ern shell
@@ -562,7 +562,7 @@ n : Int
 None : Optional(Int)
 ```
 
-A block is an `Optional` chain or an `Either` chain, never both. `List.tryMap(xs, f)`, `List.tryFold(xs, acc, f)` and `List.tryForEach(xs, f)` run a step that can fail over every element of a list, and stop at the first `Left`.
+A block is an `Optional` chain or an `Either` chain, never both. `List.tryMap(xs, f)`, `List.tryFold(xs, acc, f)` and `List.tryForEach(xs, f)` run `f`, a step that can fail, on every element of a list, and stop at the first `Left`.
 
 ### 2.8 The pipe operator `|>`
 
@@ -588,13 +588,13 @@ The *prelude* holds the names every module may use without a module's name befor
 - **One verb per operation on each kind of type.** `Map.get(m, k)` and `List.get(xs, 0)`. `remove` takes the key, `Map.remove(m, k)`, and `List.removeAt(xs, 0)` removes from a list by index. `size`, `isEmpty`, `contains`, `put`, `map`, `filter`, `fold`, `forEach`, `find`, `fromList` and `toList` stand wherever they apply. Where the container has an order, as a list has, `foldLeft` stands in place of `fold`. A kind has its own verb where its operation differs: the next step of an `Optional` or an `Either` is `andThen`, and the next step of a list is `flatMap`.
 - **Subject first, callbacks last**, so the pipe works: `xs |> List.foldLeft(0, fn(acc, x) = acc + x)`.
 - **A conversion is named by the other type.** Where one type is built from the other, or the other encodes it, the module of the first type holds both directions: `String.fromList` and `String.toList`, `Bytes.toHex` and `Bytes.fromHex`. Any other conversion is a `toX` in the module of its argument: `String.toInt`, `Int.toString`.
-- **A partial operation returns `Optional`; one with a cause returns `Either`.** `List.get` and `String.toInt` return `Optional`, `Fs.read` returns `Either(Io.Error, Bytes)`. A program words an `Io.Error` with `Io.errorText`, which gives `"not found"` for `Io.NotFound`. A program may instead word the cases it cares about by a `match` over the constructors of `Io.Error`, and leave the rest to `Io.errorText`. `Io.Error` is no prelude type, so its constructors are written with the module's name, `Io.Timeout`, `Io.NotFound`, in a pattern as in an expression.
-- **A function that waits takes a timeout in milliseconds, last**, and may answer `Left(Io.Timeout)`: `Fs.read(path, 5000)`. `Io.Timeout` is an `Io.Error` whichever module answers it, `Peer.find` (§8.2) too. A wait on a file, a socket, a peer or a program the runtime started takes a timeout, since each can hang unseen. A wait with no end in view has a form without a time, which says so in its name: `Tcp.acceptForever`, `Tcp.readForever` and `Os.readForever` (§8.8, §8.9).
+- **A partial operation returns `Optional`; one with a cause returns `Either`.** `List.get` and `String.toInt` return `Optional`, `Fs.read` returns `Either(Io.Error, Bytes)`. A program turns an `Io.Error` into text with `Io.errorText`, which gives `"not found"` for `Io.NotFound`. A program may instead write its own text for the cases it cares about, by a `match` over the constructors of `Io.Error`, and leave the rest to `Io.errorText`. `Io.Error` is no prelude type, so its constructors are written with the module's name, `Io.Timeout`, `Io.NotFound`, in a pattern as in an expression.
+- **A function that waits takes a timeout in milliseconds, last**, and may answer `Left(Io.Timeout)`: `Fs.read(path, 5000)`. `Io.Timeout` is an `Io.Error` whichever module answers it, `Peer.find` (§8.2) too. A wait on a file, a socket, a peer or a program the runtime started takes a timeout, since each can hang unseen. A wait with no end in view has a form that takes no timeout and says so in its name: `Tcp.acceptForever`, `Tcp.readForever` and `Os.readForever` (§8.8, §8.9).
 
-  The functions that wait on the program's own streams take no timeout: `Io.readLine`, `Io.read`, `Io.print`, `Io.println`, `Io.write` and their standard-error forms, and those of `Terminal`. A read that fails faults the process that asked, and a stream that cannot be written ends the program (report §7.4, §12.1).
+  The functions that wait on the program's own streams take no timeout: `Io.readLine`, `Io.read`, `Io.print`, `Io.println`, `Io.write` and their standard-error forms, and the functions of `Terminal` that wait on those streams. A read that fails faults the process that asked, and a stream that cannot be written ends the program (report §7.4, §12.1).
 - **A `String` is text, not a list.** Its length and positions count what a reader sees as letters, which `String.graphemes` gives one by one; `String.toList` gives its `Char`s.
 
-The entry in Appendix E says what a type does not say: `List.sort` is stable, and `Map.toList` has no order. In the shell, `:doc List.sort` prints it. `:browse Fs` lists a module's types whole and its functions with their types. `:browse` alone lists the names it takes, one to a line: the modules in scope, `Prelude` and `Address`. `:doc Fs.Entry` shows the declaration of a type with its documentation and the documentation of its fields.
+A function's entry in report Appendix E says what its type does not: `List.sort` is stable, and `Map.toList` has no order. In the shell, `:doc List.sort` prints the function's documentation, which says so too. `:browse Fs` lists a module's types whole and its functions with their types. `:browse` alone lists, one to a line, the names it takes as an argument: the modules in scope, `Prelude` and `Address`. `:doc Fs.Entry` shows the declaration of a type with its documentation and the documentation of its fields.
 
 ### 2.10 A word counter, by hand
 
@@ -708,9 +708,9 @@ Without a source that fixes the type, `value + value` is a type error, and `(val
 
 - A `fn` is polymorphic.
 - A top-level `let` is polymorphic where its initializer is a value, as in `let empty = []`. A value here is a literal, a negated number literal, a name, a lambda, a tuple or a list of values, a list built with `::` from values, or a constructor applied to values.
-- A top-level `let` whose initializer is no value, such as a call or an `if`, is polymorphic where its type holds no function, foreign value, address, reply or abstract type of another module (§7.2). `let empty = fresh()` is polymorphic where `fresh` is a function of this module that answers `Stack([])`, a `Stack(a)` of a type `Stack` the module declares. `let shared = spawn(...)`, an address, is not (report §4.6).
+- A top-level `let` whose initializer is no value, such as a call or an `if`, is polymorphic where its type holds no function, foreign value, address, reply or abstract type of another module (§7.2). `let empty = fresh()` is polymorphic where the module declares the type `Stack` and `fresh` is a function of this module that answers `Stack([])`, a `Stack(a)`. `let shared = spawn(...)`, an address, is not (report §4.6).
 - A `let` in a block is polymorphic only where it binds a lambda. Any other `let` in a block has one type.
-- A lambda that a `let` binds is typed where it is bound, before the call it stands in is typed. Inside a callback, `let add = fn(n) = n + size` does not yet know the type of the callback's `size`, and `fn(n : Int)` states that type.
+- A lambda that a `let` binds is typed at its `let`, before the call that holds the `let` is typed. Inside a callback, `let add = fn(n) = n + size` does not yet know the type of the callback's `size`, and `fn(n : Int)` states that type.
 
 ```console
 $ ern shell
@@ -762,11 +762,11 @@ fn apply(f, x) =
     f(x)
 ```
 
-The inferred type is `((a) -> b receiving e, a) -> b receiving e`. The `e` is an *effect variable*: it stands for the mailbox type of the process the function runs in, or for none. Through `e`, `apply` receives what the function it is given receives, and `apply(f, x)` receives nothing when `f` receives nothing. In a printed type, the letters of the variables, `e`, `m` and `n`, are names only. Written out, it is `fn apply(f : (a) -> b receiving e, x : a) : b receiving e = f(x)`. `List.map`, `List.forEach`, and every other function of the standard library that calls a function it takes are the same.
+The inferred type is `((a) -> b receiving e, a) -> b receiving e`. The `e` is an *effect variable*: it stands for the mailbox type of the process the function runs in, or for none. Through `e`, `apply` receives what the function it is given receives, and `apply(f, x)` receives nothing when `f` receives nothing. In a printed type, the letters of the variables, `e`, `m` and `n`, are names only. With its types written out, `apply` is `fn apply(f : (a) -> b receiving e, x : a) : b receiving e = f(x)`. `List.map`, `List.forEach`, and every other function of the standard library that calls a function it takes are the same.
 
-An annotation that leaves the effect out narrows the function: a function type without `receiving` receives nothing, so `f : (a) -> b` takes only a function that receives nothing. A callback's annotation writes `receiving e`, as every callback annotation of the standard library does.
+An annotation that leaves the effect out narrows the function. A function type without `receiving` receives nothing, so a parameter `f : (a) -> b` takes only a function that receives nothing. A callback's annotation writes `receiving e`, as every callback annotation of the standard library does.
 
-Where the type of a top-level `let` leaves the effect variable of a function type open, the `let` settles that variable as none. With `fn twice(f) = #(f, f)`, `let p = twice(fn(x : Int) = x)` is `#((Int) -> Int, (Int) -> Int)`. An effect variable left standing as a type argument settles as `Never` (§4.1, report §4.6).
+Where the type of a top-level `let` leaves the effect variable of a function type open, the `let` settles that variable as none. With `fn twice(f) = #(f, f)`, `let p = twice(fn(x : Int) = x)` is `#((Int) -> Int, (Int) -> Int)`. An effect variable that stays open as a type argument settles as `Never` (§4.1, report §4.6).
 
 Where a function's result is itself a function, a `receiving` written after it belongs to the result: `fn later() : () -> Unit receiving e` answers a function that receives, and `later` receives nothing. For the declared function itself to receive, its result type stands in parentheses: `fn first() : (() -> Unit) receiving e` receives, and answers a function that receives nothing. A printed type puts the parentheses the same way (report §3.4).
 
@@ -844,11 +844,11 @@ fn count(total : Int) : Unit receiving CounterMsg =
 
 `let counter = spawn(fn() = count(0))` starts a process that runs the lambda, and `counter` is its address. The lambda calls `count`, whose mailbox takes `CounterMsg`, so the address is an `Address(CounterMsg)`, and nothing but a `CounterMsg` can be sent to it. The process runs on this node, the runtime the program runs in; `Peer.spawn(name, f, ms)` starts one on another node (§8).
 
-`send(counter, Inc(5))` puts `Inc(5)` in the mailbox of the process at `counter` and returns at once, without waiting for it to be received. A send to a process on another node waits only while more than 1 MB is queued for that node, the send's own message counted (§8.2). `self()` is the address of the process that calls it, so a parent that gives its own address to a child takes the address before the spawn: `let me = self(); spawn(fn() = child(me))`.
+`send(counter, Inc(5))` puts `Inc(5)` in the mailbox of the process at `counter` and returns at once, without waiting for it to be received. A send to a process on another node waits only once 1 MB is queued for that node, its own message included (§8.2). `self()` is the address of the process that calls it, so a parent that gives its own address to a child takes the address before the spawn: `let me = self(); spawn(fn() = child(me))`.
 
-A `Reply(Int)` is where an answer goes. The process that asks gets one from `Address.call`, which puts it in the request and waits for the answer (§4.5), and the process that receives the request answers it with `answer(reply, total)`.
+A `Reply(Int)` is where an answer goes. The process that asks gets a reply from `Address.call`, which puts the reply in the request and waits for the answer (§4.5). The process that receives the request answers it with `answer(reply, total)`.
 
-**What receives.** A function whose type has `receiving M` involves the mailbox of the process it runs in, a mailbox of type `M`. It does one of four things. It takes a message in a `receive`. It answers the process's own address, an `Address(M)`, as `self` does. It asks for a message to be delivered into the mailbox, as `monitor` does. Or it calls a function that does one of these (report §6.1). The exception is a function that calls `self` and keeps the address to itself, which receives nothing where all three of these hold (report §3.9):
+**What receives.** A function whose type has `receiving M` involves the mailbox of the process it runs in, a mailbox of type `M`. It does one of four things. It takes a message in a `receive`. It answers the process's own address, an `Address(M)`, as `self` does. It asks for a message to be delivered into the mailbox, as `monitor` does. Or it calls a function that does one of these (report §6.1). A function that calls `self` and keeps the address to itself is the exception: it receives nothing where all three of the following hold (report §3.9):
 
 - Nothing fixes the address's message type.
 - No parameter of the function holds the address.
@@ -860,7 +860,7 @@ A `receive` moved into a helper therefore changes the type of each function that
 
 An effect variable that also appears inside `Address`, as in `self : () -> Address(m) receiving m`, stands for a mailbox type only, since an address needs one. The `Address(m)` shows that `m` is never none, and a printed type puts no other mark on `m`.
 
-**A process that receives nothing.** A process with no `receive` has nothing in it that says what its mailbox takes. `spawn`'s type ties its function to the address it returns: the function is a `() -> Unit receiving n`, and the address an `Address(n)`. A function that receives nothing fits wherever one with a mailbox type is expected, so it is spawned as any other. The definition that the spawn is written in fixes `n`:
+**A process that receives nothing.** A process with no `receive` has nothing in it that says what its mailbox takes. The type of `spawn` ties the function it runs to the address it returns: the function is a `() -> Unit receiving n`, and the address an `Address(n)`. A function that receives nothing fits wherever one with a mailbox type is expected, so it is spawned as any other. The definition that the spawn is written in fixes `n`:
 
 - The first `send` to the address fixes it: in `{ let worker = spawn(fn() = Unit); send(worker, 5); worker }`, `worker` is an `Address(Int)`.
 - A call of the definition fixes `n` where `n` stands in a parameter's type: `fn start(f) = spawn(f)` is an `(() -> Unit receiving n) -> Address(n)`, and `start(fn() = count(0))` an `Address(CounterMsg)`.
@@ -911,13 +911,13 @@ count is 8
 
 The count is 8 because messages from one sender arrive in the order sent: both `Inc`s come before the `Get`. Were the counter too slow, `main` would print `counter did not answer`.
 
-When `main` returns, or its process ends in any other way, the program ends. Every process on the node ends with the reason `ProgramEnd`, one of the reasons a `Down` carries (§5.2) and not a fault. Output still on its way is written before the program ends. A termination signal from outside ends a program the same way. So does a hangup signal, for a program run without `--config-dir`. A node started with `--config-dir` takes a hangup as a reload (§9.2). The terminal's interrupt ends a program at once, and output still on its way may be lost; a program that reads the terminal's keys is given the interrupt as a key instead (report §8.6, §12.1).
+When `main` returns, or its process ends in any other way, the program ends. Every process on the node ends with the reason `ProgramEnd`, one of the reasons a `Down` carries (§5.2) and not a fault. Output still on its way is written before the program ends. A termination signal from outside ends a program the same way. So does a hangup signal, for a program run without `--config-dir`. A node started with `--config-dir` takes a hangup as a reload (§9.2). The terminal's interrupt ends a program at once, and output still on its way may be lost. A program that reads the terminal's keys is given the interrupt as a key instead (report §8.6, §12.1).
 
 ### 4.3 A reply
 
 A `Reply` in a message type says that whoever sends the message waits for an answer, and for what: a `Get(Reply(Int))` is answered with an `Int`. `answer(reply, v)` is the one operation on a reply: it sends `v` to the caller waiting on it, by a way private to the call and never through the caller's typed mailbox. A second answer to a reply is dropped, and so is an answer that comes after the caller stopped waiting (report §6.6).
 
-A reply is a value. A server that cannot answer yet keeps the reply until it can, like any other value: in a parameter of its loop, in a list, a map or a message, or captured by a lambda. The queue of §4.5 keeps its waiting callers' replies in a list.
+A reply is a value. A server that cannot answer yet keeps the reply until it can. It keeps the reply as it keeps any other value: in a parameter of its loop, in a list, a map or a message, or captured by a lambda. The queue of §4.5 keeps the replies of its waiting callers in a list.
 
 ### 4.4 Selective receive and `after`
 
@@ -933,15 +933,15 @@ fn waitForData() : Optional(Int) receiving Inbox =
     }
 ```
 
-`after 1000` gives up after 1000 milliseconds with no matching message, and `after 0` looks without waiting; the time is an `Int` expression. Without `after`, the process waits for as long as it takes. The `after` clause comes last, after every pattern clause.
+`after 1000` gives up after 1000 milliseconds with no matching message. `after 0` looks without waiting. The time is an `Int` expression. Without `after`, the process waits for as long as it takes. The `after` clause comes last, after every pattern clause.
 
 If a `Woke` is already in the mailbox, `waitForData` leaves it there and waits for a `Data`; a later `receive` can take the `Woke`.
 
 A guard in `receive` is narrower than one in `match`, since it chooses a message before taking it. It compares and tests only what is already at hand: the variables in scope, a field of one, `s.at`, a top-level `let`, literals and nullary constructors. It joins these with `!`, `&&` and `||`, and calls nothing (report §6.3). For more, receive the message and `match` it. A `match` after the `receive` makes a different program: the message is already out of the mailbox, where a guard that does not hold would have left it for a later `receive`.
 
-**A timed wait.** A `receive` has a pattern clause and always receives. One with an `after` clause alone is refused, and the error names `Clock.sleep` (report §6.3). A function receiving `Never` writes no `receive` (report §6.8). A wait for a time alone is `Clock.sleep(ms)`, which takes no message. Where nothing else in a function that sleeps fixes a mailbox type, the function receives nothing. Any function can call it, and so can an initializer.
+**A timed wait.** A `receive` has a pattern clause and always receives. One with an `after` clause alone is refused, and the error names `Clock.sleep` (report §6.3). A function receiving `Never` writes no `receive` (report §6.8). A wait for a time alone is `Clock.sleep(ms)`, which takes no message. Where nothing else in a function that sleeps fixes a mailbox type, the function receives nothing. Any function can call `Clock.sleep`, and so can an initializer.
 
-**A receive that takes anything.** A `receive` whose pattern is a wildcard, or a variable whose type nothing else fixes, takes a message of whatever type the mailbox holds. The function that holds such a `receive` receives at its caller's mailbox type, and its effect variable is *process-only*: a mailbox type, never none. A printed type marks such a variable `+`, `receiving e+`, where no `Address` in the type shows it already (report §3.9). Written out, such a function carries `receiving e`, and so does every function that calls it:
+**A receive that takes anything.** A `receive` whose pattern is a wildcard, or a variable whose type nothing else fixes, takes a message of whatever type the mailbox holds. The function that holds such a `receive` receives at its caller's mailbox type, and its effect variable is *process-only*: a mailbox type, never none. A printed type marks such a variable with `+`, as in `receiving e+`, unless an `Address` in the type already shows that the variable is process-only (report §3.9). Written out, such a function carries `receiving e`, and so does every function that calls it:
 
 ```ernest
 fn skip() : Unit receiving e =
@@ -970,7 +970,7 @@ Address.call : (Address(m), (Reply(a)) -> m, Int) -> Optional(a)
 
 The call returns `Some(v)` for an answer and `None` for none. `None` does not cancel the work: the callee may still be computing, so a request that changes state and is sent again may change it twice. A late answer never reaches the caller's mailbox, so `Address.call` works whatever that mailbox's type is (report §6.6).
 
-`Address.callForever` waits without a deadline and returns the answer itself. When the callee, the process called, ends or restarts before it answers, either call ends at once: `Address.call` returns `None`, and `Address.callForever` faults its caller. A callee that faulted passes its cause, the text that says what went wrong, to the caller unchanged (§6.3). Otherwise the caller's cause says how the callee ended:
+`Address.callForever` waits without a deadline and returns the answer itself. When the callee, the process called, ends or restarts before it answers, either call ends at once: `Address.call` returns `None`, and `Address.callForever` faults its caller. A callee that faulted passes its cause, the text that says what went wrong, to the caller unchanged (§6.3). Otherwise the cause of the caller's fault says how the callee ended:
 
 - it was killed;
 - it returned without answering;
@@ -1153,11 +1153,11 @@ However slow the consumer, no more than ten items wait in its mailbox. Where not
 
 **Fan-out.** A process that sends each message to many receivers, as a chat room sends each line to its members, is not paced by any of them. A call to each would pace it by the slowest, and one receiver that stalls would then hold up all the others. So each receiver gets a window of its own. The sender keeps the credit each receiver has left, and sends only to one that has some; each receiver grants more as it takes what it was sent.
 
-A receiver that writes each message on to a socket grants once its write has returned. A write given behind earlier bytes, after which the host holds 8192 bytes or more, returns once the host holds 4096 or fewer. When the kernel's buffer for sending is full, the write waits for the far end to read (§8.8), so a client that stops reading stops the grants. A receiver whose credit stays at nothing has stalled, and the sender skips it or drops it, as its protocol says. Either way, no more than its window waits in its mailbox. `Process.status` shows such a queue building too. A program paces its messages with its own protocol.
+A receiver that writes each message on to a socket grants once its write has returned. Where a write, given behind earlier bytes, leaves the host holding 8192 bytes or more, the write returns once the host holds 4096 or fewer. When the kernel's buffer for sending is full, the write waits for the far end to read (§8.8), so a client that stops reading stops the grants. A receiver whose credit stays at nothing has stalled, and the sender skips it or drops it, as its protocol says. Either way, no more than the window of the stalled receiver waits in its mailbox. `Process.status` shows such a queue building too. A program paces its messages with its own protocol.
 
 ### 4.6 Explicit code replacement
 
-A process can change its code while it runs, keeping its address and its state. The new code arrives as a function value, in a message that the process's type provides for. Here the function is compiled into the program. In the shell it comes from a changed module that `:reload` compiled again (§9.3). On a peer, a node the program's configuration lists, the function comes from a spawn on that peer: a function value does not cross in a message, but a spawn carries its code (§8.1).
+A process can change its code while it runs, keeping its address and its state. The new code arrives as a function value, in a message that the process's type provides for. Here the function is compiled into the program. In the shell it comes from a changed module that `:reload` compiled again (§9.3). On a peer, a node the program's configuration lists, the function comes from a spawn on that peer. A function value does not cross in a message, but a spawn carries its code (§8.1).
 
 The counter of §4.2 gains an `Upgrade` constructor. The program is three parts of one file, `counter.ern`, which replaces the one of §4.2:
 
@@ -1338,13 +1338,13 @@ fn pong() : Unit receiving PongMsg =
 
 `ping` calls and sends but receives nothing, so its type names no mailbox (§3.4).
 
-`main` starts pong with `spawnMonitored`, which §5.2 explains, so that a `PongDone` arrives when pong ends. `main` waits for that `PongDone`. Had `main` returned at once, the program would have ended before the two had played, since returning from `main` ends every process (§4.2).
+`main` starts pong with `spawnMonitored`, which §5.2 explains, so that a `PongDone` arrives when pong ends. `main` waits for that `PongDone`. Had `main` returned at once, the program would have ended before ping and pong had played, since returning from `main` ends every process (§4.2).
 
-The output is `ping 3`, `pong 3`, `ping 2`, and so on, alternating. Messages from one sender arrive in the order sent, so ping's requests reach pong in order. Between two senders there is no order, so a program that needs one sends both from one process. Because `Io.println` returns once standard output has taken the line (report §12.1), and ping prints before it calls pong and pong before it answers, each line is written before the next can be. Where nothing orders the writes of two processes, as with two workers printing as they go, the writes interleave in an order no rule fixes.
+The output is `ping 3`, `pong 3`, `ping 2`, and so on, alternating. Messages from one sender arrive in the order sent, so ping's requests reach pong in order. Messages from two senders have no order between them, so a program that needs an order sends both messages from one process. Ping prints before it calls pong, and pong prints before it answers. `Io.println` returns once standard output has taken the line (report §12.1), so each line is written before the next can be. Where nothing orders the writes of two processes, as with two workers printing as they go, the writes interleave in an order no rule fixes.
 
 ### 5.2 `monitor` and `Down`
 
-An address is the permission to send to a process. A `Process` is its identity. `Process.fromAddress(a)` gives it for an address `a`, a `Down` carries it, `Process.live()` lists them, and `monitor`, `kill`, `Process.status` and `Tcp.give` (§8.8) take one (report §6.5).
+An address is the permission to send to a process. A `Process` is the identity of a process. `Process.fromAddress(a)` gives the `Process` of an address `a`, a `Down` carries one, `Process.live()` lists them, and `monitor`, `kill`, `Process.status` and `Tcp.give` (§8.8) take one (report §6.5).
 
 A monitor tells a process when another ends:
 
@@ -1367,9 +1367,9 @@ type Reason = Returned | Killed | ProgramEnd | Fault(String) | Unknown | Unreach
 
 `monitor(child, wrap)` puts `wrap(d)` in the watcher's mailbox when the process `child` dies. If `child` is dead already, `wrap(d)` arrives at once, with the reason `Unknown`, since the runtime keeps nothing of a process that has ended. `child` is a `Process`: watching a process needs no permission to send to it, so a server watches the clients it holds no address to. A process a program starts is watched from its start with `spawnMonitored(f, wrap)`, `spawn` and `monitor` in one step, so that the process cannot end before it is watched. `monitorRestarts(child, wrap)` watches as `monitor` does and is told of each restart in place too, with the reason `Restarted` (§6.5).
 
-`demonitor(child)` ends every watch the caller holds on `child`; a `Down` already in its mailbox stays, and none comes after (report §6.9). A watcher that watches `child` again gives each watch a wrap that carries what the watch is for, `fn(d) = Watched(round, d)`. A guard on that value in the watcher's `receive` tells a `Down` of the old watch from a `Down` of the new one.
+`demonitor(child)` ends every watch the caller holds on `child`. A `Down` already in the caller's mailbox stays there, and no `Down` comes after (report §6.9). A watcher that watches `child` again gives each watch a wrap that carries what the watch is for, `fn(d) = Watched(round, d)`. A guard on `round` in the watcher's `receive` tells a `Down` of the old watch from a `Down` of the new one.
 
-`wrap` is the monitor's *wrap*, the function that makes the watcher's message from the runtime's `Down`: in ping-pong, `PongDone` is a constructor of `MainMsg` that carries one. A `Down` says the process ended, not that it succeeded. Its `process` says which, its `reason` says how, and its `site` says where it was spawned, the top-level declaration and the line of the spawn, `Counter.main:19`.
+`wrap` is the *wrap* of the monitor: the function that makes the watcher's message from the `Down` the runtime sends. In ping-pong, `PongDone` is a constructor of `MainMsg` that carries a `Down`. A `Down` says the process ended, not that it succeeded. Its `process` says which, its `reason` says how, and its `site` says where it was spawned, the top-level declaration and the line of the spawn, `Counter.main:19`.
 
 A process that monitors a worker while waiting for its result gets two messages, the result and the death. A `Down` comes from the runtime and not from the process that ended, so it has no order with that process's own messages (report §6.9). Whichever comes second is still in the mailbox when the next worker is monitored.
 
@@ -1406,9 +1406,9 @@ job 1: 1
 job 2: 4
 ```
 
-`report` receives nothing: the answer reaches it as a call's answer does (§4.5), and it waits as long as a direct call of `work` would. A fault in `work` ends the worker and not `report`, and `ern run` reports it under the line where `Process.run` is written, as it reports a spawned process's fault (report Appendix E.21). `monitor` and `spawnMonitored` stay for a process that lives on beside its watcher, a process whose end is news and not an answer.
+`report` receives nothing: the answer reaches it as a call's answer does (§4.5), and it waits as long as a direct call of `work` would. A fault in `work` ends the worker and not `report`. `ern run` reports the fault under the line where `Process.run` is written, as it reports the fault of a spawned process (report Appendix E.21). `monitor` and `spawnMonitored` are still the way to watch a process that lives on beside its watcher, a process whose end is news and not an answer.
 
-`Process.live()` lists the live processes. `Process.status(process)` tells where the process was spawned, how many messages wait for it, and the bytes it holds. The status also tells whether the process runs, waits in a `receive` or calls, and if it calls, on whom and since when. `Process.subscribeFaults(wrap)` sends the subscriber every fault as it happens (report Appendix E.21). They are for seeing what runs; a program is still written with the addresses it was given.
+`Process.live()` lists the live processes. `Process.status(process)` tells where the process was spawned, how many messages wait for it, and the bytes it holds. The status also tells whether the process runs, waits in a `receive` or calls, and if it calls, on whom and since when. `Process.subscribeFaults(wrap)` sends the subscriber every fault as it happens (report Appendix E.21). `Process.live`, `Process.status` and `Process.subscribeFaults` are for seeing what runs; a program is still written with the addresses it was given.
 
 ### 5.3 `kill`
 
@@ -1427,17 +1427,17 @@ kill : (Process) -> Unit
 
 When every process waits in a `receive` or a `callForever` that nothing can ever satisfy, the entry process faults with `deadlock`, and the program ends (report §8.6). A process waiting for a timer, a key, a socket, a file, a program it started or a foreign process's answer is waiting for something that can come, so an idle server is not deadlocked. A process stuck while another can still run or deliver is not found to be deadlocked. Two workers waiting on each other in a server with its listener open go on waiting, as they would on Erlang. `:processes` in the shell shows such a stuck part. The listing names the callee of each call and how long the call has waited, and writes a line for each cycle of calls with no time limit (report §11.2).
 
-The *host* is the Erlang runtime Ernest runs on and the operating system under it. Foreign code can arrange a delivery after its call has returned, from a timer of the host's or from a host process it started that no monitor watches. The runtime does not see that delivery coming. So where a program waits for such a delivery alone, `ern run` and `ern test` fault it with `deadlock` (§8.5).
+The *host* is the Erlang runtime Ernest runs on and the operating system under it. Foreign code can arrange a delivery that comes after its call has returned, from a timer of the host or from a host process that the code started and no monitor watches. The runtime does not see that delivery coming. So where a program waits for such a delivery alone, `ern run` and `ern test` fault it with `deadlock` (§8.5).
 
 The fault carries the trace of the entry process. A frame of a process waiting in a `receive` names the `receive`'s line (report Appendix E.21).
 
-Beneath the trace, the fault's report lists the other processes left waiting, a line for each group with one spawn site, one frame they wait in and one callee. Each line also gives the count of its group. For a process waiting in a call, the line names the callee's spawn site after `on`. A process waiting in a `receive` has no callee. [`examples/lease_broker.ern`](../examples/lease_broker.ern) run with the argument `deadlock` writes this line for its three clients, which call the broker: `3 processes of LeaseBroker.started:367 wait in LeaseBroker.holding:385 on LeaseBroker.broker:169` (report §12.4).
+Beneath the trace, the fault's report lists the other processes left waiting, one line for each group. The processes of a group have one spawn site, one frame they wait in and one callee. Each line also gives the count of its group. For a process waiting in a call, the line names the callee's spawn site after `on`. A process waiting in a `receive` has no callee. [`examples/lease_broker.ern`](../examples/lease_broker.ern) run with the argument `deadlock` writes this line for its three clients, which call the broker: `3 processes of LeaseBroker.started:367 wait in LeaseBroker.holding:385 on LeaseBroker.broker:169` (report §12.4).
 
-A node started with `--config-dir` detects no deadlock: it goes on waiting where every process waits. Only such a node can wait on a process of another node, and that wait is never found to be a deadlock (report §8.6). Nor does a shell detect one while it holds the terminal. There `C-c` ends an input left waiting. A line then names where the input waited, its frame and, in a call, the callee's spawn site after `on`, as the line of waiting processes above does: `Killed, waiting in Stuck.ask:12 on Stuck.start:9` (§9.3).
+A node started with `--config-dir` detects no deadlock: it goes on waiting where every process waits. Only such a node can wait on a process of another node, and that wait is never found to be a deadlock (report §8.6). Nor does a shell detect one while it holds the terminal. There `C-c` ends an input left waiting. A line then names where the input waited, as the line of waiting processes above does: its frame and, in a call, the callee's spawn site after `on`. Such a line reads `Killed, waiting in Stuck.ask:12 on Stuck.start:9` (§9.3).
 
 ### 5.5 A process's addresses
 
-A process has one mailbox, and its mailbox has one type, but the process may be reached through many addresses, each of the type that address accepts. `self()` is one: in a process whose mailbox is `GameMsg`, an `Address(GameMsg)`. `adapted` makes others:
+A process has one mailbox, and that mailbox has one type. The process may still be reached through many addresses, each typed by what it accepts. `self()` is one: in a process whose mailbox is `GameMsg`, an `Address(GameMsg)`. `adapted` makes others:
 
 ```console
 $ ern shell
@@ -1510,7 +1510,7 @@ $ ern run hourly.erc
 this hour: Some(5)
 ```
 
-`counter` is an `Address(CounterMsg)`, so `send(counter, Ticked(0))` is refused, as the send of a `String` is in §0. The loop takes each request inside `Request`. `Clock.alarm` puts the tick in the counter's own mailbox. A service offered to other nodes may have the same two types, as the store in §8.2, under *The program's end*, does.
+`counter` is an `Address(CounterMsg)`, so `send(counter, Ticked(0))` is refused, as the send of a `String` is in §0. The loop takes each request inside `Request`. `Clock.alarm` puts the tick in the counter's own mailbox. A service offered to other nodes may have the same two types, as the store does in §8.2, under *The program's end*.
 
 **One process behind them all.** Addresses have no equality, since an adapted address holds a function. The process behind an address has equality: `Process.fromAddress(a)` is the same `Process` through every adapted address. A `Process` can key a `Map` or be kept in a `Set`, and nothing can be sent to it.
 
@@ -1523,7 +1523,7 @@ fn oneProcess(me : Address(CountMsg)) : Bool =
 
 `oneProcess(self())` is `true`, and `adapted(me, Counted) == adapted(me, Counted)` does not compile.
 
-**Addresses travel.** An address is a value: it goes in a message, a field or a list, as `Link(me)` does in [`examples/file_sync.ern`](../examples/file_sync.ern). An adapted address goes to another node too: its function is applied on the node that made the address, and an address held elsewhere keeps nothing alive where it was made (§8.2).
+**Addresses travel.** An address is a value: it goes in a message, a field or a list, as `Link(me)` does in [`examples/file_sync.ern`](../examples/file_sync.ern). An adapted address goes to another node too. Its function is applied on the node that made the address, and an address held elsewhere keeps nothing alive on that node (§8.2).
 
 **Where the function runs.** The function is applied on the node that made the adapted address. A `send` from that node applies the function in the sender and returns once the function has returned. Where the message comes from another node, the function is applied as the message arrives (report §6.5). The sender's messages keep their order through it. A wrap has no sender to run in, so the runtime applies it as it delivers the message. For an adapted address and a wrap alike, a fault in the function faults the process the message is for, not the sender, so keep the function to shaping the value:
 
@@ -1539,14 +1539,14 @@ A `0` sent to `halves(t)` faults the process `t` names, with `division by zero`,
 In the function, `self()`, `Process.current()` and `monitor` belong to one process, which also owns what the function opens (report §6.5):
 
 - the sender, where the `send` applies the function;
-- the target, where the function is applied as the message arrives and the target is on the node that made the address, as in a wrap they belong to the recipient;
+- the target, where the function is applied as the message arrives and the target is on the node that made the address, just as they belong to the recipient in a wrap;
 - the process the runtime keeps for the address, where the function is applied as the message arrives and the target is on another node.
 
-**Whatever arrives later is delivered so too.** Wherever something arrives later, the function that asks for it takes a wrap, which makes the caller's message from what arrives (report Appendix E.0, shape rule 8). `monitor(child, wrap)` is one. `Clock.alarm(ms, wrap)` puts `wrap(time)` in the caller's mailbox after `ms` milliseconds, `time` the moment it fired. `Terminal.subscribe(wrap)` puts every key pressed and every resize in it. `Process.subscribeFaults(wrap)` takes one too.
+**Whatever arrives later is delivered through a wrap too.** Wherever something arrives later, the function that asks for it takes a wrap, which makes the caller's message from what arrives (report Appendix E.0, shape rule 8). `monitor(child, wrap)` is one. `Clock.alarm(ms, wrap)` puts `wrap(time)` in the caller's mailbox after `ms` milliseconds, `time` the moment it fired. `Terminal.subscribe(wrap)` puts every key pressed and every resize in the caller's mailbox. `Process.subscribeFaults(wrap)` takes one too.
 
-A constructor with one positional field is a function value, so `Clock.alarm(100, Ticked)` delivers `Ticked(time)`. A message that needs no value is made by a lambda that ignores it, `Clock.alarm(100, fn(_) = Refresh)` for a constructor `Refresh` without fields. The wrap, which makes the message, receives nothing; the function that takes the wrap asks for a delivery into the caller's mailbox, and its type says so, `receiving m` (§4.1).
+A constructor with one positional field is a function value, so `Clock.alarm(100, Ticked)` delivers `Ticked(time)`. A message that needs no value is made by a lambda that ignores its argument, `Clock.alarm(100, fn(_) = Refresh)` for a constructor `Refresh` without fields. The wrap, which makes the message, receives nothing. The function that takes the wrap asks for a delivery into the caller's mailbox, and its type says so: `receiving m` (§4.1).
 
-`Clock.alarm` fires once. A periodic tick is scheduled again after each tick is handled, and only then: a loop that scheduled one on every message would add a timer per key pressed. Two functions keep scheduling the tick apart from taking the keys:
+`Clock.alarm` fires once. A periodic tick is scheduled again after each tick is handled, and only then: a loop that scheduled one on every message would add a timer per key pressed. Two functions separate scheduling the tick from taking the keys:
 
 ```ernest
 type GameMsg = Ticked(Int) | Typed(Char)
@@ -1568,13 +1568,13 @@ fn waitForTick(state : World) : Unit receiving GameMsg =
     }
 ```
 
-`game` schedules one alarm and hands over to `waitForTick`, which takes the keys typed without touching the alarm; only a `Ticked` returns to `game`, which schedules the next. `Clock.alarm` answers the alarm it set, a `Clock.Alarm`, which `Clock.cancel` ends. `game` never cancels an alarm, so it drops the answer with `let _` (report Appendix E.15). `step` reads the world's field by selecting it, `world.score`.
+`game` schedules one alarm and hands over to `waitForTick`, which takes the keys typed without touching the alarm. Only a `Ticked` returns to `game`, which schedules the next alarm. `Clock.alarm` answers the alarm it set, a `Clock.Alarm`, which `Clock.cancel` ends. `game` never cancels an alarm, so it drops the answer with `let _` (report Appendix E.15). `step` reads the world's field by selecting it, `world.score`.
 
 `Clock.cancel(alarm)` ends an alarm that has neither fired nor ended, and answers `true`; it leaves any other alarm alone, and answers `false`. A fired alarm's message is on its way or in the mailbox, and no cancel takes it back. So a deadline for a piece of work carries the work's id, `let alarm = Clock.alarm(5000, fn(_) = Expired(job))`. The loop cancels the alarm when the work ends, and still matches every `Expired`: it acts on one whose job is still open and drops the rest. A message that no `receive` takes stays in the mailbox until the process ends or restarts.
 
 A time is the milliseconds since the epoch, which `Clock.now()` answers, and elapsed time is measured by `Clock.monotonic()`, a reading that never goes back (report Appendix E.15). A program that wants a fresh seed takes the time, `Random.seed(Clock.now())`.
 
-**What does not deliver.** `Io.readLine`, `Os.read` (§8.9) and `Tcp.read` (§8.8) put nothing in the reader's mailbox. Each is a call, answered to the process that made it, which waits for the answer. Two processes that read one socket each get the part of the input that answers their own read. A process that must go on taking messages while input may come gives the reading to a process of its own, which reads and sends what it read to an address it was given:
+**What does not deliver.** `Io.readLine`, `Os.read` (§8.9) and `Tcp.read` (§8.8) put nothing in the reader's mailbox. Each is a call, answered to the process that made it, which waits for the answer. Where two processes read one socket, each gets the part of the input that answers its own read. A process that must go on taking messages while input may come gives the reading to a process of its own, which reads and sends what it read to an address it was given:
 
 ```ernest
 type ChatMsg = Line(Optional(String)) | Said(String)
@@ -1637,7 +1637,7 @@ and 2
 cat 2
 ```
 
-`Process.runEach(texts, count)` runs `count` on each text in a process of its own, all at once. Once every worker has ended, `Process.runEach` answers what each worker ended with, in the order of the texts: the map, or how the worker ended, as `Process.run` answers it (§5.2). `main` waits in it and receives nothing. Each worker counts one text, and the map goes to `main`, not to the tally. Messages are ordered per sender only (§5.1), so an `Add` a worker sent to the tally could arrive after the `Top` that `main` sends. When `main` sends both, the `Add`s and the `Top` arrive in order. A worker that faults is reported.
+`Process.runEach(texts, count)` runs `count` on each text in a process of its own, all at once. Once every worker has ended, `Process.runEach` answers, in the order of the texts, what each worker ended with: the map, or how the worker ended, as `Process.run` answers it (§5.2). `main` waits in `Process.runEach` and receives nothing. Each worker counts one text, and the map goes to `main`, not to the tally. Messages are ordered per sender only (§5.1), so an `Add` a worker sent to the tally could arrive after the `Top` that `main` sends. When `main` sends both, the `Add`s and the `Top` arrive in order. A worker that faults is reported.
 
 ### 5.7 Exercise
 
@@ -1774,7 +1774,7 @@ the worker spawned at Faults.main:10 faulted: division by zero
 
 The first four lines are `ern run`'s own: it writes every fault to standard error as it happens, whatever the program does about it. A fault's line names the process by its spawn site, as a `Down`'s `site` does, and gives the cause.
 
-A fault in one process does not affect another, except in the cases below. A fault in the entry process ends the program, and `ern run` exits with status 1, as a fault in an initializer does. A fault in a function applied on a message's way is the fault of the process the message is for. Such functions include the function of an adapted address (§5.5) and the wrap given to `monitor`, `Clock.alarm`, `Terminal.subscribe` or `Process.subscribeFaults`. That process meets the fault at a `receive`, or when the function it runs returns (report §6.3). The loss of a peer faults no process, except a process waiting in `Address.callForever` on a process of that peer (§8.2).
+A fault in one process does not affect another, except in the cases below. A fault in the entry process ends the program, and `ern run` exits with status 1, as a fault in an initializer does. A fault in a function applied while a message is on its way is the fault of the process the message is for. Such functions include the function of an adapted address (§5.5) and the wrap given to `monitor`, `Clock.alarm`, `Terminal.subscribe` or `Process.subscribeFaults`. That process meets the fault at a `receive`, or when the function it runs returns (report §6.3). The loss of a peer faults no process, except a process waiting in `Address.callForever` on a process of that peer (§8.2).
 
 A fault in a process that a `callForever` waits on faults the caller with the same cause. After the cause, the caller's line writes `, the fault of the callee` and the callee's spawn site. A callee on another node has an empty site here, so the line names the callee's peer instead, `, on the peer foo`, as a compute's fault is named (§8.1). A `Down` of the caller carries the cause alone (report §6.6).
 
@@ -1782,7 +1782,7 @@ A process that is killed, or that ends with the program, has not faulted. A dead
 
 Beneath a fault's line `ern run` writes the fault's trace: where the fault arose, a frame a line, the innermost first. Here it is the host's division, in `average` at line 4, which `worker` called at line 7. A frame of the program is named as a spawn site is. A lambda's frame is named by the declaration the lambda is written in. The trace goes no deeper than the program's outermost frame. The runtime's own frames are left out, except where the cause names a host error, a failure of the runtime or what a foreign function raised (report Appendix E.21). A function whose last act is a call leaves no frame, since the call takes its place, as a tail call does (§4.1). So the lambda that called `worker` is not in the trace: a trace shows where the process stood, not every call that led there.
 
-A trace keeps twelve lines. The trace of a deeper stack ends with a thirteenth line that counts the frames left out, `... 6 more frames`. A run of identical lines is one line, so a function that calls itself shows one frame, whatever its depth. A frame in the Ernest code of the standard library or of a library names its line in the release's source, as `Process.run:386` does in the trace of §6.4. An installation does not hold that source, and the repository holds it at the release's tag (report Appendix E.21).
+A trace keeps twelve lines. The trace of a deeper stack ends with a thirteenth line that counts the frames left out, `... 6 more frames`. A run of identical lines is one line, so a function that calls itself shows one frame, whatever its depth. A frame in the Ernest code of the standard library or of a library names its line in the release's source, as `Process.run:391` does in the trace of §6.4. An installation does not hold that source, and the repository holds it at the release's tag (report Appendix E.21).
 
 Where standard error goes to a file or a pipe, and not to a service manager's journal (§9.5), each line begins with the time of the fault (report §11.2).
 
@@ -1820,7 +1820,7 @@ $ ern run tasks.erc
 the process of Tasks.supervise:6 faulted: division by zero
     erlang:'div'/2
     Tasks.supervise:6
-    Process.run:386
+    Process.run:391
 0: failed, division by zero
 5: 20
 all jobs done
@@ -1874,7 +1874,7 @@ None
 Some(3)
 ```
 
-`counter` is evaluated before `main` runs, like every top-level `let` (§2.2). An initializer runs in the entry process, as a body whose mailbox type is `Never`, a type with no constructor and so no value, to which nothing can be sent (§4.1). It may spawn, send, call and sleep, and a `receive` in its own body is a type error (report §4.6). So a service's `let` starts its process and waits for no message.
+`counter` is evaluated before `main` runs, like every top-level `let` (§2.2). An initializer runs in the entry process, as a body whose mailbox type is `Never`. `Never` is a type with no constructor and so no value, and nothing can be sent to a mailbox of that type (§4.1). An initializer may spawn, send, call and sleep, and a `receive` in its own body is a type error (report §4.6). So a service's `let` starts its process and waits for no message.
 
 `restarting(RestartLimit(restarts = 3, within = 5000), f)` is a function that runs `f`, and runs it again after a fault, in the same process, with the same address. The new run begins with an empty mailbox, and the restart cancels what the process asked the runtime for: an alarm, a monitor, a subscription (report §6.9). Whoever holds the address keeps it, so nothing is handed out again after a restart. What the loop held is gone: the count starts at zero again, as `Some(3)` shows.
 
@@ -1987,17 +1987,19 @@ Some(1) Some(1)
 - `OneForAll` restarts every other child, so `sales` starts from zero too.
 - `RestForOne` restarts the children spawned after the child that faulted, for services that use the children spawned before them. The order is the order of the `spawn`s, not of the joins, which the scheduler decides.
 
-**How a sibling restarts.** A sibling runs on until it next waits: in a `receive`, in `Clock.sleep`, or for the answer to a call or to a `Code.load`. The sibling restarts there, with the same address, as a fault restarts a process. A sibling that never waits is never restarted (report Appendix E.22). Its restart is not a fault, so `ern run` reports only the fault of `visits`. The child that faulted waits meanwhile, and runs again only once each sibling has restarted, so a sibling busy in a long computation keeps that child waiting. A call to that child waits, and answers `None` where the call's deadline passes before every sibling has reached a wait. The request is still served.
+**How a sibling restarts.** A sibling runs on until it next waits: in a `receive`, in `Clock.sleep`, or for the answer to a call or to a `Code.load`. The sibling restarts there, with the same address, as a fault restarts a process. A sibling that never waits is never restarted (report Appendix E.22). A sibling's restart is not a fault, so `ern run` reports only the fault of `visits`. The child that faulted waits meanwhile, and runs again only once each sibling has restarted, so a sibling busy in a long computation keeps that child waiting. A call to that child waits, and answers `None` where the call's deadline passes before every sibling has reached a wait. The request is still served.
 
 **What a caller sees.** When a sibling restarts, a call waiting on it ends: `Address.call` answers `None`, and `Address.callForever` faults with `callee was restarted` (report §6.6). So for a moment after a fault, a call to a sibling may be answered from the sibling's old state, may end, or may be answered from its new state.
 
-A call to the child that faulted, made after its fault, is answered once the whole group has restarted (report Appendix E.22). `add(visits, 1)` is such a call, and `sales` has restarted before `main` asks it. A request that reaches the child before its fault, behind the message that faults it, is lost when the restart empties the mailbox, and its call answers `None`. A restart keeps the address and loses the state, so a client that relies on a service's state after a fault takes the state as lost and asks again.
+A call to the child that faulted, made after its fault, is answered once the whole group has restarted (report Appendix E.22). `add(visits, 1)` is such a call, and `sales` has restarted before `main` asks it. A request may reach the child before its fault but behind the message that faults it. The restart empties the mailbox, so such a request is lost, and its call answers `None`. A restart keeps the address and loses the state, so a client that relies on a service's state after a fault takes the state as lost and asks again.
 
-**The limit.** The limit is the group's. When its children have faulted `restarts` times within `within` milliseconds, the next fault makes the supervisor give up: it faults, with `supervisor restart limit reached`. That child's fault is reported `faulted, restarted` as the others are, though the child runs nothing more. The next line is the supervisor's own fault, the group's verdict (report Appendix E.22). A supervisor at the root that gives up dies, and its children are killed after it. The group's bindings then name ended processes for the rest of the run, and a call to one answers `None` at once. The program goes on unless a process that monitors the supervisor acts on its end. A `main` that is to end with its group monitors `Process.fromAddress(group)` and returns at the `Down`.
+**The limit.** The limit is the group's. When its children have faulted `restarts` times within `within` milliseconds, the next fault makes the supervisor give up: it faults, with `supervisor restart limit reached`. The fault that made the supervisor give up is reported `faulted, restarted` as the others are. Yet the child that faulted runs nothing more until the group's end kills it or its supervisor is restarted in place. The next line is the supervisor's own fault, the group's verdict (report Appendix E.22).
+
+A supervisor at the root that gives up dies, and its children are killed after it. The group's bindings then name ended processes for the rest of the run, and a call to one answers `None` at once. The program goes on unless a process that monitors the supervisor acts on its end. A `main` that is to end with its group monitors `Process.fromAddress(group)` and returns at the `Down`.
 
 **A tree of groups.** A supervisor is a child like any other, `spawn(Supervisor.child(parent, Supervisor.group(...)))`, so groups form a tree. A supervisor under a parent restarts in place when it gives up, or when its parent restarts it with a sibling. It then asks each of its children to restart. Every binding keeps its address, and the parent counts the fault. A child that waits to run again is not asked, and runs again once each of the others has restarted or ended. The child whose fault made the supervisor give up is such a child. A supervisor and its children run on one node; between nodes, a process watches another with `monitor` (§8).
 
-**Stopping a group.** When a supervisor dies, because it gave up, was killed or had a defect of its own, its children are killed after it, so `kill(Process.fromAddress(group))` stops a group. The last child spawned is killed first, and each child is killed once the one before it has ended. A killed process runs nothing more, so a child that must finish its work, a file to flush, is sent a message of its own protocol first.
+**Stopping a group.** When a supervisor dies, because it gave up, was killed or had a defect of its own, its children are killed after it. `kill(Process.fromAddress(group))` therefore stops a group. The last child spawned is killed first, and each child is killed once the one before it has ended. A killed process runs nothing more, so a child that must finish its work, a file to flush, is sent a message of its own protocol first.
 
 **Who is in a group.** A child that returns or is killed leaves the group, and a child may join at any time. So one supervisor also holds the children that a running program starts, such as one per connection.
 
@@ -2076,7 +2078,7 @@ A build of one file, `ern build main.ern`, compiles that module alone, so a prog
 
 `--source-root dir` names the source root. Without that option, the source root is the directory `ern build` is given, or for a single file the working directory. No segment of a module's namespace, at any depth, may be a namespace the prelude or the standard library has, nor `Ernest`, the toolchain's own: `io.ern`, `fs/entry.ern`, `shop/io.ern`, `ernest.ern` and `ernest/shell.ern` are refused (report §4.2).
 
-The namespace of a library that ships with the toolchain, such as `Json` (report Appendix G), is not taken: a program's module of that name hides the library, which stands last on the load path. A module that hides a library is refused where the program uses another library that uses the hidden one. `ansi.ern` is refused beside a module that uses `Markdown`, since `Markdown` uses `Ansi`. A node and the shell's `:load` refuse such a module whether or not the program uses that other library. The refusal ends with what to do: `ansi.ern: Ansi hides the library Ansi, which the library Markdown uses; give ansi another name` (report §11.1).
+The namespace of a library that ships with the toolchain, such as `Json` (report Appendix G), is not reserved: a program's module of that name hides the library, which stands last on the load path. A module that hides a library is refused where the program uses another library that uses the hidden one. `ansi.ern` is refused beside a module that uses `Markdown`, since `Markdown` uses `Ansi`. A node and the shell's `:load` refuse such a module whether or not the program uses that other library. The refusal ends with what to do: `ansi.ern: Ansi hides the library Ansi, which the library Markdown uses; give ansi another name` (report §11.1).
 
 **Declarations use local names.** In `shop/order.ern`, `export fn parse(...)` declares `parse`, which the code outside reaches as `Shop.Order.parse`, and the code inside by its plain name.
 
@@ -2086,9 +2088,9 @@ A name is written in its shortest form: `Shop.Order.parse` in `shop/cart.ern` is
 
 **`export` marks the boundary.** A declaration with `export` is visible from other modules, and one without is the module's own. There is no `import` and no export list. The constructors of an exported type are exported with it; an abstract type's constructors are visible only in its own module (§7.2). An exported declaration's type, and the fields of an exported type that is not abstract, may name only exported types. A function's mailbox type is exempt, so an exported `main` may receive a private message type (report §4.2).
 
-**A module's own name hides the prelude's.** A module may declare its own `Unknown`, which then means its own throughout the module; `Prelude.Unknown` still names the prelude's.
+**A module's own name hides the prelude's.** A module may declare its own `Unknown`, and throughout the module `Unknown` then names that declaration. `Prelude.Unknown` still names the prelude's `Unknown`.
 
-**Documenting a module.** A `///` block, on lines of its own, documents the declaration on the line after it. A `///` block first in the file, with a blank line after it, documents the module. The text is CommonMark. `ern doc` renders the module as a page, and the shell's `:doc` shows one declaration's section of that page, or the head of a module, rendered for the terminal. The block above `parse` says when its `Optional` is never `None`, which the type of `parse` cannot say. A module's documentation is a section 3 manual page written for the programmer about to use the module (report Appendix E.0, shape rule 6), and [`docs/module_doc_template.md`](../docs/module_doc_template.md) shows one for an example module.
+**Documenting a module.** A `///` block, on lines of its own, documents the declaration on the line after it. A `///` block first in the file, with a blank line after it, documents the module. The text is CommonMark. `ern doc` renders the module as a page. The shell's `:doc` shows the section of that page for one declaration, or the head of a module, rendered for the terminal. The block above `parse` says when its `Optional` is never `None`, which the type of `parse` cannot say. A module's documentation is a section 3 manual page written for the programmer about to use the module (report Appendix E.0, shape rule 6), and [`docs/module_doc_template.md`](../docs/module_doc_template.md) shows one for an example module.
 
 **Testing a module.** A test is a top-level `let` of the type `Test.Case(m)`, a name and a function returning `Test.Passed` or `Test.Failed(text)` (report Appendix E.24). `Test.equal(actual, expected)` is the comparison most tests make: `Test.Passed` where the two are equal, and otherwise `Test.Failed("expected 2, got 3")`, each value as `Io.show` writes it. Several values are compared at once as a tuple, `Test.equal(#(add(1, 1), add(0, 3)), #(2, 3))`. A module with two tests and a doc example, `checks.ern` beside `main.ern`:
 
@@ -2269,7 +2271,7 @@ Some(1.5)
 [1, 2, 3]
 ```
 
-In the body, an operator resolves to the member of whatever type `a` stands for, as it would on a known type. `x > best` in `largest` is `a.compare`, and `compare(x, best)` would answer its `Ordering`. The member's name, `a.compare`, stands only in the requirement. `List.sort` declares `needs a.compare` too, and the call in `sorted` writes nothing for it: `sorted`'s own requirement supplies it.
+In the body, an operator resolves to the member of whatever type `a` stands for, as it would on a known type. `x > best` in `largest` is `a.compare`, and `compare(x, best)` would answer its `Ordering`. The member's name, `a.compare`, stands only in the requirement. `List.sort` declares `needs a.compare` too, and the call in `sorted` writes nothing for that requirement: the requirement that `sorted` itself declares supplies `a.compare`.
 
 A call writes nothing for the requirement. `largest(3, [8, 5])` is `largest` with `Int.compare`, which the compiler supplies, since the element type is known there. The compiler supplies `String.compare` to the next call. Where the element type is itself a type variable, the calling function declares the requirement too, as `largestOf` does for `largest`, and passes on the member it was given. Without the requirement the call is refused, naming what to add:
 
@@ -2326,7 +2328,7 @@ Members.Date(year = 2026, month = 10, day = 2)
 
 `Date` gets its order from its declaration. `derives compare` gives the type the member `compare`, which orders two values by constructor in declaration order and then by field from left to right. Each field is ordered by the `compare` of its type, so the dates print by year, then month, then day. A field whose type has no `compare`, a `Set`, is refused at the declaration (report §3.5).
 
-`shown` declares `needs a.show`. `show` is no member a type declares: every type can be shown. `Io.show` writes a value by its type, which a function generic in `a` does not know, so the function declares `needs a.show`. Each call supplies `show` for the type that `a` stands for there. The type tells what the value does not carry: whether a host value is a `String` or a `Bytes`, or a `Char` or an `Int`, since each pair is one host value. `"hi"` and `<<104, 105>>` are one host value, and so are `'a'` and `97` (report §12.2). `Io.show`'s own type says so, `(a) -> String needs a.show`. Under the requirement, `Io.show` writes `a` and any type built from `a`, `List(a)` as well (report §9.4, Appendix E.1).
+`shown` declares `needs a.show`. `show` is no member a type declares: every type can be shown. `Io.show` writes a value by its type, which a function generic in `a` does not know, so the function declares `needs a.show`. Each call supplies `show` for the type that `a` stands for there. The type tells what the value does not carry: whether a host value is a `String` or a `Bytes`, or a `Char` or an `Int`, since each pair is one host value. `"hi"` and `<<104, 105>>` are one host value, and so are `'a'` and `97` (report §12.2). The type of `Io.show` declares the same requirement: `(a) -> String needs a.show`. Under the requirement, `Io.show` writes `a` and any type built from `a`, `List(a)` as well (report §9.4, Appendix E.1).
 
 **A module built on a requirement.** The standard library's `OrderedSet` keeps a set's elements in the order of their type's `compare`, and each of its functions that needs the order declares `needs a.compare`. A program uses it without naming an order:
 
@@ -2419,7 +2421,7 @@ $ ern run common.erc
 
 `Operations` is an *operations record*: the record of the operations `common` uses. Each field's type is written over the record's parameters, `s` for the representation and `a` for the element. The parameter `s` keeps one call to one representation. `intersection : (s, s) -> s` takes two sets of that representation and gives a third. So `common` can pass what `fromList` made to `intersection`, and the result of `intersection` to `toList`, and cannot mix a hashed set with an ordered one.
 
-`Operations(..Set)` fills the record from the namespace `Set`: each field not given beside the namespace is the declaration in `Set` that has the field's name, at the field's type. `Operations(..OrderedSet)` fills the record from `OrderedSet`, and the compiler meets the requirement of `fromList` with `Int.compare`, since the record's type fixes `a`. A field the namespace lacks, or one of another type, is refused where the record is built (report §5.6).
+`Operations(..Set)` fills the record from the namespace `Set`. Each field not written beside `..Set` is the declaration in `Set` that has the field's name, at the field's type. `Operations(..OrderedSet)` fills the record from `OrderedSet`, and the compiler meets the requirement of `fromList` with `Int.compare`, since the record's type fixes `a`. A field the namespace lacks, or one of another type, is refused where the record is built (report §5.6).
 
 `common` is an ordinary function over the record, and `operations.fromList` a field read, which the parameter's annotation makes possible (§3.3). It is written once and called with either record, so the caller chooses the representation at each call. The standard library declares no such record. A program declares the record it needs, three fields here, and reaches what a representation has beyond the record, `OrderedSet.minimum`, through the representation's module.
 
@@ -2504,7 +2506,7 @@ A service with state needs none of the three: two processes of different represe
 
 ## 8. Cross boundaries
 
-Beyond its node's Ernest code, a program reaches peers over the network, foreign code on the same node, any host by bytes over TCP (§8.7, §8.8), and the host's own programs (§8.9).
+Beyond the Ernest code of its node, a program reaches peers over the network, foreign code on the same node, any machine by bytes over TCP (§8.7, §8.8), and the host's own programs (§8.9).
 
 Two nodes connect over TLS when the first operation needs a connection, and each accepts the other by its listed key alone. They connect only where both stand on one *floor*. A floor is one minor release of `ern`, at any patch, on one major release of OTP, the Erlang release Ernest runs on. Their builds may differ (§8.2). This chapter teaches a program's code. Report §12.5 gives what a node says on its standard error, and §9.2 gives `ern reload` and `ern stop`.
 
@@ -2533,7 +2535,7 @@ no foo: not listed
 
 With a peer named `foo` in `ernest.conf`, it prints `foo computed 25`. The two nodes here run on one machine, from a new directory with `square.ern` built in it. `square.erc` runs on the node `a`. `foo` is a *bare node*, started from its configuration directory with no program. It holds none of `square`'s code, and the compute sends it `heavy` (report §8.7). Both stand on one floor.
 
-Every running program is a *node*, and one started with `--config-dir` has *peers*, the nodes its `ernest.conf` lists (report §8.3). `ern config` makes the directory once, with `ernest.conf`, the private key and a certificate in it. `ernest.conf` holds the `listen` address `--listen` gives, and no peer or service yet. A peer has a public key, a network address and a name, which the program uses. `ern config --peer-dir` adds a peer on the same machine, reading all three from the peer's directory.
+Every running program is a *node*, and one started with `--config-dir` has *peers*, the nodes its `ernest.conf` lists (report §8.3). `ern config` makes the directory once, with `ernest.conf`, the private key and a certificate in it. `ernest.conf` holds the `listen` address `--listen` gives, and no peer or service yet. A peer has a public key, a network address and a name, and the program uses the name. `ern config --peer-dir` adds a peer on the same machine, reading all three from the peer's directory.
 
 A node started with `--config-dir` reads every module of its load path as it starts, including the modules in every directory beneath the program's root. It refuses to start where an `.erc` on its load path holds a module whose namespace differs from the one the file's path gives. Such an `.erc` was built from another source root (the deployment guide's §1.3). A build root beneath the program's root, such as §7.1's `build/`, holds `.erc` files of this kind, so the example runs from a new directory. A peer itself needs to hold only the host's part: the Erlang modules that a foreign declaration calls. Ernest definitions are sent to the peer. Each node has a configuration directory of its own, and each lists the other:
 
@@ -2586,9 +2588,11 @@ On the peer the function uses the peer's system processes, so an `Io.println` in
 
 The compiler must see what the function captures, so a compute or a spawn on a peer runs a function written where the compiler can see it. Such a function is a declaration's name, or, in the same definition, a local `fn` or a lambda written at the compute or bound by a `let`. So is `restarting` applied to one of these. A function that came as a value, a parameter or a message, is refused (report §3.11).
 
-The function runs only where every top-level binding it reaches has its value on the peer, and where the peer holds every module called by a foreign declaration the function reaches. Otherwise the compute answers `Left(Io.NotLoaded(text))`, and the peer says on its standard error what it lacked, in the words `text` holds. Whatever the function's module holds, a binding the function does not reach never keeps it from a peer (report §8.7).
+The function runs only where every top-level binding it reaches has its value on the peer, and where the peer holds every module called by a foreign declaration the function reaches. Otherwise the compute answers `Left(Io.NotLoaded(text))`, and the peer says on its standard error what it lacked, in the words `text` holds. Whatever the function's module holds, a binding the function does not reach never keeps the function from running on a peer (report §8.7).
 
-So when a spawned function needs a value from where it was written, the value is a parameter, a local it captures, or a constant. A binding whose initializer is a constant, `let limit = 10` or `let empty = Stack([])`, has its value wherever its code is (§2.2); any other binding is the node's own. The standard library's bindings, such as `Map.empty`, have their values on every node, since every node holds the library from its start. A program's own binding of one of them, `let index = Map.empty`, is the node's own, so a function spawned on a bare node names `Map.empty` itself. A computed value, `1024 * 1024`, is written as a function, `fn limit() = 1024 * 1024`, in a module meant for work spawned on peers. A `let` typed at the shell's prompt belongs to the node the session runs on, too (§9.3).
+So when a spawned function needs a value from where it was written, the value is a parameter, a local it captures, or a constant. A binding whose initializer is a constant, `let limit = 10` or `let empty = Stack([])`, has its value wherever its code is (§2.2); any other binding is the node's own. The standard library's bindings, such as `Map.empty`, have their values on every node, since every node holds the library from its start. Where a program binds one of them itself, `let index = Map.empty`, that binding is the node's own, so a function spawned on a bare node names `Map.empty` and not `index`.
+
+A computed value, `1024 * 1024`, is written as a function, `fn limit() = 1024 * 1024`, in a module meant for work spawned on peers. A `let` typed at the shell's prompt belongs to the node the session runs on, too (§9.3).
 
 A fault in `heavy` is the caller's, as if `heavy(3, 4)` had faulted here: the caller faults with its cause, unchanged. This node reports the fault once, in a line that names the peer after the cause, `, on the peer foo`. Beneath the line stands the trace that crossed with the fault, followed by the caller's frame where the compute is written. The peer writes nothing of it (report §11.2). A lambda's frame is named by the declaration it is written in (§6.3). So where a lambda written on the compute's line faults on the peer, the lambda's frame reads as the caller's frame on this node, and the two frames are one line (report Appendix E.21).
 
@@ -2668,7 +2672,7 @@ The node picks by what its peers tell it. A node that lists peers tells each con
 
 Where no peer has told a utilization the node may use, the compute answers `Left(Io.Unreachable)`. Where the node lists no peer, as a node started without `--config-dir` lists none, it answers `Left(Io.NotListed)`. At either answer, `placed.ern` runs the work, `heavy(n)`, on this node, since `compute` takes a peer's name and a node has no name for itself.
 
-`Peer.utilization(name, ms)` asks one peer how busy it is now, whereas the node's table holds what each peer said last. A telling opens no connection, so a node holds a peer's utilization only once an operation has connected the two. A program that picks a peer as soon as it starts first asks each peer, going through the names its configuration lists, `Peer.peers()` (report Appendix E.27).
+`Peer.utilization(name, ms)` asks one peer how busy it is now, whereas the node's table holds what each peer said last. A telling opens no connection, so a node holds a peer's utilization only once an operation has connected the two. A program that picks a peer as soon as it starts first asks each of the peers its configuration lists, whose names `Peer.peers()` gives (report Appendix E.27).
 
 A rule of the program's own is a function over `Peer.utilizations()`, the utilizations the node holds. Each entry gives a peer's name, its utilization and the milliseconds since that utilization came. The entries come in the configuration's order, and the list leaves out a peer not heard from. The least busy of them all:
 
@@ -2684,11 +2688,11 @@ fn heavy(n : Int) : Int =
     n * n
 ```
 
-The rule takes the utilizations as the node holds them, including one older than `Peer.computeAnywhere` would use. It names the same peer for every compute between two tellings, so a burst sent within one interval lands whole on the first peer the minimum finds. `Peer.computeAnywhere` draws two peers at random for each compute, and so spreads a burst among three peers or more. With two peers the draw takes both each time, and a burst between two tellings goes to the peer less busy at the first of the two. A rule that spreads a burst draws its peers as `Peer.computeAnywhere` does, or filters the list by the age each entry gives.
+The rule takes the utilizations as the node holds them, including one older than `Peer.computeAnywhere` would use. It names the same peer for every compute between two tellings, so a burst sent within one interval lands whole on the first peer the minimum finds. `Peer.computeAnywhere` draws two peers at random for each compute, and so spreads a burst among three peers or more. With two peers the draw takes both each time, and a burst between two tellings goes to the peer that was less busy at the first of those tellings. A rule that spreads a burst draws its peers as `Peer.computeAnywhere` does, or filters the list by the age each entry gives.
 
 Another rule is another function beside the first, and no rule is a line of `ernest.conf`. A process is placed where it is to live, by a deployment's decision, so `Peer.spawn` always names its peer.
 
-Where a program knows how busy it is better than its node measures, by a queue's depth or work it has promised, it says so with `Peer.setUtilization`. `Peer.setUtilization` takes a number at or above 0.0 on the same scale. From then on the node tells its peers that number, and gives it as the answer to a `Peer.utilization`, until the program sets another number or its run ends. A number below 0.0 faults the caller (report Appendix E.27).
+A program may know how busy it is, by the depth of a queue or by work it has promised, better than its node measures it. Such a program states how busy it is with `Peer.setUtilization`. `Peer.setUtilization` takes a number at or above 0.0 on the same scale. From then on the node tells its peers that number, and gives it as the answer to a `Peer.utilization`, until the program sets another number or its run ends. A number below 0.0 faults the caller (report Appendix E.27).
 
 **Many at once.** A compute is a call, and its caller waits for it. Work spread over the peers at once is `Process.runEach` with a compute as the work (§5.6). `Process.runEach` runs a process for each piece, all at once, and answers the outcomes in the order of the pieces, with each fault as a `Left`. `Placed.computed` is the work, so a piece that finds no peer runs here:
 
@@ -2864,7 +2868,7 @@ export fn main() : Unit receiving Ended = {
 }
 ```
 
-`store.ern` is replaced by the grown one and built again. The store runs, the desk runs, the store is stopped from the desk's terminal and started again in its own, and the desk runs again. The file `count` appears in the directory the store runs from. The desk's terminal shows the count kept:
+`store.ern` is replaced by the grown one and built again. The store runs, the desk runs, the store is stopped from the desk's terminal and started again in the store's terminal, and the desk runs again. The file `count` appears in the directory the store runs from. The desk's terminal shows the count kept:
 
 ```console
 $ ern run --config-dir desk desk.erc
@@ -2877,7 +2881,7 @@ the counter is at 10
 $ ern stop --config-dir store
 ```
 
-The store's terminal shows its two runs, the counter offering before the node listens, since a node listens only once the bindings have their values (report §8.7):
+The store's terminal shows its two runs. In each, the counter offers before the node listens, since a node listens only once the bindings have their values (report §8.7):
 
 ```console
 $ ern run --config-dir store store.erc
@@ -2904,11 +2908,11 @@ While the end waits, every process runs on, and a peer still finds and calls the
 
 With `--config-dir` or without, the runtime says on standard error whom the end waits for, naming each subscriber by its spawn site. The runtime also names each subscriber when it answers, as the store's terminal shows. Where a second termination, a second `ern stop` for a node, cuts the wait short, the runtime names the subscribers whose answers it had not taken (report §11.2).
 
-At the end the counter writes its total to `count.new` beside the kept file, renames it over `count`, answers, and ends. A rename replaces a file whole, so a reader of `count` sees the old count or the new, never a part (report Appendix E.17). Where the counter cannot keep the count, it says so with `Io.log`. `Io.log` writes a line to standard error as `Io.printlnError` does, with the time first where the job's lines carry a time.
+At the end the counter writes its total to `count.new` beside the kept file, renames it over `count`, answers, and ends. A rename replaces a file whole, so a reader of `count` sees the old count or the new, never a part (report Appendix E.17). Where the counter cannot keep the count, it says so with `Io.log`. `Io.log` writes a line to standard error as `Io.printlnError` does, with the time first where the lines of `ern` on standard error carry a time.
 
 Neither the write nor the rename waits for the disk, and a power loss may undo either. A count that must survive a power loss takes four steps: a write to a new file beside `count`, `Fs.sync` of that file, `Fs.rename` over the old, and `Fs.sync` of the directory, `Fs.sync(Path("."), 1000)`. Each sync answers once the host has written what it names to the disk (report Appendix E.17).
 
-What the program keeps is its own: the runtime holds no state and reads none back. The program writes a state of several parts in a form it chooses, such as `Json` (report Appendix G.6). Where a new build changes the shape, the program's own code reads the old one.
+What the program keeps is its own: the runtime holds no state and reads none back. The program writes a state of several parts in a form it chooses, such as `Json` (report Appendix G.6). Where a new build changes the shape of that state, the program's own code reads the old shape.
 
 No file `count` means the first start, and 0. A file that holds no number was not written by the store, so the counter faults with its cause rather than begin silently at 0.
 
@@ -3063,9 +3067,9 @@ inc 3
 total: Some(5)
 ```
 
-`countAloud` is the new loop, written beside the old. `Code.running(count)` lists the one counter, which waits in `count`'s `receive`; the call to `Get` before it makes sure the counter is there and not still starting. `next(total)` carries the total from the old loop to the new. The program orders the moves, and the runtime does not. After the move, a process still on the old loop may spawn other processes on that loop. A later `Code.running(count)` lists them, so the program makes the move again until `Code.running(count)` finds none.
+`countAloud` is the new loop, written beside the old. `Code.running(count)` lists the one counter, which waits in the `receive` of `count`. The call to `Get` before `Code.running` makes sure the counter is there and not still starting. `next(total)` carries the total from the old loop to the new. The program orders the moves, and the runtime does not. After the move, a process still on the old loop may spawn other processes on that loop. A later `Code.running(count)` lists them, so the program makes the move again until `Code.running(count)` finds none.
 
-Where the new loop's state has another type, a lambda at `next` makes the new state from the old, `Upgrade(next = fn(total) = countBoth(total, 0))`. A process keeps its mailbox type for life, so a server whose message type changes is a new process of the new build, started from the old one's state. The old process gives up its state, answering a request of its own protocol, or writes it to a file the new one reads, as the store does in *The program's end* of §8.2. The clients are then given the new process's address, or find it again as a service.
+Where the new loop's state has another type, a lambda at `next` makes the new state from the old, `Upgrade(next = fn(total) = countBoth(total, 0))`. A process keeps its mailbox type for life, so a server whose message type changes is a new process of the new build, started from the old one's state. The old process gives up its state by answering a request of its own protocol, or by writing it to a file the new process reads, as the store does in §8.2, *The program's end*. The clients are then given the new process's address, or find it again as a service.
 
 On a peer, the move is made at the peer's own prompt, from a shell attached to it (§9.2). Its inputs run on the peer. `:reload`, or `:load` for a module the peer does not hold, sends the new build's source there as text, which the peer compiles as its own. A function of the new build called at that prompt runs `Code.running` on the peer and sends each counter its `Upgrade` there, so no function value crosses in a message (§8.3). Take a counter of the first build of `examples/upgrade` on the peer `b`, which lists the operator's node `ops`. The second build's `moved` moves the counters of `b` and answers how many. The deployment guide's §6.3 shows the session: `:reload` at `b`'s prompt, and `Counter.moved()` answering `1 : Int` and then `0 : Int`.
 
@@ -3073,7 +3077,7 @@ On a peer, the move is made at the peer's own prompt, from a shell attached to i
 
 A reload starts a service binding's service a second time, beside the old (§9.3), and the old version's processes run on.
 
-`:processes` and `Process.status` list each process under the site its version gave it. A site from the build is plain, such as `Counter.main:57` for the counter that the tool of `examples/upgrade` spawns. A site from a reload carries the version's number, such as `Counter$2.main:57`. The entry process's site is the entry point's name, with no line (report §6.9). A frame of a trace carries the number of the version whose code it runs, which need not be the version that spawned its process. `:processes` and `Process.status` find the processes where `Code.running` cannot, after a new build changed the message type of the function they run. Each is ended by `kill`. It is moved by a message of its own type, as above, only where the program kept an address of that type, since a `Process` takes no message.
+`:processes` and `Process.status` list each process under the site its version gave it. A site from the build is plain, such as `Counter.main:57` for the counter that the tool of `examples/upgrade` spawns. A site from a reload carries the version's number, such as `Counter$2.main:57`. The entry process's site is the entry point's name, with no line (report §6.9). A frame of a trace carries the number of the version whose code it runs, which need not be the version that spawned its process. `:processes` and `Process.status` find the processes where `Code.running` cannot, after a new build changed the message type of the function they run. Each such process is ended by `kill`. It is moved by a message of its own type, as above, only where the program kept an address of that type, since a `Process` takes no message.
 
 A type that carries `Upgrade` holds a function, so it is bound to its node (§8.3). A process reached from another node, a service or a process spawned on a peer, is offered through an adapted address (§5.5) whose type has no `Upgrade`. Its upgrade is sent on its own node.
 
@@ -3164,7 +3168,7 @@ Each address given to foreign code costs a process that checks what foreign code
 
 A `foreign fn` declared `receiving M` may deliver into the calling process's mailbox, and is trusted to deliver values of `M` alone. One declared without `receiving` is trusted neither to receive from that mailbox nor to deliver into it. Nothing checks either promise (report §4.7).
 
-In the other direction, Erlang code that monitors an Ernest process reads its end as an Erlang exit reason. The reasons include `normal`, `{ern, fault, Cause, Trace}` for every fault, with its cause and its trace as text, `{ern, killed}` and `{ern, program_end}`. Report §12.2 lists them all.
+In the other direction, Erlang code that monitors an Ernest process reads its end as an Erlang exit reason. The reasons include `normal`, `{ern, killed}`, `{ern, program_end}` and `{ern, fault, Cause, Trace}` for every fault, with its cause and its trace as text. Report §12.2 lists them all.
 
 A value foreign code made and Ernest does not inspect has the foreign type `Foreign.Term`, which `Foreign.toInt` and the rest of Appendix E.12 read (report §3.8). `Io.show` writes a value of a foreign type as the host writes its term, `{ok,1}`.
 
@@ -3256,7 +3260,7 @@ A segment without specifiers is `int` of size 8, which is why `<<0, 1, 2>>` is t
 
 In a pattern, `size(bodySize)` may name a variable bound by an earlier segment. A `match` over bitstrings ends with a clause that takes anything, as `parseFrame` does, since the compiler does not decide whether bitstring patterns cover every `Bytes` value.
 
-A bitstring's total width is a whole number of bytes, and a value that does not fit its segment's width fails to match in a pattern and faults when it is built. Report §5.11 has the rest of the rules.
+A bitstring's total width is a whole number of bytes. A value that does not fit the width of its segment fails to match in a pattern, and faults when it is built. Report §5.11 has the rest of the rules.
 
 A `Bytes` value is read with the `Bytes` module: `Bytes.size`, `Bytes.get` for one octet, `Bytes.slice`, and `Bytes.toList` for all of them. Text crosses with `String.toUtf8` and `String.fromUtf8`. A frame is taken apart with a pattern, as `parseFrame` does, and not octet by octet with `Bytes.get`.
 
@@ -3361,7 +3365,7 @@ fn ask(host : String, port : Int, line : String) : Either(Io.Error, Bytes) = {
 }
 ```
 
-`Tcp.close` returns once the bytes written are with the kernel, or dropped. What the host still holds 5 seconds after the close, or after it last gave the kernel any bytes, is dropped, and the connection is reset. Bytes the far end sends as the socket ends reset the connection too, so a program whose far end may send reads until a read answers `Left(Io.Closed)` before it closes (report Appendix E.18). A program learns that the far end took what was written only from what the far end sends back. A process that cannot wait kills the socket, `kill(Process.fromAddress(socket))`, and the host sends the bytes it holds for the socket as it does at a `Tcp.close`, while the program runs.
+`Tcp.close` returns once the bytes written are with the kernel, or dropped. The host drops what it still holds once 5 seconds have passed since the close, or since it last gave the kernel any bytes, and resets the connection. Bytes the far end sends as the socket ends reset the connection too, so a program whose far end may send reads until a read answers `Left(Io.Closed)` before it closes (report Appendix E.18). A program learns that the far end took what was written only from what the far end sends back. A process that cannot wait kills the socket, `kill(Process.fromAddress(socket))`. The host then sends the bytes it holds for the socket as it does at a `Tcp.close`, while the program runs.
 
 `Tcp.listenTls` and `Tcp.connectTls` open a listener and a socket over TLS, and a program accepts, reads, writes, gives and closes them with the same functions. A listener takes connections of its address's family alone, so a server for IPv4 and IPv6 opens `"0.0.0.0"` and `"::"` on one port (report Appendix E.18). A program that speaks HTTP opens its connection with `Tcp` and reads and writes it with the package `http`, one of the [projects](../site/projects.md).
 
@@ -3377,7 +3381,7 @@ export fn main() : Unit =
     }
 ```
 
-`Os.command(program, arguments)` is the command of a program and its arguments alone. The command's input is empty, and the program inherits the calling program's environment and runs in the directory the calling program was started in. A command with input, another environment or another directory updates the matching field: `Os.Command(..Os.command("sh", arguments), environment = Os.Inherited([#("LANG", "C")]))` sets a variable over the inherited ones, and each variable is a pair. `String.fromUtf8Lossy` is the text the bytes of `finished.stdout` hold, a byte that is not UTF-8 shown as U+FFFD. `Os.run`'s last argument, `5000`, is how many milliseconds the program may take, after which it kills the program and answers `Left(Io.Timeout)`.
+`Os.command(program, arguments)` is the command of a program and its arguments alone. The command's input is empty, and the program inherits the calling program's environment and runs in the directory the calling program was started in. A command with input, another environment or another directory updates the matching field. `Os.Command(..Os.command("sh", arguments), environment = Os.Inherited([#("LANG", "C")]))` sets a variable over the inherited ones, and each variable is a pair. `String.fromUtf8Lossy` gives the text that the bytes of `finished.stdout` hold, and shows a byte that is not UTF-8 as U+FFFD. The last argument of `Os.run`, `5000`, is how many milliseconds the program may take. After that, `Os.run` kills the program and answers `Left(Io.Timeout)`.
 
 ```console
 $ ern run echo.erc
@@ -3405,7 +3409,7 @@ The tools are one command, `ern`, and a mode for Emacs. `ern --help` lists the j
 - `ern doc --man` renders a manual page instead. For one module it writes the page to standard output, and for a directory it writes a file for each module into the `man3` of the doc root. `ern doc --man --build-root build src` writes the page of a module `Shapes` as `build/man3/Ernest.Shapes.3ern`, and `man -M build Ernest.Shapes` shows it.
 - `ern format file.ern` lays the module out in the one layout report §11.6 states, and `ern format src` every module under `src`. Only line breaks and spaces change, and one spelling changes too: a field given its own name is written as a pun. Every comment stays where it was. `ern format --check src` names each module not laid out and changes none. `ern format - < file.ern` writes the module as `ern format` would lay it out, to standard output, and changes nothing.
 - `ern unpack` unpacks each package that the program's manifest names, from the package's archive into `lib`, once the archive's digest matches the package's entry. It reads no network (§9.6).
-- `ern install leaf-1.2.0` puts a package into the installation of Ernest from its directory, and builds it there. `ern install leaf-1.2.0.tar.gz` does the same from the package's archive. `ern uninstall leaf` takes it out, and `ern install` alone builds every installed package again (§9.6).
+- `ern install leaf-1.2.0` puts a package from its directory into the installation of Ernest, and builds it there. `ern install leaf-1.2.0.tar.gz` does the same from the package's archive. `ern uninstall leaf` takes it out, and `ern install` alone builds every installed package again (§9.6).
 
 ### 9.2 Running
 
@@ -3418,14 +3422,14 @@ The tools are one command, `ern`, and a mode for Emacs. `ern --help` lists the j
 - `--package-dir dir` names the program's root package where the program is started from another directory (§9.6).
 - `ern test module.erc` runs the module's tests, and `ern test dir` those of every module compiled under the directory. It exits with status 1 unless every case passed and no process faulted during the run, apart from the processes that §7.1 leaves out. The module's top-level bindings are evaluated first, so a service binding starts its service under `ern test` as under `ern run`.
 - `ern shell`, with or without a file, starts the shell (§1.2). A file's `main`, or the function `--main` names, runs beside it. `--source-root dir` names where `:load` finds a module's source, and `--config-dir dir` the configuration directory.
-- `ern shell --config-dir dir --attach name` attaches the shell to the peer `name` that `dir` lists. The session runs on that node, with every module of its build in scope. `:load` and `:reload` send a module's source there as text, or `:load` takes the node's own compiled form where its load path holds one. The terminal and the files stay with the shell's own node, started from `dir`, and `name` lists that node without an address. `:quit` leaves, and what the session started keeps running (§8.4). The deployment guide's §5 shows an operator's use of it.
+- `ern shell --config-dir dir --attach name` attaches the shell to the peer `name` that `dir` lists. The session runs on that node, with every module of its build in scope. `:load` and `:reload` send a module's source there as text, or `:load` takes the node's own compiled form where its load path holds one. The terminal and the files stay with the shell's own node, started from `dir`, and `name` lists that node without an address. `:quit` leaves, and what the session started keeps running (§8.4). §5 of the deployment guide shows how an operator uses an attached shell.
 - `ern config --config-dir dir` makes the configuration that a node with peers needs, in `dir` (§8). The node listens where `--listen address:port` says, and without it only dials. `--peer-dir other` names the directory of a node on this machine. `ern config --config-dir dir --peer-dir other` lists the node of `other` in the configuration of `dir` (report §11.3). `ern run --config-dir dir` runs the program as the node of `dir`.
 - `ern reload --config-dir dir` has the running node read its configuration again. Before it signals the node, it reads the directory as the node would, and refuses a configuration that the node would refuse, with status 1.
 - `ern stop --config-dir dir` has the running node end, and returns once it has (§8.2).
 
 ### 9.3 The shell
 
-§1.2 teaches inputs and the first commands, `:type`, `:doc` and `:help`. Of the others, `:browse` lists a module's exports, `:load` puts a module in scope and `:reload` brings in what changed. `:bindings` and `:forget` manage what the session has declared. `:processes` shows what runs, and `:faults` what has faulted, a line for each fault without its trace. `:set` sets the depth and the length to which values are printed, the rows that show what programs write (`:set rows`), and timing. `:output` sends what programs write to a terminal or a file, and `:keys` lists the keys the shell binds at a terminal.
+§1.2 teaches inputs and the first commands, `:type`, `:doc` and `:help`. Of the others, `:browse` lists a module's exports, `:load` puts a module in scope and `:reload` brings in what changed. `:bindings` and `:forget` manage what the session has declared. `:processes` shows what runs, and `:faults` what has faulted, a line for each fault without its trace. `:set` sets timing, the rows that show what programs write (`:set rows`), and the depth and the length to which values are printed. `:output` sends what programs write to a terminal or a file, and `:keys` lists the keys the shell binds at a terminal.
 
 An input runs in a process of its own. At a terminal `C-c` abandons the input being typed. It also ends an input that runs, and that input answers `Killed`, the reason a `Down` gives for a process ended from outside (§5.3). Where the input was waiting, `Killed` is followed by the frame it waited in and its callee, as a deadlock's line names them (§5.4). The session and its bindings are kept.
 
@@ -3441,9 +3445,9 @@ A name that is the only candidate is completed and shown under the line with its
 
 **Loading and reloading.** `:load Words` puts the module `Words` in scope. It compiles `words.ern` under the source root. Where a compiled form beside the source or on the load path was compiled from that source, it takes the form instead. It says which it did: `Words, compiled from words.ern` or `Words, from words.erc`. `ern shell words.erc` starts with the compiled module in scope as it was built, and compiles nothing. Naming a module does not load it, since loading evaluates the module's bindings, which may start processes. The shell answers a name not in scope with the `:load` that would put it there.
 
-`:reload` compiles and loads again each loaded module whose source has changed. It also compiles and loads again each loaded module that depends on an interface the change changed, or whose code references a definition the change changed. Where one of them does not compile, `:reload` loads none of them. A declaration made in the session that references what changed is compiled again too. If it no longer compiles, it leaves scope, and the reload goes on (report §11.2).
+`:reload` compiles and loads again each loaded module whose source has changed. It also compiles and loads again each loaded module that depends on a changed interface, or whose code references a changed definition. Where one of them does not compile, `:reload` loads none of them. A declaration made in the session that references what changed is compiled again too. If it no longer compiles, it leaves scope, and the reload goes on (report §11.2).
 
-`:load` and `:reload` both evaluate a module's top-level bindings, so a service the module declares starts. After a reload, a service of the new version runs beside the old one. Where the new version's process offers a service, as the counter in §8.2, *The program's end*, does, it finds the service held by the old version's process. It waits for that process to end, and then takes the service.
+`:load` and `:reload` both evaluate a module's top-level bindings, so a service the module declares starts. After a reload, a service of the new version runs beside the old one. Where the process of the new version offers a service, as the counter does in §8.2, *The program's end*, it finds the service held by the process of the old version. It waits for that process to end, and then takes the service.
 
 `kill(Process.fromAddress(old))` ends the old process, where `old` is its address, held by a binding made before the reload. The old process also ends at a request of its protocol that makes it first write what it keeps. The service moves to the new process at the old process's `Down`. A `kill` loses what the old process counted since it last wrote, so a service that must lose nothing writes at each change, or on request.
 
@@ -3549,7 +3553,7 @@ export fn main() : Unit =
     Io.println(String.join(Leaf.words("to be or not to be"), " "))
 ```
 
-An entry's `version` is the version the program is built with. Its `url` says where the archive is downloaded from, and its `sha256` is the archive's digest, written whole. Only `ern unpack` reads `url` and `sha256`. It refuses an entry it must unpack that has no `sha256`, and where the archive stands in `lib` the refusal gives its digest.
+An entry's `version` is the version the program is built with. Its `url` says where the archive is downloaded from, and its `sha256` is the archive's digest, written whole. Only `ern unpack` reads `url` and `sha256`. It refuses an entry that it must unpack and that has no `sha256`, and where the archive stands in `lib`, the refusal gives the archive's digest.
 
 A job started in `chart` reads its manifest. `chart` is then the job's root package, in place of the installation's package. `leaf` is a *named package*, which stands under the root package's `lib`. No installed package stands on the job's load path. A job refuses a named package that is not there:
 
@@ -3644,7 +3648,7 @@ Ernest runs on the Erlang runtime, and an Ernest program is processes that send 
 - `{ok, V}` and `{error, E}` are written `Right(v)` and `Left(e)` of an `Either`, and a result whose failure has nothing to say is an `Optional` (§6.1). At a foreign call the two are different terms (§8.6).
 - There are no list comprehensions: `List.map`, `List.filter`, `List.filterMap` and `List.flatMap` write them (report Appendix E.2).
 - There is no process dictionary: a process keeps its state in its arguments (§4.1).
-- There is no `logger`. A program writes to standard error with `Io.printlnError`, or with `Io.log`, which puts the time first where the job's lines carry a time (§8.2). `ern run` itself reports every fault on standard error (§6.3).
+- There is no `logger`. A program writes to standard error with `Io.printlnError`, or with `Io.log`, which puts the time first where the lines of `ern` on standard error carry a time (§8.2). `ern run` itself reports every fault on standard error (§6.3).
 - There is no `hibernate`.
 - A process watches another only through a monitor. A process that must die with another monitors the other and returns: there are no links and no exit signals.
 - A `Down` may come before or after the last message of the process that ended (§5.2), while Erlang's `'DOWN'` comes after that message.
@@ -3656,7 +3660,7 @@ Ernest runs on the Erlang runtime, and an Ernest program is processes that send 
 - A running program replaces its code by a message that carries the new function (§4.6). A new version of a module arrives by the shell's `:reload`, by `Code.load` (§8.4), or with a peer's spawn or compute (§8.1).
 - `erpc:call(Node, F)` is `Peer.compute(name, f, ms)`, which runs `f` in a process started on the peer named and answers its value or an `Io.Error` (§8.1).
 - There is no `net_kernel:monitor_nodes`: when a peer is lost, each monitor on its processes delivers a `Down` with the reason `Unreachable` (§8.2).
-- A function value does not travel to another node in a message: the compiler refuses a service or a spawn that would take one. A spawn or a compute names its function by hash and carries to the peer the definitions it lacks (§8.1, §8.3).
+- A function value does not travel to another node in a message: the compiler refuses a service or a spawn that would take one. A spawn or a compute names its function by hash and carries to the peer the definitions the peer lacks (§8.1, §8.3).
 - ETS is a library outside the standard library, [`src/libs/ets`](../src/libs/ets) (§8.6).
 - Nodes talk by Erlang's distribution over TLS, with no port mapper and no mesh. A node accepts a peer whose key it lists. Nodes of different builds connect where they stand on one floor (§8), and name by hash what they share (report §8.7).
 
@@ -3684,7 +3688,7 @@ The rules of the guide follow from the five principles of report §0, which also
 
 (c) The type gains `Reset(Reply(Int))`, and `count` gains the clause `Reset(reply) -> { answer(reply, total); count(0) }`. Without the clause the program still compiles. A `receive` takes the messages its clauses match and leaves the others in the mailbox (§4.4), so the `Reset` waits there for a clause that never comes. The `Address.call` that sent the `Reset` answers `None` at its deadline, and the counter goes on serving `Inc` and `Get`. A `match` must cover its type, and a `receive` need not: when a protocol gains a request, giving it a clause is left to the programmer.
 
-**§5.7.** (a) No. As written, pong prints before it answers, and `Io.println` returns once standard output has taken the line (report §12.1), so ping, which waits for the answer, cannot print its next line first. With the print below the `answer`, ping is free to print `ping 2` while pong has still to print `pong 3`. The two are two senders to standard output: the call ordered them, and once it has returned, nothing does.
+**§5.7.** (a) No. As written, pong prints before it answers. `Io.println` returns once standard output has taken the line (report §12.1), so ping, which waits for the answer, cannot print its next line first. With the print below the `answer`, ping is free to print `ping 2` while pong has still to print `pong 3`. Ping and pong are two senders to standard output: the call ordered them, and once the call has returned, nothing does.
 
 (b) `report` then receives, so it has a mailbox type of the result and the `Down`. Its wait has three clauses. The first takes the result. The second takes a `Down` with `Returned` and waits on, since a worker that returned sent its result before it returned. The third takes any other `Down`, which says the worker died. Without the second, job 1 may print `job 1: 1` or that the worker died. The result comes from the worker and the `Down` from the runtime, two senders, so either may be received first (§5.1). Where the `Down` comes first, the wait answers though the worker did its work, and the result arrives afterwards, for the next wait to take. A run seldom shows it; the report promises no order. `Process.run` makes that wait once, and answers with one value.
 
@@ -3696,7 +3700,7 @@ The rules of the guide follow from the five principles of report §0, which also
 
 (c) `fn firstTwo(list : List(a)) : List(a) needs a.compare = List.take(sorted(list), 2)`. It calls `sorted` at its own type variable, so it declares the requirement and passes on the member it is given. The call writes nothing: the compiler supplies `Int.compare`.
 
-**§8.10.** The build stops at the service: `Peer.service names a service at Registry.Msg, which is bound to its node, since it holds a function` (§8.3). The registry's address is bound too, so no process on `foo` can be given it. The spawn names the service's binding instead, and on `foo` that binding is `foo`'s own: `Peer.spawn("foo", fn() = send(Registry.registry, Registry.Register(fn(x) = x + 1)), 5000)`. The function may be written in any module: the spawn carries to `foo` what `foo` lacks, and the spawned function runs, since `Registry.registry` has its value there (§8.1, report §8.7).
+**§8.10.** The build stops at the service: `Peer.service names a service at Registry.Msg, which is bound to its node, since it holds a function` (§8.3). The registry's address is bound too, so no process on `foo` can be given it. A spawn on `foo` names the service's binding instead, and on `foo` that binding is `foo`'s own: `Peer.spawn("foo", fn() = send(Registry.registry, Registry.Register(fn(x) = x + 1)), 5000)`. The function may be written in any module: the spawn carries to `foo` what `foo` lacks, and the spawned function runs, since `Registry.registry` has its value there (§8.1, report §8.7).
 
 ## 13. Reading further
 

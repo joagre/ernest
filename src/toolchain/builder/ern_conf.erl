@@ -25,7 +25,7 @@ decoded(Text) ->
     Decoders = #{object_start => fun(_) -> [] end,
                  object_push => fun(Name, Item, Acc) -> [{Name, Item} | Acc] end,
                  object_finish => fun(Acc, Outer) -> {{object, lists:reverse(Acc)}, Outer} end,
-                 integer => fun integer/1, float => fun float_numeral/1},
+                 integer => fun integer/1, float => fun float_read/1},
     try json:decode(Text, ok, Decoders) of
         {Decoded, ok, Rest} ->
             case {string:trim(Rest), holds_too_large(Decoded)} of
@@ -44,11 +44,11 @@ integer(Numeral) ->
         error:system_limit -> throw(too_large)
     end.
 
-%% A numeral the decoder has written in the host's form, `1.0e400`, which
-%% is JSON, so that the host refuses it only for its range: `too_large`
-%% there, which no JSON value is, since the decoder reads any exception of
-%% this function as a sequence that is not JSON.
-float_numeral(Numeral) ->
+%% The float a numeral gives, which the decoder has written in the host's
+%% form, `1.0e400`, and which is JSON, so that the host refuses it only for
+%% its range: `too_large` there, which no JSON value is, since the decoder
+%% reads any exception of this function as a sequence that is not JSON.
+float_read(Numeral) ->
     try binary_to_float(Numeral)
     catch
         error:badarg -> too_large

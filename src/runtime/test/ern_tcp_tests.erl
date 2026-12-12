@@ -2671,10 +2671,13 @@ taken(Connection, Count) ->
 %% holds none, while the last LAST bytes still wait for the far end, which
 %% reads them once the host's socket has closed, and then the close.
 %%
-%% Written first, a regression test: the close came as the closer looked
-%% again at what the host held, a second after the last byte, so with the
-%% closer held each read of the close ran out its 10 seconds. Rewritten as
-%% the closer came to wait on the host, its own close giving the close
+%% Written first, a regression test of the code as it was written: the
+%% close came as the closer looked again at what the host held, a second
+%% after the last byte, so with the closer held each read of the close ran
+%% out its 10 seconds. Rewritten as the closer came to wait on the host,
+%% its own close giving the close. The closer last released, which looked
+%% again at intervals that grew to a second, passes it;
+%% closer_reads_at_its_waiters_answers_test_ holds the wait on the host
 socket_closes_after_its_last_byte_test_() ->
     {timeout, 60, fun() -> closes_after_its_last_byte(none) end}.
 
@@ -4230,8 +4233,11 @@ close_held(Kind, Size) ->
 %% a far end that reads every byte at once takes the last of them, the far
 %% end let go once the socket has ended: within half a second, which a
 %% close a second late exceeds under any load. Written first, a regression
-%% test: the socket looked at what the host held once a second, and the
-%% close answered a second after its end
+%% test of the code as it was written: the socket looked at what the host
+%% held once a second, and the close answered a second after its end. The
+%% closer last released, which looked again at intervals that grew to a
+%% second, passes it; closer_reads_at_its_waiters_answers_test_ holds the
+%% wait on the host
 close_answers_soon_after_its_bytes_test_() ->
     {timeout, 60, fun close_answers_soon_after_its_bytes/0}.
 
@@ -4491,6 +4497,64 @@ answer_without_a_step_asks_nothing() ->
            end),
     ?assertEqual({{{message_queue_len, 0}, true}, 'Unit', Size, {error, closed}},
                  ern_waits:wait(asked)).
+
+%% report Appendix E.18: `close` answers once the socket's bytes are with
+%% the kernel, the closer the socket made as it ended waiting on the host
+%% as it gives the kernel bytes, and not on a time. Traced from its first
+%% wait, while the far end takes nothing, to its end, once the far end has
+%% taken every byte and the close, the closer reads what the host holds
+%% once after each of its waiter's answers, and at no other time. A
+%% regression test, written after the code: the closer looked again at
+%% what the host held at intervals that grew to a second, so that a close
+%% answered up to one of them after its bytes were with the kernel, which
+%% the tests of the close's answer above allow
+closer_reads_at_its_waiters_answers_test_() ->
+    {timeout, 60, fun closer_reads_at_its_waiters_answers/0}.
+
+closer_reads_at_its_waiters_answers() ->
+    Self = self(),
+    Size = 4 * 1024 * 1024,
+    {FarEnd, FarPort} = counting_far_end(none, Size),
+    Read = {inet, getstat, 2},
+    1 = erlang:trace_pattern(Read, true, [global]),
+    try
+        ok = quietly(
+               fun() ->
+                   {Socket, _} = held_socket(none, FarPort, Size),
+                   SocketPid = ern_rt:process_of(Socket),
+                   ok = socket_close_sent(Socket),
+                   ok = ern_waits:ended([SocketPid]),
+                   Closer = closer_of(SocketPid),
+                   MonitorRef = erlang:monitor(process, Closer),
+                   ok = ern_waits:until(Closer, fun(Status) -> Status =:= waiting end),
+                   1 = erlang:trace(Closer, true, [call, 'receive', {tracer, Self}]),
+                   FarEnd ! {go, self()},
+                   Taken = receive {taken, Count} -> Count end,
+                   Closed = receive {far_closed, Ended} -> Ended end,
+                   receive {'DOWN', MonitorRef, process, Closer, _} -> ok end,
+                   Self ! {read, {Closer, Taken, Closed}}
+               end),
+        {Closer, Taken, Closed} = ern_waits:wait(read),
+        Delivered = erlang:trace_delivered(Closer),
+        receive {trace_delivered, Closer, Delivered} -> ok end,
+        Traced = traced_reads(Closer),
+        ?assertEqual({Size, {error, closed}}, {Taken, Closed}),
+        ?assertMatch([answer, read | _], Traced),
+        ?assertEqual(lists:append(lists:duplicate(length(Traced) div 2, [answer, read])), Traced)
+    after
+        erlang:trace_pattern(Read, false, [global])
+    end.
+
+%% What Closer's trace gave, each of its waiter's answers and each read of
+%% what the host holds, in their order.
+traced_reads(Closer) ->
+    receive
+        {trace, Closer, 'receive', {sent, _, _}} -> [answer | traced_reads(Closer)];
+        {trace, Closer, call, {inet, getstat, _}} -> [read | traced_reads(Closer)];
+        {trace, Closer, _, _} -> traced_reads(Closer)
+    after 0 ->
+        []
+    end.
 
 %% A far end over TCP, or over TLS with Keys, that takes nothing until it
 %% is told to go and by whom, and then tells that process how many bytes
@@ -5095,16 +5159,16 @@ fatal_alert_drops_what_arrived_test() ->
            end),
     ?assertEqual(<<"7 end">>, ern_waits:wait(read)).
 
-%% report Appendix E.18: "Such a write closes the host's socket, and what
-%% had arrived and the socket had not taken is lost, over TLS the piece the
-%% host takes ahead among it. The piece a read that timed out left is still
-%% read." The far end sends 100 bytes and closes once its kernel tells that
-%% they have arrived, and writes are then made until one answers
-%% `Left(Closed)`. Where a read of the socket's had timed out before the
-%% bytes came, the socket's process takes them, over TCP and over TLS, and
-%% the reads answer them and then `Left(Closed)`. Over TLS where no read
-%% waited, the host's process of the connection takes them ahead of the
-%% reads, and the reads answer `Left(Closed)` alone.
+%% report Appendix E.18: after a write that answers `Left(Closed)`, the
+%% piece a read that timed out left is still read, and over TLS the piece
+%% the host took ahead of the reads is lost. The far end sends 100 bytes
+%% and closes once its kernel tells that they have arrived, and writes are
+%% then made until one answers `Left(Closed)`. Where a read of the socket's
+%% had timed out before the bytes came, the socket's process takes them,
+%% over TCP and over TLS, and the reads answer them and then
+%% `Left(Closed)`. Over TLS where no read waited, the host's process of the
+%% connection takes them ahead of the reads, and the reads answer
+%% `Left(Closed)` alone.
 %%
 %% Written with the sentence; the piece taken ahead over TLS was found lost
 %% so, where the sentence before it said that it was still read
@@ -5183,9 +5247,9 @@ tls_transport_loaded_at_the_start_test() ->
 %% that the one's case over TLS ended is still ending, and makes room, as
 %% the other's cases run. The far end, told to read once the close has
 %% answered and the table has room again, reads fewer bytes than were
-%% written and a reset. Some 12 seconds. Written after the code, which made
-%% the close at a full table over TLS wait up to 10 seconds; the waiter's
-%% case with the code
+%% written and a reset. Some 11 seconds. The closer's case was written
+%% after the code, which made the close at a full table over TLS wait up
+%% to 10 seconds, and the waiter's case with the code
 close_at_a_full_table_test_() ->
     {timeout, 60,
      fun() ->
@@ -5703,7 +5767,7 @@ closer_of(SocketPid) ->
                        erlang:process_info(Pid, parent) =:= {parent, SocketPid}],
     Closer.
 
-%% The process a closer made at its first wait, its one child.
+%% The process a closer made at its first ask, its one child.
 waiter_of(Closer) ->
     [Waiter] = [Pid || Pid <- erlang:processes(),
                        erlang:process_info(Pid, parent) =:= {parent, Closer}],

@@ -213,8 +213,9 @@ private_alias_at_the_prompt() ->
 
 %% report §3.12, §11.2: `:reload` compiles again an alias of the session
 %% whose expansion names a type the reload changes, a declaration that
-%% names an alias whose body the reload changes, and an alias and a
-%% declaration that name an alias the reload compiles again, each against
+%% names an alias whose body the reload changes, an alias and a
+%% declaration that name an alias the reload compiles again, and an alias
+%% that names a type of the session the reload compiles again, each against
 %% the new versions; a declaration that names none of them is not
 reload_through_aliases_test_() ->
     ern_harness:counted_test({waits, 1}, fun reload_through_aliases/0).
@@ -235,17 +236,23 @@ reload_through_aliases() ->
                                             "type alias W = M\n",
                                             "fn use(w : W) : Int = 1\n",
                                             "fn plain(n : Int) : Int = n\n",
+                                            "type S = S(Counter.Msg)\n",
+                                            "type alias A = S\n",
+                                            "fn mk() : A = S(Counter.Inc)\n",
                                             write_source(Dir, "counter.ern", Counter(true)),
                                             ":reload\n",
                                             ":type two\n",
                                             ":type use\n",
-                                            "use(Counter.Reset)\n"]),
+                                            "use(Counter.Reset)\n",
+                                            "mk()\n"]),
     has(Output, <<"Counter, compiled again\ninput 2, compiled again\ninput 3, compiled again\n"
-                  "input 4, compiled again\ninput 5, compiled again\n">>),
+                  "input 4, compiled again\ninput 5, compiled again\ninput 7, compiled again\n"
+                  "input 8, compiled again\ninput 9, compiled again\n">>),
     lacks(Output, <<"input 6, compiled again">>),
     has(Output, <<"> two : (#(Int, String)) -> Int\n"
                   "> use : (Counter.Msg) -> Int\n"
-                  "> 1 : Int\n">>).
+                  "> 1 : Int\n"
+                  "> S(Counter.Inc) : S\n">>).
 
 %% report §11.2, §2.3: inside a call of a function whose name begins with
 %% `_`, `Shift-Tab` shows its signature; only a capital begins a
@@ -1812,7 +1819,7 @@ cycle_listed() ->
                       "send(first, Peer(second))\n",
                       "send(second, Peer(first))\n",
                       "Test.reaches([Process.fromAddress(first), Process.fromAddress(second)], "
-                      "begun, 60000)\n",
+                      "begun, " ++ ern_harness:wait_ms_text() ++ ")\n",
                       "Clock.sleep(1)\n",
                       ":processes\n:processes\n"]),
     listed(Output, <<"$Session1.input 4:1 calling $Session1.input 5:1 without limit\n"
@@ -4288,6 +4295,19 @@ words_read_by_position_operator_help() ->
                   Assignment/binary>>),
     has(Output, <<"> input 4:1:9: expected `type` or `fn` after `foreign` instead of `=`\n"
                   "1 | foreign = 2\n  |         ^\n", Assignment/binary>>).
+
+%% report §8.4, §11.2: a foreign function declared at the prompt whose
+%% result holds a type variable inside a constructor, `Address(a)`, which
+%% the compiler writes as Never there, compiles, and the session goes on. A
+%% regression test: the link placed no Never, and the session's compile
+%% stopped
+foreign_result_variable_at_the_prompt_test_() ->
+    ern_harness:counted_test({waits, 1}, fun foreign_result_variable_at_the_prompt/0).
+
+foreign_result_variable_at_the_prompt() ->
+    {0, Output} = line_session("foreign fn g() : Address(a) = \"erlang:self/0\"\n1 + 1\n"),
+    lacks(Output, <<"the link places no">>),
+    has(Output, <<"> 2 : Int\n">>).
 
 %% report §11.2: a `)`, `]` or `}` typed shows the bracket it closes, the
 %% `(` of a `#(` among them, as the compiler's lexer reads the input, in

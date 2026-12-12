@@ -458,7 +458,7 @@ fault_ends_an_open_file_test() ->
 %% rule 8). Written with the code
 %%
 %% The open file is held once it waits for its requests
-%% (waits_for_requests/1). A regression test: held as soon as `open`
+%% (waits_for_requests/2). A regression test: held as soon as `open`
 %% answered, it had at times not yet taken its word to go on, which its
 %% mailbox counted beside the three reads
 order_test() ->

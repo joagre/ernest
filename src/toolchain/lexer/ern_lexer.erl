@@ -43,8 +43,8 @@
 %% Report §2.5: an interpolation's text run, or one of its holes.
 -type part() :: unicode:unicode_binary() | {hole, position(), [token()]}.
 
-%% Report §2.4: the thirteen reserved words, `true` and `false` among them
-%% as tokens of their own (word_token/3); a word read by its position is
+%% Report §2.4: the reserved words but `true` and `false`, which
+%% word_token/3 makes tokens of their own; a word read by its position is
 %% an identifier to the lexer, and the parser reads it at its place.
 -define(RESERVED, [match, 'when', 'receive', 'after', 'or', as, 'if', then, 'else', fn,
                    'let']).

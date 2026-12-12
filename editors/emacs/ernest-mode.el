@@ -929,7 +929,7 @@ not to this one."
   (save-excursion
     (ernest-beginning-of-defun)
     (when (let ((case-fold-search nil))
-            (looking-at (concat "^" ernest--declaration-re "[ \t]+\\("
+            (looking-at (concat "^" ernest--declaration-re "[ \t]+\\(?:alias[ \t]+\\)?\\("
                                 ernest--decl-name-re "\\|[A-Z][A-Za-z0-9_]*\\)")))
       (match-string-no-properties 1))))
 
@@ -938,7 +938,8 @@ not to this one."
         (name (concat "\\(" ernest--decl-name-re "\\)"))
         (upper "\\([A-Z][A-Za-z0-9_]*\\)"))
     `(("Function" ,(concat exported "\\(?:foreign[ \t]+\\)?fn[ \t]+" name) 1)
-      ("Type" ,(concat exported "\\(?:abstract[ \t]+\\|foreign[ \t]+\\)?type[ \t]+" upper) 1)
+      ("Type" ,(concat exported "\\(?:abstract[ \t]+\\|foreign[ \t]+\\)?type[ \t]+"
+                       "\\(?:alias[ \t]+\\)?" upper) 1)
       ("Value" ,(concat exported "let[ \t]+" name) 1)))
   "What `imenu' offers: the declarations, by kind.")
 

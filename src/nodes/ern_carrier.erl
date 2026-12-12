@@ -12,9 +12,9 @@
 -module(ern_carrier).
 
 -export([dial_ms/0, boot_flags/1, name/1, host/1, cookie/0, cookie/2, start/1, list/1, booted/0,
-         configuration/0, is_node/0, attaching/1, tells/0, reload/0, depart/0, peer/1, verify/3,
-         dialing/1, listed/1, names_own_host/1, say/1, say_later/1, say_limits/0, named/1,
-         certified/1, table_full/1, said/1, filter/2]).
+         configuration/0, has_config_dir/0, attaching/1, tells/0, reload/0, depart/0, peer/1,
+         verify/3, dialing/1, listed/1, names_own_host/1, say/1, say_later/1, say_limits/0,
+         named/1, certified/1, table_full/1, said/1, filter/2]).
 
 -include_lib("public_key/include/public_key.hrl").
 -include_lib("nodes/include/ern_node.hrl").
@@ -273,8 +273,8 @@ configuration() ->
 
 %% Report §8.3: whether this run was started with `--config-dir`, which its
 %% configuration says.
--spec is_node() -> boolean().
-is_node() ->
+-spec has_config_dir() -> boolean().
+has_config_dir() ->
     persistent_term:get({?MODULE, configuration}, none) =/= none.
 
 %% Report §11.2 *The attached shell*, Appendix E.27: the node is an attached

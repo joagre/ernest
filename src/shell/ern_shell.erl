@@ -44,7 +44,7 @@
 %% does not read, for the table and for the node's lock, and the holder's own.
 -receives({ernest_wait, [bound_lives/1]}).
 -receives({foreign_wait, [made_table/0, lock_granted/2]}).
--receives({own_process, [flush_screen/0, keep_lock/2]}).
+-receives({own_process, [flush_screen/0, hold_lock/2]}).
 
 -define(UNIT, {tcon, ['Unit'], []}).
 
@@ -218,6 +218,13 @@
 %% stands on, and the column it begins in (report §11.2); a typed input's
 %% origin is `{typed, Name}`.
 -record(startup_input, {file, line, column}).
+%% Report §11.2: what a reload carries through the session's declaring
+%% inputs (reached_inputs/3): the session with each new version, each
+%% namespace's new identities, the lines that say each input compiled
+%% again or gone, each type a new version made the previous version's, by
+%% its new name, with the name it had, and the qualified names of the
+%% aliases whose bodies changed.
+-record(reloading, {session, changed, lines = [], previous, aliased}).
 
 %% Report §11.2: what the runner loaded before a plain shell started, which
 %% the node's modules begin from, a persistent term, since it is set once
@@ -294,37 +301,33 @@ made_table() ->
 
 %% The table is its owner's, and lives as long as it does, which is the
 %% host's life, and the node's lock is its holder's to keep meanwhile
-%% (keep_lock/2).
+%% (hold_lock/2).
 hold_table(Caller) ->
     try ets:new(?MODULE, [named_table, public]) of
         ?MODULE ->
             Caller ! {erlang:self(), made},
-            keep_lock(none, queue:new())
+            hold_lock(none, queue:new())
     catch
         error:badarg -> ok
     end.
 
 %% Report §11.2: the node's lock, taken by one process at a time and
 %% granted in the order asked, the next ask as its taker lets it go or
-%% ends, so that a wait is the work before it and nothing more. Each taker
-%% is monitored from its ask, and one that ends while it waits leaves the
-%% queue. A taker is known by the tag its ask carries, its monitor of the
-%% keeper.
-keep_lock(none, Waiting) ->
+%% ends, so that a wait is the work before it and nothing more. A taker is
+%% known by the tag its ask carries, its monitor of the holder.
+hold_lock(none, Waiting) ->
     receive
-        {lock, Taker, Tag} -> keep_lock(granted(lock_asked(Taker, Tag)), Waiting)
+        {lock, Taker, Tag} -> hold_lock(granted(lock_asked(Taker, Tag)), Waiting)
     end;
-keep_lock({_, HeldTag, Monitor} = Taken, Waiting) ->
+hold_lock({_, HeldTag, MonitorRef} = Taken, Waiting) ->
     receive
         {lock, Taker, Tag} ->
-            keep_lock(Taken, queue:in(lock_asked(Taker, Tag), Waiting));
+            hold_lock(Taken, queue:in(lock_asked(Taker, Tag), Waiting));
         {HeldTag, let_go} ->
-            erlang:demonitor(Monitor, [flush]),
+            erlang:demonitor(MonitorRef, [flush]),
             granted_next(Waiting);
-        {'DOWN', Monitor, process, _, _} ->
-            granted_next(Waiting);
-        {'DOWN', Ended, process, _, _} ->
-            keep_lock(Taken, queue:filter(fun({_, _, Waiter}) -> Waiter =/= Ended end, Waiting))
+        {'DOWN', MonitorRef, process, _, _} ->
+            granted_next(Waiting)
     end.
 
 lock_asked(Taker, Tag) ->
@@ -336,8 +339,8 @@ granted({Taker, Tag, _} = Asked) ->
 
 granted_next(Waiting) ->
     case queue:out(Waiting) of
-        {{value, Asked}, Rest} -> keep_lock(granted(Asked), Rest);
-        {empty, Rest} -> keep_lock(none, Rest)
+        {{value, Asked}, Rest} -> hold_lock(granted(Asked), Rest);
+        {empty, Rest} -> hold_lock(none, Rest)
     end.
 
 %% A row of the session the calling process acts in, by the root of its
@@ -394,7 +397,7 @@ session_namespace(#session{namespace = Namespace}) ->
 %% printed name leaves the key out (ern_namespace:printed_segment_text/1).
 form_namespace(Number) ->
     Name = "$Session" ++ integer_to_list(Number),
-    case ern_carrier:is_node() of
+    case ern_carrier:has_config_dir() of
         true ->
             #configuration{public_key = PublicKey} = ern_carrier:configuration(),
             [list_to_atom(Name ++ "@" ++ base64:encode_to_string(ern_node:public_pem(PublicKey)))];
@@ -586,33 +589,33 @@ node_load(Session, Load) ->
 
 %% Report §11.2: what is done to the node's rows that every session writes,
 %% one at a time on the node, under the node's lock, which the holder of
-%% the table keeps (keep_lock/2). The calling process waits for it alone,
+%% the table keeps (hold_lock/2). The calling process waits for it alone,
 %% takes it as it is let go, runs Work, and lets it go however Work ends;
 %% one that ends meanwhile lets it go by its end. No Work takes it again,
 %% which would wait for itself.
 -spec node_locked(fun(() -> T)) -> T.
 node_locked(Work) ->
     table(),
-    Keeper = ets:info(?MODULE, owner),
-    Tag = erlang:monitor(process, Keeper),
-    Keeper ! {lock, erlang:self(), Tag},
-    lock_granted(Keeper, Tag),
+    Holder = ets:info(?MODULE, owner),
+    Tag = erlang:monitor(process, Holder),
+    Holder ! {lock, erlang:self(), Tag},
+    lock_granted(Holder, Tag),
     try
         Work()
     after
-        Keeper ! {Tag, let_go},
+        Holder ! {Tag, let_go},
         erlang:demonitor(Tag, [flush])
     end.
 
-lock_granted(Keeper, Tag) ->
-    %% report §8.6: the keeper is no process the look reads, so the wait
+lock_granted(Holder, Tag) ->
+    %% report §8.6: the holder is no process the look reads, so the wait
     %% is inside foreign code for it, as the wait for the table is
     %% (made_table/0)
     ern_rt:entered_foreign(),
     try
         receive
             {Tag, granted} -> ok;
-            {'DOWN', Tag, process, Keeper, Reason} -> erlang:error({lock_keeper_ended, Reason})
+            {'DOWN', Tag, process, Holder, Reason} -> erlang:error({lock_holder_ended, Reason})
         end
     after
         ern_rt:left_foreign()
@@ -766,18 +769,16 @@ may_declare(Text) ->
 %% `abstract` or `foreign` and are read as an expression, where that word
 %% ends the input or the token after it can continue an expression that
 %% begins with a name, as in `type` and `type.size`. A comment is no token.
-is_word_expression([{ident, _, Word}, Next | _]) ->
-    lists:member(Word, [type, export, abstract, foreign])
+is_word_expression([First, Next | _]) ->
+    ern_parser:is_declaration_word(First)
         andalso (element(1, Next) =:= eof orelse ern_parser:continues_name(Next));
 is_word_expression(_) ->
     false.
 
 %% Report §11.2's **Inputs**: whether Tokens begin with `type`, `export`,
 %% `abstract` or `foreign` and are read as a declaration.
-is_word_declaration([{ident, _, Word} | _] = Tokens) ->
-    lists:member(Word, [type, export, abstract, foreign]) andalso not is_word_expression(Tokens);
-is_word_declaration(_) ->
-    false.
+is_word_declaration([First | _] = Tokens) ->
+    ern_parser:is_declaration_word(First) andalso not is_word_expression(Tokens).
 
 %% Whether the text's last token is a `.`, read as a line being typed is,
 %% so that no name is made of it.
@@ -1514,7 +1515,7 @@ input_spawned(Session, #checked{namespace = Namespace, typed = Typed, interface 
     record_uses(ErlangModule, Beam, Checked, Chunk, held_value(Binding)),
     %% report §11.2: an input that declares keeps its text, to be compiled
     %% again as a new version of its input where a reload changes what it
-    %% references (reached_inputs/2)
+    %% references (reached_inputs/3)
     Binds =:= declarations andalso keep({input_text, Namespace}, input_text(Checked, Session)),
     Entry = entry(Session, ErlangModule, Binds),
     Body = fun() ->
@@ -4389,7 +4390,7 @@ reloaded(#session{source_hashes = Loaded, interrupt = Interrupt} = Session, Need
 
 %% Report §11.2: the reload's answer: a line for each module it compiled,
 %% each of the session's declarations it compiled again or let go
-%% (reached_inputs/2), the bindings it leaves of a previous version, a
+%% (reached_inputs/3), the bindings it leaves of a previous version, a
 %% binding's fault, and the modules without a source; and the session with
 %% each version counted. Every unit it loaded, All, was evaluated; Compiled
 %% were compiled from their sources, or are a module loaded for the first
@@ -4400,11 +4401,11 @@ reload_done(Before, After, {All, Compiled}, Faulted, SourcelessLines) ->
                              is_map_key(Namespace, Before#session.source_hashes)],
     {Versioned, Previous} = versioned(Before, After, Reloaded),
     initialized(All),
-    {Reached, InputLines, InputsPrevious} =
+    #reloading{session = Reached, lines = InputLines, previous = Previous1} =
         reached_inputs(Versioned, Compiled,
                        {Previous, changed_aliases(Before, Versioned, Compiled)}),
     {'Right', {keep_session(Reached),
-               Lines ++ InputLines ++ previous_lines(Reached, maps:merge(Previous, InputsPrevious))
+               Lines ++ InputLines ++ previous_lines(Reached, Previous1)
                ++ Faulted ++ SourcelessLines}}.
 
 %% Report §11.2: a module the session had loaded, compiled again, and one it
@@ -4837,15 +4838,17 @@ with_dependencies(Namespace, ByNamespace, {Order, Seen} = Acc) ->
 %% one references, as `ern build` compiles a dependent again (§11.1). An
 %% input none of whose declarations is in scope, every one shadowed, is
 %% left alone, and a `let` keeps its value. Compiled: the modules the
-%% reload compiled. The session with each new version, the lines that say
-%% each, and each type a new version made the previous version's, by its
-%% new name, with the name it had.
+%% reload compiled; Previous: each type the reload's modules made the
+%% previous version's. The #reloading{} the last input leaves: the session
+%% with each new version, the lines that say each, and each type the
+%% modules and the inputs made the previous version's, by its new name,
+%% with the name it had.
 %%
 %% Report §3.12, §11.2: so is an input whose alias's expansion names a type
-%% a new version made the previous version's, which Moved and the versions
-%% made so far name, and one that names an alias whose body the reload
-%% changed, Aliased, or of an input compiled again before it.
-reached_inputs(#session{beams = Beams, scope = Scope} = Session, Compiled, {Moved, Aliased}) ->
+%% a new version made the previous version's, of a module or of an input
+%% compiled again before it, and one that names an alias whose body the
+%% reload changed, Aliased, or of an input compiled again before it.
+reached_inputs(#session{beams = Beams, scope = Scope} = Session, Compiled, {Previous, Aliased}) ->
     Changed = [{Namespace, Identities}
                || #compiled{namespace = Namespace, beam = Beam} <- Compiled,
                   {ok, #{interface := Interface}} <- [ern_interface:read(Beam)],
@@ -4855,10 +4858,10 @@ reached_inputs(#session{beams = Beams, scope = Scope} = Session, Compiled, {Move
     Inputs = lists:sort([{Number, [Segment]}
                          || [Segment] := _ <- Beams, is_map_key(Segment, InScope),
                             Number <- [input_number(Segment)], Number =/= none]),
-    {Reached, _, Lines, Previous, _} =
-        lists:foldl(fun({_, Namespace}, Acc) -> reached_input(Namespace, Acc) end,
-                    {Session, Changed, [], #{}, {Moved, Aliased}}, Inputs),
-    {Reached, Lines, Previous}.
+    lists:foldl(fun({_, Namespace}, Reloading) -> reached_input(Namespace, Reloading) end,
+                #reloading{session = Session, changed = Changed, previous = Previous,
+                           aliased = Aliased},
+                Inputs).
 
 %% Report §3.12, §11.2: the aliases of the modules the reload compiled whose
 %% bodies its new versions change, one a new version lacks among them, by
@@ -4897,8 +4900,12 @@ input_number(Segment) ->
 %% One declaring input compiled again where its forms reference a definition
 %% whose hash Changed, each namespace's new identities, no longer holds,
 %% its namespace the longest of Changed that its qualified name begins
-%% with, which is the module or the input that declares it.
-reached_input(Namespace, {Session, Changed, Lines, Previous, {Moved, Aliased}}) ->
+%% with, which is the module or the input that declares it; where an alias
+%% it declares names a type in Previous, which a new version made the
+%% previous version's; or where it names an alias in Aliased, whose body
+%% changed. Its own aliases join Aliased once it is compiled again.
+reached_input(Namespace, #reloading{session = Session, changed = Changed, previous = Previous,
+                                    aliased = Aliased} = Reloading) ->
     References = maps:get(references, recorded(Session, Namespace), []),
     IsChanged = fun({QualifiedName, Hash}) ->
                         case [{length(Changing), Identities}
@@ -4909,43 +4916,31 @@ reached_input(Namespace, {Session, Changed, Lines, Previous, {Moved, Aliased}}) 
                                                none) =/= Hash
                         end
                 end,
-    Acc = {Session, Changed, Lines, Previous},
     Own = case latest_interface(Namespace, Session#session.interfaces) of
               #interface{aliases = Aliases} -> Aliases;
               none -> #{}
           end,
     %% report §3.12: an alias names a type that moved, or the input names
     %% an alias that changed
-    IsMoved = fun(QualifiedName) ->
-                      is_map_key(QualifiedName, Moved) orelse is_map_key(QualifiedName, Previous)
-              end,
+    IsMoved = fun(QualifiedName) -> is_map_key(QualifiedName, Previous) end,
     Again = lists:any(IsChanged, References)
-        orelse lists:any(IsMoved, lists:append([alias_types(Body)
+        orelse lists:any(IsMoved, lists:append([type_names(Body)
                                                 || #alias_info{body = Body} <- maps:values(Own)]))
-        orelse lists:any(fun(QualifiedName) -> lists:member(QualifiedName, Aliased) end,
-                         named_aliases(Namespace)),
+        orelse (Aliased =/= []
+                andalso lists:any(fun(QualifiedName) -> lists:member(QualifiedName, Aliased) end,
+                                  named_types(Namespace))),
     case Again of
         true ->
-            {Session1, Changed1, Lines1, Previous1} = compiled_again(Namespace, Acc),
-            {Session1, Changed1, Lines1, Previous1, {Moved, maps:keys(Own) ++ Aliased}};
+            Reached = compiled_again(Namespace, Reloading),
+            Reached#reloading{aliased = maps:keys(Own) ++ Aliased};
         false ->
-            {Session, Changed, Lines, Previous, {Moved, Aliased}}
+            Reloading
     end.
-
-%% The types an alias's body names, by qualified name.
-alias_types({tcon, QualifiedName, Args}) ->
-    [QualifiedName | lists:append([alias_types(Arg) || Arg <- Args])];
-alias_types({ttuple, Elements}) ->
-    lists:append([alias_types(Element) || Element <- Elements]);
-alias_types({tfn, Params, Effect, Result}) ->
-    lists:append([alias_types(Part) || Part <- [Effect, Result | Params]]);
-alias_types(_) ->
-    [].
 
 %% Report §11.2: the qualified names of the types and aliases a declaring
 %% input names, each unqualified name as the session's names stood at the
 %% input and each qualified one as written, the input's own left out.
-named_aliases(Namespace) ->
+named_types(Namespace) ->
     #input_text{text = Text, scope = Scope} = kept({input_text, Namespace}, none),
     {declarations, Declarations} = input(Text),
     Own = [Name || Declaration <- Declarations, kind(Declaration) =/= value,
@@ -4963,7 +4958,6 @@ named_aliases(Namespace) ->
                          end, Declarations, []),
     lists:usort(Named).
 
-
 %% Report §11.2: a declaring input compiled again as `:load` compiles a
 %% module, against the modules at their new versions and the session's
 %% names as they stood at the input, beside the interface of its previous
@@ -4973,7 +4967,8 @@ named_aliases(Namespace) ->
 %% new from then on. One that no longer compiles is reported with its
 %% diagnostic, which names its input, and its declarations go from scope;
 %% the reload goes on.
-compiled_again(Namespace, {Session, Changed, Lines, Previous}) ->
+compiled_again(Namespace, #reloading{session = Session, changed = Changed, lines = Lines,
+                                     previous = Previous} = Reloading) ->
     #input_text{text = Text, origin = Origin, scope = Scope} = InputText =
         kept({input_text, Namespace}, none),
     {declarations, Declarations} = input(Text),
@@ -4986,22 +4981,25 @@ compiled_again(Namespace, {Session, Changed, Lines, Previous}) ->
                         new_version(Session, Namespace, Unit, InputText,
                                     {Typed, Interface, Env}),
                     Line = unicode:characters_to_binary([input_name(Origin), ", compiled again"]),
-                    {Versioned, [{Namespace, Identities} | Changed], Lines ++ [Line],
-                     maps:merge(Previous, Moved)};
+                    Reloading#reloading{session = Versioned,
+                                        changed = [{Namespace, Identities} | Changed],
+                                        lines = Lines ++ [Line],
+                                        previous = maps:merge(Previous, Moved)};
                 {error, Refusal} ->
-                    gone(Namespace, Origin, Refusal, {Session, Changed, Lines, Previous})
+                    gone(Namespace, Origin, Refusal, Reloading)
             end;
         {error, Diagnostics} ->
             Hinted = [previous_hinted(Session, session_hinted(Session, Diagnostic))
                       || Diagnostic <- Diagnostics],
             Shown = diagnostic(Session, Origin, Text, ern_build:refused_once(Hinted)),
-            gone(Namespace, Origin, Shown, {Session, Changed, Lines, Previous})
+            gone(Namespace, Origin, Shown, Reloading)
     end.
 
 %% A declaring input that no longer compiles, said with Why, gone from scope.
-gone(Namespace, Origin, Why, {Session, Changed, Lines, Previous}) ->
+gone(Namespace, Origin, Why, #reloading{session = Session, lines = Lines} = Reloading) ->
     {Gone, Went} = out_of_scope(Session, Namespace, Origin),
-    {Gone, Changed, Lines ++ [string:trim(Why, trailing, "\n"), Went], Previous}.
+    Reloading#reloading{session = Gone,
+                        lines = Lines ++ [string:trim(Why, trailing, "\n"), Went]}.
 
 %% The new version of a declaring input compiled as Unit, loaded and in the
 %% session in place of the previous one, which a type it changed names
@@ -5077,7 +5075,7 @@ input_name(#startup_input{file = File, line = Line}) ->
 %%
 
 %% Report §11.2: each module the reload brought a version of counted, an
-%% input of the session's among them (reached_inputs/2), and each type of
+%% input of the session's among them (reached_inputs/3), and each type of
 %% its previous version that the new one does not hold of one hash made the
 %% previous version's wherever the session held it: renamed to the
 %% version's namespace, `Counter$1`, in the session's own interfaces but

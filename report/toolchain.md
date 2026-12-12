@@ -328,7 +328,7 @@ The page's body is the page above after its title, under DESCRIPTION:
 - a table is its rows in columns and is not filled;
 - a link is its text with its URL after it.
 
-The page's last line is a comment at the head of its source.
+A page holds the line that ends a document, its toolchain's version, as a comment at the head of its source.
 
 **What is written.** `ern doc src-dir`, with `--man` or without, writes a module's document or page only where none is there, or where the one there is older than what it is made from: the module's source, the module's `.erc` in `build-root` where `ern build` has written one, the compiled `libs/markdown` that lays a manual page out, or any file of the toolchain's own code. A file as new as all of them is left as it is. A module whose `.erc` in `build-root` is as new as its source is read from the `.erc` and not compiled again, and where every document or page is as new as what it is made from, nothing is compiled. `_index.md` is written where its text would differ from the one there, and left as it is otherwise.
 

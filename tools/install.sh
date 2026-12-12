@@ -321,8 +321,9 @@ release() {
 }
 
 # The module pages of the archive at $1 written again by its own ern, so
-# that each names the release's version text on its last line and in its
-# title's source, as the toolchain that wrote it (report §11.4). That ern
+# that each names the release's version text in the comment at the head
+# of its source and in its title's source, as the toolchain that wrote it
+# (report §11.4). That ern
 # takes src/stdlib in its own tree for the standard library's source root,
 # so the sources are copied there and the pages written from that tree, as
 # make writes them from the checkout's, each from the archive's own build

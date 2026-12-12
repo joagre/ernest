@@ -248,8 +248,8 @@ fn ruleName(rule : Rule) : String =
 fn settled(setup : Setup, since : Int) : Unit =
     told(fn() = {
         let now = Clock.monotonic();
-        let told = List.filter(Peer.utilizations(), fn(#(_, _, age)) = now - age >= since);
-        List.size(told) == List.size(setup.peers)
+        let fresh = List.filter(Peer.utilizations(), fn(#(_, _, age)) = now - age >= since);
+        List.size(fresh) == List.size(setup.peers)
     })
 
 // The frames and the processors' time of the nodes at rest, over four of

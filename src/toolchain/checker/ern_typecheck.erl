@@ -414,9 +414,9 @@ checked(Namespace, Declarations, Interfaces, SessionScope, Prelude, Shortest, Fo
                          own_declarations = own_declarations(Declarations, Seeded)},
         one_clause(Declarations),
         declared_twice(Declarations),
-        no_alias(Declarations, Env),
+        constructor_named_as_type(Declarations, Env),
         one_positional_field(Declarations),
-        abstract_without_constructor(Declarations, Namespace),
+        abstract_hides_nothing(Declarations, Namespace),
         {Declared, TypeDiagnostics, Unconstructed} = declare_types(Declarations, Env),
         Env1 = Declared#env{unconstructed = [maps:get(Name, Declared#env.local_types)
                                              || Name := true <- Unconstructed]},
@@ -589,7 +589,7 @@ declared_twice(Declarations) ->
 %% the constructor; a type of more constructors may take a prelude name for
 %% one (§4.2). A type or an alias in scope is one the module declares, the
 %% session's at the shell's prompt (§11.2), or the prelude's type.
-no_alias(Declarations, Env) ->
+constructor_named_as_type(Declarations, Env) ->
     case [{TypeName, Params, Constructor}
           || #type_declaration{name = TypeName, params = Params, constructors = [Constructor]}
                  <- declared_types(Declarations),
@@ -620,8 +620,8 @@ no_alias(Declarations, Env) ->
     end.
 
 %% Report §3.5: a constructor has one positional field at most, so several,
-%% where no_alias/2 found no alias, are an error at the first `,`, whose
-%% help names the two ways to write them.
+%% in a constructor constructor_named_as_type/2 did not refuse, are an
+%% error at the first `,`, whose help names the two ways to write them.
 one_positional_field(Declarations) ->
     case [{Name, Comma} || #type_declaration{constructors = Constructors}
                                <- declared_types(Declarations),
@@ -636,13 +636,13 @@ one_positional_field(Declarations) ->
                  ++ "(#(..., ...))`")
     end.
 
-%% Report §4.4, §3.5, §11.5: an abstract type with no constructor hides
-%% nothing, an error of what the module declares, reported alone and so
-%% before an abstract type the module keeps private is; its help writes
-%% the declaration without the word, and at the prompt, where the shell
-%% exports every declaration and `export` adds nothing (§11.2), without
-%% `export`.
-abstract_without_constructor(Declarations, Namespace) ->
+%% Report §4.4, §3.5, §3.12, §11.5: an abstract alias (abstract_alias/2)
+%% and an abstract type with no constructor hide nothing, an error of what
+%% the module declares, reported alone and so before an abstract type the
+%% module keeps private is; the type's help writes the declaration without
+%% the word, and at the prompt, where the shell exports every declaration
+%% and `export` adds nothing (§11.2), without `export`.
+abstract_hides_nothing(Declarations, Namespace) ->
     AtPrompt = lists:prefix("$", ern_namespace:text(Namespace)),
     case [Declaration || #abstract_declaration{declaration = #alias_declaration{}} = Declaration
                              <- Declarations] of
@@ -5136,6 +5136,7 @@ filled(#e_constructor{span = Span, name = Name,
                   end, FieldSets),
     Given = [Field || #field_set{name = Field} <- FieldSets],
     Missing = [Field || Field <- Names, not lists:member(Field, Given)],
+    alias_namespace(BaseSpan, Namespace, Env),
     %% report §5.6, §4.2: a namespace no field is filled from is resolved
     %% all the same; one a field is filled from is resolved by its field
     Missing =/= [] orelse named_namespace(BaseSpan, Namespace, Env),
@@ -5155,11 +5156,41 @@ filled(#e_constructor{span = Span, name = Name,
 %% such a type is; its whole namespace is the one the shell offers to load,
 %% and the build names its first segment found nowhere as no module
 %% (ern_build:found_nowhere/4, §11.5).
-named_namespace(Span, Namespace, #env{namespace = Own, modules = Modules, types = Types} = Env) ->
-    case Namespace =:= Own orelse Namespace =:= ['Prelude'] orelse lists:member(Namespace, Modules)
-         orelse is_map_key(Namespace, Types) of
-        true -> true;
-        false -> named_type_namespace(Span, Namespace, Env)
+named_namespace(Span, Namespace, Env) ->
+    is_module_or_type(Namespace, Env) orelse named_type_namespace(Span, Namespace, Env).
+
+%% Whether a fill's namespace names, as it is written, a module, the
+%% module's own, the prelude's or one whose interface was given, or a type
+%% by its qualified name.
+is_module_or_type(Namespace, #env{namespace = Own, modules = Modules, types = Types}) ->
+    Namespace =:= Own orelse Namespace =:= ['Prelude'] orelse lists:member(Namespace, Modules)
+        orelse is_map_key(Namespace, Types).
+
+%% Report §3.12, §5.6: a fill's namespace that names no module and no type
+%% but an alias, the module's, the session's at the prompt or another
+%% module's, is refused at the namespace, whether a field is filled from it
+%% or not, since an alias is no namespace; the alias is named as §11.5
+%% prints a name, plain where the module or the session declares it.
+alias_namespace(Span, Namespace, #env{namespace = Own, aliases = Aliases} = Env) ->
+    Alias = case Namespace of
+                [Name] ->
+                    case own_type_name(Name, Env) of
+                        {ok, QualifiedName} when is_map_key(QualifiedName, Aliases) ->
+                            {ok, atom_to_list(Name)};
+                        _ ->
+                            none
+                    end;
+                _ when is_map_key(Namespace, Aliases) ->
+                    case lists:droplast(Namespace) of
+                        Own -> {ok, atom_to_list(lists:last(Namespace))};
+                        _ -> {ok, ern_namespace:text(Namespace)}
+                    end;
+                _ ->
+                    none
+            end,
+    case {is_module_or_type(Namespace, Env), Alias} of
+        {false, {ok, Text}} -> fail(Span, Text ++ " is an alias, which is no namespace");
+        _ -> ok
     end.
 
 named_type_namespace(Span, [Name] = Namespace, Env) ->
@@ -8410,17 +8441,21 @@ equality_leaf(Checking, Env) ->
        ({tcon, ['Reply'], _} = Found, _) ->
             {reply, Found};
        ({tcon, QualifiedName, _} = Found, _) ->
-            case lists:member(QualifiedName, Checking) orelse is_own_type(QualifiedName, Env)
-                 orelse described_type(QualifiedName, Env) of
-                #type_info{abstract = true, derives = undefined} ->
-                    {nothing, Found};
-                #type_info{abstract = true} ->
-                    case own_fields_lack(QualifiedName, Checking, Env) of
-                        false -> inside;
-                        _ -> {fields, Found}
-                    end;
-                _ ->
-                    inside
+            case lists:member(QualifiedName, Checking) orelse is_own_type(QualifiedName, Env) of
+                true ->
+                    inside;
+                false ->
+                    case described_type(QualifiedName, Env) of
+                        #type_info{abstract = true, derives = undefined} ->
+                            {nothing, Found};
+                        #type_info{abstract = true} ->
+                            case own_fields_lack(QualifiedName, Checking, Env) of
+                                false -> inside;
+                                _ -> {fields, Found}
+                            end;
+                        _ ->
+                            inside
+                    end
             end;
        (_, _) ->
             inside

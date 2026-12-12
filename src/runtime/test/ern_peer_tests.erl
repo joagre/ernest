@@ -610,11 +610,11 @@ computed_here_test() ->
                        NotLoaded, LateEnd, Told}
            end,
     try
-        %% report §8.6: a node detects no deadlock, and a compute comes to
-        %% none other
+        %% report §8.6: a node with a carrier detects no deadlock, and a
+        %% compute comes to none other
         ?assertEqual(ok, ern_rt:run_main(Main, <<"main">>,
                                          ern_helpers:quiet(#{faults => ern_helpers:reporter(),
-                                                             node => fun() -> ok end}))),
+                                                             carrier => fun() -> ok end}))),
         {computed, Answers, NotLoaded, LateEnd, Told} =
             receive {computed, _, _, _, _} = Got -> Got end,
         ?assertMatch([{_, computed, 42},
@@ -679,7 +679,7 @@ computed_restarting_test() ->
     try
         ?assertEqual(ok, ern_rt:run_main(Main, <<"main">>,
                                          ern_helpers:quiet(#{faults => ern_helpers:reporter(),
-                                                             node => fun() -> ok end}))),
+                                                             carrier => fun() -> ok end}))),
         ?assertMatch({computed, {_, computed, 42},
                       {_, faulted, #fault{cause = <<"division by zero">>,
                                           trace = <<"erlang:'div'/2\nPeerrestarted.divided:4\n",
@@ -787,7 +787,7 @@ compute_caller_test() ->
            end,
     ?assertEqual(ok, ern_rt:run_main(Main, <<"main">>,
                                      ern_helpers:quiet(#{faults => ern_helpers:reporter(),
-                                                         node => fun() -> ok end}))),
+                                                         carrier => fun() -> ok end}))),
     ?assertEqual({caller, [{'Right', 7},
                            {'Left', {'NotLoaded', <<"the binding M.limit has no value here">>}},
                            {'Left', {'Other', <<"ProgramEnd">>}},

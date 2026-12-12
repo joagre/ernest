@@ -50,12 +50,12 @@ export let nothing = Completion(word = "", candidates = [])
 /// what the command takes; anywhere else, what `slot` says may stand
 /// at the cursor, the parser being given the text before the word: with
 /// the word there it has been read already, and what may stand at the
-/// cursor is what may stand in its place. `entries` lists a directory of
-/// the source root, `sourceRoot`, for `:load`.
+/// cursor is what may stand in its place. `listDirectory` lists a directory
+/// of the source root, `sourceRoot`, for `:load`.
 export fn completion(line : String,
                      cursor : Int,
                      sourceRoot : Path,
-                     entries : Lister) : #(Completion, String) = {
+                     listDirectory : Lister) : #(Completion, String) = {
     let typedWord = word(String.slice(line, 0, cursor));
     if String.startsWith(line, ":") && cursor <= Command.wordEnd(line) then {
         // the command's word as far as the cursor, as a name's is: what
@@ -63,7 +63,7 @@ export fn completion(line : String,
         let command = String.slice(line, 0, cursor);
         #(commandWord(command, line), command)
     } else if String.startsWith(line, ":") then
-        #(argument(line, cursor, typedWord, sourceRoot, entries), typedWord)
+        #(argument(line, cursor, typedWord, sourceRoot, listDirectory), typedWord)
     else {
         let before = String.slice(line, 0, cursor - String.size(typedWord));
         match #(slot(before), String.lastIndexOf(typedWord, ".")) {
@@ -133,7 +133,7 @@ fn argument(line : String,
             cursor : Int,
             typedWord : String,
             sourceRoot : Path,
-            entries : Lister) : Completion = {
+            listDirectory : Lister) : Completion = {
     let end = Command.wordEnd(line);
     let wordIndex = cursor - String.size(typedWord);
     let before = String.slice(line, end, wordIndex);
@@ -144,7 +144,8 @@ fn argument(line : String,
       | Some(Command.SettingWords) ->
             match String.trim(before) {
                 "" -> {
-                    let names = argumentNames(Command.SettingWords, typedWord, sourceRoot, entries);
+                    let names =
+                        argumentNames(Command.SettingWords, typedWord, sourceRoot, listDirectory);
                     withSpace(complete(typedWord, names, Anything), cursor == String.size(line))
                 }
               | "timing" -> {
@@ -159,7 +160,7 @@ fn argument(line : String,
       | Some(completes) ->
             if String.isEmpty(String.trim(before)) then
                 complete(typedWord,
-                         argumentNames(completes, typedWord, sourceRoot, entries),
+                         argumentNames(completes, typedWord, sourceRoot, listDirectory),
                          argumentSlot(completes))
             else
                 nothing
@@ -180,7 +181,7 @@ fn argumentSlot(completes : Command.Completes) : Slot =
 fn argumentNames(completes : Command.Completes,
                  typedWord : String,
                  sourceRoot : Path,
-                 entries : Lister) : List(Name) =
+                 listDirectory : Lister) : List(Name) =
     match completes {
         // report §11.2: what `:browse` alone lists, each listed by its name
         // alone and completed whole; the namespaces they are in, `Http`
@@ -189,7 +190,7 @@ fn argumentNames(completes : Command.Completes,
             withNamespaces(List.map(browsable(),
                                     fn(text) = Name(=text, kind = Module, shown = text)))
       | Command.SourceModules ->
-            sourceModules(typedWord, sourceRoot, entries)
+            sourceModules(typedWord, sourceRoot, listDirectory)
       | Command.Expressions ->
             fault("argument completes an expression's names in a clause of its own")
       | Command.Names ->
@@ -208,7 +209,7 @@ fn argumentNames(completes : Command.Completes,
 // root a directory at a time: the one the typed word's finished segments
 // name, so that a large root is never walked whole. A directory is a
 // namespace and a `.ern` file a module, each named by §11.1's path shape.
-fn sourceModules(typedWord : String, sourceRoot : Path, entries : Lister) : List(Name) = {
+fn sourceModules(typedWord : String, sourceRoot : Path, listDirectory : Lister) : List(Name) = {
     let finished = List.dropLast(String.split(typedWord, "."), 1);
     // a finished segment that is no namespace's names no directory
     let directory =
@@ -220,7 +221,7 @@ fn sourceModules(typedWord : String, sourceRoot : Path, entries : Lister) : List
                                                Optional.map(component(part),
                                                             fn(name) = path <> Path(name))));
     let prefix = String.join(List.map(finished, fn(part) = "\{part}."), "");
-    match Optional.map(directory, entries) {
+    match Optional.map(directory, listDirectory) {
         Some(Right(entries)) -> List.filterMap(entries, fn(entry) = sourceModule(prefix, entry))
       | _ -> []
     }

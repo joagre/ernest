@@ -2382,7 +2382,7 @@ store_and_desk(Base) ->
     ern_harness:lists(Desk, [{"store", Store, PortStore}, {"gone", Gone, PortGone}]),
     ern_harness:lists(Third, [{"store", Store, PortStore}]),
     Stored = [<<"adder">>, <<"victim">>, <<"nothing">>, <<"census">>, <<"counter-slot">>,
-              <<"echo-slot">>, <<"fragile">>, <<"strict">>, <<"brittle">>, <<"sleeper">>,
+              <<"echo-slot">>, <<"fragile">>, <<"strict">>, <<"brittle">>, <<"silent">>,
               <<"doomed">>, <<"adapter">>, <<"watcher">>, <<"gated">>, <<"opener">>,
               <<"herald">>, <<"herald-watcher">>],
     ern_harness:edit(Desk, fun(Conf) ->

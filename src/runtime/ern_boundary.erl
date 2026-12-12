@@ -151,12 +151,12 @@ shim_raised(HostModule, HostFunction, Arity, Class, Error, Stack) ->
 %% the host function called, or in the runtime that code called, by the
 %% stack the raise kept, its innermost frame first. Past the frame of an
 %% operator of Ernest code that failed, the host's `erlang:'div'/2`, which
-%% met/3 reads (ern_rt:arithmetic_cause/1), the innermost frame is Ernest's
-%% own code (ern_rt:is_ernest/1): a frame of a unit, the function given or
-%% one it called, or of the runtime, where the function's call of it was
-%% its last. A frame of the host's there is the host function's work, and
-%% so is one of its own module where the runtime implements it, and of the
-%% operator where the operator is the host function itself.
+%% ern_rt:met/3 reads (ern_rt:arithmetic_cause/1), the innermost frame is
+%% Ernest's own code (ern_rt:is_ernest/1): a frame of a unit, the function
+%% given or one it called, or of the runtime, where the function's call of
+%% it was its last. A frame of the host's there is the host function's
+%% work, and so is one of its own module where the runtime implements it,
+%% and of the operator where the operator is the host function itself.
 %%
 %% The test rests on the host function's raise having a frame of its own,
 %% so that the frame of the shim's call site is never the innermost: no

@@ -5134,6 +5134,35 @@ foreign_casts_and_callbacks_test() ->
                  ResultOf("foreign fn each(f : (Int) -> Int, xs : List(String)) : List(Int) =\n"
                           "    \"lists:map/2\"\n", "each(fn(n) = n + 1, [\"x\"])")).
 
+%% report §8.4, §9.3: a type variable of a foreign function's result that no
+%% parameter names compiles inside an address, a reply and a function type
+%% as at the result's top: the program's own process passes as an address
+%% at it, as at Never, a function foreign code gives that takes it is
+%% called, and a return that is no reply or no function faults, its cause
+%% naming the result as declared. A regression test: each stopped the
+%% compiler, whose link placed no Never
+foreign_result_variable_inside_test() ->
+    Declarations = "foreign fn handle() : Address(a) =\n    \"erlang:self/0\"\n"
+                   "foreign fn answer() : Reply(a) =\n    \"erlang:self/0\"\n"
+                   "foreign fn made() : (Int) -> a =\n    \"erlang:self/0\"\n"
+                   "foreign fn taking(module : Foreign.Term, function : Foreign.Term,\n"
+                   "                  arity : Int) : (a) -> Int =\n"
+                   "    \"erlang:make_fun/3\"\n",
+    Run = fun(Body) ->
+              ern_program:run(Declarations ++ "export fn main() : Unit = {\n" ++ Body
+                              ++ "    Unit\n}\n")
+          end,
+    ?assertEqual({ok, <<"3\n">>},
+                 Run("    let _ = handle();\n"
+                     "    let f = taking(Foreign.atom(\"erlang\"), Foreign.atom(\"abs\"), 1);\n"
+                     "    Io.println(Int.toString(f(-3)));\n")),
+    [begin
+         {Result, _} = Run("    let _ = " ++ Call ++ ";\n"),
+         ?assertMatch({Call, {0, _}},
+                      {Call, binary:match(cause_of(Result),
+                                          return_cause("erlang:self/0", Type, "is <"))})
+     end || {Call, Type} <- [{"answer()", "Reply(a)"}, {"made()", "(Int) -> a"}]].
+
 %% report §12.3, §8.4: a cause names the function. An argument foreign code
 %% calls a function of the program's with that does not match names the
 %% function as a caller writes it, `Main.handler`, another module's,
@@ -5626,6 +5655,18 @@ never_given_address_test() ->
                      "export fn main() : Unit receiving Int =\n"
                      "    Io.println(Bool.toString(Process.fromAddress(handle())\n"
                      "                             == Process.fromAddress(self())))\n")).
+
+%% report §3.5, §8.4, §11.2: the shell's describer describes a type with no
+%% constructor, the prelude's Never and one a module declares, as the
+%% emitter's does, by the descriptor no value matches, alone and inside
+%% another type
+no_constructor_described_test() ->
+    Prelude = ern_typecheck:prelude_env(),
+    Never = {tcon, ['Never'], []},
+    ?assertEqual(never, ern_descriptor:describe(Never, Prelude, [])),
+    ?assertEqual({list, never}, ern_descriptor:describe({tcon, ['List'], [Never]}, Prelude, [])),
+    {ok, _, _, Env} = ern_typecheck:check_string(['M'], "type Quiet\n"),
+    ?assertEqual(never, ern_descriptor:describe({tcon, ['M', 'Quiet'], []}, Env, ['M'])).
 
 %% report §8.4, §3.5: a type with no constructor matches no value, so a
 %% foreign function whose result it is faults whenever it returns, and a

@@ -2526,6 +2526,28 @@ module_compare_is_no_member_test() ->
     ?assertMatch({_, _}, said_text(<<"main.ern:2:24: compare needs Shapes.Stack.compare, and"
                                      " Shapes.Stack has no compare\n">>)).
 
+%% report §4.2, §11.1: in the module that declares a type, `Stack.compare`
+%% where the type derives `equality` and no `compare` is the module of the
+%% type's name's, as beside a type that derives nothing, so that a build
+%% of the type's module alone, the other not compiled, refuses the
+%% dependency as not compiled. A regression test: the build took a type
+%% with any `derives` for one with the member `compare`, and the name was
+%% unknown
+equality_type_name_beside_module_test() ->
+    Dir = tmp(),
+    write(Dir, "src/main/stack.ern", "export fn one() : Int = 1\n"),
+    Refused = <<"ern build: no module Main.Stack, which Main uses: ", (list_to_binary(Dir))/binary,
+                "/build/main/stack.erc: no such file or directory; compile Main.Stack first\n">>,
+    [begin
+         write(Dir, "src/main.ern",
+               ["export abstract type Stack = Stack(Int)", Derives, "\n"
+                "\n"
+                "export fn f(left : Int, right : Int) : Ordering = Stack.compare(left, right)\n"]),
+         ?assertEqual({Derives, {1, Refused}},
+                      {Derives, said(["build", "--source-root", Dir ++ "/src",
+                                      "--build-root", Dir ++ "/build", Dir ++ "/src/main.ern"])})
+     end || Derives <- ["", " derives equality"]].
+
 %% report §4.2, §4.9, §11.5: a call of a function of the module of a type's
 %% name whose requirement the caller does not declare is the module's
 %% function, named whole, `Main.Stack.least`. A regression test, written
@@ -6693,7 +6715,7 @@ program_config_dir_test() ->
     Erc = Dir ++ "/build/reads.erc",
     persistent_term:put({ern_cli, flags}, true),
     try
-        ?assertThrow({node_flags, []}, ern(["run", Erc, "--config-dir", Dir]))
+        ?assertThrow({config_dir_flags, []}, ern(["run", Erc, "--config-dir", Dir]))
     after
         persistent_term:erase({ern_cli, flags})
     end,
@@ -6717,7 +6739,7 @@ launcher_run_options_test() ->
                  lists:sort([Name || "--" ++ Name <- string:split(Line, " | ", all)])).
 
 %% bin/ern, report §12.5, §11.2: the launcher's first start answers the
-%% flags a node's host boots with for each job that makes a node, `ern
+%% flags the host boots with for each job that may start a carrier, `ern
 %% run`, `ern test` and `ern shell` given `--config-dir`, and the launcher
 %% gives them to the second start; the limits `ernest.conf` names are among
 %% them, `+P` the processes and `+Q` the ports, each the least power of two
@@ -6776,7 +6798,7 @@ launched(Words) ->
               " dirty_io_schedulers]]]))",
     StandIn = write(Dir, "erl", ["#!/bin/sh\n"
                                  "case \" $* \" in\n"
-                                 "    *\" -run ern_cli node_flags \"*)\n"
+                                 "    *\" -run ern_cli config_dir_flags \"*)\n"
                                  "        exec ", os:find_executable("erl"), " -eval '",
                                  Counted, "' \"$@\" ;;\n"
                                  "esac\n"
@@ -6813,9 +6835,9 @@ first_start_writes_the_flags_alone_test() ->
                    " -boot no_dot_erlang -noshell -noinput"
                    " -pa build/toolchain/*/ebin -pa build/shared/ebin -pa build/nodes/ebin"
                    " -pa build/runtime/ebin -pa build/shell/ebin"
-                   " -eval '" ++ Warns ++ "' -run ern_cli node_flags -extra run --config-dir "
+                   " -eval '" ++ Warns ++ "' -run ern_cli config_dir_flags -extra run --config-dir "
                    ++ Node ++ " " ++ Dir ++ "/build/waits.erc < /dev/null 2> /dev/null"),
-    ?assertMatch({"ern-node-flags '-proto_dist'" ++ _, nomatch},
+    ?assertMatch({"ern-config-dir-flags '-proto_dist'" ++ _, nomatch},
                  {Flags, string:find(Flags, "\n")}).
 
 %%
@@ -7989,9 +8011,10 @@ doc_neither_test() ->
                  captured()).
 
 %% report §11.4: `ern doc --man` writes the page as a manual page: the
-%% page's last line a comment at the head of the source, the header, the
-%% NAME line of the module's first sentence without its `since` line, the
-%% page after its title under DESCRIPTION, and a declaration a subsection.
+%% line that ends a document a comment at the head of the source, the
+%% header, the NAME line of the module's first sentence without its
+%% `since` line, the page after its title under DESCRIPTION, and a
+%% declaration a subsection.
 %% Written after the code, a regression test; how roff lays out each block
 %% is libs/markdown's to test, and that man renders the pages is
 %% ern_manual_tests's.
@@ -11201,14 +11224,14 @@ named_package(Root, Name, Version, Text) ->
 
 %% report §11.9: a manifest that is not JSON, that holds a number past the
 %% host's range, `1e400`, where `1e-400` is read as `0.0`, that gives a
-%% field it does not know or one twice, that lacks a field it must give, that gives a
-%% field a value not of its form, or that names one package in two
-%% entries, is refused before the job does anything else: every fault, a
-%% line each, after the manifest's name, in the order of where each stands,
-%% an absent field's at the end of the object that lacks it, `ernest`'s
-%% before `packages`' and `name`'s before `version`'s. A field given twice
-%% keeps its first value. A url is held to `https` alone, whatever its
-%% entry's name and version
+%% field it does not know or one twice, that lacks a field it must give,
+%% that gives a field a value not of its form, or that names one package
+%% in two entries, is refused before the job does anything else: every
+%% fault, a line each, after the manifest's name, in the order of where
+%% each stands, an absent field's at the end of the object that lacks it,
+%% `ernest`'s before `packages`' and `name`'s before `version`'s. A field
+%% given twice keeps its first value. A url is held to `https` alone,
+%% whatever its entry's name and version
 package_manifest_form_test() ->
     in_directory(tmp(), fun package_manifest_form/0).
 
@@ -14060,6 +14083,27 @@ unread_package() ->
                  streams_in(Dir, ["run", "--package-dir", "app", "app/build/app.erc"])),
     ?assertEqual({1, <<>>, Ending("run", App, App ++ "/build/app.erc")},
                  streams_in(filename:join(App, "src"), ["run", "../build/app.erc"])).
+
+%% report §11.2, §11.7: the ending's path after `--package-dir` is written
+%% as a word a shell reads back, between single quotes where it holds a
+%% space, and where it holds a character the job escapes, the clause that
+%% holds it is left out and the ending says what the job read alone
+unread_package_quoted_test_() ->
+    {timeout, 60, fun unread_package_quoted/0}.
+
+unread_package_quoted() ->
+    Dir = tmp(),
+    App = leaf_app(Dir),
+    ok = file:rename(App, filename:join(Dir, "my app")),
+    ?assertEqual({1, <<>>, <<"ern run: no module Leaf, which App uses, on the load path; started"
+                             " outside any package, ern run read no package, and --package-dir"
+                             " 'my app' reads the one my app/build/app.erc stands in\n">>},
+                 streams_in(Dir, ["run", "my app/build/app.erc"])),
+    Escaped = [$c, 16#1B, $g],
+    ok = file:rename(filename:join(Dir, "my app"), filename:join(Dir, Escaped)),
+    ?assertEqual({1, <<>>, <<"ern run: no module Leaf, which App uses, on the load path; started"
+                             " outside any package, ern run read no package\n">>},
+                 streams_in(Dir, ["run", Escaped ++ "/build/app.erc"])).
 
 %% A job's status and what it wrote on its two streams (streams_of/1), run
 %% with Dir the working directory.

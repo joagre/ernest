@@ -156,6 +156,30 @@ dot_names_test() ->
         ?assertEqual({0, <<"1\n">>}, printed(["run", "given.erc"]))
     end).
 
+%% report §11.9: an empty segment names nothing wherever it stands in a
+%% name, before a leading `/` too: an archive whose directory's and regular
+%% file's names begin so is unpacked as one whose names do not, a directory
+%% so named standing before a regular file or after the last
+leading_slash_test() ->
+    Package = [{<<"leaf-1.2.0/package.conf">>, $0, 8#644, manifest_text([])},
+               {<<"/leaf-1.2.0/VERSION">>, $0, 8#644, <<"1.2.0\n">>}],
+    Empty = {<<"/leaf-1.2.0/empty/">>, $5, 8#755, <<>>},
+    lists:foreach(
+      fun(Members) ->
+          in_root(fun() ->
+              Archive = archive(Members),
+              put_archive("leaf", "1.2.0", Archive),
+              manifest([{"leaf", "1.2.0", none, digest(Archive)}]),
+              ?assertEqual({0, <<>>}, unpack()),
+              ?assertEqual([{"lib/leaf", directory, none},
+                            {"lib/leaf/VERSION", regular, <<"1.2.0\n">>},
+                            {"lib/leaf/empty", directory, none},
+                            {"lib/leaf/package.conf", regular, manifest_text([])}],
+                           [{Path, Type, Bytes} || {Path, Type, _Mode, Bytes} <- tree("lib/leaf")])
+          end)
+      end,
+      [[Empty | Package], Package ++ [Empty]]).
+
 %%
 %% The refusals
 %%

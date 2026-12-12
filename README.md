@@ -48,11 +48,11 @@ far : Address(Counter.CounterMsg)
 Some(5) : Optional(Int)
 ```
 
-`Peer.spawn` waits up to `5000` milliseconds for `foo` and answers the address in a `Right`, and `let far <-` binds the address. `foo` compiled `count` and its type before the process started. `Address.call` makes a `Reply`, gives it to `Counter.Get`, sends the request and waits up to `1000` milliseconds for the answer. The two nodes are two configuration directories, `a` for the shell and `foo` for the bare node. Each names the other's public key. They share one TLS connection: no shared secret, no port mapper, no mesh. [The tour](tour/README.md#2-two-bare-nodes)'s chapter 2 makes the directories and starts `foo`.
+`Peer.spawn` waits up to `5000` milliseconds for `foo` and returns the address in a `Right`, and `let far <-` binds the address. `foo` compiled `count` and its type before the process started. `Address.call` makes a `Reply`, gives it to `Counter.Get`, sends the request and waits up to `1000` milliseconds for the answer. The two nodes are two configuration directories, `a` for the shell and `foo` for the bare node. Each names the other's public key. They share one TLS connection: no shared secret, no port mapper, no mesh. [The tour](tour/README.md#2-two-bare-nodes)'s chapter 2 makes the directories and starts `foo`.
 
 You can run this in your browser. The front page of [ernest-lang.org](https://ernest-lang.org) has the same counter with a Try it button, and each visitor gets a shell and a bare `foo` of their own. The site and its shell are served by [a web server written in Ernest](https://github.com/joagre/ernest-httpd).
 
-The compiler checks more than sends. `count` receives from the mailbox of the process that runs it, so a call from a `main` with another mailbox is refused before the program runs. A Gleam `Subject` lets this through. `process.receive(subject, 1000)` compiles wherever a subject is in hand, and panics at run time where one process makes the subject with `process.new_subject()` and another receives from it. [Why Ernest](guide/why.md#the-mailbox-in-the-functions-type) shows the refused program, `other.ern`, whole.
+The compiler checks more than sends. `count` receives from the mailbox of the process that runs it, so a call from a `main` with another mailbox is refused before the program runs. A Gleam `Subject` lets the same mistake through. `process.receive(subject, 1000)` compiles wherever a subject is in hand, and panics at run time when one process makes the subject with `process.new_subject()` and another receives from it. [Why Ernest](guide/why.md#the-mailbox-in-the-functions-type) shows the refused program, `other.ern`, whole.
 
 ```console
 $ ern build other.ern
@@ -94,9 +94,9 @@ Ernest is young. The [releases page](https://github.com/joagre/ernest/releases) 
 
 ## Installing
 
-To try Ernest before installing anything, the front page of [ernest-lang.org](https://ernest-lang.org) runs a shell in the browser.
+The front page of [ernest-lang.org](https://ernest-lang.org) runs a shell in the browser, where you can try Ernest before installing anything.
 
-Ernest is tested on Linux, where a node needs a kernel of 5.3 or later; on macOS the same steps are expected to work. It needs:
+Ernest is tested on Linux, where a node started with `--config-dir` needs a kernel of 5.3 or later. On macOS the steps below are expected to work. Ernest needs:
 
 - Erlang/OTP 29 on your `PATH`. On Ubuntu 26.10 and Debian unstable it is `sudo apt install erlang`. Debian 13 and earlier Ubuntus ship an older OTP, and there OTP 29 is built from its source as below.
 - GNU make and a C compiler, the packages `make` and `gcc` on Debian and Ubuntu.
@@ -119,9 +119,9 @@ man ern                     # the toolchain
 man Ernest.List             # a module
 ```
 
-The archive holds the source, which `make` compiles with OTP 29, and a README that says where to begin. Every release is on the [releases page](https://github.com/joagre/ernest/releases). [`CHANGES.md`](CHANGES.md) says what each release changes, and what a program written for the previous release must change.
+The archive holds the source and a README that says where to begin. `make` compiles the source with OTP 29. Every release is on the [releases page](https://github.com/joagre/ernest/releases). [`CHANGES.md`](CHANGES.md) says what each release changes, and what a program written for the previous release must change.
 
-Where a distribution's own packages hold an older release, OTP 29 is built from its source: download the source archive from [erlang.org/downloads](https://www.erlang.org/downloads), unpack it, and run these commands in the directory it unpacks to:
+Where a distribution's own packages hold an older OTP, build OTP 29 from its source: download the source archive from [erlang.org/downloads](https://www.erlang.org/downloads), unpack it, and run these commands in the directory the archive unpacks to:
 
 ```
 ./configure
@@ -129,7 +129,7 @@ make
 sudo make install           # into /usr/local
 ```
 
-OTP's `configure` wants the headers of ncurses and of OpenSSL, on Debian and Ubuntu the packages `libncurses-dev` and `libssl-dev`. Without OpenSSL's headers, OTP builds no `crypto` and no `ssl`, and Ernest needs both. A version manager such as kerl is the other way. `erl -noshell -eval 'io:format("~s~n", [erlang:system_info(otp_release)]), halt().'` prints the release of the OTP on `PATH`.
+OTP's `configure` wants the headers of ncurses and of OpenSSL, on Debian and Ubuntu the packages `libncurses-dev` and `libssl-dev`. Without OpenSSL's headers, OTP builds no `crypto` and no `ssl`, and Ernest needs both. A version manager such as kerl is the other way to get OTP 29. `erl -noshell -eval 'io:format("~s~n", [erlang:system_info(otp_release)]), halt().'` prints the release of the OTP on `PATH`.
 
 From a clone, to work on Ernest itself:
 
@@ -140,9 +140,9 @@ make
 sudo make install           # into /usr/local
 ```
 
-A clone is a development build, which connects only to nodes of the same build. For nodes on several machines, install a release (the deployment guide's [§2.2](guide/deployment.md#22-the-connection)). Without installing, the checkout's `bin/ern` runs in place.
+A clone is a development build, which connects only to nodes of the same build. For nodes on several machines, install a release (the deployment guide's [§2.2](guide/deployment.md#22-the-connection)). A clone's `bin/ern` runs in place, with nothing installed.
 
-Two nodes on one machine take four more forms of `ern`. `ern config --config-dir` makes a node's directory with its key, and takes `--listen address:port` for a node that is dialed, as `foo` above is. `ern config --peer-dir` lists the other node in the file of the node `--config-dir` names. `ern run --config-dir` starts a node that is no shell, such as `foo` above. `ern stop --config-dir` ends that node. [The deployment guide](guide/deployment.md) walks through them.
+Two nodes on one machine take four more forms of `ern`. `ern config --config-dir` makes a node's directory with its key, and takes `--listen address:port` for a node that is dialed, as `foo` above is. `ern config --peer-dir` lists the other node in the file of the node that `--config-dir` names. `ern run --config-dir` starts a node that is no shell, such as `foo` above. `ern stop --config-dir` ends the node that `ern run --config-dir` started from the same directory. [The deployment guide](guide/deployment.md) walks through them.
 
 `make install PREFIX=$HOME/.local` installs Ernest for you alone, with no `sudo`, provided `~/.local/bin` is on your `PATH`. `make uninstall`, with the same `PREFIX`, removes it. The Emacs mode is installed with the rest, as `share/emacs/site-lisp/ernest-mode.el`, and [`editors/emacs/README.md`](editors/emacs/README.md) says how to turn it on. There is no language server, so Ernest has no mode for another editor.
 

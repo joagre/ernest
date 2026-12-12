@@ -75,6 +75,18 @@
                                                       ernest-imenu-generic-expression))))))
     (ernest-test-want "imenu over a raw string" names '("real"))))
 
+;; an alias, `type alias' and its name (report §3.12), is named by its
+;; name, and imenu lists it with the types (docs/design/emacs_mode.md)
+(with-temp-buffer
+  (insert "export type alias Pair(a) = #(a, a)\n\ntype Quiet\n\nfn f() =\n    1\n")
+  (ernest-mode)
+  (goto-char (point-min))
+  (end-of-line)
+  (ernest-test-want "the declaration at an alias" (ernest-current-defun) "Pair")
+  (let ((names (mapcar #'car (cdr (assoc "Type" (imenu--generic-function
+                                                  ernest-imenu-generic-expression))))))
+    (ernest-test-want "imenu's types" names '("Pair" "Quiet"))))
+
 ;; the diagnostic `ern build' prints, read the way `M-x compile' reads it
 (let* ((entry (assq 'ernest compilation-error-regexp-alist-alist))
        (re (nth 1 entry))

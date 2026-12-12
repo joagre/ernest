@@ -2751,7 +2751,9 @@ foreign fn holdTerminal(holder : Address(a)) : Unit =
     "ern_rt:hold_terminal/1"
 
 // Report §11.2, Appendix E.21: the session's own processes, which
-// `Process.live()` leaves out, and which its end ends.
+// `Process.live()` leaves out, whose faults the runtime tells no
+// subscriber, this mark alone keeping them from `reportFault` and
+// `:faults` (`ern_rt:report/6`), and which its end ends.
 foreign fn markOwn(processes : List(Process)) : Unit =
     "ern_shell:own/1"
 

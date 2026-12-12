@@ -2,8 +2,8 @@
 %% end of its entry process does, and the runtime prints nothing of its own
 %% about them; report §8.7: for a node started with `--config-dir`, hangup is a
 %% reload. A callback module of OTP's erl_signal_server, in place of its default
-%% handler, which stops the node with status 0 on a termination and ignores a
-%% hangup; not a process of the toolchain's own (docs/code_style.md).
+%% handler, which stops the host's node with status 0 on a termination and
+%% ignores a hangup; not a process of the toolchain's own (docs/code_style.md).
 -module(ern_signals).
 -behaviour(gen_event).
 
@@ -16,7 +16,7 @@
 %% Handle the two signals here from now on (report §11). The launcher has
 %% the host run this first, before the entry's module is loaded, and the
 %% entry installs it before its work, since the host's own handler would
-%% stop the node only once that work had returned. A launch installs it
+%% stop the host only once that work had returned. A launch installs it
 %% again, which changes nothing where it is in place and matters where a
 %% test runs the job. A termination the host's handler took as the host
 %% started has asked the host to stop, which it would do only after the
@@ -24,7 +24,7 @@
 %% the stopping host may have ended it. A hangup that came then the host's
 %% handler ignored. A signal that came before the host could take signals
 %% at all the host itself drops. The host's interrupt cannot be handled,
-%% and ends the node at once (report §8.6).
+%% and ends the host at once (report §8.6).
 -spec install() -> ok.
 install() ->
     case init:get_status() of
@@ -101,10 +101,11 @@ init(_) ->
 %% or the outcome of what began an end the signal cut short, the signal
 %% recorded either way (end_run/1); outside one there is nothing to end,
 %% and `ern` ends by it at once.
-%% Report §8.7: a node takes hangup as a reload, and goes on.
+%% Report §8.7: a node started with `--config-dir` takes hangup as a
+%% reload, and goes on.
 -spec handle_event(term(), []) -> {ok, []}.
 handle_event(sighup, State) ->
-    case ern_carrier:is_node() of
+    case ern_carrier:has_config_dir() of
         true -> ern_carrier:reload();
         false -> end_run(sighup)
     end,

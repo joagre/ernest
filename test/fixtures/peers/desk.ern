@@ -281,7 +281,7 @@ foreign fn sever(process : Process) : Unit =
 // out.
 fn calls() : Unit receiving Msg = {
     let brittle = Shared.found(Calls.brittle);
-    let sleeper = Shared.found(Calls.sleeper);
+    let silent = Shared.found(Calls.silent);
     let doomed = Shared.found(Calls.doomed);
     let census = Shared.found(Census.service);
     let limit = Harness.waitMs();
@@ -306,10 +306,13 @@ fn calls() : Unit receiving Msg = {
     kill(Process.fromAddress(doomed));
     ended("its callee killed");
     Io.println("after the callee's end: " <> Int.toString(notes(census, doomed, 0)));
-    // the scenario's time, which ends the call, since the sleeper never
-    // answers
-    let late = Address.call(sleeper, Calls.Hold, 50);
-    Io.println("timed out: " <> Io.show(late) <> " " <> Int.toString(notes(census, sleeper, 0)));
+    // the scenario's time, which ends the call, since the silent service
+    // never answers
+    let unanswered = Address.call(silent, Calls.Hold, 50);
+    Io.println("timed out: "
+                   <> Io.show(unanswered)
+                   <> " "
+                   <> Int.toString(notes(census, silent, 0)));
     let answerer = spawn(fn() : Unit receiving Reply(Int) = receive {
         reply -> answer(reply, 42)
     });
@@ -319,14 +322,14 @@ fn calls() : Unit receiving Msg = {
                    <> " "
                    <> Int.toString(notes(census, brittle, 0)));
     let _ = spawnMonitored(fn() = {
-                               let _ = Address.call(sleeper, Calls.Hold, limit);
+                               let _ = Address.call(silent, Calls.Hold, limit);
                                Unit
                            },
                            Died);
-    Io.println("waits again: " <> Int.toString(notes(census, sleeper, 1)));
+    Io.println("waits again: " <> Int.toString(notes(census, silent, 1)));
     sever(Process.fromAddress(census));
     ended("its connection lost");
-    Io.println("after the loss: " <> Int.toString(notes(census, sleeper, 0)))
+    Io.println("after the loss: " <> Int.toString(notes(census, silent, 0)))
 }
 
 // Report §6.9, §8.7: the herald's restart on the store, which a watcher
@@ -464,26 +467,26 @@ fn notes(census : Address(Census.Msg), callee : Address(Calls.Msg), wanted : Int
 }
 
 // Report §8.7: a loss ends each wait on the store that began before the
-// desk ran it: a call waiting on the store's sleeper and a compute whose
-// process waits there each end before its time, once the desk has ended
-// the connection itself, by a frame the store's gateway cannot read. Told
-// on its standard input that both nodes have run the loss, the desk opens
-// the connection again by its next call, and the waits that begin then
-// are answered: the counter's address reaches the same process, its total
-// kept, and a compute, a spawn, a find and a utilization answer.
+// desk ran it: a call waiting on the store's silent service and a compute
+// whose process waits there each end before its time, once the desk has
+// ended the connection itself, by a frame the store's gateway cannot read.
+// Told on its standard input that both nodes have run the loss, the desk
+// opens the connection again by its next call, and the waits that begin
+// then are answered: the counter's address reaches the same process, its
+// total kept, and a compute, a spawn, a find and a utilization answer.
 fn reconnected() : Unit receiving Msg = {
     let counter = Shared.found(Counter.service);
-    let sleeper = Shared.found(Calls.sleeper);
+    let silent = Shared.found(Calls.silent);
     let census = Shared.found(Census.service);
     let limit = Harness.waitMs();
     let me = self();
     send(counter, Counter.Add(3));
-    let calling = spawnMonitored(fn() = callSleeper(sleeper, limit), Died);
+    let calling = spawnMonitored(fn() = callSilent(silent, limit), Died);
     let computing = spawnMonitored(fn() = computeWaiting(me, limit), Died);
     receive {
         Started("computing") -> Unit
     };
-    let _ = notes(census, sleeper, 1);
+    let _ = notes(census, silent, 1);
     sever(Process.fromAddress(counter));
     let downs = [received(), received()];
     shown("its caller", downs, Process.fromAddress(calling));
@@ -499,11 +502,11 @@ fn reconnected() : Unit receiving Msg = {
     Io.println("measured after: " <> Io.show(measured))
 }
 
-// A call to the store's sleeper, which never answers, and how it ended,
-// with whether that was before its time.
-fn callSleeper(sleeper : Address(Calls.Msg), limit : Int) : Unit = {
+// A call to the store's silent service, which never answers, and how it
+// ended, with whether that was before its time.
+fn callSilent(silent : Address(Calls.Msg), limit : Int) : Unit = {
     let called = Clock.monotonic();
-    let answer = Address.call(sleeper, Calls.Hold, limit);
+    let answer = Address.call(silent, Calls.Hold, limit);
     Io.println("the call: "
                    <> Io.show(answer)
                    <> " "
@@ -936,30 +939,30 @@ fn placed() : Unit receiving Msg = {
 // leaves. Before it, ten thousand messages arrive, none lost and none twice.
 // The test stops the store when the desk says so and tells the desk on its
 // standard input; the desk then waits, with a monitor on the store's
-// counter, a call and a callForever waiting on the store's sleeper, and a
-// process of its own, until the detector gives the store up, and says how
-// long that took. Once the test has let the store run again, the counter's
-// address reaches it again.
+// counter, a call and a callForever waiting on the store's silent service,
+// and a process of its own, until the detector gives the store up, and says
+// how long that took. Once the test has let the store run again, the
+// counter's address reaches it again.
 fn silenced() : Unit receiving Msg = {
     let counter = Shared.found(Counter.service);
-    let sleeper = Shared.found(Calls.sleeper);
+    let silent = Shared.found(Calls.silent);
     // Report §12.6: a silence is found at most 75 seconds after the last
-    // traffic; the sleeper's callers' time outlasts that and the test's two
-    // steps around it, the desk's word to stop the store and its word after
-    // the loss, and the sleeper never answers, so that only the loss ends
-    // the calls
+    // traffic; the silent service's callers' time outlasts that and the
+    // test's two steps around it, the desk's word to stop the store and its
+    // word after the loss, and the silent service never answers, so that only
+    // the loss ends the calls
     let outlasting = Harness.detectorMs() + 2 * Harness.waitMs();
     List.forEach(List.range(1, 10000), fn(_) = send(counter, Counter.Add(1)));
     Io.println("counted: " <> Io.show(Address.call(counter, Counter.Get, Harness.waitMs())));
     let local = spawn(fn() : Unit receiving Counter.Msg = counted(0));
     monitor(Process.fromAddress(counter), Died);
     let caller = spawnMonitored(fn() = {
-                                    let answer = Address.call(sleeper, Calls.Hold, outlasting);
+                                    let answer = Address.call(silent, Calls.Hold, outlasting);
                                     Io.println("the call: " <> Io.show(answer))
                                 },
                                 Died);
     let forever = spawnMonitored(fn() = {
-                                     let _ = Address.callForever(sleeper, Calls.Hold);
+                                     let _ = Address.callForever(silent, Calls.Hold);
                                      Unit
                                  },
                                  Died);

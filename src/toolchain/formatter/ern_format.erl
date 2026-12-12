@@ -329,8 +329,8 @@ braced(Node, Code) ->
 %% The first pass: a template of the layout, in source order
 %%
 
-%% A token of the kind Symbol; a word read by its position, `type`,
-%% `export` or `derives`, is an `ident` (report §2.4).
+%% A token of the kind Symbol; a word read by its position (report §2.4)
+%% is an `ident`.
 token(Symbol) -> {token, Symbol}.
 token() -> {token, any}.
 space() -> <<" ">>.
@@ -387,12 +387,8 @@ declaration(#foreign_fn_declaration{export = Export, member_of = MemberOf, param
      {nest, 4, [hardline, token(string)]}].
 
 alias_declaration(#alias_declaration{params = Params, body = Body}, Code) ->
-    ParamsTemplate = case Params of
-                         [] -> [];
-                         _ -> bracket(token('('), [token() || _ <- Params], ')')
-                     end,
-    [token(ident), space(), token(ident), space(), token(), ParamsTemplate, space(), token('='),
-     {body, type(Body, Code)}].
+    [token(ident), space(), token(ident), space(), token(), type_params(Params), space(),
+     token('='), {body, type(Body, Code)}].
 
 export(true) -> [token(ident), space()];
 export(false) -> [].
@@ -452,15 +448,16 @@ derives(_) -> [space(), token(ident), space(), token()].
 
 %% Report §3.5: a type with no constructor ends after its parameters.
 type_declaration(Params, Constructors, Code) ->
-    ParamsTemplate = case Params of
-                         [] -> [];
-                         _ -> bracket(token('('), [token() || _ <- Params], ')')
-                     end,
     case Constructors of
-        [] -> [token(ident), space(), token(), ParamsTemplate];
-        _ -> [token(ident), space(), token(), ParamsTemplate, space(), token('='),
+        [] -> [token(ident), space(), token(), type_params(Params)];
+        _ -> [token(ident), space(), token(), type_params(Params), space(), token('='),
               alternatives(Constructors, Code)]
     end.
+
+%% A type's parameters after its name, in a type declaration and in an
+%% alias alike, none without their parentheses.
+type_params([]) -> [];
+type_params(Params) -> bracket(token('('), [token() || _ <- Params], ')').
 
 %% A type of one alternative keeps it on its line; alternatives that run
 %% past the line break after the `=` and stand one a line, each further

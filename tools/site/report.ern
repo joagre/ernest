@@ -12,8 +12,9 @@
 //
 
 /// The report, its files read in the order report/README.md's table names
-/// them.
-export abstract type Report = Report(files : List(File))
+/// them, and the README's opening, the blocks after its title and before
+/// its table, which its contents page shows.
+export abstract type Report = Report(files : List(File), opening : List(Markdown.Block))
 
 // A file of the report: its path and its page's address; the report's
 // name and the file's title, `Ernest Report` and `The Language` of `Ernest
@@ -27,10 +28,16 @@ type File =
          blocks : List(Markdown.Block))
 
 /// The report as report/README.md's table names its files, a row each
-/// opening with a link to its file, each file read; or why it cannot be.
+/// opening with a link to its file, each file read, with the README's
+/// opening; or why it cannot be.
 export fn read(root : Path) : Either(String, Report) = {
     let source = "report/README.md";
     let document <- Run.documentOf(root, source);
+    let #(_, rest) <- Run.titleOf(source, document);
+    let #(opening, _) = List.splitWhile(rest, fn(block) = match block {
+        Markdown.Table() -> false
+      | _ -> true
+    });
     let rows <- match List.filterMap(document, tableRows) {
         [rows] when !List.isEmpty(rows) -> Right(rows)
       | _ -> Left("\{source} holds no table of the report's files, or more than one")
@@ -40,7 +47,7 @@ export fn read(root : Path) : Either(String, Report) = {
       | _ -> Left("\{source}: each row of its table opens with a link to a file of the report")
     });
     let files <- List.tryMap(sources, fn(path) = fileRead(root, path));
-    Right(Report(=files))
+    Right(Report(=files, =opening))
 }
 
 fn tableRows(block : Markdown.Block) : Optional(List(List(List(Markdown.Inline)))) =
@@ -72,7 +79,7 @@ export fn written(run : Run.Run, taught : Book.Taught, report : Report) : Either
     let _ <-
         List.tryMap(Run.neighbored(report.files),
                     fn(neighbors) = fileWritten(run, taught, parts, neighbors));
-    contentsWritten(run, report.files)
+    contentsWritten(run, report)
 }
 
 // A file of the report read: its title split at its `: `, and its
@@ -109,7 +116,7 @@ fn isVersion(inlines : List(Markdown.Inline)) : Bool =
 // report's parts by their sections, and the files before and after it.
 fn fileWritten(run : Run.Run,
                taught : Book.Taught,
-               parts : Map(String, Map(String, #(String, String))),
+               parts : Links.PartAnchors,
                neighbors : #(Optional(File), File, Optional(File))) : Either(String, Unit) = {
     let #(earlier, file, later) = neighbors;
     let copied = Links.anchored(file.source, CodeBlock.copied(file.blocks));
@@ -211,15 +218,10 @@ fn entries(blocks : List(Markdown.Block)) : List(Run.Entry) = {
 // The report's contents page: its README's opening, the paragraphs before
 // its table of the files, which the list of the files takes the place of,
 // each file with its chapters a line each.
-fn contentsWritten(run : Run.Run, files : List(File)) : Either(String, Unit) = {
+fn contentsWritten(run : Run.Run, report : Report) : Either(String, Unit) = {
     let source = "report/README.md";
-    let document <- Run.documentOf(run.root, source);
-    let #(_, rest) <- Run.titleOf(source, document);
-    let #(opening, _) = List.splitWhile(rest, fn(block) = match block {
-        Markdown.Table() -> false
-      | _ -> true
-    });
-    let copied = CodeBlock.copied(opening);
+    let files = report.files;
+    let copied = CodeBlock.copied(report.opening);
     let page <- Run.linkPage(run, source, "/report/", copied);
     let linked <- Run.linkedAll(run, copied, page);
     let rows <- List.tryMap(files, fn(file) = fileEntry(run, file));
@@ -235,7 +237,7 @@ fn contentsWritten(run : Run.Run, files : List(File)) : Either(String, Unit) = {
                    [#("heading_html", Run.inlined([Markdown.Text(name)])),
                     #("opening_html", Template.Markup(Html.body(linked, 0))),
                     #("entries_html", Template.Markup(chapters))]);
-    let description <- Run.described(source, opening);
+    let description <- Run.described(source, report.opening);
     Run.pageWritten(run,
                     Run.Output(address = "/report/",
                                title = Run.titled(name),

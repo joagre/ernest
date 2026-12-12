@@ -2,13 +2,13 @@
 
 The argument for the design, in seven claims. [*Programming in Ernest*](language.md), the guide, teaches the language; this document says why it is as it is.
 
-Ernest's parts come from elsewhere: Unison's small core and code known by the hash of its definition; the types of ML, which Gleam made ordinary on the Erlang runtime; and Erlang's processes.
+Ernest's parts come from elsewhere: Unison's small core and code known by the hash of its definition; ML's types, which Gleam made ordinary on the Erlang runtime; and Erlang's processes.
 
 What Ernest adds is where the parts meet:
 
 - **Code travels.** Each function is known by a hash of its definition, so the function crosses to a node that lacks it. The hash covers the names of the function and of its module.
 - **The mailbox in the function's type.** The mailbox type of a process is part of the type of the function it runs, so the compiler checks every send against the mailbox the send reaches.
-- **Foreign code is checked, not trusted.** A value that foreign code answers, passes to a program or sends to an address the program gave it is checked against the declared type, so a wrong value is a fault where it crosses.
+- **Foreign code is checked, not trusted.** A value is checked against the declared type where foreign code answers it, passes it to a program or sends it to an address the program gave that code. A wrong value is therefore a fault where it crosses.
 - **A distribution built for a WAN.** A node lists its peers in a file, each by name, public key and address. It accepts a connection only from a key it lists, and opens one TLS connection to a peer at the first operation towards that peer.
 - **A deadlock of the whole program is found.** Under `ern run` and `ern test`, a program started without a configuration directory faults with a trace when every process waits for a message none can send. The host, the Erlang runtime beneath it, would wait forever.
 - **Abstract types and requirements.** A type declared abstract keeps its constructor to its own module, so the representation can change and no caller knows. A function generic in a type names what it needs of that type.
@@ -22,7 +22,7 @@ Ernest is for programs written in it from the start. An Ernest program is not an
 
 The hash is never written in a program. It is what a peer asks for, and what tells two versions of a definition apart.
 
-A counter is a process that holds a number. A spawn names its function by hash. A peer that lacks the function is sent the definition before the process starts, with each definition the function references that the peer lacks. `foo` is a bare node on the same floor, one minor release of `ern` on one major release of OTP, started from a configuration directory and no program (the guide's §8). It holds the standard library and the host modules that the program's foreign declarations name, and nothing of the program. It runs whichever version the spawn names:
+A counter is a process that holds a number. A spawn names its function by hash. A peer that lacks the function is sent the definition before the process starts, together with each definition that the function references and the peer lacks. `foo` is a bare node on the same floor, one minor release of `ern` on one major release of OTP, started from a configuration directory and no program (the guide's §8). It holds the standard library and the host modules that the program's foreign declarations name, and nothing of the program. It runs whichever version the spawn names:
 
 ```ernest-fragment
 match Peer.spawn("foo", fn() = count(0), 5000) {
@@ -33,7 +33,7 @@ match Peer.spawn("foo", fn() = count(0), 5000) {
 
 `Peer.spawn` waits at most 5000 milliseconds for the peer, and answers `Left` with the reason where it cannot reach it. The tour's chapter 2 runs this spawn on a bare node and shows what each terminal printed. What crosses is code and what the function captured, never a node's values: a top-level binding whose initializer is not a constant has its value only on the node that evaluated it (the guide's §8.1).
 
-So a counter whose messages carry no function may run on a peer that holds none of its code. A spawned function crosses as code, by its hash. A function in a message would have to cross as a value, and no function crosses that way. A type that holds a function, a foreign type or a resource such as a socket is *bound to its node*. `Peer.spawn` refuses a function whose mailbox type is bound, before the run (report §3.11).
+So a counter whose messages carry no function may run on a peer that holds none of its code. A spawned function crosses as code, by its hash. A function in a message would have to cross as a value, and no function crosses that way. A type is *bound to its node* where it holds a function, a foreign type or a resource such as a socket. `Peer.spawn` refuses a function whose mailbox type is bound, before the run (report §3.11).
 
 A computation needs capacity more than a particular node, so it need not name a node at all. `Peer.computeAnywhere(f, ms)` draws two peers at random from those that have told the node how busy they are, and runs `f` on the less busy one. It carries the code of `f` there as the spawn does, and answers the value within `ms` milliseconds, or `Left` with the reason (report Appendix E.27):
 
@@ -46,7 +46,7 @@ match Peer.computeAnywhere(fn() = render(scene, row), 5000) {
 
 Nothing of the program was installed on the peer, and nothing names the peer. `scene` and `row`, which the function captured, cross with each call. The tour's chapter 7 runs such a compute three times between two bare nodes.
 
-A counter replaces its own code as any language with closures in messages does. A message of the counter's type carries the new loop, and the process switches to that loop with a tail call, keeping its address and its state. The old loop keeps running wherever a process still runs it. The counter here does not run under `restarting`, which runs a process's function again after a fault, since such a process is back on its old loop at its next fault. The deployment guide's §6.3 says how such a service is moved. `countTwice`, a loop of the same type from the guide's §4.6, is sent as a value:
+A counter replaces its own code the way a process does in any language with closures in messages. A message of the counter's type carries the new loop, and the process switches to that loop with a tail call, keeping its address and its state. The old loop keeps running wherever a process still runs it. The counter here does not run under `restarting`, which runs a process's function again after a fault, since such a process is back on its old loop at its next fault. The deployment guide's §6.3 says how such a service is moved. `countTwice`, a loop of the same type from the guide's §4.6, is sent as a value:
 
 ```ernest-fragment
 type CounterMsg =
@@ -132,7 +132,7 @@ $ ern run counter.erc
 count is 8
 ```
 
-`main` receives nothing, so its type names no mailbox. The counter is spawned on this node as the program starts, before `main` runs (report §8.5). `Address.call` gives `Get` a `Reply(Int)` of its own, and the counter answers that reply with `answer`. `Address.call` waits for the answer at most 1000 milliseconds: `None` is an answer that did not come.
+`main` receives nothing, so its type names no mailbox. The counter is spawned on this node as the program starts, before `main` runs (report §8.5). `Address.call` gives `Get` a `Reply(Int)` of its own, and the counter answers that reply with `answer`. `Address.call` waits for the answer at most 1000 milliseconds: `None` says that no answer came.
 
 A fault, such as a division by zero or a `fault` call, ends the process, and nothing catches it. When the process ends, whoever monitors it hears a `Down` with the reason, wrapped as a message of the monitoring process's own type. After a fault, a process started under `restarting` runs its function again from the beginning, with its mailbox emptied and its address kept. The name `counter` stays good, and a request that waited in the mailbox is lost (the guide's §6.5).
 
@@ -201,9 +201,9 @@ Every running Ernest program is a node. A node started from a configuration dire
 }
 ```
 
-`ern config` makes the directory, the node's private key and its certificate, and prints the public key, which is what another node lists. A service is a process that a node offers its peers under a name. A peer finds a service's address by that name and the hash of its message type, so two programs built apart agree on what passes between them, or the find answers `Io.OtherType`. `services`, empty here, lists each service a program looks up, with the peers that may offer it.
+`ern config` makes the directory, the node's private key and its certificate, and prints the public key, which is what another node lists. A service is a process that a node offers its peers under a name. A peer finds a service's address by that name and the hash of its message type, so either two programs built apart agree on what passes between them, or the find answers `Io.OtherType`. `services`, empty here, lists each service a program looks up, with the peers that may offer it.
 
-A node keeps one connection to a peer, opened at the first operation towards the peer. A peer that closes is found lost at once. A peer that falls silent is found silent in 45 to 75 seconds, as the host's distribution finds a silence, and is found lost when the host closes the connection. The next operation towards the peer dials again. No setting shortens that window, and the deployment guide's §2.3 says what waits on a silent peer meanwhile. A node that only dials, a laptop behind a router, lists no `listen` (report Appendix C).
+A node keeps one connection to a peer, opened at the first operation towards the peer. A peer that closes is found lost at once. A peer that falls silent is found silent in 45 to 75 seconds, as the host's distribution finds a silence, and is found lost when the host closes the connection. The next operation towards the peer dials again. No setting shortens that window, and the deployment guide's §2.3 says what waits on a silent peer meanwhile. A node that only dials, such as a laptop behind a router, lists no `listen` (report Appendix C).
 
 When a peer goes out of reach, whoever monitors a process on it receives the monitor's `Down` with the reason `Unreachable`. The `Down` says nothing of whether the process lives. A program is written for that case as for any other end.
 
@@ -295,7 +295,7 @@ Ernest can decide whether a program is deadlocked because the runtime owns every
 
 So "nothing can deliver and everyone waits" is a question with an answer, and the runtime answers it by the rule of report §8.6. No forward progress is possible when every process waits, no message is in flight, and nothing the runtime counts holds a timer, a pending I/O or a computation that would deliver a message.
 
-A deadlock is quiescence, not a cycle. The runtime may find one late, and is wrong in one case alone. The runtime reads a process it cannot see into, in foreign code or on a socket, as able to deliver, so that process makes no false deadlock. The one false deadlock is a delivery that foreign code arranges after its call has returned, from a host timer or a host process nothing monitors. The runtime cannot see that delivery coming. When a program waits for it alone, `ern run` and `ern test` fault the program with `deadlock` (report §8.6).
+A deadlock is quiescence, not a cycle. The runtime may find one late, and is wrong in one case alone. Where the runtime cannot see into a process, in foreign code or on a socket, it reads the process as able to deliver, so the process makes no false deadlock. The one false deadlock is a delivery that foreign code arranges after its call has returned, from a host timer or a host process nothing monitors. The runtime cannot see that delivery coming. When a program waits for it alone, `ern run` and `ern test` fault the program with `deadlock` (report §8.6).
 
 A process stuck while another can still run or deliver is not found: two workers waiting on each other in a server whose listener is open keep waiting, as they would on Erlang.
 
@@ -377,7 +377,7 @@ color.ern:7:24: sorted needs Color.compare, and Color has no compare
   | = help: give Color a compare, `derives compare` on its declaration or `fn Color.compare`
 ```
 
-A `show` added for a print, `Io.debug(list)`, is added to each generic signature between the print and the caller that knows the type, and taken away with the print. The compiler names the next signature at each build. A print around the call, where the type is known, asks nothing of a signature: `Io.debug(sorted(Io.debug(list)))`.
+For a print such as `Io.debug(list)`, a `show` is added to each generic signature between the print and the caller that knows the type, and taken away with the print. The compiler names the next signature at each build. A print around the call, where the type is known, asks nothing of a signature: `Io.debug(sorted(Io.debug(list)))`.
 
 At the prompt a requirement of a `hash` is refused, and so is a `negate` for `String`, a type the prompt does not declare:
 
@@ -394,7 +394,7 @@ input 2:1:4: String is not a type declared in this module
   |    ^^^^^^^^^^^^^
 ```
 
-The session shows the requirement's two differences from a type class's constraint (report §4.9). A requirement stands in the signature, so what a call supplies is written where the function is declared. No abstraction stands on a class, whether a functor, a monad or a tower of them. The closed set is the whole of what a type can promise.
+The session shows the two ways a requirement differs from the constraint of a type class (report §4.9). A requirement stands in the signature, so what a call supplies is written where the function is declared. No abstraction stands on a class, whether a functor, a monad or a tower of them. The closed set is the whole of what a type can promise.
 
 No type declares `show` as a member: every value has `show` through `Io.show` (report §4.9). The guide's §7 teaches requirements.
 

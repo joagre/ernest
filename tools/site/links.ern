@@ -44,9 +44,9 @@ export type Declaration = Declaration(namespace : String, address : String, anch
 // contents page or a module's page.
 type Shown = Book(String) | Numbered(String) | Slugged(String) | Whole(String)
 
-// The parts of the report's sections, each section's by its number, each
-// part's page and anchor by its name.
-type alias PartAnchors = Map(String, Map(String, #(String, String)))
+/// The parts of the report's sections, each section's by its number, each
+/// part's page and anchor by its name.
+export type alias PartAnchors = Map(String, Map(String, #(String, String)))
 
 //
 // The documents the site shows
@@ -68,12 +68,12 @@ fn shown(path : String) : Optional(Shown) =
       | "build/man/README.md" -> Some(Whole("/man/"))
       | "build/stdlib/_index.md" -> Some(Whole("/man/stdlib/"))
       | "build/man/libs/README.md" -> Some(Whole("/man/libs/"))
-      | _ -> filedShown(path)
+      | _ -> pageShown(path)
     }
 
 // A file of the report at its page, and a module's page `ern doc` wrote
 // at its own.
-fn filedShown(path : String) : Optional(Shown) =
+fn pageShown(path : String) : Optional(Shown) =
     match reportPage(path) {
         Some(page) -> Some(Numbered(page))
       | None -> Optional.map(manualPage(path), Whole)

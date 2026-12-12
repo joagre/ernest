@@ -372,11 +372,10 @@ number_ended(Watcher) ->
     end.
 
 %% The port of a watcher of the process of the operating system's of
-%% Number, a string, once it watches: on Linux a pidfd of the process,
-%% which the kernel turns readable once the process is a zombie or gone,
-%% and which names that process alone, whatever process later takes its
-%% number; on the BSDs and macOS a kqueue with the process's NOTE_EXIT, as
-%% ern_exec.c watches a node.
+%% Number, a string, once it watches: a pidfd of the process, which the
+%% kernel turns readable once the process is a zombie or gone, and which
+%% names that process alone, whatever process later takes its number. The
+%% tests need Linux (docs/development.md's *Building*).
 %%
 %% The watcher says `ended` once the process has ended, at once where the
 %% number names none, or kills it and says `running` where it has not
@@ -384,8 +383,6 @@ number_ended(Watcher) ->
 %% pipe, which reaches the caller while the host's forker of programs is
 %% stopped, as an exit status, which the forker reports, would not.
 %% Nothing else tells a process of the host's of another program's end.
-%% The kqueue's watch is written and not yet run, since no machine here
-%% runs macOS.
 -spec number_watched(string()) -> port().
 number_watched(Number) ->
     Script = <<"import os, select, signal, sys\n"
@@ -397,17 +394,7 @@ number_watched(Number) ->
                "        return None, lambda: True\n"
                "    return (lambda: signal.pidfd_send_signal(watcher, signal.SIGKILL),\n"
                "            lambda: bool(select.select([watcher], [], [], 10)[0]))\n"
-               "def kqueue():\n"
-               "    queue = select.kqueue()\n"
-               "    exit = select.kevent(number, filter=select.KQ_FILTER_PROC,\n"
-               "                         flags=select.KQ_EV_ADD, fflags=select.KQ_NOTE_EXIT)\n"
-               "    try:\n"
-               "        queue.control([exit], 0)\n"
-               "    except ProcessLookupError:\n"
-               "        return None, lambda: True\n"
-               "    return (lambda: os.kill(number, signal.SIGKILL),\n"
-               "            lambda: bool(queue.control(None, 1, 10)))\n"
-               "kill, ended = pidfd() if hasattr(os, 'pidfd_open') else kqueue()\n"
+               "kill, ended = pidfd()\n"
                "print('watching', flush=True)\n"
                "if ended():\n"
                "    print('ended', flush=True)\n"
@@ -534,8 +521,8 @@ rested(Reaper, Read, MonitorRef) ->
     end.
 
 %% Whether the reaper is in its loop's wait for a message, the receive of
-%% reaper_loop/2, with none in its mailbox: the host answers the reading
-%% in the reaper, which takes no event.
+%% ern_rt:reaper_loop/2, with none in its mailbox: the host answers the
+%% reading in the reaper, which takes no event.
 is_at_rest(Reaper) ->
     erlang:process_info(Reaper, [current_function, message_queue_len])
         =:= [{current_function, {ern_rt, reaper_loop, 2}}, {message_queue_len, 0}].

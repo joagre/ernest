@@ -151,7 +151,7 @@ let names =
                   Test.equal(named("List.map : (a) -> b", Markdown.Styled),
                              "\u{1b}[1mList.map\u{1b}[22m : (a) -> b"))
 
-// Report §11.2: a declared alias is listed with `type alias` and its name
+// Report §11.2: a declared alias is listed with `type alias` and its name.
 let aliasNames =
     Test.Case(name = "an alias's name is bold, and not the word alias",
               run = fn() =

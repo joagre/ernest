@@ -708,7 +708,9 @@ words_read_at_their_places_test() ->
 %% ends there, and `type`, `export`, `abstract` or `foreign` on the next
 %% line begins the next declaration, a doc block above it among them; a
 %% body that ends with the name `type` is followed by a doc block and a
-%% declaration; a `type` in a body before a doc block makes no type of it
+%% declaration; report §2.2: the name `type` in a body before a doc block,
+%% outside every bracket, begins no type whose constructor the doc block
+%% could document
 words_after_a_body_test() ->
     ?assertMatch([#fn_declaration{body = #e_var{name = x}}, #type_declaration{name = 'T'},
                   #let_declaration{body = #e_call{}}, #fn_declaration{export = true},
@@ -742,9 +744,9 @@ words_after_a_body_test() ->
                   #type_declaration{doc = <<"T.">>, name = 'T'}],
                  declarations("fn f(type : Int) : Int = type\n/// T.\ntype T = T\n")),
     %% a doc block above an uppercase name inside a body documents nothing,
-    %% though a `type` stands before it
+    %% though the name `type` stands before it outside every bracket
     ?assertEqual("a doc block documents nothing here",
-                 refusal("fn f(type : Int) : Int = g(type,\n/// X.\nX)\n")).
+                 refusal("fn f(type : Int) : Int = type +\n/// X.\nX\n")).
 
 %% report §2.4, §4.7: a `receiving` after a marked variable is the
 %% function's where a type follows it and the annotation ends after that
@@ -2674,6 +2676,18 @@ the_token_after_a_dot_test() ->
                  expression_refusal_and_help("match x { Optional.\nSome(y) -> y }")),
     ?assertMatch({_, Help}, refusal_and_help("fn Coin.\ncompare(a : Coin, b : Coin) : Int = 0")),
     ?assertMatch({_, Help}, refusal_and_help("fn f(x : a) : Int needs a.\nshow = 0")),
+    %% an operator on the later line, which a member may be, is refused too
+    ?assertEqual({"expected a field's name instead of `+`", Help},
+                 expression_refusal_and_help("x.\n+ y")),
+    ?assertEqual({"expected a name after `.` instead of `+`", Help},
+                 expression_refusal_and_help("Int.\n+(1, 2)")),
+    Operators = "`+`, `-`, `*`, `/`, `%`, `<>`, ",
+    ?assertEqual({"expected " ++ Operators ++ "`compare` or `negate` after `.` instead of `+`",
+                  Help},
+                 refusal_and_help("fn Coin.\n+(a : Coin, b : Coin) : Coin = a")),
+    ?assertEqual({"expected " ++ Operators
+                  ++ "`compare`, `negate` or `show` after `.` instead of `+`", Help},
+                 refusal_and_help("fn f(x : a) : a needs a.\n+ = x")),
     ?assertEqual(Field("indexed"),
                  expression_refusal_and_help("Stats(..s, stats.\nindexed = 1)")),
     ?assertMatch(#e_selection{field = port, expr = #e_var{name = config}},

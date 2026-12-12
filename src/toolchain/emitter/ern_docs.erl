@@ -238,7 +238,7 @@ signature(#foreign_fn_declaration{name = Name, params = Params, scheme = Scheme}
           Env) ->
     head(Prefix, Name, Params, Scheme, Env);
 signature(#type_declaration{} = Declaration, _, Env) ->
-    text(type_text(Declaration, Env));
+    type_text(Declaration, Env);
 signature(#alias_declaration{name = Name, params = Params, body = Body}, _, Env) ->
     laid_out(["type alias ", atom_to_list(Name), params_text(Params), " = ",
               annotation_text(Body, Env)]);

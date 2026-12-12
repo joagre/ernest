@@ -4108,7 +4108,7 @@ type_declarations_test() ->
 %% Config = Map(k : String)`, are regression tests; the test does not
 %% cover a type of the session whose interface the checker lacks, whose
 %% constructor is renamed
-no_alias_test() ->
+constructor_named_as_type_test() ->
     Alias = fun(Held, Type) ->
                 "a name for " ++ Held ++ " is written `type alias " ++ Type ++ " = " ++ Held
                     ++ "`, and a new type that holds one `type " ++ Type ++ " = " ++ Type ++ "("
@@ -8657,6 +8657,26 @@ fill_namespace_resolved_test() ->
     ?assertEqual(ok, imported(Exporter, Ops ++ Given("A.Point"))),
     ?assertEqual(ok, imported("fn quiet() : Int = quiet()\n", Ops ++ Given("A"))),
     ?assertEqual("unknown type A.Nope", imported(Exporter, Ops ++ Given("A.Nope"))).
+
+%% report §3.12, §5.6, §11.5: an alias is no namespace, so a fill's
+%% namespace that names one, the module's or another module's, is refused
+%% at the namespace, whether every field is given beside it or one is
+%% filled from it, the module's own alias named plain and another's whole.
+%% A regression test: the first built, filling nothing, and the second was
+%% refused as a namespace that lacks the field
+alias_is_no_namespace_test() ->
+    Ops = "type Ops = Ops(compare : (Int, Int) -> Ordering, toString : (Int) -> String)\n",
+    Given = fun(Namespace) ->
+                "fn f() : Ops = Ops(.." ++ Namespace ++ ", =compare, toString = Int.toString)\n"
+            end,
+    Ints = "type alias Ints = Int\n",
+    ?assertMatch({error, [#diagnostic{span = {3, 22, _}, help = undefined,
+                                      message = "Ints is an alias, which is no namespace"}]},
+                 check(Ints ++ Ops ++ Given("Ints"))),
+    ?assertEqual({"Ints is an alias, which is no namespace", undefined},
+                 refusal_and_help(Ints ++ Ops ++ "fn f() : Ops = Ops(..Ints)\n")),
+    ?assertEqual("A.Ints is an alias, which is no namespace",
+                 imported("export type alias Ints = Int\n", Ops ++ Given("A.Ints"))).
 
 %% report §5.6, §4.5: a fill takes no member, so a field whose name in the
 %% namespace names one, as `Int.compare` and `Coin.compare` written in an

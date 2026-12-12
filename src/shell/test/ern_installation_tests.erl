@@ -21,9 +21,9 @@
 %% `ernest` is the running release, and builds it; under `--verbose` it
 %% says what `ern build` says of the build, the manual page it wrote, and
 %% the package by where it stands, each path outside the working directory
-%% written whole; it leaves
-%% `lib/.unpack` and nothing beside the package. Then the other jobs read
-%% what it wrote: a program outside a project builds and runs over it
+%% written whole; it leaves `lib/.unpack` and nothing beside the package.
+%% Then the other jobs read what it wrote: a program outside a project
+%% builds and runs over it
 installs_test_() ->
     {timeout, 120, fun installs/0}.
 
@@ -154,8 +154,7 @@ itself_fails() ->
     ?assertEqual([".unpack"], names(lib(Tree))),
     ?assertNot(filelib:is_file(manifest(Tree))),
     ?assertNot(filelib:is_dir(prefix(Tree) ++ "/share")),
-    Leaf = package(Work, "leaf", "1.0.0", [], "export fn one() : Int =\n    1\n"),
-    write(Leaf, "src/leaf/inner.ern", "export fn two() : Int =\n    2\n"),
+    leaf_with_inner(Work),
     ?assertEqual({0, "", ""}, ern(Tree, Work, "install leaf")),
     Pages = [{Page, read(Page), modified(Page)} || Page <- pages(Tree)],
     package(Work, "leaf2", "leaf", "1.1.0", [], "export fn one() : Int =\n    \"one\"\n"),
@@ -473,7 +472,8 @@ uninstall() ->
 %% report §11.9, §11.4: a package installed from its directory has the
 %% manual page of each of its modules written into `share/man/man3`
 %% beneath the prefix, named as `ern doc --man` names one, each naming its
-%% module's source from the package's directory on its first line
+%% module's source from the package's directory in the line that ends a
+%% document, a comment at the head of its source
 written_pages_test_() ->
     {timeout, 120, fun written_pages/0}.
 
@@ -485,7 +485,26 @@ written_pages() ->
     Man3 = man3(Tree),
     ?assertEqual([Man3 ++ "/Ernest.Leaf.3ern", Man3 ++ "/Ernest.Leaf.Inner.3ern"], pages(Tree)),
     ?assertEqual([generated("src/leaf.ern"), generated("src/leaf/inner.ern")],
-                 [first_line(Page) || Page <- pages(Tree)]).
+                 [generated_line(Page) || Page <- pages(Tree)]).
+
+%% report §11.9: where `share/man/man3` is not there, the job tests the
+%% nearest directory above it that is, and above the bare name it is
+%% named by from `share`, where `man` is not there, that is the working
+%% directory: started there, the job installs and writes the page. A
+%% regression test, written with the code, before which the job refused
+%% `man` with no such file or directory
+nearest_directory_test_() ->
+    {timeout, 120, fun nearest_directory/0}.
+
+nearest_directory() ->
+    Tree = installation(),
+    Work = tmp(),
+    Leaf = package(Work, "leaf", "1.0.0", [], "export fn one() : Int =\n    1\n"),
+    Share = prefix(Tree) ++ "/share",
+    ok = filelib:ensure_path(Share),
+    ?assertNot(filelib:is_dir(Share ++ "/man")),
+    ?assertEqual({0, "", ""}, ern(Tree, Share, "install " ++ Leaf)),
+    ?assertEqual([man3(Tree) ++ "/Ernest.Leaf.3ern"], pages(Tree)).
 
 %% report §11.9: an install of another version writes each page that is
 %% not current, the other package's that the build compiled again among
@@ -544,6 +563,35 @@ no_source_pages() ->
     ?assertEqual([".unpack", "leaf", "shim", "shim-1.0.0.tar.gz"], names(lib(Tree))),
     ?assertEqual(Pages, [{Page, read(Page)} || Page <- pages(Tree)]).
 
+%% report §11.9, §11.1, §11.4: a package that no change reaches is
+%% current, and an install of another package, and one with no argument,
+%% leave its build as it stands, the times of its directories and its
+%% compiled modules among them, and its pages, as new as what they are
+%% made from, as they are: under `--verbose` no line says one of them
+%% written. A regression test, written with the code, before which each
+%% job gave every file of the build the second it ran in, and so wrote the
+%% pages again in any later second than theirs
+current_build_test_() ->
+    {timeout, 120, fun current_build/0}.
+
+current_build() ->
+    Tree = installation(),
+    Work = tmp(),
+    leaf_with_inner(Work),
+    ?assertEqual({0, "", ""}, ern(Tree, Work, "install leaf")),
+    Build = lib(Tree) ++ "/leaf/build",
+    Built = [Build | [filename:join(Build, Name) || Name <- every_name(Build)]],
+    [aged(Path, {{2000, 1, 1}, {0, 0, 0}}) || Path <- Built],
+    Pages = pages(Tree),
+    Times = [modified(Path) || Path <- Built ++ Pages],
+    archive(Work, "tip", "1.0.0", "export fn two() : Int =\n    2\n"),
+    {0, "", Entered} = ern(Tree, Work, "install --verbose tip-1.0.0.tar.gz"),
+    ?assertEqual(["wrote " ++ man3(Tree) ++ "/Ernest.Tip.3ern"], wrote_lines(Entered)),
+    ?assertEqual(Times, [modified(Path) || Path <- Built ++ Pages]),
+    {0, "", Rebuilt} = ern(Tree, Work, "install --verbose"),
+    ?assertEqual([], wrote_lines(Rebuilt)),
+    ?assertEqual(Times, [modified(Path) || Path <- Built ++ Pages]).
+
 %% report §11.9: `ern uninstall` removes every page at the package's
 %% namespace or under it, one the job did not write among them, each a
 %% line under `--verbose` in the order of their names, and leaves Ernest's
@@ -585,10 +633,43 @@ current_pages() ->
     ok = file:delete(Inner),
     ?assertEqual({0, "", ""}, ern(Tree, Work, "install")),
     ?assertEqual(Later, modified(Page)),
-    ?assertEqual(generated("src/leaf/inner.ern"), first_line(Inner)),
+    ?assertEqual(generated("src/leaf/inner.ern"), generated_line(Inner)),
     aged(Page, {{2000, 1, 1}, {0, 0, 0}}),
     ?assertEqual({0, "", ""}, ern(Tree, Work, "install")),
     ?assert(modified(Page) > Later - 7200).
+
+%% report §11.9, §11.4: `ern install` with no argument whose build fails
+%% writes no page of a module that failed or of one that uses it, though
+%% that one's `.erc` stands from an earlier build: `leaf`'s installed
+%% source broken and the pages gone, neither `Leaf`'s page nor `Mid`'s is
+%% written
+failed_use_pages_test_() ->
+    {timeout, 120, fun failed_use_pages/0}.
+
+failed_use_pages() ->
+    {Tree, Work} = leaf_and_mid(),
+    [ok = file:delete(Page) || Page <- pages(Tree)],
+    write(lib(Tree), "leaf/src/leaf.ern", "export fn one() : Int =\n    \"one\"\n"),
+    ?assertMatch({1, "", _}, ern(Tree, Work, "install")),
+    ?assert(filelib:is_regular(lib(Tree) ++ "/mid/build/mid.erc")),
+    ?assertEqual([], pages(Tree)).
+
+%% report §11.9: a page the job cannot write once its build has passed is
+%% refused with its path and the host's reason, and the package it entered
+%% stays: a directory stands at the page's place
+unwritten_page_test_() ->
+    {timeout, 120, fun unwritten_page/0}.
+
+unwritten_page() ->
+    Tree = installation(),
+    Work = tmp(),
+    package(Work, "leaf", "1.0.0", [], "export fn one() : Int =\n    1\n"),
+    Page = man3(Tree) ++ "/Ernest.Leaf.3ern",
+    ok = filelib:ensure_path(Page),
+    ?assertEqual({1, "", "ern install: " ++ Page ++ ": illegal operation on a directory\n"},
+                 ern(Tree, Work, "install leaf")),
+    ?assertEqual([".unpack", "leaf"], names(lib(Tree))),
+    ?assertNotEqual(nomatch, binary:match(read(manifest(Tree)), <<"\"name\": \"leaf\"">>)).
 
 %%
 %% Before the work
@@ -666,6 +747,34 @@ write_refusal() ->
         end
     after
         ok = file:change_mode(Man3, 8#755)
+    end.
+
+%% report §11.9: where there is no `share/man/man3` beneath the prefix,
+%% the job refuses the nearest directory above it that is there and that
+%% it cannot write, with the host's reason and who may, before it writes
+%% anything: the prefix, which holds no `share`. Passed over where the
+%% host lets the test write what it may not, as it lets root
+man_parent_refusal_test_() ->
+    {timeout, 120, fun man_parent_refusal/0}.
+
+man_parent_refusal() ->
+    Tree = installation(),
+    Work = tmp(),
+    package(Work, "leaf", "1.0.0", [], "export fn one() : Int =\n    1\n"),
+    Prefix = prefix(Tree),
+    ok = file:change_mode(Prefix, 8#555),
+    try
+        case file:read_file_info(Prefix) of
+            {ok, #file_info{access = read}} ->
+                ?assertEqual({1, "", "ern install: " ++ Prefix ++ ": permission denied; run ern"
+                                     " install as a user who may write there\n"},
+                             ern(Tree, Work, "install leaf")),
+                ?assertNot(filelib:is_dir(Tree ++ "/build/package"));
+            _ ->
+                ok
+        end
+    after
+        ok = file:change_mode(Prefix, 8#755)
     end.
 
 %% report §11.9: on a file system mounted read-only the job's refusal is
@@ -851,10 +960,15 @@ man3(Tree) ->
 pages(Tree) ->
     lists:sort(filelib:wildcard(man3(Tree) ++ "/*.3ern")).
 
-%% Report §11.4: a manual page's first line, a comment that names the
-%% toolchain's version text and the module's source, Source.
+%% Report §11.4: the line that ends a document, which a manual page holds
+%% as a comment at the head of its source, naming the toolchain's version
+%% text and the module's source, Source; and that line of the page at
+%% Path, which its file holds first.
 generated(Source) ->
     ".\\\" Generated by ern " ++ ern_release:version_text() ++ " from " ++ Source ++ ".".
+
+generated_line(Path) ->
+    hd(string:split(binary_to_list(read(Path)), "\n")).
 
 %%
 %% What a run says and leaves
@@ -902,9 +1016,13 @@ lines(Lines) ->
 lines_of(Job, Lines) ->
     lists:flatten([["ern ", Job, ": ", Line, "\n"] || Line <- Lines]).
 
-%% Lines as `--verbose` writes them.
+%% Lines as `--verbose` writes them; and the lines of what a job wrote on
+%% standard error that say a page written.
 said_lines(Lines) ->
     lists:flatten([[Line, "\n"] || Line <- Lines]).
+
+wrote_lines(Said) ->
+    [Line || Line <- string:split(Said, "\n", all), lists:prefix("wrote ", Line)].
 
 tmp() ->
     ern_helpers:tmp("ern_installation_").
@@ -928,10 +1046,6 @@ every_name(Dir) ->
                                 filelib:is_dir(Path)]
                             ++ [[Name] || Name <- names(Dir),
                                           not filelib:is_dir(filename:join(Dir, Name))])).
-
-%% The first line of the file at Path.
-first_line(Path) ->
-    hd(string:split(binary_to_list(read(Path)), "\n")).
 
 %% The modification time of the file at Path, in seconds, and the file
 %% given the time Time.

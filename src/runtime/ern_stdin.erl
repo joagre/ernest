@@ -77,7 +77,7 @@ is_left(Reply) ->
 %% Report §11.2, §12.1: a read asked by the process Reply names, the one a
 %% process of the runtime's own acts for among them, ok where it may read:
 %% one kept from the terminal (ern_rt:is_kept_from_terminal/1) is refused with
-%% shell_holds/0, and claims nothing, and the first read claims the
+%% ern_rt:shell_holds/0, and claims nothing, and the first read claims the
 %% terminal as lines (ern_rt:own_terminal/1).
 read_by(Reply) ->
     case ern_rt:is_kept_from_terminal(ern_rt:reply_process(Reply)) of

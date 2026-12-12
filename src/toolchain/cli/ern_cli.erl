@@ -7,12 +7,13 @@
 %% the host with.
 -module(ern_cli).
 
--export([start/0, node_flags/0, ern/1, ern/2, said_otherwise/2]).
+-export([start/0, config_dir_flags/0, ern/1, ern/2, said_otherwise/2]).
 
 -include_lib("parser/include/ern_ast.hrl").
 -include_lib("checker/include/ern_types.hrl").
 -include_lib("kernel/include/file.hrl").
 -include_lib("builder/include/ern_build.hrl").
+-include_lib("builder/include/ern_page.hrl").
 -include_lib("nodes/include/ern_node.hrl").
 
 %% Report §8.6: each receive that can wait, by its kind (docs/code_style.md).
@@ -109,18 +110,19 @@ host_end() ->
         false -> ok
     end.
 
-%% Report §12.5: the launcher's first start of the host, where its arguments
-%% hold `--config-dir`, since the host takes a node's carrier only as it
-%% boots. The command line is parsed as its job parses it, and the flags a
-%% node's host boots with are written to standard output as shell words on
-%% one line, after the marker `ern-node-flags`; none are written where the
-%% command starts no carrier or is refused, which the launcher's second start
-%% then says. Nothing the job would write reaches standard output, which
-%% carries the flags alone, nor anything the host logs: the host's log
-%% handler, which writes on standard output, is the job's own first
-%% (ern_out:logged/0), which writes on the job's standard error.
--spec node_flags() -> no_return().
-node_flags() ->
+%% Report §12.5: the launcher's first start of the host, where its
+%% arguments hold `--config-dir`, since the host takes a node's carrier
+%% only as it boots. The command line is parsed as its job parses it, and
+%% the flags the host boots with are written to standard output as shell
+%% words on one line, after the marker `ern-config-dir-flags`; none are
+%% written where the command starts no carrier or is refused, which the
+%% launcher's second start then says. Nothing the job would write reaches
+%% standard output, which carries the flags alone, nor anything the host
+%% logs: the host's log handler, which writes on standard output, is the
+%% job's own first (ern_out:logged/0), which writes on the job's standard
+%% error.
+-spec config_dir_flags() -> no_return().
+config_dir_flags() ->
     ok = ern_out:logged(),
     Out = group_leader(),
     %% the job's text is written to it in UTF-8, as its devices write it. A
@@ -131,16 +133,17 @@ node_flags() ->
     group_leader(Null, self()),
     persistent_term:put({?MODULE, flags}, true),
     Args = init:get_plain_arguments(),
-    %% the launcher starts this only for a job that makes a node (bin/ern),
-    %% since every other job's work, `ern config`'s among it, is the second
-    %% start's
+    %% the launcher starts this only for `ern run`, `ern test` and `ern
+    %% shell` given `--config-dir` (bin/ern), since every other job's work,
+    %% `ern config`'s among it, is the second start's
     Flags = try ern(Args, Null) of
                 _ -> []
             catch
-                throw:{node_flags, Found} -> Found;
+                throw:{config_dir_flags, Found} -> Found;
                 _:_ -> []
             end,
-    io:put_chars(Out, ["ern-node-flags " | lists:join(" ", [shell_quoted(Flag) || Flag <- Flags])]),
+    io:put_chars(Out, ["ern-config-dir-flags "
+                       | lists:join(" ", [shell_quoted(Flag) || Flag <- Flags])]),
     halt(0, [{flush, false}]).
 
 %% A word as the shell reads it back, in single quotes.
@@ -347,7 +350,7 @@ counted(Job, Options, Arguments) ->
         {"run", []} ->
             %% report §11.2: a run given `--config-dir` and no `.erc` is a
             %% bare node; a run without `--config-dir` runs a program
-            is_node(Options)
+            has_config_dir(Options)
                 orelse usage_fail("a .erc is required, or --config-dir for a bare node"),
             not lists:keymember(main, 1, Options) orelse usage_fail(no_main_file(run)),
             ok;
@@ -922,8 +925,10 @@ doc_dir(Options, Path, ErrorDevice) ->
                                                                SaidRead)
                                     end)
                          end,
-    write_outdated(Kind, [{Output, Make} || {Output, Make, Of} <- Outdated,
-                                            Of =:= prelude orelse is_map_key(Of, Compiled)],
+    write_outdated(Kind, [{File, Make} || #page{file = File, make = Make, namespace = Namespace}
+                                              <- Outdated,
+                                          Namespace =:= prelude
+                                              orelse is_map_key(Namespace, Compiled)],
                    Compiled, ErrorDevice, Say),
     %% report §11.4: the documents of a module whose source is gone go,
     %% with --man or without, as the build's sweep takes its .erc, after a
@@ -1213,15 +1218,18 @@ run(Options, [File | Words], ErrorDevice) ->
     %% report §11.2, §11.9: --verbose says the root package first
     ern_build:package_said(Options, Say),
     {Namespace, LoadPath, Loaded} = program(File, Options, Say, "run"),
-    as_node(Options, LoadPath, Say,
-            fun(Node) -> run_entry(Options, Namespace, Loaded, Arguments, ErrorDevice, Node) end);
+    with_config_dir(Options, LoadPath, Say,
+                    fun(Node) ->
+                        run_entry(Options, Namespace, Loaded, Arguments, ErrorDevice, Node)
+                    end);
 run(Options, [], ErrorDevice) ->
     run_started(),
     Say = ern_build:verbose(Options, ErrorDevice),
     ern_build:package_said(Options, Say),
     LoadPath = ern_build:load_path(Options),
     host_path(LoadPath),
-    as_node(Options, LoadPath, Say, bare, fun(Node) -> run_bare(Options, ErrorDevice, Node) end).
+    with_config_dir(Options, LoadPath, Say, bare,
+                    fun(Node) -> run_bare(Options, ErrorDevice, Node) end).
 
 %% Report §11.2, Appendix E.23: the program's arguments, Os.arguments, as
 %% UTF-8 text, one that is not UTF-8 refused by its position before
@@ -1264,25 +1272,26 @@ test(Options, [Path], ErrorDevice) ->
     case ern_job:path_kind(Path) of
         directory ->
             Files = ern_job:compiled_under(Path),
-            %% report §11.2, §8.7: a node's load path holds the root of each
-            %% module found, as each module's run puts its own first
-            Roots = case is_node(Options) of
+            %% report §11.2, §8.7: the load path of a run given
+            %% `--config-dir` holds the root of each module found, as each
+            %% module's run puts its own first
+            Roots = case has_config_dir(Options) of
                         true -> module_roots(Files);
                         false -> []
                     end,
             LoadPath = lists:foldr(fun ern_build:with_root/2, ern_build:load_path(Options), Roots),
-            as_node(Options, LoadPath, Say,
-                    fun(Node) ->
-                        report_tree(tree_tests(Files, Options, Say, ErrorDevice, Node))
-                    end);
+            with_config_dir(Options, LoadPath, Say,
+                            fun(Node) ->
+                                report_tree(tree_tests(Files, Options, Say, ErrorDevice, Node))
+                            end);
         regular ->
             {Namespace, LoadPath, Loaded} = program(Path, Options, Say, "test"),
-            as_node(Options, LoadPath, Say,
-                    fun(Node) ->
-                        tallied(run_tests(Namespace, Loaded,
-                                          examples(Namespace, LoadPath, Loaded, Say), none,
-                                          ErrorDevice, Node))
-                    end);
+            with_config_dir(Options, LoadPath, Say,
+                            fun(Node) ->
+                                tallied(run_tests(Namespace, Loaded,
+                                                  examples(Namespace, LoadPath, Loaded, Say), none,
+                                                  ErrorDevice, Node))
+                            end);
         Kind ->
             ern_job:given_refused(Path, Kind)
     end.
@@ -1398,7 +1407,7 @@ added({Cases, Failed, Outside}, {CasesAcc, FailedAcc, OutsideAcc}) ->
 %% one the node would refuse is refused here, with the node's refusal, and
 %% not signaled. The status 0 says that the signal was delivered.
 reload(Options, [], _ErrorDevice) ->
-    ConfigDir = node_dir(Options),
+    ConfigDir = required_config_dir(Options),
     _ = ern_node:read(ConfigDir, left),
     ern_node:signaled(ConfigDir, ern_os:signal_number('Hangup')),
     0;
@@ -1410,7 +1419,7 @@ reload(_Options, Rest, _ErrorDevice) ->
 %% node has ended, which the job waits for on the node's lock, with no time
 %% of its own.
 stop(Options, [], _ErrorDevice) ->
-    ern_node:stopped(node_dir(Options)),
+    ern_node:stopped(required_config_dir(Options)),
     0;
 stop(_Options, Rest, _ErrorDevice) ->
     usage_fail(none_taken(Rest)).
@@ -1470,7 +1479,7 @@ uninstall(Options, [Name], ErrorDevice) ->
 
 %% Report §11.2, §11.3: `ern config`, `ern reload` and `ern stop` name the
 %% configuration directory they act on, which they require.
-node_dir(Options) ->
+required_config_dir(Options) ->
     case proplists:get_value(config_dir, Options) of
         undefined -> usage_fail("--config-dir is required: it names the configuration directory");
         ConfigDir -> ConfigDir
@@ -1482,7 +1491,7 @@ node_dir(Options) ->
 %% node's configuration lists; or, given --peer-dir, the node of that
 %% directory listed among the directory's peers, and nothing printed.
 config(Options, [], ErrorDevice) ->
-    ConfigDir = node_dir(Options),
+    ConfigDir = required_config_dir(Options),
     case proplists:get_value(peer_dir, Options) of
         undefined ->
             Listen = proplists:get_value(listen, Options, none),
@@ -1564,20 +1573,18 @@ shell(Options, Rest, ErrorDevice) ->
                                  _ -> {attach, <<"Ernest.Shell.attach">>}
                              end,
     {Main, 0} = ern_code:function(ErlangModule, ['Ernest', 'Shell', EntryName]),
-    Outcome = as_node(Options, LoadPath, Say,
-                      fun(Node) ->
-                          %% report §11.2, Appendix E.27: an attached shell's
-                          %% own node tells no peer how busy it is, and says
-                          %% nothing of its session's node's end or loss
-                          Attach =:= none
-                              orelse ern_carrier:attaching(unicode:characters_to_binary(Attach)),
-                          %% report §11.2: Os.exit faults the process that
-                          %% calls it
-                          ern_rt:run_main(fun() -> ErlangModule:Main() end, EntrySite,
-                                          Node#{stdout => Sink, stderr => Sink, init => Init,
-                                                exit => fault,
-                                                flush => fun ern_shell:flush_screen/0})
-                      end),
+    Run = fun(Node) ->
+              %% report §11.2, Appendix E.27: an attached shell's own node
+              %% tells no peer how busy it is, and says nothing of its
+              %% session's node's end or loss
+              Attach =:= none
+                  orelse ern_carrier:attaching(unicode:characters_to_binary(Attach)),
+              %% report §11.2: Os.exit faults the process that calls it
+              ern_rt:run_main(fun() -> ErlangModule:Main() end, EntrySite,
+                              Node#{stdout => Sink, stderr => Sink, init => Init,
+                                    exit => fault, flush => fun ern_shell:flush_screen/0})
+          end,
+    Outcome = with_config_dir(Options, LoadPath, Say, Run),
     %% report §11.2, §11.8: an attached shell's end, its line said and its
     %% status given by its local half's Os.exit (Appendix E.23)
     report_shell_outcome(ErrorDevice, Outcome).
@@ -1632,12 +1639,12 @@ attachable(Options, Rest) ->
                         {load_path, "the load path is the node's"},
                         {libs_dir, "the load path is the node's"},
                         {package_dir, "the load path is the node's"}]),
-    is_node(Options)
+    has_config_dir(Options)
         orelse usage_fail("--attach needs --config-dir, which lists the peer it names").
 
-%% Report §8.3: a run given `--config-dir` has a configuration directory, a
-%% key and peers.
-is_node(Options) ->
+%% Report §8.3: whether the run was given `--config-dir`, which gives it a
+%% configuration directory, a key and peers.
+has_config_dir(Options) ->
     proplists:is_defined(config_dir, Options).
 
 %% Report §8.3, §8.7, §12.5, §11.2: a run given `--config-dir` has a
@@ -1650,26 +1657,26 @@ is_node(Options) ->
 %% run sets the host's working directory (ern_examples:in_directory/3) and
 %% a reload reads the directory again (ern_carrier:reload/0); a path a
 %% refusal names is still written from the working directory (§11.5). Where
-%% the launcher asks for the host's flags (node_flags/0), they are answered
-%% and nothing runs, and a run whose `--config-dir` was a program's word
-%% answers none. Say says each module the node's start reads (§11.2,
-%% --verbose).
-as_node(Options, LoadPath, Say, Run) ->
-    as_node(Options, LoadPath, Say, program, Run).
+%% the launcher asks for the host's flags (config_dir_flags/0), they are
+%% answered and nothing runs, and a run whose `--config-dir` was a
+%% program's word answers none. Say says each module the node's start reads
+%% (§11.2, --verbose).
+with_config_dir(Options, LoadPath, Say, Run) ->
+    with_config_dir(Options, LoadPath, Say, program, Run).
 
 %% The same, Holds bare for `ern run`'s bare node, which is refused where
 %% it does not listen (§8.7, §11.2) before the host's flags are answered,
 %% so that the launcher's second start says the refusal, and program for
-%% every other node. Report §8.7, §11.2: a shell's with no `.erc` is a bare
+%% every other run. Report §8.7, §11.2: a shell's with no `.erc` is a bare
 %% node with a prompt, which dials from its prompt and is not refused
 %% without `listen`.
-as_node(Options, LoadPath, Say, Holds, Run) ->
+with_config_dir(Options, LoadPath, Say, Holds, Run) ->
     case proplists:get_value(config_dir, Options) of
         undefined ->
             %% report §12.5, §11.2: the launcher's first start runs no
             %% program, which would read the standard input the second's
             %% is given and make its effects twice
-            persistent_term:get({?MODULE, flags}, false) andalso throw({node_flags, []}),
+            persistent_term:get({?MODULE, flags}, false) andalso throw({config_dir_flags, []}),
             Run(#{});
         Given ->
             ConfigDir = ern_job:absolute(Given),
@@ -1678,8 +1685,8 @@ as_node(Options, LoadPath, Say, Holds, Run) ->
             Read = ern_node:read(ConfigDir),
             listens(Holds, ConfigDir, Read),
             case persistent_term:get({?MODULE, flags}, false) of
-                true -> throw({node_flags, ern_carrier:boot_flags(Read)});
-                false -> run_node(ConfigDir, Read, LoadPath, Say, Run)
+                true -> throw({config_dir_flags, ern_carrier:boot_flags(Read)});
+                false -> run_configured(ConfigDir, Read, LoadPath, Say, Run)
             end
     end.
 
@@ -1691,8 +1698,8 @@ listens(bare, ConfigDir, #configuration{listen = none}) ->
 listens(_Holds, _ConfigDir, _Configuration) ->
     ok.
 
-%% A node's run, from its configuration read.
-run_node(ConfigDir, Read, LoadPath, Say, Run) ->
+%% A run given `--config-dir`, from its configuration read.
+run_configured(ConfigDir, Read, LoadPath, Say, Run) ->
     ern_carrier:booted()
         orelse ern_job:fail("the host's distribution was not started, which ern starts"
                             " where the command line holds --config-dir"),
@@ -1708,7 +1715,7 @@ run_node(ConfigDir, Read, LoadPath, Say, Run) ->
         %% spawn in an initializer is a peer's, which no connection reaches
         %% yet
         ok = ern_carrier:list(Configuration),
-        Run(#{node => fun() -> ern_carrier:start(Configuration) end})
+        Run(#{carrier => fun() -> ern_carrier:start(Configuration) end})
     after
         %% report §8.7, §12.5: a node stops in order; its ernest.pid goes
         %% once its process has ended
@@ -1867,7 +1874,7 @@ given_file(File) ->
 %% §4.2), each said by Say as it is read (--verbose). Job is the job the
 %% command line named the file to, and none for a file a directory's tests
 %% found, whose refusal of a module found nowhere names no package above
-%% it (unread/3).
+%% it (packageless_job/3).
 program(File, Options, Say, Job) ->
     filename:extension(File) =:= ".erc" orelse ern_job:fail(not_compiled(File)),
     Absolute = ern_job:absolute(File),
@@ -1898,7 +1905,7 @@ program(File, Options, Say, Job) ->
     LoadPath = ern_build:with_root(ModuleRoot, Given),
     host_path(LoadPath),
     {Namespace, LoadPath,
-     load(Namespace, [], LoadPath, [], reading(program, Say, unread(Job, File, Options)))}.
+     load(Namespace, [], LoadPath, [], reading(program, Say, packageless_job(Job, File, Options)))}.
 
 %% Report §11.1, §11.2: each component of a `.erc`'s path from its root,
 %% Relative, of the path shape, the refusal naming the file from the
@@ -2598,12 +2605,13 @@ entry_shape(ErlangModule, Function) ->
 entry_site(Namespace, Function) ->
     unicode:characters_to_binary(ern_namespace:text(Namespace ++ [Function])).
 
-%% How a load reads: Reader is the program, which loads the modules a
-%% module uses, or the node, which reads every module of its load path
-%% (§8.7); beside it the standard library's hash, which each module read is
-%% checked against, Say, which says each module read (§11.2, --verbose),
-%% and Unread, the job and the file it was given where the job read no
-%% package that file stands in, and none otherwise (unread/3).
+%% How a load reads: Reader is `program`, which loads the modules a module
+%% uses, or `config_dir`, a node started with `--config-dir`, which reads
+%% every module of its load path (§8.7); beside it the standard library's
+%% hash, which each module read is checked against, Say, which says each
+%% module read (§11.2, --verbose), and Unread, the job and the file it was
+%% given where the job read no package that file stands in, and none
+%% otherwise (packageless_job/3).
 reading(Reader, Say) ->
     reading(Reader, Say, none).
 
@@ -2693,7 +2701,7 @@ whole_build(LoadPath, Say) ->
                      {ok, #{interface := #interface{namespace = Namespace}}}
                          <- [ern_interface:read(Beam)]],
     Loaded = [ErlangModule || {ErlangModule, _} <- code:all_loaded()],
-    Reading = reading(node, Say),
+    Reading = reading(config_dir, Say),
     lists:foldl(fun(Namespace, Acc) -> load(Namespace, [], LoadPath, Acc, Reading) end, Loaded,
                 Namespaces),
     ok.
@@ -2751,7 +2759,7 @@ placed(Root, File, Beam, Namespace) ->
             Relative = ern_job:relative(File, Root),
             shaped_under(File, Relative),
             Components = filename:split(filename:rootname(Relative)),
-            _ = held_chunk(ern_namespace:namespace(Components), File, Beam, node),
+            _ = held_chunk(ern_namespace:namespace(Components), File, Beam, config_dir),
             Namespace
     end.
 
@@ -2786,12 +2794,13 @@ compiled_file(Namespace, Waiting, LoadPath, Reader, Unread) ->
 used_by([]) -> "";
 used_by([User | _]) -> [", which ", ern_namespace:text(User), " uses,"].
 
-%% Report §11.2: the ending of the refusal of a module found nowhere, for
-%% the node its rule and for either the `ern install` of a package not
-%% built; and for a program that ends in neither, where its job read no
+%% Report §11.2: the ending of the refusal of a module found nowhere: for
+%% a node started with `--config-dir`, its rule; for either reader, the
+%% ending that names `ern install` where the module stands at the namespace
+%% of an installed package not built; else, for a program whose job read no
 %% package the file it was given stands in, the ending that names that
 %% package (unread_package/1).
-nowhere_ending(node, _Unread, Path, LoadPath) ->
+nowhere_ending(config_dir, _Unread, Path, LoadPath) ->
     ["; a node started with --config-dir reads every module of its load path",
      ern_build:not_built(Path, LoadPath)];
 nowhere_ending(program, Unread, Path, LoadPath) ->
@@ -2806,9 +2815,9 @@ nowhere_ending(program, Unread, Path, LoadPath) ->
 %% which gives one (root_package/3); none otherwise, and for a file a
 %% directory's tests found, since only a file the command line names is
 %% looked above.
-unread(none, _File, _Options) ->
+packageless_job(none, _File, _Options) ->
     none;
-unread(Job, File, Options) ->
+packageless_job(Job, File, Options) ->
     case lists:keymember(root_package, 1, Options) of
         true -> none;
         false -> {Job, File}
@@ -2819,6 +2828,9 @@ unread(Job, File, Options) ->
 %% nearest directory File stands under that holds the name `package.conf`
 %% (package_above/1), each path as §11.5 writes it; nothing where no
 %% directory above File holds one. The look is made for the refusal alone.
+%% Report §11.7: the directory, written after `--package-dir`, is a word a
+%% shell reads back as the path, and the clause that holds it is left out
+%% where it holds a character the job escapes (ern_job:command_clause/3).
 unread_package(none) ->
     "";
 unread_package({Job, File}) ->
@@ -2826,12 +2838,13 @@ unread_package({Job, File}) ->
         none ->
             "";
         Dir ->
-            Read = case is_manifest(ern_tree:build("package")) of
+            Read = case holds_manifest(ern_tree:build("package")) of
                        true -> "the installation's package";
                        false -> "no package"
                    end,
-            ["; started outside any package, ern ", Job, " read ", Read, ", and --package-dir ",
-             ern_job:shown(Dir), " reads the one ", ern_job:shown(File), " stands in"]
+            ["; started outside any package, ern ", Job, " read ", Read,
+             ern_job:command_clause(", and --package-dir ", ern_job:shown(Dir),
+                                    " reads the one " ++ ern_job:shown(File) ++ " stands in")]
     end.
 
 %% The nearest of Dir and the directories above it, to the file system's
@@ -2839,23 +2852,23 @@ unread_package({Job, File}) ->
 %% job's root package holds its manifest (report §11.9); none where none
 %% does.
 package_above(Dir) ->
-    case {is_manifest(Dir), filename:dirname(Dir)} of
+    case {holds_manifest(Dir), filename:dirname(Dir)} of
         {true, _} -> Dir;
         {false, Dir} -> none;
         {false, Parent} -> package_above(Parent)
     end.
 
-is_manifest(Dir) ->
+holds_manifest(Dir) ->
     element(1, file:read_link_info(filename:join(Dir, "package.conf"), [raw])) =:= ok.
 
 %% Report §11.2: the interface chunk of a module's compiled form; a file
 %% found by a module's namespace that holds another is no module of that
 %% name, refused with the advice of the program's load or, report §8.7, of
-%% the node's, whose load path holds it.
+%% the start under `--config-dir`, whose load path holds it.
 held_chunk(Namespace, File, Beam, Reader) ->
     Advice = case Reader of
                  program -> rebuild;
-                 node -> node
+                 config_dir -> config_dir
              end,
     case ern_interface:read(Beam) of
         {ok, #{interface := #interface{namespace = Namespace}} = Chunk} ->

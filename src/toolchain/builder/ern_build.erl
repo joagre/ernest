@@ -319,20 +319,25 @@ kept_or_held(Modules, BuildRoot, IsRootGiven) ->
 
 %% Report §11.1, §11.2: a file found by a module's namespace that holds
 %% another module, Held, refused: it is no module of that name, the cause,
-%% and the job's advice after a semicolon. `rebuild`, the refusal a run's
-%% reading and the shell's load give, where the module goes once the file
-%% is gone; `source_root`, a build's given no source root, its own module's
-%% and a dependency's, by the source root the file's path and Held give,
-%% the root a word of the command (§11.7, ern_job:command_word/1), or the removal
-%% alone where the path does not end in Held's segments or the root holds
-%% a character the job escapes.
+%% and the job's advice after a semicolon, one of four.
+%%
+%% `rebuild`, the refusal a run's reading and the shell's load give, where
+%% the module goes once the file is gone.
+%%
+%% `source_root`, a build's given no source root, its own module's and a
+%% dependency's, by the source root the file's path and Held give, the
+%% root a word of the command (§11.7, ern_job:command_word/1), or the
+%% removal alone where the path does not end in Held's segments or the
+%% root holds a character the job escapes.
 %%
 %% `kept`, a build's given its source root, which writes over no other
-%% module's file; and `node`, a node's start, whose load path holds the
-%% file, by a build root under the program's root where the path ends in
-%% Held's segments, or the removal alone where it does not.
--spec held_another(file:filename(), [atom()], [atom()], rebuild | source_root | kept | node) ->
-          string().
+%% module's file.
+%%
+%% `config_dir`, the start of a node given `--config-dir`, whose load path
+%% holds the file, by a build root under the program's root where the path
+%% ends in Held's segments, or the removal alone where it does not.
+-spec held_another(file:filename(), [atom()], [atom()],
+                   rebuild | source_root | kept | config_dir) -> string().
 held_another(File, Held, Namespace, Advice) ->
     Name = ern_namespace:text(Namespace),
     lists:flatten([ern_job:shown(File), " holds ", ern_namespace:text(Held), ", not ", Name, "; ",
@@ -352,7 +357,7 @@ advice(source_root, File, Held, _Name) ->
     end;
 advice(kept, _File, _Held, Name) ->
     ["remove it to build ", Name, " there"];
-advice(node, File, Held, _Name) ->
+advice(config_dir, File, Held, _Name) ->
     case is_held_path(File, Held) of
         true -> "remove it, or keep a build root outside the program's root";
         false -> "remove it"
@@ -1045,9 +1050,9 @@ compile_order(Modules, SourceRoot, DependencyRoots) ->
 %% Every module parsed, and each that does not parse with its errors, as a
 %% build reports them (report §11.5). Every source is parsed before any
 %% module's dependencies are found, so that a qualified name `M.T.f` reads
-%% what a module of the build exports from its parse, and parses a source
-%% no more for each module that names it (exports/4, report §4.2). The
-%% shell's load parses its sources so (report §11.2).
+%% the names it reaches in a module of the build from its parse, and parses
+%% a source no more for each module that names it (names_in/4, report
+%% §4.2). The shell's load parses its sources so (report §11.2).
 -spec parse_all([#build_module{}], file:filename(), load_path()) ->
           {[#build_module{}], [{[atom()], file:filename() | {refused, string()},
                                 [ern_diagnostic:diagnostic()]}]}.
@@ -1163,8 +1168,8 @@ module_cycle(Cycle) ->
     Names = [ern_namespace:text(Namespace) || Namespace <- lists:sort(Cycle)],
     lists:flatten(["module cycle: ", lists:join(", ", Names)]).
 
-%% One module parsed alone, each module its qualified names name read as
-%% it stands (exports/4).
+%% One module parsed alone, the names a qualified name reaches in each
+%% module its qualified names name read as it stands (names_in/4).
 parse_module(Module, SourceRoot, DependencyRoots) ->
     parsed_module(Module, source_parsed(Module), SourceRoot, {DependencyRoots, #{}}).
 
@@ -1177,9 +1182,10 @@ source_parsed(#build_module{file = File}) ->
         throw:{cli_error, _} = Refused -> Refused
     end.
 
-%% A module with its declarations and its dependencies, what a module its
-%% qualified names name exports read from Declared, which holds the build's
-%% parsed modules by file, where the build parses it.
+%% A module with its declarations and its dependencies, the names a
+%% qualified name reaches in a module its qualified names name read from
+%% Declared, which holds the build's parsed modules by file, where the
+%% build parses it (names_in/4).
 parsed_module(#build_module{namespace = Namespace, file = File} = Module, Source, SourceRoot,
               {DependencyRoots, Declared}) ->
     case Source of
@@ -1353,8 +1359,7 @@ members(Declarations) ->
             || #foreign_fn_declaration{member_of = MemberOf, name = Name} <- Declarations,
                MemberOf =/= undefined]
         ++ [{Name, compare} || Declaration <- Declarations,
-                               {_, Name, Derives} <- [type_declared(Declaration)],
-                               Derives =/= undefined].
+                               {_, Name, {compare, _}} <- [type_declared(Declaration)]].
 
 %% The same, from the interface of the module's compiled form, each member
 %% by its qualified name (Appendix H), the private values its
@@ -1763,7 +1768,9 @@ build(#build_module{namespace = Namespace, file = File, relative = Relative,
 %% written longer than its shortest form an error beside the checker's,
 %% which checks it as resolved all the same. A name unknown where a nearer
 %% namespace hid one at the root, under SourceRoot or a root of LoadPath,
-%% is helped so (ern_resolve:out_of_reach/4), and then as any job helps
+%% is helped so (ern_resolve:out_of_reach/4), a refusal that needs another
+%% module's type to have an order or equality with the help that names its
+%% source (compare_hinted/2, equality_hinted/2), and then as any job helps
 %% an unknown name (unknown_hinted/5, lowercase_hinted/4), a module found
 %% nowhere with none near refused once (refused_once/1). The code a
 %% diagnostic writes names another module's name in its shortest form from
@@ -1783,13 +1790,15 @@ checked(#build_module{namespace = Namespace, declarations = Declarations, shorte
             AtRoot = fun(Segment) -> at_root(Segment, SourceRoot, LoadPath) end,
             Took = fun(Root) -> module_taken(Root, SourceRoot, LoadPath) end,
             Beginnings = fun() -> beginnings(Namespace, SourceRoot, LoadPath) end,
-            Hinted = [lowercase_hinted(unknown_hinted(ern_resolve:out_of_reach(Diagnostic,
-                                                                               Namespace,
-                                                                               Resolved, AtRoot),
-                                                      Took, AtRoot, Beginnings, LoadPath),
-                                       Namespace, Took, Beginnings)
-                      || Diagnostic <- Diagnostics],
-            {error, refused_once(Hinted)};
+            Hinted = fun(Diagnostic) ->
+                         OutOfReach = ern_resolve:out_of_reach(Diagnostic, Namespace, Resolved,
+                                                               AtRoot),
+                         Helped = equality_hinted(compare_hinted(OutOfReach, Took), Took),
+                         lowercase_hinted(unknown_hinted(Helped, Took, AtRoot, Beginnings,
+                                                         LoadPath),
+                                          Namespace, Took, Beginnings)
+                     end,
+            {error, refused_once(lists:map(Hinted, Diagnostics))};
         Checked ->
             Checked
     end.
@@ -1824,10 +1833,7 @@ refused_once(Diagnostics) ->
                      fun((atom()) -> boolean()), fun(() -> [atom()]), load_path()) ->
           ern_diagnostic:diagnostic().
 unknown_hinted(Diagnostic, Took, IsFound, Beginnings, LoadPath) ->
-    nearest_hinted(found_nowhere(library_hidden(equality_hinted(compare_hinted(Diagnostic, Took),
-                                                                Took),
-                                                Took),
-                                 IsFound, Beginnings, LoadPath)).
+    nearest_hinted(found_nowhere(library_hidden(Diagnostic, Took), IsFound, Beginnings, LoadPath)).
 
 %% Report §11.5: Diagnostic, a refusal that needs an order of another
 %% module's type that has none, with the help that names where to give it
@@ -2121,17 +2127,22 @@ referenced(Named, Namespace, Namespaces) ->
                            Module <- longest_module(QualifiedName, Namespaces),
                            Module =/= Namespace]).
 
-%% Report §2.5, §11.1: the modules outside the build, of Namespaces, whose
-%% names a module's forms hold, Named, and the environment its check
-%% ended with, Env, does not, each the name less its last segment: a
-%% hole's `toString`, which names its type's module where the source
-%% names none, in a module of the standard library's own source root
-%% built without that module, the installed library set aside. A build
-%% whose forms name nothing its check was not given reads none.
+%% Report §2.5, §9.6, §11.1: the modules outside the build, of Namespaces,
+%% whose names a module's forms hold, Named, and the environment its check
+%% ended with, Env, does not place, each the name less its last segment,
+%% in a module of the standard library's own source root built without
+%% that module, the installed library set aside: a hole's `toString`,
+%% which names its type's module where the source names none, and a
+%% member supplied at a prelude type, `Int.compare` for `List.sortBy`'s
+%% requirement, whose scheme the prelude gives and whose function only its
+%% type's module holds. A primitive of the prelude's, which the runtime
+%% gives, no module holds. A build whose forms name nothing its check was
+%% not given reads none.
 named_outside(Named, Namespace, Namespaces, Env) ->
     lists:usort([Module || [_, _ | _] = QualifiedName <- Named,
                            longest_module(QualifiedName, Namespaces) =:= [],
-                           ern_typecheck:global_scheme(QualifiedName, Env) =:= undefined,
+                           ern_typecheck:position(QualifiedName, Env) =:= undefined,
+                           ern_emitter:primitive(QualifiedName) =:= none,
                            ern_typecheck:described_type(QualifiedName, Env) =:= undefined,
                            Module <- [lists:droplast(QualifiedName)],
                            Module =/= Namespace]).

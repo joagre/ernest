@@ -293,8 +293,12 @@ started(Machines) ->
      || Node <- Nodes],
     ern_machine_node:listed(Shell, Addressed),
     Followed = [{Node, followed(Node)} || Node <- Nodes],
-    [detached(Node) || Node <- Nodes],
-    [listening(Node, Follower) || {Node, Follower} <- Followed],
+    try
+        [detached(Node) || Node <- Nodes],
+        [listening(Follower) || {_, Follower} <- Followed]
+    after
+        [unfollowed(Node, Follower) || {Node, Follower} <- Followed]
+    end,
     io:format("a bare node listens on port ~B of each machine, ~s, its two streams in the"
               " file beside its directory~n"
               "a shell that lists them: ~s shell --config-dir ~s~n",
@@ -326,12 +330,18 @@ followed(Node) ->
 
 %% Report §8.7, §12.5: once the node's log says `listening on`, the line a
 %% bare node writes as it starts to listen, once its initializers have
-%% their values; then its follower ended by its number. A node that ended
-%% before it listened fails the start at the harness's time for one wait,
-%% with what its log said.
-listening(Node, {Follower, Number}) ->
+%% their values. A node that ended before it listened fails the start at
+%% the harness's time for one wait, with what its log said.
+listening({Follower, _}) ->
     _ = ern_machine:seen(Follower, "listening on "),
-    _ = ern_machine:ran(ern_machine_node:machine(Node), "kill " ++ Number),
+    ok.
+
+%% The node's follower ended by its number, whether the start went on or
+%% failed, so that none is left following on its machine; its status is
+%% not asked, since a follower may have ended already where the start
+%% failed.
+unfollowed(Node, {Follower, Number}) ->
+    _ = ern_machine:run(ern_machine_node:machine(Node), "kill " ++ Number),
     _ = ern_machine:ended(Follower),
     ok.
 

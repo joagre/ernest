@@ -208,9 +208,9 @@ result_type_on_one_line_test() ->
     fixed(["fn parse(tokens : List(Token)) : Either(ParseError, #(Expression, List(Token))) =",
            "    go(tokens)"]).
 
-%% report §11.6: a head's result type stays on the line of the parameters'
-%% closing parenthesis where that line fits up to the head's `=`, a block's
-%% brace with it
+%% report §11.6: a head too long for one line breaks between its
+%% parameters, and its result type stays after the closing parenthesis
+%% where that line still holds the `=`, and a block body's `{` with it
 result_type_stays_test() ->
     laid_as(["fn parse(tokens : List(Token),",
              "         operators : List(Char)) : Either(ParseError, #(Expression, List(Token)))"

@@ -96,22 +96,22 @@ input_checked_against_the_prelude_built_once_test() ->
 
 %% report §11.2: the node makes one load or reload at a time, and one that
 %% comes while another session's runs waits for it to end. The node's
-%% lock is granted in the order its keeper received the asks, the next as
-%% the holder lets it go or ends, and a waiter that ends leaves the queue.
-%% Other tests' sessions may take the lock meanwhile, so the order is read
-%% among this test's takers alone; that the next takes it with no wait
-%% between is not read here, since a time would bound it
+%% lock is granted in the order its holder received the asks, the next as
+%% its taker lets it go or ends. Other tests' sessions may take the lock
+%% meanwhile, so the order is read among this test's takers alone; that
+%% the next takes it with no wait between is not read here, since a time
+%% would bound it
 node_lock_taken_in_order_as_it_is_let_go_test() ->
     ok = ern_shell:node_locked(fun() -> ok end),
-    Keeper = ets:info(ern_shell, owner),
+    Holder = ets:info(ern_shell, owner),
     Session = trace:session_create(?MODULE, self(), []),
-    1 = trace:process(Session, Keeper, true, ['receive']),
+    1 = trace:process(Session, Holder, true, ['receive']),
     try
-        A = lock_taker(Keeper, a),
+        A = lock_taker(Holder, a),
         ?assertEqual({taken, a, A}, next_taken()),
-        B = lock_taker(Keeper, b),
-        W = lock_taker(Keeper, w),
-        C = lock_taker(Keeper, c),
+        B = lock_taker(Holder, b),
+        W = lock_taker(Holder, w),
+        C = lock_taker(Holder, c),
         exit(W, kill),
         A ! go,
         ?assertEqual({taken, b, B}, next_taken()),
@@ -125,8 +125,8 @@ node_lock_taken_in_order_as_it_is_let_go_test() ->
     end.
 
 %% A process that asks for the node's lock, says it took it, and lets it
-%% go when told, given once the keeper has received its ask.
-lock_taker(Keeper, Name) ->
+%% go when told, given once the holder has received its ask.
+lock_taker(Holder, Name) ->
     Self = self(),
     Taker = spawn(fun() ->
                           ern_shell:node_locked(fun() ->
@@ -134,7 +134,7 @@ lock_taker(Keeper, Name) ->
                                                         receive go -> ok end
                                                 end)
                   end),
-    receive {trace, Keeper, 'receive', {lock, Taker, _}} -> Taker end.
+    receive {trace, Holder, 'receive', {lock, Taker, _}} -> Taker end.
 
 next_taken() ->
     receive {taken, _, _} = Taken -> Taken end.

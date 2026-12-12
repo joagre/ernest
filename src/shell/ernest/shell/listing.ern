@@ -5,7 +5,7 @@
 /// the session reads the processes and names their callees.
 
 // A call: its callee and the moment it began.
-type alias Call = #(Process, Int)
+type Call = Call(callee : Process, since : Int)
 
 /// The lines for the processes, each with its status as `Process.status`
 /// answered it, all read after the moment `began` and before `now`, as
@@ -89,7 +89,7 @@ fn cycleLines(ordered : List(#(Process, Process.Status)), began : Int, now : Int
 fn standing(process : Process, status : Process.Status, began : Int) : Optional(#(Process, Call)) =
     match status.activity {
         Process.Calling(callee = Some(callee), limited = false, =since) when since < began ->
-            Some(#(process, #(callee, since)))
+            Some(#(process, Call(=callee, =since)))
       | _ ->
             None
     }
@@ -117,7 +117,7 @@ fn walked(calls : Map(Process, Call),
     } else if Set.contains(seen, process) then
         #(seen, [])
     else match Map.get(calls, process) {
-        Some(#(callee, _)) -> walked(calls, callee, Set.put(seen, process), process :: path)
+        Some(Call(=callee)) -> walked(calls, callee, Set.put(seen, process), process :: path)
       | None -> #(Set.put(seen, process), [])
     }
 
@@ -144,8 +144,7 @@ fn cycleLine(cycle : List(Process),
              now : Int) : String = {
     let begun =
         List.filterMap(cycle,
-                       fn(process) =
-                           Optional.map(Map.get(calls, process), fn(#(_, since)) = since));
+                       fn(process) = Optional.map(Map.get(calls, process), fn(call) = call.since));
     let youngest = match List.maximum(begun) {
         Some(since) -> since
       | None -> fault("a cycle holds one call at least")

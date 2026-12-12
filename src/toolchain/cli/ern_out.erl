@@ -43,7 +43,7 @@ take() ->
 %% process the handler says each event through is started first, while
 %% the job has room for it (log/2). The launcher's first start takes the
 %% handler too, so that nothing the host logs reaches the standard output
-%% that carries the flags alone (ern_cli:node_flags/0).
+%% that carries the flags alone (ern_cli:config_dir_flags/0).
 %%
 %% Of the host's filters the handler keeps one, which stops here an event
 %% of a process whose group leader is on another node: the host sends the

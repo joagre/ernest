@@ -67,7 +67,8 @@ export fn judged(named : String,
                  whose : String) : #(List(String), Optional(Archive)) =
     match Either.andThen(listed(bytes),
                          fn(listed) =
-                             Either.map(files(bytes), fn(contents) = #(listed, contents))) {
+                             Either.map(files(bytes, regularNames(listed)),
+                                        fn(contents) = #(listed, contents))) {
         Left(error) ->
             #(["\{named}: \{error}"], None)
       | Right(#(listed, contents)) -> {
@@ -86,6 +87,10 @@ export fn judged(named : String,
               Some(Archive(=unpacked, =ebin)))
         }
     }
+
+// The names of the archive's regular files, which alone the host extracts.
+fn regularNames(listed : List(Member)) : List(String) =
+    List.map(List.filter(listed, fn(member) = member.kind == Regular), fn(member) = member.name)
 
 // Each member with the bytes of the regular file it is, the archive's
 // regular files' bytes taken in the archive's order, which the host lists
@@ -379,10 +384,10 @@ export fn locked(lock : Path) : Either(String, Unit) =
 foreign fn listed(bytes : Bytes) : Either(String, List(Member)) =
     "ern_unpack:members/1"
 
-// Report §11.9: the names and the bytes of the archive's regular files, in
-// the archive's order, as the host extracts them.
-foreign fn files(bytes : Bytes) : Either(String, List(#(String, Bytes))) =
-    "ern_unpack:files/1"
+// Report §11.9: the names and the bytes of the archive's regular files,
+// `names`, in the archive's order, as the host extracts them.
+foreign fn files(bytes : Bytes, names : List(String)) : Either(String, List(#(String, Bytes))) =
+    "ern_unpack:files/2"
 
 // Report §11.9: the job's lock on the file at the path, held by this
 // process until it ends, or the reason it is not held. The library has no

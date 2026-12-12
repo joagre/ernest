@@ -7,6 +7,19 @@
 -export([until_asked/0]).
 
 -define(LIMIT, "RestartLimit(restarts = 3, within = 5000)").
+%% An Ernest function that calls c with request until it answers: a call a
+%% restart ends, which empties the child's mailbox (report §6.9), is made
+%% again while c has a status, and one to a c that has ended faults rather
+%% than being made again at once.
+-define(CALL_UNTIL,
+        "fn callUntil(c : Address(m), request : (Reply(Int)) -> m) : Int =\n"
+        "    match Address.call(c, request, 1000) {\n"
+        "        Some(n) -> n\n"
+        "      | None -> match Process.status(Process.fromAddress(c)) {\n"
+        "            Some(_) -> callUntil(c, request)\n"
+        "          | None -> fault(\"the callee has ended\")\n"
+        "        }\n"
+        "    }\n").
 
 %% A program whose children are each a counter that a restart sets back
 %% to 0, and that faults on Boom. `faulted` waits for a fault's report, to
@@ -37,22 +50,9 @@ supervised(Strategy, Limit, Names, Main) ->
          "  | Boom -> { let z = List.size([]); let _ = 1 / z; Unit }\n"
          "}\n"
          "fn ask(c : Address(Msg)) : Int = Address.callForever(c, fn(r) = Ask(reply = r))\n"
-         "fn askUntil(c : Address(Msg)) : Int =\n"
-         "    match Address.call(c, fn(r) = Ask(reply = r), 1000) {\n"
-         "        Some(n) -> n\n"
-         "      | None -> match Process.status(Process.fromAddress(c)) {\n"
-         "            Some(_) -> askUntil(c)\n"
-         "          | None -> fault(\"the callee has ended\")\n"
-         "        }\n"
-         "    }\n"
-         "fn peekUntil(c : Address(Msg)) : Int =\n"
-         "    match Address.call(c, fn(r) = Peek(reply = r), 1000) {\n"
-         "        Some(n) -> n\n"
-         "      | None -> match Process.status(Process.fromAddress(c)) {\n"
-         "            Some(_) -> peekUntil(c)\n"
-         "          | None -> fault(\"the callee has ended\")\n"
-         "        }\n"
-         "    }\n"
+         "fn askUntil(c : Address(Msg)) : Int = callUntil(c, fn(r) = Ask(reply = r))\n"
+         "fn peekUntil(c : Address(Msg)) : Int = callUntil(c, fn(r) = Peek(reply = r))\n"
+         ?CALL_UNTIL
          "fn show(c : Address(Msg)) : String = Int.toString(peekUntil(c))\n"
          "fn faulted() : Unit receiving Process.FaultReport = receive { _ -> Unit }\n"
          "foreign fn delivered() : Foreign.Term = \"ern_rt:wait_for_deliveries/0\"\n",
@@ -120,14 +120,8 @@ rest_for_one_reads_the_order_of_spawns_test() ->
          "}\n"
          "fn ask(c : Address(Msg)) : Int ="
          " Address.callForever(c, fn(r) = Ask(reply = r))\n"
-         "fn peekUntil(c : Address(Msg)) : Int =\n"
-         "    match Address.call(c, fn(r) = Peek(reply = r), 1000) {\n"
-         "        Some(n) -> n\n"
-         "      | None -> match Process.status(Process.fromAddress(c)) {\n"
-         "            Some(_) -> peekUntil(c)\n"
-         "          | None -> fault(\"the callee has ended\")\n"
-         "        }\n"
-         "    }\n"
+         "fn peekUntil(c : Address(Msg)) : Int = callUntil(c, fn(r) = Peek(reply = r))\n"
+         ?CALL_UNTIL
          "fn show(c : Address(Msg)) : String = Int.toString(peekUntil(c))\n"
          "export fn main() : Unit receiving Process.FaultReport = {\n"
          "    let _ = ask(b); let _ = ask(c);\n"
@@ -351,14 +345,8 @@ count_survives_restart_in_place_test() ->
         "        Io.println(reportOf(nested).cause)\n"
         "    }\n"
         "}\n"
-        "fn askUntil(c : Address(Msg)) : Int =\n"
-        "    match Address.call(c, fn(r) = Ask(reply = r), 1000) {\n"
-        "        Some(n) -> n\n"
-        "      | None -> match Process.status(Process.fromAddress(c)) {\n"
-        "            Some(_) -> askUntil(c)\n"
-        "          | None -> fault(\"the callee has ended\")\n"
-        "        }\n"
-        "    }\n"),
+        "fn askUntil(c : Address(Msg)) : Int = callUntil(c, fn(r) = Ask(reply = r))\n"
+        ?CALL_UNTIL),
     ?assertEqual(<<"supervisor restart limit reached\n">>, Output).
 
 %% Appendix E.22: a child that starts after its supervisor has ended
@@ -524,22 +512,9 @@ crunching(Main) ->
          "}\n"
          "fn spin(k : Int) : Int = if k == 0 then 0 else spin(k - 1)\n"
          "fn ask(c : Address(Msg)) : Int = Address.callForever(c, fn(r) = Ask(reply = r))\n"
-         "fn askUntil(c : Address(Msg)) : Int =\n"
-         "    match Address.call(c, fn(r) = Ask(reply = r), 1000) {\n"
-         "        Some(n) -> n\n"
-         "      | None -> match Process.status(Process.fromAddress(c)) {\n"
-         "            Some(_) -> askUntil(c)\n"
-         "          | None -> fault(\"the callee has ended\")\n"
-         "        }\n"
-         "    }\n"
-         "fn peekUntil(c : Address(Msg)) : Int =\n"
-         "    match Address.call(c, fn(r) = Peek(reply = r), 1000) {\n"
-         "        Some(n) -> n\n"
-         "      | None -> match Process.status(Process.fromAddress(c)) {\n"
-         "            Some(_) -> peekUntil(c)\n"
-         "          | None -> fault(\"the callee has ended\")\n"
-         "        }\n"
-         "    }\n"
+         "fn askUntil(c : Address(Msg)) : Int = callUntil(c, fn(r) = Ask(reply = r))\n"
+         "fn peekUntil(c : Address(Msg)) : Int = callUntil(c, fn(r) = Peek(reply = r))\n"
+         ?CALL_UNTIL
          "fn reportOf(c : Address(Msg)) : Unit receiving Process.FaultReport = {\n"
          "    let child = Process.fromAddress(c);\n"
          "    receive { Process.FaultReport(process = p, site = _, cause = _, restarted = _,\n"
@@ -761,14 +736,8 @@ held_child_runs_once_test() ->
         "    Ask(reply = r) -> { answer(r, n); count(n + 1) }\n"
         "  | Boom -> { let z = List.size([]); let _ = 1 / z; Unit }\n"
         "}\n"
-        "fn askUntil(c : Address(Msg)) : Int =\n"
-        "    match Address.call(c, fn(r) = Ask(reply = r), 1000) {\n"
-        "        Some(n) -> n\n"
-        "      | None -> match Process.status(Process.fromAddress(c)) {\n"
-        "            Some(_) -> askUntil(c)\n"
-        "          | None -> fault(\"the callee has ended\")\n"
-        "        }\n"
-        "    }\n"
+        "fn askUntil(c : Address(Msg)) : Int = callUntil(c, fn(r) = Ask(reply = r))\n"
+        ?CALL_UNTIL
         "export fn main() : Unit receiving Process.FaultReport = {\n"
         "    let _ = askUntil(a);\n"
         "    Process.subscribeFaults(fn(f) = f);\n"
@@ -896,14 +865,8 @@ inner_restart_leaves_the_supervisors_ask_test() ->
         "        Unit\n"
         "    }\n"
         "}\n"
-        "fn askUntil(c : Address(Msg)) : Int =\n"
-        "    match Address.call(c, fn(r) = Ask(reply = r), 1000) {\n"
-        "        Some(n) -> n\n"
-        "      | None -> match Process.status(Process.fromAddress(c)) {\n"
-        "            Some(_) -> askUntil(c)\n"
-        "          | None -> fault(\"the callee has ended\")\n"
-        "        }\n"
-        "    }\n"
+        "fn askUntil(c : Address(Msg)) : Int = callUntil(c, fn(r) = Ask(reply = r))\n"
+        ?CALL_UNTIL
         "foreign fn untilAsked() : Foreign.Term = \"ern_supervisor_tests:until_asked/0\"\n"
         "export fn main() : Unit receiving MainMsg = {\n"
         "    let me = self();\n"
@@ -1047,14 +1010,8 @@ supervisor_restarts_whole() ->
         "    Some(Process.Status(site = _, queued = _, activity = Process.Calling())) -> Unit\n"
         "  | _ -> spin(faulted)\n"
         "}\n"
-        "fn ping(x : Address(AMsg)) : Int =\n"
-        "    match Address.call(x, fn(r) = Ping(reply = r), 1000) {\n"
-        "        Some(v) -> v\n"
-        "      | None -> match Process.status(Process.fromAddress(x)) {\n"
-        "            Some(_) -> ping(x)\n"
-        "          | None -> fault(\"the callee has ended\")\n"
-        "        }\n"
-        "    }\n"
+        "fn ping(x : Address(AMsg)) : Int = callUntil(x, fn(r) = Ping(reply = r))\n"
+        ?CALL_UNTIL
         "export fn main() : Unit = {\n"
         "    let limit = RestartLimit(restarts = 3, within = 60000);\n"
         "    let sup = spawn(Supervisor.group(Supervisor.OneForAll, limit));\n"

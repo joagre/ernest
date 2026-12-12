@@ -89,7 +89,7 @@ type Tracing = Tracing(Foreign.Term)
 
 // The tracer's answer: the statuses it read, that a process has no status,
 // or that the milliseconds have passed.
-type Answer = Read(List(Process.Status)) | NoStatus | TimeOver
+type Answer = Statuses(List(Process.Status)) | NoStatus | TimeOver
 
 // How a wait of `ends` ended: settled, or with its milliseconds passed
 // before the process ended or before a `Down` was placed; or at once, for a
@@ -285,11 +285,11 @@ export fn reaches(processes : List(Process),
     if List.contains(processes, Process.current()) then
         Failed("the caller's own process")
     else if List.isEmpty(processes) then
-        if check([]) then Passed else got([])
+        if check([]) then Passed else unreached([])
     else {
         let tracing = tracingBegun(processes, ms);
         let result = reached(tracing, check, []);
-        tracingEnded(tracing);
+        endTracing(tracing);
         result
     }
 
@@ -299,13 +299,13 @@ fn reached(tracing : Tracing,
            check : (List(Process.Status)) -> Bool,
            last : List(Process.Status)) : Result =
     match nextAnswer(tracing) {
-        Read(statuses) -> if check(statuses) then Passed else reached(tracing, check, statuses)
+        Statuses(statuses) -> if check(statuses) then Passed else reached(tracing, check, statuses)
       | NoStatus -> Failed("a process has no status")
-      | TimeOver -> got(last)
+      | TimeOver -> unreached(last)
     }
 
 // The failure that names the statuses `check` was given last.
-fn got(statuses : List(Process.Status)) : Result = {
+fn unreached(statuses : List(Process.Status)) : Result = {
     let shown = Io.show(statuses);
     Failed("got \{shown}")
 }
@@ -322,7 +322,7 @@ foreign fn nextAnswer(tracing : Tracing) : Answer =
     "ern_rt:next_answer/1"
 
 // Report Appendix E.24: the trace ended, its tracer with it.
-foreign fn tracingEnded(tracing : Tracing) : Unit =
+foreign fn endTracing(tracing : Tracing) : Unit =
     "ern_rt:tracing_ended/1"
 
 /// `Passed` once `process` has ended and every `Down` that its end gives to

@@ -21,6 +21,7 @@
 
 -include_lib("kernel/include/file.hrl").
 -include_lib("builder/include/ern_build.hrl").
+-include_lib("builder/include/ern_page.hrl").
 
 %% Report §11.9: an entry of the installation's manifest as
 %% `Ernest.Unpack.Rules.Entry`, its name, its version, its `url` and its
@@ -72,12 +73,13 @@ package() ->
 %% Report §11.9: whether the job may write the directory at Path, as the
 %% host's test of access answers, which gives no reason. Where it says the
 %% directory may not be written, the host is asked why by a change of the
-%% directory's mode to the one it has, which touches its change time alone
-%% where it succeeds: `read-only file system` where the host answers that
-%% the file system is mounted read-only, as `Ernest.Install.ReadOnly`, the
-%% reason the host's alone, and `permission denied` for any other answer,
-%% as `Denied`. The host's reason, as `Denied`, where the directory's
-%% information cannot be read.
+%% directory's mode to the one it has, which touches its times alone where
+%% it succeeds, the host giving it the second it is made in (given_mode/3):
+%% `read-only file system` where the host answers that the file system is
+%% mounted read-only, as `Ernest.Install.ReadOnly`, the reason the host's
+%% alone, and `permission denied` for any other answer, as `Denied`. The
+%% host's reason, as `Denied`, where the directory's information cannot be
+%% read.
 -spec may_write({'Path', binary()}) ->
           {'Right', 'Unit'} | {'Left', {'Denied' | 'ReadOnly', binary()}}.
 may_write({'Path', Path}) ->
@@ -259,22 +261,32 @@ built(Job, IsVerbose, ErrorDevice) ->
 %% mask, which made it; no link is followed.
 opened(Path) ->
     case file:read_link_info(Path, [raw]) of
-        {ok, #file_info{type = directory}} ->
-            _ = file:change_mode(Path, 8#755),
+        {ok, #file_info{type = directory, mode = Mode}} ->
+            given_mode(Path, Mode, 8#755),
             case file:list_dir_all(Path) of
                 {ok, Names} -> lists:foreach(fun(Name) -> opened(filename:join(Path, Name)) end,
                                              Names);
                 {error, _} -> ok
             end;
         {ok, #file_info{type = regular, mode = Mode}} when Mode band 8#100 =/= 0 ->
-            _ = file:change_mode(Path, 8#755),
-            ok;
-        {ok, #file_info{type = regular}} ->
-            _ = file:change_mode(Path, 8#644),
-            ok;
+            given_mode(Path, Mode, 8#755);
+        {ok, #file_info{type = regular, mode = Mode}} ->
+            given_mode(Path, Mode, 8#644);
         _ ->
             ok
     end.
+
+%% Report §11.9, §11.1, §11.4: Path given the mode Wanted where its mode,
+%% Mode, is another, and left as it is where it is that one. The host's
+%% change of a mode, file:change_mode/2, gives the file the second it is
+%% made in as its time too, and a package no change reaches is current:
+%% its build keeps its times, and so its pages stay as new as what they
+%% are made from.
+given_mode(_, Mode, Wanted) when Mode band 8#7777 =:= Wanted ->
+    ok;
+given_mode(Path, _, Wanted) ->
+    _ = file:change_mode(Path, Wanted),
+    ok.
 
 %% Report §11.9: the directory the installation's manual pages stand in,
 %% `share/man/man3` beneath the prefix, where `man` finds Ernest's own, as
@@ -290,14 +302,15 @@ manual_root() ->
     filename:join([Prefix, "share", "man"]).
 
 %% Report §11.9, §11.4: the manual page of each module of the installed
-%% packages but those of the packages Broken and the modules Uncompiled,
-%% by their namespaces, in `share/man/man3` as `ern doc --man` names a
+%% packages but those of the packages Broken and the modules Uncompiled, by
+%% their namespaces, in `share/man/man3` as `ern doc --man` names a
 %% directory's, each laid out from the package's build where it is not
-%% current, its last line naming the module's source from the package's
-%% directory, `src/epx.ern`, and none where it is. In the manifest's
-%% order, each package's modules in the order of their namespaces. A
-%% package whose directory holds no `src` has no module, as its build
-%% reads it (ern_build:packages_built/4), and so no page.
+%% current, the comment at the head of its source naming the module's
+%% source from the package's directory, `src/epx.ern`, and none where it
+%% is. In the manifest's order, each package's modules in the order of
+%% their namespaces. A package whose directory holds no `src` has no
+%% module, as its build reads it (ern_build:packages_built/4), and so no
+%% page.
 -spec manual_pages([binary()], [binary()]) ->
           [{'Page', {'Path', binary()}, ern_rt:optional(binary())}].
 manual_pages(Broken, Uncompiled) ->
@@ -322,13 +335,15 @@ package_pages(#named_package{src = Src, build = Build}, Uncompiled, Code) ->
     Outdated = ern_page:outdated(Pages, Code),
     Compiled = ern_page:read_compiled([Module || #build_module{namespace = Namespace} = Module
                                                      <- Modules,
-                                                 lists:keymember(Namespace, 3, Outdated)],
+                                                 lists:keymember(Namespace, #page.namespace,
+                                                                 Outdated)],
                                       Build, fun(_) -> ok end),
-    LaidOut = maps:from_list([{Output, text(Make(Compiled))}
-                              || {Output, Make, Of} <- Outdated, is_map_key(Of, Compiled)]),
-    [{'Page', {'Path', text(ern_job:shown(Output))},
-      ern_rt:optional(maps:get(Output, LaidOut, none))}
-     || {Output, _, _, _} <- Pages].
+    LaidOut = maps:from_list([{File, text(Make(Compiled))}
+                              || #page{file = File, make = Make, namespace = Namespace}
+                                     <- Outdated,
+                                 is_map_key(Namespace, Compiled)]),
+    [{'Page', {'Path', text(ern_job:shown(File))}, ern_rt:optional(maps:get(File, LaidOut, none))}
+     || #page{file = File} <- Pages].
 
 %% Report §11.9, §11.4: a page written whole at Page, every user may read
 %% it and its owner alone write it, whatever the host's mask, and a link or

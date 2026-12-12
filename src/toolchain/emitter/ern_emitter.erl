@@ -2367,9 +2367,12 @@ linked_type(Reference, #emit_context{unit = #unit{link = #link{types = Types}}})
         _ -> fail(none, unlinked(Reference))
     end.
 
+%% Report §8.4: the prelude's Never among them, which as_never/2 writes in a
+%% foreign function's result where the link may hold no reference to it,
+%% and which a check's cause prints by its name (printed/2).
 is_builtin(Name) ->
     lists:member(Name, ['Int', 'Float', 'Bool', 'Char', 'String', 'Bytes', 'Address', 'Reply',
-                        'Process', 'List', 'Map', 'Set']).
+                        'Process', 'Never', 'List', 'Map', 'Set']).
 
 %% The type variables a form holds, each once where it is first met.
 type_variables({variable, Number} = Variable) when is_integer(Number) -> [Variable];
