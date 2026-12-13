@@ -9,6 +9,7 @@ What changed:
 ### The language and the report
 
 - A doc block's text being its lines joined by line feeds, each line the text after its `///` less one space that directly follows the `///`, where it was unstated: §2.2.
+- A foreign function's native code holding its caller's scheduler until it returns, unless its library marks it as a long native call, so that other processes, their alarms and the program's end may wait for it, where §10 said that no process prevents others from running: §10, §12, and `guide/language.md` §9.2 for a signal's end.
 
 ### The toolchain and the shell
 
@@ -27,6 +28,7 @@ What changed:
 ### The guides
 
 - When a type alias is taken, where it stands and what its comment says, the bar the standard library's aliases meet, where the style guide named none: `guide/style.md`.
+- An installed package's page shown by `man` where the installation's `bin` is on `PATH`, and by `man -M` and the prefix's `share/man` otherwise, where the guide promised it everywhere: `guide/language.md`, §9.6.
 
 ## 0.14.0, 2026-12-13
 

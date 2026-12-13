@@ -15,7 +15,7 @@ This file holds the report's §10, §12 and Appendices C and H. §0 to §9 and A
 ## 10. Runtime Requirements
 
 - Tail calls take constant stack space. A function's body is in tail position. Where an expression is in tail position, so are both branches of an `if`, the body of each `match`, `receive`, and `after` clause, the last expression of a block, the right operand of `&&` and `||`, and the call a pipe makes.
-- Processes are scheduled preemptively; a process cannot prevent others from running.
+- Processes are scheduled preemptively, and a process cannot prevent others from running, except while it runs a foreign function's native code (§12).
 - Processes share no memory, except what foreign functions share (§4.7); a message is a copy or immutable.
 - Mailboxes are unbounded; a program is responsible for its own backpressure.
 - A value no process reaches any longer is reclaimed by its process's collections, which the host runs as the process allocates, in two generations: a collection frees what it finds unreached among the values made since the last one, and a full collection, which the host runs when the old generation must grow or after a count of the others, frees what survived one.
@@ -53,6 +53,8 @@ This file holds the report's §10, §12 and Appendices C and H. §0 to §9 and A
 What the runtime does behind the rules of §7 to §9, which a program relies on through those sections alone and a toolchain promises whole: its system processes, the host's terms for Ernest's values, the causes it raises at its boundaries, how it ends a program, the carrier between nodes with its frames, its exchange and its measure of a node's load, and which process pays a cost of §10. §10 states what every runtime must give, and this chapter how this one gives it; the keys and the causes of §12.1 and the causes of §12.3, which a program matches, bind a toolchain as §10 does. What §8.7 names of the runtime's own is placed for a peer without waiting; a restart and a node's end wait for a peer's answer, as §8.7 says.
 
 The runtime runs one scheduler, and one scheduler for the host's long native calls, for each processor its program may run on as it starts: the processors online, within those the operating system lets it use. A processor brought online later is used from the next start.
+
+A foreign function's native code runs on its caller's scheduler until it returns, unless its library marks it as a long native call. Meanwhile other processes, their alarms and the program's end (§8.6) may wait for it.
 
 The operating system limits the files a run holds open, as `ulimit -n` sets the limit, its sockets, its listeners and the programs it starts among them. The limit leaves the system processes, a fault's report and the end able to run: a run loads at its start the toolchain's own Erlang that a run calls, which is the runtime's and the Erlang module of each of the toolchain's libraries (Appendix G), each module with the host's modules it calls, and loads each unit with every module its code calls, its foreign functions' among them (§8.4).
 

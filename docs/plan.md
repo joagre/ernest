@@ -126,8 +126,25 @@ log's *A Patch Release, 0.14.1, Planned*).
   private`, as §11.5's private names are worded; §11.5 gains the sentence. ernest-matrix's
   issue carried as Ernest's 91 (the log's *A Private Type That Binds, Named as Private*).
 
+- **289. A package's page through `man`**, made: guide §9.6 says `man Ernest.Leaf` finds the
+  page where the installation's `bin` is on `PATH`, and `man -M` otherwise, ernest-matrix's
+  issue carried as Ernest's 93 (the log's *A Package's Page Through `man`*).
+
+- **290. What a foreign function's native code holds**, made: §10's promise that no process
+  prevents others excepts a foreign function's native code, §12 says that it holds its caller's
+  scheduler unless its library marks it as a long native call, and guide §9.2's signal names
+  it, ernest-matrix's issue carried as Ernest's 92 (the log's *What a Foreign Function's Native
+  Code Holds*).
+
+- **291. A type whose field's type has an error, kept**, decided, to build: the field's type is
+  left open and the type keeps its constructors and their fields, so a use draws no error of
+  its own from that field and a mistake at a use is named truly, `Kind has no field nmae`,
+  where the type was dropped and each use refused as `Kind has no field name`. §11.5's
+  sentence on a failed definition's use gains the type. ernest-matrix's issue carried as
+  Ernest's 94 (the log's *A Type Whose Field Has an Error, Kept*).
+
 - **The release**, a patch, as [`reviews/release.md`](reviews/release.md) says of one, this
-  week on the user's word. Issues 73 to 76, 78 to 82 and 84 to 91 close with it. It goes
+  week on the user's word. Issues 73 to 76, 78 to 82 and 84 to 94 close with it. It goes
   out with no post of its own, and an application moves to it at its own next release.
 
 ---

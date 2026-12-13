@@ -3414,7 +3414,7 @@ The tools are one command, `ern`, and a mode for Emacs. `ern --help` lists the j
 
 - `ern run hello.erc` runs `main` and exits with status 0 when it returns. It runs the compiled form as it stands and reads no source. Every fault is printed on standard error as it happens, with its spawn site and cause. The status is 1 when the entry process faults (§6.3) or is killed. A killed entry process is reported by its site and `killed`, `Hello.main killed`.
 
-  A termination first tells the processes that subscribed with `Os.subscribeTermination` (§8.2). The runtime says on standard error that it waits for them, and names each subscriber as it answers. It prints nothing of the signal itself. `ern run` ends by the signal, and a shell reports its status as 128 plus the signal's number: 143 for a termination.
+  A termination first tells the processes that subscribed with `Os.subscribeTermination` (§8.2). The runtime says on standard error that it waits for them, and names each subscriber as it answers. It prints nothing of the signal itself. `ern run` ends by the signal, once a foreign function whose native code runs long has returned (report §12). A shell reports its status as 128 plus the signal's number: 143 for a termination.
 - `--main name` runs another exported function of the module, of no arguments, instead of `main`.
 - `--load-path dir` adds compiled modules and Erlang `.beam` files the program needs (§8.6).
 - `--libs-dir dir` adds the `ebin` of each Erlang application under `dir`, so one flag serves a program whose foreign functions call several of them.
@@ -3502,7 +3502,7 @@ $ ern run words.erc
 to be or not
 ```
 
-`ern install` copies the package's directory into the installation and builds it there. It writes the manual pages of the package's modules beside Ernest's pages, and says nothing. A job started where no `package.conf` stands takes the installation's package as its *root package*. The modules of each installed package then stand on the job's load path. `:load Leaf` in `ern shell` finds `Leaf` too, and `man Ernest.Leaf` shows its page.
+`ern install` copies the package's directory into the installation and builds it there. It writes the manual pages of the package's modules beside Ernest's pages, and says nothing. A job started where no `package.conf` stands takes the installation's package as its *root package*. The modules of each installed package then stand on the job's load path. `:load Leaf` in `ern shell` finds `Leaf` too. `man Ernest.Leaf` shows its page where the installation's `bin` is on `PATH`, which `man` reads to find its pages; otherwise `man -M` names the `share/man` beneath the installation's prefix, `man -M ~/.local/share/man Ernest.Leaf`.
 
 The installation stands beneath the prefix Ernest was installed under. An installation under `/usr/local` takes `sudo ern install`. Where `sudo`'s own `PATH` finds no `erl`, as with an OTP built by kerl, the command is `sudo env PATH="$PATH" ern install`. An installation that `make install PREFIX=$HOME/.local` made takes no `sudo`. An `ern` that runs from its checkout holds no installation. It refuses `ern install`, and names the `make install PREFIX=dir` that makes one.
 
@@ -3564,10 +3564,9 @@ $ ern unpack
 ern unpack: package.conf: leaf 1.2.0 is not under lib; download https://example.org/leaf/leaf-1.2.0.tar.gz to lib/leaf-1.2.0.tar.gz
 ```
 
-`ern unpack` reads no network: it says what to download and where to put it. Here the archive made above stands in for the download:
+`ern unpack` reads no network: it makes `lib` where there is none, and says what to download and where to put it. Here the archive made above stands in for the download:
 
 ```console
-$ mkdir lib
 $ cp ../leaf-1.2.0.tar.gz lib
 $ ern unpack
 $ ern build src
