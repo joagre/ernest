@@ -102,7 +102,7 @@ Outside a comment, a doc block, a literal and an interpolation, a character that
 
 `///` to end of line, where the third `/` is not followed by a fourth, is a doc comment; `////` begins an ordinary comment. A `///` after a token on its line is an error: a doc comment stands on a line of its own, and a note after code is written `//`.
 
-Consecutive `///` lines form a doc block, whose text is CommonMark 0.31. A doc block immediately preceding a top-level declaration, a constructor, or a named field, with no blank line between, is its documentation, extractable by the toolchain, §11.4. The first doc block before the first declaration, with a blank line after it, is the module's documentation. A doc block anywhere else, above a `fn` in a block or second before the first declaration, documents nothing and is an error, as a `///` after code is.
+Consecutive `///` lines form a doc block, whose text is CommonMark 0.31. A doc block's text is its lines joined by line feeds, each line the text after its `///` less one space that directly follows the `///`. A doc block immediately preceding a top-level declaration, a constructor, or a named field, with no blank line between, is its documentation, extractable by the toolchain, §11.4. The first doc block before the first declaration, with a blank line after it, is the module's documentation. A doc block anywhere else, above a `fn` in a block or second before the first declaration, documents nothing and is an error, as a `///` after code is.
 
 ### 2.3 Identifiers
 

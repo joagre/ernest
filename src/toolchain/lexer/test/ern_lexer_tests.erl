@@ -238,6 +238,14 @@ four_slashes_is_a_comment_test() ->
     ?assertEqual([{doc, <<"one">>}, {ident, a}], tokens("/// one\n//// ruler\na")),
     ?assertEqual([{doc, <<"">>}, {ident, a}], tokens("///\na")).
 
+%% report §2.2: one space after `///` is dropped, and a tab or a further space kept
+doc_line_drops_one_space_test() ->
+    ?assertEqual([{doc, <<"one">>}], tokens("/// one")),
+    ?assertEqual([{doc, <<"    four">>}], tokens("///     four")),
+    ?assertEqual([{doc, <<"\ttab">>}], tokens("///\ttab")),
+    ?assertEqual([{doc, <<"x">>}], tokens("///x")),
+    ?assertEqual([{doc, <<"a\n  b">>}], tokens("/// a\n///   b")).
+
 %% report §2.2
 block_comment_test() ->
     ?assertEqual([{ident, a}, {ident, b}], tokens("a /* x */ b")),

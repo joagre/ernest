@@ -57,6 +57,10 @@ item 1 is built is decided after it, since a node that lets go of a version chan
 "every version the node holds" means. Item 167 waits for OTP's answer to report 28, to be
 filed on or after 2026-12-28 (`docs/otp_bugs.md`).
 
+- **272. A doc line's text**, built: §2.2 states that a doc block's text is each line after its
+  `///` less one space, as the lexer reads it, the template's issue carried as Ernest's 73 (the
+  log's *A Doc Line's Text, Stated*).
+
 - **2. What a purge needs**: a way for a node to hold less of the code no one uses (§11.2
   *What a node holds*). It is decided from the *What this proposes* of
   [`proposals/purge/proposal.md`](proposals/purge/proposal.md), which has its probes beside it
