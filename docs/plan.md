@@ -47,6 +47,10 @@ What is left, each on the user's word:
   0.14.0*).
 - **The deploy**, once ernest-httpd has released on 0.14.0: the site built from the tag and
   deployed with the new Ernest, as [`site/deploy/README.md`](../site/deploy/README.md) says.
+- **The announcement**, once the applications and the site are on 0.14.0: the user posts on
+  the Erlang Forums, linking the releases page and the site rather than an archive, so a
+  later reader takes 0.14.1 by itself. 0.14.1 goes out with no post of its own, and an
+  application moves to it at its own next release, a patch standing on 0.14.0's floor.
 
 ---
 
