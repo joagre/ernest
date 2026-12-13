@@ -117,8 +117,15 @@ log's *A Patch Release, 0.14.1, Planned*).
   erl``; §11.2 gains the sentence. ernest-epx's issue carried as Ernest's 89 (the log's *A
   `--libs-dir` That Adds Nothing*).
 
+- **287. Negation named in its refusal**, decided, to build: prefix `-` on a type with no
+  `negate` is refused as `negation is not defined on Distance`, with ``help: `fn
+  Distance.negate` declares it`` where the module declares the type; a binary operator's
+  refusal stays. §11.5 gains the sentence, where the report gives no operator's refusal.
+  ernest-matrix's issue carried as Ernest's 90 (the log's *Negation Named in Its
+  Refusal*).
+
 - **The release**, a patch, as [`reviews/release.md`](reviews/release.md) says of one, this
-  week on the user's word. Issues 73 to 76, 78 to 82 and 84 to 89 close with it. It goes
+  week on the user's word. Issues 73 to 76, 78 to 82 and 84 to 90 close with it. It goes
   out with no post of its own, and an application moves to it at its own next release.
 
 ---
