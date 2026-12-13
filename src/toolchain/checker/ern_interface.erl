@@ -5,7 +5,7 @@
 %% through here, so that the format has one owner.
 -module(ern_interface).
 
--export([chunk_name/0, encode/2, read/1, written/1, identities/1, hash/1]).
+-export([chunk_name/0, encode/2, read/1, recorded_build/1, written/1, identities/1, hash/1]).
 
 -export_type([chunk/0]).
 
@@ -32,8 +32,9 @@ encode(Facts, Interface) ->
 
 %% A chunk of another format, from another version of the compiler, reads
 %% as an error, which makes the module stale (report §11.1) and which a
-%% run refuses in §11.2's words, as it refuses a form another build of
-%% `ern` wrote in this format (ern_cli).
+%% run refuses in §11.2's words, naming the build it records
+%% (recorded_build/1), as it refuses a form another build of `ern` wrote in
+%% this format (ern_cli).
 -spec read(binary()) -> {ok, chunk()} | {error, string()}.
 read(Beam) ->
     case ern_chunk:read(Beam, ?CHUNK) of
@@ -52,6 +53,23 @@ read(Beam) ->
             end;
         _ ->
             {error, "not a compiled module"}
+    end.
+
+%% Report §11.2: the build of `ern` a chunk of this format or of another
+%% records, which a run names where it refuses the form; none where it
+%% records none, and error where Beam holds no chunk, as read/1 says. The
+%% chunk is read as data alone, as read/1 reads it, and nothing of it is
+%% trusted but a binary in a map's `compiler` field.
+-spec recorded_build(binary()) -> {ok, binary() | none} | error.
+recorded_build(Beam) ->
+    case ern_chunk:read(Beam, ?CHUNK) of
+        {ok, Chunk} ->
+            case ern_chunk:term(Chunk) of
+                {ok, #{compiler := Build}} when is_binary(Build) -> {ok, Build};
+                _ -> {ok, none}
+            end;
+        _ ->
+            error
     end.
 
 %% Report §11.1: an interface as its chunk holds it and a read gives it

@@ -1041,6 +1041,32 @@ dependency_not_built_test() ->
     ?assertEqual(0, ern(["build", "--source-root", Dir ++ "/src",
                          "--build-root", Dir ++ "/build", Dir ++ "/src/main.ern"])).
 
+%% report §11.1, §11.2: a dependency's compiled form of another format,
+%% which another build of `ern` wrote, is named with the build it records
+%% after its path, as `ern run` names one, with a version and with none,
+%% and with the build's advice. Written with the code
+dependency_another_build_test() ->
+    Dir = pair(tmp()),
+    Args = ["build", "--source-root", Dir ++ "/src", "--build-root", Dir ++ "/build",
+            Dir ++ "/src/main.ern"],
+    ?assertEqual(0, ern(["build", "--source-root", Dir ++ "/src",
+                         "--build-root", Dir ++ "/build", Dir ++ "/src/net"])),
+    Http = Dir ++ "/build/net/http.erc",
+    {ok, Beam} = file:read_file(Http),
+    Refusal = fun(Said) ->
+                  iolist_to_binary(["ern build: no module Net.Http, which Main uses: ", Http,
+                                    ": ", Said, "; compile Net.Http first\n"])
+              end,
+    ok = file:write_file(Http, ern_helpers:forge(Beam, fun(Chunk) ->
+                                                            Chunk#{format => 0,
+                                                                   compiler => <<"0.14.0+0a1b">>}
+                                                        end)),
+    ?assertEqual({1, Refusal("compiled by ern 0.14.0, and this is ern " ?VERSION)}, said(Args)),
+    ok = file:write_file(Http, ern_helpers:forge(Beam, fun(_) -> #{format => 0} end)),
+    ?assertEqual({1, Refusal("compiled by another build of ern")}, said(Args)),
+    ok = file:write_file(Http, Beam),
+    ?assertEqual(0, ern(Args)).
+
 %% report §11.1: path components below the root are words joined by single
 %% `_`, each a lowercase letter then lowercase letters and digits
 path_shape_test() ->
@@ -8121,6 +8147,35 @@ crafted_module_test() ->
     ?assertEqual(1, ern_err(["doc", Erc])),
     ?assertMatch({_, _}, said_text(<<"compiled by another build of ern">>)).
 
+%% report §11.4, §11.2: `ern doc` given a compiled form of another format,
+%% which another build of `ern` wrote, refuses it naming the build it
+%% records, as `ern run` does, with a version and with none; one of this
+%% format that another build wrote is read as it stands. Written with the
+%% code
+doc_another_build_test() ->
+    Dir = tmp(),
+    File = write(Dir, "shapes.ern", "export fn one() : Int = 1\n"),
+    ?assertEqual(0, ern(["build", "--source-root", Dir, File])),
+    Erc = filename:join(Dir, "shapes.erc"),
+    {ok, Beam} = file:read_file(Erc),
+    Refusal = fun(Said) ->
+                  iolist_to_binary(["ern doc: ", Erc, ": ", Said,
+                                    "; ern build compiles it again\n"])
+              end,
+    ok = file:write_file(Erc, ern_helpers:forge(Beam, fun(Chunk) ->
+                                                          Chunk#{format => 0,
+                                                                 compiler => <<"0.14.0+0a1b">>}
+                                                      end)),
+    ?assertEqual({1, Refusal("compiled by ern 0.14.0, and this is ern " ?VERSION)},
+                 said(["doc", Erc])),
+    ok = file:write_file(Erc, ern_helpers:forge(Beam, fun(_) -> #{format => 0} end)),
+    ?assertEqual({1, Refusal("compiled by another build of ern")}, said(["doc", Erc])),
+    ok = file:write_file(Erc, ern_helpers:forge(Beam, fun(Chunk) ->
+                                                          Chunk#{compiler => <<"0.14.0+0a1b">>}
+                                                      end)),
+    ?assertEqual(0, ern(["doc", Erc])),
+    ?assertMatch({_, _}, said_text(<<"one">>)).
+
 %% report §11.4: `ern doc --man src-dir` writes every page into `man3`
 %% under the doc root, the build root without `--doc-root`, a module's in a
 %% subdirectory as one's at the root, in a file named as `man` finds it, and
@@ -9324,10 +9379,13 @@ stale_dependent_refused_test() ->
                                      " build Main again">>)).
 
 %% report §11.2, §11.1: `ern run` and `ern test` refuse a compiled form
-%% another build of `ern` wrote, here the same version whose code changed,
-%% the file given and a module it uses from the load path alike, naming
-%% the file, before anything runs; the forms the build wrote run. Written
-%% with the code
+%% another build of `ern` wrote, the file given and a module it uses from
+%% the load path alike, before anything runs, naming the file and the build
+%% the form records: another version beside this build's version, the
+%% same version whose code changed, and none where it records none. A form
+%% of another format is read for the build it records alike, with a
+%% version, which is what stands before the last `+`, and with none. The
+%% forms the build wrote run. Written with the code
 another_build_refused_test() ->
     Dir = tmp(),
     write(Dir, "src/geo/shape.ern", "export fn area(n : Int) : Int = n * n\n"),
@@ -9338,10 +9396,19 @@ another_build_refused_test() ->
     Shape = Dir ++ "/src/geo/shape.erc",
     {ok, MainBeam} = file:read_file(Main),
     {ok, ShapeBeam} = file:read_file(Shape),
-    Another = fun(Chunk) -> Chunk#{compiler => <<?VERSION "+another">>} end,
-    Refusal = fun(Job, File) ->
-                  iolist_to_binary([Job, ": ", ern_job:shown(File),
-                                    ": compiled by another build of ern\n"])
+    Forms = [{fun(Chunk) -> Chunk#{compiler => <<"0.14.0+0a1b2c3d">>} end,
+              "compiled by ern 0.14.0, and this is ern " ?VERSION},
+             {fun(Chunk) -> Chunk#{compiler => <<?VERSION "+another">>} end,
+              "compiled by another build of ern " ?VERSION},
+             {fun(Chunk) -> maps:remove(compiler, Chunk) end,
+              "compiled by another build of ern"},
+             {fun(Chunk) -> Chunk#{format => 0, compiler => <<"0.14.0+1a2b3c4d.dirty+0a1b">>} end,
+              "compiled by ern 0.14.0+1a2b3c4d.dirty, and this is ern " ?VERSION},
+             {fun(_) -> #{format => 0} end,
+              "compiled by another build of ern"}],
+    Refusal = fun(Job, File, Said) ->
+                  iolist_to_binary([Job, ": ", ern_job:shown(File), ": ", Said,
+                                    "; ern build compiles it again\n"])
               end,
     Refused = fun(Job) ->
                   Before = byte_size(captured()),
@@ -9349,14 +9416,17 @@ another_build_refused_test() ->
                   Output = captured(),
                   binary:part(Output, Before, byte_size(Output) - Before)
               end,
-    ok = file:write_file(Main, ern_helpers:forge(MainBeam, Another)),
-    ?assertEqual(Refusal("ern run", Main), Refused("run")),
-    ?assertEqual(Refusal("ern test", Main), Refused("test")),
-    ok = file:write_file(Main, MainBeam),
-    ok = file:write_file(Shape, ern_helpers:forge(ShapeBeam, Another)),
-    ?assertEqual(Refusal("ern run", Shape), Refused("run")),
-    ?assertEqual(Refusal("ern test", Shape), Refused("test")),
-    ok = file:write_file(Shape, ShapeBeam),
+    lists:foreach(
+      fun({Forged, Said}) ->
+              ok = file:write_file(Main, ern_helpers:forge(MainBeam, Forged)),
+              ?assertEqual(Refusal("ern run", Main, Said), Refused("run")),
+              ?assertEqual(Refusal("ern test", Main, Said), Refused("test")),
+              ok = file:write_file(Main, MainBeam),
+              ok = file:write_file(Shape, ern_helpers:forge(ShapeBeam, Forged)),
+              ?assertEqual(Refusal("ern run", Shape, Said), Refused("run")),
+              ?assertEqual(Refusal("ern test", Shape, Said), Refused("test")),
+              ok = file:write_file(Shape, ShapeBeam)
+      end, Forms),
     ?assertEqual(0, ern_err(["run", Main])),
     ?assertMatch({_, _}, said_text(<<"9\n">>)).
 

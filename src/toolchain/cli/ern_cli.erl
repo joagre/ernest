@@ -817,13 +817,15 @@ beam_of(Options, Path, ErrorDevice) ->
             ern_build:package_said(Options, Say),
             Compiled = compiled(Path),
             %% both chunks a page is built from, so that a module whose
-            %% chunks are not the compiler's is refused and no page begun
-            case {ern_docs:read(Compiled), ern_interface:read(Compiled)} of
-                {{ok, _}, {ok, #{interface := #interface{namespace = Namespace}}}} ->
+            %% chunks are not the compiler's is refused and no page begun;
+            %% report §11.2: an interface chunk that does not read first,
+            %% naming the build it records as a run does (unread/3)
+            case {ern_interface:read(Compiled), ern_docs:read(Compiled)} of
+                {{ok, #{interface := #interface{namespace = Namespace}}}, {ok, _}} ->
                     Say(["read ", ern_namespace:text(Namespace), " from ",
                          ern_job:shown(Path)]),
                     {ok, Compiled};
-                {{error, Error}, _} -> ern_job:fail(Path ++ ": " ++ Error);
+                {{error, Error}, _} -> unread(Path, Compiled, Error);
                 {_, {error, Error}} -> ern_job:fail(Path ++ ": " ++ Error)
             end;
         _ ->
@@ -1883,7 +1885,7 @@ program(File, Options, Say, Job) ->
     Beam = compiled(File),
     Namespace = case ern_interface:read(Beam) of
                     {ok, #{interface := #interface{namespace = Found}}} -> Found;
-                    {error, Error} -> ern_job:fail(File ++ ": " ++ Error)
+                    {error, Error} -> unread(File, Beam, Error)
                 end,
     ModuleRoot = ern_job:root_of(Absolute, Namespace),
     %% report §11.2: the path shape of §11.1 holds for each directory
@@ -2917,7 +2919,19 @@ held_chunk(Namespace, File, Beam, Reader) ->
         {ok, #{interface := #interface{namespace = Held}}} ->
             ern_job:fail(ern_build:held_another(File, Held, Namespace, Advice));
         {error, Error} ->
-            ern_job:fail(ern_job:shown(File) ++ ": " ++ Error)
+            unread(ern_job:shown(File), Beam, Error)
+    end.
+
+%% Report §11.2: a compiled form whose interface chunk does not read, named
+%% as Named, refused as another build's naming the build it records where
+%% it holds a chunk, of another format or of another shape
+%% (ern_interface:recorded_build/1), and with the reader's Error where it
+%% holds none.
+-spec unread(file:filename(), binary(), string()) -> no_return().
+unread(Named, Beam, Error) ->
+    case ern_interface:recorded_build(Beam) of
+        {ok, Recorded} -> ern_job:fail(another_build(Named, Recorded));
+        error -> ern_job:fail(Named ++ ": " ++ Error)
     end.
 
 %% Report §11.2, §11.1: a compiled form another build of `ern` wrote,
@@ -2925,8 +2939,15 @@ held_chunk(Namespace, File, Beam, Reader) ->
 %% the file, since `ern build` compiles it again (ern_build:current/6) and
 %% a run cannot.
 same_build(File, Chunk) ->
-    maps:get(compiler, Chunk, none) =:= ern_build:compiler_build()
-        orelse ern_job:fail(ern_job:shown(File) ++ ": compiled by another build of ern").
+    Recorded = maps:get(compiler, Chunk, none),
+    Recorded =:= ern_build:compiler_build()
+        orelse ern_job:fail(another_build(ern_job:shown(File), Recorded)).
+
+%% Report §11.2: the refusal of a compiled form another build of `ern`
+%% wrote, the file named as Named, naming the build it records, Recorded
+%% (ern_build:compiled_by/1), and what mends it.
+another_build(Named, Recorded) ->
+    Named ++ ": " ++ ern_build:compiled_by(Recorded) ++ "; ern build compiles it again".
 
 %% Report §11.1, §11.2: a compiled form compiled against another standard
 %% library than the run's is refused, naming the module, which a build

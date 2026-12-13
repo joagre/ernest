@@ -25,7 +25,7 @@
          dependency_interfaces/6, changed_since/3, changed_cause/2, gone_since/2, load_path/1,
          load_path_of/1, set_load_path/1, load_path/0, with_root/2,
          directories/1, looked_in/3, compiled_on/1, is_compiled_against/4, compiler_modules/0,
-         compiler_build/0, sweep_documents/5, compile_source/5, compile_source/6]).
+         compiler_build/0, compiled_by/1, sweep_documents/5, compile_source/5, compile_source/6]).
 
 -include_lib("parser/include/ern_ast.hrl").
 -include_lib("checker/include/ern_types.hrl").
@@ -2803,6 +2803,37 @@ compiler_build() ->
             Build
     end.
 
+%% Report §11.2: the cause of a refusal of a compiled form another build of
+%% `ern` wrote, naming the build it records, Recorded, in every job that
+%% refuses one: its version and this build's where the two differ,
+%% `compiled by ern 0.14.0, and this is ern 0.14.1`, its version alone
+%% where they agree, the code having changed, and neither where it records
+%% none of the form compiler_build/0 writes. Both versions are the ones the
+%% builds record, which the build compares.
+-spec compiled_by(term()) -> string().
+compiled_by(Recorded) ->
+    Running = build_version(compiler_build()),
+    case build_version(Recorded) of
+        none -> "compiled by another build of ern";
+        Running -> "compiled by another build of ern " ++ Running;
+        Version -> "compiled by ern " ++ Version ++ ", and this is ern " ++ Running
+    end.
+
+%% Report §11.1: the version of a build of `ern`, what stands before the
+%% last `+` of its text, the digest of its code after it; none where the
+%% text holds no `+`, nothing before it, or is no text in UTF-8.
+build_version(Build) when is_binary(Build) ->
+    Version = case binary:matches(Build, <<"+">>) of
+                  [] -> <<>>;
+                  Pluses -> binary:part(Build, 0, element(1, lists:last(Pluses)))
+              end,
+    case unicode:characters_to_list(Version) of
+        [_ | _] = Text -> Text;
+        _ -> none
+    end;
+build_version(_) ->
+    none.
+
 %% A module's code as the host digests it: as loaded, which is the code
 %% that compiles, where the host has loaded the module; else as its file
 %% holds it, which is what the host will load, so that a build that finds
@@ -2820,8 +2851,22 @@ code_md5(ErlangModule) ->
 
 read_erc(Erc) ->
     case ern_job:regular_bytes(Erc) of
-        {ok, Bytes} -> ern_interface:read(Bytes);
-        {error, Error} -> {error, ern_job:reason(Error)}
+        {ok, Bytes} ->
+            case ern_interface:read(Bytes) of
+                {error, Error} -> {error, unread_cause(Bytes, Error)};
+                Read -> Read
+            end;
+        {error, Error} ->
+            {error, ern_job:reason(Error)}
+    end.
+
+%% Report §11.2: why a compiled form's interface chunk does not read, a
+%% chunk of another format or of another shape naming the build it records
+%% (compiled_by/1), and a file without one in the reader's Error.
+unread_cause(Bytes, Error) ->
+    case ern_interface:recorded_build(Bytes) of
+        {ok, Recorded} -> compiled_by(Recorded);
+        error -> Error
     end.
 
 %% Report §11.1: remove every stale .erc under the mirror of the compiled

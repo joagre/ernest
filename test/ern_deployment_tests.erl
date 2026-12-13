@@ -517,11 +517,12 @@ four_fifths() ->
 
 %% guide/deployment.md, section 7; report §11.1, §11.2: `ern run` refuses
 %% to start a node from a compiled form another build of `ern` wrote, here
-%% the same version whose code changed, naming the file from the job's
-%% working directory, before the node holds its directory. It does not
-%% cover another release, which ern_cli_tests' another_build_refused
-%% covers by the same check. Its limit is the sum of its two waits, each
-%% bounded by the harness's time for one wait: the build and the run
+%% another release, naming the file from the job's working directory and
+%% the release the form records, before the node holds its directory. It
+%% does not cover another build of the same release, nor a form that
+%% records none, which ern_cli_tests' another_build_refused covers by the
+%% same check. Its limit is the sum of its two waits, each bounded by the
+%% harness's time for one wait: the build and the run
 another_build_test_() ->
     ern_harness:nodes_test({waits, 2}, fun another_build/1).
 
@@ -533,14 +534,14 @@ another_build(Base) ->
     ?assertEqual({0, "", ""}, job(Base, "build stale.ern")),
     Program = filename:join(Base, "stale.erc"),
     {ok, Beam} = file:read_file(Program),
-    Another = fun(Chunk) ->
-                  Chunk#{compiler => <<(ern_build:compiler_build())/binary, "+another">>}
-              end,
+    Another = fun(Chunk) -> Chunk#{compiler => <<"0.14.0+another">>} end,
     ok = file:write_file(Program, ern_helpers:forge(Beam, Another)),
     Dir = ern_harness:made(Base, "s", none),
     {1, "", Err} = job(Base, "run --config-dir s stale.erc"),
     ?assertNot(filelib:is_file(filename:join(Dir, "ernest.pid"))),
-    cataloged(Err, "7", "compiled by another build", [{"prog.erc", "stale.erc"}]).
+    %% this build's version, which its record holds before the digest
+    [Version, _] = string:split(binary_to_list(ern_build:compiler_build()), "+", trailing),
+    cataloged(Err, "7", "compiled by ern", [{"prog.erc", "stale.erc"}, {"0.14.1", Version}]).
 
 %% guide/deployment.md, section 7, report §11.7: a `--config-dir` that names
 %% nothing is refused with what makes it, and nothing is made

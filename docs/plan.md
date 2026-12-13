@@ -86,13 +86,10 @@ log's *A Patch Release, 0.14.1, Planned*).
   allows, ernest-httpd's issues carried as Ernest's 84 and 85 (the log's *A Wait Leaves
   Nothing Behind, Decided*).
 
-- **283. The build that wrote a compiled form, named**, decided, to build: `ern run` and
-  `ern test` refusing another build's compiled form name the version it records, `compiled by
-  ern 0.14.0, and this is ern 0.14.1; ern build compiles it again`, `another build of ern
-  0.14.0` where the two versions' texts agree, and today's words with the advice where it
-  records none; a form of another format is read for its version as data alone. §11.2's
-  example follows. ernest-httpd's issue carried as Ernest's 86 (the log's *The Build That
-  Wrote a Compiled Form*).
+- **283. The build that wrote a compiled form, named**, built: a compiled form another build
+  of `ern` wrote is refused naming the build it records, `compiled by ern 0.14.0, and this is
+  ern 0.14.1; ern build compiles it again`, by every job that refuses one, ernest-httpd's issue
+  carried as Ernest's 86 (the log's *The Build That Wrote a Compiled Form*).
 
 - **284. When a type alias is taken**, written: `guide/style.md`'s *What the standard library
   does* states when a module takes an alias, where it stands and what its comment says,

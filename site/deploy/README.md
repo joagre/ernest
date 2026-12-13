@@ -75,7 +75,7 @@ ernest_httpd-RELEASE.tar.gz: OK
 
 A release that is not there is refused, `curl: (22) The requested URL returned error: 404`, and writes no file. An archive that is not the one its checksum names says `ern-VERSION.tar.gz: FAILED` and `sha256sum: WARNING: 1 computed checksum did NOT match`, and is not unpacked.
 
-Ernest is installed under the server's prefix, `/home/httpd/opt/local`, from the archive the release was built with, since a node runs only what its own build of `ern` compiled and refuses another's, `ern run: /home/httpd/opt/local/lib/ernest_httpd/build/ernest_httpd.erc: compiled by another build of ern`; then the server, from its unpacked release archive, which `make install` installs as it was compiled:
+Ernest is installed under the server's prefix, `/home/httpd/opt/local`, from the archive the release was built with, since a node runs only what its own build of `ern` compiled and refuses another's, `ern run: /home/httpd/opt/local/lib/ernest_httpd/build/ernest_httpd.erc: compiled by ern 0.14.0, and this is ern 0.14.1; ern build compiles it again`; then the server, from its unpacked release archive, which `make install` installs as it was compiled:
 
 ```console
 httpd$ tar -xzf ern-VERSION.tar.gz && cd ern-VERSION
