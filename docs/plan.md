@@ -24,30 +24,14 @@ entry that decided it; how it came to be is the log's.
 
 **Ernest 0.14.0 is the last release**, of 2026-12-13, and the checkout works toward 0.14.1,
 a patch, and then 0.15.0. The tag is `v0.14.0` at `840454e7`, published on GitHub with its
-archive (the log's *Ernest 0.14.0*). Milestone 0.14.0 closes once the applications have
-moved to it and the site is deployed, as its section below says; Milestone 0.14.1 follows
-it, and then Milestone 0.15.0. Ernest stays at 0.x, with no promise of stability, and 1.0
-has no date (the log's *Ernest Stays at 0.x*).
+archive (the log's *Ernest 0.14.0*). Milestone 0.14.0 is done: the applications are
+released on 0.14.0, ernest-lang.org runs ernest-httpd 0.5.0 on it, and the release is
+announced (the log's *Milestone 0.14.0 Is Done*). Milestone 0.14.1 is next, and then
+Milestone 0.15.0. Ernest stays at 0.x, with no promise of stability, and 1.0 has no date
+(the log's *Ernest Stays at 0.x*).
 
 A finding that an item names as the release review's before 0.14.0 is a line of
 `docs/findings.md` as it stood at `530da03b`.
-
----
-
-## Milestone 0.14.0 (the tracker's issues, three changes to types and reserved words, and what a first reader and a first user meet)
-
-Ernest 0.14.0 is published and closes every item of the milestone, the milestone's row in
-[`history.md`](history.md) naming their entries at its close (the log's *Ernest 0.14.0*).
-What is left, each on the user's word:
-
-- **The applications on 0.14.0**, done: ernest-template (v0.14.1), ernest-http (0.2.0),
-  ernest-httpd (0.5.0), ernest-epx (0.5.0) and ernest-matrix (0.2.0) are released on it, and
-  the site is deployed with ernest-httpd 0.5.0 (the log's *The Site on Ernest 0.14.0* and
-  *The Applications on Ernest 0.14.0*).
-- **The announcement**, once the applications and the site are on 0.14.0: the user posts on
-  the Erlang Forums, linking the releases page and the site rather than an archive, so a
-  later reader takes 0.14.1 by itself. 0.14.1 goes out with no post of its own, and an
-  application moves to it at its own next release, a patch standing on 0.14.0's floor.
 
 ---
 
@@ -134,7 +118,8 @@ log's *A Patch Release, 0.14.1, Planned*).
   `--libs-dir` That Adds Nothing*).
 
 - **The release**, a patch, as [`reviews/release.md`](reviews/release.md) says of one, this
-  week on the user's word. Issues 73 to 76, 78 to 82 and 84 to 89 close with it.
+  week on the user's word. Issues 73 to 76, 78 to 82 and 84 to 89 close with it. It goes
+  out with no post of its own, and an application moves to it at its own next release.
 
 ---
 
