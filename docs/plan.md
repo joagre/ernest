@@ -95,8 +95,17 @@ log's *A Patch Release, 0.14.1, Planned*).
   `Suspended`, and 0.14.0's line on an accept worded as E.18's, ernest-httpd's issue carried as
   Ernest's 82 (the log's *Two Sentences That Read Twice*).
 
+- **282. A wait leaves nothing behind**, decided, to build: the runtime keeps one trace
+  session for the node, owned by a process of its own started at the first wait, and a
+  wait monitors no process it watches, since the trace gives a process's end; E.24's
+  sentence on the wait's own reads narrows to what E.21 allows, and `Test`'s page follows.
+  ernest-httpd's issues carried as Ernest's 84 and 85 (the log's *A Wait Leaves Nothing
+  Behind, Decided*). The build starts from the reader's prototype, kept with its probes
+  outside the tree, and changes `docs/design/runtime.md`'s session for each wait and the
+  tracer's tests in `ern_rt_tests`.
+
 - **The release**, a patch, as [`reviews/release.md`](reviews/release.md) says of one, this
-  week on the user's word. Issues 73 to 76 and 78 to 82 close with it.
+  week on the user's word. Issues 73 to 76, 78 to 82, 84 and 85 close with it.
 
 ---
 
