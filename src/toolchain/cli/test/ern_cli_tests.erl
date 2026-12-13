@@ -14204,7 +14204,8 @@ streams_in(Dir, Args) ->
 %% report §11.2: the refusal of a module found nowhere gains no ending
 %% where the job was started in a package, where it was given
 %% `--package-dir`, and where no directory above the file holds
-%% `package.conf`; started outside the package, the same refusal gains it
+%% `package.conf`; started outside the package, the same refusal gains it,
+%% naming what the job read alone, since nothing there finds the module
 unread_package_none_test_() ->
     {timeout, 60, fun unread_package_none/0}.
 
@@ -14216,8 +14217,7 @@ unread_package_none() ->
     ?assertEqual({1, <<>>, Plain},
                  streams_in(Dir, ["run", "--package-dir", "app", "app/build/uses.erc"])),
     ?assertEqual({1, <<>>, <<"ern run: no module Gone, which Uses uses, on the load path; started"
-                             " outside any package, ern run read no package, and --package-dir"
-                             " app reads the one app/build/uses.erc stands in\n">>},
+                             " outside any package, ern run read no package\n">>},
                  streams_in(Dir, ["run", "app/build/uses.erc"])),
     Lone = tmp(),
     write(Lone, "src/uses.ern",
@@ -14230,6 +14230,70 @@ unread_package_none() ->
     ?assertEqual({1, <<>>, Plain},
                  streams_in(filename:dirname(Lone),
                             ["run", filename:basename(Lone) ++ "/build/uses.erc"])).
+
+%% report §11.2, §11.7, §11.5: a module that stands in the `build` of the
+%% directory above the file that holds `package.conf`, an unpacked
+%% library's example built against it, is found by `--load-path`, which the
+%% ending names with that `build`, not `--package-dir`, whose load path
+%% holds no root package's own build; `ern run`, `ern test` and `ern shell`
+%% alike, and the path written whole from a working directory it is not
+%% under; given that `--load-path`, the job runs
+unread_package_own_build_test_() ->
+    {timeout, 60, fun unread_package_own_build/0}.
+
+unread_package_own_build() ->
+    Dir = tmp(),
+    Pkg = filename:join(Dir, "pkg"),
+    Examples = filename:join(Pkg, "examples"),
+    write(Pkg, "package.conf", manifest_of([])),
+    write(Pkg, "src/leaf.ern", "export fn greet() : String =\n    \"hi\"\n"),
+    write(Examples, "demo.ern", "export fn main() : Unit =\n    Io.println(Leaf.greet())\n"),
+    in_directory(Pkg, fun() -> ?assertEqual(0, ern_err(["build", "src"])) end),
+    in_directory(Examples, fun() ->
+                               ?assertEqual(0, ern_err(["build", "--load-path", "../build",
+                                                        "demo.ern"]))
+                           end),
+    Ending = fun(Job, Build) ->
+                 iolist_to_binary(["ern ", Job, ": no module Leaf, which Demo uses, on the load"
+                                   " path; started outside any package, ern ", Job,
+                                   " read no package, and --load-path ", Build,
+                                   " finds Leaf\n"])
+             end,
+    [?assertEqual({Job, {1, <<>>, Ending(Job, "pkg/build")}},
+                  {Job, streams_in(Dir, [Job, "pkg/examples/demo.erc"])})
+     || Job <- ["run", "test", "shell"]],
+    ?assertEqual({1, <<>>, Ending("run", Pkg ++ "/build")},
+                 streams_in(Examples, ["run", "demo.erc"])),
+    ?assertEqual({0, <<"hi\n">>, <<>>},
+                 streams_in(Dir, ["run", "--load-path", "pkg/build", "pkg/examples/demo.erc"])).
+
+%% report §11.2, §11.9: a module that stands in neither the directory's
+%% `build` nor the build of a package its manifest names, as the load path
+%% finds one, gains the ending that names what the job read alone: one in
+%% a named package's build at a namespace not that package's, which that
+%% build does not provide, and one the manifest's package would provide
+%% where the manifest names a package not under `lib`, which
+%% `--package-dir` refuses
+unread_package_neither_test_() ->
+    {timeout, 60, fun unread_package_neither/0}.
+
+unread_package_neither() ->
+    Dir = tmp(),
+    App = leaf_app(Dir),
+    write(App, "src/strays.ern",
+          "export fn main() : Unit =\n    Io.println(Stray.hello())\n"),
+    write(App, "src/stray.ern", "export fn hello() : String =\n    \"stray\"\n"),
+    in_directory(App, fun() -> ?assertEqual(0, ern_err(["build", "src"])) end),
+    ok = file:rename(filename:join(App, "build/stray.erc"),
+                     filename:join(App, "lib/leaf/build/stray.erc")),
+    Read = <<"; started outside any package, ern run read no package\n">>,
+    ?assertEqual({1, <<>>, <<"ern run: no module Stray, which Strays uses, on the load path",
+                             Read/binary>>},
+                 streams_in(Dir, ["run", "app/build/strays.erc"])),
+    ok = file:del_dir_r(filename:join(App, "lib")),
+    ?assertEqual({1, <<>>, <<"ern run: no module Leaf, which App uses, on the load path",
+                             Read/binary>>},
+                 streams_in(Dir, ["run", "app/build/app.erc"])).
 
 %% report §11.2, §11.9: started outside any package where the installation
 %% holds a package, the ending names the installation's package; and a

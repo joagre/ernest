@@ -15,6 +15,7 @@ What changed:
 - A constructor's or a field's doc block written whole within its item of `ern doc`'s page and manual page, where each block after its first, a paragraph, a list or a code block, stood outside the list: §11.4.
 - A package whose module does not compile, and whose `ernest` names an earlier release than the running `ern`'s, named so in a line of its own, `ern install: http 0.1.0 is written for ern 0.13.0, and this is ern 0.14.0`, and `ern install`'s and `ern uninstall`'s last lines saying `and the installed http 0.1.0 stays`, where neither named the release and a line at one version read as a contradiction: §11.9.
 - A build's errors written before the lines of the modules they left uncompiled, where the two stood in the order the build met them: §11.1.
+- The refusal of a module found nowhere, by a job started outside any package, naming `--load-path` with the build of the package the file stands in where the module stands there, `and --load-path http-0.2.0/build finds Http`, and `--package-dir` only where a package its manifest names holds the module, where it named `--package-dir`, which did not find the package's own module: §11.2.
 
 ## 0.14.0, 2026-12-13
 

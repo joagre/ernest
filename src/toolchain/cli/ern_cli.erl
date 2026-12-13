@@ -2790,24 +2790,24 @@ compiled_file(Namespace, Waiting, LoadPath, Reader, Unread) ->
             end;
         [] ->
             ern_job:fail(["no module ", ern_namespace:text(Namespace), used_by(Waiting),
-                          " on the load path", nowhere_ending(Reader, Unread, Path, LoadPath)])
+                          " on the load path", nowhere_ending(Reader, Unread, Namespace, LoadPath)])
     end.
 
 used_by([]) -> "";
 used_by([User | _]) -> [", which ", ern_namespace:text(User), " uses,"].
 
-%% Report §11.2: the ending of the refusal of a module found nowhere: for
-%% a node started with `--config-dir`, its rule; for either reader, the
-%% ending that names `ern install` where the module stands at the namespace
-%% of an installed package not built; else, for a program whose job read no
-%% package the file it was given stands in, the ending that names that
-%% package (unread_package/1).
-nowhere_ending(config_dir, _Unread, Path, LoadPath) ->
+%% Report §11.2: the ending of the refusal of the module Namespace found
+%% nowhere: for a node started with `--config-dir`, its rule; for either
+%% reader, the ending that names `ern install` where the module stands at
+%% the namespace of an installed package not built; else, for a program
+%% whose job read no package the file it was given stands in, the ending
+%% that names what the job read and what finds the module (unread_package/2).
+nowhere_ending(config_dir, _Unread, Namespace, LoadPath) ->
     ["; a node started with --config-dir reads every module of its load path",
-     ern_build:not_built(Path, LoadPath)];
-nowhere_ending(program, Unread, Path, LoadPath) ->
-    case ern_build:not_built(Path, LoadPath) of
-        "" -> unread_package(Unread);
+     ern_build:not_built(ern_namespace:module_path(Namespace), LoadPath)];
+nowhere_ending(program, Unread, Namespace, LoadPath) ->
+    case ern_build:not_built(ern_namespace:module_path(Namespace), LoadPath) of
+        "" -> unread_package(Unread, Namespace);
         NotBuilt -> NotBuilt
     end.
 
@@ -2822,17 +2822,15 @@ packageless_job(Job, File, Options) ->
         false -> {Job, File}
     end.
 
-%% Report §11.2: the ending of a refusal of a module found nowhere that
-%% names what the job read, the installation's package or none, and the
-%% nearest directory File stands under that holds the name `package.conf`
-%% (package_above/1), each path as §11.5 writes it; nothing where no
-%% directory above File holds one. The look is made for the refusal alone.
-%% Report §11.7: the directory, written after `--package-dir`, is a word a
-%% shell reads back as the path, and the clause that holds it is left out
-%% where it holds a character the job escapes (ern_job:command_clause/3).
-unread_package(none) ->
+%% Report §11.2: the ending of a refusal of the module Namespace found
+%% nowhere that names what the job read, the installation's package or
+%% none, where a directory File stands under holds the name `package.conf`
+%% (package_above/1), and then what finds the module with the nearest such
+%% directory (finder/4); nothing where no directory above File holds one.
+%% The look is made for the refusal alone.
+unread_package(none, _Namespace) ->
     "";
-unread_package({Job, File}) ->
+unread_package({Job, File}, Namespace) ->
     case package_above(filename:dirname(ern_job:absolute(File))) of
         none ->
             "";
@@ -2842,8 +2840,52 @@ unread_package({Job, File}) ->
                        false -> "no package"
                    end,
             ["; started outside any package, ern ", Job, " read ", Read,
-             ern_job:command_clause(", and --package-dir ", ern_job:shown(Dir),
-                                    " reads the one " ++ ern_job:shown(File) ++ " stands in")]
+             finder(Job, File, Dir, Namespace)]
+    end.
+
+%% Report §11.2: what finds the module Namespace, which the job Job, given
+%% the file File, found nowhere, with the directory Dir above File that
+%% holds `package.conf`: `--load-path` with Dir's `build` where the
+%% module's compiled form stands there, `--package-dir` with Dir where it
+%% stands in the build of a package Dir's manifest names (in_named_build/3),
+%% and nothing where it stands in neither; each path as §11.5 writes it.
+%% Report §11.7: the path is a word a shell reads back, and the clause that
+%% holds it is left out where it holds a character the job escapes
+%% (ern_job:command_clause/3).
+finder(Job, File, Dir, Namespace) ->
+    Path = ern_namespace:module_path(Namespace),
+    Build = filename:join(Dir, "build"),
+    case filelib:is_regular(filename:join(Build, Path ++ ".erc")) of
+        true ->
+            ern_job:command_clause(", and --load-path ", ern_job:shown(Build),
+                                   " finds " ++ ern_namespace:text(Namespace));
+        false ->
+            case in_named_build(Job, Dir, Path) of
+                true ->
+                    ern_job:command_clause(", and --package-dir ", ern_job:shown(Dir),
+                                           " reads the one " ++ ern_job:shown(File)
+                                           ++ " stands in");
+                false ->
+                    ""
+            end
+    end.
+
+%% Report §11.9: whether the load path `--package-dir Dir` would give the
+%% job Job finds the module at the path Path in the build of a package
+%% Dir's manifest names, the manifest read as that job reads it
+%% (ern_package:read/4) and the module looked for as the load path looks
+%% (ern_build:looked_in/3); not where the job would refuse the manifest.
+in_named_build(Job, Dir, Path) ->
+    try ern_package:packages(ern_package:read(Dir, package_dir, Job, [])) of
+        Named ->
+            LoadPath = ern_build:load_path([{named_package, Package} || Package <- Named]),
+            {none, Roots} = ern_build:looked_in(Path, none, LoadPath),
+            case [Root || Root <- Roots, filelib:is_regular(filename:join(Root, Path ++ ".erc"))] of
+                [Root | _] -> lists:keymember(Root, #named_package.build, Named);
+                [] -> false
+            end
+    catch
+        throw:{cli_errors, _} -> false
     end.
 
 %% The nearest of Dir and the directories above it, to the file system's

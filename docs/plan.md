@@ -70,6 +70,11 @@ filed on or after 2026-12-28 (`docs/otp_bugs.md`).
   which version stays, ernest-http's issue carried as Ernest's 78 (the log's *A Failing
   Package's Release, Named*).
 
+- **275. A help that names what finds the module**, built: a job started outside any package
+  names `--load-path` with the package's own build where the module stands there, and
+  `--package-dir` only where a package its manifest names holds it, ernest-http's issue
+  carried as Ernest's 76 (the log's *The Help That Finds the Module*).
+
 - **2. What a purge needs**: a way for a node to hold less of the code no one uses (§11.2
   *What a node holds*). It is decided from the *What this proposes* of
   [`proposals/purge/proposal.md`](proposals/purge/proposal.md), which has its probes beside it
