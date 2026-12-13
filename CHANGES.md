@@ -24,6 +24,7 @@ What changed:
 ### The library
 
 - `Test.reaches`'s page shows a wait for a process not yet spawned, through its spawner, and says what a held process is in its terms, `Process.Suspended`: Appendix E.24.
+- A `Process.status` read, or a second `Test.reaches` given 0 ms, just after `Test.reaches` has passed on idle processes, shows each `Receiving`, where the wait's end signaled every process of the node and a read at times showed one `Running`, and a wait costs about 80 µs, where it cost 2 ms: Appendix E.24.
 
 ### The guides
 

@@ -1794,8 +1794,8 @@ capture_with_an_ended_collector_faults_test() ->
 %% it: its waiter, which takes each answer and asks the next, takes none
 %% while two processes wait in a receive and are read a hundred times
 %% each, every trace message they made taken by the tracer, and takes the
-%% next once one of them takes a message. The wait's own reads never show
-%% a process Running: its first answer shows both Receiving. That check
+%% next once one of them takes a message. The wait's own reads never make
+%% a process that waits Running: its first answer shows both Receiving. That check
 %% does not hold ern_rt:read_directly/1's order, the host's status taken
 %% before the reads that run the process: a read that does not take it
 %% first says Running only rarely (docs/known_issues.md), and the test
@@ -2005,6 +2005,171 @@ tracer_ends_with_its_caller_test() ->
                        ern_rt:next_answer(Tracing)
                    end, <<"M.main">>, ern_helpers:quiet())).
 
+%% report Appendix E.24: a wait of Test.reaches monitors none of the
+%% processes it watches, the trace telling their end, so that its end
+%% sends none of them a signal: while the wait stands, after its first
+%% answer, each is monitored by what monitored it before alone. A
+%% regression test: the tracer monitored each, and its end left a
+%% demonitor in each, which a status read just after the wait met
+reaches_monitors_no_process_test() ->
+    Self = self(),
+    ok = ern_rt:run_main(
+           fun() ->
+               Rest = fun() -> receive stop -> ok end end,
+               Pids = [ern_rt:spawn(Rest, <<"M.main:2">>), ern_rt:spawn(Rest, <<"M.main:3">>)],
+               Before = [erlang:process_info(Pid, monitored_by) || Pid <- Pids],
+               Tracing = ern_rt:tracing_begun(Pids, 60000),
+               {'Statuses', _} = ern_rt:next_answer(Tracing),
+               During = [erlang:process_info(Pid, monitored_by) || Pid <- Pids],
+               ern_rt:tracing_ended(Tracing),
+               Self ! {monitored, {Before, During}}
+           end, <<"M.main">>, ern_helpers:quiet()),
+    {Before, During} = ern_waits:wait(monitored),
+    ?assertEqual(Before, During).
+
+%% report Appendix E.24: the waits of Test.reaches trace in one session of
+%% the runtime's own, kept for the node's life: a second wait on a process
+%% traces it in the session the first wait did, which stands between them,
+%% the first wait's tracer ended. A regression test: each wait made a
+%% session and destroyed it as its tracer ended, and the host's cleaner
+%% of a destroyed session signals every process of the node
+reaches_keeps_one_trace_session_test() ->
+    Self = self(),
+    ok = ern_rt:run_main(
+           fun() ->
+               Pid = ern_rt:spawn(fun() -> receive stop -> ok end end, <<"M.main:2">>),
+               First = ern_rt:tracing_begun([Pid], 60000),
+               {'Tracing', {Tracer, _, _}} = First,
+               {'Statuses', _} = ern_rt:next_answer(First),
+               [Session] = reaches_sessions(Pid),
+               MonitorRef = erlang:monitor(process, Tracer),
+               ern_rt:tracing_ended(First),
+               receive {'DOWN', MonitorRef, process, Tracer, _} -> ok end,
+               Kept = lists:member(Session, trace:session_info(all)),
+               Second = ern_rt:tracing_begun([Pid], 60000),
+               {'Statuses', _} = ern_rt:next_answer(Second),
+               Again = reaches_sessions(Pid),
+               ern_rt:tracing_ended(Second),
+               Self ! {sessions, {Kept, Again =:= [Session]}}
+           end, <<"M.main">>, ern_helpers:quiet()),
+    ?assertEqual({true, true}, ern_waits:wait(sessions)).
+
+%% The trace sessions of Test.reaches that trace Pid.
+reaches_sessions(Pid) ->
+    [Session || {ern_reaches, _} = Session <- trace:session_info(Pid)].
+
+%% report Appendix E.24, §7.4: a tracer killed while its caller waits, as
+%% foreign code could kill it, ends its watch all the same: once the router
+%% has taken its end, a process it alone followed is traced no longer, and
+%% one another wait follows stays traced for that wait, which answers
+%% again once the process takes a message. Written with the code
+router_takes_a_killed_tracers_end_test() ->
+    Self = self(),
+    ok = ern_rt:run_main(
+           fun() ->
+               Rest = fun() -> receive go -> receive stop -> ok end end end,
+               Alone = ern_rt:spawn(Rest, <<"M.main:2">>),
+               Shared = ern_rt:spawn(Rest, <<"M.main:3">>),
+               Killed = ern_rt:tracing_begun([Alone, Shared], 60000),
+               {'Tracing', {Tracer, _, _}} = Killed,
+               {'Statuses', _} = ern_rt:next_answer(Killed),
+               _ = answering([Shared]),
+               {'Tracing', _} = ern_waits:wait(tracing),
+               {'Statuses', _} = ern_waits:wait(answer),
+               Router = erlang:whereis(ern_trace_router),
+               MonitorRef = erlang:monitor(process, Tracer),
+               exit(Tracer, kill),
+               receive {'DOWN', MonitorRef, process, Tracer, _} -> ok end,
+               ok = ern_waits:until(Router, fun(Status) ->
+                                                   has_taken_end(Router, Tracer, Status)
+                                           end),
+               Traced = {reaches_sessions(Alone), reaches_sessions(Shared)},
+               Shared ! go,
+               Self ! {killed, {Traced, ern_waits:wait(answer)}}
+           end, <<"M.main">>, ern_helpers:quiet()),
+    ?assertMatch({{[], [_]}, {'Statuses', [{'Status', <<"M.main:3">>, 0, 'Receiving', _}]}},
+                 ern_waits:wait(killed)).
+
+%% report Appendix E.24, §7.4: the router of Test.reaches's trace killed
+%% while a wait stands, as foreign code could kill it, ends the wait's
+%% tracer, whose caller faults as at the runtime's own failure and does not
+%% wait for ever. The next waits start another router, two begun at once
+%% racing to start it, and share it, the process they both watch traced in
+%% one session. Written with the code
+router_ended_ends_its_waits_test() ->
+    Self = self(),
+    ?assertMatch({fault, <<"the tracer of Test.reaches has ended">>, _},
+                 ern_rt:run_main(
+                   fun() ->
+                       Pid = ern_rt:spawn(fun() -> receive stop -> ok end end, <<"M.main:2">>),
+                       Tracing = ern_rt:tracing_begun([Pid], 60000),
+                       {'Statuses', _} = ern_rt:next_answer(Tracing),
+                       Router = erlang:whereis(ern_trace_router),
+                       MonitorRef = erlang:monitor(process, Router),
+                       exit(Router, kill),
+                       receive {'DOWN', MonitorRef, process, Router, _} -> ok end,
+                       ern_rt:next_answer(Tracing)
+                   end, <<"M.main">>, ern_helpers:quiet())),
+    ok = ern_rt:run_main(
+           fun() ->
+               Pid = ern_rt:spawn(fun() -> receive stop -> ok end end, <<"M.main:2">>),
+               _ = [answering([Pid]) || _ <- [first, second]],
+               Answers = [ern_waits:wait(answer) || _ <- [first, second]],
+               Self ! {routed, {Answers, reaches_sessions(Pid)}}
+           end, <<"M.main">>, ern_helpers:quiet()),
+    ?assertMatch({[{'Statuses', _}, {'Statuses', _}], [_]}, ern_waits:wait(routed)).
+
+%% Whether the router of Test.reaches's trace has taken the end of Tracer,
+%% which it monitored: it monitors Tracer no longer, and waits with nothing
+%% left to take.
+has_taken_end(Router, Tracer, Status) ->
+    {monitors, Monitors} = erlang:process_info(Router, monitors),
+    not lists:member({process, Tracer}, Monitors) andalso is_idle(Router, Status).
+
+%% report Appendix E.24, E.21: the wait's own reads never make a process
+%% that waits Running: once Test.reaches has passed on two idle processes,
+%% a status read of each at once shows it Receiving, in each of 200
+%% rounds. Of a chance: where a signal of the wait's end came to a process
+%% after the wait had answered, as on the code before, the read showed
+%% Running in about one round of twelve. A regression test: the end of a
+%% wait destroyed its trace session and its monitors of the processes
+reaches_leaves_idle_processes_receiving_test() ->
+    Self = self(),
+    ok = ern_rt:run_main(fun() -> Self ! {rounds, running_rounds(200, 0)} end,
+                         <<"M.main">>, ern_helpers:quiet()),
+    ?assertEqual(0, ern_waits:wait(rounds)).
+
+%% The rounds of the test above, Rounds more, Running those so far in which
+%% a read after the wait showed a process other than Receiving.
+running_rounds(0, Running) ->
+    Running;
+running_rounds(Rounds, Running) ->
+    Rest = fun() -> receive stop -> ok end end,
+    Pids = [ern_rt:spawn(Rest, <<"M.main:2">>), ern_rt:spawn(Rest, <<"M.main:3">>)],
+    Tracing = ern_rt:tracing_begun(Pids, 5000),
+    {'Statuses', _} = idle_answer(Tracing),
+    ern_rt:tracing_ended(Tracing),
+    Read = [ern_rt:status(Pid) || Pid <- Pids],
+    _ = [ern_rt:kill(Pid) || Pid <- Pids],
+    case [Status || {'Some', {'Status', _, 0, 'Receiving', _}} = Status <- Read] of
+        [_, _] -> running_rounds(Rounds - 1, Running);
+        _ -> running_rounds(Rounds - 1, Running + 1)
+    end.
+
+%% The tracer's answers asked for until one shows each process Receiving
+%% with nothing queued, the check of the test above, or one with no
+%% statuses.
+idle_answer(Tracing) ->
+    case ern_rt:next_answer(Tracing) of
+        {'Statuses', Statuses} = Answer ->
+            case [Status || {'Status', _, 0, 'Receiving', _} = Status <- Statuses] of
+                Statuses -> Answer;
+                _ -> idle_answer(Tracing)
+            end;
+        Answer ->
+            Answer
+    end.
+
 %% A process of the program's that begins a trace of Pids for Test.reaches,
 %% tells the calling process of it, and then tells it each answer it takes,
 %% asking the next.
@@ -2022,12 +2187,15 @@ answers(EntryProcess, Tracing) ->
 
 %% Once the tracer of Test.reaches has every trace message Pids made before
 %% now and waits with none left to take, and its waiter waits too, every
-%% answer it took told.
+%% answer it took told. The host delivers the trace to the router, which
+%% hands each message on, so the router waits with none left first.
 settled_waits(Tracer, Waiter, Pids) ->
     lists:foreach(fun(Pid) ->
                       Delivered = erlang:trace_delivered(Pid),
                       receive {trace_delivered, Pid, Delivered} -> ok end
                   end, Pids),
+    Router = erlang:whereis(ern_trace_router),
+    ok = ern_waits:until(Router, fun(Status) -> is_idle(Router, Status) end),
     ok = ern_waits:until(Tracer, fun(Status) -> is_idle(Tracer, Status) end),
     ern_waits:until(Waiter, fun(Status) -> is_idle(Waiter, Status) end).
 

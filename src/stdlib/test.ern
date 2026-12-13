@@ -235,8 +235,8 @@ fn verdict(ran : Either(Reason, a), cause : String) : Result = {
 /// host ran a process that was `Process.Suspended` before and after the run.
 /// A process that the statuses show `Receiving` or `Calling` was still in the
 /// state shown when the last status was read. The reads the wait makes itself
-/// never show a process `Running`. Several waits may watch one process at
-/// once.
+/// never make a process `Running`, though one the host works in for another
+/// reason is `Running`. Several waits may watch one process at once.
 ///
 /// A process that one of the processes spawns is waited for through its
 /// spawner. A server is `Receiving` with nothing queued only once it has taken

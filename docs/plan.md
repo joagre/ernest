@@ -80,14 +80,11 @@ log's *A Patch Release, 0.14.1, Planned*).
   `Suspended`, and 0.14.0's line on an accept worded as E.18's, ernest-httpd's issue carried as
   Ernest's 82 (the log's *Two Sentences That Read Twice*).
 
-- **282. A wait leaves nothing behind**, decided, to build: the runtime keeps one trace
-  session for the node, owned by a process of its own started at the first wait, and a
-  wait monitors no process it watches, since the trace gives a process's end; E.24's
-  sentence on the wait's own reads narrows to what E.21 allows, and `Test`'s page follows.
-  ernest-httpd's issues carried as Ernest's 84 and 85 (the log's *A Wait Leaves Nothing
-  Behind, Decided*). The build starts from the reader's prototype, kept with its probes
-  outside the tree, and changes `docs/design/runtime.md`'s session for each wait and the
-  tracer's tests in `ern_rt_tests`.
+- **282. A wait leaves nothing behind**, built: one trace session for the node, held by a
+  router of the runtime's own, and a wait that monitors no process it watches and ends its
+  watch before it returns; E.24's sentence on the wait's own reads narrows to what E.21
+  allows, ernest-httpd's issues carried as Ernest's 84 and 85 (the log's *A Wait Leaves
+  Nothing Behind, Decided*).
 
 - **283. The build that wrote a compiled form, named**, decided, to build: `ern run` and
   `ern test` refusing another build's compiled form name the version it records, `compiled by

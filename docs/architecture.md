@@ -237,10 +237,11 @@ Each chunk is read through `ern_chunk`. A name a shell session declares is writt
 | the exchange, registered `ern_exchange` | `ern_gateway:start/0` | | carries a reach's definitions between nodes (*The exchange and arrivals*) |
 | the shell's table's holder | `ern_shell`, at the table's first need (`table/0`) | | holds `ern_shell` for the host's life |
 | a capture's collector | `Test.capture` (`ern_streams:capture_writes/0`) | `ern_collectors`, which the run's end waits on (`wait_for_collectors/0`) | takes what the caller's chain writes while the capture runs, and writes it back where the caller ends or restarts first (E.24) |
-| a tracer | `Test.reaches` (`tracing_begun/2`) | a monitor of its caller, and the caller's `TRACERS` key, which a restart reads (`tracers_ended/1`) | takes the host's trace of the processes the wait watches, in a trace session of its own, and answers each of the caller's asks (E.24) |
+| a tracer | `Test.reaches` (`tracing_begun/2`) | a monitor of its caller, and the caller's `TRACERS` key, which a restart reads (`tracers_ended/1`) | takes the router's trace of the processes the wait watches, and answers each of the caller's asks (E.24) |
+| the router, registered `ern_trace_router` | the first tracer (`trace_router/0`) | | holds the node's one trace session for `Test.reaches`, traces a process while a tracer follows it, and hands each trace message to those tracers (E.24) |
 | an evaluator | `Code.load` and a shell's load (`ern_rt:evaluate/3`) | the reaper, as a process of the program, its caller's monitor while the caller waits | evaluates a load's bindings, the root of what they start, its row of the session's screen its own where the chain that started it has one, and ends with them unless it owns what one opened (§11.2, E.28) |
 
-The gateway, the exchange and the later sayer are the only registered processes. A delivery, a courier and a kept process act for their recipient through `ern_rt:acting_for/1`, the recipient in their dictionary, or none where it is on another node (§6.5, §6.9).
+The gateway, the exchange, the later sayer and the router are the only registered processes. A delivery, a courier and a kept process act for their recipient through `ern_rt:acting_for/1`, the recipient in their dictionary, or none where it is on another node (§6.5, §6.9).
 
 ### Processes, calls and restarts
 
