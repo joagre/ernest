@@ -22,162 +22,31 @@ entry that decided it; how it came to be is the log's.
 
 ## Where we are
 
-**Ernest 0.13.0 is the last release.** The next is 0.14.0, whose milestone below is built,
-and which is tagged and not pushed. Once it is out, each application's session writes its tree with
-items 242 to 244, as item 245 wrote Ernest's, and releases on 0.14.0, the same day as Ernest's
-release, by the issue on its tracker and when the user tells it to (the log's *Every Tree
-Written With Items 242 to 244* and *The Applications' Issues for 0.14.0*). Milestone 0.15.0 follows it. Ernest stays at 0.x, with no promise
-of stability, and 1.0 has no date (the log's *Ernest Stays at 0.x*).
+**Ernest 0.14.0 is the last release**, of 2026-12-13, and the checkout works toward 0.15.0.
+The tag is `v0.14.0` at `840454e7`, published on GitHub with its archive, and the tracker has
+no open issue (the log's *Ernest 0.14.0*). Milestone 0.14.0 closes once the applications
+have moved to it and the site is deployed, as its section below says, and Milestone 0.15.0
+follows it. Ernest stays at 0.x, with no promise of stability, and 1.0 has no date (the
+log's *Ernest Stays at 0.x*).
 
-The release review ran over `eef1ef4e` on 2026-12-12 (the log's *The Release Review Before
-0.14.0, Its Readers and Its Plain Lines*). Its `3` lines and its felt `4` lines are decided
-(the log's *The Review's Lines Before 0.14.0, Decided* and the six entries after it), and
-built (the log's *The Review's Builds Before 0.14.0*), and the round read the review's diff
-(the log's *The Round Before 0.14.0, Read Cold*), and item 269 is built. Every line of
-`docs/findings.md` is done.
-
-The tag is `v0.14.0` at `840454e7`, signed, its archive written and tried, and `VERSION`
-names 0.15.0 (the log's *The Release's Note Before 0.14.0*, *The Checks Before 0.14.0's
-Tag* and *Ernest 0.14.0 Tagged*). The push of `main` and the tag, the release on GitHub
-with the archive, its checksum and `CHANGES.md`'s section as its notes, and the About text
-wait for the user's word. Once it is published, each of the tracker's 14 open issues, all
-answered by this milestone's items, is closed with a comment that names the release and its
-section. The milestone's items then leave the plan, `history.md` gains the review's row and
-the release's, and `docs/findings.md` is removed. The deploy follows ernest-httpd's release
-on 0.14.0, on the user's word.
+A finding that an item names as the release review's before 0.14.0 is a line of
+`docs/findings.md` as it stood at `530da03b`.
 
 ---
 
 ## Milestone 0.14.0 (the tracker's issues, three changes to types and reserved words, and what a first reader and a first user meet)
 
-The items stand in the order they are taken (the log's *Milestone 0.14.0's Order*), and an
-issue ernest-matrix files stands before the next of them (the log's *Three Lines of
-ernest-matrix's Design Read*). Items 249 to 252, 254 to 258 and 260 to 264 joined the
-milestone on 2026-12-09 (the log's *Milestone 0.14.0's Ten Items in Order*, *Foreign Code's
-Promises Counted Whole*, *Which Run Answered*, *`Regex.replace` Takes Its Text as Written*
-and *A Callback's Effect in a Signature*), item 266 on 2026-12-10 (the log's *Plain English
-Where a First Reader Reads*), items 267 and 268 on 2026-12-11 (the log's *The Tests' Waits
-Spin* and *Every Busy Loop Taken Up*), and item 269 on 2026-12-13 (the log's *Optional
-Becomes Option*).
+Ernest 0.14.0 is published and closes every item of the milestone, the milestone's row in
+[`history.md`](history.md) naming their entries at its close (the log's *Ernest 0.14.0*).
+What is left, each on the user's word:
 
-- **228. The guide's first service on two nodes**, built (the log's *The Guide's First
-  Service on Two Nodes, Built*).
-
-- **229. Ask every one, wait for all**, built (the log's *Ask Every One, Wait for All,
-  Built*).
-
-- **230. What a test started ends with it**, built (the log's *What a Test Started Ends With
-  It, Built*).
-
-- **246. Reserved words by one rule**, built (the log's *Reserved Words by One Rule,
-  Built*).
-
-- **247. An archive's dot files, unpacked**, issue 71 of the tracker, built (the log's *An
-  Archive's Dot Files, Unpacked, Built*).
-
-- **248. A package the job did not read, named**, issue 72 of the tracker, built (the log's
-  *A Package the Job Did Not Read, Named, Built*).
-
-- **231. A package's manual pages, installed**, issues 56 and 62 of the tracker, built (the
-  log's *A Package's Manual Pages, Installed, Built*).
-
-- **232. A query's pairs in `Uri`**, issue 53 of the tracker, built (the log's *A Query's
-  Pairs Read by Ernest, Built*).
-
-- **233. A module found nowhere, refused once**, issue 57 of the tracker, built (the log's
-  *A Module Found Nowhere, Refused Once, Built*).
-
-- **234. A node is any running runtime**, issue 61 of the tracker, built (the log's *A Node
-  Is Any Running Runtime, Built*).
-
-- **235. The floor first, in every job**, issue 64 of the tracker, built (the log's *The
-  Floor First, in Every Job, Built*).
-
-- **236. A handshake the far end closes, for `connectTls`**, issue 54 of the tracker,
-  built (the log's *A Handshake the Far End Closes, for `connectTls`*).
-
-- **237. `readForever` among the helper's faults**, issue 65 of the tracker, built (the
-  log's *`readForever` Among the Helper's Faults*).
-
-- **238. Another module's abstract type is not read through**, issue 66 of the tracker,
-  built (the log's *Another Module's Abstract Type Is Not Read Through, Built*).
-
-- **239. A zero from foreign code is `0.0` where a check reads it**, issue 67 of the
-  tracker, built (the log's *Three Lines of ernest-matrix's Design Read, Built*).
-
-- **240. What follows `raised`**, issue 68 of the tracker, built (the same entry).
-
-- **241. A bound type holds what §3.10 holds**, issue 69 of the tracker, built (the same
-  entry).
-
-- **242. Equality stops at another module's abstract type**, built (the log's *Equality
-  Stops at Another Module's Abstract Type, Built*).
-
-- **243. A type with no constructor**, built (the log's *A Type With No Constructor,
-  Built*).
-
-- **244. A type alias**, built (the log's *A Type Alias, Built*).
-
-- **245. The tree written with items 242 to 244**, built (the log's *The Tree Written With
-  Items 242 to 244, Built*).
-
-- **253. §0 cut to its measure**, built (the log's *§0 Cut to Its Measure*).
-
-- **259. *Why Ernest* and the questions, tightened**, built (the log's *Why Ernest and the
-  Questions, Tightened*).
-
-- **256. What the code glossary alone holds, moved to its notes**, built (the log's *What
-  the Code Glossary Alone Holds, Moved*).
-
-- **249. The shell's lock taken as it is let go**, built (the log's *The Shell's Lock
-  Taken as It Is Let Go, Built*).
-
-- **255. The comments that restate the report, listed**, built (the log's *The Comments
-  That Restate the Report, Listed, Built*).
-
-- **260. The module pages read for their voice**, built (the log's *The Module Pages Read
-  for Their Voice, Built*).
-
-- **258. The guide, the deployment guide and the tour read for what piles up**, built (the
-  log's *The Guide, the Deployment Guide and the Tour, Tightened*).
-
-- **251. The report states what the code does**, built (the log's *The Report States What
-  the Code Does, Built*).
-
-- **252. The helps the known issues name**, built (the log's *The Helps the Known Issues
-  Name, Built*).
-
-- **261. Foreign code's promises counted whole**, built (the log's *Foreign Code's Promises
-  Counted Whole, Built*).
-
-- **262. Which run answered**, built (the log's *Which Run Answered, Built*).
-
-- **250. A restart ends what its run opened**, built (the log's *A Restart Ends What Its
-  Run Opened, Built*).
-
-- **267. The tests' waits run nothing they watch**, built (the log's *The Tests' Waits Spin,
-  Built*).
-
-- **268. Every loop that waits on nothing waits on what it means**, built (the log's *The
-  Waits `Test` Lacks, Built*, *The Tests' Other Loops, Built* and *The Socket's Closer Waits
-  on the Host, Built*).
-
-- **263. `Regex.replace` takes its text as written**, built (the log's *`Regex.replace`
-  Takes Its Text as Written, Built*).
-
-- **264. A callback's effect in a signature, named in the refusal**, built (the log's *A
-  Callback's Effect in a Signature, Built*).
-
-- **266. Plain English where a first reader reads**, built (the log's *Plain English Where a
-  First Reader Reads, Built*).
-
-- **257. The largest modules read for where they divide**, built (the log's *The Largest
-  Modules Read, Built*).
-
-- **254. The report in files by concept**, built (the log's *The Report in Files by Concept,
-  Built*).
-
-- **269. `Optional` is `Option`**, built (the log's *Optional Becomes Option, Built*).
+- **The applications on 0.14.0.** ernest-template, ernest-http, ernest-httpd, ernest-epx and
+  ernest-matrix each write their trees with items 242 to 244, as item 245 wrote Ernest's,
+  and release on 0.14.0, by the issue on its tracker, when the user tells its session to
+  (the log's *Every Tree Written With Items 242 to 244* and *The Applications' Issues for
+  0.14.0*).
+- **The deploy**, once ernest-httpd has released on 0.14.0: the site built from the tag and
+  deployed with the new Ernest, as [`site/deploy/README.md`](../site/deploy/README.md) says.
 
 ---
 
