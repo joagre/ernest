@@ -22,12 +22,12 @@ entry that decided it; how it came to be is the log's.
 
 ## Where we are
 
-**Ernest 0.14.0 is the last release**, of 2026-12-13, and the checkout works toward 0.15.0.
-The tag is `v0.14.0` at `840454e7`, published on GitHub with its archive, and the tracker has
-no open issue (the log's *Ernest 0.14.0*). Milestone 0.14.0 closes once the applications
-have moved to it and the site is deployed, as its section below says, and Milestone 0.15.0
-follows it. Ernest stays at 0.x, with no promise of stability, and 1.0 has no date (the
-log's *Ernest Stays at 0.x*).
+**Ernest 0.14.0 is the last release**, of 2026-12-13, and the checkout works toward 0.14.1,
+a patch, and then 0.15.0. The tag is `v0.14.0` at `840454e7`, published on GitHub with its
+archive (the log's *Ernest 0.14.0*). Milestone 0.14.0 closes once the applications have
+moved to it and the site is deployed, as its section below says; Milestone 0.14.1 follows
+it, and then Milestone 0.15.0. Ernest stays at 0.x, with no promise of stability, and 1.0
+has no date (the log's *Ernest Stays at 0.x*).
 
 A finding that an item names as the release review's before 0.14.0 is a line of
 `docs/findings.md` as it stood at `530da03b`.
@@ -50,12 +50,11 @@ What is left, each on the user's word:
 
 ---
 
-## Milestone 0.15.0 (what a purge needs, `:trace f` and the map's square)
+## Milestone 0.14.1 (a patch of what the applications met moving to 0.14.0)
 
-Item 2 is taken first (the log's *Items 1 and 2 Move to Milestone 0.15.0*). Whether and when
-item 1 is built is decided after it, since a node that lets go of a version changes what
-"every version the node holds" means. Item 167 waits for OTP's answer to report 28, to be
-filed on or after 2026-12-28 (`docs/otp_bugs.md`).
+A patch changes no library's listing, the form's version or the protocol's, since two
+patches of one minor connect and a shell of one runs on a node of the other (§12.5; the
+log's *A Patch Release, 0.14.1, Planned*).
 
 - **272. A doc line's text**, built: §2.2 states that a doc block's text is each line after its
   `///` less one space, as the lexer reads it, the template's issue carried as Ernest's 73 (the
@@ -74,6 +73,26 @@ filed on or after 2026-12-28 (`docs/otp_bugs.md`).
   names `--load-path` with the package's own build where the module stands there, and
   `--package-dir` only where a package its manifest names holds it, ernest-http's issue
   carried as Ernest's 76 (the log's *The Help That Finds the Module*).
+
+- **Issue 75, a package's *Since***: to decide with the user. It joins the patch only where
+  its answer changes no library's listing.
+
+- **The release**, a patch, as [`reviews/release.md`](reviews/release.md) says of one, this
+  week on the user's word. Issues 73, 74, 76 and 78 close with it.
+
+---
+
+## Milestone 0.15.0 (what a purge needs, `:trace f` and the map's square)
+
+Item 2 is taken first (the log's *Items 1 and 2 Move to Milestone 0.15.0*). Whether and when
+item 1 is built is decided after it, since a node that lets go of a version changes what
+"every version the node holds" means. Item 167 waits for OTP's answer to report 28, to be
+filed on or after 2026-12-28 (`docs/otp_bugs.md`).
+
+- **276. `Json.errorText`**, built and held: a `Json.Error` in words, as `Io.errorText` gives
+  an `Io.Error`, ernest-http's issue carried as Ernest's 77. It adds to `Json`'s listing, so it
+  waits for 0.14.1's tag; its diff is kept by the session and committed once the tag stands
+  (the log's *A Patch Release, 0.14.1, Planned*).
 
 - **2. What a purge needs**: a way for a node to hold less of the code no one uses (§11.2
   *What a node holds*). It is decided from the *What this proposes* of

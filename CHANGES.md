@@ -2,7 +2,7 @@
 
 Each release's note, newest first, from 0.7.0 on, the next release's first while it is written: what the release is, what a program written for the release before changes, and each change in one line naming the section where it is read.
 
-## 0.15.0, unreleased
+## 0.14.1, unreleased
 
 What changed:
 
