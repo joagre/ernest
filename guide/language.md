@@ -3594,7 +3594,7 @@ So a checkout linked at `lib/leaf`, a package worked on beside its program, is b
 ```console
 $ cd ..
 $ ern run chart/build/main.erc
-ern run: no module Leaf, which Main uses, on the load path; started outside any package, ern run read the installation's package, and --package-dir chart reads the one chart/build/main.erc stands in
+ern run: no module Leaf, which Main uses, on the load path; started outside any package, ern run read the installation's package, and --package-dir chart reads the package chart/build/main.erc stands in
 $ ern run --package-dir chart chart/build/main.erc
 to be or not
 ```

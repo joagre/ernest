@@ -79,8 +79,24 @@ log's *A Patch Release, 0.14.1, Planned*).
   follows, ernest-http's issue carried as Ernest's 75 (the log's *A Package's Since,
   Named*).
 
+- **278. A path that begins with `-`**, built: a path a help writes into a command is written
+  `./-work/app`, and `--package-dir`'s clause names *the package* a file stands in, ernest-httpd's
+  issue carried as Ernest's 79 (the log's *A Path That Begins With `-`*).
+
+- **279. `ern unpack` makes `lib`**, built: where the manifest names a package and there is
+  no `lib`, so that the download its refusal names runs, ernest-httpd's issue carried as
+  Ernest's 80 (the log's *`ern unpack` Makes `lib`*).
+
+- **280. A wait for a process not yet spawned**, decided: no new form; `Test.reaches`'s page
+  shows the wait for the spawner to take its message, then names what it spawned,
+  ernest-httpd's issue carried as Ernest's 81.
+
+- **281. Two sentences that read twice**, decided: `reaches`'s held process named as E.21's
+  `Suspended`, and 0.14.0's line on an accept worded as E.18's, ernest-httpd's issue carried as
+  Ernest's 82.
+
 - **The release**, a patch, as [`reviews/release.md`](reviews/release.md) says of one, this
-  week on the user's word. Issues 73, 74, 75, 76 and 78 close with it.
+  week on the user's word. Issues 73 to 76 and 78 to 82 close with it.
 
 ---
 

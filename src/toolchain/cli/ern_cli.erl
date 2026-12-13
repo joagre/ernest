@@ -2863,7 +2863,7 @@ finder(Job, File, Dir, Namespace) ->
             case in_named_build(Job, Dir, Path) of
                 true ->
                     ern_job:command_clause(", and --package-dir ", ern_job:shown(Dir),
-                                           " reads the one " ++ ern_job:shown(File)
+                                           " reads the package " ++ ern_job:shown(File)
                                            ++ " stands in");
                 false ->
                     ""

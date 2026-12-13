@@ -17,6 +17,8 @@ What changed:
 - A build's errors written before the lines of the modules they left uncompiled, where the two stood in the order the build met them: §11.1.
 - The refusal of a module found nowhere, by a job started outside any package, naming `--load-path` with the build of the package the file stands in where the module stands there, `and --load-path http-0.2.0/build finds Http`, and `--package-dir` only where a package its manifest names holds the module, where it named `--package-dir`, which did not find the package's own module: §11.2.
 - A page `ern doc` writes of a package's module names the package in its since lines, `Since http 0.1.0.`, where it wrote `Since 0.1.0.` as Ernest's own pages do, and the shell's `Shift-Tab` brief follows: §11.4, §11.2's **Documentation**.
+- A path a help or a refusal writes into a command is written with `./` before it where it begins with `-`, `--package-dir ./-work/app`, which the command then reads as a path and not an option, and `--package-dir`'s clause names the package a file stands in: §11.7, §11.2.
+- `ern unpack` makes `lib` where the manifest names a package and there is none, so that the download its refusal names runs: §11.9.
 
 ## 0.14.0, 2026-12-13
 

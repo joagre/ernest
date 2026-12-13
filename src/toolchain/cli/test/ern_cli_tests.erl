@@ -10196,6 +10196,17 @@ command_word_test() ->
     ?assertEqual("; chmod go-w 'a b'", ern_job:command_clause("; chmod go-w ", "a b", "")),
     ?assertEqual("", ern_job:command_clause("; chmod go-w ", "a\tb", "")).
 
+%% report §11.7: a path that begins with `-`, written into a command, has
+%% `./` before it, inside the quotes where it stands between them, so that
+%% a command does not read it as an option; one with a `-` elsewhere is as
+%% it is. Written before the code
+command_word_dash_test() ->
+    ?assertEqual("./-x", ern_job:command_word("-x")),
+    ?assertEqual("'./-a b'", ern_job:command_word("-a b")),
+    ?assertEqual("a/-x", ern_job:command_word("a/-x")),
+    ?assertEqual("x-", ern_job:command_word("x-")),
+    ?assertEqual("; chmod go-w ./-x", ern_job:command_clause("; chmod go-w ", "-x", "")).
+
 %% report §11.3, §12.5: the peer's directory, its `ernest.conf` and its
 %% certificate are read as a node reads its own: a file that is not JSON
 %% and a certificate that is none are refused, each naming the peer's
@@ -14163,7 +14174,7 @@ unread_package() ->
                  iolist_to_binary(["ern ", Job, ": no module Leaf, which App uses, on the load"
                                    " path; started outside any package, ern ", Job,
                                    " read no package, and --package-dir ", Package,
-                                   " reads the one ", File, " stands in\n"])
+                                   " reads the package ", File, " stands in\n"])
              end,
     [?assertEqual({Job, {1, <<>>, Ending(Job, "app", "app/build/app.erc")}},
                   {Job, streams_in(Dir, [Job, "app/build/app.erc"])})
@@ -14188,13 +14199,33 @@ unread_package_quoted() ->
     ok = file:rename(App, filename:join(Dir, "my app")),
     ?assertEqual({1, <<>>, <<"ern run: no module Leaf, which App uses, on the load path; started"
                              " outside any package, ern run read no package, and --package-dir"
-                             " 'my app' reads the one my app/build/app.erc stands in\n">>},
+                             " 'my app' reads the package my app/build/app.erc stands in\n">>},
                  streams_in(Dir, ["run", "my app/build/app.erc"])),
     Escaped = [$c, 16#1B, $g],
     ok = file:rename(filename:join(Dir, "my app"), filename:join(Dir, Escaped)),
     ?assertEqual({1, <<>>, <<"ern run: no module Leaf, which App uses, on the load path; started"
                              " outside any package, ern run read no package\n">>},
                  streams_in(Dir, ["run", Escaped ++ "/build/app.erc"])).
+
+%% report §11.2, §11.7, §11.5: where the package's directory begins with
+%% `-`, the ending writes it after `--package-dir` with `./` before it, and
+%% the file as the job reached it; given that `--package-dir`, the job
+%% runs. Written before the code, whose `--package-dir -work/app` a command
+%% read as an option
+unread_package_dash_test_() ->
+    {timeout, 60, fun unread_package_dash/0}.
+
+unread_package_dash() ->
+    Dir = tmp(),
+    leaf_app(filename:join(Dir, "-work")),
+    File = filename:join(Dir, "-work/app/build/app.erc"),
+    ?assertEqual({1, <<>>, <<"ern run: no module Leaf, which App uses, on the load path; started"
+                             " outside any package, ern run read no package, and --package-dir"
+                             " ./-work/app reads the package -work/app/build/app.erc stands"
+                             " in\n">>},
+                 streams_in(Dir, ["run", File])),
+    ?assertEqual({0, <<"leaf\n">>, <<>>},
+                 streams_in(Dir, ["run", "--package-dir", "./-work/app", File])).
 
 %% A job's status and what it wrote on its two streams (streams_of/1), run
 %% with Dir the working directory.
@@ -14309,7 +14340,7 @@ unread_package_installation() ->
     leaf_app(Work),
     ?assertEqual({1, "", "ern run: no module Leaf, which App uses, on the load path; started"
                   " outside any package, ern run read the installation's package, and"
-                  " --package-dir app reads the one app/build/app.erc stands in\n"},
+                  " --package-dir app reads the package app/build/app.erc stands in\n"},
                  installed_ern(Tree, Work, "run app/build/app.erc")),
     installation_programs(filename:join(Work, "app")),
     ?assertEqual({0, "", ""}, installed_ern(Tree, Work, "build --source-root app app/ip_main.ern")),
@@ -14341,5 +14372,5 @@ unread_package_node() ->
                                "run --config-dir node app/build/lone.erc")),
     ?assertEqual({1, "", "ern run: no module Leaf, which App uses, on the load path; started"
                   " outside any package, ern run read no package, and --package-dir app reads"
-                  " the one app/build/app.erc stands in\n"},
+                  " the package app/build/app.erc stands in\n"},
                  installed_ern(ern_tree:tree(), Work, "run --config-dir node app/build/app.erc")).

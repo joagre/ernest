@@ -40,9 +40,10 @@ let lib = "lib"
 /// where it made one. The lock is held by this process, and goes as it
 /// ends.
 export fn main() : Unit = {
-    let refusals = match locked() {
+    let named = entries();
+    let refusals = match Either.andThen(libMade(named), fn(_) = locked()) {
         Left(refusal) -> [refusal]
-      | Right(_) -> passes(entries())
+      | Right(_) -> passes(named)
     };
     List.forEach(refusals, fn(refusal) = {
         let written = Shell.Refusal.controlFree(refusal);
@@ -51,8 +52,22 @@ export fn main() : Unit = {
     if List.isEmpty(refusals) then Unit else Os.exit(1)
 }
 
+// Report §11.9: `lib` made where the manifest names a package and nothing
+// stands at `lib`, no link there followed; a file or a link there is left
+// as it is, and each entry is refused as what stands there gives. Where
+// `lib` cannot be made, the job is refused with the host's reason, as a
+// write that fails is.
+fn libMade(named : List(Rules.Entry)) : Either(String, Unit) =
+    match #(named, Fs.readLink(Path(lib), Rules.fileMs)) {
+        #(_ :: _, Left(Io.NotFound)) ->
+            Rules.refusedAt(Path(lib), Fs.makeDir(Path(lib), Rules.fileMs))
+      | _ ->
+            Right(Unit)
+    }
+
 // Report §11.9: `lib/.unpack` locked where `lib` is a directory; a root
-// package with no `lib` has nothing to unpack, and takes no lock.
+// package with no `lib`, whose manifest names no package, has nothing to
+// unpack, and takes no lock, nor does one whose `lib` is no directory.
 fn locked() : Either(String, Unit) =
     match Fs.stat(Path(lib), Rules.fileMs) {
         Right(entry) when entry.kind == Fs.Directory -> Rules.locked(Path(lib) <> Path(".unpack"))

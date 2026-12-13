@@ -160,13 +160,18 @@ path_text(File) ->
 %% shell reads back as the path: as it is where it holds no character but
 %% an ASCII letter or digit, `/`, `.`, `_`, `-`, `+`, `:`, `@`, `%`, `=`
 %% or `,`, and between single quotes otherwise, the empty path among them,
-%% each single quote in it written `'\''`. None where it holds a character
-%% the job escapes (control_free/1), whose escape a shell would read as
-%% written, so that the help or the clause that would hold the command is
-%% left out.
+%% each single quote in it written `'\''`. One that begins with `-` has
+%% `./` before it, inside the quotes where it stands between them, so that
+%% the command does not read it as an option. None where it holds a
+%% character the job escapes (control_free/1), whose escape a shell would
+%% read as written, so that the help or the clause that would hold the
+%% command is left out.
 -spec command_word(unicode:chardata()) -> string() | none.
 command_word(Path) ->
-    Chars = unicode:characters_to_list(Path),
+    Chars = case unicode:characters_to_list(Path) of
+                "-" ++ _ = Given -> "./" ++ Given;
+                Given -> Given
+            end,
     IsWord = Chars =/= [] andalso lists:all(fun is_word_char/1, Chars),
     case lists:any(fun ern_char:is_refused/1, Chars) of
         true -> none;

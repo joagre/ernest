@@ -557,17 +557,58 @@ order_test() ->
         ?assertEqual({ok, <<"0.2.0\n">>}, file:read_file("lib/other/VERSION"))
     end).
 
-%% report §11.9: a root package with no `lib` has nothing to unpack, takes
-%% no lock and makes no `lib`, and each entry it must unpack is refused
+%% report §11.9: where the manifest names a package and the root package
+%% holds no `lib`, the job makes `lib` first and takes its lock there, and
+%% each entry it must unpack is refused as in an empty `lib`, with where to
+%% download its archive. Written before the code, which made no `lib`, so
+%% that the download had nowhere to go
 no_lib_test() ->
     in_root(fun() ->
         ok = file:del_dir("lib"),
-        manifest([{"leaf", "1.2.0", none, none}]),
-        ?assertEqual({1, lines(["package.conf: the entry for leaf has no sha256",
-                                "package.conf: leaf 1.2.0 is not under lib; put"
-                                " leaf-1.2.0.tar.gz in lib"])},
+        Url = "https://example.org/http/http-0.2.0.tar.gz",
+        manifest([{"http", "0.2.0", Url, digest(<<"x">>)}]),
+        ?assertEqual({1, lines(["package.conf: http 0.2.0 is not under lib; download " ++ Url
+                                ++ " to lib/http-0.2.0.tar.gz"])},
                      unpack()),
-        ?assertNot(filelib:is_file("lib"))
+        ?assertEqual([".unpack"], names("lib"))
+    end).
+
+%% report §11.9: a root package with no `lib` whose manifest names no
+%% package has nothing to unpack, makes no `lib` and says nothing
+no_lib_no_package_test() ->
+    in_root(fun() ->
+        ok = file:del_dir("lib"),
+        manifest([]),
+        ?assertEqual({0, <<>>}, unpack()),
+        ?assertEqual({error, enoent}, file:read_link_info("lib"))
+    end).
+
+%% report §11.9: a `lib` that is a file or a link that leads nowhere is left
+%% as it is, nothing made where the link leads, and each entry refused as
+%% in an empty `lib`; where the root package's directory may not be written,
+%% `lib` is not made, and the job is refused with the host's reason
+no_lib_directory_test() ->
+    in_root(fun() ->
+        ok = file:del_dir("lib"),
+        manifest([{"http", "0.2.0", none, digest(<<"x">>)}]),
+        Refused = {1, lines(["package.conf: http 0.2.0 is not under lib; put"
+                             " http-0.2.0.tar.gz in lib"])},
+        write("lib", <<"x">>),
+        ?assertEqual(Refused, unpack()),
+        ?assertEqual({ok, <<"x">>}, file:read_file("lib")),
+        ok = file:delete("lib"),
+        ok = file:make_symlink("nowhere", "lib"),
+        ?assertEqual(Refused, unpack()),
+        ?assertEqual({error, enoent}, file:read_link_info("nowhere")),
+        ok = file:delete("lib"),
+        {ok, Root} = file:get_cwd(),
+        ok = file:change_mode(Root, 8#555),
+        try
+            ?assertEqual({1, lines(["lib: permission denied"])}, unpack())
+        after
+            ok = file:change_mode(Root, 8#755)
+        end,
+        ?assertEqual({error, enoent}, file:read_link_info("lib"))
     end).
 
 %%
