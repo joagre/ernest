@@ -65,6 +65,11 @@ filed on or after 2026-12-28 (`docs/otp_bugs.md`).
   or a field's doc block whole within its item, ernest-http's issue carried as Ernest's 74 (the
   log's *A Constructor's Doc Block Within Its Item*).
 
+- **274. The release of a package that fails**, built: a job names the release a failing
+  package is written for where it is earlier than the running `ern`'s, and `ern install` says
+  which version stays, ernest-http's issue carried as Ernest's 78 (the log's *A Failing
+  Package's Release, Named*).
+
 - **2. What a purge needs**: a way for a node to hold less of the code no one uses (§11.2
   *What a node holds*). It is decided from the *What this proposes* of
   [`proposals/purge/proposal.md`](proposals/purge/proposal.md), which has its probes beside it

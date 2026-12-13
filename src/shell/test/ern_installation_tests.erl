@@ -129,8 +129,8 @@ dependent_fails() ->
     {1, "", Said} = ern(Tree, Work, "install leaf2"),
     Lib = lib(Tree),
     ?assert(lists:prefix(Lib ++ "/mid/src/mid.ern:2:", Said)),
-    ?assertEqual("ern install: mid 0.1.0 does not build over leaf 2.0.0, and leaf 1.0.0 stays;"
-                 " ern uninstall mid first", last_line(Said)),
+    ?assertEqual("ern install: mid 0.1.0 does not build over leaf 2.0.0, and the installed"
+                 " leaf 1.0.0 stays; ern uninstall mid first", last_line(Said)),
     ?assertEqual(<<"1.0.0\n">>, read(Lib ++ "/leaf/VERSION")),
     ?assertEqual(Manifest, read(manifest(Tree))),
     ?assertEqual([".unpack", "leaf", "mid"], names(Lib)),
@@ -159,7 +159,8 @@ itself_fails() ->
     Pages = [{Page, read(Page), modified(Page)} || Page <- pages(Tree)],
     package(Work, "leaf2", "leaf", "1.1.0", [], "export fn one() : Int =\n    \"one\"\n"),
     {1, "", Second} = ern(Tree, Work, "install leaf2"),
-    ?assertEqual("ern install: leaf 1.1.0 does not build, and leaf 1.0.0 stays", last_line(Second)),
+    ?assertEqual("ern install: leaf 1.1.0 does not build, and the installed leaf 1.0.0 stays",
+                 last_line(Second)),
     ?assertEqual(<<"1.0.0\n">>, read(lib(Tree) ++ "/leaf/VERSION")),
     ?assertEqual(Pages, [{Page, read(Page), modified(Page)} || Page <- pages(Tree)]).
 
@@ -188,8 +189,8 @@ other_fails() ->
     ?assertEqual({0, "", ""}, ern(Tree, Work, "install leaf")),
     write(lib(Tree), "bar/src/bar.ern", "export fn three() : Int =\n    \"three\"\n"),
     {1, "", Uninstalled} = ern(Tree, Work, "uninstall leaf"),
-    ?assertEqual("ern uninstall: bar 0.2.0 does not build, and leaf 1.0.0 stays; ern uninstall bar"
-                 " first", last_line(Uninstalled)),
+    ?assertEqual("ern uninstall: bar 0.2.0 does not build, and the installed leaf 1.0.0 stays;"
+                 " ern uninstall bar first", last_line(Uninstalled)),
     ?assertEqual([".unpack", "bar", "leaf"], names(lib(Tree))).
 
 %% report §11.9: the build's rules in the two jobs' words, which name no
@@ -216,6 +217,32 @@ needs() ->
                  ern(Tree, Work, "install mid")),
     ?assertEqual(Manifest, read(manifest(Tree))),
     ?assertEqual([".unpack", "leaf"], names(lib(Tree))).
+
+%% report §11.9: a package whose `ernest` names a release earlier than the
+%% running `ern`'s and whose module does not compile, entered over the
+%% installed one of its version: after the build's errors the line that
+%% says so, naming the package and the version text whole, then the last
+%% line, what stays, the installed package as it stood
+earlier_package_test_() ->
+    {timeout, 120, fun earlier_package/0}.
+
+earlier_package() ->
+    Tree = installation(),
+    Work = tmp(),
+    package(Work, "leaf", "1.0.0", [], "export fn one() : Int =\n    1\n"),
+    ?assertEqual({0, "", ""}, ern(Tree, Work, "install leaf")),
+    Leaf = package(Work, "leaf", "1.0.0", [], "export fn one() : Int =\n    \"one\"\n"),
+    write(Leaf, "package.conf", earlier_manifest_text()),
+    {1, "", Said} = ern(Tree, Work, "install leaf"),
+    %% the diagnostic ends in a blank line, and what follows it is compared
+    %% whole
+    [Diagnostic, After] = string:split(Said, "\n\n"),
+    ?assert(lists:prefix(lib(Tree) ++ "/leaf/src/leaf.ern:2:5: ", Diagnostic)),
+    ?assertEqual(lines(["leaf 1.0.0 is written for ern " ++ earlier() ++ ", and this is ern "
+                        ++ ern_release:version_text(),
+                        "leaf 1.0.0 does not build, and the installed leaf 1.0.0 stays"]),
+                 After),
+    ?assertEqual(<<"export fn one() : Int =\n    1\n">>, read(lib(Tree) ++ "/leaf/src/leaf.ern")).
 
 %% report §11.9: a package whose own `ernest` names a later release than
 %% the running `ern`'s is refused by the build in the two jobs' words, and
@@ -1011,6 +1038,17 @@ later() ->
 
 later_manifest_text() ->
     iolist_to_binary(["{\"ernest\": \"", later(), "\", \"packages\": []}\n"]).
+
+%% A release before the running one, and a manifest naming no package
+%% written for it.
+earlier() ->
+    case ern_release:release(release()) of
+        {Major, 0, _} -> lists:flatten(io_lib:format("~B.0.0", [Major - 1]));
+        {Major, Minor, _} -> lists:flatten(io_lib:format("~B.~B.0", [Major, Minor - 1]))
+    end.
+
+earlier_manifest_text() ->
+    iolist_to_binary(["{\"ernest\": \"", earlier(), "\", \"packages\": []}\n"]).
 
 %% Report §11.9: an archive's SHA-256 as a manifest writes one.
 digest(Bytes) ->

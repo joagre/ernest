@@ -11168,6 +11168,14 @@ later_release() ->
     {Major, Minor, _} = ern_release:release(element(1, running_release())),
     lists:flatten(io_lib:format("~B.~B.0", [Major, Minor + 1])).
 
+%% A release before the running `ern`'s, which the running `ern` is a
+%% later one than.
+earlier_release() ->
+    case ern_release:release(element(1, running_release())) of
+        {Major, 0, _} -> lists:flatten(io_lib:format("~B.0.0", [Major - 1]));
+        {Major, Minor, _} -> lists:flatten(io_lib:format("~B.~B.0", [Major, Minor - 1]))
+    end.
+
 %% Under the working directory, the named package Name of their form: its
 %% manifest naming Entries, its `VERSION` saying Version, and its source,
 %% the module of its name, which is not compiled.
@@ -13166,6 +13174,64 @@ package_build_failure_passes_on() ->
     ok = file:delete("lib/fp_mid/build/fp_mid/user.erc"),
     Failed(),
     ?assert(filelib:is_regular("lib/fp_leaf/build/fp_leaf/util.erc")).
+
+%% report §11.9: a module of a named package that does not compile, the
+%% package's `ernest` naming a release earlier than the running `ern`'s:
+%% the line that says so names the package and the version text whole, and
+%% stands after the build's errors and before the line of a module left
+%% uncompiled; with its `ernest` at the running release, none
+package_earlier_release_test_() ->
+    {timeout, 60, fun() -> in_directory(tmp(), fun package_earlier_release/0) end}.
+
+package_earlier_release() ->
+    Earlier = earlier_release(),
+    {_, Running} = running_release(),
+    source_package("er_leaf", [], [{"er_leaf.ern", "export fn one() : Int =\n    \"x\"\n"}]),
+    write(".", "lib/er_leaf/package.conf", manifest_for(Earlier, [])),
+    root_manifest(["er_leaf"]),
+    write(".", "src/er_main.ern",
+          "export fn main() : Unit =\n    Io.println(Int.toString(ErLeaf.one()))\n"),
+    Uncompiled = "ern build: ErMain is not compiled, since it uses ErLeaf, which failed\n",
+    After = fun() ->
+                {1, Said} = said(["build", "src"]),
+                %% the diagnostic ends in a blank line, and what follows it
+                %% is compared whole
+                [Diagnostic, Rest] = binary:split(Said, <<"\n\n">>),
+                ?assertMatch(<<"lib/er_leaf/src/er_leaf.ern:2:5: ", _/binary>>, Diagnostic),
+                Rest
+            end,
+    ?assertEqual(iolist_to_binary(["ern build: er_leaf 1.0.0 is written for ern ", Earlier,
+                                   ", and this is ern ", Running, "\n", Uncompiled]),
+                 After()),
+    write(".", "lib/er_leaf/package.conf", manifest_of([])),
+    ?assertEqual(list_to_binary(Uncompiled), After()).
+
+%% report §11.9: a module of the root package that does not compile, its
+%% manifest's `ernest` naming a release earlier than the running `ern`'s:
+%% the line that says so names the manifest, after the build's errors and
+%% before the line of a module left uncompiled, in `ern build` and in `ern
+%% doc`
+package_root_earlier_release_test_() ->
+    {timeout, 60, fun() -> in_directory(tmp(), fun package_root_earlier_release/0) end}.
+
+package_root_earlier_release() ->
+    Earlier = earlier_release(),
+    {_, Running} = running_release(),
+    write(".", "package.conf", manifest_for(Earlier, [])),
+    write(".", "src/er_bad.ern", "export fn one() : Int =\n    \"x\"\n"),
+    write(".", "src/er_user.ern", "export fn two() : Int =\n    ErBad.one() + 1\n"),
+    Line = fun(Job) ->
+               ["ern ", Job, ": package.conf: written for ern ", Earlier, ", and this is ern ",
+                Running, "\n"]
+           end,
+    {1, Built} = said(["build", "src"]),
+    [_, BuiltAfter] = binary:split(Built, <<"\n\n">>),
+    ?assertEqual(iolist_to_binary([Line("build"), "ern build: ErUser is not compiled, since it"
+                                   " uses ErBad, which failed\n"]),
+                 BuiltAfter),
+    {1, Documented} = said(["doc", "src/er_bad.ern"]),
+    [_, DocumentedAfter] = binary:split(Documented, <<"\n\n">>),
+    ?assertEqual(iolist_to_binary(Line("doc")), DocumentedAfter).
 
 %% report §11.9: a named package whose build cannot be written fails its
 %% modules with the host's reason, as any file a build cannot write, and a

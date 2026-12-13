@@ -433,7 +433,8 @@ reads_manifest(Job) ->
 %% the job runs code and it is there, neither of the installation's
 %% package, which has none; its named packages, as the load path holds them
 %% (ern_build:load_path/1), under `ern build` the order it builds them in,
-%% under `ern unpack` the entries with their `url` and their `sha256`, and,
+%% under `ern unpack` the entries with their `url` and their `sha256`, the
+%% line said of an earlier release where a module does not compile, and,
 %% where `--verbose` asks, what it says of them, as data, since the build,
 %% which is in the compiler's hash, calls no module of the package's
 %% (ern_build:load_path/1).
@@ -459,6 +460,8 @@ packaged(Options, Dir, Place, Job, Arguments) ->
                 ++ [{named_package, Named} || Named <- ern_package:packages(Package)]
                 ++ [{package_order, Order} || Order <- [ern_package:built_order(Package)],
                                               Order =/= []]
+                ++ [{written_earlier, Line} || Line <- [ern_package:written_earlier(Package)],
+                                               Line =/= none]
                 ++ [{package_entry, Entry} || Job =:= "unpack",
                                               Entry <- ern_package:entries(Package)]
                 ++ [{package_said, Line} || lists:member(verbose, Options),

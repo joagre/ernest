@@ -24,8 +24,9 @@
 %% loads nothing of this module.
 -module(ern_package).
 
--export([read/4, packages/1, entries/1, entries_read/1, named_in/1, built_order/1, said/1,
-         version_held/1, version_of/1, is_name/1, is_version/1, taken_by/1, running_release/0]).
+-export([read/4, written_earlier/1, packages/1, entries/1, entries_read/1, named_in/1,
+         built_order/1, said/1, version_held/1, version_of/1, is_name/1, is_version/1,
+         taken_by/1, running_release/0]).
 
 -include_lib("kernel/include/file.hrl").
 -include_lib("builder/include/ern_build.hrl").
@@ -38,14 +39,18 @@
 %% package, its named packages, each the name and the version of an entry
 %% of its form, in the manifest's order, each as the job's load path holds
 %% it, its entries with their `url` and their `sha256`, and, in `ern build`,
-%% their names in the order it builds them.
+%% their names in the order it builds them; and, where its manifest's
+%% `ernest` names a release earlier than the running `ern`'s and it is not
+%% the installation's package, the line the job says where a module of it
+%% does not compile.
 -record(package, {manifest :: file:filename(),
                   lib :: file:filename(),
                   installation = false :: boolean(),
                   named :: [{string(), string()}],
                   packages :: [#named_package{}],
                   entries = [] :: [entry()],
-                  order = [] :: [string()]}).
+                  order = [] :: [string()],
+                  written_earlier = none :: string() | none}).
 
 %% Report §11.9: an entry of its form (ern_build.hrl).
 -type entry() :: #package_entry{}.
@@ -142,7 +147,8 @@ read(Dir, Place, Job, Given) ->
         [] -> #package{manifest = Manifest, lib = Lib, installation = Installed, named = Named,
                        packages = named_packages(Manifest, Packages, Builds, Job, Manifests,
                                                  Installed),
-                       entries = Entries, order = in_built_order(Manifests)};
+                       entries = Entries, order = in_built_order(Manifests),
+                       written_earlier = root_written_earlier(Installed, Shown, Ernest)};
         Lines -> throw({cli_errors, [ern_job:control_free(Line) || Line <- Lines]})
     end.
 
@@ -167,6 +173,15 @@ held_to_release(false, Shown, Ernest) ->
         [] -> ok;
         Lines -> throw({cli_errors, [ern_job:control_free(Line) || Line <- Lines]})
     end.
+
+%% Report §11.9: the line a job says where a module of the root package,
+%% its manifest Shown, does not compile and the manifest's `ernest`,
+%% Ernest, names a release earlier than the running `ern`'s; none for the
+%% installation's package, whose `ernest` `ern install` writes.
+root_written_earlier(true, _Shown, _Ernest) ->
+    none;
+root_written_earlier(false, Shown, Ernest) ->
+    earlier_line(Shown ++ ": written for ern ", Ernest, running()).
 
 %% Report §11.9: the jobs that build the installation's packages.
 is_installing(Job) ->
@@ -222,8 +237,10 @@ is_sticky_open(Dir) ->
 %% `ebin` where the job runs code, `ern run`, `ern test` and `ern shell`,
 %% each that is there; and where the job Builds them, `ern build` outside
 %% the installation's package, its build whether it is there or not, and
-%% the named packages its own manifest names, as Manifests read it. Each
-%% says whether its manifest is the installation's package's, Installed.
+%% the named packages its own manifest names, as Manifests read it, and
+%% the line said where a module of it does not compile and its manifest
+%% names an earlier release. Each says whether its manifest is the
+%% installation's package's, Installed.
 named_packages(Manifest, Packages, Builds, Job, Manifests, Installed) ->
     Directories = case lists:member(Job, ["run", "test", "shell"]) of
                       true -> ["build", "ebin"];
@@ -240,9 +257,27 @@ named_packages(Manifest, Packages, Builds, Job, Manifests, Installed) ->
                     manifest = ern_job:absolute(Manifest),
                     installation = Installed,
                     uses = [Used || #placed_package{form = #form{named = Uses}}
-                                        <- [lists:keyfind(Name, #placed_package.name, Manifests)],
-                                    {Used, _} <- Uses, lists:keymember(Used, 1, Packages)]}
-     || {Name, Version, Package} <- Packages].
+                                        <- [Placed], {Used, _} <- Uses,
+                                    lists:keymember(Used, 1, Packages)],
+                    written_earlier = case Placed of
+                                          #placed_package{form = #form{ernest = Ernest}} ->
+                                              earlier_line(lists:flatten([Name, " ", Version,
+                                                                          " is written for ern "]),
+                                                           Ernest, running());
+                                          false ->
+                                              none
+                                      end}
+     || {Name, Version, Package} <- Packages,
+        Placed <- [lists:keyfind(Name, #placed_package.name, Manifests)]].
+
+%% Report §11.9: the line a job says where a module of the root package
+%% does not compile and its manifest's `ernest` names a release earlier
+%% than the running `ern`'s, which the job's options carry as
+%% `{written_earlier, Line}`; none where it names none such, and for the
+%% installation's package.
+-spec written_earlier(package()) -> string() | none.
+written_earlier(#package{written_earlier = Line}) ->
+    Line.
 
 %% The named packages, which the job's options carry as `{named_package,
 %% Package}` to its load path, after the options' directories and before
@@ -663,6 +698,18 @@ written_for(_Said, none, _Running) ->
 written_for(Said, Ernest, {Release, Text}) ->
     [lists:flatten([Said, Ernest, ", and this is ern ", Text])
      || ern_release:release(Ernest) > Release].
+
+%% Report §11.9: the line of a manifest whose `ernest`, Ernest, names an
+%% earlier release than the running `ern`'s, after Said, which a job says
+%% where a module of its package does not compile; none where it names the
+%% running release, a later one or none of its form.
+earlier_line(_Said, none, _Running) ->
+    none;
+earlier_line(Said, Ernest, {Release, Text}) ->
+    case ern_release:release(Ernest) < Release of
+        true -> ern_job:control_free(lists:flatten([Said, Ernest, ", and this is ern ", Text]));
+        false -> none
+    end.
 
 %% Report §11.9: a named package's lines: its manifest's form first, then
 %% the rules in the report's order, its `VERSION`, its `ernest`, its entries

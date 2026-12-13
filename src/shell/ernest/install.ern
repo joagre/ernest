@@ -484,7 +484,7 @@ fn written(place : Place, entering : Entering) : Either(List(String), Unit) = {
         manifestWritten(replaced(place.entries, entry))
     };
     let stays = match stood {
-        Some(previous) -> "\{name} \{previous.version} stays"
+        Some(previous) -> "the installed \{name} \{previous.version} stays"
       | None -> "no \{name} is installed"
     };
     let lines = fn(broken, uses) = List.map(broken, fn(other) = {
@@ -726,7 +726,7 @@ fn uninstalled(name : String) : Either(List(String), Unit) = {
         let _ <- keptAside(place, name, stood);
         manifestWritten(others)
     };
-    let stays = "\{name} \{entry.version} stays";
+    let stays = "the installed \{name} \{entry.version} stays";
     let lines = fn(broken, _) = List.map(broken, fn(other) = {
         let built = named(place, other);
         "\{built} does not build, and \{stays}; ern uninstall \{other} first"

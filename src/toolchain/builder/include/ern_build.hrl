@@ -19,9 +19,12 @@
 %% manifest names, `uses`, by their names, whose builds its build's load
 %% path holds; and the namespaces of its modules that the job's build of it
 %% failed or left uncompiled, `failed`, which a module that uses one is not
-%% compiled for (ern_build:compile/4).
+%% compiled for (ern_build:compile/4); and, where its own manifest's
+%% `ernest` names a release earlier than the running `ern`'s, the line the
+%% job says where a module of it does not compile, `written_earlier`, and
+%% none otherwise.
 -record(named_package, {name, version, build, src, roots = [], manifest, installation = false,
-                        uses = [], failed = []}).
+                        uses = [], failed = [], written_earlier = none}).
 
 %% An entry of a manifest of its form (report §11.9): its name, its
 %% version, and its `url` and its `sha256` where it has them, none where it

@@ -78,11 +78,15 @@ compile(Job, Options, Path, ErrorDevice, Emit) ->
                                             end),
     BuildRoot = build_root(Options, SourceRoot),
     Roots = {SourceRoot, BuildRoot, proplists:is_defined(source_root, Options)},
+    %% report §11.9: the line said where a module of the root package does
+    %% not compile and its manifest names an earlier release
+    Earlier = proplists:get_value(written_earlier, Options, none),
     case Emit of
         {memory, Reading} ->
             started_said(Options, SourceRoot, BuildRoot, Say),
             {Status, Compiled, _, _} = built_tree(Job, Path, Roots, load_path(Options),
-                                                  {memory, Reading(Say)}, ErrorDevice, Say),
+                                                  {memory, Reading(Say)}, Earlier, ErrorDevice,
+                                                  Say),
             {Status, Compiled};
         _ ->
             said_roots(SourceRoot, BuildRoot, Say),
@@ -98,7 +102,7 @@ compile(Job, Options, Path, ErrorDevice, Emit) ->
             {PackagesStatus, Built, _} = packages_built(Job, Options, ErrorDevice, Say),
             {Status, Compiled, _, _} = built_tree(Job, Path, Roots,
                                                   load_path(with_built(Options, Built)), Emit,
-                                                  ErrorDevice, Say),
+                                                  Earlier, ErrorDevice, Say),
             {max(PackagesStatus, Status), Compiled}
     end.
 
@@ -137,7 +141,8 @@ packages_built(Job, Options, ErrorDevice, Say) ->
     Named = [Package || {named_package, Package} <- Options],
     {Status, Built, Broken} =
         lists:foldl(fun(Name, {StatusAcc, BuiltAcc, BrokenAcc}) ->
-                            #named_package{src = Src, build = Build, uses = Uses} = Package =
+                            #named_package{src = Src, build = Build, uses = Uses,
+                                           written_earlier = Earlier} = Package =
                                 lists:keyfind(Name, #named_package.name, Named),
                             case filelib:is_dir(Src) of
                                 false ->
@@ -148,7 +153,7 @@ packages_built(Job, Options, ErrorDevice, Say) ->
                                     said_roots(Src, Build, Say),
                                     {PackageStatus, _, Failed, IsBroken} =
                                         built_tree(Job, Src, {Src, Build, true}, LoadPath, erc,
-                                                   ErrorDevice, Say),
+                                                   Earlier, ErrorDevice, Say),
                                     {max(StatusAcc, PackageStatus),
                                      BuiltAcc#{Name => Package#named_package{failed = Failed}},
                                      [Name || IsBroken] ++ BrokenAcc}
@@ -173,7 +178,13 @@ with_built(Options, Built) ->
 %% where every module compiled. The status, the modules compiled in memory,
 %% the namespaces of the modules that failed or were left uncompiled, and
 %% whether a module failed that was not only left uncompiled.
-built_tree(Job, Path, {SourceRoot, BuildRoot, IsRootGiven}, LoadPath, Emit, ErrorDevice, Say) ->
+%%
+%% Report §11.9: where one did, and the package's manifest names an earlier
+%% release than the running `ern`'s, the line Earlier says so after the
+%% errors and before the lines of the modules left uncompiled; Earlier is
+%% none where it names none such.
+built_tree(Job, Path, {SourceRoot, BuildRoot, IsRootGiven}, LoadPath, Emit, Earlier, ErrorDevice,
+           Say) ->
     IsDirectory = filelib:is_dir(Path),
     Files = case IsDirectory of
                 true -> ern_job:sources(Path);
@@ -243,9 +254,14 @@ built_tree(Job, Path, {SourceRoot, BuildRoot, IsRootGiven}, LoadPath, Emit, Erro
                                   saying(ErrorDevice)),
                 {0, Compiled, Namespaces, false};
             Reported ->
+                {Own, Skipped} = lists:partition(fun is_failed_itself/1, Reported),
                 [report_failure(Job, Failure, Diagnostics, ErrorDevice)
-                 || {Failure, Diagnostics} <- Reported],
-                {1, Compiled, Namespaces, lists:any(fun is_failed_itself/1, Reported)}
+                 || {Failure, Diagnostics} <- Own],
+                [io:format(ErrorDevice, "~s: ~ts~n", [Job, Earlier])
+                 || Own =/= [], Earlier =/= none],
+                [report_failure(Job, Failure, Diagnostics, ErrorDevice)
+                 || {Failure, Diagnostics} <- Skipped],
+                {1, Compiled, Namespaces, Own =/= []}
         end
     after
         put_back(SetAside)
