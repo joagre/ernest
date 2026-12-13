@@ -16,6 +16,7 @@ What changed:
 - A package whose module does not compile, and whose `ernest` names an earlier release than the running `ern`'s, named so in a line of its own, `ern install: http 0.1.0 is written for ern 0.13.0, and this is ern 0.14.0`, and `ern install`'s and `ern uninstall`'s last lines saying `and the installed http 0.1.0 stays`, where neither named the release and a line at one version read as a contradiction: §11.9.
 - A build's errors written before the lines of the modules they left uncompiled, where the two stood in the order the build met them: §11.1.
 - The refusal of a module found nowhere, by a job started outside any package, naming `--load-path` with the build of the package the file stands in where the module stands there, `and --load-path http-0.2.0/build finds Http`, and `--package-dir` only where a package its manifest names holds the module, where it named `--package-dir`, which did not find the package's own module: §11.2.
+- A page `ern doc` writes of a package's module names the package in its since lines, `Since http 0.1.0.`, where it wrote `Since 0.1.0.` as Ernest's own pages do, and the shell's `Shift-Tab` brief follows: §11.4, §11.2's **Documentation**.
 
 ## 0.14.0, 2026-12-13
 

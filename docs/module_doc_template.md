@@ -1,13 +1,13 @@
 # How an Ernest module is documented
 
-This page shows how a standard library module is documented, on one fictive module, `test/fixtures/programs/template.ern`. The rules are the report's, and this page states none of its own: §2.2 says where a doc block may stand and that its text is CommonMark, Appendix E.0 shape rule 6 what a module's and a declaration's doc blocks contain, and §11.4 what `ern doc` renders from them. Each part of the page below is an instance of one of those rules.
+This page shows how a module is documented, as the standard library's are, on one fictive module, `test/fixtures/programs/template.ern`, which stands outside the standard library, so that its *Since* lines name it as a package's do. The rules are the report's, and this page states none of its own: §2.2 says where a doc block may stand and that its text is CommonMark, Appendix E.0 shape rule 6 what a module's and a declaration's doc blocks contain, and §11.4 what `ern doc` renders from them. Each part of the page below is an instance of one of those rules.
 
 Everything below the marker is the output of `ern doc --source-root test/fixtures/programs test/fixtures/programs/template.ern`, run from the repository's root, and a test keeps it so; another test type-checks the module's examples and runs every one that ends in `// => v`.
 
 <!-- generated: ern doc --source-root test/fixtures/programs test/fixtures/programs/template.ern -->
 # Ernest module Template
 
-*Since 0.1.0.*
+*Since template 0.1.0.*
 
 Shapes in the plane and their areas.
 
@@ -112,7 +112,7 @@ Template.push(Template.emptyStack, Template.Dot(Template.Point(x = 0, y = 0)))
 Template.emptyStack : Stack
 ```
 
-*Since 0.2.0.*
+*Since template 0.2.0.*
 
 The stack with nothing on it.
 
@@ -122,7 +122,7 @@ The stack with nothing on it.
 Template.push(stack : Stack, shape : Shape) : Stack
 ```
 
-*Since 0.2.0.*
+*Since template 0.2.0.*
 
 The stack with the shape on top.
 
@@ -132,7 +132,7 @@ The stack with the shape on top.
 Template.pop(stack : Stack) : Option(#(Shape, Stack))
 ```
 
-*Since 0.2.0.*
+*Since template 0.2.0.*
 
 The top shape and the stack without it, or `None` when the stack is
 empty. It is never `None` for a stack that `push` answers. The stack given

@@ -297,7 +297,7 @@ A refusal writes nothing.
 
 Given a file, the job writes nothing under `doc-root`, and `--doc-root` is refused, `--doc-root is not taken with a file: its document goes to standard output`. Given a `.erc`, the job reads that file alone, and `--source-root`, `--build-root` and `--load-path` are each refused, `--source-root is not taken with a .erc: its document is read from the file alone`. Where several such options are given, the refusal names the first the command line gives.
 
-The text is: a title naming the module, `# Ernest module Net.Http`, the module's `since v` line (E.0 shape rule 6) as *Since v.* where the module has one, and the module's doc block. Then, in source order, every exported declaration and every declaration with a doc block, a member (§4.5) excepted, each under a heading of its name as a caller writes it, `Net.Http.parse`.
+The text is: a title naming the module, `# Ernest module Net.Http`, the module's `since v` line (E.0 shape rule 6) as *Since v.* where the module has one, and the module's doc block. A `since v` line, the module's or a declaration's, of a module that is neither the standard library's nor a library's of the toolchain's (Appendix G) is written with its package's name before the version, the first segment of the module's path (§11.9): *Since http 0.1.0.* Then, in source order, every exported declaration and every declaration with a doc block, a member (§4.5) excepted, each under a heading of its name as a caller writes it, `Net.Http.parse`.
 
 Under the heading stands, in a code block:
 

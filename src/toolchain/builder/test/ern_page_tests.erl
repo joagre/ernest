@@ -87,7 +87,59 @@ since_line_test() ->
     ?assertEqual(nomatch, binary:match(ElapsedText, <<"*Since">>)),
     {ok, Minutes} = ern_page:declaration(Beam, <<"minutes">>, entry),
     ?assertMatch({_, _}, binary:match(unicode:characters_to_binary(Minutes),
-                                      <<"*Since 0.3.0.*">>)).
+                                      <<"*Since m 0.3.0.*">>)).
+
+%% report §11.4: a package's module writes each `since` line, the module's
+%% and a declaration's own, with the package's name before the version, the
+%% first segment of the module's path, in the page, in its head and in one
+%% declaration as `:doc` shows them (§11.2), and in the manual page. A
+%% regression test: a package's release was written as Ernest's is,
+%% *Since 0.1.0.*
+package_since_test() ->
+    Source = "/// Requests.\n///\n/// since 0.1.0\n\n"
+             "/// Gets.\n///\n/// since 0.2.0\nexport fn get() : Int = 1\n",
+    {ok, Typed, Interface, Env} = ern_typecheck:check_string(['Http'], Source),
+    {ok, _, Beam} = ern_compile:compile(['Http'], Typed, Interface, Env),
+    Page = unicode:characters_to_binary(ern_page:page(Beam, "http.ern")),
+    [?assertMatch({_, _}, binary:match(Page, Line))
+     || Line <- [<<"# Ernest module Http\n\n*Since http 0.1.0.*\n\nRequests.">>,
+                 <<"```\n\n*Since http 0.2.0.*\n\nGets.">>]],
+    ?assertEqual(nomatch, binary:match(Page, <<"*Since 0.">>)),
+    ?assertMatch({_, _}, binary:match(unicode:characters_to_binary(ern_page:module_head(Beam)),
+                                      <<"*Since http 0.1.0.*">>)),
+    {ok, Get} = ern_page:declaration(Beam, <<"get">>, entry),
+    ?assertMatch({_, _}, binary:match(unicode:characters_to_binary(Get),
+                                      <<"*Since http 0.2.0.*">>)),
+    Manual = manual(Beam),
+    [?assertMatch({_, _}, binary:match(Manual, Line))
+     || Line <- [<<"\\fISince http 0.1.0.\\fR">>, <<"\\fISince http 0.2.0.\\fR">>]].
+
+%% report §11.4, §11.9: a module under a package's top writes the package's
+%% name, the first segment of its path, `net` of `Net.Http`
+package_since_under_test() ->
+    Source = "/// Requests.\n///\n/// since 0.1.0\n\nexport fn get() : Int = 1\n",
+    {ok, Typed, Interface, Env} = ern_typecheck:check_string(['Net', 'Http'], Source),
+    {ok, _, Beam} = ern_compile:compile(['Net', 'Http'], Typed, Interface, Env),
+    Page = unicode:characters_to_binary(ern_page:page(Beam, "net/http.ern")),
+    ?assertMatch({_, _}, binary:match(Page, <<"# Ernest module Net.Http\n\n"
+                                              "*Since net 0.1.0.*\n\n">>)).
+
+%% report §11.4, Appendix G: a module of the standard library's, and one of
+%% a library of the toolchain's own, writes its `since` line as Ernest's
+%% release, with no package's name
+own_since_test() ->
+    [Markdown] = [filename:join(Library, "markdown.erc")
+                  || Library <- ern_tree:libraries(), filename:basename(Library) =:= "markdown"],
+    [begin
+         {ok, Beam} = file:read_file(File),
+         Page = unicode:characters_to_binary(ern_page:page(Beam, "own.ern")),
+         ?assertMatch({_, _}, binary:match(Page, Title)),
+         ?assertEqual(nomatch, binary:match(Page, Named))
+     end || {File, Title, Named} <- [{filename:join(ern_prelude:stdlib_directory(), "list.erc"),
+                                      <<"# Ernest module List\n\n*Since 0.1.0.*\n\n">>,
+                                      <<"*Since list">>},
+                                     {Markdown, <<"# Ernest module Markdown\n\n*Since 0.">>,
+                                      <<"*Since markdown">>}]].
 
 %% report §11.4, §4.5: a member is headed by the form a program writes at
 %% its type, each operand written as its type as a caller writes it, from

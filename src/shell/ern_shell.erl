@@ -2741,16 +2741,14 @@ documentation(Text) ->
             'None'
     end.
 
-%% Appendix E.0 shape rule 6, report §11.2: the version a declaration
-%% appeared in, its own `since` or, without one, its module's. Whether it
-%% has one is its documentation entry's to say, not its text's.
+%% Report §11.2's **Documentation**, Appendix E.0 shape rule 6: the version a declaration
+%% appeared in, as its page's *Since* line writes it (ern_page:appeared/2).
 appeared(Session, Segments) ->
     case declaring(Session, Segments) of
         {Declaring, Name} ->
-            case {ern_page:declared_since(Declaring, Name), ern_page:since(Declaring)} of
-                {undefined, undefined} -> 'None';
-                {undefined, Since} -> {'Some', unicode:characters_to_binary(Since)};
-                {Since, _} -> {'Some', unicode:characters_to_binary(Since)}
+            case ern_page:appeared(Declaring, Name) of
+                undefined -> 'None';
+                Since -> {'Some', unicode:characters_to_binary(Since)}
             end;
         none ->
             'None'

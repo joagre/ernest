@@ -8052,7 +8052,7 @@ doc_man_test() ->
                   <<"Ernest.Shapes \\- Shapes to draw.">>,
                   <<".SH DESCRIPTION">>,
                   <<".PP">>,
-                  <<"\\fISince 0.1.0.\\fR">>,
+                  <<"\\fISince shapes 0.1.0.\\fR">>,
                   <<".PP">>,
                   <<"Shapes to draw. Each is a value.">>
                   | _], Lines),
@@ -8947,11 +8947,11 @@ doc_template_test() ->
     %% the last line names the compiler's version, which is compared to itself
     ?assertEqual(without_footer(Generated), without_footer(Output)),
     %% the module and every exported declaration say since which version, E.0 shape rule 6
-    {match, Sinces} = re:run(Output, "\\*Since 0\\.1\\.0\\.\\*", [global]),
+    {match, Sinces} = re:run(Output, "\\*Since template 0\\.1\\.0\\.\\*", [global]),
     %% the module states its since, and the three declarations 0.2.0 renamed
     %% their own
     ?assertEqual(1, length(Sinces)),
-    {match, Renamed} = re:run(Output, "\\*Since 0\\.2\\.0\\.\\*", [global]),
+    {match, Renamed} = re:run(Output, "\\*Since template 0\\.2\\.0\\.\\*", [global]),
     ?assertEqual(3, length(Renamed)),
     %% every exported type has an Examples section, and the one function no
     %% module example calls, E.0 shape rule 6

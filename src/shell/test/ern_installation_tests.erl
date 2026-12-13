@@ -525,19 +525,24 @@ uninstall() ->
 %% manual page of each of its modules written into `share/man/man3`
 %% beneath the prefix, named as `ern doc --man` names one, each naming its
 %% module's source from the package's directory in the line that ends a
-%% document, a comment at the head of its source
+%% document, a comment at the head of its source, and a module's `since`
+%% line with the package's name before the version (§11.4)
 written_pages_test_() ->
     {timeout, 120, fun written_pages/0}.
 
 written_pages() ->
     Tree = installation(),
     Work = tmp(),
-    leaf_with_inner(Work),
+    Leaf = leaf_with_inner(Work),
+    write(Leaf, "src/leaf/inner.ern",
+          "/// Two.\n///\n/// since 0.1.0\n\nexport fn two() : Int =\n    2\n"),
     ?assertEqual({0, "", ""}, ern(Tree, Work, "install leaf")),
     Man3 = man3(Tree),
     ?assertEqual([Man3 ++ "/Ernest.Leaf.3ern", Man3 ++ "/Ernest.Leaf.Inner.3ern"], pages(Tree)),
     ?assertEqual([generated("src/leaf.ern"), generated("src/leaf/inner.ern")],
-                 [generated_line(Page) || Page <- pages(Tree)]).
+                 [generated_line(Page) || Page <- pages(Tree)]),
+    ?assertMatch({_, _}, binary:match(read(Man3 ++ "/Ernest.Leaf.Inner.3ern"),
+                                      <<"\\fISince leaf 0.1.0.\\fR">>)).
 
 %% report §11.9: where `share/man/man3` is not there, the job tests the
 %% nearest directory above it that is, and above the bare name it is

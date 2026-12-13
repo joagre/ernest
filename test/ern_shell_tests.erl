@@ -273,16 +273,19 @@ underscore_signature() ->
                 {60, 90}),
     has(Bytes, <<"_twice(n : Int) : Int">>).
 
-%% report §11.2, Appendix E.0 shape rule 6: the brief of a declaration without a
-%% `since` of its own shows its module's version, a member of a module's
-%% type among them, whatever its text says, and its page pressed again is
-%% the one `:doc` shows, with no version added. A regression test: a member
-%% `Shape.Point.compare` showed none, its module sought one segment back,
-%% a declaration whose text held `*Since ` showed none, the page searched
-%% for the words, and the page pressed again had the module's version
-%% appended
+%% report §11.2's **Documentation**, Appendix E.0 shape rule 6: the brief of a
+%% declaration without a `since` of its own shows its module's version, a
+%% member of a module's type among them, whatever its text says, as its
+%% page's *Since* line writes it, a package's module's with the package's
+%% name before it and a standard library module's without (§11.4); and its
+%% page pressed again is the one `:doc` shows, with no version added. A
+%% regression test: a member `Shape.Point.compare` showed none, its module
+%% sought one segment back, a declaration whose text held `*Since ` showed
+%% none, the page searched for the words, the page pressed again had the
+%% module's version appended, and a package's module's brief wrote its
+%% version as Ernest's own, `Since 0.4.0.`
 brief_module_version_test_() ->
-    ern_harness:counted_test({waits, 6}, fun brief_module_version/0).
+    ern_harness:counted_test({waits, 7}, fun brief_module_version/0).
 
 brief_module_version() ->
     Dir = ern_helpers:tmp("ern_brief_version_"),
@@ -308,13 +311,18 @@ brief_module_version() ->
                  {send, ShiftTab},                        % again: the page
                  {expect, "    Shape.quoted() : Int"},
                  {send, "03"},
+                 {send, hex("List.map") ++ ShiftTab},
+                 {expect, "for each element x, in order."},
+                 {send, "03"},
                  {send, "04"}],
                 {60, 90}),
-    has(Bytes, <<"Orders points by their x.\r\nSince 0.4.0.">>),
-    has(Bytes, <<"in its text.\r\nSince 0.4.0.">>),
+    has(Bytes, <<"Orders points by their x.\r\nSince shape 0.4.0.">>),
+    has(Bytes, <<"in its text.\r\nSince shape 0.4.0.">>),
+    has(Bytes, <<"for each element x, in order.\r\nSince 0.1.0.">>),
+    lacks(Bytes, <<"Since 0.4.0.">>),
     [_, Page] = binary:split(Bytes, <<"    Shape.quoted() : Int">>),
     has(Page, <<"in its text.">>),
-    lacks(Page, <<"Since 0.4.0.">>).
+    lacks(Page, <<"Since shape 0.4.0.">>).
 
 %% report §11.2: `:doc` shows a module's value with the type `:type`
 %% prints, its module's types qualified, and a type with its declaration as
@@ -6850,7 +6858,7 @@ doc_every_name() ->
     has(Output, <<"> Ernest module Fs\n">>),
     has(Output, <<"> M.Color\n\n    type Color = Red | Green"
                   "\n\nA color.">>),
-    has(Output, <<"> Ernest module M\n\n*Since 0.1.0.*\n\n"
+    has(Output, <<"> Ernest module M\n\n*Since m 0.1.0.*\n\n"
                   "A little module.">>),
     %% a namespace lists what it holds, and a type that is a module too
     %% shows both, a built-in type as §9.1 lists it (report §11.4)

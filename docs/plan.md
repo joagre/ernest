@@ -74,11 +74,13 @@ log's *A Patch Release, 0.14.1, Planned*).
   `--package-dir` only where a package its manifest names holds it, ernest-http's issue
   carried as Ernest's 76 (the log's *The Help That Finds the Module*).
 
-- **Issue 75, a package's *Since***: to decide with the user. It joins the patch only where
-  its answer changes no library's listing.
+- **277. A package's *Since***, built: `ern doc` writes a `since` line of a module that is
+  not Ernest's own with its package's name, *Since http 0.1.0.*, and the shell's brief
+  follows, ernest-http's issue carried as Ernest's 75 (the log's *A Package's Since,
+  Named*).
 
 - **The release**, a patch, as [`reviews/release.md`](reviews/release.md) says of one, this
-  week on the user's word. Issues 73, 74, 76 and 78 close with it.
+  week on the user's word. Issues 73, 74, 75, 76 and 78 close with it.
 
 ---
 
