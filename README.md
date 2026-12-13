@@ -45,7 +45,7 @@ the peer foo connected
 far : Address(Counter.CounterMsg)
 > send(far, Counter.Inc(5))
 > Address.call(far, Counter.Get, 1000)
-Some(5) : Optional(Int)
+Some(5) : Option(Int)
 ```
 
 `Peer.spawn` waits up to `5000` milliseconds for `foo` and returns the address in a `Right`, and `let far <-` binds the address. `foo` compiled `count` and its type before the process started. `Address.call` makes a `Reply`, gives it to `Counter.Get`, sends the request and waits up to `1000` milliseconds for the answer. The two nodes are two configuration directories, `a` for the shell and `foo` for the bare node. Each names the other's public key. They share one TLS connection: no shared secret, no port mapper, no mesh. [The tour](tour/README.md#2-two-bare-nodes)'s chapter 2 makes the directories and starts `foo`.

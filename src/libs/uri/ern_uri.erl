@@ -8,10 +8,10 @@
 
 -export([parse/1]).
 
--type optional(Value) :: {'Some', Value} | 'None'.
--type authority() :: {'Authority', optional(binary()), binary(), optional(non_neg_integer())}.
--type uri_reference() :: {'Reference', optional(binary()), optional(authority()), binary(),
-                          optional(binary()), optional(binary())}.
+-type option(Value) :: {'Some', Value} | 'None'.
+-type authority() :: {'Authority', option(binary()), binary(), option(non_neg_integer())}.
+-type uri_reference() :: {'Reference', option(binary()), option(authority()), binary(),
+                          option(binary()), option(binary())}.
 
 %% Appendix G.12: the components the text writes, or None. The host answers
 %% `{error, invalid_uri, Rest}` for a text it refuses. It raises on bytes
@@ -20,14 +20,14 @@
 %% authority has a `host`, empty where the authority is, and `userinfo` and
 %% `port` beside it where it writes them, the port `undefined` where it is
 %% empty.
--spec parse(binary()) -> optional(uri_reference()).
+-spec parse(binary()) -> option(uri_reference()).
 parse(Text) ->
     case uri_string:parse(Text) of
         {error, _, _} ->
             'None';
         #{path := Path} = Components ->
-            {'Some', {'Reference', optional(scheme, Components), authority(Components), Path,
-                      optional(query, Components), optional(fragment, Components)}}
+            {'Some', {'Reference', option(scheme, Components), authority(Components), Path,
+                      option(query, Components), option(fragment, Components)}}
     end.
 
 authority(#{host := Host} = Components) ->
@@ -35,11 +35,11 @@ authority(#{host := Host} = Components) ->
                #{port := Number} when is_integer(Number) -> {'Some', Number};
                _ -> 'None'
            end,
-    {'Some', {'Authority', optional(userinfo, Components), Host, Port}};
+    {'Some', {'Authority', option(userinfo, Components), Host, Port}};
 authority(_) ->
     'None'.
 
-optional(Key, Components) ->
+option(Key, Components) ->
     case Components of
         #{Key := Value} -> {'Some', Value};
         _ -> 'None'

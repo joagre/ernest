@@ -158,7 +158,7 @@ fn parting(expectedText : String, actualText : String) : String =
       | _ -> ""
     }
 
-fn partsAt(expected : List(String), actual : List(String), at : Int) : Optional(Int) =
+fn partsAt(expected : List(String), actual : List(String), at : Int) : Option(Int) =
     match #(expected, actual) {
         #([], []) -> None
       | #(first :: rest, other :: others) when first == other -> partsAt(rest, others, at + 1)

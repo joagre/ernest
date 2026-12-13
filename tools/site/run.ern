@@ -40,9 +40,9 @@ export type Output =
     Output(address : String,
            title : String,
            description : String,
-           room : Optional(String),
+           room : Option(String),
            main : List(Template.Line),
-           source : Optional(String))
+           source : Option(String))
 
 /// A heading of a page's sidebar: its anchor, its level, and its text.
 export type Entry = Entry(anchor : String, level : Int, text : List(Markdown.Inline))
@@ -98,13 +98,13 @@ export fn pageWritten(run : Run, output : Output) : Either(String, Unit) = {
     else
         output.address;
     let path = run.out <> Path(String.drop(file, 1));
-    let _ <- made(Optional.withDefault(Path.parent(path), run.out));
+    let _ <- made(Option.withDefault(Path.parent(path), run.out));
     fileWritten(path, String.toUtf8(Template.text(lines)))
 }
 
 // The header's rooms, the page's own marked current
 // (docs/design/site.md *Every page*).
-fn navigationHtml(run : Run, room : Optional(String)) : Either(String, List(Template.Line)) = {
+fn navigationHtml(run : Run, room : Option(String)) : Either(String, List(Template.Line)) = {
     let rooms =
         [#("Why", "/why/"),
          #("Tour", "/tour/"),
@@ -133,7 +133,7 @@ export fn titled(heading : String) : String =
 
 /// The page's `h1`, its heading's text, with its anchor where it has one.
 export fn headingHtml(text : List(Markdown.Inline),
-                      anchor : Optional(CodeBlock.Anchor)) : Template.Value =
+                      anchor : Option(CodeBlock.Anchor)) : Template.Value =
     Template.Markup([Template.Line(Html.heading(1, text, CodeBlock.Headed(=anchor, class = None)))])
 
 /// A page's layout: its sidebar beside its text, or, where it has no
@@ -183,8 +183,8 @@ fn sidebarEntries(run : Run, entries : List(Entry)) : Either(String, List(List(T
 /// where the page has neither.
 export fn pageNavigation(run : Run,
                          label : String,
-                         previous : Optional(Neighbor),
-                         next : Optional(Neighbor)) : Either(String, List(Template.Line)) =
+                         previous : Option(Neighbor),
+                         next : Option(Neighbor)) : Either(String, List(Template.Line)) =
     if previous == None && next == None then
         Right([])
     else {
@@ -199,7 +199,7 @@ export fn pageNavigation(run : Run,
 
 fn neighborHtml(run : Run,
                 fragment : String,
-                neighbor : Optional(Neighbor)) : Either(String, List(Template.Line)) =
+                neighbor : Option(Neighbor)) : Either(String, List(Template.Line)) =
     match neighbor {
         None ->
             Right([])
@@ -213,7 +213,7 @@ fn neighborHtml(run : Run,
 
 /// Each element with the one before it and the one after it, for previous
 /// and next.
-export fn neighbored(list : List(a)) : List(#(Optional(a), a, Optional(a))) = {
+export fn neighbored(list : List(a)) : List(#(Option(a), a, Option(a))) = {
     let before = None :: List.map(List.dropLast(list, 1), Some);
     let later = List.map(List.drop(list, 1), Some) <> [None];
     List.map(List.zip(List.zip(before, list), later),
@@ -241,7 +241,7 @@ export fn opening(source : String,
       | None -> Left("\{source}: a page has a paragraph, whose first sentence describes it")
     }
 
-fn firstProse(blocks : List(Markdown.Block)) : Optional(List(Markdown.Inline)) =
+fn firstProse(blocks : List(Markdown.Block)) : Option(List(Markdown.Inline)) =
     List.get(List.filterMap(blocks, fn(block) = match block {
                  Markdown.Paragraph([Markdown.Emphasis(_)]) -> None
                | Markdown.Paragraph(inlines) -> unlabeled(inlines)
@@ -252,7 +252,7 @@ fn firstProse(blocks : List(Markdown.Block)) : Optional(List(Markdown.Inline)) =
 // A paragraph's inlines after the label that opens it, where one does,
 // the space after the label left out; none for a paragraph that is a label
 // alone.
-fn unlabeled(inlines : List(Markdown.Inline)) : Optional(List(Markdown.Inline)) =
+fn unlabeled(inlines : List(Markdown.Inline)) : Option(List(Markdown.Inline)) =
     match inlines {
         Markdown.Strong(label) :: rest when String.endsWith(Markdown.text(label), ".") ->
             match rest {
@@ -274,44 +274,44 @@ fn unlabeled(inlines : List(Markdown.Inline)) : Optional(List(Markdown.Inline)) 
 /// of prose that a space or the inlines' end follows, a code span's dots
 /// no end; the inlines whole where no sentence ends in them.
 export fn firstSentence(inlines : List(Markdown.Inline)) : List(Markdown.Inline) =
-    Optional.withDefault(ended(inlines, ""), inlines)
+    Option.withDefault(ended(inlines, ""), inlines)
 
 // The inlines up to the end of the sentence that ends in them, `following`
 // the text after them; none where none ends in them.
-fn ended(inlines : List(Markdown.Inline), following : String) : Optional(List(Markdown.Inline)) =
+fn ended(inlines : List(Markdown.Inline), following : String) : Option(List(Markdown.Inline)) =
     match inlines {
         [] ->
             None
       | inline :: rest ->
             match endedIn(inline, Markdown.text(rest) <> following) {
                 Some(cut) -> Some([cut])
-              | None -> Optional.map(ended(rest, following), fn(later) = inline :: later)
+              | None -> Option.map(ended(rest, following), fn(later) = inline :: later)
             }
     }
 
-fn endedIn(inline : Markdown.Inline, following : String) : Optional(Markdown.Inline) =
+fn endedIn(inline : Markdown.Inline, following : String) : Option(Markdown.Inline) =
     match inline {
         Markdown.Text(text) ->
-            Optional.map(textEnded(String.toList(text), following),
-                         fn(chars) = Markdown.Text(String.fromList(chars)))
+            Option.map(textEnded(String.toList(text), following),
+                       fn(chars) = Markdown.Text(String.fromList(chars)))
       | Markdown.Emphasis(inner) ->
-            Optional.map(ended(inner, following), Markdown.Emphasis)
+            Option.map(ended(inner, following), Markdown.Emphasis)
       | Markdown.Strong(inner) ->
-            Optional.map(ended(inner, following), Markdown.Strong)
+            Option.map(ended(inner, following), Markdown.Strong)
       | Markdown.Link(=text, =url) ->
-            Optional.map(ended(text, following), fn(cut) = Markdown.Link(text = cut, =url))
+            Option.map(ended(text, following), fn(cut) = Markdown.Link(text = cut, =url))
       | _ ->
             None
     }
 
 // The characters up to the first `.`, `?` or `!` that a space follows, or
 // the end where the text after them begins with a space or is none.
-fn textEnded(chars : List(Char), following : String) : Optional(List(Char)) =
+fn textEnded(chars : List(Char), following : String) : Option(List(Char)) =
     match chars {
         [] -> None
       | char :: rest when (char == '.' || char == '?' || char == '!')
             && endsSentence(rest, following) -> Some([char])
-      | char :: rest -> Optional.map(textEnded(rest, following), fn(later) = char :: later)
+      | char :: rest -> Option.map(textEnded(rest, following), fn(later) = char :: later)
     }
 
 fn endsSentence(rest : List(Char), following : String) : Bool =
@@ -477,7 +477,7 @@ fn committed(tag : String, path : String) : Either(String, String) = {
 /// A file's text, which is UTF-8.
 export fn textOf(path : Path) : Either(String, String) = {
     let bytes <- bytesOf(path);
-    Either.fromOptional(String.fromUtf8(bytes), "\{path} is not UTF-8")
+    Either.fromOption(String.fromUtf8(bytes), "\{path} is not UTF-8")
 }
 
 /// A file's bytes.

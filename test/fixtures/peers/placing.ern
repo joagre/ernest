@@ -13,7 +13,7 @@ export fn readings() : String =
               answers(Utilization.memory()),
               answers(Utilization.disk())))
 
-fn answers(reading : Optional(Float)) : Bool =
+fn answers(reading : Option(Float)) : Bool =
     match reading {
         Some(fraction) -> fraction >= 0.0 && fraction <= 1.0
       | None -> false

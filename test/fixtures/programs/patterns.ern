@@ -31,7 +31,7 @@ fn sign(number : Int) : String =
       | _ -> "other"
     }
 
-fn describe(found : Optional(Snapshot)) : String =
+fn describe(found : Option(Snapshot)) : String =
     match found {
         Some(Snapshot(=directory) as snapshot) -> {
             let count = seen(snapshot);

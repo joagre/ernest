@@ -56,7 +56,7 @@ Counter, compiled from counter.ern
 counter : Address(Counter.CounterMsg)
 > send(counter, Counter.Inc(5))
 > Address.call(counter, Counter.Get, 1000)
-Some(5) : Optional(Int)
+Some(5) : Option(Int)
 > send(counter, "five")
 input 5:1:15: the argument does not fit send: expected Counter.CounterMsg, found String
 1 | send(counter, "five")
@@ -139,7 +139,7 @@ the peer foo connected
 far : Address(Counter.CounterMsg)
 > send(far, Counter.Inc(5))
 > Address.call(far, Counter.Get, 1000)
-Some(5) : Optional(Int)
+Some(5) : Option(Int)
 ```
 
 Chapter 1's counter ended with its shell; this shell runs to the end of the tour. `foo`'s terminal says `the peer a connected`.
@@ -185,7 +185,7 @@ Counter, compiled again
 "5" : String
 ```
 
-In passing, `apply` shows the part of the language that computes with values (the guide's §2). A `match` over the list of words has a pattern for each shape of line. An `Optional`, `Some(amount)` or `None`, holds a number that may not parse. A hole writes a value into a string, `\{text}`. `apply` sends an `Inc` without waiting and answers `"ok"`, and asks for the total with the call of chapter 1.
+In passing, `apply` shows the part of the language that computes with values (the guide's §2). A `match` over the list of words has a pattern for each shape of line. An `Option`, `Some(amount)` or `None`, holds a number that may not parse. A hole writes a value into a string, `\{text}`. `apply` sends an `Inc` without waiting and answers `"ok"`, and asks for the total with the call of chapter 1.
 
 `:reload` compiles again every loaded module whose source changed. Here it says only `Counter, compiled again`: no type changed, so every binding of the session stands as it was (the guide's §9.3). The counter's address is a value like any other, so the same `apply` serves the counter here and the one on `foo`, which still holds its 5.
 
@@ -278,10 +278,10 @@ export fn empty() : Tally(k) =
     Tally(Map.empty)
 
 export fn inc(Tally(counts) : Tally(k), key : k, amount : Int) : Tally(k) =
-    Tally(Map.update(counts, key, fn(count) = Optional.withDefault(count, 0) + amount))
+    Tally(Map.update(counts, key, fn(count) = Option.withDefault(count, 0) + amount))
 
 export fn get(Tally(counts) : Tally(k), key : k) : Int =
-    Optional.withDefault(Map.get(counts, key), 0)
+    Option.withDefault(Map.get(counts, key), 0)
 
 export fn report(Tally(counts) : Tally(k)) : List(#(k, Int)) needs k.compare =
     List.sortBy(Map.toList(counts), fn(#(key, _)) = key)

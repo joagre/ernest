@@ -236,7 +236,7 @@ since(Namespace, File, Declarations) ->
                                             Tags)],
     ?assertEqual([], Wrong).
 
-%% Appendix E.0 shape rule 6: a declaration says that an `Optional` it
+%% Appendix E.0 shape rule 6: a declaration says that an `Option` it
 %% answers is never `None` for the arguments it names, and a cost its name
 %% does not suggest. Held here are the declarations whose `None` programs
 %% were found handling where their arguments ruled it out, and those whose

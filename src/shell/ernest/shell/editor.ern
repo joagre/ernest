@@ -25,7 +25,7 @@ export abstract type Editing =
             history : List(String),
             back : Int,
             kept : Map(Int, String),
-            search : Optional(Search))
+            search : Option(Search))
 
 // Report §11.2: what the key before this one did, which a kill reads to
 // join the kill before it and a move between lines reads for the column
@@ -418,7 +418,7 @@ fn textAt(editing : Editing, back : Int) : String =
 
 // The input `back` places back, 1 being the one before this input.
 fn entry(history : List(String), back : Int) : String =
-    Optional.withDefault(List.get(history, back - 1), "")
+    Option.withDefault(List.get(history, back - 1), "")
 
 //
 // Searching the history: `C-r` back and `C-s` forward, each character
@@ -526,7 +526,7 @@ fn matchAt(text : String, query : String) : Int =
       | None -> fault("a search stands at an input that contains its query")
     }
 
-fn find(editing : Editing, query : String, back : Int, stride : Int) : Optional(Int) =
+fn find(editing : Editing, query : String, back : Int, stride : Int) : Option(Int) =
     if back < 1 || back > List.size(editing.history) then
         None
     else if String.contains(textAt(editing, back), query) then

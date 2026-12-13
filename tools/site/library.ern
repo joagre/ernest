@@ -30,10 +30,10 @@ type Module =
     Module(name : String,
            path : String,
            address : String,
-           library : Optional(String),
+           library : Option(String),
            since : List(Markdown.Inline),
            placed : List(CodeBlock.Placed),
-           source : Optional(String))
+           source : Option(String))
 
 // A group of /man/: its name, the id its heading is named by, its
 // contents page's address, and its modules.
@@ -80,8 +80,8 @@ fn moduleDeclarations(module : Module) : List(#(String, Links.Declaration)) = {
                        fn(#(_, each, following)) = declarationOf(each, following));
     List.filterMap(names,
                    fn(name) =
-                       Optional.map(Links.declarationAt(name, module.address),
-                                    fn(found) = #(name, found)))
+                       Option.map(Links.declarationAt(name, module.address),
+                                  fn(found) = #(name, found)))
 }
 
 /// Every module's page, /man/ and each contents page under it.
@@ -113,10 +113,10 @@ fn isList(block : Markdown.Block) : Bool =
 // the index's path: build/stdlib/_index.md, which `ern doc` writes, or
 // build/man/libs/README.md.
 fn groupItem(source : String,
-             item : List(Markdown.Block)) : Optional(#(List(Markdown.Inline), String)) =
+             item : List(Markdown.Block)) : Option(#(List(Markdown.Inline), String)) =
     match item {
         [Markdown.Paragraph([Markdown.Link(=text, =url)])] ->
-            match Either.toOptional(Links.resolved(source, url)) {
+            match Either.toOption(Links.resolved(source, url)) {
                 Some(path) when isIndex(path) -> Some(#(text, path))
               | _ -> None
             }
@@ -136,7 +136,7 @@ fn groupRead(root : Path, name : List(Markdown.Inline), path : String) : Either(
       | _ -> []
     });
     let modules <- List.tryMap(items, fn(item) = moduleOf(root, path, item));
-    let address <- Either.fromOptional(Links.address(path), "\{path} has no page of the site");
+    let address <- Either.fromOption(Links.address(path), "\{path} has no page of the site");
     let id = match List.last(List.dropLast(String.split(path, "/"), 1)) {
         Some(directory) -> directory
       | None -> fault("a group's index is a path that ends in /_index.md or /README.md")
@@ -149,8 +149,8 @@ fn moduleOf(root : Path, index : String, item : List(Markdown.Block)) : Either(S
         [Markdown.Paragraph(Markdown.Link(=text, =url) :: rest)] -> {
             let path <- Links.resolved(index, url);
             let address <-
-                Either.fromOptional(Links.address(path),
-                                    "\{index} lists \{url}, which is no module's page");
+                Either.fromOption(Links.address(path),
+                                  "\{index} lists \{url}, which is no module's page");
             let library = List.get(List.filterMap(rest, fn(inline) = match inline {
                                        Markdown.CodeSpan(code) -> Some(code)
                                      | _ -> None
@@ -241,13 +241,13 @@ fn moduleWritten(run : Run.Run, module : Module) : Either(String, Row) = {
 // names, that `.ern` file. A page whose line names no `.ern`, as the
 // prelude's does, names none, since the page itself is the build's and
 // no file of the repository.
-fn generated(blocks : List(Markdown.Block)) : #(List(Markdown.Block), Optional(String)) =
+fn generated(blocks : List(Markdown.Block)) : #(List(Markdown.Block), Option(String)) =
     match List.reverse(blocks) {
         Markdown.Paragraph(last) :: Markdown.Rule :: kept when isGenerated(last) -> {
             let stem =
-                Optional.andThen(String.splitOnce(Markdown.text(last), " from "),
-                                 fn(#(_, rest)) = String.stripSuffix(rest, ".ern."));
-            #(List.reverse(kept), Optional.map(stem, fn(name) = "\{name}.ern"))
+                Option.andThen(String.splitOnce(Markdown.text(last), " from "),
+                               fn(#(_, rest)) = String.stripSuffix(rest, ".ern."));
+            #(List.reverse(kept), Option.map(stem, fn(name) = "\{name}.ern"))
         }
       | _ ->
             #(blocks, None)
@@ -264,7 +264,7 @@ fn isGenerated(inlines : List(Markdown.Inline)) : Bool =
 // and listed by its short name, `size` of `List.size`; an `Examples` of the
 // third level marked so; any other heading as it is.
 fn declared(name : String,
-            placed : List(CodeBlock.Placed)) : List(#(CodeBlock.Placed, Optional(Run.Entry))) =
+            placed : List(CodeBlock.Placed)) : List(#(CodeBlock.Placed, Option(Run.Entry))) =
     List.map(Run.neighbored(placed),
              fn(#(_, each, following)) = match #(each.block, declarationOf(each, following)) {
                  #(Markdown.Heading(), Some(qualified)) -> {
@@ -308,8 +308,7 @@ fn ownUnlinked(placed : List(CodeBlock.Placed)) : List(CodeBlock.Placed) = {
 
 // The name a declaration's heading gives, a heading of the second level
 // whose next block is its signature; none for any other block.
-fn declarationOf(each : CodeBlock.Placed,
-                 following : Optional(CodeBlock.Placed)) : Optional(String) =
+fn declarationOf(each : CodeBlock.Placed, following : Option(CodeBlock.Placed)) : Option(String) =
     match #(each.block, following) {
         #(Markdown.Heading(level = 2, =text),
           Some(CodeBlock.Placed(given = CodeBlock.Signature))) -> Some(Markdown.text(text))
@@ -319,7 +318,7 @@ fn declarationOf(each : CodeBlock.Placed,
 // A declaration's name without its module's, `size` of `List.size`; a
 // prelude name, which no module's name heads, as it is.
 fn shortName(name : String, qualified : String) : String =
-    Optional.withDefault(String.stripPrefix(qualified, "\{name}."), qualified)
+    Option.withDefault(String.stripPrefix(qualified, "\{name}."), qualified)
 
 //
 // The contents pages
@@ -371,10 +370,10 @@ fn librariesWritten(run : Run.Run, rows : List(Row)) : Either(String, Unit) = {
     let libraries =
         List.unique(List.filterMap(rows,
                                    fn(row) =
-                                       Optional.map(row.module.library,
-                                                    fn(library) =
-                                                        #(library,
-                                                          directoryOf(row.module.address)))));
+                                       Option.map(row.module.library,
+                                                  fn(library) =
+                                                      #(library,
+                                                        directoryOf(row.module.address)))));
     List.tryForEach(libraries, fn(#(library, address)) = {
         let own = List.filter(rows, fn(row) = row.module.library == Some(library));
         let list <- moduleList(run, own);

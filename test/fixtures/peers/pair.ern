@@ -105,7 +105,7 @@ fn started(build : String) : Either(String, Address(Os.ProgramMsg)) = {
     let firstAddress <- member(first, "listen");
     let printed <-
         shown(Os.run(Os.command("ern", ["config", "--config-dir", "a"]), Harness.waitMs()));
-    let firstKey <- Either.fromOptional(String.fromUtf8(printed.stdout), "a's key is not UTF-8");
+    let firstKey <- Either.fromOption(String.fromUtf8(printed.stdout), "a's key is not UTF-8");
     let peer =
         Json.Object(Map.fromList([#("name", Json.Text("a")),
                                   #("network-address", firstAddress),
@@ -130,8 +130,8 @@ fn stopped(program : Address(Os.ProgramMsg)) : Either(String, Int) = {
 fn readJson(path : List(String)) : Either(String, Json.Value) = {
     let bytes <- shown(Fs.read(Path.join(path), Harness.waitMs()));
     let text <-
-        Either.fromOptional(String.fromUtf8(bytes),
-                            Path.toString(Path.join(path)) <> " is not UTF-8");
+        Either.fromOption(String.fromUtf8(bytes),
+                          Path.toString(Path.join(path)) <> " is not UTF-8");
     shown(Json.parse(text))
 }
 
@@ -140,7 +140,7 @@ fn written(path : List(String), text : String) : Either(String, Unit) =
 
 fn member(value : Json.Value, name : String) : Either(String, Json.Value) =
     match value {
-        Json.Object(members) -> Either.fromOptional(Map.get(members, name), "no \{name}")
+        Json.Object(members) -> Either.fromOption(Map.get(members, name), "no \{name}")
       | other -> Left("not an object: " <> Io.show(other))
     }
 

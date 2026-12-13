@@ -64,7 +64,7 @@ export fn isEmpty(bytes : Bytes) : Bool =
 /// #(Bytes.get(<<7, 8>>, 1), Bytes.get(<<7, 8>>, 2))
 /// // => #(Some(8), None)
 /// ```
-export fn get(bytes : Bytes, index : Int) : Optional(Int) =
+export fn get(bytes : Bytes, index : Int) : Option(Int) =
     match bytes {
         <<_:size(index)-bytes, octet, _:bytes>> -> Some(octet)
       | _ -> None
@@ -117,7 +117,7 @@ export foreign fn toList(bytes : Bytes) : List(Int) =
 /// Bytes.fromList([256])
 /// // => None
 /// ```
-export fn fromList(octets : List(Int)) : Optional(Bytes) =
+export fn fromList(octets : List(Int)) : Option(Bytes) =
     if List.all(octets, fn(octet) = octet >= 0 && octet <= 255) then
         Some(fromOctets(octets))
     else
@@ -136,7 +136,7 @@ foreign fn fromOctets(octets : List(Int)) : Bytes =
 /// // => #(true, false)
 /// ```
 export fn contains(bytes : Bytes, part : Bytes) : Bool =
-    Optional.isSome(indexOf(bytes, part))
+    Option.isSome(indexOf(bytes, part))
 
 /// The index at which `part` first begins in `bytes`, or `None` where it is not
 /// there. An empty `part` is at 0.
@@ -147,7 +147,7 @@ export fn contains(bytes : Bytes, part : Bytes) : Bool =
 /// #(Bytes.indexOf(<<1, 2, 1, 2>>, <<1, 2>>), Bytes.indexOf(<<1>>, <<2>>))
 /// // => #(Some(0), None)
 /// ```
-export fn indexOf(bytes : Bytes, part : Bytes) : Optional(Int) =
+export fn indexOf(bytes : Bytes, part : Bytes) : Option(Int) =
     if isEmpty(part) then
         Some(0)
     else match firstSplit(bytes, part) {
@@ -170,11 +170,11 @@ foreign fn firstSplit(bytes : Bytes, part : Bytes) : List(Bytes) =
 /// #(Bytes.lastIndexOf(<<1, 2, 1, 2>>, <<1, 2>>), Bytes.lastIndexOf(<<1>>, <<2>>))
 /// // => #(Some(2), None)
 /// ```
-export fn lastIndexOf(bytes : Bytes, part : Bytes) : Optional(Int) =
+export fn lastIndexOf(bytes : Bytes, part : Bytes) : Option(Int) =
     lastIndexFrom(bytes, part, size(bytes) - size(part))
 
 // The last place at or before the index where the part begins.
-fn lastIndexFrom(bytes : Bytes, part : Bytes, index : Int) : Optional(Int) =
+fn lastIndexFrom(bytes : Bytes, part : Bytes, index : Int) : Option(Int) =
     if index < 0 then
         None
     else if slice(bytes, index, index + size(part)) == part then
@@ -239,7 +239,7 @@ foreign fn parts(bytes : Bytes, separator : Bytes, options : List(Foreign.Term))
 /// ```
 ///
 /// since 0.11.0
-export fn splitOnce(bytes : Bytes, separator : Bytes) : Optional(#(Bytes, Bytes)) =
+export fn splitOnce(bytes : Bytes, separator : Bytes) : Option(#(Bytes, Bytes)) =
     if isEmpty(separator) then
         None
     else match firstSplit(bytes, separator) {
@@ -327,5 +327,5 @@ foreign fn hex(bytes : Bytes, letters : Foreign.Term) : String =
 /// #(Bytes.fromHex("00abFF"), Bytes.fromHex("0"), Bytes.fromHex("zz"))
 /// // => #(Some(<<0, 171, 255>>), None, None)
 /// ```
-export foreign fn fromHex(text : String) : Optional(Bytes) =
+export foreign fn fromHex(text : String) : Option(Bytes) =
     "ern_bytes:from_hex/1"

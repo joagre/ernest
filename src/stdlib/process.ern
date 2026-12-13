@@ -55,7 +55,7 @@
 /// ### Examples
 ///
 /// ```ernest
-/// Optional.map(Process.status(Process.current()), fn(status) = status.activity)
+/// Option.map(Process.status(Process.current()), fn(status) = status.activity)
 /// // => Some(Process.Running)
 /// ```
 ///
@@ -101,7 +101,7 @@ export type Status = Status(site : String, queued : Int, activity : Activity, me
 export type Activity =
     Running
   | Receiving
-  | Calling(callee : Optional(Process), limited : Bool, since : Int)
+  | Calling(callee : Option(Process), limited : Bool, since : Int)
   | Suspended
 
 /// A fault of a process the runtime started. A `FaultReport` gives the process, its
@@ -151,9 +151,9 @@ export type FaultReport =
                 cause : String,
                 restarted : Bool,
                 trace : String,
-                spawnedBy : Optional(String),
-                callee : Optional(Callee),
-                peer : Optional(String),
+                spawnedBy : Option(String),
+                callee : Option(Callee),
+                peer : Option(String),
                 time : Int)
 
 /// The callee that the report of a fault names, by its spawn site. Either a
@@ -258,12 +258,12 @@ export foreign fn current() : Process =
 /// ### Examples
 ///
 /// ```ernest
-/// Optional.isSome(Process.status(Process.current()))
+/// Option.isSome(Process.status(Process.current()))
 /// // => true
 /// ```
 ///
 /// since 0.4.0
-export foreign fn status(process : Process) : Optional(Status) =
+export foreign fn status(process : Process) : Option(Status) =
     "ern_rt:status/1"
 
 /// The processes the runtime started that have not ended, in unspecified order:
@@ -293,7 +293,7 @@ export foreign fn live() : List(Process) =
 /// ```
 ///
 /// since 0.11.0
-export foreign fn peer(process : Process) : Optional(String) =
+export foreign fn peer(process : Process) : Option(String) =
     "ern_peer:peer_of/1"
 
 /// The processes that end with the process, in unspecified order. They are
@@ -501,7 +501,7 @@ fn judgedEach(reply : Reply(List(Either(Reason, b))),
 // not return is its answer, though it sent its value.
 fn gathered(left : Int,
             outcomes : List(Outcome(b)),
-            halfway : Map(Int, Halfway(b))) : Optional(List(Outcome(b))) receiving EachMsg(b) =
+            halfway : Map(Int, Halfway(b))) : Option(List(Outcome(b))) receiving EachMsg(b) =
     if left == 0 then
         Some(outcomes)
     else receive {

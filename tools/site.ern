@@ -126,8 +126,8 @@ fn homeWritten(run : Run.Run) : Either(String, Unit) = {
     let claims <- claimsOf(source, blocks);
     let lines <- List.tryMap(List.take(claims, claimsShown), fn(#(name, sentence)) = {
         let anchor <-
-            Either.fromOptional(Map.get(anchored, name),
-                                "\{source}: the claim \{name} has no heading of its own");
+            Either.fromOption(Map.get(anchored, name),
+                              "\{source}: the claim \{name} has no heading of its own");
         Run.filled(run,
                    "fragments/claim.html",
                    [#("anchor", Template.Plain(anchor)),
@@ -177,7 +177,7 @@ fn claimsOf(source : String,
                 [Markdown.Paragraph(Markdown.Strong(name) :: Markdown.Text(following) :: rest)] -> {
                     let named = Markdown.text(name);
                     let sentence = Markdown.Text(String.trimStart(following)) :: rest;
-                    Right(#(Optional.withDefault(String.stripSuffix(named, "."), named),
+                    Right(#(Option.withDefault(String.stripSuffix(named, "."), named),
                             Run.firstSentence(sentence)))
                 }
               | _ ->
@@ -442,7 +442,7 @@ fn symbolOf(named : String, id : String, text : String) : Either(String, List(St
 fn attributeOf(named : String, line : String) : Either(String, #(String, String)) = {
     let found = match String.splitOnce(String.trim(line), "=\"") {
         Some(#(name, rest)) ->
-            Optional.map(String.stripSuffix(rest, "\""), fn(value) = #(name, value))
+            Option.map(String.stripSuffix(rest, "\""), fn(value) = #(name, value))
       | None ->
             None
     };

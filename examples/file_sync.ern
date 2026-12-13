@@ -195,7 +195,7 @@ fn diff(seen : Map(Path, Int), entries : List(Fs.Entry)) : List(Change) =
     List.filterMap(entries,
                    fn(entry) = if entry.kind == Fs.File then changed(seen, entry) else None)
 
-fn changed(seen : Map(Path, Int), Fs.Entry(=path, =modified) : Fs.Entry) : Optional(Change) =
+fn changed(seen : Map(Path, Int), Fs.Entry(=path, =modified) : Fs.Entry) : Option(Change) =
     match Map.get(seen, path) {
         None -> Some(Change(=path, =modified))
       | Some(before) -> if modified > before then Some(Change(=path, =modified)) else None

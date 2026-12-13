@@ -371,7 +371,7 @@ Two definitions whose forms are one term have one hash, and §11.2 and §12.7 sa
 
 A lambda's or a local function's identity is the pair `{Hash, Position}` of its enclosing definition's hash and its position among the definition's lambdas and local functions, counted from 1 in the order the walk meets them.
 
-**A type's hash.** A type written whole, the message type a service carries (§8.7) or the type an address crossed at (§8.4), is hashed as `{ernest_type, 5, Type}`, written as above, `Type` as **Types** writes it, each type in it by its reference (**References**). Every type variable in it is `{variable, 1}`. So `Counter.Msg`'s hash is built from its declaration's, and `Optional(Counter.Msg)`'s from that and `Optional`'s name.
+**A type's hash.** A type written whole, the message type a service carries (§8.7) or the type an address crossed at (§8.4), is hashed as `{ernest_type, 5, Type}`, written as above, `Type` as **Types** writes it, each type in it by its reference (**References**). Every type variable in it is `{variable, 1}`. So `Counter.Msg`'s hash is built from its declaration's, and `Option(Counter.Msg)`'s from that and `Option`'s name.
 
 **Definitions.**
 
@@ -473,7 +473,7 @@ A `Segment` is `{segment, Kind, Size, Unit, Endian, Sign, Value}`, §5.11's spec
 
 A pipe whose callee is not a name, a constructor or a lambda is `{piped_call, ...}` (§5.1); every other call is `{call, ...}`, whose callee is the right-hand side's head and whose arguments are the piped value and then the right-hand side's own (§5.7): `x |> (fn(a, b) = a + b)(y)` is the lambda called with `x` and `y`. A selection holds the reference of the type its field is selected from. An `Operation` is the supply of the member an operator or a negation resolves to; `{runtime, Type}` for an arithmetic operator, `<>`, an ordering and a negation that the runtime applies itself, at its operand's type, which it holds; and `runtime` for `==`, `!=`, `&&`, `||` and `::`.
 
-A statement is an expression, a function, `{bind, Type, Expr, Pattern}` for `let p = e`, or `{unwrap, Reference, Type, Expr, Pattern}` for `let p <- e`, its reference `Either`'s or `Optional`'s. A `let`'s `Type` is the type the checker gave `e`, and a `<-`'s the type of what it unwraps to. A clause is `{clause, Pattern, Guard, Expr}`, its guard `none` or an expression, and `After` is `none` or `{after, Expr, Expr}`.
+A statement is an expression, a function, `{bind, Type, Expr, Pattern}` for `let p = e`, or `{unwrap, Reference, Type, Expr, Pattern}` for `let p <- e`, its reference `Either`'s or `Option`'s. A `let`'s `Type` is the type the checker gave `e`, and a `<-`'s the type of what it unwraps to. A clause is `{clause, Pattern, Guard, Expr}`, its guard `none` or an expression, and `After` is `none` or `{after, Expr, Expr}`.
 
 In every type the form holds that the checker gave a node, a lambda's, the answer's that a use of `Address.call` or `Address.callForever` holds, the operand's of a `{runtime, Type}`, a `let`'s and a `<-`'s, an effect variable that no scheme of the definition or of its local `fn`s quantifies, and that stands in no value position of the type, is written `none`.
 

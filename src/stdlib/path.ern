@@ -140,7 +140,7 @@ fn withoutEmpty(segments : List(String)) : List(String) =
 /// #(Path.parent(Path("a/b/")), Path.parent(Path("./x")), Path.parent(Path("/")))
 /// // => #(Some(Path("a")), Some(Path(".")), None)
 /// ```
-export fn parent(path : Path) : Optional(Path) =
+export fn parent(path : Path) : Option(Path) =
     match List.dropLast(split(path), 1) {
         [] -> None
       | segments -> Some(join(segments))
@@ -156,7 +156,7 @@ export fn parent(path : Path) : Optional(Path) =
 /// #(Path.name(Path("a/b.txt")), Path.name(Path("/")))
 /// // => #(Some("b.txt"), None)
 /// ```
-export fn name(path : Path) : Optional(String) =
+export fn name(path : Path) : Option(String) =
     match split(path) {
         [_] when isAbsolute(path) -> None
       | segments -> List.last(segments)
@@ -166,7 +166,7 @@ export fn name(path : Path) : Optional(String) =
 /// where the name has none. A dot that begins the name begins no extension, so
 /// `.bashrc`, `.` and `..` have none. It is never `None` for a name that holds
 /// a `.` after a character other than `.`.
-export fn extension(path : Path) : Optional(String) = {
+export fn extension(path : Path) : Option(String) = {
     let named <- name(path);
     let #(_, found) = atLastDot(named);
     found
@@ -174,7 +174,7 @@ export fn extension(path : Path) : Optional(String) = {
 
 // The name taken apart at its last dot, the dots that begin it beginning
 // none: the stem and the extension, or the name and `None`.
-fn atLastDot(named : String) : #(String, Optional(String)) = {
+fn atLastDot(named : String) : #(String, Option(String)) = {
     let #(leading, rest) = List.splitWhile(parts(named, ".", global), String.isEmpty);
     match rest {
         _ :: _ :: _ -> #(String.join(leading <> List.dropLast(rest, 1), "."), List.last(rest))
@@ -249,14 +249,14 @@ fn extended(path : Path, suffix : String) : Path = {
 /// ### Examples
 ///
 /// ```ernest
-/// #(Optional.map(Path.under(Path("/srv"), Path("site/index.html")), Path.toString),
+/// #(Option.map(Path.under(Path("/srv"), Path("site/index.html")), Path.toString),
 ///   Path.under(Path("/srv"), Path("../etc")),
 ///   Path.under(Path("/srv"), Path("/etc")))
 /// // => #(Some("/srv/site/index.html"), None, None)
 /// ```
 ///
 /// since 0.3.0
-export fn under(root : Path, path : Path) : Optional(Path) =
+export fn under(root : Path, path : Path) : Option(Path) =
     if isWithin(split(path)) then Some(root <> path) else None
 
 /// `path` named from `directory`, the inverse of `under`: the path that `under`
@@ -268,7 +268,7 @@ export fn under(root : Path, path : Path) : Optional(Path) =
 /// ### Examples
 ///
 /// ```ernest
-/// #(Optional.map(Path.from(Path("/srv/site/index.html"), Path("/srv")), Path.toString),
+/// #(Option.map(Path.from(Path("/srv/site/index.html"), Path("/srv")), Path.toString),
 ///   Path.from(Path("/srv"), Path("/srv")),
 ///   Path.from(Path("/srv/../etc"), Path("/srv")),
 ///   Path.from(Path("/etc/hosts"), Path("/srv")))
@@ -276,7 +276,7 @@ export fn under(root : Path, path : Path) : Optional(Path) =
 /// ```
 ///
 /// since 0.11.0
-export fn from(path : Path, directory : Path) : Optional(Path) = {
+export fn from(path : Path, directory : Path) : Option(Path) = {
     let leading = split(directory);
     let segments = split(path);
     let rest = List.drop(segments, List.size(leading));

@@ -26,7 +26,7 @@ type Standing = Stands | Absent | Linked | Refused(String)
 type Judged =
     Judged(entry : Rules.Entry,
            standing : Standing,
-           archive : Optional(Rules.Archive),
+           archive : Option(Rules.Archive),
            refusals : List(String))
 
 // Report §11.9: the root package is the working directory, so its manifest
@@ -140,7 +140,7 @@ fn judgedEntry(entry : Rules.Entry, standing : Standing) : Judged =
 // its digest, which an entry with no `sha256` cannot be and which an archive
 // that fails is read no further past; then its members judged by `ern
 // unpack`'s rules, which hold its `VERSION` to the entry's version.
-fn read(entry : Rules.Entry) : #(List(String), Optional(Rules.Archive)) = {
+fn read(entry : Rules.Entry) : #(List(String), Option(Rules.Archive)) = {
     let path = archivePath(entry);
     match #(Fs.read(Path(path), Rules.fileMs), entry.sha256) {
         #(Right(bytes), None) -> {
@@ -158,7 +158,7 @@ fn read(entry : Rules.Entry) : #(List(String), Optional(Rules.Archive)) = {
                   None)
             }
       | #(Left(error), sha256) -> {
-            let unchecked = if Optional.isNone(sha256) then [noDigest(entry)] else [];
+            let unchecked = if Option.isNone(sha256) then [noDigest(entry)] else [];
             #(unchecked <> [unread(entry, path, error)], None)
         }
     }

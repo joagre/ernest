@@ -1,5 +1,5 @@
 %% The shim behind Map.get (report Appendix E.3, E.0 rule 1): the value at
-%% a key, as an Optional. The host's `maps:find/2` answers `{ok, Value}` or
+%% a key, as an Option. The host's `maps:find/2` answers `{ok, Value}` or
 %% `error`, no value of Ernest's; the rest of Map's primitives are the
 %% `maps` module's own functions.
 -module(ern_map).

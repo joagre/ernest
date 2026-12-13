@@ -387,7 +387,7 @@ held_at_checker_is_no_deadlock_test() ->
 %% address
 call_at_checker_is_no_deadlock_test() ->
     ?assertEqual({ok, <<"Some(42)\n">>}, ern_program:run(
-        "type MainMsg = Done(Optional(Int))\n"
+        "type MainMsg = Done(Option(Int))\n"
         "type ServerMsg = Ask(Reply(Int)) | Go\n"
         "foreign fn sent(to : Foreign.Term, message : Foreign.Term) : Foreign.Term =\n"
         "    \"erlang:send/2\"\n"

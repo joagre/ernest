@@ -231,7 +231,7 @@ declared_types() ->
     /// List.get([1, 2], 5)
     /// // => None
     /// ```
-    type Optional(a) = None | Some(a)
+    type Option(a) = None | Some(a)
     /// A result, `Right(v)`, or the reason there is none, `Left(e)`. An
     /// operation that can fail for a cause answers one. In a block, `let x <- e`
     /// takes the value out of a `Right`, and the block answers the first `Left`
@@ -240,7 +240,7 @@ declared_types() ->
     /// ### Examples
     ///
     /// ```ernest
-    /// Either.fromOptional(String.toInt("x"), "not a number")
+    /// Either.fromOption(String.toInt("x"), "not a number")
     /// // => Left("not a number")
     /// ```
     type Either(e, a) = Left(e) | Right(a)
@@ -416,7 +416,7 @@ values() ->
 
       since 0.4.0
       """/utf8>>},
-     {['Address', call], "(Address(m), (Reply(a)) -> m, Int) -> Optional(a)",
+     {['Address', call], "(Address(m), (Reply(a)) -> m, Int) -> Option(a)",
       [address, request, ms],
       <<"""
       Asks the process at `address` and waits for its answer: `Some(answer)`,
@@ -619,7 +619,7 @@ values() ->
       §7.3).
 
       Use it for an invariant broken beyond recovery. A failure the caller can
-      handle is an `Optional` or an `Either`. Code not written yet is
+      handle is an `Option` or an `Either`. Code not written yet is
       `fault("todo: ...")`.
 
       ### Errors
@@ -680,7 +680,7 @@ required_members() ->
              {'Char', compare, "(Char, Char) -> Ordering"},
              {'Bool', compare, "(Bool, Bool) -> Ordering"},
              {'List', compare, "(List(a), List(a)) -> Ordering needs a.compare"},
-             {'Optional', compare, "(Optional(a), Optional(a)) -> Ordering needs a.compare"},
+             {'Option', compare, "(Option(a), Option(a)) -> Ordering needs a.compare"},
              {'Either', compare,
               "(Either(e, a), Either(e, a)) -> Ordering needs e.compare, a.compare"}]].
 
@@ -800,7 +800,7 @@ prelude_doc() ->
     The names every module has without writing a module's name.
 
     The prelude holds the types every program meets, `Int`, `String`, `List`,
-    `Optional`, `Either` and the rest; the types the language's own rules
+    `Option`, `Either` and the rest; the types the language's own rules
     name, `Down`, `Reason` and `RestartLimit`; the functions that start
     processes and talk to them, `spawn`, `send`, `Address.call` and the rest;
     `fault`; and `compare`, which compares two values of any type with an

@@ -90,7 +90,7 @@ fn since(tag : String, files : Set(String)) : Since = {
             Some(name) when Set.contains(files, change.path) == false ->
                 Map.update(acc,
                            name,
-                           fn(removed) = change.removed :: Optional.withDefault(removed, []))
+                           fn(removed) = change.removed :: Option.withDefault(removed, []))
           | _ ->
                 acc
         });
@@ -122,8 +122,8 @@ fn changesOf(fields : List(String), acc : List(Change)) : List(Change) =
 
 fn counted(path : String, added : String, removed : String) : Change =
     Change(=path,
-           added = Optional.withDefault(String.toInt(added), 0),
-           removed = Optional.withDefault(String.toInt(removed), 0))
+           added = Option.withDefault(String.toInt(added), 0),
+           removed = Option.withDefault(String.toInt(removed), 0))
 
 // A module's lines at a tag: from its change, or, where that finds none,
 // from the one file of its name gone since; 0 where it is new since.

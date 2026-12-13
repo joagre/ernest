@@ -24,5 +24,5 @@ the peer foo connected
 far : Address(CounterMsg)
 > send(far, Inc(5))
 > Address.call(far, Get, 1000)
-Some(5) : Optional(Int)
+Some(5) : Option(Int)
 ```

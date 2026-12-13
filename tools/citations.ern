@@ -87,7 +87,7 @@ let citation : Regex.Pattern =
 // it was a `§`'s, which a list after it continues.
 fn read(before : String,
         matches : List(#(Regex.Match, String)),
-        listed : Optional(Document),
+        listed : Option(Document),
         bare : Document) : List(Piece) = {
     let text = if before == "" then [] else [Text(before)];
     match matches {
@@ -106,17 +106,14 @@ fn read(before : String,
 // or else `bare`.
 fn cited(found : Regex.Match,
          before : String,
-         listed : Optional(Document),
-         bare : Document) : #(Piece, Optional(Document)) =
+         listed : Option(Document),
+         bare : Document) : #(Piece, Option(Document)) =
     match found.groups {
         [named, Some(section), _] -> {
             let document = match named {
-                Some(word) ->
-                    documentNamed(word)
-              | None when List.contains([", ", " and "], before) ->
-                    Optional.withDefault(listed, bare)
-              | None ->
-                    bare
+                Some(word) -> documentNamed(word)
+              | None when List.contains([", ", " and "], before) -> Option.withDefault(listed, bare)
+              | None -> bare
             };
             #(Citation(label = found.text, =document, =section), Some(document))
         }
@@ -138,8 +135,8 @@ fn documentNamed(word : String) : Document =
 /// A report section's key, by the number its heading's title begins with,
 /// `3.9`, `3`, `Appendix E` or `E.17`, as the documents' test keys a
 /// heading; none for a title that numbers nothing.
-export fn numberOf(title : String) : Optional(String) =
-    Optional.map(Regex.find(title, titleNumber), fn(found) = match found.groups {
+export fn numberOf(title : String) : Option(String) =
+    Option.map(Regex.find(title, titleNumber), fn(found) = match found.groups {
         [Some(letter), Some(digits)] -> "\{letter}.\{digits}"
       | [Some(letter), None] -> "Appendix \{letter}"
       | _ -> found.text

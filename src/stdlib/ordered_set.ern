@@ -203,7 +203,7 @@ export fn filter(Set(list) as set : Set(a), keep : (a) -> Bool receiving e) : Se
 /// // => [1]
 /// ```
 export fn filterMap(Set(list) as set : Set(a),
-                    f : (a) -> Optional(b) receiving e) : Set(b) receiving e needs b.compare =
+                    f : (a) -> Option(b) receiving e) : Set(b) receiving e needs b.compare =
     fromList(List.filterMap(list, f))
 
 /// The accumulator after `step` has seen each element in order. `step` takes
@@ -258,8 +258,7 @@ export fn all(Set(list) as set : Set(a), test : (a) -> Bool receiving e) : Bool 
 /// OrderedSet.find(OrderedSet.fromList([3, 1, 2]), fn(n) = n > 1)
 /// // => Some(2)
 /// ```
-export fn find(Set(list) as set : Set(a),
-               test : (a) -> Bool receiving e) : Optional(a) receiving e =
+export fn find(Set(list) as set : Set(a), test : (a) -> Bool receiving e) : Option(a) receiving e =
     List.find(list, test)
 
 /// The elements, in order.
@@ -278,14 +277,14 @@ export fn toList(Set(list) as set : Set(a)) : List(a) =
 /// ```
 ///
 /// since 0.11.0
-export fn minimum(Set(list) as set : Set(a)) : Optional(a) =
+export fn minimum(Set(list) as set : Set(a)) : Option(a) =
     List.get(list, 0)
 
 /// The last element in order, or `None` for the set with no elements. It is
 /// never `None` for a set that is not empty. It takes time linear in the size.
 ///
 /// since 0.11.0
-export fn maximum(Set(list) as set : Set(a)) : Optional(a) =
+export fn maximum(Set(list) as set : Set(a)) : Option(a) =
     List.last(list)
 
 /// The elements of both.

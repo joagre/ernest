@@ -32,7 +32,7 @@ hello() ->
 pair(Dir) ->
     write(Dir, "src/net/http.ern",
           "export type Request = Request(method : String, path : String)\n"
-          "export fn parse(s : String) : Optional(Request) =\n"
+          "export fn parse(s : String) : Option(Request) =\n"
           "    if s == \"GET /\" then Some(Request(method = \"GET\", path = \"/\")) else None\n"),
     write(Dir, "src/main.ern",
           "export fn main() : Unit = match Net.Http.parse(\"GET /\") {\n"
@@ -2978,6 +2978,19 @@ module_found_nowhere_named_test() ->
                         LoadDir ++ "/build", LoadDir ++ "/src"]),
     ?assertMatch({_, _}, binary:match(Loaded, <<"named.ern:1:51: unknown name Geo.width\n">>)).
 
+%% report §11.5: the prelude's type was once `Optional`, and a program
+%% written for it is refused with the namespace it now has as the nearest.
+%% A regression test of the rename to `Option`
+old_option_name_has_the_nearest_test() ->
+    Dir = tmp(),
+    write(Dir, "src/main.ern",
+          "export fn main() : Unit = Io.println(Io.show(Optional.map(Some(1), fn(x) = x)))\n"),
+    {1, Said} = said(["build", "--build-root", Dir ++ "/build", Dir ++ "/src"]),
+    [?assertMatch({Line, {_, _}}, {Line, binary:match(Said, Line)})
+     || Line <- [<<"main.ern:1:46: no module Optional under the source root or on the load"
+                   " path\n">>,
+                 <<"help: the nearest name is `Option`\n">>]].
+
 %% report §11.5: a first segment found nowhere with no namespace near is
 %% refused once in a module, at its first use, and so once in each module
 %% of a job that uses it; one with a namespace near is refused at each use
@@ -3240,15 +3253,15 @@ stdlib_root() ->
 stdlib_file_takes_its_root_test() ->
     Dir = tmp(),
     ?assertEqual(0, ern(["build", "--build-root", Dir,
-                         "src/stdlib/optional.ern"])),
+                         "src/stdlib/option.ern"])),
     %% report §11.1: and `ern doc` of it finds its dependencies under build/stdlib
     ?assertEqual(0, ern(["doc", "src/stdlib/float.ern"])),
     ?assertMatch({_, _}, said_text(<<"# Ernest module Float">>)),
-    ?assert(filelib:is_regular(Dir ++ "/optional.erc")),
-    ?assertEqual(refusal("build", "src/stdlib/optional.ern is in the standard library's source"
+    ?assert(filelib:is_regular(Dir ++ "/option.erc")),
+    ?assertEqual(refusal("build", "src/stdlib/option.ern is in the standard library's source"
                                   " root; omit --source-root"),
                  said(["build", "--source-root", ".", "--build-root", Dir,
-                       "src/stdlib/optional.ern"])).
+                       "src/stdlib/option.ern"])).
 
 %% report §4.2, §11.1: `Ernest`, the toolchain's namespace, is taken with
 %% every namespace under it: `ernest.ern` at a source root and
@@ -3907,7 +3920,7 @@ service_fault_fails_the_run_test() ->
                  [Service,
                   "let asks = Test.Case(name = \"asks\", run = fn() =\n"
                   "    Test.equal(Address.call(house, Ask, 1000), Some(7)))\n"
-                  "fn asked() : Optional(Int) =\n"
+                  "fn asked() : Option(Int) =\n"
                   "    match Address.call(house, Ask, 1000) {\n"
                   "        None ->\n"
                   "            match Process.status(Process.fromAddress(house)) {\n"
@@ -5581,7 +5594,7 @@ test_reaches_answers_test() ->
                  "    }\n"
                  "\n"
                  "fn asks(counter : Address(Counted)) : Int =\n"
-                 "    Optional.withDefault(Address.call(counter, Asked, 1000), 0)\n"
+                 "    Option.withDefault(Address.call(counter, Asked, 1000), 0)\n"
                  "\n"
                  "fn stopped() : Unit receiving Poke =\n"
                  "    receive {\n"
@@ -5808,10 +5821,10 @@ test_reaches_asks_test() ->
                  "    }\n"
                  "\n"
                  "fn asked(counter : Address(Counted)) : Int =\n"
-                 "    Optional.withDefault(Address.call(counter, Ask, 1000), 0)\n"
+                 "    Option.withDefault(Address.call(counter, Ask, 1000), 0)\n"
                  "\n"
                  "fn asks(counter : Address(Counted)) : Int =\n"
-                 "    Optional.withDefault(Address.call(counter, Asked, 1000), 0)\n"
+                 "    Option.withDefault(Address.call(counter, Asked, 1000), 0)\n"
                  "\n"
                  "fn stopped() : Unit receiving Poke =\n"
                  "    receive {\n"
@@ -5850,7 +5863,7 @@ test_reaches_asks_test() ->
                  "        fn(processes) =\n"
                  "            List.filterMap(processes,\n"
                  "                           fn(process) =\n"
-                 "                               Optional.map(Process.status(process), fn(status) "
+                 "                               Option.map(Process.status(process), fn(status) "
                  "= status.site));\n"
                  "    let expected = sites([first, second, first]);\n"
                  "    let result =\n"
@@ -5942,14 +5955,14 @@ test_waits_mark_their_caller_test() ->
                  [
                  "type Poke = Poke | Stop\n"
                  "\n"
-                 "type Kept = Keep(Optional(Process.Activity)) | "
-                 "Kept(Reply(List(Optional(Process.Activity))))\n"
+                 "type Kept = Keep(Option(Process.Activity)) | "
+                 "Kept(Reply(List(Option(Process.Activity))))\n"
                  "\n"
                  "type Own = Number(Int)\n"
                  "\n"
                  "type Work = Work\n"
                  "\n"
-                 "fn keeping(kept : List(Optional(Process.Activity))) : Unit receiving Kept =\n"
+                 "fn keeping(kept : List(Option(Process.Activity))) : Unit receiving Kept =\n"
                  "    receive {\n"
                  "        Keep(activity) ->\n"
                  "            keeping(kept <> [activity])\n"
@@ -5959,8 +5972,8 @@ test_waits_mark_their_caller_test() ->
                  "        }\n"
                  "    }\n"
                  "\n"
-                 "fn activityOf(process : Process) : Optional(Process.Activity) =\n"
-                 "    Optional.map(Process.status(process), fn(status) = status.activity)\n"
+                 "fn activityOf(process : Process) : Option(Process.Activity) =\n"
+                 "    Option.map(Process.status(process), fn(status) = status.activity)\n"
                  "\n"
                  "// Whether the one process's status shows it `Calling`, its activity kept where "
                  "it does.\n"
@@ -5980,7 +5993,7 @@ test_waits_mark_their_caller_test() ->
                  "// `since` lies between `began` and `finished`.\n"
                  "fn keptNames(keeper : Address(Kept), began : Int, finished : Int) : List(String) "
                  "=\n"
-                 "    List.map(Optional.withDefault(Address.call(keeper, Kept, 1000), []),\n"
+                 "    List.map(Option.withDefault(Address.call(keeper, Kept, 1000), []),\n"
                  "             fn(activity) = match activity {\n"
                  "                 Some(Process.Running) ->\n"
                  "                     \"running\"\n"
@@ -6075,7 +6088,7 @@ test_waits_mark_their_caller_test() ->
                  "    let worker = Process.fromAddress(spawn(working));\n"
                  "    kill(worker);\n"
                  "    let ended = Test.ends(worker, 5000);\n"
-                 "    let own = Optional.map(Process.status(Process.current()), fn(status) = "
+                 "    let own = Option.map(Process.status(Process.current()), fn(status) = "
                  "status.queued);\n"
                  "    let first = receive {\n"
                  "        Number(n) -> n\n"
@@ -6916,7 +6929,7 @@ recompile_rule_test() ->
     Dir = pair(tmp()),
     write(Dir, "src/net/http.ern",
           "export type Request = Request(method : String, path : String)\n"
-          "export fn parse(s : String) : Optional(Request) =\n"
+          "export fn parse(s : String) : Option(Request) =\n"
           "    if s == \"GET /\" then Some(Request(method = \"GET\", path = \"/\")) else None\n"
           "export fn version() : Int = 1\n"),
     Args = ["--build-root", Dir ++ "/build", Dir ++ "/src"],
@@ -6930,7 +6943,7 @@ recompile_rule_test() ->
     %% name: it is rebuilt, its dependent is not
     write(Dir, "src/net/http.ern",
           "export type Request = Request(method : String, path : String)\n"
-          "export fn parse(s : String) : Optional(Request) =\n"
+          "export fn parse(s : String) : Option(Request) =\n"
           "    if s == \"GET /\" then Some(Request(method = \"GET\", path = \"/\")) else None\n"
           "export fn version() : Int = 2\n"),
     ?assertEqual(0, ern(["build" | Args])),
@@ -6941,7 +6954,7 @@ recompile_rule_test() ->
     %% the dependent is rebuilt, its forms naming the new hash (Appendix H)
     write(Dir, "src/net/http.ern",
           "export type Request = Request(method : String, path : String)\n"
-          "export fn parse(s : String) : Optional(Request) =\n"
+          "export fn parse(s : String) : Option(Request) =\n"
           "    if s == \"GET /\" then Some(Request(method = \"GET\", path = \"/\"))\n"
           "    else if s == \"\" then None else None\n"
           "export fn version() : Int = 2\n"),
@@ -6963,7 +6976,7 @@ recompile_rule_test() ->
     %% an interface change in the dependency: the dependent is rebuilt
     write(Dir, "src/net/http.ern",
           "export type Request = Request(method : String, path : String)\n"
-          "export fn parse(s : String) : Optional(Request) =\n"
+          "export fn parse(s : String) : Option(Request) =\n"
           "    if s == \"GET /\" then Some(Request(method = \"GET\", path = \"/\"))\n"
           "    else if s == \"\" then None else None\n"
           "export fn version() : String = \"2\"\n"),
@@ -8917,7 +8930,7 @@ prelude_page() ->
     {ok, Page} = file:read_file(filename:join(Dir, "prelude.md")),
     ?assertMatch(<<"# Ernest prelude\n\n*Since 0.1.0.*", _/binary>>, Page),
     [?assertMatch({_, _}, binary:match(Page, <<"\n## ", Name/binary, "\n">>))
-     || Name <- [<<"send">>, <<"Address.call">>, <<"Optional">>, <<"restarting">>, <<"Int">>]],
+     || Name <- [<<"send">>, <<"Address.call">>, <<"Option">>, <<"restarting">>, <<"Int">>]],
     ?assertMatch({_, _}, binary:match(Page, <<"from the prelude, report §9."/utf8>>)).
 
 %% report §11.4, Appendix E.0 shape rule 6: docs/module_doc_template.md is what
@@ -13273,7 +13286,7 @@ package_hiding_dependent_test_() ->
 package_hiding_dependent() ->
     source_package("hd_server", [],
                    [{"hd_server.ern",
-                     "export fn decoded(text : String) : Optional(Bytes) =\n"
+                     "export fn decoded(text : String) : Option(Bytes) =\n"
                      "    Base64.decode(text)\n"}]),
     root_manifest(["hd_server"]),
     write(".", "src/base64.ern", "export fn mine() : String =\n    \"mine\"\n"),
@@ -13303,7 +13316,7 @@ package_hiding_dependent_run_test_() ->
 package_hiding_dependent_run() ->
     source_package("hr_server", [],
                    [{"hr_server.ern",
-                     "export fn decoded(text : String) : Optional(Bytes) =\n"
+                     "export fn decoded(text : String) : Option(Bytes) =\n"
                      "    Base64.decode(text)\n"}]),
     root_manifest(["hr_server"]),
     write(".", "src/hr_main.ern",

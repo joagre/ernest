@@ -132,7 +132,7 @@ foreign fn rawInsert(table : Table(k, v), entry : #(k, v)) : Bool =
 ///
 /// Faults on a table that has ended. The cause names the host's function:
 /// `foreign function ets:lookup/2 raised error:badarg`.
-export fn get(table : Table(k, v), key : k) : Optional(v) =
+export fn get(table : Table(k, v), key : k) : Option(v) =
     match rawLookup(table, key) {
         [#(_, value)] -> Some(value)
       | _ -> None

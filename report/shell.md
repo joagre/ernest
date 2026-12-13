@@ -39,7 +39,7 @@ An input may declare what a module may, and every declaration it makes is the se
 
 A `let` at the prompt is typed as a `let` in a block is (§4.6), not as a top-level `let`, and stands alone in its input. It binds no constant (§4.6), whatever its initializer. Its pattern binds each name it contains, as in a block, and `let _ = e` runs `e` and binds nothing. A name it binds is a binding of the session's node, read where the code that names it runs: a function that names it runs on no peer (§8.7), whereas a block's local that a lambda captures crosses with it (§3.11).
 
-A `let` with `<-`, `let p <- e`, takes `e` apart as in a block (§5.5), the session standing for the block's rest: on `Right(v)` or `Some(v)` its pattern binds `v`; on `Left(err)` or `None` its pattern binds nothing, and the input shows that value and its type and binds it to `it`, at the `Either` or `Optional` type, as an expression's value is shown and bound.
+A `let` with `<-`, `let p <- e`, takes `e` apart as in a block (§5.5), the session standing for the block's rest: on `Right(v)` or `Some(v)` its pattern binds `v`; on `Left(err)` or `None` its pattern binds nothing, and the input shows that value and its type and binds it to `it`, at the `Either` or `Option` type, as an expression's value is shown and bound.
 
 An effect variable left in the type an input gives a name, `it` among them, is closed as §4.6 closes the type of a top-level `let` that is not generalized: one that stands in no value position and is not process-only is none where it stands as a function type's effect, and `Never` where it stands as a type argument. With `fn twice(f) = #(f, f)`, `let p = twice(fn(x : Int) = x)` gives `p` the type `#((Int) -> Int, (Int) -> Int)`.
 

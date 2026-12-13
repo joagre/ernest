@@ -18,24 +18,24 @@ let fileMs = 5000
 /// the history and its user's startup file, and none where the
 /// environment names no home or one that is no absolute path, which would
 /// put them under whatever directory the shell starts in (report §11.2).
-export let directory : Optional(Path) =
-    Optional.andThen(Os.getEnv("HOME"), fn(home) = match Path(home) {
+export let directory : Option(Path) =
+    Option.andThen(Os.getEnv("HOME"), fn(home) = match Path(home) {
         path when Path.isAbsolute(path) -> Some(path <> Path(".ernest"))
       | _ -> None
     })
 
 /// The history's file in its user's directory.
-export let file : Optional(Path) = Optional.map(directory, fn(path) = path <> Path("history"))
+export let file : Option(Path) = Option.map(directory, fn(path) = path <> Path("history"))
 
 /// Its user's startup file in its user's directory (report §11.2).
-export let startup : Optional(Path) = Optional.map(directory, fn(path) = path <> Path("startup"))
+export let startup : Option(Path) = Option.map(directory, fn(path) = path <> Path("startup"))
 
 /// Report §11.2: its user's directory made its owner's alone to read,
 /// write and enter, where it is there, as the shell starts, so that no one
 /// else can change what a later session runs. One whose mode cannot be set
 /// is left as it stands.
 export fn keepOwn() : Unit =
-    Optional.forEach(directory, fn(path) = {
+    Option.forEach(directory, fn(path) = {
         let _ = Fs.setMode(path, 0o700, fileMs);
         Unit
     })

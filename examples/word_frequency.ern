@@ -31,7 +31,7 @@
 // The operations counting needs, over a map from words to counts.
 type Counts(m) =
     Counts(empty : m,
-           get : (m, String) -> Optional(Int),
+           get : (m, String) -> Option(Int),
            put : (m, String, Int) -> m,
            toList : (m) -> List(#(String, Int)))
 
@@ -83,7 +83,7 @@ fn counted(words : List(String), counts : Counts(m)) : List(#(String, Int)) =
                                 fn(map, word) =
                                     counts.put(map,
                                                word,
-                                               Optional.withDefault(counts.get(map, word), 0) + 1)))
+                                               Option.withDefault(counts.get(map, word), 0) + 1)))
 
 // The `count` words seen most, the most frequent first, and of those seen
 // as often the first in order.

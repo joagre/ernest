@@ -36,7 +36,7 @@
 /// The text read back:
 ///
 /// ```ernest
-/// Optional.andThen(Base64.decode("RXJuZXN0"), String.fromUtf8)
+/// Option.andThen(Base64.decode("RXJuZXN0"), String.fromUtf8)
 /// // => Some("Ernest")
 /// ```
 ///
@@ -71,7 +71,7 @@ export foreign fn encode(bytes : Bytes) : String =
 /// #(Base64.decode("Zm8="), Base64.decode("Zm8"), Base64.decode("Zm-v"))
 /// // => #(Some(<<102, 111>>), None, None)
 /// ```
-export fn decode(text : String) : Optional(Bytes) =
+export fn decode(text : String) : Option(Bytes) =
     if isWritten(String.toUtf8(text)) then Some(decoded(text)) else None
 
 // Report Appendix G.8: the host's reading of a text `encode` writes, on
@@ -132,7 +132,7 @@ fn isClear(byte : Int, multiple : Int) : Bool =
 
 // A character's place in the standard alphabet, its six bits, or `None`
 // for a byte that is no character of it.
-fn place(byte : Int) : Optional(Int) =
+fn place(byte : Int) : Option(Int) =
     if byte >= 0x41 && byte <= 0x5A then
         Some(byte - 0x41)
     else if byte >= 0x61 && byte <= 0x7A then
@@ -226,7 +226,7 @@ let exactlyWritten =
                   let decoded =
                       List.filterMap(texts,
                                      fn(text) =
-                                         Optional.map(decode(text), fn(bytes) = #(text, bytes)));
+                                         Option.map(decode(text), fn(bytes) = #(text, bytes)));
                   Test.equal(#(List.size(decoded),
                                List.filter(decoded, fn(#(text, bytes)) = encode(bytes) != text)),
                              #(64 * 64 * 64 + 64 * 16 + 4, []))
@@ -253,4 +253,4 @@ fn extended(prefixes : List(String), characters : List(String)) : List(String) =
 // The texts of `texts` that `decode` reads, which a case of refused texts
 // expects to be none.
 fn read(texts : List(String)) : List(String) =
-    List.filter(texts, fn(text) = Optional.isSome(decode(text)))
+    List.filter(texts, fn(text) = Option.isSome(decode(text)))

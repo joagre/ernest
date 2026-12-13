@@ -465,7 +465,7 @@ value({tcon, ['Unit'], []}, _, _) -> 'Unit';
 value({tcon, ['Ordering'], []}, _, _) -> 'Less';
 value({tcon, ['Path'], []}, Size, _) -> {'Path', path(Size)};
 value({tcon, ['List'], [Element]}, Size, Types) -> elements(Element, Size, Types);
-value({tcon, ['Optional'], [Element]}, Size, Types) -> {'Some', value(Element, Size, Types)};
+value({tcon, ['Option'], [Element]}, Size, Types) -> {'Some', value(Element, Size, Types)};
 value({tcon, ['Either'], [_, Element]}, Size, Types) -> {'Right', value(Element, Size, Types)};
 value({tcon, ['Map'], [Key, Element]}, Size, Types) ->
     maps:from_list(pairs(Key, Element, Size, Types));

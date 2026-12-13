@@ -5,7 +5,7 @@
 //
 
 export fn main() : Unit = {
-    Io.println(Optional.withDefault(Io.readLine(), "none"));
+    Io.println(Option.withDefault(Io.readLine(), "none"));
     copyRest(0)
 }
 

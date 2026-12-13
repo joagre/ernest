@@ -13,7 +13,7 @@
 /// toolchain's reader read it, with its `url` and its `sha256` where it has
 /// them (report §11.9).
 export type Entry =
-    Entry(name : String, version : String, url : Optional(String), sha256 : Optional(String))
+    Entry(name : String, version : String, url : Option(String), sha256 : Option(String))
 
 // A member's kind as the host names it: a directory, a regular file, tar's
 // contiguous file among them, one of a kind the host does not know, a pax
@@ -64,7 +64,7 @@ export fn judged(named : String,
                  bytes : Bytes,
                  name : String,
                  version : String,
-                 whose : String) : #(List(String), Optional(Archive)) =
+                 whose : String) : #(List(String), Option(Archive)) =
     match Either.andThen(listed(bytes),
                          fn(listed) =
                              Either.map(files(bytes, regularNames(listed)),
@@ -96,7 +96,7 @@ fn regularNames(listed : List(Member)) : List(String) =
 // regular files' bytes taken in the archive's order, which the host lists
 // and extracts alike.
 fn withBytes(listed : List(Member),
-             contents : List(#(String, Bytes))) : List(#(Member, Optional(Bytes))) =
+             contents : List(#(String, Bytes))) : List(#(Member, Option(Bytes))) =
     match #(listed, contents) {
         #(member :: rest, #(name, bytes) :: more) when member.kind == Regular
             && name == member.name ->
@@ -134,9 +134,7 @@ fn memberRefusals(member : Member, directory : String) : List(String) = {
 // by its segments under the archive's directory, and nothing of the
 // directory's `build` or under it, which `ern build` writes from `src`; a
 // file may be run where its member's mode lets its owner run it.
-fn unpackedMember(member : Member,
-                  bytes : Optional(Bytes),
-                  directory : String) : Optional(Unpacked) =
+fn unpackedMember(member : Member, bytes : Option(Bytes), directory : String) : Option(Unpacked) =
     match #(member.kind, bytes, segments(member.name)) {
         #(_, _, named) when List.contains(named, "..") ->
             None
@@ -410,5 +408,5 @@ export foreign fn heldVersion(package : Path) : Held =
 
 // Report §11.9: the version an archive's `VERSION` holds, where it is of
 // its form, by the same test.
-foreign fn versionOf(bytes : Bytes) : Optional(String) =
+foreign fn versionOf(bytes : Bytes) : Option(String) =
     "ern_unpack:version_of/1"

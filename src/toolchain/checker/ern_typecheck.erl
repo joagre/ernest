@@ -3939,7 +3939,7 @@ earliest(Items) ->
 %% one reported.
 -spec unresolved(tuple(), env()) -> no_return().
 unresolved(#deferred_bind_arrow{span = Span, local = Local}, _Env) ->
-    fail(Span, "`<-` needs to know whether the value is an Either or an Optional", [],
+    fail(Span, "`<-` needs to know whether the value is an Either or an Option", [],
          annotate_help(Local));
 unresolved(#deferred_operator{span = Span, operator = Operator, operand_type = OperandType,
                               local = Local}, Env) ->
@@ -4143,22 +4143,22 @@ solve_one(#deferred_bind_arrow{span = Span, spans = {_, ExprSpan}, expr_type = E
     case {ern_types:resolve(ExprType, TypeState), ern_types:resolve(RestType, TypeState)} of
         {{tcon, ['Either'], [ErrorType, ValueType]}, _} ->
             {solved, bind_arrow(BindArrow, either, ErrorType, ValueType, Env)};
-        {{tcon, ['Optional'], [ValueType]}, _} ->
-            {solved, bind_arrow(BindArrow, optional, none, ValueType, Env)};
+        {{tcon, ['Option'], [ValueType]}, _} ->
+            {solved, bind_arrow(BindArrow, option, none, ValueType, Env)};
         {{tvar, _}, {tcon, ['Either'], [ErrorType, _]}} ->
             Env1 = unify_at(ExprSpan, {tcon, ['Either'], [ErrorType, PatternType]}, ExprType, Env,
                             "`<-` on an Either",
                             fixed_label(Fixed, RestType, TypeState)),
             {solved, bind_arrow(BindArrow, either, ErrorType, PatternType, Env1)};
-        {{tvar, _}, {tcon, ['Optional'], [_]}} ->
-            Env1 = unify_at(ExprSpan, {tcon, ['Optional'], [PatternType]}, ExprType, Env,
-                            "`<-` on an Optional",
+        {{tvar, _}, {tcon, ['Option'], [_]}} ->
+            Env1 = unify_at(ExprSpan, {tcon, ['Option'], [PatternType]}, ExprType, Env,
+                            "`<-` on an Option",
                             fixed_label(Fixed, RestType, TypeState)),
-            {solved, bind_arrow(BindArrow, optional, none, PatternType, Env1)};
+            {solved, bind_arrow(BindArrow, option, none, PatternType, Env1)};
         {{tvar, _}, _} ->
             unsolved;
         {Other, _} ->
-            fail(Span, "`<-` needs an Either or an Optional, not "
+            fail(Span, "`<-` needs an Either or an Option, not "
                        ++ ern_types:format(Other, TypeState))
     end.
 
@@ -4176,7 +4176,7 @@ bind_arrow(#deferred_bind_arrow{spans = {PatternSpan, ExprSpan}, expr_type = Exp
     {RestValue, TypeState} = ern_types:fresh(Env1#env.type_state),
     Rest = case Wrap of
                either -> {tcon, ['Either'], [ErrorType, RestValue]};
-               optional -> {tcon, ['Optional'], [RestValue]}
+               option -> {tcon, ['Option'], [RestValue]}
            end,
     case ern_types:unify(RestType, Rest, TypeState) of
         {ok, TypeState1} ->
@@ -4589,7 +4589,7 @@ to_string(Name) ->
 to_string_scheme(Name) ->
     #scheme{type = {tfn, [{tcon, [Name], []}], none, ?STRING}}.
 
-%% A type as a message writes it after `is`: `a List(Int)`, `an Optional(Int)`.
+%% A type as a message writes it after `is`: `a List(Int)`, `an Option(Int)`.
 with_article([First | _] = Text) when First =:= $A; First =:= $E; First =:= $I; First =:= $O ->
     "an " ++ Text;
 with_article(Text) ->
@@ -8937,9 +8937,9 @@ known_bind_arrow(Span, {PatternSpan, ExprSpan}, Bound, ExprType, PatternType, En
              end,
     case ern_types:resolve(ExprType, TypeState) of
         {tcon, ['Either'], [_, ValueType]} -> Inside(ValueType);
-        {tcon, ['Optional'], [ValueType]} -> Inside(ValueType);
+        {tcon, ['Option'], [ValueType]} -> Inside(ValueType);
         {tvar, _} -> Env;
-        Other -> fail(Span, "`<-` needs an Either or an Optional, not "
+        Other -> fail(Span, "`<-` needs an Either or an Option, not "
                             ++ ern_types:format(Other, TypeState))
     end.
 
@@ -11195,12 +11195,12 @@ constructor_help({mismatch, _, _}, Expected, Actual,
 constructor_help(_, _, _, _) -> undefined.
 
 %% Report §11.5: where the whole types differ, and the found type is an
-%% `Either` whose second argument, or an `Optional` whose argument, is the
+%% `Either` whose second argument, or an `Option` whose argument, is the
 %% expected type, the help says where the value is: in the `Right`, to be
 %% taken out with a `match` or with `<-` in a function that answers an
 %% `Either`, and in the `Some` the same. The argument is the expected type
 %% where it unifies with it and binds no annotation's variable (§3.9); an
-%% expected type that is a variable alone, an `Either` or an `Optional` has
+%% expected type that is a variable alone, an `Either` or an `Option` has
 %% no such help, and neither has an argument that is a variable alone,
 %% `None`'s or `Left(e)`'s, which holds no value.
 inside_help({mismatch, _, _}, Expected, Actual, #env{type_state = TypeState, rigid = Rigid}) ->
@@ -11223,16 +11223,16 @@ inside_help(_, _, _, _) -> undefined.
 
 %% The value a found type holds where an expected one is wanted, of the
 %% whole types substituted: the `Either`'s second argument, with its
-%% constructor and its type's name, and the `Optional`'s argument; none
+%% constructor and its type's name, and the `Option`'s argument; none
 %% where the expected type is a variable alone, an `Either` or an
-%% `Optional`, or the argument a variable alone.
+%% `Option`, or the argument a variable alone.
 inside({{tvar, _}, _}) -> none;
 inside({{tcon, ['Either'], _}, _}) -> none;
-inside({{tcon, ['Optional'], _}, _}) -> none;
+inside({{tcon, ['Option'], _}, _}) -> none;
 inside({_, {tcon, ['Either'], [_, {tvar, _}]}}) -> none;
 inside({_, {tcon, ['Either'], [_, Value]}}) -> {Value, "Right", "Either"};
-inside({_, {tcon, ['Optional'], [{tvar, _}]}}) -> none;
-inside({_, {tcon, ['Optional'], [Value]}}) -> {Value, "Some", "Optional"};
+inside({_, {tcon, ['Option'], [{tvar, _}]}}) -> none;
+inside({_, {tcon, ['Option'], [Value]}}) -> {Value, "Some", "Option"};
 inside(_) -> none.
 
 %% Whether the constructor of Scheme, a function of one field, makes the

@@ -246,7 +246,7 @@ A type whose one constructor is named as a type or an alias in scope other than 
 
 Elsewhere, `type Failure = Down(String)`, the help is `rename the constructor; Down is the prelude's type`, or, for a type or an alias the module or the session declares, `rename the constructor; A is a type this module declares`, `the session declares` at the prompt and `an alias` for an alias. `type Heading = Up | Down | Idle` builds, as §4.2 lets a module take a prelude name.
 
-**Integer arithmetic.** Exact, and bounded by the host's integers alone (§10). `/` truncates toward zero: `-7 / 3 = -2`. `%` satisfies `(a / b) * b + (a % b) == a`, so `-7 % 3 = -1`. `/` and `%` with a zero divisor fault with `Fault("division by zero")`. `Int.div` and `Int.rem` (Appendix E.8) truncate the same way and return `Optional(Int)` (§9.3) in place of the zero-divisor fault: `Int.rem(-7, 3)` is `Some(-1)`.
+**Integer arithmetic.** Exact, and bounded by the host's integers alone (§10). `/` truncates toward zero: `-7 / 3 = -2`. `%` satisfies `(a / b) * b + (a % b) == a`, so `-7 % 3 = -1`. `/` and `%` with a zero divisor fault with `Fault("division by zero")`. `Int.div` and `Int.rem` (Appendix E.8) truncate the same way and return `Option(Int)` (§9.3) in place of the zero-divisor fault: `Int.rem(-7, 3)` is `Some(-1)`.
 
 **Float arithmetic.** IEEE 754 binary64, round to nearest, ties to even, restricted to the finite range. An operation whose result is not finite faults with cause `Fault("float arithmetic error")` (§7.3): overflow, division of a non-zero numerator by zero, or `0.0 / 0.0`. Gradual underflow to a subnormal is not a fault. There is no `Infinity`, no `NaN`, and no negative zero: a zero is `0.0`, whether an operation or a negation gives it, or it enters the program from bytes or from text.
 
@@ -275,7 +275,7 @@ A zero from foreign code is `0.0` where a check reads it as a `Float` (§8.4), a
 Declared with `type`, §4.3. A constructor has no fields, exactly one positional field, or named fields:
 
 ```ernest
-type Optional(a) = None | Some(a)
+type Option(a) = None | Some(a)
 
 type Snapshot = Snapshot(directory : Path, seen : Map(Path, Int))
 ```
@@ -374,7 +374,7 @@ fn same(f : () -> Int, g : () -> Int) : Bool =
 
 Ordering is per type, through `compare` in the type's namespace: `Int.compare : (Int, Int) -> Ordering` (§9.6). For a type a module declares, that is its member `T.compare` (§4.2); a function named `compare` that is no member gives no ordering. For operand type `T`, `a < b` is `T.compare(a, b) == Less`; `<=`, `>`, and `>=` likewise. They resolve against the operand type as the operators of §4.8 do. A type without `compare` has no ordering, and `<` on it is a type error.
 
-The prelude defines `compare` for `Int`, `Float`, `String`, `Char`, and `Bool`, on which `false` is before `true` (§9.6); for `Optional` and `Either` where their element types have one, `None` before `Some` and `Left` before `Right`, then by the element (§9.3); and for a list where its element type has one, element by element from the left, a shorter list before a longer one it begins. A tuple has one where every component type has one, component by component from the left, and it is the language's. `Path`, `Map` and `Set` have no ordering, and neither has a list whose element type has none, or a tuple with a component type that has none.
+The prelude defines `compare` for `Int`, `Float`, `String`, `Char`, and `Bool`, on which `false` is before `true` (§9.6); for `Option` and `Either` where their element types have one, `None` before `Some` and `Left` before `Right`, then by the element (§9.3); and for a list where its element type has one, element by element from the left, a shorter list before a longer one it begins. A tuple has one where every component type has one, component by component from the left, and it is the language's. `Path`, `Map` and `Set` have no ordering, and neither has a list whose element type has none, or a tuple with a component type that has none.
 
 `compare(a, b)`, §9.6, is `T.compare(a, b)` for operand type `T`, the member `<` resolves to, supplied as a call's requirement (§4.9), and reaches every order the operators reach, a tuple's among them. An order is used through `compare` and the operators alone: `T.compare` names the declaration (§4.5), and a function that needs an order declares the requirement (§4.9).
 
@@ -483,7 +483,7 @@ The modules a job takes are those it is given and each module they depend on, fo
 // net/http.ern
 export type Request = Request(method : String, path : String)
 
-export fn parse(text : String) : Optional(Request) =
+export fn parse(text : String) : Option(Request) =
     ...
 
 // private to net/http.ern
@@ -747,7 +747,7 @@ A `fn` declared in a block is visible throughout it, so local functions may be r
 
 ### 5.5 Binding with `<-`
 
-In a block, `let p <- e; rest` matches `e`: on `Right(v)`, `p` is bound to `v` and `rest` is evaluated; on `Left(err)`, the block's value is `Left(err)`. `p` is irrefutable (§5.10). With `Optional`, `Some` and `None` apply the same way.
+In a block, `let p <- e; rest` matches `e`: on `Right(v)`, `p` is bound to `v` and `rest` is evaluated; on `Left(err)`, the block's value is `Left(err)`. `p` is irrefutable (§5.10). With `Option`, `Some` and `None` apply the same way.
 
 In `let p : T <- e`, `T` is the type of `p`, the value inside. The sum type is decided after inference of the enclosing definition, a block `let` that binds a lambda being a definition of its own as §4.8 has it: from the type of `e`, or, if that is still open, from the block's type. Where both are open it is a type error, which asks for an annotation that fixes either, a parameter's type or the function's result type. `rest` has the block's type. All `<-` bindings in one block resolve to the same sum type.
 
@@ -863,7 +863,7 @@ Construction evaluates the segments left to right. A `bytes` value fits a sized 
 fn frame(bodySize : Int, body : Bytes) : Bytes =
     <<bodySize:size(16)-big, body:bytes>>
 
-fn parseFrame(bytes : Bytes) : Optional(#(Int, Bytes, Bytes)) =
+fn parseFrame(bytes : Bytes) : Option(#(Int, Bytes, Bytes)) =
     match bytes {
         <<bodySize:size(16)-big, body:size(bodySize)-bytes, rest:bytes>> ->
             Some(#(bodySize, body, rest))
@@ -1081,7 +1081,7 @@ There are no exceptions. An error is a value, a message, or a fault.
 
 ### 7.1 Value errors
 
-The error is part of the function's meaning and is in its result type, `Either(e, a)` or `Optional(a)`. The caller matches on the result or chains with `let p <- e` (§5.5).
+The error is part of the function's meaning and is in its result type, `Either(e, a)` or `Option(a)`. The caller matches on the result or chains with `let p <- e` (§5.5).
 
 ### 7.2 Message errors
 
@@ -1095,7 +1095,7 @@ A fault carries a trace, the host's stack where the fault arose, at the moment i
 
 ### 7.4 Causes of faults
 
-A function answers a failure as a value: `Optional` where the failure has no cause the program can act on, `Either` where it has one (§7.1). A function faults only:
+A function answers a failure as a value: `Option` where the failure has no cause the program can act on, `Either` where it has one (§7.1). A function faults only:
 
 - where it cannot return;
 - where its result is a `Float` the finite range cannot hold (§3.1);
@@ -1264,7 +1264,7 @@ Nodes of different builds connect, and what they share they share by hash: a ser
 
 **Definitions and their hashes.** Every definition, a function, a type or a top-level binding, has a *hash*, the SHA-256 of its canonical form, which Appendix H states and the `.erc` holds (§11.1). A top-level function's qualified name is in its hash, and its positions are not (Appendix H). A type's hash covers its qualified name, its parameters by position, the `compare` its module declares or derives for it, which gives its order (§3.10), and its constructors in order with their fields' names and types.
 
-A mutually recursive group is hashed as one, in source order, each member's hash made of the group's hash and its position in it; a lambda's or a local function's identity is its enclosing definition's hash and its position in it. A definition's *identity* is its hash, and a binding's is its qualified name with its definition's hash. A type written whole, `Counter.Msg` or `Optional(Counter.Msg)`, has a hash too, that of its canonical form, in which a type a program declares, but a foreign type, is its hash and any other type its name (Appendix H).
+A mutually recursive group is hashed as one, in source order, each member's hash made of the group's hash and its position in it; a lambda's or a local function's identity is its enclosing definition's hash and its position in it. A definition's *identity* is its hash, and a binding's is its qualified name with its definition's hash. A type written whole, `Counter.Msg` or `Option(Counter.Msg)`, has a hash too, that of its canonical form, in which a type a program declares, but a foreign type, is its hash and any other type its name (Appendix H).
 
 A definition's *reach* is the definition with everything it references, transitively. A node holds its definitions by hash, in the code table the runtime keeps (§10), read from its build directory at its start (§11.1), and one started with `--config-dir` the shell's definitions with them, read from `ern`'s own build (§11.2). A lambda or a local function that a spawn on a peer starts, or a compute runs, is held by its identity too, as a function that takes the values it captured (§11.1), and with each function the bindings and the foreign declarations its reach names. Two nodes that hold one hash hold one function or one type; a binding is its name with the hash.
 
@@ -1339,7 +1339,7 @@ The prelude is what §9 lists. A function of §9.4 or §9.5 enters it where its 
 
 The prelude's names are documented as a standard library module's declarations are (E.0 shape rule 6), on a page of their own, and an operation a type's module provides is documented there.
 
-A type is the prelude's when the language's rules name it without a namespace, as `Optional` for `<-`, `Down` for `monitor`, and `RestartLimit` for `restarting`; or when the module of its operations is named after it, as `Map`, `Int`, `Path`, and `Process`. Any other type a module provides is the module's, as `Random.Seed`.
+A type is the prelude's when the language's rules name it without a namespace, as `Option` for `<-`, `Down` for `monitor`, and `RestartLimit` for `restarting`; or when the module of its operations is named after it, as `Map`, `Int`, `Path`, and `Process`. Any other type a module provides is the module's, as `Random.Seed`.
 
 ### 9.1 Built-in types (§3)
 
@@ -1369,7 +1369,7 @@ type Never // no constructor, §3.5; the mailbox type where nothing fixed one, �
 
 type Unit = Unit // the one-value type; carries no information
 
-type Optional(a) = None | Some(a) // compare where a has one, None before Some, §3.10
+type Option(a) = None | Some(a) // compare where a has one, None before Some, §3.10
 
 type Either(e, a) = Left(e) | Right(a) // compare where e and a have one, Left before Right, §3.10
 
@@ -1405,7 +1405,7 @@ Io.show        : (a) -> String needs a.show // the value as Ernest writes it, at
 
 ```
 adapted             : (Address(b), (a) -> b) -> Address(a)
-Address.call        : (Address(m), (Reply(a)) -> m, Int) -> Optional(a)
+Address.call        : (Address(m), (Reply(a)) -> m, Int) -> Option(a)
 Address.callForever : (Address(m), (Reply(a)) -> m) -> a
 answer              : (Reply(a), a) -> Unit
 restarting          : (RestartLimit, () -> Unit receiving n) -> () -> Unit receiving n
@@ -1432,7 +1432,7 @@ String.compare : (String, String) -> Ordering
 Char.compare : (Char, Char) -> Ordering
 Bool.compare : (Bool, Bool) -> Ordering // §3.10: false before true
 List.compare : (List(a), List(a)) -> Ordering needs a.compare
-Optional.compare : (Optional(a), Optional(a)) -> Ordering needs a.compare
+Option.compare : (Option(a), Option(a)) -> Ordering needs a.compare
 Either.compare : (Either(e, a), Either(e, a)) -> Ordering needs e.compare, a.compare
 fault : (String) -> a // §7.4: faults with the cause given
 compare : (a, a) -> Ordering needs a.compare // §3.10: the operand type's compare, as < is
@@ -1440,7 +1440,7 @@ compare : (a, a) -> Ordering needs a.compare // §3.10: the operand type's compa
 
 On `Int`, `Float`, `String`, and `Bytes` an operator is the runtime's own operation, and so is `<>` on `List`; `Path.<>` is Ernest in its module. The operator is the primitive, and the function of its name in the type's module is written with it: the body of `fn Int.+(left : Int, right : Int) : Int = left + right` applies the runtime's `+`. On `Int`, `Float`, `String`, `Char`, and `Bool`, `<`, `<=`, `>`, and `>=` are likewise the runtime's own ordering, and the type's `compare` is written with them. On `Int` and `Float`, prefix `-` is the runtime's own negation, and the type's `negate` is written with it. `compare` is the operators' resolution itself, `T.compare` for the operand type, and no module provides it.
 
-Each `T.f` this section lists is a member (§4.5), which `T`'s module provides: Appendix E.2 for `List`, E.5 for `String`, E.6 for `Char`, E.7 for `Bool`, E.8 for `Int`, E.9 for `Float`, E.10 for `Optional`, E.11 for `Either`, E.14 for `Path` and E.20 for `Bytes`.
+Each `T.f` this section lists is a member (§4.5), which `T`'s module provides: Appendix E.2 for `List`, E.5 for `String`, E.6 for `Char`, E.7 for `Bool`, E.8 for `Int`, E.9 for `Float`, E.10 for `Option`, E.11 for `Either`, E.14 for `Path` and E.20 for `Bytes`.
 
 ### 9.7 Unused
 

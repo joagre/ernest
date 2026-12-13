@@ -10,5 +10,5 @@
 
 export type Request = Request(method : String, path : String)
 
-export fn parse(text : String) : Optional(Request) =
+export fn parse(text : String) : Option(Request) =
     if text == "GET /" then Some(Request(method = "GET", path = "/")) else None

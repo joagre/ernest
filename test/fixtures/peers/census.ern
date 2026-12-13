@@ -7,7 +7,7 @@
 export type Shape =
     Point(x : Float, y : Float)
   | Named(name : String, tags : List(String))
-  | Nested(Optional(Either(String, Int)))
+  | Nested(Option(Either(String, Int)))
   | Raw(Bytes)
   | Pair(#(Char, Bool))
 

@@ -13,7 +13,7 @@ type Call = Call(callee : Process, since : Int)
 /// it, by its spawn site or the peer it is on, or `None` where neither is
 /// known.
 export fn lines(listed : List(#(Process, Process.Status)),
-                named : (Process) -> Optional(String),
+                named : (Process) -> Option(String),
                 began : Int,
                 now : Int) : List(String) = {
     let ordered =
@@ -23,9 +23,7 @@ export fn lines(listed : List(#(Process, Process.Status)),
         <> cycleLines(ordered, began, now)
 }
 
-fn processLine(status : Process.Status,
-               named : (Process) -> Optional(String),
-               now : Int) : String = {
+fn processLine(status : Process.Status, named : (Process) -> Option(String), now : Int) : String = {
     let words = String.join([status.site] <> activity(status.activity, named, now), " ");
     // Report §11.2: the bytes stand after a comma, whatever the activity.
     "\{words}, \{status.memory} bytes"
@@ -43,11 +41,11 @@ fn word(activity : Process.Activity) : String =
 // Report §11.2: a call's words after `calling`: its callee where it is
 // named, `without limit` where no time ends its wait, and its age.
 fn activity(activity : Process.Activity,
-            named : (Process) -> Optional(String),
+            named : (Process) -> Option(String),
             now : Int) : List(String) =
     match activity {
         Process.Calling(=callee, =limited, =since) -> {
-            let calleeWords = match Optional.andThen(callee, named) {
+            let calleeWords = match Option.andThen(callee, named) {
                 Some(name) -> [name]
               | None -> []
             };
@@ -86,7 +84,7 @@ fn cycleLines(ordered : List(#(Process, Process.Status)), began : Int, now : Int
 
 // A call without limit that began before the listing did, by its process:
 // its callee and the moment it began.
-fn standing(process : Process, status : Process.Status, began : Int) : Optional(#(Process, Call)) =
+fn standing(process : Process, status : Process.Status, began : Int) : Option(#(Process, Call)) =
     match status.activity {
         Process.Calling(callee = Some(callee), limited = false, =since) when since < began ->
             Some(#(process, Call(=callee, =since)))
@@ -144,7 +142,7 @@ fn cycleLine(cycle : List(Process),
              now : Int) : String = {
     let begun =
         List.filterMap(cycle,
-                       fn(process) = Optional.map(Map.get(calls, process), fn(call) = call.since));
+                       fn(process) = Option.map(Map.get(calls, process), fn(call) = call.since));
     let youngest = match List.maximum(begun) {
         Some(since) -> since
       | None -> fault("a cycle holds one call at least")
@@ -171,7 +169,7 @@ fn calling(callee : Process, since : Int) : Process.Activity =
     Process.Calling(callee = Some(callee), limited = false, =since)
 
 // The sites the listings below name their callees by.
-fn sited(listed : List(#(Process, Process.Status))) : (Process) -> Optional(String) = {
+fn sited(listed : List(#(Process, Process.Status))) : (Process) -> Option(String) = {
     let sites = Map.fromList(List.map(listed, fn(#(process, status)) = #(process, status.site)));
     fn(process) = Map.get(sites, process)
 }

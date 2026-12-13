@@ -49,7 +49,7 @@
 /// {
 ///     let segments = String.split("/a%2Fb/caf%C3%A9", "/");
 ///     List.map(segments,
-///              fn(segment) = Optional.andThen(Uri.percentDecode(segment), String.fromUtf8))
+///              fn(segment) = Option.andThen(Uri.percentDecode(segment), String.fromUtf8))
 /// }
 /// // => [Some(""), Some("a/b"), Some("café")]
 /// ```
@@ -92,23 +92,23 @@
 /// ### Examples
 ///
 /// ```ernest
-/// Optional.map(Uri.parse("mailto:desk@example.com"),
-///              fn(reference) = #(reference.scheme, reference.path))
+/// Option.map(Uri.parse("mailto:desk@example.com"),
+///            fn(reference) = #(reference.scheme, reference.path))
 /// // => Some(#(Some("mailto"), "desk@example.com"))
 /// ```
 export type Reference = Reference(
     /// The scheme before the first `:`, `https`; `None` in a relative
     /// reference.
-    scheme : Optional(String),
+    scheme : Option(String),
     /// The authority after `//`; `None` where the text writes no `//`.
-    authority : Optional(Authority),
+    authority : Option(Authority),
     /// The path, `""` where the text writes none.
     path : String,
     /// The query after `?`, without it; `None` where the text writes no `?`.
-    query : Optional(String),
+    query : Option(String),
     /// The fragment after `#`, without it; `None` where the text writes no
     /// `#`.
-    fragment : Optional(String))
+    fragment : Option(String))
 
 /// An authority's parts: the user information before `@`, the host, and the
 /// port after `:`.
@@ -122,7 +122,7 @@ export type Reference = Reference(
 export type Authority = Authority(
     /// The user information before `@`, without it; `None` where the text
     /// writes no `@`.
-    userinfo : Optional(String),
+    userinfo : Option(String),
     /// A registered name, an IPv4 address or an IPv6 address. An IPv6 address
     /// comes without the brackets the text writes it in, as `Tcp.connect` takes
     /// a host. The host may be empty.
@@ -130,7 +130,7 @@ export type Authority = Authority(
     /// The number that the digits of the port write, or `None` where the text
     /// writes no port or an empty port, as in `example.com:`. The number is not
     /// checked against 65535, the largest TCP port.
-    port : Optional(Int))
+    port : Option(Int))
 
 /// The components of `text`, a URI reference, each as the text writes it;
 /// `None` where `text` is no URI reference.
@@ -149,8 +149,8 @@ export type Authority = Authority(
 /// ### Examples
 ///
 /// ```ernest
-/// Optional.map(Uri.parse("/search?q=ernest#top"),
-///              fn(reference) = #(reference.path, reference.query, reference.fragment))
+/// Option.map(Uri.parse("/search?q=ernest#top"),
+///            fn(reference) = #(reference.path, reference.query, reference.fragment))
 /// // => Some(#("/search", Some("q=ernest"), Some("top")))
 /// ```
 ///
@@ -158,12 +158,12 @@ export type Authority = Authority(
 /// #(Uri.parse("/a b"), Uri.parse("/100%"), Uri.parse("//example.com:http"))
 /// // => #(None, None, None)
 /// ```
-export fn parse(text : String) : Optional(Reference) =
+export fn parse(text : String) : Option(Reference) =
     if isEncoded(String.toUtf8(text)) then components(text) else None
 
 // Report Appendix G.12: the host's reading of the reference, which lets a
 // `%` stand without its two digits.
-foreign fn components(text : String) : Optional(Reference) =
+foreign fn components(text : String) : Option(Reference) =
     "ern_uri:parse/1"
 
 // RFC 3986 §2.1: whether each `%` the bytes hold is followed by two
@@ -173,7 +173,7 @@ foreign fn components(text : String) : Optional(Reference) =
 fn isEncoded(bytes : Bytes) : Bool =
     match bytes {
         <<'%':utf8, high, low, rest:bytes>> ->
-            Optional.isSome(digit(high)) && Optional.isSome(digit(low)) && isEncoded(rest)
+            Option.isSome(digit(high)) && Option.isSome(digit(low)) && isEncoded(rest)
       | <<'%':utf8, _:bytes>> ->
             false
       | <<_, rest:bytes>> ->
@@ -201,7 +201,7 @@ fn isEncoded(bytes : Bytes) : Bool =
 /// #(Uri.parseAuthority("example.com/"), Uri.parseAuthority("example.com:http"))
 /// // => #(None, None)
 /// ```
-export fn parseAuthority(text : String) : Optional(Authority) =
+export fn parseAuthority(text : String) : Option(Authority) =
     match parse("//\{text}") {
         Some(Reference(=authority, path = "", query = None, fragment = None)) -> authority
       | _ -> None
@@ -218,7 +218,7 @@ export fn parseAuthority(text : String) : Optional(Authority) =
 /// ### Examples
 ///
 /// ```ernest
-/// #(Uri.percentDecode("a%2fb"), Optional.andThen(Uri.percentDecode("caf%C3%A9"), String.fromUtf8))
+/// #(Uri.percentDecode("a%2fb"), Option.andThen(Uri.percentDecode("caf%C3%A9"), String.fromUtf8))
 /// // => #(Some(<<97, 47, 98>>), Some("café"))
 /// ```
 ///
@@ -228,12 +228,12 @@ export fn parseAuthority(text : String) : Optional(Authority) =
 /// ```
 ///
 /// since 0.13.0
-export fn percentDecode(text : String) : Optional(Bytes) =
+export fn percentDecode(text : String) : Option(Bytes) =
     octetsDecoded(String.toUtf8(text))
 
 // Report Appendix G.12: the octets `bytes` percent-encode, beneath
 // `percentDecode` and `parseQuery`, which reads a query's octets.
-fn octetsDecoded(bytes : Bytes) : Optional(Bytes) =
+fn octetsDecoded(bytes : Bytes) : Option(Bytes) =
     match Bytes.split(bytes, <<'%':utf8>>) {
         first :: encoded -> decoded(encoded, first)
       | [] -> fault("a split answers one part at least")
@@ -242,7 +242,7 @@ fn octetsDecoded(bytes : Bytes) : Optional(Bytes) =
 // The octets `acc` holds, then those of each part a `%` began: the octet
 // its first two bytes write as hexadecimal digits, and its other bytes as
 // they are.
-fn decoded(parts : List(Bytes), acc : Bytes) : Optional(Bytes) =
+fn decoded(parts : List(Bytes), acc : Bytes) : Option(Bytes) =
     match parts {
         [] ->
             Some(acc)
@@ -255,7 +255,7 @@ fn decoded(parts : List(Bytes), acc : Bytes) : Optional(Bytes) =
     }
 
 // The octet two hexadecimal digits write, each digit given as its byte.
-fn hexadecimal(high : Int, low : Int) : Optional(Int) = {
+fn hexadecimal(high : Int, low : Int) : Option(Int) = {
     let highValue <- digit(high);
     let lowValue <- digit(low);
     Some(highValue * 16 + lowValue)
@@ -265,7 +265,7 @@ fn hexadecimal(high : Int, low : Int) : Optional(Int) = {
 // `F` or `a` to `f`. The byte's own value decides: the `Char` that
 // `Char.digitValue` reads would cost the check more than the host's parse
 // where every character is percent-encoded.
-fn digit(byte : Int) : Optional(Int) =
+fn digit(byte : Int) : Option(Int) =
     if byte >= 0x30 && byte <= 0x39 then
         Some(byte - 0x30)
     else if byte >= 0x41 && byte <= 0x46 then
@@ -356,7 +356,7 @@ fn upperDigit(value : Int) : Int =
 /// ### Examples
 ///
 /// ```ernest
-/// Optional.map(Uri.parse("http://[::1]:8080/a?q#top"), Uri.toString)
+/// Option.map(Uri.parse("http://[::1]:8080/a?q#top"), Uri.toString)
 /// // => Some("http://[::1]:8080/a?q#top")
 /// ```
 ///
@@ -386,11 +386,11 @@ fn authorityText(authority : Authority) : String = {
         authority.host;
     written(authority.userinfo, fn(userinfo) = "\{userinfo}@")
         <> host
-        <> written(Optional.map(authority.port, Int.toString), fn(port) = ":\{port}")
+        <> written(Option.map(authority.port, Int.toString), fn(port) = ":\{port}")
 }
 
 // A component's text with its delimiter, or none where it is not there.
-fn written(component : Optional(String), write : (String) -> String) : String =
+fn written(component : Option(String), write : (String) -> String) : String =
     match component {
         Some(text) -> write(text)
       | None -> ""
@@ -425,14 +425,14 @@ fn written(component : Optional(String), write : (String) -> String) : String =
 /// ```
 ///
 /// since 0.14.0
-export fn parseQuery(text : String) : Optional(List(#(String, String))) =
+export fn parseQuery(text : String) : Option(List(#(String, String))) =
     pairsOf(Bytes.split(String.toUtf8(text), <<'&':utf8>>))
 
 // Report Appendix G.12: the pairs of the parts, an empty part skipped. The
 // parts are octets, as the URL Standard parts them, so that a `&`, a `=`
 // or a `+` before a combining mark is found, where a `String`'s split and
 // replace find whole graphemes.
-fn pairsOf(parts : List(Bytes)) : Optional(List(#(String, String))) =
+fn pairsOf(parts : List(Bytes)) : Option(List(#(String, String))) =
     match parts {
         [] ->
             Some([])
@@ -447,8 +447,8 @@ fn pairsOf(parts : List(Bytes)) : Optional(List(#(String, String))) =
 
 // Report Appendix G.12: a part's name and value, parted at its first `=`,
 // the value empty where it has none.
-fn pairOf(part : Bytes) : Optional(#(String, String)) = {
-    let #(name, value) = Optional.withDefault(Bytes.splitOnce(part, <<'=':utf8>>), #(part, <<>>));
+fn pairOf(part : Bytes) : Option(#(String, String)) = {
+    let #(name, value) = Option.withDefault(Bytes.splitOnce(part, <<'=':utf8>>), #(part, <<>>));
     let nameText <- formDecoded(name);
     let valueText <- formDecoded(value);
     Some(#(nameText, valueText))
@@ -456,9 +456,9 @@ fn pairOf(part : Bytes) : Optional(#(String, String)) = {
 
 // Report Appendix G.12: a name's or a value's text, each `+` a space before
 // the octets are decoded, so that `%2B` stays a `+`.
-fn formDecoded(octets : Bytes) : Optional(String) =
-    Optional.andThen(octetsDecoded(Bytes.replace(octets, <<'+':utf8>>, <<' ':utf8>>)),
-                     String.fromUtf8)
+fn formDecoded(octets : Bytes) : Option(String) =
+    Option.andThen(octetsDecoded(Bytes.replace(octets, <<'+':utf8>>, <<' ':utf8>>)),
+                   String.fromUtf8)
 
 /// The query that writes `pairs`, in order, as the URL Standard's
 /// `application/x-www-form-urlencoded` serializer writes it: each name
@@ -507,17 +507,17 @@ fn bare(path : String) : Reference =
     Reference(scheme = None, authority = None, =path, query = None, fragment = None)
 
 // An authority with no user information.
-fn hostAndPort(host : String, port : Optional(Int)) : Authority =
+fn hostAndPort(host : String, port : Option(Int)) : Authority =
     Authority(userinfo = None, =host, =port)
 
 // The authority `parse` reads in the text, where it reads one.
-fn authorityOf(text : String) : Optional(Authority) =
-    Optional.andThen(parse(text), fn(reference) = reference.authority)
+fn authorityOf(text : String) : Option(Authority) =
+    Option.andThen(parse(text), fn(reference) = reference.authority)
 
 // The texts of `texts` that `parse` reads, which a case of refused texts
 // expects to be none.
 fn read(texts : List(String)) : List(String) =
-    List.filter(texts, fn(text) = Optional.isSome(parse(text)))
+    List.filter(texts, fn(text) = Option.isSome(parse(text)))
 
 // report Appendix G.12: RFC 3986's example of every component, section 3.
 let everyComponent =
@@ -703,8 +703,8 @@ let ports =
               run = fn() =
                   Test.equal(List.map(["//h:0", "//h:08", "//h:65536", "//h:99999"],
                                       fn(text) =
-                                          Optional.andThen(authorityOf(text),
-                                                           fn(authority) = authority.port)),
+                                          Option.andThen(authorityOf(text),
+                                                         fn(authority) = authority.port)),
                              [Some(0), Some(8), Some(65536), Some(99999)]))
 
 // report Appendix G.12
@@ -744,7 +744,7 @@ let notAuthorities =
     Test.Case(name = "parseAuthority refuses a path, a query or a fragment",
               run = fn() =
                   Test.equal(List.filter(["h/", "h/p", "/h", "h?x", "h#", "h:x", "h h"],
-                                         fn(text) = Optional.isSome(parseAuthority(text))),
+                                         fn(text) = Option.isSome(parseAuthority(text))),
                              []))
 
 // report Appendix G.12
@@ -765,7 +765,7 @@ let brokenPercentDecode =
     Test.Case(name = "percentDecode refuses a % not followed by two hexadecimal digits",
               run = fn() =
                   Test.equal(List.filter(["%", "%2", "a%", "%zz", "%g0", "%2g", "%\u{e9}9"],
-                                         fn(text) = Optional.isSome(percentDecode(text))),
+                                         fn(text) = Option.isSome(percentDecode(text))),
                              []))
 
 // report Appendix G.12: every octet, written as % and its two digits.
@@ -909,13 +909,13 @@ let noText = Test.Case(name = "toString faults on a reference that no text write
 fn asciiTexts() : List(String) =
     List.filterMap(List.range(0, 127),
                    fn(codePoint) =
-                       Optional.map(Char.fromCodePoint(codePoint),
-                                    fn(char) = String.fromList([char])))
+                       Option.map(Char.fromCodePoint(codePoint),
+                                  fn(char) = String.fromList([char])))
 
 // The texts of `texts` that `parseQuery` reads, which a case of refused
 // queries expects to be none.
 fn readQueries(texts : List(String)) : List(String) =
-    List.filter(texts, fn(text) = Optional.isSome(parseQuery(text)))
+    List.filter(texts, fn(text) = Option.isSome(parseQuery(text)))
 
 // report Appendix G.12: a request target's query, each side decoded and
 // each `+` a space.

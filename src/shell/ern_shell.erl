@@ -731,7 +731,7 @@ is_same_file(First, Second) ->
 %% every job writes one (ern_job:command_word/1), for the shell's help
 %% that mends a startup file's mode, or none where it holds a character
 %% the job escapes.
--spec command_word(binary()) -> ern_rt:optional(binary()).
+-spec command_word(binary()) -> ern_rt:option(binary()).
 command_word(Path) ->
     case ern_job:command_word(Path) of
         none -> 'None';
@@ -1292,7 +1292,7 @@ generalized({arrow, Names}, Typed, Env) ->
     #e_block{statements = [_, #e_call{args = [Bound]}]} = entry_body(Typed),
     Constructor = case ern_typecheck:resolve_type(input_type(Typed, {arrow, Names}), Env) of
                       {tcon, ['Either'], _} -> 'Right';
-                      {tcon, ['Optional'], _} -> 'Some'
+                      {tcon, ['Option'], _} -> 'Some'
                   end,
     {arrow, Names, ern_typecheck:settled(ern_typecheck:node_type(Bound), Env), Constructor};
 generalized({lambda, Name}, Typed, Env) ->
@@ -1769,12 +1769,12 @@ let_go() ->
 %% site, as a deadlock's line writes them (ern_rt:waiting/1); no frame for
 %% a process that does not wait, and no callee for one that waits in a
 %% receive or on a callee with no site, a system process or a peer's.
--spec waiting(pid()) -> {ern_rt:optional(binary()), ern_rt:optional(binary())}.
+-spec waiting(pid()) -> {ern_rt:option(binary()), ern_rt:option(binary())}.
 waiting(Process) ->
     case erlang:process_info(Process, status) of
         {status, waiting} ->
             {Frame, Callee} = ern_rt:waiting(Process),
-            {ern_rt:optional(Frame), ern_rt:optional(Callee)};
+            {ern_rt:option(Frame), ern_rt:option(Callee)};
         _ ->
             {'None', 'None'}
     end.
@@ -1925,7 +1925,7 @@ value(ErlangModule, Entry, _Binds) ->
 caught_fault(Class, Error, Stack) ->
     #fault{cause = Cause, trace = Trace, callee = Callee, peer = Peer} =
         ern_rt:met(Class, Error, Stack),
-    {Cause, Trace, ern_rt:optional(Callee), ern_rt:optional(Peer)}.
+    {Cause, Trace, ern_rt:option(Callee), ern_rt:option(Peer)}.
 
 %% Appendix E.1: the value as Ernest writes it, by the descriptor of its
 %% type; report §11.2: to the depth and the length the session is set to,
@@ -2351,7 +2351,7 @@ prelude_namespace_listing(Namespace, Session) ->
 %% in the order of their first members, Entry giving each member's place
 %% too, each by the first line of its code block, indented by four spaces,
 %% and each run of members whose operands have one type under a line naming
-%% that type as the shell prints it, `Optional(a)` (ern_docs:member_form/4,
+%% that type as the shell prints it, `Option(a)` (ern_docs:member_form/4,
 %% ern_page:member_order/1).
 value_lines(Values, Entry, TypeState) ->
     Listed = [{QualifiedName, Scheme, ern_canonical:member_of(QualifiedName),

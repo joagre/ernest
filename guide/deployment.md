@@ -289,7 +289,7 @@ Ernest 0.14.0, session 1. :help for help.
 > :processes
 Counter.serve receiving, 2904 bytes
 > List.map(Process.live(), Process.status)
-[Some(Process.Status(site = "Counter.serve", queued = 0, activity = Process.Receiving, memory = 2904))] : List(Optional(Process.Status))
+[Some(Process.Status(site = "Counter.serve", queued = 0, activity = Process.Receiving, memory = 2904))] : List(Option(Process.Status))
 > Peer.peers()
 ["a", "ops"] : List(String)
 > :browse Counter

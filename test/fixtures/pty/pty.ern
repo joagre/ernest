@@ -99,7 +99,7 @@ type Run =
         ms : Int,
         deadline : Int,
         screen : Screen,
-        status : Optional(Int))
+        status : Option(Int))
 
 // A step taken, met or not, with the run as the step left it.
 type Stepped = Met(Run) | Unmet(Run)
@@ -107,7 +107,7 @@ type Stepped = Met(Run) | Unmet(Run)
 // A control sequence's parameters as its bytes begin with them, the digits
 // and `;`s: the first two read as numbers, each None where it is not
 // written, and the bytes after them all.
-type Parameters = Parameters(first : Optional(Int), second : Optional(Int), rest : Bytes)
+type Parameters = Parameters(first : Option(Int), second : Option(Int), rest : Bytes)
 
 // A screen as the writes leave it: its size; the characters written, each
 // line's by its column, the lines by their number from the first the
@@ -136,8 +136,8 @@ let usage =
 // harness's, one without `--timeout` among them. The caller gives each wait
 // its time, which the harness does not choose.
 fn parsed(arguments : List(String),
-          timeout : Optional(Int),
-          options : Options) : Optional(#(Int, Options)) =
+          timeout : Option(Int),
+          options : Options) : Option(#(Int, Options)) =
     match arguments {
         "--timeout" :: text :: rest -> {
             let ms <- String.toInt(text);
@@ -162,7 +162,7 @@ fn parsed(arguments : List(String),
     }
 
 // A size written as its rows, `x` and its columns, `24x80`.
-fn sizeOf(text : String) : Optional(Terminal.Size) = {
+fn sizeOf(text : String) : Option(Terminal.Size) = {
     let #(rowsText, columnsText) <- String.splitOnce(text, "x");
     let rows <- String.toInt(rowsText);
     let columns <- String.toInt(columnsText);
@@ -170,20 +170,20 @@ fn sizeOf(text : String) : Optional(Terminal.Size) = {
 }
 
 // The step an argument names, its kind, `:` and what it takes.
-fn stepOf(argument : String) : Optional(Step) =
+fn stepOf(argument : String) : Option(Step) =
     match String.splitOnce(argument, ":") {
         Some(#("expect", text)) -> Some(Expect(String.toUtf8(text)))
-      | Some(#("send", hex)) -> Optional.map(Bytes.fromHex(hex), Send)
-      | Some(#("resize", size)) -> Optional.map(sizeOf(size), Resize)
+      | Some(#("send", hex)) -> Option.map(Bytes.fromHex(hex), Send)
+      | Some(#("resize", size)) -> Option.map(sizeOf(size), Resize)
       | Some(#("put", path)) -> Some(Put(path))
-      | Some(#("signal", name)) -> Optional.map(signalOf(name), Signal)
+      | Some(#("signal", name)) -> Option.map(signalOf(name), Signal)
       | None when argument == "hangup" -> Some(Hangup)
       | None when argument == "stall" -> Some(Stall)
       | None when argument == "release" -> Some(Release)
       | _ -> None
     }
 
-fn signalOf(name : String) : Optional(Os.Signal) =
+fn signalOf(name : String) : Option(Os.Signal) =
     match name {
         "termination" -> Some(Os.Termination)
       | "hangup" -> Some(Os.Hangup)
@@ -265,7 +265,7 @@ fn forward(program : Address(Os.ProgramMsg), harness : Address(HarnessMsg)) : Un
 // left.
 fn takeSteps(run : Run, steps : List(Step)) : #(Run, List(Step)) receiving HarnessMsg =
     match steps {
-        step :: rest when Optional.isNone(run.status) && remaining(run) > 0 ->
+        step :: rest when Option.isNone(run.status) && remaining(run) > 0 ->
             match take(run, step) {
                 Met(run) -> takeSteps(run, rest)
               | Unmet(run) -> #(run, steps)
@@ -481,15 +481,15 @@ fn parametersSize(bytes : Bytes) : Int =
     }
 
 // A parameter's digits as a number, None where none is written.
-fn numberOf(digits : Bytes) : Optional(Int) =
-    Optional.andThen(String.fromUtf8(digits), String.toInt)
+fn numberOf(digits : Bytes) : Option(Int) =
+    Option.andThen(String.fromUtf8(digits), String.toInt)
 
 // The screen with its cursor past the text's first occurrence after the
 // cursor; None where the text has not shown there yet.
-fn found(screen : Screen, text : Bytes) : Optional(Screen) = {
+fn found(screen : Screen, text : Bytes) : Option(Screen) = {
     let rest = Bytes.drop(screen.plain, screen.cursor);
-    Optional.map(Bytes.indexOf(rest, text),
-                 fn(index) = Screen(..screen, cursor = screen.cursor + index + Bytes.size(text)))
+    Option.map(Bytes.indexOf(rest, text),
+               fn(index) = Screen(..screen, cursor = screen.cursor + index + Bytes.size(text)))
 }
 
 //
@@ -557,8 +557,8 @@ fn controlled(grid : Grid, parameters : Parameters, sequence : Bytes) : #(Grid, 
 // number other than 0 the whole screen; neither erase moves the cursor. A
 // number not written is 1, and 0 for `K` and `J`.
 fn moved(grid : Grid, parameters : Parameters, final : Char) : Grid = {
-    let count = Optional.withDefault(parameters.first, 1);
-    let column = Optional.withDefault(parameters.second, 1);
+    let count = Option.withDefault(parameters.first, 1);
+    let column = Option.withDefault(parameters.second, 1);
     match final {
         'H' -> Grid(..grid, row = count - 1, column = column - 1)
       | 'A' -> Grid(..grid, row = Int.max(0, grid.row - count))
@@ -567,7 +567,7 @@ fn moved(grid : Grid, parameters : Parameters, final : Char) : Grid = {
       | 'D' -> Grid(..grid, column = Int.max(0, grid.column - count))
       | 'K' when parameters.first == Some(2) -> withCursorLine(grid, Map.empty)
       | 'K' -> rowErased(grid)
-      | 'J' when Optional.withDefault(parameters.first, 0) == 0 -> belowErased(rowErased(grid))
+      | 'J' when Option.withDefault(parameters.first, 0) == 0 -> belowErased(rowErased(grid))
       | 'J' -> Grid(..grid, cells = Map.empty)
       | _ -> grid
     }
@@ -609,7 +609,7 @@ fn isOnScreen(grid : Grid) : Bool =
 
 // The characters on the screen's row, by their column.
 fn lineOf(grid : Grid, row : Int) : Map(Int, Char) =
-    Optional.withDefault(Map.get(grid.cells, grid.top + row), Map.empty)
+    Option.withDefault(Map.get(grid.cells, grid.top + row), Map.empty)
 
 // The screen with the line on the cursor's row.
 fn withCursorLine(grid : Grid, line : Map(Int, Char)) : Grid =
@@ -619,7 +619,7 @@ fn withCursorLine(grid : Grid, line : Map(Int, Char)) : Grid =
 fn rowText(grid : Grid, row : Int) : String = {
     let line = lineOf(grid, row);
     List.range(0, grid.size.columns - 1)
-        |> List.map(fn(column) = Optional.withDefault(Map.get(line, column), ' '))
+        |> List.map(fn(column) = Option.withDefault(Map.get(line, column), ' '))
         |> String.fromList
         |> String.trimEnd
 }

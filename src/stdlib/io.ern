@@ -29,7 +29,7 @@
 /// an expression in place:
 ///
 /// ```ernest
-/// Io.debug(Optional.map(Some(2), fn(n) = n * 10))
+/// Io.debug(Option.map(Some(2), fn(n) = n * 10))
 /// // => Some(20)
 /// ```
 ///
@@ -106,7 +106,7 @@ export type Error =
   | Other(String)
 
 // What standard input takes.
-type StdinMsg = ReadLine(Reply(Optional(String))) | Read(Reply(Optional(Bytes)))
+type StdinMsg = ReadLine(Reply(Option(String))) | Read(Reply(Option(Bytes)))
 
 // What standard output and standard error take: bytes to write, answered
 // once the stream has taken them (report §12.1).
@@ -195,7 +195,7 @@ export fn printlnError(text : String) : Unit =
 ///   | None -> Io.println("no more input")
 /// }
 /// ```
-export fn readLine() : Optional(String) =
+export fn readLine() : Option(String) =
     // Report §12.1, §6.9: where a restart ends the wait, the runtime tells
     // standard input after the request and before the new run begins, and
     // standard input drops the read as one whose caller has ended.
@@ -223,7 +223,7 @@ export fn readLine() : Optional(String) =
 ///   | None -> 0
 /// }
 /// ```
-export fn read() : Optional(Bytes) =
+export fn read() : Option(Bytes) =
     Address.callForever(stdin, Read)
 
 /// Writes the string and a line feed to standard error in one write, with the

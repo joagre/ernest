@@ -230,17 +230,15 @@ fn summary(hunt : Hunt, records : Path, outcomes : Map(String, Outcome)) : Eithe
     let ended =
         List.filterMap(hunt.parts,
                        fn(part) =
-                           Optional.map(Map.get(outcomes, part.name),
-                                        fn(outcome) = #(part, outcome)));
+                           Option.map(Map.get(outcomes, part.name),
+                                      fn(outcome) = #(part, outcome)));
     let parts <- List.tryMap(ended, fn(#(part, outcome)) = partSummary(part, records, outcome));
     List.forEach(parts, fn(part) = Io.println("  \{part.line}"));
     let counts =
         List.foldLeft(List.flatMap(parts, fn(part) = part.failed),
                       Map.empty,
                       fn(counts, failed) =
-                          Map.update(counts,
-                                     failed,
-                                     fn(count) = Optional.withDefault(count, 0) + 1));
+                          Map.update(counts, failed, fn(count) = Option.withDefault(count, 0) + 1));
     if Map.isEmpty(counts) then
         Io.println("No test failed, was skipped or was canceled.")
     else {
@@ -296,7 +294,7 @@ fn partSummary(part : Part, records : Path, outcome : Outcome) : Either(String, 
 // cancel in its host, what did not pass ends with the cancel, `, after
 // test was canceled in round n`, so that the summary counts the record
 // apart from its test's others and names the cancel.
-fn notPassed(part : Part, text : String) : Optional(String) = {
+fn notPassed(part : Part, text : String) : Option(String) = {
     let rest <- String.stripPrefix(text, "== \{part.name}, round ");
     let #(round, what) <- String.splitOnce(rest, ": ");
     let _ <- String.toInt(round);

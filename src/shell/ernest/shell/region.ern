@@ -331,7 +331,7 @@ fn fits(grapheme : String, left : Int, taken : Bool) : Bool = {
 
 // An escape sequence at the head of the graphemes, `ESC [` to its final
 // character, and what follows it.
-fn sequence(graphemes : List(String)) : Optional(#(String, List(String))) =
+fn sequence(graphemes : List(String)) : Option(#(String, List(String))) =
     match graphemes {
         "\u{1b}" :: "[" :: rest -> {
             let remaining = afterSequence(rest);
@@ -991,7 +991,7 @@ fn paintedOver(rows : Int,
                columns : Int,
                text : String,
                cursor : Int,
-               shown : List(String)) : Optional(String) = {
+               shown : List(String)) : Option(String) = {
     let #(region, _) = wrote(promptedOn(rows, columns), "t1\nt2\nt3\n");
     let #(atEnd, _) = edited(region, text, String.size(text), shown);
     let #(moved, _) = edited(atEnd, text, cursor, shown);

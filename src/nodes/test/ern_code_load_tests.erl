@@ -467,7 +467,7 @@ load_evaluator_lives_on_test() ->
                  "    match Address.callForever(Plug.Registry.holder, Plug.Registry.Get) {\n"
                  "        #(listener, evaluator) -> {\n"
                  "            let open = Process.status(Process.fromAddress(listener));\n"
-                 "            Io.println(Io.show(Optional.isSome(open)));\n"
+                 "            Io.println(Io.show(Option.isSome(open)));\n"
                  "            Io.println(Int.toString(List.size(Process.live())));\n"
                  "            monitor(Process.fromAddress(listener), Closed);\n"
                  "            kill(Process.fromAddress(evaluator));\n"
@@ -910,7 +910,7 @@ package_dependent_hidden_test() ->
     [Pkg, Plug] = [filename:join(Dir, Leaf) || Leaf <- ["pkg", "plug"]],
     Server = filename:join(Pkg, "lib/cd_server"),
     write(Server, "src/cd_server.ern",
-          "export fn decoded(text : String) : Optional(Bytes) =\n    Base64.decode(text)\n"),
+          "export fn decoded(text : String) : Option(Bytes) =\n    Base64.decode(text)\n"),
     [Src, Build] = [filename:join(Server, Sub) || Sub <- ["src", "build"]],
     ?assertEqual(0, ern_cli:ern(["build", "--source-root", Src, "--build-root", Build, Src])),
     write(Pkg, "package.conf",

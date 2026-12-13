@@ -187,11 +187,11 @@ fn split(line : String) : #(String, String) = {
 /// Report §11.2: a command's own word is everything up to the first space,
 /// which is where its argument begins.
 export fn wordEnd(line : String) : Int =
-    Optional.withDefault(String.indexOf(line, " "), String.size(line))
+    Option.withDefault(String.indexOf(line, " "), String.size(line))
 
 /// Report §11.2: what completes after a command's word, written with its
 /// `:`, `":load"`, where the command takes anything after it.
-export fn completes(word : String) : Optional(Completes) =
+export fn completes(word : String) : Option(Completes) =
     match pick(String.drop(word, 1)) {
         Picked(Command(takes = Needs(=completes))) -> Some(completes)
       | Picked(Command(takes = Allows(completes))) -> Some(completes)

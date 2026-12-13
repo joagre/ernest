@@ -15,7 +15,7 @@
 %% fn of it; the host's call of a function of this module's that answers at
 %% once, and a foreign fn of it for each kind of result: a word, `Int`, a
 %% constructor, `Ordering`, `Unit`, a `String`, and a value of a type with
-%% fields, `Optional(Int)`; a model of the foreign fn, a piece added on each
+%% fields, `Option(Int)`; a model of the foreign fn, a piece added on each
 %% row, so that its multiple of the host's call is accounted for piece by
 %% piece; a function called back by foreign code, the host's and a
 %% program's; each operation of the models' alone, in a loop of its own;
@@ -46,7 +46,7 @@
           "export foreign fn ordering(n : Int) : Ordering = \"ern_foreign_costs:ordering/1\"\n"
           "export foreign fn nothing(n : Int) : Unit = \"ern_foreign_costs:nothing/1\"\n"
           "export foreign fn text(n : Int) : String = \"ern_foreign_costs:text/1\"\n"
-          "export foreign fn some(n : Int) : Optional(Int) = \"ern_foreign_costs:some/1\"\n"
+          "export foreign fn some(n : Int) : Option(Int) = \"ern_foreign_costs:some/1\"\n"
           "foreign fn applied(f : (Int) -> Int, n : Int) : Int = \"ern_foreign_costs:applied/2\"\n"
           "export fn calledBack(n : Int) : Int = applied(fn(k : Int) : Int = k, n)\n">>).
 
@@ -63,7 +63,7 @@ main([Directory]) ->
              {"  one answering Less, its result Ordering", Ernest(ordering)},
              {"  one answering ok, its result Unit", Ernest(nothing)},
              {"  one answering \"text\", its result String", Ernest(text)},
-             {"  one answering Some(n), its result Optional(Int)", Ernest(some)}],
+             {"  one answering Some(n), its result Option(Int)", Ernest(some)}],
     Model = [{"the host's call", Host(fun ?MODULE:word/1)},
              {"+ in a function of its own, as the unit's", Host(fun ?MODULE:called/1)},
              {"+ in a try, a raise made a fault", Host(fun ?MODULE:tried/1)},
@@ -178,7 +178,7 @@ operations() ->
               fun(_) -> ern_boundary:check(Ordering, 'Less', <<"no">>) end},
              {"a String checked, ern_boundary:check/3",
               fun(_) -> ern_boundary:check(string, <<"text">>, <<"no">>) end},
-             {"an Optional(Int) checked, ern_boundary:check/3",
+             {"an Option(Int) checked, ern_boundary:check/3",
               fun(N) -> ern_boundary:check(Some, {'Some', N}, <<"no">>) end}]].
 
 %% The call and the key by each count of ern_costs:at_once_counts/0, each a

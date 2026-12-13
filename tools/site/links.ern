@@ -54,7 +54,7 @@ export type alias PartAnchors = Map(String, Map(String, #(String, String)))
 
 // The site's page of a document of the repository, by its path
 // (docs/design/site.md *The root*).
-fn shown(path : String) : Optional(Shown) =
+fn shown(path : String) : Option(Shown) =
     match path {
         "guide/language.md" -> Some(Book("/guide/"))
       | "tour/README.md" -> Some(Book("/tour/"))
@@ -73,15 +73,15 @@ fn shown(path : String) : Optional(Shown) =
 
 // A file of the report at its page, and a module's page `ern doc` wrote
 // at its own.
-fn pageShown(path : String) : Optional(Shown) =
+fn pageShown(path : String) : Option(Shown) =
     match reportPage(path) {
         Some(page) -> Some(Numbered(page))
-      | None -> Optional.map(manualPage(path), Whole)
+      | None -> Option.map(manualPage(path), Whole)
     }
 
 // A file of the report at its page, `/report/shell.html` for
 // report/shell.md (site.md *The root*).
-fn reportPage(path : String) : Optional(String) = {
+fn reportPage(path : String) : Option(String) = {
     let rest <- String.stripPrefix(path, "report/");
     let name <- String.stripSuffix(rest, ".md");
     if String.contains(name, "/") then None else Some("/report/\{name}.html")
@@ -90,7 +90,7 @@ fn reportPage(path : String) : Optional(String) = {
 // A module's page `ern doc` wrote under build/stdlib/ or build/libs/,
 // `/man/stdlib/list.html` for build/stdlib/list.md, at its path under
 // build/ (site.md *The root*).
-fn manualPage(path : String) : Optional(String) = {
+fn manualPage(path : String) : Option(String) = {
     let rest <- String.stripPrefix(path, "build/");
     let page <- String.stripSuffix(rest, ".md");
     if String.startsWith(page, "stdlib/") || String.startsWith(page, "libs/") then
@@ -102,8 +102,8 @@ fn manualPage(path : String) : Optional(String) = {
 /// The address of the site's page of a document of the repository, by its
 /// path, `/guide/` for guide/language.md and `/man/stdlib/list.html` for
 /// build/stdlib/list.md; none for a document the site does not show.
-export fn address(path : String) : Optional(String) =
-    Optional.map(shown(path), fn(showing) = addressOn(showing, None))
+export fn address(path : String) : Option(String) =
+    Option.map(shown(path), fn(showing) = addressOn(showing, None))
 
 /// The anchors of a document the site shows, each by the GitHub anchor a
 /// link written for GitHub names its heading by. In a document that
@@ -151,19 +151,19 @@ export fn anchored(path : String, placed : List(CodeBlock.Placed)) : List(CodeBl
 
 /// A numbered heading's anchor, its number, and none for a heading that is
 /// not numbered (site.md *Anchors*).
-export fn numberAnchor(text : String) : Optional(CodeBlock.Anchor) =
-    Optional.map(number(text), fn(found) = CodeBlock.Anchor(id = found, label = "Link to \{found}"))
+export fn numberAnchor(text : String) : Option(CodeBlock.Anchor) =
+    Option.map(number(text), fn(found) = CodeBlock.Anchor(id = found, label = "Link to \{found}"))
 
 // A heading's anchor in a document that numbers its headings: a numbered
 // heading's number, a part's own anchor, and none for any other.
-fn headingAnchor(text : String) : Optional(CodeBlock.Anchor) =
+fn headingAnchor(text : String) : Option(CodeBlock.Anchor) =
     match numberAnchor(text) {
         Some(found) ->
             Some(found)
       | None ->
-            Optional.map(part(text),
-                         fn(found) =
-                             CodeBlock.Anchor(id = found.anchor, label = "Link to \{found.name}"))
+            Option.map(part(text),
+                       fn(found) =
+                           CodeBlock.Anchor(id = found.anchor, label = "Link to \{found.name}"))
     }
 
 // The text of each top-level heading, as a GitHub anchor reads it.
@@ -181,7 +181,7 @@ fn numbered(texts : List(String)) : Map(String, String) = {
     let found =
         List.filterMap(List.zip(texts, githubAnchors(texts)),
                        fn(#(text, anchor)) =
-                           Optional.map(number(text), fn(each) = #(numberKey(each), each, anchor)));
+                           Option.map(number(text), fn(each) = #(numberKey(each), each, anchor)));
     let keys = List.map(found, fn(#(key, _, _)) = key);
     Map.fromList(List.map(found,
                           fn(#(key, each, anchor)) =
@@ -218,8 +218,8 @@ let fragmentDigits : Regex.Pattern = match Regex.compile(`^(?:appendix-[a-z0-9]*
 /// The section number a heading's text begins with: `1.1` of `1.1 The
 /// shell`, `1` of `1. Run a program`, `E.17` of `Appendix E.17. ...` and `A`
 /// of `Appendix A. Grammar`; none for a heading that is not numbered.
-export fn number(text : String) : Optional(String) =
-    Optional.map(Regex.find(text, headingNumber), fn(found) = match found.groups {
+export fn number(text : String) : Option(String) =
+    Option.map(Regex.find(text, headingNumber), fn(found) = match found.groups {
         [Some(appendix)] -> appendix
       | _ -> found.text
     })
@@ -249,7 +249,7 @@ let headingNumber : Regex.Pattern =
 export type Part = Part(section : String, name : String, anchor : String)
 
 /// The part a heading's text names, and none for any other heading.
-export fn part(text : String) : Optional(Part) = {
+export fn part(text : String) : Option(Part) = {
     let found <- Regex.find(text, partHeading);
     match found.groups {
         [Some(section), Some(name)] -> {
@@ -280,7 +280,7 @@ export fn parts(known : PartAnchors,
                 address : String,
                 blocks : List(Markdown.Block)) : Either(String, PartAnchors) =
     List.tryFold(List.filterMap(headings(blocks), part), known, fn(acc, found) = {
-        let named = Optional.withDefault(Map.get(acc, found.section), Map.empty);
+        let named = Option.withDefault(Map.get(acc, found.section), Map.empty);
         if Map.any(named, fn(_, #(_, anchor)) = anchor == found.anchor) then
             Left("\{source}: two parts of section \{found.section} are anchored \{found.anchor}; a "
                      <> "part's anchor is made from its name")
@@ -300,9 +300,9 @@ export fn partsLinked(placed : List(CodeBlock.Placed),
                       address : String) : List(CodeBlock.Placed) = {
     let #(_, linked) = List.mapFold(placed, "", fn(section, each) = match each.block {
         Markdown.Heading(=text) ->
-            #(Optional.withDefault(headingSection(Markdown.text(text)), section), each)
+            #(Option.withDefault(headingSection(Markdown.text(text)), section), each)
       | block -> {
-            let own = Optional.withDefault(Map.get(parts, section), Map.empty);
+            let own = Option.withDefault(Map.get(parts, section), Map.empty);
             #(section, CodeBlock.Placed(..each, block = blockParts(block, own, parts, address)))
         }
     });
@@ -311,10 +311,10 @@ export fn partsLinked(placed : List(CodeBlock.Placed),
 
 // The section a heading opens, or a part's heading goes on: a numbered
 // heading's number, and a part's section's.
-fn headingSection(text : String) : Optional(String) =
+fn headingSection(text : String) : Option(String) =
     match number(text) {
         Some(found) -> Some(found)
-      | None -> Optional.map(part(text), fn(found) = found.section)
+      | None -> Option.map(part(text), fn(found) = found.section)
     }
 
 // A block with its citations of parts led, `own` the parts of the section
@@ -384,7 +384,7 @@ fn inlinesParts(inlines : List(Markdown.Inline),
 fn partLed(url : String,
            named : List(Markdown.Inline),
            parts : PartAnchors,
-           address : String) : Optional(String) = {
+           address : String) : Option(String) = {
     let #(_, section) <- String.splitOnce(url, "#");
     let own <- Map.get(parts, section);
     let placed <- Map.get(own, Markdown.text(named));
@@ -410,7 +410,7 @@ fn partAddress(placed : #(String, String), address : String) : String = {
 fn githubAnchors(texts : List(String)) : List(String) = {
     let #(_, anchors) = List.mapFold(texts, Map.empty, fn(counts, text) = {
         let base = slugBase(text);
-        let count = Optional.withDefault(Map.get(counts, base), 0);
+        let count = Option.withDefault(Map.get(counts, base), 0);
         #(Map.put(counts, base, count + 1), if count == 0 then base else "\{base}-\{count}")
     });
     anchors
@@ -501,7 +501,7 @@ export fn inlinesLinked(inlines : List(Markdown.Inline),
 // log's ` cites the log, and so does one of the release notes that is an
 // entry's title, since they name a change's entries by their titles alone
 // (docs/reviews/release.md).
-fn inlineLinked(previous : Optional(Markdown.Inline),
+fn inlineLinked(previous : Option(Markdown.Inline),
                 inline : Markdown.Inline,
                 page : Page) : Either(String, List(Markdown.Inline)) =
     match inline {
@@ -532,14 +532,13 @@ fn inlineLinked(previous : Optional(Markdown.Inline),
 export fn targets(blocks : List(Markdown.Block), source : String) : List(String) =
     List.unique(List.filterMap(List.flatMap(blocks, urls), fn(url) = target(url, source)))
 
-fn target(url : String, source : String) : Optional(String) =
+fn target(url : String, source : String) : Option(String) =
     match String.splitOnce(url, "#") {
         Some(#("", _)) ->
             Some(source)
       | Some(#(path, _)) when !isElsewhere(url) ->
-            Optional.andThen(Either.toOptional(resolved(source, path)),
-                             fn(found) =
-                                 if Optional.isSome(shown(found)) then Some(found) else None)
+            Option.andThen(Either.toOption(resolved(source, path)),
+                           fn(found) = if Option.isSome(shown(found)) then Some(found) else None)
       | _ ->
             None
     }
@@ -609,7 +608,7 @@ fn mapped(url : String, page : Page) : Either(String, String) =
           | #(Some(showing), None) ->
                 Right(local(page, addressOn(showing, None)))
           | #(Some(showing), Some(slug)) ->
-                match headingOf(Optional.withDefault(Map.get(page.anchors, found), Map.empty),
+                match headingOf(Option.withDefault(Map.get(page.anchors, found), Map.empty),
                                 showing,
                                 slug) {
                     Some(anchor) ->
@@ -624,13 +623,13 @@ fn mapped(url : String, page : Page) : Either(String, String) =
 // shows that and not the directory, as GitHub shows a directory by it.
 fn namedFile(path : String) : String = {
     let readme = "\{path}/README.md";
-    if Optional.isNone(shown(path)) && Optional.isSome(shown(readme)) then readme else path
+    if Option.isNone(shown(path)) && Option.isSome(shown(readme)) then readme else path
 }
 
 // The anchor of the heading a GitHub anchor names, by the digits it begins
 // with in a document that numbers its headings, or by the whole of it
 // (`anchors`).
-fn headingOf(table : Map(String, String), showing : Shown, slug : String) : Optional(String) =
+fn headingOf(table : Map(String, String), showing : Shown, slug : String) : Option(String) =
     match showing {
         Slugged(_) ->
             Map.get(table, slug)
@@ -645,7 +644,7 @@ fn headingOf(table : Map(String, String), showing : Shown, slug : String) : Opti
 
 // A shown document's address, and an anchor's on it: a book's anchor
 // stands on its chapter's page.
-fn addressOn(showing : Shown, anchor : Optional(String)) : String =
+fn addressOn(showing : Shown, anchor : Option(String)) : String =
     match #(showing, anchor) {
         #(Book(home), None) ->
             home
@@ -721,15 +720,15 @@ fn local(page : Page, led : String) : String =
 // type of its qualifier's name, which a module's own type would shadow
 // (report §4.2); none for any other name, a bare one among them
 // (docs/design/site.md *Links*).
-fn declaration(page : Page, name : String) : Optional(String) =
-    Optional.andThen(Map.get(page.declarations, name), fn(found) = declarationAddress(page, found))
+fn declaration(page : Page, name : String) : Option(String) =
+    Option.andThen(Map.get(page.declarations, name), fn(found) = declarationAddress(page, found))
 
 /// Each qualified name the page's code links, with the address it leads
 /// to, as `declaration` gives it.
 export fn named(page : Page) : Map(String, String) =
     Map.filterMap(page.declarations, fn(_, found) = declarationAddress(page, found))
 
-fn declarationAddress(page : Page, found : Declaration) : Optional(String) =
+fn declarationAddress(page : Page, found : Declaration) : Option(String) =
     if List.contains(page.declared, found.namespace) then
         None
     else if found.address == page.address then
@@ -741,10 +740,10 @@ fn declarationAddress(page : Page, found : Declaration) : Optional(String) =
 
 /// The declaration a qualified name names, on its module's page at the
 /// address; none for a bare name, which no namespace qualifies.
-export fn declarationAt(name : String, address : String) : Optional(Declaration) =
-    Optional.map(String.lastIndexOf(name, "."),
-                 fn(index) =
-                     Declaration(namespace = String.slice(name, 0, index), =address, anchor = name))
+export fn declarationAt(name : String, address : String) : Option(Declaration) =
+    Option.map(String.lastIndexOf(name, "."),
+               fn(index) =
+                   Declaration(namespace = String.slice(name, 0, index), =address, anchor = name))
 
 /// Each title of the log's entries with the file under docs/log/ and the
 /// GitHub anchor of each entry of that title, as the log's index links them,
@@ -767,20 +766,20 @@ export fn logEntries(log : String) : Either(String, Map(String, List(String))) =
                                     Map.update(acc,
                                                title,
                                                fn(found) =
-                                                   Optional.withDefault(found, []) <> [place])))
+                                                   Option.withDefault(found, []) <> [place])))
         }
       | None ->
             Left("docs/log/README.md has no index, whose links name each entry's file and anchor")
     }
 
-fn indexEntry(inline : Markdown.Inline) : Optional(#(String, String)) =
+fn indexEntry(inline : Markdown.Inline) : Option(#(String, String)) =
     match inline {
         Markdown.Link(=text, =url) -> Some(#(Markdown.text(text), url))
       | _ -> None
     }
 
 // Whether the text before an emphasis names the log, `the log's *Title*`.
-fn isLogCited(previous : Optional(Markdown.Inline)) : Bool =
+fn isLogCited(previous : Option(Markdown.Inline)) : Bool =
     match previous {
         Some(Markdown.Text(text)) -> String.endsWith(text, "log's ")
       | _ -> false

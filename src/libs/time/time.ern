@@ -124,7 +124,7 @@ export fn toCivil(time : Int) : Civil = {
 /// Time.fromCivil(Time.Civil(year = 2023, month = 2, day = 29, hour = 0, minute = 0, second = 0))
 /// // => None
 /// ```
-export fn fromCivil(civil : Civil) : Optional(Int) = {
+export fn fromCivil(civil : Civil) : Option(Int) = {
     let Civil(=year, =month, =day, =hour, =minute, =second) = civil;
     if validDate(year, month, day)
         && within(hour, 23)
@@ -156,7 +156,7 @@ let epoch = 62167219200
 /// Time.weekday(Time.Civil(year = 2026, month = 11, day = 1, hour = 9, minute = 21, second = 3))
 /// // => Some(Time.Sunday)
 /// ```
-export fn weekday(civil : Civil) : Optional(Weekday) = {
+export fn weekday(civil : Civil) : Option(Weekday) = {
     let Civil(=year, =month, =day) = civil;
     // the host's day of the week, 1 for Monday to 7 for Sunday, whose page
     // takes a date the calendar has

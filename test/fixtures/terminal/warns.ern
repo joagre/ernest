@@ -22,7 +22,7 @@ export fn main() : Unit receiving Msg =
         [pipe, ms] -> {
             Io.printlnError("ready");
             let reader = Os.command("cat", [pipe]);
-            let step = Optional.withDefault(String.toInt(ms), 0);
+            let step = Option.withDefault(String.toInt(ms), 0);
             let _ = Os.run(reader, step);
             warn("a warning once the terminal has gone, é ☃");
             receive {

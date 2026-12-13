@@ -206,7 +206,7 @@ fn tree(entries : List(#(Int, Int, Width))) : Ranges = {
     }
 }
 
-fn widthOf(code : Int, ranges : Ranges) : Optional(Width) =
+fn widthOf(code : Int, ranges : Ranges) : Option(Width) =
     match ranges {
         Empty ->
             None

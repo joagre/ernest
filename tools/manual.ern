@@ -34,8 +34,8 @@ fn manual(toolchainPath : String,
         "cannot list \{pages}: \{errorText}"
     });
     let chapter <-
-        Either.fromOptional(toolchain(Markdown.parse(text)),
-                            "no section 11. Toolchain in \{toolchainPath}");
+        Either.fromOption(toolchain(Markdown.parse(text)),
+                          "no section 11. Toolchain in \{toolchainPath}");
     let parts = shellParts(Markdown.parse(Repository.contents("manual", shell)));
     let _ <- if List.isEmpty(parts) then Left("no part of §11.2 in \{shell}") else Right(Unit);
     let chapter = withParts(chapter, parts);
@@ -74,7 +74,7 @@ fn page(version : String) : Markdown.Manual =
                     title = "Ernest Manual")
 
 // The blocks of §11 after its heading, up to the next chapter's.
-fn toolchain(blocks : List(Markdown.Block)) : Optional(List(Markdown.Block)) = {
+fn toolchain(blocks : List(Markdown.Block)) : Option(List(Markdown.Block)) = {
     let chapter = Markdown.Heading(level = 2, text = [Markdown.Text("11. Toolchain")]);
     match List.splitWhile(blocks, fn(block) = block != chapter) {
         #(_, _ :: rest) -> {
@@ -111,7 +111,7 @@ fn withParts(chapter : List(Markdown.Block),
 // place of the one before it, the first at 0.
 fn keyed(groups : List(List(Markdown.Block))) : List(#(Int, List(Markdown.Block))) = {
     let #(_, placed) = List.mapFold(groups, 0, fn(last, group) = {
-        let key = Optional.withDefault(groupKey(group), last);
+        let key = Option.withDefault(groupKey(group), last);
         #(key, #(key, group))
     });
     placed
@@ -131,7 +131,7 @@ fn grouped(blocks : List(Markdown.Block)) : List(List(Markdown.Block)) = {
 // A group's place by its heading's number, `11.2.3` before `11.2.14` and
 // both before `11.3`, as one number of three places of a thousand each;
 // none for a group whose heading is no number's.
-fn groupKey(group : List(Markdown.Block)) : Optional(Int) = {
+fn groupKey(group : List(Markdown.Block)) : Option(Int) = {
     let first <- List.get(group, 0);
     let text <- match first {
         Markdown.Heading(=text) -> Some(Markdown.text(text))

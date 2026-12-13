@@ -22,6 +22,8 @@ A fill's namespace that names nothing is refused where every field is given besi
 
 `type`, `export`, `abstract` or `foreign` after an expression on the expression's line is refused, `fn g() : Int = 2 type U = B` with `` the name `type` cannot follow an expression ``, where it began the next declaration. On a line of its own, as `ern format` writes it, the declaration builds as before.
 
+`Optional` is `Option`, and `Either.toOptional` and `Either.fromOptional` are `Either.toOption` and `Either.fromOption`; `Some` and `None` stay. `Optional.map(o, f)` is refused, `no module Optional under the source root or on the load path`, with ``help: the nearest name is `Option` ``, and a type written `Optional(Int)` is refused as `unknown type Optional`.
+
 What changed:
 
 ### The language and the report
@@ -134,7 +136,8 @@ What changed:
 - `Test.reaches`, a wait until the statuses of processes pass a check, asked again only once the host stops running one of them, and `Test.ends`, a wait until a process has ended and each `Down` of its end has been placed, the caller `Calling` while either waits; `Test.until` gone: Appendix E.21, E.24, §12.9.
 - A socket that ends while the host holds its bytes sending them by at most two processes, which wait on the host: `close` answers as the host comes to hold none, where it answered at the socket's next look up to a second later, and over TLS the far end reads the record that ends the connection and the close straight after the last byte, where it read them at that look: Appendix E.18.
 - `Regex.replace(text, pattern, new)` writing `new` at every match as it stands, as `String.replace` writes its own, and the function of the match `Regex.replaceWith(text, pattern, f)`, where `replace` took the function: Appendix G.13.
-- `Optional.forEach(optional, f)` and `Either.forEach(either, f)`, `f` called for its effect on the value of a `Some` or a `Right`, and not at all for `None` or a `Left`: Appendix E.0, E.10, E.11.
+- `Option.forEach(option, f)` and `Either.forEach(either, f)`, `f` called for its effect on the value of a `Some` or a `Right`, and not at all for `None` or a `Left`: Appendix E.0, E.10, E.11.
+- `Optional` renamed `Option`, the name Standard ML, OCaml and Gleam give the type, its module `option.ern`, and `Either.toOptional` and `Either.fromOptional` renamed `Either.toOption` and `Either.fromOption`, each `since 0.14.0`: Appendix E.10, E.11.
 
 ### The guides
 

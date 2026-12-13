@@ -201,35 +201,35 @@ foreign fn system(name : Foreign.Term) : Address(Msg) =
 // ends before it answers, however it ends. The callee holds the time, by
 // the time in the request, since an answer it gives at its time must not
 // be lost to a caller that stopped waiting.
-foreign fn callLimited(address : Address(m), request : (Reply(a)) -> m) : Optional(a) =
+foreign fn callLimited(address : Address(m), request : (Reply(a)) -> m) : Option(a) =
     "ern_rt:call_limited/2"
 
 // Report Appendix E.18, E.21: the same for a request that takes no time,
 // whose wait `Process.status` reads as not limited.
-foreign fn callUnlimited(address : Address(m), request : (Reply(a)) -> m) : Optional(a) =
+foreign fn callUnlimited(address : Address(m), request : (Reply(a)) -> m) : Option(a) =
     "ern_rt:call_unlimited/2"
 
 // Report Appendix E.18, E.21, §6.9: the same limited call for a read and an
 // accept, whose callee, where a restart ends the wait, is told after the
 // request and before the new run begins, and drops the request as one
 // whose caller has ended.
-foreign fn takeLimited(address : Address(m), request : (Reply(a)) -> m) : Optional(a) =
+foreign fn takeLimited(address : Address(m), request : (Reply(a)) -> m) : Option(a) =
     "ern_rt:take_limited/2"
 
 // Report Appendix E.18, E.21, §6.9: the same for a request that takes no
 // time, whose wait `Process.status` reads as not limited.
-foreign fn takeUnlimited(address : Address(m), request : (Reply(a)) -> m) : Optional(a) =
+foreign fn takeUnlimited(address : Address(m), request : (Reply(a)) -> m) : Option(a) =
     "ern_rt:take_unlimited/2"
 
 // Report Appendix E.18: the answer of a socket or a listener, or
 // `Left(Closed)` where it had ended or ended before it answered.
-fn closed(called : Optional(Either(Io.Error, a))) : Either(Io.Error, a) =
-    Optional.withDefault(called, Left(Io.Closed))
+fn closed(called : Option(Either(Io.Error, a))) : Either(Io.Error, a) =
+    Option.withDefault(called, Left(Io.Closed))
 
 // Report Appendix E.18: the same for a wait of `ms` milliseconds, which
 // given 0 answers `Left(Timeout)` before any other answer, whatever the
 // state of its callee (E.0 shape rule 8).
-fn closedOrTimedOut(called : Optional(Either(Io.Error, a)), ms : Int) : Either(Io.Error, a) =
+fn closedOrTimedOut(called : Option(Either(Io.Error, a)), ms : Int) : Either(Io.Error, a) =
     match called {
         None when ms <= 0 -> Left(Io.Timeout)
       | _ -> closed(called)
@@ -804,7 +804,7 @@ export fn local(socket : Address(SocketMsg)) : Either(Io.Error, Endpoint) =
 ///
 /// ```ernest
 /// #(Tcp.ipAddress("192.0.2.1"),
-///   Optional.map(Tcp.ipAddress("2001:DB8::1"), fn(bytes) = Bytes.slice(bytes, 0, 8)),
+///   Option.map(Tcp.ipAddress("2001:DB8::1"), fn(bytes) = Bytes.slice(bytes, 0, 8)),
 ///   Tcp.ipAddress("localhost"))
 /// // => #(Some(<<192, 0, 2, 1>>), Some(<<32, 1, 13, 184, 0, 0, 0, 0>>), None)
 /// ```
@@ -818,7 +818,7 @@ export fn local(socket : Address(SocketMsg)) : Either(Io.Error, Endpoint) =
 /// ```
 ///
 /// since 0.11.0
-export fn ipAddress(text : String) : Optional(Bytes) =
+export fn ipAddress(text : String) : Option(Bytes) =
     if List.any(String.toList(text), fn(char) = List.contains(['%', '+', '-'], char))
         || hasLeadingZero(text) then
         None
@@ -844,5 +844,5 @@ fn hasLeadingZero(text : String) : Bool = {
 // The host's reading of an address, which takes a zone after `%` and a sign
 // before an IPv4 address's number, and whose documentation leaves unstated
 // whether it takes a leading zero.
-foreign fn strictAddress(text : String) : Optional(Bytes) =
+foreign fn strictAddress(text : String) : Option(Bytes) =
     "ern_tcp:strict_address/1"

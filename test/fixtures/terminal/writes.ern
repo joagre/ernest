@@ -12,7 +12,7 @@ export fn main() : Unit =
         [pipe, ms] -> {
             Io.println("ready");
             let reader = Os.command("cat", [pipe]);
-            let _ = Os.run(reader, Optional.withDefault(String.toInt(ms), 0));
+            let _ = Os.run(reader, Option.withDefault(String.toInt(ms), 0));
             Io.println("written")
         }
       | _ ->

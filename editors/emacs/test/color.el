@@ -33,7 +33,7 @@ export fn Int.<>(a : Int, b : Int) : Int = a
 /* a note */ /// after a note, a doc comment as the lexer reads it
 type Task = Task(needs : List(String), alias : String, done : Bool) derives compare
 export abstract type Name = Name(String) derives equality
-fn largest(list : List(a)) : Optional(a) needs a.compare = List.last(list)
+fn largest(list : List(a)) : Option(a) needs a.compare = List.last(list)
 export type Quiet
 export type alias Pair(a) = #(a, a)
 export foreign type Pid

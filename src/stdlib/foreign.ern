@@ -28,7 +28,7 @@
 /// ```ernest
 /// {
 ///     let terms = Foreign.toList(Foreign.term([1, 2]));
-///     Optional.map(terms, fn(list) = List.filterMap(list, Foreign.toInt))
+///     Option.map(terms, fn(list) = List.filterMap(list, Foreign.toInt))
 /// }
 /// // => Some([1, 2])
 /// ```
@@ -66,7 +66,7 @@ export foreign fn term(value : a) : Term =
     "ern_foreign:term/1"
 
 /// The `Int` it is, or `None`.
-export foreign fn toInt(value : Term) : Optional(Int) =
+export foreign fn toInt(value : Term) : Option(Int) =
     "ern_foreign:to_int/1"
 
 /// The `Float` it is, or `None`.
@@ -77,7 +77,7 @@ export foreign fn toInt(value : Term) : Optional(Int) =
 /// Foreign.toFloat(Foreign.term(1.5))
 /// // => Some(1.5)
 /// ```
-export foreign fn toFloat(value : Term) : Optional(Float) =
+export foreign fn toFloat(value : Term) : Option(Float) =
     "ern_foreign:to_float/1"
 
 /// The `String` it is, or `None`; a binary that is not UTF-8 is `None`.
@@ -88,7 +88,7 @@ export foreign fn toFloat(value : Term) : Optional(Float) =
 /// Foreign.toString(Foreign.term("hi"))
 /// // => Some("hi")
 /// ```
-export foreign fn toString(value : Term) : Optional(String) =
+export foreign fn toString(value : Term) : Option(String) =
     "ern_foreign:to_string/1"
 
 /// The `Bytes` it is, or `None`: any binary, UTF-8 or not, a `String` among
@@ -102,7 +102,7 @@ export foreign fn toString(value : Term) : Optional(String) =
 /// ```
 ///
 /// since 0.2.0
-export foreign fn toBytes(value : Term) : Optional(Bytes) =
+export foreign fn toBytes(value : Term) : Option(Bytes) =
     "ern_foreign:to_bytes/1"
 
 /// The `Bool` it is, or `None`.
@@ -113,11 +113,11 @@ export foreign fn toBytes(value : Term) : Optional(Bytes) =
 /// #(Foreign.toBool(Foreign.term(true)), Foreign.toBool(Foreign.atom("ready")))
 /// // => #(Some(true), None)
 /// ```
-export foreign fn toBool(value : Term) : Optional(Bool) =
+export foreign fn toBool(value : Term) : Option(Bool) =
     "ern_foreign:to_bool/1"
 
 /// The list it is, its elements still terms, or `None`.
-export foreign fn toList(value : Term) : Optional(List(Term)) =
+export foreign fn toList(value : Term) : Option(List(Term)) =
     "ern_foreign:to_list/1"
 
 /// The Erlang atom spelled by `text`. An atom is never freed while the node

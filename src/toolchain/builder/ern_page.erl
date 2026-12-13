@@ -291,7 +291,7 @@ session_declaration(Beam, Name, Signature) ->
 lines(Signature) -> [unicode:characters_to_binary(Line) || Line <- Signature].
 
 %% Report §9, §11.2: one prelude name's documentation, `send`,
-%% `Address.call`, or `Optional`, as `:doc` prints it.
+%% `Address.call`, or `Option`, as `:doc` prints it.
 -spec prelude_declaration(binary()) -> {ok, unicode:chardata()} | none.
 prelude_declaration(Name) ->
     {docs_v1, _, ernest, _, _, _, Entries} = ern_prelude:docs(),

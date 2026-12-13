@@ -108,7 +108,7 @@ export fn isEmpty(Map(pairs) as map : Map(k, v)) : Bool =
 /// // => #(true, false)
 /// ```
 export fn contains(map : Map(k, v), key : k) : Bool needs k.compare =
-    Optional.isSome(get(map, key))
+    Option.isSome(get(map, key))
 
 /// The value at the key that the `compare` of the key type calls `Equal` to
 /// `key`, or `None`.
@@ -119,10 +119,10 @@ export fn contains(map : Map(k, v), key : k) : Bool needs k.compare =
 /// OrderedMap.get(OrderedMap.fromList([#("a", 1)]), "a")
 /// // => Some(1)
 /// ```
-export fn get(Map(pairs) as map : Map(k, v), key : k) : Optional(v) needs k.compare =
+export fn get(Map(pairs) as map : Map(k, v), key : k) : Option(v) needs k.compare =
     found(pairs, key)
 
-fn found(pairs : List(#(k, v)), key : k) : Optional(v) needs k.compare =
+fn found(pairs : List(#(k, v)), key : k) : Option(v) needs k.compare =
     match pairs {
         [] ->
             None
@@ -176,13 +176,13 @@ export fn remove(Map(pairs) as map : Map(k, v), key : k) : Map(k, v) needs k.com
 /// ### Examples
 ///
 /// ```ernest
-/// OrderedMap.get(OrderedMap.update(OrderedMap.empty, "n", fn(o) = Optional.withDefault(o, 0) + 1),
+/// OrderedMap.get(OrderedMap.update(OrderedMap.empty, "n", fn(o) = Option.withDefault(o, 0) + 1),
 ///                "n")
 /// // => Some(1)
 /// ```
 export fn update(map : Map(k, v),
                  key : k,
-                 f : (Optional(v)) -> v receiving e) : Map(k, v) receiving e needs k.compare =
+                 f : (Option(v)) -> v receiving e) : Map(k, v) receiving e needs k.compare =
     put(map, key, f(get(map, key)))
 
 /// The map with each value replaced by what `f` answers. `f` is given each key
@@ -221,7 +221,7 @@ export fn filter(Map(pairs) as map : Map(k, v),
 /// // => [#(1, 1)]
 /// ```
 export fn filterMap(Map(pairs) as map : Map(k, v),
-                    f : (k, v) -> Optional(w) receiving e) : Map(k, w) receiving e =
+                    f : (k, v) -> Option(w) receiving e) : Map(k, w) receiving e =
     Map(List.filterMap(pairs, fn(#(key, value)) = match f(key, value) {
         Some(result) -> Some(#(key, result))
       | None -> None
@@ -282,7 +282,7 @@ export fn all(Map(pairs) as map : Map(k, v), test : (k, v) -> Bool receiving e) 
 /// // => Some(#(2, "b"))
 /// ```
 export fn find(Map(pairs) as map : Map(k, v),
-               test : (k, v) -> Bool receiving e) : Optional(#(k, v)) receiving e =
+               test : (k, v) -> Bool receiving e) : Option(#(k, v)) receiving e =
     List.find(pairs, fn(#(key, value)) = test(key, value))
 
 /// The entries of both maps. Where both have a key, the value of `other` is
@@ -347,7 +347,7 @@ export fn toList(Map(pairs) as map : Map(k, v)) : List(#(k, v)) =
 /// ```
 ///
 /// since 0.11.0
-export fn minimum(Map(pairs) as map : Map(k, v)) : Optional(#(k, v)) =
+export fn minimum(Map(pairs) as map : Map(k, v)) : Option(#(k, v)) =
     List.get(pairs, 0)
 
 /// The entry of the greatest key, the last in order, or `None` for the map
@@ -355,7 +355,7 @@ export fn minimum(Map(pairs) as map : Map(k, v)) : Optional(#(k, v)) =
 /// time linear in the size.
 ///
 /// since 0.11.0
-export fn maximum(Map(pairs) as map : Map(k, v)) : Optional(#(k, v)) =
+export fn maximum(Map(pairs) as map : Map(k, v)) : Option(#(k, v)) =
     List.last(pairs)
 
 /// The keys, in order.

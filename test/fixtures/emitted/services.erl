@@ -162,11 +162,11 @@
 '$16'(Line_40) ->
     case ern@string:'$23'(Line_40) of
         [<<"add">>, Key_41, Count_42] ->
-            ern@optional:'$5'('$17'(Count_42),
-                              fun (N_43) -> {'Add', Key_41, N_43} end);
+            ern@option:'$5'('$17'(Count_42),
+                            fun (N_43) -> {'Add', Key_41, N_43} end);
         [<<"take">>, Key_44, Count_45] ->
-            ern@optional:'$5'('$17'(Count_45),
-                              fun (N_46) -> {'Take', Key_44, N_46} end);
+            ern@option:'$5'('$17'(Count_45),
+                            fun (N_46) -> {'Take', Key_44, N_46} end);
         [<<"count">>, Key_47] -> {'Some', {'Count', Key_47}};
         [<<"audit">>] -> {'Some', 'Audit'};
         _ -> 'None'
@@ -192,17 +192,16 @@
 
 %% Services.inStock
 '$18'(Stock_52, Key_53) ->
-    ern@optional:'$4'(try ern_map:get(Stock_52, Key_53)
-                      catch
-                          Class_54:Error_55:Trace_56 ->
-                              ern_boundary:shim_raised(ern_map,
-                                                       get,
-                                                       2,
-                                                       Class_54,
-                                                       Error_55,
-                                                       Trace_56)
-                      end,
-                      0).
+    ern@option:'$4'(try ern_map:get(Stock_52, Key_53) catch
+                        Class_54:Error_55:Trace_56 ->
+                            ern_boundary:shim_raised(ern_map,
+                                                     get,
+                                                     2,
+                                                     Class_54,
+                                                     Error_55,
+                                                     Trace_56)
+                    end,
+                    0).
 
 %% Services.audited
 '$19'(Entries_57) ->

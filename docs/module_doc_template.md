@@ -129,7 +129,7 @@ The stack with the shape on top.
 ## Template.pop
 
 ```ernest
-Template.pop(stack : Stack) : Optional(#(Shape, Stack))
+Template.pop(stack : Stack) : Option(#(Shape, Stack))
 ```
 
 *Since 0.2.0.*
@@ -141,7 +141,7 @@ is left as it was.
 ### Examples
 
 ```ernest
-Optional.isNone(Template.pop(Template.emptyStack))
+Option.isNone(Template.pop(Template.emptyStack))
 // => true
 ```
 

@@ -4,7 +4,7 @@
 
 export type Msg(a) = Put(a) | Take(Reply(a))
 
-export fn serve(held : Optional(a)) : Unit receiving Msg(a) =
+export fn serve(held : Option(a)) : Unit receiving Msg(a) =
     match held {
         None ->
             receive {

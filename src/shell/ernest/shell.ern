@@ -29,8 +29,8 @@ type Outcome =
     Ok(bound : Bound, serial : Int, value : Value)
   | Faulted(cause : String,
             trace : String,
-            callee : Optional(Process.Callee),
-            peer : Optional(String),
+            callee : Option(Process.Callee),
+            peer : Option(String),
             serial : Int)
 
 // In a plain shell its local half sends `Begun` with what it read; the
@@ -56,7 +56,7 @@ export abstract type ShellMsg =
   | ReaderDied(Down)
   | ScreenDied(Down)
   | Begun(Desk)
-  | Line(Optional(String))
+  | Line(Option(String))
   | LocalEnded(Down)
 
 // What the session carries between inputs: the front end's session, the
@@ -72,11 +72,11 @@ type State =
           settings : Settings,
           color : Markdown.Output,
           faults : List(Process.FaultReport),
-          startupLine : Optional(#(String, Int)),
+          startupLine : Option(#(String, Int)),
           entered : Int,
           serial : Int,
           local : Address(LocalMsg),
-          lines : Address(Optional(String)),
+          lines : Address(Option(String)),
           attached : Bool)
 
 // Where an input came from, which its diagnostics and its spawn sites name:
@@ -120,7 +120,7 @@ type ScreenMsg =
   | Resized(Terminal.Size)
   | Clear
   | SetRows(Int)
-  | Redirect(Optional(Path))
+  | Redirect(Option(Path))
   | Locate(Reply(String))
   | Columns(Reply(Int))
   | Flush(Reply(Unit))
@@ -139,7 +139,7 @@ type ReaderMsg = Key(Terminal.Event) | Prompted(Reply(Unit))
 // documentation is rendered to the width of (report §11.2).
 type Reading =
     Reading(editing : Editor.Editing,
-            historyFile : Optional(String),
+            historyFile : Option(String),
             hinted : Bool,
             last : LastKey,
             color : Markdown.Output,
@@ -163,10 +163,10 @@ type LastKey = Ordinary | Tabbed | Documented
 // names.
 type Desk =
     Desk(local : Address(LocalMsg),
-         size : Optional(Terminal.Size),
+         size : Option(Terminal.Size),
          color : Markdown.Output,
          earlier : List(String),
-         historyFile : Optional(String),
+         historyFile : Option(String),
          notes : List(String),
          startup : List(StartupInput),
          sourceRoot : Path,
@@ -182,7 +182,7 @@ type StartupInput = StartupInput(file : String, line : Int, input : String)
 // sessions before this one, the history file's name where it takes what
 // is typed, and the lines to say of a history it does not keep.
 type HistoryRead =
-    HistoryRead(earlier : List(String), historyFile : Optional(String), notes : List(String))
+    HistoryRead(earlier : List(String), historyFile : Option(String), notes : List(String))
 
 // A request's reply: the error, or what it asked for.
 type alias IoReply(a) = Reply(Either(Io.Error, a))
@@ -207,7 +207,7 @@ type alias IoReply(a) = Reply(Either(Io.Error, a))
 /// What the local half is told, on the shell's own node (report §11.2).
 export abstract type LocalMsg =
     Attached(session : Process,
-             keys : Optional(Address(Terminal.Event)),
+             keys : Option(Address(Terminal.Event)),
              screen : Process,
              reply : Reply(Unit))
   | Write(text : String, ending : String)
@@ -215,7 +215,7 @@ export abstract type LocalMsg =
   | Remember(input : String, reply : IoReply(Unit))
   | Output(path : Path, reply : IoReply(Unit))
   | Append(path : Path, bytes : Bytes, reply : IoReply(Unit))
-  | ReadLine(lines : Address(Optional(String)))
+  | ReadLine(lines : Address(Option(String)))
   | Read(path : Path, reply : IoReply(Bytes))
   | Stat(path : Path, reply : IoReply(Fs.Entry))
   | ListEntries(path : Path, reply : IoReply(List(Fs.Entry)))
@@ -226,7 +226,7 @@ export abstract type LocalMsg =
 
 // What the reader of lines is told by its local half: read the next line,
 // which goes to the address given (report §11.2).
-type LinesMsg = NextLine(lines : Address(Optional(String)))
+type LinesMsg = NextLine(lines : Address(Option(String)))
 
 // Where the local half starts its session: beside it, the session having
 // spawned it, in a plain shell, or on the listed peer it attaches to
@@ -241,13 +241,13 @@ type Attachment = Beside(Address(ShellMsg)) | Attaching(String)
 // source root, the startup files it ran, and the path `:output` took, none
 // before one does (report §11.2).
 type Serving =
-    Serving(keys : Optional(Address(Terminal.Event)),
-            lines : Optional(Address(LinesMsg)),
-            peer : Optional(String),
+    Serving(keys : Option(Address(Terminal.Event)),
+            lines : Option(Address(LinesMsg)),
+            peer : Option(String),
             ending : String,
             sourceRoot : Path,
             startup : List(Path),
-            output : Optional(Path))
+            output : Option(Path))
 
 // Report §11.2: a value is printed to a depth and a length, and 0 is
 // neither. The defaults print what a prompt is used for whole and stop a
@@ -274,7 +274,7 @@ export fn main() : Unit receiving ShellMsg = {
 /// name`: on the shell's own node, its local half, which spawns the session
 /// on the peer and serves it until it ends (report §11.2).
 export fn attach() : Unit receiving LocalMsg =
-    Optional.forEach(attachTo(), fn(name) = localHalf(Attaching(name)))
+    Option.forEach(attachTo(), fn(name) = localHalf(Attaching(name)))
 
 // What the root of an attached session's chain is told: the session's end
 // (report §11.2).
@@ -321,7 +321,7 @@ fn session(desk : Desk) : Unit receiving ShellMsg = {
     // screen's end is the session's
     let screenProcess = Process.fromAddress(screen);
     monitor(screenProcess, ScreenDied);
-    let reader = Optional.map(size, fn(given) = startReader(shell, screen, desk, given));
+    let reader = Option.map(size, fn(given) = startReader(shell, screen, desk, given));
     // report §11.2: the session, the screen and the reader are the shell's
     // own, whose faults are not news, and which `Process.live()` leaves out
     // (Appendix E.21), and so is a plain shell's local half, beside them; an
@@ -356,7 +356,7 @@ fn session(desk : Desk) : Unit receiving ShellMsg = {
         Address.call(local,
                      fn(reply) =
                          Attached(session = Process.fromAddress(shell),
-                                  keys = Optional.map(reader, fn(given) = adapted(given, Key)),
+                                  keys = Option.map(reader, fn(given) = adapted(given, Key)),
                                   screen = screenProcess,
                                   =reply),
                      screenMs);
@@ -475,7 +475,7 @@ fn endWithLocal(state : State, down : Down) : Unit =
 
 // Report §11.2: the shell colors what it says at a terminal, where the
 // environment's `NO_COLOR` is unset or empty, as that convention asks.
-let colorAllowed = Optional.withDefault(Os.getEnv("NO_COLOR"), "") == ""
+let colorAllowed = Option.withDefault(Os.getEnv("NO_COLOR"), "") == ""
 
 // Report §11.2: the inputs of the sessions before this one, the history
 // file's name where it takes what is typed, and what to say of it: a
@@ -562,7 +562,7 @@ type StartupKind = Own | Configured
 // configuration directory's. Whether each is there, and what it holds,
 // readStartup reads.
 fn startupFiles() : List(StartupFile) =
-    match #(Optional.map(History.startup, Refusal.fromWorkingDirectory), configStartup()) {
+    match #(Option.map(History.startup, Refusal.fromWorkingDirectory), configStartup()) {
         #(Some(own), Some(configured)) ->
             if isSameFile(own, configured) then
                 [StartupFile(path = own, kind = Configured)]
@@ -839,8 +839,8 @@ fn killedLine(input : Process) : String =
             "Killed"
       | #(frame, callee) ->
             "Killed, waiting"
-                <> clause(" in ", Optional.map(frame, escaped))
-                <> clause(" on ", Optional.map(callee, escaped))
+                <> clause(" in ", Option.map(frame, escaped))
+                <> clause(" on ", Option.map(callee, escaped))
     }
 
 // Report §11.2: an input that faulted, or that a full table of processes
@@ -907,7 +907,7 @@ fn endedLines(binder : Process, names : List(String)) : List(String) = {
     let ended = " ended with " <> String.join(names, ", ");
     List.filterMap(Process.owned(binder),
                    fn(process) =
-                       Optional.map(Process.status(process), fn(status) = status.site <> ended))
+                       Option.map(Process.status(process), fn(status) = status.site <> ended))
         <> List.repeat("Ets.new\{ended}", Ets.ownedCount(binder))
 }
 
@@ -1076,11 +1076,11 @@ fn reportLine(report : Process.FaultReport) : String = {
 // carried the cause from its callee or the cause says how the callee ended
 // (Appendix E.21), and the peer where a compute, or a call of a callee on
 // the peer, carried it from the peer.
-fn causeLine(cause : String, callee : Optional(Process.Callee), peer : Optional(String)) : String =
+fn causeLine(cause : String, callee : Option(Process.Callee), peer : Option(String)) : String =
     escaped(cause) <> calleeClause(callee) <> clause(", on the peer ", peer)
 
 // The callee's part of a fault's line, as `ern run`'s line writes it.
-fn calleeClause(callee : Optional(Process.Callee)) : String =
+fn calleeClause(callee : Option(Process.Callee)) : String =
     match callee {
         Some(Process.Faulted(=site)) -> ", the fault of the callee " <> escaped(site)
       | Some(Process.Ended(=site)) -> ", the callee " <> escaped(site)
@@ -1089,7 +1089,7 @@ fn calleeClause(callee : Optional(Process.Callee)) : String =
 
 // A clause of a fault's line, its words and what it names, or nothing
 // where it names nothing.
-fn clause(words : String, name : Optional(String)) : String =
+fn clause(words : String, name : Option(String)) : String =
     match name {
         Some(named) -> words <> named
       | None -> ""
@@ -1332,7 +1332,7 @@ fn rendered(text : String, width : Int, color : Markdown.Output) : List(String) 
 // Report §11.2: the terminal's columns, as the screen holds them, or 80
 // where there is no terminal.
 fn columnsOf(screen : Address(ScreenMsg)) : Int =
-    Optional.withDefault(Address.call(screen, Columns, screenMs), 80)
+    Option.withDefault(Address.call(screen, Columns, screenMs), 80)
 
 // Report §11.2: the live processes by spawn site, each with its activity and
 // memory beside its site, as `Process.status` answers them, and the cycles of
@@ -1344,16 +1344,16 @@ fn sessionProcesses() : List(String) = {
     let listed =
         List.filterMap(Process.live(),
                        fn(process) =
-                           Optional.map(Process.status(process), fn(status) = #(process, status)));
+                           Option.map(Process.status(process), fn(status) = #(process, status)));
     Listing.lines(listed, calleeName, began, Clock.monotonic())
 }
 
 // Report §11.2: a callee as `:processes` names it, by its spawn site, or by
 // the peer it is on where it has no status here.
-fn calleeName(callee : Process) : Optional(String) =
+fn calleeName(callee : Process) : Option(String) =
     match Process.status(callee) {
         Some(status) -> Some(status.site)
-      | None -> Optional.map(Process.peer(callee), fn(peer) = "a process of the peer \{peer}")
+      | None -> Option.map(Process.peer(callee), fn(peer) = "a process of the peer \{peer}")
     }
 
 // Report §11.2: the depth and the length a value is printed to, the rows
@@ -1446,7 +1446,7 @@ fn locate(screen : Address(ScreenMsg)) : Either(String, String) =
 // bytes of a character the last write of a program's cut, which wait for
 // the next, one cut to a screen whichever stream wrote, and go with the
 // screen (report §11.2).
-type Showing = Showing(destination : Optional(Path), local : Address(LocalMsg), cut : Bytes)
+type Showing = Showing(destination : Option(Path), local : Address(LocalMsg), cut : Bytes)
 
 // The screen process holds the region of `Ernest.Shell.Region` and writes what
 // it answers; the region itself is pure and draws nothing.
@@ -1623,7 +1623,7 @@ fn appendOutput(local : Address(LocalMsg),
 // Report §11.2: where what programs write goes, as `:output` says it: the
 // path `:output` named, or the screen's own place for it, `screenPlace`,
 // the live region at a terminal and standard output in line mode.
-fn place(destination : Optional(Path), screenPlace : String) : String =
+fn place(destination : Option(Path), screenPlace : String) : String =
     match destination {
         Some(path) -> Refusal.pathText(path)
       | None -> screenPlace
@@ -1872,7 +1872,7 @@ fn rowBefore(input : String, cursor : Int) : String = {
 fn remember(screen : Address(ScreenMsg),
             local : Address(LocalMsg),
             editing : Editor.Editing,
-            historyFile : Optional(String)) : Optional(String) =
+            historyFile : Option(String)) : Option(String) =
     match historyFile {
         Some(file) when Editor.keeps(editing) ->
             match askLocal(local, fn(reply) = Remember(input = Editor.text(editing), =reply)) {
@@ -1988,7 +1988,7 @@ fn documenting(shell : Address(ShellMsg),
 // first sentence of its first paragraph past its `Since` line (report
 // §11.4), and the version, the name bold.
 fn brief(text : String,
-         version : Optional(String),
+         version : Option(String),
          width : Int,
          color : Markdown.Output) : List(String) = {
     let blocks = Markdown.parse(text);
@@ -2082,7 +2082,7 @@ fn leftLines(state : State, screen : Address(ScreenMsg)) : Unit receiving ShellM
 // its local half's end as the end of its input. Report §11.8: the screen's
 // end faults the session while it waits, as at a terminal, since a line
 // that never comes would keep it waiting with nothing to show itself on.
-fn nextLine(state : State) : Optional(String) receiving ShellMsg = {
+fn nextLine(state : State) : Option(String) receiving ShellMsg = {
     send(state.local, ReadLine(lines = state.lines));
     receive {
         Line(line) ->
@@ -2157,7 +2157,7 @@ fn localHalf(attachment : Attachment) : Unit receiving LocalMsg = {
             Some(reader)
         }
     };
-    let color = if Optional.isSome(size) && colorAllowed then Markdown.Styled else Markdown.Plain;
+    let color = if Option.isSome(size) && colorAllowed then Markdown.Styled else Markdown.Plain;
     // report §11.2: its user's directory made its owner's alone as the
     // shell starts, before a file of it is read, in line mode too, where
     // the history is not read
@@ -2219,7 +2219,7 @@ fn isAttaching(attachment : Attachment) : Bool =
 // the interrupt reaches it as a key, and a granted subscription means the
 // terminal no longer echoes, so nothing typed at an earlier prompt is read
 // as a line.
-fn holdKeys() : Optional(Terminal.Size) receiving LocalMsg =
+fn holdKeys() : Option(Terminal.Size) receiving LocalMsg =
     match Terminal.size() {
         Left(_) ->
             None
@@ -2277,7 +2277,7 @@ fn nodeRefusal(name : String, words : String) : String = {
 // waiting meanwhile; an attached shell, `deadline` the moment its wait
 // ends, waits for it twice as long as a dial is waited for, from the
 // attach's start, and refuses the attach where it does not come.
-fn attaching(serving : Serving, deadline : Optional(Int)) : Unit receiving LocalMsg =
+fn attaching(serving : Serving, deadline : Option(Int)) : Unit receiving LocalMsg =
     match #(serving.peer, deadline) {
         #(Some(name), Some(ending)) ->
             receive {
@@ -2302,11 +2302,11 @@ fn attaching(serving : Serving, deadline : Optional(Int)) : Unit receiving Local
 // its session monitor each other.
 fn joinSession(serving : Serving,
                session : Process,
-               keys : Optional(Address(Terminal.Event)),
+               keys : Option(Address(Terminal.Event)),
                screen : Process,
                reply : Reply(Unit)) : Serving receiving LocalMsg = {
     setNodeScreen(Some(screen));
-    if Optional.isSome(serving.peer) then monitor(session, SessionEnded) else Unit;
+    if Option.isSome(serving.peer) then monitor(session, SessionEnded) else Unit;
     answer(reply, Unit);
     Serving(..serving, =keys)
 }
@@ -2316,7 +2316,7 @@ fn joinSession(serving : Serving,
 fn served(serving : Serving) : Unit receiving LocalMsg =
     receive {
         Pressed(event) -> {
-            Optional.forEach(serving.keys, fn(keys) = send(keys, event));
+            Option.forEach(serving.keys, fn(keys) = send(keys, event));
             served(serving)
         }
       | Write(=text, =ending) -> {
@@ -2351,7 +2351,7 @@ fn served(serving : Serving) : Unit receiving LocalMsg =
             served(serving)
         }
       | ReadLine(=lines) -> {
-            Optional.forEach(serving.lines, fn(reader) = send(reader, NextLine(=lines)));
+            Option.forEach(serving.lines, fn(reader) = send(reader, NextLine(=lines)));
             served(serving)
         }
       | Read(=path, =reply) -> {
@@ -2400,7 +2400,7 @@ fn isRead(serving : Serving, path : Path) : Bool =
 // `Path.from`, which refuses a step out of it, `..` or `.`.
 fn isUnder(root : Path, path : Path) : Bool = {
     let placed = Os.workingDirectory <> path;
-    Path.split(placed) == Path.split(root) || Optional.isSome(Path.from(placed, root))
+    Path.split(placed) == Path.split(root) || Option.isSome(Path.from(placed, root))
 }
 
 // Report §11.2, §11.8: an attached session's end, and the shell's with it:
@@ -2478,7 +2478,7 @@ fn nextRead() : Unit receiving LinesMsg =
 // node, as the host's file function answers there, or `Timeout` where no
 // answer comes.
 fn askLocal(local : Address(LocalMsg), request : (IoReply(a)) -> LocalMsg) : Either(Io.Error, a) =
-    Optional.withDefault(Address.call(local, request, localMs()), Left(Io.Timeout))
+    Option.withDefault(Address.call(local, request, localMs()), Left(Io.Timeout))
 
 // How long to wait for the local half to answer for a file: as long as it
 // waits for its file system, and a dial beside it, the carrier's longest
@@ -2545,7 +2545,7 @@ foreign fn givenSourceRoot() : String =
 
 // The host's alone: the listed peer `--attach` names, which the runner was
 // given, or none.
-foreign fn attachTo() : Optional(String) =
+foreign fn attachTo() : Option(String) =
     "ern_shell:attach_to/0"
 
 // Report §11.2, §11.8: the line an attached shell's end says on the job's
@@ -2589,19 +2589,19 @@ foreign fn needsMore(input : String) : Bool =
 // Report §11.2: where the bracket that ends the text was opened, in
 // graphemes, as the compiler's lexer reads the text, which alone knows
 // where a string or a comment stands.
-foreign fn opening(before : String) : Optional(Int) =
+foreign fn opening(before : String) : Option(Int) =
     "ern_shell:opening/1"
 
 // Report §11.2: the page for a name, which `Shift-Tab` shows a first
 // sentence of and then the whole of, as `:doc` shows it, and the version
 // the name appeared in.
-foreign fn documentation(name : String) : Optional(#(String, Optional(String))) =
+foreign fn documentation(name : String) : Option(#(String, Option(String))) =
     "ern_shell:documentation/1"
 
 // Report §11.2: the signature of the call the input stops inside, with the
 // parameter at the cursor marked, which `Shift-Tab` shows where no name
 // before the cursor is documented.
-foreign fn signature(before : String) : Optional(#(String, String, String)) =
+foreign fn signature(before : String) : Option(#(String, String, String)) =
     "ern_shell:signature/1"
 
 // Report §11.2: an input checked against the session; a diagnostic names
@@ -2621,7 +2621,7 @@ foreign fn checkType(session : Session,
 
 // The host's alone: the startup file of the configuration directory
 // `--config-dir` names, which the runner was given, or none.
-foreign fn configStartup() : Optional(String) =
+foreign fn configStartup() : Option(String) =
     "ern_shell:config_startup/0"
 
 // The host's alone: whether two paths name one file, by its device and its
@@ -2633,7 +2633,7 @@ foreign fn isSameFile(first : String, second : String) : Bool =
 // single quotes where a shell would read it otherwise (report §11.7), or
 // none where it holds a character the job escapes, as every job writes
 // one, so that the rule has one owner.
-foreign fn commandWord(path : String) : Optional(String) =
+foreign fn commandWord(path : String) : Option(String) =
     "ern_shell:command_word/1"
 
 foreign fn typeText(checked : Checked) : String =
@@ -2643,7 +2643,7 @@ foreign fn typeText(checked : Checked) : String =
 // declaration writes it, its requirement among it, and the lines after it
 // that say a primitive is one (§3.11); none for any other input, which is
 // checked.
-foreign fn declaredType(session : Session, input : String) : Optional(#(String, List(String))) =
+foreign fn declaredType(session : Session, input : String) : Option(#(String, List(String))) =
     "ern_shell:declared_type/2"
 
 // Report §11.2: a value of type `Unit` prints nothing.
@@ -2656,7 +2656,7 @@ foreign fn isExpression(checked : Checked) : Bool =
 // Report §11.2, §5.5: what the input declared, or none where its value is
 // shown instead: an expression's, and a `let` with `<-` whose value is a
 // `Left` or a `None`, which binds nothing.
-foreign fn declared(checked : Checked, value : Value) : Optional(List(String)) =
+foreign fn declared(checked : Checked, value : Value) : Option(List(String)) =
     "ern_shell:declared/2"
 
 // Report §11.2: the value is printed, and `it` is left as it was when
@@ -2692,7 +2692,7 @@ foreign fn letGo() : Unit =
 // callee's spawn site, as a deadlock's line writes them: none for a process
 // that does not wait, and no callee for one that waits in a `receive` or on
 // a callee with no site, a system process or a peer's.
-foreign fn waiting(process : Process) : #(Optional(String), Optional(String)) =
+foreign fn waiting(process : Process) : #(Option(String), Option(String)) =
     "ern_shell:waiting/1"
 
 // Report §11.2, §7.4: the input started in a process of its own, or the
@@ -2730,7 +2730,7 @@ foreign fn write(text : String) : Unit =
 // Report §11.2, §12.1: the screen what the shell's own node writes goes
 // to, its session's, or none once the session has ended, from when it goes
 // to the node's own standard output and standard error.
-foreign fn setNodeScreen(screen : Optional(Process)) : Unit =
+foreign fn setNodeScreen(screen : Option(Process)) : Unit =
     "ern_shell:node_screen/1"
 
 // Report §8.7: the milliseconds after which the carrier gives up a dial

@@ -1,7 +1,7 @@
 1 + 2
 "hi" <> "!"
 List.map([1, 2, 3], fn(n) = n * n)
-Optional.withDefault(Some(7), 0)
+Option.withDefault(Some(7), 0)
 1 + "a"
 1 / 0
 Io.println("side effect")
@@ -46,7 +46,7 @@ type Pair = P(Int, Int)
 :forget x
 x
 :forget nosuchname
-:browse Optional
+:browse Option
 :doc String.trim
 :zz
 :help	me

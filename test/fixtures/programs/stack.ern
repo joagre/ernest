@@ -25,7 +25,7 @@ export let empty : Stack(a) = Stack([])
 export fn push(Stack(items) : Stack(a), item : a) : Stack(a) =
     Stack(item :: items)
 
-export fn pop(Stack(items) : Stack(a)) : Optional(#(a, Stack(a))) =
+export fn pop(Stack(items) : Stack(a)) : Option(#(a, Stack(a))) =
     match items {
         [] -> None
       | item :: rest -> Some(#(item, Stack(rest)))

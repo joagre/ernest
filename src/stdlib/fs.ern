@@ -173,7 +173,7 @@ type Msg =
   | Copy(source : Path, destination : Path, reply : IoReply(Unit))
   | MakeSymlink(path : Path, target : Path, reply : IoReply(Unit))
   | MakeHardLink(path : Path, target : Path, reply : IoReply(Unit))
-  | ReadLink(path : Path, reply : IoReply(Optional(Path)))
+  | ReadLink(path : Path, reply : IoReply(Option(Path)))
   | MakeFile(path : Path, bytes : Bytes, reply : IoReply(Unit))
   | MakeTempDir(parent : Path, reply : IoReply(Path))
   | SetModified(path : Path, modified : Int, reply : IoReply(Unit))
@@ -218,9 +218,9 @@ export fn open(path : Path, ms : Int) : Either(Io.Error, Address(FileMsg)) = {
     let owner = Process.current();
     timed(ms,
           fn() =
-              Optional.withDefault(callLimited(reference,
-                                               fn(reply) = Open(=path, =ms, =owner, =reply)),
-                                   Left(Io.Timeout)))
+              Option.withDefault(callLimited(reference,
+                                             fn(reply) = Open(=path, =ms, =owner, =reply)),
+                                 Left(Io.Timeout)))
 }
 
 /// Up to `count` bytes of the open file, beginning `offset` bytes into
@@ -516,7 +516,7 @@ export fn makeHardLink(path : Path, target : Path, ms : Int) : Either(Io.Error, 
 /// }
 /// // => Right(#(Some(Path("somewhere")), None))
 /// ```
-export fn readLink(path : Path, ms : Int) : Either(Io.Error, Optional(Path)) =
+export fn readLink(path : Path, ms : Int) : Either(Io.Error, Option(Path)) =
     asked(fn(reply) = ReadLink(=path, =reply), ms)
 
 /// Writes a new file, or writes none and answers `Left(Exists)` where
@@ -645,7 +645,7 @@ export fn sync(path : Path, ms : Int) : Either(Io.Error, Unit) =
 // ends, and for a request whose host operation it makes itself, which
 // cannot be stopped from inside it, it could hold no time of its own.
 fn asked(request : (IoReply(a)) -> Msg, ms : Int) : Either(Io.Error, a) =
-    timed(ms, fn() = Optional.withDefault(Address.call(reference, request, ms), Left(Io.Timeout)))
+    timed(ms, fn() = Option.withDefault(Address.call(reference, request, ms), Left(Io.Timeout)))
 
 // Report Appendix E.0 shape rule 8, E.17: a wait given 0, or less, has run
 // out as it begins, and answers `Left(Timeout)` before any other answer,
@@ -658,7 +658,7 @@ fn timed(ms : Int, call : () -> Either(Io.Error, a)) : Either(Io.Error, a) =
 // `Process.status` reads as limited; `None` where its callee had ended. The
 // callee holds the time, by the time in the request, since an answer it
 // gives at its time must not be lost to a caller that stopped waiting.
-foreign fn callLimited(address : Address(m), request : (Reply(a)) -> m) : Optional(a) =
+foreign fn callLimited(address : Address(m), request : (Reply(a)) -> m) : Option(a) =
     "ern_rt:call_limited/2"
 
 // Report Appendix E.17, E.21: a call of an open file with a time of its own,

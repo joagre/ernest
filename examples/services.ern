@@ -159,7 +159,7 @@ fn change(key : String, by : Int, line : String) : Unit =
 // restarts while it is asked answers nothing (report §6.6), and its new run
 // answers the next; None where the second asking has no answer either, as
 // of a service that has ended.
-fn asked(service : Address(m), request : (Reply(a)) -> m) : Optional(a) =
+fn asked(service : Address(m), request : (Reply(a)) -> m) : Option(a) =
     match Address.call(service, request, 1000) {
         Some(value) -> Some(value)
       | None -> Address.call(service, request, 1000)
@@ -170,21 +170,21 @@ fn asked(service : Address(m), request : (Reply(a)) -> m) : Optional(a) =
 //
 
 // The command a line writes, or None where it writes none.
-fn parsed(line : String) : Optional(Command) =
+fn parsed(line : String) : Option(Command) =
     match String.words(line) {
-        ["add", key, count] -> Optional.map(counted(count), fn(n) = Add(=key, count = n))
-      | ["take", key, count] -> Optional.map(counted(count), fn(n) = Take(=key, count = n))
+        ["add", key, count] -> Option.map(counted(count), fn(n) = Add(=key, count = n))
+      | ["take", key, count] -> Option.map(counted(count), fn(n) = Take(=key, count = n))
       | ["count", key] -> Some(Count(key))
       | ["audit"] -> Some(Audit)
       | _ -> None
     }
 
 // A count as a line writes it, in digits alone.
-fn counted(text : String) : Optional(Int) =
+fn counted(text : String) : Option(Int) =
     if List.all(String.toList(text), Char.isAsciiDigit) then String.toInt(text) else None
 
 fn inStock(stock : Map(String, Int), key : String) : Int =
-    Optional.withDefault(Map.get(stock, key), 0)
+    Option.withDefault(Map.get(stock, key), 0)
 
 fn audited(entries : List(String)) : String =
     if List.isEmpty(entries) then "none" else String.join(entries, ", ")

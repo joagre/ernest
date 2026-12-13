@@ -25,12 +25,12 @@ given(Entries, IsVerbose) ->
 
 %% Report §11.9: the entries as `Ernest.Unpack.Rules.Entry` values, each its name,
 %% its version, and its `url` and its `sha256` where it has them.
--spec entries() -> [{'Entry', binary(), binary(), ern_rt:optional(binary()),
-                     ern_rt:optional(binary())}].
+-spec entries() -> [{'Entry', binary(), binary(), ern_rt:option(binary()),
+                     ern_rt:option(binary())}].
 entries() ->
     {Entries, _} = persistent_term:get({?MODULE, given}, {[], false}),
-    [{'Entry', list_to_binary(Name), list_to_binary(Version), ern_rt:optional(Url),
-      ern_rt:optional(Sha256)}
+    [{'Entry', list_to_binary(Name), list_to_binary(Version), ern_rt:option(Url),
+      ern_rt:option(Sha256)}
      || #package_entry{name = Name, version = Version, url = Url, sha256 = Sha256} <- Entries].
 
 %% Report §11.9: whether the job says each named package unpacked or that
@@ -134,7 +134,7 @@ held_version({'Path', Package}) ->
 
 %% Report §11.9: the version an archive's `VERSION`, Bytes, holds, where it
 %% is of its form (ern_package:version_of/1).
--spec version_of(binary()) -> ern_rt:optional(binary()).
+-spec version_of(binary()) -> ern_rt:option(binary()).
 version_of(Bytes) ->
     case ern_package:version_of(Bytes) of
         {version, Version} -> {'Some', list_to_binary(Version)};

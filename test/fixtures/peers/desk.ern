@@ -819,10 +819,10 @@ fn givenBackFromTheStore() : Unit receiving Msg = {
     carried("the address given back through q", q, back);
     let answered = Address.call(back, Identify, limit);
     Io.println("answered through it: "
-                   <> Io.show(Optional.map(answered,
-                                           fn(address) =
-                                               Process.fromAddress(address)
-                                                   == Process.fromAddress(q))));
+                   <> Io.show(Option.map(answered,
+                                         fn(address) =
+                                             Process.fromAddress(address)
+                                                 == Process.fromAddress(q))));
     holdRecorder("first", q);
     holdRecorder("again", back);
     Io.println("given again, the same process: " <> Io.show(held("again") == held("first")));

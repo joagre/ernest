@@ -773,7 +773,7 @@ reload_in_example(Base) ->
                           "/// Slow.typed()\n"
                           "/// // => Some(\"go\")\n"
                           "/// ```\n"
-                          "export fn typed() : Optional(String) = Io.readLine()\n"]),
+                          "export fn typed() : Option(String) = Io.readLine()\n"]),
     0 = ern_harness:built(["--build-root", filename:join(Base, "build"), Source]),
     {Input, Wait} = ern_harness:launched(Node, ["cd ", Base, " && ", ?ERN,
                                                 " test --config-dir node build/slow.erc"]),
@@ -1335,10 +1335,10 @@ fn waited() : Unit receiving Int = receive { _ -> Unit }
 
 // The run's argument at the index as a number, 0 where it is none.
 fn number(index : Int) : Int =
-    Optional.withDefault(Optional.andThen(List.get(Os.arguments, index), String.toInt), 0)
+    Option.withDefault(Option.andThen(List.get(Os.arguments, index), String.toInt), 0)
 
 // The run's argument at the index as a path.
-fn path(index : Int) : Path = Path(Optional.withDefault(List.get(Os.arguments, index), \"\"))
+fn path(index : Int) : Path = Path(Option.withDefault(List.get(Os.arguments, index), \"\"))
 
 // A listener over TLS, which starts the host's TLS, then the request the
 // first argument names at the full table.
@@ -1449,7 +1449,7 @@ fn waited() : Unit receiving Int = receive { _ -> Unit }
 
 // The table filled but for the run's argument's count, then ">>, What, <<".
 export fn main() : Unit = {
-    filled(room() - Optional.withDefault(Optional.andThen(List.get(Os.arguments, 0),
+    filled(room() - Option.withDefault(Option.andThen(List.get(Os.arguments, 0),
                                                           String.toInt), 0));">>, Last, <<"
 }
 ">>]),
@@ -2004,7 +2004,7 @@ fn filler() : Either(Io.Error, Address(Store.FillMsg)) =
 // The room the filler leaves, its second argument, or none.
 fn left() : Int =
     match Os.arguments {
-        [_, count] -> Optional.withDefault(String.toInt(count), 0)
+        [_, count] -> Option.withDefault(String.toInt(count), 0)
       | _ -> 0
     }
 
@@ -4214,7 +4214,7 @@ let writes = Test.Case(name = \"writes\", run = fn() = {
 })
 
 fn hold() : Unit receiving HolderMsg =
-    match Optional.andThen(Os.getEnv(\"ERN_HOLD_PORT\"), String.toInt) {
+    match Option.andThen(Os.getEnv(\"ERN_HOLD_PORT\"), String.toInt) {
         Some(port) -> held(Tcp.connect(\"127.0.0.1\", port, waitMs()))
       | None -> Io.printlnError(\"no port in ERN_HOLD_PORT\")
     }
@@ -4268,7 +4268,7 @@ two_modules(Root, First) ->
 // the port ERN_HOLD_PORT names, where one is named.
 
 let follows = Test.Case(name = \"follows\", run = fn() = {
-    match Optional.andThen(Os.getEnv(\"ERN_HOLD_PORT\"), String.toInt) {
+    match Option.andThen(Os.getEnv(\"ERN_HOLD_PORT\"), String.toInt) {
         Some(port) -> {
             let _ = Tcp.connect(\"127.0.0.1\", port, waitMs());
             Unit
@@ -4814,7 +4814,7 @@ exchanged(Base) ->
              "// has given the program up.\n"
              "fn waitMs() : Int =\n"
              "    match Os.arguments {\n"
-             "        [_, wait] -> Optional.withDefault(String.toInt(wait), 0)\n"
+             "        [_, wait] -> Option.withDefault(String.toInt(wait), 0)\n"
              "      | _ -> 0\n"
              "    }\n",
     Receiver = "// Report §8.7: a node that waits, its build holding nothing of the\n"
@@ -5047,7 +5047,7 @@ bare_build(Base) ->
              "// its site.\n"
              "fn entryShown() : Bool = {\n"
              "    let sites = List.filterMap(Process.live(), fn(process) =\n"
-             "        Optional.map(Process.status(process), fn(status) = status.site));\n"
+             "        Option.map(Process.status(process), fn(status) = status.site));\n"
              "    List.contains(sites, \"bare node\")\n"
              "}\n"
              "\n"
@@ -5692,11 +5692,11 @@ attached_shell(Base) ->
     true = port_command(ShellInput, ":load Greet\nGreet.hello()\n"),
     ern_harness:prints(Ops, "hello from the operator"),
     true = port_command(ShellInput, ["let p = Process.current()\n", "let q = p\n",
-                                     "Optional.isSome(Process.status(q))\n"]),
+                                     "Option.isSome(Process.status(q))\n"]),
     ern_harness:prints(Ops, "true : Bool"),
     true = port_command(ShellInput, [":forget p\n",
                                      "{ monitor(q, fn(down) = down); receive { _ -> Unit } }\n",
-                                     "Optional.isSome(Process.status(q))\n"]),
+                                     "Option.isSome(Process.status(q))\n"]),
     ern_harness:prints(Ops, "false : Bool"),
     true = port_command(ShellInput, ["let w : Address(Int) = spawn(fn() = receive { _ -> Unit })\n",
                                      ":processes\n"]),
@@ -6048,8 +6048,8 @@ processes_on_peers(Base) ->
                          "Process.current()\n",
                          "Process.fromAddress(served)\n",
                          ":processes\n:processes\n"]),
-    ern_harness:prints(S, "None : Optional(String)"),
-    ern_harness:prints(S, "Some(\"a\") : Optional(String)"),
+    ern_harness:prints(S, "None : Option(String)"),
+    ern_harness:prints(S, "Some(\"a\") : Option(String)"),
     ern_harness:prints(S, "Test.Passed : Test.Result"),
     ern_harness:prints(S, "$Session1.input 6:1 calling a process of the peer a without limit for "),
     ern_harness:prints(S, "$Session1.input 7:1 calling for "),
@@ -6373,7 +6373,7 @@ attached_service(Base) ->
                                              "send(Serve.holder, Serve.Hold(c))",
                                              Asked("4")]]),
     {Out, _} = detached(Attached, One),
-    ern_harness:has(Out, "> counted 4\nSome(2) : Optional(Int)\n"),
+    ern_harness:has(Out, "> counted 4\nSome(2) : Option(Int)\n"),
     {Second, _} = Again = attached(Two, "node", Base),
     true = port_command(Second, [[Input, "\n"]
                                  || Input <- [["let held <- Address.call(Serve.holder, ",
@@ -6381,7 +6381,7 @@ attached_service(Base) ->
                                                ")"],
                                               "let c <- held", Asked("6")]]),
     {SecondOut, _} = detached(Again, Two),
-    ern_harness:has(SecondOut, "> c : Address(Serve.ServerMsg)\n> Some(5) : Optional(Int)\n"),
+    ern_harness:has(SecondOut, "> c : Address(Serve.ServerMsg)\n> Some(5) : Option(Int)\n"),
     ?assertEqual(nomatch, string:find(SecondOut, "counted")),
     ern_harness:prints(Node, "counted 10\n"),
     ern_harness:stop(Node, WaitNode),
@@ -6405,7 +6405,7 @@ serve() ->
     "\n"
     "export type HolderMsg =\n"
     "    Hold(Address(ServerMsg))\n"
-    "  | Held(reply : Reply(Optional(Address(ServerMsg))))\n"
+    "  | Held(reply : Reply(Option(Address(ServerMsg))))\n"
     "\n"
     "export let holder : Address(HolderMsg) = spawn(fn() = holding(None))\n"
     "\n"
@@ -6414,7 +6414,7 @@ serve() ->
     "    receive { _ -> Unit }\n"
     "}\n"
     "\n"
-    "fn holding(held : Optional(Address(ServerMsg))) : Unit receiving HolderMsg =\n"
+    "fn holding(held : Option(Address(ServerMsg))) : Unit receiving HolderMsg =\n"
     "    receive {\n"
     "        Hold(address) -> holding(Some(address))\n"
     "      | Held(=reply) -> {\n"
@@ -6501,20 +6501,20 @@ attached_functions(Base) ->
                                              "let _ = Keep.printUnits()"]]),
     {Out, _} = detached(Attached, One),
     ern_harness:has(Out, "serving squares\n"),
-    ern_harness:has(Out, "> Some(9) : Optional(Int)\n"),
+    ern_harness:has(Out, "> Some(9) : Option(Int)\n"),
     ern_harness:has(Out, "> 2 : Int\n"),
     {Second, _} = Again = attached(Two, "node", Base),
     entered(Second, Two, [Asked("Keep.holder", "Apply(number = 5, "),
                           ["let #(p, s) <- ", Asked("Keep.holder", "Servers(")],
                           Asked("p", "Ask(number = 5, "), "send(s, Keep.Crash)"],
-            "s : Address(Keep.Ask)\n> Some(15) : Optional(Int)\n"),
+            "s : Address(Keep.Ask)\n> Some(15) : Option(Int)\n"),
     ern_harness:prints(Node, "serving squares\n"),
     true = port_command(Second, [Asked("s", "Ask(number = 5, "), "\n",
                                  "let _ = Keep.printUnits()\n"]),
     {SecondOut, _} = detached(Again, Two),
-    ern_harness:has(SecondOut, "> Some(15) : Optional(Int)\n> p : "),
+    ern_harness:has(SecondOut, "> Some(15) : Option(Int)\n> p : "),
     %% the service's fault is said above its answer
-    ern_harness:has(SecondOut, "Some(25) : Optional(Int)\n"),
+    ern_harness:has(SecondOut, "Some(25) : Option(Int)\n"),
     ern_harness:stop(Node, WaitNode),
     ern_harness:stop(Peer, WaitPeer),
     {NodeOut, NodeErr} = ern_harness:said(Node),
@@ -11951,7 +11951,7 @@ fn reads(address : Address(SinkMsg)) : Unit receiving DeskMsg = {
     Io.println(\"found\");
     let connection = flooded(address, sender);
     let activity =
-        Optional.map(Process.status(Process.fromAddress(sender)), fn(status) = status.activity);
+        Option.map(Process.status(Process.fromAddress(sender)), fn(status) = status.activity);
     Io.println(\"the sender's activity: \" <> Io.show(activity));
     let _ = resumed(connection);
     held()
@@ -12453,7 +12453,7 @@ fn found(service : Peer.Service(m)) : Address(m) =
     }
 
 fn sized(text : String) : Int =
-    Optional.withDefault(String.toInt(text), 0)
+    Option.withDefault(String.toInt(text), 0)
 
 // Eight bytes count times over, from which the sink tells a message whole.
 fn pattern(count : Int) : Bytes =
@@ -12517,7 +12517,7 @@ fn askedWhenTold() : Unit receiving DeskMsg =
 // Report §6.9, §6.6: a watcher at its place, which monitors each process it
 // is asked to and says each Down its monitors give it, calls a sender from
 // two callers of its own, and keeps what the desk hands it.
-fn watching(place : String, handed : Optional(Handed)) : Unit receiving WatchMsg =
+fn watching(place : String, handed : Option(Handed)) : Unit receiving WatchMsg =
     receive {
         Watch(=name, =process, =to) -> {
             monitor(process, fn(down) = Saw(=name, =down));

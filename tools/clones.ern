@@ -35,7 +35,7 @@ type Token = Token(category : String, line : Int)
 type Language =
     Language(name : String,
              files : List(String),
-             tokens : (String) -> Optional(List(Token)),
+             tokens : (String) -> Option(List(Token)),
              attributes : Bool,
              size : Int)
 
@@ -108,7 +108,7 @@ fn betweenChapters(modules : List(Module), clone : Clone) : Bool =
     }
 
 // The chapter of the tour a stretch stands in, `3` for tour/3/counter.ern.
-fn chapterOf(modules : List(Module), stretch : Stretch) : Optional(String) = {
+fn chapterOf(modules : List(Module), stretch : Stretch) : Option(String) = {
     let module <- List.get(modules, stretch.module);
     match String.split(module.path, "/") {
         ["tour", chapter, _] -> Some(chapter)
@@ -120,10 +120,10 @@ fn chapterOf(modules : List(Module), stretch : Stretch) : Optional(String) = {
 // The tokens
 //
 
-foreign fn ernestTokens(code : String) : Optional(List(Token)) =
+foreign fn ernestTokens(code : String) : Option(List(Token)) =
     "ern_lexemes:ernest_tokens/1"
 
-foreign fn erlangTokens(code : String) : Optional(List(Token)) =
+foreign fn erlangTokens(code : String) : Option(List(Token)) =
     "ern_lexemes:erlang_tokens/1"
 
 // The modules of the paths, each category a number, the same in every
@@ -235,7 +235,7 @@ fn placed(windows : Map(Int, List(#(Int, Int))),
 
 // The map with the value put at the head of its key's list.
 fn added(map : Map(k, List(v)), key : k, value : v) : Map(k, List(v)) =
-    Map.update(map, key, fn(values) = value :: Optional.withDefault(values, []))
+    Map.update(map, key, fn(values) = value :: Option.withDefault(values, []))
 
 // The hash of each window of `size` codes, by its first code's place, each
 // from the one before it.

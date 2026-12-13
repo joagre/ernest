@@ -295,7 +295,7 @@ receiving_nothing_stands_for_a_mailbox_test() ->
 %% variable, so a function that receives nothing stands where one receiving
 %% Msg is expected as a list's element, a field's value, a tuple's part, an
 %% `if`'s branch and an identity's answer; one inside another type, a
-%% list's, an Optional's, a tuple's, a record's, a result's or a
+%% list's, an Option's, a tuple's, a record's, a result's or a
 %% parameter's, keeps its effect and is refused there. A top-level `let` of
 %% a list of one closes the element's effect to none, so its list is
 %% refused where a block's, whose element the use fixes, stands
@@ -315,7 +315,7 @@ widening_at_the_expression_s_own_type_test() ->
                   ++ ", found " ++ Plain ++ " " ++ Kept,
                   refusal(Head ++ "fn f(k : " ++ Plain ++ ") : " ++ Wanted ++ " = k"))
      || {Plain, Wanted} <- [{"List((Int) -> Unit)", "List(" ++ Receiving ++ ")"},
-                            {"Optional((Int) -> Unit)", "Optional(" ++ Receiving ++ ")"},
+                            {"Option((Int) -> Unit)", "Option(" ++ Receiving ++ ")"},
                             {"#((Int) -> Unit, Int)", "#(" ++ Receiving ++ ", Int)"},
                             {"Box((Int) -> Unit)", "Box(" ++ Receiving ++ ")"},
                             {"() -> (Int) -> Unit", "() -> " ++ Receiving},
@@ -333,14 +333,14 @@ widening_at_the_expression_s_own_type_test() ->
 %% A regression test: every redundant clause was accepted
 redundant_clause_test() ->
     Never = "this clause can never match",
-    ?assertEqual(Never, refusal("fn f(x : Optional(Int)) : Int ="
+    ?assertEqual(Never, refusal("fn f(x : Option(Int)) : Int ="
                                 " match x { Some(n) -> n | None -> 0 | Some(1) -> 1 }")),
     ?assertEqual(Never, refusal("fn f(x : Int) : Int = match x { n -> n | 0 -> 1 }")),
     ?assertEqual(Never, refusal("fn f() : Int receiving Int = receive { n -> n | 5 -> 1 }")),
     ?assertEqual(Never,
                  refusal("fn f(b : Bool) : Int = match b { true -> 1 | false -> 2 | _ -> 3 }")),
     ?assertEqual("this alternative can never match",
-                 refusal("fn f(x : Optional(Int)) : Int ="
+                 refusal("fn f(x : Option(Int)) : Int ="
                          " match x { Some(_) or Some(1) -> 1 | None -> 0 }")),
     %% a guarded clause may fail, so what follows it is reached
     ?assertEqual(ok, ok("fn f(x : Int) : Int = match x { n when n > 0 -> n | 0 -> 1 | _ -> 2 }")),
@@ -367,7 +367,7 @@ redundant_clause_test() ->
 guard_is_not_read_test() ->
     Guarded = ["fn f(x : Int) : Int = match x { x when false -> x | _ -> 0 }",
                "fn f(x : Int) : Int = match x { 0 when (false) -> 1 | _ -> 0 }",
-               "fn f(x : Optional(Int)) : Int ="
+               "fn f(x : Option(Int)) : Int ="
                " match x { Some(1) or Some(2) when false -> 1 | Some(n) -> n | None -> 0 }",
                "fn f() : Unit receiving Int ="
                " receive { _ when false -> Unit | after 100 -> Unit }",
@@ -385,7 +385,7 @@ guard_is_not_read_test() ->
     ?assertEqual("this clause can never match",
                  refusal("fn f(x : Int) : Int = match x { _ -> 0 | n when false -> n }")),
     ?assertEqual("this alternative can never match",
-                 refusal("fn f(x : Optional(Int)) : Int ="
+                 refusal("fn f(x : Option(Int)) : Int ="
                          " match x { Some(_) or Some(1) when false -> 1 | Some(n) -> n"
                          " | None -> 0 }")).
 
@@ -418,8 +418,8 @@ receive_patterns_test() ->
 %% stands as an operand and is typed there, and a pattern's number literal
 %% may be negative. Written after the code
 match_and_receive_as_operands_test() ->
-    ?assertEqual("(Int, Optional(Int)) -> Bool",
-                 type_of("export fn f(n : Int, x : Optional(Int)) ="
+    ?assertEqual("(Int, Option(Int)) -> Bool",
+                 type_of("export fn f(n : Int, x : Option(Int)) ="
                          " n > 0 && match x { Some(_) -> true | None -> false }\n", f)),
     ?assertEqual("() -> Int receiving Int",
                  type_of("export fn f() = 1 + receive { n -> n }\n", f)),
@@ -837,10 +837,10 @@ bound_type_test() ->
     ?assertEqual(false, Binds({tcon, ['Reply'], [Int]})),
     ?assertEqual(false, Binds({tcon, ['Process'], []})),
     ?assertEqual(false, Binds({tcon, ['Never'], []})),
-    ?assertEqual(false, Binds({tcon, ['Optional'], [Int]})),
+    ?assertEqual(false, Binds({tcon, ['Option'], [Int]})),
     ?assertEqual(false, Binds({tcon, ['Down'], []})),
     ?assertEqual("a function", Binds(Function)),
-    ?assertEqual("a function", Binds({tcon, ['Optional'], [Function]})),
+    ?assertEqual("a function", Binds({tcon, ['Option'], [Function]})),
     ?assertEqual("a function", Binds({ttuple, [Int, Function]})),
     ?assertEqual("a value of the foreign type Foreign.Term",
                  Binds({tcon, ['Map'], [Int, {tcon, ['Foreign', 'Term'], []}]})),
@@ -883,9 +883,9 @@ service_test() ->
              "export type Box(a) = Box(a)\n",
     {ok, Typed, _, _} =
         with_peer(Source ++ "export let service : Peer.Service(Msg) = Peer.service(\"counter\")\n"
-                            "export let boxes : Peer.Service(Box(Optional(Int))) ="
+                            "export let boxes : Peer.Service(Box(Option(Int))) ="
                             " Peer.service(\"boxes\")\n"),
-    Box = {tcon, ['M', 'Box'], [{tcon, ['Optional'], [{tcon, ['Int'], []}]}]},
+    Box = {tcon, ['M', 'Box'], [{tcon, ['Option'], [{tcon, ['Int'], []}]}]},
     ?assertEqual([[#service_type{type = {tcon, ['M', 'Msg'], []}}], [#service_type{type = Box}]],
                  [Supplies || #let_declaration{body = #e_call{callee = #e_var{supplies = Supplies}}}
                                   <- Typed]),
@@ -943,9 +943,9 @@ ets_table_bound_test() ->
 %% holds one is refused, and so is a spawn on a peer whose function
 %% captures one, while `==` on two alarms is the runtime's, as on a Process
 alarm_bound_test() ->
-    ?assertEqual("Peer.service names a service at Optional(Clock.Alarm), which is bound to its"
+    ?assertEqual("Peer.service names a service at Option(Clock.Alarm), which is bound to its"
                  " node, since it holds an alarm",
-                 peer_refusal("export let service : Peer.Service(Optional(Clock.Alarm)) ="
+                 peer_refusal("export let service : Peer.Service(Option(Clock.Alarm)) ="
                               " Peer.service(\"a\")\n")),
     ?assertEqual("the function Peer.spawn starts captures alarm, whose type Clock.Alarm is"
                  " bound to its node, since it holds an alarm",
@@ -1179,7 +1179,7 @@ spawn_captures_test() ->
                                              " work(local(1)) }"))).
 
 %% report §3.11, §3.9: a capture's type is read through what it holds, so
-%% one is refused where a list, a record, an `Either`, an `Optional`, an
+%% one is refused where a list, a record, an `Either`, an `Option`, an
 %% address or a reply holds a function, a resource or a type variable, the
 %% signature's or one a block `let` leaves open, for a spawn, a
 %% `Peer.spawnMonitored` and a compute alike; a capture of data, of a
@@ -1207,7 +1207,7 @@ spawn_captures_inside_values_test() ->
              {"Box(Box((Int) -> Int))", Bound("Box(Box((Int) -> Int))", "a function")},
              {"Either(String, Address(Tcp.SocketMsg))",
               Bound("Either(String, Address(Tcp.SocketMsg))", "the address of a socket")},
-             {"Optional(Clock.Alarm)", Bound("Optional(Clock.Alarm)", "an alarm")},
+             {"Option(Clock.Alarm)", Bound("Option(Clock.Alarm)", "an alarm")},
              {"Address((Int) -> Int)",
               Bound("Address((Int) -> Int)", "an address whose message type holds a function")},
              {"List(a)", Open("List(a)")}, {"Box(a)", Open("Box(a)")},
@@ -1252,7 +1252,7 @@ spawn_captures_foreign_argument_test() ->
     ?assertEqual("the function Peer.spawn starts captures named, whose type Tagged(Feature) is"
                  " bound to its node, since it holds a value of the foreign type M.Feature",
                  peer_refusal("foreign type Feature\n"
-                              "type Tagged(n) = Tagged(Optional(n))\n"
+                              "type Tagged(n) = Tagged(Option(n))\n"
                               "export fn main() : Unit = {\n"
                               "    let named : Tagged(Feature) = Tagged(None);\n"
                               "    let _ = Peer.spawn(\"other\","
@@ -1309,8 +1309,8 @@ spawn_captures_through_forms_test() ->
              {"c : Box((Int) -> Int)", "{ let _ = c.item; Unit }",
               Captures("c", Held("Box((Int) -> Int)"))},
              {"c : Pair", "{ let _ = Pair(..c, item = 1); Unit }", Captures("c", Held("Pair"))},
-             {"c : Optional((Int) -> Int)", "{ let _ = { let g <- c; Some(g(1)) }; Unit }",
-              Captures("c", Held("Optional((Int) -> Int)"))},
+             {"c : Option((Int) -> Int)", "{ let _ = { let g <- c; Some(g(1)) }; Unit }",
+              Captures("c", Held("Option((Int) -> Int)"))},
              {"c : (Int) -> Int", "{ let _ = 1 |> c; Unit }", Captures("c", Function)},
              {"g : (Int) -> Int", "{ let k = fn() = g(1); let _ = k(); Unit }",
               Captures("g", Function)},
@@ -2220,15 +2220,15 @@ names_in_diagnostics_test() ->
 %% `Prelude.x` and whole. A regression test: the module's own printed
 %% qualified and the prelude's plain
 hidden_names_in_diagnostics_test() ->
-    Optional = "type Optional(a) = Nope | Yep(a)\n",
-    ?assertEqual("the body does not have the declared result type: expected Optional(Int),"
+    Option = "type Option(a) = Nope | Yep(a)\n",
+    ?assertEqual("the body does not have the declared result type: expected Option(Int),"
                  " found Int",
-                 refusal(Optional ++ "fn c1() : Optional(Int) = 3\n")),
+                 refusal(Option ++ "fn c1() : Option(Int) = 3\n")),
     ?assertEqual("the body does not have the declared result type: expected"
-                 " Prelude.Optional(Int), found Int",
-                 refusal(Optional ++ "fn c2() : Prelude.Optional(Int) = 3\n")),
-    ?assertEqual("match on Optional(Int) is not exhaustive; missing Nope",
-                 refusal(Optional ++ "fn c6(o : Optional(Int)) : Int = match o { Yep(n) -> n }\n")),
+                 " Prelude.Option(Int), found Int",
+                 refusal(Option ++ "fn c2() : Prelude.Option(Int) = 3\n")),
+    ?assertEqual("match on Option(Int) is not exhaustive; missing Nope",
+                 refusal(Option ++ "fn c6(o : Option(Int)) : Int = match o { Yep(n) -> n }\n")),
     ?assertEqual("the pattern does not fit the value: expected Prelude.Reason, found Reason",
                  refusal("type Reason = Mine | Unknown\n"
                          "fn g(r : Prelude.Reason) : Int = match r { Unknown -> 1 | _ -> 2 }\n")),
@@ -2769,7 +2769,7 @@ reply_is_a_value_test() ->
          "fn f(a : Ask) : Int = a.n",
          "fn f(a : Ask) : Ask = Ask(..a, n = 2)",
          "fn f(r : Reply(Int), c : Bool) : Bool = c && { answer(r, 1); true }",
-         "fn f(r : Reply(Int), t : String) : Optional(Unit) =\n"
+         "fn f(r : Reply(Int), t : String) : Option(Unit) =\n"
          "    { let n <- String.toInt(t); answer(r, n); Some(Unit) }",
          "fn f(r : Reply(Int)) : Unit = { fn go() : Unit = answer(r, 1); go() }",
          "fn f(r : Reply(Int)) : Unit = List.forEach([1, 2], fn(x) = answer(r, x))",
@@ -2795,7 +2795,7 @@ declared_type_equality_test() ->
     ?assertEqual("`==` is not defined on Wrap(Int), which contains a function",
                  refusal("type Wrap(a) = Wrap((a) -> Int)\nfn f(w : Wrap(Int)) = w == w")),
     ?assertEqual("`==` is not defined on Holder((Int) -> Int), which contains a function",
-                 refusal("type Holder(a) = Holder(Optional(a))\n"
+                 refusal("type Holder(a) = Holder(Option(a))\n"
                          "fn f(h : Holder((Int) -> Int)) = h == h")),
     ?assertEqual("`==` is not defined on Tree, which contains a function",
                  refusal("type Tree = Leaf | Node(left : Tree, f : (Int) -> Int)\n"
@@ -2899,8 +2899,8 @@ debug_through_a_requirement_test() ->
                    " pass that; at a type variable of the signature, a requirement `needs"
                    " a.show` lets it write the value"
            end,
-    ?assertEqual({"Io.debug needs Optional(a).show, and Io.show writes a type known whole, or a"
-                  " requirement's type variable", Help("Optional(...)")},
+    ?assertEqual({"Io.debug needs Option(a).show, and Io.show writes a type known whole, or a"
+                  " requirement's type variable", Help("Option(...)")},
                  refusal_and_help("fn f() : Unit = { let _ = Io.debug(None); Unit }")),
     ?assertEqual({"log needs List(a).show, and Io.show writes a type known whole, or a"
                   " requirement's type variable", Help("List(...)")},
@@ -3169,7 +3169,7 @@ the_world_carries_no_mark_test() ->
      || {Body, Type} <-
             [{"(r : Reply(Int)) = answer(r, 1)", "(Reply(Int)) -> Unit"},
              {"(a : Address(Msg)) = Address.call(a, Get, 100)",
-              "(Address(M.Msg)) -> Optional(Int)"},
+              "(Address(M.Msg)) -> Option(Int)"},
              {"(a : Address(Msg)) = Address.callForever(a, Get)", "(Address(M.Msg)) -> Int"},
              {"(p : Path) = Fs.read(p, 1000)", "(Path) -> Either(Io.Error, Bytes)"},
              {"(p : Path) = Fs.write(p, <<1>>, 1000)", "(Path) -> Either(Io.Error, Unit)"},
@@ -3909,11 +3909,11 @@ local_fn_used_before_let_test() ->
 
 %% report §5.5
 bind_arrow_test() ->
-    Opt = "export fn parseAndAdd(a : String, b : String) : Optional(Int) = {\n"
+    Opt = "export fn parseAndAdd(a : String, b : String) : Option(Int) = {\n"
           "    let x <- String.toInt(a);\n    let y <- String.toInt(b);\n    Some(x + y)\n}",
-    ?assertEqual("(String, String) -> Optional(Int)", type_of(Opt, parseAndAdd)),
+    ?assertEqual("(String, String) -> Option(Int)", type_of(Opt, parseAndAdd)),
     Either = "export fn positiveInt(text : String) : Either(String, Int) = {\n"
-             "    let n <- Either.fromOptional(String.toInt(text), \"not an integer\");\n"
+             "    let n <- Either.fromOption(String.toInt(text), \"not an integer\");\n"
              "    if n > 0 then Right(n) else Left(\"not positive\")\n}",
     ?assertEqual("(String) -> Either(String, Int)", type_of(Either, positiveInt)),
     %% inferred from the block's type when e is not yet known
@@ -3921,19 +3921,19 @@ bind_arrow_test() ->
                  type_of("export fn f(n) : Either(String, Int) = { let x <- g(n); Right(x + 1) }\n"
                          "fn g(n) = f(n)", f)),
     ?assertMatch("the value of `<-` must have the block's sum type: expected Either(a, Int),"
-                 " found Optional(Int)",
+                 " found Option(Int)",
                  refusal("fn f(a : String) = { let x <- String.toInt(a); Right(x) }")),
-    ?assertMatch("`<-` needs an Either or an Optional, not Int",
+    ?assertMatch("`<-` needs an Either or an Option, not Int",
                  refusal("fn f() = { let x <- 1; x }")).
 
 %% report §5.5: all `<-` bindings in one block resolve to the same sum
-%% type, so an Optional and an Either are refused in one block, and so are
+%% type, so an Option and an Either are refused in one block, and so are
 %% two Eithers whose error types differ. Written after the code
 bind_arrow_one_sum_test() ->
-    ?assertEqual("the value of `<-` must have the block's sum type: expected Optional(Int),"
+    ?assertEqual("the value of `<-` must have the block's sum type: expected Option(Int),"
                  " found Either(String, Int)",
-                 refusal("fn f(a : String) : Optional(Int) = {\n    let x <- String.toInt(a);\n"
-                         "    let y <- Either.fromOptional(String.toInt(a), \"no\");\n"
+                 refusal("fn f(a : String) : Option(Int) = {\n    let x <- String.toInt(a);\n"
+                         "    let y <- Either.fromOption(String.toInt(a), \"no\");\n"
                          "    Some(x + y)\n}\n")),
     ?assertEqual("the value of `<-` must have the block's sum type: expected Either(Int, Int),"
                  " found Either(String, Int)",
@@ -3981,12 +3981,12 @@ settled_operand_labeled_test() ->
 %% cover a `<-` whose sum type is open, which waits for the end of the
 %% definition as before
 bind_arrow_checked_where_it_stands_test() ->
-    ?assertEqual(["`<-` needs an Either or an Optional, not Int"],
-                 refusals("fn f() : Optional(Int) = {\n    let x <- 1;\n"
+    ?assertEqual(["`<-` needs an Either or an Option, not Int"],
+                 refusals("fn f() : Option(Int) = {\n    let x <- 1;\n"
                           "    let z : String = 2;\n    Some(x)\n}")),
     ?assertEqual(["the pattern does not fit the value inside the sum type: expected Int,"
                   " found #(c, d)"],
-                 refusals("fn f(o : Optional(Int)) : Optional(Int) = {\n    let #(a, b) <- o;\n"
+                 refusals("fn f(o : Option(Int)) : Option(Int) = {\n    let #(a, b) <- o;\n"
                           "    let z : String = a;\n    Some(1)\n}")).
 
 %% report §5.5: `<-` over a value whose sum type nothing decides asks for an
@@ -3994,16 +3994,16 @@ bind_arrow_checked_where_it_stands_test() ->
 %% pattern is refused and a tuple accepted. A regression test: the checker
 %% conformed before it was written. It does not cover an Either.
 bind_arrow_open_sum_and_pattern_test() ->
-    ?assertEqual({"`<-` needs to know whether the value is an Either or an Optional",
+    ?assertEqual({"`<-` needs to know whether the value is an Either or an Option",
                   "annotate the parameter, `x : ...`"},
                  refusal_and_help("fn g(x) = { let a <- x; x }")),
-    ?assertEqual({"`<-` needs to know whether the value is an Either or an Optional",
+    ?assertEqual({"`<-` needs to know whether the value is an Either or an Option",
                   "annotate the value where it is bound"},
                  refusal_and_help("fn g(f) = { let a <- f(); f() }")),
     ?assertEqual("a `let` pattern must be irrefutable",
-                 refusal("fn f(x : Optional(Optional(Int))) : Optional(Int) ="
+                 refusal("fn f(x : Option(Option(Int))) : Option(Int) ="
                          " { let Some(y) <- x; y }")),
-    ?assertEqual(ok, ok("fn f(x : Optional(#(Int, Int))) : Optional(Int) ="
+    ?assertEqual(ok, ok("fn f(x : Option(#(Int, Int))) : Option(Int) ="
                         " { let #(a, b) <- x; Some(a + b) }")).
 
 %%
@@ -4054,8 +4054,8 @@ annotated_twice_test() ->
 constructor_called_test() ->
     ?assertEqual({"empty parentheses after None",
                   "a constructor without fields is written without parentheses, `None`"},
-                 refusal_and_help("fn f() : Optional(Int) = None()")),
-    ?assertEqual("Some takes 1 argument, not 2", refusal("fn f() : Optional(Int) = Some(1, 2)")),
+                 refusal_and_help("fn f() : Option(Int) = None()")),
+    ?assertEqual("Some takes 1 argument, not 2", refusal("fn f() : Option(Int) = Some(1, 2)")),
     ?assertEqual({"Snap has named fields", "write `Snap(a = ...)`"},
                  refusal_and_help("type Snap = Snap(a : Int)\nfn f() : Snap = Snap()")).
 
@@ -4139,8 +4139,8 @@ constructor_named_as_type_test() ->
                {"type Config = Map(k : String)", "Map", Prelude("Map")},
                {"type Count = Int", "Int", Alias("Int", "Count")},
                {"type Words = List", "List", Prelude("List")},
-               {"type Pairs = Optional(#(Int, (Int) -> Int))", "Optional",
-                Alias("Optional(#(Int, (Int) -> Int))", "Pairs")},
+               {"type Pairs = Option(#(Int, (Int) -> Int))", "Option",
+                Alias("Option(#(Int, (Int) -> Int))", "Pairs")},
                {"type Shape = Circle(Float)\ntype Drawing = Shape(Int)", "Shape",
                 "rename the constructor; Shape is a type this module declares"},
                {"type Thing = Point\nforeign type Point", "Point",
@@ -4155,7 +4155,7 @@ constructor_named_as_type_test() ->
     Built = ["type Path = Path(String)\ntype Word = Word(String)",
              "type Heading = Up | Down | Idle",
              "type Event = Tick | Down(Down)",
-             "type Pair = Optional(Int) | Other",
+             "type Pair = Option(Int) | Other",
              "type Shape = Circle(Float) | String",
              "export type Command = Set(key : String, value : String) | Get(key : String)"],
     [?assertMatch({_, {ok, _, _, _}}, {Source, check(Source)}) || Source <- Built],
@@ -4326,7 +4326,7 @@ block_let_annotation_variables_test() ->
     ?assertEqual("the value does not have the declared type: expected a, found Int",
                  refusal("fn f(x : a) : Int = { let y : a = 1; y }")),
     ?assertEqual("the pattern does not fit the value inside the sum type: expected Int, found a",
-                 refusal("fn f(x : Optional(a), n : Int) : Optional(Int) ="
+                 refusal("fn f(x : Option(a), n : Int) : Option(Int) ="
                          " { let y : a <- Some(n); Some(y) }")),
     ?assertEqual("(a) -> a", type_of("export fn f(x : a) : a = { let y : a = x; y }", f)),
     ?assertEqual("type variable a in the annotation means every type, and a `let` in a block"
@@ -4366,18 +4366,18 @@ or_pattern_test() ->
         refusals("fn f(e : Either(Int, String)) = match e { Left(x) or Right(x) -> 1 }"),
     ?assertMatch({match, _}, re:run(TypeError, "the alternatives must bind x at one type")),
     ?assertEqual(ok, ok("fn f(e : Either(Int, Int)) = match e { Left(n) or Right(n) -> n }")),
-    [Cover | _] = refusals("fn f(o : Optional(Int)) = match o { Some(1) or Some(2) -> 1 }"),
-    ?assertMatch({match, _}, re:run(Cover, "^match on Optional")).
+    [Cover | _] = refusals("fn f(o : Option(Int)) = match o { Some(1) or Some(2) -> 1 }"),
+    ?assertMatch({match, _}, re:run(Cover, "^match on Option")).
 
 %% report §5.9, §5.10: `or` stands between a clause's whole patterns and
 %% `as` names what one of them matches, so each alternative names the value
 %% itself, which the refusal's help says. A regression test, written when
 %% §5.10 was made to agree with Appendix A
 as_in_each_alternative_test() ->
-    ?assertEqual(ok, ok("fn f(o : Optional(Int)) : Optional(Int) ="
+    ?assertEqual(ok, ok("fn f(o : Option(Int)) : Option(Int) ="
                         " match o { Some(1) as x or Some(2) as x -> x | _ -> None }")),
     {error, [#diagnostic{message = Message, help = Help} | _]} =
-        check("fn f(o : Optional(Int)) : Optional(Int) ="
+        check("fn f(o : Option(Int)) : Option(Int) ="
               " match o { Some(1) or Some(2) as x -> x | _ -> None }"),
     ?assertEqual("the alternatives of a clause bind different variables: x is bound by this"
                  " alternative and not by the first", Message),
@@ -4426,7 +4426,7 @@ block_let_depends_on_itself_test() ->
     ?assertEqual(["the initializer of a depends on itself"],
                  refusals("fn f() = {\n    let #(a, b) = #(fn() = a, 1);\n    b\n}\n")),
     ?assertEqual(["the initializer of g depends on itself"],
-                 refusals("fn f() : Optional(Int) = {\n    let g <- Some(fn() = g);\n"
+                 refusals("fn f() : Option(Int) = {\n    let g <- Some(fn() = g);\n"
                           "    Some(1)\n}\n")),
     ?assertEqual(["the initializer of h depends on itself"],
                  refusals("fn f() = {\n    let h : () -> Int = fn() = h();\n    h()\n}\n")),
@@ -4615,18 +4615,18 @@ toplevel_let_test() ->
     %% report §3.9, §4.6: one whose initializer is a call has the type the
     %% call gives, generalized where that type is data, so a variable left
     %% in a type that holds an address is an error, where a value generalizes
-    ?assertEqual({"the type of s, Address(Optional(a)), is not determined, and a top-level"
+    ?assertEqual({"the type of s, Address(Option(a)), is not determined, and a top-level"
                   " `let` whose initializer is no value is not generalized where its type holds"
-                  " an address", "annotate it, `let s : Address(Optional(...)) = ...`"},
+                  " an address", "annotate it, `let s : Address(Option(...)) = ...`"},
                  refusal_and_help("fn hold(value : a) : Unit receiving a ="
                                   " receive { next -> hold(next) }\n"
                                   "export let s = spawn(fn() = hold(None))")),
     ?assertEqual("List(a)", type_of("export let empty = List.reverse([])", empty)),
     ?assertEqual("List(Int)", type_of("export let some = List.reverse([1])", some)),
     %% a constructor applied to values, a tuple and a list of them are values
-    ?assertEqual("Optional(List(a))", type_of("export let none = Some([])", none)),
-    ?assertEqual("#(List(a), Optional(b))", type_of("export let pair = #([], None)", pair)),
-    ?assertEqual("List(Optional(a))", type_of("export let nones = [None, None]", nones)).
+    ?assertEqual("Option(List(a))", type_of("export let none = Some([])", none)),
+    ?assertEqual("#(List(a), Option(b))", type_of("export let pair = #([], None)", pair)),
+    ?assertEqual("List(Option(a))", type_of("export let nones = [None, None]", nones)).
 
 %% report §3.9, §4.6: an initializer that is or holds a call whose type
 %% holds an address is not generalized, a spawn through a helper that calls
@@ -4643,7 +4643,7 @@ initializer_call_not_generalized_test() ->
            "fn apply(f) = f()\n"
            "fn make() = fn() = spawn(fn() = cell(None))\n"
            "fn start() = spawn(fn() = cell(None))\n",
-    Refused = "the type of shared, Address(Cell(Optional(a))), is not determined, and a"
+    Refused = "the type of shared, Address(Cell(Option(a))), is not determined, and a"
               " top-level `let` whose initializer is no value is not generalized where its type"
               " holds an address",
     ?assertEqual(Refused, refusal(Cell ++ "let shared = spawn(fn() = cell(None))")),
@@ -4891,7 +4891,7 @@ unfixed_mailbox_is_never_test() ->
                          start)),
     ?assertEqual(ok, ok("fn f() : Unit = { let p = spawn(fn() = Unit); fn g() = p;"
                         " send(g(), 1) }")),
-    ?assertEqual("the type of shared, Address(Optional(a)), is not determined, and a top-level"
+    ?assertEqual("the type of shared, Address(Option(a)), is not determined, and a top-level"
                  " `let` whose initializer is no value is not generalized where its type holds"
                  " an address",
                  refusal("fn hold(value : a) : Unit receiving a = receive { next -> hold(next) }\n"
@@ -5018,8 +5018,8 @@ call_holding_no_data_not_generalized_test() ->
     ?assertEqual(Refused("handle", "Handle(a)", "the foreign type Handle(a)"),
                  refusal("foreign type Handle(a)\n"
                          "foreign fn open() : Handle(a) = \"m:open/0\"\nlet handle = open()")),
-    ?assertEqual(Refused("asked", "Optional(Reply(a))", "a reply"),
-                 refusal("foreign fn asking() : Optional(Reply(a)) = \"m:asking/0\"\n"
+    ?assertEqual(Refused("asked", "Option(Reply(a))", "a reply"),
+                 refusal("foreign fn asking() : Option(Reply(a)) = \"m:asking/0\"\n"
                          "let asked = asking()")),
     ?assertEqual(Refused("doubly", "Wrap(Wrap(Address(a)))", "an address"),
                  refusal("type Wrap(a) = Wrap(a)\n"
@@ -5055,7 +5055,7 @@ call_holding_data_generalized_test() ->
             "export let empty = nothing()\n"
             "export fn sizes() : Int = List.size(1 :: empty) + List.size(\"a\" :: empty)\n",
     ?assertEqual("List(a)", type_of(Empty, empty)),
-    Pair = "export type Pair(a) = Pair(items : List(a), first : Optional(a))\n"
+    Pair = "export type Pair(a) = Pair(items : List(a), first : Option(a))\n"
            "foreign fn paired() : Pair(a) = \"m:paired/0\"\n"
            "export let pair = paired()\n"
            "export fn sizes() : Int =\n"
@@ -5159,9 +5159,9 @@ library_abstract_type_not_generalized_test() ->
     ?assertEqual(not_generalized("start", "#(Random.Seed, List(a))",
                                  "the abstract type Random.Seed"),
                  refusal("let start = #(Random.seed(7), [])\n")),
-    ?assertEqual(not_generalized("pair", "#(List(a), Optional(Clock.Alarm))",
+    ?assertEqual(not_generalized("pair", "#(List(a), Option(Clock.Alarm))",
                                  "the abstract type Clock.Alarm"),
-                 refusal("fn none() : #(List(a), Optional(Clock.Alarm)) = #([], None)\n"
+                 refusal("fn none() : #(List(a), Option(Clock.Alarm)) = #([], None)\n"
                          "let pair = none()\n")).
 
 %% report §4.6, §4.4: an abstract type is read through in the module that
@@ -5259,7 +5259,7 @@ field_selection_test() ->
 
 %% report §5.6: a single-positional constructor is a function value
 constructor_is_a_function_value_test() ->
-    ?assertEqual("(Int) -> List(Optional(Int))",
+    ?assertEqual("(Int) -> List(Option(Int))",
                  type_of("export fn f(x : Int) = List.map([x], Some)", f)).
 
 %% report §5.6: a constructor is applied with each of its fields once and
@@ -5319,7 +5319,7 @@ constructor_pattern_forms_test() ->
     ?assertEqual("Dot takes no fields",
                  refusal(Shape ++ "fn f(s : Shape) : Int = match s { Dot() -> 1 | _ -> 0 }")),
     ?assertEqual({"Some has one positional field", "write `Some(_)` to match any Some"},
-                 refusal_and_help("fn f(o : Optional(Int)) : Int ="
+                 refusal_and_help("fn f(o : Option(Int)) : Int ="
                                   " match o { Some() -> 1 | _ -> 0 }")).
 
 %% report §5.6, §5.10, §11.5: a constructor with named fields written with
@@ -5363,12 +5363,12 @@ several_positional_patterns_test() ->
                                       help = "write `Down(process = ..., reason = ...,"
                                              " site = ...)`"}]},
                  check("fn f() : Unit receiving Down = receive { Down(p, q) -> Unit }")),
-    Optional = "fn f(o : Optional(#(Int, Int, Int))) : Int = match o { ",
+    Option = "fn f(o : Option(#(Int, Int, Int))) : Int = match o { ",
     ?assertEqual({"Some has one positional field", "match a tuple, `Some(#(..., ...))`"},
-                 refusal_and_help(Optional ++ "Some(a, b) -> a | None -> 0 }")),
+                 refusal_and_help(Option ++ "Some(a, b) -> a | None -> 0 }")),
     ?assertEqual({"Some has one positional field", "match a tuple, `Some(#(..., ..., ...))`"},
-                 refusal_and_help(Optional ++ "Some(a, b, c) -> a | None -> 0 }")),
-    ?assertEqual("None takes no fields", refusal(Optional ++ "None(a, b) -> a | _ -> 0 }")),
+                 refusal_and_help(Option ++ "Some(a, b, c) -> a | None -> 0 }")),
+    ?assertEqual("None takes no fields", refusal(Option ++ "None(a, b) -> a | _ -> 0 }")),
     Pair = "type Pair = Pair(#(Int, Int))\n",
     PairRefusal = {"Pair has one positional field", "match a tuple, `Pair(#(..., ...))`"},
     ?assertEqual(PairRefusal,
@@ -5486,14 +5486,14 @@ pun_errors_test() ->
 %% takes no fields, a pun among them. Written after the code
 positional_pun_test() ->
     Refusal = {"Some has one positional field", "write `Some(x)`"},
-    ?assertEqual(Refusal, refusal_and_help("fn f(x : Int) : Optional(Int) = Some(=x)")),
-    ?assertEqual(Refusal, refusal_and_help("fn f(x : Int) : Optional(Int) = Some(x = x)")),
+    ?assertEqual(Refusal, refusal_and_help("fn f(x : Int) : Option(Int) = Some(=x)")),
+    ?assertEqual(Refusal, refusal_and_help("fn f(x : Int) : Option(Int) = Some(x = x)")),
     ?assertEqual(Refusal,
-                 refusal_and_help("fn f(o : Optional(Int)) : Int ="
+                 refusal_and_help("fn f(o : Option(Int)) : Int ="
                                   " match o { Some(=x) -> x | None -> 0 }")),
-    ?assertEqual("None takes no fields", refusal("fn f(x : Int) : Optional(Int) = None(=x)")),
+    ?assertEqual("None takes no fields", refusal("fn f(x : Int) : Option(Int) = None(=x)")),
     ?assertEqual("None takes no fields",
-                 refusal("fn f(o : Optional(Int)) : Int = match o { None(=x) -> x | _ -> 0 }")).
+                 refusal("fn f(o : Option(Int)) : Int = match o { None(=x) -> x | _ -> 0 }")).
 
 %% report §5.6: `..` is allowed only on a type with one constructor. It was
 %% accepted on a type of two, and the program faulted with badmatch where
@@ -5524,7 +5524,7 @@ call_checks_its_callee_test() ->
 
 %% report §5.9
 exhaustiveness_test() ->
-    ?assertEqual("match on Optional(a) is not exhaustive; missing None",
+    ?assertEqual("match on Option(a) is not exhaustive; missing None",
                  refusal("fn f(o) = match o { Some(x) -> x }")),
     ?assertEqual("match on Bool is not exhaustive; missing false",
                  refusal("fn f(b : Bool) = match b { true -> 1 }")),
@@ -5537,7 +5537,7 @@ exhaustiveness_test() ->
     %% guards do not count
     ?assertEqual("match on Int is not exhaustive; missing _",
                  refusal("fn f(n : Int) = match n { k when k > 0 -> 1 | k when k <= 0 -> 0 }")),
-    ?assertEqual("match on #(Optional(a), Bool) is not exhaustive; missing #(Some(_), false)",
+    ?assertEqual("match on #(Option(a), Bool) is not exhaustive; missing #(Some(_), false)",
                  refusal("fn f(p) = match p { #(None, _) -> 0 | #(Some(_), true) -> 1 }")),
     ?assertEqual(ok, ok("fn f(o) = match o { Some(x) -> x | None -> 0 }")),
     ?assertEqual(ok, ok("fn f(xs) = match xs { [] -> 0 | _ :: _ -> 1 }")),
@@ -5559,9 +5559,9 @@ exhaustiveness_test() ->
                  refusal(Shape ++ "fn f(s : Shape) : Int = match s { Line -> 1 }")),
     ?assertEqual("match on List(Int) is not exhaustive; missing [] and _ :: _ :: _",
                  refusal("fn f(xs : List(Int)) : Int = match xs { [x] -> x }")),
-    ?assertEqual("match on Optional(Optional(Int)) is not exhaustive; missing None and"
+    ?assertEqual("match on Option(Option(Int)) is not exhaustive; missing None and"
                  " Some(None)",
-                 refusal("fn f(o : Optional(Optional(Int))) : Int ="
+                 refusal("fn f(o : Option(Option(Int))) : Int ="
                          " match o { Some(Some(n)) -> n }")).
 
 %%
@@ -5657,12 +5657,12 @@ first_segment_test() ->
 %% report §5.5: in `let p : T <- e`, `T` is the type of `p`, the value
 %% inside. A regression test, written after the report said so
 let_arrow_annotation_test() ->
-    ?assertEqual(ok, ok("fn f(o : Optional(Int)) : Optional(Int) ="
+    ?assertEqual(ok, ok("fn f(o : Option(Int)) : Option(Int) ="
                         " { let x : Int <- o; Some(x + 1) }")),
     ?assertEqual("the pattern does not fit the value inside the sum type: expected Int,"
-                 " found Optional(Int)",
-                 refusal("fn f(o : Optional(Int)) : Optional(Int) ="
-                         " { let x : Optional(Int) <- o; Some(1) }")).
+                 " found Option(Int)",
+                 refusal("fn f(o : Option(Int)) : Option(Int) ="
+                         " { let x : Option(Int) <- o; Some(1) }")).
 
 %% report §5.11: a segment names each kind of specifier once, and a
 %% negative literal is a segment pattern. A regression test, written after
@@ -5801,7 +5801,7 @@ prelude_types_test() ->
     ?assertEqual(ok, ok("fn f(a : Address(Int), n : Never, x : Foreign.Term, l : List(Int),"
                         " m : Map(String, Int), s : Set(Char), r : Reply(Int)) = Unit")),
     ?assertEqual(ok, ok("fn f(x : Unit) = match x { Unit -> 1 }")),
-    ?assertEqual(ok, ok("fn f(x : Optional(Int)) = match x { None -> 0 | Some(v) -> v }")),
+    ?assertEqual(ok, ok("fn f(x : Option(Int)) = match x { None -> 0 | Some(v) -> v }")),
     ?assertEqual(ok, ok("fn f(x : Either(String, Int)) = match x { Left(_) -> 0"
                         " | Right(v) -> v }")),
     ?assertEqual(ok, ok("fn f(x : Ordering) = match x { Less -> 0 | Equal -> 1 | Greater -> 2 }")),
@@ -5931,7 +5931,7 @@ builtin_type_operators_test() ->
 %% private one is refused as private
 exports_reached_by_qualified_name_test() ->
     Http = "export type Request = Request(method : String, path : String)\n"
-           "export fn parse(s : String) : Optional(Request) =\n"
+           "export fn parse(s : String) : Option(Request) =\n"
            "    if s == \"GET /\" then Some(Request(method = \"GET\", path = \"/\")) else None\n"
            "fn private() = 1",
     {ok, _, Interface, _} = ern_typecheck:check_string(['Net', 'Http'], Http),
@@ -6102,7 +6102,7 @@ prelude_only_where_hidden_test() ->
                   "Prelude." ++ Name ++ " is written only where the module hides the prelude's "
                       ++ Name
               end,
-    ?assertEqual(Refused("Some"), refusal("fn f() : Optional(Int) = Prelude.Some(1)")),
+    ?assertEqual(Refused("Some"), refusal("fn f() : Option(Int) = Prelude.Some(1)")),
     ?assertEqual(Refused("Reason"), refusal("fn f(w : Prelude.Reason) : Int = 0")),
     ?assertEqual(Refused("send"),
                  refusal("fn f(a : Address(Int)) : Unit = Prelude.send(a, 1)")),
@@ -6116,13 +6116,13 @@ prelude_only_where_hidden_test() ->
 type_names_in_messages_test() ->
     ?assertMatch({error, [#diagnostic{message =
                                   "the argument does not fit f: expected Shape,"
-                                  " found Optional(Shape)"}]},
+                                  " found Option(Shape)"}]},
                  check("type Shape = Dot\nfn f(s : Shape) : Int = 1\n"
                        "fn g() : Int = f(Some(Dot))\n")),
     ?assertMatch({error, [#diagnostic{message =
-                                  "the argument does not fit f: expected Optional,"
-                                  " found Prelude.Optional(Int)"}]},
-                 check("type Optional = Nothing\nfn f(o : Optional) : Int = 1\n"
+                                  "the argument does not fit f: expected Option,"
+                                  " found Prelude.Option(Int)"}]},
+                 check("type Option = Nothing\nfn f(o : Option) : Int = 1\n"
                        "fn g() : Int = f(List.get([1], 0))\n")),
     {ok, Http} = file:read_file("test/fixtures/programs/modules/net/http.ern"),
     {ok, _, Interface, _} = ern_typecheck:check_string(['Net', 'Http'], Http),
@@ -6168,8 +6168,8 @@ unnamed_variable_avoids_signature_names_test() ->
 %% an unnamed one gets a fresh name that avoids the names in use; a use
 %% of a value does not inherit the names of its declaration
 variable_names_test() ->
-    ?assertEqual("(Map(k=, v), k=) -> Optional(v)",
-                 type_of("export fn get(m : Map(k, v), key : k) : Optional(v) = Map.get(m, key)",
+    ?assertEqual("(Map(k=, v), k=) -> Option(v)",
+                 type_of("export fn get(m : Map(k, v), key : k) : Option(v) = Map.get(m, key)",
                          get)),
     ?assertEqual("(a=, a=) -> Bool",
                  type_of("export fn eq(x : a, y : a) : Bool = x == y", eq)),
@@ -6305,7 +6305,7 @@ lambda_let_resolves_before_it_generalizes_test() ->
 %% generalized, so that a member at one instance fixes the lambda's
 %% argument there and a call at another type is refused: a requirement of
 %% a call, of a member an operator resolves to through a tuple, a list, an
-%% `Optional` or a derived compare, of a name taken as a value and of a
+%% `Option` or a derived compare, of a name taken as a value and of a
 %% fill; the lambda in parentheses; at a diagonal, which carries the
 %% member's equality; and nested in a lambda, a local fn or a top-level
 %% `let`. A variable a lambda's annotation names is still every type
@@ -6453,9 +6453,9 @@ lambda_let_captured_local_test() ->
 %% not the pipe
 pipe_into_construction_test() ->
     Source = "type W = W(a : Int, b : Int)\n",
-    ?assertEqual(ok, ok("fn f() : Optional(Int) = 1 |> Some")),
+    ?assertEqual(ok, ok("fn f() : Option(Int) = 1 |> Some")),
     Refused = "a construction is a value, not a call, and `|>` does not fill it",
-    ?assertEqual(Refused, refusal("fn f() : Optional(Int) = 1 |> Some(2)")),
+    ?assertEqual(Refused, refusal("fn f() : Option(Int) = 1 |> Some(2)")),
     ?assertEqual(Refused, refusal(Source ++ "fn f() : W = 1 |> W(b = 2)")).
 
 %% report §5.7: a lambda, an `if` and a pipe in parentheses, and an
@@ -6530,8 +6530,8 @@ hole_of_another_type_test() ->
                   "write its text first, `let text = Io.show(items)`"},
                  refusal_and_help("fn f(items : List(Int)) : String = \"items \\{items}\"")),
     ?assertEqual("`\\{o}` needs a String, a Char, an Int, a Float, a Bool or a Path, and o is an"
-                 " Optional(Int)",
-                 refusal("fn f(o : Optional(Int)) : String = \"\\{o}\"")),
+                 " Option(Int)",
+                 refusal("fn f(o : Option(Int)) : String = \"\\{o}\"")),
     #diagnostic{span = {1, 45, {1, 50}}} =
         diagnostic("fn f(items : List(Int)) : String = \"items \\{items}\""),
     Selected = "type Line = Line(parts : List(Int))\n"
@@ -6711,7 +6711,7 @@ leaf_placement_test() ->
           {1, 26, {1, 29}}, [{{1, 20, {1, 23}}, "declared Int here"}]},
          %% a pattern against the value matched
          {"fn f(n : Int) = match n { Some(x) -> x }\n",
-          "the pattern does not fit the value: expected Int, found Optional(a)",
+          "the pattern does not fit the value: expected Int, found Option(a)",
           {1, 27, {1, 34}}, [{{1, 23, {1, 24}}, "the value matched has type Int"}]},
          %% a `let` pattern against its value, the value's type expected; a
          %% regression test, the two having been printed the other way
@@ -6723,7 +6723,7 @@ leaf_placement_test() ->
          %% a `<-` pattern against the value inside, at the pattern and
          %% labeled at the value; a regression test too, the error having
          %% stood at the `let`, unlabeled and turned round
-         {"fn f(o : Optional(Int)) : Optional(Int) = {\n    let #(a, b) <- o;\n"
+         {"fn f(o : Option(Int)) : Option(Int) = {\n    let #(a, b) <- o;\n"
           "    Some(a)\n}\n",
           "the pattern does not fit the value inside the sum type: expected Int, found #(c, d)",
           {2, 9, {2, 16}}, [{{2, 20, {2, 21}}, "the value inside has type Int"}]}],
@@ -6791,7 +6791,7 @@ constructor_mends_a_mismatch_test() ->
     ?assertEqual("write `Prelude.Path(...)`",
                  Help("type Path = Path(Int)\nfn f() : Prelude.Path = \"x\"\n")),
     [?assertEqual({Source, undefined}, {Source, Help(Source)})
-     || Source <- ["fn f() : Optional(Int) = 1\n",
+     || Source <- ["fn f() : Option(Int) = 1\n",
                    "type Meters = Meters(value : Float)\nfn f() : Meters = 1.5\n",
                    "type Box(a) = Box(a)\nfn f() : Box(Int) = \"x\"\n",
                    "type Box(a) = Box(a)\nfn f(x : Int) : Box(a) = x\n",
@@ -6819,39 +6819,39 @@ constructor_help_of_another_module_test() ->
                                              "fn f() : Meters = 1.5\n"))).
 
 %% report §11.5: where the whole types differ, and the found type is an
-%% `Either` whose second argument, or an `Optional` whose argument, is the
+%% `Either` whose second argument, or an `Option` whose argument, is the
 %% expected type by unification, the help line says where the value is, at
 %% an argument, an operand, a `let`'s annotation, a result and a field.
-%% None where the expected type is an `Either` or an `Optional`, where the
+%% None where the expected type is an `Either` or an `Option`, where the
 %% argument is a variable alone, as `None`'s is, where it would bind an
 %% annotation's variable, and at a pattern, whose type is no value's
-the_value_in_its_either_or_its_optional_test() ->
+the_value_in_its_either_or_its_option_test() ->
     Help = fun(Text) -> element(2, refusal_and_help(Text)) end,
     Right = "the value is in the `Right`: take it out with a `match`, or with `<-` in a function"
             " that answers an `Either`",
     Some = "the value is in the `Some`: take it out with a `match`, or with `<-` in a function"
-           " that answers an `Optional`",
+           " that answers an `Option`",
     ?assertEqual({"the argument does not fit send: expected Address(a), found"
                   " Either(Io.Error, Address(Int))", Right},
                  refusal_and_help("fn f(far : Either(Io.Error, Address(Int))) : Unit ="
                                   " send(far, 1)\n")),
     [?assertEqual({Source, Some}, {Source, Help(Source)})
-     || Source <- ["fn f(o : Optional(Int)) : Int = 1 + o\n",
-                   "fn f(o : Optional(Int)) : Int = { let n : Int = o; n }\n",
-                   "fn f(o : Optional(Int)) : Int = o\n",
-                   "type R = R(n : Int)\nfn f(o : Optional(Int)) : R = R(n = o)\n",
-                   "fn f(o : Optional(List(Int))) : Int = List.size(o)\n"]],
+     || Source <- ["fn f(o : Option(Int)) : Int = 1 + o\n",
+                   "fn f(o : Option(Int)) : Int = { let n : Int = o; n }\n",
+                   "fn f(o : Option(Int)) : Int = o\n",
+                   "type R = R(n : Int)\nfn f(o : Option(Int)) : R = R(n = o)\n",
+                   "fn f(o : Option(List(Int))) : Int = List.size(o)\n"]],
     ?assertEqual(Right, Help("fn f(e : Either(String, Int)) : Int = e\n")),
     [?assertEqual({Source, undefined}, {Source, Help(Source)})
-     || Source <- ["fn f(e : Either(String, Optional(Int))) : Optional(Int) = e\n",
-                   "fn f(o : Optional(Either(String, Int))) : Either(String, Int) = o\n",
+     || Source <- ["fn f(e : Either(String, Option(Int))) : Option(Int) = e\n",
+                   "fn f(o : Option(Either(String, Int))) : Either(String, Int) = o\n",
                    "fn f() : Int = None\n",
                    "fn f() : Int = Left(\"no\")\n",
-                   "fn f(o : Optional(List(Int)), g : (List(a)) -> Unit) : Unit = g(o)\n",
+                   "fn f(o : Option(List(Int)), g : (List(a)) -> Unit) : Unit = g(o)\n",
                    "fn f(n : Int) : Int = match n { Some(0) -> 1 | _ -> 2 }\n",
                    "type Box = Box(Int)\n"
                    "fn f(b : Box) : Int = match b { Box(Right(0)) -> 1 | _ -> 2 }\n",
-                   "fn f() : Optional(Int) = 1\n"]].
+                   "fn f() : Option(Int) = 1\n"]].
 
 %% report §11.5: a help names the fix, and the span covers the error
 %% alone. A regression test (the log's *The Review's Fixes, First Round*),
@@ -7540,11 +7540,11 @@ bitstring_specifier_kinds_test() ->
 %% a literal of the segment's type; a sizeless rest is last; a match needs a
 %% final wildcard
 bitstring_pattern_test() ->
-    ?assertEqual("(Bytes) -> Optional(#(Int, Bytes, Bytes))",
+    ?assertEqual("(Bytes) -> Option(#(Int, Bytes, Bytes))",
                  type_of("export fn parse(b : Bytes) = match b {"
                          " <<len:size(16)-big, body:size(len)-bytes, rest:bytes>> ->"
                          " Some(#(len, body, rest)) | _ -> None }", parse)),
-    ?assertEqual("(Bytes) -> Optional(#(Char, Float))",
+    ?assertEqual("(Bytes) -> Option(#(Char, Float))",
                  type_of("export fn f(b) = match b { <<c:utf8, x:size(32)-float, _:bytes>> ->"
                          " Some(#(c, x)) | _ -> None }", f)),
     ?assertEqual("the size of a segment: expected Int, found Bytes",
@@ -7771,10 +7771,10 @@ bitstring_size_variables_test() ->
 %% completes the match. A regression test: the checker conformed before it
 %% was written.
 nested_bitstring_coverage_test() ->
-    ?assertEqual("match on Optional(Bytes) is not exhaustive; missing Some(_)",
-                 refusal("fn f(x : Optional(Bytes)) : Int ="
+    ?assertEqual("match on Option(Bytes) is not exhaustive; missing Some(_)",
+                 refusal("fn f(x : Option(Bytes)) : Int ="
                          " match x { Some(<<n>>) -> n | None -> 0 }")),
-    ?assertEqual(ok, ok("fn f(x : Optional(Bytes)) : Int ="
+    ?assertEqual(ok, ok("fn f(x : Option(Bytes)) : Int ="
                         " match x { Some(<<n>>) -> n | None -> 0 | Some(_) -> 1 }")),
     ?assertEqual("match on #(Bytes, Int) is not exhaustive; missing #(_, _)",
                  refusal("fn f(p : #(Bytes, Int)) : Int = match p { #(<<x>>, n) -> n }")),
@@ -7847,11 +7847,11 @@ requirement_variable_test() ->
 %% the rule, which the report had been silent on
 requirement_named_twice_test() ->
     #diagnostic{message = Message, span = Span, labels = Labels} =
-        diagnostic("fn largest(list : List(a)) : Optional(a) needs a.compare, a.compare =\n"
+        diagnostic("fn largest(list : List(a)) : Option(a) needs a.compare, a.compare =\n"
                    "    List.last(list)\n"),
     ?assertEqual("the requirement names a.compare twice", Message),
-    ?assertMatch({1, 59, _}, Span),
-    ?assertMatch([{{1, 48, _}, "first named here"}], Labels),
+    ?assertMatch({1, 57, _}, Span),
+    ?assertMatch([{{1, 46, _}, "first named here"}], Labels),
     ?assertEqual("the requirement names a.+ twice",
                  refusal("fn sum(x : a, y : a) : a needs a.+, a.+ = x + y\n")),
     ?assertEqual("the requirement names a.compare twice",
@@ -8009,7 +8009,7 @@ requirement_supplied_test() ->
 requirement_reach_test() ->
     ?assertEqual(ok, ok("fn f(list : List(a)) : List(List(a)) needs a.compare =\n"
                         "    List.map(list, fn(x) = OrderedSet.toList(OrderedSet.fromList([x])))")),
-    ?assertEqual(ok, ok("fn f(list : List(a)) : Optional(a) needs a.compare = {\n"
+    ?assertEqual(ok, ok("fn f(list : List(a)) : Option(a) needs a.compare = {\n"
                         "    fn larger(x : a, y : a) : a = if x < y then y else x;\n"
                         "    List.find(list, fn(x) = larger(x, x) == x)\n}")),
     ?assertEqual(ok, ok("fn f(list : List(a)) : List(a) needs a.compare = {\n"
@@ -8068,31 +8068,31 @@ derives_test() ->
                                 'Holder', compare)).
 
 %% report §3.10, §9.3, §9.6, §4.9, §3.5: a tuple and a list are ordered
-%% where every component type is, component by component, and Optional and
+%% where every component type is, component by component, and Option and
 %% Either where their elements are: `<` on each, a requirement at each
 %% supplied from its elements' and reaching through to the enclosing
-%% requirement, `List.compare`, `Optional.compare` and `Either.compare`
+%% requirement, `List.compare`, `Option.compare` and `Either.compare`
 %% with their requirements, a derived compare over fields of all four, and
 %% the refusals naming the component without one. Written with the rule
 %% (the log's *The Review's Decisions*)
 structural_compare_test() ->
     ?assertEqual(ok, ok("fn a(x : #(Int, String)) : Bool = x < #(1, \"b\")\n"
                         "fn b(x : List(List(Int))) : Bool = x >= [[1]]\n"
-                        "fn c(x : Optional(String)) : Bool = x > None\n"
+                        "fn c(x : Option(String)) : Bool = x > None\n"
                         "fn d(x : Either(Int, Char)) : Bool = x <= Right('a')\n"
                         "fn e(x : #(a, List(a))) : Bool needs a.compare = x < x\n"
-                        "fn f(x : List(#(a, Optional(a)))) : Int needs a.compare =\n"
+                        "fn f(x : List(#(a, Option(a)))) : Int needs a.compare =\n"
                         "    OrderedSet.size(OrderedSet.fromList(x))\n"
                         "fn g(x : #(Int, Bool)) : Bool = x < x\n"
                         "fn h(x : List(Bool)) : Int =\n"
                         "    OrderedSet.size(OrderedSet.fromList([x]))\n")),
     ?assertEqual(ok, ok("fn a(x : List(Int)) : Ordering = compare(x, [2])\n"
-                        "fn b(x : Optional(a)) : Ordering needs a.compare = compare(x, None)\n"
+                        "fn b(x : Option(a)) : Ordering needs a.compare = compare(x, None)\n"
                         "fn c(x : List(Either(Int, String))) : List(Either(Int, String)) =\n"
                         "    List.sort(x)\n")),
     ?assertEqual("(M.Row(a), M.Row(a)) -> Ordering needs a.compare",
                  member_type_of("export type Row(a) = Row(key : #(Int, a), tags : List(String),"
-                                " at : Optional(a), why : Either(String, Int)) derives compare\n",
+                                " at : Option(a), why : Either(String, Int)) derives compare\n",
                                 'Row', compare)),
     ?assertEqual("`<` needs #(Int, Path).compare, and Path has no compare",
                  refusal("fn f(x : #(Int, Path)) : Bool = x < x")),
@@ -8102,7 +8102,7 @@ structural_compare_test() ->
                          "    OrderedSet.size(OrderedSet.fromList([x]))")),
     ?assertEqual({"OrderedSet.fromList needs a.compare, which f does not declare",
                   "add `needs a.compare` to f's signature"},
-                 refusal_and_help("fn f(x : Optional(a)) : Int =\n"
+                 refusal_and_help("fn f(x : Option(a)) : Int =\n"
                                   "    OrderedSet.size(OrderedSet.fromList([x]))")).
 
 %% report §3.10, §9.6, §4.9: the prelude's `compare(a, b)` is the operand
@@ -8193,15 +8193,15 @@ open_comparison_help_test() ->
                   " can name",
                   "annotate the value where it is bound, `let value : List(...) = ...`"},
                  refusal_and_help("fn f() : Bool = [] < []")),
-    ?assertEqual({"compare needs a.compare, at the a of #(Optional(a), Int), a type variable"
+    ?assertEqual({"compare needs a.compare, at the a of #(Option(a), Int), a type variable"
                   " no requirement can name",
-                  "annotate the value where it is bound, `let value : #(Optional(...), Int) ="
+                  "annotate the value where it is bound, `let value : #(Option(...), Int) ="
                   " ...`"},
                  refusal_and_help("fn f() : Ordering = compare(#(None, 1), #(None, 2))")),
     %% report §4.9: a call names the first of the callee's parameter types
     %% that holds the variable, as the call instantiates them, or else its
     %% result type, and a type that is the variable alone is not named
-    Both = "fn both(x : List(t), y : Optional(t)) : Bool needs t.compare = true\n",
+    Both = "fn both(x : List(t), y : Option(t)) : Bool needs t.compare = true\n",
     ?assertEqual({"both needs a.compare, at the a of List(a), a type variable no requirement"
                   " can name",
                   "annotate the value where it is bound"},
@@ -8450,7 +8450,7 @@ pattern_parameter_help_test() ->
 %% as that pattern, covers and is covered as it, and the missing pattern
 %% of a list of lists is written with the parentheses it needs
 parenthesized_pattern_checked_test() ->
-    ?assertEqual(ok, ok("fn first(items : List(Optional(Int))) : Optional(Int) =\n"
+    ?assertEqual(ok, ok("fn first(items : List(Option(Int))) : Option(Int) =\n"
                         "    match items { (Some(v) as head) :: rest -> head | _ -> None }\n")),
     ?assertEqual(ok, ok("fn heads(items : List(List(Int))) : Int =\n"
                         "    match items { (x :: _) :: _ -> x | ([]) :: _ -> 0 | [] -> 0 }\n")),
@@ -8458,7 +8458,7 @@ parenthesized_pattern_checked_test() ->
                  refusal("fn f(items : List(List(Int))) : Int =\n"
                          "    match items { [] -> 0 | ([]) :: _ -> 1 }\n")),
     ?assertEqual("this clause can never match",
-                 refusal("fn f(x : Optional(Int)) : Int = match x { (_) -> 0 | (Some(1)) -> 1 }")),
+                 refusal("fn f(x : Option(Int)) : Int = match x { (_) -> 0 | (Some(1)) -> 1 }")),
     ?assertEqual("the pattern does not fit the value: expected Int, found String",
                  refusal("fn f(x : Int) : Int = match x { (\"s\") -> 0 | _ -> 1 }")),
     ?assertEqual(ok, ok("type S = S(seen : Int)\n"
@@ -8602,7 +8602,7 @@ fill_test() ->
                         "    let ops : Ops(OrderedSet.Set(a), a) = Ops(..OrderedSet);\n"
                         "    ops.toList(ops.fromList(list))\n}\n")),
     ?assertEqual("`Ops(..Set)` lacks min: Set has no min",
-                 refusal("type Ops(s, a) = Ops(min : (s) -> Optional(a))\n"
+                 refusal("type Ops(s, a) = Ops(min : (s) -> Option(a))\n"
                          "let hashed : Ops(Set(Int), Int) = Ops(..Set)")),
     %% report §5.6: the error names the declaration the fill names, whole,
     %% and its help asks for the binding the record initializes to be
@@ -8922,7 +8922,7 @@ recursive_group_at_parameters_test() ->
     ?assertEqual(ok, ok("type Tree(a) = Node(value : a, children : Forest(a))\n"
                         "type Forest(a) = Forest(List(Tree(a)))\n"
                         "type Rose(a) = Rose(value : a, children : List(Rose(a)))\n"
-                        "type Chain(a) = End | Link(head : a, tail : Optional(Chain(a)))\n"
+                        "type Chain(a) = End | Link(head : a, tail : Option(Chain(a)))\n"
                         "type Pair(a, b) = Pair(first : a, second : b)\n"
                         "type Deep(a) = Deep(Pair(List(a), Deep(a)))\n"
                         "type Boxed = Boxed(List(Boxed))")).
@@ -9198,7 +9198,7 @@ prelude_unknown_name_test() ->
     ?assertEqual({"unknown type Prelude.Strng", Near("Prelude.String"), ['Prelude']},
                  Refused("type String = Text(Int)\nfn f(x : Prelude.Strng) : Int = 1\n")),
     ?assertEqual({"unknown constructor Prelude.Smoe", Near("Some"), ['Prelude']},
-                 Refused("fn f() : Optional(Int) = Prelude.Smoe(1)\n")),
+                 Refused("fn f() : Option(Int) = Prelude.Smoe(1)\n")),
     ?assertEqual({"unknown constructor Prelude.Nope", undefined, ['Prelude']},
                  Refused("fn f() = Prelude.Nope\n")).
 
@@ -9348,13 +9348,13 @@ a_capital_local_test() ->
     Lower = "a value's name begins with a lowercase letter, `total`",
     ?assertEqual({"unknown constructor Total", Lower},
                  refusal_and_help("fn f() : Int = {\n    let Total = 5;\n    1\n}\n")),
-    ?assertEqual(Lower, Help("fn f() : Optional(Int) = {\n    let Total <- Some(5);\n"
+    ?assertEqual(Lower, Help("fn f() : Option(Int) = {\n    let Total <- Some(5);\n"
                              "    Some(1)\n}\n")),
     ?assertEqual(Lower, Help("fn f(Total : Int) : Int = 1\n")),
     ?assertEqual(Lower, Help("fn f(total : Int) : Int = Total + 1\n")),
     ?assertEqual(undefined, Help("fn f() : Int = Total + 1\n")),
     ?assertEqual(undefined, Help("fn f(total : Int) : Int = Total(1)\n")),
-    ?assertEqual(undefined, Help("fn f(x : Optional(Int)) : Int ="
+    ?assertEqual(undefined, Help("fn f(x : Option(Int)) : Int ="
                                  " match x { Some(Total) -> 1 | None -> 0 }\n")),
     ?assertEqual(undefined, Help("fn f(When : Int) : Int = 1\n")),
     %% report §2.4: `type` is a name outside a declaration's start
@@ -9535,8 +9535,8 @@ help_writes_an_argument_test() ->
     Reply = fun(Type) -> "reply is not a function; it has type Reply(" ++ Type ++ ")" end,
     ?assertEqual({Reply("Bool"), "write `answer(reply, true)`"},
                  refusal_and_help("fn serve(reply : Reply(Bool)) : Unit = reply(true)\n")),
-    ?assertEqual({Reply("Optional(Int)"), "write `answer(reply, None)`"},
-                 refusal_and_help("fn serve(reply : Reply(Optional(Int))) : Unit = reply(None)\n")),
+    ?assertEqual({Reply("Option(Int)"), "write `answer(reply, None)`"},
+                 refusal_and_help("fn serve(reply : Reply(Option(Int))) : Unit = reply(None)\n")),
     ?assertEqual({Reply("Int"), "write `answer(reply, -p.x)`"},
                  refusal_and_help("type P = P(x : Int)\n"
                                   "fn serve(reply : Reply(Int), p : P) : Unit = reply(-p.x)\n")),
@@ -9545,12 +9545,12 @@ help_writes_an_argument_test() ->
                                   "fn serve(reply : Reply(Int), p : P) : Unit = reply(p.x + 1)\n")),
     ?assertEqual({"missing field reply", "write `fn(reply) = Hold(amount = 1.5, =reply)`"},
                  refusal_and_help("type Msg = Hold(amount : Float, reply : Reply(Int))\n"
-                                  "fn f(server : Address(Msg)) : Optional(Int) =\n"
+                                  "fn f(server : Address(Msg)) : Option(Int) =\n"
                                   "    Address.call(server, Hold(amount = 1.5), 100)\n")),
     ?assertEqual({"missing field reply", "write `fn(reply) = Hold(amount = p.x, =reply)`"},
                  refusal_and_help("type P = P(x : Float)\n"
                                   "type Msg = Hold(amount : Float, reply : Reply(Int))\n"
-                                  "fn f(server : Address(Msg), p : P) : Optional(Int) =\n"
+                                  "fn f(server : Address(Msg), p : P) : Option(Int) =\n"
                                   "    Address.call(server, Hold(amount = p.x), 100)\n")).
 
 %% report §11.5, §6.6: a construction that lacks only its one field of type
@@ -9566,7 +9566,7 @@ a_construction_without_its_reply_test() ->
           " | Two(amount : Int, size : Int, reply : Reply(Int))\n",
     Call = fun(Request) ->
                refusal_and_help(Msg ++ "fn f(server : Address(Msg), amount : Int) :"
-                                " Optional(Int) =\n    Address.call(server, " ++ Request
+                                " Option(Int) =\n    Address.call(server, " ++ Request
                                 ++ ", 100)\n")
            end,
     ?assertEqual({"missing field reply", "write `fn(reply) = Hold(amount = 1, =reply)`"},
@@ -9579,13 +9579,13 @@ a_construction_without_its_reply_test() ->
     ?assertEqual({"missing fields size, reply", undefined}, Call("Two(amount = 1)")),
     ?assertEqual({"missing field reply", undefined},
                  refusal_and_help(Msg ++ "fn f() : Msg = Hold(amount = 1)\n")),
-    ?assertEqual(ok, ok(Msg ++ "fn f(server : Address(Msg)) : Optional(Int) =\n"
+    ?assertEqual(ok, ok(Msg ++ "fn f(server : Address(Msg)) : Option(Int) =\n"
                         "    Address.call(server, fn(reply) = Hold(amount = 1, =reply), 100)\n")),
-    ?assertEqual(ok, ok(Msg ++ "fn f(server : Address(Msg)) : Optional(Int) =\n"
+    ?assertEqual(ok, ok(Msg ++ "fn f(server : Address(Msg)) : Option(Int) =\n"
                         "    Address.call(server, Get, 100)\n")),
     {ok, _, Interface, _} = ern_typecheck:check_string(['Counter'], "export " ++ Msg),
     {ok, Declarations} =
-        ern_parser:parse_string("fn f(server : Address(Counter.Msg)) : Optional(Int) =\n"
+        ern_parser:parse_string("fn f(server : Address(Counter.Msg)) : Option(Int) =\n"
                                 "    Address.call(server, Counter.Get(), 100)\n"),
     ?assertMatch({error, [#diagnostic{message = "Counter.Get takes 1 argument, not 0",
                                       help = "write `Counter.Get`"}]},
@@ -9614,7 +9614,7 @@ a_call_short_of_arguments_test() ->
     ?assertEqual(Lacks("`message : a`"),
                  Help("fn f(server : Address(Int)) : Unit = send(server)\n")),
     ?assertEqual(Lacks("`ms : Int`"),
-                 Help("type Msg = Get(Reply(Int))\nfn f(server : Address(Msg)) : Optional(Int) ="
+                 Help("type Msg = Get(Reply(Int))\nfn f(server : Address(Msg)) : Option(Int) ="
                       " Address.call(server, Get)\n")),
     ?assertEqual(Lacks("`c : Int`"),
                  Help("fn add(#(a, b) : #(Int, Int), c : Int) : Int = a\n"
@@ -9642,7 +9642,7 @@ a_call_short_of_arguments_test() ->
                                "    add(1)\n}\n")),
     ?assertEqual(Partial, Help(Local ++ "    let g = fn(add : (Int, Int) -> Int) = add(1);\n"
                                         "    1\n}\n")),
-    ?assertEqual(Partial, Help("fn f(x : Optional((Int, Int) -> Int)) : Int = {\n"
+    ?assertEqual(Partial, Help("fn f(x : Option((Int, Int) -> Int)) : Int = {\n"
                                "    fn add(a : Int, b : Int) : Int = a;\n"
                                "    match x { Some(add) -> add(1) | None -> 0 }\n}\n")).
 
@@ -9758,7 +9758,7 @@ a_constructor_in_lowercase_test() ->
     ?assertEqual({"unknown name inc", "the constructor is `Inc`"},
                  refusal_and_help("type Msg = Inc(Int)\nfn f() : Msg = inc(5)\n")),
     ?assertEqual({"unknown name some", "the constructor is `Some`"},
-                 refusal_and_help("fn f() : Optional(Int) = some(1)\n")),
+                 refusal_and_help("fn f() : Option(Int) = some(1)\n")),
     ?assertEqual({"unknown name show", "the constructor is `Show`"},
                  refusal_and_help("type Shown = Show | Hide\nfn f() : Shown = show\n")),
     ?assertEqual({"unknown name msg", undefined},
@@ -10122,9 +10122,9 @@ a_call_that_never_returns_as_an_argument_test() ->
                          "fn g() = start(tick(0))\n")),
     ?assertEqual("`tick(0)` never returns, so t is never called",
                  refusal(?TICK "fn f() = { let t = spawn; t(tick(0)) }\n")),
-    ?assertEqual("`fault(\"none\")` never returns, so Optional.withDefault is never called",
-                 refusal("fn f(o : Optional(Int)) : Int ="
-                         " Optional.withDefault(o, fault(\"none\"))\n")),
+    ?assertEqual("`fault(\"none\")` never returns, so Option.withDefault is never called",
+                 refusal("fn f(o : Option(Int)) : Int ="
+                         " Option.withDefault(o, fault(\"none\"))\n")),
     ?assertEqual("`Os.exit(1)` never returns, so Some is never made",
                  refusal("fn f() = Some(Os.exit(1))\n")),
     ?assertEqual("`stop(0)` never returns, so Some is never made",
@@ -10244,7 +10244,7 @@ a_call_of_a_generalized_local_test() ->
                  refusal("fn f() = {\n    let stop = fn(s : String) = fault(s);\n"
                          "    Some(stop(\"x\"))\n}\n")),
     ?assertEqual(ok, ok("fn f() = {\n    let stop = fault;\n    Some(stop(\"x\"))\n}\n")),
-    ?assertEqual(ok, ok("fn f(o : Optional((String) -> Int)) = {\n"
+    ?assertEqual(ok, ok("fn f(o : Option((String) -> Int)) = {\n"
                         "    fn stop(s : String) = stop(s);\n"
                         "    match o { Some(stop) -> Some(stop(\"x\")) | None -> None }\n}\n")),
     ?assertEqual(ok, ok("fn run(stop) = Some(stop(\"x\"))\n")),
@@ -10271,7 +10271,7 @@ a_call_that_never_returns_kept_test() ->
     ?assertEqual(["unknown name helper"],
                  refusals("fn failed(n : Int) = {\n    helper(n);\n    fault(\"x\")\n}\n"
                           "fn f() = Some(failed(1))\n")),
-    ?assertEqual(ok, ok(?TICK "fn f(o : Optional(Int), x : Int, valid : Bool, c : Bool) = {\n"
+    ?assertEqual(ok, ok(?TICK "fn f(o : Option(Int), x : Int, valid : Bool, c : Bool) = {\n"
                         "    let a : Bool = valid && fault(\"bad\");\n"
                         "    let b : Bool = valid || fault(\"bad\");\n"
                         "    let d : Int = match o { Some(y) -> y | None -> fault(\"none\") };\n"
@@ -10285,7 +10285,7 @@ a_call_that_never_returns_kept_test() ->
                         "    let m : Int = match x { y when tick(0) -> y | _ -> 0 };\n"
                         "    let s = <<1:size(tick(0))>>;\n"
                         "    tick(0);\n"
-                        "    Optional.withDefault(o, x)\n}\n")),
+                        "    Option.withDefault(o, x)\n}\n")),
     ?assertEqual(ok, ok(?TICK "type Msg = Go\n"
                         "fn f() : Int receiving Msg = receive { Go -> 1 | after tick(0) -> 2 }\n")).
 
@@ -10293,7 +10293,7 @@ a_call_that_never_returns_kept_test() ->
 %% places: a `match` arm, a `let`'s initializer, a lambda's body and the
 %% right operand of `||`
 a_fault_stands_at_any_type_outside_the_places_test() ->
-    ?assertEqual(ok, ok("fn f(o : Optional(Int)) : Int ="
+    ?assertEqual(ok, ok("fn f(o : Option(Int)) : Int ="
                         " match o { Some(x) -> x | None -> fault(\"none\") }\n")),
     ?assertEqual(ok, ok("fn f() : String = { let s : String = fault(\"x\"); s }\n")),
     ?assertEqual(ok, ok("fn f() : (Int) -> Bool = fn(n) = fault(\"x\")\n")),
@@ -10390,8 +10390,8 @@ a_call_that_never_returns_has_its_help_test() ->
                  Help("fn f() = tick(0)(5)\n")),
     ?assertEqual("give the function itself, `tick`", Help("fn f() = Code.running(tick(0))\n")),
     Branch = "call it in a branch of its own, as a `match` or an `if` has",
-    ?assertEqual(Branch, Help("fn f(o : Optional(Int)) : Int ="
-                              " Optional.withDefault(o, fault(\"none\"))\n")),
+    ?assertEqual(Branch, Help("fn f(o : Option(Int)) : Int ="
+                              " Option.withDefault(o, fault(\"none\"))\n")),
     ?assertEqual(Branch, Help("fn f(n : Int) = n + tick(0)\n")),
     ?assertEqual(undefined, Help("type Outer = Outer(inner : Job, z : Int)\n"
                                  "fn f(o : Outer) = Outer(..o, z = tick(0), inner.size = 1)\n")),
@@ -10587,7 +10587,7 @@ a_call_as_a_message_writes_it_test() ->
                       refusal(?TICK "fn apply(f : (Int) -> Int) = apply(f)\n"
                               "fn tock(c : Char, x : Float, b : Bool, s : String) ="
                               " tock(c, x, b, s)\n"
-                              "fn tack(o : Optional(Int), u : Unit, xs : List(Int),"
+                              "fn tack(o : Option(Int), u : Unit, xs : List(Int),"
                               " e : Io.Error) = tack(o, u, xs, e)\n"
                               "fn f(n : Int) = " ++ Body ++ "\n")
               end,
@@ -10707,7 +10707,7 @@ private_derived_compare_test() ->
                  ern_typecheck:check(['M'], Declarations, [ern_interface:written(Interface)])).
 
 %% report §11.5, §3.10: an order a component lacks, a tuple's, a list's,
-%% an `Optional`'s or an `Either`'s, is helped at the component's type, a
+%% an `Option`'s or an `Either`'s, is helped at the component's type, a
 %% foreign one's without `derives compare`, and a type of no module's own
 %% is held in a type that declares it
 a_component_without_compare_test() ->
@@ -10715,7 +10715,7 @@ a_component_without_compare_test() ->
     Give = "give Stack a compare, `derives compare` on its declaration or `fn Stack.compare`",
     [?assertEqual({"`<` needs " ++ Type ++ ".compare, and Stack has no compare", Give},
                   refusal_and_help(Stack ++ Type ++ ") : Bool = a < a\n"))
-     || Type <- ["#(Stack, Int)", "List(Stack)", "Optional(Stack)", "Either(Stack, Int)"]],
+     || Type <- ["#(Stack, Int)", "List(Stack)", "Option(Stack)", "Either(Stack, Int)"]],
     ?assertEqual("give Handle a compare, `fn Handle.compare`",
                  element(2, refusal_and_help("foreign type Handle\n"
                                              "fn f(a : #(Handle, Int)) : Bool = a < a\n"))),
@@ -10872,10 +10872,10 @@ no_constructor_holds_nothing_test() ->
     ?assertEqual(false, ern_bound:binds({tcon, ['Never'], []}, Env)),
     ?assertEqual(ok, ok("type Void(a)\nfn voids() : List(Void(Address(Int))) = []\n"
                         "let start = #(voids(), [])\n")),
-    ?assertEqual("the type of start, #(List(Optional(Address(Int))), List(a)), is not determined,"
+    ?assertEqual("the type of start, #(List(Option(Address(Int))), List(a)), is not determined,"
                  " and a top-level `let` whose initializer is no value is not generalized where its"
                  " type holds an address",
-                 refusal("fn somes() : List(Optional(Address(Int))) = []\n"
+                 refusal("fn somes() : List(Option(Address(Int))) = []\n"
                          "let start = #(somes(), [])\n")).
 
 %% report §3.5, §11.5: a type with no constructor derives nothing, so the

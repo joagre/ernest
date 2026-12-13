@@ -54,7 +54,7 @@ foreign fn rawInsert(table : Table(k, v), entry : #(k, v)) : Bool =
     "ets:insert/2"
 
 /// The value for key, or None if absent.
-export fn get(table : Table(k, v), key : k) : Optional(v) =
+export fn get(table : Table(k, v), key : k) : Option(v) =
     match rawLookup(table, key) {
         [#(_, value)] -> Some(value)
       | _ -> None
@@ -163,7 +163,7 @@ Four *admission rules* decide whether a function is in: rules 1 to 3 each admit 
 
    `remove` takes the key `get` takes, and on a set its element; a sequence's removal by index is `removeAt`, which takes the index `get` takes, and a removal by value is the program's, over `filter` or a loop.
 
-   A predicate over a type of two constructors comes with the other constructor's, `isSome` with `isNone`; an operation on a stream of text comes with its line form and its bytes form, `print` with `println` and `write`, `readLine` with `read`. A socket and a started program are read in pieces of bytes and have no line form. A division that faults on a zero divisor comes with its `Optional` form in its type's module, `Int.div` beside `/`.
+   A predicate over a type of two constructors comes with the other constructor's, `isSome` with `isNone`; an operation on a stream of text comes with its line form and its bytes form, `print` with `println` and `write`, `readLine` with `read`. A socket and a started program are read in pieces of bytes and have no line form. A division that faults on a zero divisor comes with its `Option` form in its type's module, `Int.div` beside `/`.
 
    A conversion to text has its inverse where the text form is unambiguous and the type has no other way in; a `Char` has `String.toList` and needs none.
 
@@ -199,7 +199,7 @@ Eleven *shape rules* give a function its shape. The shape rules hold in every li
    What a process asks to be told ends as §6.9 says. `demonitor` ends the monitors on a process and `Clock.cancel` an alarm. A subscription has no such function: a process holds one of each kind, to the terminal, to faults and to the program's end, and the next call of the same function replaces it, its wrap from then on. A subscription ends when its process dies or restarts (§6.9).
 
    A verb not in this list names an operation none of these does.
-3. A conversion is named by the other type and exists once. Where one type is built from the other, or the other is its encoding as a spelling of its own content, UTF-8 or hexadecimal text, both directions are that type's module's, `fromX` and `toX`, while an encoding a program meets on a wire by a specification, base64, is a library's by admission rule 2: `String.fromList` and `String.toList`, `Map.fromList`, `Either.fromOptional`, `String.fromUtf8`, `Bytes.fromHex`. Every other conversion is its argument's module's `toX`: `String.toInt`, `Int.toString`. When one conversion has several policies, the policy is the name: `Float.round`, `Float.floor`, `Float.ceil`, `Float.truncate`. A conversion of any value into a foreign type is named for what it makes, `Foreign.term`, as a function that makes a particular host term is, `Foreign.atom`.
+3. A conversion is named by the other type and exists once. Where one type is built from the other, or the other is its encoding as a spelling of its own content, UTF-8 or hexadecimal text, both directions are that type's module's, `fromX` and `toX`, while an encoding a program meets on a wire by a specification, base64, is a library's by admission rule 2: `String.fromList` and `String.toList`, `Map.fromList`, `Either.fromOption`, `String.fromUtf8`, `Bytes.fromHex`. Every other conversion is its argument's module's `toX`: `String.toInt`, `Int.toString`. When one conversion has several policies, the policy is the name: `Float.round`, `Float.floor`, `Float.ceil`, `Float.truncate`. A conversion of any value into a foreign type is named for what it makes, `Foreign.term`, as a function that makes a particular host term is, `Foreign.atom`.
 4. A function answers and faults as §7.1 and §7.4 say.
 5. A function's type names a mailbox as §6.1 and §4.7 say.
 6. A module is documented as a section 3 manual page, in CommonMark (§2.2), written for the programmer about to use the module. A doc block says what holds and gives no reason for the design. It states a fact before it cites the report for it. Under `See also`, a declaration or a module is named in backticks and not linked.
@@ -210,7 +210,7 @@ Eleven *shape rules* give a function its shape. The shape rules hold in every li
      Then come the section `Examples`, with the module's central examples, each under a line that says what it shows, and `See also` when there is something to see. It ends with the line `since v`, the toolchain version in which the module appeared.
    - **A declaration.** Every exported declaration has a doc block. Its first sentence says what the declaration does or answers, and in it what the type does not say, such as which occurrence `replace` replaces, the order `toList` produces, or the range `nextInt` draws from; the shell shows that sentence alone (§11.2).
 
-     Sentences follow, one rule each, for what else a caller needs: what an edge of its arguments gives, an empty list, an absent key or a count past the end; that a list it answers is never empty, an `Optional` never `None` or an `Either` never a `Left`, where that holds whatever it is given or for the arguments it names; what it leaves as it was; and a cost its name does not suggest.
+     Sentences follow, one rule each, for what else a caller needs: what an edge of its arguments gives, an empty list, an absent key or a count past the end; that a list it answers is never empty, an `Option` never `None` or an `Either` never a `Left`, where that holds whatever it is given or for the arguments it names; what it leaves as it was; and a cost its name does not suggest.
 
      Then come an `Errors` section when it faults, and none otherwise (shape rule 4), which says what the caller did and the cause the fault carries; an `Examples` section with one example for an exported `type`, an abstract type's examples covering its members; `See also` when there is something to see.
 
@@ -274,8 +274,8 @@ Io.print : (String) -> Unit
 Io.println : (String) -> Unit // appends "\n"
 Io.printError : (String) -> Unit // to standard error
 Io.printlnError : (String) -> Unit // appends "\n"
-Io.readLine : () -> Optional(String) // the next line without its line feed; None at end of input
-Io.read : () -> Optional(Bytes) // what has arrived, at least one byte; None at end of input
+Io.readLine : () -> Option(String) // the next line without its line feed; None at end of input
+Io.read : () -> Option(Bytes) // what has arrived, at least one byte; None at end of input
 Io.write : (Bytes) -> Unit // the bytes to standard output, as they are
 Io.writeError : (Bytes) -> Unit // the bytes to standard error, as they are
 Io.debug : (a) -> a needs a.show // prints Io.show's text and a line feed to standard error, then returns the value
@@ -287,7 +287,7 @@ Io.log : (String) -> Unit // the text and "\n" to standard error, the time first
 
 A `Process` prints as `<process.84>`, the number the host's for it on its node (E.21), and an address as the process behind it does, `<address.84>`. A process of another node prints its peer's name before the number, `<process.store.84>`, the name as this node's configuration lists it (§8.3), written as it stands there. A process of a node the configuration does not list prints the node's key's digest for the name (§12.5). One of a node that is no node of Ernest's, which only foreign code gives, prints for the name the part after `@` of the host's name for that node, its dots left out, `<process.examplecom.84>`.
 
-`Io.show` writes a value by the type at which the name is used, as a callee or an argument; its requirement, `needs a.show` (§9.4), is supplied there as any requirement is (§4.9). Of it and of every `show` a requirement is supplied with, `Io.debug`'s among them, the type must be known there whole, not only determined as §4.8 asks of an operand, but for type variables a requirement in force names `show` for, at which the call writes the value as the types the variables are instantiated to: under `needs a.show`, `a`, `List(a)` and `Optional(#(a, Int))` are each written. An effect variable in the type is no matter.
+`Io.show` writes a value by the type at which the name is used, as a callee or an argument; its requirement, `needs a.show` (§9.4), is supplied there as any requirement is (§4.9). Of it and of every `show` a requirement is supplied with, `Io.debug`'s among them, the type must be known there whole, not only determined as §4.8 asks of an operand, but for type variables a requirement in force names `show` for, at which the call writes the value as the types the variables are instantiated to: under `needs a.show`, `a`, `List(a)` and `Option(#(a, Int))` are each written. An effect variable in the type is no matter.
 
 A `show` supplied at a type that holds a type variable of the signature the requirement does not name is reported as a call that needs its `show` (§4.9), and at any other type that is not known whole with the request to annotate it.
 
@@ -307,20 +307,20 @@ The primitives are `size`, `reverse`, `unique`, `unzip`, and a function of the h
 List.size : (List(a)) -> Int
 List.isEmpty : (List(a)) -> Bool
 List.contains : (List(a=), a=) -> Bool
-List.get : (List(a), Int) -> Optional(a) // by index from 0; None for a negative index or one at or past the end
+List.get : (List(a), Int) -> Option(a) // by index from 0; None for a negative index or one at or past the end
 List.removeAt : (List(a), Int) -> List(a) // without the element at the index from 0; the list as it was for a negative index or one at or past the end
 List.map : (List(a), (a) -> b receiving e) -> List(b) receiving e
 List.filter : (List(a), (a) -> Bool receiving e) -> List(a) receiving e
-List.filterMap : (List(a), (a) -> Optional(b) receiving e) -> List(b) receiving e
+List.filterMap : (List(a), (a) -> Option(b) receiving e) -> List(b) receiving e
 List.foldLeft : (List(a), b, (b, a) -> b receiving e) -> b receiving e
 List.foldRight : (List(a), b, (b, a) -> b receiving e) -> b receiving e // from the right
 List.mapFold : (List(a), b, (b, a) -> #(b, c) receiving e) -> #(b, List(c)) receiving e // each element in order, the accumulator threaded through and answered first
 List.forEach : (List(a), (a) -> Unit receiving e) -> Unit receiving e
 List.any : (List(a), (a) -> Bool receiving e) -> Bool receiving e
 List.all : (List(a), (a) -> Bool receiving e) -> Bool receiving e
-List.find : (List(a), (a) -> Bool receiving e) -> Optional(a) receiving e // the first that satisfies
-List.findIndex : (List(a), (a) -> Bool receiving e) -> Optional(Int) receiving e // the index of the first that satisfies, from 0
-List.last : (List(a)) -> Optional(a)
+List.find : (List(a), (a) -> Bool receiving e) -> Option(a) receiving e // the first that satisfies
+List.findIndex : (List(a), (a) -> Bool receiving e) -> Option(Int) receiving e // the index of the first that satisfies, from 0
+List.last : (List(a)) -> Option(a)
 List.take : (List(a), Int) -> List(a) // the first n, or all when there are fewer; n below 0 is 0
 List.drop : (List(a), Int) -> List(a) // all but the first n; n below 0 is 0
 List.takeLast : (List(a), Int) -> List(a) // the last n, or all when there are fewer; n below 0 is 0
@@ -333,10 +333,10 @@ List.repeat : (a, Int) -> List(a) // n copies; n below 0 is 0
 List.reverse : (List(a)) -> List(a)
 List.sort : (List(a)) -> List(a) needs a.compare
 List.sortBy : (List(a), (a) -> k receiving e) -> List(a) receiving e needs k.compare // calls the key once for each element, in order
-List.minimum : (List(a)) -> Optional(a) needs a.compare // the first of those that are least; None for the empty list
-List.maximum : (List(a)) -> Optional(a) needs a.compare // the first of those that are greatest; None for the empty list
-List.minimumBy : (List(a), (a) -> k receiving e) -> Optional(a) receiving e needs k.compare // the first of those whose key is least; None for the empty list
-List.maximumBy : (List(a), (a) -> k receiving e) -> Optional(a) receiving e needs k.compare // the first of those whose key is greatest; None for the empty list
+List.minimum : (List(a)) -> Option(a) needs a.compare // the first of those that are least; None for the empty list
+List.maximum : (List(a)) -> Option(a) needs a.compare // the first of those that are greatest; None for the empty list
+List.minimumBy : (List(a), (a) -> k receiving e) -> Option(a) receiving e needs k.compare // the first of those whose key is least; None for the empty list
+List.maximumBy : (List(a), (a) -> k receiving e) -> Option(a) receiving e needs k.compare // the first of those whose key is greatest; None for the empty list
 List.zip : (List(a), List(b)) -> List(#(a, b)) // to the shorter length
 List.unzip : (List(#(a, b))) -> #(List(a), List(b))
 List.flatMap : (List(a), (a) -> List(b) receiving e) -> List(b) receiving e
@@ -355,18 +355,18 @@ Map.empty : Map(k=, v)
 Map.size : (Map(k=, v)) -> Int
 Map.isEmpty : (Map(k=, v)) -> Bool
 Map.contains : (Map(k=, v), k=) -> Bool
-Map.get : (Map(k=, v), k=) -> Optional(v)
+Map.get : (Map(k=, v), k=) -> Option(v)
 Map.put : (Map(k=, v), k=, v) -> Map(k=, v) // replaces an entry with that key
 Map.remove : (Map(k=, v), k=) -> Map(k=, v) // a key not present is not an error
-Map.update : (Map(k=, v), k=, (Optional(v)) -> v receiving e) -> Map(k=, v) receiving e // the entry, present or not, replaced by the function's value
+Map.update : (Map(k=, v), k=, (Option(v)) -> v receiving e) -> Map(k=, v) receiving e // the entry, present or not, replaced by the function's value
 Map.map : (Map(k=, v), (k=, v) -> w receiving e) -> Map(k=, w) receiving e
 Map.filter : (Map(k=, v), (k=, v) -> Bool receiving e) -> Map(k=, v) receiving e
-Map.filterMap : (Map(k=, v), (k=, v) -> Optional(w) receiving e) -> Map(k=, w) receiving e
+Map.filterMap : (Map(k=, v), (k=, v) -> Option(w) receiving e) -> Map(k=, w) receiving e
 Map.fold : (Map(k=, v), b, (b, k=, v) -> b receiving e) -> b receiving e
 Map.forEach : (Map(k=, v), (k=, v) -> Unit receiving e) -> Unit receiving e
 Map.any : (Map(k=, v), (k=, v) -> Bool receiving e) -> Bool receiving e
 Map.all : (Map(k=, v), (k=, v) -> Bool receiving e) -> Bool receiving e
-Map.find : (Map(k=, v), (k=, v) -> Bool receiving e) -> Optional(#(k=, v)) receiving e // some entry that satisfies
+Map.find : (Map(k=, v), (k=, v) -> Bool receiving e) -> Option(#(k=, v)) receiving e // some entry that satisfies
 Map.merge : (Map(k=, v), Map(k=, v)) -> Map(k=, v) // the second wins for a shared key
 Map.mergeWith : (Map(k=, v), Map(k=, v), (k=, v, v) -> v receiving e) -> Map(k=, v) receiving e // for a shared key, the function of the key, the first's value and the second's
 Map.fromList : (List(#(k=, v))) -> Map(k=, v) // a later pair wins
@@ -388,12 +388,12 @@ Set.put : (Set(a=), a=) -> Set(a=) // an element already present is not an error
 Set.remove : (Set(a=), a=) -> Set(a=) // an element not present is not an error
 Set.map : (Set(a=), (a=) -> b= receiving e) -> Set(b=) receiving e // requires equality on b
 Set.filter : (Set(a=), (a=) -> Bool receiving e) -> Set(a=) receiving e
-Set.filterMap : (Set(a=), (a=) -> Optional(b=) receiving e) -> Set(b=) receiving e // requires equality on b
+Set.filterMap : (Set(a=), (a=) -> Option(b=) receiving e) -> Set(b=) receiving e // requires equality on b
 Set.fold : (Set(a=), b, (b, a=) -> b receiving e) -> b receiving e
 Set.forEach : (Set(a=), (a=) -> Unit receiving e) -> Unit receiving e
 Set.any : (Set(a=), (a=) -> Bool receiving e) -> Bool receiving e
 Set.all : (Set(a=), (a=) -> Bool receiving e) -> Bool receiving e
-Set.find : (Set(a=), (a=) -> Bool receiving e) -> Optional(a=) receiving e // some element that satisfies
+Set.find : (Set(a=), (a=) -> Bool receiving e) -> Option(a=) receiving e // some element that satisfies
 Set.fromList : (List(a=)) -> Set(a=)
 Set.toList : (Set(a=)) -> List(a=)
 Set.union : (Set(a=), Set(a=)) -> Set(a=)
@@ -423,12 +423,12 @@ String.size : (String) -> Int // graphemes
 String.graphemes : (String) -> List(String) // the graphemes in order, each a String
 String.isEmpty : (String) -> Bool
 String.contains : (String, String) -> Bool // substring; an empty second is always there
-String.indexOf : (String, String) -> Optional(Int) // where the second begins, None where it is not there; an empty second is 0
-String.lastIndexOf : (String, String) -> Optional(Int) // where the second begins last, None where it is not there; an empty second is the first's size
+String.indexOf : (String, String) -> Option(Int) // where the second begins, None where it is not there; an empty second is 0
+String.lastIndexOf : (String, String) -> Option(Int) // where the second begins last, None where it is not there; an empty second is the first's size
 String.startsWith : (String, String) -> Bool // true for an empty second
 String.endsWith : (String, String) -> Bool // true for an empty second
-String.stripPrefix : (String, String) -> Optional(String) // the text after the prefix, None where it does not begin with it
-String.stripSuffix : (String, String) -> Optional(String) // the text before the suffix, None where it does not end with it
+String.stripPrefix : (String, String) -> Option(String) // the text after the prefix, None where it does not begin with it
+String.stripSuffix : (String, String) -> Option(String) // the text before the suffix, None where it does not end with it
 String.replace : (String, String, String) -> String // every occurrence of the second by the third; an empty second changes nothing
 String.slice : (String, Int, Int) -> String // the graphemes from the first index up to the second, an end index and not a length, not including it, clipped to the string: an index below 0 is 0, one past the size is the size, and a second at or below the first gives ""
 String.drop : (String, Int) -> String // all but the first n graphemes; n below 0 is 0
@@ -445,16 +445,16 @@ String.toAsciiUpper : (String) -> String // the letters a to z in upper case, ev
 String.lines : (String) -> List(String) // at each line feed and each carriage return with a line feed; a line's end at the end adds no empty line, and "" has no lines
 String.words : (String) -> List(String) // the parts between runs of whitespace, none empty
 String.split : (String, String) -> List(String) // at each occurrence of the second, one part at least; an empty second gives the first alone
-String.splitOnce : (String, String) -> Optional(#(String, String)) // the parts before and after the second's first occurrence; None where it is not there, and for an empty second
+String.splitOnce : (String, String) -> Option(#(String, String)) // the parts before and after the second's first occurrence; None where it is not there, and for an empty second
 String.join : (List(String), String) -> String // the second between the parts
-String.toInt : (String) -> Optional(Int) // the digits 0 to 9, with an optional leading -; None for an integer the host cannot hold
-String.toIntBase : (String, Int) -> Optional(Int) // in that base, 2 to 36, its digits and letters in either case, with an optional leading -; None outside, and for an integer the host cannot hold
-String.toBool : (String) -> Optional(Bool) // "true" or "false"; None for anything else
-String.toFloat : (String) -> Optional(Float) // §2.5's float without _, with an optional leading -; None for anything else and beyond the finite range of §3.1; below the smallest subnormal, the nearest Float, 0.0 included
+String.toInt : (String) -> Option(Int) // the digits 0 to 9, with an optional leading -; None for an integer the host cannot hold
+String.toIntBase : (String, Int) -> Option(Int) // in that base, 2 to 36, its digits and letters in either case, with an optional leading -; None outside, and for an integer the host cannot hold
+String.toBool : (String) -> Option(Bool) // "true" or "false"; None for anything else
+String.toFloat : (String) -> Option(Float) // §2.5's float without _, with an optional leading -; None for anything else and beyond the finite range of §3.1; below the smallest subnormal, the nearest Float, 0.0 included
 String.toList : (String) -> List(Char)
 String.fromList : (List(Char)) -> String
 String.toUtf8 : (String) -> Bytes
-String.fromUtf8 : (Bytes) -> Optional(String) // None when the bytes are not UTF-8
+String.fromUtf8 : (Bytes) -> Option(String) // None when the bytes are not UTF-8
 String.fromUtf8Lossy : (Bytes) -> String
 String.fromUtf8Piece : (Bytes) -> #(String, Bytes) // a piece's text, and the bytes of a character it ends inside
 ```
@@ -466,7 +466,7 @@ The predicates use the Unicode properties of the code point: `isDigit` is genera
 ```
 Char.isDigit : (Char) -> Bool
 Char.isAsciiDigit : (Char) -> Bool // one of the digits 0 to 9, those String.toInt reads (E.5)
-Char.digitValue : (Char, Int) -> Optional(Int) // its value as a digit in the base, 2 to 36: 0 to 9, then a letter in either case 10 to 35, as Int.toStringBase writes them; None for no digit of the base, or a base outside 2 to 36
+Char.digitValue : (Char, Int) -> Option(Int) // its value as a digit in the base, 2 to 36: 0 to 9, then a letter in either case 10 to 35, as Int.toStringBase writes them; None for no digit of the base, or a base outside 2 to 36
 Char.isAlpha : (Char) -> Bool
 Char.isAsciiLetter : (Char) -> Bool // one of the letters A to Z and a to z
 Char.isSpace : (Char) -> Bool
@@ -484,7 +484,7 @@ Char.toAsciiLower : (Char) -> Char // the lower-case letter of one of A to Z, it
 Char.toAsciiUpper : (Char) -> Char // the upper-case letter of one of a to z, itself otherwise
 Char.toString : (Char) -> String // the string of that one character
 Char.toCodePoint : (Char) -> Int // the code point
-Char.fromCodePoint : (Int) -> Optional(Char) // None outside U+0000 to U+10FFFF or for a surrogate
+Char.fromCodePoint : (Int) -> Option(Char) // None outside U+0000 to U+10FFFF or for a surrogate
 ```
 
 ### Appendix E.7. `bool.ern` (namespace `Bool`)
@@ -503,15 +503,15 @@ The primitives are `bitAnd`, `bitOr`, `bitXor`, `bitNot`, `toString`, the shifts
 Int.abs : (Int) -> Int
 Int.min : (Int, Int) -> Int
 Int.max : (Int, Int) -> Int
-Int.div : (Int, Int) -> Optional(Int) // a / b, None where b is 0
-Int.rem : (Int, Int) -> Optional(Int) // a % b, with the sign of a, None where b is 0
+Int.div : (Int, Int) -> Option(Int) // a / b, None where b is 0
+Int.rem : (Int, Int) -> Option(Int) // a % b, with the sign of a, None where b is 0
 Int.bitAnd : (Int, Int) -> Int
 Int.bitOr : (Int, Int) -> Int
 Int.bitXor : (Int, Int) -> Int
 Int.bitNot : (Int) -> Int
 Int.shiftLeft : (Int, Int) -> Int // times two to the power of the second; a second below 0 is 0; a result beyond the host's integers faults with Fault("error:system_limit") (§7.4)
 Int.shiftRight : (Int, Int) -> Int // arithmetic, sign-preserving; a second below 0 is 0
-Int.pow : (Int, Int) -> Optional(Int) // exact; None for a negative exponent; Int.pow(0, 0) is Some(1)
+Int.pow : (Int, Int) -> Option(Int) // exact; None for a negative exponent; Int.pow(0, 0) is Some(1)
 Int.toString : (Int) -> String // its decimal digits, with - before a negative
 Int.toStringBase : (Int, Int) -> String // in that base, 2 to 36, with upper-case letters; a base outside faults with Fault("a base is from 2 to 36") (§7.4)
 Int.toFloat : (Int) -> Float // faults where it rounds to no finite Float, §3.1
@@ -527,37 +527,37 @@ The module holds the operations of the type itself. The primitives are `toString
 Float.abs : (Float) -> Float
 Float.min : (Float, Float) -> Float
 Float.max : (Float, Float) -> Float
-Float.div : (Float, Float) -> Optional(Float) // a / b, None where / would fault
+Float.div : (Float, Float) -> Option(Float) // a / b, None where / would fault
 Float.toString : (Float) -> String // the shortest digits that read back as the same value
 Float.round : (Float) -> Int // to the nearest, ties to even
 Float.truncate : (Float) -> Int // toward zero
 Float.floor : (Float) -> Int
 Float.ceil : (Float) -> Int
-Float.sqrt : (Float) -> Optional(Float) // None below zero
-Float.pow : (Float, Float) -> Optional(Float) // None for a negative base with a fractional exponent, and for zero to a negative power; faults beyond the finite range
+Float.sqrt : (Float) -> Option(Float) // None below zero
+Float.pow : (Float, Float) -> Option(Float) // None for a negative base with a fractional exponent, and for zero to a negative power; faults beyond the finite range
 Float.exp : (Float) -> Float // faults beyond the finite range
-Float.log : (Float) -> Optional(Float) // the natural logarithm; None at zero and below
+Float.log : (Float) -> Option(Float) // the natural logarithm; None at zero and below
 Float.pi : Float // the ratio of a circle's circumference to its diameter, the nearest Float to it
 Float.sin : (Float) -> Float // radians, as the other trigonometric functions
 Float.cos : (Float) -> Float
 Float.tan : (Float) -> Float
-Float.asin : (Float) -> Optional(Float) // None outside -1.0 to 1.0
-Float.acos : (Float) -> Optional(Float) // None outside -1.0 to 1.0
+Float.asin : (Float) -> Option(Float) // None outside -1.0 to 1.0
+Float.acos : (Float) -> Option(Float) // None outside -1.0 to 1.0
 Float.atan : (Float) -> Float
 Float.atan2 : (Float, Float) -> Float // the angle of the point #(x, y), the y first; 0.0 at the origin
 ```
 
-### Appendix E.10. `optional.ern` (namespace `Optional`)
+### Appendix E.10. `option.ern` (namespace `Option`)
 
-The module is Ernest (E.0 rule 1). `Optional` is the type Standard ML and OCaml name `option`.
+The module is Ernest (E.0 rule 1).
 
 ```
-Optional.isSome : (Optional(a)) -> Bool
-Optional.isNone : (Optional(a)) -> Bool
-Optional.withDefault : (Optional(a), a) -> a
-Optional.map : (Optional(a), (a) -> b receiving e) -> Optional(b) receiving e
-Optional.andThen : (Optional(a), (a) -> Optional(b) receiving e) -> Optional(b) receiving e
-Optional.forEach : (Optional(a), (a) -> Unit receiving e) -> Unit receiving e
+Option.isSome : (Option(a)) -> Bool
+Option.isNone : (Option(a)) -> Bool
+Option.withDefault : (Option(a), a) -> a
+Option.map : (Option(a), (a) -> b receiving e) -> Option(b) receiving e
+Option.andThen : (Option(a), (a) -> Option(b) receiving e) -> Option(b) receiving e
+Option.forEach : (Option(a), (a) -> Unit receiving e) -> Unit receiving e
 ```
 
 ### Appendix E.11. `either.ern` (namespace `Either`)
@@ -572,8 +572,8 @@ Either.map : (Either(e, a), (a) -> b receiving x) -> Either(e, b) receiving x
 Either.mapLeft : (Either(e, a), (e) -> b receiving x) -> Either(b, a) receiving x
 Either.andThen : (Either(e, a), (a) -> Either(e, b) receiving x) -> Either(e, b) receiving x
 Either.forEach : (Either(e, a), (a) -> Unit receiving x) -> Unit receiving x
-Either.toOptional : (Either(e, a)) -> Optional(a)
-Either.fromOptional : (Optional(a), e) -> Either(e, a)
+Either.toOption : (Either(e, a)) -> Option(a)
+Either.fromOption : (Option(a), e) -> Either(e, a)
 ```
 
 ### Appendix E.12. `foreign.ern` (namespace `Foreign`)
@@ -587,12 +587,12 @@ An Erlang function that answers `{ok, V}` or `{error, R}` needs an Erlang helper
 ```
 foreign type Term
 Foreign.term : (a) -> Term // the value as it crosses into foreign code, at the use's type (§8.4)
-Foreign.toInt : (Term) -> Optional(Int)
-Foreign.toFloat : (Term) -> Optional(Float)
-Foreign.toString : (Term) -> Optional(String) // a binary that is not UTF-8 is None
-Foreign.toBytes : (Term) -> Optional(Bytes) // any binary
-Foreign.toBool : (Term) -> Optional(Bool)
-Foreign.toList : (Term) -> Optional(List(Term))
+Foreign.toInt : (Term) -> Option(Int)
+Foreign.toFloat : (Term) -> Option(Float)
+Foreign.toString : (Term) -> Option(String) // a binary that is not UTF-8 is None
+Foreign.toBytes : (Term) -> Option(Bytes) // any binary
+Foreign.toBool : (Term) -> Option(Bool)
+Foreign.toList : (Term) -> Option(List(Term))
 Foreign.atom : (String) -> Term // the Erlang atom of the text
 ```
 
@@ -620,13 +620,13 @@ The primitive is the text between each occurrence of a separator or a `.`, priva
 ```
 Path.join : (List(String)) -> Path // the segments as a path, a root first staying a root and one separator between the others; the inverse of split for segments that are neither empty nor hold a separator
 Path.split : (Path) -> List(String) // the segments, none empty; an absolute path's first is the root
-Path.parent : (Path) -> Optional(Path) // None for a bare name, the root or `Path("")`
-Path.name : (Path) -> Optional(String) // the last segment, None for the root, which has none, and for `Path("")`
-Path.extension : (Path) -> Optional(String) // after the last "." of the name, without it; the dots that begin the name begin none
+Path.parent : (Path) -> Option(Path) // None for a bare name, the root or `Path("")`
+Path.name : (Path) -> Option(String) // the last segment, None for the root, which has none, and for `Path("")`
+Path.extension : (Path) -> Option(String) // after the last "." of the name, without it; the dots that begin the name begin none
 Path.withExtension : (Path, String) -> Path // replaced or added, the rest as written; an empty one leaves the dot; the root, "." and ".." are left as they are; an extension that holds a separator is written as it is, and the path reads as the segments its text holds
 Path.withoutExtension : (Path) -> Path // removed, the rest as written; the root, "." and ".." are left as they are
-Path.under : (Path, Path) -> Optional(Path) // the second under the first, where it is relative and each segment names an entry: None for an absolute or empty path, or one with a "." or ".." segment
-Path.from : (Path, Path) -> Optional(Path) // the first from the second, the path under places there: None where the first does not begin with the second's segments, is the second itself, or has a "." or ".." segment after them
+Path.under : (Path, Path) -> Option(Path) // the second under the first, where it is relative and each segment names an entry: None for an absolute or empty path, or one with a "." or ".." segment
+Path.from : (Path, Path) -> Option(Path) // the first from the second, the path under places there: None where the first does not begin with the second's segments, is the second itself, or has a "." or ".." segment after them
 Path.isAbsolute : (Path) -> Bool
 Path.toString : (Path) -> String // its text as written
 ```
@@ -730,7 +730,7 @@ Fs.rename : (Path, Path, Int) -> Either(Io.Error, Unit) // the first to the seco
 Fs.copy : (Path, Path, Int) -> Either(Io.Error, Unit) // a file, the first to the second; writes over
 Fs.makeSymlink : (Path, Path, Int) -> Either(Io.Error, Unit) // a symbolic link at the first path to the second, which may name nothing
 Fs.makeHardLink : (Path, Path, Int) -> Either(Io.Error, Unit) // a hard link at the first path to the regular file the second names, a second name for it
-Fs.readLink : (Path, Int) -> Either(Io.Error, Optional(Path)) // the path a symbolic link holds, as it was written
+Fs.readLink : (Path, Int) -> Either(Io.Error, Option(Path)) // the path a symbolic link holds, as it was written
 Fs.makeFile : (Path, Bytes, Int) -> Either(Io.Error, Unit) // a new file, or none where the path names something
 Fs.makeTempDir : (Int) -> Either(Io.Error, Path)
 Fs.setModified : (Path, Int, Int) -> Either(Io.Error, Unit) // the modification time, in milliseconds since the epoch, kept to the second; Left(Invalid) for one past the host's 64-bit seconds, and one past the file system's range kept as the file system keeps it
@@ -853,7 +853,7 @@ Tcp.give : (Address(SocketMsg), Process) -> Unit // makes the process the socket
 Tcp.closeListener : (Address(ListenerMsg)) -> Unit // stops listening
 Tcp.remote : (Address(SocketMsg)) -> Either(Io.Error, Endpoint) // the connection's far end, its host the address as the host writes one: an IPv6 address in lower case with its longest run of zero groups as `::`, an IPv4-mapped one's last 32 bits dotted, and no zone
 Tcp.local : (Address(SocketMsg)) -> Either(Io.Error, Endpoint) // the connection's near end
-Tcp.ipAddress : (String) -> Optional(Bytes) // the bytes of the address the text writes, 4 or 16; None for another text
+Tcp.ipAddress : (String) -> Option(Bytes) // the bytes of the address the text writes, 4 or 16; None for another text
 ```
 
 ### Appendix E.19. Unused
@@ -867,23 +867,23 @@ The primitives are `size`, `toList` and `fromHex`, and functions of the host's b
 ```
 Bytes.size : (Bytes) -> Int // octets
 Bytes.isEmpty : (Bytes) -> Bool
-Bytes.get : (Bytes, Int) -> Optional(Int) // the octet at the index from 0
+Bytes.get : (Bytes, Int) -> Option(Int) // the octet at the index from 0
 Bytes.slice : (Bytes, Int, Int) -> Bytes // the octets from the first index up to the second, an end index and not a length, not including it, clipped: an index below 0 is 0, one past the size is the size, and a second at or below the first gives none
 Bytes.drop : (Bytes, Int) -> Bytes // all but the first n octets; n below 0 is 0
 Bytes.toList : (Bytes) -> List(Int)
-Bytes.fromList : (List(Int)) -> Optional(Bytes) // None when a value is outside 0 to 255
+Bytes.fromList : (List(Int)) -> Option(Bytes) // None when a value is outside 0 to 255
 Bytes.contains : (Bytes, Bytes) -> Bool // an empty second is always there
-Bytes.indexOf : (Bytes, Bytes) -> Optional(Int) // where the second first begins, None where it is not there; an empty second is 0
-Bytes.lastIndexOf : (Bytes, Bytes) -> Optional(Int) // where the second last begins, None where it is not there; an empty second is the size
+Bytes.indexOf : (Bytes, Bytes) -> Option(Int) // where the second first begins, None where it is not there; an empty second is 0
+Bytes.lastIndexOf : (Bytes, Bytes) -> Option(Int) // where the second last begins, None where it is not there; an empty second is the size
 Bytes.startsWith : (Bytes, Bytes) -> Bool // true for an empty second
 Bytes.endsWith : (Bytes, Bytes) -> Bool // true for an empty second
 Bytes.split : (Bytes, Bytes) -> List(Bytes) // at each occurrence of the second, one part at least; an empty second gives the first alone
-Bytes.splitOnce : (Bytes, Bytes) -> Optional(#(Bytes, Bytes)) // the parts before and after the second's first occurrence; None where it is not there, and for an empty second
+Bytes.splitOnce : (Bytes, Bytes) -> Option(#(Bytes, Bytes)) // the parts before and after the second's first occurrence; None where it is not there, and for an empty second
 Bytes.replace : (Bytes, Bytes, Bytes) -> Bytes // every occurrence of the second by the third; an empty second changes nothing
 Bytes.join : (List(Bytes), Bytes) -> Bytes // the second between the parts
 Bytes.repeat : (Bytes, Int) -> Bytes // n times; n below 0 is 0
 Bytes.toHex : (Bytes) -> String // two hexadecimal digits an octet, with lower-case letters
-Bytes.fromHex : (String) -> Optional(Bytes) // two digits an octet, in either case; None for an odd count or another character
+Bytes.fromHex : (String) -> Option(Bytes) // two digits an octet, in either case; None for an odd count or another character
 ```
 
 ### Appendix E.21. `process.ern` (namespace `Process`)
@@ -949,15 +949,15 @@ The first line of a trace whose cause names a host error names after its frame w
 
 ```
 type Status = Status(site : String, queued : Int, activity : Activity, memory : Int)
-type Activity = Running | Receiving | Calling(callee : Optional(Process), limited : Bool, since : Int) | Suspended // Receiving in a `receive` or in `Clock.sleep`, Calling for a call's answer, a load's evaluator, a peer's answer, a restart's watchers or a wait in `Test` (§6.9, E.24, E.27, E.28), Suspended while the host holds it
-type FaultReport = FaultReport(process : Process, site : String, cause : String, restarted : Bool, trace : String, spawnedBy : Optional(String), callee : Optional(Callee), peer : Optional(String), time : Int)
+type Activity = Running | Receiving | Calling(callee : Option(Process), limited : Bool, since : Int) | Suspended // Receiving in a `receive` or in `Clock.sleep`, Calling for a call's answer, a load's evaluator, a peer's answer, a restart's watchers or a wait in `Test` (§6.9, E.24, E.27, E.28), Suspended while the host holds it
+type FaultReport = FaultReport(process : Process, site : String, cause : String, restarted : Bool, trace : String, spawnedBy : Option(String), callee : Option(Callee), peer : Option(String), time : Int)
 type Callee = Faulted(site : String) | Ended(site : String)
 Process.fromAddress : (Address(m)) -> Process // the process behind the address, through every adapted address and every check (§8.4)
 Process.fromReply : (Reply(a)) -> Process // the caller's process, with which the callee may monitor it; no address (§6.6)
 Process.current : () -> Process // the running process, a wrap's recipient, or in an adapted address's function the process §6.5 names
-Process.status : (Process) -> Optional(Status) // its spawn site (§6.9), what waits in its mailbox, its activity and the bytes it holds
+Process.status : (Process) -> Option(Status) // its spawn site (§6.9), what waits in its mailbox, its activity and the bytes it holds
 Process.live : () -> List(Process) // in unspecified order
-Process.peer : (Process) -> Optional(String)
+Process.peer : (Process) -> Option(String)
 Process.owned : (Process) -> List(Process) // the processes that end with it: each listener, socket, running program and open file it owns (E.17, E.18, E.23) and each process started to end with it, told apart by their sites; none once it has ended
 Process.subscribeFaults : ((FaultReport) -> m) -> Unit receiving m // every fault from now on, wrapped, in the caller's mailbox
 Process.run : (() -> a receiving m) -> Either(Reason, a) // the value `f` returned in a process of its own, or the reason it ended with otherwise; waits as a call of `f` would
@@ -1061,7 +1061,7 @@ type Output = Stdout(Bytes) | Stderr(Bytes) | Exited(Int)
 type Finished = Finished(status : Int, stdout : Bytes, stderr : Bytes)
 abstract type ProgramMsg // what a running program takes
 Os.arguments : List(String)
-Os.getEnv : (String) -> Optional(String) // the variable's value, None where there is none
+Os.getEnv : (String) -> Option(String) // the variable's value, None where there is none
 Os.workingDirectory : Path
 Os.user : Int // the host's number for the user the program runs as
 Os.exit : (Int) -> a
@@ -1136,16 +1136,16 @@ OrderedSet.put : (Set(a), a) -> Set(a) needs a.compare // an element already the
 OrderedSet.remove : (Set(a), a) -> Set(a) needs a.compare // an element not present is not an error
 OrderedSet.map : (Set(a), (a) -> b receiving e) -> Set(b) receiving e needs b.compare
 OrderedSet.filter : (Set(a), (a) -> Bool receiving e) -> Set(a) receiving e
-OrderedSet.filterMap : (Set(a), (a) -> Optional(b) receiving e) -> Set(b) receiving e needs b.compare
+OrderedSet.filterMap : (Set(a), (a) -> Option(b) receiving e) -> Set(b) receiving e needs b.compare
 OrderedSet.foldLeft : (Set(a), b, (b, a) -> b receiving e) -> b receiving e
 OrderedSet.forEach : (Set(a), (a) -> Unit receiving e) -> Unit receiving e
 OrderedSet.any : (Set(a), (a) -> Bool receiving e) -> Bool receiving e
 OrderedSet.all : (Set(a), (a) -> Bool receiving e) -> Bool receiving e
-OrderedSet.find : (Set(a), (a) -> Bool receiving e) -> Optional(a) receiving e // the first in order that satisfies
+OrderedSet.find : (Set(a), (a) -> Bool receiving e) -> Option(a) receiving e // the first in order that satisfies
 OrderedSet.fromList : (List(a)) -> Set(a) needs a.compare
 OrderedSet.toList : (Set(a)) -> List(a) // in order
-OrderedSet.minimum : (Set(a)) -> Optional(a) // the first in order
-OrderedSet.maximum : (Set(a)) -> Optional(a) // the last in order
+OrderedSet.minimum : (Set(a)) -> Option(a) // the first in order
+OrderedSet.maximum : (Set(a)) -> Option(a) // the last in order
 OrderedSet.union : (Set(a), Set(a)) -> Set(a) needs a.compare
 OrderedSet.intersection : (Set(a), Set(a)) -> Set(a) needs a.compare
 OrderedSet.difference : (Set(a), Set(a)) -> Set(a) needs a.compare // the elements of the first not in the second
@@ -1166,24 +1166,24 @@ OrderedMap.empty : Map(k, v)
 OrderedMap.size : (Map(k, v)) -> Int
 OrderedMap.isEmpty : (Map(k, v)) -> Bool
 OrderedMap.contains : (Map(k, v), k) -> Bool needs k.compare
-OrderedMap.get : (Map(k, v), k) -> Optional(v) needs k.compare
+OrderedMap.get : (Map(k, v), k) -> Option(v) needs k.compare
 OrderedMap.put : (Map(k, v), k, v) -> Map(k, v) needs k.compare // replaces the value of an entry with that key
 OrderedMap.remove : (Map(k, v), k) -> Map(k, v) needs k.compare // a key not present is not an error
-OrderedMap.update : (Map(k, v), k, (Optional(v)) -> v receiving e) -> Map(k, v) receiving e needs k.compare // the entry, present or not, replaced by the function's value
+OrderedMap.update : (Map(k, v), k, (Option(v)) -> v receiving e) -> Map(k, v) receiving e needs k.compare // the entry, present or not, replaced by the function's value
 OrderedMap.map : (Map(k, v), (k, v) -> w receiving e) -> Map(k, w) receiving e
 OrderedMap.filter : (Map(k, v), (k, v) -> Bool receiving e) -> Map(k, v) receiving e
-OrderedMap.filterMap : (Map(k, v), (k, v) -> Optional(w) receiving e) -> Map(k, w) receiving e
+OrderedMap.filterMap : (Map(k, v), (k, v) -> Option(w) receiving e) -> Map(k, w) receiving e
 OrderedMap.foldLeft : (Map(k, v), b, (b, k, v) -> b receiving e) -> b receiving e
 OrderedMap.forEach : (Map(k, v), (k, v) -> Unit receiving e) -> Unit receiving e
 OrderedMap.any : (Map(k, v), (k, v) -> Bool receiving e) -> Bool receiving e
 OrderedMap.all : (Map(k, v), (k, v) -> Bool receiving e) -> Bool receiving e
-OrderedMap.find : (Map(k, v), (k, v) -> Bool receiving e) -> Optional(#(k, v)) receiving e // the first in order that satisfies
+OrderedMap.find : (Map(k, v), (k, v) -> Bool receiving e) -> Option(#(k, v)) receiving e // the first in order that satisfies
 OrderedMap.merge : (Map(k, v), Map(k, v)) -> Map(k, v) needs k.compare // the second wins for a shared key
 OrderedMap.mergeWith : (Map(k, v), Map(k, v), (k, v, v) -> v receiving e) -> Map(k, v) receiving e needs k.compare // for a shared key, the function of the key, the first's value and the second's
 OrderedMap.fromList : (List(#(k, v))) -> Map(k, v) needs k.compare // a later pair's value wins
 OrderedMap.toList : (Map(k, v)) -> List(#(k, v)) // in order
-OrderedMap.minimum : (Map(k, v)) -> Optional(#(k, v)) // the entry of the least key
-OrderedMap.maximum : (Map(k, v)) -> Optional(#(k, v)) // the entry of the greatest key
+OrderedMap.minimum : (Map(k, v)) -> Option(#(k, v)) // the entry of the least key
+OrderedMap.maximum : (Map(k, v)) -> Option(#(k, v)) // the entry of the greatest key
 OrderedMap.keys : (Map(k, v)) -> List(k) // in order
 OrderedMap.values : (Map(k, v)) -> List(v) // in the keys' order
 ```
@@ -1316,7 +1316,7 @@ foreign type Table(k=, v)
 Ets.new : () -> Table(k=, v)
 Ets.ownedCount : (Process) -> Int // the tables the process made that it still owns; 0 once it has ended, and for a process on another node
 Ets.put : (Table(k=, v), k=, v) -> Unit
-Ets.get : (Table(k=, v), k=) -> Optional(v)
+Ets.get : (Table(k=, v), k=) -> Option(v)
 Ets.contains : (Table(k=, v), k=) -> Bool
 Ets.remove : (Table(k=, v), k=) -> Unit
 Ets.size : (Table(k=, v)) -> Int
@@ -1372,7 +1372,7 @@ type Inline = Text(String) | CodeSpan(String) | Emphasis(List(Inline)) | Strong(
   | Link(text : List(Inline), url : String) | Break
 type Block = Heading(level : Int, text : List(Inline)) | Paragraph(List(Inline))
   | Code(info : String, lines : List(String)) | Quote(List(Block))
-  | Items(start : Optional(Int), items : List(List(Block))) | Rule | Raw(List(String))
+  | Items(start : Option(Int), items : List(List(Block))) | Rule | Raw(List(String))
   | Table(columns : List(Column), rows : List(List(List(Inline))))
 type Column = Column(text : List(Inline), alignment : Alignment)
 type Alignment = LeftAligned | Centered | RightAligned
@@ -1419,9 +1419,9 @@ How busy this node is, by the host's measures, each a function of Ernest over th
 ```
 Utilization.runQueue : () -> Int
 Utilization.schedulers : (Int) -> Float
-Utilization.cpu : () -> Optional(Float)
-Utilization.memory : () -> Optional(Float)
-Utilization.disk : () -> Optional(Float)
+Utilization.cpu : () -> Option(Float)
+Utilization.memory : () -> Option(Float)
+Utilization.disk : () -> Option(Float)
 ```
 
 ### Appendix G.5. Unused
@@ -1486,7 +1486,7 @@ The base 64 encoding of RFC 4648, its standard alphabet with padding, over the h
 
 ```
 Base64.encode : (Bytes) -> String
-Base64.decode : (String) -> Optional(Bytes) // None for a text encode does not write
+Base64.decode : (String) -> Option(Bytes) // None for a text encode does not write
 ```
 
 ### Appendix G.9. `libs/crypto` (namespace `Crypto`)
@@ -1510,8 +1510,8 @@ The civil calendar, the proleptic Gregorian calendar in UTC, over the host's `ca
 type Civil = Civil(year : Int, month : Int, day : Int, hour : Int, minute : Int, second : Int)
 type Weekday = Monday | Tuesday | Wednesday | Thursday | Friday | Saturday | Sunday
 Time.toCivil : (Int) -> Civil // the civil date and time, in UTC, of the second holding the epoch time
-Time.fromCivil : (Civil) -> Optional(Int) // the epoch time at which the second begins; None for a date or a time of day the calendar has not
-Time.weekday : (Civil) -> Optional(Weekday) // the day of the week of the civil date; None for a date the calendar has not
+Time.fromCivil : (Civil) -> Option(Int) // the epoch time at which the second begins; None for a date or a time of day the calendar has not
+Time.weekday : (Civil) -> Option(Weekday) // the day of the week of the civil date; None for a date the calendar has not
 ```
 
 ### Appendix G.11. Unused
@@ -1551,15 +1551,15 @@ An authority's `host` is a registered name, an IPv4 address or an IPv6 literal, 
 `queryToString(pairs)` is the query the URL Standard's `application/x-www-form-urlencoded` serializer writes of the pairs, in order: each name and each value is encoded as `percentEncode` encodes its UTF-8 octets, but that `*` stands as itself, `~` is encoded, and a space is `+`; each name is joined to its value by `=`, and the pairs by `&`. No pairs are the empty text. `parseQuery` reads it back as the pairs. It is Ernest around a primitive that is the host's `uri_string:compose_query/1`, called where there are pairs (E.0 rule 1).
 
 ```
-type Reference = Reference(scheme : Optional(String), authority : Optional(Authority), path : String,
-  query : Optional(String), fragment : Optional(String))
-type Authority = Authority(userinfo : Optional(String), host : String, port : Optional(Int))
-Uri.parse : (String) -> Optional(Reference) // the components as written; None for a text that is no URI reference
-Uri.parseAuthority : (String) -> Optional(Authority) // host, host:port, or either after userinfo@; None for another text
-Uri.percentDecode : (String) -> Optional(Bytes) // the percent-encoded octets; None for a % without two hexadecimal digits
+type Reference = Reference(scheme : Option(String), authority : Option(Authority), path : String,
+  query : Option(String), fragment : Option(String))
+type Authority = Authority(userinfo : Option(String), host : String, port : Option(Int))
+Uri.parse : (String) -> Option(Reference) // the components as written; None for a text that is no URI reference
+Uri.parseAuthority : (String) -> Option(Authority) // host, host:port, or either after userinfo@; None for another text
+Uri.percentDecode : (String) -> Option(Bytes) // the percent-encoded octets; None for a % without two hexadecimal digits
 Uri.percentEncode : (Bytes) -> String // each octet but an unreserved character's as % and two upper-case hexadecimal digits
 Uri.toString : (Reference) -> String // the reference recomposed, each component as it stands; a reference whose text `parse` does not read back as it faults with Fault("the reference has no text") (§7.4)
-Uri.parseQuery : (String) -> Optional(List(#(String, String))) // a query's pairs in order, each side decoded; None for a % without two hexadecimal digits or octets that are not UTF-8
+Uri.parseQuery : (String) -> Option(List(#(String, String))) // a query's pairs in order, each side decoded; None for a % without two hexadecimal digits or octets that are not UTF-8
 Uri.queryToString : (List(#(String, String))) -> String // the pairs as a query, a space as + and every octet but a letter's, a digit's, *, -, . and _ as % and two upper-case hexadecimal digits
 ```
 
@@ -1586,10 +1586,10 @@ A match or a group that begins or ends inside a code point, as `\C` matches one 
 ```
 foreign type Pattern
 type Error = Error(message : String, at : Int)
-type Match = Match(text : String, groups : List(Optional(String)))
+type Match = Match(text : String, groups : List(Option(String)))
 Regex.compile : (String) -> Either(Error, Pattern) // the pattern; Left for a text that is none, the host's message and the grapheme it points at
 Regex.contains : (String, Pattern) -> Bool // whether the pattern matches anywhere in the text
-Regex.find : (String, Pattern) -> Optional(Match) // the first match
+Regex.find : (String, Pattern) -> Option(Match) // the first match
 Regex.findAll : (String, Pattern) -> List(Match) // every match, in the text's order
 Regex.replace : (String, Pattern, String) -> String // every match replaced by the third, as it stands
 Regex.replaceWith : (String, Pattern, (Match) -> String receiving e) -> String receiving e // every match replaced by the function's answer for it

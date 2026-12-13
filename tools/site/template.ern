@@ -54,7 +54,7 @@ fn isTokenName(text : String) : Bool =
 fn tokens(template : Template) : List(String) =
     List.sort(List.unique(List.flatMap(template.lines, fn(line) = List.filterMap(line, tokenOf))))
 
-fn tokenOf(piece : Piece) : Optional(String) =
+fn tokenOf(piece : Piece) : Option(String) =
     match piece {
         Token(name) -> Some(name)
       | Literal(_) -> None

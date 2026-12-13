@@ -15,7 +15,7 @@ The eleven shape rules bind a library outside the standard library too:
 - **Rule 1.** The *subject*, the value an operation acts on, comes first and its *callbacks*, the functions passed to it, last, so that `x |> f(a)` is `f(x, a)`.
 - **Rule 2.** One verb per operation on each kind of type.
 - **Rule 3.** A conversion is named by the other type, `toInt`, `fromList`.
-- **Rule 4.** A partial operation, one with no answer for some inputs, answers `Optional`, and one with a cause `Either`.
+- **Rule 4.** A partial operation, one with no answer for some inputs, answers `Option`, and one with a cause `Either`.
 - **Rule 5.** A function's type names a mailbox only where the function's own process's mailbox is involved.
 - **Rule 6.** A module is documented as a manual page for the programmer about to use it, which `ern doc` writes as a page and the shell's `:doc` shows.
 - **Rule 7.** An exported type is listed as the functions are, and named for what it is, never for its module.
@@ -28,7 +28,7 @@ The eleven shape rules bind a library outside the standard library too:
 
 A value's name is camelCase and a type's PascalCase, `parseHeader`, `OrderedSet`, and a yes-or-no reads as the question, `isEmpty`. A name says what its value is or what its function does, in the words of the domain. A function that does something is a verb whatever it answers, as `Fs.read` and `Tcp.connect` are; one that only computes its value is that value, a noun or an adjective, `size`, `sorted`, or the verb E.0 shape rule 2 gives its operation, `sort`, `parse`; and a receive loop is named for the state it serves, as a counter's `count` is. A type or a constructor names what it holds, a type as a noun, `Line(String)`, not `L`.
 
-A number's or a `Bool`'s text is its type's `toString`, `Int.toString(count)`, which has an inverse, `String.toInt`. Any other value's text is `Io.show`'s, the value as its source would write it, an `Optional`, a list or a `Reason` among them (the language guide's §1.1); an `Io.Error` in words is `Io.errorText`'s.
+A number's or a `Bool`'s text is its type's `toString`, `Int.toString(count)`, which has an inverse, `String.toInt`. Any other value's text is `Io.show`'s, the value as its source would write it, an `Option`, a list or a `Reason` among them (the language guide's §1.1); an `Io.Error` in words is `Io.errorText`'s.
 
 A chain of `<>` that joins a string literal to a name or a field, bare or through the `toString` of a `Char`, an `Int`, a `Float`, a `Bool` or a `Path`, is one interpolation, each such value in a hole and any other value bound first and held: `"count is \{count}"`, not `"count is " <> Int.toString(count)`, and `let errorText = Io.errorText(error)` before `"cannot read \{path}: \{errorText}"`, not `"cannot read \{path}: " <> Io.errorText(error)` (report §2.5). An interpolation holds text beside its holes: `first <> last` and `Int.toString(count)`, not `"\{first}\{last}"` and `"\{count}"`.
 

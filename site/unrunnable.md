@@ -4,7 +4,7 @@ This file lists the blocks of the site's pages that a bare `ern shell` cannot ru
 
 - `/guide/1.html` `export fn main() : Unit =`
 - `/guide/2.html` `let name = "Bob"`
-- `/guide/8.html` `type Session = Arrived(Optional(Bytes)) | Ticked(Int)`
+- `/guide/8.html` `type Session = Arrived(Option(Bytes)) | Ticked(Int)`
 - `/man/stdlib/io.html` `match Io.read() {`
 - `/man/stdlib/io.html` `match Io.readLine() {`
 - `/man/stdlib/os.html` `match Os.arguments {`

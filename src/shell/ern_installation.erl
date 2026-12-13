@@ -26,8 +26,8 @@
 %% Report §11.9: an entry of the installation's manifest as
 %% `Ernest.Unpack.Rules.Entry`, its name, its version, its `url` and its
 %% `sha256`.
--type entry() :: {'Entry', binary(), binary(), ern_rt:optional(binary()),
-                  ern_rt:optional(binary())}.
+-type entry() :: {'Entry', binary(), binary(), ern_rt:option(binary()),
+                  ern_rt:option(binary())}.
 
 %% Report §11.9: the job's command, `{install, Path}` with the path it was
 %% given, resolved (§11), or `none`, or `{uninstall, Name}`; whether it was
@@ -45,7 +45,7 @@ given() ->
 %% Report §11.9: the command as `Ernest.Install.Command`, a path named as a
 %% job names one, from the working directory where it lies under it, as
 %% §11.5 writes a path.
--spec command() -> {'Install', ern_rt:optional(binary())} | {'Uninstall', binary()}.
+-spec command() -> {'Install', ern_rt:option(binary())} | {'Uninstall', binary()}.
 command() ->
     case given() of
         {{install, none}, _, _} -> {'Install', 'None'};
@@ -63,7 +63,7 @@ is_verbose() ->
 %% tree, as a job names a path, where the tree is an installation's; none
 %% where it is the repository's own build, which holds no package
 %% (ern_tree).
--spec package() -> ern_rt:optional({'Path', binary()}).
+-spec package() -> ern_rt:option({'Path', binary()}).
 package() ->
     case ern_tree:is_installation() of
         true -> {'Some', {'Path', text(ern_job:shown(ern_tree:build("package")))}};
@@ -102,8 +102,8 @@ may_write({'Path', Path}) ->
 read_manifest() ->
     case ern_package:entries_read(filename:join(ern_tree:build("package"), "package.conf")) of
         {ok, Entries} ->
-            {'Right', [{'Entry', text(Name), text(Version), ern_rt:optional(Url),
-                        ern_rt:optional(Sha256)}
+            {'Right', [{'Entry', text(Name), text(Version), ern_rt:option(Url),
+                        ern_rt:option(Sha256)}
                        || #package_entry{name = Name, version = Version, url = Url,
                                          sha256 = Sha256} <- Entries]};
         {faults, Lines} ->
@@ -168,7 +168,7 @@ listed(Words) -> lists:join(", ", lists:droplast(Words)) ++ " and " ++ lists:las
 %% library of the toolchain's own provides, the refusal of an entry that
 %% names it, in the two jobs' words, `the package json names Json, which a
 %% library of the toolchain's own provides`.
--spec taken(binary()) -> ern_rt:optional(binary()).
+-spec taken(binary()) -> ern_rt:option(binary()).
 taken(Name) ->
     case ern_package:taken_by(unicode:characters_to_list(Name)) of
         none -> 'None';
@@ -312,7 +312,7 @@ manual_root() ->
 %% module, as its build reads it (ern_build:packages_built/4), and so no
 %% page.
 -spec manual_pages([binary()], [binary()]) ->
-          [{'Page', {'Path', binary()}, ern_rt:optional(binary())}].
+          [{'Page', {'Path', binary()}, ern_rt:option(binary())}].
 manual_pages(Broken, Uncompiled) ->
     {{Job, _}, _, _} = given(),
     Package = ern_package:read(ern_tree:build("package"), installation, atom_to_list(Job), []),
@@ -342,7 +342,7 @@ package_pages(#named_package{src = Src, build = Build}, Uncompiled, Code) ->
                               || #page{file = File, make = Make, namespace = Namespace}
                                      <- Outdated,
                                  is_map_key(Namespace, Compiled)]),
-    [{'Page', {'Path', text(ern_job:shown(File))}, ern_rt:optional(maps:get(File, LaidOut, none))}
+    [{'Page', {'Path', text(ern_job:shown(File))}, ern_rt:option(maps:get(File, LaidOut, none))}
      || #page{file = File} <- Pages].
 
 %% Report §11.9, §11.4: a page written whole at Page, every user may read

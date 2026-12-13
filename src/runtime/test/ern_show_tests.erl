@@ -147,11 +147,11 @@ bool_ascending_test() ->
 %% and the shell's describer make, which their own tests read
 qualified_constructor_test() ->
     Error = {con, <<"Io">>, [{'Timeout', []}, {'Other', [string]}]},
-    Optional = {con, none, [{'None', []}, {'Some', [Error]}]},
+    Option = {con, none, [{'None', []}, {'Some', [Error]}]},
     ?assertEqual(<<"Io.Timeout">>, ern_show:show(Error, 'Timeout')),
     ?assertEqual(<<"Some(Io.Other(\"x\"))">>,
-                 ern_show:show(Optional, {'Some', {'Other', <<"x">>}})),
-    ?assertEqual(<<"None">>, ern_show:show(Optional, 'None')),
+                 ern_show:show(Option, {'Some', {'Other', <<"x">>}})),
+    ?assertEqual(<<"None">>, ern_show:show(Option, 'None')),
     Nested = {con, <<"Net.Http">>, [{'Pair', [Error, Error], [left, right]}]},
     ?assertEqual(<<"Net.Http.Pair(left = Io.Timeout, right = Io.Timeout)">>,
                  ern_show:show(Nested, {'Pair', 'Timeout', 'Timeout'})).

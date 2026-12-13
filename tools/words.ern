@@ -379,14 +379,14 @@ fn docBlocks(text : String) : List(#(Int, String)) = {
                         | #(None, None) ->
                               #(None, found)
                       });
-    let blocks = Optional.withDefault(Optional.map(open, fn(block) = block :: found), found);
+    let blocks = Option.withDefault(Option.map(open, fn(block) = block :: found), found);
     List.reverse(List.map(blocks,
                           fn(#(first, lines)) = #(first, withoutSince(List.reverse(lines)))))
 }
 
 // The text of a doc block's line after its blanks, its `///` and one space,
 // or `None` for any other line, a `////` comment's among them (report §2.2).
-fn docOf(line : String) : Optional(String) =
+fn docOf(line : String) : Option(String) =
     match String.toList(String.trimStart(line)) {
         '/' :: '/' :: '/' :: '/' :: _ -> None
       | '/' :: '/' :: '/' :: ' ' :: text -> Some(String.fromList(text))
@@ -442,7 +442,7 @@ fn commentBlocks(text : String) : List(List(Word)) = {
 
 // The text of a comment line after its marker, a run of `%` or of `/`, and
 // one space or tab after it, or `None` for a line of code.
-fn commentOf(line : String) : Optional(String) = {
+fn commentOf(line : String) : Option(String) = {
     let trimmed = String.trimStart(line);
     let marker = if String.startsWith(trimmed, "%%") then
         Some('%')
@@ -450,7 +450,7 @@ fn commentOf(line : String) : Optional(String) = {
         Some('/')
     else
         None;
-    Optional.map(marker, fn(mark) = {
+    Option.map(marker, fn(mark) = {
         let #(_, rest) = List.splitWhile(String.toList(trimmed), fn(char) = char == mark);
         match rest {
             ' ' :: text -> String.fromList(text)
@@ -532,8 +532,8 @@ fn sectionsOf(text : String) : List(#(String, String)) = {
 fn headingsAt(located : List(#(Int, Markdown.Block)), kept : (Int) -> Bool) : Map(Int, String) =
     Map.fromList(List.filterMap(located, fn(#(line, block)) = match block {
         Markdown.Heading(=level, text = title) when kept(level) ->
-            Optional.map(Citations.numberOf(Markdown.text(title)),
-                         fn(key) = #(line, Citations.shownKey(key)))
+            Option.map(Citations.numberOf(Markdown.text(title)),
+                       fn(key) = #(line, Citations.shownKey(key)))
       | _ ->
             None
     }))
@@ -600,7 +600,7 @@ fn restatedIn(file : String,
 fn sharedAt(words : List(String),
             lines : List(Int),
             windows : Map(List(String), String),
-            count : Int) : List(#(Int, Optional(String))) =
+            count : Int) : List(#(Int, Option(String))) =
     match #(words, lines) {
         #(_ :: rest, line :: following) -> {
             let window = List.take(words, count);
@@ -615,9 +615,7 @@ fn sharedAt(words : List(String),
 
 // The runs of shared windows that follow one another, each a run's words
 // the count and one more for each window after its first.
-fn runsOf(file : String,
-          shared : List(#(Int, Optional(String))),
-          count : Int) : List(Restatement) = {
+fn runsOf(file : String, shared : List(#(Int, Option(String))), count : Int) : List(Restatement) = {
     let #(under, found) =
         List.foldLeft(shared,
                       #(None, []),
@@ -631,7 +629,7 @@ fn runsOf(file : String,
                         | #(None, None) ->
                               #(None, found)
                       });
-    List.reverse(Optional.withDefault(Optional.map(under, fn(run) = run :: found), found))
+    List.reverse(Option.withDefault(Option.map(under, fn(run) = run :: found), found))
 }
 
 // The runs longest first, then by path and line.

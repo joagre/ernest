@@ -57,7 +57,7 @@
          kill_started/1, processes/0, own/1, own_input/1,
          screen/2, drop_screens/1, root_screen/1, root_of/1,
          tracing_begun/2, next_answer/1, tracing_ended/1, end_settled/2, status/1,
-         writes_through/1, faults/1, termination/1, optional/1,
+         writes_through/1, faults/1, termination/1, option/1,
          expected/2, is_ernest/1, checker_for/3, source_begin/0, source_begin/1, source_end/0,
          source_dropped/1, end_source/2,
          opened/3, opened_file/2, opened_listener/3, opened_now/1, given_owner/1,
@@ -85,7 +85,7 @@
          note_compute/2, computed/2, is_program_live/0, drop_notes/1, ordered/1, stop/1,
          let_go/1]).
 
--export_type([address/0, outcome/0, optional/1]).
+-export_type([address/0, outcome/0, option/1]).
 
 -include_lib("runtime/include/ern_rt.hrl").
 
@@ -332,8 +332,8 @@
 %% What a program's answer from foreign code is checked by: its descriptor
 %% and the fault's cause, or none for the runtime's own calls.
 -type check() :: none | {term(), binary()}.
-%% Report §12.2: an `Optional(a)` as Ernest's values are written.
--type optional(Value) :: {'Some', Value} | 'None'.
+%% Report §12.2: an `Option(a)` as Ernest's values are written.
+-type option(Value) :: {'Some', Value} | 'None'.
 %% Appendix E.21: a `Process.Status`.
 -type status() :: {'Status', binary(), non_neg_integer(), activity(), non_neg_integer()}.
 
@@ -3732,7 +3732,7 @@ termination(Address) ->
 report(Pid, Site, Peer, #fault{cause = Cause, trace = Trace, callee = Callee, peer = FaultPeer,
                                time = Time}, Restarted, Own) ->
     Report = {'FaultReport', Pid, Site, Cause, Restarted, Trace, ern_peer:name(Peer),
-              optional(Callee), optional(FaultPeer), Time},
+              option(Callee), option(FaultPeer), Time},
     case launch_field(#launch.reporter, none) of
         none -> ok;
         Reporter -> Reporter(Report, Peer)
@@ -3752,11 +3752,11 @@ subscribers_told(Report) ->
                       end
                   end, matching_rows(?FAULTS, '_')).
 
-%% Report §12.2: a value or none written as an `Optional`, which the
+%% Report §12.2: a value or none written as an `Option`, which the
 %% runtime's reports and the shell's host halves give Ernest.
--spec optional(Value | none) -> optional(Value).
-optional(none) -> 'None';
-optional(Value) -> {'Some', Value}.
+-spec option(Value | none) -> option(Value).
+option(none) -> 'None';
+option(Value) -> {'Some', Value}.
 
 %% The live processes' rows (#process_row{}).
 live_rows() ->

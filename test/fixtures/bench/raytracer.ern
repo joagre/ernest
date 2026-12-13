@@ -143,7 +143,7 @@ fn trace(ray : Ray, depth : Int) : Color =
             sky
     }
 
-fn nearest(ray : Ray) : Optional(Hit) =
+fn nearest(ray : Ray) : Option(Hit) =
     match #(hitSphere(ray), hitFloor(ray)) {
         #(Some(toBall), Some(toFloor)) when toFloor < toBall -> Some(Floor(distance = toFloor))
       | #(Some(toBall), _) -> Some(Ball(distance = toBall))
@@ -151,7 +151,7 @@ fn nearest(ray : Ray) : Optional(Hit) =
       | #(None, None) -> None
     }
 
-fn hitSphere(ray : Ray) : Optional(Float) = {
+fn hitSphere(ray : Ray) : Option(Float) = {
     let offset = ray.origin - center;
     let half = dot(offset, ray.direction);
     match Float.sqrt(half * half - dot(offset, offset) + radius * radius) {
@@ -160,7 +160,7 @@ fn hitSphere(ray : Ray) : Optional(Float) = {
     }
 }
 
-fn hitFloor(ray : Ray) : Optional(Float) =
+fn hitFloor(ray : Ray) : Option(Float) =
     if ray.direction.y < 0.0 then Some(-ray.origin.y / ray.direction.y) else None
 
 fn shade(point : Vector, normal : Vector, direction : Vector, surface : Color) : Color =

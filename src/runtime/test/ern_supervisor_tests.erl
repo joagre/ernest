@@ -222,7 +222,7 @@ kill_stops_in_reverse_order_test() ->
         "fn spawnedAfter(name : String) : List(Address(Msg)) =\n"
         "    if name == \"a\" then [b, c] else if name == \"b\" then [c] else []\n"
         "fn ended(child : Address(Msg)) : Bool =\n"
-        "    Optional.isNone(Process.status(Process.fromAddress(child)))\n"),
+        "    Option.isNone(Process.status(Process.fromAddress(child)))\n"),
     ?assertEqual(<<"a:true b:true c:true\n">>, Output).
 
 %% Appendix E.22, §6.9: a supervisor that is a child restarts in place past
@@ -477,7 +477,7 @@ group_no_process_runs_test() ->
         "    let kept =\n"
         "        List.filter(Process.live(), fn(process) = !List.contains(before, process));\n"
         "    let _ = List.map(kept, waiting);\n"
-        "    let described = List.map(kept, fn(process) = Optional.map(Process.status(process),\n"
+        "    let described = List.map(kept, fn(process) = Option.map(Process.status(process),\n"
         "        fn(status) = #(String.startsWith(status.site, \"Supervisor.group:\"),\n"
         "                       status.activity)));\n"
         "    Io.println(Io.show(described))\n"
@@ -765,7 +765,7 @@ parent_restarts_subtree_test() ->
         " Supervisor.group(Supervisor.OneForOne, RestartLimit(restarts = 5, within = 5000))))\n"
         "type LogMsg = Started | Watch(watcher : Address(Unit), reply : Reply(Int))\n"
         "let log : Address(LogMsg) = spawn(fn() = logging(0, None))\n"
-        "fn logging(n : Int, watcher : Optional(Address(Unit))) : Unit receiving LogMsg ="
+        "fn logging(n : Int, watcher : Option(Address(Unit))) : Unit receiving LogMsg ="
         " receive {\n"
         "    Started -> {\n"
         "        match watcher { Some(w) -> send(w, Unit) | None -> Unit };\n"
@@ -809,7 +809,7 @@ restart_reaches_the_outer_function_test() ->
         "type Msg = Ask(reply : Reply(Int)) | Boom\n"
         "type LogMsg = Started | Watch(watcher : Address(Unit), reply : Reply(Int))\n"
         "let log : Address(LogMsg) = spawn(fn() = logging(0, None))\n"
-        "fn logging(n : Int, watcher : Optional(Address(Unit))) : Unit receiving LogMsg ="
+        "fn logging(n : Int, watcher : Option(Address(Unit))) : Unit receiving LogMsg ="
         " receive {\n"
         "    Started -> {\n"
         "        match watcher { Some(w) -> send(w, Unit) | None -> Unit };\n"
@@ -978,7 +978,7 @@ supervisor_child_standing_fault_test() ->
         "    let _ = spawnMonitored(Supervisor.child(sup, standing), Ended);\n"
         "    receive { Ended(Down(=reason)) -> Io.println(Io.show(reason)) };\n"
         "    Io.println(Int.toString(Address.callForever(other, fn(r) = Ask(reply = r))));\n"
-        "    Io.println(Io.show(Optional.isSome(Process.status(Process.fromAddress(sup)))))\n"
+        "    Io.println(Io.show(Option.isSome(Process.status(Process.fromAddress(sup)))))\n"
         "}\n", #{stderr => fun(_) -> ok end}),
     ?assertEqual(<<"Fault(\"standing\")\n7\ntrue\n">>, Output).
 

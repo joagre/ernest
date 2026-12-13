@@ -128,7 +128,7 @@ export fn max(left : Float, right : Float) : Float =
 /// ```
 ///
 /// since 0.4.0
-export foreign fn div(dividend : Float, divisor : Float) : Optional(Float) =
+export foreign fn div(dividend : Float, divisor : Float) : Option(Float) =
     "ern_float:divide/2"
 
 /// The shortest digits that read back as the same value, always with a
@@ -202,7 +202,7 @@ export foreign fn ceil(float : Float) : Int =
 /// #(Float.sqrt(9.0), Float.sqrt(-1.0))
 /// // => #(Some(3.0), None)
 /// ```
-export fn sqrt(float : Float) : Optional(Float) =
+export fn sqrt(float : Float) : Option(Float) =
     if float < 0.0 then None else Some(squareRoot(float))
 
 foreign fn squareRoot(float : Float) : Float =
@@ -225,7 +225,7 @@ foreign fn squareRoot(float : Float) : Float =
 /// #(Float.pow(2.0, 10.0), Float.pow(-8.0, 0.5), Float.pow(0.0, -1.0))
 /// // => #(Some(1024.0), None, None)
 /// ```
-export fn pow(base : Float, exponent : Float) : Optional(Float) =
+export fn pow(base : Float, exponent : Float) : Option(Float) =
     if base < 0.0 && Int.toFloat(truncate(exponent)) != exponent then
         None
     else if base == 0.0 && exponent < 0.0 then
@@ -260,7 +260,7 @@ export foreign fn exp(float : Float) : Float =
 /// #(Float.log(1.0), Float.log(0.0))
 /// // => #(Some(0.0), None)
 /// ```
-export fn log(float : Float) : Optional(Float) =
+export fn log(float : Float) : Option(Float) =
     if float <= 0.0 then None else Some(naturalLog(float))
 
 foreign fn naturalLog(float : Float) : Float =
@@ -307,7 +307,7 @@ export foreign fn tan(float : Float) : Float =
 /// #(Float.asin(0.0), Float.acos(2.0))
 /// // => #(Some(0.0), None)
 /// ```
-export fn asin(float : Float) : Optional(Float) =
+export fn asin(float : Float) : Option(Float) =
     if float < -1.0 || float > 1.0 then None else Some(arcSin(float))
 
 foreign fn arcSin(float : Float) : Float =
@@ -315,7 +315,7 @@ foreign fn arcSin(float : Float) : Float =
 
 /// The angle, in radians, whose cosine is `float`, or `None` outside -1.0 to
 /// 1.0.
-export fn acos(float : Float) : Optional(Float) =
+export fn acos(float : Float) : Option(Float) =
     if float < -1.0 || float > 1.0 then None else Some(arcCos(float))
 
 foreign fn arcCos(float : Float) : Float =

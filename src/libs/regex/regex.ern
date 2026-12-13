@@ -123,7 +123,7 @@ export type Match = Match(
     text : String,
     /// One entry for each group, `None` for a group that took no part in
     /// the match; `[]` for a pattern with no group.
-    groups : List(Optional(String)))
+    groups : List(Option(String)))
 
 /// The pattern `text` writes, or `Left` with the host's message and the
 /// grapheme it points at, for a text that is no pattern.
@@ -229,13 +229,13 @@ foreign fn hasMatch(text : String, pattern : Pattern) : Answer(Bool) =
 /// Regex.find("  hello world", word)
 /// // => Some(Regex.Match(text = "hello", groups = []))
 /// ```
-export fn find(text : String, pattern : Pattern) : Optional(Match) =
+export fn find(text : String, pattern : Pattern) : Option(Match) =
     answered(first(text, pattern))
 
 // Report Appendix G.13: the first match, the host's `re:run` with
 // `report_errors`, whose byte offsets the primitive cuts the text at, its
 // groups as many as the pattern counts.
-foreign fn first(text : String, pattern : Pattern) : Answer(Optional(Match)) =
+foreign fn first(text : String, pattern : Pattern) : Answer(Option(Match)) =
     "ern_regex:first/2"
 
 // Report Appendix G.13: every match with the text between it and the match
@@ -403,7 +403,7 @@ fn written(text : String) : Pattern =
 
 // The error `compile` answers for `text`, `None` for a text that is a
 // pattern.
-fn refused(text : String) : Optional(Error) =
+fn refused(text : String) : Option(Error) =
     match compile(text) {
         Left(error) -> Some(error)
       | Right(_) -> None

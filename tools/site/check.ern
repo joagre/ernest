@@ -61,7 +61,7 @@ fn isPage(file : String) : Bool =
 fn unresolvedOf(file : String,
                 link : String,
                 held : Set(String),
-                anchors : Map(String, Set(String))) : Optional(String) =
+                anchors : Map(String, Set(String))) : Option(String) =
     if Links.isElsewhere(link) then
         None
     else {
@@ -70,8 +70,8 @@ fn unresolvedOf(file : String,
           | None -> #(link, None)
         };
         let target = targetOf(file, path);
-        let ids = Optional.withDefault(Map.get(anchors, target), Set.empty);
-        match Optional.map(fragment, decoded) {
+        let ids = Option.withDefault(Map.get(anchors, target), Set.empty);
+        match Option.map(fragment, decoded) {
             _ when !Set.contains(held, target) ->
                 Some(said(file, link) <> ", which is no file of the site")
           | Some(None) ->
@@ -87,8 +87,8 @@ fn unresolvedOf(file : String,
 // percent-encoding decoded as UTF-8 (docs/design/site.md *Anchors*); none
 // for a fragment that is no percent-encoding, which the browser's script
 // cannot decode.
-fn decoded(fragment : String) : Optional(String) =
-    Optional.andThen(Uri.percentDecode(fragment), String.fromUtf8)
+fn decoded(fragment : String) : Option(String) =
+    Option.andThen(Uri.percentDecode(fragment), String.fromUtf8)
 
 fn said(file : String, link : String) : String = {
     let address = addressOf(file);
@@ -140,9 +140,9 @@ fn valuesOf(bytes : Bytes, attribute : String) : List(String) = {
     let quote = String.toUtf8("\"");
     List.filterMap(List.drop(Bytes.split(bytes, String.toUtf8(" \{attribute}=\"")), 1),
                    fn(piece) =
-                       Optional.andThen(Bytes.indexOf(piece, quote),
-                                        fn(end) =
-                                            String.fromUtf8(unescaped(Bytes.slice(piece, 0, end)))))
+                       Option.andThen(Bytes.indexOf(piece, quote),
+                                      fn(end) =
+                                          String.fromUtf8(unescaped(Bytes.slice(piece, 0, end)))))
 }
 
 fn unescaped(value : Bytes) : Bytes =

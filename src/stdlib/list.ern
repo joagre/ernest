@@ -131,7 +131,7 @@ export fn contains(list : List(a), element : a) : Bool =
 /// #(List.get(["a", "b"], 1), List.get(["a", "b"], 2))
 /// // => #(Some("b"), None)
 /// ```
-export fn get(list : List(a), index : Int) : Optional(a) =
+export fn get(list : List(a), index : Int) : Option(a) =
     if index < 0 then
         None
     else match list {
@@ -194,7 +194,7 @@ export fn filter(list : List(a), keep : (a) -> Bool receiving e) : List(a) recei
 /// List.filterMap(["1", "x", "3"], String.toInt)
 /// // => [1, 3]
 /// ```
-export fn filterMap(list : List(a), f : (a) -> Optional(b) receiving e) : List(b) receiving e =
+export fn filterMap(list : List(a), f : (a) -> Option(b) receiving e) : List(b) receiving e =
     match list {
         [] ->
             []
@@ -318,7 +318,7 @@ export fn all(list : List(a), test : (a) -> Bool receiving e) : Bool receiving e
 /// List.find([1, 2, 3], fn(n) = n > 1)
 /// // => Some(2)
 /// ```
-export fn find(list : List(a), test : (a) -> Bool receiving e) : Optional(a) receiving e =
+export fn find(list : List(a), test : (a) -> Bool receiving e) : Option(a) receiving e =
     match list {
         [] -> None
       | head :: rest -> if test(head) then Some(head) else find(rest, test)
@@ -337,12 +337,12 @@ export fn find(list : List(a), test : (a) -> Bool receiving e) : Optional(a) rec
 /// ```
 ///
 /// since 0.11.0
-export fn findIndex(list : List(a), test : (a) -> Bool receiving e) : Optional(Int) receiving e =
+export fn findIndex(list : List(a), test : (a) -> Bool receiving e) : Option(Int) receiving e =
     indexFrom(list, test, 0)
 
 fn indexFrom(list : List(a),
              test : (a) -> Bool receiving e,
-             index : Int) : Optional(Int) receiving e =
+             index : Int) : Option(Int) receiving e =
     match list {
         [] -> None
       | head :: rest -> if test(head) then Some(index) else indexFrom(rest, test, index + 1)
@@ -363,7 +363,7 @@ fn indexFrom(list : List(a),
 /// }
 /// // => #(Some(2), None)
 /// ```
-export fn last(list : List(a)) : Optional(a) =
+export fn last(list : List(a)) : Option(a) =
     match list {
         [] -> None
       | [element] -> Some(element)
@@ -605,7 +605,7 @@ fn Keyed.compare(left : Keyed(k, a), right : Keyed(k, a)) : Ordering needs k.com
 /// ```
 ///
 /// since 0.11.0
-export fn minimum(list : List(a)) : Optional(a) needs a.compare =
+export fn minimum(list : List(a)) : Option(a) needs a.compare =
     extreme(list, Less)
 
 /// The greatest element by the order of its type, or `None` for the empty
@@ -613,11 +613,11 @@ export fn minimum(list : List(a)) : Optional(a) needs a.compare =
 /// Among elements that `compare` calls `Equal`, `maximum` answers the first.
 ///
 /// since 0.11.0
-export fn maximum(list : List(a)) : Optional(a) needs a.compare =
+export fn maximum(list : List(a)) : Option(a) needs a.compare =
     extreme(list, Greater)
 
 // Report Appendix E.2: each element its own key.
-fn extreme(list : List(a), beyond : Ordering) : Optional(a) needs a.compare =
+fn extreme(list : List(a), beyond : Ordering) : Option(a) needs a.compare =
     extremeBy(list, fn(x) = x, beyond)
 
 /// The element whose `key` is the least by the key type's `compare`, or `None`
@@ -637,7 +637,7 @@ fn extreme(list : List(a), beyond : Ordering) : Optional(a) needs a.compare =
 ///
 /// since 0.4.0
 export fn minimumBy(list : List(a),
-                    key : (a) -> k receiving e) : Optional(a) receiving e needs k.compare =
+                    key : (a) -> k receiving e) : Option(a) receiving e needs k.compare =
     extremeBy(list, key, Less)
 
 /// The element whose `key` is the greatest by the key type's `compare`, or
@@ -647,7 +647,7 @@ export fn minimumBy(list : List(a),
 ///
 /// since 0.4.0
 export fn maximumBy(list : List(a),
-                    key : (a) -> k receiving e) : Optional(a) receiving e needs k.compare =
+                    key : (a) -> k receiving e) : Option(a) receiving e needs k.compare =
     extremeBy(list, key, Greater)
 
 // Report Appendix E.2: one fold, each element's key found once and held
@@ -655,7 +655,7 @@ export fn maximumBy(list : List(a),
 // where its key is `beyond` that one's, so that the first of equals stays.
 fn extremeBy(list : List(a),
              key : (a) -> k receiving e,
-             beyond : Ordering) : Optional(a) receiving e needs k.compare =
+             beyond : Ordering) : Option(a) receiving e needs k.compare =
     match list {
         [] ->
             None
@@ -731,7 +731,7 @@ export fn range(first : Int, last : Int) : List(Int) =
 /// ### Examples
 ///
 /// ```ernest
-/// List.tryMap(["1", "x"], fn(s) = Either.fromOptional(String.toInt(s), s))
+/// List.tryMap(["1", "x"], fn(s) = Either.fromOption(String.toInt(s), s))
 /// // => Left("x")
 /// ```
 export fn tryMap(list : List(a),

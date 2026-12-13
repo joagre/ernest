@@ -1084,7 +1084,7 @@ example.ern:3:9: a string in a pattern holds no hole
 ### A constructor pattern the input ends inside (§5.10)
 
 ```ernest-rejected
-fn f(x : Optional(Int)) : Int =
+fn f(x : Option(Int)) : Int =
     match x {
         Some(
 ```
@@ -1236,14 +1236,14 @@ example.ern:3:9: the `after` clause of a `receive` comes last
 ### A type given the wrong number of arguments (§3.9)
 
 ```ernest-rejected
-fn f(x : Optional(Int, Int)) : Int = 0
+fn f(x : Option(Int, Int)) : Int = 0
 ```
 
 ```console
 $ ern build example.ern
-example.ern:1:10: Optional takes 1 type argument, not 2
-1 | fn f(x : Optional(Int, Int)) : Int = 0
-  |          ^^^^^^^^^^^^^^^^^^
+example.ern:1:10: Option takes 1 type argument, not 2
+1 | fn f(x : Option(Int, Int)) : Int = 0
+  |          ^^^^^^^^^^^^^^^^
 ```
 
 ### An alias given the wrong number of arguments (§3.12)
@@ -1876,11 +1876,11 @@ let inbox = spawn(fn() = hold(None))
 
 ```console
 $ ern build example.ern
-example.ern:6:1: the type of inbox, Address(Optional(a)), is not determined, and a top-level `let` whose initializer is no value is not generalized where its type holds an address
+example.ern:6:1: the type of inbox, Address(Option(a)), is not determined, and a top-level `let` whose initializer is no value is not generalized where its type holds an address
 5 |
 6 | let inbox = spawn(fn() = hold(None))
   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-  | = help: annotate it, `let inbox : Address(Optional(...)) = ...`
+  | = help: annotate it, `let inbox : Address(Option(...)) = ...`
 ```
 
 ### A top-level `let` whose initializer is no value and whose type holds another module's abstract type (§4.6)
@@ -2069,7 +2069,7 @@ example.ern:1:15: the value does not have the declared type: expected Int, found
 ### A refutable `let` pattern (§4.6)
 
 ```ernest-rejected
-fn f(o : Optional(Int)) : Int = {
+fn f(o : Option(Int)) : Int = {
     let Some(x) = o;
     x
 }
@@ -2078,7 +2078,7 @@ fn f(o : Optional(Int)) : Int = {
 ```console
 $ ern build example.ern
 example.ern:2:5: a `let` pattern must be irrefutable
-1 | fn f(o : Optional(Int)) : Int = {
+1 | fn f(o : Option(Int)) : Int = {
 2 |     let Some(x) = o;
   |     ^^^^^^^^^^^^^^^
   | = help: use `match` for a pattern that can fail
@@ -2385,14 +2385,14 @@ example.ern:4:5: the body does not have the declared result type: expected Reaso
 ### `Prelude.` where nothing hides the name (§4.2)
 
 ```ernest-rejected
-fn f() : Optional(Int) = Prelude.Some(1)
+fn f() : Option(Int) = Prelude.Some(1)
 ```
 
 ```console
 $ ern build example.ern
-example.ern:1:26: Prelude.Some is written only where the module hides the prelude's Some
-1 | fn f() : Optional(Int) = Prelude.Some(1)
-  |                          ^^^^^^^^^^^^
+example.ern:1:24: Prelude.Some is written only where the module hides the prelude's Some
+1 | fn f() : Option(Int) = Prelude.Some(1)
+  |                        ^^^^^^^^^^^^
   | = help: write `Some`
 ```
 
@@ -2624,14 +2624,14 @@ shop/cart.ern:4:46: Shop.Cart.count is written longer than its shortest resolvin
 ### Empty parentheses after a nullary constructor (§5.6)
 
 ```ernest-rejected
-fn f() : Optional(Int) = None()
+fn f() : Option(Int) = None()
 ```
 
 ```console
 $ ern build example.ern
-example.ern:1:26: empty parentheses after None
-1 | fn f() : Optional(Int) = None()
-  |                          ^^^^^^
+example.ern:1:24: empty parentheses after None
+1 | fn f() : Option(Int) = None()
+  |                        ^^^^^^
   | = help: a constructor without fields is written without parentheses, `None`
 ```
 
@@ -2834,27 +2834,27 @@ example.ern:1:17: Unit takes no fields
 ### Named fields given to a positional constructor (§5.6)
 
 ```ernest-rejected
-fn f() : Optional(Int) = Some(value = 1)
+fn f() : Option(Int) = Some(value = 1)
 ```
 
 ```console
 $ ern build example.ern
-example.ern:1:26: Some has one positional field, not named fields
-1 | fn f() : Optional(Int) = Some(value = 1)
-  |                          ^^^^^^^^^^^^^^^
+example.ern:1:24: Some has one positional field, not named fields
+1 | fn f() : Option(Int) = Some(value = 1)
+  |                        ^^^^^^^^^^^^^^^
 ```
 
 ### A pun given to a positional constructor (§5.6)
 
 ```ernest-rejected
-fn f(x : Int) : Optional(Int) = Some(=x)
+fn f(x : Int) : Option(Int) = Some(=x)
 ```
 
 ```console
 $ ern build example.ern
-example.ern:1:33: Some has one positional field
-1 | fn f(x : Int) : Optional(Int) = Some(=x)
-  |                                 ^^^^^^^^
+example.ern:1:31: Some has one positional field
+1 | fn f(x : Int) : Option(Int) = Some(=x)
+  |                               ^^^^^^^^
   | = help: write `Some(x)`
 ```
 
@@ -2978,7 +2978,7 @@ example.ern:3:27: `..` is allowed only on a type with one constructor, and Shape
 ### A fill that lacks a field (§5.6)
 
 ```ernest-rejected
-type Ops(s, a) = Ops(fromList : (List(a)) -> s, min : (s) -> Optional(a))
+type Ops(s, a) = Ops(fromList : (List(a)) -> s, min : (s) -> Option(a))
 
 let hashed : Ops(Set(Int), Int) = Ops(..Set)
 ```
@@ -3952,16 +3952,16 @@ example.ern:1:23: b is no type variable of the signature
 ### A requirement that names a member twice (§4.9)
 
 ```ernest-rejected
-fn largest(list : List(a)) : Optional(a) needs a.compare, a.compare =
+fn largest(list : List(a)) : Option(a) needs a.compare, a.compare =
     List.last(list)
 ```
 
 ```console
 $ ern build example.ern
-example.ern:1:59: the requirement names a.compare twice
-1 | fn largest(list : List(a)) : Optional(a) needs a.compare, a.compare =
-  |                                                --------- first named here
-  |                                                           ^^^^^^^^^
+example.ern:1:57: the requirement names a.compare twice
+1 | fn largest(list : List(a)) : Option(a) needs a.compare, a.compare =
+  |                                              --------- first named here
+  |                                                         ^^^^^^^^^
 ```
 
 ### A requirement on an effect variable (§4.9)
@@ -4544,7 +4544,7 @@ fn g(x) = {
 
 ```console
 $ ern build example.ern
-example.ern:2:5: `<-` needs to know whether the value is an Either or an Optional
+example.ern:2:5: `<-` needs to know whether the value is an Either or an Option
 1 | fn g(x) = {
 2 |     let a <- x;
   |     ^^^^^^^^^^
@@ -4554,7 +4554,7 @@ example.ern:2:5: `<-` needs to know whether the value is an Either or an Optiona
 ### `<-` on a value that is no sum type (§5.5)
 
 ```ernest-rejected
-fn f() : Optional(Int) = {
+fn f() : Option(Int) = {
     let x <- 1;
     Some(x)
 }
@@ -4562,8 +4562,8 @@ fn f() : Optional(Int) = {
 
 ```console
 $ ern build example.ern
-example.ern:2:5: `<-` needs an Either or an Optional, not Int
-1 | fn f() : Optional(Int) = {
+example.ern:2:5: `<-` needs an Either or an Option, not Int
+1 | fn f() : Option(Int) = {
 2 |     let x <- 1;
   |     ^^^^^^^^^^
 ```
@@ -4571,7 +4571,7 @@ example.ern:2:5: `<-` needs an Either or an Optional, not Int
 ### A `<-` pattern that does not fit the value inside (§5.5)
 
 ```ernest-rejected
-fn f(o : Optional(Int)) : Optional(Int) = {
+fn f(o : Option(Int)) : Option(Int) = {
     let #(a, b) <- o;
     Some(a)
 }
@@ -4580,7 +4580,7 @@ fn f(o : Optional(Int)) : Optional(Int) = {
 ```console
 $ ern build example.ern
 example.ern:2:9: the pattern does not fit the value inside the sum type: expected Int, found #(c, d)
-1 | fn f(o : Optional(Int)) : Optional(Int) = {
+1 | fn f(o : Option(Int)) : Option(Int) = {
 2 |     let #(a, b) <- o;
   |         ^^^^^^^
   |                    - the value inside has type Int
@@ -4589,7 +4589,7 @@ example.ern:2:9: the pattern does not fit the value inside the sum type: expecte
 ### A block after `<-` of another sum type (§5.5)
 
 ```ernest-rejected
-fn f(o : Optional(Int)) : Either(String, Int) = {
+fn f(o : Option(Int)) : Either(String, Int) = {
     let x <- o;
     Right(x)
 }
@@ -4597,14 +4597,14 @@ fn f(o : Optional(Int)) : Either(String, Int) = {
 
 ```console
 $ ern build example.ern
-example.ern:2:14: the value of `<-` must have the block's sum type: expected Either(String, Int), found Optional(Int)
-1 | fn f(o : Optional(Int)) : Either(String, Int) = {
-  |                           ------------------- result type Either(String, Int) declared here
+example.ern:2:14: the value of `<-` must have the block's sum type: expected Either(String, Int), found Option(Int)
+1 | fn f(o : Option(Int)) : Either(String, Int) = {
+  |                         ------------------- result type Either(String, Int) declared here
 2 |     let x <- o;
   |              ^
 ```
 
-### `<-` on an Optional that would contain itself (§5.5)
+### `<-` on an Option that would contain itself (§5.5)
 
 ```ernest-rejected
 fn f(o) = {
@@ -4615,12 +4615,12 @@ fn f(o) = {
 
 ```console
 $ ern build example.ern
-example.ern:2:14: `<-` on an Optional: a type that would contain itself (Optional(a) against a)
+example.ern:2:14: `<-` on an Option: a type that would contain itself (Option(a) against a)
 1 | fn f(o) = {
 2 |     let y <- o;
   |              ^
 3 |     if true then Some(o) else Some(y)
-  |                  ------- the block's value has type Optional(a) here
+  |                  ------- the block's value has type Option(a) here
   |                               ------- and here
 ```
 
@@ -4732,7 +4732,7 @@ example.ern:3:16: the guard: expected Bool, found Int
 ### Fields matched on a constructor that has none (§5.10)
 
 ```ernest-rejected
-fn f(o : Optional(Int)) : Int =
+fn f(o : Option(Int)) : Int =
     match o {
         None(x) -> x
       | _ -> 0
@@ -4750,7 +4750,7 @@ example.ern:3:9: None takes no fields
 ### A positional constructor matched without its field (§5.10)
 
 ```ernest-rejected
-fn f(o : Optional(Int)) : Int =
+fn f(o : Option(Int)) : Int =
     match o {
         Some -> 1
       | _ -> 0
@@ -4769,7 +4769,7 @@ example.ern:3:9: Some has one positional field
 ### A pun matched in a positional constructor (§5.10)
 
 ```ernest-rejected
-fn f(o : Optional(Int)) : Int =
+fn f(o : Option(Int)) : Int =
     match o {
         Some(=x) -> x
       | None -> 0
@@ -4883,7 +4883,7 @@ example.ern:3:9: Down has named fields
 ### A single-positional constructor matched with two positional fields (§5.10)
 
 ```ernest-rejected
-fn first(o : Optional(#(Int, Int))) : Int =
+fn first(o : Option(#(Int, Int))) : Int =
     match o {
         Some(a, b) -> a
       | None -> 0
@@ -5053,7 +5053,7 @@ example.ern:2:7: an `or` stands between a clause's whole patterns
 ### A `match` that misses a constructor (§5.9)
 
 ```ernest-rejected
-fn get(o : Optional(Int)) : Int =
+fn get(o : Option(Int)) : Int =
     match o {
         Some(x) -> x
     }
@@ -5061,8 +5061,8 @@ fn get(o : Optional(Int)) : Int =
 
 ```console
 $ ern build example.ern
-example.ern:2:5: match on Optional(Int) is not exhaustive; missing None
-1 | fn get(o : Optional(Int)) : Int =
+example.ern:2:5: match on Option(Int) is not exhaustive; missing None
+1 | fn get(o : Option(Int)) : Int =
 2 |     match o {
   |     ^^^^^^^^^
 ```
@@ -5070,7 +5070,7 @@ example.ern:2:5: match on Optional(Int) is not exhaustive; missing None
 ### A clause that can never match (§5.9)
 
 ```ernest-rejected
-fn get(o : Optional(Int)) : Int =
+fn get(o : Option(Int)) : Int =
     match o {
         _ -> 0
       | None -> 1

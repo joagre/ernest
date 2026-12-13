@@ -628,7 +628,7 @@ format(Type, TypeState) ->
 %% Report §11.5: a type as a help writes it in an annotation, as code
 %% (as_code/1), each variable left in it, which the writer chooses, written
 %% `...`, a process-only effect variable among them:
-%% `Address(Optional(...))`, `() -> Unit receiving ...`. Report §4.9: a
+%% `Address(Option(...))`, `() -> Unit receiving ...`. Report §4.9: a
 %% function type's effect that is a variable not process-only is left out,
 %% with its `receiving`: `() -> List(...)`.
 -spec format_annotation(type() | none, type_state()) -> string().

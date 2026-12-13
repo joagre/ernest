@@ -340,14 +340,14 @@ fn lone(text : Bytes, escape : Bytes, end : Int) : Error =
 // follows, and its end, the index of the byte after it, or `None`: the
 // strings are read in turn and an escape by its bytes. Where the text ends
 // inside an escape a low one's could be, there is none.
-fn loneEscape(text : Bytes, here : Bytes) : Optional(#(Bytes, Int)) =
+fn loneEscape(text : Bytes, here : Bytes) : Option(#(Bytes, Int)) =
     match here {
         <<'"':utf8, rest:bytes>> -> loneInString(text, rest)
       | <<_, rest:bytes>> -> loneEscape(text, rest)
       | _ -> None
     }
 
-fn loneInString(text : Bytes, here : Bytes) : Optional(#(Bytes, Int)) =
+fn loneInString(text : Bytes, here : Bytes) : Option(#(Bytes, Int)) =
     match here {
         <<'"':utf8, rest:bytes>> ->
             loneEscape(text, rest)
@@ -388,7 +388,7 @@ type Surrogate = High | Low | Neither
 
 // The kind of the code unit four bytes write in hexadecimal.
 fn surrogate(hex : Bytes) : Surrogate =
-    match Optional.andThen(String.fromUtf8(hex), fn(digits) = String.toIntBase(digits, 16)) {
+    match Option.andThen(String.fromUtf8(hex), fn(digits) = String.toIntBase(digits, 16)) {
         Some(unit) when unit >= 0xD800 && unit <= 0xDBFF -> High
       | Some(unit) when unit >= 0xDC00 && unit <= 0xDFFF -> Low
       | _ -> Neither
@@ -416,7 +416,7 @@ type Broken = Broken(kind : Kind, index : Int, error : Error)
 // its backslash, past the string's end among them, where more do. So the
 // host's answer stands where none is broken, or where the one broken is
 // not the one the host stopped at.
-fn firstBroken(text : Bytes, here : Bytes) : Optional(Broken) =
+fn firstBroken(text : Bytes, here : Bytes) : Option(Broken) =
     match here {
         <<'"':utf8, rest:bytes>> -> brokenInString(text, rest)
       | <<'t':utf8, _:bytes>> -> fromLiteral(text, here, String.toUtf8("true"))
@@ -432,7 +432,7 @@ type Against = Whole | EndedInside | Differs(index : Int, byte : Int)
 
 // The first literal or escape a byte breaks, from the bytes on, which begin
 // with a literal's first byte.
-fn fromLiteral(text : Bytes, here : Bytes, literal : Bytes) : Optional(Broken) =
+fn fromLiteral(text : Bytes, here : Bytes, literal : Bytes) : Option(Broken) =
     match against(here, literal, 0) {
         Whole ->
             firstBroken(text, Bytes.drop(here, Bytes.size(literal)))
@@ -462,7 +462,7 @@ fn against(here : Bytes, literal : Bytes, index : Int) : Against =
             Whole
     }
 
-fn brokenInString(text : Bytes, here : Bytes) : Optional(Broken) =
+fn brokenInString(text : Bytes, here : Bytes) : Option(Broken) =
     match here {
         <<'"':utf8, rest:bytes>> ->
             firstBroken(text, rest)

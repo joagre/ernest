@@ -110,15 +110,15 @@ fn totalTime(#(_, _, time) : #(Int, Int, Int)) : Int =
 /// Utilization.cpu()
 /// // => None
 /// ```
-export fn cpu() : Optional(Float) =
-    if runs("cpu_sup") then Optional.map(percent(cpuUtil()), fn(busy) = busy / 100.0) else None
+export fn cpu() : Option(Float) =
+    if runs("cpu_sup") then Option.map(percent(cpuUtil()), fn(busy) = busy / 100.0) else None
 
 // Report Appendix G.4: the percent `cpu_sup` answers, a number, or `None`
 // for its `{error, timeout}`, where its measurement does not answer.
-fn percent(answer : Foreign.Term) : Optional(Float) =
+fn percent(answer : Foreign.Term) : Option(Float) =
     match Foreign.toFloat(answer) {
         Some(busy) -> Some(busy)
-      | None -> Optional.map(Foreign.toInt(answer), Int.toFloat)
+      | None -> Option.map(Foreign.toInt(answer), Int.toFloat)
     }
 
 /// The fraction of the machine's memory in use, from 0.0 to 1.0, as the
@@ -132,7 +132,7 @@ fn percent(answer : Foreign.Term) : Optional(Float) =
 /// Utilization.memory()
 /// // => None
 /// ```
-export fn memory() : Optional(Float) =
+export fn memory() : Option(Float) =
     if runs("memsup") then {
         let data = memoryData();
         let total = valued(data, "total_memory");
@@ -164,7 +164,7 @@ fn valued(data : List(#(Foreign.Term, Int)), name : String) : Int = {
 /// Utilization.disk()
 /// // => None
 /// ```
-export fn disk() : Optional(Float) =
+export fn disk() : Option(Float) =
     if runs("disksup") then
         Some(Int.toFloat(List.foldLeft(diskData(),
                                        0,

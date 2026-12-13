@@ -16,9 +16,7 @@
 export fn body(blocks : List(CodeBlock.Placed), shift : Int) : List(Template.Line) =
     List.flatMap(blocks, fn(each) = match each.block {
         Markdown.Heading(=level, =text) ->
-            [Template.Line(heading(level - shift,
-                                   text,
-                                   Optional.withDefault(each.headed, unheaded)))]
+            [Template.Line(heading(level - shift, text, Option.withDefault(each.headed, unheaded)))]
       | Markdown.Code(=info, =lines) ->
             CodeBlock.html(info, lines, each.given, each.links)
       | block ->
@@ -121,7 +119,7 @@ export fn heading(level : Int, text : List(Markdown.Inline), headed : CodeBlock.
 export fn fragment(anchor : String) : String =
     Uri.percentEncode(String.toUtf8(anchor))
 
-fn listOpening(start : Optional(Int)) : String =
+fn listOpening(start : Option(Int)) : String =
     match start {
         None -> "<ul>"
       | Some(1) -> "<ol>"

@@ -68,7 +68,7 @@ export fn named(text : String, color : Markdown.Output) : String = {
             text
       | end :: _ -> {
             let before = String.slice(text, 0, end);
-            let name = Optional.withDefault(List.last(String.words(before)), "");
+            let name = Option.withDefault(List.last(String.words(before)), "");
             let start = end - String.size(name);
             String.slice(text, 0, start) <> paint(name, Ansi.Bold, color) <> String.drop(text, end)
         }

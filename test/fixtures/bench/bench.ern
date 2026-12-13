@@ -46,7 +46,7 @@ export fn main() : Unit receiving Msg = {
     measure("loop", 10000000, fn(index) = index);
     measure("operator", 10000000, fn(index) = (Point(x = index, y = 1) + point).x);
     measure("equal", 10000000, fn(index) = if Point(x = index, y = 2) == point then 1 else 0);
-    measure("map_get", 10000000, fn(index) = Optional.withDefault(Map.get(map, index % 4), 0));
+    measure("map_get", 10000000, fn(index) = Option.withDefault(Map.get(map, index % 4), 0));
     measure("map_put", 5000000, fn(index) = Map.size(Map.put(map, index % 8, index)));
     measure("list_map", 200000, fn(index) = match List.map(list, fn(element) = element + index) {
         head :: _ -> head
@@ -87,7 +87,7 @@ export fn main() : Unit receiving Msg = {
     });
     measure("call_within",
             1000000,
-            fn(index) = Optional.withDefault(Address.call(server, Get, 1000), 0) + index);
+            fn(index) = Option.withDefault(Address.call(server, Get, 1000), 0) + index);
     measure("monitor", 1000000, fn(index) = {
         monitor(endedProcessOf, fn(_) = Ping(index));
         receive {
@@ -159,7 +159,7 @@ fn raises(depths : List(Int)) : Unit receiving Msg = {
 }
 
 fn failedToInt(index : Int) : Int =
-    Optional.withDefault(String.toInt("x"), index)
+    Option.withDefault(String.toInt("x"), index)
 
 // A process that faults beneath `depth` frames, its Down received.
 fn faulted(index : Int, depth : Int) : Int receiving Msg = {

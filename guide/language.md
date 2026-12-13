@@ -176,7 +176,7 @@ hello, Grace
 
 `match` takes the first clause whose pattern fits the value: `[]` fits the empty list, and `names` fits any other and names it (§2.3). A block, `{ ...; ... }`, runs its statements in order (§2.2), `fn(name) = ...` is a function written in place (§3.2), and `\{name}` in a string writes `name`'s value into it (§2.1).
 
-`Os.exit(status)` ends the program with that exit status. A program whose `main` returns exits with 0, and one whose entry process faults exits with 1. A variable of the environment is asked for by its name: `Os.getEnv("HOME")` answers `Some(dir)` where the home directory is set, and `None` where it is not, the two values of `Optional` (§2.3). The directory the program was started in is `Os.workingDirectory`, and a relative path names a file under it.
+`Os.exit(status)` ends the program with that exit status. A program whose `main` returns exits with 0, and one whose entry process faults exits with 1. A variable of the environment is asked for by its name: `Os.getEnv("HOME")` answers `Some(dir)` where the home directory is set, and `None` where it is not, the two values of `Option` (§2.3). The directory the program was started in is `Os.workingDirectory`, and a relative path names a file under it.
 
 `Io.readLine()` waits for a line of standard input and answers `Some(line)`, or `None` at its end. A program that reads its input to the end loops:
 
@@ -245,7 +245,7 @@ number : String
 "\\d+(\\.\\d+)?" : String
 ```
 
-`Int` division `/` and remainder `%` by zero fault, and so does `Float` arithmetic whose result would not be finite. `Int.div` and `Int.rem` return `Optional(Int)` instead. A fault ends the process. Where the process was started to restart, the fault restarts it instead (§6).
+`Int` division `/` and remainder `%` by zero fault, and so does `Float` arithmetic whose result would not be finite. `Int.div` and `Int.rem` return `Option(Int)` instead. A fault ends the process. Where the process was started to restart, the fault restarts it instead (§6).
 
 `Int` and `Float` are separate types, and nothing converts between them implicitly: `1 + 2.0` is a type error. Convert with `Int.toFloat`, or with `Float.round`, `Float.floor`, `Float.ceil`, or `Float.truncate`.
 
@@ -312,15 +312,15 @@ fn opposite(direction : Direction) : Direction =
 
 The compiler checks that clauses cover every case; a missing case is a type error. A clause that can never match is a type error too, because the clauses above it take every value it would take: after `North -> South`, a second `North -> ...` is never reached.
 
-Constructors can carry data. `Optional(a)` is the standard example:
+Constructors can carry data. `Option(a)` is the standard example:
 
 ```ernest-prelude
-type Optional(a) = None | Some(a)
+type Option(a) = None | Some(a)
 ```
 
-`Optional(a)` takes a type parameter `a`. `None` carries nothing; `Some(a)` carries one value of type `a`. So `Some(5) : Optional(Int)` and `None : Optional(a)` for any `a`.
+`Option(a)` takes a type parameter `a`. `None` carries nothing; `Some(a)` carries one value of type `a`. So `Some(5) : Option(Int)` and `None : Option(a)` for any `a`.
 
-A constructor has one of three shapes. A constructor of no fields, `None` or `North`, is an ordinary value, named where it is used. A constructor of one positional field, `Some(a)`, carries one value, and is also a function, `(a) -> Optional(a)`, which can be passed: `List.map(xs, Some)`. A constructor takes one positional value or named fields, so several values without names go in a tuple: `Point(#(Int, Int))`, where `#(Int, Int)` is a tuple type (§2.5). A constructor of named fields, `Person(name : String, age : Int)`, takes its fields by name, `Person(name = "Alice", age = 30)`, and is no function value.
+A constructor has one of three shapes. A constructor of no fields, `None` or `North`, is an ordinary value, named where it is used. A constructor of one positional field, `Some(a)`, carries one value, and is also a function, `(a) -> Option(a)`, which can be passed: `List.map(xs, Some)`. A constructor takes one positional value or named fields, so several values without names go in a tuple: `Point(#(Int, Int))`, where `#(Int, Int)` is a tuple type (§2.5). A constructor of named fields, `Person(name : String, age : Int)`, takes its fields by name, `Person(name = "Alice", age = 30)`, and is no function value.
 
 A wrapper, `type Word = Word(String)`, holds a string in a new type: a `String` is no `Word`, and a function that takes a `Word` takes no `String`. A type that is long to write is named by an alias, `type alias Counts = Map(String, Int)`: `Counts` is `Map(String, Int)` wherever it is written, and the compiler prints `Map(String, Int)`. `type Word = String` is refused, since it would declare a nullary constructor named `String`. The help line of the error writes the alias form and the wrapper form (report §3.1, §3.12).
 
@@ -401,14 +401,14 @@ A map and a set are built from the empty one, or from a list:
 > let scores = Map.empty |> Map.put("a", 1) |> Map.put("b", 2)
 scores : Map(String, Int)
 > Map.get(scores, "a")
-Some(1) : Optional(Int)
-> Map.update(scores, "a", fn(score) = Optional.withDefault(score, 0) + 1)
+Some(1) : Option(Int)
+> Map.update(scores, "a", fn(score) = Option.withDefault(score, 0) + 1)
 Map.fromList([#("a", 2), #("b", 2)]) : Map(String, Int)
 > Set.fromList([1, 2, 3])
 Set.fromList([1, 2, 3]) : Set(Int)
 ```
 
-`Map.update` sees the entry as an `Optional`, present or not, and stores what the function returns: the counting idiom in one call.
+`Map.update` sees the entry as an `Option`, present or not, and stores what the function returns: the counting idiom in one call.
 
 **Equality and order.** Map keys and set elements need equality. `==` and `!=` are defined on every type except these:
 
@@ -421,7 +421,7 @@ On a value of a foreign type, such as `Foreign.Term`, `==` is the runtime's exac
 
 The compiler infers which type variables need equality, and a printed type marks each with `=`: `fn equal(a, b) = a == b` prints as `equal : (a=, a=) -> Bool`. An annotation writes no mark. The one mark a program writes is `=` on a type variable of a foreign declaration, since the compiler cannot see what the Erlang code compares (§8.5).
 
-Ordering is separate: `a < b` asks the type's `compare`, which answers an `Ordering`: `Less`, `Equal`, or `Greater`. `Int`, `Float`, `String`, `Char` and `Bool` have an order, with `false` before `true`. `Optional` and `Either` have an order where their element types do, `None` before `Some` and `Left` before `Right`. A tuple has an order where every component's type has one, and a list has an order where its element type has one. Both compare component by component from the left, and a shorter list comes before a longer list that begins with it. `Path`, `Bytes`, `Map` and `Set` have none. A type a program declares gets one by `derives compare` on its declaration (§7.3), or by declaring `compare` in its module.
+Ordering is separate: `a < b` asks the type's `compare`, which answers an `Ordering`: `Less`, `Equal`, or `Greater`. `Int`, `Float`, `String`, `Char` and `Bool` have an order, with `false` before `true`. `Option` and `Either` have an order where their element types do, `None` before `Some` and `Left` before `Right`. A tuple has an order where every component's type has one, and a list has an order where its element type has one. Both compare component by component from the left, and a shorter list comes before a longer list that begins with it. `Path`, `Bytes`, `Map` and `Set` have none. A type a program declares gets one by `derives compare` on its declaration (§7.3), or by declaring `compare` in its module.
 
 `compare(a, b)` is the function form of `<`, and answers the `Ordering` itself. A type's *members* are the functions declared under its name in its own module, so a function named `Rank.compare` is a member of the type `Rank` (§7.2). A program declares a `compare` member for an order that `derives compare` does not give. Here `Rank` orders its numbers in reverse, so rank 1 is the highest:
 
@@ -485,7 +485,7 @@ fn step(move : Move) : Int =
 
 Patterns joined by `or` work the same in `receive`, the `match` over a process's messages (§4.1). `Some(x) or None -> x` is a type error, since `None` binds no `x`.
 
-`as` binds the whole value beside its parts: `Some(x) as present` binds `x` to the payload and `present` to the whole `Optional`. A pattern may stand in parentheses, which is how `as` names a list's first element: `(Some(x) as first) :: rest`.
+`as` binds the whole value beside its parts: `Some(x) as present` binds `x` to the payload and `present` to the whole `Option`. A pattern may stand in parentheses, which is how `as` names a list's first element: `(Some(x) as first) :: rest`.
 
 To compare a value with a variable already bound, use a guard, `when` and a condition after the pattern:
 
@@ -524,12 +524,12 @@ h : Int
 
 `if cond then a else b` is an expression, and both branches have the same type. There is no `if` without `else`. As an operand it is parenthesized: `1 + (if c then a else b)`.
 
-`<-` short-circuits on `Optional`, which is `None | Some(a)`, or on `Either(e, a)`, which is `Left(e) | Right(a)` (report §5.5).
+`<-` short-circuits on `Option`, which is `None | Some(a)`, or on `Either(e, a)`, which is `Left(e) | Right(a)` (report §5.5).
 
-In an `Optional` chain each step that answers `None` ends the block with `None`:
+In an `Option` chain each step that answers `None` ends the block with `None`:
 
 ```ernest
-fn parseAndAdd(leftText : String, rightText : String) : Optional(Int) = {
+fn parseAndAdd(leftText : String, rightText : String) : Option(Int) = {
     let left <- String.toInt(leftText);
     let right <- String.toInt(rightText);
     Some(left + right)
@@ -542,13 +542,13 @@ An Either chain uses `Left(e)` to short-circuit and `Right(v)` to bind and conti
 
 ```ernest
 fn positiveInt(text : String) : Either(String, Int) = {
-    let number <- Either.fromOptional(String.toInt(text), "not an integer");
+    let number <- Either.fromOption(String.toInt(text), "not an integer");
     if number > 0 then Right(number) else Left("not positive")
 }
 ```
 
 - `positiveInt("3")` → `Right(3)`.
-- `positiveInt("oops")` → `Left("not an integer")`: `String.toInt` returned `None`, which `Either.fromOptional` turned into a `Left`, and the chain stopped.
+- `positiveInt("oops")` → `Left("not an integer")`: `String.toInt` returned `None`, which `Either.fromOption` turned into a `Left`, and the chain stopped.
 - `positiveInt("0")` → `Left("not positive")`: the parse succeeded, and the `if` refused the value.
 
 At the prompt, the inputs that follow a `let p <- e` stand for the rest of its block. `let p <- e` binds what is inside a `Some` or a `Right`. A `None` or a `Left` is shown and kept as `it`, like the value of an expression, and no name of the pattern is bound:
@@ -559,10 +559,10 @@ Ernest 0.14.0, session 1. :help for help.
 > let n <- String.toInt("42")
 n : Int
 > let m <- String.toInt("forty-two")
-None : Optional(Int)
+None : Option(Int)
 ```
 
-A block is an `Optional` chain or an `Either` chain, never both. `List.tryMap(xs, f)`, `List.tryFold(xs, acc, f)` and `List.tryForEach(xs, f)` run `f`, a step that can fail, on every element of a list, and stop at the first `Left`.
+A block is an `Option` chain or an `Either` chain, never both. `List.tryMap(xs, f)`, `List.tryFold(xs, acc, f)` and `List.tryForEach(xs, f)` run `f`, a step that can fail, on every element of a list, and stop at the first `Left`.
 
 ### 2.8 The pipe operator `|>`
 
@@ -579,16 +579,16 @@ Ernest 0.14.0, session 1. :help for help.
 
 ### 2.9 The standard library
 
-The standard library is a module per type, `List`, `Map`, `Set`, `String`, `Char`, `Bytes`, `Bool`, `Int`, `Float`, `Optional`, `Either`, `Path`, and the rest that report Appendix E lists, such as `Random`. Beside them stand the system modules `Io`, `Clock`, `Terminal`, `Fs`, `Tcp`, and `Os`. Through them a program uses the runtime's *system processes*, which the runtime starts for a program, such as the processes for standard output and for the clock. The library is always on the load path, where a program's compiled modules are found (§9.1).
+The standard library is a module per type, `List`, `Map`, `Set`, `String`, `Char`, `Bytes`, `Bool`, `Int`, `Float`, `Option`, `Either`, `Path`, and the rest that report Appendix E lists, such as `Random`. Beside them stand the system modules `Io`, `Clock`, `Terminal`, `Fs`, `Tcp`, and `Os`. Through them a program uses the runtime's *system processes*, which the runtime starts for a program, such as the processes for standard output and for the clock. The library is always on the load path, where a program's compiled modules are found (§9.1).
 
 A data format, a protocol and a pattern language each belong to a library outside the standard library, as regular expressions belong to `Regex`. Admission rule 2 of report Appendix E.0 gives a published specification to a library. The toolchain has libraries of its own, `Ansi`, `Base64`, `Crypto`, `Ets`, `Json`, `Markdown`, `Proxy`, `Regex`, `Time`, `Uri` and `Utilization` (report Appendix G). A program names a toolchain library with no flag, and the shell takes such a library by `:load`. Any other library is a package (§9.6). Mathematics over collections of floats, such as statistics, matrices and numerical methods, belongs to a library too.
 
-The *prelude* holds the names every module may use without a module's name before them, such as `Some`, `Left`, `spawn` and `send` (report §9). In the shell, `:browse Prelude` lists its types whole with their constructors, its functions with their types, and each type's members; `:doc Optional` shows a type's declaration with its documentation. Two functions of the prelude stand under its type `Address`, `Address.call` and `Address.callForever` (§4.5), and `:browse Address` lists them too. A third, `Io.show`, stands under `Io`. The library's rules let a reader guess a name before looking it up (report Appendix E.0):
+The *prelude* holds the names every module may use without a module's name before them, such as `Some`, `Left`, `spawn` and `send` (report §9). In the shell, `:browse Prelude` lists its types whole with their constructors, its functions with their types, and each type's members; `:doc Option` shows a type's declaration with its documentation. Two functions of the prelude stand under its type `Address`, `Address.call` and `Address.callForever` (§4.5), and `:browse Address` lists them too. A third, `Io.show`, stands under `Io`. The library's rules let a reader guess a name before looking it up (report Appendix E.0):
 
-- **One verb per operation on each kind of type.** `Map.get(m, k)` and `List.get(xs, 0)`. `remove` takes the key, `Map.remove(m, k)`, and `List.removeAt(xs, 0)` removes from a list by index. `size`, `isEmpty`, `contains`, `put`, `map`, `filter`, `fold`, `forEach`, `find`, `fromList` and `toList` stand on each container they apply to. An `Optional` and an `Either` are no containers: each has `map`, `andThen`, `withDefault` and `forEach`, and a `match` does the rest. Where the container has an order, as a list has, `foldLeft` stands in place of `fold`. A kind has its own verb where its operation differs: the next step of an `Optional` or an `Either` is `andThen`, and the next step of a list is `flatMap`.
+- **One verb per operation on each kind of type.** `Map.get(m, k)` and `List.get(xs, 0)`. `remove` takes the key, `Map.remove(m, k)`, and `List.removeAt(xs, 0)` removes from a list by index. `size`, `isEmpty`, `contains`, `put`, `map`, `filter`, `fold`, `forEach`, `find`, `fromList` and `toList` stand on each container they apply to. An `Option` and an `Either` are no containers: each has `map`, `andThen`, `withDefault` and `forEach`, and a `match` does the rest. Where the container has an order, as a list has, `foldLeft` stands in place of `fold`. A kind has its own verb where its operation differs: the next step of an `Option` or an `Either` is `andThen`, and the next step of a list is `flatMap`.
 - **Subject first, callbacks last**, so the pipe works: `xs |> List.foldLeft(0, fn(acc, x) = acc + x)`.
 - **A conversion is named by the other type.** Where one type is built from the other, or the other encodes it, the module of the first type holds both directions: `String.fromList` and `String.toList`, `Bytes.toHex` and `Bytes.fromHex`. Any other conversion is a `toX` in the module of its argument: `String.toInt`, `Int.toString`.
-- **A partial operation returns `Optional`; one with a cause returns `Either`.** `List.get` and `String.toInt` return `Optional`, `Fs.read` returns `Either(Io.Error, Bytes)`. A program turns an `Io.Error` into text with `Io.errorText`, which gives `"not found"` for `Io.NotFound`. A program may instead write its own text for the cases it cares about, by a `match` over the constructors of `Io.Error`, and leave the rest to `Io.errorText`. `Io.Error` is no prelude type, so its constructors are written with the module's name, `Io.Timeout`, `Io.NotFound`, in a pattern as in an expression.
+- **A partial operation returns `Option`; one with a cause returns `Either`.** `List.get` and `String.toInt` return `Option`, `Fs.read` returns `Either(Io.Error, Bytes)`. A program turns an `Io.Error` into text with `Io.errorText`, which gives `"not found"` for `Io.NotFound`. A program may instead write its own text for the cases it cares about, by a `match` over the constructors of `Io.Error`, and leave the rest to `Io.errorText`. `Io.Error` is no prelude type, so its constructors are written with the module's name, `Io.Timeout`, `Io.NotFound`, in a pattern as in an expression.
 - **A function that waits takes a timeout in milliseconds, last**, and may answer `Left(Io.Timeout)`: `Fs.read(path, 5000)`. `Io.Timeout` is an `Io.Error` whichever module answers it, `Peer.find` (§8.2) too. A wait on a file, a socket, a peer or a program the runtime started takes a timeout, since each can hang unseen. A wait with no end in view has a form that takes no timeout and says so in its name: `Tcp.acceptForever`, `Tcp.readForever` and `Os.readForever` (§8.8, §8.9).
 
   The functions that wait on the program's own streams take no timeout: `Io.readLine`, `Io.read`, `Io.print`, `Io.println`, `Io.write` and their standard-error forms, and the functions of `Terminal` that wait on those streams. A read that fails faults the process that asked, and a stream that cannot be written ends the program (report §7.4, §12.1).
@@ -609,9 +609,9 @@ text : String
 words : List(String)
 > words
 ["the", "cat", "and", "the", "hat"] : List(String)
-> let counts = Map.update(Map.empty, "the", fn(count) = Optional.withDefault(count, 0) + 1)
+> let counts = Map.update(Map.empty, "the", fn(count) = Option.withDefault(count, 0) + 1)
 counts : Map(String, Int)
-> Map.update(counts, "the", fn(count) = Optional.withDefault(count, 0) + 1)
+> Map.update(counts, "the", fn(count) = Option.withDefault(count, 0) + 1)
 Map.fromList([#("the", 2)]) : Map(String, Int)
 ```
 
@@ -785,7 +785,7 @@ export fn count(text : String) : Counts =
     words(text) |> List.foldLeft(Map.empty, fn(counts, w) = add(counts, w, 1))
 
 export fn add(counts : Counts, word : String, amount : Int) : Counts =
-    Map.update(counts, word, fn(old) = Optional.withDefault(old, 0) + amount)
+    Map.update(counts, word, fn(old) = Option.withDefault(old, 0) + amount)
 
 export fn top(counts : Counts, limit : Int) : List(#(String, Int)) =
     Map.toList(counts) |> List.sortBy(fn(#(word, count)) = #(-count, word)) |> List.take(limit)
@@ -920,7 +920,7 @@ A reply is a value. A server that cannot answer yet keeps the reply until it can
 ```ernest
 type Inbox = Data(Int) | Woke
 
-fn waitForData() : Optional(Int) receiving Inbox =
+fn waitForData() : Option(Int) receiving Inbox =
     receive {
         Data(n) -> Some(n)
       | after 1000 -> None
@@ -957,7 +957,7 @@ fn rest() : Unit receiving e =
 $ ern shell
 Ernest 0.14.0, session 1. :help for help.
 > :type Address.call
-Address.call : (Address(m), (Reply(a)) -> m, Int) -> Optional(a)
+Address.call : (Address(m), (Reply(a)) -> m, Int) -> Option(a)
 ```
 
 `Address.call(counter, Get, 1000)` makes a fresh `Reply` and gives it to the function that builds the request, here `Get`, a positional constructor and so a function (§2.3). It sends the request to `counter` and waits up to 1000 ms. A request that carries more than its reply is built by a lambda: `fn(reply) = Add(amount = 5, =reply)`. A request called from many places is built by a function of its own, `fn add(amount) = fn(reply) = Add(=amount, =reply)`, and each call is `Address.call(counter, add(5), 1000)`.
@@ -1034,9 +1034,9 @@ A kept reply outlives a caller that ends. `Process.fromReply(reply)` is the call
 
 ```ernest
 // ask.ern
-type AskingMsg(a) = Answered(Optional(a))
+type AskingMsg(a) = Answered(Option(a))
 
-export fn first(servers : List(Address(m)), request : (Reply(a)) -> m, ms : Int) : Optional(a) =
+export fn first(servers : List(Address(m)), request : (Reply(a)) -> m, ms : Int) : Option(a) =
     match Process.run(fn() = asking(servers, request, ms)) {
         Right(found) -> found
       | Left(reason) -> fault("the asking ended: " <> Io.show(reason))
@@ -1044,7 +1044,7 @@ export fn first(servers : List(Address(m)), request : (Reply(a)) -> m, ms : Int)
 
 fn asking(servers : List(Address(m)),
           request : (Reply(a)) -> m,
-          ms : Int) : Optional(a) receiving AskingMsg(a) = {
+          ms : Int) : Option(a) receiving AskingMsg(a) = {
     let me = self();
     List.forEach(servers, fn(server) = {
         let _ = spawn(fn() = send(me, Answered(Address.call(server, request, ms))));
@@ -1055,7 +1055,7 @@ fn asking(servers : List(Address(m)),
 
 // Each helper sends one message, so the wait ends at the first `Some`, or
 // once every helper has been heard from.
-fn firstAnswer(left : Int) : Optional(a) receiving AskingMsg(a) =
+fn firstAnswer(left : Int) : Option(a) receiving AskingMsg(a) =
     if left == 0 then
         None
     else receive {
@@ -1251,7 +1251,7 @@ tally : Address(Words.TallyMsg)
 > send(tally, Words.Add(Words.count("the cat and the hat")))
 > send(tally, Words.Add(Words.count("the bat")))
 > Address.call(tally, fn(reply) = Words.Top(limit = 2, =reply), 1000)
-Some([#("the", 3), #("and", 1)]) : Optional(List(#(String, Int)))
+Some([#("the", 3), #("and", 1)]) : Option(List(#(String, Int)))
 ```
 
 A `send` is `Unit`, which the shell does not print.
@@ -1579,9 +1579,9 @@ A time is the milliseconds since the epoch, which `Clock.now()` answers, and ela
 **What does not deliver.** `Io.readLine`, `Os.read` (§8.9) and `Tcp.read` (§8.8) put nothing in the reader's mailbox. Each is a call, answered to the process that made it, which waits for the answer. Where two processes read one socket, each gets the part of the input that answers its own read. A process that must go on taking messages while input may come gives the reading to a process of its own, which reads and sends what it read to an address it was given:
 
 ```ernest
-type ChatMsg = Line(Optional(String)) | Said(String)
+type ChatMsg = Line(Option(String)) | Said(String)
 
-fn reader(listener : Address(Optional(String))) : Unit = {
+fn reader(listener : Address(Option(String))) : Unit = {
     let line = Io.readLine();
     send(listener, line);
     match line {
@@ -1653,13 +1653,13 @@ Something goes wrong in one of three ways, and each has its place. A failure the
 
 ### 6.1 A value
 
-A failure the caller can act on is returned: `Optional` when absence is the whole story, `Either` when there is a reason (report §7.1). `<-` passes a `Left` on with no code written for it (§2.7). A statement cannot drop a `Left` (§0).
+A failure the caller can act on is returned: `Option` when absence is the whole story, `Either` when there is a reason (report §7.1). `<-` passes a `Left` on with no code written for it (§2.7). A statement cannot drop a `Left` (§0).
 
 ```ernest
 type Config = Config(port : Int, workers : Int)
 
 fn field(text : String, name : String) : Either(String, Int) = {
-    let number <- Either.fromOptional(String.toInt(text), "\{name} is not a number");
+    let number <- Either.fromOption(String.toInt(text), "\{name} is not a number");
     if number > 0 then Right(number) else Left("\{name} must be positive")
 }
 
@@ -1699,7 +1699,7 @@ type ParserMsg = Parse(text : String, reply : Reply(Either(String, Int)))
 fn parsing() : Unit receiving ParserMsg =
     receive {
         Parse(=text, =reply) -> {
-            answer(reply, Either.fromOptional(String.toInt(text), "\{text} is not a number"));
+            answer(reply, Either.fromOption(String.toInt(text), "\{text} is not a number"));
             parsing()
         }
     }
@@ -1713,7 +1713,7 @@ fn outcome(parser : Address(ParserMsg), text : String) : String =
 
 fn doubled(parser : Address(ParserMsg), text : String) : Either(String, Int) = {
     let answered = Address.call(parser, fn(reply) = Parse(=text, =reply), 1000);
-    let parsed <- Either.fromOptional(answered, "no answer");
+    let parsed <- Either.fromOption(answered, "no answer");
     let number <- parsed;
     Right(2 * number)
 }
@@ -1962,7 +1962,7 @@ fn count(total : Int) : Unit receiving CounterMsg =
             }
     }
 
-fn add(counter : Address(CounterMsg), amount : Int) : Optional(Int) =
+fn add(counter : Address(CounterMsg), amount : Int) : Option(Int) =
     Address.call(counter, fn(reply) = Add(=amount, =reply), 1000)
 
 export fn main() : Unit = {
@@ -2032,9 +2032,9 @@ A module is a file, and a program of two is a module that uses another:
 export type Order = Order(item : String, count : Int)
 
 /// The order a text holds: never `None` for two words, the second an integer.
-export fn parse(text : String) : Optional(Order) =
+export fn parse(text : String) : Option(Order) =
     match String.words(text) {
-        [item, digits] -> Optional.map(String.toInt(digits), fn(count) = Order(=item, =count))
+        [item, digits] -> Option.map(String.toInt(digits), fn(count) = Order(=item, =count))
       | _ -> None
     }
 ```
@@ -2092,7 +2092,7 @@ A name is written in its shortest form: `Shop.Order.parse` in `shop/cart.ern` is
 
 **A module's own name hides the prelude's.** A module may declare its own `Unknown`, and throughout the module `Unknown` then names that declaration. `Prelude.Unknown` still names the prelude's `Unknown`.
 
-**Documenting a module.** A `///` block, on lines of its own, documents the declaration on the line after it. A `///` block first in the file, with a blank line after it, documents the module. The text is CommonMark. `ern doc` renders the module as a page. The shell's `:doc` shows the section of that page for one declaration, or the head of a module, rendered for the terminal. The block above `parse` says when its `Optional` is never `None`, which the type of `parse` cannot say. A module's documentation is a section 3 manual page written for the programmer about to use the module (report Appendix E.0, shape rule 6), and [`docs/module_doc_template.md`](../docs/module_doc_template.md) shows one for an example module.
+**Documenting a module.** A `///` block, on lines of its own, documents the declaration on the line after it. A `///` block first in the file, with a blank line after it, documents the module. The text is CommonMark. `ern doc` renders the module as a page. The shell's `:doc` shows the section of that page for one declaration, or the head of a module, rendered for the terminal. The block above `parse` says when its `Option` is never `None`, which the type of `parse` cannot say. A module's documentation is a section 3 manual page written for the programmer about to use the module (report Appendix E.0, shape rule 6), and [`docs/module_doc_template.md`](../docs/module_doc_template.md) shows one for an example module.
 
 **Testing a module.** A test is a top-level `let` of the type `Test.Case(m)`, a name and a function returning `Test.Passed` or `Test.Failed(text)` (report Appendix E.24). `Test.equal(actual, expected)` is the comparison most tests make: `Test.Passed` where the two are equal, and otherwise `Test.Failed("expected 2, got 3")`, each value as `Io.show` writes it. Several values are compared at once as a tuple, `Test.equal(#(add(1, 1), add(0, 3)), #(2, 3))`. A module with two tests and a doc example, `checks.ern` beside `main.ern`:
 
@@ -2249,7 +2249,7 @@ Code is often written once for a kind of thing that has several representations:
 fn largest(first : a, rest : List(a)) : a needs a.compare =
     List.foldLeft(rest, first, fn(best, x) = if x > best then x else best)
 
-fn largestOf(list : List(a)) : Optional(a) needs a.compare =
+fn largestOf(list : List(a)) : Option(a) needs a.compare =
     match list {
         [] -> None
       | first :: rest -> Some(largest(first, rest))
@@ -2283,7 +2283,7 @@ A call writes nothing for the requirement. `largest(3, [8, 5])` is `largest` wit
 fn largest(first : a, rest : List(a)) : a needs a.compare =
     List.foldLeft(rest, first, fn(best, x) = if x > best then x else best)
 
-fn largestOf(list : List(a)) : Optional(a) =
+fn largestOf(list : List(a)) : Option(a) =
     match list {
         [] -> None
       | first :: rest -> Some(largest(first, rest))
@@ -2849,7 +2849,7 @@ fn count(total : Int) : Unit receiving Msg =
 fn kept() : Int =
     match Fs.read(Path("count"), 1000) {
         Right(bytes) ->
-            match Optional.andThen(String.fromUtf8(bytes), String.toInt) {
+            match Option.andThen(String.fromUtf8(bytes), String.toInt) {
                 Some(total) -> total
               | None -> fault("the file count holds no number")
             }
@@ -3107,8 +3107,8 @@ export fn main() : Unit = {
     let counter = spawn(fn() = count(0));
     send(counter, Inc(2));
     Io.println("total: " <> Io.show(Address.call(counter, Get, 1000)));
-    Optional.forEach(Io.readLine(),
-                     fn(path) = Io.println("loaded: " <> Io.show(Code.load(Path(path)))));
+    Option.forEach(Io.readLine(),
+                   fn(path) = Io.println("loaded: " <> Io.show(Code.load(Path(path)))));
     send(counter, Inc(3));
     Io.println("total: " <> Io.show(Address.call(counter, Get, 1000)))
 }
@@ -3179,7 +3179,7 @@ A shim is a `foreign fn` over the host. Where the host's function answers the ty
 // ets.ern
 export foreign type Table(k=, v)
 
-export fn get(table : Table(k, v), key : k) : Optional(v) =
+export fn get(table : Table(k, v), key : k) : Option(v) =
     match rawLookup(table, key) {
         [#(_, value)] -> Some(value)
       | _ -> None
@@ -3244,7 +3244,7 @@ A bitstring builds and takes apart a binary format, a segment at a time:
 fn frame(bodySize : Int, body : Bytes) : Bytes =
     <<bodySize:size(16)-big, body:bytes>>
 
-fn parseFrame(bytes : Bytes) : Optional(#(Int, Bytes, Bytes)) =
+fn parseFrame(bytes : Bytes) : Option(#(Int, Bytes, Bytes)) =
     match bytes {
         <<bodySize:size(16)-big, body:size(bodySize)-bytes, rest:bytes>> ->
             Some(#(bodySize, body, rest))
@@ -3276,7 +3276,7 @@ Bytes arrive in pieces that may end inside a line or inside a character, so line
 A server that sends each line back, and says it is still there every ten seconds:
 
 ```ernest
-type Session = Arrived(Optional(Bytes)) | Ticked(Int)
+type Session = Arrived(Option(Bytes)) | Ticked(Int)
 
 export fn main() : Unit =
     match Tcp.listen("127.0.0.1", 7000) {
@@ -3305,7 +3305,7 @@ fn session(socket : Address(Tcp.SocketMsg)) : Unit receiving Session = {
 
 // What the socket gives, and None once the connection has gone, sent to an
 // address that knows nothing of the session's mailbox.
-fn reader(socket : Address(Tcp.SocketMsg), recipient : Address(Optional(Bytes))) : Unit =
+fn reader(socket : Address(Tcp.SocketMsg), recipient : Address(Option(Bytes))) : Unit =
     match Tcp.readForever(socket) {
         Right(bytes) -> {
             send(recipient, Some(bytes));
@@ -3644,7 +3644,7 @@ Ernest runs on the Erlang runtime, and an Ernest program is processes that send 
 - A function says in its type whether it receives, `receiving M`, and one that only sends says nothing (§3.4).
 - A wait for a time alone is not written with `receive` (§4.4): `timer:sleep` is `Clock.sleep`, and `erlang:cancel_timer` is `Clock.cancel` (report Appendix E.15).
 - A failure is a value, a message, or a fault (§6): there are no exceptions, no `catch` and no `try`.
-- `{ok, V}` and `{error, E}` are written `Right(v)` and `Left(e)` of an `Either`, and a result whose failure has nothing to say is an `Optional` (§6.1). At a foreign call the two are different terms (§8.6).
+- `{ok, V}` and `{error, E}` are written `Right(v)` and `Left(e)` of an `Either`, and a result whose failure has nothing to say is an `Option` (§6.1). At a foreign call the two are different terms (§8.6).
 - There are no list comprehensions: `List.map`, `List.filter`, `List.filterMap` and `List.flatMap` write them (report Appendix E.2).
 - There is no process dictionary: a process keeps its state in its arguments (§4.1).
 - There is no `logger`. A program writes to standard error with `Io.printlnError`, or with `Io.log`, which puts the time first where the lines of `ern` on standard error carry a time (§8.2). `ern run` itself reports every fault on standard error (§6.3).
@@ -3691,7 +3691,7 @@ The rules of the guide follow from the five principles of report §0, which also
 
 (b) `report` then receives, so it has a mailbox type of the result and the `Down`. Its wait has three clauses. The first takes the result. The second takes a `Down` with `Returned` and waits on, since a worker that returned sent its result before it returned. The third takes any other `Down`, which says the worker died. Without the second, job 1 may print `job 1: 1` or that the worker died. The result comes from the worker and the `Down` from the runtime, two senders, so either may be received first (§5.1). Where the `Down` comes first, the wait answers though the worker did its work, and the result arrives afterwards, for the next wait to take. A run seldom shows it; the report promises no order. `Process.run` makes that wait once, and answers with one value.
 
-**§6.7.** `main` faults with the cause `first of an empty list`. Since `main` is the entry process, the program ends, and `ern run` prints the fault: `Main.main faulted: first of an empty list` for a `main` in `main.ern`. To give the case to the caller, return `Optional(Int)`, as `List.get` does: `[] -> None`.
+**§6.7.** `main` faults with the cause `first of an empty list`. Since `main` is the entry process, the program ends, and `ern run` prints the fault: `Main.main faulted: first of an empty list` for a `main` in `main.ern`. To give the case to the caller, return `Option(Int)`, as `List.get` does: `[] -> None`.
 
 **§7.4.** (a) Yes. The boundary of an abstract type is its module, so every definition in `stack.ern` may name the constructor, a helper or a test included. `main.ern` writes `Stack.push(Stack.empty, 1)`: another module sees the type and its operations, never the constructor, so `Stack.Stack([1])` is refused.
 

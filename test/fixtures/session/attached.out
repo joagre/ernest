@@ -9,14 +9,14 @@ Ernest 0.14.0-dev, session 1. :help for help.
 > Counter, compiled from fixtures/session/counter.ern
 > Counter is loaded already; :reload compiles it again when its source has changed
 > c : Address(Counter.Msg)
-> > Some(7) : Optional(Int)
+> > Some(7) : Option(Int)
 > fault: division by zero
     erlang:'div'/2
     $Session1.input 10:1
 > fault: exited with status 3
     $Session1.input 11:1
 > c : Address(Counter.Msg)
-it : Optional(Int)
+it : Option(Int)
 > Counter.start:11 receiving
 bare node receiving
 > > input 15:1:1: unknown name c

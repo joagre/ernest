@@ -74,7 +74,7 @@ fn booked(run : Run.Run,
     let chapters <- chaptered(source, rest);
     let numbers = List.map(chapters, fn(chapter) = chapter.number);
     let #(listing, kept) =
-        List.partition(front, fn(each) = Optional.isSome(chapterSummaries(numbers, each.block)));
+        List.partition(front, fn(each) = Option.isSome(chapterSummaries(numbers, each.block)));
     let page = Links.Page(..bookPage, declared = CodeBlock.declared(kept));
     let summaries <-
         List.tryMap(List.flatMap(listing, fn(each) = match chapterSummaries(numbers, each.block) {
@@ -116,7 +116,7 @@ fn chapterLinked(run : Run.Run,
 // counter](#1-the-counter): a process with a typed mailbox`; none for any
 // other block.
 fn chapterSummaries(numbers : List(String),
-                    block : Markdown.Block) : Optional(List(#(String, List(Markdown.Inline)))) =
+                    block : Markdown.Block) : Option(List(#(String, List(Markdown.Inline)))) =
     match block {
         Markdown.Items(=items) when items != [] -> {
             let found = List.filterMap(items, fn(item) = chapterSummary(numbers, item));
@@ -127,7 +127,7 @@ fn chapterSummaries(numbers : List(String),
     }
 
 fn chapterSummary(numbers : List(String),
-                  item : List(Markdown.Block)) : Optional(#(String, List(Markdown.Inline))) =
+                  item : List(Markdown.Block)) : Option(#(String, List(Markdown.Inline))) =
     match item {
         [Markdown.Paragraph(Markdown.Link(=text, =url) :: Markdown.Text(following) :: rest)] ->
             match #(Links.number(Markdown.text(text)), String.stripPrefix(following, ": ")) {
@@ -150,8 +150,8 @@ fn chaptered(source : String, placed : List(CodeBlock.Placed)) : Either(String, 
             let #(own, later) = List.splitWhile(rest, fn(each) = !Run.isHeadingOf(2, each.block));
             let plainText = Markdown.text(text);
             let found <-
-                Either.fromOptional(Links.number(plainText),
-                                    "\{source}: the chapter \"\{plainText}\" has no number");
+                Either.fromOption(Links.number(plainText),
+                                  "\{source}: the chapter \"\{plainText}\" has no number");
             let others <- chaptered(source, later);
             Right(Chapter(number = found, heading = text, blocks = own) :: others)
         }
@@ -220,7 +220,7 @@ fn chapterEntry(run : Run.Run,
 // first sentence otherwise.
 fn chapterWritten(run : Run.Run,
                   book : Book,
-                  neighbors : #(Optional(Chapter), Chapter, Optional(Chapter)))
+                  neighbors : #(Option(Chapter), Chapter, Option(Chapter)))
     : Either(String, Unit) = {
     let #(earlier, chapter, later) = neighbors;
     let address = "\{book.home}\{chapter.number}.html";
@@ -232,8 +232,8 @@ fn chapterWritten(run : Run.Run,
     let navigation <-
         Run.pageNavigation(run,
                            "Chapters",
-                           Optional.map(earlier, fn(each) = neighbor(book, each)),
-                           Optional.map(later, fn(each) = neighbor(book, each)));
+                           Option.map(earlier, fn(each) = neighbor(book, each)),
+                           Option.map(later, fn(each) = neighbor(book, each)));
     let anchor = Links.numberAnchor(Markdown.text(chapter.heading));
     let main <-
         Run.filled(run,
@@ -266,8 +266,8 @@ fn neighbor(book : Book, chapter : Chapter) : Run.Neighbor =
 fn sections(chapter : Chapter) : List(Run.Entry) =
     List.filterMap(chapter.blocks, fn(each) = match each.block {
         Markdown.Heading(=level, =text) when level == 3 || level == 4 ->
-            Optional.map(Links.number(Markdown.text(text)),
-                         fn(found) = Run.Entry(anchor = found, =level, =text))
+            Option.map(Links.number(Markdown.text(text)),
+                       fn(found) = Run.Entry(anchor = found, =level, =text))
       | _ ->
             None
     })
@@ -279,7 +279,7 @@ fn taught(book : Book) : Taught = {
         let #(_, pairs) = List.mapFold(chapter.blocks, chapter.number, fn(section, each) = {
             let current = match each.block {
                 Markdown.Heading(=text) ->
-                    Optional.withDefault(Links.number(Markdown.text(text)), section)
+                    Option.withDefault(Links.number(Markdown.text(text)), section)
               | _ ->
                     section
             };

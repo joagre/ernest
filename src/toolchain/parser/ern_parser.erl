@@ -2566,7 +2566,7 @@ last_operand(Expr) -> Expr.
 %% without its parentheses.
 token_help(_Place, #e_var{namespace = [], name = use}, {ident, _, _}, _Rest) ->
     "a callback is a lambda, `f(x, fn(n) = ...)`, and `let n <- e` takes the value of an Either"
-    " or an Optional";
+    " or an Option";
 token_help(_Place, _Expr, {ident, _, Name}, _Rest) when Name =:= 'andalso'; Name =:= 'orelse' ->
     "they are written `&&` and `||`";
 token_help(_Place, _Expr, {ident, _, Name}, _Rest) when Name =:= 'div'; Name =:= 'rem' ->

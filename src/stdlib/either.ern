@@ -3,7 +3,7 @@
 ///
 /// A function that can fail for a cause the caller can act on answers an
 /// `Either`: `Fs.read` answers `Left(Io.NotFound)` for a file that is not
-/// there. Where there is no cause to tell, an `Optional` serves.
+/// there. Where there is no cause to tell, an `Option` serves.
 ///
 /// A `match` takes an `Either` apart. In a block, `let x <- e` unwraps a
 /// `Right` and goes on. Where `e` is a `Left`, `let x <- e` ends the block with
@@ -37,7 +37,7 @@
 ///
 /// ## See also
 ///
-/// `Optional`, when the absence needs no cause.
+/// `Option`, when the absence needs no cause.
 ///
 /// since 0.1.0
 
@@ -167,29 +167,33 @@ export fn forEach(either : Either(e, a), f : (a) -> Unit receiving x) : Unit rec
 /// ### Examples
 ///
 /// ```ernest
-/// Either.toOptional(Right(3))
+/// Either.toOption(Right(3))
 /// // => Some(3)
 /// ```
-export fn toOptional(either : Either(e, a)) : Optional(a) =
+///
+/// since 0.14.0
+export fn toOption(either : Either(e, a)) : Option(a) =
     match either {
         Right(value) -> Some(value)
       | Left(_) -> None
     }
 
 /// `Right(x)` for `Some(x)`, or `Left(cause)` for `None`: the cause an
-/// `Optional` did not carry.
+/// `Option` did not carry.
 ///
 /// ### Examples
 ///
 /// ```ernest
 /// {
-///     let nothing : Optional(Int) = None;
-///     Either.fromOptional(nothing, "missing")
+///     let nothing : Option(Int) = None;
+///     Either.fromOption(nothing, "missing")
 /// }
 /// // => Left("missing")
 /// ```
-export fn fromOptional(optional : Optional(a), cause : e) : Either(e, a) =
-    match optional {
+///
+/// since 0.14.0
+export fn fromOption(option : Option(a), cause : e) : Either(e, a) =
+    match option {
         Some(value) -> Right(value)
       | None -> Left(cause)
     }

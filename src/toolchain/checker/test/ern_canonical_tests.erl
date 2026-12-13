@@ -110,9 +110,9 @@ type_hashes_test() ->
     ?assertEqual(<<"b29560734f205c5ea5be1fd4c26bde6798277ea835e5432b3052a0224eaf76c0">>,
                  binary:encode_hex(hash(Shape, 'Shape'), lowercase)),
     {#{services := Services}, _} =
-        canonical("let k : Peer.Service(Optional(Int)) = Peer.service(\"k\")\n"),
-    ?assertEqual(<<"69f042483186437783d58d0093c68dc83985d97fb2689672f3d5757f3cf90f73">>,
-                 binary:encode_hex(maps:get({tcon, ['Optional'], [{tcon, ['Int'], []}]}, Services),
+        canonical("let k : Peer.Service(Option(Int)) = Peer.service(\"k\")\n"),
+    ?assertEqual(<<"b9362a1277cc4a5f2ee55b2d410f09b41d7df2fe31aa553f1543cd238fa7ac36">>,
+                 binary:encode_hex(maps:get({tcon, ['Option'], [{tcon, ['Int'], []}]}, Services),
                                    lowercase)).
 
 %% report Appendix H: the form of a top-level function, as the appendix
@@ -353,8 +353,8 @@ annotation_left_out_test() ->
          "fn g(xs : List(Int)) : List(Int) = List.map(xs, fn(x) = x + 1)"),
     Same(g, "fn g(x : Int) : Int = { let y : Int = x + 1; y * 2 }",
          "fn g(x : Int) : Int = { let y = x + 1; y * 2 }"),
-    Same(g, "fn g(o : Optional(Int)) : Optional(Int) = { let v : Int <- o; Some(v + 1) }",
-         "fn g(o : Optional(Int)) : Optional(Int) = { let v <- o; Some(v + 1) }"),
+    Same(g, "fn g(o : Option(Int)) : Option(Int) = { let v : Int <- o; Some(v + 1) }",
+         "fn g(o : Option(Int)) : Option(Int) = { let v <- o; Some(v + 1) }"),
     Same(f, "let f : (Int) -> Int = fn(x : Int) = x + 1", "let f = fn(x : Int) = x + 1"),
     Same(g, "fn g(n : Int) : Int = { let h = fn(x : Int) : Int = x + 1; h(n) }",
          "fn g(n : Int) : Int = { let h = fn(x) = x + 1; h(n) }"),
@@ -444,10 +444,10 @@ local_names_and_layout_test() ->
 %% pattern in parentheses hashes as the pattern inside, a parameter, a
 %% `let`, a clause and their parts alike
 parenthesized_pattern_hash_test() ->
-    Head = "fn f(xs : List(Optional(Int)), #(a, b) : #(Int, Int)) : Int =",
+    Head = "fn f(xs : List(Option(Int)), #(a, b) : #(Int, Int)) : Int =",
     ?assertEqual(hash(Head ++ " { let c = a; match xs { Some(v) :: _ -> v + b | _ -> c } }",
                       f),
-                 hash("fn f((xs) : List(Optional(Int)), (#((a), b)) : #(Int, Int)) : Int ="
+                 hash("fn f((xs) : List(Option(Int)), (#((a), b)) : #(Int, Int)) : Int ="
                       " { let (c) = a; match xs { ((Some(v))) :: (_) -> v + b | (_) -> c } }",
                       f)).
 
@@ -683,9 +683,9 @@ lambda_identity_test() ->
 %% prelude is referenced by its qualified name
 standard_library_by_name_test() ->
     Text = "fn inc(xs : List(Int)) : List(Int) = List.map(xs, fn(x) = x + 1)\n"
-           "fn first(xs : List(Int)) : Optional(Int) = List.get(xs, 0)\n",
+           "fn first(xs : List(Int)) : Option(Int) = List.get(xs, 0)\n",
     ?assert(holds({var, {named, ['List', map]}, []}, form(Text, inc))),
-    ?assert(holds({applied, {named, ['Optional']}, [applied('Int')]}, form(Text, first))),
+    ?assert(holds({applied, {named, ['Option']}, [applied('Int')]}, form(Text, first))),
     ?assert(holds({var, {named, [self]}, []},
                   form("fn me() : Address(Never) receiving Never = self()", me))).
 
@@ -771,7 +771,7 @@ alias_left_out_test() ->
 %% compared two forms that differed in their schemes already
 types_the_back_end_reads_test() ->
     Text = "type Msg = Get(Reply(Int))\n"
-           "fn ask(a : Address(Msg)) : Optional(Int) receiving Never = Address.call(a, Get, 100)\n",
+           "fn ask(a : Address(Msg)) : Option(Int) receiving Never = Address.call(a, Get, 100)\n",
     ?assert(holds({var, {named, ['Address', call]}, [], applied('Int')}, form(Text, ask))),
     Squared = fun(Type) ->
                       {operator, '*', {var, {local, 1}, []}, {var, {local, 1}, []},
@@ -808,7 +808,7 @@ service_type_hash_test() ->
     Text = fun(Msg) ->
                "type Msg = " ++ Msg ++ "\n"
                "let one : Peer.Service(Msg) = Peer.service(\"one\")\n"
-               "let maybe : Peer.Service(Optional(Msg)) = Peer.service(\"maybe\")\n"
+               "let maybe : Peer.Service(Option(Msg)) = Peer.service(\"maybe\")\n"
            end,
     First = Text("Add(Int)"),
     {#{services := Services}, _} = canonical(First),
@@ -816,9 +816,9 @@ service_type_hash_test() ->
     Msg = {applied, {hash, MsgHash}, []},
     ?assert(holds({var, {named, ['Peer', service]}, [{service, Msg}]}, form(First, one))),
     ?assertEqual(sha({ernest_type, 5, Msg}), maps:get({tcon, ['T', 'Msg'], []}, Services)),
-    Optional = {applied, {named, ['Optional']}, [Msg]},
-    ?assertEqual(sha({ernest_type, 5, Optional}),
-                 maps:get({tcon, ['Optional'], [{tcon, ['T', 'Msg'], []}]}, Services)),
+    Option = {applied, {named, ['Option']}, [Msg]},
+    ?assertEqual(sha({ernest_type, 5, Option}),
+                 maps:get({tcon, ['Option'], [{tcon, ['T', 'Msg'], []}]}, Services)),
     Second = Text("Add(Int) | Sub(Int)"),
     ?assertNotEqual(hash(First, one), hash(Second, one)),
     {#{services := Changed}, _} = canonical(Second),

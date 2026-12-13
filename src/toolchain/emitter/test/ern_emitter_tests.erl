@@ -1425,14 +1425,14 @@ docs_chunk_alias_test() ->
                "export type alias Pair(a) = #(a, a)\n"
                "export type alias Rows = List(Pair(Row))\n"
                "export type Grid = Grid(rows : Rows)\n"
-               "export fn first(grid : Grid) : Optional(Row) = None\n">>,
+               "export fn first(grid : Grid) : Option(Row) = None\n">>,
     {ok, Typed, Interface, Env} = ern_typecheck:check_string(Namespace, Source),
     {ok, _, Beam} = ern_compile:compile(Namespace, Typed, Interface, Env, #{}),
     {ok, {docs_v1, _, _, _, _, _, Entries}} = ern_docs:read(Beam),
     ?assertEqual([{'Pair', [<<"type alias Pair(a) = #(a, a)">>], #{<<"en">> => <<"A pair.">>}},
                   {'Rows', [<<"type alias Rows = List(#(List(Int), List(Int)))">>], none},
                   {'Grid', [<<"type Grid = Grid(rows : List(#(List(Int), List(Int))))">>], none},
-                  {first, [<<"Grids.first(grid : Grid) : Optional(List(Int))">>], none}],
+                  {first, [<<"Grids.first(grid : Grid) : Option(List(Int))">>], none}],
                  [{Name, Signature, Doc} || {{_, Name, _}, _, Signature, Doc, _} <- Entries]).
 
 %% report §11.4, §4.5: the Docs chunk writes a member's form as its
@@ -1497,7 +1497,7 @@ ground_terms_test() ->
            "export let wrapped = Wrapped(3)\n"
            "export let point = Point(y = 2, x = 1)\n"
            "export let nested = [#(1, \"a\"), #(2, \"b\")]\n"
-           "export let none : Optional(Int) = None\n"
+           "export let none : Option(Int) = None\n"
            "export let empty : List(Int) = []\n"
            "export let product = 1024 * 1024\n"
            "export let named = anInt\n"
@@ -1866,8 +1866,8 @@ shadowing_test() ->
         "}\n"),
     ?assertEqual(<<"22\n">>, Output).
 
-%% report §5.5, §7.1: a value error is an Either or Optional; `<-` on Either
-%% returns the Left, on Optional the None
+%% report §5.5, §7.1: a value error is an Either or Option; `<-` on Either
+%% returns the Left, on Option the None
 bind_arrow_test() ->
     {ok, Output} = ern_program:run(
         "fn half(n : Int) : Either(String, Int) =\n"
@@ -1877,7 +1877,7 @@ bind_arrow_test() ->
         "    let q <- half(h);\n"
         "    Right(q)\n"
         "}\n"
-        "fn both(a : Optional(Int), b : Optional(Int)) : Optional(Int) = {\n"
+        "fn both(a : Option(Int), b : Option(Int)) : Option(Int) = {\n"
         "    let x <- a;\n"
         "    let y <- b;\n"
         "    Some(x + y)\n"
@@ -1889,8 +1889,8 @@ bind_arrow_test() ->
         "export fn main() : Unit = {\n"
         "    Io.println(show(quarter(8)));\n"
         "    Io.println(show(quarter(6)));\n"
-        "    Io.println(Int.toString(Optional.withDefault(both(Some(1), Some(2)), -1)));\n"
-        "    Io.println(Int.toString(Optional.withDefault(both(Some(1), None), -1)))\n"
+        "    Io.println(Int.toString(Option.withDefault(both(Some(1), Some(2)), -1)));\n"
+        "    Io.println(Int.toString(Option.withDefault(both(Some(1), None), -1)))\n"
         "}\n"),
     ?assertEqual(<<"2\nodd\n3\n-1\n">>, Output).
 
@@ -1951,7 +1951,7 @@ match_guard_faults_test() ->
 parenthesized_pattern_test() ->
     {ok, Output} = ern_program:run(
         "type S = S(seen : Int)\n"
-        "fn first(items : List(Optional(Int))) : Optional(Int) =\n"
+        "fn first(items : List(Option(Int))) : Option(Int) =\n"
         "    match items { (Some(v) as head) :: _ -> head | _ -> None }\n"
         "fn heads(items : List(List(Int))) : Int =\n"
         "    match items { (x :: _) :: (rest as all) -> x + List.size(all) | _ -> 0 }\n"
@@ -2376,17 +2376,17 @@ long_time_test() ->
 
 %% report §3.10, §9.3, §9.6, §4.9, §3.5: a tuple and a list order
 %% component by component from the left, a list before a longer one it
-%% begins, Optional None before Some and Either Left before Right, then by
+%% begins, Option None before Some and Either Left before Right, then by
 %% the element: `<` on each, a sort of tuples, a requirement
 %% reaching through a tuple and a list to the element, a derived compare
 %% over fields of the four, and an ordered set of lists. Written with the
 %% rule (the log's *The Review's Decisions*)
 structural_compare_test() ->
     {ok, Output} = ern_program:run(
-        "type Date = Date(year : Int, at : Optional(Int), tags : List(String),"
+        "type Date = Date(year : Int, at : Option(Int), tags : List(String),"
         " pair : #(Int, String)) derives compare\n"
-        "type Box(a) = Box(items : List(a), first : Optional(a)) derives compare\n"
-        "fn largest(list : List(a)) : Optional(a) needs a.compare =\n"
+        "type Box(a) = Box(items : List(a), first : Option(a)) derives compare\n"
+        "fn largest(list : List(a)) : Option(a) needs a.compare =\n"
         "    List.foldLeft(list, None, fn(acc, x) = if Some(x) > acc then Some(x) else acc)\n"
         "export fn main() : Unit = {\n"
         "    Io.println(Io.show(#(#(1, \"b\") < #(1, \"c\"), #(2, 'a') <= #(1, 'z'))));\n"
@@ -2440,7 +2440,7 @@ from_reply_test() ->
     {ok, Output} = ern_program:run(
         "type Msg = Ask(Reply(Process)) | Hold(Reply(Unit)) | Ended(Down)\n"
         "type MainMsg = Holding | Told(Bool)\n"
-        "fn serve(main : Address(MainMsg), held : Optional(Process)) : Unit receiving Msg =\n"
+        "fn serve(main : Address(MainMsg), held : Option(Process)) : Unit receiving Msg =\n"
         "    receive {\n"
         "        Ask(r) -> {\n"
         "            let process = Process.fromReply;\n"
@@ -3020,7 +3020,7 @@ foreign_fn_test() ->
 %% twice, side by side, is checked; each is described in full
 foreign_sibling_types_test() ->
     {ok, Output} = ern_program:run(
-        "foreign fn pair(xs : List(Optional(Int))) : #(Optional(Int), Optional(Int))"
+        "foreign fn pair(xs : List(Option(Int))) : #(Option(Int), Option(Int))"
         " = \"erlang:list_to_tuple/1\"\n"
         "export fn main() : Unit = {\n"
         "    let _ = Io.debug(pair([Some(1), None]));\n"
@@ -3044,13 +3044,13 @@ foreign_faults_test() ->
     ?assertEqual(return_cause("ern_emitter_tests:pair/0", "#(Int, String)", "field 2, is 2"),
                  cause_of(Result2)),
     {Result3, _} = ern_program:run(
-        "foreign fn opt(k : Int) : Optional(Int) = \"ern_emitter_tests:opt/1\"\n"
+        "foreign fn opt(k : Int) : Option(Int) = \"ern_emitter_tests:opt/1\"\n"
         ++ Main ++ "match opt(1) { Some(n) -> Io.println(Int.toString(n))"
         " | None -> Io.println(\"none\") }\n"),
-    ?assertEqual(return_cause("ern_emitter_tests:opt/1", "Optional(Int)", "field 1, is <<\"x\">>"),
+    ?assertEqual(return_cause("ern_emitter_tests:opt/1", "Option(Int)", "field 1, is <<\"x\">>"),
                  cause_of(Result3)),
     {ok, Output} = ern_program:run(
-        "foreign fn opt(k : Int) : Optional(Int) = \"ern_emitter_tests:opt/1\"\n"
+        "foreign fn opt(k : Int) : Option(Int) = \"ern_emitter_tests:opt/1\"\n"
         ++ Main ++ "match opt(0) { Some(n) -> Io.println(Int.toString(n))"
         " | None -> Io.println(\"none\") }\n"),
     ?assertEqual(<<"3\n">>, Output),
@@ -3085,9 +3085,9 @@ foreign_return_part_test() ->
                        "Io.println(Int.toString(List.size(rows([Foreign.term(#(3,"
                        " Foreign.atom(\"three\"))), Foreign.term(#(2, \"two\")),"
                        " Foreign.term(#(1, \"one\"))]))))")),
-    ?assertEqual(return_cause("lists:reverse/1", "List(Optional(Int))",
+    ?assertEqual(return_cause("lists:reverse/1", "List(Option(Int))",
                               "element 2, field 1, is x"),
-                 Cause("foreign fn options(items : List(Foreign.Term)) : List(Optional(Int)) ="
+                 Cause("foreign fn options(items : List(Foreign.Term)) : List(Option(Int)) ="
                        " \"lists:reverse/1\"\n",
                        "Io.println(Int.toString(List.size(options([Foreign.term(Some("
                        "Foreign.atom(\"x\"))), Foreign.term(Some(1))]))))")),
@@ -3944,7 +3944,7 @@ function_result_inner_address_checked_test() ->
                  "    receive { Go(n) -> Io.println(Int.toString(n)) }\n"
                  "}\n"
              end,
-    Results = [{"List(Address(Msg))", "[me]"}, {"Optional(Address(Msg))", "Some(me)"}],
+    Results = [{"List(Address(Msg))", "[me]"}, {"Option(Address(Msg))", "Some(me)"}],
     [?assertMatch({fault, <<"message does not match M.Msg">>, _},
                   outcome(Source(Result, "called_junk")))
      || Result <- Results],
@@ -4483,10 +4483,10 @@ call_as_value_test() ->
         "type Msg = Get(reply : Reply(Int))\n"
         "fn serve() : Unit receiving Msg = receive { Get(reply = r) -> answer(r, 7) }\n"
         "export fn main() : Unit = {\n"
-        "    let c : (Address(Msg), (Reply(Int)) -> Msg, Int) -> Optional(Int) = Address.call;\n"
+        "    let c : (Address(Msg), (Reply(Int)) -> Msg, Int) -> Option(Int) = Address.call;\n"
         "    let w : (Address(Msg), (Reply(Int)) -> Msg) -> Int = Address.callForever;\n"
         "    let asked = c(spawn(serve), fn(r) = Get(reply = r), 1000);\n"
-        "    let n = Optional.withDefault(asked, 0);\n"
+        "    let n = Option.withDefault(asked, 0);\n"
         "    Io.println(Int.toString(n + w(spawn(serve), fn(r) = Get(reply = r))))\n"
         "}\n"),
     ?assertEqual(<<"14\n">>, Output),
@@ -4508,11 +4508,11 @@ bitstring_size_reads_a_top_level_let_test() ->
     {ok, Output} = ern_program:run(
         "type Msg = Packet(Bytes)\n"
         "let headerSize = 2\n"
-        "fn header(b : Bytes) : Optional(Bytes) = match b {\n"
+        "fn header(b : Bytes) : Option(Bytes) = match b {\n"
         "    <<h:size(headerSize)-bytes, _:bytes>> -> Some(h)\n"
         "  | _ -> None\n"
         "}\n"
-        "fn take() : Optional(Bytes) receiving Msg = receive {\n"
+        "fn take() : Option(Bytes) receiving Msg = receive {\n"
         "    Packet(<<h:size(headerSize * 2)-bytes, _:bytes>>) -> Some(h)\n"
         "  | Packet(_) -> None\n"
         "}\n"
@@ -4560,7 +4560,7 @@ size_read_after_scrutinee_test() ->
 bitstrings_test() ->
     {ok, Output} = ern_program:run(
         "fn frame(len : Int, body : Bytes) : Bytes = <<len:size(16)-big, body:bytes>>\n"
-        "fn parseFrame(bytes : Bytes) : Optional(#(Int, Bytes, Bytes)) = match bytes {\n"
+        "fn parseFrame(bytes : Bytes) : Option(#(Int, Bytes, Bytes)) = match bytes {\n"
         "    <<len:size(16)-big, body:size(len)-bytes, rest:bytes>> -> Some(#(len, body, rest))\n"
         "  | _ -> None\n"
         "}\n"
@@ -4933,8 +4933,8 @@ prelude_values_test() ->
 %% passed as values
 stdlib_values_test() ->
     {ok, Output} = ern_program:run(
-        "fn call(f : (Address(m), (Reply(Int)) -> m, Int) -> Optional(Int) receiving n,"
-        " a : Address(m), mk : (Reply(Int)) -> m) : Optional(Int) receiving n = f(a, mk, 100)\n"
+        "fn call(f : (Address(m), (Reply(Int)) -> m, Int) -> Option(Int) receiving n,"
+        " a : Address(m), mk : (Reply(Int)) -> m) : Option(Int) receiving n = f(a, mk, 100)\n"
         "type Msg = Ask(Reply(Int))\n"
         "fn answerer() : Unit receiving Msg = receive { Ask(r) -> answer(r, 7) }\n"
         "export fn main() : Unit = {\n"
@@ -5911,8 +5911,8 @@ check_process_given_back_is_the_target_test() ->
         "type Msg = Ended(Down)\n"
         "foreign fn given(addresses : List(Address(Int))) : Process = \"erlang:hd/1\"\n"
         "fn target() : Unit receiving Int = receive { _ -> Unit }\n"
-        "fn siteOf(process : Process) : Optional(String) =\n"
-        "    Optional.map(Process.status(process), fn(status) = status.site)\n"
+        "fn siteOf(process : Process) : Option(String) =\n"
+        "    Option.map(Process.status(process), fn(status) = status.site)\n"
         "export fn main() : Unit receiving Msg = {\n"
         "    let address = spawn(target);\n"
         "    let own = Process.fromAddress(address);\n"
@@ -6279,7 +6279,7 @@ requirement_supplied_test() ->
             "fn total(list : List(a), zero : a) : a needs a.+ =\n"
             "    List.foldLeft(list, zero, fn(acc, x) = acc + x)\n"
             "fn opposite(x : a) : a needs a.negate =\n    -x\n"
-            "fn largest(list : List(a)) : Optional(a) needs a.compare = {\n"
+            "fn largest(list : List(a)) : Option(a) needs a.compare = {\n"
             "    fn larger(x : a, y : a) : a =\n        if x < y then y else x;\n"
             "    match list {\n        [] -> None\n"
             "      | first :: rest -> Some(List.foldLeft(rest, first, larger))\n    }\n}\n"
@@ -6348,7 +6348,7 @@ words_by_position_test() ->
     {ok, Output} = ern_program:run(
         "type Task = Task(name : String, needs : List(String))\n"
         "type Pair = Pair(left : Int, right : Int) derives compare\n"
-        "fn largest(list : List(a)) : Optional(a) needs a.compare =\n"
+        "fn largest(list : List(a)) : Option(a) needs a.compare =\n"
         "    List.foldLeft(list, None, fn(best, x) = match best {\n"
         "        Some(b) -> if x < b then Some(b) else Some(x)\n"
         "      | None -> Some(x)\n"

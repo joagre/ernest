@@ -115,7 +115,7 @@ export abstract type GroupMsg =
 type WatcherMsg =
     Add(Member)
   | Children(Reply(List(Process)))
-  | Run(supervisor : Address(GroupMsg), reply : Reply(Optional(Begun)))
+  | Run(supervisor : Address(GroupMsg), reply : Reply(Option(Begun)))
   | Wait(process : Process, cause : Start, reply : Reply(Unit))
   | Go(Int)
   | Gone(Process)
@@ -199,7 +199,7 @@ export fn group(strategy : Strategy, limit : RestartLimit) : (() -> Unit receivi
 // The run's beginning, None where another process runs the group. The
 // watcher answers at once, so a call it has not answered is made again
 // while it lives; one that has ended ended with the group's first run.
-fn begunAt(watcher : Address(WatcherMsg), supervisor : Address(GroupMsg)) : Optional(Begun) =
+fn begunAt(watcher : Address(WatcherMsg), supervisor : Address(GroupMsg)) : Option(Begun) =
     match Address.call(watcher, fn(reply) = Run(=supervisor, =reply), retryMs) {
         Some(answered) ->
             answered

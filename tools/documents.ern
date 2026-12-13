@@ -59,7 +59,7 @@ export fn main() : Unit =
             Repository.quit("documents", usage)
     }
 
-fn jobNamed(name : String) : Optional(Job) =
+fn jobNamed(name : String) : Option(Job) =
     match name {
         "lengths" -> Some(Lengths)
       | "citations" -> Some(CitedSections)
@@ -271,12 +271,10 @@ fn citations() : List(String) = {
         List.foldLeft(citing,
                       Map.empty,
                       fn(acc, #(key, place)) =
-                          Map.update(acc,
-                                     key,
-                                     fn(found) = place :: Optional.withDefault(found, [])));
+                          Map.update(acc, key, fn(found) = place :: Option.withDefault(found, [])));
     let rows =
         List.map(sections,
-                 fn(key) = #(key, List.reverse(Optional.withDefault(Map.get(places, key), []))));
+                 fn(key) = #(key, List.reverse(Option.withDefault(Map.get(places, key), []))));
     let none = List.filter(rows, fn(#(_, found)) = List.isEmpty(found));
     List.map(rows, citationRow)
         <> ["",
@@ -292,7 +290,7 @@ fn citations() : List(String) = {
 // A report section's key as a citation names it, `3.9`, `3`, `Appendix E`
 // or `E.17`, as the documents' test keys a heading; none for a heading
 // that numbers nothing or whose number is unused.
-fn cited(section : Section) : Optional(String) = {
+fn cited(section : Section) : Option(String) = {
     let title = titleOf(section);
     if section.level < 2 || String.endsWith(title, " Unused") then
         None
@@ -429,8 +427,7 @@ fn glossaryTerms() : List(Term) = {
 }
 
 fn termOf(name : String) : Term =
-    match Optional.andThen(String.stripPrefix(name, "`"),
-                           fn(rest) = String.stripSuffix(rest, "`")) {
+    match Option.andThen(String.stripPrefix(name, "`"), fn(rest) = String.stripSuffix(rest, "`")) {
         Some(code) -> Term(=name, code = true, tokens = tokensOf(code))
       | None -> Term(=name, code = false, tokens = List.map(tokensOf(name), String.toLower))
     }
@@ -500,7 +497,7 @@ fn runsCounted(map : Map(String, Int),
                                   else
                                       Map.update(acc,
                                                  String.join(List.take(tokens, size), " "),
-                                                 fn(found) = Optional.withDefault(found, 0) + 1));
+                                                 fn(found) = Option.withDefault(found, 0) + 1));
             runsCounted(counted, rest, firsts, longest)
         }
       | _ :: rest ->
@@ -508,7 +505,7 @@ fn runsCounted(map : Map(String, Int),
     }
 
 fn countOf(counted : Counted, term : Term) : Int = {
-    let count = fn(map, tokens) = Optional.withDefault(Map.get(map, String.join(tokens, " ")), 0);
+    let count = fn(map, tokens) = Option.withDefault(Map.get(map, String.join(tokens, " ")), 0);
     if term.code then
         count(counted.code, term.tokens)
     else {
@@ -640,7 +637,7 @@ fn blockPlace(block : Block) : String =
 // A block's first line as the listing shows it, a character its bytes cut
 // short left out.
 fn firstOf(block : Block) : String = {
-    let first = Optional.withDefault(List.get(block.code, 0), "");
+    let first = Option.withDefault(List.get(block.code, 0), "");
     let #(shown, _) = String.fromUtf8Piece(Bytes.slice(String.toUtf8(first), 0, shownBytes));
     shown
 }
@@ -662,7 +659,7 @@ fn recordingTests() : List(#(String, String)) =
 // The test a source holds, `ern_docs_tests` of test/ern_docs_tests.erl.
 fn testOf(source : String) : String =
     match List.reverse(String.split(source, "/")) {
-        file :: _ -> Optional.withDefault(String.stripSuffix(file, ".erl"), file)
+        file :: _ -> Option.withDefault(String.stripSuffix(file, ".erl"), file)
       | [] -> fault("String.split answers one part at least")
     }
 
@@ -687,7 +684,7 @@ fn readingOf(test : String, source : String) : Reading = {
 // A record read where neither its test's source nor a document it covers
 // has changed since its run's host started, a file's time being read to
 // the second, and read as naming nothing otherwise.
-fn judged(record : Record, source : String, modified : (String) -> Optional(Int)) : Reading = {
+fn judged(record : Record, source : String, modified : (String) -> Option(Int)) : Reading = {
     let since = record.started - record.started % 1000;
     let stale = List.filterMap(source :: record.covers, fn(path) = match modified(path) {
         Some(ms) when ms < since -> None
@@ -701,7 +698,7 @@ fn judged(record : Record, source : String, modified : (String) -> Optional(Int)
 }
 
 // The moment a file last changed, or none where it is gone.
-fn modifiedOf(path : String) : Optional(Int) =
+fn modifiedOf(path : String) : Option(Int) =
     match Fs.stat(Path(path), Repository.fileMs) {
         Right(entry) ->
             Some(entry.modified)
@@ -717,7 +714,7 @@ fn modifiedOf(path : String) : Optional(Int) =
 // `run 4102544 1795668628479`, the host's number and the moment it started,
 // and after it a line a fact, `covers guide/language.md` or `checked
 // guide/language.md:13`.
-fn recordOf(text : String) : Optional(Record) =
+fn recordOf(text : String) : Option(Record) =
     match String.lines(text) {
         first :: facts -> {
             let started <- match String.split(first, " ") {
@@ -807,7 +804,7 @@ fn editsOf(path : String) : #(Int, List(#(Int, String))) = {
                                   fn(#(index, #(first, last))) =
                                       List.map(List.range(first, last),
                                                fn(line) = #(line, index))));
-    let sectionAt = fn(line) = Optional.withDefault(Map.get(table, line), -1);
+    let sectionAt = fn(line) = Option.withDefault(Map.get(table, line), -1);
     let history =
         diffsOf(Repository.gitBytes("documents",
                                     ["log",
@@ -834,12 +831,12 @@ fn editsOf(path : String) : #(Int, List(#(Int, String))) = {
                                               Map.update(acc,
                                                          index,
                                                          fn(found) =
-                                                             Optional.withDefault(found, 0) + 1)))
+                                                             Option.withDefault(found, 0) + 1)))
                       });
     #(List.size(history),
       List.map(List.indexed(sections),
                fn(#(index, section)) =
-                   #(Optional.withDefault(Map.get(counts, index), 0),
+                   #(Option.withDefault(Map.get(counts, index), 0),
                      placeOf(path, section) <> "  " <> headingOf(section))))
 }
 
@@ -876,7 +873,7 @@ fn diffsOf(bytes : Bytes) : List(Diff) = {
 }
 
 // A hunk's header, `@@ -12,3 +12,0 @@`, a count left out being 1.
-fn hunkOf(line : String) : Optional(Hunk) =
+fn hunkOf(line : String) : Option(Hunk) =
     match String.split(line, " ") {
         "@@" :: old :: new :: _ -> {
             let #(oldStart, oldCount) <- rangeOf(old, "-");
@@ -887,11 +884,11 @@ fn hunkOf(line : String) : Optional(Hunk) =
             None
     }
 
-fn rangeOf(field : String, sign : String) : Optional(#(Int, Int)) = {
+fn rangeOf(field : String, sign : String) : Option(#(Int, Int)) = {
     let range <- String.stripPrefix(field, sign);
     match String.split(range, ",") {
         [start] ->
-            Optional.map(String.toInt(start), fn(first) = #(first, 1))
+            Option.map(String.toInt(start), fn(first) = #(first, 1))
       | [start, count] -> {
             let first <- String.toInt(start);
             let size <- String.toInt(count);
@@ -919,12 +916,12 @@ fn before(later : List(Int),
 fn hunkWalked(walk : Walk, hunk : Hunk, sectionAt : (Int) -> Int) : Walk = {
     let kept = (if hunk.newCount > 0 then hunk.newStart - 1 else hunk.newStart) - walk.passed;
     let passing = List.take(walk.rest, kept);
-    let last = Optional.withDefault(List.last(passing), walk.last);
+    let last = Option.withDefault(List.last(passing), walk.last);
     let added = List.take(List.drop(walk.rest, kept), hunk.newCount);
     let rest = List.drop(walk.rest, kept + hunk.newCount);
-    let next = Optional.withDefault(List.get(rest, 0), 0);
+    let next = Option.withDefault(List.get(rest, 0), 0);
     let removedAt = if hunk.newCount > 0 then
-        Optional.withDefault(List.get(added, 0), 0)
+        Option.withDefault(List.get(added, 0), 0)
     else if last != 0 && next != 0 && sectionAt(last) == sectionAt(next) then
         last
     else
@@ -933,7 +930,7 @@ fn hunkWalked(walk : Walk, hunk : Hunk, sectionAt : (Int) -> Int) : Walk = {
         List.filter(if hunk.newCount == 0 then [removedAt] else added, fn(line) = line != 0);
     Walk(=rest,
          passed = walk.passed + kept + hunk.newCount,
-         last = Optional.withDefault(List.last(added), last),
+         last = Option.withDefault(List.last(added), last),
          earlier = List.repeat(removedAt, hunk.oldCount) <> List.reverse(passing) <> walk.earlier,
          touched = List.filter(List.map(touchedLines, sectionAt), fn(index) = index >= 0)
              <> walk.touched)

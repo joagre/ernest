@@ -63,7 +63,7 @@ export fn isAsciiDigit(char : Char) : Bool =
 /// ```
 ///
 /// since 0.3.0
-export fn digitValue(char : Char, base : Int) : Optional(Int) =
+export fn digitValue(char : Char, base : Int) : Option(Int) =
     match placeValue(char) {
         Some(value) when base >= 2 && base <= 36 && value < base -> Some(value)
       | _ -> None
@@ -71,7 +71,7 @@ export fn digitValue(char : Char, base : Int) : Optional(Int) =
 
 // The character's place among the digits and then the letters, either
 // case, `a` and `A` coming after `9`.
-fn placeValue(char : Char) : Optional(Int) =
+fn placeValue(char : Char) : Option(Int) =
     if isAsciiDigit(char) then
         Some(toCodePoint(char) - toCodePoint('0'))
     else if char >= 'a' && char <= 'z' then
@@ -286,7 +286,7 @@ export foreign fn toCodePoint(char : Char) : Int =
 /// `toCodePoint` answers.
 ///
 /// since 0.4.0
-export fn fromCodePoint(code : Int) : Optional(Char) =
+export fn fromCodePoint(code : Int) : Option(Char) =
     if code < 0 || code > 0x10FFFF || (code >= 0xD800 && code <= 0xDFFF) then
         None
     else

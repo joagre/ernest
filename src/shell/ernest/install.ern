@@ -30,7 +30,7 @@
 // The command the job was given: `ern install` with the path of a
 // package's directory or archive, or none, or `ern uninstall` with a
 // package's name.
-type Command = Install(Optional(String)) | Uninstall(String)
+type Command = Install(Option(String)) | Uninstall(String)
 
 // Each package with the packages its manifest names.
 type alias Uses = List(#(String, List(String)))
@@ -48,7 +48,7 @@ type Built =
 // A manual page of a module of the installed packages, as the host gives
 // it: where it stands in `share/man/man3`, and its new text, laid out where
 // the page there is not current, and none where it is.
-type Page = Page(path : Path, newText : Optional(String))
+type Page = Page(path : Path, newText : Option(String))
 
 // Report §11.9: why the job may not write a directory, `Denied` with the
 // host's reason, which a user who may write there mends, or `ReadOnly`
@@ -62,7 +62,7 @@ type Entering =
     Entering(name : String,
              version : String,
              unpacked : List(Unpack.Rules.Unpacked),
-             archive : Optional(Bytes))
+             archive : Option(Bytes))
 
 // The installation's package as a job reads it: where it stands, its
 // `lib`, its manifest, whether the manifest stood as the job began, and the
@@ -81,7 +81,7 @@ type Place =
 type Kept =
     Kept(place : Place,
          name : String,
-         stood : Optional(Unpack.Rules.Entry),
+         stood : Option(Unpack.Rules.Entry),
          renames : List(#(Path, Path)))
 
 /// Report §11.9, §11.8: the job, its refusals and its last lines said in
@@ -113,7 +113,7 @@ export fn main() : Unit = {
 // Report §11.9: `ern install`, refused where the tree is the repository's
 // own build; with no argument, the installation's packages built, and
 // nothing done where the installation holds none, which it says.
-fn installed(given : Optional(String)) : Either(List(String), Unit) =
+fn installed(given : Option(String)) : Either(List(String), Unit) =
     match package() {
         None ->
             Left(["this ern runs from its checkout, which holds no package; make install "
@@ -158,7 +158,7 @@ fn held(package : Path, job : String) : Either(List(String), Place) = {
     let tested = if isThere(package) then
         package :: (if isThere(lib) then [lib] else [])
     else
-        [Optional.withDefault(Path.parent(package), Path("."))];
+        [Option.withDefault(Path.parent(package), Path("."))];
     let manuals = nearestThere(manualDirectory());
     let _ <- List.tryForEach(tested <> [manuals], fn(directory) = writable(directory, job));
     let _ <- asList(madeOpen(package));
@@ -285,7 +285,7 @@ fn fromDirectory(place : Place, path : String) : Either(List(String), Entering) 
     let lacking =
         List.filterMap(["package.conf", "VERSION", "src"],
                        fn(name) =
-                           if Optional.isNone(found(name)) then
+                           if Option.isNone(found(name)) then
                                Some("\{path}: holds no \{name}")
                            else
                                None);
@@ -304,7 +304,7 @@ fn fromDirectory(place : Place, path : String) : Either(List(String), Entering) 
       | _ ->
             #(None, [])
     };
-    let untaken = match Optional.andThen(name, taken) {
+    let untaken = match Option.andThen(name, taken) {
         Some(clause) -> ["\{src}: \{clause}"]
       | None -> []
     };
@@ -418,7 +418,7 @@ fn fromArchive(place : Place, path : String) : Either(List(String), Entering) =
 // Report §11.9: the name and the version a path's last segment gives,
 // where it is named as a package's archive is, `epx-0.3.0.tar.gz`: a
 // package's name, `-`, a version and `.tar.gz`. A name holds no `-`.
-fn archiveNamed(path : String) : Optional(#(String, String)) = {
+fn archiveNamed(path : String) : Option(#(String, String)) = {
     let archive <- Path.name(Path(path));
     let stem <- String.stripSuffix(archive, ".tar.gz");
     let #(name, version) <- String.splitOnce(stem, "-");
@@ -427,7 +427,7 @@ fn archiveNamed(path : String) : Optional(#(String, String)) = {
 
 // Report §11.9: each other installed package by its name, with the `.beam`
 // files of its `ebin` as it stands under `lib`.
-fn othersEbin(place : Place, name : Optional(String)) : List(#(String, List(String))) =
+fn othersEbin(place : Place, name : Option(String)) : List(#(String, List(String))) =
     List.filterMap(place.entries,
                    fn(entry) =
                        if Some(entry.name) == name then
@@ -459,8 +459,8 @@ fn written(place : Place, entering : Entering) : Either(List(String), Unit) = {
         Unpack.Rules.Entry(=name,
                            =version,
                            url = None,
-                           sha256 = Optional.map(entering.archive,
-                                                 fn(bytes) = Bytes.toHex(Crypto.sha256(bytes))));
+                           sha256 = Option.map(entering.archive,
+                                               fn(bytes) = Bytes.toHex(Crypto.sha256(bytes))));
     let renames = match entering.archive {
         Some(_) -> [#(staging, package), #(stagedArchive, archive)]
       | None -> [#(staging, package)]
@@ -543,7 +543,7 @@ fn reachedFrom(uses : Uses, pending : List(String), seen : List(String)) : List(
 // there.
 fn keptAside(place : Place,
              name : String,
-             stood : Optional(Unpack.Rules.Entry)) : Either(String, Unit) = {
+             stood : Option(Unpack.Rules.Entry)) : Either(String, Unit) = {
     let copy = keptManifest(place, name);
     let _ <- if place.manifestStood then {
         let _ <- Unpack.Rules.refusedAt(copy, Fs.copy(place.manifest, copy, Unpack.Rules.fileMs));
@@ -709,8 +709,7 @@ fn uninstalled(name : String) : Either(List(String), Unit) = {
       | _ -> Left([absent])
     };
     let place <- held(package, "ern uninstall");
-    let entry <-
-        Either.fromOptional(List.find(place.entries, fn(one) = one.name == name), [absent]);
+    let entry <- Either.fromOption(List.find(place.entries, fn(one) = one.name == name), [absent]);
     let others = List.filter(place.entries, fn(one) = one.name != name);
     let needing =
         List.filterMap(others,
@@ -748,7 +747,7 @@ fn uninstalled(name : String) : Either(List(String), Unit) = {
 // line under `--verbose`; the refusal of the first that cannot be written.
 fn manualsWritten(pages : List(Page)) : Either(List(String), Unit) = {
     let outdated =
-        List.filterMap(pages, fn(page) = Optional.map(page.newText, fn(text) = #(page.path, text)));
+        List.filterMap(pages, fn(page) = Option.map(page.newText, fn(text) = #(page.path, text)));
     let _ <- if List.isEmpty(outdated) then Right(Unit) else asList(madeOpen(manualDirectory()));
     asList(List.tryForEach(outdated, fn(#(path, text)) = {
         let _ <- pageWritten(path, text);
@@ -815,7 +814,7 @@ foreign fn isVerbose() : Bool =
 // Report §11.9: the installation's package, named as a job names a path,
 // where the toolchain's tree is an installation's, by its `installed`, and
 // none where it is the repository's own build.
-foreign fn package() : Optional(Path) =
+foreign fn package() : Option(Path) =
     "ern_installation:package/0"
 
 // Report §11.9: whether the job may write the directory, `permission
@@ -841,7 +840,7 @@ foreign fn topNamespace(src : Path) : Either(List(String), String) =
 
 // Report §11.9: the refusal of a package's name whose namespace §4.2 takes
 // or a library of the toolchain's own provides.
-foreign fn taken(name : String) : Optional(String) =
+foreign fn taken(name : String) : Option(String) =
     "ern_installation:taken/1"
 
 // Report §11.9: whether a text is a package's name, by the toolchain's one

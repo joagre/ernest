@@ -75,7 +75,7 @@ fn borrowed(tool : String) : List(String) =
         |> List.filterMap(fn(entry) = copiedPath(String.lines(entry)))
 
 // The path of an entry whose fields name it `Copied:`.
-fn copiedPath(lines : List(String)) : Optional(String) =
+fn copiedPath(lines : List(String)) : Option(String) =
     match List.filterMap(lines, pathOf) {
         path :: _ when List.any(lines, fn(line) = String.startsWith(line, "  Copied:")) ->
             Some(path)
@@ -84,7 +84,7 @@ fn copiedPath(lines : List(String)) : Optional(String) =
     }
 
 // The path a `Path:` field names, up to its first space or comma.
-fn pathOf(line : String) : Optional(String) = {
+fn pathOf(line : String) : Option(String) = {
     let named <- String.stripPrefix(line, "  Path:");
     let path = before(before(String.trim(named), " "), ",");
     if path == "" then None else Some(path)

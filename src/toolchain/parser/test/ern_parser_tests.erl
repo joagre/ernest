@@ -1046,12 +1046,12 @@ type_declaration_test() ->
                                    constructors = [#constructor{name = 'North', fields = none},
                                                    #constructor{name = 'South'}]},
                  declaration("type Direction = North | South")),
-    ?assertMatch(#type_declaration{export = true, name = 'Optional', params = [a],
+    ?assertMatch(#type_declaration{export = true, name = 'Option', params = [a],
                                    constructors = [#constructor{name = 'None'},
                                                    #constructor{name = 'Some',
                                                                 fields = {positional,
                                                                           #t_var{name = a}}}]},
-                 declaration("export type Optional(a) = None | Some(a)")),
+                 declaration("export type Option(a) = None | Some(a)")),
     ?assertMatch(#type_declaration{constructors = [#constructor{
                                                        name = 'Snapshot',
                                                        fields = {named,
@@ -1697,7 +1697,7 @@ an_arrow_after_a_statement_test() ->
     ?assertMatch({error, #diagnostic{span = {2, 7, _},
                                      message = "expected `;` or `}` instead of `<-`",
                                      help = Help}},
-                 ern_parser:parse_string("fn f(o : Optional(Int)) : Optional(Int) = {\n"
+                 ern_parser:parse_string("fn f(o : Option(Int)) : Option(Int) = {\n"
                                          "    n <- o;\n"
                                          "    Some(n + 1)\n"
                                          "}\n")),
@@ -2279,7 +2279,7 @@ an_equals_sign_without_a_help_test() ->
     Item = {"expected `,` or `)` instead of `=`", undefined},
     Arrow = {"expected `->` instead of `=`", undefined},
     ?assertEqual(Item, expression_refusal_and_help("Some(f(x) = 1)")),
-    ?assertEqual(Item, refusal_and_help("fn a(x : Int) : Optional(Int) = Some(f(x) = 1)")),
+    ?assertEqual(Item, refusal_and_help("fn a(x : Int) : Option(Int) = Some(f(x) = 1)")),
     ?assertEqual(Item, refusal_and_help("fn a(x : Int) : P = P(x + 1 = 2)")),
     ?assertEqual(Item, refusal_and_help("fn a(a : Int) : Point = Point(x = a = 1, y = 2)")),
     ?assertEqual(Item, expression_refusal_and_help("P(..p = 1)")),
@@ -2287,7 +2287,7 @@ an_equals_sign_without_a_help_test() ->
     ?assertEqual(Arrow, expression_refusal_and_help("match x { y = 1 -> y }")),
     ?assertEqual(Arrow, refusal_and_help("fn a(x : Int) : Int = match x { y = 1 -> y }")),
     ?assertEqual(Arrow,
-                 refusal_and_help("fn a(x : Optional(Int)) : Int = match x { Some(y) = y }")),
+                 refusal_and_help("fn a(x : Option(Int)) : Int = match x { Some(y) = y }")),
     ?assertEqual(Arrow, expression_refusal_and_help("match x { y when y = 1 -> y }")),
     ?assertEqual(Arrow, expression_refusal_and_help("match x { y when y > 0 = y }")),
     ?assertEqual(Arrow, refusal_and_help("fn a() : Int receiving Int ="
@@ -2589,7 +2589,7 @@ a_clause_without_its_bar_test() ->
     ?assertEqual({"the type name `None` cannot follow an expression", Help},
                  expression_refusal_and_help(Clauses("Some(n) -> \"some\"", "None -> \"none\""))),
     ?assertEqual({"the type name `None` cannot follow an expression", Help},
-                 refusal_and_help("fn f(x : Optional(Int)) : Int = " ++
+                 refusal_and_help("fn f(x : Option(Int)) : Int = " ++
                                   Clauses("Some(n) -> n", "None -> 0"))),
     ?assertEqual({"the type name `None` cannot follow an expression", Help},
                  expression_refusal_and_help("receive {\n  Some(n) -> n\n  None -> 0\n}")),
@@ -2759,7 +2759,7 @@ the_token_after_a_dot_test() ->
     ?assertEqual({"expected a name after `.` instead of the type name `Map`", Help},
                  refusal_and_help("let m : Map.\nMap(Int, Int) = x")),
     ?assertEqual({"expected a name after `.` instead of the type name `Some`", Help},
-                 expression_refusal_and_help("match x { Optional.\nSome(y) -> y }")),
+                 expression_refusal_and_help("match x { Option.\nSome(y) -> y }")),
     ?assertMatch({_, Help}, refusal_and_help("fn Coin.\ncompare(a : Coin, b : Coin) : Int = 0")),
     ?assertMatch({_, Help}, refusal_and_help("fn f(x : a) : Int needs a.\nshow = 0")),
     %% an operator on the later line, which a member may be, is refused too
@@ -2863,7 +2863,7 @@ an_erlang_word_test() ->
 let_assert_and_use_test() ->
     Assert = "use `match` for a pattern that can fail",
     Use = "a callback is a lambda, `f(x, fn(n) = ...)`, and `let n <- e` takes the value of an"
-          " Either or an Optional",
+          " Either or an Option",
     ?assertMatch({error, #diagnostic{span = {2, 16, _},
                                      message = "expected `:`, `=` or `<-` instead of the type name"
                                                " `Some`",
@@ -2890,7 +2890,7 @@ let_assert_and_use_test() ->
                                      message = "the name `n` cannot follow an expression",
                                      help = Use}},
                  ern_parser:parse_string("export fn main() : Unit = {\n"
-                                         "    use n <- Optional.map(String.toInt(\"3\"));\n"
+                                         "    use n <- Option.map(String.toInt(\"3\"));\n"
                                          "    Io.println(Int.toString(n))\n"
                                          "}\n")),
     ?assertEqual({"the name `n` cannot follow an expression", Use},

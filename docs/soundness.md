@@ -108,7 +108,7 @@ self         : ∀m. () -> Address(m) receiving m
 send         : ∀a. (Address(a), a) -> Unit
 spawn        : ∀n. (() -> Unit receiving n) -> Address(n)
 adapted      : ∀a b. (Address(b), (a) -> b) -> Address(a)
-Address.call : ∀m a. (Address(m), (Reply(a)) -> m, Int) -> Optional(a)
+Address.call : ∀m a. (Address(m), (Reply(a)) -> m, Int) -> Option(a)
 answer       : ∀a. (Reply(a), a) -> Unit
 monitor      : ∀m. (Process, (Down) -> m) -> Unit receiving m
 ```
@@ -159,7 +159,7 @@ Every configuration a program reaches keeps these.
 
 - **I1, processes.** For each process `a` with mailbox type `M`: its expression has type `Unit` at mailbox type `M`, none or `M`, and each value in its mailbox has type `M`. The entry process before `main` runs is the one exception, which 6.4 covers.
 - **I2, addresses.** Each address of `a` that is not adapted has the type `Address(M)` for the mailbox type `M` of `a`, or `Address(m)` for an `m` with no constructor, through which no value reaches the mailbox (§8.4). Each `adapted(b, f)` has the type `Address(τ)` with `f : (τ) -> M′` receiving nothing and `b : Address(M′)`, an address this invariant covers.
-- **I3, replies.** Each reply `r` that is not yet answered has the type `Reply(τ)` of the call that made it, wherever it occurs and however many times, and the process that waits for it, while one does, will take `Optional(τ)`, or `τ` for `Address.callForever`. The runtime's record of the call holds `r` only to end the call, and answers nothing.
+- **I3, replies.** Each reply `r` that is not yet answered has the type `Reply(τ)` of the call that made it, wherever it occurs and however many times, and the process that waits for it, while one does, will take `Option(τ)`, or `τ` for `Address.callForever`. The runtime's record of the call holds `r` only to end the call, and answers nothing.
 
 Claims 1 and 2 follow from I1 with the rules of section 3, claim 3 from the shape of the call and receive rules, and claim 4 from I3.
 
@@ -221,7 +221,7 @@ fn cell(v : a) : Unit receiving Cell(a) = …
 let shared = spawn(fn() = cell(None))       // refused
 ```
 
-Generalized, `shared` would have the type `Address(Cell(Optional(a)))` for every `a`: one process could be sent `Put(Some(1))` and then asked, at `Optional(String)`, for what it holds. So a top-level `let` is generalized only where its initializer is a value, a literal, a negated number literal, a name, a lambda, a tuple or a list of values, a list built with `::` from values, or a constructor applied to values, and one whose initializer is no value, a call of `spawn` or any other expression, has the type the initializer gives (§4.6).
+Generalized, `shared` would have the type `Address(Cell(Option(a)))` for every `a`: one process could be sent `Put(Some(1))` and then asked, at `Option(String)`, for what it holds. So a top-level `let` is generalized only where its initializer is a value, a literal, a negated number literal, a name, a lambda, a tuple or a list of values, a list built with `::` from values, or a constructor applied to values, and one whose initializer is no value, a call of `spawn` or any other expression, has the type the initializer gives (§4.6).
 
 One exception: such a binding whose type holds no function type, no foreign type, no address, no reply and no abstract type of another module is generalized all the same (§4.6). Such a value is data, a list, a tuple, a map, a set, a bitstring or a constructor over these, and refers to nothing outside itself: to no process, which an address, a reply or a function's capture would name, and to no state of the host's, which a foreign type names, `Ets.Table(k, v)` among them, but by a key that foreign code of its own module keeps a state under (below).
 

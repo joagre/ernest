@@ -108,7 +108,7 @@ let greeting = "unfinished
 ```
 
 ```ernest-prelude
-type Optional(a) = Some(a) | None
+type Option(a) = Some(a) | None
 ```
 
 ```erlang

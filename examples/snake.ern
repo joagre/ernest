@@ -128,14 +128,14 @@ fn steering(id : Int, game : Address(GameMsg)) : Unit receiving Terminal.Event =
         Terminal.Escape or Terminal.Interrupt ->
             send(game, Played(Leave(id)))
       | event -> {
-            Optional.forEach(directionOf(event),
-                             fn(direction) = send(game, Played(Turn(=id, =direction))));
+            Option.forEach(directionOf(event),
+                           fn(direction) = send(game, Played(Turn(=id, =direction))));
             steering(id, game)
         }
     }
 
 // The direction an arrow key steers, and none for any other key.
-fn directionOf(event : Terminal.Event) : Optional(Direction) =
+fn directionOf(event : Terminal.Event) : Option(Direction) =
     match event {
         Terminal.ArrowUp -> Some(North)
       | Terminal.ArrowDown -> Some(South)
@@ -236,7 +236,7 @@ fn addPlayer(world : World, id : Int) : World =
 
 // A cell no snake and no apple takes, drawn from those there are, and the
 // seed after the draw; none where every cell is taken.
-fn freePoint(world : World) : Optional(#(Point, Random.Seed)) = {
+fn freePoint(world : World) : Option(#(Point, Random.Seed)) = {
     let cells =
         List.flatMap(List.range(0, world.height - 1),
                      fn(y) = List.map(List.range(0, world.width - 1), fn(x) = Point(=x, =y)));

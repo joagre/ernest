@@ -3209,12 +3209,12 @@ unwrapping_clauses(_, 'Either', Pattern, Rest, Context) ->
     Left = erl_syntax:tuple([erl_syntax:atom('Left'), erl_syntax:variable(LeftName)]),
     {Right, Context2} = unwrapped('Right', Pattern, Rest, Context1),
     {[erl_syntax:clause([Left], none, [Left]), Right], Context2};
-unwrapping_clauses(_, 'Optional', Pattern, Rest, Context) ->
+unwrapping_clauses(_, 'Option', Pattern, Rest, Context) ->
     None = erl_syntax:atom('None'),
     {Some, Context1} = unwrapped('Some', Pattern, Rest, Context),
     {[erl_syntax:clause([None], none, [None]), Some], Context1};
 unwrapping_clauses(Source, _, _, _, _) ->
-    fail(Source, "`<-` on a value that is neither Either nor Optional").
+    fail(Source, "`<-` on a value that is neither Either nor Option").
 
 %% The clause on Tag(p) that runs the rest of the block.
 unwrapped(Tag, Pattern, Rest, Context) ->

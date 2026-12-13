@@ -101,12 +101,12 @@ export fn push(Stack(shapes) as stack : Stack, shape : Shape) : Stack =
 /// ### Examples
 ///
 /// ```ernest
-/// Optional.isNone(Template.pop(Template.emptyStack))
+/// Option.isNone(Template.pop(Template.emptyStack))
 /// // => true
 /// ```
 ///
 /// since 0.2.0
-export fn pop(Stack(shapes) as stack : Stack) : Optional(#(Shape, Stack)) =
+export fn pop(Stack(shapes) as stack : Stack) : Option(#(Shape, Stack)) =
     match shapes {
         [] -> None
       | top :: rest -> Some(#(top, Stack(rest)))

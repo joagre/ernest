@@ -24,7 +24,7 @@ export type Placed =
     Placed(block : Markdown.Block,
            given : Buttons,
            links : Map(String, String),
-           headed : Optional(Headed))
+           headed : Option(Headed))
 
 /// A heading's anchor: the fragment a link reaches it by, `1.4`, and the
 /// name of the heading's link to itself, `Link to 1.4`.
@@ -32,7 +32,7 @@ export type Anchor = Anchor(id : String, label : String)
 
 /// What a top-level heading carries beside its text: its anchor, where it
 /// has one, and its class, where its page gives it one.
-export type Headed = Headed(anchor : Optional(Anchor), class : Optional(String))
+export type Headed = Headed(anchor : Option(Anchor), class : Option(String))
 
 // A lexeme, as the generator's helper gives the lexer's token: its kind,
 // where it begins, and the place after its last character.
@@ -75,12 +75,12 @@ type Session = Session(bare : Bool, inputs : List(String))
 // The walk over a document's blocks: the count of the headings so far, the
 // nearest console, and the sessions, each by the place of its first
 // console.
-type Walk = Walk(headings : Int, nearest : Optional(Console), sessions : Map(Int, Session))
+type Walk = Walk(headings : Int, nearest : Option(Console), sessions : Map(Int, Session))
 
 // A console: the heading it stands under, by its count, and the session it
 // holds, where it holds a `$ ern shell` command, which a console that
 // begins with an input continues.
-type Console = Console(heading : Int, session : Optional(Int))
+type Console = Console(heading : Int, session : Option(Int))
 
 //
 // The buttons
@@ -143,7 +143,7 @@ fn consoleRole(walk : Walk, index : Int, lines : List(String)) : #(Walk, Role) =
     }
 
 // The session a console continues, by its first console's place.
-fn continued(walk : Walk, lines : List(String)) : Optional(Int) =
+fn continued(walk : Walk, lines : List(String)) : Option(Int) =
     match walk.nearest {
         Some(Console(=heading, session = Some(begun))) when heading == walk.headings
             && beginsWithInput(lines) -> Some(begun)
@@ -151,7 +151,7 @@ fn continued(walk : Walk, lines : List(String)) : Optional(Int) =
     }
 
 // The session with a console's inputs added.
-fn continuedBy(found : Optional(Session), lines : List(String)) : Session =
+fn continuedBy(found : Option(Session), lines : List(String)) : Session =
     match found {
         Some(session) -> Session(..session, inputs = session.inputs <> inputs(lines))
       | None -> fault("a session is put as the console that begins it is met")
@@ -243,7 +243,7 @@ let fileLine : Regex.Pattern = match Regex.compile(`^// [a-z0-9_/]+\.ern`) {
   | Left(error) -> fault(error.message)
 }
 
-fn sessionButtons(session : Optional(Session)) : Buttons =
+fn sessionButtons(session : Option(Session)) : Buttons =
     match session {
         Some(Session(bare = true, =inputs)) when !List.any(inputs, isLoad) -> Paste
       | _ -> CopyAlone
@@ -267,7 +267,7 @@ fn inputs(lines : List(String)) : List(String) =
 
 // The block's language, the first word of its info string.
 fn language(info : String) : String =
-    Optional.withDefault(List.get(String.words(info), 0), "")
+    Option.withDefault(List.get(String.words(info), 0), "")
 
 /// The blocks, each with Copy alone: a document none of whose blocks a test
 /// runs in a bare shell, the tour's and the README's, whose programs are
@@ -295,7 +295,7 @@ export fn documented(blocks : List(Markdown.Block), offered : Buttons) : List(Pl
     placed
 }
 
-fn documentedButtons(previous : Optional(Markdown.Block),
+fn documentedButtons(previous : Option(Markdown.Block),
                      block : Markdown.Block,
                      offered : Buttons) : Buttons =
     match #(previous, block) {
@@ -310,7 +310,7 @@ fn documentedButtons(previous : Optional(Markdown.Block),
 
 /// The line a block offered to the shell is known by, where it is
 /// offered: its first, a transcript's its first input.
-export fn firstOffered(placed : Placed) : Optional(String) =
+export fn firstOffered(placed : Placed) : Option(String) =
     match placed.block {
         Markdown.Code(=info, =lines) when placed.given == Paste || placed.given == Load ->
             if language(info) == "console" then List.get(inputs(lines), 0) else List.get(lines, 0)
@@ -492,8 +492,8 @@ fn isJoined(dot : Token, next : Token) : Bool =
 // The lexer's tokens of the code, each with the text before it, and the
 // text after the last, each word read by its position marked where it
 // stands; none where the lexer refuses the code.
-fn tokens(code : String) : Optional(#(List(Token), String)) =
-    Optional.map(lexed(code), fn(lexemes) = {
+fn tokens(code : String) : Option(#(List(Token), String)) =
+    Option.map(lexed(code), fn(lexemes) = {
         let start = #([], String.toList(code), Position(line = 1, column = 1));
         let #(found, rest, _) = List.foldLeft(lexemes, start, fn(#(acc, chars, at), lexeme) = {
             let #(before, from, begun) = taken(chars, at, lexeme.at);
@@ -511,7 +511,7 @@ fn tokens(code : String) : Optional(#(List(Token), String)) =
 // The tokens with each word read by its position `Positional` where it
 // stands, by the code token before it and the two after it, a comment or a
 // doc block passed over (report §2.4); the word is a name elsewhere.
-fn positioned(found : List(Token), before : Optional(#(Kind, String))) : List(Token) =
+fn positioned(found : List(Token), before : Option(#(Kind, String))) : List(Token) =
     match found {
         [] ->
             []
@@ -540,7 +540,7 @@ fn codeAfter(found : List(Token), count : Int) : List(#(Kind, String)) =
 // `export` before what it exports, `alias` after `type`, `derives` before
 // `compare` or `equality`, `needs` before a member, and `receiving` after a
 // type and before one.
-fn isPositional(previous : Optional(#(Kind, String)),
+fn isPositional(previous : Option(#(Kind, String)),
                 word : String,
                 following : List(#(Kind, String))) : Bool =
     match #(word, following) {
@@ -560,7 +560,7 @@ fn isPositional(previous : Optional(#(Kind, String)),
 
 // Whether a type may end with the token: a name, a type's or a variable's,
 // or a `)`.
-fn endsType(token : Optional(#(Kind, String))) : Bool =
+fn endsType(token : Option(#(Kind, String))) : Bool =
     match token {
         Some(#(TypeName, _)) -> true
       | Some(#(Name, _)) -> true
@@ -630,7 +630,7 @@ fn written(text : String) : String =
 // The classes the stylesheet colors: the reserved words, the words read
 // by their position where they stand, and `true` and `false`, the types'
 // and the constructors' names, the literals of text, and the comments.
-fn class(kind : Kind) : Optional(String) =
+fn class(kind : Kind) : Option(String) =
     match kind {
         Reserved -> Some("tok-keyword")
       | Positional -> Some("tok-keyword")
@@ -649,7 +649,7 @@ fn class(kind : Kind) : Optional(String) =
 // The lexer's tokens of the code, or none where it refuses the code: the
 // lexer is the toolchain's, which the tools' helper reaches
 // (tools/ern_lexemes.erl).
-foreign fn lexed(code : String) : Optional(List(Lexeme)) =
+foreign fn lexed(code : String) : Option(List(Lexeme)) =
     "ern_lexemes:lexed/1"
 
 //

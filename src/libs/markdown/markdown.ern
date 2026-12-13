@@ -124,7 +124,7 @@ export type Block =
   | Quote(List(Block))
   /// A list: the number its first item carries, and the blocks of each item.
   /// The number is `None` for a bullet list.
-  | Items(start : Optional(Int), items : List(List(Block)))
+  | Items(start : Option(Int), items : List(List(Block)))
   /// A thematic break.
   | Rule
   /// The lines of an HTML block, not read and kept as written.
@@ -218,7 +218,7 @@ type Opened = Opened(block : Block, leaves : List(#(Int, Block)), next : Int, la
 // A list item's marker: the number an ordered item carries, the character
 // that makes it, a bullet or the delimiter after the number, and the
 // columns up to the item's text.
-type Marker = Marker(start : Optional(Int), mark : Char, width : Int)
+type Marker = Marker(start : Option(Int), mark : Char, width : Int)
 
 // The font text is set in: roff has one for each of the four.
 type Font = Roman | Bold | Italic | BoldItalic
@@ -305,7 +305,7 @@ fn block(line : String, rest : List(String), number : Int) : Opened =
     else
         opened(openers(), line, rest, number)
 
-fn opened(openers : List((String, List(String), Int) -> Optional(Opened)),
+fn opened(openers : List((String, List(String), Int) -> Option(Opened)),
           line : String,
           rest : List(String),
           number : Int) : Opened =
@@ -322,34 +322,34 @@ fn opened(openers : List((String, List(String), Int) -> Optional(Opened)),
 // Each kind of block that may begin at a line, in the order they are tried;
 // a function rather than a `let`, which would be a cycle, since they reach
 // back to it (report §8.5).
-fn openers() : List((String, List(String), Int) -> Optional(Opened)) =
+fn openers() : List((String, List(String), Int) -> Option(Opened)) =
     [headingStart, ruleStart, fenceStart, quoteStart, listStart, htmlStart, tableStart]
 
 // A block that holds no block, at its first line's number.
 fn leaf(block : Block, number : Int, next : Int, later : List(String)) : Opened =
     Opened(=block, leaves = [#(number, block)], =next, =later)
 
-fn headingStart(line : String, rest : List(String), number : Int) : Optional(Opened) =
-    Optional.map(atx(unindented(line)), fn(found) = leaf(found, number, number + 1, rest))
+fn headingStart(line : String, rest : List(String), number : Int) : Option(Opened) =
+    Option.map(atx(unindented(line)), fn(found) = leaf(found, number, number + 1, rest))
 
-fn ruleStart(line : String, rest : List(String), number : Int) : Optional(Opened) =
+fn ruleStart(line : String, rest : List(String), number : Int) : Option(Opened) =
     if isRule(unindented(line)) then Some(leaf(Rule, number, number + 1, rest)) else None
 
-fn fenceStart(line : String, rest : List(String), number : Int) : Optional(Opened) =
-    Optional.map(fenceOf(unindented(line)),
-                 fn(#(mark, size, info)) = fenced(mark, size, info, indent(line), rest, number, []))
+fn fenceStart(line : String, rest : List(String), number : Int) : Option(Opened) =
+    Option.map(fenceOf(unindented(line)),
+               fn(#(mark, size, info)) = fenced(mark, size, info, indent(line), rest, number, []))
 
-fn quoteStart(line : String, rest : List(String), number : Int) : Optional(Opened) =
+fn quoteStart(line : String, rest : List(String), number : Int) : Option(Opened) =
     if String.startsWith(unindented(line), ">") then
         Some(quoted(line :: rest, number, []))
     else
         None
 
-fn listStart(line : String, rest : List(String), number : Int) : Optional(Opened) =
-    Optional.map(markerOf(unindented(line)),
-                 fn(marker) = listed(line :: rest, number, marker, [], []))
+fn listStart(line : String, rest : List(String), number : Int) : Option(Opened) =
+    Option.map(markerOf(unindented(line)),
+               fn(marker) = listed(line :: rest, number, marker, [], []))
 
-fn htmlStart(line : String, rest : List(String), number : Int) : Optional(Opened) =
+fn htmlStart(line : String, rest : List(String), number : Int) : Option(Opened) =
     if !isHtml(unindented(line)) then
         None
     else match closingMark(unindented(line)) {
@@ -382,7 +382,7 @@ fn prefixExpanded(chars : List(Char), column : Int) : List(Char) =
 // The size of a list marker at the start, a bullet or up to nine digits
 // and their delimiter, where a space, a tab or the end follows it, as
 // `markerOf` reads one; none where the characters are text.
-fn markerSize(chars : List(Char)) : Optional(Int) = {
+fn markerSize(chars : List(Char)) : Option(Int) = {
     let #(digits, rest) = List.splitWhile(chars, Char.isAsciiDigit);
     let size = match #(digits, rest) {
         #([], mark :: _) when mark == '-' || mark == '*' || mark == '+' -> 1
@@ -444,7 +444,7 @@ fn cut(chars : List(Char), column : Int, count : Int) : List(Char) =
 // closing `#`s dropped, which spaces or tabs stand before and after. Its
 // text loses the spaces and tabs at its ends, and keeps other white space,
 // as CommonMark 0.31 has an ATX heading (report Appendix G.2).
-fn atx(line : String) : Optional(Block) = {
+fn atx(line : String) : Option(Block) = {
     let #(marks, rest) = List.splitWhile(String.toList(line), fn(char) = char == '#');
     let level = List.size(marks);
     let text = String.fromList(rest);
@@ -488,7 +488,7 @@ fn isRule(line : String) : Bool =
 // An opening fence: its character, its length, and its info string, the
 // text after the fence without the spaces and tabs at its ends, as
 // CommonMark 0.31 has it (report Appendix G.2).
-fn fenceOf(line : String) : Optional(#(Char, Int, String)) =
+fn fenceOf(line : String) : Option(#(Char, Int, String)) =
     match String.toList(line) {
         mark :: _ when mark == '`' || mark == '~' -> {
             let #(marks, rest) = List.splitWhile(String.toList(line), fn(char) = char == mark);
@@ -636,7 +636,7 @@ fn markerInterrupts(line : String) : Bool =
 fn isParagraphText(line : String) : Bool =
     atx(line) == None && !isRule(line) && fenceOf(line) == None
 
-fn markerOf(line : String) : Optional(Marker) =
+fn markerOf(line : String) : Option(Marker) =
     match String.toList(line) {
         char :: rest when char == '-' || char == '*' || char == '+' ->
             spaced(None, char, 1, rest)
@@ -659,7 +659,7 @@ fn markerOf(line : String) : Optional(Marker) =
 
 // The marker is followed by one to four spaces, or by the end of the
 // line; more than four leave the rest to the item as indentation.
-fn spaced(start : Optional(Int), mark : Char, size : Int, rest : List(Char)) : Optional(Marker) = {
+fn spaced(start : Option(Int), mark : Char, size : Int, rest : List(Char)) : Option(Marker) = {
     let #(spaces, text) = List.splitWhile(rest, fn(char) = char == ' ');
     let count = List.size(spaces);
     if text == [] || count > 4 then
@@ -730,7 +730,7 @@ fn listOf(marker : Marker,
 
 // Two markers of one kind: both bullets or both numbers, of one character.
 fn sameKind(marker : Marker, first : Marker) : Bool =
-    Optional.isSome(marker.start) == Optional.isSome(first.start) && marker.mark == first.mark
+    Option.isSome(marker.start) == Option.isSome(first.start) && marker.mark == first.mark
 
 fn startsItem(line : String, first : Marker) : Bool =
     indent(line) < 4
@@ -773,7 +773,7 @@ fn isHtml(line : String) : Bool =
 // comment, a declaration, a processing instruction, a CDATA section, each
 // what `closingMark` knows the end of; `<![x` and `<!-x` are text.
 fn htmlOpens(line : String) : Bool =
-    Optional.isSome(closingMark(line))
+    Option.isSome(closingMark(line))
 
 // A tag alone on its line, `<div>` or `</div>`, spaces or tabs alone after
 // it (report Appendix G.2), which begins an HTML block but does not end a
@@ -800,7 +800,7 @@ fn raw(lines : List(String), number : Int, acc : List(String)) : Opened =
 
 // The mark that closes a comment, a processing instruction, a CDATA
 // section or a declaration, by what opens it; none for a tag.
-fn closingMark(line : String) : Optional(String) =
+fn closingMark(line : String) : Option(String) =
     if String.startsWith(line, "<!--") then
         Some("-->")
     else if String.startsWith(line, "<?") then
@@ -864,7 +864,7 @@ fn underlineLevel(line : String) : Int = {
 // before this one are tried first, followed by a delimiter row of as many
 // cells, both lines holding a `|`. It never begins inside a paragraph,
 // whose lines are read before an opener sees them (report Appendix G.2).
-fn tableStart(line : String, rest : List(String), number : Int) : Optional(Opened) =
+fn tableStart(line : String, rest : List(String), number : Int) : Option(Opened) =
     match rest {
         next :: later when indent(next) < 4
             && String.contains(line, "|")
@@ -916,7 +916,7 @@ fn pipeSeparated(chars : List(Char), current : List(Char), acc : List(String)) :
     }
 
 // A delimiter row's alignments, a cell's each, where every cell is one.
-fn alignmentsOf(line : String) : Optional(List(Alignment)) = {
+fn alignmentsOf(line : String) : Option(List(Alignment)) = {
     let cells = cellTexts(line);
     let alignments = List.filterMap(cells, alignmentOf);
     if List.size(alignments) == List.size(cells) then Some(alignments) else None
@@ -924,7 +924,7 @@ fn alignmentsOf(line : String) : Optional(List(Alignment)) = {
 
 // A delimiter cell is one or more `-`s, with a `:` at either end or both,
 // which say how its column is aligned.
-fn alignmentOf(cell : String) : Optional(Alignment) = {
+fn alignmentOf(cell : String) : Option(Alignment) = {
     let left = String.startsWith(cell, ":");
     let right = String.endsWith(cell, ":");
     let dashes =
@@ -1038,9 +1038,7 @@ fn isAsciiPunctuation(char : Char) : Bool =
 // A code span closes at a run of exactly as many backticks; a line break
 // in it is a space, and one space at each end is dropped when both are
 // there and the span is not all spaces.
-fn closingTicks(chars : List(Char),
-                size : Int,
-                acc : List(Char)) : Optional(#(String, List(Char))) =
+fn closingTicks(chars : List(Char), size : Int, acc : List(Char)) : Option(#(String, List(Char))) =
     match chars {
         [] ->
             None
@@ -1097,7 +1095,7 @@ fn emphasis(mark : Char, chars : List(Char), pending : List(Char)) : List(Inline
 fn closingRun(chars : List(Char),
               mark : Char,
               size : Int,
-              acc : List(Char)) : Optional(#(List(Char), List(Char))) =
+              acc : List(Char)) : Option(#(List(Char), List(Char))) =
     match chars {
         [] ->
             None
@@ -1146,7 +1144,7 @@ fn startsWord(chars : List(Char)) : Bool =
 
 // A link: its text up to the `]` that balances the `[`, then `(`, the
 // URL, an optional title in quotes, and `)`.
-fn linked(chars : List(Char)) : Optional(#(Inline, List(Char))) =
+fn linked(chars : List(Char)) : Option(#(Inline, List(Char))) =
     match bracketed(chars, 0, []) {
         Some(#(text, '(' :: rest)) ->
             match url(rest) {
@@ -1161,7 +1159,7 @@ fn linked(chars : List(Char)) : Optional(#(Inline, List(Char))) =
 
 fn bracketed(chars : List(Char),
              depth : Int,
-             acc : List(Char)) : Optional(#(List(Char), List(Char))) =
+             acc : List(Char)) : Option(#(List(Char), List(Char))) =
     match chars {
         [] ->
             None
@@ -1181,14 +1179,14 @@ fn bracketed(chars : List(Char),
 // The URL between `<` and `>`, which may hold spaces, or else one that
 // runs to a space or to the `)` that balances; a title after a space is
 // read past and not kept.
-fn url(chars : List(Char)) : Optional(#(String, List(Char))) =
+fn url(chars : List(Char)) : Option(#(String, List(Char))) =
     match chars {
         '<' :: inside ->
             match enclosed(inside, []) {
                 Some(#(found, ')' :: later)) ->
                     Some(#(found, later))
               | Some(#(found, char :: later)) when char == ' ' || char == '\n' ->
-                    Optional.map(titled(later), fn(rest) = #(found, rest))
+                    Option.map(titled(later), fn(rest) = #(found, rest))
               | _ ->
                     None
             }
@@ -1199,7 +1197,7 @@ fn url(chars : List(Char)) : Optional(#(String, List(Char))) =
 // A URL in angle brackets runs to the `>` that closes it, a line
 // ending or a `<` within it making none, and a backslash escaping the
 // character after it.
-fn enclosed(chars : List(Char), acc : List(Char)) : Optional(#(String, List(Char))) =
+fn enclosed(chars : List(Char), acc : List(Char)) : Option(#(String, List(Char))) =
     match chars {
         '>' :: rest -> Some(#(String.fromList(List.reverse(acc)), rest))
       | '\\' :: char :: rest when char != '\n' -> enclosed(rest, char :: acc)
@@ -1207,9 +1205,7 @@ fn enclosed(chars : List(Char), acc : List(Char)) : Optional(#(String, List(Char
       | _ -> None
     }
 
-fn destination(chars : List(Char),
-               depth : Int,
-               acc : List(Char)) : Optional(#(String, List(Char))) =
+fn destination(chars : List(Char), depth : Int, acc : List(Char)) : Option(#(String, List(Char))) =
     match chars {
         [] ->
             None
@@ -1229,7 +1225,7 @@ fn destination(chars : List(Char),
             destination(rest, depth, char :: acc)
     }
 
-fn titled(chars : List(Char)) : Optional(List(Char)) = {
+fn titled(chars : List(Char)) : Option(List(Char)) = {
     let #(_, rest) = List.splitWhile(chars, fn(char) = char == ' ' || char == '\n');
     match rest {
         ')' :: later ->
@@ -1255,7 +1251,7 @@ fn titled(chars : List(Char)) : Optional(List(Char)) = {
 
 // An autolink: `<`, a scheme and `:` or an email address with `@`, and `>`,
 // with no space inside.
-fn autolink(chars : List(Char), acc : List(Char)) : Optional(#(Inline, List(Char))) =
+fn autolink(chars : List(Char), acc : List(Char)) : Option(#(Inline, List(Char))) =
     match chars {
         '>' :: rest -> {
             let url = String.fromList(List.reverse(acc));
@@ -1387,7 +1383,7 @@ fn aligned(text : String, gap : Int, alignment : Alignment) : String =
 
 // Each item after its bullet or number, the rows after its first under
 // its text; the numbers are as wide as the widest of them.
-fn itemRows(start : Optional(Int),
+fn itemRows(start : Option(Int),
             items : List(List(Block)),
             width : Int,
             output : Output) : List(String) = {
@@ -1400,7 +1396,7 @@ fn itemRows(start : Optional(Int),
 }
 
 // Each item's label: the bullet, or its number and a period.
-fn labelsOf(start : Optional(Int), items : List(List(Block)), bullet : String) : List(String) =
+fn labelsOf(start : Option(Int), items : List(List(Block)), bullet : String) : List(String) =
     match start {
         None ->
             List.map(items, fn(_) = bullet)
@@ -1763,7 +1759,7 @@ fn heading(text : List(Inline)) : String =
 // Each item after its bullet or number, the item's text at the width of the
 // widest label and a space; a paragraph that begins the item follows its
 // label, and every other block of the item stands under the item's text.
-fn roffItems(start : Optional(Int), items : List(List(Block))) : List(String) = {
+fn roffItems(start : Option(Int), items : List(List(Block))) : List(String) = {
     let labels = labelsOf(start, items, "\\(bu");
     // the bullet is one column, though roff writes it in four characters
     let columns = match start {

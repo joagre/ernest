@@ -19,7 +19,7 @@ fn fromDirectory(path : Path, directory : Path) : String =
     if directory == Path("/") then
         Path.toString(path)
     else
-        Path.toString(Optional.withDefault(Path.from(path, directory), path))
+        Path.toString(Option.withDefault(Path.from(path, directory), path))
 
 /// Report §11.5: a path's text as `fromWorkingDirectory` names it, written
 /// through `controlFree`, as the shell names the history file,

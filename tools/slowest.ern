@@ -64,7 +64,7 @@ fn timedOf(lines : List(String)) : List(Timed) = {
             match String.toInt(time) {
                 Some(ms) ->
                     Map.update(acc, named(module, function, description), fn(entry) = {
-                        let #(before, tests) = Optional.withDefault(entry, #(0, 0));
+                        let #(before, tests) = Option.withDefault(entry, #(0, 0));
                         #(before + ms, tests + 1)
                     })
               | None ->

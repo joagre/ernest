@@ -1048,7 +1048,7 @@ float_operations() ->
                  fault_cause(fun() -> Float(['Float', '/'])(1.0, 0.0) end)),
     ?assertEqual(<<"float arithmetic error">>,
                  fault_cause(fun() -> Float(['Float', '*'])(1.0e308, 10.0) end)),
-    %% report Appendix E.9, E.0 rule 2: div is `/` answered as an Optional,
+    %% report Appendix E.9, E.0 rule 2: div is `/` answered as an Option,
     %% None where `/` faults, a zero divisor or a quotient past the range,
     %% and no negative zero (§3.1). A regression test
     ?assertEqual({'Some', 0.25}, Float('div')(1.0, 4.0)),
@@ -1127,24 +1127,24 @@ float_atan2_origin_test() ->
     ?assert(Float(atan2)(0.0, Float(['Float', negate])(0.0)) =:= +0.0).
 
 %% report Appendix E.10
-optional_test() ->
-    Optional = ern_named:functions('ern@optional'),
-    ?assertEqual(true, Optional(isSome)({'Some', 1})),
-    ?assertEqual(true, Optional(isNone)('None')),
-    ?assertEqual(1, Optional(withDefault)({'Some', 1}, 0)),
-    ?assertEqual(0, Optional(withDefault)('None', 0)),
-    ?assertEqual({'Some', 2}, Optional(map)({'Some', 1}, fun(X) -> X + 1 end)),
-    ?assertEqual('None', Optional(andThen)({'Some', 1}, fun(_) -> 'None' end)).
+option_test() ->
+    Option = ern_named:functions('ern@option'),
+    ?assertEqual(true, Option(isSome)({'Some', 1})),
+    ?assertEqual(true, Option(isNone)('None')),
+    ?assertEqual(1, Option(withDefault)({'Some', 1}, 0)),
+    ?assertEqual(0, Option(withDefault)('None', 0)),
+    ?assertEqual({'Some', 2}, Option(map)({'Some', 1}, fun(X) -> X + 1 end)),
+    ?assertEqual('None', Option(andThen)({'Some', 1}, fun(_) -> 'None' end)).
 
-%% report Appendix E.10, E.0 shape rule 2: `Optional.forEach` calls its
+%% report Appendix E.10, E.0 shape rule 2: `Option.forEach` calls its
 %% function once with the value of a `Some` and answers `Unit`, and calls
 %% it not at all for `None`
-optional_for_each_test() ->
-    Optional = ern_named:functions('ern@optional'),
+option_for_each_test() ->
+    Option = ern_named:functions('ern@option'),
     Called = fun(Value) ->
                  put(seen, []),
                  Seen = fun(X) -> put(seen, [X | get(seen)]), 'Unit' end,
-                 Answer = Optional(forEach)(Value, Seen),
+                 Answer = Option(forEach)(Value, Seen),
                  {Answer, get(seen)}
              end,
     ?assertEqual({'Unit', [1]}, Called({'Some', 1})),
@@ -1160,8 +1160,8 @@ either_test() ->
     ?assertEqual({'Right', 2}, Either(map)({'Right', 1}, fun(X) -> X + 1 end)),
     ?assertEqual({'Left', f}, Either(mapLeft)({'Left', e}, fun(e) -> f end)),
     ?assertEqual({'Left', e}, Either(andThen)({'Left', e}, fun(X) -> {'Right', X} end)),
-    ?assertEqual({'Some', 1}, Either(toOptional)({'Right', 1})),
-    ?assertEqual({'Left', e}, Either(fromOptional)('None', e)).
+    ?assertEqual({'Some', 1}, Either(toOption)({'Right', 1})),
+    ?assertEqual({'Left', e}, Either(fromOption)('None', e)).
 
 %% report Appendix E.11, E.0 shape rule 2: `Either.forEach` calls its
 %% function once with the value of a `Right` and answers `Unit`, and calls
@@ -2678,7 +2678,7 @@ maps_sets_test() ->
         "export fn main() : Unit = {\n"
         "    let m = Map.put(Map.put(Map.empty, \"a\", 1), \"b\", 2);\n"
         "    let s = Set.put(Set.fromList([1, 2]), 3);\n"
-        "    Io.println(Int.toString(Optional.withDefault(Map.get(m, \"b\"), 0)));\n"
+        "    Io.println(Int.toString(Option.withDefault(Map.get(m, \"b\"), 0)));\n"
         "    Io.println(Int.toString(Map.fold(m, 0, fn(acc, _, v) = acc + v)));\n"
         "    Io.println(Bool.toString(Set.contains(s, 3)));\n"
         "    Io.println(Int.toString(Set.size(Set.union(s, Set.fromList([3, 4])))));\n"

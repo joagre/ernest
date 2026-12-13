@@ -11,7 +11,7 @@
 %% Two rounds. The pure programs: `let`, `if`, `match` over every pattern
 %% form, constructors positional and named, records with selection and
 %% update, tuples, lists, lambdas, helper functions, structural recursion,
-%% and the operations of Int and String with a few of List and Optional;
+%% and the operations of Int and String with a few of List and Option;
 %% each prints `Io.show` of its value. The processes, a few shapes around
 %% the same expressions: a worker that sends its value back, a server that
 %% answers a call, a receive that times out, and a receive that nothing
@@ -418,8 +418,8 @@ other_type(bool) -> int;
 other_type(unit) -> int;
 other_type(shape) -> point;
 other_type(point) -> shape;
-other_type({list, Type}) -> {optional, Type};
-other_type({optional, Type}) -> {list, Type};
+other_type({list, Type}) -> {option, Type};
+other_type({option, Type}) -> {list, Type};
 other_type({box, Type}) -> {box, other_type(Type)};
 other_type({tuple, [First | Rest]}) -> {tuple, [other_type(First) | Rest]}.
 
@@ -561,7 +561,7 @@ first([First | _] = Failures) -> [First#{failures => length(Failures)}].
 %% Types
 %%
 
-%% Int, String, Bool, Unit, List(t), Optional(t), #(t, u), Shape, Point,
+%% Int, String, Bool, Unit, List(t), Option(t), #(t, u), Shape, Point,
 %% Box(t): a base type, or one built of them to a depth.
 base_type() -> pick([int, int, string, bool]).
 
@@ -570,7 +570,7 @@ any_type(0) ->
 any_type(Depth) ->
     case rand:uniform(10) of
         1 -> {list, any_type(Depth - 1)};
-        2 -> {optional, any_type(Depth - 1)};
+        2 -> {option, any_type(Depth - 1)};
         3 -> {tuple, [any_type(Depth - 1), any_type(Depth - 1)]};
         4 -> shape;
         5 -> point;
@@ -586,7 +586,7 @@ type_text(unit) -> "Unit";
 type_text(shape) -> "Shape";
 type_text(point) -> "Point";
 type_text({list, Type}) -> ["List(", type_text(Type), ")"];
-type_text({optional, Type}) -> ["Optional(", type_text(Type), ")"];
+type_text({option, Type}) -> ["Option(", type_text(Type), ")"];
 type_text({box, Type}) -> ["Box(", type_text(Type), ")"];
 type_text({tuple, Types}) -> ["#(", lists:join(", ", [type_text(Type) || Type <- Types]), ")"].
 
@@ -610,7 +610,7 @@ leaf(Type, #{vars := Vars} = Scope) ->
 
 %% The forms an expression of Type may take, each with a weight.
 forms(Type, #{vars := Vars, helpers := Helpers}) ->
-    Common = [{literal, 3}, {'if', 2}, {block, 2}, {match_optional, 1}, {match_list, 1},
+    Common = [{literal, 3}, {'if', 2}, {block, 2}, {match_option, 1}, {match_list, 1},
               {match_shape, 1}, {match_tuple, 1}, {match_int, 1}, {lambda_call, 1},
               {with_default, 1}, {fold, 1}],
     Var = [{var, 3} || lists:keymember(Type, 2, Vars)],
@@ -632,8 +632,8 @@ own_forms({list, int}) ->
 own_forms({list, _}) ->
     [{list_literal, 3}, {cons, 2}, {append, 1}, {list_map, 1}, {list_filter, 1},
      {reverse, 1}];
-own_forms({optional, _}) ->
-    [{some, 3}, {list_get, 1}, {optional_map, 1}];
+own_forms({option, _}) ->
+    [{some, 3}, {list_get, 1}, {option_map, 1}];
 own_forms(point) ->
     [{update, 2}];
 own_forms({box, _}) ->
@@ -670,14 +670,14 @@ form(local_call, Type, #{vars := Vars} = Scope, Depth) ->
     Callable = [Var || {_, {fn, _, Result}} = Var <- Vars, Result =:= Type],
     {Name, {fn, ParamTypes, _}} = pick(Callable),
     {call, {local, Name}, [generate(ParamType, Scope, Depth) || ParamType <- ParamTypes]};
-form(match_optional, Type, Scope, Depth) ->
+form(match_option, Type, Scope, Depth) ->
     Inner = any_type(1),
     Bound = fresh("y"),
     Some = {{constructor_pattern, 'Some', {positional, {variable_pattern, Bound}}}, none,
             generate(Type, bind(Scope, Bound, Inner), Depth)},
     None = {{constructor_pattern, 'None', none}, none, generate(Type, Scope, Depth)},
     Guarded = guarded(Inner, Bound, Type, Scope, Depth),
-    scrutinized({optional, Inner}, Scope, Depth, Guarded ++ shuffle([Some, None]));
+    scrutinized({option, Inner}, Scope, Depth, Guarded ++ shuffle([Some, None]));
 form(match_list, Type, Scope, Depth) ->
     Element = base_type(),
     {Head, Tail} = {fresh("h"), fresh("t")},
@@ -727,8 +727,8 @@ form(lambda_call, Type, Scope, Depth) ->
     Lambda = {lambda, [{Param, ParamType}], Type, Body},
     {call, Lambda, [generate(ParamType, Scope, Depth)]};
 form(with_default, Type, Scope, Depth) ->
-    {call, {qualified, "Optional.withDefault"},
-     [generate({optional, Type}, Scope, Depth), generate(Type, Scope, Depth)]};
+    {call, {qualified, "Option.withDefault"},
+     [generate({option, Type}, Scope, Depth), generate(Type, Scope, Depth)]};
 form(fold, Type, Scope, Depth) ->
     Element = base_type(),
     {Acc, Item} = {fresh("acc"), fresh("e")},
@@ -774,7 +774,7 @@ form('not', bool, Scope, Depth) ->
 form(is_empty, bool, Scope, Depth) ->
     {call, {qualified, "List.isEmpty"}, [generate({list, base_type()}, Scope, Depth)]};
 form(is_some, bool, Scope, Depth) ->
-    {call, {qualified, "Optional.isSome"}, [generate({optional, base_type()}, Scope, Depth)]};
+    {call, {qualified, "Option.isSome"}, [generate({option, base_type()}, Scope, Depth)]};
 form(contains, bool, Scope, Depth) ->
     {call, {qualified, "String.contains"},
      [generate(string, Scope, Depth), generate(string, Scope, Depth)]};
@@ -806,15 +806,15 @@ form(reverse, {list, _} = Type, Scope, Depth) ->
     {call, {qualified, "List.reverse"}, [generate(Type, Scope, Depth)]};
 form(range, {list, int}, _, _) ->
     {call, {qualified, "List.range"}, [{int, rand:uniform(7) - 4}, {int, rand:uniform(7) - 2}]};
-form(some, {optional, Inner}, Scope, Depth) ->
+form(some, {option, Inner}, Scope, Depth) ->
     {con, 'Some', {positional, generate(Inner, Scope, Depth)}};
-form(list_get, {optional, Inner}, Scope, Depth) ->
+form(list_get, {option, Inner}, Scope, Depth) ->
     {call, {qualified, "List.get"},
      [generate({list, Inner}, Scope, Depth), generate(int, Scope, Depth)]};
-form(optional_map, {optional, Inner}, Scope, Depth) ->
+form(option_map, {option, Inner}, Scope, Depth) ->
     {From, Item} = {base_type(), fresh("e")},
     Function = {lambda, [{Item, From}], Inner, generate(Inner, bind(Scope, Item, From), Depth)},
-    {call, {qualified, "Optional.map"}, [generate({optional, From}, Scope, Depth), Function]};
+    {call, {qualified, "Option.map"}, [generate({option, From}, Scope, Depth), Function]};
 form(update, point, Scope, Depth) ->
     {update, 'Point', generate(point, Scope, Depth), [{pick([x, y]), generate(int, Scope, Depth)}]};
 form(update, {box, Inner} = Type, Scope, Depth) ->
@@ -865,7 +865,7 @@ literal(bool, _, _) -> {bool, pick([true, false])};
 literal(unit, _, _) -> unit;
 literal({list, Element}, Scope, Depth) ->
     {list, [generate(Element, Scope, Depth - 1) || _ <- lists:seq(1, rand:uniform(3) - 1)]};
-literal({optional, Inner}, Scope, Depth) ->
+literal({option, Inner}, Scope, Depth) ->
     pick([{con, 'None', none}, {con, 'Some', {positional, generate(Inner, Scope, Depth - 1)}}]);
 literal({tuple, Types}, Scope, Depth) ->
     {tuple, [generate(Type, Scope, Depth - 1) || Type <- Types]};
@@ -1103,12 +1103,12 @@ all_matched([{Pattern, Value} | Rest], Env) ->
     end.
 
 %% The library functions the programs call, by their sections of Appendix E.
-library("Optional.withDefault", [{con, 'Some', {positional, Value}}, _], _) -> Value;
-library("Optional.withDefault", [_, Default], _) -> Default;
-library("Optional.isSome", [Value], _) -> Value =/= {con, 'None', none};
-library("Optional.map", [{con, 'Some', {positional, Value}}, Function], Helpers) ->
+library("Option.withDefault", [{con, 'Some', {positional, Value}}, _], _) -> Value;
+library("Option.withDefault", [_, Default], _) -> Default;
+library("Option.isSome", [Value], _) -> Value =/= {con, 'None', none};
+library("Option.map", [{con, 'Some', {positional, Value}}, Function], Helpers) ->
     {con, 'Some', {positional, apply_closure(Function, [Value], Helpers)}};
-library("Optional.map", [None, _], _) -> None;
+library("Option.map", [None, _], _) -> None;
 library("List.foldLeft", [List, Initial, Step], Helpers) ->
     lists:foldl(fun(Element, Acc) -> apply_closure(Step, [Acc, Element], Helpers) end,
                 Initial, List);

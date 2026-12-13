@@ -73,13 +73,13 @@ timing off
 1 | x
   | ^
 > the session declares no nosuchname
-> Optional.andThen(optional : Optional(a), f : (a) -> Optional(b) receiving e) : Optional(b) receiving e
-Optional.forEach(optional : Optional(a), f : (a) -> Unit receiving e) : Unit receiving e
-Optional.isNone(optional : Optional(a)) : Bool
-Optional.isSome(optional : Optional(a)) : Bool
-Optional.map(optional : Optional(a), f : (a) -> b receiving e) : Optional(b) receiving e
-Optional.withDefault(optional : Optional(a), default : a) : a
-Optional(a)
+> Option.andThen(option : Option(a), f : (a) -> Option(b) receiving e) : Option(b) receiving e
+Option.forEach(option : Option(a), f : (a) -> Unit receiving e) : Unit receiving e
+Option.isNone(option : Option(a)) : Bool
+Option.isSome(option : Option(a)) : Bool
+Option.map(option : Option(a), f : (a) -> b receiving e) : Option(b) receiving e
+Option.withDefault(option : Option(a), default : a) : a
+Option(a)
     compare(left, right) : Ordering needs a.compare
 > String.trim
 

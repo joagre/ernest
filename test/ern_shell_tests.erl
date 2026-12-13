@@ -359,7 +359,7 @@ browse_in_the_session_names() ->
 %% `derives` (report §4.4), and a type with no constructor whole, with its
 %% parameters and without (report §3.5), and an alias whole, an alias its
 %% body names written as its expansion (§3.12); and `:browse Prelude` the
-%% prelude's as its page writes them, `Optional`, `Down` and `Never` whole
+%% prelude's as its page writes them, `Option`, `Down` and `Never` whole
 %% and a built-in type as §9.1 and §9.2 list it, `Int` and `Map(k=, v)`. A
 %% regression test: each type was its name alone, `type Shapes.Shape`
 browse_type_whole_test_() ->
@@ -399,7 +399,7 @@ browse_type_whole() ->
                  <<"\nInt\n">>,
                  <<"\nMap(k=, v)\n">>,
                  <<"\ntype Never\n">>,
-                 <<"\ntype Optional(a) = None | Some(a)\n">>]],
+                 <<"\ntype Option(a) = None | Some(a)\n">>]],
     lacks(Output, <<"type Int">>).
 
 %% report §11.2, §11.4: `:browse` writes a parameter written as a pattern as
@@ -522,7 +522,7 @@ program() ->
                      %% and waits for it (report §11.2)
                      {send, hex("send(c, Counter.Add(7))\r")},
                      {send, hex("Address.call(c, Counter.Get, 1000)\r")},
-                     {expect, "Some(7) : Optional(Int)"},
+                     {expect, "Some(7) : Option(Int)"},
                      {send, hex(":browse Counter\r")},
                      {expect, "Counter.start() : Address(Counter.Msg)"},
                      {send, hex("spawn(fn() = Counter.boom())\r")},
@@ -953,7 +953,7 @@ prelude_shown() ->
 %% writes it at its type, below the depth and the length it prints to, and
 %% then the type: each kind of value, a number, a negative zero, a Bool, a
 %% Char, a string and bytes with their escapes, a tuple, a list, a Set, a
-%% Map, Optional and Either, a constructor of no field, of a positional and
+%% Map, Option and Either, a constructor of no field, of a positional and
 %% of named fields, a recursive type, a function, an address, a process, a
 %% foreign term, a prelude type, an abstract type and a value of nested
 %% kinds. The prompt's describer reads the checker's type and `Io.show`'s
@@ -966,7 +966,7 @@ prompt_shows_as_io_show() ->
     Declarations = ["type Shape = Circle(Int) | Rect(width : Int, height : Int) | Dot",
                     "type Tree = Leaf | Node(left : Tree, item : Int, right : Tree)",
                     "type Msg = Ping", "let a : Address(Msg) = self()",
-                    "let none : Optional(Int) = None", "let empty : List(Int) = []",
+                    "let none : Option(Int) = None", "let empty : List(Int) = []",
                     "let either : Either(String, Int) = Left(\"e\")"],
     Values = ["42", "-7", "1.5", "-0.0", "1.0e100", "true", "'a'", "'\\n'", "\"a\\\"b\\n\"",
               "<<1, 2, 255>>", "#(1, \"a\", 'c')", "[1, 2, 3]", "empty",
@@ -1028,7 +1028,7 @@ browse_address() ->
     {0, Output} = line_session(":browse Address\n:browse Nowhere\n"),
     [has(Output, Text)
      || Text <- [<<"Address.call(address : Address(m), request : (Reply(a)) -> m, ms : Int)"
-                   " : Optional(a)\n">>,
+                   " : Option(a)\n">>,
                  <<"Address.callForever(address : Address(m), request : (Reply(a)) -> m) : a\n">>,
                  <<"no module Nowhere is in scope">>]],
     lacks(Output, <<"no module Address">>).
@@ -1876,7 +1876,7 @@ run_site_test_() ->
     ern_harness:counted_test({waits, 1}, fun run_site/0).
 
 run_site() ->
-    {0, Output} = line_session("fn site() : String = Optional.withDefault(Optional.map("
+    {0, Output} = line_session("fn site() : String = Option.withDefault(Option.map("
                                "Process.status(Process.current()), fn(s) = s.site), \"\")\n"
                                "Process.run(site)\n"
                                "List.map([site], Process.run)\n"
@@ -3209,7 +3209,7 @@ completion_lone_constructor() ->
     pty(alone("../bin/ern shell"),
         [{expect, "> "},
          {send, hex("match 1 { So") ++ "09"},
-         {expect, "Some : (a) -> Optional(a)"},
+         {expect, "Some : (a) -> Option(a)"},
          {send, "03"},
          {send, "04"}],
         {60, 100}).
@@ -4588,7 +4588,7 @@ owned_said() ->
 %% `Some` or a `Right` binds what it holds, a tuple pattern each of its
 %% names and `_` none; a `None` or a `Left` binds no name, an earlier
 %% binding of the name unchanged, and is shown as an expression's value
-%% with its type and bound to `it` at the whole `Optional` or `Either`
+%% with its type and bound to `it` at the whole `Option` or `Either`
 %% type, but where the input does not settle that type, which leaves `it`
 %% as it was, as an expression's does.
 %% A value of another type is refused with the checker's own error, a
@@ -4628,8 +4628,8 @@ arrow_let() ->
     has(Output, <<"> x : Int\n> 2 : Int\n">>),
     has(Output, <<"> y : String\n> \"two\" : String\n">>),
     %% no name bound on None or Left, which `it` names, and x stays 1
-    has(Output, <<"> 42 : Int\n> None : Optional(Int)\n"
-                  "> None : Optional(Int)\n">>),
+    has(Output, <<"> 42 : Int\n> None : Option(Int)\n"
+                  "> None : Option(Int)\n">>),
     has(Output, <<"> Left(\"no\") : Either(String, Int)\n"
                   "> Left(\"no\") : Either(String, Int)\n"
                   "> 1 : Int\n">>),
@@ -4641,7 +4641,7 @@ arrow_let() ->
     has(Output, <<"> a : Int\nb : String\n> \"b\" : String\n">>),
     %% `let _ <- Some(3)` binds none and prints nothing
     has(Output, <<"\"b\" : String\n> > ">>),
-    has(Output, <<"`<-` needs an Either or an Optional, not Int">>),
+    has(Output, <<"`<-` needs an Either or an Option, not Int">>),
     has(Output, <<"a `let` pattern must be irrefutable">>),
     has(Output, <<"the type of r is not determined by this input;"
                   " it is List(a)">>),
@@ -4760,7 +4760,7 @@ shell_os() ->
     has(Output, <<"[] : List(String)">>),
     has(Output, <<"fault: exited with status 2">>),
     has(Output, <<"faulted: exited with status 4">>),
-    has(Output, <<"Some(\"yes\") : Optional(String)">>).
+    has(Output, <<"Some(\"yes\") : Option(String)">>).
 
 %% report §11.2, §8.1: a `main` that is not an entry point leaves the file
 %% without one, so it is loaded and nothing is spawned; `--main` naming it
@@ -4868,7 +4868,7 @@ reload_running_by_name() ->
                              write_source(Dir, "counter.ern",
                                           Counter(" | Reset", "2", "      | Reset -> count(0)\n")),
                              ":reload\n", Running]),
-    has(Output, <<"> Some(0) : Optional(Int)\n">>),
+    has(Output, <<"> Some(0) : Option(Int)\n">>),
     ?assertEqual([1, 0], answers(Output, 1)).
 
 %% report §11.2, §6.10: a reload reaches the session's declarations as it
@@ -5791,7 +5791,7 @@ base64_package(Dir) ->
     [Src, Build] = [filename:join([Pkg, "lib/hs_server", Sub]) || Sub <- ["src", "build"]],
     ok = filelib:ensure_path(Src),
     ok = file:write_file(filename:join(Src, "hs_server.ern"),
-                         "export fn decoded(text : String) : Optional(Bytes) =\n"
+                         "export fn decoded(text : String) : Option(Bytes) =\n"
                          "    Base64.decode(text)\n"),
     {0, _} = ern_pty:sh("../bin/ern build --source-root " ++ Src ++ " --build-root " ++ Build
                         ++ " " ++ Src),
@@ -6215,7 +6215,7 @@ load_refuses_a_hiding_form_first() ->
     ok = file:write_file(filename:join(Pkg, "src/base64.ern"),
                          "export fn mine() : String = \"mine\"\n"),
     ok = file:write_file(filename:join(Pkg, "src/main.ern"),
-                         [Uses, "export fn decoded(text : String) : Optional(Bytes) =\n"
+                         [Uses, "export fn decoded(text : String) : Option(Bytes) =\n"
                                 "    HsServer.decoded(text)\n"]),
     {0, BothOutput} = line_session(" --package-dir " ++ Pkg ++ " --source-root "
                                    ++ filename:join(Pkg, "src") ++ " --load-path " ++ Library,
@@ -6772,9 +6772,9 @@ one_name_type_test_() ->
 one_name_type() ->
     {0, Output} = line_session(":type Io.readLine\n:type spawn\nIo.readLine\n"
                                ":type List.map([1], fn(x) = x)\n"),
-    has(Output, <<"Io.readLine : () -> Optional(String)\n">>),
+    has(Output, <<"Io.readLine : () -> Option(String)\n">>),
     has(Output, <<"spawn : (() -> Unit receiving n) -> Address(n)\n">>),
-    has(Output, <<"<function> : () -> Optional(String)\n">>),
+    has(Output, <<"<function> : () -> Option(String)\n">>),
     has(Output, <<"List.map([1], fn(x) = x) : List(Int)\n">>).
 
 %% report §11.5, §11.2: a prelude type a session's type hides prints as
@@ -6784,12 +6784,12 @@ session_hides_a_prelude_type_test_() ->
     ern_harness:counted_test({waits, 1}, fun session_hides_a_prelude_type/0).
 
 session_hides_a_prelude_type() ->
-    {0, Output} = line_session("type Optional(a) = Nothing | Some(a)\n"
+    {0, Output} = line_session("type Option(a) = Nothing | Some(a)\n"
                                "let x : Int = Prelude.Some(1)\n"
-                               "fn f(o : Prelude.Optional(Int)) : Optional(Int) = Nothing\n"
+                               "fn f(o : Prelude.Option(Int)) : Option(Int) = Nothing\n"
                                ":type f\n"),
-    has(Output, <<"expected Int, found Prelude.Optional(Int)\n">>),
-    has(Output, <<"f : (Prelude.Optional(Int)) -> Optional(Int)\n">>).
+    has(Output, <<"expected Int, found Prelude.Option(Int)\n">>),
+    has(Output, <<"f : (Prelude.Option(Int)) -> Option(Int)\n">>).
 
 %% report §11.2, §3.11: `:type` of one of the five primitives prints
 %% `a primitive: called where it is named` on a second line, and of
@@ -6846,7 +6846,7 @@ doc_every_name() ->
     has(Output, <<"> sz\n\n    sz(count : Int) : Int\n">>),
     has(Output, <<"> Tree\n\n    type Tree = Leaf">>),
     has(Output, <<"> Tcp.ListenerMsg\n">>),
-    has(Output, <<"> Optional\n">>),
+    has(Output, <<"> Option\n">>),
     has(Output, <<"> Ernest module Fs\n">>),
     has(Output, <<"> M.Color\n\n    type Color = Red | Green"
                   "\n\nA color.">>),
@@ -7422,7 +7422,7 @@ node_shell() ->
                       "Peer.spawn(\"far\", fn() = Unit, 100)\n"
                       "type T = T(Int)\n"
                       "let service : Peer.Service(T) = Peer.service(\"t\")\n"
-                      "let boxed : Peer.Service(List(Optional(T))) ="
+                      "let boxed : Peer.Service(List(Option(T))) ="
                       " Peer.service(\"b\")\n"
                       "let plain : Peer.Service(List(Int)) ="
                       " Peer.service(\"p\")\n"]),
@@ -7434,7 +7434,7 @@ node_shell() ->
                  <<"[] : List(String)">>,
                  <<"Left(Io.NotListed) : Either(Io.Error, Address(Never))">>,
                  <<"service : Peer.Service(T)\n">>,
-                 <<"boxed : Peer.Service(List(Optional(T)))\n">>,
+                 <<"boxed : Peer.Service(List(Option(T)))\n">>,
                  <<"plain : Peer.Service(List(Int))">>]],
     lacks(Output, <<"MVP 3.1">>).
 

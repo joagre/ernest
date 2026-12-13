@@ -82,7 +82,7 @@ several_positional_fields_test() ->
     fixed(["type Long =",
            "    Long(Map(String, List(Int)),",
            "         Map(String, List(String)),",
-           "         Optional(Map(String, Int)),",
+           "         Option(Map(String, Float)),",
            "         Int,",
            "         Int,",
            "         Int)"]).
@@ -662,9 +662,9 @@ words_read_by_position_test() ->
 alias_test() ->
     laid_as(["type alias Pair(a) = #(a, a)"], ["type alias   Pair(a)=#(a,a)"]),
     laid_as(["type alias VeryLongNameForAnAliasThatIsQuiteLong(a) =",
-             "    Map(String, List(#(a, a, Optional(List(String)))))"],
+             "    Map(String, List(#(a, a, Option(List(String)))))"],
             ["type alias VeryLongNameForAnAliasThatIsQuiteLong(a) = Map(String, List(#(a, a,"
-             " Optional(List(String)))))"]),
+             " Option(List(String)))))"]),
     fixed(["export abstract type alias Q = Int"]),
     fixed(["/// A step.", "export type alias Step = (Int) -> Int receiving String"]).
 

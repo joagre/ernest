@@ -107,7 +107,7 @@ source() ->
        "        }\n"
        "    }\n"
        "export fn get(counter : Address(CounterMsg)) : Int =\n"
-       "    Optional.withDefault(Address.call(counter, Get, ", integer_to_list(?MS), "), 0)\n"
+       "    Option.withDefault(Address.call(counter, Get, ", integer_to_list(?MS), "), 0)\n"
        "export fn getForever(counter : Address(CounterMsg)) : Int =\n"
        "    Address.callForever(counter, Get)\n"]).
 
@@ -391,7 +391,7 @@ waited_answer(Reply, Deadline) ->
         end
     end.
 
-%% Optional.withDefault(answer, 0), as the program's caller writes it.
+%% Option.withDefault(answer, 0), as the program's caller writes it.
 valued({'Some', Value}) -> Value;
 valued('None') -> 0.
 

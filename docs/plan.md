@@ -33,10 +33,8 @@ The release review ran over `eef1ef4e` on 2026-12-12 (the log's *The Release Rev
 0.14.0, Its Readers and Its Plain Lines*). Its `3` lines and its felt `4` lines are decided
 (the log's *The Review's Lines Before 0.14.0, Decided* and the six entries after it), and
 built (the log's *The Review's Builds Before 0.14.0*), and the round read the review's diff
-(the log's *The Round Before 0.14.0, Read Cold*). What is left, in order:
-
-1. Item 269 below.
-2. The release's steps, and `docs/findings.md` removed once every line is done.
+(the log's *The Round Before 0.14.0, Read Cold*), and item 269 is built. What is left is the
+release's steps, and `docs/findings.md` removed once every line is done.
 
 ---
 
@@ -169,14 +167,7 @@ Becomes Option*).
 - **254. The report in files by concept**, built (the log's *The Report in Files by Concept,
   Built*).
 
-- **269. `Optional` is `Option`** (the log's *Optional Becomes Option*). The prelude's type is
-  `Option(a)`, its namespace `Option` and its file `option.ern`; `Some` and `None` stay. It
-  is built once the review's builds are committed, by one agent with a script over the
-  report, the guides, the tour, the code and its tests, about 1,300 places in 193 files,
-  the catalog made again and `make test-full` run. E.10's sentence that names Standard ML's
-  `option` goes, the nearest-name help is seen to answer `Option` for `Optional`, and
-  `CHANGES.md` says what a program written for 0.13.0 changes. The applications' issues for
-  0.14.0 gain the rename, as [`clean_room.md`](clean_room.md) says.
+- **269. `Optional` is `Option`**, built (the log's *Optional Becomes Option, Built*).
 
 ---
 

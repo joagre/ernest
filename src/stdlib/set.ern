@@ -126,7 +126,7 @@ foreign fn filtered(keep : (a) -> Bool receiving e, set : Set(a)) : Set(a) recei
 /// Set.toList(Set.filterMap(Set.fromList(["1", "x"]), String.toInt))
 /// // => [1]
 /// ```
-export fn filterMap(set : Set(a), f : (a) -> Optional(b) receiving e) : Set(b) receiving e =
+export fn filterMap(set : Set(a), f : (a) -> Option(b) receiving e) : Set(b) receiving e =
     fromList(List.filterMap(toList(set), f))
 
 /// The elements folded into one value. `step(acc, x)` is called with the given
@@ -183,7 +183,7 @@ export fn all(set : Set(a), test : (a) -> Bool receiving e) : Bool receiving e =
 /// Set.find(Set.fromList([1, 2]), fn(n) = n > 1)
 /// // => Some(2)
 /// ```
-export fn find(set : Set(a), test : (a) -> Bool receiving e) : Optional(a) receiving e =
+export fn find(set : Set(a), test : (a) -> Bool receiving e) : Option(a) receiving e =
     List.find(toList(set), test)
 
 /// The set of the list's elements, each once.

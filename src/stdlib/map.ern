@@ -67,7 +67,7 @@ export fn isEmpty(map : Map(k, v)) : Bool =
 /// // => #(true, false)
 /// ```
 export fn contains(map : Map(k, v), key : k) : Bool =
-    Optional.isSome(get(map, key))
+    Option.isSome(get(map, key))
 
 /// The value at `key`, or `None` where the map has no entry at `key`. It is
 /// never `None` for a key among `keys(map)`.
@@ -78,7 +78,7 @@ export fn contains(map : Map(k, v), key : k) : Bool =
 /// #(Map.get(Map.fromList([#("a", 1)]), "a"), Map.get(Map.fromList([#("a", 1)]), "b"))
 /// // => #(Some(1), None)
 /// ```
-export foreign fn get(map : Map(k, v), key : k) : Optional(v) =
+export foreign fn get(map : Map(k, v), key : k) : Option(v) =
     "ern_map:get/2"
 
 /// The map with `value` added at `key`. An entry the map had at `key` is
@@ -122,12 +122,12 @@ foreign fn withoutKey(key : k, map : Map(k, v)) : Map(k, v) =
 /// ### Examples
 ///
 /// ```ernest
-/// Map.get(Map.update(Map.empty, "n", fn(o) = Optional.withDefault(o, 0) + 1), "n")
+/// Map.get(Map.update(Map.empty, "n", fn(o) = Option.withDefault(o, 0) + 1), "n")
 /// // => Some(1)
 /// ```
 export fn update(map : Map(k, v),
                  key : k,
-                 f : (Optional(v)) -> v receiving e) : Map(k, v) receiving e =
+                 f : (Option(v)) -> v receiving e) : Map(k, v) receiving e =
     put(map, key, f(get(map, key)))
 
 /// The map with each value replaced by `f(key, value)`. The keys stay as
@@ -161,8 +161,7 @@ foreign fn filtered(keep : (k, v) -> Bool receiving e, map : Map(k, v)) : Map(k,
 /// Map.toList(Map.filterMap(Map.fromList([#("a", "1"), #("b", "x")]), fn(_, s) = String.toInt(s)))
 /// // => [#("a", 1)]
 /// ```
-export fn filterMap(map : Map(k, v),
-                    f : (k, v) -> Optional(w) receiving e) : Map(k, w) receiving e =
+export fn filterMap(map : Map(k, v), f : (k, v) -> Option(w) receiving e) : Map(k, w) receiving e =
     List.foldLeft(toList(map), empty, fn(acc, #(key, value)) = match f(key, value) {
         Some(mapped) -> put(acc, key, mapped)
       | None -> acc
@@ -233,7 +232,7 @@ export fn all(map : Map(k, v), test : (k, v) -> Bool receiving e) : Bool receivi
 /// Map.find(Map.fromList([#("a", 1)]), fn(_, n) = n == 1)
 /// // => Some(#("a", 1))
 /// ```
-export fn find(map : Map(k, v), test : (k, v) -> Bool receiving e) : Optional(#(k, v)) receiving e =
+export fn find(map : Map(k, v), test : (k, v) -> Bool receiving e) : Option(#(k, v)) receiving e =
     List.find(toList(map), fn(#(key, value)) = test(key, value))
 
 /// The entries of both maps. Where both have a key, the second map's value

@@ -2,7 +2,7 @@
 %% each module's section of report Appendix E and its doc blocks state of
 %% every value, checked on cases drawn at random, for the modules whose
 %% contracts state such laws: List, String, Map, Set, OrderedSet, OrderedMap,
-%% Bytes, Int, Float, Char, Optional, Either and Path. A law is the
+%% Bytes, Int, Float, Char, Option, Either and Path. A law is the
 %% contract's own words: a model in Erlang where the contract describes the
 %% result, an equation between the module's functions where it relates them.
 %% Unicode's segmentation is `String.graphemes`, a primitive, and White_Space
@@ -849,28 +849,28 @@ float_written(Real) ->
         andalso significant(Written) =:= significant(float_to_binary(Real, [short])).
 
 %%
-%% Optional and Either
+%% Option and Either
 %%
 
 %% report Appendix E.10, E.11: the sum types' operations, and the two
 %% conversions between them
-optional_and_either_laws_test_() ->
-    laws([{"Optional: isSome, isNone, withDefault, map, andThen, forEach", fun optional/1,
-           fun optional_operations/1},
+option_and_either_laws_test_() ->
+    laws([{"Option: isSome, isNone, withDefault, map, andThen, forEach", fun option/1,
+           fun option_operations/1},
           {"Either: isLeft, isRight, withDefault, map, mapLeft, andThen, forEach", fun either/1,
            fun either_operations/1},
-          {"toOptional of fromOptional", fun optional/1, fun either_from_optional/1}]).
+          {"toOption of fromOption", fun option/1, fun either_from_option/1}]).
 
-optional_operations({Value, Default}) ->
-    Optional = ern_named:functions('ern@optional'),
+option_operations({Value, Default}) ->
+    Option = ern_named:functions('ern@option'),
     Some = Value =/= 'None',
     Step = fun(X) -> kept(X > 0, X - 1) end,
     Double = fun(X) -> X * 2 end,
-    Optional(isSome)(Value) =:= Some andalso Optional(isNone)(Value) =:= not Some
-        andalso Optional(withDefault)(Value, Default) =:= on_some(Value, fun(X) -> X end, Default)
-        andalso Optional(map)(Value, Double) =:= on_some(Value, fun(X) -> {'Some', Double(X)} end)
-        andalso Optional(andThen)(Value, Step) =:= on_some(Value, Step)
-        andalso met(fun(Visit) -> Optional(forEach)(Value, Visit) end)
+    Option(isSome)(Value) =:= Some andalso Option(isNone)(Value) =:= not Some
+        andalso Option(withDefault)(Value, Default) =:= on_some(Value, fun(X) -> X end, Default)
+        andalso Option(map)(Value, Double) =:= on_some(Value, fun(X) -> {'Some', Double(X)} end)
+        andalso Option(andThen)(Value, Step) =:= on_some(Value, Step)
+        andalso met(fun(Visit) -> Option(forEach)(Value, Visit) end)
                     =:= on_some(Value, fun(X) -> [X] end, []).
 
 either_operations({{Tag, Held} = Value, Default}) ->
@@ -892,10 +892,10 @@ either_operations({{Tag, Held} = Value, Default}) ->
         andalso met(fun(Visit) -> Either(forEach)(Value, Visit) end)
                     =:= [Held || Right].
 
-either_from_optional({Value, Cause}) ->
+either_from_option({Value, Cause}) ->
     Either = ern_named:functions('ern@either'),
-    Either(toOptional)(Either(fromOptional)(Value, Cause)) =:= Value
-        andalso Either(fromOptional)('None', Cause) =:= {'Left', Cause}.
+    Either(toOption)(Either(fromOption)(Value, Cause)) =:= Value
+        andalso Either(fromOption)('None', Cause) =:= {'Left', Cause}.
 
 %%
 %% Path
@@ -1351,7 +1351,7 @@ holds(Name, Draw, Law) ->
     %% and those of the modules they build on
     ern_rt:init_modules(['ern@list', 'ern@string', 'ern@map', 'ern@set', 'ern@ordered_set',
                          'ern@ordered_map', 'ern@bytes', 'ern@int', 'ern@float', 'ern@char',
-                         'ern@optional', 'ern@either', 'ern@path']),
+                         'ern@option', 'ern@either', 'ern@path']),
     ?assertEqual(none, broken(Draw, Law, Seed, 1)).
 
 broken(_, _, _, Number) when Number > ?CASES ->
@@ -1424,7 +1424,7 @@ two_maps(Size) ->
 elements(Size) -> list(Size, fun(Inner) -> small(Inner) rem 9 end).
 elements_and_one(Size) -> {elements(Size), small(Size) rem 9}.
 two_element_lists(Size) -> {elements(Size), elements(Size)}.
-optional(Size) -> {pick(['None', {'Some', small(Size)}]), small(Size)}.
+option(Size) -> {pick(['None', {'Some', small(Size)}]), small(Size)}.
 either(Size) -> {pick([{'Left', small(Size)}, {'Right', small(Size)}]), small(Size)}.
 one_char(_) -> char().
 two_chars(_) -> {char(), char()}.

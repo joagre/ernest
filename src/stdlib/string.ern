@@ -131,7 +131,7 @@ export fn String.compare(left : String, right : String) : Ordering =
 /// // => #(false, true)
 /// ```
 export fn contains(text : String, part : String) : Bool =
-    Optional.isSome(indexOf(text, part))
+    Option.isSome(indexOf(text, part))
 
 /// The index, in graphemes, at which `part` first begins in `text`, or `None`
 /// where it is not there. It is never `None` where `contains(text, part)` is
@@ -143,7 +143,7 @@ export fn contains(text : String, part : String) : Bool =
 /// #(String.indexOf("hello", "ll"), String.indexOf("hello", "x"))
 /// // => #(Some(2), None)
 /// ```
-export foreign fn indexOf(text : String, part : String) : Optional(Int) =
+export foreign fn indexOf(text : String, part : String) : Option(Int) =
     "ern_string:index_of/2"
 
 /// The index, in graphemes, at which `part` last begins in `text`, or `None`
@@ -155,7 +155,7 @@ export foreign fn indexOf(text : String, part : String) : Optional(Int) =
 /// #(String.lastIndexOf("hello", "l"), String.lastIndexOf("hello", "x"))
 /// // => #(Some(3), None)
 /// ```
-export foreign fn lastIndexOf(text : String, part : String) : Optional(Int) =
+export foreign fn lastIndexOf(text : String, part : String) : Option(Int) =
     "ern_string:last_index_of/2"
 
 /// `true` when `text` begins with `prefix`, as whole graphemes. Every string
@@ -175,7 +175,7 @@ export fn startsWith(text : String, prefix : String) : Bool =
 /// `suffix`, `endsWith` reads back from where `suffix` begins to the nearest
 /// ASCII character, or to the start of `text` if there is none.
 export fn endsWith(text : String, suffix : String) : Bool =
-    Optional.isSome(stripSuffix(text, suffix))
+    Option.isSome(stripSuffix(text, suffix))
 
 /// The text after `prefix`, or `None` where `text` does not begin with it, as
 /// whole graphemes. Every string begins with the empty string.
@@ -188,7 +188,7 @@ export fn endsWith(text : String, suffix : String) : Bool =
 /// ```
 ///
 /// since 0.10.0
-export fn stripPrefix(text : String, prefix : String) : Optional(String) =
+export fn stripPrefix(text : String, prefix : String) : Option(String) =
     if Bytes.startsWith(toUtf8(text), toUtf8(prefix)) then {
         // Report Appendix E.5: the text after as many graphemes as the
         // prefix holds, walked once, is what follows the prefix's bytes
@@ -215,7 +215,7 @@ export fn stripPrefix(text : String, prefix : String) : Optional(String) =
 /// ```
 ///
 /// since 0.10.0
-export fn stripSuffix(text : String, suffix : String) : Optional(String) =
+export fn stripSuffix(text : String, suffix : String) : Option(String) =
     // Report Appendix E.5: where the text's bytes end with the suffix's,
     // the suffix's graphemes are the text's last ones where a grapheme of
     // the text begins where the suffix does, since from that boundary on
@@ -229,7 +229,7 @@ export fn stripSuffix(text : String, suffix : String) : Optional(String) =
 // of the string begins there, the graphemes stepped from the nearest ASCII
 // byte before the offset, a primitive since graphemes are the host's (E.0
 // rule 1).
-foreign fn beforeGrapheme(text : String, offset : Int) : Optional(String) =
+foreign fn beforeGrapheme(text : String, offset : Int) : Option(String) =
     "ern_string:before_grapheme/2"
 
 /// `text` with each occurrence of `old` replaced by `new`. Occurrences are
@@ -379,7 +379,7 @@ fn isSpaceFirst(grapheme : String) : Bool =
 // Report Appendix E.5: the string without its last grapheme, and that
 // grapheme, found from the string's end without a walk from its start, a
 // primitive since graphemes are the host's (E.0 rule 1).
-foreign fn lastGrapheme(text : String) : Optional(#(String, String)) =
+foreign fn lastGrapheme(text : String) : Option(#(String, String)) =
     "ern_string:last_grapheme/1"
 
 /// `text` in lower case, by Unicode's rules, which may change its size: one
@@ -526,13 +526,13 @@ fn parts(text : String, separator : String, acc : List(String)) : List(String) =
 /// ```
 ///
 /// since 0.5.0
-export fn splitOnce(text : String, separator : String) : Optional(#(String, String)) =
+export fn splitOnce(text : String, separator : String) : Option(#(String, String)) =
     if isEmpty(separator) then None else around(text, separator)
 
 // Report Appendix E.5: the string before the first whole-grapheme
 // occurrence of the part, and the string after it, found in one walk, a
 // primitive since graphemes are the host's, beneath `split` and `splitOnce`.
-foreign fn around(text : String, part : String) : Optional(#(String, String)) =
+foreign fn around(text : String, part : String) : Option(#(String, String)) =
     "ern_string:around/2"
 
 /// The strings of `parts` joined, with `separator` between each two.
@@ -566,7 +566,7 @@ foreign fn concatenated(parts : List(String)) : String =
 /// #(String.toInt("12"), String.toInt("1x"))
 /// // => #(Some(12), None)
 /// ```
-export fn toInt(text : String) : Optional(Int) =
+export fn toInt(text : String) : Option(Int) =
     toIntBase(text, 10)
 
 /// Reads `text` as an integer in `base`, from 2 to 36. It answers `Some(n)`
@@ -584,10 +584,10 @@ export fn toInt(text : String) : Optional(Int) =
 /// #(String.toIntBase("ff", 16), String.toIntBase("fg", 16))
 /// // => #(Some(255), None)
 /// ```
-export fn toIntBase(text : String, base : Int) : Optional(Int) =
+export fn toIntBase(text : String, base : Int) : Option(Int) =
     if base < 2 || base > 36 then None else integer(text, base)
 
-foreign fn integer(text : String, base : Int) : Optional(Int) =
+foreign fn integer(text : String, base : Int) : Option(Int) =
     "ern_string:to_integer/2"
 
 /// `Some(true)` for `"true"` and `Some(false)` for `"false"`, or `None` for any
@@ -599,7 +599,7 @@ foreign fn integer(text : String, base : Int) : Optional(Int) =
 /// #(String.toBool("true"), String.toBool("yes"))
 /// // => #(Some(true), None)
 /// ```
-export fn toBool(text : String) : Optional(Bool) =
+export fn toBool(text : String) : Option(Bool) =
     if text == "true" then Some(true) else if text == "false" then Some(false) else None
 
 /// Reads `text` as a `Float`. It answers `Some(x)` where `text` is digits with
@@ -619,7 +619,7 @@ export fn toBool(text : String) : Optional(Bool) =
 /// #(String.toFloat("1.5"), String.toFloat("1"))
 /// // => #(Some(1.5), None)
 /// ```
-export foreign fn toFloat(text : String) : Optional(Float) =
+export foreign fn toFloat(text : String) : Option(Float) =
     "ern_string:to_float/1"
 
 /// The `Char`s of the string, its Unicode scalar values, in order. A grapheme
@@ -651,7 +651,7 @@ export foreign fn toUtf8(text : String) : Bytes =
 
 /// The string that `bytes` holds in UTF-8, or `None` where they are not UTF-8.
 /// It is never `None` for what `toUtf8` writes.
-export foreign fn fromUtf8(bytes : Bytes) : Optional(String) =
+export foreign fn fromUtf8(bytes : Bytes) : Option(String) =
     "ern_string:from_utf8/1"
 
 /// The text that `bytes` hold in UTF-8. Each byte that begins no whole

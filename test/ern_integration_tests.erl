@@ -997,7 +997,7 @@ given_environment() ->
            SourceRoot ++ "/given.ern",
            ["export fn main() : Unit = {\n"
             "    List.forEach(", Names, ", fn(name) =\n"
-            "        Io.println(Optional.withDefault(Os.getEnv(name), \"unset\")));\n"
+            "        Io.println(Option.withDefault(Os.getEnv(name), \"unset\")));\n"
             "    let script = \"echo \\\"$PATH\\\"; echo \\\"$BINDIR\\\";"
             " echo \\\"${EMU-unset}\\\"; echo \\\"$ERL_LIBS\\\";"
             " echo \\\"$ERL_CRASH_DUMP_SECONDS\\\"; echo \\\"$ERL_OTP29_FLAGS\\\";"
@@ -1117,7 +1117,7 @@ terminal_program() ->
             "}\n"
             "\n"
             "fn output(program : Address(Os.ProgramMsg), acc : Bytes)"
-            " : Either(Io.Error, #(Optional(String), Int)) =\n"
+            " : Either(Io.Error, #(Option(String), Int)) =\n"
             "    match Os.read(program, ", Ms, ") {\n"
             "        Right(Os.Stdout(bytes)) -> output(program, acc <> bytes)\n"
             "      | Right(Os.Stderr(_)) -> Left(Io.Other(\"standard error apart\"))\n"
@@ -1304,7 +1304,7 @@ pwd_is_the_shells() ->
     ok = filelib:ensure_path(Dir ++ "/src"),
     ok = file:write_file(Dir ++ "/src/pwd.ern",
                          "export fn main() : Unit =\n"
-                         "    Io.println(Optional.withDefault(Os.getEnv(\"PWD\"),"
+                         "    Io.println(Option.withDefault(Os.getEnv(\"PWD\"),"
                          " \"unset\"))\n"),
     0 = build("--source-root " ++ Dir ++ "/src " ++ Dir ++ "/src"),
     Here = list_to_binary(filename:absname(Dir)),

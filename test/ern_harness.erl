@@ -762,7 +762,7 @@ export fn main() : Unit =
     match Os.arguments {
         [megabytes] ->
             Io.println(\"served: \"
-                           <> Io.show(served(Optional.withDefault(String.toInt(megabytes), 0))))
+                           <> Io.show(served(Option.withDefault(String.toInt(megabytes), 0))))
       | _ ->
             Unit
     }
